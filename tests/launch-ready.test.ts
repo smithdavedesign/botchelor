@@ -97,6 +97,7 @@ const PAGES: Record<(typeof PUBLIC_PATHS)[number] | "/legal", () => Promise<Meta
   "/tools/place-name-generator": meta(() => import("@/app/tools/place-name-generator/page")),
   "/tools/oc-questions": meta(() => import("@/app/tools/oc-questions/page")),
   "/quiz": meta(() => import("@/app/quiz/page")),
+  "/language-practice": meta(() => import("@/app/language-practice/page")),
   "/guest": meta(() => import("@/app/guest/page")),
   "/dear-botchelor": meta(() => import("@/app/dear-botchelor/page")),
   "/about": meta(() => import("@/app/about/page")),

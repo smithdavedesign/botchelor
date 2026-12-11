@@ -1573,3 +1573,17 @@ body:has(.companion-fullscreen) .site-footer {
 .telegram-link p {
   margin: 0;
 }
+
+/* Practise a language (lib/companion-practice.ts): the two pickers in Settings. The note's own style is global. */
+.practice-set {
+  display: grid;
+  gap: var(--space-1);
+}
+.practice-set p {
+  margin: 0;
+}
+.practice-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

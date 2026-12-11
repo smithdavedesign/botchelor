@@ -2914,7 +2914,17 @@ const catalog: Catalog = {
     "Round {n}: {name}": "Ronde {n}: {name}",
     "End this season now? Your dates and texts stay yours.": "Akhiri musim ini sekarang? Kencan dan pesanmu tetap milikmu.",
     "Yes, end it": "Ya, akhiri",
-    "End this season": "Akhiri musim ini"
+    "End this season": "Akhiri musim ini",
+    "Practise a language with {name}": "Berlatih bahasa dengan {name}",
+    "Language to practise": "Bahasa yang ingin dilatih",
+    "Off": "Mati",
+    "Your level": "Levelmu",
+    "{name} texts in it at your level, with a short note under each reply: a fix, or a word explained.": "{name} mengirim pesan dalam bahasa itu sesuai levelmu, dengan catatan singkat di bawah tiap balasan: perbaikan atau penjelasan satu kata.",
+    "{name} texts in the language you're learning, at your level, with a short note under each reply.": "{name} mengirim pesan dalam bahasa yang sedang kamu pelajari, sesuai levelmu, dengan catatan singkat di bawah tiap balasan.",
+    "It's part of the Companion Plan": "Ini bagian dari Companion Plan",
+    "Just starting": "Baru mulai",
+    "I get by": "Lumayan bisa",
+    "Pretty good": "Cukup lancar"
   },
   "server": {
     "Ended": "Selesai",
@@ -5709,7 +5719,26 @@ const catalog: Catalog = {
     "{name} isn't saying how the date with {you} went. {rival} is being very kind about it.": "{name} tidak mau cerita bagaimana kencannya dengan {you}. {rival} bersikap sangat baik soal itu.",
     "{name} isn't saying how the date with {you} went.": "{name} tidak mau cerita bagaimana kencannya dengan {you}.",
     "{name} says the date with {you} was \"nice\". The house has questions.": "{name} bilang kencannya dengan {you} \"lumayan\". Seisi rumah penasaran.",
-    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "Semua sudah pindah masuk: {names}. Belum ada yang membongkar koper. Mereka menunggu siapa yang dapat kencan pertama."
+    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "Semua sudah pindah masuk: {names}. Belum ada yang membongkar koper. Mereka menunggu siapa yang dapat kencan pertama.",
+    "Practise a language with a companion": "Berlatih bahasa dengan companion",
+    "Practise a language by texting someone who flirts back · Botchelor": "Berlatih bahasa lewat chat dengan seseorang yang membalas godaanmu · Botchelor",
+    "Pick a language and a character from the show. They text you in it at your level, with a short note under each reply: the fix for a slip, or a word explained. Spanish, French, Japanese, Korean and more.": "Pilih bahasa dan satu karakter dari acara ini. Dia mengirim pesan dalam bahasa itu sesuai levelmu, dengan catatan singkat di bawah tiap balasan: perbaikan untuk kesalahan kecil atau penjelasan satu kata. Spanyol, Prancis, Jepang, Korea, dan lainnya.",
+    "Flirt your way through a new language": "Belajar bahasa baru sambil menggoda",
+    "Pick a language and someone from the show. They text you in it at your level, and under each reply there's one short note: the fix for a slip you made, or a word they just used.": "Pilih bahasa dan seseorang dari acara ini. Dia mengirim pesan dalam bahasa itu sesuai levelmu, dan di bawah tiap balasan ada satu catatan singkat: perbaikan untuk kesalahanmu atau kata yang baru saja dia pakai.",
+    "An example, in Spanish": "Contoh, dalam bahasa Spanyol",
+    "\"Estoy cansado\": being tired is how you are today, not who you are, so it takes estar, not ser.": "\"Estoy cansado\": lelah adalah keadaanmu hari ini, bukan siapa dirimu, jadi pakai estar, bukan ser.",
+    "Pick who to text": "Pilih siapa yang mau kamu kirimi pesan",
+    "Find your type first": "Cari tipemu dulu",
+    "Turn it on in a chat's Settings, under \"Practise a language\". It's part of the Companion Plan.": "Nyalakan di Pengaturan chat, di bagian \"Berlatih bahasa\". Ini bagian dari Companion Plan.",
+    "Who you could be texting": "Siapa yang bisa kamu kirimi pesan",
+    "You choose the language and say how good you are: just starting, getting by, or pretty good. A beginner gets short, simple sentences; someone further on gets the real thing, expressions and all.": "Kamu memilih bahasanya dan menyebutkan kemampuanmu: baru mulai, lumayan bisa, atau cukup lancar. Pemula mendapat kalimat pendek dan sederhana; yang lebih mahir mendapat bahasa aslinya, lengkap dengan ungkapannya.",
+    "They stay themselves. The same person who was on last night's date, with the same humour and the same memory of what you told them, only in the language you're learning.": "Mereka tetap jadi diri sendiri. Orang yang sama yang ada di kencan semalam, dengan humor yang sama dan ingatan yang sama tentang ceritamu, hanya saja dalam bahasa yang sedang kamu pelajari.",
+    "One note a reply, never a lesson. If you slipped, it shows the fixed version and a few words on why. If you didn't, it explains one thing they said.": "Satu catatan tiap balasan, bukan pelajaran. Kalau kamu keliru, catatan itu menunjukkan versi yang benar dan sedikit alasannya. Kalau tidak, catatan itu menjelaskan satu hal yang dia katakan.",
+    "Write back in your own language whenever you're stuck. They'll carry on in the one you're learning.": "Balas dalam bahasamu sendiri kapan pun kamu buntu. Dia akan lanjut dalam bahasa yang sedang kamu pelajari.",
+    "Languages": "Bahasa",
+    "Everyone on Botchelor is a fictional adult played by AI, and a note can be wrong now and then, as a friend's can. It's practice, not a course.": "Semua orang di Botchelor adalah orang dewasa fiktif yang diperankan AI, dan catatan bisa saja keliru sesekali, seperti catatan seorang teman. Ini latihan, bukan kursus.",
+    "{link}: they text in the language you're learning, at your level, with a note under each reply": "{link}: mereka mengirim pesan dalam bahasa yang sedang kamu pelajari, sesuai levelmu, dengan catatan di bawah tiap balasan",
+    "Practise a language": "Berlatih bahasa"
   }
 };
 

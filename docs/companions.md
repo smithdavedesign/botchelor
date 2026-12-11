@@ -1684,3 +1684,21 @@ it (`lib/rebound.ts`):
 - **A bruise, not a crisis**: the prompt says so. The crisis check on the person's own words is untouched.
 - **Keep if** (the ideas doc's stop number): 5 people text a suitor in the week after they go home (`limo-text` taps,
   and `companion_text` events of kind `rebound`).
+
+## Practise a language (2026-12-11)
+
+A thread's own setting (`lib/companion-practice.ts`, Settings → "Practise a language"): the character texts in the
+language the person is learning, at their level, and ends each reply with one short note in the person's own language:
+the fix for a slip they made, or one word the character just used. The explainer is `/language-practice`.
+
+- **What's kept:** `companion_threads.practice` = `{ lang, level, from }`. `lang` is one of `PRACTICE_LANGS` (ten), `level`
+  is `new`, `some` or `good`, and `from` is the language the person read the site in when they turned it on (the notes
+  are written in it, so it's never offered to practise).
+- **The prompt:** two lines after the texting rules (`practiceLines`): the language and level, and the note as the
+  reply's last string. Texting only: a scene and a call go on as before.
+- **The note** is a message like any other, told apart by how it starts (`✎`, `PRACTICE_MARK`). So the limits, the
+  guards, memory, Telegram and the export need nothing new; the chat shows it as a margin note, not a bubble.
+- **Who:** turning it on is the Companion Plan's (402 `needs_plan`; an admin counts). Turning it off is anyone's, and a
+  thread that had it on keeps it if the plan ends, under the free replies' daily limit.
+- **What it isn't:** a course. The PG and crisis checks that read words are written for English, as they were before for
+  anyone texting in another language; the prompt's own PG rule is what holds there.

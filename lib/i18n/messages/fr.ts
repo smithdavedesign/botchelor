@@ -2914,7 +2914,17 @@ const catalog: Catalog = {
     "Round {n}: {name}": "Tour {n} : {name}",
     "End this season now? Your dates and texts stay yours.": "Arrêter cette saison maintenant ? Vos rendez-vous et vos messages restent à vous.",
     "Yes, end it": "Oui, l'arrêter",
-    "End this season": "Arrêter cette saison"
+    "End this season": "Arrêter cette saison",
+    "Practise a language with {name}": "Pratiquez une langue avec {name}",
+    "Language to practise": "Langue à pratiquer",
+    "Off": "Désactivé",
+    "Your level": "Votre niveau",
+    "{name} texts in it at your level, with a short note under each reply: a fix, or a word explained.": "{name} vous écrit dans cette langue à votre niveau, avec une courte note sous chaque réponse : une correction ou un mot expliqué.",
+    "{name} texts in the language you're learning, at your level, with a short note under each reply.": "{name} vous écrit dans la langue que vous apprenez, à votre niveau, avec une courte note sous chaque réponse.",
+    "It's part of the Companion Plan": "Cela fait partie du Companion Plan",
+    "Just starting": "Je débute",
+    "I get by": "Je me débrouille",
+    "Pretty good": "Plutôt à l'aise"
   },
   "server": {
     "Ended": "Terminé",
@@ -5709,7 +5719,26 @@ const catalog: Catalog = {
     "{name} isn't saying how the date with {you} went. {rival} is being very kind about it.": "{name} ne dit pas comment s'est passé le rendez-vous avec {you}. {rival} se montre très gentil·le à ce sujet.",
     "{name} isn't saying how the date with {you} went.": "{name} ne dit pas comment s'est passé le rendez-vous avec {you}.",
     "{name} says the date with {you} was \"nice\". The house has questions.": "{name} dit que le rendez-vous avec {you} était « sympa ». La maison a des questions.",
-    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "Tout le monde a emménagé : {names}. Personne n'a défait ses valises. Ils attendent de voir qui aura le premier rendez-vous."
+    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "Tout le monde a emménagé : {names}. Personne n'a défait ses valises. Ils attendent de voir qui aura le premier rendez-vous.",
+    "Practise a language with a companion": "Pratiquez une langue avec un companion",
+    "Practise a language by texting someone who flirts back · Botchelor": "Pratiquez une langue en écrivant à quelqu'un qui flirte en retour · Botchelor",
+    "Pick a language and a character from the show. They text you in it at your level, with a short note under each reply: the fix for a slip, or a word explained. Spanish, French, Japanese, Korean and more.": "Choisissez une langue et un personnage de l'émission. Il vous écrit dans cette langue à votre niveau, avec une courte note sous chaque réponse : la correction d'une erreur ou un mot expliqué. Espagnol, français, japonais, coréen et plus encore.",
+    "Flirt your way through a new language": "Apprenez une langue en flirtant",
+    "Pick a language and someone from the show. They text you in it at your level, and under each reply there's one short note: the fix for a slip you made, or a word they just used.": "Choisissez une langue et quelqu'un de l'émission. Cette personne vous écrit dans cette langue à votre niveau, et sous chaque réponse se trouve une courte note : la correction d'une de vos erreurs ou un mot qu'elle vient d'employer.",
+    "An example, in Spanish": "Un exemple, en espagnol",
+    "\"Estoy cansado\": being tired is how you are today, not who you are, so it takes estar, not ser.": "« Estoy cansado » : être fatigué, c'est votre état du jour, pas ce que vous êtes, donc on emploie estar, pas ser.",
+    "Pick who to text": "Choisir à qui écrire",
+    "Find your type first": "Trouver d'abord votre type",
+    "Turn it on in a chat's Settings, under \"Practise a language\". It's part of the Companion Plan.": "Activez-le dans les Réglages d'une conversation, sous « Pratiquez une langue ». Cela fait partie du Companion Plan.",
+    "Who you could be texting": "À qui vous pourriez écrire",
+    "You choose the language and say how good you are: just starting, getting by, or pretty good. A beginner gets short, simple sentences; someone further on gets the real thing, expressions and all.": "Vous choisissez la langue et indiquez votre niveau : vous débutez, vous vous débrouillez ou vous êtes plutôt à l'aise. En débutant, vous recevez des phrases courtes et simples ; plus avancé, vous recevez la vraie langue, expressions comprises.",
+    "They stay themselves. The same person who was on last night's date, with the same humour and the same memory of what you told them, only in the language you're learning.": "Ils restent eux-mêmes. La même personne qui était au rendez-vous d'hier soir, avec le même humour et le même souvenir de ce que vous lui avez dit, simplement dans la langue que vous apprenez.",
+    "One note a reply, never a lesson. If you slipped, it shows the fixed version and a few words on why. If you didn't, it explains one thing they said.": "Une note par réponse, jamais une leçon. Si vous avez fait une erreur, elle montre la version corrigée et quelques mots d'explication. Sinon, elle explique une chose que la personne a dite.",
+    "Write back in your own language whenever you're stuck. They'll carry on in the one you're learning.": "Répondez dans votre propre langue dès que vous bloquez. La personne continuera dans celle que vous apprenez.",
+    "Languages": "Langues",
+    "Everyone on Botchelor is a fictional adult played by AI, and a note can be wrong now and then, as a friend's can. It's practice, not a course.": "Tout le monde sur Botchelor est un adulte fictif joué par une IA, et une note peut se tromper de temps en temps, comme celle d'un ami. C'est de la pratique, pas un cours.",
+    "{link}: they text in the language you're learning, at your level, with a note under each reply": "{link} : ils vous écrivent dans la langue que vous apprenez, à votre niveau, avec une note sous chaque réponse",
+    "Practise a language": "Pratiquez une langue"
   }
 };
 

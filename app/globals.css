@@ -5026,6 +5026,47 @@ button.rating-chip:hover {
 .chat-dark .chat-beat {
   color: rgba(255, 255, 255, 0.72);
 }
+/* A practice note under a reply (lib/companion-practice.ts), and the worked example on /language-practice. */
+.practice-note {
+  margin: 0 var(--space-2);
+  max-width: 62ch;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--muted);
+  border-left: 2px solid var(--line);
+  padding-left: var(--space-2);
+  text-align: left;
+  font-style: normal;
+}
+.practice-demo {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 46ch;
+  margin: var(--space-4) 0;
+}
+.practice-demo p {
+  margin: 0;
+}
+.practice-demo-you,
+.practice-demo-them {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  text-align: left;
+}
+.practice-demo-you {
+  justify-self: end;
+  background: var(--soft);
+}
+.practice-demo-them {
+  justify-self: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.practice-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 /* Story mode (lib/narration.ts): a scene reply written as prose, at reading size and not in a bubble. What's said out
    loud is in the text colour; the narration around it is in the narrator's quieter voice, as .chat-beat is. */
 .chat-story {

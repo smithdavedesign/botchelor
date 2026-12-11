@@ -112,6 +112,8 @@ export type AnalyticsEvent =
   | "step_in_line_withheld" // a cast line on a step-in date was never said (it voiced self-harm, or failed the PG check): the episode and why
   | "pod_script_written" // a week's Botchelor Pod script was written (lib/pod.ts): the week and how many turns; never the words
   | "pod_published" // a week's Botchelor Pod got its audio and went public: the week, its length and size
+  | "companion_practice_on" // a thread started practising a language (lib/companion-practice.ts): which one and the level
+  | "companion_practice_off" // …and stopped
   | "telegram_linked" // a person linked their account to the Telegram bot (lib/telegram.ts)
   | "telegram_unlinked" // …and unlinked it: from the site or the bot's /stop
   | "telegram_message" // a line typed in Telegram got its companion's reply; never the words

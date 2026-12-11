@@ -5830,6 +5830,9 @@ create table if not exists companion_prefs (
 -- wrote is in story; tracker's lines are theirs to correct. They go with the thread.
 alter table companion_threads add column if not exists story jsonb;
 alter table companion_threads add column if not exists tracker jsonb;
+-- Practising a language in a thread (lib/companion-practice.ts): { lang, level, from }, or null. The character texts in
+-- lang at that level and ends each reply with a note in from. It goes with the thread.
+alter table companion_threads add column if not exists practice jsonb;
 -- Disputes (chargebacks) Stripe opened on the show's payments (lib/payment-disputes.ts, the main Stripe webhook): one row
 -- each, matched to its order by the PaymentIntent (null when none matches: a plan's or the pass's charge). status is
 -- ours (open, won, lost, closed); stripe_status Stripe's last word. While one is open, the order's buyer can't start

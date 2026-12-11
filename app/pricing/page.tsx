@@ -97,6 +97,8 @@ export default async function PricingPage() {
     ...(stepInOpen() ? [<li key="coach">{t("The coach's notes after every date you step into: what landed, what fell flat, and what to try")}</li>] : []),
     // Your Season (lib/your-season.ts): a first one is free for everyone, the plan starts a new one whenever they like.
     ...(stepInOpen() && yourSeasonOpen() ? [<li key="season">{fillNodes(t("{link} whenever you like: six suitors, three rose ceremonies, and you hand out the roses"), { link: <Link href="/your-season" data-track="pricing-your-season">{t("A new season of your own")}</Link> })}</li>] : []),
+    // Practise a language (lib/companion-practice.ts): a thread's setting, the plan's to turn on.
+    <li key="practice">{fillNodes(t("{link}: they text in the language you're learning, at your level, with a note under each reply"), { link: <Link href="/language-practice" data-track="pricing-language-practice">{t("Practise a language")}</Link> })}</li>,
     <li key="cancel">{t("Cancel any time: it runs to the end of the month you paid for")}</li>,
   ];
   const PLAN_SHOWN = 4;

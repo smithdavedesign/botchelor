@@ -2914,7 +2914,17 @@ const catalog: Catalog = {
     "Round {n}: {name}": "{n}라운드: {name}",
     "End this season now? Your dates and texts stay yours.": "지금 이 시즌을 끝낼까요? 데이트와 문자는 그대로 당신 것이에요.",
     "Yes, end it": "네, 끝낼게요",
-    "End this season": "이 시즌 끝내기"
+    "End this season": "이 시즌 끝내기",
+    "Practise a language with {name}": "{name}와(과) 외국어 연습하기",
+    "Language to practise": "연습할 언어",
+    "Off": "끄기",
+    "Your level": "내 수준",
+    "{name} texts in it at your level, with a short note under each reply: a fix, or a word explained.": "{name}이(가) 내 수준에 맞춰 그 언어로 문자를 보내고, 답장마다 짧은 메모가 붙어요. 고친 표현이나 단어 설명이에요.",
+    "{name} texts in the language you're learning, at your level, with a short note under each reply.": "{name}이(가) 내가 배우는 언어로, 내 수준에 맞춰 문자를 보내요. 답장마다 짧은 메모가 붙어요.",
+    "It's part of the Companion Plan": "Companion Plan에 포함돼요",
+    "Just starting": "이제 막 시작",
+    "I get by": "어느 정도 통함",
+    "Pretty good": "꽤 잘함"
   },
   "server": {
     "Ended": "종영",
@@ -5709,7 +5719,26 @@ const catalog: Catalog = {
     "{name} isn't saying how the date with {you} went. {rival} is being very kind about it.": "{name}은(는) {you}와(과)의 데이트가 어땠는지 말하지 않아요. {rival}은(는) 그 일에 아주 친절하게 굴고 있어요.",
     "{name} isn't saying how the date with {you} went.": "{name}은(는) {you}와(과)의 데이트가 어땠는지 말하지 않아요.",
     "{name} says the date with {you} was \"nice\". The house has questions.": "{name}은(는) {you}와(과)의 데이트가 \"괜찮았다\"고 해요. 하우스는 궁금한 게 많아요.",
-    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "모두 입주했어요: {names}. 아직 아무도 짐을 풀지 않았어요. 누가 첫 데이트를 하게 될지 지켜보고 있어요."
+    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "모두 입주했어요: {names}. 아직 아무도 짐을 풀지 않았어요. 누가 첫 데이트를 하게 될지 지켜보고 있어요.",
+    "Practise a language with a companion": "컴패니언과 외국어 연습하기",
+    "Practise a language by texting someone who flirts back · Botchelor": "설레는 상대와 문자하며 외국어 연습하기 · Botchelor",
+    "Pick a language and a character from the show. They text you in it at your level, with a short note under each reply: the fix for a slip, or a word explained. Spanish, French, Japanese, Korean and more.": "언어와 쇼의 캐릭터를 골라 보세요. 내 수준에 맞춰 그 언어로 문자를 보내고, 답장마다 짧은 메모가 붙어요. 실수를 고친 표현이나 단어 설명이에요. 스페인어, 프랑스어, 일본어, 한국어 등.",
+    "Flirt your way through a new language": "썸 타면서 새 언어 배우기",
+    "Pick a language and someone from the show. They text you in it at your level, and under each reply there's one short note: the fix for a slip you made, or a word they just used.": "언어와 쇼의 누군가를 골라 보세요. 내 수준에 맞춰 그 언어로 문자를 보내고, 답장마다 짧은 메모가 하나 붙어요. 내가 한 실수를 고친 표현이거나 상대가 방금 쓴 단어 설명이에요.",
+    "An example, in Spanish": "스페인어 예시",
+    "\"Estoy cansado\": being tired is how you are today, not who you are, so it takes estar, not ser.": "\"Estoy cansado\": 피곤한 건 오늘의 상태이지 내가 어떤 사람인지가 아니라서 ser가 아니라 estar를 써요.",
+    "Pick who to text": "문자할 상대 고르기",
+    "Find your type first": "먼저 내 타입 찾기",
+    "Turn it on in a chat's Settings, under \"Practise a language\". It's part of the Companion Plan.": "채팅 설정의 \"외국어 연습하기\"에서 켤 수 있어요. Companion Plan에 포함돼요.",
+    "Who you could be texting": "문자하게 될 수도 있는 사람들",
+    "You choose the language and say how good you are: just starting, getting by, or pretty good. A beginner gets short, simple sentences; someone further on gets the real thing, expressions and all.": "언어를 고르고 내 수준을 알려 주세요. 이제 막 시작, 어느 정도 통함, 꽤 잘함 중 하나예요. 초보자에게는 짧고 쉬운 문장을, 더 잘하는 사람에게는 관용 표현까지 담긴 진짜 말을 보내요.",
+    "They stay themselves. The same person who was on last night's date, with the same humour and the same memory of what you told them, only in the language you're learning.": "상대는 그대로예요. 어젯밤 데이트에 나왔던 바로 그 사람이, 같은 유머와 내가 한 말에 대한 같은 기억을 가지고, 내가 배우는 언어로 말할 뿐이에요.",
+    "One note a reply, never a lesson. If you slipped, it shows the fixed version and a few words on why. If you didn't, it explains one thing they said.": "메모는 답장마다 하나, 수업은 아니에요. 실수가 있었다면 고친 표현과 이유를 짧게 보여 줘요. 없었다면 상대가 한 말 중 하나를 설명해요.",
+    "Write back in your own language whenever you're stuck. They'll carry on in the one you're learning.": "막힐 때는 언제든 내 언어로 답하세요. 상대는 내가 배우는 언어로 계속 이어 가요.",
+    "Languages": "언어",
+    "Everyone on Botchelor is a fictional adult played by AI, and a note can be wrong now and then, as a friend's can. It's practice, not a course.": "Botchelor의 모든 인물은 AI가 연기하는 가상의 성인이에요. 메모는 친구의 조언처럼 가끔 틀릴 수 있어요. 강의가 아니라 연습이에요.",
+    "{link}: they text in the language you're learning, at your level, with a note under each reply": "{link}: 내가 배우는 언어로, 내 수준에 맞춰 문자를 보내고 답장마다 메모가 붙어요",
+    "Practise a language": "외국어 연습하기"
   }
 };
 

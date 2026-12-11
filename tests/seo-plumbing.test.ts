@@ -45,6 +45,8 @@ describe("the PG tool pages open to a search visitor", () => {
       "/text/",
       // "What's your type?" (2026-12-11): the quiz and its result.
       "/quiz/",
+      // Practise a language with a companion (2026-12-11).
+      "/language-practice/",
       // Dear Botchelor (2026-12-11): the column and its questions.
       "/dear-botchelor/",
       // The Botchelor Pod (2026-12-11): its pages and the feed podcast apps read.

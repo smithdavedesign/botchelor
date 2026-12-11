@@ -2914,7 +2914,17 @@ const catalog: Catalog = {
     "Round {n}: {name}": "Runde {n}: {name}",
     "End this season now? Your dates and texts stay yours.": "Diese Staffel jetzt beenden? Deine Dates und Nachrichten bleiben deine.",
     "Yes, end it": "Ja, beenden",
-    "End this season": "Diese Staffel beenden"
+    "End this season": "Diese Staffel beenden",
+    "Practise a language with {name}": "Übe eine Sprache mit {name}",
+    "Language to practise": "Sprache zum Üben",
+    "Off": "Aus",
+    "Your level": "Dein Niveau",
+    "{name} texts in it at your level, with a short note under each reply: a fix, or a word explained.": "{name} schreibt dir in dieser Sprache auf deinem Niveau, mit einer kurzen Notiz unter jeder Antwort: eine Korrektur oder ein erklärtes Wort.",
+    "{name} texts in the language you're learning, at your level, with a short note under each reply.": "{name} schreibt dir in der Sprache, die du lernst, auf deinem Niveau, mit einer kurzen Notiz unter jeder Antwort.",
+    "It's part of the Companion Plan": "Das gehört zum Companion Plan",
+    "Just starting": "Gerade angefangen",
+    "I get by": "Ich komme zurecht",
+    "Pretty good": "Ziemlich gut"
   },
   "server": {
     "Ended": "Beendet",
@@ -5709,7 +5719,26 @@ const catalog: Catalog = {
     "{name} isn't saying how the date with {you} went. {rival} is being very kind about it.": "{name} sagt nicht, wie das Date mit {you} lief. {rival} ist dabei sehr freundlich.",
     "{name} isn't saying how the date with {you} went.": "{name} sagt nicht, wie das Date mit {you} lief.",
     "{name} says the date with {you} was \"nice\". The house has questions.": "{name} sagt, das Date mit {you} war „nett\". Das Haus hat Fragen.",
-    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "Alle sind eingezogen: {names}. Niemand hat ausgepackt. Sie warten ab, wer das erste Date bekommt."
+    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "Alle sind eingezogen: {names}. Niemand hat ausgepackt. Sie warten ab, wer das erste Date bekommt.",
+    "Practise a language with a companion": "Übe eine Sprache mit einem Companion",
+    "Practise a language by texting someone who flirts back · Botchelor": "Übe eine Sprache, indem du mit jemandem schreibst, der zurückflirtet · Botchelor",
+    "Pick a language and a character from the show. They text you in it at your level, with a short note under each reply: the fix for a slip, or a word explained. Spanish, French, Japanese, Korean and more.": "Wähle eine Sprache und eine Figur aus der Show. Sie schreibt dir in dieser Sprache auf deinem Niveau, mit einer kurzen Notiz unter jeder Antwort: die Korrektur eines Patzers oder ein erklärtes Wort. Spanisch, Französisch, Japanisch, Koreanisch und mehr.",
+    "Flirt your way through a new language": "Flirte dich durch eine neue Sprache",
+    "Pick a language and someone from the show. They text you in it at your level, and under each reply there's one short note: the fix for a slip you made, or a word they just used.": "Wähle eine Sprache und jemanden aus der Show. Die Person schreibt dir in dieser Sprache auf deinem Niveau, und unter jeder Antwort steht eine kurze Notiz: die Korrektur eines Patzers von dir oder ein Wort, das sie gerade benutzt hat.",
+    "An example, in Spanish": "Ein Beispiel, auf Spanisch",
+    "\"Estoy cansado\": being tired is how you are today, not who you are, so it takes estar, not ser.": "„Estoy cansado“: Müde sein beschreibt, wie es dir heute geht, nicht wer du bist, also estar und nicht ser.",
+    "Pick who to text": "Wähle, wem du schreibst",
+    "Find your type first": "Finde zuerst deinen Typ",
+    "Turn it on in a chat's Settings, under \"Practise a language\". It's part of the Companion Plan.": "Schalte es in den Einstellungen eines Chats unter „Übe eine Sprache“ ein. Das gehört zum Companion Plan.",
+    "Who you could be texting": "Wem du schreiben könntest",
+    "You choose the language and say how good you are: just starting, getting by, or pretty good. A beginner gets short, simple sentences; someone further on gets the real thing, expressions and all.": "Du wählst die Sprache und sagst, wie gut du bist: gerade angefangen, du kommst zurecht oder ziemlich gut. Wer anfängt, bekommt kurze, einfache Sätze; wer weiter ist, bekommt die echte Sprache samt Redewendungen.",
+    "They stay themselves. The same person who was on last night's date, with the same humour and the same memory of what you told them, only in the language you're learning.": "Sie bleiben sie selbst. Dieselbe Person, die gestern Abend auf dem Date war, mit demselben Humor und derselben Erinnerung an das, was du ihr erzählt hast, nur in der Sprache, die du lernst.",
+    "One note a reply, never a lesson. If you slipped, it shows the fixed version and a few words on why. If you didn't, it explains one thing they said.": "Eine Notiz pro Antwort, nie eine Lektion. Wenn dir ein Patzer passiert ist, zeigt sie die korrigierte Fassung und ein paar Worte dazu, warum. Wenn nicht, erklärt sie etwas, das die Person gesagt hat.",
+    "Write back in your own language whenever you're stuck. They'll carry on in the one you're learning.": "Schreib in deiner eigenen Sprache, wann immer du feststeckst. Die Person macht in der Sprache weiter, die du lernst.",
+    "Languages": "Sprachen",
+    "Everyone on Botchelor is a fictional adult played by AI, and a note can be wrong now and then, as a friend's can. It's practice, not a course.": "Alle bei Botchelor sind fiktive Erwachsene, gespielt von KI, und eine Notiz kann hin und wieder falsch liegen, so wie die eines Freundes. Es ist Übung, kein Kurs.",
+    "{link}: they text in the language you're learning, at your level, with a note under each reply": "{link}: Sie schreiben in der Sprache, die du lernst, auf deinem Niveau, mit einer Notiz unter jeder Antwort",
+    "Practise a language": "Übe eine Sprache"
   }
 };
 

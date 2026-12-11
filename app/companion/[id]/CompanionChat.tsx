@@ -61,6 +61,8 @@ import type { FaceKit } from "@/lib/face-kit-shared";
 import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
 import TelegramLink from "./TelegramLink";
+import { isPracticeNote, PRACTICE_LANG_CODES, PRACTICE_LANGS, PRACTICE_LEVEL_LABELS, PRACTICE_LEVELS, practiceNoteText, type PracticeLang, type PracticeLevel } from "@/lib/companion-practice";
+import type { Locale } from "@/lib/i18n/locales";
 import CompanionCall, { callSupported, liveSupported, type CallStats, type CallTurn, type CallVoice } from "./CompanionCall";
 import DatePhoto from "./DatePhoto";
 import LockedPicture from "./LockedPicture";
@@ -147,6 +149,7 @@ export default function CompanionChat({
   ideas = false,
   quoteOffer = false,
   telegram = false,
+  locale = "en",
 }: {
   initial: CompanionThreadView;
   /** Who they are, beside the thread; null renders the thread alone (older callers, tests). */
@@ -178,6 +181,8 @@ export default function CompanionChat({
   quoteOffer?: boolean;
   /** The show's Telegram bot is set up (lib/telegram.ts): Settings offers the link to it. */
   telegram?: boolean;
+  /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
+  locale?: Locale;
 }) {
   const t = useT();
   const router = useRouter();
@@ -948,6 +953,65 @@ export default function CompanionChat({
                 <p className="muted small">{t("One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.")}</p>
               </>
             )}
+            {/* Practise a language (lib/companion-practice.ts): the plan's; texting only, so a scene doesn't offer it. */}
+            {signedIn && !view.scene && (
+              <fieldset className="practice-set" data-companion-practice>
+                <legend>🌍 {t("Practise a language with {name}", { name: first })}</legend>
+                {allowance?.unlimited || view.practice ? (
+                  <>
+                    <div className="practice-picks">
+                      <select
+                        aria-label={t("Language to practise")}
+                        value={view.practice?.lang ?? ""}
+                        onChange={(e) => {
+                          const lang = (e.target.value || null) as PracticeLang | null;
+                          const level = view.practice?.level ?? "some";
+                          setView((v) => ({ ...v, practice: lang ? { lang, level, from: locale } : null }));
+                          void post({ action: "practice", lang, level });
+                        }}
+                        disabled={busy}
+                        data-track="companion-practice-lang"
+                      >
+                        <option value="">{t("Off")}</option>
+                        {PRACTICE_LANG_CODES.filter((l) => l !== locale).map((l) => (
+                          <option key={l} value={l}>
+                            {PRACTICE_LANGS[l]}
+                          </option>
+                        ))}
+                      </select>
+                      {view.practice && (
+                        <select
+                          aria-label={t("Your level")}
+                          value={view.practice.level}
+                          onChange={(e) => {
+                            const level = e.target.value as PracticeLevel;
+                            const lang = view.practice!.lang;
+                            setView((v) => ({ ...v, practice: { lang, level, from: locale } }));
+                            void post({ action: "practice", lang, level });
+                          }}
+                          disabled={busy}
+                          data-track="companion-practice-level"
+                        >
+                          {PRACTICE_LEVELS.map((l) => (
+                            <option key={l} value={l}>
+                              {t(PRACTICE_LEVEL_LABELS[l])}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    <p className="muted small">{t("{name} texts in it at your level, with a short note under each reply: a fix, or a word explained.", { name: first })}</p>
+                  </>
+                ) : (
+                  <p className="muted small">
+                    {t("{name} texts in the language you're learning, at your level, with a short note under each reply.", { name: first })}{" "}
+                    <a href="/pricing" data-track="companion-practice-plan">
+                      {t("It's part of the Companion Plan")}
+                    </a>
+                  </p>
+                )}
+              </fieldset>
+            )}
             {telegram && signedIn && <TelegramLink threadId={view.id} first={first} />}
             {ideas && (
               // Ideas for what to say (lib/companion-ideas.ts): this device's choice, remembered for every thread. No note
@@ -1194,6 +1258,12 @@ export default function CompanionChat({
                     ) : m.photo ? (
                       // A photo from one of their dates (./DatePhoto.tsx): the message's text is its alt text.
                       <DatePhoto src={m.photo.src} alt={m.text} href={m.photo.href} t={t} />
+                    ) : m.role === "character" && isPracticeNote(m.text) ? (
+                      // A practice note (lib/companion-practice.ts): the margin of the reply, not something said.
+                      <p className="practice-note" data-practice-note>
+                        <span aria-hidden>✎ </span>
+                        {practiceNoteText(m.text)}
+                      </p>
                     ) : (
                       <p className="chat-bubble">
                         {m.call && (

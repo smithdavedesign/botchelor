@@ -24,6 +24,7 @@ import {
   REPLY_LENGTHS,
   SCENE_PLACES,
   sendMessage,
+  setPractice,
   setReplyLength,
   setQuoteOk,
   setTexts,
@@ -45,6 +46,8 @@ import { POST as bookSecondDate } from "@/app/api/episodes/[id]/second-date/rout
 import { POST as bookOvernight } from "@/app/api/overnight/route";
 import { COMPANION_OFFER_KINDS, type CompanionOfferKind } from "@/lib/companion-shared";
 import { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX } from "@/lib/redraw";
+import { PRACTICE_LANG_CODES, PRACTICE_LEVELS } from "@/lib/companion-practice";
+import { getLocale } from "@/lib/i18n/server";
 import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines, pickSomeoneNew } from "@/lib/companion-offers";
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
@@ -73,6 +76,8 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close") }),
   z.object({ action: z.literal("edit"), text: z.string().max(COMPANION_MESSAGE_MAX * 2) }),
   z.object({ action: z.literal("length"), length: z.enum(REPLY_LENGTHS) }),
+  // Practise a language in this thread (lib/companion-practice.ts), or stop (lang: null). A Companion Plan perk.
+  z.object({ action: z.literal("practice"), lang: z.enum(PRACTICE_LANG_CODES).nullable(), level: z.enum(PRACTICE_LEVELS).optional() }),
   // A scene at one of the show's places (they open it), or back to texting (null).
   z.object({
     action: z.literal("scene"),
@@ -243,6 +248,15 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       break;
     case "length":
       r = await setReplyLength(db, sess.userId, id, input.length);
+      break;
+    case "practice":
+      r = await setPractice(
+        db,
+        sess.userId,
+        id,
+        input.lang ? { lang: input.lang, level: input.level ?? "some", from: await getLocale() } : null,
+        sess.authenticated && (await companionAllowance(db, sess.userId)).unlimited,
+      );
       break;
     case "scene":
       {

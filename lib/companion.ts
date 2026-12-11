@@ -7,6 +7,7 @@ import { guardStoryReply, parseStoryReply, storyModeTokens, storySpeech, type Be
 import { hasDepth } from "./writing-style";
 import { narratedTaste, sceneTold, type NarratedTaste } from "./narrated-taste";
 import { soft } from "./soft";
+import { practiceOf, type Practice } from "./companion-practice";
 import { isAdmin } from "./admins";
 import { adultProviderRouting, OPENROUTER_BASE_URL } from "./adult/mode";
 import { ownNightNotes } from "./adult/memory";
@@ -246,6 +247,8 @@ type ThreadRow = {
   /** The scene's roleplay's story (lib/companion-story.ts StoredStory), and its continuity sheet (lib/companion-sheet.ts). */
   story?: unknown;
   tracker?: unknown;
+  /** Practising a language in this thread (lib/companion-practice.ts): { lang, level, from }, or null. */
+  practice?: unknown;
 };
 
 export type CompanionFail = { ok: false; status: number; error: string; message: string; crisis_resources?: CrisisResources };
@@ -254,7 +257,7 @@ const NOT_FOUND = fail(404, "not_found", "Not found.");
 
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
-    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, quote_ok, summary, scene, roleplay, opening, story, tracker from companion_threads where id = $1 and user_id = $2`,
+    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, quote_ok, summary, scene, roleplay, opening, story, tracker, practice from companion_threads where id = $1 and user_id = $2`,
     [threadId, userId],
   );
   return rows[0] ?? null;
@@ -687,6 +690,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
         ...(m.action && lastLocked.get(m.action) === m.id ? { locked: { episode: lockedPictureEpisode(m.action)! } } : {}),
       })),
       reply_length: t.reply_length,
+      practice: practiceOf(t.practice),
       texts: !t.muted_proactive,
       quote_ok: t.quote_ok === true,
       scene: isScenePlace(t.scene) ? t.scene : null,
@@ -1145,7 +1149,7 @@ async function speak(
   // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
   const bible = bibleFor(character.id);
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
-    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
   let layers: PromptLayers | null = null;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) => {
@@ -1776,6 +1780,21 @@ export async function setReplyLength(db: Db, userId: string, threadId: string, l
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
   await db.query(`update companion_threads set reply_length = $2 where id = $1`, [t.id, length]);
+  return getThread(db, userId, threadId);
+}
+
+/**
+ * Practise a language in this thread, or stop (lib/companion-practice.ts): the character texts in it at the person's
+ * level, with a note under each reply. Turning it on is part of the Companion Plan (`plan`: the caller's allowance says);
+ * turning it off is anyone's. `from` is the language the person reads the site in: the notes are written in it.
+ */
+export async function setPractice(db: Db, userId: string, threadId: string, practice: Practice | null, plan: boolean): Promise<CompanionSend> {
+  const t = await ownThread(db, userId, threadId);
+  if (!t) return missing(db, userId);
+  if (practice && !plan) return fail(402, "needs_plan", "Practising a language is part of the Companion Plan.");
+  if (practice && !practiceOf(practice)) return fail(400, "same_language", "Pick a language other than the one you read the site in.");
+  await db.query(`update companion_threads set practice = $2 where id = $1`, [t.id, practice ? JSON.stringify(practice) : null]);
+  track(practice ? "companion_practice_on" : "companion_practice_off", { userId, characterId: t.character_id, ...(practice ? { lang: practice.lang, level: practice.level } : {}) });
   return getThread(db, userId, threadId);
 }
 

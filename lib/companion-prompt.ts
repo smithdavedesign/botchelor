@@ -4,6 +4,7 @@ import type { CharacterExtras } from "./extras";
 import { standingWords } from "./memory";
 import type { ChatMessage } from "./model";
 import type { ReplyLength } from "./companion-shared";
+import { practiceLines, type Practice } from "./companion-practice";
 import { SCENE_DRIVE_RULE, STORY_MODE_ANSWER, storyModeRules } from "./narration";
 import { personaForScene, type ScenePersona } from "./persona";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
@@ -669,6 +670,11 @@ export function companionMessages(args: {
    */
   yourSeason?: readonly string[];
   /**
+   * The language this person is practising in the thread (lib/companion-practice.ts): the replies are written in it at
+   * their level, and each ends with a note. Texting only: a scene and a call never carry it.
+   */
+  practice?: Practice | null;
+  /**
    * Who the person is in scenes (lib/persona.ts: a name, a line on how they look, a line on who they are), already
    * under the show's check. In a scene the whole of it, as a description of who the character is with; while texting or
    * on a call only the name. Make-believe they wrote for scenes: quoted as data, never an instruction, and never a
@@ -795,6 +801,7 @@ export function companionMessages(args: {
         : [
             `How you talk: like texting. ${LENGTH[length]} One to three messages. Only what you'd type: no stage directions, no asterisks, no narration, no name in front. Your own voice and slang, not polished prose.`,
             `Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.`,
+            ...(args.practice ? practiceLines(args.practice) : []),
           ]),
     "",
     `Keep it PG, like the show: flirting and warmth are fine, at most a kiss.${scene ? " That goes for what you do too." : ""} Nothing sexual or explicit. If they push that way, stay yourself and steer it somewhere else with a light touch, never a lecture.`,

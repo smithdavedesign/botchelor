@@ -2914,7 +2914,17 @@ const catalog: Catalog = {
     "Round {n}: {name}": "第{n}ラウンド：{name}",
     "End this season now? Your dates and texts stay yours.": "このシーズンを今終了しますか？デートとメッセージはあなたのものとして残ります。",
     "Yes, end it": "はい、終了する",
-    "End this season": "このシーズンを終了"
+    "End this season": "このシーズンを終了",
+    "Practise a language with {name}": "{name}と外国語を練習する",
+    "Language to practise": "練習する言語",
+    "Off": "オフ",
+    "Your level": "あなたのレベル",
+    "{name} texts in it at your level, with a short note under each reply: a fix, or a word explained.": "{name}があなたのレベルに合わせてその言語でメッセージを送り、返信ごとに短いメモが付きます。間違いの直し方か、言葉の説明です。",
+    "{name} texts in the language you're learning, at your level, with a short note under each reply.": "{name}が、あなたが学んでいる言語で、あなたのレベルに合わせてメッセージを送ります。返信ごとに短いメモ付きです。",
+    "It's part of the Companion Plan": "Companion Planに含まれます",
+    "Just starting": "始めたばかり",
+    "I get by": "なんとか通じる",
+    "Pretty good": "かなり得意"
   },
   "server": {
     "Ended": "終了",
@@ -5709,7 +5719,26 @@ const catalog: Catalog = {
     "{name} isn't saying how the date with {you} went. {rival} is being very kind about it.": "{name}は{you}とのデートがどうだったか話しません。{rival}はとても優しく接しています。",
     "{name} isn't saying how the date with {you} went.": "{name}は{you}とのデートがどうだったか話しません。",
     "{name} says the date with {you} was \"nice\". The house has questions.": "{name}は{you}とのデートは「よかった」と言っています。ハウスは疑問だらけです。",
-    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "全員が引っ越してきました：{names}。まだ誰も荷ほどきしていません。最初のデートが誰になるか待っています。"
+    "Everyone has moved in: {names}. Nobody has unpacked. They're waiting to see who gets the first date.": "全員が引っ越してきました：{names}。まだ誰も荷ほどきしていません。最初のデートが誰になるか待っています。",
+    "Practise a language with a companion": "コンパニオンと外国語を練習する",
+    "Practise a language by texting someone who flirts back · Botchelor": "言い寄ってくる相手とのメッセージで外国語を練習 · Botchelor",
+    "Pick a language and a character from the show. They text you in it at your level, with a short note under each reply: the fix for a slip, or a word explained. Spanish, French, Japanese, Korean and more.": "言語と番組のキャラクターを選びましょう。あなたのレベルに合わせてその言語でメッセージが届き、返信ごとに短いメモが付きます。間違いの直し方や言葉の説明です。スペイン語、フランス語、日本語、韓国語など。",
+    "Flirt your way through a new language": "恋の駆け引きで新しい言語を身につける",
+    "Pick a language and someone from the show. They text you in it at your level, and under each reply there's one short note: the fix for a slip you made, or a word they just used.": "言語と番組の誰かを選びましょう。あなたのレベルに合わせてその言語でメッセージが届き、返信ごとに短いメモが1つ付きます。あなたの間違いの直し方か、相手が今使った言葉の説明です。",
+    "An example, in Spanish": "スペイン語の例",
+    "\"Estoy cansado\": being tired is how you are today, not who you are, so it takes estar, not ser.": "「Estoy cansado」：疲れているのは今日の状態で、あなたがどんな人かではないので、serではなくestarを使います。",
+    "Pick who to text": "メッセージを送る相手を選ぶ",
+    "Find your type first": "まず自分のタイプを見つける",
+    "Turn it on in a chat's Settings, under \"Practise a language\". It's part of the Companion Plan.": "チャットの設定にある「外国語を練習する」でオンにできます。Companion Planに含まれます。",
+    "Who you could be texting": "メッセージの相手になるかもしれない人たち",
+    "You choose the language and say how good you are: just starting, getting by, or pretty good. A beginner gets short, simple sentences; someone further on gets the real thing, expressions and all.": "言語を選び、自分のレベルを伝えます。始めたばかり、なんとか通じる、かなり得意、の3つです。初心者には短くて簡単な文が、上級者には言い回しも含めた本物の言葉が届きます。",
+    "They stay themselves. The same person who was on last night's date, with the same humour and the same memory of what you told them, only in the language you're learning.": "相手はその人のままです。昨夜のデートに出ていたのと同じ人が、同じユーモアで、あなたが話したことも覚えたまま、あなたが学んでいる言語で話します。",
+    "One note a reply, never a lesson. If you slipped, it shows the fixed version and a few words on why. If you didn't, it explains one thing they said.": "メモは返信ごとに1つだけで、授業にはなりません。間違いがあれば直した形とその理由を少しだけ。なければ、相手が言ったことを1つ説明します。",
+    "Write back in your own language whenever you're stuck. They'll carry on in the one you're learning.": "行き詰まったら、いつでも自分の言語で書いてください。相手はあなたが学んでいる言語で続けます。",
+    "Languages": "言語",
+    "Everyone on Botchelor is a fictional adult played by AI, and a note can be wrong now and then, as a friend's can. It's practice, not a course.": "Botchelorの登場人物は全員、AIが演じる架空の大人です。メモは友だちの助言と同じで、ときどき間違うことがあります。これは練習であって、講座ではありません。",
+    "{link}: they text in the language you're learning, at your level, with a note under each reply": "{link}：あなたが学んでいる言語で、あなたのレベルに合わせてメッセージが届き、返信ごとにメモが付きます",
+    "Practise a language": "外国語を練習する"
   }
 };
 
