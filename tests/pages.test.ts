@@ -144,6 +144,7 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/safety",
         "/agents/pricing",
         "/agents/league",
+        "/agents/rankings",
         "/agents/tools",
         "/agents/changelog",
         "/showcase",

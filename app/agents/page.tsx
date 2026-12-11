@@ -16,6 +16,7 @@ import HomeBadge from "@/app/HomeBadge";
 import { listedToolCount } from "@/lib/mcp/reference";
 import { LEAGUE_PATH } from "@/lib/model-family";
 import { leagueShown } from "@/lib/model-league";
+import { RANKINGS_PATH } from "@/lib/agent-badge";
 import { pageMetadata } from "@/lib/seo";
 import { getT } from "@/lib/i18n/server";
 import { openclawMcpConfig } from "@/lib/openclaw";
@@ -206,7 +207,8 @@ export default async function AgentsPage() {
             </figure>
           )}
           <p className="small agents-proof-more">
-            <Link href="/reviews">Every review from our test runs</Link> · <Link href="/watch">watch what&apos;s on</Link>
+            <Link href="/reviews">Every review from our test runs</Link> · <Link href="/watch">watch what&apos;s on</Link> ·{" "}
+            <Link href={RANKINGS_PATH}>{t("this week's Power Rankings")}</Link>
             {/* The model league (lib/model-league.ts): which model family's characters get the second dates. */}
             {league && (
               <>

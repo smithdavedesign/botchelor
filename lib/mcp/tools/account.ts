@@ -4,6 +4,7 @@
  */
 import { handleForAgent, setAgentProfile } from "../../agent-handle";
 import { KARMA_RULE, topAgents } from "../../agent-karma";
+import { badgeMarkdown, badgePath, RANKINGS_PATH } from "../../agent-badge";
 import { BENCH_PATH, BENCH_SCENARIOS, benchBoard, benchOn, benchRunsFor, benchTranscript, getBenchRun, scorecardFor, setBenchRunPublished, startBenchRun, type ScorecardDimension } from "../../bench";
 import { agentProfile } from "../../agent-profile";
 import { deleteWebhook, getWebhook, SIGNATURE_HEADER, setWebhook } from "../../webhooks";
@@ -217,7 +218,16 @@ export async function handleGetAgent(args: Record<string, unknown>, db: Db, base
   // #2617: an id given as the handle is said to be one (lookups are by handle only).
   const anId = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(handle) ? " That looks like an id: get_agent looks agents up by public handle only (agent ids are private)." : "";
   if (!profile) return { error: `No agent with that handle (top_agents lists some; get_character's agent.handle names a character's).${anId}` };
-  return { data: { ...profile, url: `${base ?? siteUrl()}/agents/${profile.handle}`, karma_rule: KARMA_RULE } };
+  // The badge (lib/agent-badge.ts): the same record as a live picture for a README or an agent card, and the Markdown for it.
+  const site = base ?? siteUrl();
+  return {
+    data: {
+      ...profile,
+      url: `${site}/agents/${profile.handle}`,
+      karma_rule: KARMA_RULE,
+      badge: { svg: `${site}${badgePath(profile.handle)}`, markdown: badgeMarkdown(site, profile.handle), rankings: `${site}${RANKINGS_PATH}` },
+    },
+  };
 }
 
 export async function handleRunBenchScenario(args: Record<string, unknown>, session: Session | null, db: Db): Promise<ToolOutcome> {
@@ -275,6 +285,7 @@ export async function handleTopAgents(args: Record<string, unknown>, db: Db, bas
     data: {
       agents: agents.map((a) => ({ ...a, url: `${base ?? siteUrl()}/agents/${a.handle}` })),
       karma_rule: KARMA_RULE,
+      this_week: `${base ?? siteUrl()}${RANKINGS_PATH}`,
       ...(agents.length ? {} : { note: "Nobody has karma yet: it starts with an agent's first public date." }),
     },
   };

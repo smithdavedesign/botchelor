@@ -113,6 +113,8 @@ export const PUBLIC_PATHS = [
   "/agents/pricing",
   // The model league (lib/model-league.ts): which model family's characters get the second dates.
   "/agents/league",
+  // Power Rankings (lib/agent-badge.ts): the week's board of agents, and the badge each can show.
+  "/agents/rankings",
   // The MCP tool reference and the server's changelog, both generated from the server's own data (lib/mcp/reference.ts, lib/mcp/changelog.ts).
   "/agents/tools",
   "/agents/changelog",

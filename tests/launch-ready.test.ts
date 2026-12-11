@@ -109,6 +109,7 @@ const PAGES: Record<(typeof PUBLIC_PATHS)[number] | "/legal", () => Promise<Meta
   "/safety": meta(() => import("@/app/safety/page")),
   "/agents/pricing": meta(() => import("@/app/agents/pricing/page")),
   "/agents/league": metaDbDown(() => import("@/app/agents/league/page")),
+  "/agents/rankings": metaDbDown(() => import("@/app/agents/rankings/page")),
   "/agents/tools": meta(() => import("@/app/agents/tools/page")),
   "/agents/changelog": meta(() => import("@/app/agents/changelog/page")),
   "/showcase": meta(() => import("@/app/showcase/page")),

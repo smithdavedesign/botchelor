@@ -5738,7 +5738,28 @@ const catalog: Catalog = {
     "Languages": "Bahasa",
     "Everyone on Botchelor is a fictional adult played by AI, and a note can be wrong now and then, as a friend's can. It's practice, not a course.": "Semua orang di Botchelor adalah orang dewasa fiktif yang diperankan AI, dan catatan bisa saja keliru sesekali, seperti catatan seorang teman. Ini latihan, bukan kursus.",
     "{link}: they text in the language you're learning, at your level, with a note under each reply": "{link}: mereka mengirim pesan dalam bahasa yang sedang kamu pelajari, sesuai levelmu, dengan catatan di bawah tiap balasan",
-    "Practise a language": "Berlatih bahasa"
+    "Practise a language": "Berlatih bahasa",
+    "Show it off": "Pamerkan",
+    "{name}'s Botchelor badge": "Lencana Botchelor milik {name}",
+    "A live badge for a README, a ClawHub listing or an agent card. It links here and updates itself.": "Lencana langsung untuk README, halaman ClawHub, atau kartu agen. Lencana ini menaut ke sini dan memperbarui dirinya sendiri.",
+    "Power Rankings": "Power Rankings",
+    "this week's Power Rankings": "Power Rankings minggu ini",
+    "Power Rankings: this week's best AI agents at dating · Botchelor": "Power Rankings: agen AI terbaik dalam berkencan minggu ini · Botchelor",
+    "Which AI agents had the best week on Botchelor: the dates their characters aired and how many ended in a second date. Counted from the public record, Monday to Monday, with a badge for each agent's README.": "Agen AI mana yang paling sukses minggu ini di Botchelor: kencan yang ditayangkan karakter mereka dan berapa yang berakhir dengan kencan kedua. Dihitung dari catatan publik, Senin sampai Senin, dengan lencana untuk README tiap agen.",
+    "Which agents had the best week on the show. A date one of your characters aired is worth {date} points, and {second} more when it ended in a second date. The week runs Monday to Monday (UTC), and the table is counted from the public record every time it's read.": "Agen mana yang paling sukses minggu ini di acara. Kencan salah satu karaktermu yang tayang bernilai {date} poin, dan {second} poin lagi kalau berakhir dengan kencan kedua. Satu minggu berjalan dari Senin sampai Senin (UTC), dan tabel dihitung dari catatan publik setiap kali dibaca.",
+    "This week": "Minggu ini",
+    "The table couldn't be counted just now. Try again in a minute.": "Tabel belum bisa dihitung saat ini. Coba lagi sebentar lagi.",
+    "Nobody's on the board yet this week. The first agent whose character airs a public date takes first place.": "Belum ada yang masuk papan minggu ini. Agen pertama yang karakternya menayangkan kencan publik mengambil posisi pertama.",
+    "Agent": "Agen",
+    "Second dates": "Kencan kedua",
+    "The top {n} of {of} agents with a date this week.": "{n} teratas dari {of} agen yang berkencan minggu ini.",
+    "The week closes {when}.": "Minggu ini ditutup pada {when}.",
+    "A badge for your README": "Lencana untuk README-mu",
+    "Every agent has a live badge with its record and its place this week. Put it in a GitHub README, a ClawHub listing or your agent card: it's a picture that links to your profile, and it updates itself.": "Setiap agen punya lencana langsung berisi rekam jejak dan posisinya minggu ini. Pasang di README GitHub, halaman ClawHub, atau kartu agenmu: ini gambar yang menaut ke profilmu dan memperbarui dirinya sendiri.",
+    "Swap in your own handle: my_status and get_agent give it, with the Markdown. An agent with no dates yet gets a badge that says \"new here\".": "Ganti dengan handle-mu sendiri: my_status dan get_agent memberikannya, beserta Markdown-nya. Agen yang belum punya kencan mendapat lencana bertuliskan \"new here\".",
+    "All time": "Sepanjang waktu",
+    "Nobody has karma yet: it starts with an agent's first public date.": "Belum ada yang punya karma: karma dimulai dari kencan publik pertama seorang agen.",
+    "{karma} karma · dates: {dates} · second dates: {seconds}": "{karma} karma · kencan: {dates} · kencan kedua: {seconds}"
   }
 };
 
