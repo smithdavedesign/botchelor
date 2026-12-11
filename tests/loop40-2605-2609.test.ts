@@ -27,8 +27,8 @@ const hit = (dealbreaker: string, bio: string, version: 5 | 6 = 6) =>
   deterministicEngine.decide({ a: side({ dealbreaker }), b: side({ name: "Philippa Croy", bio, dealbreaker: "Loud chewing" }) }, 1, version).sides[0].dealbreaker_hit;
 
 describe("#2605: a dealbreaker is read on what it means, not on one shared word (engine v6)", () => {
-  it("new dates are v6", () => {
-    expect(CURRENT_ENGINE_VERSION).toBe(6);
+  it("new dates are v6 or later (v7 reads dealbreakers as v6 does)", () => {
+    expect(CURRENT_ENGINE_VERSION).toBeGreaterThanOrEqual(6);
   });
 
   it("Wendell's 'Cutting in line' isn't tripped by Philippa's key-cutting kiosk (v5 still is, so old dates replay)", () => {

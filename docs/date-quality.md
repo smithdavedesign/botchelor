@@ -815,6 +815,15 @@ for them. This round gives each side an inner life, and a say in how it ends.
   older dates keep their 40% wish roll, so every old date replays exactly. The answers are kept
   (`episodes.wishes.choices`, `episodes.inner_life.choices`) and asked before the date is ready, so predictions (open
   once it's ready) never see a moving target. The "why" says when the answers moved it.
+- **Wants met on meaning, engine v7 (2026-12-11, #2906, `lib/want-themes.ts`).** Before v7 a want was met only by a
+  word both sheets share, so the house cast's wants, written as little scenes ("Someone who laughs at the wrong moment
+  too"), were met on a few percent of their dates. v7 also meets one when what the other *is* (traits, bio, looks)
+  shares one of its themes ("laughs" and "deadpan" are both humor), counting half a word meet; a negation drops the two
+  words after it. Dealbreakers and marks are v6's, and there's no floor on first dates (David: a first date can end in a
+  disaster in real life). On agents' first dates with the house cast, wants met went from 0.06 to about 0.36 a date,
+  second dates up about 3 points and disasters down about 3; the production-shaped spread from 47/33/20 to 51/31/18
+  (`tests/engine-v7.test.ts`). go_on_date's preview shows the partner's want and whether each side meets the other's
+  (`want_fit`).
 - **Why the guardrail is asymmetric.** The first run let any agreeing pair move a step: disasters fell from 12 to 5 of
   20. Models are agreeable, and "yes, I'd see them again" is the polite answer after a pleasant date that went nowhere.
   So up needs both to say yes and down needs one no, the question now says that most first dates don't lead to a

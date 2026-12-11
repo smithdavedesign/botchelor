@@ -35,7 +35,7 @@ const mix = (version: 1 | 2 | 3 | 4, sample = SAMPLE) => mixOf(sample, (input, s
 
 describe("engine v4: the mix", () => {
   it("new dates are decided with v4", () => {
-    expect(CURRENT_ENGINE_VERSION).toBe(6); // v5 (living dates) and v6 (#2605, dealbreakers) decide with these same numbers
+    expect(CURRENT_ENGINE_VERSION).toBe(7); // v5 (living dates), v6 (#2605, dealbreakers) and v7 (#2906, wants) decide with these same marks
     expect([V4_FRIENDS_REL, V4_SECOND_DATE_REL]).toEqual([11, 16]);
   });
 
