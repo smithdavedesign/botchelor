@@ -17,6 +17,7 @@ import { planLink, planPrice, PLANS } from "@/lib/paid-plans";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { pageMetadata } from "@/lib/seo";
 import { stepInOpen } from "@/lib/step-in-switch";
+import { yourSeasonOpen } from "@/lib/your-season-switch";
 import { paymentLinkFromEnv } from "@/lib/stripe";
 import { STORY_TOKENS, stylesAudience } from "@/lib/writing-style";
 import { fillNodes } from "@/app/fillNodes";
@@ -94,6 +95,8 @@ export default async function PricingPage() {
     <li key="pictures">{t("{n} pictures of the moment a month", { n: COMPANION_EXTRAS.picture.included })}</li>,
     // The coach's notes on a step-in date (lib/step-in-coach.ts): everyone's first is free, the plan has them every time.
     ...(stepInOpen() ? [<li key="coach">{t("The coach's notes after every date you step into: what landed, what fell flat, and what to try")}</li>] : []),
+    // Your Season (lib/your-season.ts): a first one is free for everyone, the plan starts a new one whenever they like.
+    ...(stepInOpen() && yourSeasonOpen() ? [<li key="season">{fillNodes(t("{link} whenever you like: six suitors, three rose ceremonies, and you hand out the roses"), { link: <Link href="/your-season" data-track="pricing-your-season">{t("A new season of your own")}</Link> })}</li>] : []),
     <li key="cancel">{t("Cancel any time: it runs to the end of the month you paid for")}</li>,
   ];
   const PLAN_SHOWN = 4;

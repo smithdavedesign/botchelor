@@ -54,6 +54,8 @@ export type StepInView = {
   /** Before your first line: what the coach said to try, from your last date with this cast member that has notes. */
   tip?: string | null;
   episode_path: string;
+  /** A date of the person's own private season (lib/your-season.ts): it never airs, and the way on is back to the season. */
+  season?: true;
 };
 
 /** The ref on a shared verdict's link (lib/step-in-share.ts), so the engagement log tells these visits apart. */

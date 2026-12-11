@@ -125,7 +125,12 @@ export function stepInGuestDailyMax(env: Record<string, string | undefined> = pr
 }
 
 /** Who is starting or playing: a guest (no account), and the address they come from (lib/limits.ts visitorKey; null in-process). */
-export type StepInWho = { guest?: boolean; ip?: string | null };
+export type StepInWho = {
+  guest?: boolean;
+  ip?: string | null;
+  /** Who they may date in place of this season's cast: their own season's suitors (lib/your-season.ts). Never from a request. */
+  cast?: readonly string[];
+};
 
 /* ---------------------------------------------- the safeguards ---------------------------------------------- */
 
@@ -388,7 +393,7 @@ async function openStepIn(db: Db, userId: string): Promise<{ id: string; with: s
 
 export async function startStepIn(db: Db, userId: string, input: StepInStart, now: Date = new Date(), who: StepInWho = {}): Promise<{ ok: true; episode_id: string; resumed?: true } | StepInFail> {
   const guest = who.guest === true;
-  const castIds = seasonCastIds(now);
+  const castIds = who.cast ?? seasonCastIds(now);
   if (!castIds.includes(input.with)) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
   const cast = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and is_house and premium_sku is null`, [input.with])).rows[0];
   if (!cast) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
@@ -615,7 +620,15 @@ async function viewOf(db: Db, row: StepRow): Promise<StepInView> {
         }
       : { tip: await tipFor(db, row).catch(soft("step-in: the coach's tip", null)) }),
     episode_path: `/episodes/${row.id}`,
+    ...(row.status === "ready" && (await inSeason(db, row.creator_id, row.id)) ? { season: true as const } : {}),
   };
+}
+
+/** Whether a date is one of its person's private season dates (lib/your-season.ts keeps their ids; read here so that module can import this one). */
+async function inSeason(db: Db, userId: string | null, episodeId: string): Promise<boolean> {
+  if (!userId) return false;
+  const { rows } = await db.query(`select 1 from your_seasons where user_id = $1 and dates @> $2::jsonb limit 1`, [userId, JSON.stringify([{ episode_id: episodeId }])]);
+  return rows.length > 0;
 }
 
 export type StepInResult = { ok: true; view: StepInView; refused?: string; crisis_resources?: CrisisResources } | StepInFail;
@@ -1014,6 +1027,7 @@ export async function airStepIn(db: Db, userId: string, episodeId: string): Prom
   const row = await loadStep(db, userId, episodeId);
   if (!row) return fail(404, "not_found", "No date of yours here.");
   if (row.status !== "ready") return fail(409, "not_finished", "Finish the date first, then choose whether it airs.");
+  if (await inSeason(db, userId, episodeId)) return fail(409, "season_date", "A date from your own season stays private: nothing in your season airs.");
   if (row.visibility !== "public" && !stepInAirable(row.transcript ?? [])) {
     track("step_in_air_refused", { episode_id: episodeId });
     return fail(409, "not_airable", "This date can't air: a line in it goes past what the show is (PG). It stays yours, private.");

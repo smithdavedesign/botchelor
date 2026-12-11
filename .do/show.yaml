@@ -588,6 +588,11 @@ services:
       # - key: METRICS_DIGEST
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Your Season (lib/your-season.ts, docs/your-season.md): a person as the lead of a private season of their own. On
+      # by default; "0" closes it without a deploy of code (the page is a 404, seasons under way stay stored).
+      # - key: YOUR_SEASON
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # Companions on Telegram (lib/telegram.ts, docs/telegram.md): the bot's token from BotFather. Unset: the feature is
       # off (no link button, the webhook answers 404). After setting it, run scripts/telegram/setup.mjs once on the Mac.
       # - key: TELEGRAM_BOT_TOKEN

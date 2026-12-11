@@ -366,14 +366,26 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
                   {note}
                 </p>
               )}
-              <p className="small">
-                <Link href={`/step-in?with=${encodeURIComponent(view.them.id)}`} data-track="step-in-redo">
-                  {fillNodes(t("Play it again with {first}"), { first })}
-                </Link>
-              </p>
+              {!view.season && (
+                <p className="small">
+                  <Link href={`/step-in?with=${encodeURIComponent(view.them.id)}`} data-track="step-in-redo">
+                    {fillNodes(t("Play it again with {first}"), { first })}
+                  </Link>
+                </p>
+              )}
             </div>
           )}
-          {view.visibility === "private" ? (
+          {view.season ? (
+            <>
+              <p className="small">{t("It's part of your season, so it stays private: only you can see it.")}</p>
+              <p className="cta-row">
+                <Link className="button" href="/your-season" data-track="your-season-back">
+                  🌹 {t("Back to your season")}
+                </Link>
+                <Link href={view.episode_path}>{t("Read it")}</Link>
+              </p>
+            </>
+          ) : view.visibility === "private" ? (
             <>
               <p className="small">{t("It's private: only you can see it. Air it and it becomes an episode anyone can watch (and predict, before it airs).")}</p>
               <p className="cta-row">

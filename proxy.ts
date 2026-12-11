@@ -287,7 +287,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
-  "quiz", "text", "watch", "week", "dear-botchelor", "pod",
+  "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season",
 ]);
 
 /**

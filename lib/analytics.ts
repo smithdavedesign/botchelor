@@ -117,6 +117,12 @@ export type AnalyticsEvent =
   | "telegram_message" // a line typed in Telegram got its companion's reply; never the words
   | "telegram_wall" // …or met the free replies' end or the plan's fair use there: which one
   | "telegram_text_out" // a text a character started also went to Telegram: whether it's the thread Telegram talks to
+  | "your_season_started" // a person started a private season (lib/your-season.ts): who they're into, whether it's their first
+  | "your_season_date" // …started one of its dates: the round and which date of the season
+  | "your_season_ceremony" // …held a round's rose ceremony
+  | "your_season_done" // …gave the last rose: the season has a winner
+  | "your_season_left" // …ended it early
+  | "your_season_refused" // a second season met the Companion Plan's door
   | "step_in_coach" // the coach's notes were written for a finished step-in date (lib/step-in-coach.ts): the episode, its ending, and what it ran on (free, plan, admin, open); never the words
   | "step_in_coach_refused" // someone asked for the coach's notes past their free one without the plan: the episode only
   | "step_in_timing" // one move on a step-in date (lib/request-timing.ts): its wall time and how much of it waited on the database and on the model, with counts; never the words

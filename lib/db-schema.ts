@@ -5969,4 +5969,24 @@ create table if not exists telegram_links (
   linked_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- 2026-12-11: Your Season (lib/your-season.ts): a person as the lead of a private season. Who they came as (the same
+-- "you" a step-in date takes), who they're into, the six suitors and the round each went home in (null: still in), the
+-- step-in dates it has had (episode ids; one the person left is deleted and simply isn't found), the round it's in
+-- (1 to 3; past 3 it's over) and who got the last rose. One open season a person.
+create table if not exists your_seasons (
+  id text primary key,
+  user_id text not null,
+  status text not null default 'open',
+  likes text not null,
+  persona jsonb not null,
+  suitors jsonb not null,
+  dates jsonb not null default '[]'::jsonb,
+  round int not null default 1,
+  winner_id text,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+create index if not exists your_seasons_user on your_seasons (user_id, started_at desc);
+create unique index if not exists your_seasons_one_open on your_seasons (user_id) where status = 'open';
 `;

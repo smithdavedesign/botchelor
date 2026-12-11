@@ -16,6 +16,7 @@ import { disclosureText, guestStepInsLeft, openStepInFor, savedPersona, STEP_IN_
 import { stepInAccessFromCookies } from "@/lib/step-in-access";
 import { readStepInShare, stepInShareImage } from "@/lib/step-in-share";
 import { STEP_IN_SHARE_WORDS } from "@/lib/step-in-shared";
+import { yourSeasonOpen } from "@/lib/your-season-switch";
 import StepInSetup from "./StepInSetup";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
@@ -96,6 +97,11 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
         ) : (
           <p className="card notice">
             {fillNodes(t("The cast is between seasons right now. {link} while it changes over."), { link: <Link href="/characters">{t("Meet everyone on the show")}</Link> })}
+          </p>
+        )}
+        {yourSeasonOpen() && (
+          <p className="card notice">
+            {fillNodes(t("Want all of them at once? {link}: six of the cast court you, and you hand out the roses."), { link: <Link href="/your-season" data-track="step-in-your-season">{t("Be the lead of your own season")}</Link> })}
           </p>
         )}
         <p className="muted small">

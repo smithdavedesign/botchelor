@@ -518,6 +518,10 @@ async function castOpener(db: Db, t: ThreadRow, character: Character, now: Date)
   return true;
 }
 
+/** A suitor's lines about the person's private season (lib/your-season.ts), read late: that module texts through this one. */
+const seasonLinesFor = (db: Db, userId: string, characterId: string, now: Date): Promise<string[]> =>
+  import("./your-season").then((m) => m.seasonPromptLines(db, userId, characterId, now)).catch(soft("companion: your season", [] as string[]));
+
 /**
  * The rebound's opener (lib/rebound.ts): a thread opened in the week after the character was sent home starts there,
  * written, no model call. False outside that week or when a line fails the PG check, and the usual opener follows.
@@ -1093,6 +1097,8 @@ async function speak(
   // The week after it was sent home (lib/rebound.ts): what aired and where it is in the seven days. Public, any thread.
   const inRebound = await reboundOf(db, character.id, now).catch(soft("companion: rebound", null));
   const rebound = inRebound ? reboundPromptLines(inRebound) : [];
+  // Their own private season, when this character is one of its suitors (lib/your-season.ts): this person's thread only.
+  const yourSeason = character.house ? await seasonLinesFor(db, t.user_id, character.id, now) : [];
   // A locked-picture text it sent lately (lib/locked-picture-texts.ts): one line, so "what picture?" has a PG answer.
   const lockedPicture = await lockedPictureForPrompt(db, t.id, character.id, now);
   // Who they are in scenes (lib/persona.ts), under the show's check as it's read: the whole of it in a scene, only the
@@ -1139,7 +1145,7 @@ async function speak(
   // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
   const bible = bibleFor(character.id);
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
-    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
   let layers: PromptLayers | null = null;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) => {
@@ -1495,6 +1501,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   const house = await houseForPrompt(db, character, yours, now);
   // The week after it was sent home (lib/rebound.ts): what aired and where it is in the seven days. Public, any thread.
   const rebound = await reboundOf(db, character.id, now).then((r) => (r ? reboundPromptLines(r) : [])).catch(soft("companion: rebound", [] as string[]));
+  const yourSeason = character.house ? await seasonLinesFor(db, t.user_id, character.id, now) : [];
   const lockedPicture = await lockedPictureForPrompt(db, t.id, character.id, now);
   // A call is never a scene: only the name they go by (lib/persona.ts).
   const persona = await showPersona(db, t.user_id).catch(() => null);
@@ -1529,7 +1536,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {

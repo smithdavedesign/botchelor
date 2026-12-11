@@ -308,6 +308,7 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "token_grants", column: "user_id", export: at("usage.date_grants"), delete: ROWS, move: ALLOWANCE },
   { table: "token_grants", column: "granted_by", export: ADMINS_ID, delete: kept("the admin who gave it: the grant is the receiver's row and goes with them"), move: ADMIN_ACT },
   { table: "step_in_usage", column: "user_id", export: at("usage.step_in"), delete: ROWS, move: ALLOWANCE },
+  { table: "your_seasons", column: "user_id", export: at("your_seasons"), delete: ROWS, move: NEEDS_ACCOUNT },
   { table: "companion_usage", column: "user_id", export: at("usage.companion"), delete: ROWS, move: ALLOWANCE },
   { table: "companion_extras_usage", column: "user_id", export: at("usage.companion_extras"), delete: ROWS, move: ALLOWANCE },
   { table: "companion_credits", column: "user_id", export: at("usage.companion_credits"), delete: ROWS, move: ALLOWANCE },

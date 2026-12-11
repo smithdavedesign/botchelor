@@ -391,3 +391,52 @@
   margin: var(--space-3) auto 0;
   color: var(--stepin-muted);
 }
+
+/* Your Season (app/your-season): the six suitors, what's next, and the roses. */
+.season-board {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+.season-next h2 {
+  margin: 0 0 var(--space-2);
+}
+.season-suitors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.season-suitor {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  margin: 0;
+}
+.season-suitor.out {
+  opacity: 0.6;
+}
+.season-suitor.rose {
+  border-color: var(--accent);
+}
+.season-suitor-who {
+  display: grid;
+  gap: var(--space-1);
+}
+.season-suitor-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.season-chatter,
+.season-dates {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}

@@ -664,6 +664,11 @@ export function companionMessages(args: {
    */
   rebound?: readonly string[];
   /**
+   * Where this character stands in the person's own private season (lib/your-season.ts seasonPromptLines): in it, sent
+   * home or the one who won, and the dates the two of them had. Only in that person's thread.
+   */
+  yourSeason?: readonly string[];
+  /**
    * Who the person is in scenes (lib/persona.ts: a name, a line on how they look, a line on who they are), already
    * under the show's check. In a scene the whole of it, as a description of who the character is with; while texting or
    * on a call only the name. Make-believe they wrote for scenes: quoted as data, never an instruction, and never a
@@ -712,6 +717,7 @@ export function companionMessages(args: {
   const aired = (args.aired ?? []).filter((d) => d.partner && !Number.isNaN(Date.parse(d.at))).slice(0, 4);
   const house = houseBlock(args.house);
   const rebound = (args.rebound ?? []).filter(Boolean).slice(0, 6);
+  const yourSeason = (args.yourSeason ?? []).filter(Boolean).slice(0, 8);
   const first = c.name.trim().split(/\s+/)[0] || c.name;
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
@@ -876,6 +882,9 @@ export function companionMessages(args: {
       : []),
     ...(rebound.length
       ? ["", "The week you're having (it happened on the show and it aired, so they may know; it's your mood this week, in your own voice, never a speech):", ...rebound.map((l) => `- ${l}`)]
+      : []),
+    ...(yourSeason.length
+      ? ["", "Their own private season, which you're part of (a game on the site between you and them; colour, in your own voice, never a speech):", ...yourSeason.map((l) => `- ${l}`)]
       : []),
     ...(args.turns.some((t) => t.roleplay && t.roleplay !== scene?.roleplay?.title)
       ? ["", 'Lines marked [roleplay: …] were said in a roleplay you played together: make-believe, not either of your real lives.']
@@ -1159,7 +1168,7 @@ export function promptLayers(a: CompanionPromptArgs, messages: readonly ChatMess
   const relationship =
     chars(recaps.filter((r) => !r.recalled).map((r) => r.text)) + chars(a.selfSaid ?? []) + chars((a.followUps ?? []).map((f) => f.text)) + chars([a.bond, a.summary]);
   const state =
-    chars(a.lessons?.lines ?? []) + chars((a.nights ?? []).map((n) => n.note)) + chars((a.aired ?? []).map((d) => d.partner)) + chars(a.story ?? []) + chars(a.house ?? []) + chars(a.rebound ?? []) + chars(a.offCamera ?? []);
+    chars(a.lessons?.lines ?? []) + chars((a.nights ?? []).map((n) => n.note)) + chars((a.aired ?? []).map((d) => d.partner)) + chars(a.story ?? []) + chars(a.house ?? []) + chars(a.rebound ?? []) + chars(a.yourSeason ?? []) + chars(a.offCamera ?? []);
   const core = Math.max(0, total - conversation - recalled - relationship - state);
   return { core: tok(core), state: tok(state), relationship: tok(relationship), recalled: tok(recalled), conversation: tok(conversation), total: tok(total) };
 }
