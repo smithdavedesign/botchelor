@@ -581,9 +581,14 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   if (!t || t.paused_at) return null;
   const dup = await db.query(`select 1 from companion_messages where thread_id = $1 and action = $2 limit 1`, [t.id, args.dedupeKey]);
   if (dup.rows.length) return null;
-  if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
+  const noticed = noticeDue(t, now);
+  if (noticed) await putNotice(db, t, character.name, now);
   // Texting lines, whatever the thread is doing: a text arrives between scenes, never inside one. The offers ride the first.
   const ids = await writeText(db, t.id, now, { lines, tag: args.dedupeKey, offers: args.offers, photo: args.photo });
+  // On Telegram too, for a person who linked it (lib/telegram.ts): best effort, the text is here either way.
+  await import("./telegram")
+    .then((m) => m.telegramTextFromCharacter(db, { userId: args.userId, threadId: t.id, name: character.name, lines, notice: noticed, photo: Boolean(args.photo) }))
+    .catch(soft("companion: text on telegram", false));
   await notify(db, args.userId, {
     kind: "character_texted_you",
     title: `💬 ${firstNameOf(character.name)} texted you`,

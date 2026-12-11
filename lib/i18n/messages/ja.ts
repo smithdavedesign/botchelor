@@ -2866,7 +2866,14 @@ const catalog: Catalog = {
     "Three notes: what landed, what fell flat, and one thing to try next time.": "メモは3つ：響いたところ、外したところ、次に試すこと。",
     "Your free coach's notes are used. {link}, after every date.": "無料のコーチのメモは使い切りました。{link}。デートのたびに届きます。",
     "They come with the Companion Plan": "Companion Planに含まれています",
-    "Play it again with {first}": "{first}ともう一度プレイ"
+    "Play it again with {first}": "{first}ともう一度プレイ",
+    "{name} texts you on Telegram too.": "{name}はTelegramにもメッセージを送ります。",
+    "Open Telegram and press Start": "Telegramを開いて「開始」を押す",
+    "The link works for {n} minutes.": "このリンクは{n}分間有効です。",
+    "Talk with {name} on Telegram": "Telegramで{name}と話す",
+    "Get {name}'s texts on Telegram": "{name}のメッセージをTelegramで受け取る",
+    "Words only there. Your free replies and your plan count the same.": "Telegramでは文字のみです。無料の返信とプランの数え方は同じです。",
+    "Unlink Telegram": "Telegramの連携を解除"
   },
   "server": {
     "Ended": "終了",

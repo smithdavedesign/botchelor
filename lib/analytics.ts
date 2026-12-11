@@ -112,6 +112,11 @@ export type AnalyticsEvent =
   | "step_in_line_withheld" // a cast line on a step-in date was never said (it voiced self-harm, or failed the PG check): the episode and why
   | "pod_script_written" // a week's Botchelor Pod script was written (lib/pod.ts): the week and how many turns; never the words
   | "pod_published" // a week's Botchelor Pod got its audio and went public: the week, its length and size
+  | "telegram_linked" // a person linked their account to the Telegram bot (lib/telegram.ts)
+  | "telegram_unlinked" // …and unlinked it: from the site or the bot's /stop
+  | "telegram_message" // a line typed in Telegram got its companion's reply; never the words
+  | "telegram_wall" // …or met the free replies' end or the plan's fair use there: which one
+  | "telegram_text_out" // a text a character started also went to Telegram: whether it's the thread Telegram talks to
   | "step_in_coach" // the coach's notes were written for a finished step-in date (lib/step-in-coach.ts): the episode, its ending, and what it ran on (free, plan, admin, open); never the words
   | "step_in_coach_refused" // someone asked for the coach's notes past their free one without the plan: the episode only
   | "step_in_timing" // one move on a step-in date (lib/request-timing.ts): its wall time and how much of it waited on the database and on the model, with counts; never the words

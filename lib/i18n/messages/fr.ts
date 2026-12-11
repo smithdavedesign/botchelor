@@ -2866,7 +2866,14 @@ const catalog: Catalog = {
     "Three notes: what landed, what fell flat, and one thing to try next time.": "Trois notes : ce qui a marché, ce qui est tombé à plat et une chose à essayer la prochaine fois.",
     "Your free coach's notes are used. {link}, after every date.": "Vos notes gratuites du coach sont utilisées. {link}, après chaque rendez-vous.",
     "They come with the Companion Plan": "Elles sont comprises dans le Companion Plan",
-    "Play it again with {first}": "Rejouez-le avec {first}"
+    "Play it again with {first}": "Rejouez-le avec {first}",
+    "{name} texts you on Telegram too.": "{name} vous écrit aussi sur Telegram.",
+    "Open Telegram and press Start": "Ouvrez Telegram et appuyez sur Démarrer",
+    "The link works for {n} minutes.": "Le lien fonctionne pendant {n} minutes.",
+    "Talk with {name} on Telegram": "Parler avec {name} sur Telegram",
+    "Get {name}'s texts on Telegram": "Recevoir les messages de {name} sur Telegram",
+    "Words only there. Your free replies and your plan count the same.": "Là-bas, du texte seulement. Vos réponses gratuites et votre forfait comptent de la même façon.",
+    "Unlink Telegram": "Dissocier Telegram"
   },
   "server": {
     "Ended": "Terminé",

@@ -1563,3 +1563,13 @@ body:has(.companion-fullscreen) .site-footer {
   background: var(--photo-bg);
 }
 
+
+/* Settings' way to Telegram (app/companion/[id]/TelegramLink.tsx): a button, a line under it, the way out. */
+.telegram-link {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+.telegram-link p {
+  margin: 0;
+}

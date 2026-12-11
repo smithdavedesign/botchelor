@@ -111,6 +111,8 @@ export type AccountExport = {
   season_pool_entries: Record<string, unknown>[];
   notifications: Record<string, unknown>[];
   push_subscriptions: Record<string, unknown>[];
+  /** The Telegram link, if any (lib/telegram.ts): when it was made and which conversation it talks to; never the code. */
+  telegram: Record<string, unknown>[];
   /** Email notifications: the address, whether it's on, and how many emails were sent (lib/email.ts). */
   email: Record<string, unknown>[];
   /** Feedback they sent from the site (lib/user-feedback.ts): what they wrote and what was captured with it. */
@@ -547,6 +549,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     season_pool_entries: await q("select season_id, place, points, calls_right from season_pool_entries where user_id = $1 order by season_id", [userId]),
     notifications: await q("select kind, title, body, link, created_at, read_at from notifications where user_id = $1 order by created_at", [userId]),
     push_subscriptions: await q("select split_part(endpoint, '/', 3) as push_service, created_at from push_subscriptions where user_id = $1", [userId]),
+    telegram: await q("select chat_id, thread_id, linked_at, created_at from telegram_links where user_id = $1", [userId]),
     email: await q(
       `select p.email, p.status, p.confirmed_at, p.last_digest_at, (select count(*)::int from email_sends s where s.user_id = p.user_id) as emails_sent
          from email_prefs p where p.user_id = $1`,
@@ -1178,6 +1181,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from watch_presence where user_id = $1", [userId]);
   await run("delete from notifications where user_id = $1", [userId]);
   await run("delete from push_subscriptions where user_id = $1", [userId]);
+  await run("delete from telegram_links where user_id = $1", [userId]);
   await run("delete from email_prefs where user_id = $1", [userId]);
   await run("delete from email_sends where user_id = $1", [userId]);
   await run("delete from couple_follows where user_id = $1", [userId]);

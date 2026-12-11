@@ -5956,4 +5956,17 @@ create table if not exists pod_episodes (
   updated_at timestamptz not null default now()
 );
 create or replace trigger pod_episodes_audio_key_gone after delete or update of audio_key on pod_episodes for each row execute function media_file_gone('audio_key');
+-- 2026-12-11: companions on Telegram (lib/telegram.ts). One row a person: the one-time link code (hashed, 15 minutes)
+-- that the bot's /start trades for the chat's id, the thread Telegram talks to, and the newest update answered (Telegram
+-- sends an update again when the first answer was slow). A chat belongs to one account at a time.
+create table if not exists telegram_links (
+  user_id text primary key,
+  chat_id bigint unique,
+  thread_id text,
+  code_hash text unique,
+  code_expires_at timestamptz,
+  last_update_id bigint,
+  linked_at timestamptz,
+  created_at timestamptz not null default now()
+);
 `;

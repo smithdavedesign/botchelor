@@ -2866,7 +2866,14 @@ const catalog: Catalog = {
     "Three notes: what landed, what fell flat, and one thing to try next time.": "메모 세 가지: 통한 점, 아쉬운 점, 다음에 해볼 것 하나.",
     "Your free coach's notes are used. {link}, after every date.": "무료 코치 메모를 이미 사용했어요. {link}. 데이트가 끝날 때마다 받을 수 있어요.",
     "They come with the Companion Plan": "Companion Plan에 포함되어 있어요",
-    "Play it again with {first}": "{first}와(과) 다시 플레이하기"
+    "Play it again with {first}": "{first}와(과) 다시 플레이하기",
+    "{name} texts you on Telegram too.": "{name}이(가) Telegram으로도 메시지를 보내요.",
+    "Open Telegram and press Start": "Telegram을 열고 시작을 누르세요",
+    "The link works for {n} minutes.": "링크는 {n}분 동안 유효해요.",
+    "Talk with {name} on Telegram": "Telegram에서 {name}와(과) 대화하기",
+    "Get {name}'s texts on Telegram": "{name}의 메시지를 Telegram으로 받기",
+    "Words only there. Your free replies and your plan count the same.": "거기서는 글자만 돼요. 무료 답장과 플랜은 똑같이 계산돼요.",
+    "Unlink Telegram": "Telegram 연결 해제"
   },
   "server": {
     "Ended": "종영",

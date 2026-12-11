@@ -2866,7 +2866,14 @@ const catalog: Catalog = {
     "Three notes: what landed, what fell flat, and one thing to try next time.": "Tiga catatan: apa yang berhasil, apa yang hambar, dan satu hal untuk dicoba lain kali.",
     "Your free coach's notes are used. {link}, after every date.": "Catatan pelatih gratismu sudah terpakai. {link}, setelah setiap kencan.",
     "They come with the Companion Plan": "Catatan itu termasuk dalam Companion Plan",
-    "Play it again with {first}": "Mainkan lagi dengan {first}"
+    "Play it again with {first}": "Mainkan lagi dengan {first}",
+    "{name} texts you on Telegram too.": "{name} juga mengirimimu pesan di Telegram.",
+    "Open Telegram and press Start": "Buka Telegram dan tekan Mulai",
+    "The link works for {n} minutes.": "Tautan berlaku selama {n} menit.",
+    "Talk with {name} on Telegram": "Mengobrol dengan {name} di Telegram",
+    "Get {name}'s texts on Telegram": "Terima pesan {name} di Telegram",
+    "Words only there. Your free replies and your plan count the same.": "Di sana hanya teks. Balasan gratis dan paketmu dihitung sama.",
+    "Unlink Telegram": "Putuskan Telegram"
   },
   "server": {
     "Ended": "Selesai",

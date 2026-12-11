@@ -588,6 +588,12 @@ services:
       # - key: METRICS_DIGEST
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Companions on Telegram (lib/telegram.ts, docs/telegram.md): the bot's token from BotFather. Unset: the feature is
+      # off (no link button, the webhook answers 404). After setting it, run scripts/telegram/setup.mjs once on the Mac.
+      # - key: TELEGRAM_BOT_TOKEN
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      #   type: SECRET
       # Copied from the old Vercel project's values (not secret, but deployment-specific).
       - key: CONTACT_EMAIL
         value: "CHANGE_ME"

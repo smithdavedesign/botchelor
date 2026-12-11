@@ -60,6 +60,7 @@ import { venueName, type VenueId } from "@/lib/venues";
 import type { FaceKit } from "@/lib/face-kit-shared";
 import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
+import TelegramLink from "./TelegramLink";
 import CompanionCall, { callSupported, liveSupported, type CallStats, type CallTurn, type CallVoice } from "./CompanionCall";
 import DatePhoto from "./DatePhoto";
 import LockedPicture from "./LockedPicture";
@@ -145,6 +146,7 @@ export default function CompanionChat({
   lockedDoors = null,
   ideas = false,
   quoteOffer = false,
+  telegram = false,
 }: {
   initial: CompanionThreadView;
   /** Who they are, beside the thread; null renders the thread alone (older callers, tests). */
@@ -174,6 +176,8 @@ export default function CompanionChat({
   ideas?: boolean;
   /** Let this character (the season's lead) quote their texts on the show, unsigned (lib/viewer-quotes.ts): plan members only. */
   quoteOffer?: boolean;
+  /** The show's Telegram bot is set up (lib/telegram.ts): Settings offers the link to it. */
+  telegram?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -944,6 +948,7 @@ export default function CompanionChat({
                 <p className="muted small">{t("One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.")}</p>
               </>
             )}
+            {telegram && signedIn && <TelegramLink threadId={view.id} first={first} />}
             {ideas && (
               // Ideas for what to say (lib/companion-ideas.ts): this device's choice, remembered for every thread. No note
               // under it: the menu has to fit the chat on a 360 px phone, and the row it switches explains itself.

@@ -334,6 +334,7 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "notifications", column: "user_id", export: at("notifications"), delete: ROWS, move: skip("past notices stay with the id they were sent to; new ones follow the character's owner") },
   { table: "notification_mutes", column: "user_id", export: at("notification_mutes"), delete: ROWS, move: SETTING },
   { table: "push_subscriptions", column: "user_id", export: at("push_subscriptions"), delete: ROWS, move: skip("this browser's push address: turning notifications on in the account registers it again") },
+  { table: "telegram_links", column: "user_id", export: at("telegram"), delete: ROWS, move: skip("this Telegram chat's link: pressing the button in a companion's settings links it again") },
   { table: "email_prefs", column: "user_id", export: at("email"), delete: ROWS, move: SETTING },
   { table: "email_sends", column: "user_id", export: at("email"), delete: ROWS, move: LOG },
   { table: "user_live_face", column: "user_id", export: at("call_renderer"), delete: ROWS, move: SETTING },

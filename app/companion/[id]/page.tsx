@@ -19,6 +19,7 @@ import { faceKitOf } from "@/lib/face-kit";
 import { leadAndSuitors } from "@/lib/season-cast";
 import { isAdmin } from "@/lib/admins";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { telegramOn } from "@/lib/telegram";
 import type { CharacterExtras } from "@/lib/extras";
 import { thisWeek, type StoredThisWeek } from "@/lib/life";
 import CompanionChat, { type CompanionAbout } from "./CompanionChat";
@@ -100,6 +101,7 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       ideas={companionIdeasOn()}
       // A plan member texting the season's lead may let the lead quote them on the show, unsigned (lib/viewer-quotes.ts).
       quoteOffer={!access.guest && allowance.unlimited && leadAndSuitors()?.lead === r.view.character.id}
+      telegram={!access.guest && telegramOn()}
     />
   );
 }
