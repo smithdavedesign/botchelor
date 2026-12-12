@@ -29,7 +29,15 @@ export type SeasonRole = "villain" | "jealous" | "schemer";
  * filled only once the owner has said yes to it (the show-casting skill's rule: a user's character needs extras.villain_ok
  * too, so this table only ever names house cast or ownerless originals).
  */
-export const SEASON_ROLES: Record<string, Record<string, SeasonRole>> = {};
+export const SEASON_ROLES: Record<string, Record<string, SeasonRole>> = {
+  // December 2026, The Botchelor (lead Teo). David picked all three on 2026-12-12; Nell and Inés stay the ones to root for.
+  "2026-12-01": {
+    "house-marisol": "villain",
+    "house-kaz": "jealous",
+    // Larissa Moraes, an ownerless original (no creator to ask for villain_ok).
+    "957fcb62-a02a-410d-9335-a1e3a1a21453": "schemer",
+  },
+};
 
 const ROLE_WORDS: Record<SeasonRole, string> = {
   villain:

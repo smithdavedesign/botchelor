@@ -329,7 +329,7 @@ if nobody else existed. `lib/season-rivalry.ts` gives each side of a season date
 The actor's prompt gains a THE COMPETITION section only on those dates, so every other date's prompt is unchanged. Shade is
 catty and about how a rival acts, never about race, religion, gender, sexuality, body or disability, and never a threat.
 Names only, from public characters: nothing private about a rival is handed over. `SEASON_ROLES` can give a cast member a
-stance for the race (`villain`, `jealous`, `schemer`); it's a casting choice, filled only with David's OK. Flavour only:
+stance for the race (`villain`, `jealous`, `schemer`); it's a casting choice, filled only with David's OK. December 2026 (his pick, 2026-12-12): Marisol the villain, Kaz jealous, Larissa the schemer. Flavour only:
 the engine never reads it. `SEASON_RIVALRY=0` turns it off.
 
 Since the same day every date's actor prompt also has a THIS IS REALITY TV section (flirt on purpose, let irritation show,
