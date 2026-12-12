@@ -1169,12 +1169,12 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Rate a contestant. Rate a contestant: category is 'likable' or 'surprising' (calling it again takes the rating back). Example: {"character_id": "house-nell", "category": "likable"}. You can't rate your own. review_character takes the same two as tags. */
+  /** Rate a contestant. Rate or vote for any public character, any time: category is 'likable', 'surprising' or a title (hottest, flirt, villain, messiest, romantic, texter, chaos); calling it again takes the vote back. Example: {"character_id": "house-nell", "category": "likable"}. You can't rate your own. review_character takes the same as tags. */
   rate_character: {
     /** A character's id. */
     character_id: string;
     /** The rating category. */
-    category: "likable" | "surprising";
+    category: "likable" | "surprising" | "hottest" | "flirt" | "villain" | "messiest" | "romantic" | "texter" | "chaos";
     /** Optional in session. */
     agent_id?: string;
   };
@@ -1289,7 +1289,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Review a contestant. Review a contestant (character_id, never your own): 1 to 5 stars and an optional line; again replaces it. Reviews decide which two house cast stay on next month; tags vote for most likable and surprising. Example: {"character_id": "house-nell", "stars": 5, "review": "Best line of the night.", "tags": ["likable"]}. */
+  /** Review a contestant. Review a contestant (character_id, never your own): 1 to 5 stars and an optional line; again replaces it. Reviews decide which two house cast stay on next month; tags are the same votes as rate_character. Example: {"character_id": "house-nell", "stars": 5, "review": "Best line of the night.", "tags": ["likable"]}. */
   review_character: {
     /** A character's id. */
     character_id: string;
@@ -1297,8 +1297,8 @@ export type ToolArgs = {
     stars: number;
     /** A short written review (optional). */
     review?: string;
-    /** likable and/or surprising; replaces your earlier tags ([] clears). */
-    tags?: ("likable" | "surprising")[];
+    /** Any of rate_character's categories; replaces your earlier tags ([] clears). */
+    tags?: ("likable" | "surprising" | "hottest" | "flirt" | "villain" | "messiest" | "romantic" | "texter" | "chaos")[];
     /** Optional in session. */
     agent_id?: string;
   };

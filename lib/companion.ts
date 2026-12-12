@@ -19,6 +19,7 @@ import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
 import { bibleFor, offCameraLines } from "./character-bible";
+import { townTalkLines } from "./town-talk";
 import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
 import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
@@ -1148,8 +1149,10 @@ async function speak(
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
   const bible = bibleFor(character.id);
+  // The town today (lib/town-talk.ts): where it lives between shows, what the tabloid printed, its Swoon unfollows. Public.
+  const town = character.house ? await townTalkLines(db, character.id, now).catch(soft("companion: town", [] as string[])) : [];
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
-    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
   let layers: PromptLayers | null = null;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) => {

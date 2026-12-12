@@ -83,6 +83,8 @@ import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
 import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
 import { soft } from "@/lib/soft";
+import HeartseaseToday from "@/app/HeartseaseToday";
+import { latestTabloidIssue } from "@/lib/tabloid";
 
 export const dynamic = "force-dynamic";
 /**
@@ -153,6 +155,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // Only the show's dates on its front page (lib/on-show.ts): on a lead season, the lead's; the rest are on /dates.
   const lead = onShowWith();
   const castingP = shared("casting-lead", () => castingLead(conn)).catch(() => null);
+  // Heartsease today (app/HeartseaseToday.tsx): today's tabloid issue, a stored row, riding alongside the reads below.
+  const worldP = shared("world:today", () => latestTabloidIssue(conn)).catch(soft("home: heartsease today", null));
   // The viewer's own cards and the show's boards, all at once (2026-11-04 performance audit: one after another they were
   // eleven database round trips in a row, ~70 ms each from New York to the database in Oregon).
   const myCharactersP = db && viewerId ? listMyCharacters(db, viewerId) : Promise.resolve<Awaited<ReturnType<typeof listMyCharacters>>>([]);
@@ -509,6 +513,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           ) : null}
         </section>
       )}
+
+      <HeartseaseToday issue={await worldP} t={t} where="home" />
 
       {/* The shows that could come next (lib/show-ideas.ts): one quiet line, the demand test's way in from the front door. */}
       {showIdeasOn() && (creator || !open) && (

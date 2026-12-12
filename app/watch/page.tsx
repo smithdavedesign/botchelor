@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { getT, urlLocale, getMetaT } from "@/lib/i18n/server";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { soft } from "@/lib/soft";
+import HeartseaseToday from "@/app/HeartseaseToday";
+import { latestTabloidIssue } from "@/lib/tabloid";
 import { redirect } from "next/navigation";
 import { showSetBackground } from "@/lib/show-sets";
 import { FeedEntry } from "@/app/EpisodeItem";
@@ -48,7 +51,6 @@ import { userIdFromCookieStore } from "@/lib/http";
 import { getProfileName } from "@/lib/people";
 import { itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { forViewer, shared } from "@/lib/shared-cache";
-import { soft } from "@/lib/soft";
 import { countRecentPrivateDates, listLobby, type LobbyEntry } from "@/lib/watch";
 import { weekRecapOn } from "@/lib/week-recap";
 import { POD_PATH, POD_TITLE } from "@/lib/pod";
@@ -127,7 +129,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
   // The season's storylines (lib/season-storyline.ts): the lineup at the top on a lead month. Started here, awaited after
   // the page's other reads, so it rides alongside them. The same for every viewer, so one shared copy.
   const storyP = shared("watch:storylines", () => seasonStorylines(db)).catch(soft("watch: the storylines", null));
-  const [lobby, privateDates, airing, latest, profileName, situation, dares, record, showNews, seasonDef, recoupling, ballot, reveal, insider, ceremony, story, premiere, otherShows] = await Promise.all([
+  const [lobby, privateDates, airing, latest, profileName, situation, dares, record, showNews, seasonDef, recoupling, ballot, reveal, insider, ceremony, story, premiere, otherShows, world] = await Promise.all([
     mine("lobby", () => listLobby(db)),
     shared("watch:private-dates", () => countRecentPrivateDates(db)),
     mine("home:airing", () => listAiringSoon(db, viewerId, airWindowMinutes(), undefined, { with: leadId })),
@@ -153,6 +155,8 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
     shared("premiere:next", () => nextPremiere(db)).catch(() => null),
     // The other shows (lib/show-rows.ts, docs/shows-plan.md step 4): none until a second show's switch is on.
     shared("watch:show-rows", () => showRows(db)).catch(() => []),
+    // Heartsease today (app/HeartseaseToday.tsx): today's tabloid issue, the same shared copy the home page reads.
+    shared("world:today", () => latestTabloidIssue(db)).catch(soft("watch: heartsease today", null)),
   ]);
   // Their shared calls link carries their display name when it's theirs alone (lib/share-record-name.ts).
   const sharer = profileName && record?.called ? await sharerOf(db, viewerId).catch(() => null) : null;
@@ -312,6 +316,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
 
       {/* 1b. The other shows: a card each, while one is on or coming up. */}
       <ShowRows rows={otherShows} t={t} />
+      <HeartseaseToday issue={world} t={t} where="watch" />
 
       {/* 2. Vote before it airs: one column, each vote full width (side by side squeezed three options into ~100px
           columns). Sunday's reveal leads while its vote is open, its result is minutes away, or the opened envelope is fresh. */}

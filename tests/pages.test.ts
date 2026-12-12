@@ -135,6 +135,9 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/language-practice",
         "/guest",
         "/dear-botchelor",
+        "/awards",
+        "/swoon",
+        "/pier-pressure",
         "/about",
         "/costs",
         // What the show has posted and where its visitors come from (#1678).

@@ -10,7 +10,11 @@ import { isHouseBotSql } from "./house-bots";
 import { castElsewhere, castShowSeason, openShowSeason } from "./show-run";
 
 type Env = Record<string, string | undefined>;
-export type BotIslandSetup = { state: "off" } | { state: "over" } | { state: "ready"; season: string; cast: string[] } | { state: "refused"; season: string | null; reason: string };
+export type BotIslandSetup =
+  | { state: "off" }
+  | { state: "over" }
+  | { state: "ready"; season: string; cast: string[]; bombshell?: "walked_in" | "busy" }
+  | { state: "refused"; season: string | null; reason: string };
 
 /** Who can be cast: public, open to dates (or the house's own), and played by the house, so the show's dates can pair them. */
 async function castable(db: Db, ids: readonly string[]): Promise<Set<string>> {
@@ -50,7 +54,10 @@ export async function ensureBotIsland(db: Db, now: Date = new Date(), env: Env =
   const cast = async () =>
     (await db.query<{ character_id: string }>(`select character_id from season_casts where season_id = $1 order by slot`, [season])).rows.map((r) => r.character_id);
   const already = await cast();
-  if (already.length) return { state: "ready", season, cast: already };
+  if (already.length) {
+    const walked = await bombshellWalksIn(db, season, already, now);
+    return walked ? { state: "ready", season, cast: await cast(), bombshell: walked } : { state: "ready", season, cast: already };
+  }
   const picks = await islandCast(db, season);
   const sides = new Set(picks.map((p) => p.side));
   if (picks.length < 4 || sides.size < 2) return { state: "refused", season, reason: `only ${picks.length} of the cast are free` };
@@ -61,4 +68,23 @@ export async function ensureBotIsland(db: Db, now: Date = new Date(), env: Env =
   );
   if (!done.ok && done.reason !== "already cast") return { state: "refused", season, reason: done.reason };
   return { state: "ready", season, cast: await cast() };
+}
+
+/**
+ * The crossover bombshell (lib/bot-island-config.ts BOT_ISLAND.bombshell; the Heartsease world PRD, phase 1): from its
+ * day on, once, Botchelor's December alum joins the cast after the eight, if they're castable and on no other running
+ * show then. "busy" when they couldn't (and the next pass looks again); null when there's nothing to do.
+ */
+export async function bombshellWalksIn(db: Db, season: string, cast: readonly string[], now: Date): Promise<"walked_in" | "busy" | null> {
+  const b = BOT_ISLAND.bombshell;
+  if (!b || now < b.joins || cast.includes(b.id)) return null;
+  const [open, busy] = await Promise.all([castable(db, [b.id]), castElsewhere(db, season, [b.id])]);
+  if (!open.has(b.id) || busy.length) return "busy";
+  const { rows } = await db.query(
+    `insert into season_casts (season_id, character_id, slot, source)
+     select $1, $2, coalesce(max(slot), -1) + 1, 'new' from season_casts where season_id = $1
+     on conflict do nothing returning character_id`,
+    [season, b.id],
+  );
+  return rows.length ? "walked_in" : null;
 }

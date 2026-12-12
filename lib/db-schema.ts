@@ -426,6 +426,10 @@ create table if not exists character_ratings (
   primary key (rater_id, character_id, category)
 );
 create index if not exists character_ratings_board_idx on character_ratings (category, character_id);
+-- 2026-12-12: the superlatives (hottest … chaos) join the two ratings; the CHECK follows RATING_CATEGORIES again.
+alter table character_ratings drop constraint if exists character_ratings_category_check;
+alter table character_ratings add constraint character_ratings_category_check
+  check (category in ('likable', 'surprising', 'hottest', 'flirt', 'villain', 'messiest', 'romantic', 'texter', 'chaos'));
 
 -- Persistent relationships (PRD "a persistent relationship universe"): one row per unordered pair,
 -- character_a < character_b. Fed back into the engine and the narration so repeat dates remember.
@@ -4098,6 +4102,14 @@ alter table cast_date_weeks add column if not exists episode_id text;
 create table if not exists cast_chats (
   day text primary key,
   lines jsonb not null default '[]'::jsonb,
+  source text not null,
+  created_at timestamptz not null default now(),
+  written_at timestamptz
+);
+-- Pier Pressure, the town tabloid (lib/tabloid.ts): one issue a day, written by the hourly lobby job, read by pages.
+create table if not exists tabloid_issues (
+  day text primary key,
+  stories jsonb not null default '[]'::jsonb,
   source text not null,
   created_at timestamptz not null default now(),
   written_at timestamptz

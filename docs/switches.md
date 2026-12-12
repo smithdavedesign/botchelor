@@ -133,6 +133,7 @@ another name shows up as a value: its doc says how it defaults.
 | `OVERNIGHT_DATES` | `lib/overnight-shared.ts` | show.yaml | docs/after-dark.md, docs/hosting.md +1 |
 | `PAST_PG_DOOR` | `lib/adult/past-pg.ts` | show.yaml | README.md, docs/after-dark.md +1 |
 | `PERSONA_EXT` | `lib/persona-ext-host.ts` | show.yaml | docs/PRDs/cross-mode-memory.md, docs/persona-ext.md |
+| `PIER_PRESSURE` | `lib/tabloid.ts` | show.yaml | docs/PRDs/heartsease-world.md |
 | `PREMIERE_PILOT` | `lib/premiere-clock.ts` | show.yaml | docs/sunday-premiere.md |
 | `PRODUCER` | `lib/producer.ts` | show.yaml | docs/PRDs/styles-and-storylines.md, docs/agents-and-people.md +4 |
 | `PRODUCER_SWAY` | `lib/casting-sway.ts` | show.yaml | docs/seasons.md |

@@ -17503,3 +17503,15 @@ a.badge-flair {
 /* At least 24px tall to tap (WCAG 2.5.8): the plain chip is 23px (found by npm run e2e:visual, 2026-12-10). */
 .dials .chips button.chip { min-height: var(--space-5); }
 .dials .dials-text { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+/* Heartsease-on-Sea (docs/PRDs/heartsease-world.md): the tabloid, Swoon and the one "Heartsease today" row. */
+.tabloid-stories, .swoon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
+.tabloid-story, .swoon-post { margin: 0; }
+.tabloid-story h2 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
+.tabloid-photo, .swoon-post img { width: 100%; height: auto; border-radius: var(--radius-sm); display: block; margin-bottom: var(--space-2); }
+.tabloid-archive ul, .unfollow-watch ul, .heartsease-people { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.tabloid-archive ul { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.swoon-who a { display: inline-flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.heartsease-today { display: grid; gap: var(--space-2); }
+.heartsease-today ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.heartsease-today li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.rating-more summary { cursor: pointer; }

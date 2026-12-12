@@ -30,7 +30,7 @@ import { shortName } from "@/lib/names";
 import { listCast, listMyProposals, listRelationshipEdges } from "@/lib/mechanics";
 import { isAgentMade, parseTab, TAB_LABEL, tabHref, type Tab } from "@/lib/origin";
 import { topRatedCharacters } from "@/lib/ratings";
-import { datesCount, endingLabel, RATING_CATEGORIES, yesesTail } from "@/lib/rules";
+import { CORE_RATING_IDS, datesCount, endingLabel, RATING_CATEGORIES, yesesTail } from "@/lib/rules";
 import { seasonCastIds } from "@/lib/season-cast";
 import { midSentence } from "@/lib/sentence-case";
 import { castDatePrize } from "@/lib/cast-date";
@@ -54,6 +54,9 @@ import { english, type T } from "@/lib/i18n/translate";
 import CastFlair from "@/app/CastFlair";
 import { soft } from "@/lib/soft";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
+
+/** The cast page's two boards; every title's board is on /awards (the Heartsease world PRD, 2026-12-12). */
+const CAST_BOARDS = RATING_CATEGORIES.filter((c) => CORE_RATING_IDS.includes(c.id));
 import { flairById, type Flair } from "@/lib/show-flair";
 
 export const dynamic = "force-dynamic";
@@ -447,7 +450,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
       offSeasonHouse(db, [...castIds, ...candidateIds]),
       listCast(db),
       listRelationshipEdges(db),
-      Promise.all(RATING_CATEGORIES.map((c) => topRatedCharacters(db, c.id))),
+      Promise.all(CAST_BOARDS.map((c) => topRatedCharacters(db, c.id))),
       // The ItemList's names (JSON-LD only): one grouped read, in this shared copy, so not once a visitor.
       mostDatedCharacters(db).catch(soft("characters:most-dated", [] as { id: string; name: string; dates: number }[])),
     ]);
@@ -478,7 +481,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
   // off-season house character) still gets a face from its id.
   const castById = new Map(cast.map((c) => [c.id, c]));
   const named = (id: string, name: string) => castById.get(id) ?? { id, name };
-  const leaderboards = RATING_CATEGORIES.map((c, i) => ({ category: c, top: boards[i] })).filter((b) => b.top.length > 0);
+  const leaderboards = CAST_BOARDS.map((c, i) => ({ category: c, top: boards[i] })).filter((b) => b.top.length > 0);
 
   return (
     <>
@@ -532,12 +535,15 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
           {/* All time (lib/ratings.ts, no window): the Season tab's fan favourite is this season's, so the two can differ
               and each says which it is (the 2026-11-22 audit: Nell here, Barnaby there, neither scoped). */}
           <h2>{t("Top rated of all time")}</h2>
+          <p className="small">
+            <Link href="/awards">{t("Every title, voted live: the Heartsease Awards")}</Link>
+          </p>
           <ul className="top-rated-strip">
             {leaderboards.map(({ category, top }) => (
               // The whole tile is the link (2026-11-07 audit, item 18: the name alone was a ~36px target on a phone).
               <li key={category.id} className="top-rated-item tap-card">
                 <span className="muted small">
-                  {category.emoji} {category.board}
+                  {category.emoji} {t(category.board)}
                 </span>
                 {hidden.has(top[0].id) ? <PrivateName name={top[0].name} t={t} /> : <CharacterName character={top[0]} size={28} className="stretch" />}
                 {/* An agent-made leader wears its badge (lib/origin.ts), as everywhere a character is featured. */}
@@ -552,7 +558,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
             {leaderboards.map(({ category, top }) => (
               <div key={category.id} className="card board">
                 <h3>
-                  {category.emoji} {category.board}
+                  {category.emoji} {t(category.board)}
                 </h3>
                 <ol className="board-list">
                   {top.map((r) => (

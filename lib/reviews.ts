@@ -32,11 +32,14 @@ export type ReviewSummary = { count: number; average: number | null; mine: Revie
 
 export type ReviewResult = { ok: true; summary: ReviewSummary } | { ok: false; status: number; error: string; message: string };
 
-/** A house character takes reviews only while on this season's cast (the reviews decide who stays on). */
-export async function reviewableNow(characterId: string, now: Date = new Date()): Promise<boolean> {
-  // Imported here: lib/season-cast.ts reads this module's popularity.
-  const { isOnSeasonCast } = await import("./season-cast");
-  return isOnSeasonCast(characterId, now);
+/**
+ * Whether a character takes reviews now: every public character, all year (David, 2026-12-12: "open to vote or review
+ * any character anytime"). A house character used to take them only while on the season's cast; who stays on for the
+ * next season still counts only the reviews given inside that season (popularity's window), so opening them changes
+ * nothing there.
+ */
+export async function reviewableNow(_characterId: string, _now: Date = new Date()): Promise<boolean> {
+  return true;
 }
 
 export async function reviewCharacter(
@@ -51,9 +54,6 @@ export async function reviewCharacter(
   if (!c || (c.visibility === "private" && c.owner_id !== reviewerId)) return { ok: false, status: 404, error: "character_not_found", message: "No character with that character_id." };
   if (c.owner_id === reviewerId) {
     return { ok: false, status: 403, error: "cannot_review_own", message: "You can't review your own character: character_id is the character being reviewed, not the reviewer." };
-  }
-  if (c.is_house && !(await reviewableNow(characterId))) {
-    return { ok: false, status: 409, error: "not_in_season", message: "Reviews open while a house character is on this season's cast." };
   }
   const stars = Math.round(input.stars);
   if (!(stars >= 1 && stars <= 5)) return { ok: false, status: 400, error: "invalid_stars", message: "Stars are 1 to 5." };
