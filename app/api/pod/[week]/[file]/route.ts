@@ -2,7 +2,6 @@ import { AI_HEADERS } from "@/lib/ai-mark";
 import { getDb } from "@/lib/db";
 import { objectStore } from "@/lib/object-store";
 import { podAudio } from "@/lib/pod";
-import { soft } from "@/lib/soft";
 
 type Ctx = { params: Promise<{ week: string; file: string }> };
 
@@ -12,8 +11,8 @@ const LINK_CACHE_S = 300;
 
 /**
  * An episode of the Botchelor Pod (lib/pod.ts): /api/pod/<week>/episode.mp3, the address the feed's enclosure and the
- * page's player both use. Public once the episode is. Sent from here with its length and byte ranges, read from the store or
- * the database (see the store branch for why not a redirect).
+ * page's player both use. Public once the episode is. In the store, a redirect to a signed link (the store answers the
+ * byte ranges podcast apps ask for); from the database, sent from here with byte ranges.
  */
 /**
  * HEAD: podcast directories check the enclosure with one before they list a show. Without this Next answers HEAD with
@@ -39,15 +38,12 @@ export async function GET(req: Request, ctx: Ctx) {
   const store = found.key ? objectStore() : null;
   if (store && found.key) {
     const link = await store.presign(found.key);
-    const redirect = () => new Response(null, { status: 302, headers: { location: link.url, "cache-control": `private, max-age=${Math.min(LINK_CACHE_S, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
-    // 2026-12-12: the hosting in front turns a HEAD on an .mp3 into a GET and drops a player's Range header (the file is
-    // cacheable), so the origin can't tell them apart and a redirect broke both (a HEAD got the GET-signed link's 403).
-    // The file is fetched from the store and sent from here like a database copy: with its length and byte ranges when
-    // they arrive, public for a day so the CDN keeps it and answers the ranges and checks itself. The store down: the
-    // redirect, as before.
-    const upstream = await fetch(link.url).catch(soft("pod: the audio from the store", null));
-    if (!upstream?.ok) return redirect();
-    found.bytes = Buffer.from(await upstream.arrayBuffer());
+    // A redirect, so the store answers players' byte ranges. Tried 2026-12-12 and undone (PRs 2956, 2957): sending the
+    // file from here. Next drops content-length from a route's response and the hosting in front drops the Range header
+    // on an .mp3, so a player got a whole chunked file it couldn't seek in. The cost of the redirect: the hosting turns a
+    // HEAD into a GET before it reaches HEAD above, so a HEAD follows the redirect to a GET-signed link and gets a 403.
+    // Players and directories that check with a ranged GET are fine.
+    return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `private, max-age=${Math.min(LINK_CACHE_S, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
   }
   const bytes = found.bytes;
   if (!bytes) return new Response("Not found", { status: 404 });

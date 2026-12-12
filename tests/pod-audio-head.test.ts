@@ -26,32 +26,11 @@ describe("the Pod's audio, HEAD", () => {
     expect(res.headers.get("accept-ranges")).toBe("bytes");
   });
 
-  it("GET reads the file from the store and sends it from here: the whole with its length, or a byte range as 206", async () => {
+  it("GET sends players to the store, which answers their byte ranges", async () => {
     found.current = { key: "clips/pod.mp3", bytes: null, size: 5 };
-    const real = globalThis.fetch;
-    globalThis.fetch = (async (url: string) => {
-      expect(url).toBe("https://store.test/signed");
-      return new Response(new Uint8Array([1, 2, 3, 4, 5]));
-    }) as typeof fetch;
-    try {
-      const res = await GET(new Request("https://show.test/x"), ctx());
-      expect(res.status).toBe(200);
-      expect(res.headers.get("location")).toBeNull();
-      expect(res.headers.get("content-length")).toBe("5");
-      expect(res.headers.get("cache-control")).toMatch(/^public/);
-      expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4, 5]));
-      found.current = { key: "clips/pod.mp3", bytes: null, size: 5 };
-      const part = await GET(new Request("https://show.test/x", { headers: { range: "bytes=1-2" } }), ctx());
-      expect(part.status).toBe(206);
-      expect(part.headers.get("content-range")).toBe("bytes 1-2/5");
-      expect(new Uint8Array(await part.arrayBuffer())).toEqual(new Uint8Array([2, 3]));
-      // The store down: the redirect, as before.
-      found.current = { key: "clips/pod.mp3", bytes: null, size: 5 };
-      globalThis.fetch = (async () => new Response("no", { status: 500 })) as typeof fetch;
-      expect((await GET(new Request("https://show.test/x"), ctx())).status).toBe(302);
-    } finally {
-      globalThis.fetch = real;
-    }
+    const res = await GET(new Request("https://show.test/x"), ctx());
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("https://store.test/signed");
   });
 
   it("uses the row's bytes when the audio is kept in the database, and 404s what isn't public", async () => {
