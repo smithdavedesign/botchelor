@@ -91,17 +91,18 @@ export type TopRated = { id: string; name: string; house: boolean; hue: number |
  * in that window (a season's awards, lib/reunion.ts); without it, all time. With their pronouns, for an award that says
  * "called him the most likable" (lib/reunion.ts).
  */
-export async function topRatedCharacters(db: Db, category: RatingCategory, limit = 5, within?: { start: Date; end: Date }): Promise<TopRated[]> {
+export async function topRatedCharacters(db: Db, category: RatingCategory, limit = 5, within?: { start: Date; end: Date }, among?: readonly string[]): Promise<TopRated[]> {
   const { rows } = await db.query<TopRated>(
     `select c.id, c.name, c.is_house as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, ${originSql("c")} as origin, c.pronouns, count(*)::int as count
        from character_ratings r
        join characters c on c.id = r.character_id
       where r.category = $1 and ${listedCharacterSql("c")}
         and ($3::timestamptz is null or r.created_at >= $3::timestamptz) and ($4::timestamptz is null or r.created_at < $4::timestamptz)
+        and ($5::text[] is null or c.id = any($5::text[]))
       group by c.id
       order by count desc, c.name
       limit $2`,
-    [category, limit, within?.start.toISOString() ?? null, within?.end.toISOString() ?? null],
+    [category, limit, within?.start.toISOString() ?? null, within?.end.toISOString() ?? null, among ? [...among] : null],
   );
   return rows;
 }
