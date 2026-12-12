@@ -17,6 +17,8 @@ you back. The town existed in code but was invisible; phase 1 gives it a public 
 | Swoon | `lib/swoon.ts`, `/swoon`, posts on the character page | Posts are read from aired dates (no table, no model); unfollows from house confrontations. |
 | Pier Pressure | `lib/tabloid.ts`, table `tabloid_issues`, `/pier-pressure`, lobby step `tabloid` | One template issue a day, $0. `PIER_PRESSURE=0` stops new issues. Issues older than 14 days are noindex. |
 | World in texts | `lib/town-talk.ts`, `town` layer in `lib/companion-prompt.ts` | At most 3 public lines: town spot, today's story about them, latest unfollow. |
+| The shared storyline | `lib/season-storyline.ts`, `lib/character-canon.ts` (the Watch audit's) | The tabloid's race stories (in danger, the feud, a line to camera), its blind item and the texts' town layer read the same storyline Watch shows; the town layer adds the last line on the character's record. |
+| The version they didn't print | `lib/town-talk.ts` `insider` | A Companion plan holder gets the character's own side of today's story; everyone else gets a tease. |
 | Heartsease today | `app/HeartseaseToday.tsx` on home and Watch | One row, not one per feature. |
 
 ## Rules

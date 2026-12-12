@@ -1150,7 +1150,7 @@ async function speak(
   // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
   const bible = bibleFor(character.id);
   // The town today (lib/town-talk.ts): where it lives between shows, what the tabloid printed, its Swoon unfollows. Public.
-  const town = character.house ? await townTalkLines(db, character.id, now).catch(soft("companion: town", [] as string[])) : [];
+  const town = character.house ? await townTalkLines(db, character.id, now, { insider: deep }).catch(soft("companion: town", [] as string[])) : [];
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
     offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.

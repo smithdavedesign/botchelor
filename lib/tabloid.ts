@@ -24,6 +24,8 @@ import { topRatedCharacters } from "./ratings";
 import { CORE_RATING_IDS, RATING_CATEGORIES, REPORT_HIDE_THRESHOLD, type RatingCategory } from "./rules";
 import { isOnSeasonCast, leadAndSuitors, seasonCastIds, seasonIdAt } from "./season-cast";
 import { SEASON_ROLES } from "./season-rivalry";
+import { seasonStorylines } from "./season-storyline";
+import { soft } from "./soft";
 import { unfollowWatch } from "./swoon";
 import { inTownNow, townSpotOf, TOWN_SPOTS } from "./town";
 import { venueName } from "./venues";
@@ -33,11 +35,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const TABLOID_FRESH_DAYS = 14;
 /** How long the last issue is shown when the days after it wrote none. */
 export const TABLOID_SHOWN_DAYS = 3;
-export const TABLOID_MAX_STORIES = 7;
+export const TABLOID_MAX_STORIES = 8;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
+export type StoryKind = "spotted" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -69,6 +71,16 @@ export type TabloidFacts = {
   family: { id: string; name: string; person: string; who: string } | null;
   title: { id: string; name: string; label: string; count: number } | null;
   crossover: { id: string; name: string } | null;
+  /**
+   * The lead season's week, from the one storyline every show surface shares (lib/season-storyline.ts), so the tabloid
+   * never disagrees with Watch: who is in danger before Sunday, the hottest rivalry, and a line to camera. Null on a
+   * classic month. Never an ending: the storyline carries none.
+   */
+  race: {
+    danger: { id: string; name: string; dates: number } | null;
+    rivals: { a: string; a_name: string; b: string; b_name: string } | null;
+    quote: { id: string; name: string; line: string; episode_id: string } | null;
+  } | null;
 };
 
 /** Everything an issue may say, read from the database as of `now` (the day it's for). */
@@ -90,9 +102,25 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
   );
   const unfollows = (await unfollowWatch(db, now)).filter((u) => u.day >= from.toISOString().slice(0, 10)).slice(0, 2);
   const season = seasonIdAt(now);
-  const roles = SEASON_ROLES[season] ?? {};
+  // The season's storylines (lib/season-storyline.ts): the same read Watch's lineup uses. A blind item is only ever
+  // about someone still in the race.
+  const lines = await seasonStorylines(db, now).catch(soft("tabloid: storylines", null));
+  const inRace = lines?.cast.filter((c) => c.state === "in") ?? [];
+  const roles = lines ? Object.fromEntries(inRace.filter((c) => c.role).map((c) => [c.character_id, c.role as string])) : (SEASON_ROLES[season] ?? {});
   const roleIds = Object.keys(roles);
   const blind = roleIds.length ? { role: roles[pick(roleIds, day, "blind")], season } : null;
+  const danger = inRace.find((c) => c.in_danger) ?? null;
+  const feud = inRace.find((c) => c.rival_id && inRace.some((r) => r.character_id === c.rival_id)) ?? null;
+  const feudWith = feud ? inRace.find((r) => r.character_id === feud.rival_id)! : null;
+  const quotable = inRace.filter((c) => c.messiest_line && c.episode_id);
+  const quoted = quotable.length ? pick(quotable, day, "quote") : null;
+  const race: TabloidFacts["race"] = lines
+    ? {
+        danger: danger ? { id: danger.character_id, name: shortName(danger.name), dates: danger.dates_this_week } : null,
+        rivals: feud && feudWith ? { a: feud.character_id, a_name: shortName(feud.name), b: feudWith.character_id, b_name: shortName(feudWith.name) } : null,
+        quote: quoted ? { id: quoted.character_id, name: shortName(quoted.name), line: quoted.messiest_line!, episode_id: quoted.episode_id! } : null,
+      }
+    : null;
   // The house characters between shows, for Spotted around town and the family story.
   const houseRows = await db.query<{ id: string; name: string }>(`select id, name from characters where is_house and visibility = 'public' order by id`);
   const house = houseRows.rows;
@@ -119,6 +147,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     family: famPick && person ? { id: famPick.id, name: shortName(famPick.name), person: person.name, who: person.who } : null,
     title: leader ? { id: leader.id, name: shortName(leader.name), label: titleCat.board, count: leader.count } : null,
     crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
+    race,
   };
 }
 
@@ -156,6 +185,40 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       image: datePhotoPath(d.episode_id),
       character_ids: [d.a, d.b],
       action: { kind: "watch", href: `/episodes/${encodeURIComponent(d.episode_id)}` },
+    });
+  }
+  const lead = f.lead?.name ?? "the lead";
+  if (f.race?.danger) {
+    const d = f.race.danger;
+    stories.push({
+      kind: "danger",
+      headline: `Is ${d.name} running out of time?`,
+      body: `${d.name} has had ${d.dates === 0 ? "no dates" : d.dates === 1 ? "one date" : `${d.dates} dates`} with ${lead} this week, fewer than anyone. Sunday's ceremony is coming, and the house has noticed.`,
+      image: null,
+      character_ids: [d.id],
+      action: { kind: "text", href: textHref(d.id) },
+    });
+  }
+  if (f.race?.rivals) {
+    const r = f.race.rivals;
+    stories.push({
+      kind: "rivals",
+      headline: `${r.a_name} vs ${r.b_name}: the house picks sides`,
+      body: `Both want ${lead}. Neither is pretending otherwise any more. Our source in the kitchen says breakfast has become "tactical".`,
+      image: null,
+      character_ids: [r.a, r.b],
+      action: { kind: "watch", href: "/house" },
+    });
+  }
+  if (f.race?.quote) {
+    const q = f.race.quote;
+    stories.push({
+      kind: "quote",
+      headline: `${q.name}, to camera: "${q.line.replace(/^["“]+|["”]+$/g, "")}"`,
+      body: "Said out loud, on the record, with the microphone on. The context is in the episode.",
+      image: null,
+      character_ids: [q.id],
+      action: { kind: "watch", href: `/episodes/${encodeURIComponent(q.episode_id)}` },
     });
   }
   for (const u of f.unfollows) {

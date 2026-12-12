@@ -5915,7 +5915,6 @@ const catalog: Catalog = {
     "The schemer": "Si perencana",
     "Heartsease today": "Heartsease hari ini",
     "Read Pier Pressure": "Baca Pier Pressure",
-    "Text them about it": "Kirim pesan soal ini",
     "Give them a title": "Beri mereka gelar",
     "Hottest, biggest flirt, best villain, messiest: give any Botchelor character a title and see who's winning each one, live.": "Paling hot, paling genit, penjahat terbaik, paling kacau: beri gelar ke karakter Botchelor mana pun dan lihat siapa yang memimpin tiap gelar, langsung.",
     "Heartsease-on-Sea": "Heartsease-on-Sea",
@@ -5951,7 +5950,8 @@ const catalog: Catalog = {
     "No posts yet. The cast post when their dates air.": "Belum ada postingan. Para pemeran memposting saat kencan mereka tayang.",
     "Read today's Pier Pressure": "Baca Pier Pressure hari ini",
     "The Heartsease Awards: vote for any Botchelor character, any time": "Heartsease Awards: pilih karakter Botchelor mana pun, kapan pun",
-    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure: tabloid kota harian tentang para pemeran Botchelor"
+    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure: tabloid kota harian tentang para pemeran Botchelor",
+    "Ask them what really happened": "Tanya apa yang sebenarnya terjadi"
   }
 };
 

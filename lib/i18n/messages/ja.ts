@@ -5915,7 +5915,6 @@ const catalog: Catalog = {
     "The schemer": "策士",
     "Heartsease today": "今日のHeartsease",
     "Read Pier Pressure": "Pier Pressureを読む",
-    "Text them about it": "このことをメッセージで聞く",
     "Give them a title": "称号を贈る",
     "Hottest, biggest flirt, best villain, messiest: give any Botchelor character a title and see who's winning each one, live.": "いちばんホット、いちばんの口説き上手、最高の悪役、いちばんの波乱メーカー。Botchelorのキャラクターに称号を贈って、各称号の首位をライブで見よう。",
     "Heartsease-on-Sea": "Heartsease-on-Sea",
@@ -5951,7 +5950,8 @@ const catalog: Catalog = {
     "No posts yet. The cast post when their dates air.": "まだ投稿はありません。キャストはデートが放送されると投稿します。",
     "Read today's Pier Pressure": "今日のPier Pressureを読む",
     "The Heartsease Awards: vote for any Botchelor character, any time": "Heartsease Awards：いつでも、Botchelorのどのキャラクターにも投票",
-    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure：Botchelorキャストの町の日刊タブロイド"
+    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure：Botchelorキャストの町の日刊タブロイド",
+    "Ask them what really happened": "本当は何があったのか聞いてみる"
   }
 };
 

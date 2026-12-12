@@ -5915,7 +5915,6 @@ const catalog: Catalog = {
     "The schemer": "L'intrigante",
     "Heartsease today": "Heartsease aujourd'hui",
     "Read Pier Pressure": "Lire Pier Pressure",
-    "Text them about it": "Écrivez-lui à ce sujet",
     "Give them a title": "Donnez-lui un titre",
     "Hottest, biggest flirt, best villain, messiest: give any Botchelor character a title and see who's winning each one, live.": "Le plus sexy, le plus dragueur, le meilleur méchant, le plus chaotique : donnez un titre à n'importe quel personnage de Botchelor et voyez qui mène chaque titre, en direct.",
     "Heartsease-on-Sea": "Heartsease-on-Sea",
@@ -5951,7 +5950,8 @@ const catalog: Catalog = {
     "No posts yet. The cast post when their dates air.": "Pas encore de publications. Le casting publie quand ses rendez-vous sont diffusés.",
     "Read today's Pier Pressure": "Lire le Pier Pressure du jour",
     "The Heartsease Awards: vote for any Botchelor character, any time": "Les Heartsease Awards : votez pour n'importe quel personnage de Botchelor, quand vous voulez",
-    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure : le tabloïd quotidien de la ville sur le casting de Botchelor"
+    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure : le tabloïd quotidien de la ville sur le casting de Botchelor",
+    "Ask them what really happened": "Demandez-lui ce qui s'est vraiment passé"
   }
 };
 
