@@ -74,14 +74,27 @@ export const inSpanSql = (e: string) =>
   `${publicDateSql(e)} and ${e}.revealed_at >= $1::timestamptz and ${e}.revealed_at < $2::timestamptz and ${listedDateSql(e)}`;
 
 /**
+ * On a Botchelor month (lib/ceremony.ts) the show is the lead's dates (2026-12-12: the Season tab named "Vexille ×
+ * Constance Whitaker" the biggest disaster, two characters who aren't on the show): `lead` is the placeholder of the
+ * lead's id, or null on a classic month, when every public date counts.
+ */
+const leadDateSql = (e: string, lead: string) => `(${lead}::text is null or ${lead}::text in (${e}.character_a, ${e}.character_b))`;
+
+/** The lead while `span`'s Botchelor season runs (lib/season-cast.ts leadAndSuitors), else null. */
+function runningLead(span: SeasonSpan, now: Date): { lead: string; suitors: string[] } | null {
+  if (span.end.getTime() <= now.getTime() || span.start.getTime() > now.getTime()) return null;
+  return leadAndSuitors(now);
+}
+
+/**
  * Each pair's season, from its dates in the window: how many, how many ended wanting a second date, the last ending.
  * The stage is the graph's public stage now, as it is shown (relationships.public_shown_stage, else public_stage).
  */
-const SEASON_COUPLES = `
+const seasonCouples = (lead: string) => `
   with eps as (
     select least(e.character_a, e.character_b) as lo, greatest(e.character_a, e.character_b) as hi, e.ending, e.revealed_at, e.id
       from episodes e
-     where ${inSpanSql("e")}
+     where ${inSpanSql("e")} and ${leadDateSql("e", lead)}
   ), pairs as (
     select lo, hi, count(*)::int as dates, count(*) filter (where ending = 'second_date')::int as second_dates,
            (array_agg(ending order by revealed_at desc, id desc))[1] as last_ending, max(revealed_at) as last_at
@@ -98,12 +111,13 @@ const SEASON_COUPLES = `
  * The standout pairings of the season: the ones that dated most and got the most second dates — on the public record
  * only, so a private date or an ending that hasn't aired never makes the special.
  */
-async function topCouples(db: Db, span: SeasonSpan, limit: number): Promise<ReunionCouple[]> {
+async function topCouples(db: Db, span: SeasonSpan, limit: number, lead: string | null): Promise<ReunionCouple[]> {
   await healRelationships(db);
-  const { rows } = await db.query<CoupleRow>(`${SEASON_COUPLES} order by p.second_dates desc, p.dates desc, p.last_at desc limit $3`, [
+  const { rows } = await db.query<CoupleRow>(`${seasonCouples("$4")} order by p.second_dates desc, p.dates desc, p.last_at desc limit $3`, [
     span.start.toISOString(),
     span.end.toISOString(),
     limit,
+    lead,
   ]);
   return rows.map((r) => ({
     a: charA(r),
@@ -119,7 +133,7 @@ async function topCouples(db: Db, span: SeasonSpan, limit: number): Promise<Reun
 type ConfRow = PairRow & { id: string; confessionals: [string, string] | null };
 
 /** The confessional reel: only the lines creators chose to share, from dates aired this season (the episode page's gate). */
-async function confessionalReel(db: Db, span: SeasonSpan, limit: number): Promise<ReunionConfessional[]> {
+async function confessionalReel(db: Db, span: SeasonSpan, limit: number, lead: string | null): Promise<ReunionConfessional[]> {
   const { rows } = await db.query<ConfRow>(
     `select e.id, e.confessionals, ${pairCols("a", "b")}
        from episodes e
@@ -127,10 +141,10 @@ async function confessionalReel(db: Db, span: SeasonSpan, limit: number): Promis
        join characters b on b.id = e.character_b
       where e.confessionals_shared and e.revealed_at is not null and e.visibility = 'public'
         and e.revealed_at >= $1::timestamptz and e.revealed_at < $2::timestamptz and ${listedDateSql("e")}
-        and e.confessionals is not null and jsonb_array_length(e.confessionals) = 2
+        and e.confessionals is not null and jsonb_array_length(e.confessionals) = 2 and ${leadDateSql("e", "$4")}
       order by e.revealed_at desc
       limit $3`,
-    [span.start.toISOString(), span.end.toISOString(), limit],
+    [span.start.toISOString(), span.end.toISOString(), limit, lead],
   );
   const reel: ReunionConfessional[] = [];
   for (const r of rows) {
@@ -151,7 +165,8 @@ export async function seasonAwards(db: Db, span: SeasonSpan, now: Date = new Dat
   // While a Botchelor season runs (lib/ceremony.ts), no golden couple: naming one reads as calling who wins the lead's
   // final rose (2026-12-02: Season 3 crowned one on its second night, after one date). The finale says it.
   const running = span.end.getTime() > now.getTime();
-  const golden = running && leadAndSuitors(now) ? undefined : (await db.query<CoupleRow>(`${SEASON_COUPLES} where p.second_dates > 0 order by p.second_dates desc, p.dates desc, p.last_at desc limit 1`, window))
+  const cast = runningLead(span, now);
+  const golden = running && leadAndSuitors(now) ? undefined : (await db.query<CoupleRow>(`${seasonCouples("null")} where p.second_dates > 0 order by p.second_dates desc, p.dates desc, p.last_at desc limit 1`, window))
     .rows[0];
   if (golden) {
     out.push({
@@ -164,8 +179,10 @@ export async function seasonAwards(db: Db, span: SeasonSpan, now: Date = new Dat
   }
 
   // While the season runs, never one of the show's own dates (David, 2026-11-28, lib/show-spoilers.ts): naming it would
-  // spoil that episode. A closed season's finale may: it's the recap.
-  const worst = (
+  // spoil that episode. A closed season's finale may: it's the recap. On a running Botchelor month every date on the
+  // show has the lead (a house character) in it, so there is none to name: the card stays off rather than crown two
+  // people who aren't on the show (2026-12-12: "Vexille × Constance Whitaker").
+  const worst = cast ? undefined : (
     await db.query<PairRow>(
       `select ${pairCols("a", "b")}
          from episodes e
@@ -185,7 +202,9 @@ export async function seasonAwards(db: Db, span: SeasonSpan, now: Date = new Dat
     });
   }
 
-  const likable = (await topRatedCharacters(db, "likable", 1, span))[0];
+  // The viewer awards, on a running Botchelor month, go to the lead and the suitors only.
+  const among = cast ? [cast.lead, ...cast.suitors] : undefined;
+  const likable = (await topRatedCharacters(db, "likable", 1, span, among))[0];
   if (likable) {
     out.push({
       title: "💗 Fan favourite",
@@ -200,7 +219,7 @@ export async function seasonAwards(db: Db, span: SeasonSpan, now: Date = new Dat
 
   // One character, one of the two viewer awards (2026-11-16: Barnaby held three of the four cards): the most surprising
   // who isn't already the fan favourite, when there is one.
-  const surprises = await topRatedCharacters(db, "surprising", 2, span);
+  const surprises = await topRatedCharacters(db, "surprising", 2, span, among);
   const surprising = surprises.find((s) => s.id !== likable?.id) ?? surprises[0];
   if (surprising) {
     out.push({
@@ -214,30 +233,34 @@ export async function seasonAwards(db: Db, span: SeasonSpan, now: Date = new Dat
   return out;
 }
 
-async function reunionStats(db: Db, span: SeasonSpan): Promise<ReunionStats> {
+async function reunionStats(db: Db, span: SeasonSpan, lead: string | null): Promise<ReunionStats> {
   const { rows } = await db.query<ReunionStats>(
     `select count(distinct (least(e.character_a, e.character_b), greatest(e.character_a, e.character_b)))::int as couples,
             count(*) filter (where e.ending = 'second_date')::int as second_dates,
             count(*)::int as aired
        from episodes e
-      where ${inSpanSql("e")}`,
-    [span.start.toISOString(), span.end.toISOString()],
+      where ${inSpanSql("e")} and ${leadDateSql("e", "$3")}`,
+    [span.start.toISOString(), span.end.toISOString(), lead],
   );
   return rows[0] ?? { couples: 0, second_dates: 0, aired: 0 };
 }
 
-/** One season's Reunion, from the dates that aired in its window. $0, no model call. */
-export async function seasonReunion(db: Db, span: SeasonSpan): Promise<Reunion> {
+/**
+ * One season's Reunion, from the dates that aired in its window. $0, no model call. While a Botchelor season runs, only
+ * the lead's dates: the stats, couples and confessionals are the show's, not every agent's date that month.
+ */
+export async function seasonReunion(db: Db, span: SeasonSpan, now: Date = new Date()): Promise<Reunion> {
+  const lead = runningLead(span, now)?.lead ?? null;
   const [stats, couples, confessionals, computedAwards] = await Promise.all([
-    reunionStats(db, span),
-    topCouples(db, span, 6),
-    confessionalReel(db, span, 8),
-    seasonAwards(db, span),
+    reunionStats(db, span, lead),
+    topCouples(db, span, 6, lead),
+    confessionalReel(db, span, 8, lead),
+    seasonAwards(db, span, now),
   ]);
   return { stats, couples, confessionals, awards: computedAwards };
 }
 
 /** This season's Reunion (the season containing `now`). */
 export async function getReunion(db: Db, now: Date = new Date()): Promise<Reunion> {
-  return seasonReunion(db, seasonWindow(now));
+  return seasonReunion(db, seasonWindow(now), now);
 }

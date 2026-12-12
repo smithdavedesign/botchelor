@@ -80,7 +80,18 @@ export async function teaBoard(db: Db, seasonId: string, now: Date = new Date(),
     `select day, logline, who from story_beats where season_id = $1 and day > $2 and day <= $3 and status in ('staged', 'played', 'missed') and logline is not null order by day desc limit $4`,
     [seasonId, from, today, TEA_MAX],
   );
-  const list = beats.filter((b) => b.logline?.trim() && (b.who ?? []).length >= 2);
+  // On a Botchelor season, only storylines among the lead and the suitors (2026-12-12: three of six were about Vectron
+  // Maxwell, who isn't on the show), and each storyline once (the same logline was staged on two days).
+  const { rows: cast } = await db.query<{ character_id: string; source: string }>(`select character_id, source from season_casts where season_id = $1`, [seasonId]);
+  const onShow = cast.some((c) => c.source === "lead") ? new Set(cast.map((c) => c.character_id)) : null;
+  const seen = new Set<string>();
+  const list = beats.filter((b) => {
+    const line = b.logline?.trim();
+    if (!line || (b.who ?? []).length < 2 || seen.has(line)) return false;
+    if (onShow && !(b.who ?? []).every((id) => onShow.has(id))) return false;
+    seen.add(line);
+    return true;
+  });
   if (!list.length) return [];
   const ids = [...new Set(list.flatMap((b) => b.who ?? []))];
   const [faces, eps] = await Promise.all([

@@ -410,6 +410,14 @@ describe("what the writer may know (sceneFacts)", () => {
     expect(f.dates.map((d) => d.episode_id)).toEqual([newest]);
   });
 
+  it("on a Botchelor season talks only about the lead's dates, and is quiet without one", async () => {
+    await episode(RAFE, OFF_CAST.id, { ending: "friends" });
+    setSeasonCastForTests([JUNIPER, DEX, MARISOL, TEO], [], JUNIPER);
+    expect(await sceneFacts(t.db, NOW)).toBeNull();
+    const leads = await episode(JUNIPER, RAFE, { ending: "second_date", revealedAt: ago(2) });
+    expect((await sceneFacts(t.db, NOW))!.dates.map((d) => d.episode_id)).toEqual([leads]);
+  });
+
   it("is null on a quiet day, and with fewer than two of the cast free to talk", async () => {
     expect(await sceneFacts(t.db, NOW)).toBeNull();
     await episode(RAFE, JUNIPER);

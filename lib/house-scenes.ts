@@ -216,7 +216,8 @@ type DateRow = Omit<SceneDate, "rejected" | "walked_out"> & { drama_question: st
 /**
  * The public dates that aired in (since, now] between public characters, the cast's own first, newest first: what a
  * scene may talk about. On a Botchelor season the lead's dates come before the rest of the cast's: the house talks about
- * the show it's on (2026-12-02: Season 3's first sofa scene talked only about two suitors' dates with other people). The same rule as the story state's (publicDateSql): aired, public, not hidden by reports, not
+ * the show it's on (2026-12-02: Season 3's first sofa scene talked only about two suitors' dates with other people), and
+ * since 2026-12-12 only about them. The same rule as the story state's (publicDateSql): aired, public, not hidden by reports, not
  * a replay.
  */
 export async function airedSince(db: Db, since: Date, now: Date, castIds: readonly string[], limit = 8): Promise<SceneDate[]> {
@@ -227,6 +228,9 @@ export async function airedSince(db: Db, since: Date, now: Date, castIds: readon
        from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where ${publicDateSql("e")} and e.ending is not null and e.revealed_at > $1 and e.revealed_at <= $2
         and ca.visibility = 'public' and cb.visibility = 'public'
+        -- On a Botchelor season only the lead's dates (2026-12-12: the laundry room talked over "Chud and Sweet" and
+        -- "Marlo and Armand", nobody on the show). A day with none of them is a quiet day in the house.
+        and ($5::text is null or $5::text in (e.character_a, e.character_b))
       order by ($5::text is not null and $5::text in (e.character_a, e.character_b)) desc,
                (e.character_a = any($3) or e.character_b = any($3)) desc, e.revealed_at desc, e.id
       limit $4`,

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { api, newUserCookie, setupEpisode, startTestDb } from "./helpers";
+import { api, HOUSE_PARTNER_ID, newUserCookie, setupEpisode, startTestDb, validCharacter } from "./helpers";
 import { getReunion } from "@/lib/reunion";
 import { DELETED_OWNER } from "@/lib/rules";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -85,6 +85,39 @@ describe("the reunion special", () => {
     expect(his.count_line).toBe("1 viewer called him the most likable.");
   });
 
+  it("on a running Botchelor month counts only the lead's dates, and names no outsider the biggest disaster", async () => {
+    // A disaster between two people's characters: on a classic month it is the one the special names (above). On a
+    // lead month it isn't on the show (2026-12-12: the Season tab crowned "Vexille × Constance Whitaker").
+    const off = await setupEpisode("disaster");
+    await api.reveal(off.episode.id, off.creator);
+    const other = await (await api.createCharacter(validCharacter({ name: "Wren Halloway" }), newUserCookie())).json();
+    await t.db.query(
+      `update episodes set character_a = case when character_a = $2 then $3 else character_a end,
+                           character_b = case when character_b = $2 then $3 else character_b end where id = $1`,
+      [off.episode.id, HOUSE_PARTNER_ID, other.id],
+    );
+    expect((await getReunion(t.db)).awards.some((x) => x.title.includes("Biggest disaster"))).toBe(true);
+    await api.rateCharacter(off.character.id, "likable", newUserCookie());
+    // The lead's date, with a suitor.
+    const on = await setupEpisode("second_date");
+    await api.reveal(on.episode.id, on.creator);
+    const lead = HOUSE_PARTNER_ID;
+    setSeasonCastForTests([lead], [on.character.id], lead);
+    try {
+      const r = await getReunion(t.db);
+      expect(r.awards.some((x) => x.title.includes("Biggest disaster"))).toBe(false);
+      // The fan favourite is off the show too.
+      expect(r.awards.some((x) => x.title.includes("Fan favourite"))).toBe(false);
+      expect(r.stats.aired).toBe(1);
+      expect(r.couples.map((c) => [c.a.id, c.b.id].sort().join("|"))).toEqual([[on.character.id, lead].sort().join("|")]);
+      // A suitor's fan votes count.
+      await api.rateCharacter(on.character.id, "likable", newUserCookie());
+      expect((await getReunion(t.db)).awards.find((x) => x.title.includes("Fan favourite"))?.name).toBe(on.character.name);
+    } finally {
+      setSeasonCastForTests(HOUSE_CHARACTERS.map((c) => c.id));
+    }
+  });
+
   it("a deleted account's character never wins: its disaster is not the Biggest disaster, its dates don't count", async () => {
     // The worst date of the season, by a character whose account has since been deleted (lib/account.ts leaves the
     // character, renamed, under DELETED_OWNER).
@@ -113,4 +146,5 @@ describe("the reunion special", () => {
     expect(r.awards.some((x) => x.title.includes("Fan favourite"))).toBe(false);
     expect(r.stats.aired).toBe(1);
   });
+
 });

@@ -14,6 +14,7 @@ import type { Db } from "./db";
 import { listedCharacterSql } from "./public-cast";
 import { RUNNING_WEIGHT } from "./relationships";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
+import { leadAndSuitors } from "./season-cast";
 
 /** How long "this week" looks back. */
 export const SHIFT_DAYS = 7;
@@ -32,8 +33,12 @@ export function runningChemistry(values: readonly (number | null)[]): number | n
   return c;
 }
 
-/** The week's shifts, warmest first and coldest first. */
+/**
+ * The week's shifts, warmest first and coldest first. On a Botchelor month only couples with the lead in them
+ * (2026-12-12: the Season tab's shifts led with "Chud the crusher & Armand Valois", nobody on the show).
+ */
 export async function chemistryShifts(db: Db, now: Date = new Date()): Promise<ChemistryShifts> {
+  const lead = leadAndSuitors(now)?.lead ?? null;
   const since = new Date(now.getTime() - SHIFT_DAYS * 24 * 60 * 60 * 1000);
   const { rows } = await db.query<{ lo: string; hi: string; a: string; b: string; chemistry: number | null; this_week: boolean }>(
     `with pairs as (
@@ -41,6 +46,7 @@ export async function chemistryShifts(db: Db, now: Date = new Date()): Promise<C
          from episodes e
         where e.revealed_at > $1 and e.revealed_at <= $2 and e.visibility = 'public'
           and (select count(*) from reports r where r.episode_id = e.id) < $3
+          and ($4::text is null or $4::text in (e.character_a, e.character_b))
      )
      select p.lo, p.hi, ca.name as a, cb.name as b, (e.box_score->'chemistry'->>'final')::float as chemistry, e.revealed_at > $1 as this_week
        from pairs p
@@ -51,7 +57,7 @@ export async function chemistryShifts(db: Db, now: Date = new Date()): Promise<C
         and (select count(*) from reports r where r.episode_id = e.id) < $3
         and ca.visibility = 'public' and cb.visibility = 'public' and ${listedCharacterSql("ca")} and ${listedCharacterSql("cb")}
       order by p.lo, p.hi, e.created_at, e.id`,
-    [since.toISOString(), now.toISOString(), REPORT_HIDE_THRESHOLD],
+    [since.toISOString(), now.toISOString(), REPORT_HIDE_THRESHOLD, lead],
   );
   const byPair = new Map<string, typeof rows>();
   for (const r of rows) {
