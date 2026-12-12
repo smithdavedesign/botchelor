@@ -82,6 +82,14 @@ describe("the tabloid's words", () => {
     expect(issue.stories[0].action).toEqual({ kind: "watch", href: "/episodes/e1" });
     expect(issue.stories[0].image).toBe("/api/og/date-photo/e1");
     expect(buildIssue(FACTS)).toEqual(issue);
+    // The venue's own article is the only one (the first live issue printed "at the a corner café").
+    for (const day of ["2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"]) {
+      for (const venue of ["rooftop_bar", "A corner café that closes in an hour", "The long walk home"]) {
+        const h = buildIssue({ ...FACTS, day, aired: [{ ...FACTS.aired[0], venue }] }).stories[0].headline;
+        expect(h, h).not.toMatch(/\b(?:the|at) (?:the|a|an) (?:the|a|an) /i);
+        expect(h, h).not.toMatch(/\bthe (?:a|an) /i);
+      }
+    }
   });
   it("an issue older than two weeks is kept out of search", () => {
     expect(tabloidStale("2026-10-01", NOW)).toBe(true);
