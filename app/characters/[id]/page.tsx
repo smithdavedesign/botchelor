@@ -108,6 +108,7 @@ import IntroClip from "./IntroClip";
 import RightNow from "./RightNow";
 import MightKnow from "./MightKnow";
 import TheirPeople from "./TheirPeople";
+import HeartseaseCard from "./HeartseaseCard";
 import { placeMenu, theirPeople } from "@/lib/social/declare";
 import { socialLensesOn } from "@/lib/social/lens-sky";
 import { PERSONA_OWNER_PREFIX } from "@/lib/step-in-shared";
@@ -1257,6 +1258,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {/* "Might know" (lib/social/suggest.ts, the social network PRD section 6.3): who their character might know, the
           owner's page only; it asks after the page is up. Inside the People tab when their owner can add to it. */}
       {ratings.is_owner && !c.house && !peopleView?.character.editable && <MightKnow characterId={c.id} name={c.name} />}
+      {c.house && <HeartseaseCard t={t} id={c.id} name={c.name} onSeason={isOnSeasonCast(c.id)} textHref={text && !text.signIn ? `/characters/${c.id}?text=1` : (text?.signIn ?? null)} />}
       {c.house && <AfterDarkTeaser character={c.id} />}
       {/* Their own After Dark pictures of them, blurred: the owner's page only. */}
       {adPhotos && <AfterDarkPhotos t={t} characterId={c.id} data={adPhotos} />}

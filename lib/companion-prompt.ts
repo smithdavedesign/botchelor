@@ -699,6 +699,12 @@ export function companionMessages(args: {
   bond?: string | null;
   /** Its bible's people off the show (offCameraLines): theirs to bring up in texts, as anyone's family and friends come up. */
   offCamera?: readonly string[];
+  /**
+   * Heartsease, the town the show lives in (lib/town-talk.ts townTalkLines): at most three lines, public only, such as
+   * where it spends its time off the show, what Pier Pressure printed about it today and who unfollowed whom. Never a
+   * date's ending: the tabloid never prints one.
+   */
+  town?: readonly string[];
 }): ChatMessage[] {
   const { character: c, length, now = new Date(), scene = null } = args;
   const persona = args.persona?.name ? args.persona : null;
@@ -841,6 +847,9 @@ export function companionMessages(args: {
     ...(life.length ? ["", "Your life on the show lately (yours to bring up, as yourself):", ...life.map((l) => `- ${l}`)] : []),
     ...(args.offCamera?.length
       ? ["", "People in your life off the show (yours to mention the way anyone mentions family and friends: when it fits, one at a time, never as a list):", ...args.offCamera.map((l) => `- ${l}`)]
+      : []),
+    ...(args.town?.length
+      ? ["", "Around town (Heartsease-on-Sea, where the show lives; public talk, yours to react to when they bring it up or it fits, never a recap):", ...args.town.map((l) => `- ${l}`)]
       : []),
     ...(aired.length
       ? [
@@ -1175,7 +1184,7 @@ export function promptLayers(a: CompanionPromptArgs, messages: readonly ChatMess
   const relationship =
     chars(recaps.filter((r) => !r.recalled).map((r) => r.text)) + chars(a.selfSaid ?? []) + chars((a.followUps ?? []).map((f) => f.text)) + chars([a.bond, a.summary]);
   const state =
-    chars(a.lessons?.lines ?? []) + chars((a.nights ?? []).map((n) => n.note)) + chars((a.aired ?? []).map((d) => d.partner)) + chars(a.story ?? []) + chars(a.house ?? []) + chars(a.rebound ?? []) + chars(a.yourSeason ?? []) + chars(a.offCamera ?? []);
+    chars(a.lessons?.lines ?? []) + chars((a.nights ?? []).map((n) => n.note)) + chars((a.aired ?? []).map((d) => d.partner)) + chars(a.story ?? []) + chars(a.house ?? []) + chars(a.rebound ?? []) + chars(a.yourSeason ?? []) + chars(a.offCamera ?? []) + chars(a.town ?? []);
   const core = Math.max(0, total - conversation - recalled - relationship - state);
   return { core: tok(core), state: tok(state), relationship: tok(relationship), recalled: tok(recalled), conversation: tok(conversation), total: tok(total) };
 }

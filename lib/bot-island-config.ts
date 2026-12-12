@@ -34,6 +34,12 @@ export const BOT_ISLAND = {
     { id: "632f6f87-ee8a-4608-9e2b-6dea38472290", name: "Carson Vallis", side: "men" },
     { id: "90465644-5e0b-4fd9-bcb0-00eeacd3f1a1", name: "Dax Veer", side: "men" },
   ] as readonly IslandPick[],
+  /**
+   * The crossover (the Heartsease world PRD, phase 1, 2026-12-12; David: "sure"): one of Botchelor's December cast walks
+   * into the villa halfway through, on top of the eight. December's season is over by then, so it keeps one show at a
+   * time; if they're on another running show that day, nobody walks in. Marisol, December's villain, by default.
+   */
+  bombshell: { id: "house-marisol", name: "Marisol Pine", side: "women", joins: new Date(Date.UTC(2027, 0, 17)) } as (IslandPick & { joins: Date }) | null,
   /** Who stands in, first free on the same side first, for a cast member who's gone private or is on another show. */
   reserves: [
     { id: "083820fc-0314-4a49-bfa3-325ce6a94733", name: "Sigrid Croft", side: "women" },

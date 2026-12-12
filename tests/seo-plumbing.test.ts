@@ -54,6 +54,10 @@ describe("the PG tool pages open to a search visitor", () => {
       // The Botchelor Pod (2026-12-11): its pages and the feed podcast apps read.
       "/pod/",
       "/novella/",
+      // Heartsease-on-Sea (2026-12-12): the Awards, Swoon and Pier Pressure.
+      "/awards/",
+      "/swoon/",
+      "/pier-pressure/",
     ]);
     for (const p of ["/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/oc-chemistry-test", "/ship/juniper/dex", "/alternatives/character-ai", "/tools", "/create", "/episodes/abc", "/characters/abc", "/watch", "/graph", "/graph/world/abc", "/guides/save-character-ai"]) {
       expect(page(p).headers.get("location"), p).toBeNull();

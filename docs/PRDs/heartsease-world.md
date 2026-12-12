@@ -1,0 +1,36 @@
+# Heartsease world
+
+_2026-12-12. The full PRD and roadmap (7 phases) is the doc "Heartsease world PRD and roadmap"; this is the repo's
+summary of what phase 1 built and the rules it keeps._
+
+**Pitch:** a reality-TV network in one seaside town, Heartsease-on-Sea (`lib/social/world.ts`), where the stars text
+you back. The town existed in code but was invisible; phase 1 gives it a public life between episodes.
+
+## Phase 1: the town talks
+
+| Piece | Where | Notes |
+|---|---|---|
+| Vote or review any character, any time | `lib/rules.ts` RATING_CATEGORIES (9 titles), `lib/reviews.ts` reviewableNow, `/awards` | David: open all the time, not a year-end event. House characters take reviews off season too. |
+| Meet the family | `lib/character-bible.ts` `family` + off_camera, `app/characters/[id]/HeartseaseCard.tsx` | Realistic families: single parents, grandparents, two mums, estranged dads, chosen family. Not everyone has a father. |
+| Alumni in town | `lib/town.ts` TOWN_SPOTS, inTownNow | A house character not on a running show lives at a spot in a neighbourhood. |
+| Bot Island crossover | `lib/bot-island-config.ts` bombshell, `lib/bot-island.ts` bombshellWalksIn | Marisol walks into the villa on Jan 17, after the eight. |
+| Swoon | `lib/swoon.ts`, `/swoon`, posts on the character page | Posts are read from aired dates (no table, no model); unfollows from house confrontations. |
+| Pier Pressure | `lib/tabloid.ts`, table `tabloid_issues`, `/pier-pressure`, lobby step `tabloid` | One template issue a day, $0. `PIER_PRESSURE=0` stops new issues. Issues older than 14 days are noindex. |
+| World in texts | `lib/town-talk.ts`, `town` layer in `lib/companion-prompt.ts` | At most 3 public lines: town spot, today's story about them, latest unfollow. |
+| Heartsease today | `app/HeartseaseToday.tsx` on home and Watch | One row, not one per feature. |
+
+## Rules
+
+- **Never an ending.** No world surface says how a date ended: Spotted stories and Swoon captions say who and where and
+  point at the episode. `ENDING_WORDS` and the tests hold every template to it. The engine never reads any of this.
+- **One action per story.** Every story, post and title ends on one link: watch the date, text the person, or vote.
+- **No page view calls a model.** The hourly job writes the issue; Swoon is one indexed query; pages read through
+  `sharedStale`.
+- **Lead months.** The tabloid puts the lead's dates first, then the season cast's.
+- Events (`data-track`): `world-tabloid-open`, `world-text-from-story`, `world-title-vote`, `world-post-open`.
+
+## Later phases (gated on keep-if numbers or David's go)
+
+2 living town (calendar, weather, townsfolk, place pages) · 3 network (crossovers, shared reunion, spin-offs, Awards
+night) · 4 deep time (canon ledger, on this day) · 5 residents (people's and agents' characters move to town) · 6 out
+into the world (auto-post, newsletter, radio) · 7 after-dark edition.

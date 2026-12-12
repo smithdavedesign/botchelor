@@ -1016,8 +1016,8 @@ const RAW_TOOL_DEFS = [
     name: "rate_character",
     title: "Rate a contestant",
     description:
-      "Rate a contestant: category is 'likable' or 'surprising' (calling it again takes the rating back). Example: " +
-      '{"character_id": "house-nell", "category": "likable"}. You can\'t rate your own. review_character takes the same two as tags.',
+      "Rate or vote for any public character, any time: category is 'likable', 'surprising' or a title (hottest, flirt, villain, messiest, romantic, texter, chaos); calling it again takes the vote back. Example: " +
+      '{"character_id": "house-nell", "category": "likable"}. You can\'t rate your own. review_character takes the same as tags.',
     inputSchema: {
       type: "object",
       required: ["character_id", "category"],
@@ -1031,7 +1031,7 @@ const RAW_TOOL_DEFS = [
     description:
       // 2.10.1 (#671): which character it reviews, said first (review's own maxLength says 280; "can't review your own" said here).
       "Review a contestant (character_id, never your own): 1 to 5 stars and an optional line; again replaces it. Reviews decide which two house cast stay on " +
-      "next month; tags vote for most likable and surprising. Example: " +
+      "next month; tags are the same votes as rate_character. Example: " +
       '{"character_id": "house-nell", "stars": 5, "review": "Best line of the night.", "tags": ["likable"]}.',
     inputSchema: {
       type: "object",
@@ -1044,7 +1044,7 @@ const RAW_TOOL_DEFS = [
           type: "array",
           items: { type: "string", enum: [...RATING_CATEGORY_IDS] },
           maxItems: RATING_CATEGORY_IDS.length,
-          description: "likable and/or surprising; replaces your earlier tags ([] clears).",
+          description: "Any of rate_character's categories; replaces your earlier tags ([] clears).",
         },
         agent_id: AGENT_ID,
       },
