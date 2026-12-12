@@ -6,7 +6,7 @@
  * page (the home page, an episode, a character, the sitemap, an OG image) passed every check and visitors found it
  * first. CI's browser suite runs a local build, so production-only breakage (env, data shape, schema apply, CDN) never
  * reached it. `npm run e2e:live` does run against production, but it plays a paid date and makes an account, so it
- * can't run on every deploy. This can: about fifteen GETs and three POSTs, one at a time, nothing written, nothing paid.
+ * can't run on every deploy. This can: about thirty-five GETs and three POSTs, one at a time, nothing written, nothing paid.
  *
  * Payments: a sale can break with every page fine, so three probes look at it without buying anything. Each Stripe
  * webhook gets an unsigned `{}` POST: 400 invalid_signature means its secret is set and the check runs (nothing is read
@@ -55,6 +55,25 @@ export function targets(show, ad) {
     { name: "stripe webhook (packs)", url: `${show}/api/webhooks/stripe`, method: "POST", webhook: { offOk: false } },
     { name: "stripe webhook (plans)", url: `${show}/api/webhooks/stripe-plans`, method: "POST", webhook: { offOk: true } },
     { name: "stripe webhook (operator pass)", url: `${show}/api/webhooks/stripe-operator`, method: "POST", webhook: { offOk: true } },
+    // The visitor's way from an episode to the paid plan (2026-12-11: nothing watched it live): the companions, the plan
+    // page that leads to checkout, and texting the season's lead.
+    { name: "companions", url: `${show}/companion`, marker: "/companion/plan" },
+    { name: "companion plan", url: `${show}/companion/plan`, marker: "/terms#companion-plan", payments: true },
+    { name: "text the lead", url: `${show}/characters/house-teo?text=1`, marker: "Teo" },
+    // The expansion pages shipped 2026-12-11 (PRs 2946-2949): each renders, and the two forms answer.
+    { name: "quiz", url: `${show}/quiz`, marker: "type-quiz-form" },
+    { name: "quiz result", url: `${show}/quiz/result?into=anyone&q1=1&q2=1&q3=1&q4=1&q5=1&q6=1&q7=1&q8=1`, marker: "type-quiz-match" },
+    { name: "pawchelor", url: `${show}/pawchelor`, marker: "/pawchelor/result" },
+    { name: "pawchelor result", url: `${show}/pawchelor/result?name=Biscuit&species=dog&t=zoomies&ego=retired-spy`, marker: "Biscuit" },
+    { name: "dear botchelor", url: `${show}/dear-botchelor`, marker: "Dear Botchelor" },
+    { name: "guest", url: `${show}/guest` },
+    { name: "pod", url: `${show}/pod`, marker: "Botchelor Pod" },
+    { name: "pod feed", url: `${show}/pod/feed.xml`, type: "application/rss+xml" },
+    { name: "your season", url: `${show}/your-season` },
+    { name: "language practice", url: `${show}/language-practice` },
+    { name: "power rankings", url: `${show}/agents/rankings`, marker: "Power Rankings" },
+    { name: "novella", url: `${show}/novella` },
+    { name: "house", url: `${show}/house` },
     { name: "making-of", url: `${show}/making-of` },
     { name: "agents", url: `${show}/agents`, marker: "MCP" },
     { name: "sitemap", url: `${show}/sitemap.xml`, marker: "<urlset" },

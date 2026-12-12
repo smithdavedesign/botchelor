@@ -14,6 +14,22 @@ const LINK_CACHE_S = 300;
  * page's player both use. Public once the episode is. In the store, a redirect to a signed link (the store answers the
  * byte ranges podcast apps ask for); from the database, sent from here with byte ranges.
  */
+/**
+ * HEAD: podcast directories check the enclosure with one before they list a show. Without this Next answers HEAD with
+ * GET's redirect, and the store's presigned link is signed for GET only, so the check got a 403 (found 2026-12-11).
+ * Answered here, with the size the feed states, and no redirect.
+ */
+export async function HEAD(_req: Request, ctx: Ctx) {
+  const { week, file } = await ctx.params;
+  if (file !== "episode.mp3") return new Response(null, { status: 404 });
+  const found = await podAudio(await getDb(), week);
+  if (!found) return new Response(null, { status: 404 });
+  const size = found.bytes ? found.bytes.length : found.size;
+  const headers: Record<string, string> = { "content-type": "audio/mpeg", "cache-control": CACHE, "accept-ranges": "bytes", "x-robots-tag": "noindex", ...AI_HEADERS };
+  if (size) headers["content-length"] = String(size);
+  return new Response(null, { status: 200, headers });
+}
+
 export async function GET(req: Request, ctx: Ctx) {
   const { week, file } = await ctx.params;
   if (file !== "episode.mp3") return new Response("Not found", { status: 404 });
