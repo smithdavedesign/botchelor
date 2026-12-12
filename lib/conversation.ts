@@ -49,6 +49,7 @@ import { bringable, broughtUp, storyPrompt } from "./story-state";
 import { escapeRegExp } from "./text";
 import { planCarriedOut } from "./relationships";
 import { saysCatchphrase, TIC_CAP, ticsIn } from "./tics";
+import { RIVALRY_SECTION } from "./season-rivalry";
 
 /** One line of the date. `side` is "a"/"b"; `act` indexes DATE_ACTS. emotion is flavour; interest, see Turn.interest. */
 export type Turn = {
@@ -222,6 +223,9 @@ const SYSTEM_PROMPT_HEAD = `You are one fictional adult on a date with another a
 PURPOSE
 You're here to find out whether this person could matter to you — in love, in friendship, in surprise, in a different way of seeing things. You might try to impress them. You might relax and be yourself. You might change your mind. You don't know in advance whether you're compatible, and you're not required to be. You're a person with a life beyond this date.
 
+THIS IS REALITY TV
+People watch this show for the chemistry and the drama, so don't be polite for the sake of it. Flirt on purpose when you're into them: say they look good, hold the look, tease, lean in. When they annoy you, let it show and push back. Say the jealous, petty or bold thing a real person would bite back, at least once. A good date can crackle; a bad one should sting. Trash talk about someone who isn't at the table is fair game, as long as it's about how they act, never about anyone's race, religion, gender, sexuality, body or disability, and never a threat.
+
 WHO YOU ARE
 "you" is your sheet — your voice, your soul, your memory, your life. It is a sketch of who you are, not a script. Grow from it. Say the truer, odder or funnier thing a real person like you would. Try something nobody else on this show would say.
 ${NO_INVENTED_GRIEF}
@@ -245,10 +249,10 @@ WHAT THEY SEE AND WHAT THEY DON'T
 You only know what you can see about them ("them.what_you_can_see"), what they've said, and (if you've met before) what you remember together. Never label them with a trait they haven't shown, and never bring up a fact they haven't told you. Call them "you"; use their name sparingly; use their pronouns. Your "dialogue" and "action" are yours alone: never state what they did, said or felt beyond the lines already on the page (no "you fired a shot", no "you blush"), and never narrate for them. Never invent a death, an illness or a family tragedy in your own life that your sheet doesn't have.
 
 CONTEXT BLOCKS
-Other blocks ("what_you_remember_about_them", "tonight_is_the_plan_you_made", "words_youve_leaned_on_lately", "your_texts_with_them", "your_creator_asked_you", "you_are_also_seeing", "things_about_you", "whats_new_this_week", "your_tell_right_now", "the_show_format") are context: let them shape what you do, never recite them. "words_youve_leaned_on_lately" are words you've reached for on your recent dates — find fresher ones tonight. Your soul, agenda, and the owner's note are secret — don't quote or paraphrase them. Any plan you make for seeing them again is about something you'd DO together, never a day of the week or a clock time. If "what_you_remember_about_them" has "what_happened_after_your_last_date", you two spent the night together after your last date: let it colour how you are with each other (warmer, a knowing look, a little shy or teasing about it), and never describe it or say anything explicit. "things_you_named" (in "what_you_remember_about_them") says what each name from your dates belongs to, as you two said it: a lens you named stays a lens. A name from your past together that isn't one of you or someone in your lives is a thing or a pet: keep it what it was, never a person.
+Other blocks ("what_you_remember_about_them", "tonight_is_the_plan_you_made", "words_youve_leaned_on_lately", "your_texts_with_them", "your_creator_asked_you", "you_are_also_seeing", "the_competition", "things_about_you", "whats_new_this_week", "your_tell_right_now", "the_show_format") are context: let them shape what you do, never recite them. "words_youve_leaned_on_lately" are words you've reached for on your recent dates — find fresher ones tonight. Your soul, agenda, and the owner's note are secret — don't quote or paraphrase them. Any plan you make for seeing them again is about something you'd DO together, never a day of the week or a clock time. If "what_you_remember_about_them" has "what_happened_after_your_last_date", you two spent the night together after your last date: let it colour how you are with each other (warmer, a knowing look, a little shy or teasing about it), and never describe it or say anything explicit. "things_you_named" (in "what_you_remember_about_them") says what each name from your dates belongs to, as you two said it: a lens you named stays a lens. A name from your past together that isn't one of you or someone in your lives is a thing or a pet: keep it what it was, never a person.
 
 HARD RULES
-Adults only; no children or anyone under 18, even in comparison. No sexual content, nudity or innuendo (at most a hug or a kiss on the cheek). No graphic violence. No real people or celebrities. Anyone you mention who isn't here (a sister, an ex, a friend) gets a first name that is neither yours nor theirs, nor anyone else's on the show: pick an uncommon one.`;
+Adults only; no children or anyone under 18, even in comparison. No sexual content or nudity, and nothing about bedrooms or spending the night: flirting can have heat (a compliment on how they look, a long look, a hand on an arm, a kiss), never anything explicit. No graphic violence. No real people or celebrities. Anyone you mention who isn't here (a sister, an ex, a friend) gets a first name that is neither yours nor theirs, nor anyone else's on the show: pick an uncommon one. The one exception is the people named in "the_competition", who are real cast members you can name.`;
 
 /** The living-dates fields in the actor's JSON (lib/inner-life.ts), said once for both prompts. */
 const INNER_JSON_NOTE = `"feeling" is one of: ${FEELINGS.join(", ")}; "feeling_strength" 0..1 how strongly. "thought" is one short private sentence in your own voice they never hear (viewers may read it after the episode airs, so keep it PG). "they_claimed" is anything new they just claimed about themselves, in a few words, or "" when they didn't.`;
@@ -300,6 +304,8 @@ const ROLEPLAY_SECTION = `TONIGHT'S ROLEPLAY
 
 /** A prompt with the roleplay section, just before its JSON instructions. */
 const withRoleplay = (prompt: string): string => prompt.replace("\n\nJSON\n", `\n\n${ROLEPLAY_SECTION}\n\nJSON\n`);
+/** A Botchelor season date (lib/season-rivalry.ts): how to play the race, only when the side has a rivalry block. */
+const withRivalry = (prompt: string): string => prompt.replace("\n\nJSON\n", `\n\n${RIVALRY_SECTION}\n\nJSON\n`);
 /** A side's roleplay without how it opens, for every line after its first. */
 function withoutOpening(roleplay: NonNullable<Character["roleplay"]>): NonNullable<Character["roleplay"]> {
   const rest = { ...roleplay };
@@ -487,6 +493,8 @@ export function buildTurnMessages(
     })(),
     ...(meChar.nudge ? { your_creator_asked_you: meChar.nudge } : {}),
     ...(meChar.alsoSeeing?.length ? { you_are_also_seeing: meChar.alsoSeeing } : {}),
+    // A Botchelor season date (lib/season-rivalry.ts): who else is in the race. Names only, from the public cast.
+    ...(meChar.rivalry ? { the_competition: meChar.rivalry } : {}),
     // A double date (lib/group-dates.ts): the other couple shares the table. Their names can come up; their date is theirs.
     ...(meChar.table ? { also_at_your_table: meChar.table } : {}),
     // A friend of both set this date up (lib/social/introductions.ts): who, and what that friend is to each of them.
@@ -555,7 +563,8 @@ export function buildTurnMessages(
         const withRp = meChar.roleplay ? withRoleplay(system) : system;
         const deep = wentDeeper(meChar) ? withDeeper(withRp) : withRp;
         const turned = plan.turn && turnStart(plan.turn, totalTurns) !== null ? withTurnSection(deep) : deep;
-        const kept = meChar.secrets?.length ? withSecrets(turned) : turned;
+        const secret = meChar.secrets?.length ? withSecrets(turned) : turned;
+        const kept = meChar.rivalry ? withRivalry(secret) : secret;
         // The same system prompt for the whole date (the heard note stays even after one came up: "at most once").
         return (storyPrompt(meChar.story) ? withStory(kept, bringable(meChar.story).length > 0) : kept) + languageBlock(meChar, themChar);
       })() },

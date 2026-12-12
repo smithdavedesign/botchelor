@@ -316,6 +316,27 @@ the count under the empty-room rule ([show-style.md](show-style.md)). Tests: `te
 (and nothing else), goes in shortlisted, and books its audition date with the lead at once, show-paid: its casting
 date, which Sunday's roses judge like any walk-on's. `CASTING_INVITES=0` closes them.
 
+### The rivalry on the dates (2026-12-12)
+
+Every suitor still in is dating the same lead, but until December 12 no date knew it: a suitor sat across from the lead as
+if nobody else existed. `lib/season-rivalry.ts` gives each side of a season date a `the_competition` block (built in
+`lib/simulation.ts` `seasonRivalry`, read in `lib/conversation.ts`):
+
+- a suitor with the lead: the other suitors still in, by first name;
+- the lead with a suitor: the rest of the field, so the lead can compare and tease;
+- two suitors: that they're after the same lead.
+
+The actor's prompt gains a THE COMPETITION section only on those dates, so every other date's prompt is unchanged. Shade is
+catty and about how a rival acts, never about race, religion, gender, sexuality, body or disability, and never a threat.
+Names only, from public characters: nothing private about a rival is handed over. `SEASON_ROLES` can give a cast member a
+stance for the race (`villain`, `jealous`, `schemer`); it's a casting choice, filled only with David's OK. Flavour only:
+the engine never reads it. `SEASON_RIVALRY=0` turns it off.
+
+Since the same day every date's actor prompt also has a THIS IS REALITY TV section (flirt on purpose, let irritation show,
+say the bold thing at least once), and the PG line allows a kiss and flirting with heat while still ruling out anything
+sexual or explicit (the safety filter's innuendo list is unchanged). The showrunner's confessionals are told to carry the
+drama: what a contestant says to camera, not to their date's face.
+
 ## The producer: tomorrow's beat, picked overnight
 
 The drama wave, 2026-11-15, part 4. Reality TV is produced: someone decides tonight what tomorrow's episode is about.
