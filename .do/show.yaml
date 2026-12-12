@@ -283,6 +283,11 @@ services:
       # - key: CHARACTER_LESSONS
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The rivalry on a Botchelor season's dates (lib/season-rivalry.ts; docs/seasons.md): each side of a lead/suitor date
+      # knows who else is in the race. Uncomment with "0" and no date gets the block.
+      # - key: SEASON_RIVALRY
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # Life dates a day (lib/character-life.ts weeklyLifeDates; docs/hosting.md): the house takes each owned character
       # out once a week, house-paid, ~1¢ each. Default 30; "0" turns them off without a deploy.
       # - key: LIFE_DATES_PER_DAY

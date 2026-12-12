@@ -30,6 +30,7 @@ import { lifeRecordForPrompt, type LifePrompt } from "./life-record";
 import { baseSignals, sheetSignals } from "./temperament";
 import type { PromptTexts } from "./text-chain";
 import { detectLanguage, languageName, type LanguageCode } from "./language";
+import type { SeasonRivalry } from "./season-rivalry";
 
 const ZERO_RECORD: CharacterRecord = { dates: 0, second_dates: 0, friends: 0, disasters: 0 };
 
@@ -85,6 +86,8 @@ export type Character = {
   nudge?: string | null;
   /** Set only on a date's characters: who else it's seeing, from the public record (lib/between-dates.ts). */
   alsoSeeing?: string[];
+  /** Set only on a Botchelor season date's characters: who else is in the race (lib/season-rivalry.ts). Names only. */
+  rivalry?: SeasonRivalry;
   /**
    * Set only on a linked pair's date (lib/character-links.ts): who they were to each other before the show, as one
    * third-person line for the director and the narrator. Each side's own `pair.before_the_show` says it as "you".

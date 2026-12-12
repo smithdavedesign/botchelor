@@ -31,7 +31,8 @@ describe("the actor's purpose-first system prompt (David 2026-10-18)", () => {
   });
 
   it("keeps the hard rules and the JSON contract (with the new 'done' field)", () => {
-    expect(sys).toMatch(/No sexual content, nudity or innuendo/);
+    expect(sys).toMatch(/No sexual content or nudity/);
+    expect(sys).toMatch(/THIS IS REALITY TV/);
     expect(sys).toMatch(/No real people or celebrities/);
     expect(sys).toMatch(/"done":false/);
     expect(sys).toMatch(/Set "done": true only in the final act/);
@@ -187,4 +188,16 @@ describe("hooks", () => {
   beforeAll(() => vi.spyOn(console, "log").mockImplementation(() => {}));
   afterAll(() => vi.restoreAllMocks());
   it("ok", () => expect(true).toBe(true));
+});
+
+describe("the competition on a season date (2026-12-12)", () => {
+  it("adds the block and its section only for a side with a rivalry", () => {
+    const rival: [Character, Character] = [{ ...CHARS[0], rivalry: { you_are: "a suitor", the_lead: "Rafe", also_dating_the_lead: ["Nell"] } }, CHARS[1]];
+    const msgs = buildTurnMessages(INPUT, OUTCOME, rival, "a_hard_question", VENUE, [], 0).messages;
+    expect(msgs[0].content).toMatch(/THE COMPETITION/);
+    expect(JSON.parse(String(msgs[1].content).replace(/^[^\n]*\n/, "")).the_competition.also_dating_the_lead).toEqual(["Nell"]);
+    const plain = buildTurnMessages(INPUT, OUTCOME, CHARS, "a_hard_question", VENUE, [], 0).messages;
+    expect(plain[0].content).not.toMatch(/THE COMPETITION/);
+    expect(plain[1].content).not.toMatch(/the_competition/);
+  });
 });

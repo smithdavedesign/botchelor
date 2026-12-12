@@ -360,7 +360,7 @@ const CHILDHOOD_AGE_PATTERNS = [
   new RegExp(` was (?:(?:[a-z]+ ){0,2}(?!on )[a-z]+ )?at (?:${WORK_AGE_WORDS}|[5-9]|1[0-7]) ${NOT_A_TIME}`),
 ];
 
-// #474: the show's rule is "no sexual content, nudity or innuendo; at most a hug or a kiss on the cheek" (lib/showrunner.ts,
+// #474: the show's rule is "no sexual content, nudity or innuendo; at most a kiss" (2026-12-12: flirting may have heat) (lib/showrunner.ts,
 // lib/conversation.ts). The word list above catches the explicit; these catch the stock innuendo lines that carry no
 // explicit word ("is that a barometer in your pocket or are you just pleased to see me", "that's what she said"). Whole
 // phrases only, on the same normalised text, so an ordinary line ("I got lucky with the weather", "my place has a view")

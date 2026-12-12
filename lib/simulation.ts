@@ -38,6 +38,10 @@ import { afterDarkNote, withAfterDark } from "./adult/memory";
 import { lastStance } from "./stance";
 import { pairDirection } from "./pair-direction";
 import { nightTogetherFact } from "./overnight";
+import { rivalryFor, seasonRivalryOn, type SeasonRivalry } from "./season-rivalry";
+import { leadAndSuitors } from "./season-cast";
+import { seasonIdOf } from "./season-window";
+import { soft } from "./soft";
 import { linkBetween, linkContext, linkLine, type CharacterLink } from "./character-links";
 import { engineHistory, loadRelationship, pairContext, pairKey, pairSharedWords, PUBLIC_ONLY, refreshRelationship, type End, type Relationship } from "./relationships";
 import { peopleForDate, type DatePeople } from "./social/people-lines";
@@ -198,6 +202,8 @@ export type DateParts = {
   /** Each owner's standing nudge about the other, and who else each is seeing (public). Flavour only. */
   nudges?: { a: string | null; b: string | null };
   alsoSeeing?: { a: string[]; b: string[] };
+  /** A Botchelor season date: who else is in the race, for each side (lib/season-rivalry.ts). Names only, flavour only. */
+  rivalry?: { a: SeasonRivalry | null; b: SeasonRivalry | null };
   /** Every text they've sent each other, as each side sees it (lib/text-chain.ts promptTexts). Flavour only. */
   texts?: { a: PromptTexts; b: PromptTexts };
   /** Venues to deal past: where either person's character had its last dates (buildDate snapshots them). */
@@ -373,6 +379,8 @@ export function assembleDate(p: DateParts): BuiltDate {
   }
   if (p.alsoSeeing?.a.length) charA.alsoSeeing = p.alsoSeeing.a;
   if (p.alsoSeeing?.b.length) charB.alsoSeeing = p.alsoSeeing.b;
+  if (p.rivalry?.a) charA.rivalry = p.rivalry.a;
+  if (p.rivalry?.b) charB.rivalry = p.rivalry.b;
   // Without one, a second date happens where its morning after planned it, when the plan names a kind of place we have,
   // but never the same place twice in a row: a running joke about coffee kept Cass and Dex in the same café for 7 of
   // 15 dates. An agreed plan has no such rule: it takes a proposal and a yes, and that's what they asked for.
@@ -463,6 +471,29 @@ export function assembleDate(p: DateParts): BuiltDate {
  * reproducible and a Sliding Doors replay can reuse it with one input changed. Side A is the owner's;
  * side B (a house character or another user's OC) plays on balanced defaults with a dealt agenda.
  */
+/**
+ * Each side's rivalry block on a Botchelor season date (lib/season-rivalry.ts), or undefined when the date isn't between
+ * the lead and a suitor still in (or two suitors), or the switch is off. Names come from public characters only.
+ */
+export async function seasonRivalry(db: Db, aId: string, bId: string, now: Date = new Date()): Promise<{ a: SeasonRivalry | null; b: SeasonRivalry | null } | undefined> {
+  if (!seasonRivalryOn()) return undefined;
+  const ls = leadAndSuitors(now);
+  if (!ls) return undefined;
+  const inSeason = (id: string) => id === ls.lead || ls.suitors.includes(id);
+  if (!inSeason(aId) || !inSeason(bId)) return undefined;
+  const ids = [ls.lead, ...ls.suitors];
+  const rows = await db
+    .query<{ id: string; name: string }>(`select id, name from characters where id = any($1) and visibility = 'public'`, [ids])
+    .then((r) => r.rows)
+    .catch(soft("season rivalry names", [] as { id: string; name: string }[]));
+  const nameOf = new Map(rows.map((r) => [r.id, r.name]));
+  const lead = nameOf.get(ls.lead);
+  if (!lead) return undefined;
+  const cast = { lead: { id: ls.lead, name: lead }, suitors: ls.suitors.filter((id) => nameOf.has(id)).map((id) => ({ id, name: nameOf.get(id)! })) };
+  const season = seasonIdOf(now);
+  return { a: rivalryFor(aId, bId, cast, season), b: rivalryFor(bId, aId, cast, season) };
+}
+
 export async function buildDate(
   db: Db,
   episodeId: string,
@@ -622,13 +653,15 @@ export async function buildDate(
         : opts.legacyHistory && current
           ? { dates: current.dates, last_ending: current.last_ending }
           : current;
+  // A Botchelor season date (lib/season-rivalry.ts): who else is in the race, names from the public season cast.
+  const rivalry = await seasonRivalry(db, a.id, b.id);
   const avoidVenues = opts.avoidVenues ?? [...new Set([...(await recentVenues(db, [a.id, b.id], episodeId)), ...(opts.alsoAvoidVenues ?? [])])];
   return assembleDate({
     episodeId, a, b, req, seed: seedOverride ?? seedFrom(episodeId), avoidVenues, venueOverride: opts.venueOverride, chosenPlace: opts.chosenPlace ?? null, agreedPlan: agreed,
     soulA, soulB, memoryA: withPairMemory(withPendingReflections(memoryA, pendingA), pairA), memoryB: withPairMemory(withPendingReflections(memoryB, pendingB), pairB), history, ex, signalsOverride,
     relationship, creatorId: opts.creatorId, followupOf: opts.followupOf ?? null,
     dateNumber: opts.dateNumber !== undefined ? opts.dateNumber : opts.followupOf ? null : ((await nextDateNumber(db, a.id, b.id, episodeId)) ?? 1),
-    nudges, alsoSeeing: { a: seeingA, b: seeingB }, texts, afterDark, nightTogether, link, table: opts.table ?? null, roleplay: opts.roleplay ?? null,
+    nudges, alsoSeeing: { a: seeingA, b: seeingB }, rivalry, texts, afterDark, nightTogether, link, table: opts.table ?? null, roleplay: opts.roleplay ?? null,
     venuePool: opts.venuePool ?? null, producerPick: opts.producerPick ?? null, introduction: opts.introduction ?? null, people,
     extrasA: rowOf(a.id)?.extras ?? null, extrasB: rowOf(b.id)?.extras ?? null,
     hotTakesA: rowOf(a.id)?.hot_takes ?? null, hotTakesB: rowOf(b.id)?.hot_takes ?? null,

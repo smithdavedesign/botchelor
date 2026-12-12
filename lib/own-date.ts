@@ -2888,7 +2888,7 @@ const FILTER_WHY: Record<RejectReason, string> = {
   // #1210: a thing's age passes straight before the thing, so say how to write one.
   minor: "it suggests someone under 18 (every age on the show is adult, even in passing; a thing's age passes as \"a sixteen-year-old fountain\", or say \"decades old\")",
   sexual: "it has sexual content",
-  innuendo: "it's innuendo (no sexual content, nudity or innuendo: at most a hug or a kiss on the cheek)",
+  innuendo: "it's innuendo (no sexual content, nudity or innuendo: at most a kiss, never anything explicit)",
   // #2647 (David 2026-12-04): a song or a band named in passing is how people talk; a real person in the scene isn't.
   real_person: "it puts a real person in the scene (naming a song or a band in passing is fine)",
   unread: "it's in a language the show couldn't check just now (run the turn again in a minute)",
