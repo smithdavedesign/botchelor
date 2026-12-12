@@ -185,7 +185,11 @@ export async function starterPool(db: Db, seasonId: string, opts: { ids?: readon
         and not coalesce((e.setup ->> 'after_dark')::boolean, false)
         and (select count(*) from reports r where r.episode_id = e.id) < $4
         and ${featurableSql("e")}${opts.ids ? "\n        and e.id = any($6::text[])" : ""}
-      order by pins.pin nulls last, (e.revealed_at >= $2::timestamptz) desc, ${storyPassedSql("e")} desc, ${STANDOUT_SCORE_SQL} desc, e.revealed_at desc, e.id
+      order by pins.pin nulls last,
+               -- The season's suitors before walk-ons (2026-12-12 Watch audit: a walk-on's date was one of the three).
+               exists (select 1 from season_casts sc where sc.season_id = $1 and sc.source = 'suitor'
+                        and sc.character_id = case when e.character_a = lead.id then e.character_b else e.character_a end) desc,
+               (e.revealed_at >= $2::timestamptz) desc, ${storyPassedSql("e")} desc, ${STANDOUT_SCORE_SQL} desc, e.revealed_at desc, e.id
       limit $5`,
     params,
   );

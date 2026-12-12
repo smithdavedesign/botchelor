@@ -111,7 +111,10 @@ export const DEALT_PLACES = HOUSE_PLACES.filter((p) => p.id !== "cocktail");
 export type HousePlaceId = (typeof HOUSE_PLACES)[number]["id"];
 export const housePlace = (id: string | null | undefined) => HOUSE_PLACES.find((p) => p.id === id) ?? HOUSE_PLACES[0];
 
-export type SceneMember = { id: string; name: string; bio: string; house: boolean };
+export type SceneMember = { id: string; name: string; bio: string; house: boolean; pronouns?: string | null };
+
+/** "Kaz (she/her)" for a writer's prompt (2026-12-12 Watch audit: a scene called Kaz "he"); the bare first name without pronouns. */
+export const whoLine = (c: Pick<SceneMember, "name" | "pronouns">): string => (c.pronouns ? `${shortName(c.name)} (${c.pronouns})` : shortName(c.name));
 
 /** One aired date a scene may talk about: the public record, nothing else. */
 export type SceneDate = {
@@ -300,7 +303,7 @@ export async function sceneFacts(
 ): Promise<SceneFacts | null> {
   const day = now.toISOString().slice(0, 10);
   const castIds = showCastIds(now);
-  const cast = (await db.query<SceneMember>(`select id, name, bio, is_house as house from characters where id = any($1) and visibility = 'public'`, [castIds])).rows.sort(
+  const cast = (await db.query<SceneMember>(`select id, name, bio, is_house as house, pronouns from characters where id = any($1) and visibility = 'public'`, [castIds])).rows.sort(
     (x, y) => castIds.indexOf(x.id) - castIds.indexOf(y.id),
   );
   if (cast.length < 2) return null;
@@ -583,7 +586,7 @@ export const factLine = (d: SceneDate): string => factClaim(d);
 export function scenePrompt(f: SceneFacts): string {
   const place = housePlace(f.place);
   const lines = [`Where: ${place.label}, ${place.when}.`];
-  lines.push(`In the scene (only these people speak): ${f.speakers.map((c) => `${first(c.name)} — ${c.bio.slice(0, 90)}`).join("; ")}.`);
+  lines.push(`In the scene (only these people speak): ${f.speakers.map((c) => `${whoLine(c)} — ${c.bio.slice(0, 90)}`).join("; ")}.`);
   lines.push("Aired facts:");
   f.dates.forEach((d, i) => lines.push(`${i + 1}. ${factLine(d)}${d.gift ? ` Afterwards, ${d.gift}` : ""}`));
   const noted = f.speakers.filter((c) => f.notes[c.id]?.length);

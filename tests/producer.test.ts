@@ -115,6 +115,16 @@ describe("picking the beat", () => {
     expect(pickTension([], TODAY)).toBeNull();
   });
 
+  it("on a lead season puts a rivalry with a suitor the lead owes a date first", () => {
+    const hot = tension({ a: SABLE, b: JUNE, about: DEX, weight: 9 });
+    const owed = tension({ a: NELL, b: JUNE, about: DEX, weight: 2 });
+    expect(pickTension([hot, owed], TODAY)).toBe(hot);
+    expect(pickTension([hot, owed], TODAY, new Set([tensionKey(owed)]), new Set([NELL]))).toBe(owed);
+    // Only a rivalry gives a turn: another kind with her in it doesn't jump the queue.
+    const said = tension({ kind: "knows_said", a: NELL, b: SABLE, about: NELL, weight: 1 });
+    expect(pickTension([hot, said], TODAY, new Set(), new Set([NELL]))).toBe(hot);
+  });
+
   it("deals a tie from the day, not from the list's order", () => {
     const x = tension({ a: NELL, b: JUNE, about: DEX, weight: 4 });
     const y = tension({ a: SABLE, b: JUNE, about: NELL, weight: 4 });

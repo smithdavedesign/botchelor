@@ -36,6 +36,15 @@ describe("tonight's situation: the ballot", () => {
     expect(HOUSE_CHARACTERS.slice(0, 4).map((c) => c.id)).toEqual(expect.arrayContaining(pair));
   });
 
+  it("on a lead season never deals a roleplay that casts the pair as rivals", () => {
+    const ids = HOUSE_CHARACTERS.slice(0, 4).map((c) => c.id);
+    const days = Array.from({ length: 40 }, (_, i) => utcDay(new Date(DAY.getTime() + i * 86_400_000)));
+    expect(days.some((d) => situationChoices(d).some((c) => c.tags?.includes("rivals")))).toBe(true);
+    setSeasonCastForTests(ids, [ids[1]], ids[0]);
+    expect(days.some((d) => situationChoices(d).some((c) => c.tags?.includes("rivals")))).toBe(false);
+    expect(situationChoices(days[0])).toHaveLength(3);
+  });
+
   it("takes one vote a viewer a day, lets them change it, and refuses a situation that isn't on today's ballot", async () => {
     const [one, two] = situationChoices(utcDay(DAY));
     expect(await voteSituation(t.db, "u1", one.id, DAY)).toEqual({ ok: true, pick: one.id });

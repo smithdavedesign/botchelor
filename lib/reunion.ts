@@ -126,7 +126,9 @@ async function topCouples(db: Db, span: SeasonSpan, limit: number, lead: string 
     second_dates: r.second_dates,
     last_ending: r.last_ending,
     // As it is shown (lib/relationship-stages.ts): the fuller reading, or the base one with the switch off.
-    stage: ((st) => (st ? STAGE_LABELS[st] : relationshipStage(r.dates, r.second_dates, r.last_ending)))(shownStage(r.public_stage, r.public_shown_stage)),
+    // While a lead season runs, no stage on the lead's couples (2026-12-12 Watch audit: "💑 Official" on one suitor reads
+    // as calling the final rose). The dates and their endings, which aired, still show.
+    stage: lead ? "" : ((st) => (st ? STAGE_LABELS[st] : relationshipStage(r.dates, r.second_dates, r.last_ending)))(shownStage(r.public_stage, r.public_shown_stage)),
   }));
 }
 

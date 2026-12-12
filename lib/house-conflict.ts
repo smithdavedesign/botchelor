@@ -52,6 +52,7 @@ import {
   claimScene,
   DEALT_PLACES,
   housePlace,
+  whoLine,
   houseSceneHourUtc,
   houseScenesOn,
   houseVoiceOn,
@@ -203,7 +204,7 @@ export function confrontPrompt(f: ConfrontFacts): string {
   const place = housePlace(f.place);
   return [
     `Where: ${place.label}, ${place.when}.`,
-    `The two (only they speak): ${first(f.a.name)} — ${f.a.bio.slice(0, 90)}; ${first(f.b.name)} — ${f.b.bio.slice(0, 90)}.`,
+    `The two (only they speak): ${whoLine(f.a)} — ${f.a.bio.slice(0, 90)}; ${whoLine(f.b)} — ${f.b.bio.slice(0, 90)}.`,
     `What it is about: ${f.over}`,
     `How it ends: ${OUTCOME_ASK[f.outcome]}`,
     ...(f.witness ? [`${first(f.witness.name)} is in the doorway and says nothing.`] : []),
@@ -338,7 +339,7 @@ export async function applyConfrontation(db: Db, f: ConfrontFacts, now: Date): P
 async function membersOf(db: Db, ids: readonly string[]): Promise<Map<string, Member>> {
   if (!ids.length) return new Map();
   const { rows } = await db.query<Member>(
-    `select id, name, bio, is_house as house, traits, voice, owner_id from characters where id = any($1) and visibility = 'public'`,
+    `select id, name, bio, is_house as house, pronouns, traits, voice, owner_id from characters where id = any($1) and visibility = 'public'`,
     [[...ids]],
   );
   return new Map(rows.map((r) => [r.id, { ...r, traits: Array.isArray(r.traits) ? r.traits : [] }]));
@@ -540,7 +541,7 @@ export function challengePrompt(f: ChallengeFacts): string {
   return [
     `Where: ${place.label}.`,
     `The challenge: ${f.def.title}. ${f.def.ask}`,
-    `Competing (only these people speak): ${f.contestants.map((c) => `${first(c.name)} — ${c.bio.slice(0, 80)}`).join("; ")}.`,
+    `Competing (only these people speak): ${f.contestants.map((c) => `${whoLine(c)} — ${c.bio.slice(0, 80)}`).join("; ")}.`,
     `The winner: ${first(f.winner.name)}. The prize: ${f.prize}`,
     "Write the scene.",
   ].join("\n");
