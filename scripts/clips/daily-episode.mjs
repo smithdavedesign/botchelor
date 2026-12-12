@@ -368,7 +368,7 @@ export async function buildDailyEpisode(id, { out = null, n = null, format = nul
     const { buildCliffhanger } = await import("./cliffhanger.mjs");
     try {
       const { total, answer, film } = await buildCliffhanger(e, { base, posts, out: dir, day, text, vote });
-      const onFilm = [film?.open ? "opens on a filmed confessional" : null, film?.scenes ? `${film.scenes} scene(s)` : null].filter(Boolean).join(", ");
+      const onFilm = [film?.open ? "a filmed confessional after the exchange" : null, film?.scenes ? `${film.scenes} scene(s)` : null].filter(Boolean).join(", ");
       console.log(`Daily episode (cliffhanger): ${dir}\n  Day ${day}, post.mp4 (${total.toFixed(1)} s), cover.png, caption.txt, checklist.md${answer ? `\n  ${answer}` : ""}${onFilm ? `\n  On film: ${onFilm}` : ""}`);
       return dir;
     } catch (err) {

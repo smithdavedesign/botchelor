@@ -44,7 +44,7 @@ export const POST = handle(async (req: Request) => {
     await db.query(`delete from show_shots where character_id = $1`, [input.character_id]);
   }
   inBackground(async () => {
-    const run = await drawShowShots(db, { characterId: input.character_id, baseUrl: base, max: 9 });
+    const run = await drawShowShots(db, { characterId: input.character_id, baseUrl: base, max: SHOTS.length });
     if (run.failed || run.refused || run.stopped !== "done") console.error(`[show-shots] ${input.character_id}: ${JSON.stringify(run)}`);
   });
   return json({ started: true }, 202);

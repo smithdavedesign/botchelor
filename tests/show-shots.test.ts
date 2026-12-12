@@ -176,7 +176,7 @@ describe("the prompts", () => {
       for (const shot of SHOTS) {
         const p = shotPrompt(shot, style);
         expect(p).toContain("image 0");
-        expect(p).toContain("the same face, skin tone, hair, age and outfit");
+        expect(p).toContain(shot === "glam" ? "the same face, skin tone, hair and age" : "the same face, skin tone, hair, age and outfit");
         // Drawing drifts young, so the drawn styles carry the full cue; a photograph drifted old with it, so it keeps
         // the portrait's own age.
         if (style === "realistic") {
@@ -199,6 +199,7 @@ describe("the prompts", () => {
     expect(shotPrompt("smug", "anime")).toContain("the same anime illustration style");
     expect(shotPrompt("reveal", "semi_real")).toMatch(/^A full-length 2\.5D illustration of the same character as image 0: .*red velvet curtain.*head to shoes/);
     expect(shotPrompt("rose", "realistic")).toMatch(/^A waist-up photograph of the same person as image 0: .*a single red rose/);
+    expect(shotPrompt("glam", "semi_real")).toMatch(/dressed to kill.*Fully clothed/);
     expect(shotPrompt("confessional", "anime")).toMatch(/^A waist-up anime illustration of the same character as image 0: .*confessional/);
   });
 
@@ -220,7 +221,7 @@ describe("drawing the shots", () => {
     expect(calls).toEqual([]);
   });
 
-  it("draws an admin's ask at any hour: all nine from their portrait, checked for explicit content too, kept as small WebP", async () => {
+  it("draws an admin's ask at any hour: all ten from their portrait, checked for explicit content too, kept as small WebP", async () => {
     await keys();
     workerOn();
     const checks = hive();
@@ -228,7 +229,7 @@ describe("drawing the shots", () => {
     const c = await withPortrait({ gender: "woman", style: "semi_real" });
     const w = fakeWorker();
     const run = await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: w.fetchImpl });
-    expect(run).toEqual({ drawn: 9, refused: 0, failed: 0, characters: 1, rechecked: 0, not_them: 0, stopped: "done" });
+    expect(run).toEqual({ drawn: 10, refused: 0, failed: 0, characters: 1, rechecked: 0, not_them: 0, stopped: "done" });
     // The three moments, each a new scene, are checked against the portrait: two pictures a call.
     expect(same).toEqual(MOMENTS.map(() => ({ images: 2 })));
 
@@ -239,9 +240,9 @@ describe("drawing the shots", () => {
     expect(draws.map((d) => d.prompt)).toEqual(SHOTS.map((s) => shotPrompt(s, "semi_real")));
     expect(draws.map((d) => d.seed)).toEqual(SHOTS.map((s) => String(shotSeed(c.assetId, s))));
     expect(draws.every((d) => d.refs === 1)).toBe(true);
-    expect(draws.map((d) => d.size)).toEqual([...EXPRESSIONS.map(() => "1024x1024"), "832x1248", "896x1120", "896x1120"]);
+    expect(draws.map((d) => d.size)).toEqual([...EXPRESSIONS.map(() => "1024x1024"), "832x1248", "896x1120", "896x1120", "832x1248"]);
     // Workers AI has no checker of its own: Hive's explicit score and the age question, for every shot.
-    expect(checks.calls).toBe(18);
+    expect(checks.calls).toBe(20);
 
     const shots = (await shotsFor(t.db, [c.id]))[c.id];
     expect(Object.keys(shots).sort()).toEqual([...SHOTS].sort());
@@ -269,16 +270,16 @@ describe("drawing the shots", () => {
     // With the vision model down, a moment is kept but not shown: the page shows the portrait until it's checked.
     const down = await withPortrait({ gender: "woman" });
     setModerationFetchForTests(async () => new Response("down", { status: 503 }));
-    expect(await drawShowShots(t.db, { characterId: down.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 9 });
+    expect(await drawShowShots(t.db, { characterId: down.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 10 });
     expect(Object.keys((await shotsFor(t.db, [down.id]))[down.id]).sort()).toEqual([...EXPRESSIONS].sort());
     sameAs("YES");
-    expect(await drawShowShots(t.db, { characterId: down.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ rechecked: 3, drawn: 0 });
+    expect(await drawShowShots(t.db, { characterId: down.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ rechecked: 4, drawn: 0 });
     expect(Object.keys((await shotsFor(t.db, [down.id]))[down.id]).sort()).toEqual([...SHOTS].sort());
 
     const c = await withPortrait({ gender: "man" });
     // The rose comes back as somebody else once (reveal yes, rose no, confessional yes), then as them.
     sameAs("YES", "NO", "YES", "YES");
-    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 8, failed: 1, not_them: 1 });
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 9, failed: 1, not_them: 1 });
     const rose = (await t.db.query<{ status: string; error: string; take: number }>(`select status, error, take from show_shots where character_id = $1 and shot = 'rose'`, [c.id])).rows[0];
     expect(rose).toEqual({ status: "failed", error: NOT_THEM, take: 1 });
     expect((await shotsFor(t.db, [c.id]))[c.id].rose).toBeUndefined();
@@ -293,7 +294,7 @@ describe("drawing the shots", () => {
     await t.db.query(`update show_shots set same_checked = false where character_id = $1`, [c.id]);
     sameAs("YES", "NO", "YES", "YES");
     const later = fakeWorker();
-    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: later.fetchImpl })).toMatchObject({ rechecked: 3, not_them: 1, drawn: 1 });
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: later.fetchImpl })).toMatchObject({ rechecked: 4, not_them: 1, drawn: 1 });
     expect(later.draws().map((d) => d.seed)).toEqual([String(shotSeed(c.assetId, "rose", 2))]);
     expect((await shotsFor(t.db, [c.id]))[c.id].rose).not.toBe(shown);
     const rows = (await t.db.query<{ shot: string; same_checked: boolean }>(`select shot, same_checked from show_shots where character_id = $1 and shot = any($2::text[])`, [c.id, MOMENTS])).rows;
@@ -309,7 +310,7 @@ describe("drawing the shots", () => {
     workerOn();
     hive(NSFW);
     const refused = await withPortrait();
-    expect(await drawShowShots(t.db, { characterId: refused.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 0, refused: 9 });
+    expect(await drawShowShots(t.db, { characterId: refused.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 0, refused: 10 });
     expect((await rowsOf(refused.id)).every((r) => r.status === "refused")).toBe(true);
     hive();
     const later = fakeWorker();
@@ -320,11 +321,11 @@ describe("drawing the shots", () => {
     const failing = await withPortrait({ gender: "man" });
     const broken = fakeWorker({ draw: () => Response.json({ error: "model_failed", detail: "3040: Capacity temporarily exceeded" }, { status: 502 }) });
     for (let i = 1; i <= SHOT_ATTEMPTS; i++) {
-      expect(await drawShowShots(t.db, { characterId: failing.id, baseUrl: SITE, now: NOON, fetchImpl: broken.fetchImpl })).toMatchObject({ failed: 9 });
+      expect(await drawShowShots(t.db, { characterId: failing.id, baseUrl: SITE, now: NOON, fetchImpl: broken.fetchImpl })).toMatchObject({ failed: 10 });
       expect((await rowsOf(failing.id)).map((r) => r.attempts)).toEqual(SHOTS.map(() => i));
     }
     expect(await drawShowShots(t.db, { characterId: failing.id, baseUrl: SITE, now: NOON, fetchImpl: broken.fetchImpl })).toMatchObject({ failed: 0, characters: 0 });
-    expect(broken.draws()).toHaveLength(9 * SHOT_ATTEMPTS);
+    expect(broken.draws()).toHaveLength(SHOTS.length * SHOT_ATTEMPTS);
   });
 
   it("starts with the house cast in the hourly batch, leaves the day's reserve, and keeps a shot the budget stopped for tomorrow", async () => {
@@ -354,7 +355,7 @@ describe("drawing the shots", () => {
     expect(stop.draws()).toHaveLength(1);
     expect((await rowsOf(c.id)).map((r) => [r.status, r.attempts])).toEqual([["failed", 0]]);
     // The next day it's drawn with the rest.
-    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NIGHT, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 9, stopped: "done" });
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NIGHT, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 10, stopped: "done" });
   });
 
   it("draws a lead season's cast right after the house cast: the lead and casting's top, before whoever dated most", async () => {
@@ -391,24 +392,24 @@ describe("drawing the shots", () => {
     const c = await withPortrait({ gender: "woman", style: "semi_real" });
     await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl });
     const first = (await shotsFor(t.db, [c.id]))[c.id];
-    expect(Object.keys(first)).toHaveLength(9);
+    expect(Object.keys(first)).toHaveLength(10);
 
     await t.db.query(`update characters set extras = jsonb_set(extras, '{looks,style}', '"anime"') where id = $1`, [c.id]);
     expect(await shotsFor(t.db, [c.id])).toEqual({});
     const anime = fakeWorker();
-    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: anime.fetchImpl })).toMatchObject({ drawn: 9 });
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: anime.fetchImpl })).toMatchObject({ drawn: 10 });
     expect(anime.draws()[0].prompt).toBe(shotPrompt(SHOTS[0], "anime"));
     expect((await rowsOf(c.id)).every((r) => r.style === "anime")).toBe(true);
 
     const newer = await newPortrait(c.id);
     expect(await shotsFor(t.db, [c.id])).toEqual({});
     const redrawn = fakeWorker();
-    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: redrawn.fetchImpl })).toMatchObject({ drawn: 9 });
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: redrawn.fetchImpl })).toMatchObject({ drawn: 10 });
     expect(redrawn.calls[0].url).toBe(`${SITE}/api/assets/${newer}`);
     expect(redrawn.draws()[0].seed).toBe(String(shotSeed(newer, SHOTS[0])));
     expect((await rowsOf(c.id)).every((r) => r.portrait_key === newer)).toBe(true);
     const last = (await shotsFor(t.db, [c.id]))[c.id];
-    expect(Object.keys(last)).toHaveLength(9);
+    expect(Object.keys(last)).toHaveLength(10);
     expect(last.smitten).not.toBe(first.smitten);
   });
 
@@ -454,11 +455,11 @@ describe("the admin route", () => {
     const w = fakeWorker();
     vi.stubGlobal("fetch", w.fetchImpl);
     expect((await post({ character_id: c.id }, admin)).status).toBe(202);
-    await vi.waitFor(async () => expect((await rowsOf(c.id)).filter((r) => r.status === "ready")).toHaveLength(9), { timeout: 15_000, interval: 50 });
+    await vi.waitFor(async () => expect((await rowsOf(c.id)).filter((r) => r.status === "ready")).toHaveLength(10), { timeout: 15_000, interval: 50 });
     expect(w.calls[0].url).toBe(`${BASE_URL}/api/assets/${c.assetId}`);
     const seen = await (await list(c.id, admin)).json();
     expect(Object.keys(seen.shots).sort()).toEqual([...SHOTS].sort());
-    expect(seen.rows).toHaveLength(9);
+    expect(seen.rows).toHaveLength(10);
 
     // One shot drifted from their face: redo draws only that one again, as its next take (another seed, since the same
     // take draws the same picture, and a new address), and the other eight stay as they were.
@@ -467,12 +468,12 @@ describe("the admin route", () => {
     const key = (await rowsOf(c.id))[0].portrait_key;
     expect((await post({ character_id: c.id, redo: true, shot: "selfie" }, admin)).status).toBe(422);
     expect((await post({ character_id: c.id, redo: true, shot: "rose" }, admin)).status).toBe(202);
-    await vi.waitFor(async () => expect((await rowsOf(c.id)).filter((r) => r.status === "ready")).toHaveLength(9), { timeout: 15_000, interval: 50 });
+    await vi.waitFor(async () => expect((await rowsOf(c.id)).filter((r) => r.status === "ready")).toHaveLength(10), { timeout: 15_000, interval: 50 });
     const after = await ids();
     expect(after.rose).not.toBe(before.rose);
     for (const shot of SHOTS.filter((s) => s !== "rose")) expect(after[shot]).toBe(before[shot]);
     const seeds = w.draws().map((d) => d.seed);
-    expect(seeds).toHaveLength(10);
+    expect(seeds).toHaveLength(SHOTS.length + 1);
     expect(seeds).toContain(String(shotSeed(key, "rose")));
     expect(seeds.at(-1)).toBe(String(shotSeed(key, "rose", 1)));
     expect(shotSeed(key, "rose", 1)).not.toBe(shotSeed(key, "rose"));

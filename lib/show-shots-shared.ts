@@ -4,7 +4,8 @@
  *
  * - **Six expressions** for chat and the theater: smitten, laughing, flustered, smug, unimpressed and heartbroken.
  * - **Three moments:** the reveal (full length, stepping out on the show's stage), the rose (holding one out) and the
- *   confessional (in the confessional's armchair, telling the camera).
+ *   confessional (in the confessional's armchair, telling the camera). A fourth, glam (2026-12-11, "use hot pictures of
+ *   our characters"): dressed to kill for a night out, the picture the daily clips open on. Hot, always dressed.
  *
  * Which expression a line shows comes from what the date already wrote down, with no model call: the line's one word for
  * how they come across (`emotion`), else how interested they are by then, and a walk-out is heartbreak. A line that
@@ -14,7 +15,7 @@
 export const EXPRESSIONS = ["smitten", "laughing", "flustered", "smug", "unimpressed", "heartbroken"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
-export const MOMENTS = ["reveal", "rose", "confessional"] as const;
+export const MOMENTS = ["reveal", "rose", "confessional", "glam"] as const;
 export type Moment = (typeof MOMENTS)[number];
 
 export const SHOTS = [...EXPRESSIONS, ...MOMENTS] as const;
@@ -31,6 +32,7 @@ export const SHOT_LABELS: Readonly<Record<Shot, string>> = {
   reveal: "The reveal",
   rose: "The rose",
   confessional: "The confessional",
+  glam: "Night out",
   smitten: "Smitten",
   laughing: "Laughing",
   flustered: "Flustered",
