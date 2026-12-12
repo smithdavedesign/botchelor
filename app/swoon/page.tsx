@@ -70,7 +70,8 @@ export default async function SwoonPage() {
                 </Link>
               </figcaption>
               <Link href={`/episodes/${p.episode_id}`} data-track="world-post-open">
-                <img src={p.image} alt={t("{a} and {b} on their date", { a: p.name, b: p.partner_name })} loading="lazy" width={600} height={315} />
+                {/* eslint-disable-next-line @next/next/no-img-element -- the date's own snapshot route, already sized */}
+                <img src={p.image} alt={t("{a} and {b} on their date", { a: p.name, b: p.partner_name })} loading="lazy" width={640} height={800} />
               </Link>
               <p>{p.caption}</p>
               <Link className="small" href={`/episodes/${p.episode_id}`} data-track="world-post-open">

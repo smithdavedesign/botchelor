@@ -59,7 +59,10 @@ export default async function PierPressurePage({ searchParams }: Props) {
         <div className="tabloid-stories">
           {issue.stories.map((s, i) => (
             <section key={`${s.kind}-${i}`} className={`card tabloid-story tabloid-${s.kind}`}>
-              {s.image && <img className="tabloid-photo" src={s.image} alt="" loading="lazy" width={600} height={315} />}
+              {s.image && (
+                // eslint-disable-next-line @next/next/no-img-element -- the date's own snapshot route, already sized
+                <img className="tabloid-photo" src={s.image} alt="" loading="lazy" width={640} height={800} />
+              )}
               <h2>{s.headline}</h2>
               <p>{s.body}</p>
               <StoryAction t={t} action={s.action} />
