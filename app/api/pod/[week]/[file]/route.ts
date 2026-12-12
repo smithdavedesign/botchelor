@@ -12,8 +12,8 @@ const LINK_CACHE_S = 300;
 
 /**
  * An episode of the Botchelor Pod (lib/pod.ts): /api/pod/<week>/episode.mp3, the address the feed's enclosure and the
- * page's player both use. Public once the episode is. In the store: a byte range redirects to a signed link (the store
- * answers it), the whole file is sent from here; from the database, sent from here with byte ranges.
+ * page's player both use. Public once the episode is. Sent from here with its length and byte ranges, read from the store or
+ * the database (see the store branch for why not a redirect).
  */
 /**
  * HEAD: podcast directories check the enclosure with one before they list a show. Without this Next answers HEAD with
@@ -40,17 +40,14 @@ export async function GET(req: Request, ctx: Ctx) {
   if (store && found.key) {
     const link = await store.presign(found.key);
     const redirect = () => new Response(null, { status: 302, headers: { location: link.url, "cache-control": `private, max-age=${Math.min(LINK_CACHE_S, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
-    // A player asks for byte ranges: the store answers those. A request with no range is a download or a podcast
-    // directory's check, and the hosting in front turns a HEAD on an .mp3 into a GET before it reaches HEAD above
-    // (2026-12-12: HEAD still got the redirect, then a 403 from the GET-signed link). So that one gets the whole file
-    // from here, a 200 with its size, public for a day so the CDN keeps it and answers the next check itself.
-    if (req.headers.get("range")) return redirect();
+    // 2026-12-12: the hosting in front turns a HEAD on an .mp3 into a GET and drops a player's Range header (the file is
+    // cacheable), so the origin can't tell them apart and a redirect broke both (a HEAD got the GET-signed link's 403).
+    // The file is fetched from the store and sent from here like a database copy: with its length and byte ranges when
+    // they arrive, public for a day so the CDN keeps it and answers the ranges and checks itself. The store down: the
+    // redirect, as before.
     const upstream = await fetch(link.url).catch(soft("pod: the audio from the store", null));
-    if (!upstream?.ok || !upstream.body) return redirect();
-    const length = upstream.headers.get("content-length") ?? (found.size ? String(found.size) : null);
-    const headers: Record<string, string> = { "content-type": "audio/mpeg", "cache-control": CACHE, "accept-ranges": "bytes", "x-robots-tag": "noindex", ...AI_HEADERS };
-    if (length) headers["content-length"] = length;
-    return new Response(upstream.body, { status: 200, headers });
+    if (!upstream?.ok) return redirect();
+    found.bytes = Buffer.from(await upstream.arrayBuffer());
   }
   const bytes = found.bytes;
   if (!bytes) return new Response("Not found", { status: 404 });
