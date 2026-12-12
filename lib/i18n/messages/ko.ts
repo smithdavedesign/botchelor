@@ -5915,7 +5915,6 @@ const catalog: Catalog = {
     "The schemer": "전략가",
     "Heartsease today": "오늘의 Heartsease",
     "Read Pier Pressure": "Pier Pressure 읽기",
-    "Text them about it": "이 일에 대해 메시지 보내기",
     "Give them a title": "칭호 주기",
     "Hottest, biggest flirt, best villain, messiest: give any Botchelor character a title and see who's winning each one, live.": "가장 핫한, 최고의 플러팅 장인, 최고의 악역, 가장 난장판: Botchelor 캐릭터 누구에게나 칭호를 주고 칭호별 1위를 실시간으로 확인하세요.",
     "Heartsease-on-Sea": "Heartsease-on-Sea",
@@ -5951,7 +5950,8 @@ const catalog: Catalog = {
     "No posts yet. The cast post when their dates air.": "아직 게시물이 없습니다. 출연진은 데이트가 방송되면 게시물을 올립니다.",
     "Read today's Pier Pressure": "오늘의 Pier Pressure 읽기",
     "The Heartsease Awards: vote for any Botchelor character, any time": "Heartsease Awards: 언제든 Botchelor의 어떤 캐릭터에게나 투표하세요",
-    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure: Botchelor 출연진의 동네 일간 타블로이드"
+    "Pier Pressure: the Botchelor cast's daily town tabloid": "Pier Pressure: Botchelor 출연진의 동네 일간 타블로이드",
+    "Ask them what really happened": "진짜 무슨 일이 있었는지 물어보기"
   }
 };
 

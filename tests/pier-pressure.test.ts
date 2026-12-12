@@ -53,6 +53,11 @@ const FACTS: TabloidFacts = {
   family: { id: D.id, name: "Dee", person: "Lena", who: "her older sister." },
   title: { id: A.id, name: "Ann", label: "Biggest flirt", count: 3 },
   crossover: { id: B.id, name: "Bo" },
+  race: {
+    danger: { id: C.id, name: "Cee", dates: 0 },
+    rivals: { a: A.id, a_name: "Ann", b: B.id, b_name: "Bo" },
+    quote: { id: D.id, name: "Dee", line: "I did not come here to share.", episode_id: "e9" },
+  },
 };
 
 describe("the tabloid's words", () => {
@@ -68,7 +73,11 @@ describe("the tabloid's words", () => {
   });
   it("every story ends on one action: watch the date, text someone, or vote", () => {
     const issue = buildIssue(FACTS);
-    expect(issue.stories.map((s) => s.kind)).toEqual(["spotted", "unfollow", "blind", "crossover", "town", "family", "title"]);
+    expect(issue.stories.map((s) => s.kind)).toEqual(["spotted", "danger", "rivals", "quote", "unfollow", "blind", "crossover", "town"]);
+    // The race stories come from the shared storyline: text the one in danger, watch the feud and the quoted date.
+    expect(issue.stories[1].action).toEqual({ kind: "text", href: `/characters/${C.id}?text=1` });
+    expect(issue.stories[3].action).toEqual({ kind: "watch", href: "/episodes/e9" });
+    expect(buildIssue({ ...FACTS, race: null }).stories.map((s) => s.kind)).toEqual(["spotted", "unfollow", "blind", "crossover", "town", "family", "title"]);
     for (const s of issue.stories) expect(s.action.href, s.kind).toMatch(/^\/(episodes|characters|house)/);
     expect(issue.stories[0].action).toEqual({ kind: "watch", href: "/episodes/e1" });
     expect(issue.stories[0].image).toBe("/api/og/date-photo/e1");
@@ -114,6 +123,9 @@ describe("written once a day, read from the row", () => {
     expect(lines.length).toBeLessThanOrEqual(3);
     expect(lines.join(" ")).toMatch(/Pier Pressure/);
     expect(lines.join(" ")).toMatch(/Swoon/);
+    // "The version they didn't print" is the plan's: an insider gets the character's side, everyone else a tease.
+    expect(lines.join(" ")).toMatch(/keep that part for the people you're closest to/);
+    expect((await townTalkLines(t.db, A.id, NOW, { insider: true })).join(" ")).toMatch(/the version they didn't print/);
   });
   it("PIER_PRESSURE=0 writes nothing", async () => {
     expect(await ensureTabloidIssue(t.db, NOW, { PIER_PRESSURE: "0" })).toEqual({ day: "2026-11-03", skipped: "off" });

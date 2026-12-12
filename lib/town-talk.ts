@@ -2,27 +2,47 @@
  * What a character knows about the town today, for its own texts (the Heartsease world PRD, phase 1, "world in texts"):
  * at most three public lines, so it can react when someone brings up the gossip. Where it spends its time between shows
  * (lib/town.ts), what Pier Pressure printed about it today (lib/tabloid.ts) and its latest unfollow on Swoon
- * (lib/swoon.ts). Never a date's ending: none of those sources carry one. Read only, no model.
+ * (lib/swoon.ts), its rival this week (lib/season-storyline.ts) and the last line on its record (lib/character-canon.ts).
+ * Never a date's ending: none of those sources carry one. Read only, no model.
  */
 import type { Db } from "./db";
 import { soft } from "./soft";
 import { isOnSeasonCast } from "./season-cast";
 import { unfollowWatch } from "./swoon";
+import { canonOf } from "./character-canon";
+import { shortName } from "./names";
+import { seasonStorylines } from "./season-storyline";
 import { latestTabloidIssue } from "./tabloid";
 import { inTownNow, townSelfLine, townSpotOf } from "./town";
 
 export const TOWN_TALK_MAX = 3;
 
-export async function townTalkLines(db: Db, characterId: string, now: Date = new Date()): Promise<string[]> {
+/**
+ * `insider`: the person holds the Companion plan (lib/companion.ts hasDepth). "The version they didn't print" is theirs:
+ * the character tells them its own side of today's story. Everyone else gets a tease. Either way a date's ending stays
+ * under the show's own rule (only for someone who watched it), which the prompt already carries.
+ */
+export async function townTalkLines(db: Db, characterId: string, now: Date = new Date(), opts: { insider?: boolean } = {}): Promise<string[]> {
   const lines: string[] = [];
-  const spot = townSpotOf(characterId);
-  if (spot && inTownNow(characterId, isOnSeasonCast(characterId, now), now)) lines.push(townSelfLine(spot));
-  const [issue, follows] = await Promise.all([
+  const [issue, follows, season, canon] = await Promise.all([
     latestTabloidIssue(db, now).catch(soft("town talk: tabloid", null)),
     unfollowWatch(db, now, characterId).catch(soft("town talk: swoon", [] as Awaited<ReturnType<typeof unfollowWatch>>)),
+    seasonStorylines(db, now).catch(soft("town talk: storylines", null)),
+    canonOf(db, characterId, 1).catch(soft("town talk: canon", [] as Awaited<ReturnType<typeof canonOf>>)),
   ]);
   const story = issue?.stories.find((s) => s.character_ids.includes(characterId));
-  if (story) lines.push(`Pier Pressure, the town tabloid, printed about you: "${story.headline}". You've seen it; you have opinions.`);
+  if (story) {
+    lines.push(
+      `Pier Pressure, the town tabloid, printed about you: "${story.headline}". ` +
+        (opts.insider
+          ? "With this person you give the version they didn't print: your own side, what the paper got wrong and what it left out, the way you'd tell a close friend."
+          : "You've seen it and you have opinions. If they ask for your side, hint that the paper left the best part out, and keep that part for the people you're closest to."),
+    );
+  }
+  // The race this week, from the storyline Watch shows (lib/season-storyline.ts): who she's up against.
+  const mine = season?.cast.find((c) => c.character_id === characterId && c.state === "in");
+  const rival = mine?.rival_id ? season?.cast.find((c) => c.character_id === mine.rival_id) : null;
+  if (mine && rival) lines.push(`This week everyone in town says it's you against ${shortName(rival.name)} for ${shortName(season!.lead.name)}. You know it too.`);
   const f = follows[0];
   if (f) {
     const mine = f.from === characterId;
@@ -36,5 +56,9 @@ export async function townTalkLines(db: Db, characterId: string, now: Date = new
           : `${f.from_name} followed you back on Swoon after you cleared the air.`,
     );
   }
+  // Where it lives between shows, then the last thing the season put on its record (lib/character-canon.ts): public.
+  const spot = townSpotOf(characterId);
+  if (spot && inTownNow(characterId, isOnSeasonCast(characterId, now), now)) lines.push(townSelfLine(spot));
+  if (canon[0]) lines.push(`On the show's record: ${canon[0].line}`);
   return lines.slice(0, TOWN_TALK_MAX);
 }
