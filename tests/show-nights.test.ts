@@ -279,6 +279,13 @@ describe("Previously on and the tea (lib/season-story.ts)", () => {
     const prev = (await seasonPreviously(t.db, SEASON, DEC(9)))!;
     expect(prev[0]).toBe("At the first rose ceremony, Elin and Dex went home. 3 suitors are still in.");
     expect(prev[1]).toContain("Ansel and Cato want the same rose");
+    // Off the show: a storyline with someone who isn't the lead or a suitor never makes the tea; a repeat shows once.
+    await t.db.query(
+      `insert into story_beats (day, season_id, kind, status, tension, who, logline)
+       values ('2026-12-07', $1, 'rival_date', 'played', 'rivals', '["suitor-1","${HOUSE_CHARACTERS[5].id}"]'::jsonb, 'Ansel wants the real story from an outsider.'),
+              ('2026-12-06', $1, 'rival_date', 'played', 'rivals', '["suitor-1","suitor-3"]'::jsonb, 'Ansel and Cato want the same rose, and only one of them is pretending not to.')`,
+      [SEASON],
+    );
     const tea = await teaBoard(t.db, SEASON, DEC(9));
     expect(tea).toHaveLength(1);
     expect(tea[0]).toMatchObject({ day: "2026-12-08", episode_id: "rivals-1" });
