@@ -527,11 +527,9 @@ export async function runProducer(db: Db, now: Date = new Date(), opts: { model?
  */
 export async function owedSuitors(db: Db, season: string, stage: Stage, now: Date): Promise<Set<string>> {
   if (!stage.lead || stage.lead.suitors.length < 2) return new Set();
-  const { seasonFormat, nextCeremonySunday } = await import("./season-format");
-  const { seasonFormatSlug } = await import("./season-format-store");
+  const { nextCeremonySunday } = await import("./season-format");
   const { leadVerdicts, verdictsSince } = await import("./ceremony");
-  const def = seasonFormat(await seasonFormatSlug(db, season));
-  const heldOn = nextCeremonySunday(def, now);
+  const heldOn = nextCeremonySunday(await seasonFormatNow(db, now), now);
   if (!heldOn) return new Set();
   const week = await leadVerdicts(db, stage.lead.lead, stage.lead.suitors, await verdictsSince(db, season, heldOn, false, now), now);
   const least = Math.min(...week.map((v) => v.dates));
