@@ -9,6 +9,7 @@ import { setSeasonCastForTests } from "@/lib/season-cast";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormatForTests } from "@/lib/season-format-store";
 import { ceremonyRecapLine, seasonPreviously, teaBoard } from "@/lib/season-story";
+import { seasonStorylines } from "@/lib/season-storyline";
 import { jsonRequest, startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -258,6 +259,27 @@ describe("the fantasy league (lib/fantasy.ts)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the season's storylines, read from the season (lib/season-storyline.ts)", () => {
+  it("is null on a classic month and follows the ceremony on a lead one", async () => {
+    expect(await seasonStorylines(t.db, DEC(9))).toBeNull();
+    await weekOne();
+    const s = (await seasonStorylines(t.db, DEC(9)))!;
+    expect(s.lead.id).toBe(LEAD);
+    expect(s.cast.map((c) => c.character_id)).toEqual(["suitor-1", "suitor-2", "suitor-3", "suitor-4", "suitor-5"]);
+    const out = s.cast.filter((c) => c.state === "out");
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.every((c) => c.out_week === 1 && c.roses === 0 && !c.in_danger)).toBe(true);
+    expect(s.cast.filter((c) => c.state === "in").every((c) => c.roses === 1 && c.dates_total === 1 && c.dates_this_week === 0)).toBe(true);
+    // A new week's first date: someone is now behind.
+    const stillIn = s.cast.filter((c) => c.state === "in").map((c) => c.character_id);
+    await dated("w2", LEAD, stillIn[0], 8, "friends");
+    const next = (await seasonStorylines(t.db, DEC(9)))!;
+    expect(next.cast.find((c) => c.character_id === stillIn[0])).toMatchObject({ dates_this_week: 1, dates_total: 2 });
+    expect(next.cast.filter((c) => c.in_danger)).toHaveLength(1);
+    expect(next.cast.find((c) => c.in_danger)!.character_id).not.toBe(stillIn[0]);
   });
 });
 

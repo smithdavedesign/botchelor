@@ -5892,7 +5892,14 @@ const catalog: Catalog = {
     "Watch this season's dates": "이번 시즌 데이트 보기",
     "A season becomes a book after it ends, so nothing is given away early.": "시즌은 끝난 뒤에 책이 됩니다. 미리 알려지는 것이 없도록요.",
     "Watch the house cam, live": "하우스 캠 라이브로 보기",
-    "Read the season as a book ({n} min) →": "시즌을 책으로 읽기 ({n}분) →"
+    "Read the season as a book ({n} min) →": "시즌을 책으로 읽기 ({n}분) →",
+    "{lead} and the {n} still in": "{lead} 그리고 남아 있는 {n}명",
+    "In danger on Sunday": "일요일 탈락 위기",
+    "Went home in week {week}": "{week}주 차에 탈락",
+    "Up against {name}": "상대는 {name}",
+    "The villain": "악역",
+    "The jealous one": "질투쟁이",
+    "The schemer": "전략가"
   }
 };
 

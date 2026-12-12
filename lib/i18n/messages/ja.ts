@@ -5892,7 +5892,14 @@ const catalog: Catalog = {
     "Watch this season's dates": "今シーズンのデートを見る",
     "A season becomes a book after it ends, so nothing is given away early.": "シーズンが本になるのは終わってから。先の展開を明かさないためです。",
     "Watch the house cam, live": "ハウスカメラをライブで見る",
-    "Read the season as a book ({n} min) →": "シーズンを本で読む（{n}分）→"
+    "Read the season as a book ({n} min) →": "シーズンを本で読む（{n}分）→",
+    "{lead} and the {n} still in": "{lead}と残っている{n}人",
+    "In danger on Sunday": "日曜日に脱落の危機",
+    "Went home in week {week}": "第{week}週で脱落",
+    "Up against {name}": "ライバルは{name}",
+    "The villain": "悪役",
+    "The jealous one": "やきもち焼き",
+    "The schemer": "策士"
   }
 };
 

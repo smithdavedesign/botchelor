@@ -5892,7 +5892,14 @@ const catalog: Catalog = {
     "Watch this season's dates": "Regarder les rendez-vous de cette saison",
     "A season becomes a book after it ends, so nothing is given away early.": "Une saison devient un livre une fois terminée, pour ne rien dévoiler trop tôt.",
     "Watch the house cam, live": "Regardez la caméra de la maison, en direct",
-    "Read the season as a book ({n} min) →": "Lire la saison en livre ({n} min) →"
+    "Read the season as a book ({n} min) →": "Lire la saison en livre ({n} min) →",
+    "{lead} and the {n} still in": "{lead} et les {n} encore en lice",
+    "In danger on Sunday": "En danger dimanche",
+    "Went home in week {week}": "Rentrée à la maison en semaine {week}",
+    "Up against {name}": "Face à {name}",
+    "The villain": "La méchante",
+    "The jealous one": "La jalouse",
+    "The schemer": "L'intrigante"
   }
 };
 

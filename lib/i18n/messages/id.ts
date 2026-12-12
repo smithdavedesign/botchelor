@@ -5892,7 +5892,14 @@ const catalog: Catalog = {
     "Watch this season's dates": "Tonton kencan musim ini",
     "A season becomes a book after it ends, so nothing is given away early.": "Sebuah musim baru jadi buku setelah berakhir, supaya tidak ada yang bocor lebih dulu.",
     "Watch the house cam, live": "Tonton kamera rumah, siaran langsung",
-    "Read the season as a book ({n} min) →": "Baca musim ini sebagai buku ({n} mnt) →"
+    "Read the season as a book ({n} min) →": "Baca musim ini sebagai buku ({n} mnt) →",
+    "{lead} and the {n} still in": "{lead} dan {n} orang yang masih bertahan",
+    "In danger on Sunday": "Terancam pulang hari Minggu",
+    "Went home in week {week}": "Pulang di minggu {week}",
+    "Up against {name}": "Melawan {name}",
+    "The villain": "Si penjahat",
+    "The jealous one": "Si pencemburu",
+    "The schemer": "Si perencana"
   }
 };
 

@@ -5892,7 +5892,14 @@ const catalog: Catalog = {
     "Watch this season's dates": "Die Dates dieser Staffel ansehen",
     "A season becomes a book after it ends, so nothing is given away early.": "Eine Staffel wird erst nach ihrem Ende zum Buch, damit nichts vorab verraten wird.",
     "Watch the house cam, live": "Schau dir die Hauskamera live an",
-    "Read the season as a book ({n} min) →": "Die Staffel als Buch lesen ({n} Min.) →"
+    "Read the season as a book ({n} min) →": "Die Staffel als Buch lesen ({n} Min.) →",
+    "{lead} and the {n} still in": "{lead} und die {n}, die noch dabei sind",
+    "In danger on Sunday": "Am Sonntag in Gefahr",
+    "Went home in week {week}": "In Woche {week} nach Hause gegangen",
+    "Up against {name}": "Gegen {name}",
+    "The villain": "Die Bösewichtin",
+    "The jealous one": "Die Eifersüchtige",
+    "The schemer": "Die Intrigantin"
   }
 };
 
