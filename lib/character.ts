@@ -152,6 +152,11 @@ export type Character = {
    */
   lessons?: PromptLessons | null;
   /**
+   * Set only on a date's characters: its canon (lib/character-canon.ts), what happened to it on the show in the public
+   * record's words, newest first. Its own prompt only; the signals already carry what it did to them.
+   */
+  canon?: string[] | null;
+  /**
    * Set only on a date's characters: its story state about the person it's meeting (lib/story-state.ts stateFor): what it
    * thinks of them, what it has heard about them, and what it wants this week. Private: only its own prompts carry it.
    */
@@ -164,6 +169,10 @@ export type PromptLessons = { lines: string[]; trying_next: string | null };
 /** How the block tells the character to use it: on a date a lesson is acted on, never announced. */
 export const LESSON_USE_NOTE =
   "What your own dates have taught you about yourself. It shows in what you do tonight (what you ask, when you stay, what you let go of), never in announcing it: don't quote it, and don't tell them you've learned something.";
+
+/** How a character carries its seasons on the show into a date. */
+export const CANON_USE_NOTE =
+  "This happened to you, on camera, and everyone here may know it. It has left a mark: it shows in how quickly you trust, what you're wary of and what you want this time. Mention it only if it comes up naturally, in your own words; never recite it.";
 
 /** The lessons block of a self view: the lines, the trying-next line, and how they're to be used. */
 export function lessonsBlock(l: PromptLessons): Record<string, unknown> {
@@ -182,9 +191,10 @@ export function soulBaseSignals(soul: StoredSoul | null, sheet?: Pick<CharacterS
 }
 
 /** The effective engine signals: base plus the memory's bounded drift, clamped to 0..1 per axis. */
-export function effectiveSignals(base: DateSignals, memory: CharacterMemory | null): DateSignals {
+export function effectiveSignals(base: DateSignals, memory: CharacterMemory | null, canon: Partial<SoulSignals> = {}): DateSignals {
   const d = memory?.signal_delta ?? {};
-  const axis = (k: keyof SoulSignals) => clamp01(base[k] + clampDelta(d[k]));
+  // What its dates taught it and what the show did to it (lib/character-canon.ts canonDelta), together inside the one cap.
+  const axis = (k: keyof SoulSignals) => clamp01(base[k] + clampDelta((d[k] ?? 0) + (canon[k] ?? 0)));
   return { warmth: axis("warmth"), openness: axis("openness"), guardedness: axis("guardedness"), humor: axis("humor"), ...(base.sheet ? { sheet: true } : {}) };
 }
 
@@ -343,6 +353,8 @@ export function characterSelfView(c: Character, privateExtra: Record<string, unk
     // Their own details: things they know about themselves and may bring up (never the other's).
     ...(Object.keys(details).length ? { details } : {}),
     ...(c.thisWeek ? { whats_new_this_week: c.thisWeek } : {}),
+    // Its seasons on the show (lib/character-canon.ts): history it carries, in how it acts tonight.
+    ...(c.canon?.length ? { your_history_on_the_show: { what_happened: c.canon, how_it_shows: CANON_USE_NOTE } } : {}),
     // Their life so far (lib/life-record.ts): theirs to draw on, a little at a time, never recited as a list.
     ...(c.life && Object.keys(c.life.self).length ? { your_life_so_far: c.life.self } : {}),
     // What they're working towards (lib/life-days.ts): it can come up, as it would for anyone.

@@ -76,6 +76,7 @@ another name shows up as a value: its doc says how it defaults.
 | `CEREMONY_FILM` | `lib/ceremony-film.ts` +1 | - | docs/date-film.md |
 | `CEREMONY_REVEAL` | `lib/ceremony-night.ts` | - | docs/show-nights.md |
 | `CHALLENGES` | `lib/house-conflict.ts` | show.yaml | docs/hosting.md, docs/seasons.md |
+| `CHARACTER_CANON` | `lib/character-canon.ts` | show.yaml | docs/character-depth.md, docs/hosting.md |
 | `CHARACTER_CREDITS` | `lib/profile/credits.ts` | show.yaml | docs/data-model.md, docs/hosting.md +1 |
 | `CHARACTER_FOLLOW` | `lib/character-follows.ts` | show.yaml | docs/character-depth.md, docs/hosting.md |
 | `CHARACTER_GIFTS` | `lib/gift-catalog.ts` | show.yaml | docs/companions.md, docs/hosting.md +1 |

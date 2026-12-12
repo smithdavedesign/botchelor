@@ -25,8 +25,9 @@ import {
   type SoulSignals,
 } from "./engine";
 import type { BoxScore, DateSetup } from "./game";
-import { assembleCharacter, type Character, type PromptLessons } from "./character";
+import { assembleCharacter, effectiveSignals, type Character, type PromptLessons } from "./character";
 import { lifeRecordForPrompt, type LifePrompt } from "./life-record";
+import { canonForDate, type CanonForDate } from "./character-canon";
 import { lessonsForPrompt } from "./character-lessons";
 import { lifeMemories, withRemembered } from "./character-memories";
 import type { CharacterExtras } from "./extras";
@@ -241,6 +242,12 @@ export type DateParts = {
   lessonsA?: PromptLessons | null;
   lessonsB?: PromptLessons | null;
   /**
+   * Each side's canon (lib/character-canon.ts): what the show did to it. Its lines go in its own prompt, and its small
+   * bounded move joins the learned drift on the signals the engine reads (inside the same cap).
+   */
+  canonA?: CanonForDate | null;
+  canonB?: CanonForDate | null;
+  /**
    * What each side remembers of its life so far (lib/character-memories.ts lifeMemories: its older reflections and
    * chapters, the ones about the other first; never its maker's private talks). Its own pair view only, never the engine.
    */
@@ -291,6 +298,11 @@ export function assembleDate(p: DateParts): BuiltDate {
   if (p.secretsB?.length) charB.secrets = p.secretsB;
   if (p.lessonsA?.lines.length) charA.lessons = p.lessonsA;
   if (p.lessonsB?.lines.length) charB.lessons = p.lessonsB;
+  for (const [c, canon, memory] of [[charA, p.canonA, p.memoryA], [charB, p.canonB, p.memoryB]] as const) {
+    if (!canon) continue;
+    c.canon = canon.lines;
+    c.signals = effectiveSignals(c.baseSignals, memory, canon.delta);
+  }
   // The story state each carries about the other (lib/story-state.ts). Flavour only: the engine never reads it.
   if (p.storyA) charA.story = p.storyA;
   if (p.storyB) charB.story = p.storyB;
@@ -606,6 +618,9 @@ export async function buildDate(
   const [secretsA, secretsB] = await Promise.all([secretsForDate(db, a.id).catch(() => []), secretsForDate(db, b.id).catch(() => [])]);
   // What each has learned about itself lately (lib/character-lessons.ts; null with CHARACTER_LESSONS=0): its own prompt only.
   const [lessonsA, lessonsB] = await Promise.all([lessonsForPrompt(db, a.id), lessonsForPrompt(db, b.id)]);
+  // What the show did to each (lib/character-canon.ts): its history in its own prompt, a small move on its signals.
+  const canon = await canonForDate(db, [a.id, b.id]).catch(soft("date: the canon", new Map<string, CanonForDate>()));
+  const [canonA, canonB] = [canon.get(a.id) ?? null, canon.get(b.id) ?? null];
   // What each remembers of its life so far (lib/character-memories.ts), the memories about the other first.
   const [lifeA, lifeB] = await Promise.all([lifeMemories(db, a.id, b.id, b.sheet.name), lifeMemories(db, b.id, a.id, a.sheet.name)]);
   // #2667: where their last date left each side (its ending, its own see_again, the last thing each said), from the dates
@@ -665,7 +680,7 @@ export async function buildDate(
     venuePool: opts.venuePool ?? null, producerPick: opts.producerPick ?? null, introduction: opts.introduction ?? null, people,
     extrasA: rowOf(a.id)?.extras ?? null, extrasB: rowOf(b.id)?.extras ?? null,
     hotTakesA: rowOf(a.id)?.hot_takes ?? null, hotTakesB: rowOf(b.id)?.hot_takes ?? null,
-    claimsA, claimsB, secretsA, secretsB, lessonsA, lessonsB, lifeA, lifeB, stanceA, stanceB, directionA, directionB, recordA, recordB, storyA, storyB,
+    claimsA, claimsB, secretsA, secretsB, lessonsA, lessonsB, canonA, canonB, lifeA, lifeB, stanceA, stanceB, directionA, directionB, recordA, recordB, storyA, storyB,
     overusedA, overusedB,
     thisWeekA: thisWeek(a.id, rowOf(a.id)?.this_week), thisWeekB: thisWeek(b.id, rowOf(b.id)?.this_week),
   });

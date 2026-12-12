@@ -10,6 +10,7 @@ call), run only on a season with a lead format, and each has a switch that turns
 |---|---|---|---|
 | The staged reveal: the roses go out one at a time, the last rose comes down to two faces, then who goes home | The Botchelor card on /watch | `lib/ceremony-night.ts` `revealSteps`, `app/watch/CeremonyReveal.tsx` | `CEREMONY_REVEAL` |
 | Exit interviews: who went home says two or three lines in the limo | Inside the reveal | `lib/ceremony-night.ts` `exitInterview`, written by `runCeremony` into `ceremonies.exits` | `EXIT_INTERVIEWS` |
+| The lineup: the lead and every suitor with roses, this week's dates, who they're up against, who's in danger and their messiest line | Top of `/watch` on a lead month | `lib/season-storyline.ts` `seasonStorylines`, `app/watch/CastLineup.tsx` | - |
 | The tea: the last week's storylines, each linked to the date where it happened | The season page (`#tea`) | `lib/season-story.ts` `teaBoard` | `TEA_BOARD` (and `PRODUCER`) |
 | "Previously on": two or three lines that open the night | The season page and the Botchelor card | `lib/season-story.ts` `seasonPreviously` | `SEASON_PREVIOUSLY` |
 | The bombshell: mid-season, the audience votes one audition into the house | The Botchelor card; `POST /api/bombshell` | `lib/bombshell.ts`, the hourly lobby job | `BOMBSHELL` |

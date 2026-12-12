@@ -9,6 +9,8 @@ import { setSeasonCastForTests } from "@/lib/season-cast";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormatForTests } from "@/lib/season-format-store";
 import { ceremonyRecapLine, seasonPreviously, teaBoard } from "@/lib/season-story";
+import { canonForDate, canonOf, writeCeremonyCanon } from "@/lib/character-canon";
+import { seasonStorylines } from "@/lib/season-storyline";
 import { jsonRequest, startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -258,6 +260,46 @@ describe("the fantasy league (lib/fantasy.ts)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the season's storylines, read from the season (lib/season-storyline.ts)", () => {
+  it("is null on a classic month and follows the ceremony on a lead one", async () => {
+    expect(await seasonStorylines(t.db, DEC(9))).toBeNull();
+    await weekOne();
+    const s = (await seasonStorylines(t.db, DEC(9)))!;
+    expect(s.lead.id).toBe(LEAD);
+    expect(s.cast.map((c) => c.character_id)).toEqual(["suitor-1", "suitor-2", "suitor-3", "suitor-4", "suitor-5"]);
+    const out = s.cast.filter((c) => c.state === "out");
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.every((c) => c.out_week === 1 && c.roses === 0 && !c.in_danger)).toBe(true);
+    expect(s.cast.filter((c) => c.state === "in").every((c) => c.roses === 1 && c.dates_total === 1 && c.dates_this_week === 0)).toBe(true);
+    // A new week's first date: someone is now behind.
+    const stillIn = s.cast.filter((c) => c.state === "in").map((c) => c.character_id);
+    await dated("w2", LEAD, stillIn[0], 8, "friends");
+    const next = (await seasonStorylines(t.db, DEC(9)))!;
+    expect(next.cast.find((c) => c.character_id === stillIn[0])).toMatchObject({ dates_this_week: 1, dates_total: 2 });
+    expect(next.cast.filter((c) => c.in_danger)).toHaveLength(1);
+    expect(next.cast.find((c) => c.in_danger)!.character_id).not.toBe(stillIn[0]);
+  });
+});
+
+describe("the canon a ceremony leaves (lib/character-canon.ts)", () => {
+  it("writes each suitor's night once, and a date reads it", async () => {
+    const run = await weekOne();
+    if (!run?.held) throw new Error("the ceremony didn't run");
+    // runCeremony wrote it; a second pass writes nothing.
+    expect(await writeCeremonyCanon(t.db, "2026-12-01")).toBe(0);
+    const { rows } = await t.db.query<{ character_id: string; kind: string }>(`select character_id, kind from character_canon order by character_id`);
+    expect(rows.filter((r) => r.kind === "sent_home").map((r) => r.character_id).sort()).toEqual([...run.went_home].sort());
+    expect(rows).toHaveLength(5);
+    const gone = run.went_home[0];
+    const forDate = await canonForDate(t.db, [gone, LEAD]);
+    expect(forDate.has(LEAD)).toBe(false);
+    expect(forDate.get(gone)!.lines[0]).toMatch(/week 1: sent home by .+ at the rose ceremony\.$/);
+    expect(forDate.get(gone)!.delta).toEqual({ guardedness: 0.04, openness: -0.02 });
+    expect((await canonOf(t.db, gone))[0]).toMatchObject({ kind: "sent_home", season_id: "2026-12-01", source: `ceremony:${run.held_on}` });
+    expect(await canonForDate(t.db, [gone], { CHARACTER_CANON: "0" })).toEqual(new Map());
   });
 });
 

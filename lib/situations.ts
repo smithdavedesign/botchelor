@@ -28,7 +28,7 @@ import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { notifyAll } from "./notifications";
 import { DATE_ROLEPLAYS, fillPremise, termsFor, type DateRoleplay, type DateRoleplayDef } from "./roleplays";
-import { firstPickOn, seasonCastIds, suitorInTurn } from "./season-cast";
+import { firstPickOn, leadAndSuitors, seasonCastIds, suitorInTurn } from "./season-cast";
 import type { SeasonFormatDef } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
 import { seasonIdOf } from "./season-window";
@@ -51,7 +51,10 @@ export const closesAt = (day: string): Date => new Date(Date.parse(`${day}T00:00
 
 /** The three situations a day's vote offers, in their dealt order (a tie goes to the earlier one). */
 export function situationChoices(day: string): DateRoleplayDef[] {
-  const pool = [...OFFERED];
+  // On a lead season the rivals are the suitors, so a roleplay that casts the lead and a suitor as each other's rivals
+  // is left out (2026-12-12 Watch audit: "Rivals before the final" had Kaz calling Teo "rival" all night).
+  const lead = leadAndSuitors(new Date(`${day}T12:00:00Z`)) !== null;
+  const pool = lead ? OFFERED.filter((r) => !r.tags?.includes("rivals")) : [...OFFERED];
   const out: DateRoleplayDef[] = [];
   for (let i = 0; i < SITUATION_CHOICES && pool.length; i++) out.push(pool.splice(seedFrom("situation", day, i) % pool.length, 1)[0]);
   return out;

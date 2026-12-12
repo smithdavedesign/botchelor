@@ -93,7 +93,7 @@ export default function ReunionPanel({
             </>
           )}
         </strong>{" "}
-        <span className="badge">{couple.stage}</span> <AgentMark chars={[couple.a, couple.b]} />
+        {couple.stage && <span className="badge">{couple.stage}</span>} <AgentMark chars={[couple.a, couple.b]} />
         <p className="muted">
           {datesCount(couple.dates)}
           {yesesTail(couple.dates, couple.second_dates)}

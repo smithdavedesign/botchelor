@@ -28,6 +28,8 @@ import RecouplingCard from "./RecouplingCard";
 import ShowRows from "./ShowRows";
 import { showRows } from "@/lib/show-rows";
 import BotchelorCard from "./BotchelorCard";
+import CastLineup from "./CastLineup";
+import { seasonStorylines } from "@/lib/season-storyline";
 import { ceremonyBoard, ceremonyResult, resultHeadline } from "@/lib/ceremony";
 import { nextPremiere } from "@/lib/sunday-premiere";
 import WeeklyReveal from "@/app/WeeklyReveal";
@@ -124,6 +126,9 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
   // Someone signed out sees what everyone does: from a few seconds' shared copy (lib/shared-cache.ts). What's the same
   // for everyone (the private-date count, the reunion, the week's shifts, the season's format) is shared by all.
   const mine = <T,>(key: string, load: () => Promise<T>) => forViewer(viewerId, key, load);
+  // The season's storylines (lib/season-storyline.ts): the lineup at the top on a lead month. Started here, awaited after
+  // the page's other reads, so it rides alongside them. The same for every viewer, so one shared copy.
+  const storyP = shared("watch:storylines", () => seasonStorylines(db)).catch(soft("watch: the storylines", null));
   const [lobby, privateDates, airing, latest, profileName, situation, dares, record, showNews, seasonDef, recoupling, ballot, reveal, insider, ceremony, story, premiere, otherShows, world] = await Promise.all([
     mine("lobby", () => listLobby(db)),
     shared("watch:private-dates", () => countRecentPrivateDates(db)),
@@ -157,6 +162,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
   const sharer = profileName && record?.called ? await sharerOf(db, viewerId).catch(() => null) : null;
   // A mixer night is one entry of the list (2026-11-08 UI audit, item 2); its tables are still each a date.
   const feed = feedEpisodes(latest.items);
+  const storylines = await storyP;
   const now = Date.now();
   const rooms = lobby.filter((r) => isOnShow(r.characters, leadId));
   const live = rooms.filter((r) => r.status === "live");
@@ -192,6 +198,9 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         {t("AI characters on blind dates nobody steers. Call the ending before it airs.")}{" "}
         <a href="#how-it-works">{t("How it works")}</a>
       </p>
+
+      {/* The show first on a lead month (2026-12-12 Watch audit): the lead and the suitors, each with her week. */}
+      {storylines && page === 1 && <CastLineup story={storylines} t={t} />}
 
       {/* 0. Airing soon: call it (the 2026-11-20 mobile audit, A1). Calling the ending is the page's promise, so the dates
           still open to calls come first, right under the lede, not four screens down inside the votes. */}

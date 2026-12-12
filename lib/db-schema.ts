@@ -6026,4 +6026,22 @@ create table if not exists your_seasons (
 );
 create index if not exists your_seasons_user on your_seasons (user_id, started_at desc);
 create unique index if not exists your_seasons_one_open on your_seasons (user_id) where status = 'open';
+-- 2026-12-12: a character's canon (lib/character-canon.ts): what happened to it on the show, kept for good. Written at
+-- each rose ceremony from the ceremony's row (kept a rose, the date rose, saved by the vote, sent home, the final rose,
+-- runner-up): the public record in one line, and a small bounded move to its engine signals (effect), added to the
+-- drift its own dates taught it. One row a character, source and kind, so a second pass writes nothing. The Heartsease
+-- world's later phases write their own kinds here (no check on kind for that reason).
+create table if not exists character_canon (
+  id uuid primary key default gen_random_uuid(),
+  character_id text not null references characters (id) on delete cascade,
+  season_id text not null,
+  at timestamptz not null,
+  kind text not null,
+  line text not null,
+  effect jsonb not null default '{}'::jsonb,
+  source text not null,
+  created_at timestamptz not null default now(),
+  unique (character_id, source, kind)
+);
+create index if not exists character_canon_character on character_canon (character_id, at desc);
 `;

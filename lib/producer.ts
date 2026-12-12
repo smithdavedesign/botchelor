@@ -45,6 +45,7 @@
  * Cost: rows and templates, plus one small call a night for the logline on the show's free model (about 250 tokens in,
  * 40 out: $0 on the free tier, about 0.02 cents at paid Flash-Lite rates).
  */
+import { soft } from "./soft";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { needsTranslation } from "./language-check";
@@ -250,10 +251,14 @@ export const tensionKey = (t: Pick<Tension, "kind" | "a" | "b" | "about">): stri
  * The tension worth staging, from the ranked list: one that wasn't just told before one that was, then the hottest,
  * then a deal from the day (so two equal tensions don't always resolve by id). Pure and deterministic.
  */
-export function pickTension(list: readonly Tension[], day: string, recent: ReadonlySet<string> = new Set()): Tension | null {
+export function pickTension(list: readonly Tension[], day: string, recent: ReadonlySet<string> = new Set(), owed: ReadonlySet<string> = new Set()): Tension | null {
   if (!list.length) return null;
+  // On a lead season, a rivalry with a suitor the lead has dated least this week comes first: the vote's "who gets the
+  // date" then offers her (2026-12-12 Watch audit: the vote offered Inés or Kaz, three dates each, while Nell had none).
+  const owes = (t: Tension) => Number(t.kind === "rivals" && (owed.has(t.a) || owed.has(t.b)));
   return [...list].sort(
     (x, y) =>
+      owes(y) - owes(x) ||
       Number(recent.has(tensionKey(x))) - Number(recent.has(tensionKey(y))) ||
       y.weight - x.weight ||
       seedFrom("beat", day, tensionKey(x)) - seedFrom("beat", day, tensionKey(y)) ||
@@ -517,6 +522,22 @@ export async function runProducer(db: Db, now: Date = new Date(), opts: { model?
   }
 }
 
+/**
+ * On a lead season, the suitors the lead has dated least since the last ceremony, when the week is uneven (someone has
+ * had more): the ones the day's rivalry should give a turn. Empty otherwise.
+ */
+export async function owedSuitors(db: Db, season: string, stage: Stage, now: Date): Promise<Set<string>> {
+  if (!stage.lead || stage.lead.suitors.length < 2) return new Set();
+  const { nextCeremonySunday } = await import("./season-format");
+  const { leadVerdicts, verdictsSince } = await import("./ceremony");
+  const heldOn = nextCeremonySunday(await seasonFormatNow(db, now), now);
+  if (!heldOn) return new Set();
+  const week = await leadVerdicts(db, stage.lead.lead, stage.lead.suitors, await verdictsSince(db, season, heldOn, false, now), now);
+  const least = Math.min(...week.map((v) => v.dates));
+  if (!week.some((v) => v.dates > least)) return new Set();
+  return new Set(week.filter((v) => v.dates === least).map((v) => v.suitor));
+}
+
 /** The claimed day's work: the pick, the wants, the twists, the lines. */
 async function produce(db: Db, day: string, now: Date, opts: { model?: Model | null; env?: Env }): Promise<ProducerRun> {
   const at = noonOf(day);
@@ -543,7 +564,7 @@ async function produce(db: Db, day: string, now: Date, opts: { model?: Model | n
       (r) => tensionKey({ kind: r.tension, a: r.who?.[0] ?? "", b: r.who?.[1] ?? "", about: r.about }),
     ),
   );
-  const picked = pickTension(list, day, recent);
+  const picked = pickTension(list, day, recent, await owedSuitors(db, season, stage, now).catch(soft("producer: the owed suitors", new Set<string>())));
   if (!picked) return none("no_tension");
   const who = [picked.a, picked.b, ...(picked.about && picked.about !== picked.a && picked.about !== picked.b ? [picked.about] : [])];
   const names = await namesOf(db, who);
