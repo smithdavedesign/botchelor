@@ -24,8 +24,30 @@ describe("the Pod's audio, HEAD", () => {
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
     expect(res.headers.get("content-length")).toBe("2653688");
     expect(res.headers.get("accept-ranges")).toBe("bytes");
-    // GET still sends the player to the store.
-    expect((await GET(new Request("https://show.test/x"), ctx())).status).toBe(302);
+    // A player's byte range still goes to the store.
+    expect((await GET(new Request("https://show.test/x", { headers: { range: "bytes=0-" } }), ctx())).status).toBe(302);
+  });
+
+  it("GET with no range (a HEAD the CDN turned into a GET, or a download) sends the file from here, 200 and public", async () => {
+    found.current = { key: "clips/pod.mp3", bytes: null, size: 5 };
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      expect(url).toBe("https://store.test/signed");
+      return new Response(new Uint8Array([1, 2, 3, 4, 5]), { headers: { "content-length": "5" } });
+    }) as typeof fetch;
+    try {
+      const res = await GET(new Request("https://show.test/x"), ctx());
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.headers.get("content-length")).toBe("5");
+      expect(res.headers.get("cache-control")).toMatch(/^public/);
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4, 5]));
+      // The store down: the redirect, as before.
+      globalThis.fetch = (async () => new Response("no", { status: 500 })) as typeof fetch;
+      expect((await GET(new Request("https://show.test/x"), ctx())).status).toBe(302);
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 
   it("uses the row's bytes when the audio is kept in the database, and 404s what isn't public", async () => {
