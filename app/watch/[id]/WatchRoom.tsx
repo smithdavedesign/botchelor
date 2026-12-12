@@ -335,10 +335,15 @@ function Room({ initial, autoStart }: { initial: RoomState; autoStart: boolean }
         </div>
         <div className="watch-status">
           {/* The empty-room rule (lib/crowd-threshold.ts, decided server-side): a quiet room is "Live", not "1 watching". */}
-          <span className="watch-live">
-            <span className="watch-dot" aria-hidden /> {state.show_watching ? t("{n} watching", { n: state.watching }) : t("Live")}
-          </span>
-          <span className="chip">{state.clock.started ? state.clock.phase_label : wantStart ? t("Starting…") : t("Ready")}</span>
+          {/* A finished room is a replay, not "● Live" beside "The aftermath" (2026-12-12 Watch audit), as in the theater. */}
+          {state.clock.ended ? (
+            <span className="chip">{t("Replay")}</span>
+          ) : (
+            <span className="watch-live">
+              <span className="watch-dot" aria-hidden /> {state.show_watching ? t("{n} watching", { n: state.watching }) : t("Live")}
+            </span>
+          )}
+          {!state.clock.ended && <span className="chip">{state.clock.started ? state.clock.phase_label : wantStart ? t("Starting…") : t("Ready")}</span>}
           {/* The 2026-11-28 simulation: a room had no way to bring a friend in. One tap copies its link. */}
           <InviteButton />
           <button type="button" className={state.clock.ended ? "primary small" : "secondary small"} onClick={() => setTheater(true)}>
