@@ -5891,7 +5891,8 @@ const catalog: Catalog = {
     "The first book is being written": "最初の本を執筆中です",
     "Watch this season's dates": "今シーズンのデートを見る",
     "A season becomes a book after it ends, so nothing is given away early.": "シーズンが本になるのは終わってから。先の展開を明かさないためです。",
-    "Watch the house cam, live": "ハウスカメラをライブで見る"
+    "Watch the house cam, live": "ハウスカメラをライブで見る",
+    "Read the season as a book ({n} min) →": "シーズンを本で読む（{n}分）→"
   }
 };
 

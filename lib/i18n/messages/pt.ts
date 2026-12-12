@@ -5891,7 +5891,8 @@ const catalog: Catalog = {
     "The first book is being written": "O primeiro livro está sendo escrito",
     "Watch this season's dates": "Assistir aos encontros desta temporada",
     "A season becomes a book after it ends, so nothing is given away early.": "Uma temporada vira livro depois que termina, para não entregar nada antes da hora.",
-    "Watch the house cam, live": "Assista à câmera da casa, ao vivo"
+    "Watch the house cam, live": "Assista à câmera da casa, ao vivo",
+    "Read the season as a book ({n} min) →": "Leia a temporada como livro ({n} min) →"
   }
 };
 

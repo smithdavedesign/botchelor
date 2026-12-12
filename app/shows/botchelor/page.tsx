@@ -24,6 +24,8 @@ import type { T } from "@/lib/i18n/translate";
 import { roundUpChars, roundUpOf } from "@/lib/season-roundup";
 import type { SeasonRef } from "@/lib/season-ref";
 import { fillNodes } from "@/app/fillNodes";
+import { novellaMinutes, novellaShelf } from "@/lib/novella";
+import { soft } from "@/lib/soft";
 
 export const revalidate = 3600;
 
@@ -59,16 +61,20 @@ export default async function SeasonsPage() {
   // The next Sunday premiere (lib/sunday-premiere.ts): its lead large on the hero and its clock under the words.
   let premiere: NextPremiere | null = null;
   const recaps = new Map<string, SeasonRecap>();
+  // Each closed season told as a book, once one is published (lib/novella.ts): the round-up links to it.
+  const books = new Map<string, Book>();
   const portraits = new Map<string, string | null>();
   const face = (c: RecapChar) => c.portrait ?? portraits.get(c.id) ?? null;
   try {
     const db = await getDb();
-    const [faces, finales, format, next] = await Promise.all([
+    const [faces, finales, format, next, shelf] = await Promise.all([
       running.number > 0 ? seasonCastCards(db).catch(() => [] as CastCard[]) : Promise.resolve([] as CastCard[]),
       Promise.all(closed.map((s) => getSeasonRecap(db, s.id).catch(() => null))),
       shared("watch:season-format", async () => seasonFormatNow(db)).catch(() => null),
       nextPremiere(db, now).catch(() => null),
+      novellaShelf(db).catch(soft("seasons: novella shelf", [])),
     ]);
+    for (const b of shelf) books.set(b.season.id, { path: b.path, minutes: novellaMinutes(b.words) });
     cast = faces;
     def = format;
     premiere = next;
@@ -173,7 +179,7 @@ export default async function SeasonsPage() {
             <ol className="season-index season-roundup-list" reversed>
               {closed.map((s) => {
                 const recap = recaps.get(s.id);
-                return <RoundUp key={s.id} season={s} recap={recap ?? null} face={face} t={t} />;
+                return <RoundUp key={s.id} season={s} recap={recap ?? null} book={books.get(s.id) ?? null} face={face} t={t} />;
               })}
             </ol>
           </>
@@ -206,7 +212,10 @@ function Faces({ chars, face, size = 40, label }: { chars: RecapChar[]; face: (c
  * the awards, the "Previously on"), because the show is never spoiled for someone who hasn't watched it
  * (lib/show-spoilers.ts). All from the frozen finale (lib/season-recap.ts): no read of its own.
  */
-function RoundUp({ season, recap, face, t }: { season: SeasonRef; recap: SeasonRecap | null; face: (c: RecapChar) => string | null; t: T }) {
+/** A season's published novella, as the round-up links to it. */
+type Book = { path: string; minutes: number };
+
+function RoundUp({ season, recap, book, face, t }: { season: SeasonRef; recap: SeasonRecap | null; book: Book | null; face: (c: RecapChar) => string | null; t: T }) {
   const r = recap ? roundUpOf(recap) : null;
   const n = recap?.data.numbers;
   return (
@@ -299,6 +308,14 @@ function RoundUp({ season, recap, face, t }: { season: SeasonRef; recap: SeasonR
         <Link href={season.path} data-track="roundup-finale">
           {t("The full finale →")}
         </Link>
+        {book && (
+          <>
+            {" · "}
+            <Link href={book.path} data-track="roundup-novella">
+              {t("Read the season as a book ({n} min) →", { n: book.minutes })}
+            </Link>
+          </>
+        )}
       </p>
     </li>
   );
