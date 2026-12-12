@@ -103,6 +103,10 @@ export const PUBLIC_PATHS = [
   "/guest",
   // Dear Botchelor (lib/advice.ts): viewers' dating dilemmas, three takes from the cast.
   "/dear-botchelor",
+  // Heartsease-on-Sea (docs/PRDs/heartsease-world.md): every title's standings, the cast's posts and the town tabloid.
+  "/awards",
+  "/swoon",
+  "/pier-pressure",
   "/about",
   "/costs",
   "/marketing",

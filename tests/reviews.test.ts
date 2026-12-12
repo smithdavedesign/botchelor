@@ -84,12 +84,12 @@ describe("reviews", () => {
     expect(ranked.map((p) => p.id)).toEqual([b, a, c]);
   });
 
-  it("a house character off this season's cast takes no reviews", async () => {
+  // David, 2026-12-12: "open to vote or review any character anytime".
+  it("a house character off this season's cast still takes reviews", async () => {
     setSeasonCastForTests(HOUSE_CHARACTERS.map((c) => c.id).filter((id) => id !== HOUSE_PARTNER_ID));
     try {
       const res = await post(HOUSE_PARTNER_ID, { stars: 4 }, newUserCookie());
-      expect(res.status).toBe(409);
-      expect((await res.json()).error).toBe("not_in_season");
+      expect(res.status).toBe(200);
     } finally {
       setSeasonCastForTests(HOUSE_CHARACTERS.map((c) => c.id));
     }

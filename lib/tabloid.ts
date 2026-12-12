@@ -1,0 +1,273 @@
+/**
+ * Pier Pressure, Heartsease-on-Sea's daily tabloid (the Heartsease world PRD, phase 1, 2026-12-12). Once a day the
+ * hourly lobby job writes the day's issue from what's public: dates that aired yesterday (Spotted, with the date's own
+ * snapshot), the house's unfollows on Swoon (lib/swoon.ts), a blind item about the season's chosen villain or schemer,
+ * an old favourite seen around town (lib/town.ts), someone from a cast member's family (lib/character-bible.ts) and who
+ * leads a title in the Heartsease Awards (lib/ratings.ts).
+ *
+ *  - Never an ending: a Spotted story says who and where, never how it went, and points at the episode. A date's ending
+ *    is the engine's and the episode's (lib/engine.ts never reads any of this).
+ *  - Every story ends on ONE action: watch the date it teases, text the person it's about, or vote on them.
+ *  - Written ahead, read from a row: a page view never builds an issue. Template words, $0, no model call (a model voice
+ *    is a later phase, behind the PRD's keep-if number). A day's row is claimed first, so two passes can't both write.
+ *  - PIER_PRESSURE=0 stops new issues; pages then show the last one while it's recent.
+ *
+ * Headlines are in-world words in English, like the leaked cast chat (lib/cast-chat.ts); the page around them is translated.
+ */
+import { BOT_ISLAND } from "./bot-island-config";
+import { bibleFor } from "./character-bible";
+import { datePhotoPath } from "./companion-shared";
+import type { Db } from "./db";
+import { seedFrom } from "./engine";
+import { shortName } from "./names";
+import { topRatedCharacters } from "./ratings";
+import { CORE_RATING_IDS, RATING_CATEGORIES, REPORT_HIDE_THRESHOLD, type RatingCategory } from "./rules";
+import { isOnSeasonCast, leadAndSuitors, seasonCastIds, seasonIdAt } from "./season-cast";
+import { SEASON_ROLES } from "./season-rivalry";
+import { unfollowWatch } from "./swoon";
+import { inTownNow, townSpotOf, TOWN_SPOTS } from "./town";
+import { venueName } from "./venues";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Issues older than this stay readable but out of search (the page's robots), and out of the home row. */
+export const TABLOID_FRESH_DAYS = 14;
+/** How long the last issue is shown when the days after it wrote none. */
+export const TABLOID_SHOWN_DAYS = 3;
+export const TABLOID_MAX_STORIES = 7;
+
+export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
+
+export type StoryKind = "spotted" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
+export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
+export type TabloidStory = {
+  kind: StoryKind;
+  headline: string;
+  body: string;
+  /** A picture that never shows an ending: a date's snapshot, or null. */
+  image: string | null;
+  /** Who it names (for their own texts, lib/town-talk.ts). */
+  character_ids: string[];
+  action: StoryAction;
+};
+export type TabloidIssue = { day: string; stories: TabloidStory[] };
+
+const textHref = (id: string) => `/characters/${encodeURIComponent(id)}?text=1`;
+const pick = <T>(xs: readonly T[], ...salt: (string | number)[]): T => xs[seedFrom("pier-pressure", ...salt) % xs.length];
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const place = (v: string | null) => (v ? venueName(v).replace(/\s*\(.*?\)/g, "").split(",")[0].trim() : null);
+
+type Aired = { episode_id: string; a: string; b: string; a_name: string; b_name: string; venue: string | null };
+
+/** The facts an issue is built from: public, aired, never an ending. */
+export type TabloidFacts = {
+  day: string;
+  lead: { id: string; name: string } | null;
+  aired: Aired[];
+  unfollows: { from: string; from_name: string; to: string; to_name: string; state: "unfollowed" | "refollowed" }[];
+  blind: { role: string; season: string } | null;
+  town: { id: string; name: string; line: string; neighbourhood: string } | null;
+  family: { id: string; name: string; person: string; who: string } | null;
+  title: { id: string; name: string; label: string; count: number } | null;
+  crossover: { id: string; name: string } | null;
+};
+
+/** Everything an issue may say, read from the database as of `now` (the day it's for). */
+export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<TabloidFacts> {
+  const day = now.toISOString().slice(0, 10);
+  const from = new Date(new Date(`${day}T00:00:00Z`).getTime() - DAY_MS);
+  const lead = leadAndSuitors(now)?.lead ?? null;
+  const cast = seasonCastIds(now);
+  // On a lead month the lead's dates come first, then the cast's; any house character's after.
+  const aired = await db.query<Aired>(
+    `select e.id as episode_id, e.character_a as a, e.character_b as b, ca.name as a_name, cb.name as b_name, e.setup->>'venue' as venue
+       from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
+      where e.revealed_at >= $1 and e.revealed_at <= $2 and e.status = 'ready' and e.visibility = 'public'
+        and ca.visibility = 'public' and cb.visibility = 'public' and (ca.is_house or cb.is_house)
+        and (select count(*) from reports r where r.episode_id = e.id) < $3
+      order by (e.character_a = $4 or e.character_b = $4) desc, (e.character_a = any($5) or e.character_b = any($5)) desc, e.revealed_at desc
+      limit 2`,
+    [from.toISOString(), now.toISOString(), REPORT_HIDE_THRESHOLD, lead, cast],
+  );
+  const unfollows = (await unfollowWatch(db, now)).filter((u) => u.day >= from.toISOString().slice(0, 10)).slice(0, 2);
+  const season = seasonIdAt(now);
+  const roles = SEASON_ROLES[season] ?? {};
+  const roleIds = Object.keys(roles);
+  const blind = roleIds.length ? { role: roles[pick(roleIds, day, "blind")], season } : null;
+  // The house characters between shows, for Spotted around town and the family story.
+  const houseRows = await db.query<{ id: string; name: string }>(`select id, name from characters where is_house and visibility = 'public' order by id`);
+  const house = houseRows.rows;
+  const between = house.filter((c) => inTownNow(c.id, isOnSeasonCast(c.id, now), now) && TOWN_SPOTS[c.id]);
+  const townPick = between.length ? pick(between, day, "town") : null;
+  const townSpot = townPick ? townSpotOf(townPick.id) : null;
+  const withFamily = house.filter((c) => (bibleFor(c.id)?.off_camera.length ?? 0) > 0 && c.id !== townPick?.id);
+  const famPick = withFamily.length ? pick(withFamily, day, "family") : null;
+  const person = famPick ? pick(bibleFor(famPick.id)!.off_camera, day, "family-person") : null;
+  // A title other than the two core boards, dealt by the day, and who leads it.
+  const titles = RATING_CATEGORIES.filter((c) => !CORE_RATING_IDS.includes(c.id));
+  const titleCat = pick(titles, day, "title");
+  const leader = (await topRatedCharacters(db, titleCat.id as RatingCategory, 1))[0] ?? null;
+  const leadName = lead ? (house.find((c) => c.id === lead)?.name ?? (await db.query<{ name: string }>(`select name from characters where id = $1`, [lead])).rows[0]?.name ?? null) : null;
+  const b = BOT_ISLAND.bombshell;
+  const crossoverWeek = b && now.getTime() >= b.joins.getTime() - 7 * DAY_MS && now < b.joins;
+  return {
+    day,
+    lead: lead && leadName ? { id: lead, name: shortName(leadName) } : null,
+    aired: aired.rows,
+    unfollows,
+    blind,
+    town: townPick && townSpot ? { id: townPick.id, name: shortName(townPick.name), line: townSpot.line, neighbourhood: townSpot.neighbourhood } : null,
+    family: famPick && person ? { id: famPick.id, name: shortName(famPick.name), person: person.name, who: person.who } : null,
+    title: leader ? { id: leader.id, name: shortName(leader.name), label: titleCat.board, count: leader.count } : null,
+    crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
+  };
+}
+
+const SPOTTED_HEADLINES = ["SPOTTED: {a} and {b} at the {place}", "{a} and {b}: we have the photo", "Who was that with {a} at the {place}?"];
+const SPOTTED_BODIES = [
+  "Our photographer caught them mid-conversation. How it ended? We're not saying. Neither are they.",
+  "A source at the next table says it was 'a lot'. We'll let you decide what that means.",
+  "One of them laughed at the other's joke. Only one. Draw your own conclusions.",
+];
+const BLIND = {
+  villain: [
+    "Which suitor smiles at the lead over breakfast and rolls her eyes the second the door shuts? The house knows. Now you do.",
+    "One suitor has started keeping score of everyone else's dates. Out loud. In the kitchen.",
+  ],
+  schemer: [
+    "Which suitor has been very sweet to everyone's face and very busy behind their backs? Watch the confessionals closely.",
+    "Someone in the house keeps 'accidentally' mentioning other people's dates to the lead. Accidentally.",
+  ],
+  jealous: [
+    "Which suitor went very quiet when someone else's date ran long last night? The house noticed. So did we.",
+    "One suitor has asked three different people how someone else's date went. Not jealous. Just curious. Three times.",
+  ],
+} as Record<string, readonly string[]>;
+
+/** The issue, built from its facts. Pure, for tests: same facts, same issue. */
+export function buildIssue(f: TabloidFacts): TabloidIssue {
+  const stories: TabloidStory[] = [];
+  for (const [i, d] of f.aired.entries()) {
+    const at = place(d.venue);
+    const headlines = at ? SPOTTED_HEADLINES : SPOTTED_HEADLINES.filter((h) => !h.includes("{place}"));
+    stories.push({
+      kind: "spotted",
+      headline: pick(headlines, f.day, d.episode_id).replace("{a}", shortName(d.a_name)).replace("{b}", shortName(d.b_name)).replace("{place}", at ? lowerFirst(at) : ""),
+      body: pick(SPOTTED_BODIES, f.day, d.episode_id, i),
+      image: datePhotoPath(d.episode_id),
+      character_ids: [d.a, d.b],
+      action: { kind: "watch", href: `/episodes/${encodeURIComponent(d.episode_id)}` },
+    });
+  }
+  for (const u of f.unfollows) {
+    stories.push(
+      u.state === "unfollowed"
+        ? {
+            kind: "unfollow",
+            headline: `${u.from_name} unfollows ${u.to_name} on Swoon`,
+            body: `It happened within the hour of their row in the house. ${u.to_name} has not commented. ${u.to_name} has, however, posted.`,
+            image: null,
+            character_ids: [u.from, u.to],
+            action: { kind: "text", href: textHref(u.to) },
+          }
+        : {
+            kind: "unfollow",
+            headline: `${u.from_name} follows ${u.to_name} again`,
+            body: "They cleared the air in the house. The follow came back before the dishes were done.",
+            image: null,
+            character_ids: [u.from, u.to],
+            action: { kind: "text", href: textHref(u.from) },
+          },
+    );
+  }
+  if (f.blind && BLIND[f.blind.role]) {
+    stories.push({ kind: "blind", headline: "Blind item", body: pick(BLIND[f.blind.role], f.day, "blind-body"), image: null, character_ids: [], action: { kind: "watch", href: "/house" } });
+  }
+  if (f.crossover) {
+    stories.push({
+      kind: "crossover",
+      headline: `${f.crossover.name} seen buying sunscreen. In winter.`,
+      body: "Our sources say a familiar face is packing for Bot Island. Nobody on the island has been told.",
+      image: null,
+      character_ids: [f.crossover.id],
+      action: { kind: "text", href: textHref(f.crossover.id) },
+    });
+  }
+  if (f.town) {
+    stories.push({
+      kind: "town",
+      headline: `Seen in ${f.town.neighbourhood}: ${f.town.name}`,
+      body: `Life after the show: ${f.town.name} ${f.town.line}. Locals say they still get asked about it daily.`,
+      image: null,
+      character_ids: [f.town.id],
+      action: { kind: "text", href: textHref(f.town.id) },
+    });
+  }
+  if (f.family) {
+    stories.push({
+      kind: "family",
+      headline: `${f.family.name}'s ${f.family.person} speaks! (Sort of.)`,
+      body: `We tracked down ${f.family.person}, ${f.family.who.replace(/\.$/, "")}. They had one thing to say: "Ask ${f.family.name}."`,
+      image: null,
+      character_ids: [f.family.id],
+      action: { kind: "text", href: textHref(f.family.id) },
+    });
+  }
+  if (f.title) {
+    stories.push({
+      kind: "title",
+      headline: `${f.title.name} leads ${f.title.label}`,
+      body: `${f.title.count === 1 ? "One vote" : `${f.title.count} votes`} and counting. The Heartsease Awards never close, so it's anyone's.`,
+      image: null,
+      character_ids: [f.title.id],
+      action: { kind: "vote", href: `/characters/${encodeURIComponent(f.title.id)}` },
+    });
+  }
+  return { day: f.day, stories: stories.slice(0, TABLOID_MAX_STORIES) };
+}
+
+/** Words that would say how a date ended: no story may carry one (tests/heartsease-world.test.ts holds every template to it). */
+export const ENDING_WORDS = /\b(second date|parted as friends|just friends|disaster|went badly|rejected|dumped|sent home|rose)\b/i;
+
+export type TabloidWritten = { day: string; stories: number } | { day: string; skipped: "off" | "already" | "empty" };
+
+/** The hourly lobby job's part: writes today's issue once (claims the row first). */
+export async function ensureTabloidIssue(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<TabloidWritten> {
+  const day = now.toISOString().slice(0, 10);
+  if (!pierPressureOn(env)) return { day, skipped: "off" };
+  const claimed = await db.query(`insert into tabloid_issues (day, stories, source) values ($1, '[]'::jsonb, 'pending') on conflict (day) do nothing returning day`, [day]);
+  if (!claimed.rows.length) return { day, skipped: "already" };
+  const issue = buildIssue(await tabloidFacts(db, now));
+  const stories = issue.stories.filter((s) => !ENDING_WORDS.test(`${s.headline} ${s.body}`));
+  await db.query(`update tabloid_issues set stories = $2::jsonb, source = $3, written_at = now() where day = $1`, [day, JSON.stringify(stories), stories.length ? "template" : "empty"]);
+  return stories.length ? { day, stories: stories.length } : { day, skipped: "empty" };
+}
+
+/** One day's issue, or null when none was written. */
+export async function tabloidIssue(db: Db, day: string): Promise<TabloidIssue | null> {
+  const row = (await db.query<{ day: string; stories: TabloidStory[] }>(`select day, stories from tabloid_issues where day = $1 and source = 'template'`, [day])).rows[0];
+  return row && row.stories.length ? { day: row.day, stories: row.stories } : null;
+}
+
+/** The newest issue from the last TABLOID_SHOWN_DAYS, or null. */
+export async function latestTabloidIssue(db: Db, now: Date = new Date()): Promise<TabloidIssue | null> {
+  const since = new Date(now.getTime() - TABLOID_SHOWN_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const row = (
+    await db.query<{ day: string; stories: TabloidStory[] }>(
+      `select day, stories from tabloid_issues where source = 'template' and jsonb_array_length(stories) > 0 and day >= $1 and day <= $2 order by day desc limit 1`,
+      [since, now.toISOString().slice(0, 10)],
+    )
+  ).rows[0];
+  return row ? { day: row.day, stories: row.stories } : null;
+}
+
+/** The days with an issue, newest first, for the archive list. */
+export async function tabloidDays(db: Db, now: Date = new Date(), limit = 30): Promise<string[]> {
+  const rows = await db.query<{ day: string }>(
+    `select day from tabloid_issues where source = 'template' and jsonb_array_length(stories) > 0 and day <= $1 order by day desc limit $2`,
+    [now.toISOString().slice(0, 10), limit],
+  );
+  return rows.rows.map((r) => r.day);
+}
+
+/** Whether an issue's day is old enough to keep out of search. */
+export const tabloidStale = (day: string, now: Date = new Date()): boolean => now.getTime() - new Date(`${day}T00:00:00Z`).getTime() > TABLOID_FRESH_DAYS * DAY_MS;

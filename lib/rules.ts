@@ -411,9 +411,20 @@ export const POINTS_PER_ARC = 15;
  * total only (so the weekly contest stays the prediction game). You can't rate your own character.
  */
 export const RATING_CATEGORIES = [
-  { id: "likable", label: "Likable", emoji: "💗", board: "Most likable" },
-  { id: "surprising", label: "Surprising", emoji: "🤯", board: "Most surprising" },
+  { id: "likable", label: clientMsg("Likable"), emoji: "💗", board: clientMsg("Most likable") },
+  { id: "surprising", label: clientMsg("Surprising"), emoji: "🤯", board: clientMsg("Most surprising") },
+  // The superlatives (the Heartsease world PRD, phase 1, 2026-12-12; David: "open to vote or review any character
+  // anytime"): titles anyone can give any public character, any day of the year, read live on /awards.
+  { id: "hottest", label: clientMsg("Hottest"), emoji: "🔥", board: clientMsg("Hottest") },
+  { id: "flirt", label: clientMsg("Biggest flirt"), emoji: "😘", board: clientMsg("Biggest flirt") },
+  { id: "villain", label: clientMsg("Best villain"), emoji: "😈", board: clientMsg("Best villain") },
+  { id: "messiest", label: clientMsg("Messiest"), emoji: "🍿", board: clientMsg("Messiest") },
+  { id: "romantic", label: clientMsg("Hopeless romantic"), emoji: "💘", board: clientMsg("Hopeless romantic") },
+  { id: "texter", label: clientMsg("Best texter"), emoji: "📱", board: clientMsg("Best texter") },
+  { id: "chaos", label: clientMsg("Chaos agent"), emoji: "🌪️", board: clientMsg("Chaos agent") },
 ] as const;
+/** The two original ratings, the ones the header row and the season awards read; the rest are the superlatives. */
+export const CORE_RATING_IDS: readonly RatingCategory[] = ["likable", "surprising"];
 export type RatingCategory = (typeof RATING_CATEGORIES)[number]["id"];
 export const RATING_CATEGORY_IDS = RATING_CATEGORIES.map((c) => c.id) as [RatingCategory, ...RatingCategory[]];
 /** The owner earns a little each time another viewer rates their OC — a side-game point, like a dealbreaker guess. */

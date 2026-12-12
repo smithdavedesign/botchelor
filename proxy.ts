@@ -214,6 +214,11 @@ export const UNGATED_PREFIXES: readonly string[] = [
   "/pod/",
   // The season novellas (2026-12-11, lib/novella.ts): PG books about the house cast.
   "/novella/",
+  // Heartsease-on-Sea (2026-12-12, docs/PRDs/heartsease-world.md): the Awards, Swoon and the Pier Pressure tabloid, PG
+  // words and pictures about dates that already aired (never an ending).
+  "/awards/",
+  "/swoon/",
+  "/pier-pressure/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -294,6 +299,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
   "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice", "pawchelor", "novella",
+  "awards", "swoon", "pier-pressure",
 ]);
 
 /**

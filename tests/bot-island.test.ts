@@ -108,3 +108,15 @@ it("never casts someone on another show's overlapping season", async () => {
 it("is over once the season has ended", async () => {
   expect(await ensureBotIsland(t.db, new Date(Date.UTC(2027, 0, 31, 1)), ON)).toEqual({ state: "over" });
 });
+
+// The Heartsease world PRD, phase 1 (2026-12-12): December's alum walks into the villa halfway through, once.
+it("lets the crossover bombshell walk in from its day, once, after the eight", async () => {
+  const b = BOT_ISLAND.bombshell!;
+  await seedCast(t.db);
+  await ensureBotIsland(t.db, DEC, ON);
+  const before = await ensureBotIsland(t.db, JAN(16), ON);
+  expect(before).toMatchObject({ state: "ready", cast: BOT_ISLAND.cast.map((p) => p.id) });
+  const walked = await ensureBotIsland(t.db, JAN(17), ON);
+  expect(walked).toMatchObject({ state: "ready", bombshell: "walked_in", cast: [...BOT_ISLAND.cast.map((p) => p.id), b.id] });
+  expect(await ensureBotIsland(t.db, JAN(18), ON)).toEqual({ state: "ready", season: "bot-island-s1", cast: [...BOT_ISLAND.cast.map((p) => p.id), b.id] });
+});
