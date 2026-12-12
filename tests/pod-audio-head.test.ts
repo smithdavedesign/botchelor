@@ -24,16 +24,14 @@ describe("the Pod's audio, HEAD", () => {
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
     expect(res.headers.get("content-length")).toBe("2653688");
     expect(res.headers.get("accept-ranges")).toBe("bytes");
-    // A player's byte range still goes to the store.
-    expect((await GET(new Request("https://show.test/x", { headers: { range: "bytes=0-" } }), ctx())).status).toBe(302);
   });
 
-  it("GET with no range (a HEAD the CDN turned into a GET, or a download) sends the file from here, 200 and public", async () => {
+  it("GET reads the file from the store and sends it from here: the whole with its length, or a byte range as 206", async () => {
     found.current = { key: "clips/pod.mp3", bytes: null, size: 5 };
     const real = globalThis.fetch;
     globalThis.fetch = (async (url: string) => {
       expect(url).toBe("https://store.test/signed");
-      return new Response(new Uint8Array([1, 2, 3, 4, 5]), { headers: { "content-length": "5" } });
+      return new Response(new Uint8Array([1, 2, 3, 4, 5]));
     }) as typeof fetch;
     try {
       const res = await GET(new Request("https://show.test/x"), ctx());
@@ -42,7 +40,13 @@ describe("the Pod's audio, HEAD", () => {
       expect(res.headers.get("content-length")).toBe("5");
       expect(res.headers.get("cache-control")).toMatch(/^public/);
       expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4, 5]));
+      found.current = { key: "clips/pod.mp3", bytes: null, size: 5 };
+      const part = await GET(new Request("https://show.test/x", { headers: { range: "bytes=1-2" } }), ctx());
+      expect(part.status).toBe(206);
+      expect(part.headers.get("content-range")).toBe("bytes 1-2/5");
+      expect(new Uint8Array(await part.arrayBuffer())).toEqual(new Uint8Array([2, 3]));
       // The store down: the redirect, as before.
+      found.current = { key: "clips/pod.mp3", bytes: null, size: 5 };
       globalThis.fetch = (async () => new Response("no", { status: 500 })) as typeof fetch;
       expect((await GET(new Request("https://show.test/x"), ctx())).status).toBe(302);
     } finally {
