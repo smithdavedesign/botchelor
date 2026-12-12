@@ -380,6 +380,15 @@ Once a week a character that has been out writes up to **three first-person line
 
   **The fourth date without them** was twelve lines of the couple's running bit (the map folded wrong on purpose, the cat, "squinting or smiling?"). **With them**, Mira's third line was "Here's the question I've been stalling on: when you count minutes on walks you're unsure about, what are you hoping the walk will hand back to you?", and later "Here's the thing I actually want to ask, not the poetry"; Emrys answered "I'm hoping the walk tells me whether I'm bored or just quiet." Nobody announced a lesson or quoted one. Both dates ended as the engine decided (a second date each time). One couple and two different date ids (so a different venue and seed) is an example, not a measurement: it shows the lessons reach the lines as behaviour, and it is what to look for on live dates. More couples cost about 12¢ each.
 
+### 12a. Canon: what the show did to them (2026-12-12)
+
+A season used to stop at the season: a suitor sent home in week one carried nothing of it into her next date. `character_canon` (`lib/character-canon.ts`) is the one ledger of what happened to a character on the show, and the Heartsease world (`docs/PRDs/heartsease-world.md`) reads and writes the same table.
+
+- **Written** at each rose ceremony (`runCeremony` calls `writeCeremonyCanon`) from the ceremony's own row, with no model call: kept a rose, the week's date rose, saved by the audience, sent home, the final rose, runner-up. One row a character, ceremony and kind; every held ceremony of the season is read each time, so earlier ones fill in.
+- **Words.** `line` is the public record in one sentence ("Season 3, week 1: sent home by Teo at the rose ceremony."). The newest four go in the character's own date prompt as `your_history_on_the_show`. A ceremony's result is public once it is held, so a line spoils nothing.
+- **Growth.** `effect` is a small move on the engine's signals (a rose warms and opens, going home guards). The canon's total is capped at ±0.08 an axis (`CANON_SIGNAL_CAP`) and is added to the drift the character's dates taught it (§ memory, `signal_delta`); together they stay inside the one ±0.15 cap (`effectiveSignals`). It can tip a close date and never decides one; the engine is unchanged, and a date's signals are snapshotted on its setup, so replays hold.
+- **Switch.** `CHARACTER_CANON=0`: nothing written, carried or moved; rows stay.
+
 ## 13. Talk of the house: the character page's Talk tab (2026-11-15)
 
 The character page's tabs are Profile · Secrets · **Talk of the house** ("Talk" on a phone) · Story · Dates. Talk took

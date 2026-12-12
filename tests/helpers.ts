@@ -233,6 +233,8 @@ export async function startTestDb() {
         "episode_variations",
         // The house cast's weekly lessons (lib/character-lessons.ts) would otherwise outlive a reset with the cast.
         "character_lessons",
+        // What the ceremonies did to the cast (lib/character-canon.ts): the house cast outlives a reset, its canon mustn't.
+        "character_canon",
         "language_seen",
         // Site engagement (lib/engagement.ts) and After Dark's invite requests (lib/adult/invites.ts).
         "web_events",

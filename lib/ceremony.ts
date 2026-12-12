@@ -30,6 +30,7 @@ import { showCrowd } from "./crowd-threshold";
 import { companionEligibleSql, companionOpen } from "./companion-shared";
 import { DELETED_OWNER } from "./rules";
 import { soft } from "./soft";
+import { writeCeremonyCanon } from "./character-canon";
 import type { Db } from "./db";
 import { shortName } from "./names";
 import { tellAllOn } from "./tell-all-shared";
@@ -503,6 +504,9 @@ export async function runCeremony(db: Db, def: SeasonFormatDef, heldOn: string, 
       }).catch(() => null);
     }
   }
+
+  // What tonight did to each of them, kept for good (lib/character-canon.ts): their history, and a small mark on how they date.
+  await writeCeremonyCanon(db, seasonId).catch(soft("ceremony: the canon", 0));
 
   // The voters hear how it went (the card on /watch tells the whole ceremony).
   const voters = (await db.query<{ user_id: string }>(`select user_id from ceremony_votes where held_on = $1`, [heldOn])).rows.map((v) => v.user_id);

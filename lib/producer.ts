@@ -45,6 +45,7 @@
  * Cost: rows and templates, plus one small call a night for the logline on the show's free model (about 250 tokens in,
  * 40 out: $0 on the free tier, about 0.02 cents at paid Flash-Lite rates).
  */
+import { soft } from "./soft";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { needsTranslation } from "./language-check";
@@ -563,7 +564,7 @@ async function produce(db: Db, day: string, now: Date, opts: { model?: Model | n
       (r) => tensionKey({ kind: r.tension, a: r.who?.[0] ?? "", b: r.who?.[1] ?? "", about: r.about }),
     ),
   );
-  const picked = pickTension(list, day, recent, await owedSuitors(db, season, stage, now).catch(() => new Set<string>()));
+  const picked = pickTension(list, day, recent, await owedSuitors(db, season, stage, now).catch(soft("producer: the owed suitors", new Set<string>())));
   if (!picked) return none("no_tension");
   const who = [picked.a, picked.b, ...(picked.about && picked.about !== picked.a && picked.about !== picked.b ? [picked.about] : [])];
   const names = await namesOf(db, who);

@@ -381,6 +381,7 @@ out of time never skips it. It logs `data_pruned` with the rows removed per tabl
 | `episodes.engine_trace`, `turn_meta`, `reflection_labels`, `setup.met_via` | As long as the date (they explain it). Soul-derived numbers go earlier, on a forget. |
 | `line_feedback` (the vote and its tag) | Until the voter deletes their account. |
 | `character_lessons` | As long as the character: removed when it's forgotten or deleted, like its memory. |
+| `character_canon` | As long as the character (removed with it). The public record of what the show's rose ceremonies did to it (`lib/character-canon.ts`): no person's data, nothing private. |
 | `ml_consents` | Until the account is deleted. |
 | `account_aliases` | Until the account is deleted: the record of which anonymous identity it claimed (`lib/account-claim.ts`), which is what refuses a second claim and what lets the delete reach what stayed under that identity. |
 | `analytics_events` | No prune yet (the funnel's firsts and the pair log are small). |

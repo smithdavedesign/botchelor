@@ -283,6 +283,12 @@ services:
       # - key: CHARACTER_LESSONS
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # A character's canon (lib/character-canon.ts; docs/character-depth.md §13): what each rose ceremony did to the
+      # cast, in their date prompts and as a small capped move on their signals. On by default; uncomment with "0" and
+      # nothing is written, carried or moved; the rows stay.
+      # - key: CHARACTER_CANON
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The rivalry on a Botchelor season's dates (lib/season-rivalry.ts; docs/seasons.md): each side of a lead/suitor date
       # knows who else is in the race. Uncomment with "0" and no date gets the block.
       # - key: SEASON_RIVALRY
