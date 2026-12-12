@@ -3,6 +3,7 @@ import { ApiError, ORIGINAL_STATUS_HEADER, platformHostRefusal, readBodyText, re
 import { handleMcpPost, toolsListResult, type McpContext } from "@/lib/mcp";
 import { getDb } from "@/lib/db";
 import { isCheckerSession } from "@/lib/mcp/probe-log";
+import { parseErrorMessage } from "@/lib/mcp/parse-hint";
 import { MAX_STREAMS_PER_VISITOR, openStream, sseFrame } from "@/lib/mcp-stream";
 import { visitorKey } from "@/lib/limits";
 import { frontierAuthorized } from "@/lib/model";
@@ -93,14 +94,17 @@ export async function POST(req: Request): Promise<Response> {
   const wrongHost = platformHostRefusal(req);
   if (wrongHost) return wrongHost;
   let body: unknown;
+  let text = "";
   try {
     // Read as it streams in, and no further than MAX_BODY_BYTES (lib/http.ts readBodyText).
-    body = JSON.parse(await readBodyText(req, MAX_BODY_BYTES));
+    text = await readBodyText(req, MAX_BODY_BYTES);
+    body = JSON.parse(text);
   } catch (err) {
     if (err instanceof ApiError && err.status === 413) return rpcError(-32600, "request too large", 413);
     // 2.4.5 (run 0610: "a bare parse error, and I couldn't tell why"): say what the parser hit, and what's expected.
+    // #2959: where it broke, braces that don't pair, and the nested more_tools shape (lib/mcp/parse-hint.ts).
     const why = err instanceof Error ? err.message.slice(0, 160) : "not JSON";
-    return rpcError(-32700, `parse error: the request body isn't valid JSON (${why}). Send one JSON-RPC object, e.g. {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"my_status","arguments":{}}}; strings inside it (a turn's output too) must be JSON-escaped.`);
+    return rpcError(-32700, parseErrorMessage(text, why));
   }
 
   // 2.52.0: `Authorization: Bearer <agent_id>` is the agent's key from its client's config (OpenClaw keeps it in mcp.servers
