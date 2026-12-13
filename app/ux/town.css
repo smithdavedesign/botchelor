@@ -1,105 +1,78 @@
 /*
- * The walkable town (app/town; docs/PRDs/walkable-heartsease.md): a street drawn side-on, in the show's own pictures.
- * The sky and the street are a night scene in both themes (it's a street at a time of day, like /graph's sky), so its
- * colours are set here as the town's own properties, per time of day and weather.
+ * The walkable town (app/town; docs/PRDs/walkable-heartsease.md): Heartsease-on-Sea as one map seen from above. The
+ * picture is a canvas behind (app/town/TownWorldScene.ts); what is here is the frame, the buttons laid over the map
+ * where each person and place stands, the phone's pad and the action button. The map is its own scene in both themes
+ * (like /graph's sky), so its few colours are the town's own properties.
  */
 .town {
-  --town-sky-top: hsl(262 48% 14%);
-  --town-sky-low: hsl(318 46% 30%);
-  --town-ground: hsl(268 28% 12%);
-  --town-kerb: hsl(318 50% 44%);
+  --town-ground: hsl(104 30% 34%);
   --town-ink: hsl(300 30% 96%);
   --town-glow: hsl(326 90% 62%);
   --town-card: hsl(270 30% 18%);
-  --town-height: 430px;
+  --town-height: clamp(380px, 60vh, 620px);
   display: grid;
   gap: var(--space-3);
 }
-.town-morning { --town-sky-top: hsl(205 70% 72%); --town-sky-low: hsl(32 90% 84%); --town-ground: hsl(260 14% 30%); --town-kerb: hsl(32 60% 66%); }
-.town-afternoon { --town-sky-top: hsl(208 72% 62%); --town-sky-low: hsl(190 70% 84%); --town-ground: hsl(258 12% 34%); --town-kerb: hsl(200 30% 70%); }
-.town-evening { --town-sky-top: hsl(256 52% 22%); --town-sky-low: hsl(14 80% 60%); }
-.town-weather-rain, .town-weather-storm { --town-sky-low: hsl(250 20% 34%); }
-.town-weather-fog { --town-sky-low: hsl(240 12% 60%); }
 
 .town-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; color: var(--muted); }
 .town-bar .button-ghost { margin-left: auto; }
-.town-stage {
-  position: relative;
-  overflow-x: auto;
-  overflow-y: hidden;
-  border-radius: var(--radius);
-  background: var(--town-ground);
-  scrollbar-width: thin;
-  overscroll-behavior-x: contain;
-}
+.town-where { color: var(--ink); font-weight: 700; }
 .town-frame { position: relative; height: var(--town-height); border-radius: var(--radius); overflow: hidden; background: var(--town-ground); }
-.town-frame .town-stage { position: relative; height: 100%; display: flex; align-items: flex-end; border-radius: 0; }
+/* The map scrolls both ways inside its frame: the scroll position is the camera (app/town/TownGame.ts). */
+.town-stage { position: relative; height: 100%; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.town-stage::-webkit-scrollbar { display: none; }
+.town-stage:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .town-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-.town-stage:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.town-world { position: relative; flex: none; height: var(--town-height); cursor: pointer; overflow: hidden; zoom: var(--town-scale, 1); }
-.town-sky { position: absolute; inset: 0 0 72px 0; background: linear-gradient(to bottom, var(--town-sky-top), var(--town-sky-low)); }
-.town-weather-rain .town-sky::after, .town-weather-storm .town-sky::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: repeating-linear-gradient(105deg, transparent 0 11px, hsl(210 60% 86% / 0.22) 11px 12px);
-}
-.town-weather-fog .town-sky::after { content: ""; position: absolute; inset: 40% 0 0 0; background: linear-gradient(to bottom, transparent, hsl(240 20% 88% / 0.5)); }
-.town-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; background: var(--town-ground); border-top: 4px solid var(--town-kerb); }
+.town-world { position: relative; cursor: pointer; overflow: hidden; }
 
 .town-place {
   position: absolute;
-  bottom: 72px;
-  width: 200px;
-  height: 250px;
-  transform: translateX(-50%);
   padding: 0;
-  border: 3px solid var(--town-kerb);
-  border-bottom: 0;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background-color: var(--town-card);
-  background-size: cover;
-  overflow: hidden;
+  border: 3px solid hsl(270 30% 12%);
+  border-radius: var(--radius-sm);
+  background: var(--town-card);
   color: var(--town-ink);
   cursor: pointer;
-  box-shadow: 0 0 24px -6px var(--town-glow);
 }
-.town-place img { position: absolute; inset: 44px 0 0 0; width: 100%; height: calc(100% - 44px); object-fit: cover; }
 .town-place:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .town-sign {
   position: absolute;
-  inset: 0 0 auto 0;
-  min-height: 44px;
-  display: grid;
-  place-items: center;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% + var(--space-4));
   padding: var(--space-1) var(--space-2);
-  background: var(--town-card);
+  border-radius: var(--radius-sm);
+  background: hsl(270 30% 12% / 0.78);
   font-family: var(--font-display), serif;
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   line-height: 1.15;
   text-align: center;
   text-wrap: balance;
 }
-.town-place-newsstand { width: 120px; height: 150px; }
-.town-place-house, .town-place-villa { width: 230px; height: 280px; }
+.town-place-newsstand .town-sign { top: -30%; font-size: var(--text-2xs); }
 .town-marker {
   position: absolute;
   left: 50%;
-  bottom: var(--space-2);
+  top: calc(-1 * var(--space-5));
   transform: translateX(-50%);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--town-glow);
-  color: var(--town-sky-top);
+  color: hsl(270 40% 10%);
   font-size: var(--text-2xs);
   font-weight: 700;
   white-space: nowrap;
 }
+.town-place-newsstand .town-marker { top: calc(-1 * var(--space-7)); }
 
-.town-figure, .town-you { position: absolute; bottom: 14px; transform: translateX(-50%); }
+/* A person's button covers their figure: its foot is where they stand. */
 .town-figure {
-  display: grid;
-  justify-items: center;
+  position: absolute;
+  width: 44px;
+  height: 72px;
+  transform: translate(-50%, calc(-100% + 16px));
   padding: 0;
   border: 0;
   background: none;
@@ -107,19 +80,21 @@
   cursor: pointer;
 }
 .town-figure:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-.town-cutout { height: 210px; width: auto; display: block; filter: drop-shadow(0 6px 10px hsl(0 0% 0% / 0.5)); }
-.town-figure svg, .town-you svg { display: block; }
-.town-figure.is-inside { opacity: 0.82; }
+.town-figure svg, .town-you svg { display: block; width: 28px; height: 70px; margin: 0 auto; }
 .town-name {
-  margin-top: calc(-1 * var(--space-2));
+  position: absolute;
+  top: calc(100% - 6px);
+  left: 50%;
+  transform: translateX(-50%);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--town-card);
+  background: hsl(270 30% 12% / 0.82);
   font-size: var(--text-2xs);
   font-weight: 600;
   white-space: nowrap;
-  position: relative;
 }
+.town-figure.is-near .town-name { background: var(--town-glow); color: hsl(270 40% 10%); }
+/* What someone says floats over the map; a tap on it goes to whatever is behind it. */
 .town-bubble {
   position: absolute;
   bottom: calc(100% + var(--space-1));
@@ -136,22 +111,41 @@
   text-align: left;
   box-shadow: var(--shadow-sm);
   z-index: 2;
+  pointer-events: none;
 }
-.town-pin { position: absolute; top: 0; right: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--town-glow); border: 2px solid var(--town-ink); z-index: 1; }
+.town-pin { position: absolute; top: 0; right: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--town-glow); border: 2px solid var(--town-ink); z-index: 1; }
 .town-pin-paper { border-radius: var(--radius-xs); }
-.town-you { z-index: 3; transition-property: left; transition-timing-function: linear; pointer-events: none; }
-.town-exit {
-  position: absolute;
-  bottom: var(--space-3);
-  transform: translateX(-50%);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--town-card);
-  color: var(--town-ink);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-  z-index: 4;
+/* You: moved by the loop every frame (a transform), never by a transition. */
+.town-you { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.town-you svg { position: absolute; left: -14px; top: -58px; }
+
+/* The phone's pad and the action button, over the map's corners. */
+.town-pad { position: absolute; left: var(--space-3); bottom: var(--space-3); display: none; grid-template: repeat(3, 44px) / repeat(3, 44px); z-index: 5; touch-action: none; }
+.town-pad button {
+  border: 2px solid hsl(0 0% 100% / 0.7);
+  border-radius: var(--radius-md);
+  background: hsl(270 30% 12% / 0.55);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
 }
+.town-pad button::after { content: ""; position: absolute; inset: 0; margin: auto; width: 0; height: 0; border: 8px solid transparent; }
+.town-pad button:active { background: var(--town-glow); }
+.town-pad-up { grid-area: 1 / 2; }
+.town-pad-up::after { border-bottom-color: hsl(0 0% 100%) !important; transform: translateY(-4px); }
+.town-pad-left { grid-area: 2 / 1; }
+.town-pad-left::after { border-right-color: hsl(0 0% 100%) !important; transform: translateX(-4px); }
+.town-pad-right { grid-area: 2 / 3; }
+.town-pad-right::after { border-left-color: hsl(0 0% 100%) !important; transform: translateX(4px); }
+.town-pad-down { grid-area: 3 / 2; }
+.town-pad-down::after { border-top-color: hsl(0 0% 100%) !important; transform: translateY(4px); }
+@media (pointer: coarse) {
+  .town { --town-height: clamp(300px, 47svh, 560px); }
+  .town-pad { display: grid; }
+  /* Beside the pad, under the other thumb. */
+  .town-act { left: auto; right: var(--space-3); transform: none; max-width: 50%; }
+}
+.town-act { position: absolute; left: 50%; bottom: var(--space-3); transform: translateX(-50%); z-index: 5; width: max-content; max-width: 56%; box-shadow: var(--shadow-sm); }
 .town-hint { margin: 0; text-align: center; color: var(--muted); }
 
 .town-quest ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
@@ -187,28 +181,9 @@
 .town-door { display: grid; gap: var(--space-2); }
 
 /*
- * The drawn scene (app/town/TownScene.ts) has taken over: the picture is the canvas behind, and the page keeps only what
- * is words or something to press. Each button stays where it was, its own picture hidden, so it is still the thing you
- * tap, tab to and hear read out.
+ * The picture has taken over: the canvas behind is the map, and the page keeps only what is words or something to
+ * press. Each button stays where it was, its own stand-in picture hidden, so it is still the thing you tap, tab to and
+ * hear read out.
  */
-.has-scene .town-stage { background: none; }
-.has-scene .town-sky, .has-scene .town-ground { visibility: hidden; }
-.has-scene .town-place { border-color: transparent; background: none !important; box-shadow: none; overflow: visible; }
-.has-scene .town-place img { visibility: hidden; }
-.has-scene .town-sign { inset: 10px 8px auto 8px; min-height: 40px; background: none; text-shadow: 0 1px 3px hsl(0 0% 0% / 0.6); }
-.has-scene .town-place-newsstand .town-sign { inset: 0 0 auto 0; min-height: 46px; }
-.has-scene .town-cutout, .has-scene .town-figure svg, .has-scene .town-you svg { visibility: hidden; }
-.has-scene .town-cutout { filter: none; }
-.has-scene .town-name { box-shadow: 0 1px 4px hsl(0 0% 0% / 0.5); }
-/* A phone shows the street smaller; what people say and are called stays its full size. */
-.town-bubble { font-size: calc(var(--text-xs) / var(--town-scale, 1)); max-width: calc(220px / var(--town-scale, 1)); }
-.town-name { font-size: calc(var(--text-2xs) / var(--town-scale, 1)); }
-/* A long name must not widen what you press: the button stays as wide as the person, so the place behind can be tapped. */
-.town-figure { padding-bottom: var(--space-3); }
-/* What someone says floats over the street; a tap on it goes to whatever is behind it. */
-.town-bubble { pointer-events: none; }
-.town-figure .town-name { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); margin-top: 0; }
-
-@media (prefers-reduced-motion: reduce) {
-  .town-you { transition-duration: 0ms !important; }
-}
+.has-scene .town-place { border-color: transparent; background: none; }
+.has-scene .town-figure svg, .has-scene .town-you svg { visibility: hidden; }

@@ -3,12 +3,14 @@
  * npm run e2e:town: the walkable town (app/town, lib/town-now.ts; docs/PRDs/walkable-heartsease.md) in a real browser on
  * a phone-sized screen, against the production build with a local stub for the model:
  *
- *   the town's front page lists six streets → a street draws with everyone on it, and a tap or an arrow key walks →
- *   the street is drawn as a scene (PixiJS) behind its buttons, under the enforced Content-Security-Policy →
- *   walking up to one of the cast opens the Companion chat over the street: the AI notice, their written hello (no model
- *   call), the free replies counted → a message gets their reply, the same thread the Companion page shows, kept when
- *   you come back → a guest's free replies run out into the sign-up wall, never a dead box → a local says written lines
- *   and points at someone → the newsstand and a place open their sheets → the street's end leads to the next street →
+ *   the town's front page lists six streets → the town draws from above with everyone on it; held keys, a tap (by the
+ *   open way round buildings) and the phone's pad walk, and the map's edge stops you → the map is a picture (PixiJS)
+ *   behind its buttons, under the enforced Content-Security-Policy, and the camera follows → walking up to one of the
+ *   cast opens the Companion chat: the AI notice, their written hello (no model call), the free replies counted; the
+ *   action button and Enter offer the same → a message gets their reply, the same thread the Companion page shows,
+ *   kept when you come back → a guest's free replies run out into the sign-up wall, never a dead box → a local says
+ *   written lines and walks you across town to someone → the newsstand and a place open, and a doorstep offers the
+ *   way in → one walk reaches every neighbourhood, the house and the pier, and you come back where you left off →
  *   ?find= walks straight up to someone → /meet deals one of the two front doors and keeps it → a visitor who hasn't
  *   answered the 18+ question can walk but is asked before talking → the town closed (TOWN=0) is not found.
  *
@@ -131,6 +133,19 @@ async function main() {
   const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   const you = (p) => p.getByTestId("town-you");
   const youX = async (p) => Number(await you(p).getAttribute("data-x"));
+  const youY = async (p) => Number(await you(p).getAttribute("data-y"));
+  /** Standing still: the walk (a tapped path or held keys) has ended. */
+  const stopped = (p, timeout = 45_000) => p.waitForFunction(() => document.querySelector('[data-testid="town-you"]')?.getAttribute("data-moving") === "0", null, { timeout });
+  /** Hold a key for a while: walking is held keys, not presses. */
+  const hold = async (p, key, ms) => {
+    await p.keyboard.down(key);
+    await p.waitForTimeout(ms);
+    await p.keyboard.up(key);
+    await stopped(p, 5_000);
+  };
+  /** Choose a person or place wherever on the map it is (as a keyboard or a screen reader would): you walk there. */
+  const choose = (locator) => locator.evaluate((el) => el.click());
+  const TILE = 48;
   /** The street, drawn for the evening so a run reads the same at any hour. */
   const street = async (p, slug, query = "t=evening") => {
     const res = await p.goto(`${base}/town/${slug}?${query}`);
@@ -141,7 +156,7 @@ async function main() {
     await p.waitForTimeout(300);
     return res;
   };
-  const talkable = (p) => p.locator('button.town-figure-cast[aria-label^="Talk to "]');
+  const talkable = (p, slug = "neon-mile") => p.locator(`button.town-figure-cast[data-street="${slug}"][aria-label^="Talk to "]`);
   const chat = (p) => p.locator(".town-chat");
   const box = (p) => chat(p).getByRole("textbox");
   const say = async (p, text) => {
@@ -172,63 +187,83 @@ async function main() {
       await page.getByTestId("town-world").waitFor({ timeout: 15_000 });
     });
 
-    await step("a street draws with the cast, the locals, the places and you; a tap and the arrow keys walk", async () => {
+    await step("the town draws from above with the cast, the locals, every place and you; keys, a tap and the pad walk, and walls stop you", async () => {
       await street(page, "neon-mile");
       assert((await talkable(page).count()) >= 2, `at least two of the cast to talk to on Neon Mile in the evening (${await talkable(page).count()})`);
-      assert((await page.locator("button.town-figure-local").count()) >= 1, "a local on the street");
-      assert((await page.locator('button[data-place="newsstand"]').count()) === 1, "the newsstand");
-      assert((await page.locator("button.town-place-venue").count()) >= 5, "the street's venues");
+      assert((await page.locator("button.town-figure-local").count()) >= 3, "the town's locals");
+      assert((await page.locator('button[data-place="newsstand"]').count()) === 6, "a newsstand in each neighbourhood");
+      assert((await page.locator("button.town-place-venue").count()) >= 30, "every date venue is a building");
+      assert((await page.locator('button[data-place="the_house"]').count()) === 1, "the show's house");
       await page.getByText("Everyone you meet here is an AI character.").waitFor();
-      // The page itself never scrolls sideways: the street scrolls inside its own frame.
-      assert((await sideways(page)) <= 1, `the street's page scrolls sideways by ${await sideways(page)}px`);
-      const start = await youX(page);
-      // A tap on the ground, right of where you stand, walks there.
+      // The page itself never scrolls sideways: the map scrolls inside its own frame.
+      assert((await sideways(page)) <= 1, `the town's page scrolls sideways by ${await sideways(page)}px`);
       const stage = page.locator(".town-stage");
-      // The ground is as long as the street: a spot on it 200px further along than where you stand.
-      await page.locator(".town-ground").click({ position: { x: start + 200, y: 8 }, force: true });
-      await page.waitForFunction((x0) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-x")) > x0, start, { timeout: 5_000 });
-      const tapped = await youX(page);
-      // The keyboard walks too.
       await stage.focus();
-      await page.keyboard.press("ArrowRight");
-      await page.waitForFunction((x0) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-x")) > x0, tapped, { timeout: 5_000 });
-      await page.keyboard.press("ArrowLeft");
-      await page.keyboard.press("ArrowLeft");
-      await page.waitForFunction((x0) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-x")) < x0, tapped, { timeout: 5_000 });
+      // Held keys walk, and letting go stops.
+      const x0 = await youX(page);
+      await hold(page, "ArrowRight", 400);
+      const x1 = await youX(page);
+      assert(x1 - x0 > 40 && x1 - x0 < 160, `holding right for 0.4s walks about two tiles (${x1 - x0}px)`);
+      await hold(page, "d", 200);
+      assert((await youX(page)) > x1, "W A S D walk too");
+      // A tap on the map walks there by the open way: up to the road that crosses town, round the buildings between.
+      await page.locator(".town-world").click({ position: { x: 5.5 * TILE, y: 20.5 * TILE } });
+      await page.waitForFunction((y) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-y")) < y, 21 * TILE, { timeout: 20_000 });
+      await stopped(page);
+      assert(Math.abs((await youX(page)) - 5.5 * TILE) < 6 && Math.abs((await youY(page)) - 20.5 * TILE) < 6, `you stand where you tapped (${await youX(page)}, ${await youY(page)})`);
+      // The trees at the map's edge stop you, however long the key is held.
+      await stage.focus();
+      await hold(page, "ArrowLeft", 2_500);
+      assert((await youX(page)) >= TILE + 10 && (await youX(page)) < 2 * TILE, `the edge of the map stops you (x ${await youX(page)})`);
+      // The phone's pad walks while it is held.
+      const pad = page.locator(".town-pad-right");
+      assert(await pad.isVisible(), "a phone gets a pad to walk with");
+      const beforePad = await youX(page);
+      await pad.dispatchEvent("pointerdown");
+      await page.waitForTimeout(400);
+      await pad.dispatchEvent("pointerup");
+      await stopped(page, 5_000);
+      assert((await youX(page)) - beforePad > 40, `the pad walks (${(await youX(page)) - beforePad}px)`);
       await shot(page, "town-street-phone");
     });
 
-    await step("the street is drawn as a scene behind its buttons, under the site's enforced policy, and walking moves the camera", async () => {
+    await step("the map is drawn as a picture behind its buttons, under the site's enforced policy, and the camera follows you", async () => {
       await street(page, "neon-mile");
       await page.locator('[data-town][data-scene="drawn"]').waitFor({ timeout: 30_000 });
       const canvas = page.locator(".town-frame canvas.town-scene");
-      assert((await canvas.count()) === 1, "one canvas, behind the street");
+      assert((await canvas.count()) === 1, "one canvas, behind the map");
       assert((await canvas.getAttribute("aria-hidden")) === "true", "the picture is hidden from a screen reader: the buttons are what's read");
       const size = await canvas.evaluate((el) => [el.width, el.height, getComputedStyle(el).pointerEvents]);
-      assert(size[0] > 300 && size[1] > 300, `the canvas has a size (${size.join("x")})`);
+      assert(size[0] > 300 && size[1] > 250, `the canvas has a size (${size.join("x")})`);
       assert(size[2] === "none", "taps pass through the picture to the buttons");
-      // A flat colour compresses to almost nothing; a street with fronts, lamps and people doesn't.
+      // A flat colour compresses to almost nothing; a town with roofs, trees, lamps and people doesn't.
       await page.locator(".town-frame").scrollIntoViewIfNeeded();
       await page.waitForTimeout(600);
       const picture = await page.locator(".town-frame").screenshot();
-      assert(picture.length > 45_000, `the scene is a picture, not a blank (${picture.length} bytes)`);
-      // The page's own pictures step aside for it; the words and the buttons stay.
-      const hidden = await page.locator(".town-cutout").first().evaluate((el) => getComputedStyle(el).visibility);
-      assert(hidden === "hidden", "the plain street's pictures are hidden once the scene is drawn");
-      assert((await talkable(page).count()) >= 2 && (await page.locator(".town-sign").first().isVisible()), "the buttons and the signs are still there");
-      // A phone sees more of the street than its own width.
-      const scale = Number(await page.locator("[data-town]").evaluate((el) => getComputedStyle(el).getPropertyValue("--town-scale")));
-      assert(scale > 0.6 && scale < 0.8, `a phone shows the street smaller (${scale})`);
-      // Walking to the far end moves the camera with you.
-      const before = await page.locator(".town-stage").evaluate((el) => el.scrollLeft);
+      assert(picture.length > 45_000, `the map is a picture, not a blank (${picture.length} bytes)`);
+      // The page's own stand-in pictures step aside for it; the words and the buttons stay.
+      const hidden = await page.locator(".town-figure svg").first().evaluate((el) => getComputedStyle(el).visibility);
+      assert(hidden === "hidden", "the plain map's stand-in figures are hidden once the picture is drawn");
+      assert((await talkable(page).count()) >= 2 && (await page.locator('[data-key="newsstand:neon-mile"] .town-sign').isVisible()), "the buttons and the signs are still there");
+      // Walking moves the camera with you, both ways.
+      const cam = () => page.locator(".town-stage").evaluate((el) => [el.scrollLeft, el.scrollTop]);
       await page.locator(".town-stage").focus();
-      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
-      await page.waitForFunction((was) => document.querySelector(".town-stage").scrollLeft !== was, before, { timeout: 8_000 });
-      assert(cspBlocked.length === 0, `nothing the scene needs is refused by the policy: ${cspBlocked.slice(0, 2).join(" | ")}`);
+      const before = await cam();
+      await hold(page, "ArrowRight", 1_200);
+      await page.locator(".town-world").click({ position: { x: 12.5 * TILE, y: 20.5 * TILE } });
+      await page.waitForFunction((y) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-y")) < y, 21 * TILE, { timeout: 20_000 });
+      await stopped(page);
+      await page.waitForTimeout(700);
+      const after = await cam();
+      assert(after[0] !== before[0] && after[1] !== before[1], `the camera followed (${before} to ${after})`);
+      // You are in the middle of what's shown, unless the map's edge is in the way.
+      const mid = await page.locator(".town-stage").evaluate((el) => [el.scrollLeft + el.clientWidth / 2, el.scrollTop + el.clientHeight / 2]);
+      assert(Math.abs(mid[0] - (await youX(page))) < 8 && Math.abs(mid[1] - (await youY(page))) < 8, `the camera centres on you (${mid} vs ${await youX(page)}, ${await youY(page)})`);
+      assert(cspBlocked.length === 0, `nothing the picture needs is refused by the policy: ${cspBlocked.slice(0, 2).join(" | ")}`);
       await shot(page, "town-scene-phone");
     });
 
-    await step("with less motion asked for, the scene still draws and a walk is a step", async () => {
+    await step("with less motion asked for, the map still draws and you still walk", async () => {
       const calm = watched(await browser.newContext({ ...PHONE, reducedMotion: "reduce" }));
       await calm.addCookies([{ name: "bz_adult", value: "1", url: base }]);
       try {
@@ -237,8 +272,8 @@ async function main() {
         await p.locator('[data-town][data-scene="drawn"]').waitFor({ timeout: 30_000 });
         const start = await youX(p);
         await p.locator(".town-stage").focus();
-        await p.keyboard.press("ArrowRight");
-        await p.waitForFunction((x0) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-x")) > x0, start, { timeout: 5_000 });
+        await hold(p, "ArrowRight", 400);
+        assert((await youX(p)) > start + 40, "you walk");
       } finally {
         await calm.close();
       }
@@ -260,9 +295,21 @@ async function main() {
       await chat(page).getByText(`${GUEST_REPLIES} free replies left today`).waitFor({ timeout: 10_000 });
       assert((await chat(page).locator(".town-chat-ideas .chip").count()) === 3, "three things to say, one tap each");
       // You walked up to them: you're standing beside them now.
-      const fx = parseFloat(await someone.evaluate((el) => el.style.left));
-      assert(Math.abs((await youX(page)) - fx) < 120, `you stand beside ${who} (you ${await youX(page)}, them ${fx})`);
+      const [fx, fy] = await someone.evaluate((el) => [parseFloat(el.style.left), parseFloat(el.style.top)]);
+      const gap = Math.hypot((await youX(page)) - fx, (await youY(page)) - fy);
+      assert(gap > 20 && gap < 1.6 * TILE, `you stand beside ${who}, not on them (${Math.round(gap)}px away)`);
       await shot(page, "town-chat-phone");
+      // Standing there, the action button offers to talk, and Enter does the same.
+      await page.locator("dialog[open] .sheet-x").click();
+      await chat(page).waitFor({ state: "detached", timeout: 5_000 });
+      const act = page.getByTestId("town-act");
+      await act.waitFor({ timeout: 5_000 });
+      assert((await act.innerText()).trim() === `Talk to ${who}`, `the button says who (${await act.innerText()})`);
+      assert((await page.locator(`button[data-figure="${whoId}"].is-near`).count()) === 1, "and they are marked as the one in reach");
+      await page.locator(".town-stage").focus();
+      await page.keyboard.press("Enter");
+      await chat(page).waitFor({ timeout: 10_000 });
+      await chat(page).getByText(`${GUEST_REPLIES} free replies left today`).waitFor({ timeout: 10_000 });
     });
 
     await step("a message gets their reply, said where the two of you stand, in the thread the Companion page shows", async () => {
@@ -286,7 +333,7 @@ async function main() {
 
     await step("coming back finds the same conversation, and the free replies end in the sign-up wall, never a dead box", async () => {
       await street(page, "neon-mile");
-      await page.locator(`button[data-figure="${whoId}"]`).click();
+      await choose(page.locator(`button[data-figure="${whoId}"]`));
       await chat(page).locator(".town-chat-line.is-you", { hasText: "What's good here?" }).waitFor({ timeout: 15_000 });
       assert((await chat(page).getByRole("link", { name: "Open the whole conversation" }).getAttribute("href")) === threadHref, "the same thread");
       await say(page, "And what do you do for fun?");
@@ -303,71 +350,97 @@ async function main() {
       await chat(page).waitFor({ state: "detached", timeout: 5_000 });
     });
 
-    await step("a local says written lines, a few of them, and points at someone to go and find", async () => {
+    await step("a local says written lines, a few of them, and sends you across town to someone", async () => {
       const before = model.replies;
-      const seenPointers = [];
-      for (const slug of ["neon-mile", "the-front"]) {
-        await street(page, slug);
-        const locals = page.locator("button.town-figure-local");
-        const n = await locals.count();
-        for (let i = 0; i < n; i++) {
-          await locals.nth(i).click();
-          const sheet = page.locator("dialog[open] .town-local");
-          await sheet.waitFor({ timeout: 10_000 });
-          assert((await sheet.locator(".town-local-line").innerText()).trim().length > 10, "a local's line");
-          await sheet.getByText("a written character, not a chat", { exact: false }).waitFor();
-          const more = sheet.getByRole("button", { name: "Keep listening" });
-          const first = await sheet.locator(".town-local-line").innerText();
-          if ((await more.count()) > 0) {
-            await more.click();
-            await page.waitForFunction((was) => document.querySelector("dialog[open] .town-local-line")?.textContent !== was, first, { timeout: 5_000 });
-          }
-          const pointer = sheet.getByRole("link", { name: /^Go and find / });
-          if ((await pointer.count()) > 0) seenPointers.push(await pointer.getAttribute("href"));
+      await street(page, "neon-mile");
+      const locals = page.locator("button.town-figure-local");
+      const n = Math.min(3, await locals.count());
+      let sent = 0;
+      for (let i = 0; i < n; i++) {
+        await choose(locals.nth(i));
+        const sheet = page.locator("dialog[open] .town-local");
+        await sheet.waitFor({ timeout: 45_000 });
+        assert((await sheet.locator(".town-local-line").innerText()).trim().length > 10, "a local's line");
+        await sheet.getByText("a written character, not a chat", { exact: false }).waitFor();
+        const more = sheet.getByRole("button", { name: "Keep listening" });
+        const first = await sheet.locator(".town-local-line").innerText();
+        if ((await more.count()) > 0) {
+          await more.click();
+          await page.waitForFunction((was) => document.querySelector("dialog[open] .town-local-line")?.textContent !== was, first, { timeout: 5_000 });
+        }
+        const pointer = sheet.getByRole("button", { name: /^Go and find / });
+        if (!sent && (await pointer.count()) > 0) {
+          // The pointer walks you to them, wherever in town they are, and you're talking.
+          const name = (await pointer.innerText()).replace(/^Go and find /, "").trim();
+          await pointer.click();
+          await chat(page).waitFor({ timeout: 45_000 });
+          assert((await page.locator("dialog[open]").innerText()).includes(name), `you were walked to ${name}`);
+          sent += 1;
+          await page.locator("dialog[open] .sheet-x").click();
+          await chat(page).waitFor({ state: "detached", timeout: 5_000 });
+        } else {
           await page.locator("dialog[open] .sheet-x").click();
           await sheet.waitFor({ state: "detached", timeout: 5_000 });
         }
       }
+      assert(n >= 1, "a local to listen to");
       assert(model.replies === before, "a local never calls a model");
-      for (const href of seenPointers) assert(/^\/town\/[a-z-]+\?find=house-[a-z]+$/.test(href), `a pointer leads to a street and a person (${href})`);
     });
 
-    await step("the newsstand opens today's paper, and a place says who's there and what happened", async () => {
+    await step("the newsstand opens today's paper, a place says who's there, and a doorstep offers the way in", async () => {
       await street(page, "neon-mile");
-      await page.locator('button[data-place="newsstand"]').click();
+      await choose(page.locator('button[data-key="newsstand:neon-mile"]'));
       const paper = page.locator("dialog[open] .town-paper");
-      await paper.waitFor({ timeout: 10_000 });
+      await paper.waitFor({ timeout: 20_000 });
       assert((await paper.getByRole("link", { name: "Read the whole paper" }).getAttribute("href")) === "/pier-pressure", "the paper links to Pier Pressure");
       await page.locator("dialog[open] .sheet-x").click();
       await paper.waitFor({ state: "detached", timeout: 5_000 });
-      const venue = page.locator("button.town-place-venue").first();
-      // Its sign: someone may be standing in front of the door.
-      await venue.click({ position: { x: 24, y: 20 } });
+      await choose(page.locator('button[data-key="karaoke_booth"]'));
       const sheet = page.locator("dialog[open] .town-place-sheet");
-      await sheet.waitFor({ timeout: 10_000 });
+      await sheet.waitFor({ timeout: 20_000 });
       assert((await sheet.innerText()).trim().length > 10, "the place says something");
       await shot(page, "town-place-phone");
       await page.locator("dialog[open] .sheet-x").click();
       await sheet.waitFor({ state: "detached", timeout: 5_000 });
+      // You're on its doorstep now: the action button is the way in.
+      const act = page.getByTestId("town-act");
+      await act.waitFor({ timeout: 5_000 });
+      assert(/^Go into /.test((await act.innerText()).trim()), `the doorstep offers the way in (${await act.innerText()})`);
+      await act.click();
+      await sheet.waitFor({ timeout: 5_000 });
+      await page.locator("dialog[open] .sheet-x").click();
+      await sheet.waitFor({ state: "detached", timeout: 5_000 });
     });
 
-    await step("the end of the street leads to the next one, all the way round the town", async () => {
+    await step("the whole town is one walk: from Neon Mile to every neighbourhood, the page saying where you are, and back where you left off", async () => {
       await street(page, "neon-mile");
-      const ring = ["the-docks", "gardenside", "the-heights", "the-front", "old-town", "neon-mile"];
-      for (const next of ring) {
-        // The scene sets the camera when it starts: wait for it, so the street isn't moved under the click.
-        await page.locator('[data-town][data-scene="drawn"]').waitFor({ timeout: 15_000 }).catch(() => {});
-        await page.waitForTimeout(200);
-        await page.locator("a.town-exit-right").click({ force: true });
-        await page.waitForURL(new RegExp(`/town/${next}(\\?|$)`), { timeout: 15_000 });
-        await page.getByTestId("town-world").waitFor({ timeout: 15_000 });
-        assert((await page.locator("h1").innerText()).trim().length > 0, `${next} has a name`);
-        assert((await sideways(page)) <= 1, `${next} scrolls sideways by ${await sideways(page)}px`);
-        if (next === "the-heights") {
-          assert((await page.locator('button[data-place="the_house"]').count()) === 1, "the house stands at the end of the Heights");
-          await shot(page, "town-heights-phone");
-        }
+      const names = { "the-front": "The Front", "the-docks": "The Docks", "old-town": "Old Town", gardenside: "Gardenside", "the-heights": "The Heights" };
+      for (const [slug, name] of Object.entries(names)) {
+        await choose(page.locator(`button[data-key="newsstand:${slug}"]`));
+        const paper = page.locator("dialog[open] .town-paper");
+        await paper.waitFor({ timeout: 60_000 });
+        await page.locator("dialog[open] .sheet-x").click();
+        await paper.waitFor({ state: "detached", timeout: 5_000 });
+        assert((await page.locator("[data-town]").getAttribute("data-district")) === slug, `you walked to ${name} (${await page.locator("[data-town]").getAttribute("data-district")})`);
+        assert((await page.locator(".town-where").innerText()).trim() === name, `the page says you're in ${name}`);
+        assert((await sideways(page)) <= 1, `the page scrolls sideways by ${await sideways(page)}px in ${name}`);
       }
+      // Up the hill to the show's house: a season is on or not, its gate is where you stop.
+      await choose(page.locator('button[data-place="the_house"]'));
+      await page.locator("dialog[open] .town-place-sheet").waitFor({ timeout: 30_000 });
+      await page.locator("dialog[open] .sheet-x").click();
+      await shot(page, "town-heights-phone");
+      const left = [await youX(page), await youY(page)];
+      // Coming back to the neighbourhood puts you where you were (kept on this device only).
+      await street(page, "the-heights");
+      await page.waitForTimeout(300);
+      assert(Math.abs((await youX(page)) - left[0]) < 4 && Math.abs((await youY(page)) - left[1]) < 4, `you are where you left off (${left} vs ${await youX(page)}, ${await youY(page)})`);
+      // Out on the pier, over the sea.
+      await choose(page.locator('button[data-key="pier_at_night"]'));
+      await page.locator("dialog[open] .town-place-sheet").waitFor({ timeout: 60_000 });
+      await page.locator("dialog[open] .sheet-x").click();
+      assert((await youY(page)) > 44 * TILE, "you are out on the pier");
+      await shot(page, "town-pier-phone");
     });
 
     await step("?find= walks straight up to someone and opens the chat with them", async () => {
@@ -415,7 +488,7 @@ async function main() {
         await street(p, "neon-mile");
         assert(!/\/gate/.test(p.url()), `the street opens without the gate (${p.url()})`);
         const before = model.replies;
-        await talkable(p).first().click();
+        await choose(talkable(p).first());
         const wall = chat(p).locator(".town-chat-wall");
         await wall.waitFor({ timeout: 15_000 });
         assert(/18\+/.test(await wall.innerText()), "the wall asks for the 18+ answer");
@@ -427,7 +500,7 @@ async function main() {
       }
     });
 
-    await step("on a wide screen the street works the same, with the keyboard alone", async () => {
+    await step("on a wide screen the town works the same, with the keyboard alone", async () => {
       const desk = watched(await browser.newContext({ viewport: { width: 1280, height: 900 } }));
       await desk.addCookies([{ name: "bz_adult", value: "1", url: base }]);
       try {
@@ -436,8 +509,8 @@ async function main() {
         assert((await sideways(p)) <= 1, `the street's page scrolls sideways by ${await sideways(p)}px on a wide screen`);
         const start = await youX(p);
         await p.locator(".town-stage").focus();
-        for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowRight");
-        await p.waitForFunction((x0) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-x")) > x0, start, { timeout: 5_000 });
+        await hold(p, "ArrowRight", 500);
+        assert((await youX(p)) > start + 40, "the arrow keys walk");
         // Tab reaches the people and places: each is a button with a name.
         const names = await p.locator(".town-world button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") || el.textContent?.trim() || ""));
         assert(names.length > 3 && names.every((n) => n.length > 0), "every person and place on the street has a name to read out");

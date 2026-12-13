@@ -9,7 +9,7 @@ import { portraitPathSql } from "@/lib/portrait-sql";
 import { pageMetadata } from "@/lib/seo";
 import { soft } from "@/lib/soft";
 import { isTownPhase, neighbourhoodOfSlug, townOn, TOWN_SLUGS } from "@/lib/town-map";
-import { sharedTownFacts, townNow, type TownView } from "@/lib/town-now";
+import { sharedTownFacts, townWorld, type TownWorldView } from "@/lib/town-now";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import TownStreet, { type TownMe } from "../TownStreet";
 
@@ -42,9 +42,10 @@ async function myCharacters(userId: string): Promise<TownMe[]> {
 }
 
 /**
- * One street of the walkable town (docs/PRDs/walkable-heartsease.md): drawn here as a picture with everyone on it, so it
- * shows before any script runs, and walked in the browser (TownStreet). ?t=<phase> pins the time of day; without it the
- * street is drawn for the evening and the browser swaps to the visitor's own clock.
+ * The walkable town (docs/PRDs/walkable-heartsease.md), arriving in one neighbourhood: the whole map with everyone on
+ * it is sent with the page, so its people and places are there before any script runs, and it is walked in the browser
+ * (TownStreet). ?t=<phase> pins the time of day; without it the town is laid out for the evening and the browser swaps
+ * to the visitor's own clock.
  */
 export default async function TownStreetPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -53,19 +54,19 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
   const asked = typeof sp.t === "string" ? sp.t : null;
   const find = typeof sp.find === "string" ? sp.find.slice(0, 64) : null;
   const now = new Date();
-  let view: TownView | null = null;
+  let view: TownWorldView | null = null;
   let mine: TownMe[] = [];
   const auth = authFromCookieStore(await cookies());
   try {
     const facts = await sharedTownFacts(await getDb(), now);
-    view = townNow(facts, slug, isTownPhase(asked) ? asked : "evening");
+    view = townWorld(facts, slug, isTownPhase(asked) ? asked : "evening");
     if (auth?.authenticated) mine = await myCharacters(auth.userId).catch(soft("town: my characters", [] as TownMe[]));
   } catch (e) {
     soft("town: street")(e);
   }
   if (!view) notFound();
   const t = await getT();
-  const out = view.figures.filter((f) => f.kind !== "local");
+  const out = view.figures.filter((f) => f.kind !== "local" && f.slug === slug);
   return (
     <article className="page-wide town-page">
       <header className="town-head">

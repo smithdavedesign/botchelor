@@ -32,7 +32,7 @@ import {
 } from "@/lib/town-map";
 import { dueTownOpener, isTownPlace, townMeetLines, townMeetingFor } from "@/lib/town-meet";
 import { meetArm, meetCookie, meetLanding } from "@/lib/town-meet-split";
-import { RESIDENTS_PER_PLACE, placePhrase, signOf, townFacts, townHereLine, townNow, townOpener, townOverview, whereIs, type TownFacts } from "@/lib/town-now";
+import { RESIDENTS_PER_PLACE, placePhrase, signOf, townFacts, townHereLine, townNow, townOpener, townOverview, townWorld, whereIs, type TownFacts } from "@/lib/town-now";
 import { DATE_VENUES } from "@/lib/venues";
 import { BASE_URL, TEST_SESSION_SECRET, signedInCookie, startTestDb } from "./helpers";
 
@@ -585,5 +585,45 @@ describe("read from the database", () => {
     const closed = await getMeet(new Request(`${BASE_URL}/meet`));
     expect(closed.headers.get("location")).toMatch(/^\/characters/);
     expect(closed.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("the whole town on one map (townWorld)", () => {
+  it("puts every street's people on the map, each on a tile of their own that can be stood on", () => {
+    for (const phase of TOWN_PHASES) {
+      const w = townWorld(facts(), "neon-mile", phase)!;
+      const streets = NEIGHBOURHOODS.flatMap((n) => townNow(facts(), n.key.replace(/^neighbourhood:/, ""), phase)!.figures.map((g) => g.id));
+      expect(w.figures.map((g) => g.id).sort()).toEqual([...streets].sort());
+      const tiles = new Set(w.figures.map((g) => `${g.tx},${g.ty}`));
+      expect(tiles.size).toBe(w.figures.length);
+      for (const g of w.figures) {
+        expect("gfrcpsw", `${g.id} at ${g.tx},${g.ty}`).toContain(w.map.grid[g.ty][g.tx]);
+        expect(g.x).toBe((g.tx + 0.5) * 48);
+        expect(g.y).toBe((g.ty + 0.5) * 48);
+        const place = w.places.find((p) => p.id === g.place && p.slug === g.slug)!;
+        expect(Math.hypot(g.tx - place.door.tx, g.ty - place.door.ty), `${g.id} stands by ${place.key}`).toBeLessThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("has every street's places with a door, arrives at the named neighbourhood's newsstand, and greets with one person", () => {
+    const w = townWorld(facts(), "old-town", "evening")!;
+    expect(w.places.filter((p) => p.kind === "newsstand")).toHaveLength(NEIGHBOURHOODS.length);
+    expect(new Set(w.places.map((p) => p.key)).size).toBe(w.places.length);
+    for (const n of NEIGHBOURHOODS) for (const v of n.venues) expect(w.places.some((p) => p.key === v), v).toBe(true);
+    const stand = w.places.find((p) => p.kind === "newsstand" && p.slug === "old-town")!;
+    expect(Math.hypot(w.spawn.tx - stand.door.tx, w.spawn.ty - stand.door.ty)).toBeLessThan(2);
+    expect(w.figures.filter((g) => g.greets)).toHaveLength(1);
+    expect(w.slug).toBe("old-town");
+    expect(townWorld(facts(), "nowhere", "evening")).toBeNull();
+  });
+
+  it("stands the season's lead behind the house's gate, where they can be talked to and not walked up to", () => {
+    const f = facts({ onSeason: ["house-teo", "house-nell"], lead: "house-teo" });
+    const w = townWorld(f, "the-heights", "evening")!;
+    const teo = w.figures.find((g) => g.id === "house-teo")!;
+    const house = w.places.find((p) => p.id === HOUSE_SPOT)!;
+    expect(teo.inside).toBe(true);
+    expect(teo.ty).toBeLessThan(house.door.ty - 1);
   });
 });
