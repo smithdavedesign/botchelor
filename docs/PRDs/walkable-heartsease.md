@@ -3,29 +3,44 @@
 _2026-12-13. The full PRD and roadmap is the doc "Walkable Heartsease: PRD and roadmap"; this is the repo's summary of
 what was built from it and the rules it keeps._
 
-**What it is:** Heartsease-on-Sea (`lib/social/world.ts`) as streets you walk along in the browser, one per
-neighbourhood. Walking up to a character opens the Companion chat that already exists, in a panel over the street.
-It is not a simulation: nobody moves between visits and no page view calls a model. Where everyone stands is read
-from what the site already writes.
+**What it is:** Heartsease-on-Sea (`lib/social/world.ts`) as one town you walk around in the browser, seen from above:
+its six neighbourhoods on a single map, the show's house on the hill, the sea along the south. Walking up to a
+character opens the Companion chat that already exists, in a panel over the map. It is not a simulation: nobody moves
+between visits and no page view calls a model. Where everyone stands is read from what the site already writes.
 
-**The look:** a street seen from the side, drawn as a scene with [PixiJS](https://pixijs.com) (MIT, free; chosen
-2026-12-13 over Phaser, Kaplay, Excalibur and Godot's web export because it is a drawing layer only: the page keeps its
-own buttons, sheets and words). `app/town/TownScene.ts` draws the sky for the time of day and the weather, a sun or a
-moon and stars, the sea or the hills, two skylines that slide at their own speeds as you walk, each building's front
-with the venue's own picture in its window, lamps and their light, the cast's painted cut-outs behind a stall, everyone
-else as a walking figure, and rain, fog, leaves or lightning over it. What to draw is decided in
-`lib/town-scene-plan.ts`, seeded by the street's name (the same street every visit) and read by tests without a browser.
+**How it is built (2026-12-13, after David: "more like a full walkable world", "take this seriously like a game that
+follows best practices").** The first build was a street seen from the side that only scrolled; this replaced it.
 
-- **The buttons stay.** Every person and place is still a real button in the page above the canvas, with the names,
-  signs and speech as text, so a keyboard, a screen reader and all eight languages work as before.
-- **It can't fail to start.** The scene is fetched after the street is up; if it can't load or the browser can't draw
-  it, the plain street underneath is what shows (`data-scene="plain"`), and everything still works.
-- **No eval.** The site's policy forbids it, so the scene loads `pixi.js/unsafe-eval` first; the browser suite runs with
-  the policy enforced.
-- **A phone sees more street** (`sceneScale`): about 600 of its units across a 390px screen, with the text kept full size.
-- **Less motion** (the visitor's own setting): nothing falls, sways or flickers, and a walk is a step.
-- Original throughout; it copies no game's art, maps, interface or names. Painted full-body figures for the cast (they
-  are waist-up today, so they stand behind a counter or a crate) need an art spend, approved up to $25 on 2026-12-12.
+- **The map** (`lib/town-world.ts`): 74 by 52 tiles, built by rule and seeded, so it is the same town on every visit.
+  Six blocks round a crossroads, each neighbourhood's venues as buildings with a door on a lane, a newsstand in each,
+  the house behind a fence and a shut gate, a lake, a square with a fountain, the beach, a pier and a jetty over the
+  sea. `tests/town-world.test.ts` walks from every arrival point to every door.
+- **The game core** (`lib/town-walk.ts`), pure and apart from anything that draws: a fixed step of 1/60 s (the same
+  walk at any frame rate), movement an axis at a time so you slide along a wall, breadth-first path finding over open
+  tiles (a tap walks round buildings; a goal that can't be stood on leads to the nearest tile beside it), a camera
+  eased toward you and clamped at the map's edge, and who or what is in reach. `tests/town-walk.test.ts`.
+- **The loop and input** (`app/town/TownGame.ts`): one place reads held keys (arrows, W A S D), the phone's pad and a
+  tapped destination; a hand on the keys cancels a tapped walk. It stops while the tab is hidden and never tries to
+  catch up. The camera is the map's own scroll position, so the page's buttons move with the map, a finger can drag
+  the map to look around, and walking brings the camera back. Where you stood is kept on the device only
+  (`bz_town_at`), so coming back to a neighbourhood puts you where you were.
+- **The picture** (`app/town/TownWorldScene.ts`, [PixiJS](https://pixijs.com), MIT, free; chosen over Phaser, Kaplay,
+  Excalibur and Godot's web export because it is a drawing layer only): ground tiles in chunks of eight, only the
+  ones on screen drawn; the sea moving underneath; buildings, trees, lamps, fences and people sorted by depth, so you
+  walk behind and in front of things; the cast as small figures wearing their own face; the time of day as one colour
+  multiplied over the map, with lamps, windows and Neon Mile's signs glowing on top at night; rain, fog, leaves and
+  lightning across the screen. Colours come from `lib/town-scene-plan.ts`. All of it is drawn by code.
+- **Walking up.** Next to someone, a ring shows under them and one button offers "Talk to Wally" (Enter, Space or E do
+  the same); on a doorstep it offers the way in. Choosing a person or a place anywhere on the map walks you there first.
+- **The buttons stay.** Every person and place is still a real button in the page, laid over the map where they
+  stand, with names, signs and speech as text, so a keyboard, a screen reader and all eight languages work.
+- **It can't fail to start.** The picture is fetched after the map is up; if it can't load or the browser can't draw
+  it, the plain map of buttons is what shows (`data-scene="plain"`), and everything still works.
+- **No eval.** The site's policy forbids it, so the picture loads `pixi.js/unsafe-eval` first; the browser suite runs
+  with the policy enforced.
+- **Less motion** (the visitor's own setting): nothing falls, sways or flickers, and the camera steps instead of gliding.
+- Original throughout: the genre (a town seen from above that you walk around), never a copy of any game's art, maps,
+  interface or names.
 
 ## What's where
 
@@ -33,7 +48,7 @@ else as a walking figure, and rain, fog, leaves or lightning over it. What to dr
 |---|---|---|
 | The map and the clock | `lib/town-map.ts`, `lib/town-shared.ts` | A street is its neighbourhood's venues in order, the newsstand first; the house ends the Heights, the villa ends the Front while Bot Island runs. Four times of day by the visitor's clock. `TOWN_HOURS`: each cast member's day, by hand. |
 | Who is where | `lib/town-now.ts` `townFacts` (reads) and `townNow` (pure) | One read, shared for a minute (`sharedTownFacts`). Rules below. |
-| The pages | `/town` (six streets and who's out), `/town/<street>` (`app/town/TownStreet.tsx`), `GET /api/town/<street>?phase=` | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
+| The pages | `/town` (six neighbourhoods and who's out), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `GET /api/town/<neighbourhood>?phase=` (`townWorld`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
 | Places remember | `TownFacts.history` | The dates that aired at a venue in the last 30 days, by the two names, each a link. Never how they ended. |
@@ -69,8 +84,10 @@ else as a walking figure, and rain, fog, leaves or lightning over it. What to dr
 
 ## Not built
 
-- A pixel town seen from above: decided against on 2026-12-13 (free pixel packs would drop the painted cast, which is the show's look).
-- Full-body painted figures and painted street fronts: the approved $25, once the Mac that holds the picture key is on.
+- Rooms you walk around inside a building: a door opens the place's panel (who's there, what happened, tonight's date).
+- Painted tiles, buildings and full-body figures in the show's own look: everything is drawn by code today. The approved
+  $25 goes here, once the Mac that holds the picture key is on.
+- People who walk about: everyone stands where the hour puts them (no simulation, by design).
 - Sound, share pictures for a character in town, and a "3 others here now" counter.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).
 - Holding Bot Island's January launch is David's call; nothing here changes that show.

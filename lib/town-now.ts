@@ -40,6 +40,8 @@ import {
   type TownPhase,
   type TownWeather,
 } from "./town-map";
+import { TILE, type Tile } from "./town-walk";
+import { buildWorld, type World } from "./town-world";
 import { venueBackdropCss, venueName } from "./venues";
 
 const HOUR_MS = 3_600_000;
@@ -385,6 +387,69 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
     quest,
     paper: f.paper_day ? { day: f.paper_day, headlines: f.stories.map((s) => s.headline).filter((h) => safe(h)).slice(0, 3) } : null,
     overheard: slug === "the-heights" ? f.overheard : null,
+  };
+}
+
+/** A place on the walkable map: the street's own view of it, and where its building stands (lib/town-world.ts). */
+export type WorldPlaceView = TownPlaceView & { key: string; slug: string; tx: number; ty: number; w: number; h: number; door: Tile };
+/** Someone on the walkable map: the street's own view of them, and the tile they stand on. `x`, `y` are its centre in pixels. */
+export type WorldFigure = TownFigure & { slug: string; tx: number; ty: number; y: number };
+export type TownWorldView = Omit<TownView, "places" | "figures" | "exits" | "width" | "start" | "event"> & {
+  event: { name: string; line: string; slug: string } | null;
+  map: Pick<World, "cols" | "rows" | "grid" | "decor" | "districts">;
+  places: WorldPlaceView[];
+  figures: WorldFigure[];
+  /** Where you arrive: the doorstep of the newsstand in the neighbourhood the address names. */
+  spawn: Tile;
+};
+
+/**
+ * The whole town as one map you walk around, as of the facts, at a time of day: every street's places and people
+ * (townNow, unchanged) put on the map's buildings and standing spots. `home` is the neighbourhood you arrive in. Pure.
+ */
+export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWorldView | null {
+  const first = townNow(f, home, phase);
+  if (!first) return null;
+  const world = buildWorld({ villa: !!f.villa });
+  const spawn = world.districts.find((d) => d.slug === home)!.spawn;
+  const places: WorldPlaceView[] = [];
+  const figures: WorldFigure[] = [];
+  for (const d of world.districts) {
+    const v = d.slug === home ? first : townNow(f, d.slug, phase)!;
+    for (const p of v.places) {
+      const b = world.buildings.find((x) => x.slug === d.slug && x.id === p.id);
+      if (!b) continue;
+      places.push({ ...p, key: b.key, slug: d.slug, tx: b.tx, ty: b.ty, w: b.w, h: b.h, door: b.door, x: (b.tx + b.w / 2) * TILE });
+      const here = v.figures.filter((g) => g.place === p.id);
+      let out = 0;
+      let inn = 0;
+      for (const g of here) {
+        // Behind the gate when they're inside and the place has a yard; otherwise outside, in the order the street gave.
+        const spot = g.inside && b.inside.length ? b.inside[Math.min(inn++, b.inside.length - 1)] : b.spots[Math.min(out++, b.spots.length - 1)];
+        if (!spot || figures.some((o) => o.tx === spot.tx && o.ty === spot.ty)) continue;
+        figures.push({ ...g, greets: false, slug: d.slug, tx: spot.tx, ty: spot.ty, x: (spot.tx + 0.5) * TILE, y: (spot.ty + 0.5) * TILE });
+      }
+    }
+  }
+  // Who a newcomer meets first: the nearest of the cast they can talk to.
+  const near = (g: WorldFigure) => Math.hypot(g.tx - spawn.tx, g.ty - spawn.ty);
+  const greeter = figures.filter((g) => g.kind === "cast" && g.talk && !g.inside).sort((a, b) => near(a) - near(b))[0] ?? figures.filter((g) => g.talk).sort((a, b) => near(a) - near(b))[0];
+  if (greeter) greeter.greets = true;
+  return {
+    slug: home,
+    name: first.name,
+    description: first.description,
+    phase,
+    weather: f.weather,
+    event: first.event ? { name: first.event.name, line: first.event.line, slug: first.event.slug } : null,
+    ceremony: first.ceremony,
+    map: { cols: world.cols, rows: world.rows, grid: world.grid, decor: world.decor, districts: world.districts },
+    places,
+    figures,
+    spawn,
+    quest: first.quest,
+    paper: first.paper,
+    overheard: f.overheard,
   };
 }
 
