@@ -341,7 +341,8 @@ async function main() {
       await page.locator("dialog[open] .sheet-x").click();
       await paper.waitFor({ state: "detached", timeout: 5_000 });
       const venue = page.locator("button.town-place-venue").first();
-      await venue.click();
+      // Its sign: someone may be standing in front of the door.
+      await venue.click({ position: { x: 24, y: 20 } });
       const sheet = page.locator("dialog[open] .town-place-sheet");
       await sheet.waitFor({ timeout: 10_000 });
       assert((await sheet.innerText()).trim().length > 10, "the place says something");
@@ -354,6 +355,9 @@ async function main() {
       await street(page, "neon-mile");
       const ring = ["the-docks", "gardenside", "the-heights", "the-front", "old-town", "neon-mile"];
       for (const next of ring) {
+        // The scene sets the camera when it starts: wait for it, so the street isn't moved under the click.
+        await page.locator('[data-town][data-scene="drawn"]').waitFor({ timeout: 15_000 }).catch(() => {});
+        await page.waitForTimeout(200);
         await page.locator("a.town-exit-right").click({ force: true });
         await page.waitForURL(new RegExp(`/town/${next}(\\?|$)`), { timeout: 15_000 });
         await page.getByTestId("town-world").waitFor({ timeout: 15_000 });

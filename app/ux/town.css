@@ -203,6 +203,11 @@
 /* A phone shows the street smaller; what people say and are called stays its full size. */
 .town-bubble { font-size: calc(var(--text-xs) / var(--town-scale, 1)); max-width: calc(220px / var(--town-scale, 1)); }
 .town-name { font-size: calc(var(--text-2xs) / var(--town-scale, 1)); }
+/* A long name must not widen what you press: the button stays as wide as the person, so the place behind can be tapped. */
+.town-figure { padding-bottom: var(--space-3); }
+/* What someone says floats over the street; a tap on it goes to whatever is behind it. */
+.town-bubble { pointer-events: none; }
+.town-figure .town-name { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .town-you { transition-duration: 0ms !important; }

@@ -782,7 +782,9 @@ export async function mountTownScene(opts: Opts): Promise<SceneHandle> {
     },
     setScale(s) {
       if (dead) return;
+      const same = s === scale;
       scale = s;
+      if (same && Math.round(W()) === Math.max(1, frame.clientWidth) && Math.round(H()) === Math.max(1, frame.clientHeight)) return;
       app.renderer.resize(Math.max(1, frame.clientWidth), Math.max(1, frame.clientHeight));
       build();
       stage.scrollLeft = Math.max(0, px * scale - stage.clientWidth / 2);
