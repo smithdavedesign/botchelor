@@ -8,6 +8,8 @@ import { queueEvent } from "@/app/engagement";
 import { TOWN_LOOKS, townPhase } from "@/lib/town-shared";
 import type { TownFigure, TownPlaceView, TownView } from "@/lib/town-now";
 import { okJson } from "@/lib/ok-json";
+import { sceneScale } from "@/lib/town-scene-plan";
+import type { SceneHandle } from "./TownScene";
 import TownChat from "./TownChat";
 
 export type TownMe = { id: string; name: string; portrait: string | null; hue: number | null };
@@ -77,8 +79,16 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
   const [talked, setTalked] = useState<string[]>([]);
   const [line, setLine] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const scene = useRef<SceneHandle | null>(null);
+  // How much of the street the screen shows (a phone sees it smaller), and whether the drawn scene has taken over.
+  const [scale, setScale] = useState(1);
+  const [drawn, setDrawn] = useState(false);
+  const zoom = useRef(1);
   const arrive = useRef<ReturnType<typeof setTimeout> | null>(null);
   const at = useRef(initial.start);
+  const lookNow = useRef<{ hue: number; portrait: string | null }>({ hue: TOWN_LOOKS[0].hue, portrait: null });
+  const viewNow = useRef(initial);
   const slug = view.slug;
 
   // The street as the visitor's own clock has it, once; the choices they made last time.
@@ -111,12 +121,67 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The camera: the street scrolls to keep you in the middle.
+  // The camera: the street scrolls to keep you in the middle. Once the scene is drawn it walks the camera itself, in
+  // step with your figure (TownScene.ts).
   useEffect(() => {
     const el = stage.current;
+    if (!el || drawn) return;
+    el.scrollTo({ left: Math.max(0, x * scale - el.clientWidth / 2), behavior: walkMs ? "smooth" : "auto" });
+  }, [x, walkMs, scale, drawn]);
+
+  // The frame's width decides how much of the street shows.
+  useEffect(() => {
+    const el = frame.current;
     if (!el) return;
-    el.scrollTo({ left: Math.max(0, x - el.clientWidth / 2), behavior: walkMs ? "smooth" : "auto" });
-  }, [x, walkMs]);
+    const measure = () => {
+      const s = sceneScale(el.clientWidth);
+      zoom.current = s;
+      setScale(s);
+      scene.current?.setScale(s);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
+  // The drawn scene (TownScene.ts, PixiJS), loaded after the street is up: if it can't load or can't draw, the plain
+  // street stays, and everything still works.
+  useEffect(() => {
+    const host = frame.current;
+    const scroller = stage.current;
+    if (!host || !scroller) return;
+    let gone = false;
+    void (async () => {
+      try {
+        const { mountTownScene } = await import("./TownScene");
+        if (gone) return;
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const handle = await mountTownScene({ frame: host, stage: scroller, view, x: at.current, look: { hue: lookNow.current.hue, portrait: lookNow.current.portrait }, scale: zoom.current, speed: WALK_SPEED, calm });
+        if (gone) {
+          handle.destroy();
+          return;
+        }
+        scene.current = handle;
+        // Anything that changed while it loaded.
+        if (viewNow.current !== view) handle.setView(viewNow.current);
+        handle.setLook(lookNow.current);
+        if (at.current !== handle.at()) handle.walkTo(at.current);
+        setDrawn(true);
+      } catch (e) {
+        if (process.env.NODE_ENV !== "production") console.warn("[town] the scene didn't start", e);
+        // No WebGL, a blocked script, a failed download: the plain street is the street.
+      }
+    })();
+    return () => {
+      gone = true;
+      scene.current?.destroy();
+      scene.current = null;
+      setDrawn(false);
+    };
+    // Mounted once; a new view, look or size reaches it through its handle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(
     () => () => {
@@ -135,6 +200,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
       setWalkMs(ms);
       setX(to);
       at.current = to;
+      scene.current?.walkTo(to);
       if (!moved && dist > 2) {
         setMoved(true);
         queueEvent("town_first_move", { street: slug });
@@ -174,7 +240,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
 
   function onGround(e: MouseEvent<HTMLDivElement>) {
     const world = e.currentTarget.getBoundingClientRect();
-    walkTo(e.clientX - world.left);
+    walkTo((e.clientX - world.left) / zoom.current);
   }
 
   function onKey(e: KeyboardEvent<HTMLDivElement>) {
@@ -219,6 +285,16 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
 
   const me = walkingAs ? mine.find((c) => c.id === walkingAs) : null;
   const myHue = me?.hue ?? TOWN_LOOKS.find((o) => o.id === look)?.hue ?? TOWN_LOOKS[0].hue;
+  // The scene follows what's chosen here: who you are, and the street as the time of day has it.
+  lookNow.current = { hue: myHue, portrait: me?.portrait ?? null };
+  viewNow.current = view;
+  const myPortrait = me?.portrait ?? null;
+  useEffect(() => {
+    scene.current?.setLook({ hue: myHue, portrait: myPortrait });
+  }, [myHue, myPortrait]);
+  useEffect(() => {
+    scene.current?.setView(view);
+  }, [view]);
   const quest = view.quest;
   const questFigure = quest ? view.figures.find((f) => f.id === quest.character_id && f.talk) : null;
   const questTalked = quest ? talked.includes(quest.character_id) : false;
@@ -232,7 +308,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
   const localLine = localOpen?.lines?.[Math.min(line, (localOpen.lines?.length ?? 1) - 1)] ?? null;
 
   return (
-    <div className={`town town-${view.phase} town-weather-${view.weather}`} data-town={slug} data-phase={view.phase}>
+    <div className={`town town-${view.phase} town-weather-${view.weather}${drawn ? " has-scene" : ""}`} style={{ "--town-scale": scale } as CSSProperties} data-town={slug} data-phase={view.phase} data-scene={drawn ? "drawn" : "plain"}>
       <p className="town-bar small">
         <span>{phaseWords[view.phase]}</span>
         <span>{weatherWords[view.weather]}</span>
@@ -251,6 +327,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
           {!view.event.here && <Link href={`/town/${view.event.slug}`}>{t("Go there")}</Link>}
         </p>
       )}
+      <div ref={frame} className="town-frame">
       <div ref={stage} className="town-stage" tabIndex={0} onKeyDown={onKey} role="application" aria-label={t("{street}: use the arrow keys to walk, or choose a person or place", { street: view.name })}>
         <div className="town-world" style={{ width: view.width } as CSSProperties} onClick={onGround} data-testid="town-world">
           <div className="town-sky" aria-hidden="true" />
@@ -317,6 +394,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
             <Body hue={myHue} portrait={me?.portrait ?? null} />
           </div>
         </div>
+      </div>
       </div>
       {!moved && <p className="town-hint small">{t("Tap anywhere to walk. Tap someone to talk.")}</p>}
       {quest && (

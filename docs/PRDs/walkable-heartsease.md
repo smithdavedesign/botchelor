@@ -8,10 +8,24 @@ neighbourhood. Walking up to a character opens the Companion chat that already e
 It is not a simulation: nobody moves between visits and no page view calls a model. Where everyone stands is read
 from what the site already writes.
 
-**The look:** the PRD's look B, a street seen from the side, drawn from pictures the show already has (the venues'
-backdrops, the cast's cut-out stage pictures) for $0. Plain elements, no canvas and no new dependency: every person
-and place is a button, so it works with a keyboard and a screen reader. Original throughout; it copies no game's art,
-maps, interface or names. Look A (a pixel town from above) needs an art spend that hasn't been approved.
+**The look:** a street seen from the side, drawn as a scene with [PixiJS](https://pixijs.com) (MIT, free; chosen
+2026-12-13 over Phaser, Kaplay, Excalibur and Godot's web export because it is a drawing layer only: the page keeps its
+own buttons, sheets and words). `app/town/TownScene.ts` draws the sky for the time of day and the weather, a sun or a
+moon and stars, the sea or the hills, two skylines that slide at their own speeds as you walk, each building's front
+with the venue's own picture in its window, lamps and their light, the cast's painted cut-outs behind a stall, everyone
+else as a walking figure, and rain, fog, leaves or lightning over it. What to draw is decided in
+`lib/town-scene-plan.ts`, seeded by the street's name (the same street every visit) and read by tests without a browser.
+
+- **The buttons stay.** Every person and place is still a real button in the page above the canvas, with the names,
+  signs and speech as text, so a keyboard, a screen reader and all eight languages work as before.
+- **It can't fail to start.** The scene is fetched after the street is up; if it can't load or the browser can't draw
+  it, the plain street underneath is what shows (`data-scene="plain"`), and everything still works.
+- **No eval.** The site's policy forbids it, so the scene loads `pixi.js/unsafe-eval` first; the browser suite runs with
+  the policy enforced.
+- **A phone sees more street** (`sceneScale`): about 600 of its units across a 390px screen, with the text kept full size.
+- **Less motion** (the visitor's own setting): nothing falls, sways or flickers, and a walk is a step.
+- Original throughout; it copies no game's art, maps, interface or names. Painted full-body figures for the cast (they
+  are waist-up today, so they stand behind a counter or a crate) need an art spend, approved up to $25 on 2026-12-12.
 
 ## What's where
 
@@ -55,7 +69,8 @@ maps, interface or names. Look A (a pixel town from above) needs an art spend th
 
 ## Not built
 
-- Look A (the pixel town from above): needs an art tool, a spend to approve first.
+- A pixel town seen from above: decided against on 2026-12-13 (free pixel packs would drop the painted cast, which is the show's look).
+- Full-body painted figures and painted street fronts: the approved $25, once the Mac that holds the picture key is on.
 - Sound, share pictures for a character in town, and a "3 others here now" counter.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).
 - Holding Bot Island's January launch is David's call; nothing here changes that show.
