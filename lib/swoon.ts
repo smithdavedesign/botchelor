@@ -57,7 +57,10 @@ export const SWOON_CAPTIONS: readonly string[] = [
 export function swoonCaption(episodeId: string, characterId: string, partner: string, venue: string | null): string {
   const pool = venue ? SWOON_CAPTIONS : SWOON_CAPTIONS.filter((c) => !c.includes("{place}"));
   const place = venue ? venueName(venue).replace(/\s*\(.*?\)/g, "").split(",")[0].trim() : "";
-  return pool[seedFrom("swoon", episodeId, characterId) % pool.length].replace("{partner}", shortName(partner)).replace("{place}", place);
+  const caption = pool[seedFrom("swoon", episodeId, characterId) % pool.length];
+  // Mid-sentence the venue's name loses its capital ("Me, Teo, a corner café"); opening the caption it keeps it.
+  const said = caption.startsWith("{place}") ? place : place.charAt(0).toLowerCase() + place.slice(1);
+  return caption.replace("{partner}", shortName(partner)).replace("{place}", said);
 }
 
 type PostRow = {

@@ -151,7 +151,9 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
   };
 }
 
-const SPOTTED_HEADLINES = ["SPOTTED: {a} and {b} at the {place}", "{a} and {b}: we have the photo", "Who was that with {a} at the {place}?"];
+// {place} is the venue's own name, article and all ("a corner café that closes in an hour", "the long walk home"):
+// the template adds none (2026-12-12: the first issue printed "at the a corner café").
+const SPOTTED_HEADLINES = ["SPOTTED: {a} and {b} at {place}", "{a} and {b}: we have the photo", "Who was that with {a} at {place}?"];
 const SPOTTED_BODIES = [
   "Our photographer caught them mid-conversation. How it ended? We're not saying. Neither are they.",
   "A source at the next table says it was 'a lot'. We'll let you decide what that means.",
@@ -305,10 +307,13 @@ export async function ensureTabloidIssue(db: Db, now: Date = new Date(), env: Re
   return stories.length ? { day, stories: stories.length } : { day, skipped: "empty" };
 }
 
+/** An issue written before the article fix reads right too: "at the a corner café" becomes "at a corner café". */
+const tidy = (s: TabloidStory): TabloidStory => ({ ...s, headline: s.headline.replace(/\bthe (a|an|the) /gi, "$1 ") });
+
 /** One day's issue, or null when none was written. */
 export async function tabloidIssue(db: Db, day: string): Promise<TabloidIssue | null> {
   const row = (await db.query<{ day: string; stories: TabloidStory[] }>(`select day, stories from tabloid_issues where day = $1 and source = 'template'`, [day])).rows[0];
-  return row && row.stories.length ? { day: row.day, stories: row.stories } : null;
+  return row && row.stories.length ? { day: row.day, stories: row.stories.map(tidy) } : null;
 }
 
 /** The newest issue from the last TABLOID_SHOWN_DAYS, or null. */
@@ -320,7 +325,7 @@ export async function latestTabloidIssue(db: Db, now: Date = new Date()): Promis
       [since, now.toISOString().slice(0, 10)],
     )
   ).rows[0];
-  return row ? { day: row.day, stories: row.stories } : null;
+  return row ? { day: row.day, stories: row.stories.map(tidy) } : null;
 }
 
 /** The days with an issue, newest first, for the archive list. */
