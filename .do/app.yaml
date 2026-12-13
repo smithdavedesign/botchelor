@@ -68,6 +68,11 @@ services:
       # - key: CSP_ENFORCE
       #   value: "1"
       #   scope: RUN_AND_BUILD_TIME
+      # After hours in the town (lib/town-map.ts; docs/PRDs/walkable-heartsease.md step 6): "1" opens /after-dark/town,
+      # who is out late, each a link to their After Dark page. Off until an adult payment processor is live.
+      # - key: TOWN_AFTER_HOURS
+      #   value: "1"
+      #   scope: RUN_AND_BUILD_TIME
       # "Continue the night in After Dark" on an overnight date (lib/adult/overnight.ts; docs/hosting.md). On by default;
       # "0" takes its page and route away here (set it on the show's app too, .do/show.yaml, to take the button away).
       # - key: OVERNIGHT_AFTER_DARK

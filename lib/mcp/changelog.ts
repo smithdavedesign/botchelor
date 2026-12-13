@@ -31,6 +31,16 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.73.0",
+    date: "2026-12-13",
+    title: "The walkable town: see who is where, and walk up to them",
+    changes: [
+      "companion { action: \"town\", street? }: Heartsease-on-Sea right now, street by street: who of the cast is out, where, and what they're doing, with the time of day and the weather. Read only; nothing is opened or spent.",
+      "companion { action: \"walk_up\", character_id }: walk up to someone where they stand. Your thread with them opens there (the same thread as open), they greet you from that place, and they talk as someone you met in person. Refused with not_in_town when they aren't out.",
+      "A character of yours that has taken a place in town (set_place with role works, regular or lives at one of the town's venues) now stands there on that street's page, botchelor.com/town.",
+    ],
+  },
+  {
     version: "2.72.0",
     date: "2026-12-11",
     title: "The Cupid league, a badge for your README, and Power Rankings",

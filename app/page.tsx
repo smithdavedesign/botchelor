@@ -84,6 +84,8 @@ import { fillNodes } from "@/app/fillNodes";
 import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
 import { soft } from "@/lib/soft";
 import HeartseaseToday from "@/app/HeartseaseToday";
+import TownDoor from "@/app/TownDoor";
+import { townHomeOn } from "@/lib/town-map";
 import { latestTabloidIssue } from "@/lib/tabloid";
 
 export const dynamic = "force-dynamic";
@@ -288,6 +290,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           pitch first and the band right under it. */}
       {/* An owner lands on their character (2026-11-15): its phone first, then the show (HOME_PHONE=0: the show first, as before). */}
       {/* An owner's home has no hero any more (B10), so its one h1 is for screen readers. */}
+      {/* The town first for a newcomer, once its street has won the front-door test (TOWN_HOME=1; lib/town-map.ts). */}
+      {!creator && townHomeOn() && <TownDoor t={t} />}
       {creator && <h1 className="sr-only">{t("Your characters and the show")}</h1>}
       {phone && <CharacterPhone phone={phone} t={t} />}
       {phone && <RememberCharacter id={phone.character.id} />}

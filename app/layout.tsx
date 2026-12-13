@@ -68,6 +68,7 @@ import "./globals.css";
 import "./ux/after-dark-shared.css";
 import "./ux/create.css";
 import "./ux/show.css";
+import "./ux/town.css";
 import "./ux/agents-footer.css";
 import "./ux/seasons.css";
 import "./ux/step-in-shared.css";

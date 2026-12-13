@@ -5,6 +5,7 @@ import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening, listCompanions, openThread } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionRefusal } from "./access";
+import { TOWN_PHASES } from "@/lib/town-map";
 
 /** Your companion threads, and who else you could talk with (lib/companion.ts listCompanions). */
 export const GET = handle(async (req: Request) => {
@@ -16,7 +17,12 @@ export const GET = handle(async (req: Request) => {
   return json({ ...(await listCompanions(db, sess.userId)), allowance: await companionAllowance(db, sess.userId, new Date(), process.env, { guest }) }, 200, sess);
 });
 
-const Open = z.object({ character_id: z.string().min(1).max(64) });
+// `met`: walked up to in the town (lib/town-meet.ts): the place they're standing at, the visitor's time of day, and the
+// character of their own they're walking as. Checked against where the character really is; a wrong one is ignored.
+const Open = z.object({
+  character_id: z.string().min(1).max(64),
+  met: z.object({ place: z.string().min(1).max(40), phase: z.enum(TOWN_PHASES).optional(), as: z.string().min(1).max(64).optional() }).optional(),
+});
 
 /** Starts a thread with a character (or finds the one you have): its id, to open its page. */
 export const POST = handle(async (req: Request) => {
@@ -39,7 +45,7 @@ export const POST = handle(async (req: Request) => {
       return json({ error: "rate_limited", message: "That's a lot of new conversations from here. A free account lifts the limit." }, 429, sess);
     }
   }
-  const r = await openThread(db, sess.userId, input.character_id);
+  const r = await openThread(db, sess.userId, input.character_id, new Date(), { met: input.met ?? null });
   if (!r.ok) {
     const { ok: _ok, status, ...body } = r;
     return json(body, status, sess);

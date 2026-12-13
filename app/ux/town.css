@@ -1,0 +1,188 @@
+/*
+ * The walkable town (app/town; docs/PRDs/walkable-heartsease.md): a street drawn side-on, in the show's own pictures.
+ * The sky and the street are a night scene in both themes (it's a street at a time of day, like /graph's sky), so its
+ * colours are set here as the town's own properties, per time of day and weather.
+ */
+.town {
+  --town-sky-top: hsl(262 48% 14%);
+  --town-sky-low: hsl(318 46% 30%);
+  --town-ground: hsl(268 28% 12%);
+  --town-kerb: hsl(318 50% 44%);
+  --town-ink: hsl(300 30% 96%);
+  --town-glow: hsl(326 90% 62%);
+  --town-card: hsl(270 30% 18%);
+  --town-height: 430px;
+  display: grid;
+  gap: var(--space-3);
+}
+.town-morning { --town-sky-top: hsl(205 70% 72%); --town-sky-low: hsl(32 90% 84%); --town-ground: hsl(260 14% 30%); --town-kerb: hsl(32 60% 66%); }
+.town-afternoon { --town-sky-top: hsl(208 72% 62%); --town-sky-low: hsl(190 70% 84%); --town-ground: hsl(258 12% 34%); --town-kerb: hsl(200 30% 70%); }
+.town-evening { --town-sky-top: hsl(256 52% 22%); --town-sky-low: hsl(14 80% 60%); }
+.town-weather-rain, .town-weather-storm { --town-sky-low: hsl(250 20% 34%); }
+.town-weather-fog { --town-sky-low: hsl(240 12% 60%); }
+
+.town-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; color: var(--muted); }
+.town-bar .button-ghost { margin-left: auto; }
+.town-stage {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: var(--radius);
+  background: var(--town-ground);
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+.town-stage:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.town-world { position: relative; height: var(--town-height); cursor: pointer; overflow: hidden; }
+.town-sky { position: absolute; inset: 0 0 72px 0; background: linear-gradient(to bottom, var(--town-sky-top), var(--town-sky-low)); }
+.town-weather-rain .town-sky::after, .town-weather-storm .town-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(105deg, transparent 0 11px, hsl(210 60% 86% / 0.22) 11px 12px);
+}
+.town-weather-fog .town-sky::after { content: ""; position: absolute; inset: 40% 0 0 0; background: linear-gradient(to bottom, transparent, hsl(240 20% 88% / 0.5)); }
+.town-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; background: var(--town-ground); border-top: 4px solid var(--town-kerb); }
+
+.town-place {
+  position: absolute;
+  bottom: 72px;
+  width: 200px;
+  height: 250px;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 3px solid var(--town-kerb);
+  border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background-color: var(--town-card);
+  background-size: cover;
+  overflow: hidden;
+  color: var(--town-ink);
+  cursor: pointer;
+  box-shadow: 0 0 24px -6px var(--town-glow);
+}
+.town-place img { position: absolute; inset: 44px 0 0 0; width: 100%; height: calc(100% - 44px); object-fit: cover; }
+.town-place:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.town-sign {
+  position: absolute;
+  inset: 0 0 auto 0;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--town-card);
+  font-family: var(--font-display), serif;
+  font-size: var(--text-sm);
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+.town-place-newsstand { width: 120px; height: 150px; }
+.town-place-house, .town-place-villa { width: 230px; height: 280px; }
+.town-marker {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-2);
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--town-glow);
+  color: var(--town-sky-top);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.town-figure, .town-you { position: absolute; bottom: 14px; transform: translateX(-50%); }
+.town-figure {
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--town-ink);
+  cursor: pointer;
+}
+.town-figure:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.town-cutout { height: 210px; width: auto; display: block; filter: drop-shadow(0 6px 10px hsl(0 0% 0% / 0.5)); }
+.town-figure svg, .town-you svg { display: block; }
+.town-figure.is-inside { opacity: 0.82; }
+.town-name {
+  margin-top: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--town-card);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  white-space: nowrap;
+  position: relative;
+}
+.town-bubble {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 220px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  text-align: left;
+  box-shadow: var(--shadow-sm);
+  z-index: 2;
+}
+.town-pin { position: absolute; top: 0; right: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--town-glow); border: 2px solid var(--town-ink); z-index: 1; }
+.town-pin-paper { border-radius: var(--radius-xs); }
+.town-you { z-index: 3; transition-property: left; transition-timing-function: linear; pointer-events: none; }
+.town-exit {
+  position: absolute;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--town-card);
+  color: var(--town-ink);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  z-index: 4;
+}
+.town-hint { margin: 0; text-align: center; color: var(--muted); }
+
+.town-quest ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+.town-quest li.is-done { text-decoration: line-through; opacity: 0.7; }
+.town-quest p { margin: 0; }
+
+.town-chat { display: grid; gap: var(--space-2); }
+.town-chat p { margin: 0; }
+.town-chat-log { display: grid; gap: var(--space-2); max-height: 38vh; overflow-y: auto; padding: var(--space-1) 0; }
+.town-chat-line { justify-self: start; max-width: 88%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--soft); overflow-wrap: anywhere; }
+.town-chat-line.is-you { justify-self: end; background: var(--paper-2); }
+.town-chat-system { text-align: center; }
+.town-chat-ideas { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.town-chat-ideas .chip { min-height: var(--space-6); white-space: normal; text-align: left; }
+.town-chat-form { display: flex; gap: var(--space-2); }
+.town-chat-form input { flex: 1; min-width: 0; }
+.town-sheet-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
+.town-local-line { font-family: var(--font-display), serif; font-size: var(--text-lg); margin: var(--space-2) 0; }
+.town-paper ul, .town-here, .town-who { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-2); }
+.town-overheard { margin: var(--space-3) 0; padding: var(--space-3); border-left: 3px solid var(--accent); background: var(--soft); border-radius: var(--radius-sm); }
+.town-overheard p { margin: 0 0 var(--space-1); }
+.town-looks { display: flex; gap: var(--space-3); margin: var(--space-3) 0; }
+.town-look { padding: var(--space-1); border: 2px solid var(--line); border-radius: var(--radius-md); background: var(--card); cursor: pointer; }
+.town-look.is-on { border-color: var(--accent); }
+.town-look svg { width: 36px; height: 90px; }
+
+.town-streets { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; }
+.town-street-card h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
+.town-street-card ul { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-1); }
+.town-head h1 { margin-bottom: var(--space-1); }
+.town-about { margin-top: var(--space-5); }
+.town-other { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+.town-door { display: grid; gap: var(--space-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .town-you { transition-duration: 0ms !important; }
+}

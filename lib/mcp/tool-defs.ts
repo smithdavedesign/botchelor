@@ -1932,6 +1932,7 @@ const RAW_TOOL_DEFS = [
       properties: {
         action: { type: "string", enum: [...COMPANION_ACTIONS], description: "What to do (see the description)." },
         character_id: str(64, "Who you're talking with (from action list): opens or finds your thread with them."),
+        street: str(40, "town: one street of Heartsease-on-Sea, by name (Neon Mile); none for the whole town."),
         thread_id: str(64, "Your thread (from open or list), instead of character_id."),
         text: str(COMPANION_MESSAGE_MAX, "send / edit: your message. remember: a fact for them to keep about you."),
         length: { type: "string", enum: [...REPLY_LENGTHS], description: "length: how much they say a reply." },

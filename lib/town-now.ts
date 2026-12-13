@@ -1,0 +1,543 @@
+/**
+ * Who is where in Heartsease right now (docs/PRDs/walkable-heartsease.md): the walkable town's one read. Not a
+ * simulation: nobody moves between visits, and no model is called. `townFacts` reads what the site already writes (the
+ * town's jobs, the season's cast, tonight's dates, today's tabloid, Swoon's unfollows, the house's scene, who else has
+ * taken a place in town), and `townNow` lays one street out from them: pure, the same facts give the same street.
+ *
+ * The rule every placement keeps: never an ending. A couple whose date airs tonight stand at the venue whatever
+ * happened; a bubble is a tabloid headline (which carries none, lib/tabloid.ts) or a line written here. The engine never
+ * reads any of this, and nothing a visitor does in town reaches a date, a rose ceremony or a relationship.
+ */
+import type { Db } from "./db";
+import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
+import { latestHouseScene } from "./house-scenes";
+import { shortName } from "./names";
+import { portraitPathSql } from "./portrait-sql";
+import { characterPortrait, stagePicture, venueBackdrop } from "./portraits";
+import { REPORT_HIDE_THRESHOLD } from "./rules";
+import { isOnSeasonCast, leadAndSuitors } from "./season-cast";
+import { seasonStorylines } from "./season-storyline";
+import { sharedStale } from "./shared-cache";
+import { NEIGHBOURHOODS, neighbourhoodOfVenue } from "./social/world";
+import { soft } from "./soft";
+import { unfollowWatch } from "./swoon";
+import { ENDING_WORDS, latestTabloidIssue, type StoryAction } from "./tabloid";
+import { TOWN_SPOTS } from "./town";
+import {
+  HOUSE_SPOT,
+  NEWSSTAND_SPOT,
+  TOWN_LOCALS,
+  TOWN_OPENERS,
+  VILLA_SPOT,
+  isRaining,
+  streetOf,
+  townEventOn,
+  townHourOf,
+  townSlug,
+  townWeather,
+  type Street,
+  type TownEvent,
+  type TownPhase,
+  type TownWeather,
+} from "./town-map";
+import { venueBackdropCss, venueName } from "./venues";
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+/** How long after it airs a date still counts as tonight's. */
+export const TONIGHT_HOURS = 12;
+/** How far back a place remembers its dates. */
+export const PLACE_MEMORY_DAYS = 30;
+/** The most people from outside the cast shown at one place, and on one street. */
+export const RESIDENTS_PER_PLACE = 2;
+export const RESIDENTS_PER_STREET = 8;
+
+type Face = { id: string; name: string; portrait: string | null; hue: number | null };
+
+/** A date that airs or aired tonight, public: who and where. Never how it ends. */
+export type TownDate = { episode_id: string; a: Face & { house: boolean }; b: Face & { house: boolean }; venue: string; aired: boolean };
+
+/** Someone from outside the cast who has taken a place in town (lib/social/places.ts): a person's or an agent's character. */
+export type TownResident = Face & { venue: string; role: "works" | "regular" | "lives"; companion: boolean };
+
+/** Everything a street is laid out from, as of `now`. Plain data: it crosses the shared cache as it is. */
+export type TownFacts = {
+  now: string;
+  /** The house characters with a job in town, public ones only. `locked`: a premium one, not anyone's to text (lib/companion-shared.ts). */
+  cast: (Face & { locked?: boolean })[];
+  /** Who is on Botchelor's running season (in the house), and its lead. */
+  onSeason: string[];
+  lead: string | null;
+  /** Bot Island's cast while that show runs, else null: they're in the villa. */
+  villa: Face[] | null;
+  dates: TownDate[];
+  /** What happened at each venue lately: a count and the newest few, by the two names. */
+  history: Record<string, { count: number; recent: { episode_id: string; names: string }[] }>;
+  /** Today's tabloid stories, cut to what the town needs. */
+  stories: { headline: string; character_ids: string[]; action: StoryAction }[];
+  paper_day: string | null;
+  /** Standing unfollows on Swoon: the two keep their distance. */
+  apart: { from: string; to: string; from_name: string; to_name: string }[];
+  /** This week's race on a lead month: who is up against whom, and who is in danger. */
+  race: { id: string; rival: string | null; rival_name: string | null; in_danger: boolean }[];
+  /** The next ceremony's Sunday (YYYY-MM-DD), when the season has one. */
+  ceremony_on: string | null;
+  residents: TownResident[];
+  /** The house's latest scene, heard from the gate: two lines of it, and where to read the rest. */
+  overheard: { href: string; lines: { name: string; text: string }[] } | null;
+  weather: TownWeather;
+  event: TownEvent | null;
+};
+
+/** One figure standing on a street. */
+export type TownFigure = {
+  id: string;
+  kind: "cast" | "resident" | "local";
+  name: string;
+  short: string;
+  portrait: string | null;
+  /** The cut-out that stands on the street (the cast's stage picture), or null for a plain figure in `hue`. */
+  figure: string | null;
+  hue: number | null;
+  place: string;
+  x: number;
+  /** What they're doing, read after their name. */
+  doing: string;
+  /** The line over their head, or null. */
+  bubble: string | null;
+  marker: "paper" | "date" | null;
+  /** Whether walking up opens the Companion chat with them (the cast, and anyone else open to it). */
+  talk: boolean;
+  /** In the show's house or the villa: seen from outside. The cast can still be texted. */
+  inside: boolean;
+  /** A local's written lines (they aren't a chat), each maybe pointing at someone. */
+  lines?: { text: string; about: string | null; about_name: string | null; about_slug: string | null }[];
+  /** Who they're keeping away from, by short name. */
+  apart_from: string | null;
+  /** The first one a newcomer meets: nearest the way in, and they speak first. */
+  greets: boolean;
+  href: string;
+};
+
+export type TownPlaceView = {
+  id: string;
+  kind: "venue" | "newsstand" | "house" | "villa";
+  x: number;
+  name: string;
+  backdrop: string | null;
+  /** The venue's own gradient, behind the picture and in its place where there is none. */
+  css: string | null;
+  /** Dates that aired here lately. */
+  history: { count: number; recent: { episode_id: string; names: string }[] } | null;
+  /** Tonight's date here: the marker to watch it. */
+  date: { episode_id: string; names: string; aired: boolean } | null;
+  /** The house between seasons, or the villa: somewhere to step into. */
+  href: string | null;
+};
+
+/** The day's story thread (the PRD's "quests, lightly"): the paper, then the person it's about, then one thing to do. */
+export type TownQuest = { headline: string; character_id: string; name: string; slug: string; action: StoryAction };
+
+export type TownView = {
+  slug: string;
+  name: string;
+  description: string;
+  phase: TownPhase;
+  weather: TownWeather;
+  event: { name: string; line: string; here: boolean; slug: string } | null;
+  /** A rose ceremony tonight: the town is watching the house. */
+  ceremony: boolean;
+  width: number;
+  start: number;
+  places: TownPlaceView[];
+  figures: TownFigure[];
+  exits: Street["exits"];
+  quest: TownQuest | null;
+  paper: { day: string; headlines: string[] } | null;
+  overheard: TownFacts["overheard"];
+};
+
+/** A venue's name as a sign: "A late-night diner", without what follows a comma or sits in brackets. */
+export const signOf = (venue: string): string => {
+  const s = venueName(venue).replace(/\s*\(.*?\)/g, "").split(",")[0].trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/** The same, read mid-sentence: "the late-night diner". */
+export const placePhrase = (venue: string): string => {
+  if (venue === HOUSE_SPOT) return "the gate of the show's house";
+  if (venue === VILLA_SPOT) return "the villa";
+  const s = signOf(venue);
+  return /^(A|An)\s/.test(s) ? `the ${s.replace(/^(A|An)\s/, "")}` : s.charAt(0).toLowerCase() + s.slice(1);
+};
+
+/** Where a cast member is at a phase, on any street: their date tonight first (evenings), else the villa, the house (the lead; the season's cast off their hours) or their hours. */
+export function whereIs(f: TownFacts, id: string, phase: TownPhase): { place: string; slug: string; doing: string; inside: boolean; date: TownDate | null } | null {
+  const night = phase === "evening" || phase === "late";
+  const date = night ? (f.dates.find((d) => (d.a.id === id || d.b.id === id) && neighbourhoodOfVenue(d.venue)) ?? null) : null;
+  if (date) {
+    const other = date.a.id === id ? date.b : date.a;
+    return { place: date.venue, slug: townSlug(neighbourhoodOfVenue(date.venue)!), doing: `is at ${placePhrase(date.venue)} with ${shortName(other.name)}`, inside: false, date };
+  }
+  if (f.villa?.some((v) => v.id === id)) return { place: VILLA_SPOT, slug: "the-front", doing: "is in the villa this month", inside: true, date: null };
+  // The season's lead lives up at the house. Everyone else on the season keeps their day job (a classic month casts the
+  // whole town, and a town with everybody indoors is no town), and is at the house when they'd otherwise be off.
+  if (f.lead === id) return { place: HOUSE_SPOT, slug: "the-heights", doing: "is this season's lead, up at the house", inside: true, date: null };
+  const hour = townHourOf(id, phase, isRaining(f.weather));
+  const n = hour ? neighbourhoodOfVenue(hour.venue) : null;
+  if (hour && n) return { place: hour.venue, slug: townSlug(n), doing: hour.line, inside: false, date: null };
+  return f.onSeason.includes(id) ? { place: HOUSE_SPOT, slug: "the-heights", doing: "is in the house this season", inside: true, date: null } : null;
+}
+
+const safe = (line: string | null | undefined): string | null => (line && !ENDING_WORDS.test(line) ? line : null);
+/** A line cut to a bubble: its first sentence, and the second too when the first is only a few words. */
+const firstSentence = (s: string): string => {
+  const parts = s.split(/(?<=[.!?])\s+/);
+  return parts[0].length < 40 && parts[1] ? `${parts[0]} ${parts[1]}` : (parts[0] ?? s);
+};
+
+/** Offsets from a place's centre for the first, second, third... figure there: close in, then wider, alternating sides. */
+const OFFSETS = [-48, 52, -104, 108, -150, 154] as const;
+
+/**
+ * One street, as of the facts, at a time of day. Pure. Returns null for an address that is no neighbourhood.
+ */
+export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView | null {
+  const street = streetOf(slug, { villa: !!f.villa });
+  if (!street) return null;
+  const today = f.now.slice(0, 10);
+  const ceremony = f.ceremony_on === today && (phase === "evening" || phase === "late");
+  const placeIds = new Set(street.places.map((p) => p.id));
+  const byId = new Map<string, Face>([...f.cast, ...(f.villa ?? [])].map((c) => [c.id, c]));
+  const storyOf = (id: string) => f.stories.find((s) => s.character_ids.includes(id)) ?? null;
+  const apartOf = (id: string) => f.apart.find((u) => u.from === id || u.to === id) ?? null;
+
+  type Draft = Omit<TownFigure, "x" | "greets"> & { edge?: -1 | 1 };
+  const drafts: Draft[] = [];
+
+  // The cast: at their date tonight, in the house or the villa, or at their hours.
+  const everyone = new Map(byId);
+  for (const d of f.dates) for (const side of [d.a, d.b]) if (!everyone.has(side.id)) everyone.set(side.id, side);
+  for (const c of everyone.values()) {
+    const w = whereIs(f, c.id, phase);
+    const house = !!TOWN_SPOTS[c.id] || f.onSeason.includes(c.id);
+    // Someone on a date tonight who has no life in town of their own stands at the venue for the evening and nowhere else.
+    if (!w || w.slug !== slug || !placeIds.has(w.place)) continue;
+    if (!house && !w.date && !f.villa?.some((v) => v.id === c.id)) continue;
+    const story = storyOf(c.id);
+    const apart = apartOf(c.id);
+    const race = f.race.find((r) => r.id === c.id) ?? null;
+    const other = w.date ? (w.date.a.id === c.id ? w.date.b : w.date.a) : null;
+    const bubble =
+      safe(story?.headline) ??
+      (other ? `Tonight: ${shortName(c.name)} and ${shortName(other.name)}. No, we're not telling you how it goes.` : null) ??
+      (ceremony && w.inside ? "Ceremony tonight. Nobody up here is eating." : null) ??
+      (race?.rival_name ? `Everyone says it's me against ${race.rival_name} this week.` : null) ??
+      (apart ? `Yes, I saw who unfollowed who. Ask me.` : null) ??
+      (ceremony ? "Ceremony night up at the house. The whole town is pretending not to watch." : null) ??
+      (TOWN_OPENERS[c.id] && !w.inside && TOWN_SPOTS[c.id]?.venue === w.place ? firstSentence(TOWN_OPENERS[c.id]) : null) ??
+      (f.event && f.event.slug === slug ? firstSentence(f.event.line) : null);
+    const apartName = apart ? (apart.from === c.id ? apart.to_name : apart.from_name) : null;
+    drafts.push({
+      id: c.id,
+      kind: "cast",
+      name: c.name,
+      short: shortName(c.name),
+      portrait: c.portrait,
+      figure: stagePicture(c.portrait),
+      hue: c.hue,
+      place: w.place,
+      doing: w.doing,
+      bubble,
+      marker: story ? "paper" : w.date ? "date" : null,
+      talk: house && !("locked" in c && c.locked),
+      inside: w.inside,
+      apart_from: apartName ? shortName(apartName) : null,
+      href: `/characters/${encodeURIComponent(c.id)}`,
+    });
+  }
+
+  // People from outside the cast who took a place on this street: a few a place, a few a street.
+  const perPlace = new Map<string, number>();
+  let residents = 0;
+  for (const r of f.residents) {
+    if (!placeIds.has(r.venue) || drafts.some((d) => d.id === r.id) || residents >= RESIDENTS_PER_STREET) continue;
+    const n = perPlace.get(r.venue) ?? 0;
+    if (n >= RESIDENTS_PER_PLACE) continue;
+    perPlace.set(r.venue, n + 1);
+    residents += 1;
+    drafts.push({
+      id: r.id,
+      kind: "resident",
+      name: r.name,
+      short: shortName(r.name),
+      portrait: r.portrait,
+      figure: null,
+      hue: r.hue,
+      place: r.venue,
+      doing: r.role === "works" ? `works at ${placePhrase(r.venue)}` : r.role === "lives" ? `lives by ${placePhrase(r.venue)}` : `is a regular at ${placePhrase(r.venue)}`,
+      bubble: null,
+      marker: null,
+      talk: r.companion,
+      inside: false,
+      apart_from: null,
+      href: `/characters/${encodeURIComponent(r.id)}`,
+    });
+  }
+
+  // The locals, where their day puts them; on a ceremony night the ones on the hill gather at the gate.
+  for (const l of TOWN_LOCALS) {
+    let place = l.where[phase];
+    if (!place) continue;
+    if (ceremony && slug === "the-heights" && placeIds.has(place)) place = HOUSE_SPOT;
+    if (!placeIds.has(place)) continue;
+    drafts.push({
+      id: l.id,
+      kind: "local",
+      name: l.name,
+      short: l.name,
+      portrait: null,
+      figure: null,
+      hue: l.hue,
+      place,
+      doing: l.role,
+      bubble: ceremony ? "Ceremony night. Somebody's going home." : firstSentence(l.lines[0].text),
+      marker: null,
+      talk: false,
+      inside: false,
+      lines: l.lines.map((line) => {
+        const who = line.about ? byId.get(line.about) : null;
+        const w = line.about ? whereIs(f, line.about, phase) : null;
+        return { text: line.text, about: who ? who.id : null, about_name: who ? shortName(who.name) : null, about_slug: who && w ? w.slug : null };
+      }),
+      apart_from: null,
+      href: "/town",
+    });
+  }
+
+  // Two who unfollowed each other, at the same place: one to each end of it.
+  for (const u of f.apart) {
+    const a = drafts.find((d) => d.id === u.from);
+    const b = drafts.find((d) => d.id === u.to);
+    if (a && b && a.place === b.place) {
+      a.edge = -1;
+      b.edge = 1;
+    }
+  }
+
+  const figures: TownFigure[] = [];
+  for (const p of street.places) {
+    const here = drafts.filter((d) => d.place === p.id).sort((a, b) => (a.kind === b.kind ? a.id.localeCompare(b.id) : a.kind === "cast" ? -1 : b.kind === "cast" ? 1 : a.kind.localeCompare(b.kind)));
+    let k = 0;
+    for (const d of here) {
+      const { edge, ...rest } = d;
+      const dx = edge ? edge * 112 : OFFSETS[Math.min(k++, OFFSETS.length - 1)];
+      figures.push({ ...rest, x: p.x + dx, greets: false });
+    }
+  }
+  // Who a newcomer meets first: the nearest of the cast you can talk to, out on the street.
+  const greeter = figures.filter((g) => g.kind === "cast" && g.talk && !g.inside).sort((a, b) => Math.abs(a.x - street.start) - Math.abs(b.x - street.start))[0] ?? figures.filter((g) => g.talk).sort((a, b) => Math.abs(a.x - street.start) - Math.abs(b.x - street.start))[0];
+  if (greeter) greeter.greets = true;
+
+  const season = f.onSeason.length > 0;
+  const places: TownPlaceView[] = street.places.map((p) => {
+    if (p.kind === "newsstand") return { id: p.id, kind: p.kind, x: p.x, name: "Pier Pressure", backdrop: null, css: null, history: null, date: null, href: null };
+    if (p.kind === "house") return { id: p.id, kind: p.kind, x: p.x, name: "The house", backdrop: "/cast/house-terrace-v1.webp", css: null, history: null, date: null, href: season ? null : "/house" };
+    if (p.kind === "villa") return { id: p.id, kind: p.kind, x: p.x, name: "The villa", backdrop: null, css: null, history: null, date: null, href: `/shows/${BOT_ISLAND.id}` };
+    const date = f.dates.find((d) => d.venue === p.id) ?? null;
+    return {
+      id: p.id,
+      kind: p.kind,
+      x: p.x,
+      name: signOf(p.id),
+      backdrop: venueBackdrop(p.id),
+      css: venueBackdropCss(p.id),
+      history: f.history[p.id] ?? null,
+      date: date ? { episode_id: date.episode_id, names: `${shortName(date.a.name)} and ${shortName(date.b.name)}`, aired: date.aired } : null,
+      href: null,
+    };
+  });
+
+  // The day's thread: the first story about someone you can walk up to today, wherever they are.
+  let quest: TownQuest | null = null;
+  for (const s of f.stories) {
+    if (!safe(s.headline)) continue;
+    const who = s.character_ids.map((id) => ({ id, face: byId.get(id), w: whereIs(f, id, phase) })).find((x) => x.face && x.w);
+    if (who) {
+      quest = { headline: s.headline, character_id: who.id, name: shortName(who.face!.name), slug: who.w!.slug, action: s.action };
+      break;
+    }
+  }
+
+  return {
+    slug,
+    name: street.name,
+    description: street.description,
+    phase,
+    weather: f.weather,
+    event: f.event ? { name: f.event.name, line: f.event.line, here: f.event.slug === slug, slug: f.event.slug } : null,
+    ceremony,
+    width: street.width,
+    start: street.start,
+    places,
+    figures,
+    exits: street.exits,
+    quest,
+    paper: f.paper_day ? { day: f.paper_day, headlines: f.stories.map((s) => s.headline).filter((h) => safe(h)).slice(0, 3) } : null,
+    overheard: slug === "the-heights" ? f.overheard : null,
+  };
+}
+
+/** Who is out on each street at a phase: the town's front page (/town) and what an agent's `town` call returns. */
+export function townOverview(f: TownFacts, phase: TownPhase): { slug: string; name: string; description: string; people: { id: string; name: string; doing: string; place: string; talk: boolean }[]; event: boolean }[] {
+  return NEIGHBOURHOODS.map((n) => {
+    const slug = townSlug(n);
+    const v = townNow(f, slug, phase)!;
+    return {
+      slug,
+      name: n.name,
+      description: n.description,
+      people: v.figures.filter((g) => g.kind !== "local").map((g) => ({ id: g.id, name: g.name, doing: g.doing, place: placePhrase(g.place), talk: g.talk })),
+      event: !!v.event?.here,
+    };
+  });
+}
+
+/**
+ * What a character says first when someone walks up to them in town: where they are and what they're doing, in their own
+ * written line when they're at their job, then today's headline about them if the paper has one. Written, no model.
+ */
+export function townOpener(f: TownFacts, characterId: string, place: string): string[] {
+  const hour = TOWN_SPOTS[characterId];
+  const lines: string[] = [];
+  if (place === HOUSE_SPOT) lines.push("You can't come in, we're mid-season and there are cameras in the hedge. Talk to me through the gate. Quickly.");
+  else if (hour && hour.venue === place && TOWN_OPENERS[characterId]) lines.push(TOWN_OPENERS[characterId]);
+  else lines.push(`Oh, hello. You found me at ${placePhrase(place)}. Not many people do.`);
+  const story = f.stories.find((s) => s.character_ids.includes(characterId) && safe(s.headline));
+  if (story) lines.push(`And before you ask: yes, I've seen the paper. "${story.headline}". They left the best part out.`);
+  return lines;
+}
+
+/**
+ * The line a character's prompt carries while someone is standing with them in town (lib/companion.ts): where the two
+ * are, and who else is on the street to send them to (the town's hand-off). Public facts only.
+ */
+export function townHereLine(f: TownFacts, characterId: string, place: string, phase: TownPhase): string | null {
+  const n = place === HOUSE_SPOT ? NEIGHBOURHOODS.find((x) => townSlug(x) === "the-heights")! : neighbourhoodOfVenue(place);
+  if (!n) return null;
+  const v = townNow(f, townSlug(n), phase);
+  const others = (v?.figures ?? []).filter((g) => g.kind === "cast" && g.id !== characterId && !g.inside).slice(0, 3).map((g) => `${g.short} (${g.doing.replace(/^is /, "")})`);
+  return (
+    `Right now this person has walked up to you in person at ${placePhrase(place)}, in ${n.name}, Heartsease-on-Sea. Talk as someone standing there with them, here and now, not as someone texting.` +
+    (others.length ? ` Also on the street: ${others.join("; ")}. If it fits, send them to go and ask one of them something.` : "")
+  );
+}
+
+const face = (r: { id: string; name: string; portrait: string | null; hue: number | null }): Face => ({ id: r.id, name: r.name, portrait: r.portrait ?? characterPortrait(r.id), hue: r.hue });
+
+/** Everything the town is laid out from, read as of `now`. Each source fails soft: a street with less on it, never a 500. */
+export async function townFacts(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<TownFacts> {
+  const nowIso = now.toISOString();
+  const [castRows, dateRows, historyRows, issue, follows, season, residentRows, scene] = await Promise.all([
+    db
+      .query<{ id: string; name: string; portrait: string | null; hue: number | null; locked: boolean }>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, (c.premium_sku is not null) as locked from characters c where c.is_house and c.visibility = 'public' order by c.id`)
+      .then((r) => r.rows)
+      .catch(soft("town: cast", [] as { id: string; name: string; portrait: string | null; hue: number | null; locked: boolean }[])),
+    db
+      .query<{ id: string; venue: string | null; aired: boolean; a: string; a_name: string; a_portrait: string | null; a_hue: number | null; a_house: boolean; b: string; b_name: string; b_portrait: string | null; b_hue: number | null; b_house: boolean }>(
+        `select e.id, e.setup->>'venue' as venue, (e.revealed_at is not null) as aired,
+                ca.id as a, ca.name as a_name, ${portraitPathSql("ca")} as a_portrait, ca.avatar_hue as a_hue, ca.is_house as a_house,
+                cb.id as b, cb.name as b_name, ${portraitPathSql("cb")} as b_portrait, cb.avatar_hue as b_hue, cb.is_house as b_house
+           from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
+          where e.visibility = 'public' and e.status = 'ready' and ca.visibility = 'public' and cb.visibility = 'public' and (ca.is_house or cb.is_house)
+            and ((e.revealed_at is null and e.created_at >= $1) or e.revealed_at >= $2)
+            and (select count(*) from reports r where r.episode_id = e.id) < $3
+          order by e.revealed_at desc nulls first, e.created_at desc
+          limit 6`,
+        [new Date(now.getTime() - DAY_MS).toISOString(), new Date(now.getTime() - TONIGHT_HOURS * HOUR_MS).toISOString(), REPORT_HIDE_THRESHOLD],
+      )
+      .then((r) => r.rows)
+      .catch(soft("town: dates", [])),
+    db
+      .query<{ id: string; venue: string | null; a_name: string; b_name: string }>(
+        `select e.id, e.setup->>'venue' as venue, ca.name as a_name, cb.name as b_name
+           from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
+          where e.visibility = 'public' and e.status = 'ready' and e.revealed_at >= $1 and e.revealed_at <= $2
+            and ca.visibility = 'public' and cb.visibility = 'public'
+            and (select count(*) from reports r where r.episode_id = e.id) < $3
+          order by e.revealed_at desc
+          limit 400`,
+        [new Date(now.getTime() - PLACE_MEMORY_DAYS * DAY_MS).toISOString(), nowIso, REPORT_HIDE_THRESHOLD],
+      )
+      .then((r) => r.rows)
+      .catch(soft("town: history", [])),
+    latestTabloidIssue(db, now).catch(soft("town: tabloid", null)),
+    unfollowWatch(db, now).catch(soft("town: swoon", [] as Awaited<ReturnType<typeof unfollowWatch>>)),
+    seasonStorylines(db, now).catch(soft("town: storylines", null)),
+    db
+      .query<{ id: string; name: string; portrait: string | null; hue: number | null; venue: string; role: string; companion: boolean }>(
+        `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, p.venue_id as venue, m.role, c.companion_open as companion
+           from social_place_members m join social_places p on p.id = m.place_id join characters c on c.id = m.character_id
+          where p.venue_id is not null and m.role in ('works', 'regular', 'lives') and m.ended_at is null
+            and m.visibility = 'public' and c.visibility = 'public' and not c.is_house
+          order by m.updated_at desc, c.id
+          limit 80`,
+      )
+      .then((r) => r.rows)
+      .catch(soft("town: residents", [])),
+    latestHouseScene(db, now).catch(soft("town: house scene", null)),
+  ]);
+  const cast = castRows.filter((c) => TOWN_SPOTS[c.id] || isOnSeasonCast(c.id, now)).map((c) => ({ ...face(c), ...(c.locked ? { locked: true } : {}) }));
+  const onSeason = cast.filter((c) => isOnSeasonCast(c.id, now)).map((c) => c.id);
+  const island = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends;
+  const bombshell = BOT_ISLAND.bombshell;
+  const villa: Face[] | null = island
+    ? [...BOT_ISLAND.cast, ...(bombshell && now >= bombshell.joins ? [bombshell] : [])].map((c) => cast.find((x) => x.id === c.id) ?? { id: c.id, name: c.name, portrait: characterPortrait(c.id), hue: null })
+    : null;
+  const history: TownFacts["history"] = {};
+  for (const r of historyRows) {
+    if (!r.venue) continue;
+    const h = (history[r.venue] ??= { count: 0, recent: [] });
+    h.count += 1;
+    if (h.recent.length < 3) h.recent.push({ episode_id: r.id, names: `${shortName(r.a_name)} and ${shortName(r.b_name)}` });
+  }
+  const seen = new Set<string>();
+  const residents: TownResident[] = [];
+  for (const r of residentRows) {
+    // One spot a character: where they work before where they're a regular.
+    if (seen.has(r.id) || !neighbourhoodOfVenue(r.venue)) continue;
+    seen.add(r.id);
+    residents.push({ ...face(r), venue: r.venue, role: r.role as TownResident["role"], companion: r.companion });
+  }
+  const inRace = season?.cast.filter((c) => c.state === "in") ?? [];
+  return {
+    now: nowIso,
+    cast,
+    onSeason,
+    lead: leadAndSuitors(now)?.lead ?? null,
+    villa,
+    dates: dateRows.flatMap((d) =>
+      d.venue
+        ? [{ episode_id: d.id, venue: d.venue, aired: d.aired, a: { ...face({ id: d.a, name: d.a_name, portrait: d.a_portrait, hue: d.a_hue }), house: d.a_house }, b: { ...face({ id: d.b, name: d.b_name, portrait: d.b_portrait, hue: d.b_hue }), house: d.b_house } }]
+        : [],
+    ),
+    history,
+    stories: (issue?.stories ?? []).map((s) => ({ headline: s.headline, character_ids: s.character_ids, action: s.action })),
+    paper_day: issue?.day ?? null,
+    apart: follows.filter((u) => u.state === "unfollowed").map((u) => ({ from: u.from, to: u.to, from_name: u.from_name, to_name: u.to_name })),
+    race: inRace.map((c) => {
+      const rival = c.rival_id ? inRace.find((r) => r.character_id === c.rival_id) : null;
+      return { id: c.character_id, rival: rival?.character_id ?? null, rival_name: rival ? shortName(rival.name) : null, in_danger: c.in_danger };
+    }),
+    ceremony_on: season?.held_on ?? null,
+    residents,
+    overheard: scene && scene.lines.length ? { href: `/house?scene=${encodeURIComponent(scene.id)}#scene-${scene.id}`, lines: scene.lines.slice(0, 2).map((l) => ({ name: shortName(l.name), text: l.text })) } : null,
+    weather: townWeather(now),
+    event: townEventOn(now),
+  };
+}
+
+/** The facts, shared by every visitor for a minute (lib/shared-cache.ts): a page view reads no table of its own. */
+export const sharedTownFacts = (db: Db, now: Date = new Date()): Promise<TownFacts> => sharedStale("town:facts", () => townFacts(db, now), 60_000);
+
+export { NEWSSTAND_SPOT };

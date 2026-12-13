@@ -103,6 +103,7 @@ const PAGES: Record<(typeof PUBLIC_PATHS)[number] | "/legal", () => Promise<Meta
   "/awards": meta(() => import("@/app/awards/page")),
   "/swoon": meta(() => import("@/app/swoon/page")),
   "/pier-pressure": meta(() => import("@/app/pier-pressure/page")),
+  "/town": meta(() => import("@/app/town/page")),
   "/dear-botchelor": meta(() => import("@/app/dear-botchelor/page")),
   "/about": meta(() => import("@/app/about/page")),
   "/costs": meta(() => import("@/app/costs/page")),

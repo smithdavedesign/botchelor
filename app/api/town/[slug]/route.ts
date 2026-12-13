@@ -1,0 +1,23 @@
+import { getDb } from "@/lib/db";
+import { handle, json } from "@/lib/http";
+import { isTownPhase, townOn, townPhase } from "@/lib/town-map";
+import { sharedTownFacts, townNow } from "@/lib/town-now";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * One street of the walkable town as of now (lib/town-now.ts), at the visitor's time of day (?phase=). Read by the
+ * street's page when the visitor's clock differs from the one it was drawn for. Public and the same for everyone: the
+ * facts are shared for a minute, and nothing about who asks is read or kept.
+ */
+export const GET = handle(async (req: Request, ctx: { params: Promise<{ slug: string }> }) => {
+  if (!townOn()) return json({ error: "not_found", message: "Not found." }, 404);
+  const { slug } = await ctx.params;
+  const asked = new URL(req.url).searchParams.get("phase");
+  const now = new Date();
+  const view = townNow(await sharedTownFacts(await getDb(), now), slug, isTownPhase(asked) ? asked : townPhase(now.getUTCHours()));
+  if (!view) return json({ error: "not_found", message: "No such street in Heartsease." }, 404);
+  const res = json(view);
+  res.headers.set("cache-control", "public, max-age=60");
+  return res;
+});

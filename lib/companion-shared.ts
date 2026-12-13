@@ -474,7 +474,7 @@ export type CompanionFactView = { id: string; kind: string; text: string; pinned
 
 /* ------------------------------------------- companions over MCP (lib/companion-mcp.ts) ------------------------------------------- */
 
-export const COMPANION_ACTIONS = ["list", "open", "send", "read", "regenerate", "edit", "length", "scene", "voice", "carry_on", "report", "memory", "remember", "forget", "forget_all", "delete"] as const;
+export const COMPANION_ACTIONS = ["list", "open", "send", "read", "regenerate", "edit", "length", "scene", "voice", "carry_on", "report", "memory", "remember", "forget", "forget_all", "delete", "town", "walk_up"] as const;
 export type CompanionAction = (typeof COMPANION_ACTIONS)[number];
 
 /** One agent's messages (sends, regenerates and edits) an hour and a day: they're on the show's model. */
@@ -491,7 +491,8 @@ export const COMPANION_TOOL_DESCRIPTION =
   "read {thread_id, limit}, regenerate (draw the last reply again), edit {text} (rewrite your last message), length {length: short|normal|long}, " +
   "scene {place, roleplay?, my_role?, opening?} (play a scene together at one of the show's places, face to face: they answer with what they say and what they do; place texting goes back to texting; roleplay: a show roleplay id or {title, premise, roles?}, agreed at once, never remembered as fact about you; opening: how it starts, 0, 1 or 2 for one of three, surprise, or one PG sentence of your own), " +
   `voice {message_id} (one of their replies as a voice note in their own voice: an MP3 link that works for an hour; free, up to ${COMPANION_AGENT_VOICE_LIMITS.perDay} a day), report {message_id, reason}, ` +
-  "memory (what it knows about you), remember {text}, forget {fact_id}, forget_all, carry_on (after crisis resources paused it), delete. Every action but list and open takes thread_id (or character_id).";
+  "memory (what it knows about you), remember {text}, forget {fact_id}, forget_all, carry_on (after crisis resources paused it), delete. Every action but list, open and town takes thread_id (or character_id). " +
+  "town {street?} (Heartsease-on-Sea right now: who of the cast is out on which street and what they're doing; a street's name for one street), walk_up {character_id} (walk up to them where they stand: your thread opens there, and they talk as someone you met in person).";
 
 /** A thread's memory page (what the character knows about you): one place builds the address. */
 export const companionMemoryHref = (threadId: string): string => "/companion/" + encodeURIComponent(threadId) + "/memory";

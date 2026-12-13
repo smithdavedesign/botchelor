@@ -61,7 +61,8 @@ export const maxDuration = 300;
 
 const Action = z.discriminatedUnion("action", [
   // `call`: said on a voice call in the app (the browser heard it); the reply is short, to be spoken aloud.
-  z.object({ action: z.literal("send"), text: z.string().max(COMPANION_MESSAGE_MAX * 2), call: z.boolean().optional() }),
+  // `town`: said in the walkable town's chat panel (app/town): the same reply path, its crisis referrals counted apart.
+  z.object({ action: z.literal("send"), text: z.string().max(COMPANION_MESSAGE_MAX * 2), call: z.boolean().optional(), town: z.boolean().optional() }),
   // The newest reply drawn again (the earlier draws kept), just like that or with one change ("↻ Again…": lib/redraw.ts,
   // the same choices as After Dark's Step in): a choice of ours, a few words of their own, or both.
   z.object({
@@ -229,7 +230,7 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
   let r: CompanionSend;
   switch (input.action) {
     case "send":
-      r = await sendMessage(db, sess.userId, id, input.text, new Date(), "companion", { call: input.call === true });
+      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true });
       break;
     case "regenerate":
       r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });

@@ -107,6 +107,8 @@ export const PUBLIC_PATHS = [
   "/awards",
   "/swoon",
   "/pier-pressure",
+  // The walkable town (docs/PRDs/walkable-heartsease.md): its front page; each street is a page of its own.
+  "/town",
   "/about",
   "/costs",
   "/marketing",
