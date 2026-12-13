@@ -11,3 +11,15 @@ export async function okJson(r: Response): ReturnType<Response["json"]> {
   await r.text().catch(() => "");
   return null;
 }
+
+/**
+ * okJson's sibling for a caller that needs an error's body too (a wall's message, say): the JSON of a response, ok or
+ * not, or null when the body isn't JSON. The body is always read, so the request finishes either way.
+ */
+export async function okJsonEither(r: Response): Promise<unknown> {
+  try {
+    return await r.json();
+  } catch {
+    return null;
+  }
+}

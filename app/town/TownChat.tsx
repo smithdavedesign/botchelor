@@ -8,6 +8,7 @@ import { queueEvent } from "@/app/engagement";
 import type { CrisisResources } from "@/lib/crisis";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import type { CompanionThreadView } from "@/lib/companion-shared";
+import { okJsonEither } from "@/lib/ok-json";
 import type { TownFigure } from "@/lib/town-now";
 
 type Wall = { kind: "sign_up" | "plan" | "age" | "closed"; message: string | null };
@@ -24,7 +25,7 @@ function openOnce(key: string, body: unknown): Promise<{ ok: boolean; status: nu
     run = fetch("/api/companion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (res) => ({
       ok: res.ok,
       status: res.status,
-      data: (await res.json().catch(() => null)) as Reply | null,
+      data: (await okJsonEither(res)) as Reply | null,
     }));
     opening.set(key, run);
     const forget = () => setTimeout(() => opening.delete(key), 1500);
@@ -97,7 +98,7 @@ export default function TownChat({
           return;
         }
         const res = await fetch(`/api/companion/${opened.thread_id}`, { cache: "no-store" });
-        const data = (await res.json().catch(() => null)) as Reply | null;
+        const data = (await okJsonEither(res)) as Reply | null;
         if (gone) return;
         if (data?.view) setView(data.view);
         if (data?.allowance) setAllowance(data.allowance);
@@ -127,7 +128,7 @@ export default function TownChat({
     setNote(null);
     try {
       const res = await fetch(`/api/companion/${view.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "send", text: said, town: true }) });
-      const data = (await res.json().catch(() => null)) as Reply | null;
+      const data = (await okJsonEither(res)) as Reply | null;
       const help = crisisFrom(data);
       if (help) {
         setCrisis(help);

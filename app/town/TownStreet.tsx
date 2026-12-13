@@ -7,6 +7,7 @@ import Sheet from "@/app/Sheet";
 import { queueEvent } from "@/app/engagement";
 import { TOWN_LOOKS, townPhase } from "@/lib/town-shared";
 import type { TownFigure, TownPlaceView, TownView } from "@/lib/town-now";
+import { okJson } from "@/lib/ok-json";
 import TownChat from "./TownChat";
 
 export type TownMe = { id: string; name: string; portrait: string | null; hue: number | null };
@@ -95,14 +96,14 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
     const local = townPhase(new Date().getHours());
     if (local === initial.phase) return;
     let gone = false;
-    fetch(`/api/town/${slug}?phase=${local}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((v: TownView | null) => {
+    void (async () => {
+      try {
+        const v = (await okJson(await fetch(`/api/town/${slug}?phase=${local}`))) as TownView | null;
         if (!gone && v && Array.isArray(v.figures)) setView(v);
-      })
-      .catch(() => {
+      } catch {
         /* the evening street stays */
-      });
+      }
+    })();
     return () => {
       gone = true;
     };
