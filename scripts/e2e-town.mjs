@@ -4,6 +4,7 @@
  * a phone-sized screen, against the production build with a local stub for the model:
  *
  *   the town's front page lists six streets → a street draws with everyone on it, and a tap or an arrow key walks →
+ *   the street is drawn as a scene (PixiJS) behind its buttons, under the enforced Content-Security-Policy →
  *   walking up to one of the cast opens the Companion chat over the street: the AI notice, their written hello (no model
  *   call), the free replies counted → a message gets their reply, the same thread the Companion page shows, kept when
  *   you come back → a guest's free replies run out into the sign-up wall, never a dead box → a local says written lines
@@ -97,17 +98,24 @@ async function main() {
     LLM_MODEL: "stub-town",
     COMPANION_OPEN: "1",
     COMPANION_GUEST_REPLIES: String(GUEST_REPLIES),
+    // As production runs it (lib/security-headers.ts): the drawn scene has to work with no eval allowed.
+    CSP_ENFORCE: "1",
   });
   const app = await startApp(await freePort(), env);
   const base = app.base;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   /** Every script error on any page of the run: a street that throws is a failed run, whatever the steps saw. */
   const pageErrors = [];
+  /** Anything the browser refused under the site's Content-Security-Policy (enforced in this run, as in production). */
+  const cspBlocked = [];
   const watched = (ctx) => {
     ctx.on("page", (p) => {
       openPages.add(p);
       p.on("close", () => openPages.delete(p));
       p.on("pageerror", (e) => pageErrors.push(`${p.url()}: ${e.message}`));
+      p.on("console", (m) => {
+        if (/Content Security Policy|unsafe-eval/i.test(m.text())) cspBlocked.push(m.text().slice(0, 200));
+      });
     });
     return ctx;
   };
@@ -188,6 +196,52 @@ async function main() {
       await page.keyboard.press("ArrowLeft");
       await page.waitForFunction((x0) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-x")) < x0, tapped, { timeout: 5_000 });
       await shot(page, "town-street-phone");
+    });
+
+    await step("the street is drawn as a scene behind its buttons, under the site's enforced policy, and walking moves the camera", async () => {
+      await street(page, "neon-mile");
+      await page.locator('[data-town][data-scene="drawn"]').waitFor({ timeout: 30_000 });
+      const canvas = page.locator(".town-frame canvas.town-scene");
+      assert((await canvas.count()) === 1, "one canvas, behind the street");
+      assert((await canvas.getAttribute("aria-hidden")) === "true", "the picture is hidden from a screen reader: the buttons are what's read");
+      const size = await canvas.evaluate((el) => [el.width, el.height, getComputedStyle(el).pointerEvents]);
+      assert(size[0] > 300 && size[1] > 300, `the canvas has a size (${size.join("x")})`);
+      assert(size[2] === "none", "taps pass through the picture to the buttons");
+      // A flat colour compresses to almost nothing; a street with fronts, lamps and people doesn't.
+      await page.locator(".town-frame").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(600);
+      const picture = await page.locator(".town-frame").screenshot();
+      assert(picture.length > 45_000, `the scene is a picture, not a blank (${picture.length} bytes)`);
+      // The page's own pictures step aside for it; the words and the buttons stay.
+      const hidden = await page.locator(".town-cutout").first().evaluate((el) => getComputedStyle(el).visibility);
+      assert(hidden === "hidden", "the plain street's pictures are hidden once the scene is drawn");
+      assert((await talkable(page).count()) >= 2 && (await page.locator(".town-sign").first().isVisible()), "the buttons and the signs are still there");
+      // A phone sees more of the street than its own width.
+      const scale = Number(await page.locator("[data-town]").evaluate((el) => getComputedStyle(el).getPropertyValue("--town-scale")));
+      assert(scale > 0.6 && scale < 0.8, `a phone shows the street smaller (${scale})`);
+      // Walking to the far end moves the camera with you.
+      const before = await page.locator(".town-stage").evaluate((el) => el.scrollLeft);
+      await page.locator(".town-stage").focus();
+      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+      await page.waitForFunction((was) => document.querySelector(".town-stage").scrollLeft !== was, before, { timeout: 8_000 });
+      assert(cspBlocked.length === 0, `nothing the scene needs is refused by the policy: ${cspBlocked.slice(0, 2).join(" | ")}`);
+      await shot(page, "town-scene-phone");
+    });
+
+    await step("with less motion asked for, the scene still draws and a walk is a step", async () => {
+      const calm = watched(await browser.newContext({ ...PHONE, reducedMotion: "reduce" }));
+      await calm.addCookies([{ name: "bz_adult", value: "1", url: base }]);
+      try {
+        const p = await calm.newPage();
+        await street(p, "old-town");
+        await p.locator('[data-town][data-scene="drawn"]').waitFor({ timeout: 30_000 });
+        const start = await youX(p);
+        await p.locator(".town-stage").focus();
+        await p.keyboard.press("ArrowRight");
+        await p.waitForFunction((x0) => Number(document.querySelector('[data-testid="town-you"]')?.getAttribute("data-x")) > x0, start, { timeout: 5_000 });
+      } finally {
+        await calm.close();
+      }
     });
 
     await step("walking up to one of the cast opens the chat: the AI notice, a written hello, no model call, free replies counted", async () => {
