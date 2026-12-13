@@ -58,8 +58,9 @@ export function icon({ p = "bz-", size = 512, scale = 1, radius = 0, view = "0 0
 }
 
 /** The browser tab's icon: a tighter crop with no tails or knot and a bolder smile, so the heart, the band and a face
- * still read at 16px. */
-export const tabIcon = (size = 32) => icon({ p: "t-", size, radius: 0.22, view: "70 100 380 380", tails: false, knot: false, smileWidth: 26 });
+ * still read at 16px. The crop is centred on the heart (y 116 to 404, middle 260) and the band (x 74 to 436, middle 255):
+ * "70 100" sat it high and left (Dave, 2026-12-13: the favicon and the header's heart looked off-centre). */
+export const tabIcon = (size = 32) => icon({ p: "t-", size, radius: 0.22, view: "65 70 380 380", tails: false, knot: false, smileWidth: 26 });
 
 /** Android's notification badge: white on transparent (Android draws it from the shape alone), the band cut from the
  * heart by thin gaps so it still reads as a blindfold. */

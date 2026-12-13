@@ -174,7 +174,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
             {dividerAt(i)}
             {newAct && <p className="chat-act">{DATE_ACTS[t.act] ? tr(DATE_ACTS[t.act]) : tr("Act {n}", { n: t.act + 1 })}</p>}
             {newAct && t.act === 1 && challenge && <p className="chat-note">🎬 {challenge}</p>}
-            <div className={`chat-row chat-row-${t.side}`}>
+            <div className={`chat-row chat-row-top chat-row-${t.side}`}>
               {/* The face for the line (lib/show-shots-shared.ts): their expression once it's drawn, else their portrait. */}
               <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} photoSrc={faceForTurn(c.shots, t) ?? c.photo} size={30} />
               <div className="chat-col">
@@ -224,7 +224,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
       })}
       {dividerAt(turns.length)}
       {typing && (
-        <div className={`chat-row chat-row-${typing} chat-typing-row`} aria-label={t("{name} is typing", { name: who(typing).name })}>
+        <div className={`chat-row chat-row-top chat-row-${typing} chat-typing-row`} aria-label={t("{name} is typing", { name: who(typing).name })}>
           <Avatar seed={who(typing).id} name={who(typing).name} hue={who(typing).hue} house={who(typing).house} portraitSrc={who(typing).portrait} photoSrc={who(typing).photo} size={30} />
           <div className="chat-col">
             <p className="chat-bubble chat-typing" aria-hidden>

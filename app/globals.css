@@ -4956,6 +4956,12 @@ button.rating-chip:hover {
 .chat-row .avatar {
   flex: 0 0 auto;
 }
+/* A date read line by line (app/ChatThread.tsx): the speaker's face sits at the start of their line, beside their name
+   or the bubble's first line (Dave, 2026-12-13). At the bottom it fell under the thumbs and the 💭, a line below the
+   words. Companion chats keep the messaging-app face at the bottom. */
+.chat-row-top {
+  align-items: flex-start;
+}
 .chat-col {
   display: flex;
   flex-direction: column;
@@ -4992,6 +4998,15 @@ button.rating-chip:hover {
   border-bottom-right-radius: var(--radius-sm);
   background: var(--grad);
   color: var(--accent-ink);
+}
+/* With the face at the top, the bubble's tail corner moves up beside it. */
+.chat-row-top.chat-row-a .chat-bubble {
+  border-bottom-left-radius: var(--radius);
+  border-top-left-radius: var(--radius-sm);
+}
+.chat-row-top.chat-row-b .chat-bubble {
+  border-bottom-right-radius: var(--radius);
+  border-top-right-radius: var(--radius-sm);
 }
 .chat-dark .chat-row-a .chat-bubble {
   background: rgba(255, 255, 255, 0.13);
