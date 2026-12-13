@@ -37,6 +37,9 @@ import { siteUrl } from "./site";
 import { overLimit } from "./limits";
 import { inBackground } from "./sets";
 import { venueName } from "./venues";
+import { neighbourhoodOfSlug, townOn, townPhase, TOWN_SLUGS } from "./town-map";
+import { placePhrase, sharedTownFacts, townOverview, whereIs } from "./town-now";
+import type { TownMeeting } from "./town-meet";
 
 /**
  * Companions over MCP (docs/companions.md): an agent talks one to one with a character, as itself. Its threads are its
@@ -113,15 +116,15 @@ export const COMPANION_AGE_GATE =
 const agentAttestedAdult = async (db: Db, agentId: string): Promise<boolean> =>
   (await db.query(`select 1 from companion_threads where user_id = $1 and adult_attested_at is not null limit 1`, [agentId])).rows.length > 0;
 
-async function threadFor(db: Db, agentId: string, args: Record<string, unknown>, open: boolean): Promise<{ id: string; opened?: boolean } | ToolError> {
+async function threadFor(db: Db, agentId: string, args: Record<string, unknown>, open: boolean, met: TownMeeting | null = null): Promise<{ id: string; opened?: boolean } | ToolError> {
   const given = str(args.thread_id);
-  if (given) return { id: given };
+  if (given && !met) return { id: given };
   const character = str(args.character_id);
   if (!character) return { error: "Say which conversation: thread_id, or character_id (from action list).", code: "missing_thread" };
   const found = (await db.query<{ id: string }>(`select id from companion_threads where user_id = $1 and character_id = $2`, [agentId, character])).rows[0];
-  if (found) return found;
+  if (found && !met) return found;
   if (!open) return { error: "You haven't talked with them yet: action open (or send) with this character_id.", code: "no_thread" };
-  const r = await openThread(db, agentId, character);
+  const r = await openThread(db, agentId, character, new Date(), { met });
   return r.ok ? { id: r.thread_id, opened: !r.resumed } : failed(r);
 }
 
@@ -133,6 +136,38 @@ async function talkLimited(db: Db, agentId: string): Promise<CompanionToolResult
     return { error: "Companions are busy with agents right now: try again later.", code: "busy" };
   }
   return null;
+}
+
+/** The town for an agent: every street, or one (by its name or its address tail), with who is out and what they're doing. */
+async function townForAgent(db: Db, street: string | null): Promise<CompanionToolResult> {
+  if (!townOn()) return { error: "The town is closed right now.", code: "not_open" };
+  const now = new Date();
+  const phase = townPhase(now.getUTCHours());
+  const facts = await sharedTownFacts(db, now);
+  const wanted = street ? street.toLowerCase().replace(/\s+/g, "-") : null;
+  if (wanted && !TOWN_SLUGS.includes(wanted)) return { error: `street is one of: ${TOWN_SLUGS.map((s) => neighbourhoodOfSlug(s)!.name).join(", ")}.`, code: "invalid_street" };
+  const streets = townOverview(facts, phase)
+    .filter((s) => !wanted || s.slug === wanted)
+    .map((s) => ({ street: s.name, about: s.description, url: new URL(`/town/${s.slug}`, siteUrl()).toString(), people: s.people.map((p) => ({ character_id: p.id, name: p.name, doing: p.doing, at: p.place, ...(p.talk ? {} : { talk: false }) })) }));
+  return {
+    data: {
+      town: "Heartsease-on-Sea",
+      time_of_day: phase,
+      weather: facts.weather,
+      ...(facts.event ? { today: `${facts.event.name}. ${facts.event.line}` } : {}),
+      streets,
+      note: "walk_up { character_id } walks up to one of them where they stand (your thread with them opens there). Where anyone stands never says how a date ended.",
+    },
+  };
+}
+
+/** Where a character stands right now, when they're somewhere a visitor can walk up to. */
+async function standingPlace(db: Db, characterId: string | null): Promise<{ place: string; phase: ReturnType<typeof townPhase>; at: string; street: string } | null> {
+  if (!characterId || !townOn()) return null;
+  const now = new Date();
+  const phase = townPhase(now.getUTCHours());
+  const w = whereIs(await sharedTownFacts(db, now), characterId, phase);
+  return w ? { place: w.place, phase, at: placePhrase(w.place), street: neighbourhoodOfSlug(w.slug)?.name ?? w.slug } : null;
 }
 
 export async function runCompanionTool(db: Db, agentId: string, args: Record<string, unknown>, opts: { admin?: boolean } = {}): Promise<CompanionToolResult> {
@@ -149,16 +184,24 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
     return { data: { threads: threads.map(card), yours: yours.map(card), cast: cast.slice(0, 40).map(card), note: "open or send with a character_id to talk with one." } };
   }
 
+  // The walkable town (lib/town-now.ts), for an agent: the same read the streets' pages draw. Nothing is opened or spent.
+  if (action === "town") return townForAgent(db, str(args.street));
+  // Walking up to someone: where they stand now is looked up here, never taken from the caller.
+  const standing = action === "walk_up" ? await standingPlace(db, str(args.character_id)) : null;
+  if (action === "walk_up" && !standing) {
+    return { error: "They aren't out in town right now (or the town is closed). action town shows who is where; action open texts them instead.", code: "not_in_town" };
+  }
+
   // A scene's start is a reply too (they open it).
   const talks = action === "send" || action === "regenerate" || action === "edit" || (action === "scene" && args.place !== SCENE_TEXTING);
-  if (talks || action === "open") {
+  if (talks || action === "open" || action === "walk_up") {
     const limited = await talkLimited(db, agentId);
     if (limited) return limited;
   }
   // The 18+ gate (2026-11-28): the web asks at its age gate; an agent confirms for its person once, with adult: true.
   const attests = args.adult === true;
-  if ((talks || action === "open") && !attests && !(await agentAttestedAdult(db, agentId))) return { error: COMPANION_AGE_GATE, code: "age_gate" };
-  const thread = await threadFor(db, agentId, args, action === "open" || action === "send");
+  if ((talks || action === "open" || action === "walk_up") && !attests && !(await agentAttestedAdult(db, agentId))) return { error: COMPANION_AGE_GATE, code: "age_gate" };
+  const thread = await threadFor(db, agentId, args, action === "open" || action === "send" || action === "walk_up", standing ? { place: standing.place, phase: standing.phase } : null);
   if ("error" in thread) return thread;
   if (attests) await db.query(`update companion_threads set adult_attested_at = coalesce(adult_attested_at, now()) where id = $1 and user_id = $2`, [thread.id, agentId]);
   const before = await getThread(db, agentId, thread.id);
@@ -172,6 +215,8 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
   };
 
   switch (action) {
+    case "walk_up":
+      return { data: { ...compact(before.view, thread.opened ? seen : undefined), resumed: !thread.opened, met_at: standing!.at, street: standing!.street } };
     case "open":
       // A thread opened by this call: its notice and first messages are all new; one found again shows where it stands.
       return { data: { ...compact(before.view, thread.opened ? seen : undefined), resumed: !thread.opened } };

@@ -138,6 +138,7 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/awards",
         "/swoon",
         "/pier-pressure",
+        "/town",
         "/about",
         "/costs",
         // What the show has posted and where its visitors come from (#1678).

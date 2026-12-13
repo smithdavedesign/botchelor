@@ -1117,6 +1117,12 @@ alter table companion_threads add column if not exists adult_attested_at timesta
 alter table companion_threads add column if not exists minor_declared_at timestamptz;
 -- 2026-12-09: the person let this character quote their texts on the show, unsigned (lib/viewer-quotes.ts). Off until turned on.
 alter table companion_threads add column if not exists quote_ok boolean not null default false;
+-- 2026-12-13: the walkable town (lib/town-meet.ts): where the two last met in person (a venue id or the house's gate), at
+-- what time of day, when, and which of the person's own characters they were walking as. Null for a thread only texted.
+alter table companion_threads add column if not exists met_venue text;
+alter table companion_threads add column if not exists met_phase text;
+alter table companion_threads add column if not exists met_as text;
+alter table companion_threads add column if not exists met_at timestamptz;
 create index if not exists companion_threads_user_idx on companion_threads (user_id, last_at desc);
 create table if not exists companion_messages (
   id text primary key,

@@ -20,6 +20,7 @@ import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
 import { bibleFor, offCameraLines } from "./character-bible";
 import { townTalkLines } from "./town-talk";
+import { dueTownOpener, recordTownMeeting, townMeetLines, townMeetingFor, type TownMeeting } from "./town-meet";
 import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
 import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
@@ -236,6 +237,11 @@ type ThreadRow = {
   muted_proactive: boolean;
   /** Whether the character may quote this person's texts on the show, unsigned (lib/viewer-quotes.ts). */
   quote_ok?: boolean;
+  /** Where the two last met in the walkable town (lib/town-meet.ts), at what time of day, when, and as which character of theirs. */
+  met_venue?: string | null;
+  met_phase?: string | null;
+  met_as?: string | null;
+  met_at?: string | null;
   summary: string | null;
   scene: VenueId | null;
   /** The scene's roleplay (`first` is YOU or the character's id); null without one, and always null while texting. */
@@ -258,7 +264,7 @@ const NOT_FOUND = fail(404, "not_found", "Not found.");
 
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
-    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, quote_ok, summary, scene, roleplay, opening, story, tracker, practice from companion_threads where id = $1 and user_id = $2`,
+    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice from companion_threads where id = $1 and user_id = $2`,
     [threadId, userId],
   );
   return rows[0] ?? null;
@@ -467,12 +473,22 @@ export async function openThread(
   userId: string,
   characterId: string,
   now: Date = new Date(),
-  opts: { opener?: boolean } = {},
+  opts: { opener?: boolean; met?: TownMeeting | null } = {},
 ): Promise<{ ok: true; thread_id: string; resumed: boolean } | CompanionFail> {
   if (!(await companionEligible(db, userId, characterId))) return NOT_FOUND;
   if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
-  const existing = (await db.query<{ id: string }>(`select id from companion_threads where user_id = $1 and character_id = $2`, [userId, characterId])).rows[0];
-  if (existing) return { ok: true, thread_id: existing.id, resumed: true };
+  // Walked up to in town (lib/town-meet.ts): only where the character really is now; anything else opens as a text thread.
+  const met = opts.met ? await townMeetingFor(db, characterId, opts.met, now).catch(soft("companion: town meeting", null)) : null;
+  const existing = (await db.query<{ id: string; met_at: string | null }>(`select id, met_at from companion_threads where user_id = $1 and character_id = $2`, [userId, characterId])).rows[0];
+  if (existing) {
+    if (met) {
+      // Someone back in town after a while is greeted where they stand, in written lines (no model call).
+      const lines = dueTownOpener(existing.met_at, now) ? writtenLines(met.opener) : null;
+      await recordTownMeeting(db, existing.id, userId, { ...met, as: opts.met?.as }, now);
+      if (lines) await writeText(db, existing.id, now, { lines, tag: `town:${now.toISOString().slice(0, 10)}-${met.place}` }).catch(soft("companion: town opener", [] as string[]));
+    }
+    return { ok: true, thread_id: existing.id, resumed: true };
+  }
   const character = await loadCharacter(db, characterId);
   if (!character) return NOT_FOUND;
   const id = randomUUID();
@@ -487,7 +503,13 @@ export async function openThread(
   }
   const t = (await ownThread(db, userId, id))!;
   await putNotice(db, t, character.name, now);
-  if (opts.opener !== false) {
+  // Met in town: they open with where they are and what they're doing, written (lib/town-now.ts townOpener).
+  const townLines = met ? writtenLines(met.opener) : null;
+  if (met) await recordTownMeeting(db, id, userId, { ...met, as: opts.met?.as }, now);
+  if (townLines && opts.opener !== false) {
+    await writeText(db, id, tick(now, 1), { lines: townLines, tag: `town:${now.toISOString().slice(0, 10)}-${met!.place}` });
+    track("companion_text", { kind: "town_opener", bubbles: townLines.length });
+  } else if (opts.opener !== false) {
     // Someone else's cast character with an aired date opens with it, written (lib/cast-opener.ts); anyone else the old way.
     // In the week after it was sent home (lib/rebound.ts) it opens from there; else with its last aired date.
     const told =
@@ -1150,7 +1172,11 @@ async function speak(
   // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
   const bible = bibleFor(character.id);
   // The town today (lib/town-talk.ts): where it lives between shows, what the tabloid printed, its Swoon unfollows. Public.
-  const town = character.house ? await townTalkLines(db, character.id, now, { insider: deep }).catch(soft("companion: town", [] as string[])) : [];
+  const town = [
+    // Standing with them in the walkable town, or where the two last met (lib/town-meet.ts).
+    ...(await townMeetLines(db, t, now).catch(soft("companion: town meeting", [] as string[]))),
+    ...(character.house ? await townTalkLines(db, character.id, now, { insider: deep }).catch(soft("companion: town", [] as string[])) : []),
+  ];
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
     offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
@@ -1388,7 +1414,8 @@ async function loaded(db: Db, userId: string, threadId: string): Promise<{ t: Th
 const clean = (s: string) => s.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 
 /** Where the person's words came from: the site, or an agent over MCP (each counted apart in crisis_referrals). */
-export type CompanionSurface = "companion" | "mcp_companion";
+/** `town_companion`: said in the walkable town's chat panel (the crisis count names it apart, for the yearly report). */
+export type CompanionSurface = "companion" | "mcp_companion" | "town_companion";
 
 /**
  * One message from the person, and the character's reply. `call`: said on a voice call in the app (the browser heard

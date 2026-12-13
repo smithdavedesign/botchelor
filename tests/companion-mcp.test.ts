@@ -4,6 +4,7 @@ import { COMPANION_AGENT_LIMITS } from "@/lib/companion-mcp";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { CORE_MCP_TOOLS, handleMcpMessage, MCP_TOOLS, PUBLIC_MCP_TOOLS, type McpContext } from "@/lib/mcp";
 import type { ChatMessage } from "@/lib/model";
+import { clearSharedCache } from "@/lib/shared-cache";
 import { startTestDb, validCharacter } from "./helpers";
 
 // The memory follow-up runs in after() on a server; here nothing runs behind a test's back.
@@ -220,5 +221,57 @@ describe("the companion tool", () => {
     expect(text(limited)).toMatch(/limit for now/);
     // Reading isn't limited.
     expect((await call({ action: "read", thread_id }, ctx)).isError).toBeUndefined();
+  });
+  // The walkable town (docs/PRDs/walkable-heartsease.md, 2.73.0): two actions on this tool, so the tool list doesn't grow.
+  it("shows an agent who is out in town, and walks it up to one of them where they stand", async () => {
+    clearSharedCache({ hard: true });
+    const ctx = await connect({ admin: true });
+    const town = (await call({ action: "town" }, ctx)).structuredContent;
+    expect(town.town).toBe("Heartsease-on-Sea");
+    expect(town.streets).toHaveLength(6);
+    expect(JSON.stringify(town)).not.toMatch(/"ending"|disaster/);
+    const one = (await call({ action: "town", street: "Neon Mile" }, ctx)).structuredContent;
+    expect(one.streets.map((s: Any) => s.street)).toEqual(["Neon Mile"]);
+    expect(one.streets[0].url).toMatch(/\/town\/neon-mile$/);
+    expect(text(await call({ action: "town", street: "Narnia" }, ctx))).toMatch(/street is one of/);
+    // Looking spends nothing and opens nothing.
+    expect(calls).toEqual([]);
+    expect((await t.db.query(`select 1 from companion_threads`)).rows).toHaveLength(0);
+
+    const someone = town.streets.flatMap((s: Any) => s.people).find((p: Any) => p.talk !== false && String(p.character_id).startsWith("house-"));
+    expect(someone).toBeTruthy();
+    const met = (await call({ action: "walk_up", character_id: someone.character_id }, ctx)).structuredContent;
+    expect(met.met_at).toBeTruthy();
+    expect(met.street).toBeTruthy();
+    expect(met.resumed).toBe(false);
+    expect(met.notice).toMatch(/is an AI character, not a real person\.$/);
+    // Their hello is written, not a model's: no reply call was made for it.
+    expect(calls.filter((c) => c.kind === "reply")).toEqual([]);
+    expect(met.reply.length).toBeGreaterThan(0);
+    const row = (await t.db.query<Any>(`select met_venue, met_phase from companion_threads where id = $1`, [met.thread_id])).rows[0];
+    expect(row.met_venue).toBeTruthy();
+    expect(row.met_phase).toBe(town.time_of_day);
+    // The next thing they hear knows where the two are standing.
+    await call({ action: "send", thread_id: met.thread_id, text: "Fancy seeing you here" }, ctx);
+    expect(calls.filter((c) => c.kind === "reply").at(-1)!.messages[0].content).toContain("walked up to you");
+    // Walking up again finds the same thread.
+    const again = (await call({ action: "walk_up", character_id: someone.character_id }, ctx)).structuredContent;
+    expect(again).toMatchObject({ thread_id: met.thread_id, resumed: true });
+  });
+
+  it("won't walk up to someone who isn't out, to a closed town, or for a person who hasn't said they're 18+", async () => {
+    clearSharedCache({ hard: true });
+    const ctx = await connect({ admin: true });
+    const nobody = await call({ action: "walk_up", character_id: "house-nobody" }, ctx);
+    expect(nobody.isError).toBe(true);
+    expect(text(nobody)).toMatch(/aren't out in town/);
+    const town = (await call({ action: "town" }, ctx)).structuredContent;
+    const someone = town.streets.flatMap((s: Any) => s.people).find((p: Any) => p.talk !== false && String(p.character_id).startsWith("house-"));
+    const ungated = await call({ action: "walk_up", character_id: someone.character_id, adult: undefined }, ctx);
+    expect(ungated.isError).toBe(true);
+    expect(text(ungated)).toMatch(/18/);
+    vi.stubEnv("TOWN", "0");
+    expect(text(await call({ action: "town" }, ctx))).toMatch(/town is closed/);
+    expect((await call({ action: "walk_up", character_id: someone.character_id }, ctx)).isError).toBe(true);
   });
 });

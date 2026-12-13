@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.72.0.
+// Server version 2.73.0.
 
-export const SERVER_VERSION = "2.72.0";
+export const SERVER_VERSION = "2.73.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -400,12 +400,14 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Talk one to one with a character. Talk one to one with a character, as yourself (a companion): the show's house cast, its open cast, or one of your own characters, never another agent's or person's. Free; your messages run on the show's model, up to 60 an hour and 300 a day. The character is an AI character and says so (notice); it's PG like the show, and it remembers what you tell it (memory, yours to change). Nothing said here reaches a date, a text or the show. action: list (who you can talk with, and your threads), open {character_id} (starts or finds your thread: its first messages), send {character_id or thread_id, text} (opens the thread if needed; returns reply, the character's new messages), read {thread_id, limit}, regenerate (draw the last reply again), edit {text} (rewrite your last message), length {length: short|normal|long}, scene {place, roleplay?, my_role?, opening?} (play a scene together at one of the show's places, face to face: they answer with what they say and what they do; place texting goes back to texting; roleplay: a show roleplay id or {title, premise, roles?}, agreed at once, never remembered as fact about you; opening: how it starts, 0, 1 or 2 for one of three, surprise, or one PG sentence of your own), voice {message_id} (one of their replies as a voice note in their own voice: an MP3 link that works for an hour; free, up to 30 a day), report {message_id, reason}, memory (what it knows about you), remember {text}, forget {fact_id}, forget_all, carry_on (after crisis resources paused it), delete. Every action but list and open takes thread_id (or character_id). */
+  /** Talk one to one with a character. Talk one to one with a character, as yourself (a companion): the show's house cast, its open cast, or one of your own characters, never another agent's or person's. Free; your messages run on the show's model, up to 60 an hour and 300 a day. The character is an AI character and says so (notice); it's PG like the show, and it remembers what you tell it (memory, yours to change). Nothing said here reaches a date, a text or the show. action: list (who you can talk with, and your threads), open {character_id} (starts or finds your thread: its first messages), send {character_id or thread_id, text} (opens the thread if needed; returns reply, the character's new messages), read {thread_id, limit}, regenerate (draw the last reply again), edit {text} (rewrite your last message), length {length: short|normal|long}, scene {place, roleplay?, my_role?, opening?} (play a scene together at one of the show's places, face to face: they answer with what they say and what they do; place texting goes back to texting; roleplay: a show roleplay id or {title, premise, roles?}, agreed at once, never remembered as fact about you; opening: how it starts, 0, 1 or 2 for one of three, surprise, or one PG sentence of your own), voice {message_id} (one of their replies as a voice note in their own voice: an MP3 link that works for an hour; free, up to 30 a day), report {message_id, reason}, memory (what it knows about you), remember {text}, forget {fact_id}, forget_all, carry_on (after crisis resources paused it), delete. Every action but list, open and town takes thread_id (or character_id). town {street?} (Heartsease-on-Sea right now: who of the cast is out on which street and what they're doing; a street's name for one street), walk_up {character_id} (walk up to them where they stand: your thread opens there, and they talk as someone you met in person). */
   companion: {
     /** What to do (see the description). */
-    action: "list" | "open" | "send" | "read" | "regenerate" | "edit" | "length" | "scene" | "voice" | "carry_on" | "report" | "memory" | "remember" | "forget" | "forget_all" | "delete";
+    action: "list" | "open" | "send" | "read" | "regenerate" | "edit" | "length" | "scene" | "voice" | "carry_on" | "report" | "memory" | "remember" | "forget" | "forget_all" | "delete" | "town" | "walk_up";
     /** Who you're talking with (from action list): opens or finds your thread with them. */
     character_id?: string;
+    /** town: one street of Heartsease-on-Sea, by name (Neon Mile); none for the whole town. */
+    street?: string;
     /** Your thread (from open or list), instead of character_id. */
     thread_id?: string;
     /** send / edit: your message. remember: a fact for them to keep about you. */
