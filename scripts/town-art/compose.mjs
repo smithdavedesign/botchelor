@@ -9,7 +9,7 @@
  * drawn straight after it at full strength, so a lamp post in front of a lit window still stands in front of it.
  */
 import { Pix, hex, rgba, textWidth } from "./pix.mjs";
-import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, lightGround, poolsFor, tintAt, tintOf } from "../../lib/town-light.ts";
+import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, isLamp, lightGround, poolsFor, tintAt, tintOf } from "../../lib/town-light.ts";
 
 export const TILE = 16;
 /** The hours as the game lights them (lib/town-scene-plan.ts worldLight, clear weather). */
@@ -111,7 +111,7 @@ export function compose({ ground, sprites, standing, people = [], hour = HOURS.a
       lay(out, person.sheet, person.x - (person.w >> 1), person.y - person.h + 2, tint, { x: person.frame * person.w, y: person.row * person.h, w: person.w, h: person.h, flip: person.flip });
       continue;
     }
-    const lit = night && thing.name === "lamp" ? sprites.get("lamp.lit") : null;
+    const lit = night && isLamp(thing.name) ? sprites.get(`${thing.name}.lit`) : null;
     const s = lit ?? get(thing.name);
     const tint = still ? null : tintOf(hour, pools, thing);
     if (!s) {
@@ -125,7 +125,7 @@ export function compose({ ground, sprites, standing, people = [], hour = HOURS.a
     if (s.sign && names[thing.name]) boards.push({ x: x + s.sign.x + s.sign.w / 2, y: y + s.sign.y + s.sign.h / 2, text: names[thing.name], ink: s.sign.ink ?? "#fffaf0" });
   }
   const glow = night ? get("fx.glow") : null;
-  if (glow) for (const t of standing) if (t.name === "lamp") shine(out, glow.pix, t.x + t.w / 2, t.y - 22, LAMP_LIGHT, 0.3 * hour.glow);
+  if (glow) for (const t of standing) if (isLamp(t.name)) shine(out, glow.pix, t.x + t.w / 2, t.y - 22, LAMP_LIGHT, 0.3 * hour.glow);
 
   for (const b of boards) out.text(Math.round(b.x - textWidth(b.text) / 2), Math.round(b.y - 3.5), b.text, b.ink);
   for (const p of people)

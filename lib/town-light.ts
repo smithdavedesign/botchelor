@@ -23,6 +23,9 @@ export const WINDOW_LIGHT: Rgb = [255, 224, 172];
 /** How much brighter than the dark a person stays at night (0: as dark as the ground, 1: full daylight). */
 export const PERSON_LIFT = 0.5;
 
+/** A street lamp of any kind: "lamp", or a name that starts "lamp." (the Mile's, the quay's, the pier's). Lit, it is drawn as `<name>.lit`. */
+export const isLamp = (name: string): boolean => name === "lamp" || name.startsWith("lamp.");
+
 /** A building, a van, a hoarding: too big for the light at its foot to reach all of it. A bench or a post is not. */
 const big = (t: Lit): boolean => t.h > 16 || t.w > 48;
 
@@ -34,7 +37,7 @@ const big = (t: Lit): boolean => t.h > 16 || t.w > 48;
 export function poolsFor(things: readonly Lit[], spill: (name: string) => Rgb | null): Pool[] {
   const out: Pool[] = [];
   for (const t of things) {
-    if (t.name === "lamp") {
+    if (isLamp(t.name)) {
       out.push({ x: t.x + t.w / 2, y: t.y + t.h - 3, rx: 42, ry: 21, colour: LAMP_LIGHT });
       continue;
     }

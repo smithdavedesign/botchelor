@@ -19,7 +19,7 @@
 import "pixi.js/unsafe-eval";
 import { Application, Assets, Container, GlProgram, Rectangle, Sprite, Texture, TextureSource, TilingSprite, type RenderGroup } from "pixi.js";
 import art from "@/lib/town-art.json";
-import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, lightRows, poolsFor, tintAt, tintOf, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
+import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, isLamp, lightRows, poolsFor, tintAt, tintOf, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
 import type { TownWorldView, WorldFigure } from "@/lib/town-now";
 import { hslHex, sceneParticles, seeded, worldLight } from "@/lib/town-scene-plan";
 import { SPRITE_FACINGS, SPRITE_FRAMES, SPRITE_H, SPRITE_W, VISITOR_LOOKS, drawSheet, type Look } from "@/lib/town-sprite";
@@ -361,8 +361,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
 
     const bright = new Set(view.places.filter((p) => p.slug === "neon-mile" && p.kind === "venue").map((p) => `b.${p.key}`));
     for (const t of onGround) {
-      const lit = night && t.name === "lamp";
-      const name = lit ? "lamp.lit" : t.name;
+      const lit = night && isLamp(t.name);
+      const name = lit ? `${t.name}.lit` : t.name;
       const s = spriteOf(name);
       const f = FRAMES[name];
       if (!s || !f) continue;
