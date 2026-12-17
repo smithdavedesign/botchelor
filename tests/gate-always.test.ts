@@ -21,4 +21,11 @@ describe("the gate's always-run ratchets", () => {
     expect(list).toContain("tests/i18n-coverage.test.ts");
     expect(list).toContain("tests/pause-everything.test.ts");
   });
+
+  it("runs the test of a whole folder when anything in it changes", () => {
+    // The gate's own pattern: a folder two names deep or more with two stars after it, so "app" alone stays CI's job.
+    const folder = new RegExp(/const FOLDER = \/(.+)\/g;/.exec(src)?.[1] ?? "$^", "g");
+    expect("the art, scripts/town-art/**, not app/** nor lib/town-art.json".match(folder)).toEqual(["scripts/town-art/"]);
+    expect(readFileSync("tests/town-art.test.ts", "utf8").match(folder)).toContain("scripts/town-art/");
+  });
 });

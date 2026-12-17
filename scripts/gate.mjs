@@ -5,7 +5,8 @@
  *   1. tsc --noEmit over the whole project (about a minute)
  *   2. oxlint over the changed files, as CI's typecheck job does (`npm run lint` checks the whole project)
  *   3. the test files this branch changed against origin/main (committed or not), the tests that import a changed
- *      module directly, the tests whose source names a changed file's path, and the ratchets (ALWAYS below) every time
+ *      module directly, the tests whose source names a changed file's path or its folder, and the ratchets (ALWAYS
+ *      below) every time
  *
  * The full suite, the typecheck and the lint run on GitHub's free runners for every PR and every push to main
  * (.github/workflows/ci.yml, sharded), so this script doesn't repeat them. Merge once every PR check is green.
@@ -40,8 +41,11 @@ for (const m of modules) {
   for (const [f, src] of sources) if (re.test(src)) picked.add(f);
 }
 // Tests that read a file as text (a ratchet pinning app/layout.tsx, a doc check reading docs/switches.md) name its path
-// rather than import it: run those too.
-for (const f of changed) for (const [t, src] of sources) if (src.includes(f)) picked.add(t);
+// rather than import it: run those too. A test of everything in a folder names the folder instead of its files, at least
+// two names deep and with two stars: "scripts/town-art/**" (tests/town-art.test.ts) or "app/api/jobs/**".
+const FOLDER = /[\w.-]+(?:\/[\w.-]+)+\/(?=\*\*)/g;
+const folders = new Map([...sources].map(([t, src]) => [t, src.match(FOLDER) ?? []]));
+for (const f of changed) for (const [t, src] of sources) if (src.includes(f) || folders.get(t).some((dir) => f.startsWith(dir))) picked.add(t);
 // The ratchets that read the whole tree as text: no import names the change, so the rules above never pick them, and
 // they caused 15 of 40 failed CI jobs in three days (2026-11-25 → 11-28): a dead export, an undocumented switch, a copied
 // helper, each found 10+ minutes later on CI. Together they take seconds. tests/gate-always.test.ts checks each exists,
