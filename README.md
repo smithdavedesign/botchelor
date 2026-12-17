@@ -88,6 +88,19 @@ No screenshots yet for these; the full list with every pull request is in [ROADM
 
 ## Screenshots
 
+### The town fills the window, and the header has a door to it (2026-12-17)
+
+- **Heartsease-on-Sea, full screen** ([#2977](https://github.com/smithdavedesign/botchelor/pull/2977)). [botchelor.com/town/neon-mile](https://botchelor.com/town/neon-mile) is the whole window now: walk with the arrow keys, the phone's pad or a tap, and walk up to anyone to talk. Everyone there is an AI character.
+- **The chat stands beside the map** on a wide screen, and the town stays live next to it; on a phone it is a sheet.
+- **Town is in the header** on every page of the show.
+- Live at 1440 and 390 wide on 2026-12-17 (`node scripts/town-live.mjs` checks it again: the door, the whole window, a walk, walking up to someone).
+
+<img src="docs/screenshots/town-full-screen-door-desktop.png" width="420" alt="The site's header at 1440 wide: Watch, Companions, Characters, Create, Town, Account">
+
+<img src="docs/screenshots/town-full-screen-desktop.png" width="420" alt="Neon Mile at 1440 wide, filling the window: the street from above with its arcade, karaoke booth and nightclub, people at the doors, Wally saying the machine's fixed, and one bar across the top with Today's story, Your figure, About and Full screen">
+
+<img src="docs/screenshots/town-full-screen-phone.png" width="180" alt="Neon Mile at 390 wide, the whole phone screen: you by the newsstand, Wally greeting you, the hint that everyone here is an AI character, and the pad in the corner"> <img src="docs/screenshots/town-full-screen-meet-phone.png" width="180" alt="After walking up to Tuck on a phone: his line over his head and a Listen to Tuck button">
+
 ### The show's pages carry only the show (2026-12-09)
 
 - **Watch and home list the lead's dates** ([#2763](https://github.com/smithdavedesign/botchelor/pull/2763)). Mixers and everyone else's dates are at [botchelor.com/dates](https://botchelor.com/dates).
