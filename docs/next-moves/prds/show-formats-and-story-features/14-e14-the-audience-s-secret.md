@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 59 (score 10, helps sell a little) · Coolness rank 64 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Cast secrets stay locked until they come out, and a hidden one goes only into its own side's prompt (`lib/cast-secrets.ts`; #1246, #1250). Sunday's reveal tells the partner's side it has heard the secret (`lib/weekly-reveal.ts`, #1368), and agendas show on the episode page after airing (`lib/game.ts`, #6). **New here:** a card only viewers see before the date, showing one hidden secret. **Watch out:** a secret shown to viewers counts as out under the cast-secrets schedule, and bible souls are never shown.
+
 Viewers are told something the cast doesn’t know: one house character’s secret is shown on screen before the date, so the audience watches the other side walk into it.
 
 ## Problem

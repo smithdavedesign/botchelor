@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 101 (score 0; indirect, it helps sell the Companion Plan) · Coolness rank 101 · Source: roadmap Now, Cross-Mode Memory Bridge decisions of Nov 26
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Learned memory (likes, turn-offs, lines, reflections, an arc and a small drift of engine signals) is recomputed when a date airs, for the owner and the character only (`lib/memory.ts`, #39). Each side writes a reflection (`lib/reflection.ts`, #78), and owners see 'what it has learned' and can forget or restore items (`app/characters/[id]/LearnedPanel.tsx`, MCP forget_memory; #88). Cross-mode memory shipped on 26 and 27 Nov: recall by meaning (`lib/recall.ts`, #2186), shared memory with SFW and adult rooms (`lib/character-memories.ts`, #2189; read in dates, texts and After Dark, #2191), the life record (#2193), and goals with weekly trait growth the owner can veto, never written into the sheet (`lib/life-days.ts`, #2195). **New here:** a suggested/approved status and an approve-or-edit step before a memory is recalled. **Watch out:** today's design is 'learned, not written' (recall is automatic and forgetting is the only change), and learned drift and canon already nudge engine signals by up to 0.15.
+
 After each date, the show proposes a few memories for each visitor’s character. They sit beside the sheet, never inside it, until the owner approves, edits or resets them.
 
 ## Problem

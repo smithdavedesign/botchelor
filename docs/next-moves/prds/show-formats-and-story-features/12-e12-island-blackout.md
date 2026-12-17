@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 55 (score 10, helps sell a little) · Coolness rank 55 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Formats are cosmetic notes added to both the narrator's and the actors' prompts plus an episode badge, and they never touch the engine (`lib/formats.ts`, #27). Seasons have a weekly twist calendar of formats and producer events (`lib/season-format.ts`, `lib/rules.ts`; #1269), and the island format and Bot Island exist (Bot Island off until BOT_ISLAND is on). **New here:** a blackout night as one more format: candlelit venue text, a mood note and a badge.
+
 The lights go out on Bot Island for a night. Dates happen by candlelight and characters say things they wouldn’t in daylight.
 
 ## Problem

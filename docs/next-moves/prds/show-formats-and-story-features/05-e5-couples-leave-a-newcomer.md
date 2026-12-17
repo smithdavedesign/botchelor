@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 43 (score 15, helps sell) · Coolness rank 17 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The show already writes two new house characters a month from the 20th, reviewed on /admin/season (`lib/season-gen.ts`, #307), one of them linked to a returning cast member as a rival, ex or friend (#1797). Relationship stages run to married (`lib/relationship-stages.ts`, #1694), and the 'New voices' twist week puts a newcomer on every house date (`lib/season-format.ts`). **New here:** a newcomer triggered by a lasting couple, both owners approving the link, and an intro episode.
+
 When a couple lasts, it inspires a new Botchelor original: a friend, a sibling or someone they set up, who joins the cast with a story tied to the couple.
 
 ## Problem

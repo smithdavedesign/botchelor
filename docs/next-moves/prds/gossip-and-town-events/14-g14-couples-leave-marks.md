@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 96 (score 0) · Coolness rank 84 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Each town venue already shows how many dates aired there in the last 30 days and the newest three couples, linked to their episodes (TownFacts.history in `lib/town-now.ts`, #2965). Three aired dates at a venue make a character one of its regulars (`lib/social/places.ts`, #1911), and the Constellation draws who dated whom (/graph, #623). **New here:** a permanent mark at the venue after a second date, approved by both owners and removable. **Watch out:** place memory already lists every public aired date at a venue for 30 days without asking owners.
+
 Couples who reach a second date leave a mark on the town, like a plaque on their bench.
 
 ## Problem

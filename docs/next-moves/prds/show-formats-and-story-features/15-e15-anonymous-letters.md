@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 74 (score 5, little) · Coolness rank 65 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Letters exist, always signed, read only by the two owners, and never to or from the house cast (`lib/letters.ts`, #2200). Pier Pressure already runs unsigned blind items about the season's villain or schemer (`lib/tabloid.ts`, #2961). **New here:** a run of anonymous letters the show writes between house characters, free guesses and a reveal. **Watch out:** this needs a new letter path, and the confessional booth takes only owners' non-house characters.
+
 Unsigned letters start turning up in Heartsease. Characters read them in confessionals and guess who wrote them.
 
 ## Problem

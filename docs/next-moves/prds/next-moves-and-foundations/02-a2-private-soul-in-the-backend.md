@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 102 (score 0; none directly, it protects every paid feature) · Coolness rank 102 · Source: roadmap Now, foundation for confessionals and suggested memories
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The private soul already lives in its own owner-only table, deleted with its character and never shown to spectators (`lib/souls.ts`, souls in `lib/db-schema.ts`; #6), with a local_only option that keeps its text from every model (#7). Dates make one call per side per turn, each side getting only its own sheet and soul and a blind view of the partner (`lib/conversation.ts`; #20, #49); bring-your-own keys never carry another user's soul (keyForSide in `lib/pipeline.ts`, #60); reflections and morning-after texts are built per side (#78, #27). Leak tests guard it (`tests/keys.test.ts`, `tests/souls.test.ts`), and a public recap can't quote 8 words in a row of private text (`lib/private-leak.ts`, #2059). **New here:** keeping souls out of logs and error reports, one leak suite across every MCP tool, and the one-way rule for After Dark. **Watch out:** soul words become engine signals that help decide endings (deriveSoulSignals in `lib/engine.ts`), the date plan and recap run on the director, which sees both souls (`lib/pipeline.ts`), and the field is `soul`, not `private_soul`.
+
 Each character gets a private soul, and only that character’s own model ever reads it. The backend enforces this by building prompts per character, so no prompt wording, agent tool or page can leak it.
 
 ## Problem

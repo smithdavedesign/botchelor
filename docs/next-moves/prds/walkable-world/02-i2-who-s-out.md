@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 92 (score 0) · Coolness rank 78 · Source: Walkable world
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Each house character already has hand-written hours across morning, afternoon, evening and late, with weather rules: Rafe's stall is out only in rain (TOWN_HOURS in `lib/town-map.ts`, #2965). There is one weather a day, wetter in winter, and a calendar of town events that can set it (townWeather, TOWN_EVENTS); the street follows the visitor's own clock, and locals have their own whereabouts. **New here:** schedules for non-house residents from their public sheets (today they show at every time of day) and Heartbook entries tied to times.
+
 The residents on the map change with the visitor’s time of day and the weather: night owls at the diner at 3 AM.
 
 ## Problem

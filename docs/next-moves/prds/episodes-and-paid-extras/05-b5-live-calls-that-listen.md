@@ -2,6 +2,8 @@
 
 Type PRD · Effort L · Revenue rank 4 (score 74, direct) · Coolness rank 18 · Source: watchlist, roadmap Later
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Companion calls exist: turn-taking calls in the browser's own speech (#1409), and live calls with Deepgram speech to text, Aura voices, barge-in and per-minute billing from the plan's minutes (`lib/companion-live.ts`, #1425; admins only while COMPANION_LIVE=admins). A face kit shows the portrait and a 5-second listening loop (`lib/face-kit.ts`; #2077, #2080). Live-face renderers are built (Simli, and MuseTalk and Ditto on Runpod; `lib/live-face/`), with MuseTalk on for admins only (LIVE_FACE_PROVIDER=musetalk:admins); Ditto's nod, tilt and brow clips cued while you talk (`lib/live-face/ditto-clips.ts`; #1593, #1617) run only when Ditto is the renderer. Call turns feed companion memory (#2189). **New here:** opening live calls and the listening face to everyone, call summaries as suggested memories, and the picked voice on calls. **Watch out:** minutes are billed per minute, and calls feed memory with no approval step.
+
 Companion calls where the character’s face nods and reacts while the owner talks, not just when it speaks. That is what makes a call feel alive. It makes the Companion Plan worth more; rivals charge $14 to $16 a month for calls.
 
 ## Problem

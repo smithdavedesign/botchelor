@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 47 (score 15, helps sell) · Coolness rank 53 · Source: Walkable world
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. You can already walk the town as one of your own public characters, and the cast you meet are told so, recognising it if they've dated it (walkingAs in `app/town/TownStreet.tsx`, `lib/town-meet.ts`; #2965). The Companion chat opens in town and the meeting is saved on the thread. **New here:** a second figure, your own character, tagging along with short set comments, as a Companion Plan perk only its owner sees.
+
 On the walkable map, the owner’s own character tags along and comments on places and residents. It could be a perk of the Companion Plan ($9.99).
 
 ## Problem

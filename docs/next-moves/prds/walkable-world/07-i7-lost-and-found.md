@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 89 (score 0) · Coolness rank 71 · Source: Walkable world
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Each sheet has an optional public signature item shown on the character page (signature_item in `lib/extras.ts`, #73), and you can walk the town as your own character (#2965), but nothing in town reads signature items. **New here:** daily lost items tied to residents, returned by your own character for a thank-you line and a match offer.
+
 Residents drop things around town. Visitors who walk their own character over to return the item may open the door to a date.
 
 ## Problem

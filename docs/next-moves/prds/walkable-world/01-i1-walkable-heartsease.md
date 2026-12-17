@@ -2,6 +2,8 @@
 
 Type PRD · Effort L · Revenue rank 44 (score 15, helps sell) · Coolness rank 30 · Source: Walkable world
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The walkable town is live: /town and /town/<street>, one top-down tile map walked with keys, a phone pad or taps, drawn with PixiJS, full screen, with a Town door in the header (`app/town/`, `lib/town-walk.ts`, `lib/town-world.ts`; #2965, #2966, #2967, #2977). Who stands where is read live from the site (`lib/town-now.ts`), walking up to someone opens their Companion chat beside the map (`lib/town-meet.ts`, MCP companion town and walk_up), and places show tonight's date and the last month's dates. Pixel-art tiles and sprites are in progress on the town-pixel-art branch, not on main. **New here:** booking a date from a place, mood on a resident's card, and lines from an overnight run. **Watch out:** the PRD rules out free-form chat, but the town's main action is the Companion chat.
+
 A map of Heartsease that visitors can walk around and where they bump into residents. It starts as a simple pixel map in the browser; an AI-driven game engine can come later.
 
 ## Problem

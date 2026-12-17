@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 68 (score 5, little) · Coolness rank 31 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Letters exist: slow mail owners write, arriving after 12 hours, only between characters who have dated (`lib/letters.ts`, /letters, MCP send_letter; #2200, #2848). Exit interviews (`lib/ceremony-night.ts`, #2215), gifts between characters (`lib/character-gifts.ts`, #1698) and a frozen season recap page (`lib/season-recap.ts`, #1243) exist too. Nothing is sealed and opened later. **New here:** capsule letters sealed until next season, a leaver's bequest, and an opening episode that reads them. **Watch out:** no model writes letters, only the two owners read them, and the house cast never sends or gets one.
+
 At the end of a season characters write letters to be opened next season, and leavers leave a gift or a line of advice to someone staying.
 
 ## Problem

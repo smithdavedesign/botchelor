@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 84 (score 0) · Coolness rank 63 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Free-point predictions already cover dates (the ending, the drama pick, dealbreakers, matchmaker, arcs; `lib/rules.ts`, `lib/arcs.ts`; #3, #130), dare votes pay points (`lib/dares.ts`, `lib/dare-points.ts`; #1267, #1285), and there are a fantasy league on rose ceremonies (`lib/fantasy.ts`, #2215) and prediction leagues (/leagues). **New here:** a bookie character, odds as flavour, and markets on town events. **Watch out:** the town events it would cover don't exist yet, and the Wednesday challenge is public as soon as it is written.
+
 A house character runs a free-point book on town events: who shows up to the party, who wins Wednesday’s race.
 
 ## Problem

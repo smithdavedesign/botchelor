@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 32 (score 25, helps sell) · Coolness rank 21 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Pier Pressure is live as a daily text issue written from templates at no cost (`lib/tabloid.ts`, /pier-pressure, a newsstand on every town street, 'Heartsease today' on home and Watch; #2961). The Botchelor Pod is weekly audio voiced on the Mac (`lib/pod.ts`, /pod, #2948), a daily vertical clip goes out (`scripts/clips/daily-clip.mjs`, #757), and Gull, the paper's photographer, stands in town (#2965). **New here:** a voiced daily anchor reading 3 to 5 stories over a still or talking clip, a vertical cut, and Dave's daily approve or skip. **Watch out:** Pier Pressure keeps template words on purpose and has no audio, and there is no overnight run (F1): the hourly lobby job writes the stories.
+
 A morning news show anchored by a house resident who reports the town’s gossip, often wrongly. It makes a daily clip for off-site promotion.
 
 ## Problem

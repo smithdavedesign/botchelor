@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 81 (score 0, none directly) · Coolness rank 52 · Source: Living Heartsease
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Memories already come back. Shared memory keeps one row per remembered thing with a room, visibility, importance and an embedding; recall ranks by meaning, recency, importance and who it is about, and old rows fold into chapters (`lib/character-memories.ts`, `lib/recall.ts`; #2186, #2189). Every date, text between dates and After Dark night carries up to four recalled memories, the partner's first (#2191). Owners can forget memories and veto growth (forget_memory, character_life veto_growth; #88, #2195), and each town venue lists its last 30 days of dates (#2965). **New here:** place and season tags on memories, and triggers on them. **Watch out:** memories are kept automatically and can be forgotten, not approved first, and recall already reaches the date prompt, so a separate mood note would be a second path into it.
+
 Old memories resurface at the right moment: a bad October date still stings at Christmas when the character walks past that café.
 
 ## Problem

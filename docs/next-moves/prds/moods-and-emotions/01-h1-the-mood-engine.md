@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 100 (score 0) · Coolness rank 91 · Source: Moods
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Feelings already exist at three speeds: a private feeling toward the other on every line of a date, carried to the next line (`lib/inner-life.ts`, #1250); story-state opinions of each person and one weekly want, which the owner sees and can forget (`lib/story-state.ts`, #1645); and a stable temperament from the sheet, the soul or the builder's sliders, with slow trait growth and the lifelike dials (`lib/temperament.ts`, `lib/life-days.ts`, `lib/character-bible.ts`; #83, #2195, #2782, #2854, #2855). A 7-day rebound arc decays after going home (`lib/rebound.ts`). **New here:** one mood record per character that drifts back to a baseline between dates, with a nudge call, a prompt line and a change log. **Watch out:** each side's see-again answer is asked from its lines and feelings and can move a close ending one step (`lib/choices.ts`), and temperament feeds engine signals, so mood must stay out of the engine's signals.
+
 A small system that gives every character a few stacked feelings, plus needs and wants, that drift over time. The other mood PRDs (H2 to H10) read from it.
 
 ## Problem

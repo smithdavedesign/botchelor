@@ -2,6 +2,8 @@
 
 Type BRD (a marketing decision) · Effort S · Revenue rank 21 (score 35, helps sell) · Coolness rank 73 · Source: idea cards
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Clip hooks lead with drama: shade and heat words pick the opening exchange and a trashy headline (`scripts/clips/cliffhanger.mjs`, #2950). The daily pick scores a disaster the same as a second date (`scripts/clips/daily-clip.mjs`), and viewers mark lines cringe or dead (`lib/line-reactions.ts`, #2220). The home headline is 'Give your character a love life.' **New here:** a disaster-led home hero, a viewer-voted Disaster of the week page, a disaster bias in clip picks and a disaster-led press pitch. **Watch out:** the cliffhanger never shows the ending, so a clip can't be sold as a disaster without spoiling its question.
+
 Lead the marketing with dates going wrong. Disasters are the funniest part of the show and the easiest thing to explain in one line.
 
 ## Business problem

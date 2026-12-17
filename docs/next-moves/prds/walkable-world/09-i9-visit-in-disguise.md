@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 69 (score 5) · Coolness rank 36 · Source: Walkable world
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Residents already hear who you are, yourself or one of your own characters, and your Companion thread saves each meeting and remembers you (`lib/town-meet.ts`, #2965). **New here:** a disguise toggle, stranger versions of residents' lines, and Heartbook facts about how residents treat strangers. **Watch out:** a stranger mode needs a path that neither reads nor writes your Companion thread.
+
 A visitor walks the map as an unknown stranger and sees how residents treat someone they don’t know.
 
 ## Problem

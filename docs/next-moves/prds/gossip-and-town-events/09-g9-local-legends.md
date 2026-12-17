@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 58 (score 10, helps sell a little) · Coolness rank 62 · Source: Living Heartsease
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. All 17 house alumni already live in town between shows, each tied to a venue with a running line (TOWN_SPOTS in `lib/town.ts`, #2961), with a day of places and openers (TOWN_HOURS and TOWN_OPENERS in `lib/town-map.ts`, #2965), an 'Off the show' card, town lines in their texts, and a daily Pier Pressure 'Seen in' story (#2961). Ten written locals send you on to cast members (TOWN_LOCALS, #2965). **New here:** a smaller set of 3 to 5 legends with a running story and a story-so-far page each.
+
 A few house characters become town legends, like the rooftop bar’s resident heartbreaker. They keep the town busy between seasons.
 
 ## Problem

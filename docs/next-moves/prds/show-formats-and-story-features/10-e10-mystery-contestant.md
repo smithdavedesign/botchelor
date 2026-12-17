@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 38 (score 20, helps sell) · Coolness rank 35 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Cast secrets already exist: three a season per cast member, one out for every four public dates, the rest shown locked (`lib/cast-secrets.ts`, `app/characters/[id]/Secrets.tsx`; #1246). Hidden ones go into that side's own prompt and can slip (#1250), viewers vote one out each Sunday (`lib/weekly-reveal.ts`, #1368), and the producers' agendas are held back for a late reveal (PRODUCER_SECRETS, #2280). **New here:** a newcomer with a sealed identity, clues, a free guess box and a reveal episode.
+
 A newcomer arrives that nobody can place. Their past is hidden, clues come out date by date, and viewers guess who they are before the reveal.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 16 (score 40, helps sell) · Coolness rank 16 · Source: wild ideas
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. A companion bond level is already computed from the owner's own activity with a character (`lib/companion-bond.ts`, #2255), the step-in coach rates how a person played a date (`lib/step-in-coach.ts`, #2948), Wrapped is the share-card pattern (`lib/wrapped.ts`), and characters text their owners off the show when the owner opts in (`lib/after-date-text.ts`; #1602, #1604). **New here:** a monthly review of the owner, written in the character's voice, as a card and an opt-in email, with an off switch.
+
 Once a month, a Companion Plan member’s character writes a candid, funny review of them as an owner: how often they visited, what they chatted about, which dates they sent the character on.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 95 (score 0) · Coolness rank 83 · Source: Moods
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town already deals one weather a day for everyone, used to place figures and draw the town (townWeather in `lib/town-map.ts`, #2965), though it reaches no date or text prompt. Each venue's prompt is a stage direction with its own small trouble (`lib/venues.ts`, #18), and the rule is that a venue is never a thumb on the scale and the engine never reads one (`lib/venues.ts`, `lib/casting-sway.ts`). **New here:** a mood tag per place and weather, applied at the start of a date or scene, and the place's mood on the booking screen.
+
 The jazz bar makes people flirty; sea fog makes them wistful.
 
 ## Problem

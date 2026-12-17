@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 3 (score 80, direct) · Coolness rank 5 · Source: top pick 2, roadmap Next (talking clips on the Mac)
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. One featured date a day is put on film: scenes drawn free on Workers AI, and talking confessional clips on Replicate at about 2 cents a second, capped at $0.35 a day and $8 a month (`lib/date-film.ts`, #2177). A Mac job renders the daily clip with local Chromium and ffmpeg and voices from Kokoro on Venice, and uploads a voiced cut the episode page offers as 'the 60-second version' (`scripts/clips/daily-clip.mjs`, `lib/home-clip.ts`; #757, #1657, #1837), plus daily 9:16 cuts (#1838, #2084, #1812) and a weekly recap video (#2176). Show dates can be read aloud in the device's own voices (#2872, #2875). **New here:** a clip for every aired date from a local talking-head and voice model, in both shapes with captions, through a Mac queue, with an owner opt-out and a clip_ready event. **Watch out:** the $5.40 'video of the night' is After Dark's night video, not a show feature, and today's talking faces are hosted, not made on the Mac.
+
 Every aired date gets a short clip where the two characters say their best lines with faces and voices. Clips render on the Mac for free; a paid model is kept for a featured clip only.
 
 ## Problem

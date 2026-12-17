@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 13 (score 50, direct) · Coolness rank 23 · Source: idea cards
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Watch rooms already play a date on one shared clock with a countdown, closing predictions at the decision beat (`lib/watch.ts`, /watch; #18). The Sunday premiere shows the lead's last-chance date to everyone in one room at 23:00 UTC (`lib/sunday-premiere.ts`, #1701), 30-second audience polls run in the room (#2877), and the staged rose reveal, exit interviews and fantasy league (#2215), the filmed ceremony, the week's replay page and the Tell All (#2757) exist. **New here:** several finale dates back to back in a running order, a live scoreboard of predictors, and a replay of the whole night.
+
 On a season’s last night, the final dates air back to back at set times while predictions close live before each one. It is the one night the show feels like live TV.
 
 ## Problem

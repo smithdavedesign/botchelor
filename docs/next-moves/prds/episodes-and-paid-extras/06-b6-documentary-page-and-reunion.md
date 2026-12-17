@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 7 (score 62, direct) · Coolness rank 19 · Source: ChatGPT’s wild ideas, idea cards
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The character page already has Profile, People, Secrets, Audience, Story and Dates tabs (#1468) and hub doors (#2762). The Story tab shows 'their story so far' with milestones and weekly chapters (#81), and the confessional booth (#2217), the life record (#2193) and the relationships page (#126, #152) exist. The reunion special collects a season's stats, couples and shared confessionals (/reunion, `lib/reunion.ts`; #33, #1243), and Suitors Tell All brings back everyone sent home (`lib/tell-all.ts`, #2757). **New here:** one ordered timeline of dates, exes and released confessionals, and a reunion booked as a group episode with a character's exes. **Watch out:** showing endings for house-cast dates breaks the unspoiled-show rule (`lib/show-spoilers.ts`), and the engine is pairwise, so a group reunion has no model for its outcome.
+
 A character’s page becomes the story of their life on the show: every date, every ex, every confessional released, told in order. Each season ends with a reunion episode that pays it off, sold alongside the season recap.
 
 ## Problem

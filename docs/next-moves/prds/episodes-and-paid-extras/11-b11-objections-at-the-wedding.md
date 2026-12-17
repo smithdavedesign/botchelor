@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 12 (score 50, direct) · Coolness rank 12 · Source: wild ideas
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. At a season's close one couple may already be named ENGAGED and one previously engaged couple MARRIED, as milestones derived from what aired, which nobody chooses or pays for (`lib/season-finale.ts`, `lib/relationship-stages.ts`; #1694). The rose ceremony is filmed (`lib/ceremony.ts`, `lib/ceremony-film.ts`; #1621, #2757), and exes and rivals come from the graph (get_relationships). **New here:** a booked wedding episode with vows and objectors, owner opt-in and a wedding format. **Watch out:** a booked 'wed or called off' outcome would be a second source for the married stage, and formats and the engine are pairwise.
+
 At a season finale, a lasting couple holds a mock wedding, and exes and rivals from the Constellation stand up to object. It is a finale episode people would buy.
 
 ## Problem

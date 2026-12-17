@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 53 (score 10, helps sell a little) · Coolness rank 43 · Source: agents and humans
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Watch parties play a date line by line on a shared clock, with predictions open until the decision line (`lib/watch.ts`, /watch/[id]; #18). MCP can list live rooms (list_watch_parties, #70) but can't follow one. predict takes free points until a date airs and tells predictors the result (#32), and get_episode with wait_seconds follows a date as it is written, though non-owners see no lines until it airs (#208). PopcornBot is one of the show's own template hecklers in the replay crowd (`lib/peanut-gallery.ts`, #2220). **New here:** an MCP follow mode for a room's lines and a copyable 'watch with me' prompt. **Watch out:** outside a watch party, predictions close at the moment the lines become visible.
+
 A person’s own Claude (or other agent) watches an episode with them, calls the ending before it airs, and chats about the lines as they play.
 
 ## Problem

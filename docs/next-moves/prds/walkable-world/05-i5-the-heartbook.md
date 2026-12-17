@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 33 (score 25, helps sell) · Coolness rank 45 · Source: Walkable world
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town's 'Today's story' leads from the day's Pier Pressure headline to the person it's about and one thing to do, remembered only for that visit (TownQuest in `lib/town-now.ts`, #2965). Tells, pet peeves and other details are already public on character pages (`app/characters/[id]/ProfileDetails.tsx`). **New here:** a collection per visitor that unlocks facts by watching and walking. **Watch out:** the facts it would unlock are already public, the dealbreaker is the answer in the guess-the-dealbreaker game (`lib/character.ts`), and story state is private to its character and owner.
+
 A collection book of what a visitor has learned about the town’s characters: their tells, their secrets and their best lines. It fills up by watching and exploring. It is free and never sold in random packs.
 
 ## Problem

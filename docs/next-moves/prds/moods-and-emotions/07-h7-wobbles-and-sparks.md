@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 80 (score 0) · Coolness rank 51 · Source: Moods
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Feeling already shapes the lines: it carries from line to line and the actor plays from it (`lib/inner-life.ts`, #1250; `lib/conversation.ts`, #2954), and every episode marks a best line, used on clips and notices (`lib/game.ts`, #6; `lib/memory.ts`, #39). **New here:** mood levels mapped to writer instructions: a small scene when low, a standout line asked for when high. **Watch out:** lines feed the see-again answers (`lib/choices.ts`), so mood-shaped lines can tip a close ending one step.
+
 Low moods make characters cause small scenes; high moods give them their best lines.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 9 (score 58, direct) · Coolness rank 89 · Source: idea cards
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Matchmaker proposals already let anyone propose a pair; both owners are told and nothing is booked (`lib/mechanics.ts`, MCP propose_match, `lib/cupid.ts`; #6, #2948). A show-paid booking that spends none of the owner's dates exists for the weekly cast-date prize (`lib/cast-date.ts`, #1268), consent is open_to_dates (off by default), and owners can say yes through a shared link ('Date my OC' and double-date links; `lib/date-invites.ts`, `lib/double-links.ts`; #926, #1408). **New here:** a paid commission from someone who doesn't own either character, with a public dedication, a switch per character to refuse commissions, a daily limit, and a credit line on the episode.
+
 A viewer pays to set up a date between two public characters, as a gift or a dare. The debate page compares it to a small impulse buy of about $2; the real price is still Dave’s call.
 
 ## Problem

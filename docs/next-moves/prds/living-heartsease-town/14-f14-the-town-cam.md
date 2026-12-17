@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 37 (score 20, helps sell) · Coolness rank 34 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The house cam exists: an always-on YouTube or Twitch stream made on the Mac for $0, a still scene where the latest aired house-cast date is typed out and read aloud, with the open vote on screen (`lib/house-cam.ts`, GET /api/house-cam, `scripts/house-cam/stream.mjs`; #2948). No page links it until HOUSE_CAM_URL is set. Watch always keeps one room ready to start live (`lib/watch.ts`, #44). **New here:** a site page that follows live town encounters scored by drama, with a who's-on-now bar. **Watch out:** the house cam streams only aired dates between house characters, and the town is computed, not simulated, so there are no live encounters to follow yet.
+
 A 24/7 channel that follows whichever resident is up to something right now. It could be a Companion Plan perk or a free stream.
 
 ## Problem

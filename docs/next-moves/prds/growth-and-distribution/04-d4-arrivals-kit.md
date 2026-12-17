@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 23 (score 35, helps sell) · Coolness rank 100 · Source: idea cards
 
+> **Already on the site: built.** Checked against main on 17 Dec 2026. The arrivals kit is built. /import takes pasted Character.AI fields or a Tavern/SillyTavern card and opens the builder filled in, refusing minors, real people and franchise copies (`lib/import-character.ts`, MCP import_card; #1391, #2184). A ?from=cai door and 'Bring their history' turn a chat log into a memory checklist (`lib/import-history.ts`; #1606, #1671), /alternatives/character-ai and six more welcome pages exist (`lib/alternatives.ts`; #1483, #2740), and /guides/save-character-ai ends at the import (#2124). A first character gets a one-tap first date with the house cast (`lib/first-date.ts`, #1472). **New here:** little beyond an announcement plan and a Companion Plan nudge after the first date. **Watch out:** the dated 'shutting down' note on the Character.AI page hid itself on 5 Dec.
+
 A welcome page and import for people unsettled by the Character.AI sale: bring a character’s description over, put it on a first date, and see what Botchelor is.
 
 ## Problem

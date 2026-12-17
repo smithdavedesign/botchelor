@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 91 (score 0) · Coolness rank 77 · Source: Walkable world
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The walkable town and its figure panels exist, but there are no gestures and no moods (#2965, #2967). Characters already give each other small gifts after aired dates, from templates (`lib/character-gifts.ts`, #1698), though no person or agent can send one. **New here:** free gestures with a daily cap, a comic reaction per resident and a small mood nudge.
+
 Hand a resident a snack and watch them overreact.
 
 ## Problem

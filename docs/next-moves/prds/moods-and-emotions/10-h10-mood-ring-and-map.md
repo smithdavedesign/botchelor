@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 97 (score 0) · Coolness rank 87 · Source: Moods
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town map already shows state for each figure: where they are, a 'doing' line, a bubble, a paper or date marker, and who they keep apart from (`lib/town-now.ts`, #2965). Character pages show 'Right now' lines and a weekly status line (`lib/character-now.ts`, `lib/life.ts`; #1688, #81). **New here:** a mood icon over each figure on the map, daily mood snapshots, a 7-day mood line and an owner hide toggle.
+
 Moods show on the town map, like rain clouds over sulkers, and each character page has a weekly mood line.
 
 ## Problem

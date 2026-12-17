@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 79 (score 0) · Coolness rank 50 · Source: Moods
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Each house character's dials already say how it reacts to strong feeling (when hurt: sulks, goes cold, overexplains, lashes out; in conflict: fights, freezes, jokes, leaves; `lib/character-bible.ts`; #2782, #2854, #2855), and every town figure has a 'doing' line and a bubble (`lib/town-now.ts`, #2965). House lines already drop anything about health, crime, money or sex (`lib/house-scenes.ts`), and the rebound arc is 'a bruise, not a crisis'. **New here:** comic town behaviours past a threshold (hiding in the bookshop all day) from a reviewed list, with cool-downs. **Watch out:** town places and lines are computed, so a behaviour needs a new fact source feeding townFacts, as the tabloid and Swoon do.
+
 When a mood gets very strong, the character does something over the top in town, like hiding in the bookshop all day.
 
 ## Problem

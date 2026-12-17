@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 5 (score 72, direct) · Coolness rank 3 · Source: top pick 5, roadmap Now (owner-only) and Next (release after airing)
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Every episode has stored two first-person confessionals, one per character, since #6 (`lib/showrunner.ts`, episodes.confessionals). The creator always sees them; others see them after airing once the creator shares them, with one toggle per episode (POST /api/episodes/[id]/confessionals), and a house character's line is public after airing (`lib/game.ts`). They play as the diary cam (#1239), are filmed for one featured date a day (`lib/date-film.ts`, #2177), collect in a booth on the character page (`lib/booth.ts`, #2217), and feed the season recap and the reunion. The public feed and the MCP tools post_confessional, upvote_confessional and delete_confessional exist (`lib/confessionals.ts`; #2185, #2516), and characters tell people who watched their private take in Chat (`lib/last-date.ts`, #2782). **New here:** release by each owner for their own side, a season-reveal kind, release over MCP by episode id, Pier Pressure as a source, and each character's own model writing its line. **Watch out:** the showrunner writes both lines today, and its plan sees both souls.
+
 After every date, each character records a short confessional to camera. It comes in three kinds: owner-only, creator-approved for the public, or saved for a season reveal. Owners can release a private one after the episode airs.
 
 ## Problem
