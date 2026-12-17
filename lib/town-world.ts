@@ -1,20 +1,24 @@
 /**
  * Heartsease-on-Sea as one map you walk around, seen from above (docs/PRDs/walkable-heartsease.md): the six
- * neighbourhoods the town already has (lib/social/world.ts) as six blocks round a crossroads, the sea along the south,
- * the show's house on the hill in the north-west. Every date venue is a building with a door, in its own
- * neighbourhood, in the town's own order; nothing is typed twice.
+ * neighbourhoods the town already has (lib/social/world.ts) as six blocks round a crossroads, a bay with a pier in the
+ * south, the harbour beside it, the show's house on the hill in the north-west. Every date venue is a building with a
+ * door, in its own neighbourhood.
  *
- * Built by rule and seeded, so the town is the same on every visit and a test can walk all of it
+ * Laid out by hand where a town is (which shop stands beside which, the square, the quay) and by rule where a town just
+ * grows (trees, flowers, who stands where), and seeded, so it is the same on every visit and a test can walk all of it
  * (tests/town-world.test.ts). Pure: no database, no clock. The grid's letters and how a walker moves over them are in
  * lib/town-walk.ts. The layout is this show's own and copies no game's maps.
+ *
+ * Buildings are five or seven tiles wide, so a door can stand in the middle of its front, and four deep: big enough
+ * that a doorway is taller than the person in it.
  */
 import { NEIGHBOURHOODS } from "./social/world";
 import { HOUSE_SPOT, NEWSSTAND_SPOT, VILLA_SPOT, townSlug } from "./town-map";
 import { seeded } from "./town-scene-plan";
 import { WALKABLE, tileKey, type Tile, type WorldMap } from "./town-walk";
 
-export const WORLD_COLS = 74;
-export const WORLD_ROWS = 52;
+export const WORLD_COLS = 89;
+export const WORLD_ROWS = 78;
 
 export type WorldBuilding = {
   /** Unique on the map: a venue's id, "the_house", "the_villa", or "newsstand:<slug>". */
@@ -33,28 +37,202 @@ export type WorldBuilding = {
   spots: Tile[];
   inside: Tile[];
 };
-/** Something that only stands there: an old house on the hill, a warehouse, a crane, a boat. */
-export type WorldDecor = { kind: "home" | "shed" | "crane" | "boat" | "fountain" | "bandstand"; tx: number; ty: number; w: number; h: number };
+/** Something that only stands there, by the name of its picture (docs/town-art.md): an old house, a crane, a café table. */
+export type WorldDecor = { kind: string; tx: number; ty: number; w: number; h: number };
 export type WorldDistrict = { slug: string; name: string; x0: number; y0: number; x1: number; y1: number; spawn: Tile };
 export type World = WorldMap & { buildings: WorldBuilding[]; decor: WorldDecor[]; districts: WorldDistrict[] };
 
 /** The six blocks: [x0, y0, x1, y1] in tiles, and the ground its lanes are laid in. */
 const BLOCKS: Record<string, { rect: [number, number, number, number]; lane: string }> = {
-  "the-heights": { rect: [1, 1, 22, 19], lane: "p" },
-  gardenside: { rect: [25, 1, 47, 19], lane: "p" },
-  "old-town": { rect: [50, 1, 72, 19], lane: "c" },
-  "neon-mile": { rect: [1, 22, 22, 37], lane: "r" },
-  "the-front": { rect: [25, 22, 47, 37], lane: "p" },
-  "the-docks": { rect: [50, 22, 72, 37], lane: "w" },
+  "the-heights": { rect: [1, 2, 27, 30], lane: "p" },
+  gardenside: { rect: [31, 2, 57, 30], lane: "p" },
+  "old-town": { rect: [61, 2, 87, 30], lane: "c" },
+  "neon-mile": { rect: [1, 34, 27, 60], lane: "r" },
+  "the-front": { rect: [31, 34, 57, 60], lane: "p" },
+  "the-docks": { rect: [61, 34, 87, 60], lane: "w" },
 };
-const SEA_FROM = 43;
-const SAND_FROM = 40;
+/**
+ * A block has three streets, each a row of fronts four tiles deep on a lane three deep. This is the top row of each
+ * street's fronts, counted from its block's own top: two or three rows of green above it, where the roofs rise.
+ */
+const STREETS: Record<"north" | "south", readonly [number, number, number]> = { north: [3, 12, 21], south: [2, 11, 20] };
+const FRONT_DEEP = 4;
+const LANE_DEEP = 3;
+
+/** Where each venue stands: its street (0 is the northernmost), how far in from its block's west side, how wide. */
+const PLOTS: Record<string, readonly [street: 0 | 1 | 2, x: number, w: 5 | 7]> = {
+  corner_cafe: [0, 3, 7],
+  late_bookshop: [0, 12, 5],
+  old_cinema: [0, 19, 7],
+  jazz_bar: [1, 0, 5],
+  museum_night: [1, 7, 7],
+  haunted_house: [1, 16, 5],
+  murder_mystery: [2, 0, 7],
+  tasting_menu: [2, 9, 5],
+  pottery_class: [2, 16, 5],
+
+  retro_arcade: [0, 3, 7],
+  karaoke_booth: [0, 12, 5],
+  nightclub: [0, 19, 7],
+  silent_disco: [1, 0, 5],
+  comedy_club: [1, 7, 5],
+  dive_bar: [1, 14, 5],
+  bowling_alley: [1, 20, 7],
+  late_night_diner: [2, 1, 7],
+  laundromat: [2, 10, 5],
+
+  night_market: [0, 3, 7],
+  climbing_wall: [0, 12, 5],
+  escape_room: [0, 19, 5],
+  flat_pack: [1, 0, 7],
+  paintball: [1, 9, 5],
+  cooking_class: [1, 16, 5],
+
+  swan_pedalo: [1, 4, 7],
+  ice_rink: [1, 16, 7],
+  botanic_park: [2, 3, 7],
+  goat_yoga: [2, 12, 5],
+  ballroom_lesson: [2, 19, 7],
+
+  stargazing_hill: [2, 3, 7],
+
+  rooftop_bar: [0, 3, 7],
+  surf_lesson: [0, 11, 5],
+};
+
+/** The street each block's newsstand stands at the west end of: the one you arrive on. */
+const NEWS_STREET: Record<string, 0 | 1 | 2> = { "the-heights": 2, gardenside: 2, "old-town": 0, "neon-mile": 0, "the-front": 0, "the-docks": 0 };
+
+/**
+ * What else stands about, by hand: [picture, tiles in from the block's west side, tiles down from its top, wide, deep].
+ * Each takes its tiles up (nobody walks through a well), so none stands on a doorstep, in a lane's middle, in a way
+ * through between two fronts or where people do.
+ */
+const STANDING: Record<string, readonly (readonly [kind: string, x: number, y: number, w: number, h: number])[]> = {
+  "the-heights": [
+    ["home.small.0", 0, 5, 5, 4],
+    ["home.small.1", 22, 5, 5, 4],
+    ["home.0", 12, 21, 7, 4],
+    ["home.1", 20, 21, 7, 4],
+    ["telescope", 11, 28, 1, 1],
+    ["postbox", 6, 17, 1, 1],
+    ["trailer", 22, 11, 4, 2],
+    ["bench", 4, 17, 2, 1],
+    ["bench", 21, 17, 2, 1],
+    ["gnome", 19, 24, 1, 1],
+    ["filmcamera", 8, 10, 1, 1],
+    ["softbox", 9, 10, 1, 1],
+    ["setchairs", 16, 10, 2, 1],
+    ["topiary", 11, 9, 1, 1],
+    ["topiary", 15, 9, 1, 1],
+  ],
+  gardenside: [
+    ["bandstand", 0, 12, 3, 3],
+    ["flowerbed", 24, 12, 2, 1],
+    ["flowerbed", 24, 14, 2, 1],
+    ["picnic", 24, 8, 2, 2],
+    ["topiary", 26, 24, 1, 1],
+    ["swanboat", 6, 8, 2, 1],
+    ["swanboat", 19, 6, 2, 1],
+    ["ducks", 15, 5, 1, 1],
+    ["bench", 1, 17, 2, 1],
+    ["bench", 23, 17, 2, 1],
+    ["postbox", 2, 19, 1, 1],
+  ],
+  "old-town": [
+    ["cafetable", 10, 5, 1, 1],
+    ["cafetable", 10, 6, 1, 1],
+    ["bookcart", 17, 6, 2, 1],
+    ["clocktower", 23, 12, 3, 4],
+    ["barrels", 5, 15, 1, 1],
+    ["planter", 14, 15, 1, 1],
+    ["well", 23, 22, 2, 2],
+    ["bike", 21, 28, 2, 1],
+    ["pots", 21, 24, 1, 1],
+    ["bench", 25, 24, 2, 1],
+    ["postbox", 2, 6, 1, 1],
+  ],
+  "neon-mile": [
+    ["vending", 11, 5, 1, 1],
+    ["claw", 17, 5, 1, 1],
+    ["bin", 26, 5, 1, 1],
+    ["scooter", 5, 14, 1, 1],
+    ["aboard", 12, 14, 1, 1],
+    ["neonarrow", 19, 14, 1, 1],
+    ["hydrant", 8, 23, 1, 1],
+    ["foodvan", 17, 20, 5, 2],
+    ["picnictable", 17, 23, 2, 1],
+    ["picnictable", 21, 23, 2, 1],
+    ["billboard", 23, 22, 4, 1],
+  ],
+  "the-front": [
+    ["carousel", 2, 12, 5, 4],
+    ["fountain", 11, 11, 5, 4],
+    ["stall.0", 19, 11, 3, 2],
+    ["stall.1", 23, 11, 3, 2],
+    ["icecream", 8, 15, 2, 1],
+    ["flowerbed", 8, 10, 2, 1],
+    ["flowerbed", 17, 10, 2, 1],
+    ["parasol", 19, 15, 1, 1],
+    ["parasol", 22, 15, 1, 1],
+    ["parasol", 25, 15, 1, 1],
+    ["bench", 10, 16, 2, 1],
+    ["bench", 15, 16, 2, 1],
+  ],
+  "the-docks": [
+    ["barrels", 10, 5, 1, 1],
+    ["crate", 17, 5, 1, 1],
+    ["crate", 25, 4, 1, 1],
+    ["crate", 25, 5, 1, 1],
+    ["barrels", 26, 5, 1, 1],
+    ["container.0", 22, 11, 5, 2],
+    ["container.1", 22, 13, 5, 2],
+    ["buoys", 2, 26, 1, 1],
+    ["shed.0", 0, 20, 7, 4],
+    ["shed.1", 9, 20, 7, 4],
+    ["container.2", 18, 20, 5, 2],
+    ["forklift", 18, 22, 2, 2],
+    ["nets", 21, 23, 2, 1],
+    ["anchor", 24, 23, 1, 1],
+    ["crane", 24, 25, 3, 2],
+  ],
+};
+/** What stands on the sand, the piers and the water, in tiles on the map itself: the shore belongs to no block's rows. */
+const SHORE: readonly (readonly [kind: string, tx: number, ty: number, w: number, h: number])[] = [
+  ["letters", 47, 54, 10, 1],
+  ["lifeguard", 39, 55, 1, 2],
+  ["volleyball", 49, 57, 5, 1],
+  ["beachparasol", 33, 61, 1, 1],
+  ["beachparasol", 47, 57, 1, 1],
+  ["sandcastle", 40, 59, 1, 1],
+  ["rowboat", 24, 62, 3, 1],
+  ["beachparasol", 5, 62, 1, 1],
+  ["deckchairs", 7, 62, 2, 1],
+  ["beachparasol", 13, 63, 1, 1],
+  ["deckchairs", 15, 63, 2, 1],
+  ["sandcastle", 20, 62, 1, 1],
+  ["surfboards", 10, 62, 1, 1],
+  ["rocks.0", 58, 61, 3, 2],
+  ["rocks.1", 59, 64, 2, 2],
+  ["boat.0", 68, 64, 4, 2],
+  ["boat.1", 80, 66, 4, 2],
+  ["boat.1", 61, 68, 4, 2],
+  ["buoy", 73, 70, 1, 1],
+  ["buoy", 30, 70, 1, 1],
+  ["sailboat", 16, 70, 2, 1],
+];
+/**
+ * The tall things, and how many rows behind each somebody still disappears behind its picture: nobody is given a place
+ * to stand there. tests/town-things.test.ts measures it on the pictures themselves.
+ */
+const HIDES: Readonly<Record<string, number>> = { crane: 5, billboard: 3, clocktower: 3, "container.0": 3, neonarrow: 3, "stall.0": 3, carousel: 2, claw: 2, foodvan: 2, fountain: 2, icecream: 2, "stall.1": 2, vending: 2 };
 
 /**
  * The whole town. `villa`: Bot Island's villa stands on the Front while that show runs.
  */
 export function buildWorld(opts: { villa?: boolean } = {}): World {
   const g: string[][] = Array.from({ length: WORLD_ROWS }, () => Array.from({ length: WORLD_COLS }, () => "g"));
+  const at = (tx: number, ty: number) => g[ty]?.[tx] ?? "";
   const set = (tx: number, ty: number, ch: string) => {
     if (tx >= 0 && ty >= 0 && tx < WORLD_COLS && ty < WORLD_ROWS) g[ty][tx] = ch;
   };
@@ -64,154 +242,204 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
   const buildings: WorldBuilding[] = [];
   const decor: WorldDecor[] = [];
   const districts: WorldDistrict[] = [];
-  /** Tiles that must stay clear: doorsteps and where people stand. */
-  const keep = new Set<number>();
 
-  // The sea, the beach, the promenade, the two roads through town and the one across it.
-  fill(0, SEA_FROM, WORLD_COLS - 1, WORLD_ROWS - 1, "~");
-  fill(0, SAND_FROM, WORLD_COLS - 1, SEA_FROM - 1, "s");
-  fill(1, 38, 72, 39, "p");
-  fill(1, 20, 72, 21, "r");
-  fill(23, 1, 24, 39, "r");
-  fill(48, 1, 49, 39, "r");
-  // The edge of the map: trees to the north, east and west.
-  fill(0, 0, WORLD_COLS - 1, 0, "t");
-  fill(0, 0, 0, 39, "t");
-  fill(WORLD_COLS - 1, 0, WORLD_COLS - 1, 39, "t");
+  // The shore: the beach under Neon Mile, a bay that curves up to the square, and the harbour under the Docks, where the
+  // water comes straight to the quay.
+  for (let tx = 0; tx < WORLD_COLS; tx++) {
+    const inBay = tx >= 31 && tx <= 57;
+    const harbour = tx >= 61;
+    const out = Math.max(0, Math.min(1, (Math.abs(tx - 44) - 7) / 9));
+    const sea = harbour ? 61 : 60 + Math.round(6 * out * out * (3 - 2 * out));
+    const sand = inBay ? 52 : 61;
+    for (let ty = sand; ty < WORLD_ROWS; ty++) set(tx, ty, ty >= sea ? "~" : "s");
+  }
+  // The main road across town, and the two ways down through it: avenues above the road (paving by the park, cobbles by
+  // Old Town) with trees down the middle, streets below it.
+  fill(1, 31, 87, 33, "r");
+  for (const [x0, above, below] of [[28, "p", "r"], [58, "c", "p"]] as const) {
+    fill(x0, 2, x0 + 2, 30, above);
+    fill(x0, 34, x0 + 2, 60, below);
+  }
+  // The edge of the map: woods to the north, east and west.
+  fill(0, 0, WORLD_COLS - 1, 1, "t");
+  fill(0, 0, 0, 60, "t");
+  fill(WORLD_COLS - 1, 0, WORLD_COLS - 1, 60, "t");
 
-  const place = (b: Omit<WorldBuilding, "spots" | "inside" | "door"> & { door?: Tile; inside?: Tile[] }): WorldBuilding => {
+  const streetOf = (slug: string, n: 0 | 1 | 2) => {
+    const { rect } = BLOCKS[slug];
+    return rect[1] + STREETS[rect[1] < 31 ? "north" : "south"][n];
+  };
+  /** Every lane first, its full width and out to the roads, so whatever stands on a street stands beside one. */
+  const lane = (slug: string, n: 0 | 1 | 2) => {
+    const { rect, lane: ch } = BLOCKS[slug];
+    const ty = streetOf(slug, n) + FRONT_DEEP;
+    fill(rect[0], ty, rect[2], ty + LANE_DEEP - 1, ch);
+  };
+  /** A way through between two fronts, from the lane behind to the lane they stand on. */
+  const alley = (slug: string, n: 0 | 1 | 2, x: number, w = 2) => {
+    const { rect, lane: ch } = BLOCKS[slug];
+    const ty = streetOf(slug, n);
+    for (let y = ty - 2; y < ty + FRONT_DEEP; y++) for (let i = 0; i < w; i++) if (at(rect[0] + x + i, y) === "g") set(rect[0] + x + i, y, ch);
+  };
+  const place = (b: Omit<WorldBuilding, "spots" | "inside" | "door"> & { door?: Tile; spots?: Tile[]; inside?: Tile[] }): WorldBuilding => {
     fill(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.h - 1, "B");
-    const door = b.door ?? { tx: b.tx + (b.w >= 4 ? 1 : 0), ty: b.ty + b.h };
-    const y = door.ty;
-    // Against the wall either side of the door first, then the row in front; the doorstep itself stays clear.
-    const row = [door.tx + 1, door.tx - 1, door.tx + 2, door.tx + 3].filter((x) => x >= b.tx && x <= b.tx + Math.max(b.w, 4));
-    const spots: Tile[] = [...row.map((tx) => ({ tx, ty: y })), ...[door.tx + 1, door.tx + 2, door.tx - 1].map((tx) => ({ tx, ty: y + 1 }))];
+    const door = b.door ?? { tx: b.tx + Math.floor(b.w / 2), ty: b.ty + b.h };
+    // Either side of the door first, against the wall; then a step out from it. The doorstep and the tiles beside it stay
+    // clear. Nobody stands in front of a newsstand, where they would hide it, or within a word of where you arrive.
+    const round = b.kind === "newsstand" ? [[2, 0], [3, 2], [3, 0]] : [[-2, 0], [2, 0], [-3, 1], [3, 1], [-1, 2], [1, 2]];
+    const spots = b.spots ?? round.map(([dx, dy]) => ({ tx: door.tx + dx, ty: door.ty + dy }));
     const built: WorldBuilding = { ...b, door, spots, inside: b.inside ?? [] };
     buildings.push(built);
     return built;
   };
-
-  /** A block's buildings in rows of four, each row's doors on a lane two tiles deep that runs out to the roads. */
-  const rowsOf = (slug: string, ids: { id: string; kind: WorldBuilding["kind"] }[], firstRow: number, pitch = 6, perRow = 4) => {
-    const { rect, lane } = BLOCKS[slug];
-    const [x0, , x1] = rect;
-    const rows = Math.ceil(ids.length / perRow);
-    for (let r = 0; r < rows; r++) {
-      const ty = firstRow + r * pitch;
-      fill(x0, ty + 3, x1, ty + 4, lane);
-      for (let i = 0; i < perRow; i++) {
-        const item = ids[r * perRow + i];
-        if (!item) continue;
-        const tx = x0 + 1 + i * 5;
-        if (item.kind === "newsstand") place({ key: `${NEWSSTAND_SPOT}:${slug}`, id: NEWSSTAND_SPOT, kind: "newsstand", slug, tx: tx + 1, ty: ty + 1, w: 2, h: 2, door: { tx: tx + 1, ty: ty + 3 } });
-        else place({ key: item.id, id: item.id, kind: item.kind, slug, tx, ty, w: 4, h: 3 });
-        // A lamp in the gap beside it.
-        if (tx + 4 <= x1) set(tx + 4, ty + 2, "L");
-      }
-    }
+  const stand = (kind: string, tx: number, ty: number, w: number, h: number) => {
+    // On water it is the water's; anywhere else its tiles are taken up.
+    for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) if (at(x, y) !== "~" && at(x, y) !== "l") set(x, y, "d");
+    decor.push({ kind, tx, ty, w, h });
   };
-  const venuesOf = (slug: string) => NEIGHBOURHOODS.find((n) => townSlug(n) === slug)!.venues.map((id) => ({ id, kind: "venue" as const }));
-  const stand = { id: NEWSSTAND_SPOT, kind: "newsstand" as const };
 
-  // Old Town and Neon Mile: full blocks of fronts. The Docks: warehouses, with sheds between.
-  rowsOf("old-town", [stand, ...venuesOf("old-town")], 2);
-  rowsOf("neon-mile", [stand, ...venuesOf("neon-mile")], 22);
-  rowsOf("the-docks", [stand, ...venuesOf("the-docks")], 22);
-  for (const [tx, ty] of [[66, 28], [51, 34], [56, 34], [66, 34]] as const) {
-    fill(tx, ty, tx + 3, ty + 2, "B");
-    decor.push({ kind: "shed", tx, ty, w: 4, h: 3 });
+  for (const slug of ["old-town", "neon-mile", "the-docks"]) for (const n of [0, 1, 2] as const) lane(slug, n);
+
+  // Gardenside: the boating lake at the top of the park with a jetty, the hut and the rink on its south shore.
+  for (let ty = 3; ty <= 14; ty++) for (let tx = 32; tx <= 56; tx++) if (((tx - 44) / 11.4) ** 2 + ((ty - 8.4) / 5.3) ** 2 <= 1) set(tx, ty, "l");
+  lane("gardenside", 1);
+  lane("gardenside", 2);
+  fill(43, 11, 45, 17, "w");
+
+  // The Heights: the show's house in its own yard behind a fence, with a gate on the lane.
+  fill(8, 11, 20, 14, "p");
+  for (let ty = 3; ty <= 15; ty++) {
+    set(7, ty, "h");
+    set(21, ty, "h");
   }
-  fill(50, 37, 72, 37, "w");
-  for (const [tx, ty] of [[61, 36], [62, 36], [71, 31], [70, 25]] as const) set(tx, ty, "k");
-  // The docks' jetty, with a crane and a boat tied up.
-  fill(60, SAND_FROM, 61, 48, "w");
-  fill(50, SAND_FROM, 72, SAND_FROM, "w");
-  decor.push({ kind: "crane", tx: 66, ty: 40, w: 2, h: 3 });
-  fill(66, 41, 67, 42, "k");
-  decor.push({ kind: "boat", tx: 63, ty: 45, w: 3, h: 2 });
-
-  // Gardenside: the boating lake at the top of the park, the venues below it, flowers everywhere.
-  for (let ty = 2; ty <= 8; ty++) for (let tx = 29; tx <= 43; tx++) if (((tx - 36) / 7.2) ** 2 + ((ty - 5) / 3.4) ** 2 <= 1) set(tx, ty, "l");
-  const byLake = ["swan_pedalo", "ice_rink"];
-  rowsOf("gardenside", [stand, ...venuesOf("gardenside").filter((v) => !byLake.includes(v.id))], 15);
-  // The pedalo hut and the rink on the lake's south shore, a path along them, and a bandstand.
-  fill(25, 13, 47, 14, "p");
-  fill(33, 12, 46, 12, "p");
-  place({ key: "swan_pedalo", id: "swan_pedalo", kind: "venue", slug: "gardenside", tx: 34, ty: 9, w: 4, h: 3, door: { tx: 35, ty: 12 } });
-  place({ key: "ice_rink", id: "ice_rink", kind: "venue", slug: "gardenside", tx: 41, ty: 9, w: 4, h: 3, door: { tx: 42, ty: 12 } });
-  fill(27, 10, 28, 11, "B");
-  decor.push({ kind: "bandstand", tx: 27, ty: 10, w: 2, h: 2 });
-
-  // The Heights: the show's house behind its fence at the top of the hill, the observatory, big old houses.
-  fill(6, 1, 17, 7, "p");
-  for (let ty = 1; ty <= 7; ty++) {
-    set(6, ty, "h");
-    set(17, ty, "h");
-  }
-  fill(6, 7, 17, 7, "h");
-  set(11, 7, "G");
-  set(12, 7, "G");
-  fill(1, 8, 22, 9, "p");
+  fill(7, 15, 21, 15, "h");
+  fill(13, 15, 15, 15, "G");
+  fill(1, 16, 27, 18, "p");
+  fill(3, 11, 3, 15, "p");
+  fill(25, 11, 25, 12, "p");
+  lane("the-heights", 2);
   place({
     key: HOUSE_SPOT,
     id: HOUSE_SPOT,
     kind: "house",
     slug: "the-heights",
-    tx: 8,
-    ty: 2,
-    w: 8,
-    h: 4,
-    door: { tx: 11, ty: 8 },
-    inside: [10, 13, 9, 14, 8, 15, 11, 12].map((tx) => ({ tx, ty: 6 })),
+    tx: 9,
+    ty: 5,
+    w: 11,
+    h: 6,
+    door: { tx: 14, ty: 16 },
+    spots: [...[17, 11, 19, 9].map((tx) => ({ tx, ty: 16 })), ...[16, 12, 18, 10].map((tx) => ({ tx, ty: 17 }))],
+    inside: [12, 16, 10, 18, 13, 15, 9, 19].map((tx) => ({ tx, ty: 14 })),
   });
-  const house = buildings[buildings.length - 1];
-  house.spots = [...[13, 10, 14, 9, 15, 8].map((tx) => ({ tx, ty: 8 })), ...[13, 10, 14].map((tx) => ({ tx, ty: 9 }))];
-  rowsOf("the-heights", [stand, { id: "stargazing_hill", kind: "venue" }], 13);
-  for (const [tx, ty] of [[12, 13], [17, 13], [2, 2], [18, 2]] as const) {
-    const w = ty === 2 ? 3 : 4;
-    fill(tx, ty, tx + w - 1, ty + 2, "B");
-    decor.push({ kind: "home", tx, ty, w, h: 3 });
+
+  // The Front: the bar and the surf school, the villa while Bot Island runs, and a square that opens on the bay.
+  lane("the-front", 0);
+  fill(31, 43, 57, 51, "p");
+  if (opts.villa)
+    place({
+      key: VILLA_SPOT,
+      id: VILLA_SPOT,
+      kind: "villa",
+      slug: "the-front",
+      tx: 49,
+      ty: 36,
+      w: 9,
+      h: 4,
+      // Out in front of it, with room for the whole of Bot Island: its eight and the one who joins later.
+      spots: [[51, 40], [55, 40], [50, 41], [56, 41], [49, 40], [57, 40], [54, 42], [49, 42], [57, 42]].map(([tx, ty]) => ({ tx, ty })),
+    });
+  // The sea wall's railing, with steps down to the sand at the pier and at each end.
+  for (let tx = 31; tx <= 57; tx++) if (!(tx >= 42 && tx <= 46) && !(tx >= 34 && tx <= 35) && !(tx >= 53 && tx <= 54)) set(tx, 51, "h");
+  place({ key: "night_beach", id: "night_beach", kind: "venue", slug: "the-front", tx: 33, ty: 53, w: 5, h: 3 });
+  fill(43, 52, 45, 64, "w");
+  fill(38, 65, 50, 75, "w");
+  place({ key: "pier_at_night", id: "pier_at_night", kind: "venue", slug: "the-front", tx: 40, ty: 67, w: 9, h: 5 });
+
+  // The Docks' two jetties.
+  fill(65, 61, 66, 70, "w");
+  fill(77, 61, 78, 72, "w");
+
+  // Every venue on its plot, and a newsstand at the west end of the street you arrive on.
+  for (const n of NEIGHBOURHOODS) {
+    const slug = townSlug(n);
+    const [x0] = BLOCKS[slug].rect;
+    const news = NEWS_STREET[slug];
+    place({ key: `${NEWSSTAND_SPOT}:${slug}`, id: NEWSSTAND_SPOT, kind: "newsstand", slug, tx: x0, ty: streetOf(slug, news) + 2, w: 2, h: 2, door: { tx: x0, ty: streetOf(slug, news) + FRONT_DEEP } });
+    for (const id of n.venues) {
+      const plot = PLOTS[id];
+      if (plot) place({ key: id, id, kind: "venue", slug, tx: x0 + plot[1], ty: streetOf(slug, plot[0]), w: plot[2], h: FRONT_DEEP });
+    }
   }
+  alley("old-town", 1, 14);
+  alley("old-town", 2, 14);
+  alley("old-town", 1, 21);
+  alley("old-town", 2, 7);
+  alley("neon-mile", 1, 12);
+  alley("neon-mile", 2, 8);
+  alley("neon-mile", 2, 15);
+  alley("the-docks", 1, 7);
+  alley("the-docks", 2, 7);
+  alley("the-docks", 2, 16);
+  alley("gardenside", 2, 10);
+  alley("gardenside", 2, 17);
+  alley("the-heights", 2, 10);
 
-  // The Front: a square with a fountain, the bar and the surf school on it, a hut on the beach, the pier and its pavilion.
-  const front: { id: string; kind: WorldBuilding["kind"] }[] = [stand, { id: "rooftop_bar", kind: "venue" }, { id: "surf_lesson", kind: "venue" }];
-  rowsOf("the-front", front, 22);
-  if (opts.villa) place({ key: VILLA_SPOT, id: VILLA_SPOT, kind: "villa", slug: "the-front", tx: 41, ty: 21 + 1, w: 6, h: 3, door: { tx: 43, ty: 25 } });
-  fill(25, 29, 47, 37, "p");
-  fill(35, 32, 36, 33, "F");
-  decor.push({ kind: "fountain", tx: 35, ty: 32, w: 2, h: 2 });
-  for (const [tx, ty] of [[31, 32], [40, 32], [31, 35], [40, 35]] as const) set(tx, ty, "b");
-  for (const tx of [27, 33, 39, 45]) set(tx, 29, "L");
-  place({ key: "night_beach", id: "night_beach", kind: "venue", slug: "the-front", tx: 28, ty: SAND_FROM, w: 3, h: 2, door: { tx: 29, ty: 42 } });
-  fill(36, SAND_FROM, 37, 44, "w");
-  fill(33, 44, 40, 50, "w");
-  place({ key: "pier_at_night", id: "pier_at_night", kind: "venue", slug: "the-front", tx: 35, ty: 46, w: 4, h: 3, door: { tx: 36, ty: 49 } });
+  for (const [slug, things] of Object.entries(STANDING)) for (const [kind, x, y, w, h] of things) stand(kind, BLOCKS[slug].rect[0] + x, BLOCKS[slug].rect[1] + y, w, h);
+  for (const [kind, tx, ty, w, h] of SHORE) stand(kind, tx, ty, w, h);
 
-  // Doorsteps and standing spots stay clear, and only ground you can stand on counts as a spot.
+  // Lamps: at the corners of the streets, along the square and down the pier.
+  for (const [slug, { rect }] of Object.entries(BLOCKS)) {
+    for (const n of [0, 1, 2] as const) {
+      const ty = streetOf(slug, n) + FRONT_DEEP - 1;
+      const fronts = buildings.filter((b) => b.slug === slug && b.ty <= ty && b.ty + b.h > ty).map((b) => [b.tx, b.tx + b.w - 1] as const);
+      for (const [, x1] of fronts) if (x1 + 1 <= rect[2] && at(x1 + 1, ty) !== "B" && at(x1 + 1, ty) !== "d" && at(x1 + 1, ty) !== "h") set(x1 + 1, ty, "L");
+    }
+  }
+  for (const [tx, ty] of [[31, 45], [41, 44], [47, 44], [57, 44], [31, 50], [57, 50]] as const) set(tx, ty, "L");
+  for (const ty of [54, 58, 62]) for (const tx of [42, 46]) if (at(tx, ty) === "~" || at(tx, ty) === "s") set(tx, ty, "L");
+
+  // Doorsteps and standing spots stay clear. Only ground you can stand on counts as a spot, and not in behind the woods
+  // at the map's edge or behind something tall. Where the woods come right up to a doorstep, they leave a gap beside it.
+  const hidden = (s: Tile) => decor.some((d) => s.tx >= d.tx && s.tx < d.tx + d.w && s.ty < d.ty && s.ty >= d.ty - (HIDES[d.kind] ?? 0));
+  const keep = new Set<number>();
   for (const b of buildings) {
-    b.spots = b.spots.filter((s) => WALKABLE.includes(g[s.ty]?.[s.tx] ?? "~"));
-    keep.add(tileKey(b.door.tx, b.door.ty));
-    for (const s of [...b.spots, ...b.inside]) keep.add(tileKey(s.tx, s.ty));
+    b.spots = b.spots.filter((s) => WALKABLE.includes(at(s.tx, s.ty) || "~") && at(s.tx - 1, s.ty + 1) !== "t" && at(s.tx + 1, s.ty + 1) !== "t" && !hidden(s));
+    for (const s of [b.door, ...b.spots, ...b.inside]) keep.add(tileKey(s.tx, s.ty));
+    if (at(b.door.tx - 1, b.door.ty) === "t") set(b.door.tx - 1, b.door.ty, "g");
   }
-
-  // Trees and flowers on what grass is left: thick on the hill and in the park, a few elsewhere.
   for (const n of NEIGHBOURHOODS) {
     const slug = townSlug(n);
     const [x0, y0, x1, y1] = BLOCKS[slug].rect;
+    const news = buildings.find((b) => b.key === `${NEWSSTAND_SPOT}:${slug}`)!;
+    // You arrive on the lane in front of the newsstand, far enough out not to hide it.
+    const spawn = { tx: news.door.tx + 1, ty: news.door.ty + 2 };
+    districts.push({ slug, name: n.name, x0, y0, x1, y1, spawn });
+    keep.add(tileKey(spawn.tx, spawn.ty));
+  }
+
+  // The avenues' middle strip: a tree in every third bed, flowers in the rest, and gaps where a lane crosses.
+  for (const tx of [29, 59])
+    for (let ty = 3; ty <= 29; ty++) {
+      const crossing = STREETS.north.some((top) => ty >= 2 + top + FRONT_DEEP - 1 && ty <= 2 + top + FRONT_DEEP + LANE_DEEP);
+      if (!crossing) set(tx, ty, ty % 3 === 0 ? "t" : "f");
+    }
+
+  // Trees and flowers on what grass is left: thick on the hill and in the park, a few elsewhere. Never on a tile that
+  // is the only way between two others: an alley is paved, so what is left of the grass is verge and garden. No tree
+  // stands right below where somebody stands or where you arrive: its leaves would hide them.
+  const inView = new Set<number>();
+  for (const s of [...buildings.flatMap((b) => b.spots), ...districts.map((d) => d.spawn)]) for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) inView.add(tileKey(s.tx + dx, s.ty + dy));
+  for (const { slug, x0, y0, x1, y1 } of districts) {
     const rnd = seeded(`world:green:${slug}`);
-    const trees = slug === "the-heights" ? 0.2 : slug === "gardenside" ? 0.13 : slug === "the-docks" ? 0.02 : 0.06;
-    const flowers = slug === "gardenside" ? 0.22 : slug === "the-heights" ? 0.08 : 0.03;
+    const trees = slug === "the-heights" ? 0.24 : slug === "gardenside" ? 0.18 : slug === "the-docks" ? 0.05 : 0.1;
+    const flowers = slug === "gardenside" ? 0.26 : slug === "the-heights" ? 0.12 : 0.07;
     for (let ty = y0; ty <= y1; ty++)
       for (let tx = x0; tx <= x1; tx++) {
         const roll = rnd();
-        if (g[ty][tx] !== "g" || keep.has(tileKey(tx, ty))) continue;
-        if (roll < trees) g[ty][tx] = "t";
-        else if (roll < trees + flowers) g[ty][tx] = "f";
+        if (at(tx, ty) !== "g" || keep.has(tileKey(tx, ty))) continue;
+        if (roll < trees && !inView.has(tileKey(tx, ty))) set(tx, ty, "t");
+        else if (roll < trees + flowers) set(tx, ty, "f");
       }
-    const news = buildings.find((b) => b.key === `${NEWSSTAND_SPOT}:${slug}`)!;
-    // You arrive a step out from the newsstand, on the lane.
-    districts.push({ slug, name: n.name, x0, y0, x1, y1, spawn: { tx: news.door.tx + 1, ty: news.door.ty + 1 } });
-    keep.add(tileKey(news.door.tx + 1, news.door.ty + 1));
   }
 
   return { cols: WORLD_COLS, rows: WORLD_ROWS, grid: g.map((row) => row.join("")), buildings, decor, districts };

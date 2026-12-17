@@ -2,32 +2,27 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { join } from "node:path";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { TownPhase } from "@/lib/town-map";
 import { hslHex, worldLight } from "@/lib/town-scene-plan";
+import { ANIMATED, thingsOn } from "@/lib/town-things";
 import { buildWorld, type World } from "@/lib/town-world";
 import { drawGround, drawSprites, type TownSprite } from "../scripts/town-art/art.mjs";
 import { packAtlas } from "../scripts/town-art/atlas.mjs";
 import { bake, encodePng, pixelHash } from "../scripts/town-art/bake.mjs";
+import { faults } from "../scripts/town-art/closeup.mjs";
+import { HOURS } from "../scripts/town-art/compose.mjs";
 import { Pix, decodePNG, icos, isin, rgba, wave } from "../scripts/town-art/pix.mjs";
 
 // The walkable town's pictures are drawn by code and baked to the files the game loads (docs/town-art.md). The art is
-// scripts/town-art/art.mjs (today's stand-ins: scripts/town-art/standins.mjs), drawn with scripts/town-art/pix.mjs for
-// the map lib/town-world.ts builds, laid out by scripts/town-art/atlas.mjs and baked by scripts/town-art/bake.mjs.
-// `npm run town:art` bakes again and rewrites public/town/art/*.png, lib/town-art.json and
-// scripts/town-art/world.sample.json (the map scripts/town-art/preview.mjs draws for); without it this file pins the
-// pictures and the manifest, the way `npm run sdk:types` and tests/sdk.test.ts pin the SDK's types. Change the art and
-// bake again, never a PNG by hand.
+// scripts/town-art/art.mjs and the files it gathers, drawn with scripts/town-art/pix.mjs for the map lib/town-world.ts
+// builds, laid out by scripts/town-art/atlas.mjs and baked by scripts/town-art/bake.mjs. `npm run town:art` bakes again
+// and rewrites public/town/art/*.png, lib/town-art.json and scripts/town-art/world.sample.json (the map the previews
+// draw for); without it this file pins the pictures and the manifest, the way `npm run sdk:types` and tests/sdk.test.ts
+// pin the SDK's types. Change the art and bake again, never a PNG by hand.
 //
-// `npm run gate` runs this file when a file whose path is written in it changes, so every file that shapes the pictures
-// is named here in full, and a test below fails when one is missing.
-//   The map's own sources: lib/town-walk.ts, lib/town-map.ts, lib/town-scene-plan.ts, lib/social/world.ts.
-//   The real art's modules, named before they land: scripts/town-art/palette.mjs, scripts/town-art/ground.mjs,
-//   scripts/town-art/marks.mjs, scripts/town-art/props/trees.mjs, scripts/town-art/props/street.mjs,
-//   scripts/town-art/props/neon.mjs, scripts/town-art/props/old.mjs, scripts/town-art/props/front.mjs,
-//   scripts/town-art/props/park.mjs, scripts/town-art/props/hill.mjs, scripts/town-art/props/docks.mjs,
-//   scripts/town-art/buildings/kit.mjs, scripts/town-art/buildings/newsstand.mjs,
-//   scripts/town-art/buildings/neon-mile.mjs, scripts/town-art/buildings/old-town.mjs,
-//   scripts/town-art/buildings/the-docks.mjs, scripts/town-art/buildings/gardenside.mjs,
-//   scripts/town-art/buildings/the-heights.mjs, scripts/town-art/buildings/the-front.mjs.
+// `npm run gate` runs this file when a path or a folder written in it changes, so everything that shapes the pictures is
+// named here, and a test below fails when something is missing: the art, scripts/town-art/**, and the map's own sources,
+// lib/town-walk.ts, lib/town-map.ts, lib/town-scene-plan.ts, lib/social/world.ts.
 const ART_DIR = "public/town/art";
 const MANIFEST = "lib/town-art.json";
 const SAMPLE = "scripts/town-art/world.sample.json";
@@ -36,7 +31,11 @@ const STALE = "the town's art is stale: run npm run town:art";
 // The map the art is drawn for. Every building is on it, Bot Island's villa too, because each needs its picture. The
 // ground's letters are the town's without the villa: it stands only while that show runs, and the game lays this one
 // ground all year, so its plot is painted as the grass that is there when it isn't.
-const world: World = { ...buildWorld({ villa: true }), grid: buildWorld().grid };
+const map: World = { ...buildWorld({ villa: true }), grid: buildWorld().grid };
+/** What stands where, back to front: the list the game's scene draws. */
+const things = thingsOn(map, map.buildings);
+/** The map with what stands on it: the art reads where things are, to shade the ground under them and face one another. */
+const world = { ...map, things };
 // Kept, so the tests can look for these very pictures in the atlas.
 const sprites = drawSprites(world);
 const { manifest, files } = bake(world, { drawGround, drawSprites: () => sprites });
@@ -49,9 +48,9 @@ async function pixels(png: Buffer): Promise<{ w: number; h: number; rgba: Buffer
 }
 const committed = (image: { file: string }) => pixels(readFileSync(join(ART_DIR, image.file)));
 
-/** The map as JSON a person can read and a diff can follow: a line for each row of tiles, each building, each thing. */
+/** The map and what stands on it as JSON a person can read and a diff can follow: a line for each row of tiles, each building, each thing. */
 const sampleJson = (w: World): string =>
-  `{\n${Object.entries(w)
+  `{\n${Object.entries({ ...w, things })
     .map(([key, value]) => `  ${JSON.stringify(key)}: ${Array.isArray(value) ? `[\n${value.map((v) => `    ${JSON.stringify(v)}`).join(",\n")}\n  ]` : JSON.stringify(value)}`)
     .join(",\n")}\n}\n`;
 
@@ -70,26 +69,17 @@ beforeAll(async () => {
   writeFileSync(SAMPLE, sampleJson(world));
 });
 
-/** What stands on one tile of the map, by its letter. */
-const ON_A_TILE = ["tree.0", "tree.1", "tree.2", "lamp", "lamp.lit", "fence.h", "fence.v", "gate", "crate", "bench"];
-/** What only stands there and takes more than a tile (world.decor). */
-const DECOR = ["fountain.0", "fountain.1", "home.0", "home.1", "home.small.0", "shed.0", "shed.1", "crane", "boat", "bandstand"];
-/** Every picture the game asks for by name, besides the buildings (docs/town-art.md, "The names"). */
-const NAMES = [
-  ...["water.0", "water.1", "water.2", "water.3"],
-  ...ON_A_TILE,
-  ...DECOR,
-  ...["ui.ring.0", "ui.ring.1", "ui.goal", "ui.you.0", "ui.you.1", "ui.talk.0", "ui.talk.1", "ui.news", "ui.date", "ui.shadow"],
-  ...["fx.rain", "fx.leaf.0", "fx.leaf.1", "fx.leaf.2", "fx.glow", "fx.window"],
+/** What the scene asks for by name besides what stands on the map (app/town/TownWorldScene.ts). */
+const MARKS = [
+  ...["water.0", "water.1", "water.2", "water.3", "lamp.lit"],
+  ...["ui.ring.0", "ui.ring.1", "ui.goal", "ui.shadow", "ui.you.0", "ui.you.1", "ui.talk.0", "ui.talk.1", "ui.news", "ui.date"],
+  ...["fx.rain", "fx.leaf.0", "fx.leaf.1", "fx.leaf.2", "fx.fog.0", "fx.fog.1", "fx.glow"],
 ];
-/** A building's picture: b.<key>. The newsstands all share b.newsstand. */
-const pictureOf = (b: World["buildings"][number]) => (b.kind === "newsstand" ? "b.newsstand" : `b.${b.key}`);
-const BUILDINGS = [...new Set(world.buildings.map(pictureOf))];
-/** A thing in world.decor's pictures: some have two to choose between, or two frames. */
-const picturesOf = ({ kind, w }: World["decor"][number]) => {
-  if (kind === "home") return w === 3 ? ["home.small.0"] : ["home.0", "home.1"];
-  return kind === "shed" || kind === "fountain" ? [`${kind}.0`, `${kind}.1`] : [kind];
-};
+/** The ground each picture stands on, in tiles: what lib/town-things.ts deals out, a lit lamp and every other frame of what moves. */
+const FOOTPRINTS = new Map(things.map(({ name, w, h }) => [name, { w, h }]));
+for (const [first, frames] of Object.entries(ANIMATED)) for (const name of frames) FOOTPRINTS.set(name, FOOTPRINTS.get(first)!);
+FOOTPRINTS.set("lamp.lit", FOOTPRINTS.get("lamp")!);
+const BUILDINGS = [...FOOTPRINTS.keys()].filter((name) => name.startsWith("b."));
 
 describe("the town's baked art", () => {
   it("is what the code draws today: the manifest and the two pictures it names", async () => {
@@ -113,32 +103,37 @@ describe("the town's baked art", () => {
     for (const [name, png] of Object.entries(files)) expect(again.files[name]?.equals(png), name).toBe(true);
   });
 
-  it("has every picture the game asks for and none it doesn't, and lights for every building and old house", () => {
+  it("has every picture the game asks for and none it doesn't", () => {
     const frames = manifest.frames;
     expect(BUILDINGS.length).toBeGreaterThan(30);
     expect(BUILDINGS).toContain("b.the_villa");
-    const asked = new Set([...NAMES, ...BUILDINGS]);
+    const asked = new Set([...MARKS, ...FOOTPRINTS.keys()]);
     expect([...asked].filter((name) => !(name in frames))).toEqual([]);
     expect(Object.keys(frames).filter((name) => !asked.has(name.replace(/\.lights$/, ""))), "a picture nothing asks for: a misspelt name?").toEqual([]);
-    // Whatever has windows has them lit at night: a house without lights would stand dark beside its neighbours.
-    expect([...BUILDINGS, "home.0", "home.1", "home.small.0"].filter((name) => !(`${name}.lights` in frames))).toEqual([]);
+    // MARKS is what the scene asks for, not what it once did: each name it writes out in full is there, and each one here is in it.
+    const scene = readFileSync("app/town/TownWorldScene.ts", "utf8");
+    const written = [...scene.matchAll(/"((?:water|lamp|ui|fx)\.[a-z0-9.]+)"/g)].map(([, name]) => name);
+    expect(written.length).toBeGreaterThan(5);
+    expect(written.filter((name) => !MARKS.includes(name))).toEqual([]);
+    expect(MARKS.filter((name) => !written.includes(name) && !scene.includes(`\`${name.replace(/\d$/, "")}\${`))).toEqual([]);
     // A lights layer lies exactly over its picture: the same size, the same anchor.
     for (const [name, frame] of Object.entries(frames)) {
       if (name.endsWith(".lights")) expect(frame.slice(2), name).toEqual(frames[name.slice(0, -".lights".length)]?.slice(2));
     }
-    // The water is one tile, so it repeats under the map.
-    for (let i = 0; i < 4; i++) expect(frames[`water.${i}`].slice(2), `water.${i}`).toEqual([16, 16, 0, 0]);
+    // The water is four tiles by four, so it repeats under the map without the eye catching it.
+    for (let i = 0; i < 4; i++) expect(frames[`water.${i}`].slice(2), `water.${i}`).toEqual([64, 64, 0, 0]);
     expect(Object.keys(frames)).toEqual(Object.keys(frames).sort());
   });
 
-  it("packs every frame inside the atlas with a clear pixel round it, none overlapping, each anchor in or on its frame", async () => {
+  it("packs every frame inside the atlas with a clear pixel round it, none overlapping, each anchor on its frame or near it", async () => {
     const { w: W, h: H } = manifest.atlas;
     // Old phones stop at textures of 4096: both sides stay at half that.
     expect(Math.max(W, H)).toBeLessThanOrEqual(2048);
     const list = Object.entries(manifest.frames);
     for (const [name, [x, y, w, h, ax, ay]] of list) {
       expect(w > 0 && h > 0 && x >= 1 && y >= 1 && x + w + 1 <= W && y + h + 1 <= H, `${name} is not inside the atlas`).toBe(true);
-      expect(Number.isInteger(ax) && Number.isInteger(ay) && ax >= 0 && ay >= 0 && ax <= w && ay <= h, `${name}'s anchor is outside its frame`).toBe(true);
+      // A bench is smaller than the tiles it stands on: their corner lies outside its picture, never by more than a tile and a half.
+      expect(Number.isInteger(ax) && Number.isInteger(ay) && ax >= -24 && ay >= -24 && ax <= w && ay <= h, `${name}'s anchor is far outside its frame`).toBe(true);
     }
     const clash: string[] = [];
     const { rgba } = await committed(manifest.atlas);
@@ -179,20 +174,18 @@ describe("the town's baked art", () => {
     expect(wrong, "these frames do not hold their own picture").toEqual([]);
   });
 
-  it("stands everything on its footprint: the foot of the picture on the footprint's bottom edge, a building no wider than its plot", () => {
-    const footprints = new Map<string, [w: number, h: number]>(ON_A_TILE.map((name) => [name, [1, 1]]));
-    for (const d of world.decor) for (const name of picturesOf(d)) footprints.set(name, [d.w, d.h]);
-    for (const b of world.buildings) footprints.set(pictureOf(b), [b.w, b.h]);
-    expect([...footprints.keys()].sort()).toEqual([...ON_A_TILE, ...DECOR, ...BUILDINGS].sort());
-    const wrong: string[] = [];
-    for (const [name, [tw, th]] of footprints) {
-      // The anchor is the footprint's top-left corner: below it lies exactly the footprint's depth, right of it at least
-      // its width. One left at [0, 0] under a roof that rises would stand the place on its own doorstep.
-      const [, , w, h, ax, ay] = manifest.frames[name];
-      const fits = h - ay === th * 16 && w - ax >= tw * 16 && (!name.startsWith("b.") || (ax === 0 && w === tw * 16));
-      if (!fits) wrong.push(`${name}: ${w}x${h} anchored at ${ax},${ay} on ${tw}x${th} tiles`);
-    }
-    expect(wrong, "the anchor is the top-left corner of the footprint, 16 pixels a tile (docs/town-art.md)").toEqual([]);
+  it("stands everything on its own ground, in the town's colours, every building as wide as its plot with lights and a blank sign", () => {
+    // The rules are closeup.mjs's, so an artist hears of a slip from the preview and not from here.
+    const wrong = sprites.flatMap((s) => (FOOTPRINTS.has(s.name) ? faults(s, FOOTPRINTS.get(s.name)!).map((fault) => `${s.name} ${fault}`) : []));
+    expect(wrong, "see node scripts/town-art/closeup.mjs <out dir> <picture> (docs/town-art.md)").toEqual([]);
+    expect(Object.keys(manifest.signs).sort()).toEqual([...BUILDINGS].sort());
+    // And the rules do bite: a shop a tile too narrow, with no lights and no board, standing a pixel off its doorstep.
+    expect(faults({ name: "b.shop", pix: new Pix(64, 40, "#2a1a2b"), anchor: [0, 9] }, { w: 5, h: 2 })).toEqual([
+      "is 64 px wide on 80 px of ground",
+      "ends -1 px below its ground",
+      "has no lights",
+      "has no sign board",
+    ]);
   });
 
   it("draws the ground a tile at a time: the sea left empty for the water, every other tile solid all over", async () => {
@@ -239,18 +232,23 @@ describe("the town's baked art", () => {
 
   it("is checked by `npm run gate` whenever a file that shapes it changes", () => {
     const here = readFileSync("tests/town-art.test.ts", "utf8");
-    const art = readdirSync("scripts/town-art", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/town-art/${f}`);
-    const map = [...readFileSync("lib/town-world.ts", "utf8").matchAll(/from "\.\/([^"]+)"/g)].map(([, module]) => `lib/${module}.ts`);
-    expect(art.length).toBeGreaterThan(5);
+    // The art by its folder. The map's sources, and what stands on it, by name or because this file imports them.
+    expect(here).toContain("scripts/town-art/**");
+    const map = [...readFileSync("lib/town-world.ts", "utf8").matchAll(/from "\.\/([^"]+)"/g)].map(([, module]) => `lib/${module}`);
     expect(map.length).toBeGreaterThan(3);
-    const unnamed = [...art, "lib/town-world.ts", ...map].filter((f) => !here.includes(f));
+    const unnamed = ["lib/town-world", "lib/town-things", ...map].filter((f) => !here.includes(`${f}.ts`) && !here.includes(`"@/${f}"`));
     expect(unnamed, "name it in the comment at the top of this file, so the gate runs this test when it changes").toEqual([]);
   });
 
-  it("is previewed by night in the game's own light", () => {
-    const late = hslHex(worldLight("late", "clear").tint);
+  it("is previewed in the game's own light, at every hour", () => {
+    const light = (phase: TownPhase) => {
+      const { tint, glow } = worldLight(phase, "clear");
+      const colour = hslHex(tint);
+      return { tint: [colour >> 16, (colour >> 8) & 255, colour & 255], glow };
+    };
+    expect(HOURS).toEqual(Object.fromEntries((Object.keys(HOURS) as TownPhase[]).map((phase) => [phase, light(phase)])));
     const copied = /const LATE = \[(\d+), (\d+), (\d+)\]/.exec(readFileSync("scripts/town-art/preview.mjs", "utf8"));
-    expect(copied?.slice(1).map(Number)).toEqual([late >> 16, (late >> 8) & 255, late & 255]);
+    expect(copied?.slice(1).map(Number)).toEqual(light("late").tint);
   });
 });
 
@@ -338,12 +336,9 @@ describe("the bake's rules", () => {
     expect(one({ lights: shine(), spill: "pink" })).toThrow(/a spill is the colour its lights throw/);
   });
 
-  it("puts a real picture in its stand-in's place, and refuses two real ones of one name", () => {
+  it("refuses two pictures of one name from two files: one of them would be lost without a word", () => {
     const tree = (colour: string): TownSprite => ({ name: "tree.0", pix: new Pix(16, 16, colour), anchor: [0, 0] });
-    const drawn = drawSprites(world, [() => [tree("#3f8f4f")]]);
-    expect(drawn.filter((s) => s.name === "tree.0")).toEqual([tree("#3f8f4f")]);
-    expect(drawn.length).toBe(drawSprites(world, []).length);
-    // Drawn by two modules, one of them would be lost without a word.
+    expect(drawSprites(world, [() => [tree("#3f8f4f")]])).toEqual([tree("#3f8f4f")]);
     expect(() => drawSprites(world, [() => [tree("#3f8f4f")], () => [tree("#2f7f5a")]])).toThrow(/two pictures are named "tree.0"/);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Types for scripts/town-art/art.mjs: the contract between the walkable town's art and the bake (docs/town-art.md).
- * The art stays plain JS so `node scripts/town-art/preview.mjs` runs it with no build step.
+ * The art stays plain JS so plain node draws the previews with no build step.
  */
 import type { World } from "../../lib/town-world";
 import type { Pix } from "./pix.mjs";
@@ -16,5 +16,5 @@ export type TownSprite = { name: string; pix: Pix; anchor: [x: number, y: number
 
 /** The whole ground in one picture, 16 art pixels a tile (world.cols*16 by world.rows*16), the sea ("~") left empty. */
 export function drawGround(world: World): Pix;
-/** Every other picture, by name. `real`: the real pictures, each in the place of the stand-in of its name. Throws when two share a name. */
-export function drawSprites(world: World, real?: ReadonlyArray<(world: World) => TownSprite[]>): TownSprite[];
+/** Every other picture, by name, from the files the module gathers (or `parts`, a test's own). Throws when two share a name. */
+export function drawSprites(world: World, parts?: ReadonlyArray<(world: World) => TownSprite[]>): TownSprite[];

@@ -12,7 +12,8 @@ import { portraitPathSql } from "@/lib/portrait-sql";
 import { pageMetadata } from "@/lib/seo";
 import { soft } from "@/lib/soft";
 import { isTownPhase, neighbourhoodOfSlug, townOn, TOWN_SLUGS } from "@/lib/town-map";
-import { sharedTownFacts, townWorld, type TownWorldView } from "@/lib/town-now";
+import { lookFor } from "@/lib/town-looks";
+import { lookSql, sharedTownFacts, townWorld, type LookRow, type TownWorldView } from "@/lib/town-now";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import TownStreet, { type TownMe } from "../TownStreet";
 
@@ -50,11 +51,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** A signed-in person's own public characters: who they can walk the town as (the PRD's step 4). */
 async function myCharacters(userId: string): Promise<TownMe[]> {
   const db = await getDb();
-  const { rows } = await db.query<TownMe>(
-    `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue from characters c where c.owner_id = $1 and c.visibility = 'public' order by c.created_at desc limit 6`,
+  const { rows } = await db.query<Omit<TownMe, "look"> & LookRow>(
+    `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, ${lookSql("c")} from characters c where c.owner_id = $1 and c.visibility = 'public' order by c.created_at desc limit 6`,
     [userId],
   );
-  return rows;
+  return rows.map((c) => ({ id: c.id, name: c.name, portrait: c.portrait, hue: c.hue, look: lookFor(c) }));
 }
 
 /**

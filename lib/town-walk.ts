@@ -16,6 +16,8 @@ export const ART_TILE = 16;
  * canvas costs a phone more than it shows.
  */
 export const MAX_DENSITY = 3;
+/** The fewest: a page zoomed out on a plain screen has less than one, and its pixels still have to be counted whole. */
+export const MIN_DENSITY = 0.25;
 /** The loop's fixed step, in seconds: movement is the same at any frame rate. */
 export const FIXED_STEP = 1 / 60;
 /** Walking speed, in tiles a second. */
@@ -28,7 +30,7 @@ export const TALK_REACH_INSIDE = 2.6;
 
 /**
  * The ground, a letter a tile. Walkable: g grass, f flowers, r road, c cobbles, p paving, s sand, w boardwalk.
- * Solid: ~ sea, l lake, t tree, h fence, G gate, B building, k crate or rock, L lamp, F fountain, b bench.
+ * Solid: ~ sea, l lake, t tree, h fence, G gate, B building, L lamp, d anything else that stands there (lib/town-world.ts decor).
  */
 export const WALKABLE = "gfrcpsw";
 
@@ -57,6 +59,8 @@ export function fits(m: WorldMap, blocked: ReadonlySet<number>, x: number, y: nu
 /**
  * One fixed step of walking. `dir` is where the input points (any length; it is normalised, so a diagonal is no
  * faster). Each axis moves on its own, so a walker pressed into a wall at an angle slides along it instead of sticking.
+ * One walking straight at a gap and caught on its corner steps over toward the middle of it: feet are half a tile wide,
+ * and nobody lines them up by hand.
  */
 export function stepWalker(w: Walker, dir: { dx: number; dy: number }, dt: number, m: WorldMap, blocked: ReadonlySet<number>): Walker {
   const len = Math.hypot(dir.dx, dir.dy);
@@ -69,6 +73,12 @@ export function stepWalker(w: Walker, dir: { dx: number; dy: number }, dt: numbe
   if (fits(m, blocked, tryX, y)) x = tryX;
   const tryY = y + ny * dist;
   if (fits(m, blocked, x, tryY)) y = tryY;
+  const at = tileOf(x, y);
+  if (x === w.x && y === w.y && (nx === 0 || ny === 0) && openTile(m, blocked, at.tx + nx, at.ty + ny)) {
+    const mid = centreOf(at);
+    if (nx === 0) x += Math.max(-dist, Math.min(dist, mid.x - x));
+    else y += Math.max(-dist, Math.min(dist, mid.y - y));
+  }
   const facing: Facing = Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? "right" : "left") : ny > 0 ? "down" : "up";
   return { x, y, facing, moving: x !== w.x || y !== w.y };
 }
@@ -118,6 +128,24 @@ export function findPath(m: WorldMap, blocked: ReadonlySet<number>, from: Tile, 
 }
 
 /**
+ * The way up to somebody: to the tile on their left or their right, whichever is nearer. People here are taller than a
+ * tile, so stopping right below someone would hide them behind you. Where neither side can be stood on, or the way
+ * round to it is a long one, the nearest tile there is.
+ */
+export function findPathBeside(m: WorldMap, blocked: ReadonlySet<number>, from: Tile, to: Tile): Tile[] | null {
+  const straight = findPath(m, blocked, from, to);
+  if (!straight) return null;
+  let best: Tile[] | null = null;
+  for (const tx of [to.tx - 1, to.tx + 1]) {
+    if (!openTile(m, blocked, tx, to.ty)) continue;
+    const way = findPath(m, blocked, from, { tx, ty: to.ty }) ?? [];
+    const end = way[way.length - 1] ?? from;
+    if (end.tx === tx && end.ty === to.ty && way.length <= straight.length + 3 && (!best || way.length < best.length)) best = way;
+  }
+  return best ?? straight;
+}
+
+/**
  * Where the input points while following a path: toward the next tile's centre, dropping tiles as they are reached.
  * Returns the direction and what is left of the path (empty once there).
  */
@@ -141,11 +169,19 @@ export function followPath(w: Pick<Walker, "x" | "y">, path: Tile[]): { dir: { d
   return { dir: { dx: 0, dy: 0 }, rest };
 }
 
-/** Where the camera's top-left corner sits to keep a point in the middle of the view, without showing past the map's edge. */
+/** How much of the map above your feet the camera tries to show: a building with its roof, seen from its doorstep. */
+const SEE_ABOVE = 8.75 * TILE;
+
+/**
+ * Where the camera's top-left corner sits to keep your feet in the middle of the view, without showing past the map's
+ * edge. In a window too low to show a building whole from its door, your feet stand lower than the middle: by what is
+ * missing, and by a seventh of the window at most, so there is still street in front of you.
+ */
 export function cameraFor(x: number, y: number, viewW: number, viewH: number, m: WorldMap): { x: number; y: number } {
   const maxX = Math.max(0, m.cols * TILE - viewW);
   const maxY = Math.max(0, m.rows * TILE - viewH);
-  return { x: Math.min(maxX, Math.max(0, x - viewW / 2)), y: Math.min(maxY, Math.max(0, y - viewH / 2)) };
+  const above = viewH / 2 + Math.min(viewH / 7, Math.max(0, SEE_ABOVE - viewH / 2));
+  return { x: Math.min(maxX, Math.max(0, x - viewW / 2)), y: Math.min(maxY, Math.max(0, y - above)) };
 }
 
 /**
@@ -166,10 +202,28 @@ export function leanToward(cam: { x: number; y: number }, who: { x: number; y: n
  * picture really has, so its art pixels stay all one size when the browser stretches it the rest of the way.
  */
 export function viewScale(viewW: number, viewH: number, dpr: number): number {
-  const density = Math.max(1, Math.min(MAX_DENSITY, dpr || 1));
+  const density = Math.max(MIN_DENSITY, Math.min(MAX_DENSITY, dpr || 1));
   const tile = Math.max(36, Math.min(76, Math.min(viewW, viewH) / 13));
   const devicePerArt = Math.max(2, Math.round((tile / ART_TILE) * density));
   return devicePerArt / density / (TILE / ART_TILE);
+}
+
+/**
+ * How many of the canvas's own pixels one art pixel is drawn with (app/town/TownWorldScene.ts): as many as the screen
+ * has for it (`full`), or half of that for each time the picture was found too slow, and never fewer than two. Always
+ * a whole number, so when the browser enlarges the canvas the rest of the way every art pixel stays the same size.
+ */
+export const canvasPerArt = (full: number, halvings: number): number => Math.max(2, Math.round(full) >> halvings);
+
+/**
+ * How big the town's small words are (names, what people say): CSS pixels to one pixel of the town's pixel font
+ * (app/ux/town.css). About half an art pixel, but a whole number of the screen's own, so the letters are as crisp as the
+ * picture, and never so small on a phone that they can't be read. `scale` is viewScale's.
+ */
+export function letterScale(scale: number, dpr: number): number {
+  const density = Math.max(MIN_DENSITY, dpr || 1);
+  const half = Math.floor((scale * (TILE / ART_TILE) * density) / 2 + 0.01);
+  return Math.max(half, Math.ceil(1.25 * density - 0.01)) / density;
 }
 
 /** The camera eased toward where it should be: quick when far, gentle when close, the same at any frame rate. */

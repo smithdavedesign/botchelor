@@ -9,7 +9,7 @@ import { soft } from "./soft";
 import { shortName } from "./names";
 import { neighbourhoodOfVenue } from "./social/world";
 import { HOUSE_SPOT, isTownPhase, townOn, townPhase, type TownPhase } from "./town-map";
-import { placePhrase, sharedTownFacts, townHereLine, townOpener, whereIs } from "./town-now";
+import { isAt, placePhrase, sharedTownFacts, standOf, townHereLine, townOpener } from "./town-now";
 
 /** How long after walking up the two of you still count as standing together. */
 export const TOWN_HERE_HOURS = 3;
@@ -20,8 +20,8 @@ const HOUR_MS = 3_600_000;
 
 export type TownMeeting = { place: string; phase?: string | null; as?: string | null };
 
-/** A place someone can be met at: a date venue that's in town, or the house's gate. */
-export const isTownPlace = (place: unknown): place is string => typeof place === "string" && (place === HOUSE_SPOT || !!neighbourhoodOfVenue(place));
+/** A place someone can be met at: a date venue that's in town, the house's gate, or the newsstand where you arrive. */
+export const isTownPlace = (place: unknown): place is string => typeof place === "string" && (place === HOUSE_SPOT || !!standOf(place) || !!neighbourhoodOfVenue(place));
 
 /**
  * Whether this character really is at that place now, at that time of day (so a made-up meeting can't put words in a
@@ -31,7 +31,7 @@ export async function townMeetingFor(db: Db, characterId: string, m: TownMeeting
   if (!townOn() || !isTownPlace(m.place)) return null;
   const facts = await sharedTownFacts(db, now);
   const phases: TownPhase[] = isTownPhase(m.phase) ? [m.phase] : [townPhase(now.getUTCHours())];
-  const phase = phases.find((p) => whereIs(facts, characterId, p)?.place === m.place);
+  const phase = phases.find((p) => isAt(facts, characterId, m.place, p));
   return phase ? { place: m.place, phase, opener: townOpener(facts, characterId, m.place) } : null;
 }
 

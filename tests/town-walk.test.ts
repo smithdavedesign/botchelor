@@ -7,14 +7,17 @@ import {
   TILE,
   WALK_TILES_PER_SECOND,
   cameraFor,
+  canvasPerArt,
   centreOf,
   easeCamera,
   findPath,
+  findPathBeside,
   fits,
   followPath,
   facingToward,
   inReach,
   leanToward,
+  letterScale,
   stepWalker,
   stepsFor,
   tileKey,
@@ -81,6 +84,28 @@ describe("the town's game core: walking (lib/town-walk.ts)", () => {
     expect(w.moving).toBe(true);
   });
 
+  it("steps over into a gap one tile wide when you walk at it off to one side, and stops at the wall beside it", () => {
+    // A way through a row of buildings, and one through a fence beside it.
+    const gap: WorldMap = { cols: 7, rows: 5, grid: ["ttttttt", "tgggggt", "tBBgBBt", "tgggggt", "ttttttt"] };
+    const side: WorldMap = { cols: 5, rows: 7, grid: ["ttttt", "tghgt", "tghgt", "tgggt", "tghgt", "tghgt", "ttttt"] };
+    const walk = (m: WorldMap, w: Walker, dx: number, dy: number, blocked = none) => {
+      for (let i = 0; i < 60; i++) {
+        const next = stepWalker(w, { dx, dy }, FIXED_STEP, m, blocked);
+        expect(Math.hypot(next.x - w.x, next.y - w.y), "no faster than walking").toBeLessThanOrEqual(WALK_TILES_PER_SECOND * TILE * FIXED_STEP + 1e-9);
+        w = next;
+      }
+      return tileOf(w.x, w.y);
+    };
+    for (let off = 0.02; off < 1; off += 0.06) {
+      expect(walk(gap, { ...at(3, 3), x: (3 + off) * TILE }, 0, -1).ty, `up, ${off}`).toBe(1);
+      expect(walk(gap, { ...at(3, 1), x: (3 + off) * TILE }, 0, 1).ty, `down, ${off}`).toBe(3);
+      expect(walk(side, { ...at(1, 3), y: (3 + off) * TILE }, 1, 0).tx, `across, ${off}`).toBe(3);
+    }
+    // Your middle in front of the wall, or somebody standing in the gap: that is the end of it.
+    expect(walk(gap, { ...at(2, 3), x: 2.9 * TILE }, 0, -1)).toEqual({ tx: 2, ty: 3 });
+    expect(walk(gap, { ...at(3, 3), x: 3.1 * TILE }, 0, -1, new Set([tileKey(3, 2)])).ty).toBe(3);
+  });
+
   it("treats a tile someone stands on as closed", () => {
     const blocked = new Set([tileKey(5, 4)]);
     const w = run(at(4, 4), { dx: 1, dy: 0 }, 1, blocked);
@@ -132,10 +157,36 @@ describe("the town's game core: finding the way", () => {
   });
 });
 
+describe("the town's game core: walking up to somebody", () => {
+  const end = (way: { tx: number; ty: number }[] | null, from: { tx: number; ty: number }) => way?.[way.length - 1] ?? from;
+
+  it("stops at their side, the nearer one, so you don't stand in front of them", () => {
+    // Someone stands at 4,4 with grass on both sides.
+    const them = { tx: 4, ty: 4 };
+    const blocked = new Set([tileKey(them.tx, them.ty)]);
+    expect(end(findPathBeside(map, blocked, { tx: 1, ty: 4 }, them), { tx: 1, ty: 4 })).toEqual({ tx: 3, ty: 4 });
+    expect(end(findPathBeside(map, blocked, { tx: 6, ty: 5 }, them), { tx: 6, ty: 5 })).toEqual({ tx: 5, ty: 4 });
+    // From right below them, two steps round. The plain way would have stayed where it is.
+    expect(findPath(map, blocked, { tx: 4, ty: 5 }, them)).toEqual([]);
+    expect(findPathBeside(map, blocked, { tx: 4, ty: 5 }, them)).toHaveLength(2);
+    // Already there: nothing to walk.
+    expect(findPathBeside(map, blocked, { tx: 3, ty: 4 }, them)).toEqual([]);
+  });
+
+  it("goes to the nearest tile where a side is taken, shut off or a long way round", () => {
+    // Beside the building's corner: one side is its wall, the other is taken by somebody else.
+    const them = { tx: 4, ty: 3 };
+    const blocked = new Set([tileKey(them.tx, them.ty), tileKey(5, 3)]);
+    expect(end(findPathBeside(map, blocked, { tx: 4, ty: 5 }, them), { tx: 4, ty: 5 })).toEqual({ tx: 4, ty: 4 });
+    // Inside a building: the way leads to the nearest open ground, as to a doorstep.
+    expect(findPathBeside(map, none, { tx: 1, ty: 4 }, { tx: 2, ty: 3 })).toEqual(findPath(map, none, { tx: 1, ty: 4 }, { tx: 2, ty: 3 }));
+  });
+});
+
 describe("the town's game core: camera, reach and the clock", () => {
   it("keeps you in the middle and never shows past the map's edge", () => {
     const big: WorldMap = { cols: 40, rows: 30, grid: [] };
-    expect(cameraFor(1000, 700, 400, 300, big)).toEqual({ x: 800, y: 550 });
+    expect(cameraFor(1000, 700, 400, 900, big)).toEqual({ x: 800, y: 250 });
     expect(cameraFor(10, 10, 400, 300, big)).toEqual({ x: 0, y: 0 });
     expect(cameraFor(40 * TILE, 30 * TILE, 400, 300, big)).toEqual({ x: 40 * TILE - 400, y: 30 * TILE - 300 });
     // A map smaller than the view stays put.
@@ -158,6 +209,14 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(who(1250, 851)).toEqual(cam);
     expect(leanToward({ x: 10, y: 550 }, { x: 20, y: 700 }, 400, 300, big)).toEqual({ x: 0, y: 550 });
     expect(leanToward({ x: 40 * TILE - 410, y: 550 }, { x: 40 * TILE - 20, y: 700 }, 400, 300, big)).toEqual({ x: 40 * TILE - 400, y: 550 });
+  });
+
+  it("sets your feet lower in a low window, so a building shows whole from its doorstep", () => {
+    const big: WorldMap = { cols: 40, rows: 60, grid: [] };
+    // Half of this window is 70 short of a building's height: your feet go 70 under the middle.
+    expect(cameraFor(1000, 1400, 1200, 700, big).y).toBe(1400 - 420);
+    // A very low one would need more than it can give: a seventh of it, and the rest is street in front of you.
+    expect(cameraFor(1000, 1400, 1200, 350, big).y).toBe(1400 - 225);
   });
 
   it("enlarges the world so an art pixel is a whole number of device pixels, about 13 tiles across the shorter side", () => {
@@ -228,12 +287,66 @@ describe("the town's game core: camera, reach and the clock", () => {
   });
 });
 
+const SCREENS: readonly (readonly [w: number, h: number, dpr: number, what: string])[] = [
+  [1440, 900, 1, "a laptop"],
+  [1440, 900, 2, "a retina laptop"],
+  [1920, 1080, 1, "a big screen"],
+  [2560, 1440, 1, "a bigger one"],
+  [390, 844, 3, "a phone"],
+  [360, 800, 3, "a small phone"],
+  [412, 915, 2.625, "a phone with an odd density"],
+  [844, 390, 3, "a phone on its side"],
+  [768, 1024, 2, "a tablet"],
+  [1280, 720, 1.25, "a laptop at 125%"],
+  [1600, 1000, 0.9, "a plain screen zoomed out to 90%"],
+  [1920, 1200, 0.75, "one zoomed out to 75%"],
+  [2880, 1800, 0.5, "one zoomed out to half"],
+];
+
+describe("the town's game core: whole pixels on every screen", () => {
+  it("puts every font pixel on a whole number of device pixels, at least one and a quarter CSS pixels big", () => {
+    for (const [w, h, dpr, what] of SCREENS) {
+      const letter = letterScale(viewScale(w, h, dpr), dpr);
+      const device = letter * dpr;
+      expect(device, what).toBeCloseTo(Math.round(device), 6);
+      // A capital is seven font pixels tall: under nine CSS pixels it stops being readable.
+      expect(letter * 7, what).toBeGreaterThanOrEqual(8.75);
+    }
+  });
+
+  it("keeps letters finer than the art, so words fit over heads and on boards", () => {
+    for (const [w, h, dpr, what] of SCREENS) {
+      const scale = viewScale(w, h, dpr);
+      const artPixel = scale * (TILE / ART_TILE);
+      expect(letterScale(scale, dpr), what).toBeLessThanOrEqual(artPixel);
+    }
+  });
+
+  it("draws an art pixel as a whole number of the canvas's own pixels, at full size and after the picture was found too slow", () => {
+    for (const [w, h, dpr, what] of SCREENS) {
+      const full = viewScale(w, h, dpr) * (TILE / ART_TILE) * Math.min(dpr, MAX_DENSITY);
+      expect(full, what).toBeCloseTo(Math.round(full), 6);
+      expect(canvasPerArt(full, 0), what).toBe(Math.round(full));
+      for (const halvings of [0, 1, 2, 3]) {
+        const per = canvasPerArt(full, halvings);
+        expect(Number.isInteger(per) && per >= 2, `${what}, halved ${halvings} times: ${per}`).toBe(true);
+        expect(per, what).toBeLessThanOrEqual(canvasPerArt(full, Math.max(0, halvings - 1)));
+      }
+    }
+  });
+});
+
 // The camera is the map's own scroll position, and a browser moves that by itself when the map's box changes size. The loop
 // has to tell its scroll from a person's: one it answers by going on after you, the other it leaves alone.
 describe("the town's loop: whose scroll it was (app/town/TownGame.ts)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  const field: WorldMap = { cols: 40, rows: 30, grid: Array.from({ length: 30 }, (_, ty) => (ty === 0 || ty === 29 ? "t".repeat(40) : `t${"g".repeat(38)}t`)) };
+  const field = {
+    cols: 40,
+    rows: 30,
+    grid: Array.from({ length: 30 }, (_, ty) => (ty === 0 || ty === 29 ? "t".repeat(40) : `t${"g".repeat(38)}t`)),
+    districts: [{ x0: 0, y0: 0, x1: 39, y1: 29, spawn: { tx: 2, ty: 15 } }],
+  } satisfies WorldMap & { districts: unknown };
   const VIEW = 900;
   const PANEL = 400;
   /** You at this tile (and someone to greet you at that one), in a window 900 across and as tall, on a stand-in for the element the map scrolls in. */
@@ -243,6 +356,7 @@ describe("the town's loop: whose scroll it was (app/town/TownGame.ts)", () => {
     vi.stubGlobal("requestAnimationFrame", (fn: (now: number) => void) => ((next = fn), 1));
     vi.stubGlobal("cancelAnimationFrame", () => {});
     vi.stubGlobal("document", { hidden: false, addEventListener() {}, removeEventListener() {} });
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
     const heard = new Map<string, () => void>();
     const at = { left: 0, top: 0 };
     const map = { strip: 0 };
@@ -271,7 +385,7 @@ describe("the town's loop: whose scroll it was (app/town/TownGame.ts)", () => {
     };
     const you = { style: {}, dataset: {} };
     const start = centreOf({ tx, ty: 15 });
-    const game = createGame({ stage: stage as unknown as HTMLElement, you: you as unknown as HTMLElement, world: { map: field, people: [], doors: [], greeter: greeter && centreOf(greeter) }, scale: 1, start, calm: false, onReach() {}, onAction() {}, onStop() {}, onFirstMove() {} });
+    const game = createGame({ stage: stage as unknown as HTMLElement, you: you as unknown as HTMLElement, world: { map: field, people: [], doors: [], greeter: greeter && centreOf(greeter) }, scale: 1, start, calm: false, onReach() {}, onAction() {}, onStop() {}, onFirstMove() {}, onLost() {} });
     const run = (seconds: number) => {
       for (let i = 0; i < seconds * 60; i++) next?.((now += 1000 / 60));
     };

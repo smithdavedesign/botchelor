@@ -94,10 +94,10 @@ describe("a street's page", () => {
     const html = await render(street("neon-mile", { t: "evening" }));
     const tag = (pattern: RegExp): string => html.match(pattern)?.[0] ?? "";
     // The root the site's header and footer step aside for (app/ux/town.css), at the scale a page has before its script
-    // has measured the window: one.
+    // has measured the window: one, and two CSS pixels to a pixel of the town's letters.
     const root = tag(/<div[^>]*data-town="neon-mile"[^>]*>/);
     expect(root).toContain('class="town town-full town-evening');
-    expect(root).toContain('style="--town-k:1;--town-inset-right:0px"');
+    expect(root).toContain('style="--town-k:1;--town-letter:2px;--town-inset-right:0px"');
     expect(root).toContain('data-scene="plain"');
     // One heading, the neighbourhood's name in the bar, and one copy of the AI line: the browser suite finds it by its
     // words, and two would be one too many.
