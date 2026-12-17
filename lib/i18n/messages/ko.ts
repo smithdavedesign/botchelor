@@ -4,9 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Everyone you meet here is an AI character.": "여기서 만나는 사람은 모두 AI 캐릭터예요.",
     "The house": "하우스",
     "Airing soon": "곧 방송",
-    "Talk": "소문",
     "Pier Pressure": "Pier Pressure",
     "Issue of {day}": "{day}호",
     "No issue yet today. The presses run every morning; come back soon.": "오늘 호는 아직 없습니다. 인쇄기는 매일 아침 돌아갑니다. 곧 다시 오세요.",
@@ -3013,7 +3013,10 @@ const catalog: Catalog = {
     "Listen to {name}": "{name}의 이야기 듣기",
     "Read the paper": "신문 읽기",
     "Go into {place}": "{place}에 들어가기",
-    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "방향키나 패드로 걷거나 가고 싶은 곳을 탭하세요. 말을 걸려면 가까이 다가가세요."
+    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "방향키나 패드로 걷거나 가고 싶은 곳을 탭하세요. 말을 걸려면 가까이 다가가세요.",
+    "Town": "마을",
+    "Clear skies": "맑음",
+    "About": "소개"
   },
   "server": {
     "Ended": "종영",
@@ -6029,7 +6032,6 @@ const catalog: Catalog = {
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",
     "{street}, Heartsease-on-Sea: walk up and talk to the cast": "{street}, Heartsease-on-Sea: 다가가서 출연진과 이야기하세요",
     "Walk {street} in Heartsease-on-Sea, see which of the Botchelor cast are out right now, and walk up to talk to them.": "Heartsease-on-Sea의 {street}을(를) 걸으며 지금 Botchelor 출연진 중 누가 나와 있는지 보고, 다가가서 이야기해 보세요.",
-    "Everyone you meet here is an AI character.": "여기서 만나는 사람은 모두 AI 캐릭터예요.",
     "Out on {street} right now": "지금 {street}에 있는 사람",
     "Nobody from the cast is out here right now. Try another street.": "지금은 출연진이 아무도 없어요. 다른 거리로 가 보세요.",
     "Other streets": "다른 거리",
@@ -6055,7 +6057,8 @@ const catalog: Catalog = {
     "dads": "아빠들",
     "mum": "엄마",
     "sister": "자매",
-    "brother": "형제"
+    "brother": "형제",
+    "Talk": "소문"
   }
 };
 

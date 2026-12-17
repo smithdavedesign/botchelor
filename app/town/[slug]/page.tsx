@@ -1,10 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { CrisisResources } from "@/app/Notices";
+import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { getMetaT, getT, urlLocale } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n/translate";
 import { portraitPathSql } from "@/lib/portrait-sql";
 import { pageMetadata } from "@/lib/seo";
 import { soft } from "@/lib/soft";
@@ -15,6 +18,19 @@ import TownStreet, { type TownMe } from "../TownStreet";
 
 // Dynamic since its words follow the visitor's language (docs/i18n.md); the street's facts are shared for a minute.
 export const dynamic = "force-dynamic";
+
+// The map is the whole window, under a phone's notch and home bar too: with this the browser says how wide those are
+// (env(safe-area-inset-*)), and the bar, the pad and the action button keep clear of them (app/ux/town.css). It joins
+// the root layout's theme colour: the two are merged a field at a time.
+export const viewport: Viewport = { viewportFit: "cover" };
+
+/** The site's four doors, for About: inside the town the header that holds them is out of sight. */
+const DOORS = [
+  { href: "/watch", label: msg("Watch") },
+  { href: "/companion", label: msg("Companions") },
+  { href: "/characters", label: msg("Characters") },
+  { href: "/create", label: msg("Create") },
+] as const;
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string | string[]; find?: string | string[] }> };
 
@@ -44,8 +60,14 @@ async function myCharacters(userId: string): Promise<TownMe[]> {
 /**
  * The walkable town (docs/PRDs/walkable-heartsease.md), arriving in one neighbourhood: the whole map with everyone on
  * it is sent with the page, so its people and places are there before any script runs, and it is walked in the browser
- * (TownStreet). ?t=<phase> pins the time of day; without it the town is laid out for the evening and the browser swaps
- * to the visitor's own clock.
+ * (TownStreet), where it is the whole window. ?t=<phase> pins the time of day; without it the town is laid out for the
+ * evening and the browser swaps to the visitor's own clock.
+ *
+ * What used to sit under the map (who is out, as words and links; the other streets) is drawn here all the same and
+ * handed to TownStreet, which keeps it in its About sheet: closed until asked for, but always in the page's HTML, so a
+ * search engine reads who is out and every street still links to the others. It ends with where to find help, as the
+ * footer does, which is out of sight in here: docs/safety-protocol.md counts on that being on every page, and this is
+ * one where people talk to companions.
  */
 export default async function TownStreetPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -67,41 +89,48 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
   if (!view) notFound();
   const t = await getT();
   const out = view.figures.filter((f) => f.kind !== "local" && f.slug === slug);
-  return (
-    <article className="page-wide town-page">
-      <header className="town-head">
-        <p className="kicker">
-          <Link href="/town">{t("Heartsease-on-Sea")}</Link>
-        </p>
-        <h1>{view.name}</h1>
-        <p className="muted small">{t("Everyone you meet here is an AI character.")}</p>
-      </header>
-      <TownStreet initial={view} pinned={isTownPhase(asked)} mine={mine} signedIn={Boolean(auth?.authenticated)} find={find} />
-      <section className="town-about" aria-labelledby="town-who">
-        <h2 id="town-who">{t("Out on {street} right now", { street: view.name })}</h2>
-        <p className="muted small">{view.description}</p>
-        {out.length ? (
-          <ul className="town-who">
-            {out.map((f) => (
-              <li key={f.id}>
-                <Link href={f.href}>{f.name}</Link> <span className="muted small">{f.doing}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted small">{t("Nobody from the cast is out here right now. Try another street.")}</p>
-        )}
-        <nav aria-label={t("Other streets")} className="town-other">
-          {NEIGHBOURHOODS.filter((n) => n.name !== view!.name).map((n) => {
-            const s = n.key.replace(/^neighbourhood:/, "");
-            return (
-              <Link key={s} href={`/town/${s}`}>
-                {n.name}
-              </Link>
-            );
-          })}
-        </nav>
-      </section>
-    </article>
+  const about = (
+    <div className="town-about">
+      <p className="kicker">
+        <Link href="/town">{t("Heartsease-on-Sea")}</Link>
+      </p>
+      <p>{view.description}</p>
+      <h3 id="town-who">{t("Out on {street} right now", { street: view.name })}</h3>
+      {out.length ? (
+        <ul className="town-who">
+          {out.map((f) => (
+            <li key={f.id}>
+              <Link href={f.href}>{f.name}</Link> <span className="muted small">{f.doing}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">{t("Nobody from the cast is out here right now. Try another street.")}</p>
+      )}
+      <h3 id="town-streets">{t("Other streets")}</h3>
+      <nav aria-labelledby="town-streets" className="town-other">
+        {NEIGHBOURHOODS.filter((n) => n.name !== view!.name).map((n) => {
+          const s = n.key.replace(/^neighbourhood:/, "");
+          return (
+            <Link key={s} href={`/town/${s}`}>
+              {n.name}
+            </Link>
+          );
+        })}
+      </nav>
+      {/* The site's own doors: its header is out of sight in here, and these are not fetched until they are pressed, as
+          the header's are not. */}
+      <nav aria-label={t("More of Botchelor")} className="town-other town-doors">
+        {DOORS.map((d) => (
+          <Link key={d.href} prefetch={false} href={d.href}>
+            {t(d.label)}
+          </Link>
+        ))}
+      </nav>
+      <CrisisResources t={t} />
+    </div>
   );
+  // No wrapper of the page's own: the town is a layer over the whole window, and it brings its own heading (the
+  // neighbourhood's name, in its top bar) and the line that says everyone here is an AI character.
+  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={mine} signedIn={Boolean(auth?.authenticated)} find={find} help={CRISIS_RESOURCES} about={about} />;
 }
