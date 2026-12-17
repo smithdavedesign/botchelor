@@ -4,9 +4,10 @@ _2026-12-13. The full PRD and roadmap is the doc "Walkable Heartsease: PRD and r
 what was built from it and the rules it keeps._
 
 **What it is:** Heartsease-on-Sea (`lib/social/world.ts`) as one town you walk around in the browser, seen from above:
-its six neighbourhoods on a single map, the show's house on the hill, the sea along the south. Walking up to a
-character opens the Companion chat that already exists, in a panel over the map. It is not a simulation: nobody moves
-between visits and no page view calls a model. Where everyone stands is read from what the site already writes.
+its six neighbourhoods on a single map, the show's house on the hill, the sea along the south, filling the whole
+window like a game. Walking up to a character opens the Companion chat that already exists, in a panel beside the map (a
+sheet over it on a phone). It is not a simulation: nobody moves between visits and no page view calls a model. Where
+everyone stands is read from what the site already writes.
 
 **How it is built (2026-12-13, after David: "more like a full walkable world", "take this seriously like a game that
 follows best practices").** The first build was a street seen from the side that only scrolled; this replaced it.
@@ -30,8 +31,20 @@ follows best practices").** The first build was a street seen from the side that
   walk behind and in front of things; the cast as small figures wearing their own face; the time of day as one colour
   multiplied over the map, with lamps, windows and Neon Mile's signs glowing on top at night; rain, fog, leaves and
   lightning across the screen. Colours come from `lib/town-scene-plan.ts`. All of it is drawn by code.
+- **The whole window** (13 December, after David: "We should make the town full screen"). A street page fills the
+  window: the site's header, footer and the phone's bottom bar step aside (`app/ux/town.css`, `.town-full`), and one
+  bar over the map has the way out, where you are, the time of day and the weather, today's story, your figure, About
+  (everything the page used to say under the map, so it is still text for a search engine and a screen reader) and the
+  browser's own full screen. Before the script runs, the map of names and places is already there to scroll.
+- **The zoom** (`viewScale` in `lib/town-walk.ts`): the town is drawn on a 16-pixel grid, three world pixels to one art
+  pixel, and enlarged to about 13 tiles across the shorter side of the window, snapped so one art pixel covers a whole
+  number of the screen's own pixels: crisp on any screen. Everything in the game stays in world pixels; the page turns
+  them into screen pixels with one number on the town's root, `--town-k`.
 - **Walking up.** Next to someone, a ring shows under them and one button offers "Talk to Wally" (Enter, Space or E do
   the same); on a doorstep it offers the way in. Choosing a person or a place anywhere on the map walks you there first.
+- **Talking beside the map** (`app/town/TownPanel.tsx`). From 900 px wide the chat stands down the right-hand side, the
+  town stays live next to it, and the camera keeps you in the middle of what is left; below that it is the same bottom
+  sheet as the town's other panels.
 - **The buttons stay.** Every person and place is still a real button in the page, laid over the map where they
   stand, with names, signs and speech as text, so a keyboard, a screen reader and all eight languages work.
 - **It can't fail to start.** The picture is fetched after the map is up; if it can't load or the browser can't draw
@@ -57,14 +70,14 @@ follows best practices").** The first build was a street seen from the side that
 | Agents | `companion { action: "town" }` and `{ action: "walk_up" }` (`lib/companion-mcp.ts`), MCP 2.73.0 | Two actions on the existing tool, so the first-contact tool list doesn't grow. |
 | The calendar, the weather, the locals | `TOWN_EVENTS`, `townWeather`, `TOWN_LOCALS` | Ten calendar days a year, weather dealt from the date (Rafe's stall is out only when it rains), ten written locals who send you on to a cast member. Locals aren't a chat. |
 | The front-door test | `/meet` (`app/meet/route.ts`, `lib/town-meet-split.ts`) | Half of new visitors get the street, half the plain page that opens on the lead's texts; a cookie keeps the arm; both carry `utm_content=meet-town` or `meet-text`. |
-| The home page | `app/TownDoor.tsx`, "Walk the town" in `app/HeartseaseToday.tsx` | The row on home and Watch links the town. `TOWN_HOME=1` puts the town first on home for newcomers. |
+| The way in | "Town" in the header (`app/Nav.tsx`), `app/TownDoor.tsx`, "Walk the town" in `app/HeartseaseToday.tsx` | A door in the header on every page of the show (never on After Dark's own site), and the row on home and Watch. `TOWN_HOME=1` puts the town first on home for newcomers. |
 | After hours | `/after-dark/town` | Behind After Dark's own door: who is out late, each a link to their After Dark page. No pictures, no words of its own. |
 
 ## Switches
 
 | Switch | Default | What it does |
 |---|---|---|
-| `TOWN` | on | `0` closes the town: its pages and API are not found, its links go, `/meet` sends everyone to the plain page. |
+| `TOWN` | on | `0` closes the town: its pages and API are not found, its links go (the header's door too), `/meet` sends everyone to the plain page. |
 | `TOWN_HOME` | off | `1` puts the town first on the home page for newcomers (the PRD's step 2, once the street wins at `/meet`). |
 | `TOWN_AFTER_HOURS` | off | `1` opens `/after-dark/town` (the PRD's step 6, once an adult payment processor is live). |
 

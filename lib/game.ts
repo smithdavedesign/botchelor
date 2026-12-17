@@ -152,6 +152,11 @@ export type DateSetup = {
   style?: WritingStyle;
   /** meet_the_parents: a real house regular's name to play the chaperone (lib/simulation.ts). Flavour only. */
   chaperone?: string;
+  /**
+   * meet_the_parents on a lead season's hometowns date (lib/hometowns.ts): the suitor's own family, as one line ("Paco,
+   * Inés's grandfather, from Seville"), in the chaperone's place. Flavour only.
+   */
+  home_guest?: string;
   /** ex_returns: a real past partner's name from the relationship graph, when there is one. Flavour only. */
   ex?: string;
   /**

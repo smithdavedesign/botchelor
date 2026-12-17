@@ -9,11 +9,12 @@
  * endings, but a card never says which (the Watch and RSS rule: the ending is the episode's to tell).
  */
 import { seasonPreviously, teaBoard, type TeaItem } from "./season-story";
-import type { CharacterExtras } from "./extras";
+import { publicExtras, type CharacterExtras } from "./extras";
 import { showReadiness, type ShowField, type ShowMoveId } from "./show-ready";
 import { castingBoard, type AuditionCard } from "./auditions";
 import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek, houseOf, leadVerdicts, verdictsSince } from "./ceremony";
 import { twoOnOne } from "./date-cards";
+import { homeVisitOf, type HomeVisit } from "./hometowns";
 import type { Db } from "./db";
 import { STANDOUT_SCORE_SQL } from "./game";
 import { shortName } from "./names";
@@ -296,6 +297,11 @@ export type SeasonWeek = {
   dates: Record<string, number>;
   /** The week's two-on-one pair (ids), once it is set; never its result. */
   two_on_one: string[];
+  /**
+   * Hometowns week (format move 5, 2026-12-17): by suitor still in, who they bring home to meet the lead and where from
+   * (lib/hometowns.ts: the public family line or the card's "Who they'd bring home"). Empty on any other week.
+   */
+  hometowns: Record<string, HomeVisit>;
 };
 
 /** Where the save vote stands (pure): open once its ballot row is in, "soon" before it opens, "none" on the finale. */
@@ -320,6 +326,8 @@ export async function seasonWeek(db: Db, seasonId: string, def: SeasonFormatDef,
   let ceremony: SeasonWeek["ceremony"] = null;
   const dates: Record<string, number> = {};
   let pair: string[] = [];
+  const hometowns: Record<string, HomeVisit> = {};
+  const hometownsWeek = twist?.format === "meet_the_parents";
   if (heldOn) {
     const { week, finale } = ceremonyWeek(def, heldOn, now);
     const opensAt = ceremonyVoteOpensAt(heldOn);
@@ -333,9 +341,22 @@ export async function seasonWeek(db: Db, seasonId: string, def: SeasonFormatDef,
     };
     if (house.lead && house.suitors.length && !finale) {
       const since = await verdictsSince(db, seasonId, heldOn, false, now);
-      const [week, two] = await Promise.all([leadVerdicts(db, house.lead, house.suitors, since, now), twoOnOne(db, def, now, heldOn).catch(soft("season-week: the two-on-one", null))]);
+      const [week, two, cards] = await Promise.all([
+        leadVerdicts(db, house.lead, house.suitors, since, now),
+        twoOnOne(db, def, now, heldOn).catch(soft("season-week: the two-on-one", null)),
+        hometownsWeek
+          ? db
+              .query<{ id: string; extras: CharacterExtras | null }>(`select id, extras from characters where id = any($1) and visibility = 'public'`, [house.suitors])
+              .then((r) => r.rows)
+              .catch(soft("season-week: hometowns", [] as { id: string; extras: CharacterExtras | null }[]))
+          : Promise.resolve([] as { id: string; extras: CharacterExtras | null }[]),
+      ]);
       for (const v of week) dates[v.suitor] = v.dates;
       pair = two ? [...two.pair] : [];
+      for (const c of cards) {
+        const visit = homeVisitOf(c.id, publicExtras(c.extras));
+        if (visit) hometowns[c.id] = visit;
+      }
     }
   }
   return {
@@ -344,6 +365,7 @@ export async function seasonWeek(db: Db, seasonId: string, def: SeasonFormatDef,
     ceremony,
     dates,
     two_on_one: pair,
+    hometowns,
   };
 }
 

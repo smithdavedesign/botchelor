@@ -6,11 +6,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Nav from "@/app/Nav";
+import { tabBarShowsOn } from "@/app/PhoneTabBar";
 import ShowTabs from "@/app/ShowTabs";
 import CharactersTabs from "@/app/characters/CharactersTabs";
 import { navChatOn } from "@/lib/nav-chat";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/", unstable_rethrow: () => {} }));
+const nav = vi.hoisted(() => ({ path: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.path, unstable_rethrow: () => {} }));
 
 const pill = (props: Parameters<typeof Nav>[0]) => {
   const html = renderToStaticMarkup(createElement(Nav, props));
@@ -67,13 +69,14 @@ describe("the header's date meter", () => {
 
 // Three doors and the account, the same for everyone (2026-11-15, lib/nav-chat.ts): Watch · Chat · Characters ·
 // Account. Chat is one door for every thread: what was Dating (/matches, the deck, a thread) and what was Companions
-// (/companion). The show's other rooms live under Watch, on the ShowTabs strip: Watch · House · Season.
-describe("the nav: Watch · Companions · Characters · Create · Account", () => {
+// (/companion). The show's other rooms live under Watch, on the ShowTabs strip: Watch · House · Season. The walkable
+// town has a door too (2026-12-13), before the account, for as long as the town is on.
+describe("the nav: Watch · Companions · Characters · Create · Town · Account", () => {
   const labels = (html: string) => [...(html.match(/<div id="nav-menu"[\s\S]*$/)?.[0] ?? "").matchAll(/<a[^>]*href="(\/[a-z]*)"[^>]*>([A-Z][a-z]+)/g)].map((m) => `${m[2]} ${m[1]}`);
 
   it("shows the same doors to someone with a character and to a newcomer, who also gets the create button", () => {
     const owner = renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: true }));
-    expect(labels(owner).slice(0, 5)).toEqual(["Watch /watch", "Companions /companion", "Characters /characters", "Create /studio", "Account /account"]);
+    expect(labels(owner).slice(0, 6)).toEqual(["Watch /watch", "Companions /companion", "Characters /characters", "Create /studio", "Town /town", "Account /account"]);
     for (const gone of ["/graph", "/showcase", "/swipe", "/chat", "/matches"]) expect(owner).not.toContain(`href="${gone}"`);
     expect(owner).not.toContain("Dating");
     const newcomer = renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: false }));
@@ -102,6 +105,57 @@ describe("the nav: Watch · Companions · Characters · Create · Account", () =
     expect(navChatOn({})).toBe(true);
     expect(navChatOn({ NAV_CHAT: "1" })).toBe(true);
     expect(navChatOn({ NAV_CHAT: "0" })).toBe(false);
+  });
+
+  // The walkable town's door (2026-12-13, docs/PRDs/walkable-heartsease.md): one list draws the desktop row and the
+  // phone's menu, so it is in both. TOWN=0 closes the town and its pages answer "not found", so the door goes with them.
+  it("has the Town door while the town is on and none while it's off, in every version of the header", () => {
+    const header = (props: Partial<Parameters<typeof Nav>[0]>) => renderToStaticMarkup(createElement(Nav, { tokens: 3, ...props }));
+    expect(labels(header({ town: true }))).toEqual(["Watch /watch", "Companions /companion", "Characters /characters", "Create /studio", "Town /town", "Account /account"]);
+    expect(labels(header({ town: false }))).toEqual(["Watch /watch", "Companions /companion", "Characters /characters", "Create /studio", "Account /account"]);
+    // A newcomer's header, and the header as it was before 2026-11-15 (NAV_CHAT=0) for an owner and for a newcomer.
+    for (const props of [{ hasCharacter: false }, { chat: false }, { chat: false, hasCharacter: false }]) {
+      expect(labels(header({ ...props, town: true })).slice(-2), JSON.stringify(props)).toEqual(["Town /town", "Account /account"]);
+      expect(header({ ...props, town: false }), JSON.stringify(props)).not.toContain('href="/town"');
+    }
+    // After Dark's own host has its own doors, and the show's town isn't one of them.
+    expect(header({ adHost: true, town: true })).not.toContain('href="/town"');
+  });
+
+  it("marks Town, and nothing else, current on the town's front page and on every street", () => {
+    try {
+      for (const path of ["/town", "/town/neon-mile"]) {
+        nav.path = path;
+        const html = renderToStaticMarkup(createElement(Nav, { tokens: 3 }));
+        expect(html, path).toMatch(/<a[^>]*aria-current="page"[^>]*>Town</);
+        expect(html.match(/aria-current="page"/g), path).toHaveLength(1);
+      }
+    } finally {
+      nav.path = "/";
+    }
+  });
+
+  // The header is browser code, where TOWN can't be read, and lib/town-map.ts brings the town's map, its venues and the
+  // date engine with it: the layout reads the switch on the server and hands the header the answer.
+  it("is told whether the town is on by the layout, and never imports the town's map itself", () => {
+    const layout = readFileSync("app/layout.tsx", "utf8");
+    expect(layout).toMatch(/import \{[^}]*\btownOn\b[^}]*\} from "@\/lib\/town-map";/);
+    expect(layout).toContain("town={townOn()}");
+    for (const file of ["app/Nav.tsx", "app/PhoneTabBar.tsx"]) expect(readFileSync(file, "utf8"), file).not.toContain('"@/lib/town-map"');
+  });
+});
+
+// A street of the town is the whole window (.town-full, app/ux/town.css), its pad and action button at the foot. The
+// phone's tab bar isn't drawn there, and what floats at the foot (the Feedback button, the beta prompt, the install
+// hint) steps aside, by the two lists every full-screen view is on. The town's front page is a page of links.
+describe("a street of the town, the whole window", () => {
+  it("has no tab bar and nothing floating over its controls; the town's front page keeps the bar", () => {
+    expect(tabBarShowsOn("/town")).toBe(true);
+    for (const path of ["/town/neon-mile", "/town/the-docks"]) expect(tabBarShowsOn(path), path).toBe(false);
+    const tabBar = /:is\(\s*html\.theater-lock,[\s\S]*?\)\s*\.tabbar \{\s*display: none;\s*\}/.exec(readFileSync("app/ux/chrome.css", "utf8"))?.[0] ?? "";
+    const floating = /:is\(\s*html\.theater-lock,[\s\S]*?\)\s*:is\(\.feedback-fab, \.beta-toast, \.install-hint\) \{\s*display: none;\s*\}/.exec(readFileSync("app/globals.css", "utf8"))?.[0] ?? "";
+    expect(tabBar).toContain(".town-full");
+    expect(floating).toContain(".town-full");
   });
 });
 

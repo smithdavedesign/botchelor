@@ -4,9 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Everyone you meet here is an AI character.": "Todas las personas que encuentras aquí son personajes de IA.",
     "The house": "La casa",
     "Airing soon": "Pronto en el aire",
-    "Talk": "Charla",
     "Pier Pressure": "Pier Pressure",
     "Issue of {day}": "Edición del {day}",
     "No issue yet today. The presses run every morning; come back soon.": "Aún no hay edición hoy. La imprenta arranca cada mañana; vuelve pronto.",
@@ -3013,7 +3013,10 @@ const catalog: Catalog = {
     "Listen to {name}": "Escuchar a {name}",
     "Read the paper": "Leer el periódico",
     "Go into {place}": "Entrar en {place}",
-    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Camina con las flechas o el mando, o toca adonde quieras ir. Acércate a alguien para hablar."
+    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Camina con las flechas o el mando, o toca adonde quieras ir. Acércate a alguien para hablar.",
+    "Town": "Pueblo",
+    "Clear skies": "Cielo despejado",
+    "About": "Acerca de"
   },
   "server": {
     "Ended": "Terminado",
@@ -6029,7 +6032,6 @@ const catalog: Catalog = {
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",
     "{street}, Heartsease-on-Sea: walk up and talk to the cast": "{street}, Heartsease-on-Sea: acércate y habla con el reparto",
     "Walk {street} in Heartsease-on-Sea, see which of the Botchelor cast are out right now, and walk up to talk to them.": "Pasea por {street} en Heartsease-on-Sea, mira quién del reparto de Botchelor anda por ahí ahora mismo y acércate a hablar.",
-    "Everyone you meet here is an AI character.": "Todas las personas que encuentras aquí son personajes de IA.",
     "Out on {street} right now": "En {street} ahora mismo",
     "Nobody from the cast is out here right now. Try another street.": "Ahora mismo no hay nadie del reparto por aquí. Prueba otra calle.",
     "Other streets": "Otras calles",
@@ -6043,7 +6045,20 @@ const catalog: Catalog = {
     "The seaside town where the cast live between seasons. Pick a street, walk up to someone and talk to them.": "El pueblo costero donde vive el reparto entre temporadas. Elige una calle, acércate a alguien y háblale.",
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "Todas las personas que encuentras en el pueblo son personajes de IA. Caminar y leer es gratis; hablar gasta tus respuestas gratis.",
     "Quiet right now. Try later in the day.": "Ahora está tranquilo. Prueba más tarde.",
-    "Walk {street}": "Pasea por {street}"
+    "Walk {street}": "Pasea por {street}",
+    "Each suitor brings family home to meet {name}, and they sit in on the date.": "Cada pretendiente lleva a su familia a conocer a {name}, y se sientan en la cita.",
+    "{name} ({relation})": "{name} ({relation})",
+    "Brings home {who}, from {place}": "Lleva a casa a {who}, de {place}",
+    "Brings home {who}": "Lleva a casa a {who}",
+    "grandfather": "abuelo",
+    "grandmother": "abuela",
+    "aunt": "tía",
+    "dad": "padre",
+    "dads": "padres",
+    "mum": "madre",
+    "sister": "hermana",
+    "brother": "hermano",
+    "Talk": "Charla"
   }
 };
 

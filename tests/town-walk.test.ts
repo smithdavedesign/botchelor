@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createGame } from "@/app/town/TownGame";
 import {
+  ART_TILE,
   FIXED_STEP,
+  MAX_DENSITY,
   TILE,
   WALK_TILES_PER_SECOND,
   cameraFor,
@@ -11,10 +14,12 @@ import {
   followPath,
   facingToward,
   inReach,
+  leanToward,
   stepWalker,
   stepsFor,
   tileKey,
   tileOf,
+  viewScale,
   type Walker,
   type WorldMap,
 } from "@/lib/town-walk";
@@ -137,6 +142,51 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(cameraFor(100, 100, 4000, 3000, big)).toEqual({ x: 0, y: 0 });
   });
 
+  it("leans just far enough to have somebody in the view too, and never past the map's edge", () => {
+    const big: WorldMap = { cols: 40, rows: 30, grid: [] };
+    const cam = { x: 800, y: 550 };
+    const who = (x: number, y = 700) => leanToward(cam, { x, y }, 400, 300, big);
+    // In the view already, a tile from its side: nothing to do.
+    expect(who(1200 - TILE)).toEqual(cam);
+    // At the right-hand side, and past it: as far as puts them a tile inside. The same to the left.
+    expect(who(1200)).toEqual({ x: 800 + TILE, y: 550 });
+    expect(who(1250)).toEqual({ x: 850 + TILE, y: 550 });
+    expect(who(780)).toEqual({ x: 780 - TILE, y: 550 });
+    // Too far off to have both of you in a view this size, or out of sight above or below.
+    expect(who(1400)).toEqual(cam);
+    expect(who(1250, 549)).toEqual(cam);
+    expect(who(1250, 851)).toEqual(cam);
+    expect(leanToward({ x: 10, y: 550 }, { x: 20, y: 700 }, 400, 300, big)).toEqual({ x: 0, y: 550 });
+    expect(leanToward({ x: 40 * TILE - 410, y: 550 }, { x: 40 * TILE - 20, y: 700 }, 400, 300, big)).toEqual({ x: 40 * TILE - 400, y: 550 });
+  });
+
+  it("enlarges the world so an art pixel is a whole number of device pixels, about 13 tiles across the shorter side", () => {
+    // A laptop: 64-pixel tiles, four screen pixels to an art pixel.
+    expect(viewScale(1440, 900, 1)).toBeCloseTo(4 / 3, 10);
+    // A big monitor: five to one. A phone at three device pixels a CSS pixel: seven device pixels to an art pixel.
+    expect(viewScale(1920, 1080, 1)).toBeCloseTo(5 / 3, 10);
+    expect(viewScale(390, 844, 3)).toBeCloseTo(7 / 9, 10);
+    expect(viewScale(768, 1024, 2)).toBeCloseTo(7 / 6, 10);
+    for (const dpr of [1, 1.25, 1.5, 2, 2.625, 3])
+      for (const [w, h] of [[320, 568], [390, 844], [844, 390], [768, 1024], [1280, 720], [1440, 900], [2560, 1440], [5120, 1440]]) {
+        const k = viewScale(w, h, dpr);
+        const devicePerArt = k * (TILE / ART_TILE) * dpr;
+        expect(Math.abs(devicePerArt - Math.round(devicePerArt))).toBeLessThan(1e-9);
+        expect(devicePerArt).toBeGreaterThanOrEqual(2);
+        // A tile is never smaller than a thumb can hit, and the whole town never fits on one screen.
+        expect(k * TILE).toBeGreaterThanOrEqual(30);
+        expect(k * TILE).toBeLessThanOrEqual(96);
+      }
+    // A missing or silly density is read as one.
+    expect(viewScale(1440, 900, 0)).toBeCloseTo(4 / 3, 10);
+    expect(viewScale(1440, 900, Number.NaN)).toBeCloseTo(4 / 3, 10);
+    // A screen denser than the picture is drawn at counts as that dense: the snap is to the pixels the picture really
+    // has (seven of them to an art pixel on this phone), which the browser then stretches evenly.
+    expect(MAX_DENSITY).toBe(3);
+    for (const dpr of [3.5, 4, 5]) expect(viewScale(412, 915, dpr)).toBe(viewScale(412, 915, MAX_DENSITY));
+    expect(viewScale(412, 915, 3.5) * (TILE / ART_TILE) * MAX_DENSITY).toBeCloseTo(7, 10);
+  });
+
   it("eases the camera toward its place, the same however the time is cut up, and lands exactly", () => {
     const want = { x: 500, y: 0 };
     let once = easeCamera({ x: 0, y: 0 }, want, 0.1);
@@ -175,5 +225,110 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(a.carry).toBeCloseTo(FIXED_STEP * 0.5, 6);
     expect(stepsFor(a.carry, FIXED_STEP * 0.5).steps).toBe(1);
     expect(stepsFor(0, 30).steps).toBe(15);
+  });
+});
+
+// The camera is the map's own scroll position, and a browser moves that by itself when the map's box changes size. The loop
+// has to tell its scroll from a person's: one it answers by going on after you, the other it leaves alone.
+describe("the town's loop: whose scroll it was (app/town/TownGame.ts)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const field: WorldMap = { cols: 40, rows: 30, grid: Array.from({ length: 30 }, (_, ty) => (ty === 0 || ty === 29 ? "t".repeat(40) : `t${"g".repeat(38)}t`)) };
+  const VIEW = 900;
+  const PANEL = 400;
+  /** You at this tile (and someone to greet you at that one), in a window 900 across and as tall, on a stand-in for the element the map scrolls in. */
+  function town(tx: number, greeter?: { tx: number; ty: number }) {
+    let next: ((now: number) => void) | null = null;
+    let now = 0;
+    vi.stubGlobal("requestAnimationFrame", (fn: (now: number) => void) => ((next = fn), 1));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    vi.stubGlobal("document", { hidden: false, addEventListener() {}, removeEventListener() {} });
+    const heard = new Map<string, () => void>();
+    const at = { left: 0, top: 0 };
+    const map = { strip: 0 };
+    const within = (v: number, room: number) => Math.min(Math.max(v, 0), room);
+    const stage = {
+      clientWidth: VIEW,
+      clientHeight: VIEW,
+      get scrollWidth() {
+        return field.cols * TILE + map.strip;
+      },
+      scrollHeight: field.rows * TILE,
+      get scrollLeft() {
+        return (at.left = within(at.left, this.scrollWidth - VIEW));
+      },
+      set scrollLeft(v: number) {
+        at.left = within(v, this.scrollWidth - VIEW);
+      },
+      get scrollTop() {
+        return at.top;
+      },
+      set scrollTop(v: number) {
+        at.top = within(v, this.scrollHeight - VIEW);
+      },
+      addEventListener: (type: string, fn: () => void) => void heard.set(type, fn),
+      removeEventListener() {},
+    };
+    const you = { style: {}, dataset: {} };
+    const start = centreOf({ tx, ty: 15 });
+    const game = createGame({ stage: stage as unknown as HTMLElement, you: you as unknown as HTMLElement, world: { map: field, people: [], doors: [], greeter: greeter && centreOf(greeter) }, scale: 1, start, calm: false, onReach() {}, onAction() {}, onStop() {}, onFirstMove() {} });
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) next?.((now += 1000 / 60));
+    };
+    run(1);
+    return {
+      stage,
+      game,
+      run,
+      scrolled: () => heard.get("scroll")?.(),
+      // What the page does as the chat beside the map opens and shuts: the map's box grows by the strip, then the loop is told.
+      panel(open: boolean) {
+        map.strip = open ? PANEL : 0;
+        game.setInsets({ right: map.strip });
+      },
+      /** Where the camera belongs with you standing here. */
+      home: (open: boolean) => Math.round(cameraFor(start.x, start.y, open ? VIEW - PANEL : VIEW, VIEW, field).x),
+    };
+  }
+
+  it("leaves a person's scroll alone, the first one after a panel opened too", () => {
+    // At the map's west end the camera is at its edge either way, so the panel opens without a scroll to be heard.
+    const west = town(2);
+    expect([west.home(false), west.home(true)]).toEqual([0, 0]);
+    west.panel(true);
+    west.run(1);
+    expect(west.stage.scrollLeft).toBe(0);
+    // Tab reaches someone off screen, and the browser scrolls to them, once.
+    west.stage.scrollLeft = 700;
+    west.scrolled();
+    west.run(1);
+    expect(west.stage.scrollLeft).toBe(700);
+  });
+
+  it("goes on after you when it was the browser, fitting the scroll to a smaller box", () => {
+    const east = town(29);
+    east.panel(true);
+    east.run(3);
+    expect(east.stage.scrollLeft).toBe(east.home(true));
+    // Shut, the panel takes its strip with it: less map to scroll, so the browser stops short of where the camera was.
+    east.panel(false);
+    expect(east.stage.scrollLeft).toBeLessThan(east.home(true));
+    east.scrolled();
+    east.run(3);
+    expect(east.stage.scrollLeft).toBe(east.home(false));
+  });
+
+  it("has whoever greets you in the view until your first step, and you in the middle from then on", () => {
+    // Ten tiles off, in a window that ends nine and a bit from you.
+    const arrived = town(15, { tx: 25, ty: 14 });
+    expect(arrived.stage.scrollLeft).toBe(25.5 * TILE + TILE - VIEW);
+    expect(arrived.stage.scrollLeft).toBeGreaterThan(arrived.home(false));
+    arrived.game.setPad(0, 1);
+    arrived.run(0.5);
+    arrived.game.setPad(0, 0);
+    arrived.run(3);
+    expect(arrived.stage.scrollLeft).toBe(arrived.home(false));
+    // Someone who can't be had in it with you leaves the camera to you.
+    expect(town(5, { tx: 30, ty: 14 }).stage.scrollLeft).toBe(town(5).home(false));
   });
 });

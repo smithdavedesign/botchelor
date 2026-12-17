@@ -18,6 +18,7 @@ import {
   fits,
   followPath,
   inReach,
+  leanToward,
   stepWalker,
   stepsFor,
   tileKey,
@@ -29,8 +30,26 @@ import {
   type WorldMap,
 } from "@/lib/town-walk";
 
-export type GameState = Walker & { camX: number; camY: number; viewW: number; viewH: number; clock: number; goal: { x: number; y: number } | null; reach: string | null };
-export type GameWorld = { map: WorldMap; people: (Reachable & Tile)[]; doors: DoorSpot[] };
+export type GameState = Walker & {
+  /** The camera's top-left corner, in world pixels. */
+  camX: number;
+  camY: number;
+  /** The view's size on screen, in CSS pixels. */
+  viewW: number;
+  viewH: number;
+  /** How much the world is enlarged on screen: CSS pixels to one world pixel (lib/town-walk.ts viewScale). */
+  scale: number;
+  clock: number;
+  goal: { x: number; y: number } | null;
+  reach: string | null;
+};
+export type GameWorld = {
+  map: WorldMap;
+  people: (Reachable & Tile)[];
+  doors: DoorSpot[];
+  /** Who speaks first as you arrive: until your first step the camera has them in the view as well. */
+  greeter?: { x: number; y: number } | null;
+};
 export type Reach = { kind: "person"; id: string } | { kind: "door"; key: string } | null;
 export type GameDrawer = { draw(state: GameState, dt: number): void };
 
@@ -43,6 +62,10 @@ export type GameHandle = {
   /** The phone pad: a direction held, or 0,0 on release. */
   setPad(dx: number, dy: number): void;
   setDrawer(drawer: GameDrawer | null): void;
+  /** How much the world is enlarged on screen (CSS pixels to one world pixel). The page's own elements follow `--town-k`. */
+  setScale(scale: number): void;
+  /** How much of the view a panel covers, in CSS pixels: the camera keeps you in the middle of what is left. */
+  setInsets(insets: { right?: number; bottom?: number }): void;
   state(): GameState;
   destroy(): void;
 };
@@ -53,6 +76,8 @@ type Opts = {
   /** Your figure in the page, moved here every frame (and what a test reads). */
   you: HTMLElement;
   world: GameWorld;
+  /** CSS pixels to one world pixel when the loop starts (lib/town-walk.ts viewScale). */
+  scale: number;
   start: { x: number; y: number };
   /** The visitor asked for less motion: the camera steps instead of gliding. */
   calm: boolean;
@@ -94,17 +119,31 @@ export function createGame(opts: Opts): GameHandle {
   let arrive: (() => void) | null = null;
   /** What you were walking up to: on arriving beside it, you turn to face it. */
   let facePoint: { x: number; y: number } | null = null;
-  let cam = cameraFor(walker.x, walker.y, stage.clientWidth, stage.clientHeight, world.map);
+  // Everything in here is in world pixels. The screen is `k` times that: the scroll position, the view's size and
+  // where your own element sits are converted at the edges, and nowhere else.
+  let k = opts.scale > 0 ? opts.scale : 1;
+  let insets = { right: 0, bottom: 0 };
+  const viewW = () => Math.max(1, (stage.clientWidth - insets.right) / k);
+  const viewH = () => Math.max(1, (stage.clientHeight - insets.bottom) / k);
+  let moved = false;
+  /** Where the camera belongs: you in the middle and, until your first step, whoever greets you in the view too. */
+  const home = () => {
+    const at = cameraFor(walker.x, walker.y, viewW(), viewH(), world.map);
+    return world.greeter && !moved ? leanToward(at, world.greeter, viewW(), viewH(), world.map) : at;
+  };
+  let cam = home();
   let following = true;
   let setLeft = -1;
   let setTop = -1;
+  /** How far the map could scroll when that was last looked at: it changes with the window, the scale and a panel. */
+  let roomX = -1;
+  let roomY = -1;
   let reach: Reach = null;
   let drawer: GameDrawer | null = null;
   let raf = 0;
   let last = 0;
   let carry = 0;
   let clock = 0;
-  let moved = false;
   let dead = false;
   let wasMoving = false;
 
@@ -116,28 +155,49 @@ export function createGame(opts: Opts): GameHandle {
       opts.onReach(reach);
     }
   };
+  /**
+   * Put the camera (world pixels) where the screen scrolls to. What is kept is where the browser really went: it stops
+   * at the map's edge (a panel closing takes its strip of room away mid-glide), and a scroll it cut short must not be
+   * read below as a finger's drag, which would leave the camera where it stopped.
+   */
   const scrollTo = (x: number, y: number) => {
-    setLeft = Math.round(x);
-    setTop = Math.round(y);
-    stage.scrollLeft = setLeft;
-    stage.scrollTop = setTop;
+    stage.scrollLeft = Math.round(x * k);
+    stage.scrollTop = Math.round(y * k);
+    setLeft = stage.scrollLeft;
+    setTop = stage.scrollTop;
   };
+  /**
+   * The map's box has changed size since it was last looked at (the window, the scale, a panel opening or closing beside
+   * it): the browser may have moved the scroll to fit, so the camera goes on from where that left it. Says whether it had.
+   */
+  const refit = (): boolean => {
+    const x = stage.scrollWidth - stage.clientWidth;
+    const y = stage.scrollHeight - stage.clientHeight;
+    if (x === roomX && y === roomY) return false;
+    roomX = x;
+    roomY = y;
+    setLeft = stage.scrollLeft;
+    setTop = stage.scrollTop;
+    cam = { x: setLeft / k, y: setTop / k };
+    return true;
+  };
+  const snapshot = (): GameState => ({ ...walker, camX: stage.scrollLeft / k, camY: stage.scrollTop / k, viewW: stage.clientWidth, viewH: stage.clientHeight, scale: k, clock, goal, reach: reachKey(reach) });
   const show = (dt: number) => {
-    you.style.transform = `translate(${walker.x.toFixed(1)}px, ${walker.y.toFixed(1)}px)`;
+    you.style.transform = `translate(${(walker.x * k).toFixed(1)}px, ${(walker.y * k).toFixed(1)}px)`;
     you.dataset.facing = walker.facing;
     if (walker.moving !== wasMoving || !walker.moving) {
       you.dataset.x = String(Math.round(walker.x));
       you.dataset.y = String(Math.round(walker.y));
       you.dataset.moving = walker.moving ? "1" : "0";
     }
-    drawer?.draw({ ...walker, camX: stage.scrollLeft, camY: stage.scrollTop, viewW: stage.clientWidth, viewH: stage.clientHeight, clock, goal, reach: reachKey(reach) }, dt);
+    drawer?.draw(snapshot(), dt);
   };
 
   const input = (): { dx: number; dy: number } => {
     let dx = pad.dx;
     let dy = pad.dy;
-    for (const k of held) {
-      const v = KEYS[k];
+    for (const key of held) {
+      const v = KEYS[key];
       if (v) {
         dx += v[0];
         dy += v[1];
@@ -198,10 +258,13 @@ export function createGame(opts: Opts): GameHandle {
     if (walker.moving || wasMoving) look();
     if (wasMoving && !walker.moving) opts.onStop(walker.x, walker.y);
     if (following) {
-      const want = cameraFor(walker.x, walker.y, stage.clientWidth, stage.clientHeight, world.map);
+      const want = home();
       cam = calm ? want : easeCamera(cam, want, Math.min(elapsed, 0.1));
-      if (Math.round(cam.x) !== stage.scrollLeft || Math.round(cam.y) !== stage.scrollTop) scrollTo(cam.x, cam.y);
+      if (Math.round(cam.x * k) !== stage.scrollLeft || Math.round(cam.y * k) !== stage.scrollTop) scrollTo(cam.x, cam.y);
     }
+    // A box that changed without a scroll is noticed here: left for the next scroll, that one would pass for the browser's
+    // own, and whoever made it (a finger, the Tab key) would be pulled back.
+    refit();
     show(elapsed);
     wasMoving = walker.moving;
     raf = requestAnimationFrame(frame);
@@ -211,11 +274,11 @@ export function createGame(opts: Opts): GameHandle {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // Keys pressed on a button inside the map are that button's own.
     const onButton = e.target instanceof HTMLElement && e.target !== stage && e.target.closest("button, a");
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (KEYS[k]) {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (KEYS[key]) {
       e.preventDefault();
-      held.add(k);
-    } else if (!onButton && (k === "Enter" || k === " " || k === "e")) {
+      held.add(key);
+    } else if (!onButton && (key === "Enter" || key === " " || key === "e")) {
       e.preventDefault();
       if (!e.repeat) opts.onAction();
     }
@@ -229,9 +292,11 @@ export function createGame(opts: Opts): GameHandle {
   };
   // A finger dragged the map: the camera is theirs until they walk again.
   const onScroll = () => {
+    // Unless the map's box has just changed size: then it was the browser, fitting the scroll to the new one.
+    if (refit()) return;
     if (Math.abs(stage.scrollLeft - setLeft) > 2 || Math.abs(stage.scrollTop - setTop) > 2) {
       following = false;
-      cam = { x: stage.scrollLeft, y: stage.scrollTop };
+      cam = { x: stage.scrollLeft / k, y: stage.scrollTop / k };
     }
   };
   // A tab that isn't looked at doesn't run; coming back doesn't jump.
@@ -296,7 +361,23 @@ export function createGame(opts: Opts): GameHandle {
     setDrawer(d) {
       drawer = d;
     },
-    state: () => ({ ...walker, camX: stage.scrollLeft, camY: stage.scrollTop, viewW: stage.clientWidth, viewH: stage.clientHeight, clock, goal, reach: reachKey(reach) }),
+    setScale(next) {
+      if (!(next > 0) || next === k) return;
+      k = next;
+      // The same spot stays under you: no easing across a change of size.
+      following = true;
+      cam = home();
+      scrollTo(cam.x, cam.y);
+      show(0);
+    },
+    setInsets(next) {
+      const right = Math.max(0, next.right ?? 0);
+      const bottom = Math.max(0, next.bottom ?? 0);
+      if (right === insets.right && bottom === insets.bottom) return;
+      insets = { right, bottom };
+      following = true;
+    },
+    state: snapshot,
     destroy() {
       dead = true;
       cancelAnimationFrame(raf);

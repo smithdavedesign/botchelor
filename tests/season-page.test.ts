@@ -355,6 +355,24 @@ describe("the page (app/shows/botchelor/[slug])", () => {
     expect(html).toMatch(/Who should .+ keep\? Vote/);
   });
 
+  it("hometowns week: who each suitor still in brings home, from their card; nobody on file is left out", async () => {
+    await botchelorDecember();
+    await record();
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, 0, 'lead')`, [SEASON, LEAD]);
+    for (const [i, id] of ["p-ana", "p-bo", "p-cy"].entries())
+      await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, 'suitor')`, [SEASON, id, i + 1]);
+    await t.db.query(`update characters set extras = $2::jsonb where id = $1`, ["p-ana", JSON.stringify({ family: "Two older brothers who run the family diner", hometown: "A town with one bakery" })]);
+    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), DEC(16), ON);
+    expect(data.week?.twist?.label).toBe("Hometowns");
+    expect(data.week?.hometowns).toEqual({ "p-ana": { guest: null, family: "Two older brothers who run the family diner", hometown: "A town with one bakery" } });
+    const html = htmlOf(await page("december-2026", DEC(16)));
+    expect(html).toContain("Brings home Two older brothers who run the family diner, from a town with one bakery");
+    expect(html).toContain("Each suitor brings family home to meet");
+    // Any other week: nothing about hometowns.
+    const before = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), DEC(10), ON);
+    expect(before.week?.hometowns).toEqual({});
+  });
+
   it("a closed lead season is the finale's recap again", async () => {
     await setSeasonFormat(t.db, "2026-11-01", "botchelor");
     const html = htmlOf(await page("november-2026", DEC(10)));

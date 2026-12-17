@@ -34,6 +34,12 @@ function openOnce(key: string, body: unknown): Promise<{ ok: boolean; status: nu
   return run;
 }
 
+/**
+ * What was being typed to each person and not sent yet, for as long as the page is open: the chat also closes for things
+ * that aren't goodbye (your figure, from the bar), and the words are in the box when it opens again.
+ */
+const drafts = new Map<string, string>();
+
 /** How many of the thread's newest messages the panel shows: the rest are one tap away, on the thread's own page. */
 const SHOWN = 14;
 
@@ -50,6 +56,8 @@ export default function TownChat({
   slug,
   walkingAs,
   fromStory,
+  focusBox = false,
+  help,
   onFirstReply,
 }: {
   figure: TownFigure;
@@ -60,6 +68,14 @@ export default function TownChat({
   walkingAs: string | null;
   /** Opened from the day's story thread: the first suggestion asks for their side of it. */
   fromStory: boolean;
+  /**
+   * Beside the map on a wide screen (TownPanel): the message box takes focus once it is there, and again as each message
+   * goes, so you can type at once. Not on a phone or a tablet, where focus in a box brings the keyboard up over the
+   * conversation.
+   */
+  focusBox?: boolean;
+  /** Who to call or text (lib/crisis.ts), for a thread that was already paused when it opened here. */
+  help: CrisisResources;
   onFirstReply: () => void;
 }) {
   const t = useT();
@@ -69,10 +85,20 @@ export default function TownChat({
   const [crisis, setCrisis] = useState<CrisisResources | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => drafts.get(figure.id) ?? "");
   const [sent, setSent] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const here = `/town/${slug}?find=${encodeURIComponent(figure.id)}`;
+  const box = useRef<HTMLInputElement>(null);
+  // The way back here, from signing up or the 18+ answer, at the time of day it is now: without one the page draws the
+  // evening first and walks you up to where they stand then.
+  const here = `/town/${slug}?find=${encodeURIComponent(figure.id)}&t=${phase}`;
+
+  /** What is in the box, kept as a draft until it is sent. */
+  function write(words: string) {
+    setText(words);
+    if (words) drafts.set(figure.id, words);
+    else drafts.delete(figure.id);
+  }
 
   /** A refusal as the wall it is: an account, the plan, the 18+ answer. Null for anything else. */
   function wallOf(status: number, data: Reply | null): Wall | null {
@@ -126,18 +152,25 @@ export default function TownChat({
     if (!said || !view || busy) return;
     setBusy(true);
     setNote(null);
+    // The button just pressed is about to be switched off (Send) or taken away (a suggestion), and focus would go with
+    // it: the next thing typed belongs in the box.
+    if (focusBox) box.current?.focus({ preventScroll: true });
     try {
       const res = await fetch(`/api/companion/${view.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "send", text: said, town: true }) });
       const data = (await okJsonEither(res)) as Reply | null;
-      const help = crisisFrom(data);
-      if (help) {
-        setCrisis(help);
+      const resources = crisisFrom(data);
+      if (resources) {
+        setCrisis(resources);
+        // Nobody who comes back and carries on should find these words waiting in the box.
+        write("");
         return;
       }
       if (data?.allowance) setAllowance(data.allowance);
       if (data?.view) setView(data.view);
       if (res.ok) {
-        setText("");
+        // What was sent leaves the box. What was typed after it, while they were thinking, stays.
+        const now = drafts.get(figure.id) ?? "";
+        if (now.startsWith(words)) write(now.slice(words.length).trimStart());
         if (!sent) {
           setSent(true);
           queueEvent("town_first_reply", { street: slug, character_id: figure.id });
@@ -163,7 +196,19 @@ export default function TownChat({
     t("What's this place like?"),
   ];
   const shown = view ? view.messages.slice(-SHOWN) : [];
+  // Who to call or text: from the reply that paused the thread, and again each time a paused one is opened, as on the
+  // thread's own page. There is no box then, and this is why.
+  const shownHelp = crisis ?? (view?.paused && !view.adults_only ? help : null);
   const paused = Boolean(view?.paused) || crisis !== null;
+  const canSay = Boolean(view) && !wall && !paused;
+  // The box arrives with the thread, a moment after the panel. Focus moves to it only from inside the panel (or from
+  // nowhere): someone who has gone back to the map to keep walking keeps the keys.
+  useEffect(() => {
+    const input = box.current;
+    if (!focusBox || !canSay || !input) return;
+    const at = document.activeElement;
+    if (!at || at === document.body || input.closest("dialog")?.contains(at)) input.focus({ preventScroll: true });
+  }, [focusBox, canSay]);
 
   return (
     <div className="town-chat" data-private>
@@ -186,7 +231,7 @@ export default function TownChat({
         {busy && view && <p className="muted small">{t("{name} is thinking…", { name: figure.short })}</p>}
         <div ref={end} />
       </div>
-      {crisis && <CrisisNotice resources={crisis} />}
+      {shownHelp && <CrisisNotice resources={shownHelp} />}
       {wall?.kind === "sign_up" && (
         <p className="notice small town-chat-wall">
           {wall.message ?? t("Add your email to keep talking to {name}.", { name: figure.short })}{" "}
@@ -213,7 +258,7 @@ export default function TownChat({
       )}
       {wall?.kind === "closed" && <p className="notice small town-chat-wall">{wall.message}</p>}
       {note && <p className="error small">{note}</p>}
-      {view && !wall && !paused && (
+      {canSay && (
         <>
           {!sent && (
             <div className="town-chat-ideas">
@@ -232,9 +277,10 @@ export default function TownChat({
             }}
           >
             <input
+              ref={box}
               type="text"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => write(e.target.value)}
               maxLength={600}
               placeholder={t("Say something to {name}", { name: figure.short })}
               aria-label={t("Say something to {name}", { name: figure.short })}

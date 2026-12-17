@@ -382,6 +382,7 @@ body:has(.feedback-fab) .site-footer {
           .send-phase,
           .ad-reel-theater,
           .ad-studio-main,
+          .town-full,
           .consent-banner,
           .constellation-panel,
           .nav-links[data-open="true"],
@@ -774,6 +775,13 @@ body:has(.feedback-fab) .site-footer {
     padding-right: var(--space-2);
   }
 }
+/* Above 900px the face's button stands as close as the rest of the bar (globals.css, "Six doors on one row"). */
+@media (width > 900px) {
+  .char-picker--nav .char-picker-button {
+    gap: 0.35rem;
+    padding-right: var(--space-2);
+  }
+}
 /* Under 900px the links fold behind the menu button: the face sits just before it. */
 @media (max-width: 900px) {
   .nav > .char-picker {
@@ -874,7 +882,7 @@ a.chat-who-chip:hover {
   /* A <label>: the forms' label margin (globals.css) dropped it ~7px below the nav's middle (David 2026-11-28). */
   margin: 0;
   gap: 0.3rem;
-  padding: 0.4rem 0.55rem;
+  padding: 0.4rem 0.35rem;
   border-radius: var(--radius-pill);
   color: var(--muted);
   font-size: var(--text-sm);
@@ -907,6 +915,9 @@ a.chat-who-chip:hover {
   opacity: 0;
   cursor: pointer;
   font-size: var(--text-base); /* iOS zooms into a select under 16px */
+  /* Its text is the language's whole name ("Bahasa Indonesia"), wider than the globe and the code, and Safari counted the
+     part hanging out as page: the site scrolled sideways (2026-12-13). */
+  overflow: hidden;
 }
 @media (max-width: 900px) {
   .nav-lang {

@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useT } from "@/app/I18nProvider";
 import Sheet from "@/app/Sheet";
 import { queueEvent } from "@/app/engagement";
+import { useOverlay } from "@/app/useOverlay";
+import type { CrisisResources } from "@/lib/crisis";
 import { TOWN_LOOKS, townPhase } from "@/lib/town-shared";
 import type { TownWorldView, WorldFigure, WorldPlaceView } from "@/lib/town-now";
 import { okJson } from "@/lib/ok-json";
-import { TILE, centreOf, districtAt, tileOf } from "@/lib/town-walk";
+import { TILE, centreOf, districtAt, tileOf, viewScale } from "@/lib/town-walk";
 import { createGame, type GameHandle, type GameWorld, type Reach } from "./TownGame";
 import type { WorldSceneHandle } from "./TownWorldScene";
 import TownChat from "./TownChat";
+import TownPanel from "./TownPanel";
 
 export type TownMe = { id: string; name: string; portrait: string | null; hue: number | null };
 
@@ -19,9 +22,27 @@ const LOOK_KEY = "bz_town_look";
 const AS_KEY = "bz_town_as";
 /** Where you last stood, kept on this device only, so coming back to a neighbourhood puts you where you were. */
 const AT_KEY = "bz_town_at";
+/**
+ * A screen with room beside the map: the chat stands there instead of over it, and today's story starts open. Room is
+ * height too: a phone on its side is wide enough, but so short that the two would leave it no map and cover its pad.
+ * app/ux/town.css lays out the bar and its cards, and opens the story, by this same query.
+ */
+const WIDE = "(min-width: 900px) and (min-height: 500px)";
+
+/**
+ * Whatever has focus already, for useOverlay, which moves focus into what it opens. Today's story opens over a map that
+ * stays live, so for that one focus stays where it is.
+ */
+const FOCUS_NOW = {
+  get current() {
+    return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  },
+};
 
 type Open =
-  | { kind: "chat"; figure: WorldFigure; story: boolean }
+  // `beside`: there was room beside the map when the chat opened, so that is where it stands until it closes, whatever
+  // the window does meanwhile. Moving it would start it again (TownPanel).
+  | { kind: "chat"; figure: WorldFigure; story: boolean; beside: boolean }
   | { kind: "local"; figure: WorldFigure }
   | { kind: "place"; place: WorldPlaceView }
   | { kind: "paper" }
@@ -53,10 +74,53 @@ function Body({ hue, portrait }: { hue: number; portrait?: string | null }) {
   );
 }
 
+/** The top bar's own line icons, on the site's 24-pixel grid (app/Icon.tsx) and in the text's colour. */
+const GLYPHS = {
+  story: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </>
+  ),
+  figure: (
+    <>
+      <circle cx="12" cy="7" r="4" />
+      <path d="M5 21a7 7 0 0 1 14 0" />
+    </>
+  ),
+  about: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 7.5v.5" />
+    </>
+  ),
+  full: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
+  window: <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />,
+};
+
+/** One of them. Decorative: the button it sits in carries the name. */
+function Glyph({ name }: { name: keyof typeof GLYPHS }) {
+  return (
+    <svg className="town-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {GLYPHS[name]}
+    </svg>
+  );
+}
+
+/**
+ * A length on the map (world pixels) as the page lays it out: times `--town-k`, the scale the root carries. Done in
+ * CSS, not here, so every button follows a change of scale without being drawn again.
+ */
+const onMap = (px: number): string => `calc(${px}px * var(--town-k))`;
+
+/** Who speaks first as you arrive, when they have something to say today. */
+const greeterOf = (v: TownWorldView) => v.figures.find((f) => f.bubble && f.greets) ?? null;
+
 const gameWorld = (v: TownWorldView): GameWorld => ({
   map: v.map,
   people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside })),
   doors: v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty })),
+  greeter: greeterOf(v),
 });
 
 /**
@@ -65,15 +129,40 @@ const gameWorld = (v: TownWorldView): GameWorld => ({
  * (TownChat); stand on a doorstep to go in. The loop, input and camera are TownGame.ts; the picture is
  * TownWorldScene.ts (PixiJS), loaded after the page is up.
  *
+ * It is the whole window, like a game (app/ux/town.css hides the site's header and footer while it is in the page): the
+ * map fills it, enlarged so the picture's pixels land on the screen's (lib/town-walk.ts viewScale, kept here as
+ * `--town-k`), and everything else floats over it. A bar across the top holds the way out, where you are and the
+ * buttons for today's story, your figure, About and full screen; cards hang under it; the pad and the action button
+ * keep the bottom corners. On a wide screen a conversation stands beside the map instead of over it (TownPanel).
+ *
  * Every person and place is also a real button laid over the map where they stand, so the town works with a keyboard
  * and a screen reader, the names and signs are text that translates, and if the picture can't start the buttons are
  * the town. Where you stand is kept in the page and on this device, and nowhere else.
+ *
+ * `about` is drawn by the page on the server (who is out, the other streets, the rest of the site), so it is in the
+ * page's own HTML for a search engine; here it sits in a <dialog> that is always in the page and closed until asked for.
+ * `help` is who to call or text, for a chat the self-harm protocol has paused (TownChat); it comes from the page too,
+ * because lib/crisis.ts is the server's.
  */
-export default function TownStreet({ initial, pinned, mine, signedIn, find }: { initial: TownWorldView; pinned: boolean; mine: TownMe[]; signedIn: boolean; find: string | null }) {
+export default function TownStreet({ initial, pinned, mine, signedIn, find, help, about }: { initial: TownWorldView; pinned: boolean; mine: TownMe[]; signedIn: boolean; find: string | null; help: CrisisResources; about: ReactNode }) {
   const t = useT();
+  const uid = useId();
   const [view, setView] = useState(initial);
   const [moved, setMoved] = useState(false);
   const [open, setOpen] = useState<Open>(null);
+  /** CSS pixels to one world pixel. One until the script has measured the window: what the server drew the page with. */
+  const [k, setK] = useState(1);
+  const [wide, setWide] = useState(false);
+  /** How much of the window the chat beside the map covers, in CSS pixels. */
+  const [inset, setInset] = useState(0);
+  /** Today's story, open or shut by hand; null until then, when the screen's width says (open where there is room). */
+  const [story, setStory] = useState<boolean | null>(null);
+  /** The notices closed on this visit. Kept in the page only. */
+  const [closed, setClosed] = useState<string[]>([]);
+  const [canFull, setCanFull] = useState(false);
+  const [full, setFull] = useState(false);
+  /** Somebody has pressed Tab since the page opened: from then on the map shows when it has focus (below). */
+  const [tabbed, setTabbed] = useState(false);
   const [look, setLook] = useState<string>(TOWN_LOOKS[0].id);
   const [walkingAs, setWalkingAs] = useState<string | null>(null);
   const [readPaper, setReadPaper] = useState(false);
@@ -82,15 +171,26 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
   const [reach, setReach] = useState<Reach>(null);
   const [district, setDistrict] = useState(initial.slug);
   const [drawn, setDrawn] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const you = useRef<HTMLDivElement>(null);
+  const questCard = useRef<HTMLElement>(null);
+  const aboutSheet = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const game = useRef<GameHandle | null>(null);
   const scene = useRef<WorldSceneHandle | null>(null);
   const lookNow = useRef<{ hue: number; portrait: string | null }>({ hue: TOWN_LOOKS[0].hue, portrait: null });
   const viewNow = useRef(initial);
+  const kNow = useRef(1);
+  const openNow = useRef<Open>(null);
+  const wasOpen = useRef(false);
   const act = useRef<() => void>(() => {});
   const slug = view.slug;
+  kNow.current = k;
+  openNow.current = open;
+  /** The map takes the keys: called when the page opens and whenever something over the map closes. */
+  const toMap = useCallback(() => stage.current?.focus({ preventScroll: true }), []);
 
   // The town as the visitor's own clock has it, once; the choices they made last time.
   useEffect(() => {
@@ -122,6 +222,100 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // How much the map is enlarged (lib/town-walk.ts viewScale): from the frame's size and the screen's density, and
+  // again whenever either changes. A layout effect, so the first frame the script draws is already the right size.
+  useLayoutEffect(() => {
+    const host = frame.current;
+    if (!host) return;
+    const measure = () => setK(viewScale(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1));
+    measure();
+    const sized = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    sized?.observe(host);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    // The density changes on its own when the window is dragged to another screen: a query for the density it has now
+    // says when, and is asked again for the new one.
+    let dense: MediaQueryList | null = null;
+    const onDense = () => {
+      measure();
+      watchDense();
+    };
+    const watchDense = () => {
+      dense?.removeEventListener("change", onDense);
+      dense = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      dense.addEventListener("change", onDense);
+    };
+    watchDense();
+    return () => {
+      sized?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+      dense?.removeEventListener("change", onDense);
+    };
+  }, []);
+  // The page's own elements follow `--town-k` in CSS (set on the root below); the loop is told here, in the same
+  // frame, after the map's box has its new size, so the camera it sets is one the box can scroll to.
+  useLayoutEffect(() => {
+    game.current?.setScale(k);
+  }, [k]);
+  // The same for the strip a panel beside the map covers: the map's box grows by it (`--town-inset-right`), then the
+  // camera is told, and keeps you in the middle of what is left.
+  useLayoutEffect(() => {
+    game.current?.setInsets({ right: inset });
+  }, [inset]);
+
+  useEffect(() => {
+    const screen = window.matchMedia(WIDE);
+    const read = () => setWide(screen.matches);
+    read();
+    screen.addEventListener("change", read);
+    return () => screen.removeEventListener("change", read);
+  }, []);
+
+  // The script gives the map the keys as the page opens and each time something over it closes, and a browser rings
+  // whatever a script focuses: round the whole window, on a phone for good. So the map's own ring waits for the first Tab
+  // (town.css, `has-tabbed`): from then on somebody is moving focus about by key, and has to see where it is.
+  useEffect(() => {
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      setTabbed(true);
+      window.removeEventListener("keydown", onTab, true);
+    };
+    window.addEventListener("keydown", onTab, true);
+    return () => window.removeEventListener("keydown", onTab, true);
+  }, []);
+
+  // Full screen is the browser's own, where it has one (a phone's browser often doesn't: the town already fills it).
+  useEffect(() => {
+    setCanFull(Boolean(document.fullscreenEnabled));
+    const read = () => setFull(document.fullscreenElement !== null && document.fullscreenElement === root.current);
+    document.addEventListener("fullscreenchange", read);
+    return () => document.removeEventListener("fullscreenchange", read);
+  }, []);
+  function openAbout() {
+    const sheet = aboutSheet.current;
+    if (sheet && !sheet.open) sheet.showModal();
+  }
+  async function toggleFull() {
+    const el = root.current;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await el.requestFullscreen();
+    } catch {
+      /* The browser said no (a page inside a frame, a setting): the town fills the window as it is. */
+    } finally {
+      // Left on the button, the arrows would be dead and the talk keys (Enter, Space) would press it again.
+      toMap();
+    }
+  }
+
+  // When whatever was over the map closes, the map takes the keys again, so the arrows walk at once.
+  useEffect(() => {
+    if (wasOpen.current && !open) toMap();
+    wasOpen.current = open !== null;
+  }, [open, toMap]);
+
   const meet = useCallback(
     (f: WorldFigure, story = false) => {
       if (f.kind === "local") {
@@ -130,7 +324,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
       } else if (f.talk) {
         queueEvent("town_talk_open", { street: f.slug, character_id: f.id, from_story: story });
         if (story) queueEvent("world_text_from_story", { where: "town", character_id: f.id });
-        setOpen({ kind: "chat", figure: f, story });
+        setOpen({ kind: "chat", figure: f, story, beside: window.matchMedia(WIDE).matches });
       } else {
         const place = viewNow.current.places.find((p) => p.id === f.place && p.slug === f.slug);
         if (place) setOpen({ kind: "place", place });
@@ -152,8 +346,12 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
   /** Walk up to someone, wherever in town they are, and talk when you get there. */
   const walkUp = useCallback(
     (f: WorldFigure, story = false) => {
-      setOpen(null);
       const g = game.current;
+      // Already talking to them (the chat beside the map leaves them in reach of a click): walk back over, and leave
+      // the conversation as it is.
+      const talking = openNow.current?.kind === "chat" && openNow.current.figure.id === f.id;
+      if (talking && g) return g.walkToTile({ tx: f.tx, ty: f.ty });
+      setOpen(null);
       if (!g) return meet(f, story);
       g.walkToTile({ tx: f.tx, ty: f.ty }, () => meet(f, story));
     },
@@ -185,6 +383,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
       stage: scroller,
       you: me,
       world: gameWorld(viewNow.current),
+      // The scale the page's elements have right now: the loop and the map's box always agree.
+      scale: kNow.current,
       start,
       calm: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       onReach: setReach,
@@ -204,6 +404,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
       },
     });
     game.current = g;
+    // The arrow keys walk from the moment the page opens: the map takes focus, unless something else has it already.
+    if (!document.activeElement || document.activeElement === document.body) scroller.focus({ preventScroll: true });
     // Sent here to find someone (the story thread, a local's pointer): walk straight up to them.
     const sought = find ? viewNow.current.figures.find((f) => f.id === find) : null;
     if (sought) g.walkToTile({ tx: sought.tx, ty: sought.ty }, () => meet(sought, true));
@@ -226,13 +428,17 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
         const { mountWorldScene } = await import("./TownWorldScene");
         if (gone) return;
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const handle = await mountWorldScene({ frame: host, view: viewNow.current, look: lookNow.current, calm });
+        const drawnWith = viewNow.current;
+        const handle = await mountWorldScene({ frame: host, view: drawnWith, look: lookNow.current, calm });
         if (gone) {
           handle.destroy();
           return;
         }
         scene.current = handle;
+        // What changed while the picture was starting had no handle to reach it by: who you are, and the town at your own
+        // time of day, which is fetched as the page opens.
         handle.setLook(lookNow.current);
+        if (viewNow.current !== drawnWith) handle.setView(viewNow.current);
         game.current?.setDrawer(handle);
         setDrawn(true);
       } catch (e) {
@@ -252,7 +458,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
 
   function onGround(e: MouseEvent<HTMLDivElement>) {
     const world = e.currentTarget.getBoundingClientRect();
-    game.current?.walkTo(e.clientX - world.left, e.clientY - world.top);
+    // The tap is in screen pixels; the loop walks in the map's own.
+    game.current?.walkTo((e.clientX - world.left) / k, (e.clientY - world.top) / k);
   }
   const pad = (dx: number, dy: number) => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
@@ -301,19 +508,26 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
 
   const reachFigure = reach?.kind === "person" ? (view.figures.find((f) => f.id === reach.id) ?? null) : null;
   const reachPlace = reach?.kind === "door" ? (view.places.find((p) => p.key === reach.key) ?? null) : null;
+  const chat = open?.kind === "chat" ? open : null;
+  // With the chat beside the map the map is still live, so there is still something to do where you stand. Nobody is
+  // offered "Talk to" the one they are already talking to.
+  const beside = chat !== null && chat.beside;
+  const canAct = (reachFigure !== null || reachPlace !== null) && (!open || beside) && !(chat !== null && reachFigure?.id === chat.figure.id);
   // What the action key does where you stand.
   act.current = () => {
-    if (open) return;
+    if (!canAct) return;
     if (reachFigure) meet(reachFigure);
     else if (reachPlace) enter(reachPlace);
   };
   const quest = view.quest;
   const questFigure = quest ? view.figures.find((f) => f.id === quest.character_id && f.talk) : null;
   const questTalked = quest ? talked.includes(quest.character_id) : false;
-  const weatherWords: Record<string, string> = { clear: t("Clear"), rain: t("Raining"), fog: t("Sea fog"), wind: t("Windy"), storm: t("Storm") };
+  const weatherWords: Record<string, string> = { clear: t("Clear skies"), rain: t("Raining"), fog: t("Sea fog"), wind: t("Windy"), storm: t("Storm") };
   const phaseWords: Record<string, string> = { morning: t("Morning"), afternoon: t("Afternoon"), evening: t("Evening"), late: t("Late") };
-  // One bubble at a time: whoever you've walked up to, or (before you move) the one who greets you.
-  const speaker = (reachFigure?.bubble ? reachFigure : !moved ? view.figures.find((f) => f.bubble && f.greets) : null)?.id ?? null;
+  // One bubble at a time: whoever you've walked up to, or (before you move) the one who greets you. Not the one you are
+  // talking to: with the chat beside the map, what they have to say is in there.
+  const saying = (reachFigure?.bubble ? reachFigure : !moved ? greeterOf(view) : null)?.id ?? null;
+  const speaker = saying === chat?.figure.id ? null : saying;
   const placeOpen = open?.kind === "place" ? open.place : null;
   const herePeople = placeOpen ? view.figures.filter((f) => f.place === placeOpen.id && f.slug === placeOpen.slug) : [];
   const localOpen = open?.kind === "local" ? open.figure : null;
@@ -330,26 +544,213 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
     const at = tileOf(s.x, s.y);
     return [...stands].sort((a, b) => Math.hypot(a.door.tx - at.tx, a.door.ty - at.ty) - Math.hypot(b.door.tx - at.tx, b.door.ty - at.ty))[0] ?? null;
   };
+  const storyOpen = story ?? wide;
+  /** Today's story shut by hand: the map takes the keys, except from someone typing in the chat beside it. */
+  const closeStory = () => {
+    setStory(false);
+    if (!document.activeElement?.closest(".town-panel")) toMap();
+  };
+  // Escape shuts it too, unless something opened since is still open over the map. The map stays live under it.
+  useOverlay(storyOpen && quest !== null, { root: questCard, focus: FOCUS_NOW, onClose: closeStory, outside: false, modal: false });
+  const showCeremony = view.ceremony && !closed.includes("ceremony");
+  const showEvent = view.event !== null && !closed.includes("event");
+  /** A notice closed by hand: gone for this visit. Its button went with it, so the map takes the keys. */
+  const dismiss = (which: string) => {
+    setClosed((gone) => [...gone, which]);
+    toMap();
+  };
+  /**
+   * A step of today's story. On a small screen its card lies over the map, so it steps aside for the walk. The map takes
+   * the keys either way, so the arrows can take over on the way there.
+   */
+  const fromStory = (go: () => void) => {
+    if (!wide) setStory(false);
+    toMap();
+    go();
+  };
+  const figureLabel = me ? t("Walking as {name}", { name: me.name }) : t("Your figure");
+  const fullLabel = full ? t("Exit full screen") : t("Full screen");
 
   return (
-    <div className={`town town-${view.phase} town-weather-${view.weather}${drawn ? " has-scene" : ""}`} data-town={slug} data-phase={view.phase} data-scene={drawn ? "drawn" : "plain"} data-district={district}>
-      <p className="town-bar small">
-        <span className="town-where">{here.name}</span>
-        <span>{phaseWords[view.phase]}</span>
-        <span>{weatherWords[view.weather]}</span>
-        <button type="button" className="button-ghost small" onClick={() => setOpen({ kind: "you" })} data-track="town-you">
-          {me ? t("Walking as {name}", { name: me.name }) : t("Your figure")}
-        </button>
-      </p>
+    <div
+      ref={root}
+      className={`town town-full town-${view.phase} town-weather-${view.weather}${drawn ? " has-scene" : ""}${moved ? " has-moved" : ""}${tabbed ? " has-tabbed" : ""}${inset > 0 ? " is-docked" : ""}`}
+      style={{ "--town-k": k, "--town-inset-right": `${inset}px` } as CSSProperties}
+      data-town={slug}
+      data-phase={view.phase}
+      data-scene={drawn ? "drawn" : "plain"}
+      data-district={district}
+      data-story={story === null ? "auto" : story ? "open" : "closed"}
+    >
+      {/* What floats over the top of the map: the bar, then the cards under it. First in the page, so it is read and tabbed to before the map. */}
+      <div className="town-top">
+        <header className="town-hud">
+          <div className="town-hud-left">
+            <Link href="/" prefetch={false} className="town-out" aria-label={t("Botchelor")} data-track="town-out">
+              <span className="town-out-mark" style={{ backgroundImage: "url(/icon.svg)" }} aria-hidden="true" />
+              <span className="town-out-name">{t("Botchelor")}</span>
+            </Link>
+            <div className="town-title">
+              <h1 className="town-where" aria-live="polite">
+                {here.name}
+              </h1>
+              <span className="town-when">{phaseWords[view.phase]}</span>
+              <span className="town-when">{weatherWords[view.weather]}</span>
+            </div>
+            {/* One copy of the AI line, in the page's own HTML. On a wide screen it sits here in the bar; on a small one
+                app/ux/town.css moves this box to the foot of the map, the hint with the AI line under it. */}
+            <div className="town-tips">
+              {!moved && <p className="town-hint">{t("Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.")}</p>}
+              <p className="town-ai">{t("Everyone you meet here is an AI character.")}</p>
+            </div>
+          </div>
+          <div className="town-hud-right">
+            {/* Pressed with the mouse it takes no focus, so the arrows go on walking with the card open too. */}
+            {quest && (
+              <button type="button" className="town-hud-btn" aria-label={t("Today's story")} title={t("Today's story")} aria-expanded={storyOpen} aria-controls="town-quest" onMouseDown={(e) => e.preventDefault()} onClick={() => (storyOpen ? closeStory() : setStory(true))} data-track="town-story">
+                <Glyph name="story" />
+                <span className="town-hud-label">{t("Today's story")}</span>
+              </button>
+            )}
+            <button type="button" className="town-hud-btn" aria-label={figureLabel} title={figureLabel} aria-haspopup="dialog" onClick={() => setOpen({ kind: "you" })} data-track="town-you">
+              <Glyph name="figure" />
+              <span className="town-hud-label">{figureLabel}</span>
+            </button>
+            <button type="button" className="town-hud-btn" aria-label={t("About")} title={t("About")} aria-haspopup="dialog" onClick={openAbout} data-track="town-about">
+              <Glyph name="about" />
+              <span className="town-hud-label">{t("About")}</span>
+            </button>
+            {canFull && (
+              <button type="button" className="town-hud-btn" aria-label={fullLabel} title={fullLabel} onClick={() => void toggleFull()} data-track="town-fullscreen">
+                <Glyph name={full ? "window" : "full"} />
+                <span className="town-hud-label">{fullLabel}</span>
+              </button>
+            )}
+          </div>
+        </header>
+        {(quest || showCeremony || showEvent) && (
+          <div className="town-cards">
+            {quest && (
+              <section ref={questCard} id="town-quest" className="town-quest town-card" aria-labelledby="town-quest-title">
+                <div className="town-card-head">
+                  <h2 id="town-quest-title" className="kicker">
+                    {t("Today's story")}
+                  </h2>
+                  <button type="button" className="town-x" aria-label={t("Close")} onClick={closeStory}>
+                    ×
+                  </button>
+                </div>
+                <p>{quest.headline}</p>
+                <ol>
+                  <li className={readPaper ? "is-done" : undefined}>
+                    <button
+                      type="button"
+                      className="town-link"
+                      onClick={() =>
+                        fromStory(() => {
+                          const s = nearestStand();
+                          if (s) openPlace(s);
+                        })
+                      }
+                      data-track="town-quest-paper"
+                    >
+                      {t("Read the paper at the newsstand")}
+                    </button>
+                  </li>
+                  <li className={questTalked ? "is-done" : undefined}>
+                    {questFigure ? (
+                      <button type="button" className="town-link" onClick={() => fromStory(() => walkUp(questFigure, true))} data-track="town-quest-ask">
+                        {t("Ask {name} what really happened", { name: quest.name })}
+                      </button>
+                    ) : (
+                      <Link className="town-link" href={`/town/${quest.slug}?find=${encodeURIComponent(quest.character_id)}`} data-track="town-quest-find">
+                        {t("Find {name} and ask what really happened", { name: quest.name })}
+                      </Link>
+                    )}
+                  </li>
+                  <li>
+                    <Link className="town-link" href={quest.action.href} data-track="town-quest-end">
+                      {quest.action.kind === "watch" ? t("Watch the date it's about") : quest.action.kind === "vote" ? t("Cast your vote") : t("Keep texting {name}", { name: quest.name })}
+                    </Link>
+                  </li>
+                </ol>
+              </section>
+            )}
+            {(showCeremony || showEvent) && (
+              <div className="town-notices">
+                {showCeremony && (
+                  <p className="town-notice town-card">
+                    <span>
+                      {t("Rose ceremony tonight. The town is watching the house.")}{" "}
+                      <Link className="town-link" href="/watch">
+                        {t("Watch it")}
+                      </Link>
+                    </span>
+                    <button type="button" className="town-x" aria-label={t("Dismiss")} onClick={() => dismiss("ceremony")}>
+                      ×
+                    </button>
+                  </p>
+                )}
+                {showEvent && view.event && (
+                  <p className="town-notice town-card">
+                    <span>
+                      <strong>{view.event.name}.</strong> {view.event.line}{" "}
+                      {eventAt && eventAt.slug !== district && (
+                        <button
+                          type="button"
+                          className="town-link"
+                          onClick={() => {
+                            game.current?.walkToTile(eventAt.spawn);
+                            // This button goes when you get there, and would take the keys with it.
+                            toMap();
+                          }}
+                          data-track="town-event-go"
+                        >
+                          {t("Go there")}
+                        </button>
+                      )}
+                    </span>
+                    <button type="button" className="town-x" aria-label={t("Dismiss")} onClick={() => dismiss("event")}>
+                      ×
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Before the map in the page, so Tab goes straight from the one to the other: after the map come all its places and
+          people. A panel of its own for each person, so it opens, and takes the keys, afresh for the next one you talk to. */}
+      <TownPanel key={chat?.figure.id ?? "none"} open={chat !== null} docked={beside} onClose={() => setOpen(null)} title={chat?.figure.name ?? ""} onWidth={setInset}>
+        {chat && (
+          <TownChat
+            figure={chat.figure}
+            place={chat.figure.place}
+            phase={view.phase}
+            slug={chat.figure.slug}
+            walkingAs={walkingAs}
+            fromStory={chat.story}
+            // Not on a touch screen: focus in the box would bring its keyboard up over the conversation.
+            focusBox={beside && !window.matchMedia("(pointer: coarse)").matches}
+            help={help}
+            onFirstReply={() => setTalked((ids) => (ids.includes(chat.figure.id) ? ids : [...ids, chat.figure.id]))}
+          />
+        )}
+      </TownPanel>
+
       <div ref={frame} className="town-frame">
         <div ref={stage} className="town-stage" tabIndex={0} role="application" aria-label={t("Heartsease-on-Sea, seen from above: walk with the arrow keys, press Enter to talk, or choose a person or place")}>
-          <div className="town-world" style={{ width: view.map.cols * TILE, height: view.map.rows * TILE } as CSSProperties} onClick={onGround} data-testid="town-world">
+          {/* A panel beside the map takes a strip of the window, and the camera centres you in the rest: near the map's
+              right-hand edge that means scrolling past it by the strip's width, so the map's box is that much wider. */}
+          <div className="town-world" style={{ width: `calc(${view.map.cols * TILE}px * var(--town-k) + var(--town-inset-right, 0px))`, height: onMap(view.map.rows * TILE) }} onClick={onGround} data-testid="town-world">
             {view.places.map((p) => (
               <button
                 key={p.key}
                 type="button"
                 className={`town-place town-place-${p.kind}`}
-                style={{ left: p.tx * TILE, top: p.ty * TILE, width: p.w * TILE, height: p.h * TILE }}
+                style={{ left: onMap(p.tx * TILE), top: onMap(p.ty * TILE), width: onMap(p.w * TILE), height: onMap(p.h * TILE) }}
                 onClick={(e) => {
                   e.stopPropagation();
                   openPlace(p);
@@ -357,6 +758,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
                 data-place={p.id}
                 data-key={p.key}
                 data-street={p.slug}
+                data-tx={p.tx}
+                data-ty={p.ty}
                 data-track={p.kind === "newsstand" ? "town-newsstand" : "town-place"}
               >
                 <span className="town-sign">{placeName(p)}</span>
@@ -371,17 +774,23 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
                   key={f.id}
                   type="button"
                   className={`town-figure town-figure-${f.kind}${f.inside ? " is-inside" : ""}${reachFigure?.id === f.id ? " is-near" : ""}`}
-                  style={{ left: f.x, top: f.y }}
+                  style={{ left: onMap(f.x), top: onMap(f.y) }}
                   onClick={(e) => {
                     e.stopPropagation();
                     walkUp(f);
                   }}
                   data-figure={f.id}
                   data-street={f.slug}
+                  data-x={f.x}
+                  data-y={f.y}
                   data-track="town-figure"
                   aria-label={f.talk ? t("Talk to {name}, who {doing}", { name: f.name, doing: f.doing }) : t("{name}, {doing}", { name: f.name, doing: f.doing })}
                 >
-                  {says && <span className="town-bubble">{f.bubble}</span>}
+                  {says && (
+                    <span className="town-says">
+                      <span className="town-bubble">{f.bubble}</span>
+                    </span>
+                  )}
                   {f.marker && <span className={`town-pin town-pin-${f.marker}`} aria-hidden="true" />}
                   <Body hue={f.hue ?? 300} portrait={f.kind !== "local" ? f.portrait : null} />
                   <span className="town-name">{f.short}</span>
@@ -399,7 +808,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
           <button type="button" className="town-pad-right" aria-label={t("Walk right")} {...pad(1, 0)} />
           <button type="button" className="town-pad-down" aria-label={t("Walk down")} {...pad(0, 1)} />
         </div>
-        {(reachFigure || reachPlace) && !open && (
+        {canAct && (
           <button type="button" className="button town-act" onClick={() => act.current()} data-testid="town-act" data-track="town-act">
             {reachFigure
               ? reachFigure.talk
@@ -411,70 +820,34 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
           </button>
         )}
       </div>
-      {view.ceremony && (
-        <p className="notice small">
-          {t("Rose ceremony tonight. The town is watching the house.")} <Link href="/watch">{t("Watch it")}</Link>
-        </p>
-      )}
-      {view.event && (
-        <p className="notice small">
-          <strong>{view.event.name}.</strong> {view.event.line}{" "}
-          {eventAt && eventAt.slug !== district && (
-            <button type="button" className="button-ghost small" onClick={() => game.current?.walkToTile(eventAt.spawn)} data-track="town-event-go">
-              {t("Go there")}
+
+      {/* About: drawn by the page on the server, so it is always in the page's HTML; closed until the bar's button asks. */}
+      <dialog
+        ref={aboutSheet}
+        className="sheet-dialog town-about-sheet"
+        aria-labelledby={`${uid}-about`}
+        onClose={toMap}
+        onPointerDown={(e) => {
+          pressedBackdrop.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          // A press on the dimmed page closes it, as it does a Sheet (not a drag that began inside and ended outside).
+          if (pressedBackdrop.current && e.target === e.currentTarget) e.currentTarget.close();
+          pressedBackdrop.current = false;
+        }}
+      >
+        <div className="sheet-body">
+          <div className="sheet-head">
+            <h2 id={`${uid}-about`}>{t("About")}</h2>
+            <button type="button" className="sheet-x" aria-label={t("Close")} onClick={() => aboutSheet.current?.close()}>
+              ×
             </button>
-          )}
-        </p>
-      )}
-      {!moved && <p className="town-hint small">{t("Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.")}</p>}
-      {quest && (
-        <section className="town-quest card" aria-labelledby="town-quest-title">
-          <h2 id="town-quest-title" className="kicker">
-            {t("Today's story")}
-          </h2>
-          <p>{quest.headline}</p>
-          <ol>
-            <li className={readPaper ? "is-done" : undefined}>
-              <button type="button" className="button-ghost small" onClick={() => { const s = nearestStand(); if (s) openPlace(s); }} data-track="town-quest-paper">
-                {t("Read the paper at the newsstand")}
-              </button>
-            </li>
-            <li className={questTalked ? "is-done" : undefined}>
-              {questFigure ? (
-                <button type="button" className="button-ghost small" onClick={() => walkUp(questFigure, true)} data-track="town-quest-ask">
-                  {t("Ask {name} what really happened", { name: quest.name })}
-                </button>
-              ) : (
-                <Link href={`/town/${quest.slug}?find=${encodeURIComponent(quest.character_id)}`} data-track="town-quest-find">
-                  {t("Find {name} and ask what really happened", { name: quest.name })}
-                </Link>
-              )}
-            </li>
-            <li>
-              <Link href={quest.action.href} data-track="town-quest-end">
-                {quest.action.kind === "watch" ? t("Watch the date it's about") : quest.action.kind === "vote" ? t("Cast your vote") : t("Keep texting {name}", { name: quest.name })}
-              </Link>
-            </li>
-          </ol>
-        </section>
-      )}
+          </div>
+          {about}
+        </div>
+      </dialog>
 
-      <Sheet open={open?.kind === "chat"} onClose={() => setOpen(null)} title={open?.kind === "chat" ? open.figure.name : ""}>
-        {open?.kind === "chat" && (
-          <TownChat
-            key={open.figure.id}
-            figure={open.figure}
-            place={open.figure.place}
-            phase={view.phase}
-            slug={open.figure.slug}
-            walkingAs={walkingAs}
-            fromStory={open.story}
-            onFirstReply={() => setTalked((ids) => (ids.includes(open.figure.id) ? ids : [...ids, open.figure.id]))}
-          />
-        )}
-      </Sheet>
-
-      <Sheet open={localOpen !== null} onClose={() => setOpen(null)} title={localOpen?.name ?? ""} fit>
+      <Sheet open={localOpen !== null} onClose={() => setOpen(null)} title={localOpen?.name ?? ""}>
         {localOpen && localLine && (
           <div className="town-local">
             <p className="muted small">{localOpen.doing}</p>
@@ -496,7 +869,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
         )}
       </Sheet>
 
-      <Sheet open={open?.kind === "paper"} onClose={() => setOpen(null)} title={t("Pier Pressure")} fit>
+      <Sheet open={open?.kind === "paper"} onClose={() => setOpen(null)} title={t("Pier Pressure")}>
         <div className="town-paper">
           {view.paper ? (
             <>
@@ -518,7 +891,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
         </div>
       </Sheet>
 
-      <Sheet open={placeOpen !== null} onClose={() => setOpen(null)} title={placeOpen ? (placeOpen.kind === "house" ? t("The house") : placeOpen.kind === "villa" ? t("The villa") : placeOpen.name) : ""} fit>
+      <Sheet open={placeOpen !== null} onClose={() => setOpen(null)} title={placeOpen ? (placeOpen.kind === "house" ? t("The house") : placeOpen.kind === "villa" ? t("The villa") : placeOpen.name) : ""}>
         {placeOpen && (
           <div className="town-place-sheet">
             {placeOpen.kind === "house" && (
@@ -556,7 +929,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
                       {f.kind === "local" ? <span>{f.name}</span> : <Link href={f.href}>{f.name}</Link>} <span className="muted small">{f.doing}</span>{" "}
                       {f.talk && (
                         <button type="button" className="button-ghost small" onClick={() => walkUp(f)}>
-                          {t("Talk")}
+                          {t("Talk to {name}", { name: f.short })}
                         </button>
                       )}
                     </li>
@@ -593,7 +966,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find }: { 
         )}
       </Sheet>
 
-      <Sheet open={open?.kind === "you"} onClose={() => setOpen(null)} title={t("Your figure")} fit>
+      <Sheet open={open?.kind === "you"} onClose={() => setOpen(null)} title={t("Your figure")}>
         <div className="town-you-sheet">
           <p className="muted small">{t("Pick a colour. Nothing to buy, and where you walk isn't kept.")}</p>
           <div className="town-looks">

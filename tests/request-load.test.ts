@@ -62,7 +62,7 @@ describe("the links on every page prefetch on intent only", () => {
       ]),
     );
     const hrefs = seen.links.map((l) => l.href);
-    for (const href of ["/shop", "/create", "/watch", "/characters", "/account", "/notifications", "/companion", "/house", "/reunion", "/characters?tab=people", "/graph?origin=cast"]) {
+    for (const href of ["/shop", "/create", "/watch", "/characters", "/town", "/account", "/notifications", "/companion", "/house", "/reunion", "/characters?tab=people", "/graph?origin=cast"]) {
       expect(hrefs, href).toContain(href);
     }
     for (const link of seen.links) expect(link.prefetch, link.href).toBe(false);

@@ -9,6 +9,13 @@
 
 /** One tile's side, in the world's own pixels. */
 export const TILE = 48;
+/** The picture is drawn on a 16-pixel grid: three world pixels to one art pixel. */
+export const ART_TILE = 16;
+/**
+ * The most device pixels to one CSS pixel the picture is drawn at (app/town/TownWorldScene.ts): past this a sharper
+ * canvas costs a phone more than it shows.
+ */
+export const MAX_DENSITY = 3;
 /** The loop's fixed step, in seconds: movement is the same at any frame rate. */
 export const FIXED_STEP = 1 / 60;
 /** Walking speed, in tiles a second. */
@@ -139,6 +146,30 @@ export function cameraFor(x: number, y: number, viewW: number, viewH: number, m:
   const maxX = Math.max(0, m.cols * TILE - viewW);
   const maxY = Math.max(0, m.rows * TILE - viewH);
   return { x: Math.min(maxX, Math.max(0, x - viewW / 2)), y: Math.min(maxY, Math.max(0, y - viewH / 2)) };
+}
+
+/**
+ * The camera moved sideways just far enough to have somebody in the view too, a tile clear of its side: whoever greets
+ * you as you arrive stands about five tiles off, and with you in the middle a narrow phone's window ended before them.
+ * For someone out of sight above or below, or so far off that it would push you to the other side, it stays as it was.
+ */
+export function leanToward(cam: { x: number; y: number }, who: { x: number; y: number }, viewW: number, viewH: number, m: WorldMap): { x: number; y: number } {
+  const lean = Math.max(0, who.x + TILE - (cam.x + viewW)) - Math.max(0, cam.x + TILE - who.x);
+  if (Math.abs(lean) > viewW / 3 || who.y < cam.y || who.y > cam.y + viewH) return cam;
+  return { x: Math.min(Math.max(0, m.cols * TILE - viewW), Math.max(0, cam.x + lean)), y: cam.y };
+}
+
+/**
+ * How much the world is enlarged on screen, in CSS pixels to one world pixel: about 13 tiles across the shorter side
+ * of the view, snapped so that one art pixel covers a whole number of device pixels (crisp at any screen density).
+ * A screen denser than the picture is drawn at (MAX_DENSITY) counts as that dense: the snap is to the pixels the
+ * picture really has, so its art pixels stay all one size when the browser stretches it the rest of the way.
+ */
+export function viewScale(viewW: number, viewH: number, dpr: number): number {
+  const density = Math.max(1, Math.min(MAX_DENSITY, dpr || 1));
+  const tile = Math.max(36, Math.min(76, Math.min(viewW, viewH) / 13));
+  const devicePerArt = Math.max(2, Math.round((tile / ART_TILE) * density));
+  return devicePerArt / density / (TILE / ART_TILE);
 }
 
 /** The camera eased toward where it should be: quick when far, gentle when close, the same at any frame rate. */
