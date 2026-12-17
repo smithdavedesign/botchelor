@@ -179,6 +179,14 @@ hot guy and a bunch of women"), a weekly ceremony, and the casting page's words 
 picks the roleplay and dares still ride. Venues come from the format's courtship pool; the twist calendar is first
 impressions, the hard question, hometowns (meet the parents), the final rose.
 
+**Hometowns** (week 3, 2026-12-17, [`lib/hometowns.ts`](../lib/hometowns.ts)): on the lead's meet-the-parents dates with a
+suitor, the chaperone is the suitor's own family, not a random house regular: for the house cast, one named adult from
+their public family line (`HOUSE_HOME_GUESTS`, each name checked against `lib/character-bible.ts` by
+`tests/hometowns.test.ts`), for a person's character their card's "Who they'd bring home" (`extras.family`), with the
+hometown when it's on file ("Paco, Inés's grandfather, from Seville"). Stored as `setup.home_guest`, read into the
+format's note (`formatNote`). Nobody on file: the house regular as before, never an invented relative. Flavour only:
+the engine never reads it.
+
 **The rose ceremony** (`runDueCeremony`, from the hourly lobby job; Sundays from the season's third day, held on the
 job's :20 pass at the ceremony hour, `ceremonyHourUtc`: with the Sunday premiere on (the default) it is the premiere's
 hour, `PREMIERE_HOUR_UTC` (23), so **23:20 UTC**, after the premiere's decision, and `CEREMONY_HOUR_UTC` can only move

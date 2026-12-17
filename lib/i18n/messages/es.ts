@@ -6043,7 +6043,19 @@ const catalog: Catalog = {
     "The seaside town where the cast live between seasons. Pick a street, walk up to someone and talk to them.": "El pueblo costero donde vive el reparto entre temporadas. Elige una calle, acércate a alguien y háblale.",
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "Todas las personas que encuentras en el pueblo son personajes de IA. Caminar y leer es gratis; hablar gasta tus respuestas gratis.",
     "Quiet right now. Try later in the day.": "Ahora está tranquilo. Prueba más tarde.",
-    "Walk {street}": "Pasea por {street}"
+    "Walk {street}": "Pasea por {street}",
+    "Each suitor brings family home to meet {name}, and they sit in on the date.": "Cada pretendiente lleva a su familia a conocer a {name}, y se sientan en la cita.",
+    "{name} ({relation})": "{name} ({relation})",
+    "Brings home {who}, from {place}": "Lleva a casa a {who}, de {place}",
+    "Brings home {who}": "Lleva a casa a {who}",
+    "grandfather": "abuelo",
+    "grandmother": "abuela",
+    "aunt": "tía",
+    "dad": "padre",
+    "dads": "padres",
+    "mum": "madre",
+    "sister": "hermana",
+    "brother": "hermano"
   }
 };
 
