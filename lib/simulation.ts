@@ -41,6 +41,7 @@ import { pairDirection } from "./pair-direction";
 import { nightTogetherFact } from "./overnight";
 import { rivalryFor, seasonRivalryOn, type SeasonRivalry } from "./season-rivalry";
 import { leadAndSuitors } from "./season-cast";
+import { hometownChaperone } from "./hometowns";
 import { seasonIdOf } from "./season-window";
 import { soft } from "./soft";
 import { linkBetween, linkContext, linkLine, type CharacterLink } from "./character-links";
@@ -205,6 +206,8 @@ export type DateParts = {
   alsoSeeing?: { a: string[]; b: string[] };
   /** A Botchelor season date: who else is in the race, for each side (lib/season-rivalry.ts). Names only, flavour only. */
   rivalry?: { a: SeasonRivalry | null; b: SeasonRivalry | null };
+  /** The running lead season's lead (lib/season-cast.ts leadAndSuitors): on hometowns week, the suitor's family chaperones. */
+  seasonLead?: string | null;
   /** Every text they've sent each other, as each side sees it (lib/text-chain.ts promptTexts). Flavour only. */
   texts?: { a: PromptTexts; b: PromptTexts };
   /** Venues to deal past: where either person's character had its last dates (buildDate snapshots them). */
@@ -452,7 +455,12 @@ export function assembleDate(p: DateParts): BuiltDate {
   };
   // Fill the format's cast from real data (flavour only, never the engine): a named house regular as the
   // meet-the-parents chaperone, and a real past partner as the returning ex when the graph has one.
-  if (req.format === "meet_the_parents") setup.chaperone = pickChaperone(seedFrom(seed, "chaperone"), [a.id, b.id]);
+  // On a lead season, the lead's date with a suitor brings the suitor's own family instead (lib/hometowns.ts, move 5).
+  if (req.format === "meet_the_parents") {
+    const home = hometownChaperone(p.seasonLead, { id: a.id, name: a.sheet.name, extras: p.extrasA }, { id: b.id, name: b.sheet.name, extras: p.extrasB });
+    if (home) setup.home_guest = home;
+    else setup.chaperone = pickChaperone(seedFrom(seed, "chaperone"), [a.id, b.id]);
+  }
   if (req.format === "ex_returns") setup.ex = p.ex;
   // The engine itself is unchanged (still deterministic given signals); only its input signals now carry
   // the learned drift, and setup.signals_a/b above snapshots exactly what it ran on for reproducible replays.
@@ -676,7 +684,7 @@ export async function buildDate(
     soulA, soulB, memoryA: withPairMemory(withPendingReflections(memoryA, pendingA), pairA), memoryB: withPairMemory(withPendingReflections(memoryB, pendingB), pairB), history, ex, signalsOverride,
     relationship, creatorId: opts.creatorId, followupOf: opts.followupOf ?? null,
     dateNumber: opts.dateNumber !== undefined ? opts.dateNumber : opts.followupOf ? null : ((await nextDateNumber(db, a.id, b.id, episodeId)) ?? 1),
-    nudges, alsoSeeing: { a: seeingA, b: seeingB }, rivalry, texts, afterDark, nightTogether, link, table: opts.table ?? null, roleplay: opts.roleplay ?? null,
+    nudges, alsoSeeing: { a: seeingA, b: seeingB }, rivalry, seasonLead: leadAndSuitors()?.lead ?? null, texts, afterDark, nightTogether, link, table: opts.table ?? null, roleplay: opts.roleplay ?? null,
     venuePool: opts.venuePool ?? null, producerPick: opts.producerPick ?? null, introduction: opts.introduction ?? null, people,
     extrasA: rowOf(a.id)?.extras ?? null, extrasB: rowOf(b.id)?.extras ?? null,
     hotTakesA: rowOf(a.id)?.hot_takes ?? null, hotTakesB: rowOf(b.id)?.hot_takes ?? null,

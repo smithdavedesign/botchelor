@@ -45,6 +45,8 @@ lands somewhere).
    **This week on <title>** (`seasonWeek`, 2026-12-10), in season, above the episodes: the week's twist and its tease
    (`twistOf`), the save vote ("Who should <lead> keep? Vote →" to Watch's card, `/watch#rose-ceremony`, once its ballot
    is in; "opens <Thursday>" before), the finale's line on the last week, and next week's twist.
+   On hometowns week (move 5, 2026-12-17) each suitor still in also says who they bring home and from where
+   (`SeasonWeek.hometowns`, [`lib/hometowns.ts`](../lib/hometowns.ts)), and the week's card says the family sits in.
 5. **When things happen**, every line from the code's own clocks (`seasonSchedule`), shown in the viewer's time:
 
    | Line | Source |

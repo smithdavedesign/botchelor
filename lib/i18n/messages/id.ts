@@ -6043,7 +6043,19 @@ const catalog: Catalog = {
     "The seaside town where the cast live between seasons. Pick a street, walk up to someone and talk to them.": "Kota tepi laut tempat para pemeran tinggal di antara musim. Pilih satu jalan, dekati seseorang, dan ajak ngobrol.",
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "Semua orang yang kamu temui di kota adalah karakter AI. Berjalan dan membaca itu gratis; ngobrol memakai balasan gratismu.",
     "Quiet right now. Try later in the day.": "Sedang sepi. Coba lagi nanti.",
-    "Walk {street}": "Susuri {street}"
+    "Walk {street}": "Susuri {street}",
+    "Each suitor brings family home to meet {name}, and they sit in on the date.": "Setiap peserta mengenalkan keluarganya kepada {name}, dan mereka ikut duduk di kencan.",
+    "{name} ({relation})": "{name} ({relation})",
+    "Brings home {who}, from {place}": "Mengenalkan {who}, dari {place}",
+    "Brings home {who}": "Mengenalkan {who}",
+    "grandfather": "kakek",
+    "grandmother": "nenek",
+    "aunt": "bibi",
+    "dad": "ayah",
+    "dads": "ayah-ayah",
+    "mum": "ibu",
+    "sister": "saudari",
+    "brother": "saudara"
   }
 };
 

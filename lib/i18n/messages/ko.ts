@@ -6043,7 +6043,19 @@ const catalog: Catalog = {
     "The seaside town where the cast live between seasons. Pick a street, walk up to someone and talk to them.": "출연진이 시즌 사이에 사는 바닷가 마을이에요. 거리를 고르고, 누군가에게 다가가 말을 걸어 보세요.",
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "마을에서 만나는 사람은 모두 AI 캐릭터예요. 걷기와 읽기는 무료이고, 이야기하면 무료 답장을 써요.",
     "Quiet right now. Try later in the day.": "지금은 조용해요. 나중에 다시 와 보세요.",
-    "Walk {street}": "{street} 걷기"
+    "Walk {street}": "{street} 걷기",
+    "Each suitor brings family home to meet {name}, and they sit in on the date.": "구혼자마다 가족을 {name}에게 소개하고, 가족도 데이트에 함께합니다.",
+    "{name} ({relation})": "{name} ({relation})",
+    "Brings home {who}, from {place}": "{place}에서 온 {who} 소개",
+    "Brings home {who}": "{who} 소개",
+    "grandfather": "할아버지",
+    "grandmother": "할머니",
+    "aunt": "이모",
+    "dad": "아빠",
+    "dads": "아빠들",
+    "mum": "엄마",
+    "sister": "자매",
+    "brother": "형제"
   }
 };
 

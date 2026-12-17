@@ -120,7 +120,7 @@ export async function writeMissingAfterglow(db: Db, episodeId: string, opts: { m
   const characters = built.characters.map((c) => ({ ...c, memory: null })) as [Character, Character];
   const outcome = storedOutcome(r, built.seed);
   const venueId = r.setup?.venue ?? built.setup.venue;
-  const formatCtx = { ...formatContextOf(built), chaperone: r.setup?.chaperone, ex: r.setup?.ex };
+  const formatCtx = { ...formatContextOf(built), chaperone: r.setup?.chaperone, homeGuest: r.setup?.home_guest, ex: r.setup?.ex };
   // Whoever ghosted under the date's own answers stays silent: the same seeded rule the date was written with.
   const silent = r.choices?.a && r.choices.b ? ghostSide({ a: r.choices.a, b: r.choices.b }, built.seed) : null;
 

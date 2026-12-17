@@ -147,6 +147,21 @@ describe("formats — a named cast from real data", () => {
     expect(built.setup.chaperone).not.toBe("Juniper Vale");
   });
 
+  it("hometowns on a lead season: the lead's date with a suitor brings the suitor's family, not a house regular", async () => {
+    const { setSeasonCastForTests } = await import("@/lib/season-cast");
+    setSeasonCastForTests(["house-teo"], ["house-ines"], "house-teo");
+    try {
+      const teo: CharacterForDate = { id: "house-teo", sheet: { ...sheetA, name: "Teo Brandt" } };
+      const ines: CharacterForDate = { id: "house-ines", sheet: { ...sheetB, name: "Inés Castellano" } };
+      const built = await buildDate(t.db, "ep-home", teo, ines, { ...DATE_REQ, format: "meet_the_parents" }, 3);
+      expect(built.setup.home_guest).toBe("Paco, Inés's grandfather, from Seville");
+      expect(built.setup.chaperone).toBeUndefined();
+      expect(formatNote("meet_the_parents", formatContextOf(built))).toContain("HOMETOWNS: Paco");
+    } finally {
+      setSeasonCastForTests(null);
+    }
+  });
+
   it("ex_returns pulls a real past partner from the relationship graph (or none when there is no history)", async () => {
     // No history yet → no ex.
     const aFor: CharacterForDate = { id: "fmt-a", sheet: sheetA };

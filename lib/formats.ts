@@ -91,7 +91,7 @@ export const FORMATS: readonly ShowFormat[] = [
  * roleplayNote), so the director, the narrator, the morning after and the reflections all know it.
  */
 /** `firstDate`: the pair's first date (setup.date_number 1) and they didn't know each other before the show (#2533). */
-export type FormatContext = { chaperone?: string; ex?: string; metBefore?: boolean; knewBefore?: boolean; firstDate?: boolean; roleplay?: string };
+export type FormatContext = { chaperone?: string; homeGuest?: string; ex?: string; metBefore?: boolean; knewBefore?: boolean; firstDate?: boolean; roleplay?: string };
 
 /**
  * A format's note with any real names filled in — a named house regular as the meet-the-parents chaperone,
@@ -99,7 +99,14 @@ export type FormatContext = { chaperone?: string; ex?: string; metBefore?: boole
  * and speed dates have no placeholders, so the note is returned unchanged.
  */
 export function formatNote(id: FormatId | null | undefined, ctx: FormatContext = {}): string {
-  const note = format(id).note
+  // Hometowns on a lead season (lib/hometowns.ts): the suitor's own family chaperones, not a house regular.
+  const base =
+    id === "meet_the_parents" && ctx.homeGuest
+      ? `HOMETOWNS: ${ctx.homeGuest} came along to meet the date and CHAPERONE it, sizing up the match, interrupting and ` +
+        "asking pointed questions, the way family does. Keep them a background presence; the date is still decided between " +
+        "the two main characters."
+      : format(id).note;
+  const note = base
     .replace(
       "two strangers meeting for the first time",
       ctx.metBefore ? "two people who have dated before, meeting again" : ctx.knewBefore ? "two people who knew each other before the show" : "two strangers meeting for the first time",
@@ -114,7 +121,7 @@ export function formatNote(id: FormatId | null | undefined, ctx: FormatContext =
  * prompt that frames a whole date takes it (the plan, the conversation, the recap, the morning after, the reflections).
  */
 export function formatContextOf(built: {
-  setup: { chaperone?: string; ex?: string; roleplay?: RoleplayTerms; date_number?: number | null };
+  setup: { chaperone?: string; home_guest?: string; ex?: string; roleplay?: RoleplayTerms; date_number?: number | null };
   characters: readonly { id: string; name: string; knownBefore?: string }[];
 }): FormatContext {
   const roleplay = roleplayNote(built.setup.roleplay, built.characters);
@@ -128,6 +135,7 @@ export function formatContextOf(built: {
   const first = built.setup.date_number === 1 && !knew;
   return {
     chaperone: built.setup.chaperone,
+    ...(built.setup.home_guest ? { homeGuest: built.setup.home_guest } : {}),
     ex: built.setup.ex,
     ...(roleplay ? { roleplay } : {}),
     ...(knew ? { knewBefore: true } : {}),

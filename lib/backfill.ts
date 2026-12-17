@@ -122,7 +122,7 @@ async function conversationFor(db: Db, r: Row, actor: Model, director: Model): P
   const producer = r.setup?.producer ?? built.setup.producer;
   const venueId = r.setup?.venue ?? built.setup.venue;
   // The chaperone and ex as stored (the graph may name a different ex today); the roleplay as snapshotted.
-  const formatCtx = { ...formatContextOf(built), chaperone: r.setup?.chaperone, ex: r.setup?.ex };
+  const formatCtx = { ...formatContextOf(built), chaperone: r.setup?.chaperone, homeGuest: r.setup?.home_guest, ex: r.setup?.ex };
   // Played from a beat sheet of the STORED outcome, like a fresh date (lib/beats.ts).
   // With the plan at night (lib/night-plans.ts) the director isn't asked here either: its call was cut off on nearly
   // every date, and each backfill then waited 50 s of the daily job for the rules plan it plays from anyway.
