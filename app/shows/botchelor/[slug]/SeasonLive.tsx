@@ -17,6 +17,7 @@ import CastFlair from "@/app/CastFlair";
 import type { Flair } from "@/lib/show-flair";
 import { fillNodes } from "@/app/fillNodes";
 import { english, type T } from "@/lib/i18n/translate";
+import { fromPlace } from "@/lib/hometowns";
 
 /** A returning character's flair, in the viewer's language (app/CastFlair.tsx). */
 function Flairs({ flair, t = english }: { flair: Flair[] | undefined; t?: T }) {
@@ -86,6 +87,7 @@ function ThisWeek({ week, title, leadShort, t = english }: { week: SeasonWeek; t
       <p className="kicker">{fillNodes(t("This week on {title}"), { title })}</p>
       <h2 id="season-week-head">{week.twist?.label ?? t("The rose ceremony")}</h2>
       {week.twist && <p>{week.twist.tease}</p>}
+      {Object.keys(week.hometowns).length > 0 && <p className="small">{t("Each suitor brings family home to meet {name}, and they sit in on the date.", { name: leadShort })}</p>}
       {c && c.vote === "open" && (
         <p className="cta-row">
           <Link className="button" href="/watch#rose-ceremony" data-track="season-week-vote">
@@ -112,6 +114,15 @@ function suitorWeekLine(id: string, week: SeasonWeek | null, leadShort: string, 
   if (n === undefined) return null;
   const dates = n === 0 ? t("No date with {name} yet this week", { name: leadShort }) : n === 1 ? t("1 date with {name} this week", { name: leadShort }) : t("{n} dates with {name} this week", { n, name: leadShort });
   return week.two_on_one.includes(id) ? `${dates} · ${t("in the two-on-one")}` : dates;
+}
+
+/** Hometowns week (move 5): who a suitor still in brings home to meet the lead, and from where. */
+function hometownLine(id: string, week: SeasonWeek | null, t: T): string | null {
+  const v = week?.hometowns[id];
+  if (!v) return null;
+  const who = v.guest ? t("{name} ({relation})", { name: v.guest.name, relation: t(v.guest.relation) }) : v.family;
+  if (!who) return null;
+  return v.hometown ? t("Brings home {who}, from {place}", { who, place: fromPlace(v.hometown) }) : t("Brings home {who}", { who });
 }
 
 function SuitorWeek({ line }: { line: string | null }) {
@@ -326,6 +337,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null, t
                         </Link>
                         <span className="muted small">{suitorLine(s, leadShort)}</span>
                         <SuitorWeek line={s.state === "in" ? suitorWeekLine(s.id, week, leadShort, t) : null} />
+                        <SuitorWeek line={s.state === "in" ? hometownLine(s.id, week, t) : null} />
                         <Flairs t={t} flair={flair.get(s.id)} />
                       </span>
                     </li>

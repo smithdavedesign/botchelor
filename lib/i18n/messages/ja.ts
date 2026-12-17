@@ -6046,6 +6046,18 @@ const catalog: Catalog = {
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "街で出会う人はみんなAIキャラクターです。歩くことと読むことは無料で、話すと無料の返信を使います。",
     "Quiet right now. Try later in the day.": "今は静かです。また後で来てみてください。",
     "Walk {street}": "{street}を歩く",
+    "Each suitor brings family home to meet {name}, and they sit in on the date.": "候補者はそれぞれ家族を{name}に紹介し、家族もデートに同席します。",
+    "{name} ({relation})": "{name}（{relation}）",
+    "Brings home {who}, from {place}": "{place}から{who}を紹介",
+    "Brings home {who}": "{who}を紹介",
+    "grandfather": "祖父",
+    "grandmother": "祖母",
+    "aunt": "叔母",
+    "dad": "父",
+    "dads": "父たち",
+    "mum": "母",
+    "sister": "姉妹",
+    "brother": "兄弟",
     "Talk": "うわさ"
   }
 };

@@ -80,7 +80,7 @@ and `lib/rules.ts` for an existing rose.
 family lines). They are never real people. Their verdict is an engine beat.
 **Words.** The family's lines, the verdict and the drive home.
 **Pictures.** A hometown set (the suitor's place, drawn the way show sets are) and a family card.
-**Already there.** Week 3 "Hometowns" (`meet_the_parents`) in `lib/season-format.ts`. Surface it before rebuilding it.
+**Already there.** Week 3 "Hometowns" (`meet_the_parents`) in `lib/season-format.ts`. Surface it before rebuilding it. Since 2026-12-17 the lead's hometowns dates bring the suitor's own family (`lib/hometowns.ts`) and the season page says who each suitor brings home; a share card per family is still to do.
 **Needs from the character.** `extras.hometown` and `extras.family` (who they'd bring home). Without both, the suitor's hometown is skipped, never invented.
 **Lands when.** Hometowns week has its own page section and a share card per family.
 
