@@ -14,7 +14,7 @@ import "pixi.js/unsafe-eval";
 import { Application, Assets, Container, Graphics, Sprite, Texture, TilingSprite } from "pixi.js";
 import type { TownWorldView, WorldPlaceView } from "@/lib/town-now";
 import { frontStyle, hslHex, sceneParticles, seeded, worldLight, type Hsl } from "@/lib/town-scene-plan";
-import { TILE, WALKABLE, tileAt } from "@/lib/town-walk";
+import { MAX_DENSITY, TILE, WALKABLE, tileAt } from "@/lib/town-walk";
 import type { GameDrawer, GameState } from "./TownGame";
 
 export type SceneLook = { hue: number; portrait: string | null };
@@ -22,6 +22,8 @@ export type WorldSceneHandle = GameDrawer & { setView(view: TownWorldView): void
 
 const T = TILE;
 const CHUNK = 8;
+/** How many of the screen's pixels the picture is drawn with to one CSS pixel: the screen's own, up to MAX_DENSITY. */
+const density = (): number => Math.max(1, Math.min(window.devicePixelRatio || 1, MAX_DENSITY));
 const css = ([h, s, l]: Hsl, a = 1): string => `hsl(${h} ${s}% ${l}% / ${a})`;
 const shade = (c: Hsl, k: number): number => hslHex([c[0], c[1], Math.max(0, Math.min(100, c[2] * k))]);
 
@@ -234,7 +236,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     background: 0x2a6f9e,
     antialias: false,
     autoDensity: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 2),
+    resolution: density(),
     preference: ["webgl", "canvas"],
     autoStart: false,
   });
@@ -590,6 +592,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
 
   let lastW = 0;
   let lastH = 0;
+  let lastRes = 0;
   let lastTint = -1;
 
   function draw(s: GameState, dt: number) {
@@ -598,10 +601,14 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     const H = Math.max(1, frame.clientHeight);
     const light = worldLight(view.phase, view.weather);
     const tintNow = hslHex(light.tint);
-    if (W !== lastW || H !== lastH || tintNow !== lastTint) {
-      if (W !== lastW || H !== lastH) app.renderer.resize(W, H);
+    // The screen's density changes too (the browser's zoom, a window dragged to another screen): the scale is snapped
+    // to it (lib/town-walk.ts viewScale), so the picture has to be drawn at it, or its pixels stop lining up.
+    const res = density();
+    if (W !== lastW || H !== lastH || res !== lastRes || tintNow !== lastTint) {
+      if (W !== lastW || H !== lastH || res !== lastRes) app.renderer.resize(W, H, res);
       lastW = W;
       lastH = H;
+      lastRes = res;
       lastTint = tintNow;
       sea.width = W;
       sea.height = H;
@@ -609,13 +616,25 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       fog?.clear().rect(0, 0, W, H).fill(0xdfe6ee);
       flash?.clear().rect(0, 0, W, H).fill(0xffffff);
     }
-    const camX = Math.round(s.camX);
-    const camY = Math.round(s.camY);
-    world.position.set(-camX, -camY);
-    glows.position.set(-camX, -camY);
-    sea.tilePosition.set(-camX + (calm ? 0 : Math.sin(s.clock * 0.5) * 10), -camY + (calm ? 0 : s.clock * 5));
-    for (const c of chunks) c.c.visible = c.x < -1e5 || (c.x + CHUNK * T > camX && c.x < camX + W && c.y + CHUNK * T > camY && c.y < camY + H);
-    for (const o of standing) o.o.visible = o.x + o.r > camX - 80 && o.x - o.r < camX + W + 80 && o.y + o.r > camY - 120 && o.y - o.r < camY + H + 120;
+    // The map is enlarged `k` times on screen (lib/town-walk.ts viewScale); what lies across the screen (the light, the
+    // weather) is not. The offset is the one the page's own buttons scroll by, put on a whole pixel of the screen: on a
+    // screen with a pixel and a quarter to each CSS pixel, a whole CSS pixel would land the art between two.
+    const k = s.scale;
+    const offX = -Math.round(s.camX * k * res) / res;
+    const offY = -Math.round(s.camY * k * res) / res;
+    world.scale.set(k);
+    glows.scale.set(k);
+    world.position.set(offX, offY);
+    glows.position.set(offX, offY);
+    sea.tileScale.set(k);
+    sea.tilePosition.set(offX + (calm ? 0 : Math.sin(s.clock * 0.5) * 10 * k), offY + (calm ? 0 : s.clock * 5 * k));
+    // What is in view, in the map's own pixels.
+    const camX = s.camX;
+    const camY = s.camY;
+    const viewW = W / k;
+    const viewH = H / k;
+    for (const c of chunks) c.c.visible = c.x < -1e5 || (c.x + CHUNK * T > camX && c.x < camX + viewW && c.y + CHUNK * T > camY && c.y < camY + viewH);
+    for (const o of standing) o.o.visible = o.x + o.r > camX - 80 && o.x - o.r < camX + viewW + 80 && o.y + o.r > camY - 120 && o.y - o.r < camY + viewH + 120;
 
     // You: where the loop says, legs stepping while you walk.
     player.root.position.set(s.x, s.y);

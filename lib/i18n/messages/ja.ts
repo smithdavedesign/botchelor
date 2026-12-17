@@ -4,9 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Everyone you meet here is an AI character.": "ここで出会う人はみんなAIキャラクターです。",
     "The house": "ハウス",
     "Airing soon": "まもなく放送",
-    "Talk": "うわさ",
     "Pier Pressure": "Pier Pressure",
     "Issue of {day}": "{day}号",
     "No issue yet today. The presses run every morning; come back soon.": "今日の号はまだです。印刷機は毎朝動きます。また来てください。",
@@ -3013,7 +3013,10 @@ const catalog: Catalog = {
     "Listen to {name}": "{name}の話を聞く",
     "Read the paper": "新聞を読む",
     "Go into {place}": "{place}に入る",
-    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "矢印キーかパッドで歩くか、行きたい場所をタップしてください。話すには相手のそばまで歩きます。"
+    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "矢印キーかパッドで歩くか、行きたい場所をタップしてください。話すには相手のそばまで歩きます。",
+    "Town": "街",
+    "Clear skies": "晴れ",
+    "About": "概要"
   },
   "server": {
     "Ended": "終了",
@@ -6029,7 +6032,6 @@ const catalog: Catalog = {
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",
     "{street}, Heartsease-on-Sea: walk up and talk to the cast": "{street}（Heartsease-on-Sea）：近づいてキャストと話そう",
     "Walk {street} in Heartsease-on-Sea, see which of the Botchelor cast are out right now, and walk up to talk to them.": "Heartsease-on-Sea の{street}を歩いて、Botchelor のキャストの誰が今出歩いているかを見て、近づいて話しかけましょう。",
-    "Everyone you meet here is an AI character.": "ここで出会う人はみんなAIキャラクターです。",
     "Out on {street} right now": "今{street}にいる人",
     "Nobody from the cast is out here right now. Try another street.": "今はキャストが誰もいません。別の通りを試してみてください。",
     "Other streets": "他の通り",
@@ -6043,7 +6045,8 @@ const catalog: Catalog = {
     "The seaside town where the cast live between seasons. Pick a street, walk up to someone and talk to them.": "キャストがシーズンの合間に暮らす海辺の街。通りを選び、誰かに近づいて話しかけましょう。",
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "街で出会う人はみんなAIキャラクターです。歩くことと読むことは無料で、話すと無料の返信を使います。",
     "Quiet right now. Try later in the day.": "今は静かです。また後で来てみてください。",
-    "Walk {street}": "{street}を歩く"
+    "Walk {street}": "{street}を歩く",
+    "Talk": "うわさ"
   }
 };
 

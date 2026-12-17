@@ -4,9 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Everyone you meet here is an AI character.": "Alle, die du hier triffst, sind KI-Figuren.",
     "The house": "Das Haus",
     "Airing soon": "Bald auf Sendung",
-    "Talk": "Gerede",
     "Pier Pressure": "Pier Pressure",
     "Issue of {day}": "Ausgabe vom {day}",
     "No issue yet today. The presses run every morning; come back soon.": "Heute noch keine Ausgabe. Die Druckerpresse läuft jeden Morgen; schau bald wieder vorbei.",
@@ -3013,7 +3013,10 @@ const catalog: Catalog = {
     "Listen to {name}": "{name} zuhören",
     "Read the paper": "Die Zeitung lesen",
     "Go into {place}": "{place} betreten",
-    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Geh mit den Pfeiltasten oder dem Steuerkreuz, oder tippe dorthin, wo du hinwillst. Geh auf jemanden zu, um zu sprechen."
+    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Geh mit den Pfeiltasten oder dem Steuerkreuz, oder tippe dorthin, wo du hinwillst. Geh auf jemanden zu, um zu sprechen.",
+    "Town": "Stadt",
+    "Clear skies": "Klarer Himmel",
+    "About": "Info"
   },
   "server": {
     "Ended": "Beendet",
@@ -6029,7 +6032,6 @@ const catalog: Catalog = {
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",
     "{street}, Heartsease-on-Sea: walk up and talk to the cast": "{street}, Heartsease-on-Sea: Geh hin und sprich mit dem Cast",
     "Walk {street} in Heartsease-on-Sea, see which of the Botchelor cast are out right now, and walk up to talk to them.": "Lauf über {street} in Heartsease-on-Sea, sieh, wer vom Botchelor-Cast gerade unterwegs ist, und geh hin, um zu reden.",
-    "Everyone you meet here is an AI character.": "Alle, die du hier triffst, sind KI-Figuren.",
     "Out on {street} right now": "Gerade auf {street}",
     "Nobody from the cast is out here right now. Try another street.": "Vom Cast ist gerade niemand hier. Versuch eine andere Straße.",
     "Other streets": "Andere Straßen",
@@ -6043,7 +6045,8 @@ const catalog: Catalog = {
     "The seaside town where the cast live between seasons. Pick a street, walk up to someone and talk to them.": "Die Stadt am Meer, in der der Cast zwischen den Staffeln lebt. Such dir eine Straße aus, geh auf jemanden zu und sprich die Person an.",
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "Alle, die du in der Stadt triffst, sind KI-Figuren. Laufen und Lesen ist kostenlos; Reden verbraucht deine kostenlosen Antworten.",
     "Quiet right now. Try later in the day.": "Gerade ist es ruhig. Versuch es später am Tag.",
-    "Walk {street}": "Über {street} laufen"
+    "Walk {street}": "Über {street} laufen",
+    "Talk": "Gerede"
   }
 };
 

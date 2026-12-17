@@ -4,9 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Everyone you meet here is an AI character.": "Semua orang yang kamu temui di sini adalah karakter AI.",
     "The house": "Rumahnya",
     "Airing soon": "Segera tayang",
-    "Talk": "Gosip",
     "Pier Pressure": "Pier Pressure",
     "Issue of {day}": "Edisi {day}",
     "No issue yet today. The presses run every morning; come back soon.": "Belum ada edisi hari ini. Mesin cetak jalan setiap pagi; mampir lagi nanti.",
@@ -3013,7 +3013,10 @@ const catalog: Catalog = {
     "Listen to {name}": "Dengarkan {name}",
     "Read the paper": "Baca korannya",
     "Go into {place}": "Masuk ke {place}",
-    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Berjalan dengan tombol panah atau pad, atau ketuk tempat yang ingin dituju. Dekati seseorang untuk bicara."
+    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Berjalan dengan tombol panah atau pad, atau ketuk tempat yang ingin dituju. Dekati seseorang untuk bicara.",
+    "Town": "Kota",
+    "Clear skies": "Langit cerah",
+    "About": "Tentang"
   },
   "server": {
     "Ended": "Selesai",
@@ -6029,7 +6032,6 @@ const catalog: Catalog = {
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",
     "{street}, Heartsease-on-Sea: walk up and talk to the cast": "{street}, Heartsease-on-Sea: dekati dan ngobrol dengan para pemeran",
     "Walk {street} in Heartsease-on-Sea, see which of the Botchelor cast are out right now, and walk up to talk to them.": "Susuri {street} di Heartsease-on-Sea, lihat siapa dari pemeran Botchelor yang sedang di luar sekarang, lalu dekati untuk ngobrol.",
-    "Everyone you meet here is an AI character.": "Semua orang yang kamu temui di sini adalah karakter AI.",
     "Out on {street} right now": "Di {street} sekarang",
     "Nobody from the cast is out here right now. Try another street.": "Tidak ada pemeran di sini sekarang. Coba jalan lain.",
     "Other streets": "Jalan lain",
@@ -6043,7 +6045,8 @@ const catalog: Catalog = {
     "The seaside town where the cast live between seasons. Pick a street, walk up to someone and talk to them.": "Kota tepi laut tempat para pemeran tinggal di antara musim. Pilih satu jalan, dekati seseorang, dan ajak ngobrol.",
     "Everyone you meet in town is an AI character. Walking and reading are free; talking uses your free replies.": "Semua orang yang kamu temui di kota adalah karakter AI. Berjalan dan membaca itu gratis; ngobrol memakai balasan gratismu.",
     "Quiet right now. Try later in the day.": "Sedang sepi. Coba lagi nanti.",
-    "Walk {street}": "Susuri {street}"
+    "Walk {street}": "Susuri {street}",
+    "Talk": "Gosip"
   }
 };
 

@@ -34,6 +34,10 @@ export const SHOW_PAGES: readonly string[] = ["/house", "/reunion", "/shows", "/
  * docs/navigation.md "Doors, tabs and rows"): Watch (the shows), Companions (text a character: every thread, the paid
  * product's door), Characters (everyone, the Gallery a view of it) and Create (make one; an owner's Studio). Everything
  * else you do with a character is a tab on its page; the Account is the last link.
+ *
+ * Town is a fifth door (2026-12-13, when the town became a full-screen game: docs/PRDs/walkable-heartsease.md), to /town
+ * and current on every street under it. It is written into each list here, and navLinks takes it out while the town is
+ * closed. The phone's tab bar has no room for a sixth tab (app/PhoneTabBar.tsx), so on a phone this door is in the menu.
  */
 const LINKS: readonly NavLink[] = [
   { href: "/watch", label: msg("Watch"), also: [...SHOW_PAGES, "/dates"] },
@@ -42,22 +46,26 @@ const LINKS: readonly NavLink[] = [
   // what everyone made) is Characters as pictures: both this door's.
   { href: "/characters", label: msg("Characters"), also: ["/graph", "/showcase", "/reels"] },
   { href: "/create", label: msg("Create"), also: ["/studio"] },
+  { href: "/town", label: msg("Town") },
   { href: "/account", label: msg("Account") },
 ];
 
 /**
  * The header before 2026-11-15 (NAV_CHAT=0): Watch · Dating · Characters · Account for someone with a character,
- * without Dating for a newcomer, and the companions' directory a sub-link under Characters in the phone menu.
+ * without Dating for a newcomer, and the companions' directory a sub-link under Characters in the phone menu. The
+ * town's door (2026-12-13) is in both, before the account, as it is above.
  */
 const OWNER_LINKS: readonly NavLink[] = [
   { href: "/watch", label: msg("Watch"), also: SHOW_PAGES },
   { href: "/matches", label: msg("Dating"), also: ["/swipe", "/messages"] },
   { href: "/characters", label: msg("Characters"), also: ["/companion"] },
+  { href: "/town", label: msg("Town") },
   { href: "/account", label: msg("Account") },
 ];
 const NEWCOMER_LINKS: readonly NavLink[] = [
   { href: "/watch", label: msg("Watch"), also: SHOW_PAGES },
   { href: "/characters", label: msg("Characters"), also: ["/companion"] },
+  { href: "/town", label: msg("Town") },
   { href: "/account", label: msg("Account") },
 ];
 
@@ -93,12 +101,17 @@ export const AD_ACCOUNT: NavLink = { href: "/after-dark/account", label: msg("Ac
 /** After Dark's pages that aren't Scenes' (a night, or the episodes): every other door's, and the account's. */
 const AD_PAGES = ["/after-dark/studio", "/after-dark/characters", "/after-dark/gallery", AD_SHOWCASE, AD_ACCOUNT.href, ...(AD_ACCOUNT.also ?? [])];
 
-/** The links for this viewer: After Dark's on its own host, else the show's (the same for everyone while `chat` is on). */
-function navLinks(hasCharacter: boolean, adHost = false, chat = true, doors: AdDoors = NO_AD_DOORS): readonly NavLink[] {
+/**
+ * The links for this viewer: After Dark's on its own host, else the show's (the same for everyone while `chat` is on),
+ * with the town's door only while the town is on.
+ */
+function navLinks(hasCharacter: boolean, adHost = false, chat = true, doors: AdDoors = NO_AD_DOORS, town = true): readonly NavLink[] {
   if (adHost) return adLinks(doors);
+  // With the town closed (TOWN=0) its pages answer "not found", so the door to them isn't shown.
+  const shown = (links: readonly NavLink[]): readonly NavLink[] => (town ? links : links.filter((l) => l.href !== "/town"));
   // Create opens on what's theirs: an owner's own Studio, a newcomer's builder.
-  if (chat) return hasCharacter ? LINKS.map((l) => (l.href === "/create" ? { ...l, href: "/studio", also: ["/create"] } : l)) : LINKS;
-  return hasCharacter ? OWNER_LINKS : NEWCOMER_LINKS;
+  if (chat) return shown(hasCharacter ? LINKS.map((l) => (l.href === "/create" ? { ...l, href: "/studio", also: ["/create"] } : l)) : LINKS);
+  return shown(hasCharacter ? OWNER_LINKS : NEWCOMER_LINKS);
 }
 
 /**
@@ -133,6 +146,7 @@ export default function Nav({
   showHref = "/",
   companions = false,
   chat = true,
+  town = true,
   adDoors = NO_AD_DOORS,
   characters = [],
   character = null,
@@ -151,6 +165,12 @@ export default function Nav({
   texts?: number;
   /** Watch · Chat · Characters · Account (lib/nav-chat.ts navChatOn, read by the layout); false is the header before it. */
   chat?: boolean;
+  /**
+   * The walkable town is on (lib/town-map.ts townOn), so its door is among the links. The layout reads the switch and
+   * hands the answer down, as it does `chat`: `TOWN` is the server's to read, and importing lib/town-map.ts here would
+   * put the town's map, its venues and the date engine in the browser's code for every page.
+   */
+  town?: boolean;
   afterDark?: boolean;
   /** On After Dark's own host: the door turns into "Back to the show", and there's no create button. */
   adHost?: boolean;
@@ -305,7 +325,7 @@ export default function Nav({
             {t("Make your character")}
           </IntentLink>
         )}
-        {navLinks(hasCharacter, adHost, chat, adDoors).map((l) => (
+        {navLinks(hasCharacter, adHost, chat, adDoors, town).map((l) => (
           <Fragment key={l.href}>
             {/* After Dark's own links are on its own host, so they prefetch; the show's there only hop back. */}
             <Door prefetch={adHost ? undefined : pf} href={l.href} aria-current={atLink(l, pathname) ? "page" : undefined}>
