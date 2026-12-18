@@ -2,7 +2,7 @@
  * Gardenside's smaller things: the bandstand, a picnic, a swan to pedal, and the ducks. They are modelled with the
  * square's tools (props/square.mjs), so the park and the Front are lit by the same sun.
  */
-import { icos, isin, wave } from "../pix.mjs";
+import { icos, isin } from "../pix.mjs";
 import { LIGHT, P, edge, selective, shade } from "../palette.mjs";
 import { M, Piece, around, ball, behind, bulb, carve, clamp, curve, cut, inOval, lamplit, lit, mod, press, put, relight, standing, tube, turn } from "./square.mjs";
 
@@ -203,7 +203,7 @@ function bandstand() {
   }
   lamplit(stairs, () => true, (x, y) => (y < floorY + 14 ? 0 : 1), () => true);
   put(p, stairs, 0, 0, { shadow: null });
-  for (const n of [3, 0]) lamplit(p, (x, y, c) => abs(x - corner(cx, floorY, 23.4, n, flat)[0]) < 3 && y > eaveY + 8 && y < floorY + 4, () => 0, () => true);
+  for (const n of [3, 0]) lamplit(p, (x, y, _c) => abs(x - corner(cx, floorY, 23.4, n, flat)[0]) < 3 && y > eaveY + 8 && y < floorY + 4, () => 0, () => true);
 
   // the roof: eight sides in violet and cream that sweep out to the eaves, with a gold rib down every corner
   const roof = new Piece(w, h);

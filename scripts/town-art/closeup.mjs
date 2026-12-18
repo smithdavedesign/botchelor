@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOURS, TILE, compose } from "./compose.mjs";
 import { loadArt } from "./load.mjs";
-import { crowd } from "./map.mjs";
+import { crowd, standingOn } from "./map.mjs";
 import { strays } from "./palette.mjs";
 import { Pix } from "./pix.mjs";
 
@@ -66,7 +66,7 @@ async function main() {
   const names = existsSync(signs) ? JSON.parse(readFileSync(signs, "utf8")) : {};
   const { sprites, drawn, ground } = await loadArt(world);
   const people = await crowd(world);
-  const standing = world.things.map(({ name, tx, ty, w, h }) => ({ name, x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE }));
+  const standing = standingOn(world);
   const painted = ground(world);
   const shot = (hour, list = standing) => compose({ ground: painted, sprites, standing: list, people, names, hour });
   const day = shot(HOURS.afternoon);
@@ -76,7 +76,7 @@ async function main() {
   const pick = [];
   for (const want of wanted) {
     const d = world.districts.find((one) => one.slug === want);
-    let here = world.things.filter((t) => (d ? drawn.has(t.name) && t.tx >= d.x0 && t.tx <= d.x1 && t.ty >= d.y0 && t.ty <= d.y1 && !/^(tree|pine|palm|lamp|fence|rail|gate)/.test(t.name) : t.name === want || t.name === `b.${want}`));
+    let here = world.things.filter((t) => (d ? drawn.has(t.name) && t.tx >= d.x0 && t.tx <= d.x1 && t.ty >= d.y0 && t.ty <= d.y1 && !/^(tree|pine|palm|cypress|bush|hedge|fern|stump|grass|lamp|fence|rail|gate)/.test(t.name) : t.name === want || t.name === `b.${want}`));
     // A second frame (fountain.1) stands where its first one does.
     if (!here.length && drawn.has(want)) here = world.things.filter((t) => t.name === want.replace(/\.\d$/, ".0")).map((t) => ({ ...t, name: want, as: t.name }));
     if (!here.length) console.log(`  ! nothing called ${want} stands in the town`);

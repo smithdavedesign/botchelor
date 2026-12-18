@@ -2,7 +2,7 @@
 import { LIGHT, P } from "../palette.mjs";
 import { M, add, ball, board, both, brick, bulb, clay, done, flat, grained, hoop, litBy, model, pane, pipe, plot, poster, tonesOf, tufts, under, wall } from "./kit.mjs";
 
-const { abs, floor, max, round, sqrt } = Math;
+const { abs, floor, max, sqrt } = Math;
 
 // ---- HA: two letters as tall as a person, on the roof, falling about ----
 // Each is a test in its own upright space, 26 wide and 33 tall; `thin` pixels are shaved off all round.

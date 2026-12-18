@@ -155,7 +155,7 @@ function boathouse(s) {
     return a * a + c * c <= 1 ? [a * 0.5, c * 0.8, x, y] : null;
   }, (u, v) => (v > 27 ? M.pink : PLUME)));
   layer(boat, (o) => feather(o, [16, 15], [38, 22], 10));
-  layer(boat, (o) => pipe(o, [[14, 25], [18.6, 18.5], [19.4, 12], [16, 6.4], [11, 7]], curve([[0, 6.6], [0.22, 5], [0.45, 3.3], [0.7, 3.1], [0.86, 4.2], [1, 4.3]]), (u, v) => PLUME), P.stone1, null);
+  layer(boat, (o) => pipe(o, [[14, 25], [18.6, 18.5], [19.4, 12], [16, 6.4], [11, 7]], curve([[0, 6.6], [0.22, 5], [0.45, 3.3], [0.7, 3.1], [0.86, 4.2], [1, 4.3]]), (_u, _v) => PLUME), P.stone1, null);
   for (let y = 29; y < 35; y++) for (let x = 0; x < 28; x++) boat.day.clear(x, y);
   boat.stamp(2, 7, ["..ook", "oookk", "Oook.", ".O..."], { o: P.orange, O: P.terra2, k: P.ink });
   boat.stamp(9, 5, ["k..k", ".kk."], { k: P.ink }).stamp(11, 8, ["pp"], { p: P.pinkL });

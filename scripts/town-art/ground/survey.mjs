@@ -4,7 +4,7 @@
  * and the long edges as runs, for whoever wants to hang something over them.
  */
 import { DIM, K, Sheet, blur, lumps } from "./paint.mjs";
-import { M, Z } from "./plan.mjs";
+import { M, Z, shadeOf } from "./plan.mjs";
 
 /**
  * How an edge of grass behaves against each ground: how many pixels it swings to either side, how far it leans out, and
@@ -175,7 +175,7 @@ function islands(c) {
   const walls = blur(c.mask((m, tx, ty) => p.letter(tx, ty) === "B" && p.zoneAt(tx, ty) === Z.docks), w, h, 9, 2);
   const wood = blur(c.mask((m, tx, ty) => p.zoneAt(tx, ty) === Z.woods), w, h, 13, 2);
   const hold = lumps(w, h, 39, 860);
-  const trees = p.standing.filter((t) => /^(tree|pine|palm)/.test(t.name) && mine(t.tx, t.ty));
+  const trees = p.standing.filter((t) => shadeOf(t.name) && mine(t.tx, t.ty));
   for (let ty = 0; ty < p.rows; ty++)
     for (let tx = 0; tx < p.cols; tx++) {
       if (!mine(tx, ty)) continue;

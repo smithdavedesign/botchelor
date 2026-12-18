@@ -3,7 +3,6 @@
  * The grass that is left stands in islands (survey.mjs).
  */
 import { K, lumps, scatter } from "./paint.mjs";
-import { M } from "./plan.mjs";
 import { marram } from "./beach.mjs";
 
 const S = { a: K.stone3, b: K.stone2, d: K.stone1h, n: K.stone1, 1: K.sand1, 2: K.sand2, 3: K.sand3, W: K.s7, L: K.s5, M: K.s4, D: K.s3, p: K.pinkP, P: K.pinkL };

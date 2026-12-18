@@ -34,6 +34,31 @@ app icon, [brand.md](brand.md)). People are not in those files: the game draws e
 Where something stands, and how big its plot is, is the map's business: `lib/town-world.ts`. Which picture goes on which
 tile is `lib/town-things.ts`; the game and the previews draw the same list, so what you look at is what the game shows.
 
+## A second version of something
+
+No street should look stamped, so most things that stand more than once have more than one picture. A new one has to be
+asked for by the map, or the test fails with "a picture nothing asks for":
+
+- **Something placed by hand** (a café table, a beach parasol, a boat): give it the kind and a number (`parasol.1`,
+  `boat.2`) and write that name where it stands, in `STANDING` or `SHORE` in `lib/town-world.ts`. Some modules only draw
+  a spare version when the map names it.
+- **A tree, a bush, a lamp, a piece of fence**: the map only says that something grows or a lamp stands there (the
+  letters `t`, `L`, `h`). `lib/town-things.ts` deals the picture: a tree from the list of its neighbourhood (`GREEN`),
+  low things where a lane or a road lies one or two rows above it, willows on the bank of the lake, the woods' own
+  lists round the map. Add the name to the list it belongs in. A list deals each of its pictures once, in its own
+  order, before any of them twice, so even a neighbourhood with three trees shows three kinds; after that it deals by
+  the tile, and never the same picture again within six tiles along a row or in the three rows above while it has
+  another.
+- **The ground knows what grows by its name** (`scripts/town-art/ground/plan.mjs`, `shadeOf` and `isTree`): the shade on
+  the lawn under it, its reflection in the lake, the pit it stands in on Neon Mile. A new family of plant needs a line
+  there, and the test says so.
+
+The map keeps what is there to be seen in sight, by rule: no tree in the two rows below a bench, a stall, a door or
+somewhere people stand, none beside something low, none right behind a roof or behind something tall (`HIDES`), no lamp
+squeezed against something wide, and nobody stood in front of a hatch (`KEPT_CLEAR`). `tests/town-things.test.ts`
+measures the result on the pictures themselves: what share of a sign, a door, a lamp post or a person is behind
+something drawn later.
+
 ## A picture
 
 Every module hands back pictures of this shape (types: `scripts/town-art/art.d.mts`):
@@ -52,11 +77,12 @@ Every module hands back pictures of this shape (types: `scripts/town-art/art.d.m
   bench smaller than its two tiles may have an anchor up to 24 pixels outside its picture.
 - **A mark on the ground** (`ui.ring.*`, `ui.goal`, `ui.shadow`) and **weather and light** (`fx.*`) are anchored in their
   middle. **A mark over a head** (`ui.you.*`, `ui.talk.*`, `ui.news`, `ui.date`) is drawn at the top of its picture with 40
-  clear pixels under it, anchored at the bottom middle, so the game never needs to know how tall a figure is.
+  clear pixels under it (the marker over you bobs three lower on its second frame), anchored at the bottom middle, so the
+  game never needs to know how tall a figure is.
 - **A building is exactly as wide as its footprint.** Only its roof leaves it, upward, by the rise its row of the town allows
   (`closeup.mjs` says when it is too much), or it hides the people in the lane behind.
-- **Nothing is written on a sign's board.** It is 60 pixels wide or more on a five-tile front, 72 or more on a wider one, and 9 to 13
-  tall: names in other languages are longer.
+- **Nothing is written on a sign's board.** It is 72 pixels wide or more on a five-tile front, 92 or more on a wider one
+  (28 on a newsstand), and 11 tall or more: names in other languages are longer.
 - **Nothing empty.** A picture or a lights layer with nothing drawn on it is an error.
 
 **The ground** is one picture of the whole map. Sea tiles (`~`) are left empty: the game moves `water.0` to `water.3`
@@ -75,8 +101,13 @@ A slip in a name fails the test: it compares what is drawn with what the game as
 | Names | What |
 |---|---|
 | `b.<key>` | A building, by its key in `world.buildings` (`lib/town-world.ts`); the six newsstands share `b.newsstand`. The door is in the middle of the bottom edge |
-| `<kind>` | Everything else that stands on the map, by its kind in `world.decor`, and the trees, lamps, fences, railing and gate that `lib/town-things.ts` deals out by tile |
-| `lamp.lit`, `fountain.1` | A lamp after dark; the fountain's second frame |
+| `<kind>` | Everything else that stands on the map, by its kind in `world.decor`: `bench`, `carousel`, a second version as `parasol.1`, a hedge as `hedge.l`, `hedge.m` (as many as it is long), `hedge.r`, the four old trees as `tree.old` |
+| `tree.*`, `pine.*`, `palm.*`, `cypress`, `bush.*`, `fern`, `stump`, `grass.tall` | What grows on a tree's tile, dealt by `lib/town-things.ts` |
+| `lamp`, `lamp.left`, `lamp.neon`, `lamp.dock`, `lamp.pier` | A street lamp: the town's with its basket of flowers on the right or on the left, the Mile's ring of bulbs, the quay's with a life ring (on its right), the pier's with a pennant (on its left). Whatever hangs on it hangs where there is room. A new kind is any name that starts `lamp.` (`lib/town-light.ts` `isLamp`) |
+| `<lamp>.lit` | That lamp after dark, the same size, with `lights` |
+| `fence.h`, `fence.h.leaf`, `fence.h.flower`; `fence.v`, `fence.v.rail`, `fence.v.leaf`, `fence.v.flower` | The house's fence across (plain, and with a climber on two tiles in five) and down (a post on every second tile, bare rail between) |
+| `rail.h`, `rail.h.heart`; `gate.l`, `gate.m`, `gate.r` | The sea wall's railing, with a heart on every fourth panel; the house's gate |
+| `fountain.1` | The fountain's second frame |
 | `water.0` … `water.3` | Open sea, a looping animation |
 | `ui.*` | The ring under someone in reach, where you tapped, the marker over you, and the marks over a head: something to say, in today's paper, a date tonight |
 | `fx.*` | Rain, leaves, the round glow the game tints for a light |
@@ -103,7 +134,8 @@ town:art" when the committed files are not what the code draws. It also checks t
 
 - the two files are the only PNGs in `public/town/art`, decode to the pixels their hashes name (pixels, never a PNG's
   bytes: encoders differ between machines), and stay a small download;
-- every name the game asks for is there and no other, and every building and house has its lights and every venue its board;
+- every name the game asks for is there and no other (so a picture the map never places fails it), every building and
+  house has its lights and every venue its board, and the ground knows every plant and lamp the map deals;
 - each frame holds its own picture, pixel for pixel, inside the atlas and clear of its neighbours;
 - everything that stands on tiles is anchored on its footprint, and a building is exactly as wide as its own;
 - the ground is empty over the sea, solid everywhere else, with nothing on it for the villa;

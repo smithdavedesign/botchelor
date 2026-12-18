@@ -4,7 +4,7 @@ import {
   M, add, arc, awning, ball, board, both, clay, clock, darker, done, door, flutes, gull, lathe, model, pane, pipe, plot, ring, tufts, under, uplight, wall,
 } from "./kit.mjs";
 
-const { abs, floor, max, min, round, sqrt } = Math;
+const { abs, floor, max, min, sqrt } = Math;
 
 /** Dark chocolate, poured and set to a shine. */
 const CHOC = { tones: [P.s0, P.s1, P.s2, P.s3, P.s4, P.s7] };

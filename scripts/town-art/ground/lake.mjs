@@ -4,7 +4,7 @@
  * it. Out in the middle the bottom drops away in two big quiet shapes. Lily pads gather in the corners, reeds at the bank.
  */
 import { K, blur, lumps, nearest, pick, scatter } from "./paint.mjs";
-import { M } from "./plan.mjs";
+import { M, isTree } from "./plan.mjs";
 
 const L = { 1: K.leaf1, 2: K.leaf2, 3: K.leaf3, 4: K.leaf4, b: K.s2, B: K.s3, w: K.white, p: K.pink, P: K.pinkL, q: K.pinkP, y: K.yellow, n: K.stone0, N: K.stone1, m: K.stone2, M: K.stone3, l: K.sea3, g: K.g0, G: K.g1 };
 const R = 27; // how far in from its edge the smoothed lake is still rising
@@ -147,14 +147,14 @@ function strokes(c, [x0, y0, x1, y1], on, px) {
 function mirror(c, wet) {
   const { p, sheet } = c;
   for (const t of p.standing) {
-    if (!/^(tree|pine)/.test(t.name)) continue;
+    if (!isTree(t.name) || t.name.startsWith("palm")) continue;
     const x = t.tx * 16 + 9;
     const foot = t.ty * 16 + 14;
     let y0 = foot;
     while (y0 < foot + 46 && !wet(x, y0)) y0++;
     if (y0 === foot + 46) continue;
     const pink = t.name === "tree.blossom";
-    const [rx, ry] = t.name.startsWith("pine") ? [9, 17] : [16, 14];
+    const [rx, ry] = /^(pine|cypress)/.test(t.name) ? [9, 17] : [16, 14];
     const cy = y0 + ry - 5;
     for (let y = -ry; y <= ry; y++) {
       const row = (cy + y) >> 1;
@@ -210,9 +210,14 @@ const PADS = [
   [".43.", "4322", ".22."],
 ];
 const BLOOM = ["..q..", "q.q.q", "qPwPq", ".PyP.", "..p.."];
-/** A drift of lily pads, the biggest in the middle and one of them in flower. */
+/**
+ * A drift of lily pads, the biggest in the middle and one of them in flower. None where a boat or the ducks are: a bloom
+ * right behind a duck's head reads as a flower on it.
+ */
 function lilies(c, box, wet, e) {
-  const { w, sheet } = c;
+  const { w, sheet, p } = c;
+  const afloat = p.things.filter((t) => p.letter(t.tx, t.ty) === "l").map((t) => [t.tx * 16 - 16, t.ty * 16 - 42, (t.tx + t.w) * 16 + 16, (t.ty + t.h) * 16 + 4]);
+  const open = (X, Y) => !afloat.some(([x0, y0, x1, y1]) => X + 8 > x0 && X < x1 && Y + 6 > y0 && Y - 3 < y1);
   scatter(...box, 41, 30, 820, (x, y, roll) => {
     const i = y * w + x;
     if (!wet(x, y) || e.d2[i] < 110 || e.d2[i] > 640 || roll() > 0.8) return;
@@ -221,7 +226,7 @@ function lilies(c, box, wet, e) {
       const art = PADS[k < 2 ? 0 : Math.floor(roll() * 3)];
       const X = x + Math.round((roll() + roll() - 1) * 19) - 3;
       const Y = y + Math.round((roll() + roll() - 1) * 10) - 2;
-      if (wet(X - 2, Y - 2) && wet(X + 9, Y + 7) && !pads.some(([a, b]) => Math.abs(a - X) < 7 && Math.abs(b - Y) < 5)) pads.push([X, Y, art, roll() < 0.5]);
+      if (wet(X - 2, Y - 2) && wet(X + 9, Y + 7) && open(X, Y) && !pads.some(([a, b]) => Math.abs(a - X) < 7 && Math.abs(b - Y) < 5)) pads.push([X, Y, art, roll() < 0.5]);
     }
     pads.sort((a, b) => a[1] - b[1]);
     for (const [X, Y, art] of pads) for (let u = 1; u < art[0].length + 1; u++) sheet.put(X + u, Y + art.length, K.sea1h);

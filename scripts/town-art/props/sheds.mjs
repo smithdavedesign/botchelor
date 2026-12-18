@@ -7,7 +7,7 @@ import {
   M, Toy, add, block, brick, bush, cast, cat, crate, cushion, darker, dice, disc, done, drainpipe, flood, grained, litBy, model, pipe, planks, plot, showUp, stool, stripes, tufts, turn,
 } from "../buildings/kit.mjs";
 
-const { abs, floor, max, min, round, sqrt } = Math;
+const { abs, floor, max, min, sqrt } = Math;
 const mod = (a, n) => ((a % n) + n) % n;
 
 // =====================================================================================================================
@@ -49,7 +49,7 @@ const SEVEN = [
 
 /** What lives in number 7. It has come out for some air, with a flower. */
 function giraffe(t, x, y) {
-  const hide = (u, v) => M.yellow;
+  const hide = (_u, _v) => M.yellow;
   add(t, x, y, 36, 46, (s) => {
     // the neck, out from behind the door
     pipe(s, [[4, 47], [8, 34], [12, 22], [17, 13]], (k) => 5.4 - k * 1.6, (u, v) => {

@@ -1,7 +1,7 @@
 /** Gardenside: a glasshouse that was the right size for its plants when it was built. */
 import { icos, isin } from "../pix.mjs";
 import { LIGHT, P, shade, tint } from "../palette.mjs";
-import { M, Toy, add, ball, board, both, bush, curve, done, door, lip, litBy, model, pane, pipe, plot, ring, tonesOf, turn, wall } from "./kit.mjs";
+import { M, Toy, add, ball, board, both, bush, curve, done, door, lip, litBy, model, pane, pipe, plot, tonesOf, turn, wall } from "./kit.mjs";
 
 const { abs, floor, max, min, round, sqrt } = Math;
 const cos = (d) => icos(d) / 1024;

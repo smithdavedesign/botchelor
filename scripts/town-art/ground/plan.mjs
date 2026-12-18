@@ -10,7 +10,26 @@ const ZONE = { "the-front": Z.front, "old-town": Z.old, "neon-mile": Z.neon, "th
 const PAVING = { [Z.front]: M.pave, [Z.garden]: M.path, [Z.heights]: M.flag, [Z.neon]: M.pave, [Z.docks]: M.pave, [Z.old]: M.flag, [Z.woods]: M.path };
 const PLAIN = { g: M.grass, f: M.grass, r: M.road, c: M.cobble, w: M.board, s: M.sand, l: M.lake };
 /** Things that stand on the green even beside a lane. Everything else out of doors stands on the lane's own ground. */
-const ON_GRASS = /^(home|trailer|bandstand|flowerbed|picnic|gnome|well|billboard|foodvan|telescope|topiary)/;
+const ON_GRASS = /^(home|trailer|bandstand|flowerbed|picnic|gnome|well|billboard|foodvan|telescope|topiary|hedge|tree|stump)/;
+
+/** A street lamp of any kind: the town's, the Mile's, the quay's, the pier's (lib/town-light.ts). */
+export { isLamp } from "../../../lib/town-light.ts";
+/** Whatever has a crown over a trunk, by the name of its picture: the trees, the pines, the palms, the cypress. */
+export const isTree = (name) => /^(tree|pine|palm|cypress)/.test(name);
+/**
+ * How far the shade of something that grows reaches on a lawn, to each side and up and down, by the name of its picture
+ * (lib/town-things.ts deals them out); null for anything that does not grow. The big leafy trees throw the most, a pine
+ * a narrow one, and a street tree, a cypress or a bush hardly more than its own foot.
+ */
+export function shadeOf(name) {
+  if (/^(fern|stump|grass)/.test(name)) return [7, 3];
+  if (/^(bush|hedge)/.test(name)) return [9, 4];
+  if (/^(tree\.street|tree\.3|cypress)/.test(name)) return [10, 5];
+  if (name.startsWith("pine")) return [13, 7];
+  if (name.startsWith("palm")) return [12, 6];
+  if (name === "tree.old") return [21, 11];
+  return name.startsWith("tree") ? [19, 10] : null;
+}
 
 export function plan(world) {
   const { cols, rows, grid } = world;

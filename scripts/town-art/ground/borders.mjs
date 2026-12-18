@@ -20,7 +20,6 @@ const ROUND = 13; // how soon a bed's end has come round
 
 export function plantBorders(c) {
   const { w, h, sheet, grass, hard, p } = c;
-  const px = sheet.c;
   const { cols, rows } = p;
   const paved = (m) => m === M.path || m === M.cobble;
   const isGrass = (tx, ty) => p.real(tx, ty) && p.mat[ty * cols + tx] === M.grass;

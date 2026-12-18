@@ -133,6 +133,7 @@ export function compose({ ground, sprites, standing, people = [], hour = HOURS.a
       const mark = get(name);
       if (mark) lay(out, mark.pix, p.x - mark.anchor[0], p.y - mark.anchor[1]);
     }
-  for (const p of people) if (p.name) out.text(Math.round(p.x - textWidth(p.name) / 2), p.y + 4, p.name, "#fffaf0", { outline: "#2a1a2b" });
+  // A name goes clear below the ring round somebody's feet, not across the near half of it.
+  for (const p of people) if (p.name) out.text(Math.round(p.x - textWidth(p.name) / 2), p.y + 10, p.name, "#fffaf0", { outline: "#2a1a2b" });
   return out;
 }

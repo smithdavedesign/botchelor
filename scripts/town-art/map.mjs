@@ -20,6 +20,17 @@ import { loadArt, loadPeople } from "./load.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
+/**
+ * What stands where, back to front, in art pixels: the game's own list (lib/town-things.ts), which the bake keeps in the
+ * sample map. That map has the villa on it and the lawn that is there when the villa isn't: what grows on the lawn is
+ * left out, as it is in the game while the villa stands.
+ */
+export function standingOn(world) {
+  const plots = world.buildings.filter((b) => b.kind === "villa");
+  const onPlot = (t) => t.w === 1 && t.h === 1 && plots.some((b) => t.tx >= b.tx && t.tx < b.tx + b.w && t.ty >= b.ty && t.ty < b.ty + b.h);
+  return world.things.filter((t) => !onPlot(t)).map(({ name, tx, ty, w, h }) => ({ name, x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE }));
+}
+
 /** Two or three people at each door: the cast and the locals first, then people of nobody's in particular. */
 export async function crowd(world) {
   const p = await loadPeople();
@@ -49,8 +60,7 @@ async function main() {
   const names = existsSync(signs) ? JSON.parse(readFileSync(signs, "utf8")) : {};
   const { sprites, drawn, ground } = await loadArt(world);
   const people = await crowd(world);
-  // What stands where, back to front: the game's own list (lib/town-things.ts), which the bake keeps in the sample map.
-  const standing = world.things.map(({ name, tx, ty, w, h }) => ({ name, x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE }));
+  const standing = standingOn(world);
   const missing = new Set();
   const painted = ground(world);
   const day = compose({ ground: painted, sprites, standing, people, names, missing });

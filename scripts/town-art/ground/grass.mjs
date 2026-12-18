@@ -4,7 +4,7 @@
  * and a dark floor of leaves in the woods round the map.
  */
 import { DIM, K, blur, dice, hash, lumps, scatter } from "./paint.mjs";
-import { M, Z } from "./plan.mjs";
+import { M, Z, shadeOf } from "./plan.mjs";
 import { plantBorders } from "./borders.mjs";
 import { L, clump } from "./plants.mjs";
 import { wearGrass } from "./steps.mjs";
@@ -153,10 +153,11 @@ function woods(c) {
   const px = sheet.c;
   const dim = new Float32Array(w * h);
   for (const t of p.standing) {
-    if (!/^(tree|pine|palm)/.test(t.name) || t.m !== M.grass) continue;
+    const reach = shadeOf(t.name);
+    if (!reach || t.m !== M.grass) continue;
     const cx = t.tx * 16 + 10;
     const cy = t.ty * 16 + 12;
-    const [rx, ry] = t.name.startsWith("pine") ? [13, 7] : t.name.startsWith("palm") ? [12, 6] : [19, 10];
+    const [rx, ry] = reach;
     for (let y = -ry; y <= ry; y++)
       for (let x = -rx; x <= rx; x++) {
         const X = cx + x;

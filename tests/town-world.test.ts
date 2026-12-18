@@ -105,6 +105,115 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     expect(ways).toBe(13);
   });
 
+  it("seals no way through with what stands in it: Neon Mile's yards, the cottages' paths, the steps down to the sand", () => {
+    const walk = (tx: number, ty: number) => WALKABLE.includes(world.grid[ty]?.[tx] ?? "~");
+    // Between two of the Mile's fronts the ground is a paved yard: of its two tiles one is open at its foot.
+    let yards = 0;
+    for (const b of world.buildings.filter((one) => one.slug === "neon-mile" && one.h === 4)) {
+      const x = b.tx + b.w;
+      const foot = b.ty + b.h - 1;
+      if (world.grid[foot][x + 2] !== "B" || world.grid[foot][x] === "B" || world.grid[foot][x + 1] === "B") continue;
+      yards++;
+      expect(walk(x, foot) || walk(x + 1, foot), `the yard at ${x},${foot}`).toBe(true);
+    }
+    expect(yards).toBeGreaterThanOrEqual(4);
+    // A paved path from each cottage's door down to the lane, and the hill's way through up to it: all of one piece.
+    const paved = (from: Tile): Set<number> => {
+      const seen = new Set([tileKey(from.tx, from.ty)]);
+      const queue = [from];
+      for (const at of queue)
+        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+          const t = { tx: at.tx + dx, ty: at.ty + dy };
+          if (seen.has(tileKey(t.tx, t.ty)) || world.grid[t.ty]?.[t.tx] !== "p") continue;
+          seen.add(tileKey(t.tx, t.ty));
+          queue.push(t);
+        }
+      return seen;
+    };
+    for (const kind of ["home.small.0", "home.small.1"]) {
+      const home = world.decor.find((d) => d.kind === kind)!;
+      const step = { tx: home.tx + Math.floor(home.w / 2), ty: home.ty + home.h };
+      expect(world.grid[step.ty][step.tx], kind).toBe("p");
+      expect(paved(step).has(tileKey(step.tx, 16)) || paved(step).has(tileKey(27, 16)), `${kind}'s path ends short of the lane`).toBe(true);
+    }
+    const hill = world.buildings.find((b) => b.key === "stargazing_hill")!;
+    expect(paved({ tx: hill.tx + hill.w, ty: hill.ty + hill.h }).has(tileKey(hill.tx + hill.w, 18))).toBe(true);
+    // The railing's gaps are steps: none comes down behind a building, where it could not be seen.
+    const rail = world.grid.findIndex((row) => /h{3}[rcpw]{2}h/.test(row.slice(31, 58)));
+    expect(rail).toBeGreaterThan(40);
+    const gaps = [...world.grid[rail]].flatMap((c, tx) => (tx > 31 && tx < 57 && c !== "h" ? [tx] : []));
+    expect(gaps.length).toBeGreaterThanOrEqual(6);
+    for (const tx of gaps) expect(world.buildings.filter((b) => tx >= b.tx && tx < b.tx + b.w && b.ty > rail && b.ty - rail <= 3).map((b) => b.key), `the steps at ${tx}`).toEqual([]);
+    // And the bandstand's steps come down onto a path, not into a flower bed.
+    const band = world.decor.find((d) => d.kind === "bandstand")!;
+    expect(world.grid[band.ty + band.h][band.tx + 1]).toBe("p");
+  });
+
+  it("lets the main road and the quay run out of the picture, and the light into the woods round the map", () => {
+    for (const ty of [31, 32, 33]) expect(world.grid[ty][0] + world.grid[ty][WORLD_COLS - 1], `row ${ty}`).toBe("rr");
+    expect(world.grid[59][WORLD_COLS - 1]).toBe("w");
+    // Two rows of wood along the north: the back one whole, the front one with a bare tile in six or so and two stumps.
+    expect(world.grid[0]).toMatch(/^t+$/);
+    expect(world.grid[1]).toMatch(/^t[tgd]+t$/);
+    const count = (row: string, ch: string) => row.split(ch).length - 1;
+    expect(count(world.grid[1], "g")).toBeGreaterThan(6);
+    expect(count(world.grid[1], "g")).toBeLessThan(WORLD_COLS / 4);
+    expect(world.grid[1]).not.toMatch(/g{4}/);
+    expect(world.decor.filter((d) => d.kind === "stump").map((d) => d.ty)).toEqual([1, 1]);
+    // And one down each side as far as the sea, with glades in it.
+    for (const tx of [0, WORLD_COLS - 1]) {
+      const side = world.grid.slice(2, 58).map((row) => row[tx]).join("");
+      expect(side).toMatch(/^[tgr]+$/);
+      expect(count(side, "t")).toBeGreaterThan(side.length / 2);
+      expect(count(side, "g")).toBeGreaterThan(4);
+    }
+  });
+
+  it("plants no two trunks side by side or one right behind the other, and no tree in front of what is there to be seen", () => {
+    const tree = (tx: number, ty: number) => world.grid[ty]?.[tx] === "t";
+    const close: string[] = [];
+    for (const d of world.districts)
+      for (let ty = d.y0; ty <= d.y1; ty++)
+        for (let tx = d.x0; tx <= d.x1; tx++) if (tree(tx, ty) && ((tx > d.x0 && tree(tx - 1, ty)) || (ty > d.y0 && tree(tx, ty - 1)))) close.push(`${tx},${ty}`);
+    expect(close).toEqual([]);
+    const front: string[] = [];
+    for (const d of world.decor) {
+      // The two rows below anything that stands there, the tiles beside it when it is low, and the row right behind it.
+      for (let tx = d.tx - 1; tx <= d.tx + d.w; tx++) for (let ty = d.h > 2 ? d.ty + d.h : d.ty; ty <= d.ty + d.h + 1; ty++) if (tree(tx, ty)) front.push(`${d.kind} at ${d.tx},${d.ty}: a tree at ${tx},${ty}`);
+      // (The wood's back row stays whole behind its own stumps: there it is the backdrop.)
+      for (let tx = d.tx; tx < d.tx + d.w; tx++) if (d.ty > 1 && tree(tx, d.ty - 1)) front.push(`behind ${d.kind} at ${d.tx},${d.ty}: a tree at ${tx},${d.ty - 1}`);
+    }
+    for (const b of world.buildings) {
+      // Below a door, and right behind a roof, where a tuft of it would only muddle what is on top.
+      for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) if (tree(b.door.tx + dx, b.door.ty + dy)) front.push(`${b.key}'s door: a tree at ${b.door.tx + dx},${b.door.ty + dy}`);
+      for (let tx = b.tx; tx < b.tx + b.w; tx++) if (tree(tx, b.ty - 1)) front.push(`behind ${b.key}: a tree at ${tx},${b.ty - 1}`);
+    }
+    expect(front).toEqual([]);
+    // Planted by hand: four old trees, and hedges with a left end, a right end and only hedge between.
+    expect(world.decor.filter((d) => d.kind === "tree.old")).toHaveLength(4);
+    const hedges = world.decor.filter((d) => d.kind.startsWith("hedge.")).sort((a, b) => a.ty - b.ty || a.tx - b.tx);
+    expect(hedges.map((d) => d.kind).join(" ")).toMatch(/^(hedge\.l( hedge\.m)+ hedge\.r ?)+$/);
+    hedges.forEach((d, i) => {
+      if (d.kind !== "hedge.l") expect([hedges[i - 1].tx + 1, hedges[i - 1].ty], `the hedge at ${d.tx},${d.ty}`).toEqual([d.tx, d.ty]);
+    });
+  });
+
+  it("stands nobody in front of the hatch on the pier or the fire by the beach huts, and lamps where they stand at the house", () => {
+    for (const key of ["pier_at_night", "night_beach"]) {
+      const b = world.buildings.find((one) => one.key === key)!;
+      expect(b.spots.map((s) => `${s.tx - b.door.tx},${s.ty - b.door.ty}`), key).not.toContain("2,0");
+      expect(b.spots.length, key).toBeGreaterThanOrEqual(4);
+    }
+    const house = world.buildings.find((b) => b.id === HOUSE_SPOT)!;
+    const lamps = [...world.grid[house.door.ty]].flatMap((c, tx) => (c === "L" ? [tx] : []));
+    expect(lamps).toHaveLength(2);
+    expect(lamps[0]).toBeLessThan(Math.min(...house.spots.map((s) => s.tx)));
+    expect(lamps[1]).toBeGreaterThan(Math.max(...house.spots.map((s) => s.tx)));
+    // A lamp at a street's corner has room: nothing wide stands on the next tile, where it would hide the post.
+    const squeezed = world.decor.filter((d) => d.h <= 2 && d.w === 1 && world.grid[d.ty + d.h - 1][d.tx - 1] === "L" && world.grid[d.ty + d.h - 1][d.tx - 2] === "B" && !/^(crate|postbox|topiary|planter)/.test(d.kind));
+    expect(squeezed.map((d) => `${d.kind} at ${d.tx},${d.ty}`)).toEqual([]);
+  });
+
   it("gives every building at least three places to stand outside, all open ground, none on a doorstep or shared", () => {
     const seen = new Set<number>();
     const clear = new Set([...world.buildings.map((b) => tileKey(b.door.tx, b.door.ty)), ...world.districts.map((d) => tileKey(d.spawn.tx, d.spawn.ty))]);

@@ -3,7 +3,7 @@
  * what children draw when nobody is looking. road.mjs lays the street itself.
  */
 import { K, chance, cut, dice, pick } from "./paint.mjs";
-import { Z } from "./plan.mjs";
+import { Z, isLamp, isTree } from "./plan.mjs";
 
 const overlap = (a, b, m = 0) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
 /** Is this box clear of everything painted on the road so far (crossings, the table, other marks)? */
@@ -164,7 +164,7 @@ export function happenings(c, inRoad) {
   const free = (box, m = 2) => isFree(c, box, m) && !p.doors.some((d) => overlap(box, [d.x - 14, d.y, d.x + 14, d.y + 22]));
   const claim = (box) => c.avoid.push(box);
   // A drawing half behind the crown of a tree or the head of a lamp reads as dirt on it.
-  const crowns = p.things.filter((t) => /^(tree|pine|palm|lamp)/.test(t.name)).map((t) => [t.tx * 16 - (t.name === "lamp" ? 6 : 14), t.ty * 16 - 42, t.tx * 16 + (t.name === "lamp" ? 26 : 30), t.ty * 16 + 4]);
+  const crowns = p.things.filter((t) => isTree(t.name) || isLamp(t.name)).map((t) => [t.tx * 16 - (isLamp(t.name) ? 6 : 14), t.ty * 16 - 42, t.tx * 16 + (isLamp(t.name) ? 26 : 30), t.ty * 16 + 4]);
   const drawn = [];
   let turn = 0;
   for (const r of p.roads) {

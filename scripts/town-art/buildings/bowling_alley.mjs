@@ -2,7 +2,7 @@
 import { LIGHT, P } from "../palette.mjs";
 import { icos, isin } from "../pix.mjs";
 import {
-  M, add, ball, board, both, bunting, clay, curve, done, door, flat, gloss, grained, model, neon, pane, plot, star, tonesOf, tufts, under, wall,
+  M, add, ball, board, both, bunting, clay, curve, done, door, flat, gloss, grained, model, neon, pane, plot, tonesOf, tufts, under, wall,
 } from "./kit.mjs";
 
 const { abs, floor, max, min, sqrt } = Math;

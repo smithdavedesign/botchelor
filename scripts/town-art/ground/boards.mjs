@@ -8,7 +8,7 @@
  * game moves the water there), so all of that is painted on the deck's last tiles.
  */
 import { DOWN, K, cut, hash, nearest, pick } from "./paint.mjs";
-import { M, Z } from "./plan.mjs";
+import { M, Z, isLamp } from "./plan.mjs";
 import { openSea } from "./sea.mjs";
 import { trade } from "./wharf.mjs";
 
@@ -36,7 +36,7 @@ function decks(c) {
   const { cols, rows } = p;
   const open = (tx, ty) => p.real(tx, ty) && p.letter(tx, ty) === "~";
   // A lamp beside the pier stands on a bracket of its own, out over the water.
-  const lamps = p.standing.filter((t) => t.name === "lamp" && t.m === M.board && open(t.tx, t.ty + 1) && (open(t.tx - 1, t.ty) || open(t.tx + 1, t.ty)));
+  const lamps = p.standing.filter((t) => isLamp(t.name) && t.m === M.board && open(t.tx, t.ty + 1) && (open(t.tx - 1, t.ty) || open(t.tx + 1, t.ty)));
   const is = (tx, ty) => p.real(tx, ty) && p.mat[ty * cols + tx] === M.board && !lamps.some((t) => t.tx === tx && t.ty === ty);
   const sea = (tx, ty) => open(tx, ty) || lamps.some((t) => t.tx === tx && t.ty === ty);
   const lake = (tx, ty) => p.real(tx, ty) && p.mat[ty * cols + tx] === M.lake;

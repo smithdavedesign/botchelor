@@ -3,6 +3,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { TownPhase } from "@/lib/town-map";
+import { isLamp } from "@/lib/town-light";
 import { hslHex, worldLight } from "@/lib/town-scene-plan";
 import { ANIMATED, thingsOn } from "@/lib/town-things";
 import { buildWorld, type World } from "@/lib/town-world";
@@ -11,6 +12,7 @@ import { packAtlas } from "../scripts/town-art/atlas.mjs";
 import { bake, encodePng, pixelHash } from "../scripts/town-art/bake.mjs";
 import { faults } from "../scripts/town-art/closeup.mjs";
 import { HOURS } from "../scripts/town-art/compose.mjs";
+import { isTree, shadeOf } from "../scripts/town-art/ground/plan.mjs";
 import { Pix, decodePNG, icos, isin, rgba, wave } from "../scripts/town-art/pix.mjs";
 
 // The walkable town's pictures are drawn by code and baked to the files the game loads (docs/town-art.md). The art is
@@ -22,7 +24,8 @@ import { Pix, decodePNG, icos, isin, rgba, wave } from "../scripts/town-art/pix.
 //
 // `npm run gate` runs this file when a path or a folder written in it changes, so everything that shapes the pictures is
 // named here, and a test below fails when something is missing: the art, scripts/town-art/**, and the map's own sources,
-// lib/town-walk.ts, lib/town-map.ts, lib/town-scene-plan.ts, lib/social/world.ts.
+// lib/town-walk.ts, lib/town-map.ts, lib/town-scene-plan.ts, lib/social/world.ts; and lib/town-light.ts, which says what
+// a lamp is to the ground's painters and lights the previews.
 const ART_DIR = "public/town/art";
 const MANIFEST = "lib/town-art.json";
 const SAMPLE = "scripts/town-art/world.sample.json";
@@ -71,14 +74,17 @@ beforeAll(async () => {
 
 /** What the scene asks for by name besides what stands on the map (app/town/TownWorldScene.ts). */
 const MARKS = [
-  ...["water.0", "water.1", "water.2", "water.3", "lamp.lit"],
+  ...["water.0", "water.1", "water.2", "water.3"],
   ...["ui.ring.0", "ui.ring.1", "ui.goal", "ui.shadow", "ui.you.0", "ui.you.1", "ui.talk.0", "ui.talk.1", "ui.news", "ui.date"],
   ...["fx.rain", "fx.leaf.0", "fx.leaf.1", "fx.leaf.2", "fx.fog.0", "fx.fog.1", "fx.glow"],
 ];
-/** The ground each picture stands on, in tiles: what lib/town-things.ts deals out, a lit lamp and every other frame of what moves. */
+/**
+ * The ground each picture stands on, in tiles: what lib/town-things.ts deals out, every other frame of what moves, and
+ * each kind of lamp lit, which the scene asks for as the lamp's own name and ".lit" (lib/town-light.ts isLamp).
+ */
 const FOOTPRINTS = new Map(things.map(({ name, w, h }) => [name, { w, h }]));
 for (const [first, frames] of Object.entries(ANIMATED)) for (const name of frames) FOOTPRINTS.set(name, FOOTPRINTS.get(first)!);
-FOOTPRINTS.set("lamp.lit", FOOTPRINTS.get("lamp")!);
+for (const [name, on] of [...FOOTPRINTS]) if (isLamp(name)) FOOTPRINTS.set(`${name}.lit`, on);
 const BUILDINGS = [...FOOTPRINTS.keys()].filter((name) => name.startsWith("b."));
 
 describe("the town's baked art", () => {
@@ -186,6 +192,19 @@ describe("the town's baked art", () => {
       "has no lights",
       "has no sign board",
     ]);
+  });
+
+  it("paints the ground for whatever the map plants and for every kind of lamp", () => {
+    // The ground shades the lawn under what grows and lays a pad under a lamp by the road, by the names lib/town-things.ts
+    // deals: a picture it does not know would stand on bare grass.
+    const unknown = things.filter((t) => (map.grid[t.ty][t.tx] === "t" && !shadeOf(t.name)) || (map.grid[t.ty][t.tx] === "L" && !isLamp(t.name))).map((t) => t.name);
+    expect([...new Set(unknown)]).toEqual([]);
+    for (const d of map.decor.filter((one) => /^(tree|hedge|stump)/.test(one.kind))) expect(shadeOf(d.kind), d.kind).not.toBeNull();
+    expect(["bench", "lamp", "b.the_house", "fence.h"].map(shadeOf)).toEqual([null, null, null, null]);
+    // A big tree's shade is wider than a street tree's, and a bush's is hardly more than its own foot.
+    expect(shadeOf("tree.0")![0]).toBeGreaterThan(shadeOf("tree.street.0")![0]);
+    expect(shadeOf("tree.street.0")![0]).toBeGreaterThan(shadeOf("fern")![0]);
+    expect(["tree.old", "pine.wind", "palm.2", "cypress"].every(isTree) && !["bush.0", "hedge.m", "fern", "lamp"].some(isTree)).toBe(true);
   });
 
   it("draws the ground a tile at a time: the sea left empty for the water, every other tile solid all over", async () => {

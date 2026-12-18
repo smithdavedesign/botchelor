@@ -8,7 +8,7 @@ import { wheel } from "./inlays.mjs";
 import { M } from "./plan.mjs";
 
 export function paintGravel(c) {
-  const { w, h, sheet, hard, p, rough, slow } = c;
+  const { w, h, sheet, hard, rough, slow } = c;
   const px = sheet.c;
   const path = new Uint8Array(w * h);
   for (let i = 0; i < path.length; i++) if (hard[i] === M.path && !c.grass[i]) path[i] = 1;

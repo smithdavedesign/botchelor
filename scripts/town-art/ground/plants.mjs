@@ -156,7 +156,7 @@ export function clump(c, x, y, along, size, { zone, salt = 0, over }) {
   rounds.sort((a, b) => a[1] + a[2].length - b[1] - b[2].length);
   for (const [X, Y, art] of rounds)
     for (let i = 1; i < art[0].length; i++) if (ok(X + i, Y + art.length)) over(X + i, Y + art.length);
-  rounds.forEach(([X, Y, art, r], k) => {
+  rounds.forEach(([X, Y, art, r]) => {
     sheet.stamp(X, Y, art, WILD, false, ok);
     if (r % 9 === 0) return;
     const kind = kinds[(r >> 7) % 4 === 0 ? (main + 1) % kinds.length : main];

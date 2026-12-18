@@ -4,7 +4,7 @@
  * raised table of setts. What happens to a street after that is in street.mjs.
  */
 import { DOWN, K, blur, cut, nearest, paving, pick, scatter } from "./paint.mjs";
-import { M, Z } from "./plan.mjs";
+import { M, Z, isLamp, shadeOf } from "./plan.mjs";
 import { happenings, isFree } from "./street.mjs";
 import { findTerraces, paintTerraces } from "./terrace.mjs";
 
@@ -68,9 +68,10 @@ export function paintRoad(c) {
   }
   for (const t of p.standing) {
     if (t.m !== M.grass || p.ground(t.tx, t.ty + t.h) !== M.road || !"dL".includes(p.letter(t.tx, t.ty))) continue;
-    if (/^(foodvan|billboard|picnic)/.test(t.name)) continue;
+    // What grows stands in the verge itself: no pad under a hedge.
+    if (/^(foodvan|billboard|picnic)/.test(t.name) || shadeOf(t.name)) continue;
     const y = (t.ty + t.h) * 16;
-    const box = [t.tx * 16 + (t.name === "lamp" ? 2 : 0), y - 8, (t.tx + t.w) * 16 - (t.name === "lamp" ? 2 : 0), y + 1];
+    const box = [t.tx * 16 + (isLamp(t.name) ? 2 : 0), y - 8, (t.tx + t.w) * 16 - (isLamp(t.name) ? 2 : 0), y + 1];
     slab(...box, 0);
     c.slabs.push(box);
   }

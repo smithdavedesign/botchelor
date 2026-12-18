@@ -1,7 +1,7 @@
 /** Gardenside: a barn whose goats have gone further with the yoga than anybody who came for a lesson. */
 import { LIGHT, P } from "../palette.mjs";
 import {
-  M, Toy, add, board, both, clay, dice, done, door, gable, grained, litBy, pane, pipe, planks, plot, put, showUp, thatch, tonesOf, tufts, under,
+  M, Toy, add, board, both, clay, dice, done, door, gable, grained, litBy, pane, pipe, plot, put, showUp, thatch, tonesOf, tufts, under,
   wall,
 } from "./kit.mjs";
 

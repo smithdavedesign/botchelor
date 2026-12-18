@@ -4,7 +4,7 @@
  * corners, and weeds only get a hold along the kerb.
  */
 import { DOWN, K, chance, cut, dice, pick, scatter } from "./paint.mjs";
-import { M } from "./plan.mjs";
+import { M, shadeOf } from "./plan.mjs";
 import { slabAt } from "./plaza.mjs";
 import { drain, manhole, puddle } from "./street.mjs";
 
@@ -15,7 +15,7 @@ export function paintYards(c) {
   for (const y of p.yards) {
     const box = [y.x0 * 16, y.y0 * 16, (y.x1 + 1) * 16, (y.y1 + 1) * 16];
     const on = (X, Y) => X >= box[0] && Y >= box[1] && X < box[2] && Y < box[3] && c.hard[Y * c.w + X] === M.yard && c.tile(X, Y) === M.yard;
-    const pits = p.standing.filter((t) => /^(tree|pine)/.test(t.name) && on(t.tx * 16 + 8, t.ty * 16 + 8)).map((t) => [t.tx * 16 + 8, Math.min(box[3] - 10, t.ty * 16 + 11)]);
+    const pits = p.standing.filter((t) => shadeOf(t.name) && on(t.tx * 16 + 8, t.ty * 16 + 8)).map((t) => [t.tx * 16 + 8, Math.min(box[3] - 10, t.ty * 16 + 11)]);
     const free = (x, y, rx, ry) => pits.every(([a, b]) => Math.abs(a - x) > rx + 14 || Math.abs(b - y) > ry + 9);
     (y.lot ? lot : FLOORS[turn++ % FLOORS.length])(c, box, on, free);
     for (const [cx, cy] of pits) pit(c, cx, cy, [Math.min(14, cx - box[0]), Math.min(14, box[2] - cx)]);

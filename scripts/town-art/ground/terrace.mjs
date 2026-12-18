@@ -6,7 +6,7 @@
  * `findTerraces` comes first, so that the road knows; `paintTerraces` after the road; `hangOver` after the grass.
  */
 import { DOWN, K, cut, dice, pick } from "./paint.mjs";
-import { M, Z } from "./plan.mjs";
+import { M, Z, isTree } from "./plan.mjs";
 
 const TALL = 12; // the coping, its shade, the face and the line at its foot
 const UP = 5; // how many of those rows lie above the road's first
@@ -42,7 +42,7 @@ export const onFace = (c, x, y) => c.terraces.some((t) => x >= t.x0 && x < t.x1 
 /** Its line is not a ruler's: it gives way a little in front of every tree, and Old Town's has gaps in it. */
 function shape(c, t, ty) {
   const { p, w, h, grass } = c;
-  const trees = p.standing.filter((s) => /^(tree|pine)/.test(s.name) && s.ty === ty && s.tx * 16 >= t.x0 && s.tx * 16 < t.x1).map((s) => s.tx * 16 + 8);
+  const trees = p.standing.filter((s) => isTree(s.name) && s.ty === ty && s.tx * 16 >= t.x0 && s.tx * 16 < t.x1).map((s) => s.tx * 16 + 8);
   t.trees = trees;
   t.gaps = [];
   if (t.zone === Z.old)

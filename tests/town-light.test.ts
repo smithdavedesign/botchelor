@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, lightGround, lightRows, poolsFor, tintAt, type HourLight, type Lit, type Rgb } from "@/lib/town-light";
+import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, isLamp, lightGround, lightRows, poolsFor, tintAt, type HourLight, type Lit, type Rgb } from "@/lib/town-light";
 
 const DAY: HourLight = { tint: [255, 255, 255], glow: 0 };
 const MORNING: HourLight = { tint: [249, 242, 231], glow: 0 };
@@ -7,10 +7,10 @@ const LATE: HourLight = { tint: [105, 107, 181], glow: 1 };
 const EVENING: HourLight = { tint: [188, 159, 208], glow: 0.8 };
 const PINK: Rgb = [255, 179, 214];
 
-/** A street with two lamps whose pools cross, a shop with a pink light and a post that gives none. All in art pixels. */
+/** A street with two lamps whose pools cross (the town's and one of the Mile's), a shop with a pink light and a post that gives none. All in art pixels. */
 const things: Lit[] = [
   { name: "lamp", x: 40, y: 40, w: 16, h: 16 },
-  { name: "lamp", x: 96, y: 48, w: 16, h: 16 },
+  { name: "lamp.neon", x: 96, y: 48, w: 16, h: 16 },
   { name: "b.retro_arcade", x: 60, y: 0, w: 112, h: 40 },
   { name: "postbox", x: 10, y: 70, w: 16, h: 16 },
   { name: "vending", x: 150, y: 80, w: 16, h: 16 },
@@ -26,6 +26,16 @@ describe("light over the town (lib/town-light.ts)", () => {
     const shop = pools.find((p) => p.colour === PINK)!;
     expect(shop.x).toBe(116);
     expect(shop.y).toBeGreaterThan(40);
+  });
+
+  it("knows every kind of street lamp by its name, and nothing else", () => {
+    // What lib/town-things.ts deals: the town's lamp with its basket on either side, the Mile's, the quay's, the pier's.
+    for (const name of ["lamp", "lamp.left", "lamp.neon", "lamp.dock", "lamp.pier"]) expect(isLamp(name), name).toBe(true);
+    for (const name of ["lamppost", "lam", "fx.glow", "b.lamp", "clamp", "bench"]) expect(isLamp(name), name).toBe(false);
+    const one = (name: string) => poolsFor([{ name, x: 0, y: 0, w: 16, h: 16 }], () => null);
+    expect(one("lamp.dock")).toEqual(one("lamp"));
+    expect(one("lamp.dock")).toHaveLength(1);
+    expect(one("bench")).toEqual([]);
   });
 
   it("is the hour's own colour everywhere by day, with nothing to paint", () => {

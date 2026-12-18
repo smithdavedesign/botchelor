@@ -7,9 +7,9 @@
  *   on the ground    ui.ring.0/1  ui.goal  ui.shadow      anchored at their middle
  *   over a head      ui.you.0/1  ui.talk.0/1  ui.news  ui.date   at the top of a picture with HEADROOM clear pixels
  *                                                         under them, anchored between the feet
- *   weather, light   fx.rain  fx.leaf.0..2  fx.glow  fx.window    anchored at their middle
+ *   weather, light   fx.rain  fx.leaf.0..2  fx.glow    anchored at their middle
  */
-import { LIGHT, P } from "./palette.mjs";
+import { P } from "./palette.mjs";
 import { Pix } from "./pix.mjs";
 
 /** Clear pixels under a mark: a person's height and a little air, so the game can put every mark on the same point. */
@@ -192,18 +192,6 @@ function glow() {
   return p;
 }
 
-/** A small lit window: four warm panes and the light they spill. */
-function litWindow() {
-  const p = new Pix(14, 16);
-  const { core, hot, halo } = LIGHT.window;
-  p.round(0, 0, 14, 16, 3, halo);
-  p.rect(3, 3, 8, 10, P.s2);
-  for (const [x, y, w, h] of [[3, 3, 4, 4], [7, 3, 4, 4], [3, 8, 4, 5], [7, 8, 4, 5]]) p.rect(x, y, w, h, core);
-  p.vline(7, 3, 10, P.s2).hline(3, 7, 8, P.s2);
-  p.rect(4, 4, 2, 2, hot).rect(8, 9, 2, 3, hot);
-  return p;
-}
-
 export function sprites() {
   const arrow = edged(drawn(ARROW, { S: P.sand3, Y: P.yellow, O: P.orange, P: P.pink }, 2));
   const pin = edged(drawn(PIN, { S: P.sand3, Y: P.yellow, H: P.honey, K: P.ink }, 2));
@@ -221,6 +209,5 @@ export function sprites() {
     onGround("fx.rain", drawn(RAIN, { a: P.sea2, b: P.sea3, c: P.white })),
     ...LEAF.map((rows, i) => onGround(`fx.leaf.${i}`, drawn(rows, { Y: P.yellow, O: P.orange, o: P.terra2, s: P.s1 }))),
     onGround("fx.glow", glow()),
-    onGround("fx.window", litWindow()),
   ];
 }

@@ -4,7 +4,7 @@ import {
   M, Toy, add, board, both, clay, curve, done, door, litBy, model, pane, pipe, plot, put, tonesOf, tufts, turn, uplight, wall,
 } from "./kit.mjs";
 
-const { abs, floor, max, min, round, sqrt } = Math;
+const { abs, floor, max, min, sqrt } = Math;
 
 /** Lay `draw` on `t` with a line of its own round it, where it lies on something. */
 function layer(t, draw, line, shadow = null) {
@@ -49,7 +49,7 @@ function skirt(t, cx, top, shape, { gore = 13, lag = 1.1, flat = 0.12, swing = 3
   }
   const fall = (p, a, b) => ((at(p[0] + a, p[1] + b)?.[6] ?? p[6]) - (at(p[0] - a, p[1] - b)?.[6] ?? p[6])) / 2;
   for (const p of on.values()) {
-    const [x, y, q, s, , a, k] = p;
+    const [, , q, s, , a, k] = p;
     const [gx, gy] = [fall(p, 1, 0), fall(p, 0, 1)];
     let d = 1 / max(0.02, sqrt(gx * gx + gy * gy)); // how wide a pleat looks from here
     let n = 1;
