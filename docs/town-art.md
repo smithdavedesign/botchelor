@@ -36,6 +36,8 @@ app icon, [brand.md](brand.md)). People are not in those files: the game draws e
 
 Where something stands, and how big its plot is, is the map's business: `lib/town-world.ts`. Which picture goes on which
 tile is `lib/town-things.ts`; the game and the previews draw the same list, so what you look at is what the game shows.
+One exception, held by a test: while Bot Island's villa stands, the lawn's plants are gone from its plot, and a plant
+beside it may get its other picture, never one that needs other shade on the ground.
 
 ## A second version of something
 

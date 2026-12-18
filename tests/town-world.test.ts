@@ -118,13 +118,16 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     }
     expect(yards).toBeGreaterThanOrEqual(4);
     // A paved path from each cottage's door down to the lane, and the hill's way through up to it: all of one piece.
+    // The paving is followed inside the Heights only: east of the block lies the avenue, where every lane's paving meets
+    // every other's, and a walk that reached it would find any tile, a broken path's far end too.
+    const heights = world.districts.find((d) => d.slug === "the-heights")!;
     const paved = (from: Tile): Set<number> => {
       const seen = new Set([tileKey(from.tx, from.ty)]);
       const queue = [from];
       for (const at of queue)
         for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
           const t = { tx: at.tx + dx, ty: at.ty + dy };
-          if (seen.has(tileKey(t.tx, t.ty)) || world.grid[t.ty]?.[t.tx] !== "p") continue;
+          if (seen.has(tileKey(t.tx, t.ty)) || world.grid[t.ty]?.[t.tx] !== "p" || t.tx > heights.x1) continue;
           seen.add(tileKey(t.tx, t.ty));
           queue.push(t);
         }

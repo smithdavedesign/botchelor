@@ -243,6 +243,18 @@ describe("the town's baked art", () => {
     expect(ground, "the ground has something on it for the villa").toEqual(manifest.ground);
   });
 
+  it("paints one ground for the town with the villa and without: what the page deals while it stands asks for no other shade", () => {
+    // The page builds its own world, the villa on its plot or not, and a plant's picture depends on what grows near it
+    // (lib/town-things.ts): with the lawn's palms gone, a neighbour can be dealt its other picture. Shade and long grass
+    // are painted into the ground for the baked list, so the ground painted for what the page shows must be this one.
+    // The lawn's own plants keep their baked names here: the lawn is painted all year.
+    const open = buildWorld({ villa: true });
+    const page = new Map(thingsOn(open, open.buildings).map((t) => [`${t.tx},${t.ty}`, t.name]));
+    const shown = { ...world, things: things.map((t) => ({ ...t, name: page.get(`${t.tx},${t.ty}`) ?? t.name })) };
+    const { ground } = bake(shown, { drawGround, drawSprites: () => [] }).manifest;
+    expect(ground, "beside the villa's plot the page deals a picture the ground was not painted for").toEqual(manifest.ground);
+  });
+
   it("stays a small download: the two pictures together are under 1.5 MB", () => {
     const bytes = [manifest.ground, manifest.atlas].reduce((n, image) => n + statSync(join(ART_DIR, image.file)).size, 0);
     expect(bytes).toBeGreaterThan(1000);

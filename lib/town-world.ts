@@ -232,7 +232,11 @@ const SHORE: readonly (readonly [kind: string, tx: number, ty: number, w: number
 const OLD_TREES: readonly (readonly [tx: number, ty: number])[] = [[5, 14], [32, 9], [63, 4], [84, 4]];
 const STUMPS: readonly (readonly [tx: number, ty: number])[] = [[16, 1], [74, 1]];
 const HEDGES: readonly (readonly [x0: number, x1: number, ty: number])[] = [[14, 19, 19], [5, 8, 30], [17, 22, 30], [35, 38, 30], [49, 53, 30], [69, 73, 30], [78, 80, 30]];
-/** Bot Island's villa. Its plot is kept whether it stands or not, so the town round it is the same all year. */
+/**
+ * Bot Island's villa. Its plot is kept whether it stands or not, so the town's ground is one picture all year. While it
+ * stands the lawn's plants are gone, and a plant beside the plot may be dealt its other picture (lib/town-things.ts looks
+ * at what grows near): never one the ground was not painted for (tests/town-art.test.ts).
+ */
 const VILLA = { tx: 49, ty: 36, w: 9, h: 4 } as const;
 /** What a street lamp can stand right beside: anything else is too wide for the tile it stands on, and would hide the post. */
 const SLIM = /^(crate|postbox|topiary|planter)/;
