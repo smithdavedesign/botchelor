@@ -1,7 +1,7 @@
 /**
- * What happens on a working quay: painted bays with their numbers, an anchor, a hatch with a ring in it, marks where
- * drums have stood, a puddle of diesel with all its colours, coils of rope; and along the edge bollards, old tyres for
- * the boats to lean on and a ladder down to the water. On the end of the pier somebody has painted a wind star.
+ * What happens on a working quay: painted bays with their numbers, an anchor, a hatch with a ring in it, a puddle of
+ * diesel with all its colours, coils of rope; and along the edge bollards, old tyres for the boats to lean on and a
+ * ladder down to the water. On the end of the pier somebody has painted a wind star.
  * boards.mjs lays the decks themselves.
  */
 import { K, dice, pick } from "./paint.mjs";
@@ -36,7 +36,7 @@ export function trade(c, d) {
   const line = (x0, y0, x1, y1, k) => {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) coat(x, y, k);
   };
-  const twice = (art, x, y, worn) => art.forEach((row, j) => [...row].forEach((ch, i) => ch === "w" && [0, 1].forEach((a) => [0, 1].forEach((b) => coat(x + i * 2 + a, y + j * 2 + b, K.cream, worn)))));
+  const twice = (art, x, y, worn, k = K.cream) => art.forEach((row, j) => [...row].forEach((ch, i) => ch === "w" && [0, 1].forEach((a) => [0, 1].forEach((b) => coat(x + i * 2 + a, y + j * 2 + b, k, worn)))));
 
   // ---- the lanes where goods come and go ----
   const lanes = [];
@@ -49,26 +49,25 @@ export function trade(c, d) {
       if (x1 - tx > 8) lanes.push({ tx, ty, x1, quay: d.sea(tx + 1, ty + 3) });
     }
   let number = 1;
+  let spills = 0;
   const THINGS = {
-    /** A corner bracket each end and a number in the middle. */
+    /** Painted as a real quay paints them: two worn lines along its long sides in the edge's yellow, its number at one end. */
     bay: {
       size: (quay) => [46, quay ? 18 : 28],
       draw(x, y, [bw, bh]) {
-        for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + bw, y, -1, 1], [x, y + bh, 1, -1], [x + bw, y + bh, -1, -1]]) {
-          line(Math.min(cx, cx + dx * 9), dy > 0 ? cy : cy - 2, Math.max(cx, cx + dx * 9), dy > 0 ? cy + 2 : cy, K.cream);
-          line(dx > 0 ? cx : cx - 2, Math.min(cy, cy + dy * 7), dx > 0 ? cx + 2 : cx, Math.max(cy, cy + dy * 7), K.cream);
-        }
-        twice(DIGITS[number], x + bw / 2 - 4, y + bh / 2 - 6, 1.15);
+        line(x, y, x + bw, y + 2, K.yellow);
+        line(x, y + bh - 2, x + bw, y + bh, K.yellow);
+        twice(DIGITS[number], x + 5, y + (bh >> 1) - 6, 1.1, K.yellow);
         number = (number % 8) + 1;
       },
     },
     anchor: { size: () => [16, 20], draw: (x, y) => twice(ANCHOR, x, y, 1.2) },
     hatch: { size: () => [27, 18], draw: (x, y) => hatch(c, x, y) },
-    drums: { size: () => [28, 18], draw: (x, y) => drums(c, x, y, on) },
-    spill: { size: () => [24, 12], draw: (x, y) => spill(c, x + 12, y + 6, on) },
+    // Only every second one: a few quiet marks a tile, not a deck covered in them.
+    spill: { size: () => [24, 12], draw: (x, y) => spills++ % 2 === 0 && spill(c, x + 12, y + 6, on) },
     coil: { size: () => [30, 17], draw: (x, y) => coil(c, x + 12, y + 8, on, true) },
   };
-  const ORDER = [["bay", "drums", "hatch", "bay", "coil", "spill"], ["coil", "bay", "spill", "bay", "anchor", "drums"], ["bay", "hatch", "coil", "bay", "spill", "drums", "bay"]];
+  const ORDER = [["bay", "hatch", "bay", "coil", "spill"], ["coil", "bay", "spill", "bay", "anchor"], ["bay", "hatch", "coil", "bay", "spill", "bay"]];
   lanes.forEach(({ tx, ty, x1, quay }, n) => {
     const roll = dice(tx, ty, 640);
     const kinds = ORDER[n % ORDER.length];
@@ -156,19 +155,6 @@ function hatch(c, x, y) {
       sheet.put(x + u, y + v, k);
     }
   sheet.stamp(x + 10, y + 5, [".hhh.", "hk.sk", "h...s", "hk.sk", ".sss."], { h: K.slate4, s: K.slate2, k: K.slate1 });
-}
-
-/** Where drums have stood the boards have kept their rings, one over the other. */
-function drums(c, x, y, on) {
-  const ring = (cx, cy) => {
-    for (let v = -6; v <= 6; v++)
-      for (let u = -8; u <= 8; u++) {
-        const r = (u * u) / 60 + (v * v) / 36;
-        if (r <= 1.02 && r > 0.66 && on(cx + u, cy + v) && c.fine[(cy + v) * c.w + cx + u] < 0.66) c.sheet.darken(cx + u, cy + v);
-      }
-  };
-  ring(x + 8, y + 7);
-  ring(x + 19, y + 11);
 }
 
 /** Diesel: a dark wet patch, and the colours that swim on it. */

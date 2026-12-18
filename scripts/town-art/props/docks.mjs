@@ -1688,6 +1688,103 @@ function launch({ body, sail, guest = null }) {
   return t;
 }
 
+// ---- The slipway at the west end of the main road ----
+
+/** Amber glass: what a bollard's cap is made of, by day. */
+const LENS = six("s3", "honey", "yellow", "sand3", "white", "white");
+/**
+ * A short iron bollard, its middle at `cx` and its foot on row `foot`: a lamp in its cap, a white band to be seen by,
+ * and rust where the spray gets at it.
+ */
+function bollard(t, cx, foot) {
+  add(t, floor(cx) - 6, foot - 15, 13, 17, (l) => {
+    turned(l, 6, 2, [[0, 1.6], [0.8, 2.4], [1.4, 2.6], [3.2, 2.8], [3.6, 4.1], [4.8, 4.1], [5.4, 3.4], [9.6, 3.6], [10.8, 4.4], [12, 4.7]], (u, v, tone) =>
+      (v < 1.5 ? OLD_IRON : v < 3.5 ? LENS : v > 6.2 && v < 8 ? PAINT.white : OLD_IRON)[tone]);
+    // where the spray gets at it: one streak of rust down from the paint, on the side away from the sun
+    for (let j = 10; j < 13; j++) l.set(8, j, j < 12 ? P.terra1 : P.wine);
+    l.set(9, 10, P.terra1);
+    lampOn(l, 6, 3.8, 2.8, "amber", { reach: 6, ry: 1.8, test: (i, j) => LENS.includes(l.get(i, j)) });
+  }, { cast: [2, 1] });
+  return t;
+}
+/** One link of a chain seen face on (a ring) or edge on (a bar), dropped at (x, y). */
+const LINK = { face: [".a.", "a.b", "a.b", ".b."], edge: [".a", ".a", ".b", ".b"] };
+/** What hangs from the middle of it, and needs no words: a red disc with a white bar across. */
+const NO_WAY = ["..kk..", ".rRRr.", "rRRRRr", "wwwwww", "rrrrrd", ".rrrd.", "..dd.."];
+
+/**
+ * The head of the slip: a chain across it between two bollards, hanging slack, so nobody walks down into the sea by
+ * mistake. It hangs behind both posts and bows towards the water, with a red disc at its lowest point; one link has
+ * gone to rust.
+ */
+function slipchain(dark) {
+  const t = new Toy(28, 60);
+  const cx = 14;
+  const [top, foot] = [12, 46];
+  const at = (y) => {
+    const k = (y - top) / (foot - top);
+    return round(cx - 0.5 - 4.4 * 4 * k * (1 - k));
+  };
+  add(t, 0, 0, 28, 60, (l) => {
+    for (let i = 0, y = top; y < foot; i++, y += 3) l.stamp(at(y) - 1, y, i % 2 ? LINK.edge : LINK.face, { a: P.slate4, b: i === 9 ? P.terra1 : P.slate2 });
+  }, { cast: [1, 1] });
+  bollard(t, cx, 19);
+  const mid = (top + foot) >> 1;
+  add(t, at(mid) - 3, mid + 1, 6, 7, (l) => l.stamp(0, 0, NO_WAY, { k: P.slate2, r: P.pink, R: P.pinkL, d: P.berry, w: P.white }), { cast: [1, 1] });
+  bollard(t, cx, 56);
+  finish(t);
+  ground(t.day, (x, y) => inOval(x, y, 17, 56.6, 7, 2.2) || inOval(x, y, 17, 19.6, 7, 2.2), dark);
+  return t;
+}
+
+/** The ferry's sign, the boat over two waves, wordless in every language; and under it, when the next one goes. */
+const FERRY = [
+  ".......ww....",
+  "...wwwwwwww..",
+  "...w.w.w.ww..",
+  "wwwwwwwwwwwww",
+  ".wwwwwwwwwww.",
+  "..wwwwwwwww..",
+  ".............",
+  ".ww...ww...ww",
+  "w..www..www..",
+  ".............",
+  ".ww...ww...ww",
+  "w..www..www..",
+];
+/**
+ * The ferry stop: a round blue plate on a white post, and a clock with movable hands under it, as on any shop door
+ * that says when it will be back. The ferry has never once left; the clock still says four.
+ */
+function ferrypost(dark) {
+  const t = new Toy(28, 56);
+  const cx = 14;
+  add(t, cx - 4, 0, 9, 54, (l) => {
+    turned(l, 4.5, 2, [[0, 1.3], [1, 1.9], [2, 1.5], [2.6, 1.9], [45, 1.9], [46.4, 2.7], [49, 3]], (u, v, tone) => (v < 2.4 ? PAINT.gold : v > 44.6 ? PAINT.cream : PAINT.white)[tone]);
+  }, { cast: null });
+  // the plate: blue, rimmed in white, a little domed, so its top left catches the sun
+  add(t, cx - 10, 3, 21, 21, (l) => {
+    shape(l, 0, 0, 20, 20, (x, y) => {
+      const [u, v] = [(x - 10) / 9.5, (y - 10) / 9.5];
+      const d = sqrt(u * u + v * v);
+      if (d > 1) return null;
+      const k = d > 0.78 ? (d - 0.78) * 4 : 0.1;
+      return [u * k, v * k, d, 0];
+    }, (d, _v, tone) => (d > 0.83 ? PAINT.white : PAINT.blue)[tone]);
+    l.stamp(4, 4, FERRY, { w: P.white });
+  }, { cast: [1, 2] });
+  // the clock that says when: a brass rim, a cream face, and two hands that anyone can turn
+  add(t, cx - 6, 24, 13, 13, (l) => {
+    ball(l, 6, 6, 5.6, PAINT.gold, { shine: false });
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) if (inOval(x + 0.5, y + 0.5, 6.3, 6.3, 3.9, 3.9)) l.set(x, y, x + y < 10 ? P.white : P.cream);
+    // the long hand up at twelve, the short one down at four, and the brass pin they turn on
+    l.stamp(6, 3, ["k..", "k..", "k..", "hk.", "..k"], { k: P.plum1, h: P.honey });
+  }, { cast: [1, 1] });
+  finish(t);
+  ground(t.day, (x, y) => inOval(x, y, 17, 52.4, 6, 2), dark);
+  return t;
+}
+
 /** Warm light would turn the sea green: what shines on water is the colour of the moon. */
 const ON_WATER = "#b89ce8";
 /** What a glint, or a lamp too high to reach the ground, throws on it: next to nothing. */
@@ -1709,5 +1806,8 @@ export function sprites(world) {
     standing("nets", nets(dark("nets")), 2, 1, { left: 12, lights: true, spill: MOONLIGHT }),
     standing("anchor", anchor(dark("anchor")), 1, 1, { left: 12 }),
     standing("buoys", buoys(dark("buoys")), 1, 1, { left: 12, lights: true, spill: MOONLIGHT }),
+    // the slipway at the main road's west end, for a map that has one
+    ...(world?.things?.some((t) => t.name === "slipchain") ? [standing("slipchain", slipchain(dark("slipchain", 6)), 1, 3, { left: 6, lights: true, spill: "#c4a284" })] : []),
+    ...(world?.things?.some((t) => t.name === "ferrypost") ? [standing("ferrypost", ferrypost(dark("ferrypost", 6)), 1, 1, { left: 6 })] : []),
   ];
 }

@@ -826,8 +826,10 @@ describe("the whole town on one map (townWorld)", () => {
         const w = townWorld(facts({ dates }), "neon-mile", phase)!;
         for (const [i, d] of dates.entries()) {
           const [a, b] = [d.a, d.b].map((x) => w.figures.find((g) => g.id === x.id)!);
-          // A step apart for the first couple; the second has what is left, and at the silent disco that is two.
-          expect(Math.hypot(a.tx - b.tx, a.ty - b.ty), `${venue}, ${phase}: couple ${i + 1}`).toBeLessThanOrEqual(i === 0 ? 1.5 : 2);
+          // No two places that can be taken at once lie within a tile of each other (lib/town-world.ts tooClose), so the
+          // nearest two are two across, with a clear tile between them: the first couple has those; the second has what
+          // is left, two across or one across and two down.
+          expect(Math.hypot(a.tx - b.tx, a.ty - b.ty), `${venue}, ${phase}: couple ${i + 1}`).toBeLessThanOrEqual(i === 0 ? 2 : Math.hypot(1, 2));
         }
       }
   });
@@ -882,7 +884,9 @@ describe("the whole town on one map (townWorld)", () => {
         const g = townWorld(facts(), slug, phase)!.figures.find((x) => x.greets)!;
         if (!g.place.startsWith(NEWSSTAND_SPOT)) continue;
         moved++;
-        expect(g, `${slug}, ${phase}`).toMatchObject({ place: `newsstand:${slug}`, slug, doing: "has stepped over to the newsstand" });
+        // A local's line is who they are ("who delivers to the show's house"), never where they stand, so they keep it.
+        const own = g.kind === "local" ? TOWN_LOCALS.find((l) => l.id === g.id)!.role : "has stepped over to the newsstand";
+        expect(g, `${slug}, ${phase}`).toMatchObject({ place: `newsstand:${slug}`, slug, doing: own });
         // Nothing about the lane, the stall or the machine they have walked away from.
         expect(HELLOS[phase], `${slug}, ${phase}`).toContain(g.bubble);
         // At the stand's far place, past the lamp at its corner and two tiles or more along from where you arrive:

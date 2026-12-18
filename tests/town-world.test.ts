@@ -80,11 +80,39 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     for (const b of world.buildings) expect(last(findPath(world, none, from, b.door), from), b.key).toEqual(b.door);
   });
 
-  it("leaves no street, square or beach cut off, only the house's own yard", () => {
+  it("leaves no street, square or beach cut off, only the house's own yard and the slip behind its chain", () => {
     const seen = reachable(world, world.districts[0].spawn);
     const house = world.buildings.find((b) => b.id === HOUSE_SPOT)!;
     const yard = (tx: number, ty: number) => Math.abs(tx - house.door.tx) < 7 && ty < house.door.ty && ty >= house.ty;
-    for (let ty = 0; ty < world.rows; ty++) for (let tx = 0; tx < world.cols; tx++) if ("rcpsw".includes(world.grid[ty][tx]) && !yard(tx, ty)) expect(seen.has(tileKey(tx, ty)), `${world.grid[ty][tx]} at ${tx},${ty} can't be walked to`).toBe(true);
+    const chain = world.decor.find((d) => d.kind === "slipchain")!;
+    const slip = (tx: number, ty: number) => tx < chain.tx && ty >= chain.ty && ty < chain.ty + chain.h;
+    for (let ty = 0; ty < world.rows; ty++) for (let tx = 0; tx < world.cols; tx++) if ("rcpsw".includes(world.grid[ty][tx]) && !yard(tx, ty) && !slip(tx, ty)) expect(seen.has(tileKey(tx, ty)), `${world.grid[ty][tx]} at ${tx},${ty} can't be walked to`).toBe(true);
+  });
+
+  it("ends the main road at a ferry slip down into the sea that nobody walks onto, and breaks the shore's file of pines into clumps", () => {
+    // The slip is the road's last tile, behind a chain across its head: walkers stop a tile short of the chain. The
+    // ferry's sign and a life ring stand on the verge below it, a lamp on the verge above, so it is a lit place at night.
+    const chain = world.decor.find((d) => d.kind === "slipchain")!;
+    expect([chain.tx, chain.ty, chain.w, chain.h]).toEqual([1, 31, 1, 3]);
+    const open = reachable(world, world.districts[0].spawn);
+    for (const ty of [31, 32, 33]) {
+      expect(world.grid[ty].slice(0, 3), `row ${ty}`).toBe("rdr");
+      expect(open.has(tileKey(0, ty)), `the slip at 0,${ty}`).toBe(false);
+      expect(open.has(tileKey(2, ty)), `the road at 2,${ty}`).toBe(true);
+    }
+    const verge = (kind: string) => world.decor.filter((d) => d.kind === kind && d.tx <= 1 && d.ty > chain.ty + chain.h - 1 && d.ty <= chain.ty + chain.h + 2);
+    expect(verge("ferrypost")).toHaveLength(1);
+    expect(verge("lifering")).toHaveLength(1);
+    expect(world.grid[chain.ty - 1][chain.tx]).toBe("L");
+    // Nothing stands beyond the map's west edge, and the shore along it is not one file of pines: clumps, with ground left
+    // open between them, rocks, and trees a column in, in front of some.
+    expect(world.decor.filter((d) => d.tx < 0)).toEqual([]);
+    const west = world.grid.slice(2, 61).map((row) => row[0]).join("");
+    const runs = west.match(/t+/g)!.map((run) => run.length);
+    expect(Math.max(...runs), west).toBeLessThanOrEqual(8);
+    expect(runs.length, west).toBeGreaterThanOrEqual(6);
+    expect(world.decor.filter((d) => d.tx === 0 && d.kind.startsWith("rocks.")).length).toBeGreaterThanOrEqual(2);
+    expect(world.grid.slice(2, 61).filter((row) => row.startsWith("tt")).length).toBeGreaterThanOrEqual(6);
   });
 
   it("lets you walk straight through every paved way between two fronts, from the lane behind to the lane they stand on", () => {
@@ -163,26 +191,28 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     expect(count(world.grid[1], "g")).toBeLessThan(WORLD_COLS / 4);
     expect(world.grid[1]).not.toMatch(/g{4}/);
     expect(world.decor.filter((d) => d.kind === "stump").map((d) => d.ty)).toEqual([1, 1]);
-    // And one down each side as far as the sea, with glades in it.
-    for (const tx of [0, WORLD_COLS - 1]) {
-      const side = world.grid.slice(2, 58).map((row) => row[tx]).join("");
-      expect(side).toMatch(/^[tgr]+$/);
-      expect(count(side, "t")).toBeGreaterThan(side.length / 2);
-      expect(count(side, "g")).toBeGreaterThan(4);
-    }
+    // And one down the east side as far as the quay, with glades in it. (The west side is the shore: the test above.)
+    const side = world.grid.slice(2, 58).map((row) => row[WORLD_COLS - 1]).join("");
+    expect(side).toMatch(/^[tgr]+$/);
+    expect(count(side, "t")).toBeGreaterThan(side.length / 2);
+    expect(count(side, "g")).toBeGreaterThan(4);
   });
 
   it("plants no two trunks side by side or one right behind the other, and no tree in front of what is there to be seen", () => {
     const tree = (tx: number, ty: number) => world.grid[ty]?.[tx] === "t";
     const close: string[] = [];
+    // (But for the shore's clumps in the map's first two columns, where what grows is dealt so that no crown stands in
+    // front of anybody, and a clump's trees stand together: tests/town-things.test.ts.)
     for (const d of world.districts)
       for (let ty = d.y0; ty <= d.y1; ty++)
-        for (let tx = d.x0; tx <= d.x1; tx++) if (tree(tx, ty) && ((tx > d.x0 && tree(tx - 1, ty)) || (ty > d.y0 && tree(tx, ty - 1)))) close.push(`${tx},${ty}`);
+        for (let tx = Math.max(d.x0, 2); tx <= d.x1; tx++) if (tree(tx, ty) && ((tx > d.x0 && tree(tx - 1, ty)) || (ty > d.y0 && tree(tx, ty - 1)))) close.push(`${tx},${ty}`);
     expect(close).toEqual([]);
     const front: string[] = [];
     for (const d of world.decor) {
-      // The two rows below anything that stands there, the tiles beside it when it is low, and the row right behind it.
+      // The two rows below anything that stands there, the tiles beside it when it is low, the tile right of a tall one's
+      // foot (drawn after it, a crown there lies across its side), and the row right behind it.
       for (let tx = d.tx - 1; tx <= d.tx + d.w; tx++) for (let ty = d.h > 2 ? d.ty + d.h : d.ty; ty <= d.ty + d.h + 1; ty++) if (tree(tx, ty)) front.push(`${d.kind} at ${d.tx},${d.ty}: a tree at ${tx},${ty}`);
+      if (d.h > 2 && tree(d.tx + d.w, d.ty + d.h - 1)) front.push(`${d.kind} at ${d.tx},${d.ty}: a tree beside its foot`);
       // (The wood's back row stays whole behind its own stumps: there it is the backdrop.)
       for (let tx = d.tx; tx < d.tx + d.w; tx++) if (d.ty > 1 && tree(tx, d.ty - 1)) front.push(`behind ${d.kind} at ${d.tx},${d.ty}: a tree at ${tx},${d.ty - 1}`);
     }
@@ -217,12 +247,12 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     expect(squeezed.map((d) => `${d.kind} at ${d.tx},${d.ty}`)).toEqual([]);
   });
 
-  it("gives every building at least three places to stand outside, all open ground, none on a doorstep or shared", () => {
+  it("gives every building at least three places to stand outside, a newsstand one for whoever greets you, all open ground, none on a doorstep or shared", () => {
     const seen = new Set<number>();
     const clear = new Set([...world.buildings.map((b) => tileKey(b.door.tx, b.door.ty)), ...world.districts.map((d) => tileKey(d.spawn.tx, d.spawn.ty))]);
     const open = reachable(world, world.districts[0].spawn);
     for (const b of world.buildings) {
-      expect(b.spots.length, b.key).toBeGreaterThanOrEqual(3);
+      expect(b.spots.length, b.key).toBeGreaterThanOrEqual(b.kind === "newsstand" ? 1 : 3);
       for (const s of b.spots) {
         expect(WALKABLE, `${b.key} spot`).toContain(world.grid[s.ty][s.tx]);
         expect(clear.has(tileKey(s.tx, s.ty)), `${b.key} spot on a doorstep or where people arrive`).toBe(false);
@@ -231,6 +261,23 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
         seen.add(tileKey(s.tx, s.ty));
       }
     }
+  });
+
+  it("stands no two people a tile apart, corners included, nor one right behind another two rows back: not at a door, in the house's yard or between two neighbours", () => {
+    // A figure is wider than its tile: a tile apart, two people stand in each other, and two rows behind somebody the name
+    // under your feet lands on their face. Every place that can be taken while another is: the house's yard and its lane,
+    // two doors' places side by side, a newsstand's against its neighbours'. A newsstand's own two are for one person, who
+    // greets you at whichever is free; and nobody stands within a tile of where you arrive.
+    const places = world.buildings.flatMap((b) => [...b.spots, ...b.inside].map((s) => ({ ...s, who: b.key, one: b.kind === "newsstand" })));
+    const close: string[] = [];
+    places.forEach((p, i) =>
+      places.slice(i + 1).forEach((q) => {
+        const [dx, dy] = [Math.abs(p.tx - q.tx), Math.abs(p.ty - q.ty)];
+        if (!(p.one && p.who === q.who) && ((dx <= 1 && dy <= 1) || (dx === 0 && dy === 2))) close.push(`${p.who} ${p.tx},${p.ty} and ${q.who} ${q.tx},${q.ty}`);
+      }),
+    );
+    expect(close).toEqual([]);
+    for (const { spawn } of world.districts) expect(places.filter((p) => Math.abs(p.tx - spawn.tx) <= 1 && Math.abs(p.ty - spawn.ty) <= 1).map((p) => p.who)).toEqual([]);
   });
 
   it("hides nobody behind a tree: none stands right below a place to stand or where you arrive", () => {
@@ -242,18 +289,43 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     for (const { spawn: s } of world.districts)
       for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) if (s.tx + dx > 0 && s.tx + dx < WORLD_COLS - 1 && world.grid[s.ty + dy]?.[s.tx + dx] === "t") hidden.push(`${s.tx},${s.ty}`);
     expect(hidden).toEqual([]);
-    // You arrive in front of the newsstand, two rows out: below its door, or a tile along from there.
+    // You arrive in front of the newsstand, a row or two out: below its door, or a tile along from there.
     for (const d of world.districts) {
       const stand = world.buildings.find((b) => b.slug === d.slug && b.id === NEWSSTAND_SPOT)!;
-      expect(d.spawn.ty, d.slug).toBe(stand.door.ty + 2);
+      expect([1, 2], d.slug).toContain(d.spawn.ty - stand.door.ty);
       expect([0, 1], d.slug).toContain(d.spawn.tx - stand.door.tx);
     }
     for (const d of world.districts) expect("L".includes(world.grid[d.spawn.ty + 2][d.spawn.tx]), `${d.slug}: a lamp post in front of you`).toBe(false);
   });
 
+  it("arrives where each street is about: in the Front's square by the fountain, under the House's fence, by the bandstand on the swan-boat lane", () => {
+    const at = (slug: string) => world.districts.find((d) => d.slug === slug)!.spawn;
+    const thing = (kind: string) => world.decor.find((d) => d.kind === kind)!;
+    const building = (key: string) => world.buildings.find((b) => b.key === key)!;
+    // The Front: in the square, a few tiles off the fountain's north-west corner and below the rooftop bar.
+    const [front, fountain, bar] = [at("the-front"), thing("fountain"), building("rooftop_bar")];
+    expect(front.tx, "west of the fountain").toBeLessThan(fountain.tx);
+    expect(Math.hypot(front.tx - fountain.tx, front.ty - fountain.ty), "by its north-west corner").toBeLessThanOrEqual(3.2);
+    expect(front.ty, "below the bar's lane").toBeGreaterThan(bar.door.ty + 2);
+    expect(front.tx >= bar.tx && front.tx <= bar.tx + bar.w).toBe(true);
+    // The Heights: on the lane under the House's fence, at its west end, west of the gate.
+    const [heights, house] = [at("the-heights"), world.buildings.find((b) => b.id === HOUSE_SPOT)!];
+    expect(heights.ty - house.door.ty, "on the lane under the fence").toBeGreaterThanOrEqual(0);
+    expect(heights.ty - house.door.ty, "on the lane under the fence").toBeLessThanOrEqual(2);
+    expect(heights.tx, "at its west end").toBeLessThan(world.grid[house.door.ty].indexOf("L"));
+    // Gardenside: on the lane in front of the swan boats, at the foot of the bandstand's path.
+    const [garden, band, swans] = [at("gardenside"), thing("bandstand"), building("swan_pedalo")];
+    expect(garden.ty - swans.door.ty, "on the swan-boat lane").toBeGreaterThanOrEqual(0);
+    expect(garden.ty - swans.door.ty, "on the swan-boat lane").toBeLessThanOrEqual(2);
+    expect(garden.tx, "by the bandstand").toBeGreaterThanOrEqual(band.tx);
+    expect(garden.tx, "by the bandstand").toBeLessThanOrEqual(band.tx + band.w + 1);
+  });
+
   it("keeps the house's yard behind a fence with a shut gate: the cast inside can be seen and talked to, not reached", () => {
     const house = world.buildings.find((b) => b.id === HOUSE_SPOT)!;
     expect(house.inside.length).toBeGreaterThanOrEqual(6);
+    // In a loose group, not a line-up: the first four who go in are not all on one row.
+    expect(new Set(house.inside.slice(0, 4).map((s) => s.ty)).size).toBeGreaterThan(1);
     for (const s of house.inside) {
       expect(WALKABLE).toContain(world.grid[s.ty][s.tx]);
       const end = last(findPath(world, none, house.door, s), house.door);

@@ -1,7 +1,8 @@
 /**
  * The people of Heartsease-on-Sea: a LOOK (plain data) in, a small pixel person out (docs/town-art.md).
  *
- * drawSheet(look) draws 18 cells of 24 by 40: facing down, up and to the side, each with two idle frames and four steps.
+ * drawSheet(look) draws 18 cells of 24 by 40: facing down, up and to the side, each with two idle frames and four steps;
+ * drawSheet(look, { blink: true }) draws the same cells with the eyes shut.
  * They are adults, about three heads tall, and the order of work is a character designer's: the silhouette (BODIES and
  * how the arms hang), then the hair (HAIR: hand-placed, every style in three facings), then the face, then the clothes.
  *
@@ -900,10 +901,11 @@ const BEARD = {
     ......h....h...... .........h........
     .......hllh....... ..........lhh.....
     ........mm........ ............m.....`),
+  // A ring round the mouth that narrows to a tuft on the chin, so that a light one is not a muzzle on dark skin.
   goatee: sheet(14, `
-    .......hhhd....... ..........lhh.....
+    .......dhhd....... ..........lhh.....
     .......hmmd....... .........hh.m.....
-    .......hlhd....... .........dhhh.....`),
+    ........hd........ .........dhh......`),
   beard: sheet(13, `
     .....h......d..... ........h.........
     .....h1lhhd1d..... .......dh1lhh.....
@@ -929,7 +931,9 @@ const both = (a: Ramp, b: Ramp): Legend => ({ ...inked(a), D: [b, 1], H: [b, 2],
 function beard(c: Cell, K: Kit, oy: number, facing: "down" | "side"): void {
   if (!K.face) return;
   const drawn = BEARD[K.face][facing === "down" ? 0 : 1];
-  c.stamp(3, drawn.y + oy, drawn.rows, { ...inked(K.beard), m: [K.skin, light(K.skin[2]) < 125 ? 3 : 1], s: [K.stubble, 2], 1: [K.skin, 1] });
+  // A beard much lighter than the skin round it takes a dark mouth, or its lip would be one more pale pixel in a pale block.
+  const lip: readonly [Ramp, number] = light(K.beard[2]) > light(K.skin[2]) + 40 ? [K.mouth, 2] : [K.skin, light(K.skin[2]) < 125 ? 3 : 1];
+  c.stamp(3, drawn.y + oy, drawn.rows, { ...inked(K.beard), m: lip, s: [K.stubble, 2], 1: [K.skin, 1] });
 }
 
 function faceFront(c: Cell, K: Kit, oy: number): void {
@@ -942,6 +946,14 @@ function faceFront(c: Cell, K: Kit, oy: number): void {
       c.put(f, 9 + oy, K.brow, 1);
       c.put(x, 10 + oy, K.brow, 1);
     } else if (!w.lashes && !brim) c.row(Math.min(f, x), Math.max(f, x), 10 + oy, K.brow, 1);
+    if (K.shut) {
+      // Shut (the blink sheet): the lid is plain skin, and the eye's dark is one line along its foot. Lashes keep their
+      // flick at the outer corner, so the line curls up there; the brows stay where they were.
+      c.row(Math.min(f, x), Math.max(f, x), 11 + oy, s, 2);
+      c.row(Math.min(f, x), Math.max(f, x), 12 + oy, EYE, 1);
+      if (w.lashes) c.put(f < 12 ? f - 1 : f + 1, 11 + oy, EYE, 1);
+      continue;
+    }
     // The eye: two dark pixels (light eyes show in the lower one) and beside them a soft fleck of the skin's own light.
     // On dark skin only its top pixel catches the light, or the eyes would glow.
     c.col(x, 11 + oy, 12 + oy, EYE, 1);
@@ -980,11 +992,18 @@ function faceFront(c: Cell, K: Kit, oy: number): void {
 function faceSide(c: Cell, K: Kit, oy: number): void {
   const s = K.skin;
   const w = K.wears;
-  c.col(14, 11 + oy, 12 + oy, EYE, 1);
-  if (w.eyes) c.put(14, 12 + oy, w.eyes, 1);
-  c.put(13, 11 + oy, s, 4);
-  c.put(13, 12 + oy, s, light(s[2]) < 100 ? 3 : 4);
-  if (w.lashes) {
+  if (K.shut) {
+    // Shut, as from the front.
+    c.row(13, 14, 11 + oy, s, 2);
+    c.row(13, 14, 12 + oy, EYE, 1);
+  } else {
+    c.col(14, 11 + oy, 12 + oy, EYE, 1);
+    if (w.eyes) c.put(14, 12 + oy, w.eyes, 1);
+    c.put(13, 11 + oy, s, 4);
+    c.put(13, 12 + oy, s, light(s[2]) < 100 ? 3 : 4);
+  }
+  if (w.lashes && K.shut) c.put(12, 11 + oy, EYE, 1);
+  else if (w.lashes) {
     c.row(13, 14, 10 + oy, EYE, 1);
     c.put(12, 11 + oy, EYE, 1);
   } else c.row(13, 14, 10 + oy, K.brow, 1);
@@ -1201,19 +1220,21 @@ const STRIDES: readonly (readonly string[])[] = [
     .....fflnns.......
     .....ggSTTS.......
     ......GUUUUU......`),
+  // The contacts reach a pixel further each way than they once did (the front toe on column 21, the back heel on column 3),
+  // for a walker who moves eight pixels a cell: a foot that is put down then moves no more than two pixels before it lifts.
   pack(`
-    ......lnnnns......
-    .....flnnnnns.....
-    .....fflnnnnns....
-    ....ffff.lnnnns...
-    ....fff...lnnns...
-    ...ffff....lnns...
-    ...fff.....lnnns..
-    ..ffff......lnns..
-    ..fff.......lnnns.
-    .gff.........lnsT.
-    .gggg........STTTT
-    ..GGGG.......UUUU.`),
+    ......lnnnns.......
+    .....flnnnnns......
+    .....fflnnnnns.....
+    ....ffff.lnnnns....
+    ....fff...lnnns....
+    ...ffff....lnns....
+    ...fff.....lnnns...
+    ..fff.......lnnns..
+    .fff.........lnnns.
+    gff...........lnsT.
+    gggg..........STTTT
+    .GGGG.........UUUU.`),
   pack(`
     ......lnnnns......
     ......lnnnns......
@@ -1229,18 +1250,18 @@ const STRIDES: readonly (readonly string[])[] = [
     ....gG..STTTSS....
     ........UUUUUU....`),
   pack(`
-    ......lnnnns......
-    .....lnnnnnsf.....
-    .....lnnnnsfff....
-    ....lnnnns.ffff...
-    ....lnnns...fff...
-    ...lnnns....ffff..
-    ...lnns......fff..
-    ..lnnns......fff..
-    ..lnns.......ffff.
-    .Slns.........ffg.
-    .STTS........ggggg
-    ..UUUU.......GGGG.`),
+    ......lnnnns.......
+    .....lnnnnnsf......
+    .....lnnnnsfff.....
+    ....lnnnns.ffff....
+    ....lnnns...fff....
+    ...lnnns....ffff...
+    ...lnns......fff...
+    ..lnns........fff..
+    .lnns.........ffff.
+    Slns...........ffg.
+    STTS..........ggggg
+    .UUUU.........GGGG.`),
   pack(`
     ......lnnnns......
     ......lnnnnns.....
@@ -1843,9 +1864,10 @@ function backSeams(c: Cell, K: Kit, p: Pose): void {
       c.put(11, S + 5, CLOTHS.silver, 2);
     }
   } else if (has(cut, "chest") || cut.neck === "collar") {
-    // A shirt has a yoke, and a pleat under it: a T, that stays clear of the arms' shade, or the back would be a framed box.
+    // A shirt has a yoke that stays clear of the arms' shade (or the back would be a framed box), and low down the pinch of
+    // a pleat: run up into the yoke, the two made a capital T.
     if (cut.neck !== "hood") c.row(9, 14, S + 2, top, 1);
-    c.col(12, S + 3, B - 2, top, 1);
+    c.put(12, B - 2, top, 1);
   } else if (cut.neck !== "straps") c.col(12, S + 3, B - 2, top, 1);
   if (cut.hem > 4 && cut.front) c.col(12, B + 3, Math.min(36, B + cut.hem - 1), top, 1);
 }
@@ -2656,6 +2678,8 @@ type Kit = {
   held: string;
   grip: "" | Held["how"];
   wears: Record<string, Ramp>;
+  /** The eyes are shut: the blink sheet. */
+  shut: boolean;
 };
 
 /** The same cloth so many steps lighter or darker: a collar that catches the light, a knitted edge. */
@@ -2778,6 +2802,7 @@ function resolve(look: Look): Kit {
     held,
     grip: held ? HELD[held].how : "",
     wears,
+    shut: false,
   };
 }
 
@@ -2823,9 +2848,14 @@ function drawCell(K: Kit, facing: SpriteFacing, frame: number): Cell {
   return c;
 }
 
-/** 3 rows (down, up, side) of 6 frames. A name it does not know falls back to the first of its list. */
-export function drawSheet(look: Look): { w: number; h: number; data: Uint8ClampedArray } {
-  const K = resolve(look);
+/**
+ * 3 rows (down, up, side) of 6 frames. A name it does not know falls back to the first of its list.
+ *
+ * With `blink`, the same 18 cells in the same order and at the same size with the eyes shut (the back view, which has no
+ * eyes, is the same): a page shows a blink by putting one of these cells up for a moment in place of the open one.
+ */
+export function drawSheet(look: Look, { blink = false }: { blink?: boolean } = {}): { w: number; h: number; data: Uint8ClampedArray } {
+  const K: Kit = { ...resolve(look), shut: blink === true };
   const w = SPRITE_W * SPRITE_FRAMES;
   const h = SPRITE_H * SPRITE_FACINGS.length;
   const data = new Uint8ClampedArray(w * h * 4);

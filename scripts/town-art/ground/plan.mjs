@@ -97,8 +97,8 @@ export function plan(world) {
     return best;
   };
   const LANES = [M.road, M.cobble, M.pave, M.flag, M.path, M.board, M.sand];
-  /** Standing in a narrow way: the road runs on past it, above and below. */
-  const inAlley = (t) => known(t.tx, t.ty - 1) === M.road && known(t.tx, t.ty + t.h) === M.road;
+  /** Standing in a road, not beside it: the road runs on past it above and below (an alley), or either side (a chain across one). */
+  const inAlley = (t) => (known(t.tx, t.ty - 1) === M.road && known(t.tx, t.ty + t.h) === M.road) || (known(t.tx - 1, t.ty) === M.road && known(t.tx + t.w, t.ty) === M.road);
   const standing = [];
   for (const t of things) {
     // A building counts as one even where the map leaves its plot open (one that comes and goes with the season).
@@ -139,7 +139,10 @@ export function plan(world) {
   // A way across a verge: where the railing has its gap, or an alley comes out on the far side of a lane, and one row of
   // grass is all that lies between that and the road. Without it a verge is one green stripe across the whole town.
   const links = [];
-  const free = (tx, ty) => "gf".includes(letter(tx, ty));
+  // A road that runs off the map's west edge goes down into the sea as a slip (coast.mjs): no way across the verge lands
+  // on its head, where a chain hangs across it, so its crossing stops a tile short.
+  const atSlip = (tx, ty) => tx < 2 && (letter(0, ty - 1) === "r" || letter(0, ty + 1) === "r");
+  const free = (tx, ty) => "gf".includes(letter(tx, ty)) && !atSlip(tx, ty);
   const way = (x0, x1, y, m) => {
     for (let x = x0; x <= x1; x++) set(x, y, m);
     links.push({ x0, x1, y, m });
@@ -167,8 +170,9 @@ export function plan(world) {
     const lane = real(x, y) ? mat[y * cols + x] : 0;
     if (!lane || lane === M.road || lane === M.grass || lane === M.sand) continue;
     while (real(x, y + 1) && mat[y * cols + x] === lane) y++;
-    if (!free(x, y) || !real(x, y + 1) || mat[(y + 1) * cols + x] !== M.road) continue;
-    const from = free(x + 1, y) ? x : free(x - 1, y) ? x - 1 : -1;
+    const slip = atSlip(x, y);
+    if ((!free(x, y) && !slip) || !real(x, y + 1) || mat[(y + 1) * cols + x] !== M.road) continue;
+    const from = slip ? (free(2, y) && free(3, y) ? 2 : -1) : free(x + 1, y) ? x : free(x - 1, y) ? x - 1 : -1;
     if (from < 0) continue;
     let near = links.some((l) => l.y === y && Math.abs(l.x0 - x) < 10);
     for (let i = x - 10; i <= x + 11; i++) if (real(i, y) && mat[y * cols + i] !== M.grass) near = true;

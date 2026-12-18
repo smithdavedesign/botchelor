@@ -4,6 +4,7 @@
  * raised table of setts. What happens to a street after that is in street.mjs.
  */
 import { DOWN, K, blur, cut, nearest, paving, pick, scatter } from "./paint.mjs";
+import { offRoad } from "./coast.mjs";
 import { M, Z, isLamp, shadeOf } from "./plan.mjs";
 import { happenings, isFree } from "./street.mjs";
 import { findTerraces, paintTerraces } from "./terrace.mjs";
@@ -77,7 +78,8 @@ export function paintRoad(c) {
   }
 
   const road = new Uint8Array(w * h);
-  for (let i = 0; i < road.length; i++) if (soft[i] > 0.5 && !raised[i] && (tiles[i] || under[i] || (!on[i] && c.hard[i] === M.road))) road[i] = 1;
+  // Where it goes down into the sea it narrows between its kerbs to a slip, and the shore runs on past it (coast.mjs).
+  for (let i = 0; i < road.length; i++) if (soft[i] > 0.5 && !raised[i] && !offRoad(c, i) && (tiles[i] || under[i] || (!on[i] && c.hard[i] === M.road))) road[i] = 1;
   c.road = road;
   const edge = nearest(road, w, h, 7);
 
@@ -130,7 +132,8 @@ export function paintRoad(c) {
 
   findTerraces(c);
   paintTerraces(c);
-  c.avoid = [];
+  // Nothing is painted on the slip or the tile before it, where a chain hangs across.
+  c.avoid = c.coast.slips.map((s) => [0, s.y0, 34, s.y1]);
   crossings(c, inRoad);
   dashes(c, inRoad);
   happenings(c, inRoad);
@@ -202,6 +205,10 @@ function crossings(c, inRoad) {
           if (wide > 2) continue;
           const gy = side === "s" ? ty * 16 + 2 : ty * 16 + 3;
           if (!"r".includes(p.letter(l.x0, ty)) || !"r".includes(p.letter(l.x1, ty))) continue;
+          // An alley runs on away from the road: a gap of road between two things on its edge (the picnic tables in
+          // front of the food van) is no alley, and bars there lead nowhere.
+          const on = side === "s" ? ty + 1 : ty - 1;
+          if (!"r".includes(p.letter(l.x0, on)) || !"r".includes(p.letter(l.x1, on))) continue;
           bars(l.x0 * 16 + 4, gy, (l.x1 + 1) * 16 - 4, gy + 11, false, 430 + l.x0);
           continue;
         }
