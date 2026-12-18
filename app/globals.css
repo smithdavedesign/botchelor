@@ -651,7 +651,7 @@ h2 {
   color: var(--ink);
   font-weight: 600;
   font-size: var(--text-sm);
-  padding: 0.4rem 0.7rem;
+  padding: 0.4rem 0.55rem;
   border-radius: 999px;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -787,7 +787,7 @@ h2 {
 
 .nav-links {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.15rem;
   align-items: center;
 }
 
@@ -1002,8 +1002,59 @@ h2 {
   .nav a.nav-ad-link .nav-ad-link-out {
     display: none;
   }
-  .nav-links a {
-    padding: 0.4rem 0.55rem;
+}
+
+/* Six doors on one row (2026-12-13, when Town joined them). Its word takes 67px in English and up to 78 in the other
+   languages, enough to put a second row in windows that had one, 1280px among them. So above 900px the whole bar stands
+   a little closer, and every window that had one row keeps it. Before loosening any of this, look at 1024, 1181 and
+   1280px again with unread counts and the After Dark door in the bar. Only the gaps along the row change: a bar that
+   still wraps keeps the space between its rows. "width > 900px", not "min-width: 901px": on a screen at 125% a window
+   can be 900.8px wide, which is neither that nor the phone's. */
+@media (width > 900px) {
+  .site-header {
+    column-gap: 0.4rem;
+  }
+  .site-header > .logo {
+    margin-right: 0;
+  }
+  .nav {
+    column-gap: 0.25rem;
+  }
+  .nav-tools {
+    gap: 0.3rem;
+  }
+  .nav a.nav-ad-link {
+    padding-inline: 0.65rem;
+  }
+  .nav a.token-pill {
+    padding-inline: 0.5rem 0.6rem;
+  }
+  /* Standing closer, a link is 40px tall to press (it was 36) and painted as tall as before: its clear edge takes the
+     press but no paint, and the margin gives that height back to the bar. As specific as the hover and current-page
+     rules and after them, because their background would paint the edge too. */
+  .nav .nav-links > a {
+    min-height: 2.5rem;
+    margin-block: -0.15rem;
+    border-block: 0.15rem solid transparent;
+    background-clip: padding-box;
+  }
+}
+/* Windows high-contrast mode draws clear edges in, so there they take the page's own colour. */
+@media (width > 900px) and (forced-colors: active) {
+  .nav .nav-links > a {
+    border-block-color: Canvas;
+  }
+}
+/* The doors' words stand 20px apart, and 14px where the bar is fullest: under 1024px once the bell is in it, and up to
+   1180px with the door to After Dark. */
+@media (900px < width < 1024px) {
+  .nav:has(.nav-bell) .nav-links a {
+    padding-inline: 0.35rem;
+  }
+}
+@media (900px < width <= 1180px) {
+  .nav:has(.nav-ad-link:not(.nav-ad-link--back)) .nav-links a {
+    padding-inline: 0.35rem;
   }
 }
 
@@ -6515,6 +6566,7 @@ body:has(.install-hint) main {
  *   .phone-stage.is-full           the texts phone opened full screen (app/couples/[a]/[b]/TextPhone.tsx)
  *   .wizard, .send-phase           building a character and sending them (app/create/CreateWizard.tsx): its bar is at the foot
  *   .ad-reel-theater               After Dark's reel, full screen
+ *   .town-full                     a street of the town, the whole window (app/town/TownStreet.tsx): its controls are at the foot
  *   .consent-banner                the cookie choice, fixed at the bottom while it's up, its buttons where ours would be
  *   .constellation-panel           the Constellation's side panel (/graph), open at the bottom right of its sky
  *   .nav-links[data-open="true"], .nav-backdrop    the phone menu, open
@@ -6533,6 +6585,7 @@ body:has(.install-hint) main {
         .wizard,
         .send-phase,
         .ad-reel-theater,
+        .town-full,
         .consent-banner,
         .constellation-panel,
         .nav-links[data-open="true"],

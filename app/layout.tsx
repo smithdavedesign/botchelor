@@ -55,6 +55,7 @@ import { unreadChatTexts, unreadTexts } from "@/lib/inbox";
 import { rememberedCharacter } from "@/lib/current-character";
 import { pickerCharacters } from "@/lib/my-characters";
 import { navChatOn } from "@/lib/nav-chat";
+import { townOn } from "@/lib/town-map";
 import { CrisisResources } from "./Notices";
 import Icon from "@/app/Icon";
 import { THEME_COOKIE, themeAttribute, themeFromCookie } from "@/lib/theme";
@@ -279,7 +280,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <span>{t("After Dark")}</span>
             </span>
           )}
-          <Nav tokens={adHost && viewerId ? (adTokens ?? 0) : dates.left} meter={count.failed ? "none" : adHost ? (viewerId && afterDark && !door.admin ? "tokens" : "none") : "dates"} personal={adHost ? Boolean(viewerId) : ownAllowance(viewer, hasCharacter, dates)} unread={unread} texts={texts} afterDark={afterDark} adHost={adHost} showHref={showHome()} hasCharacter={hasCharacter} prefetchShow={!adHost} companions={companionOpen()} chat={navChat} adDoors={adDoors} characters={adHost ? [] : mine} character={rememberedCharacter(cookieStore)} />
+          <Nav tokens={adHost && viewerId ? (adTokens ?? 0) : dates.left} meter={count.failed ? "none" : adHost ? (viewerId && afterDark && !door.admin ? "tokens" : "none") : "dates"} personal={adHost ? Boolean(viewerId) : ownAllowance(viewer, hasCharacter, dates)} unread={unread} texts={texts} afterDark={afterDark} adHost={adHost} showHref={showHome()} hasCharacter={hasCharacter} prefetchShow={!adHost} companions={companionOpen()} chat={navChat} town={townOn()} adDoors={adDoors} characters={adHost ? [] : mine} character={rememberedCharacter(cookieStore)} />
           {/* The next Sunday premiere, hanging under the header: live, tonight or this week (app/motion/OnAirBar.tsx). */}
           {!adHost && <OnAirBar />}
         </header>

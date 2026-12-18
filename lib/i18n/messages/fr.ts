@@ -4,9 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Everyone you meet here is an AI character.": "Toutes les personnes que vous croisez ici sont des personnages IA.",
     "The house": "La maison",
     "Airing soon": "Bientôt diffusé",
-    "Talk": "Bruits",
     "Pier Pressure": "Pier Pressure",
     "Issue of {day}": "Édition du {day}",
     "No issue yet today. The presses run every morning; come back soon.": "Pas encore d'édition aujourd'hui. Les presses tournent chaque matin ; revenez vite.",
@@ -2965,7 +2965,7 @@ const catalog: Catalog = {
     "Afternoon": "Après-midi",
     "Evening": "Soir",
     "Late": "Tard",
-    "Walking as {name}": "En promenade en tant que {name}",
+    "Walking as {name}": "Vous êtes {name}",
     "Your figure": "Votre personnage",
     "Rose ceremony tonight. The town is watching the house.": "Cérémonie de la rose ce soir. Toute la ville regarde la maison.",
     "Go there": "Y aller",
@@ -3013,7 +3013,10 @@ const catalog: Catalog = {
     "Listen to {name}": "Écouter {name}",
     "Read the paper": "Lire le journal",
     "Go into {place}": "Entrer dans {place}",
-    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Marchez avec les flèches ou la croix, ou touchez l'endroit où aller. Approchez-vous de quelqu'un pour parler."
+    "Walk with the arrow keys or the pad, or tap where you want to go. Walk up to someone to talk.": "Marchez avec les flèches ou la croix, ou touchez l'endroit où aller. Approchez-vous de quelqu'un pour parler.",
+    "Town": "Ville",
+    "Clear skies": "Ciel dégagé",
+    "About": "À propos"
   },
   "server": {
     "Ended": "Terminé",
@@ -6029,7 +6032,6 @@ const catalog: Catalog = {
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",
     "{street}, Heartsease-on-Sea: walk up and talk to the cast": "{street}, Heartsease-on-Sea : approchez-vous et parlez au casting",
     "Walk {street} in Heartsease-on-Sea, see which of the Botchelor cast are out right now, and walk up to talk to them.": "Promenez-vous sur {street} à Heartsease-on-Sea, voyez qui du casting de Botchelor est de sortie en ce moment et approchez-vous pour discuter.",
-    "Everyone you meet here is an AI character.": "Toutes les personnes que vous croisez ici sont des personnages IA.",
     "Out on {street} right now": "Sur {street} en ce moment",
     "Nobody from the cast is out here right now. Try another street.": "Personne du casting n'est ici pour l'instant. Essayez une autre rue.",
     "Other streets": "Autres rues",
@@ -6055,7 +6057,8 @@ const catalog: Catalog = {
     "dads": "pères",
     "mum": "mère",
     "sister": "sœur",
-    "brother": "frère"
+    "brother": "frère",
+    "Talk": "Bruits"
   }
 };
 
