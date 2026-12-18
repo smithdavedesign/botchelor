@@ -36,7 +36,10 @@ export function findShore(c) {
       return isSea(x, ty);
     });
   const open = (tx, ty) => isSea(tx, ty) || (p.ground(tx, ty) === M.board && under(tx, ty));
-  const pull = blur(c.mask((m, tx, ty) => open(tx, ty)), w, h, REACH, 2);
+  const sea = c.mask((m, tx, ty) => open(tx, ty));
+  // The sea runs on past the map's west edge: a beach that reaches it has its shore there too, round the corner.
+  for (let ty = 0; ty < p.rows; ty++) if (p.ground(0, ty) === M.sand && p.letter(0, ty) !== "~") for (let y = ty * 16; y < ty * 16 + 16; y++) sea[y * w] = sea[y * w + 1] = 1;
+  const pull = blur(sea, w, h, REACH, 2);
   const far = new Float32Array(w * h).fill(99);
   for (let i = 0; i < far.length; i++) if (pull[i] > 0.01) far[i] = away(pull[i]);
 

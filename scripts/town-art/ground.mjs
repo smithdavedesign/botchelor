@@ -24,9 +24,11 @@ import { paintLake } from "./ground/lake.mjs";
 import { mend } from "./ground/mend.mjs";
 import { paintSteps } from "./ground/steps.mjs";
 import { seaFrame } from "./ground/sea.mjs";
+import { dressCoast, findCoast, layCoast } from "./ground/coast.mjs";
 
 export function drawGround(world) {
   const c = survey(plan(world));
+  findCoast(c);
   paintPlaza(c);
   paintGravel(c);
   paintBoards(c);
@@ -45,10 +47,12 @@ export function drawGround(world) {
   paintSteps(c);
   paintLake(c);
   settleDecks(c);
+  layCoast(c);
   paintGrass(c);
   endWalls(c);
   paintBank(c);
   c.reeds?.();
+  dressCoast(c);
   mend(c);
   return c.sheet.toPix();
 }

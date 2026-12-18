@@ -16,7 +16,7 @@ const WANDER = {
   [M.board]: { swing: 1.2, lean: 0.2, out: true },
   [M.cobble]: { swing: 2.8, lean: 0, out: false },
   [M.flag]: { swing: 2.8, lean: 0, out: false },
-  [M.path]: { swing: 3, lean: 0, out: false },
+  [M.path]: { swing: 1.6, lean: 0, out: false },
   [M.sand]: { swing: 3, lean: 0, out: false },
   [M.lake]: { swing: 0, lean: 0, out: false },
   [M.yard]: { swing: 0.8, lean: 0.4, out: true },

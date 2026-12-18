@@ -1,10 +1,10 @@
 /** The corner café: it sells cake, and it is one. Chocolate icing for a roof, cream running over the eaves, and nearly closing. */
 import { LIGHT, P } from "../palette.mjs";
 import {
-  M, add, arc, awning, ball, board, both, clay, clock, darker, done, door, flutes, gull, lathe, model, pane, pipe, plot, ring, tufts, under, uplight, wall,
+  M, add, arc, awning, ball, board, both, clay, clock, darker, done, door, gull, lathe, model, pane, pipe, plot, ring, tufts, under, wall,
 } from "./kit.mjs";
 
-const { abs, floor, max, min, sqrt } = Math;
+const { abs, floor, max, min, round, sqrt } = Math;
 
 /** Dark chocolate, poured and set to a shine. */
 const CHOC = { tones: [P.s0, P.s1, P.s2, P.s3, P.s4, P.s7] };
@@ -96,63 +96,30 @@ function plate(t, cx, y, r, tilt = 0.17) {
     if (abs(k) < 1) t.set(x, floor(y + r * tilt * sqrt(1 - k * k) + 0.5), P.pink);
   }
 }
-/** A cake in a paper case, its icing piped high: 13 by 14. (cx, base) is the middle of its foot, as for all of these. */
-function cupcake(t, cx, base, { paper = M.mint, icing: top = M.blush, fruit = M.berry } = {}) {
-  add(t, cx - 7, base - 14, 14, 16, (s) => {
-    lathe(s, 7, 9, [[0, 5.2], [4.4, 4]], flutes(paper, { w: 2 }), { tilt: 0.2 });
-    for (const [y, r, ry] of [[8.2, 6.2, 2.7], [5.4, 4.6, 2.4], [3.1, 2.8, 1.8]]) add(s, 0, 0, 14, 16, (q) => ball(q, 7, y, r, top, { ry, shine: false }), { shadow: [0, 1] });
-    ball(s, 7, 1.6, 1.6, fruit, { shine: false });
-  }, { shadow: [1, 1] });
+// Pink icing poured over its top and run down its sides: [where round it, half as wide, how far down].
+const DRIPS = [[-12, 1.7, 2.4], [-5.5, 1.9, 4.6], [1, 1.7, 2], [7, 1.9, 4.2], [13, 1.7, 2.6]];
+/**
+ * The cake on the lower tier, whole: two sponges with cream between and under them, pink icing running down from its top,
+ * and one candle, lit for somebody. `r` is its radius, `tall` its sides; (cx, base) the middle of its foot.
+ */
+function layerCake(t, cx, base, { r = 13, tall = 12 } = {}) {
+  const icing = (u) => {
+    let low = 2.2;
+    for (const [c, w, long] of DRIPS) {
+      const k = (u - c) / w;
+      if (k * k < 1) low = max(low, 2.2 + long * sqrt(1 - k * k));
+    }
+    return low;
+  };
+  const layer = (v) => (v < 5.4 ? BAKED : v < 7.2 ? WHIP : v < 10.6 ? BAKED : WHIP);
+  lathe(t, cx, base - tall, [[0, r], [tall, r]], (u, v) => (v < icing(u) ? M.blush : layer(v)), { tilt: 0.2, straight: true });
+  // the candle, a little to the left of the middle, and its flame: all the light the stand has at night
+  const [x, y] = [round(cx - 5), round(base - tall + 1)];
+  t.vline(x, y - 4, 5, P.white).vline(x + 1, y - 4, 5, P.pinkL).set(x, y - 2, P.pinkL).set(x + 1, y - 2, P.pink);
+  t.set(x, y - 5, P.orange).set(x + 1, y - 5, P.yellow).set(x, y - 6, P.yellow);
+  t.beam(x, y - 5, LIGHT.amber.core, "amber", 6).beam(x + 1, y - 5, LIGHT.amber.hot, "amber", 6).beam(x, y - 6, P.white, "amber", 6);
 }
-/** Two shells and what is between them: 12 by 9. */
-function macaron(t, cx, base, m) {
-  const C = m.tones;
-  add(t, cx - 6, base - 9, 12, 10, (s) => s.stamp(0, 0, [
-    "...llllll...",
-    ".llhhlmmmmm.",
-    "lhhlmmmmmmms",
-    "lmmmmmmmmmss",
-    ".dsddsddsdd.",
-    ".ffffffffgg.",
-    ".mlmmlmmsms.",
-    "lmmmmmmmmmss",
-    ".mmmmmmmsss.",
-    "...dssssd...",
-  ], { h: C[4], l: C[3], m: C[2], s: C[1], d: C[1], f: P.white, g: P.stone3 }), { shadow: [1, 1] });
-}
-/** A tart heaped with blueberries: 15 by 12. */
-function tart(t, cx, base) {
-  add(t, cx - 8, base - 11, 16, 13, (s) => {
-    lathe(s, 8, 6.6, [[0, 7.2], [4, 5.4]], flutes(BAKED, { w: 3 }), { tilt: 0.22 });
-    for (const [x, y] of [[5.6, 3], [10.2, 3], [3.2, 5.6], [8, 4.8], [12.6, 5.6], [5.6, 6.6], [10.4, 6.6]]) add(s, 0, 0, 16, 13, (q) => ball(q, x, y, 2.5, M.violet, { shine: false }).set(floor(x - 1), floor(y - 1), P.white), { shadow: null });
-  }, { shadow: [1, 1] });
-}
-/** A wedge of something with four layers: 15 by 12. */
-function slice(t, cx, base) {
-  add(t, cx - 8, base - 11, 16, 12, (s) => s.stamp(0, 0, [
-    ".........rr.....",
-    ".......prrrb....",
-    ".....wwwrbbww...",
-    "...wwwwwwwwwwwc.",
-    ".wwwwwwwwwwwwwcc",
-    "pppppppppppppppb",
-    "yyyyyyyyyyyyyyyh",
-    "yhhyyyyhhyyyyhhh",
-    "wwwwwwwwwwwwwwwc",
-    "rrrrrrrrrrrrrrrb",
-    "yyyyhhyyyyyhhyyh",
-    "yyyyyyyyyyyyyyhh",
-  ], { w: P.white, c: P.stone3, p: P.pinkL, r: P.pink, b: P.berry, y: P.sand2, h: P.sand1 }), { shadow: [1, 1] });
-}
-/** A round bun, its icing on its way down: 14 by 10. */
-function bun(t, cx, base, top = M.pink) {
-  add(t, cx - 7, base - 10, 14, 11, (s) => {
-    ball(s, 7, 6.4, 6.6, BAKED, { ry: 4.4, shine: false });
-    clay(s, 1, 1, ["....aaaa....", "..aaaaaaaa..", ".aaaaaaaaaa.", "aaaaaaaaaaaa", "aaaaaaaaaaaa", "aa.aaaa.aaa.", "...aa....a.."], top, { puff: 4 });
-    s.stamp(3, 2, ["..hh", ".h..", "h..."], { h: top.tones[5] });
-  }, { shadow: [1, 1] });
-}
-/** The biggest of them: a croissant that hangs over its tier at both ends. Somebody has been at it. */
+/** The one thing on the top tier: a croissant that hangs over it at both ends. Somebody has been at it. */
 function croissant(t, x, y) {
   add(t, x, y, 38, 17, (s) => {
     for (const [cx, cy, r, ry] of [[3.2, 12.6, 2.6, 2.6], [34.8, 12.6, 2.6, 2.6], [6.8, 10, 4.2, 4.2], [31.2, 10, 4.2, 4.2], [12, 7.8, 5.6, 5.6], [26, 7.8, 5.6, 5.6], [19, 7, 6.6, 6]])
@@ -228,10 +195,10 @@ function lastTable(s) {
     "......kkkkkk.......p....p.",
   ], { p: [P.pink, P.wine], q: [P.pinkL, P.berry], w: [P.cream, P.s3], k: [P.slate3, P.wine] });
 }
-/** The foot of a cake: cream piped along the bottom, one swirl after another, on a gold board. */
+/** The foot of a cake: cream piped along the bottom, a swirl and a gap and a swirl, on a gold board. */
 function piping(t) {
   t.rect(3, 108, 106, 3, P.honey).hline(3, 108, 106, P.yellow);
-  for (let x = 4; x < 106; x += 8) {
+  for (let x = 4; x < 106; x += 16) {
     if (x > 38 && x < 68) continue; // not across the doorstep
     add(t, x, 101, 8, 8, (s) => s.stamp(0, 0, [
       "...ww...",
@@ -253,21 +220,15 @@ export const BUILDINGS = {
     const eave = icing(b);
     under(b, 4, 104, eave, 7, { deep: 6 });
     biscuit(b, 14, 28);
+    // the cake stand, one thing on each of its two tiers: a whole cake below, the croissant on top, a gull napping by the cake
     add(b, 16, 0, 80, 48, (t) => {
       const cx = 40;
-      plate(t, cx, 37, 35, 0.11);
-      pipe(t, [[cx, 38], [cx, 12]], 1.6, M.gold);
-      cupcake(t, cx - 26, 39);
-      slice(t, cx - 10, 39);
-      tart(t, cx + 11, 40);
-      gull(t, cx + 20, 32, { pose: "nap" });
-      plate(t, cx, 25, 23, 0.15);
-      pipe(t, [[cx, 26], [cx, 12]], 1.6, M.gold);
-      bun(t, cx - 11, 28);
-      macaron(t, cx + 11, 28, M.mint);
+      plate(t, cx, 38, 29, 0.12);
+      pipe(t, [[cx, 38], [cx, 13]], 1.6, M.gold); // its rod, behind the cake
+      layerCake(t, cx - 1, 38);
+      gull(t, cx + 14, 32, { pose: "nap" });
       plate(t, cx, 14, 14, 0.15);
       croissant(t, cx - 19, 0);
-      uplight(t, cx, 44, 42, "pink");
     });
     const sign = board(b, { face: P.cream, frame: BAKED, ink: P.s0 });
     cream(b);

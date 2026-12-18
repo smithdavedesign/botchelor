@@ -8,10 +8,11 @@
 import type { Look } from "./town-sprite";
 
 export const CAST_LOOKS: Record<string, Look> = {
-  // Runs the arcade: olive cap, light goatee, one slate grey from collar to ankle cut by a black belt, a red rag in his back pocket.
+  // Runs the arcade: olive cap, a grey goatee round a dark mouth, one slate grey from collar to ankle cut by a black belt, a
+  // red rag in his back pocket. A silver goatee was a white muzzle on his skin, worst at night.
   "house-wally": {
     build: "broad", skin: "deep", stance: "easy",
-    hair: { style: "buzz", colour: "grey" }, face: "goatee", faceColour: "silver",
+    hair: { style: "buzz", colour: "grey" }, face: "goatee", faceColour: "grey",
     top: { style: "shirt", colour: "slate" }, bottom: { style: "trousers", colour: "slate" }, shoes: "brown",
     extras: [{ kind: "cap", colour: "olive" }, { kind: "belt", colour: "black" }, { kind: "boots" }, { kind: "rag", colour: "red" }],
   },
@@ -50,12 +51,13 @@ export const CAST_LOOKS: Record<string, Look> = {
     top: { style: "jumper", colour: "slate" }, bottom: { style: "trousers", colour: "charcoal" }, shoes: "brown",
     extras: [{ kind: "glasses", colour: "black" }, { kind: "clipboard" }, { kind: "pen", colour: "yellow" }, { kind: "eyes", colour: "grey" }],
   },
-  // Retired soap villain: a silver-topped updo, red lipstick, a fitted black dress, a red silk scarf at the throat.
+  // Retired soap villain: a silver-topped updo, red lipstick, a fitted black dress, a red silk scarf at the throat, gold at
+  // her ears that catches the light at night.
   "house-perpetua": {
     build: "curvy", skin: "pale", stance: "clasped",
     hair: { style: "updo", colour: "black", second: "grey" },
     top: { style: "sheath", colour: "black" }, bottom: { style: "skirt", colour: "black" }, shoes: "black",
-    extras: [{ kind: "neckerchief", colour: "red" }, { kind: "lipstick", colour: "red" }, { kind: "lashes" }, { kind: "eyes", colour: "grey" }, { kind: "tights", colour: "charcoal" }],
+    extras: [{ kind: "neckerchief", colour: "red" }, { kind: "earrings", colour: "mustard" }, { kind: "lipstick", colour: "red" }, { kind: "lashes" }, { kind: "eyes", colour: "grey" }, { kind: "tights", colour: "charcoal" }],
   },
   // Bowls alone: black fade and beard, a frown, a navy track jacket with orange shoulders, his own bag.
   "house-boaz": {
@@ -78,12 +80,13 @@ export const CAST_LOOKS: Record<string, Look> = {
     top: { style: "shirt", colour: "khaki" }, bottom: { style: "trousers", colour: "charcoal" }, shoes: "brown",
     extras: [{ kind: "boots" }, { kind: "smudges", colour: "terracotta" }, { kind: "calm" }],
   },
-  // Writes obituaries: a sharp black bob, all in black, arms folded, a yellow pen behind her ear.
+  // Writes obituaries: a sharp black bob, all in black but for a mustard scarf (one warm light piece, or she is a silhouette
+  // at night), arms folded, a yellow pen behind her ear.
   "house-marisol": {
     build: "slim", skin: "brown", stance: "folded",
     hair: { style: "bob", colour: "black" },
     top: { style: "turtleneck", colour: "charcoal" }, bottom: { style: "trousers", colour: "black" }, shoes: "black",
-    extras: [{ kind: "pen", colour: "yellow" }, { kind: "lashes" }, { kind: "calm" }],
+    extras: [{ kind: "pen", colour: "yellow" }, { kind: "scarf", colour: "mustard" }, { kind: "lashes" }, { kind: "calm" }],
   },
   // December's lead, a dancer: golden quiff, white shirt with the sleeves up, grey trousers, a brown belt, good shoes.
   "house-teo": {
@@ -113,19 +116,23 @@ export const CAST_LOOKS: Record<string, Look> = {
     top: { style: "jacket", colour: "olive", under: "black", trim: "brown" }, bottom: { style: "trousers", colour: "brown" }, shoes: "brown",
     extras: [{ kind: "satchel", colour: "tan" }, { kind: "boots" }, { kind: "eyes", colour: "grey" }],
   },
-  // Sets routes at the climbing wall: a platinum pixie, wind in her cheeks, a grey-blue jacket, shorts, old boots, a violet chalk bag.
+  // Sets routes at the climbing wall: a platinum pixie, a grey-blue jacket, shorts, old boots, a violet chalk bag. A woman of
+  // thirty at full height and with lashes: a step shorter and with rosy cheeks, the pixie and the shorts read as a boy of twelve.
   "house-kaz": {
-    build: "athletic", skin: "fair", stance: "hip", height: -1,
+    build: "athletic", skin: "fair", stance: "hip",
     hair: { style: "pixie", colour: "platinum" },
     top: { style: "jacket", colour: "steel", under: "navy", trim: "brown" }, bottom: { style: "shorts", colour: "denim" }, shoes: "brown",
-    extras: [{ kind: "chalkbag", colour: "violet" }, { kind: "blush" }, { kind: "boots" }, { kind: "eyes", colour: "sky" }, { kind: "calm" }],
+    extras: [{ kind: "chalkbag", colour: "violet" }, { kind: "lashes" }, { kind: "boots" }, { kind: "eyes", colour: "sky" }, { kind: "calm" }],
   },
-  // Runs the swan pedalos: a low dark ponytail going grey, a captain's navy coat buttoned to the neck, the scorecard.
+  // Runs the swan pedalos: a low dark ponytail going grey, a captain's navy coat buttoned to the neck with brass on it and a
+  // cream collar inside (one warm light piece, or she is a silhouette at night), the scorecard. The ponytail covers the back
+  // of the collar, so it is tied in the brass of her buttons (a yellow tie is drawn in their very colour): from behind at
+  // night she is not one navy shape.
   "house-odalys": {
     build: "average", skin: "tan", stance: "hold",
     hair: { style: "ponytail", colour: "black", second: "grey" },
-    top: { style: "greatcoat", colour: "navy", under: "stone" }, bottom: { style: "trousers", colour: "charcoal" }, shoes: "black",
-    extras: [{ kind: "clipboard" }, { kind: "boots" }, { kind: "tie", colour: "charcoal" }, { kind: "stern" }],
+    top: { style: "greatcoat", colour: "navy", under: "cream", trim: "mustard" }, bottom: { style: "trousers", colour: "charcoal" }, shoes: "black",
+    extras: [{ kind: "clipboard" }, { kind: "boots" }, { kind: "tie", colour: "yellow" }, { kind: "stern" }],
   },
   // Mends clocks: a brown tweed waistcoat with gold buttons, cream sleeves, a watch chain, hands in his pockets.
   "house-barnaby": {

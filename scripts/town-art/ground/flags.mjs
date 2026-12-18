@@ -65,19 +65,19 @@ export function layFlags(c) {
 }
 
 /**
- * Where a lane of stone runs out on the park's gravel (or the gravel on the stone) the last stones lie further and further
- * apart. Adds the gravel they may reach to `mask` and says how far into it each pixel is: 0 on the lane, 1 well past it.
+ * Where a lane of stone meets the park's gravel it stops on whole stones: every stone whose middle lies on the lane is
+ * laid, even where it reaches a little way out over the gravel, and none past that, so the join steps along their edges.
+ * Adds the gravel they may reach to `mask` and says, for each pixel, whether a stone centred there is left out (1).
  */
 export function fade(c, mask) {
   const { w, h, hard, grass } = c;
-  const path = new Uint8Array(w * h);
-  for (let i = 0; i < path.length; i++) if (hard[i] === M.path) path[i] = 1;
-  const into = blur(path, w, h, 17, 2);
-  const lane = blur(mask, w, h, 17, 2);
-  for (let i = 0; i < path.length; i++)
-    if (!path[i]) {
-      if (lane[i] <= 0.04 || !mask[i]) into[i] = 0;
-    } else if (lane[i] > 0.04 && !grass[i]) mask[i] = 1;
+  const into = new Float32Array(w * h);
+  const lane = blur(mask, w, h, 5, 1);
+  for (let i = 0; i < into.length; i++) {
+    if (hard[i] !== M.path) continue;
+    into[i] = 1;
+    if (lane[i] > 0.02 && !grass[i]) mask[i] = 1;
+  }
   return into;
 }
 

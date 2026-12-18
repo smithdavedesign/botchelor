@@ -644,6 +644,34 @@ function ledge(t, y, half, h, { cut = 9, drop = 3, deep = 3, m = M.stone, joints
   return t;
 }
 
+/**
+ * The buttress that props up the tower's shady side: one long slope of the same stone, from under the dial down to the
+ * ground, flaring at its foot. Its face to us is in the light; its back is one band of shade, carried on down from the
+ * tower's own shady corner. `inner(y)` is where the tower's front face ends on the right.
+ */
+function buttress(t, inner, { top = 87, foot = 133, from = 55.6, to = 67.6, band = 4 } = {}) {
+  const S = M.sandstone.tones;
+  const out = (y) => {
+    const s = (y - top) / (foot - top);
+    return from + (to - from) * (0.45 * s + 0.55 * s * s);
+  };
+  for (let y = top; y < foot; y++) {
+    const xo = out(y + 0.5);
+    const row = floor(y / 6);
+    for (let x = floor(inner(y)); x < t.w; x++) {
+      // nothing of the ledges and steps behind it pokes out past its slope
+      if (x + 0.5 >= xo) {
+        t.day.clear(x, y);
+        continue;
+      }
+      // its face keeps the tower's courses, laid plain: a joint every six rows, and one between the stones of each
+      const joint = y % 6 === 5 || (x + (row % 2) * 6) % 12 === 0;
+      t.set(x, y, xo - (x + 0.5) < band ? S[2] : S[joint ? 2 : 3]);
+    }
+  }
+  return t;
+}
+
 /** A place on a dial: `far` pixels from its middle at `deg` degrees (0 is up, going round with the clock). */
 const onDial = (cx, cy, deg, far) => [cx + (isin(deg) * far) / 1024, cy - (icos(deg) * far) / 1024];
 // The whole dial has slipped round since it was last looked at: the heart marks twelve.
@@ -689,47 +717,65 @@ function bell(t, cx, y) {
 }
 
 /**
- * The cap: copper gone green, dressed in long sheets, and bent over at the top like the nightcap it has always looked
- * like. One sheet has been mended, and is still the colour the whole of it was once.
+ * The cap: copper gone green, made of four long sheets that meet in four seams, from the brim up round the bend to the
+ * bobble, and bent over at the top like the nightcap it has always looked like. One sheet has been mended, and is still
+ * the colour the whole of it was once.
  */
 function cap(t, cx, y) {
-  const SEAMS = [-62, -28, 8, 42, 70];
-  const copper = (deg, v, tone, r, laps, mended) => {
-    const n = SEAMS.filter((s) => deg > s).length;
-    const near = min(...SEAMS.map((s) => abs(deg - s))) * r;
-    const fresh = mended && n === 2 && v > laps[0] && v < laps[1];
-    const line = (near < 36 && r > 3.5) || (r > 5 && laps.some((lap, i) => abs(v - lap - ((n + i) % 2) * 3) < 0.5 && n > 0 && n < 5));
-    if (fresh) return line ? P.terra1 : [P.terra1, P.terra2, P.terra2, P.terra3, P.terra3, P.s7][tone];
-    return line ? max(0, tone - 1) : tone;
-  };
-  turned(t, cx, y - 11, [[0, 13.2], [3, 14], [6, 16.4], [9, 20.4], [11, 23.4], [12, 23.6], [13.5, 22.6]], grained(M.mint, (deg, v, tone, r) => copper(deg, v, tone, r, [30, 40], false)), { open: true, tilt: 0.28, steps: [-0.28, 0.16, 0.74, 0.985] });
+  // where each seam lies across the cap, as a share of its radius: the same four on the brim and on the bent top
+  const SEAMS = [-58, -18, 22, 60].map((deg) => isin(deg) / 1024);
+  // a seam is wherever it falls within half a pixel on the picture, so it runs as one unbroken line
+  const seam = (across, r) => r > 3 && SEAMS.some((s) => abs(r * (across - s)) < 0.55);
+  turned(t, cx, y - 11, [[0, 13.2], [3, 14], [6, 16.4], [9, 20.4], [11, 23.4], [12, 23.6], [13.5, 22.6]], grained(M.mint, (deg, v, tone, r) => (seam(isin(deg) / 1024, r) ? max(0, tone - 1) : tone)), { open: true, tilt: 0.28, steps: [-0.28, 0.16, 0.74, 0.985] });
   const path = [[cx, y - 8], [cx - 0.8, y - 14], [cx, y - 20.5], [cx + 4, y - 26], [cx + 10, y - 27.6], [cx + 15, y - 24]];
-  // across a round thing, degrees crowd toward its sides: a fit good enough for a seam
-  const round_ = (u) => u * (57 + 33 * u * u * u * u);
-  tube(t, path, (k) => 13.4 - 17.6 * k + 6.6 * k * k, grained(M.mint, (u, v, tone, r) => copper(round_(-u), v, tone, r, [4, 13], true)), { steps: [-0.36, 0.1, 0.68, 0.965], caps: false });
+  const cone = new Thing(t.w, t.h);
+  tube(cone, path, (k) => 13.4 - 17.6 * k + 6.6 * k * k, grained(M.mint, (u, v, tone, r) => {
+    const line = seam(-u, r);
+    // the mended sheet: the middle one, between rows 4 and 13 of the bend, edged where it was riveted on
+    if (-u > SEAMS[1] && -u < SEAMS[2] && v > 4 && v < 13) return line || v < 5 || v > 12 ? P.terra1 : [P.terra1, P.terra2, P.terra2, P.terra3, P.terra3, P.s7][tone];
+    return line ? max(0, tone - 1) : tone;
+  }), { steps: [-0.36, 0.1, 0.68, 0.965], caps: false });
+  // the bent top sits in the brim along the near half of the brim's top ring, so each seam runs on down the flare
+  const ring = (x) => y - 11 + 13.2 * 0.28 * sqrt(max(0, 1 - ((x - cx) / 13.2) * ((x - cx) / 13.2)));
+  for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (cone.solid(i, j) && j + 0.5 < ring(i + 0.5)) t.set(i, j, cone.get(i, j));
 }
 
-/** The door: small, because people were, and because it is funny to watch the clockmaker use it. */
-function littleDoor(t, x, y) {
-  const W = 13;
-  const H = 20;
-  const arch = (i, j, g) => i >= -g && i < W + g && j >= -g && j < H && (j >= W / 2 || within(i, j, W / 2, W / 2, W / 2 + g));
+/** Somebody's heart, in brass, through the hasp: a padlock left by two people who then lost the key. */
+const LOVE_LOCK = [
+  "..kkk..",
+  ".k...k.",
+  ".k...k.",
+  "yYy.yyh",
+  "yYyyyyh",
+  "yyyKyyh",
+  ".yyKyh.",
+  "..yhh..",
+  "...h...",
+];
+/**
+ * The way in: a hatch for the clockmaker's ladder, knee high, so it is plain that nobody walks in; and locked, with a
+ * heart.
+ */
+function hatch(t, x, y) {
+  const W = 15;
+  const H = 13;
+  const arch = (i, j, g) => i >= -g && i < W + g && j >= -g && j < H && (j >= 5 || within(i, j, W / 2, 5, W / 2 + g, 5 + g));
   for (let j = -3; j < H; j++)
     for (let i = -3; i < W + 3; i++) {
       if (arch(i, j, 3)) {
         // the arch is built of wedges, a pale one at the top
-        const deg = bearing(i + 0.5 - W / 2, W / 2 - j - 0.5);
-        const wedge = j < W / 2 ? floor((deg + 270) / 30) : floor(j / 5) + (i < 0 ? 1 : 4);
-        const key = j < 1 && abs(i + 0.5 - W / 2) < 2.6;
+        const deg = bearing(i + 0.5 - W / 2, 5 - j - 0.5);
+        const wedge = j < 5 ? floor((deg + 270) / 30) : floor(j / 4) + (i < 0 ? 1 : 4);
+        const key = j < 0 && abs(i + 0.5 - W / 2) < 2.6;
         t.set(x + i, y + j, key ? P.white : wedge % 2 ? P.stone3 : i > W / 2 ? P.stone2 : P.cream);
       }
       if (arch(i, j, 1)) t.set(x + i, y + j, P.plum1);
       if (arch(i, j, 0)) t.set(x + i, y + j, j < 2 || i < 1 ? P.wine : i % 4 === 3 ? P.wine : i < 4 ? P.pink : P.berry);
     }
-  // two long hinges, a ring to knock with, and a window the shape of a heart with a light on behind it
-  for (const j of [8, 15]) t.rect(x, y + j, 8, 1, P.plum1).set(x + 8, y + j - 1, P.plum1).set(x + 8, y + j + 1, P.plum1);
-  t.stamp(x + 10, y + 11, ["yy", "hy"], { y: P.yellow, h: P.honey });
-  for (const [i, j] of [[4, 3], [5, 3], [7, 3], [8, 3], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [5, 5], [6, 5], [7, 5], [6, 6]]) t.set(x + i, y + j, P.sand3).lamp(x + i, y + j, j < 5 ? LIGHT.window.hot : LIGHT.window.core, "window", 2);
+  // two iron straps, and the hasp the lock hangs from
+  for (const j of [3, 9]) t.rect(x, y + j, W, 1, P.plum1).rect(x, y + j + 1, W, 1, P.berry);
+  t.rect(x + 6, y + 4, 3, 3, P.slate2).set(x + 6, y + 4, P.slate4);
+  t.stamp(x + 4, y + 5, LOVE_LOCK, { k: P.slate3, y: P.yellow, Y: P.sand3, h: P.honey, K: P.s1 });
 }
 
 /** A lantern on an iron arm. */
@@ -775,6 +821,7 @@ function clocktower() {
   shaft(t, { top: 100, foot: 120, half: body, salt: 3 });
   shaft(t, { top: 62, foot: 100, half: 20, salt: 5 });
   ledge(t, 99, 23, 3);
+  buttress(t, (y) => middle(y) + (y < 100 ? 12 : body(y) - 8));
   shaft(t, { top: 38, foot: 60, half: 17, cut: 7, salt: 8 });
   // where the rain runs off the copper
   for (const [x, y, n] of [[19, 39, 9], [20, 39, 5], [24, 42, 4], [47, 42, 8], [51, 39, 6]]) t.rect(x, y, 1, n, P.sea3).set(x, y + n - 1, P.sea2);
@@ -787,7 +834,7 @@ function clocktower() {
   t.rect(26, 57, 18, 1, P.cream);
   t.part((s) => cap(s, cx, 32), { shadow: [0, 3] });
   t.part((s) => ball(s, cx + 15.5, 11.5, 2.5, 2.5, M.gold, P.white), { shadow: null });
-  t.part((s) => littleDoor(s, 29, 102), { shadow: null, line: "soft" });
+  t.part((s) => hatch(s, 28, 110), { shadow: null, line: "soft" });
   t.part((s) => lantern(s, 45, 103), { shadow: [1, 1] });
   // ivy, on its way up to see what time it is
   t.part((s) => {
@@ -806,6 +853,12 @@ function clocktower() {
   // moss where the sun never gets to, and a worn corner
   for (const [x, y, rows] of [[49, 127, ["..mM.", "mMMMm"]], [60, 121, ["mM.", "MMm"]], [12, 121, [".mMm", "mMM."]]]) t.stamp(x, y, rows, { m: P.g2, M: P.g1 });
   t.outline();
+  // at night the clock's glow catches what hangs over it: the lower lip of the cap, and the mouth of the bell
+  // (lamplight on verdigris would come out green, so the cap's lip takes a plain warm edge)
+  const [COPPER, BRASS] = [M.mint.tones, M.gold.tones];
+  const brim = (x, y) => COPPER.includes(t.get(x, y)) && (COPPER.includes(t.get(x - 1, y)) || COPPER.includes(t.get(x + 1, y))); // not the one-pixel drips
+  for (let y = 31; y < 42; y++) for (let x = 0; x < t.w; x++) if (brim(x, y) && !COPPER.includes(t.get(x, y + 1)) && !t.lit.opaque(x, y)) t.glow(x, y, abs(x + 0.5 - cx) < 12 ? P.honey : P.s3);
+  t.flood("amber", 1, (x, y) => y > 50 && y < 57 && BRASS.includes(t.get(x, y)) && !BRASS.includes(t.get(x, y + 1)));
   t.part((s) => s.stamp(5, 129, ["..h..h", "g.gh.g", "gggggg"], { h: P.g4, g: P.g3 }).stamp(57, 130, ["h..h.", "gh.gg", "ggggg"], { h: P.g4, g: P.g3 }), { shadow: null, line: false });
   // its shadow falls to the right: across the grass beside it, and the cobbles in front
   t.behind((x, y) => within(x, y, 41, 125.5, 31, 10) && y < 136, (x, y) => (x > 61 && y < 127 ? P.g2 : P.stone1));
@@ -888,9 +941,9 @@ function well() {
   t.part((s) => {
     turned(s, cx, rim, [[0, 18], [3.4, 18.2], [4, 16.6], [14, 17.2]], blocks, { open: true, steps });
     mouth(s, cx, rim, 18, M.stone, { rim: 4, deep: 3, fill: (dx, dy) => (dy > 0.1 ? P.sea2 : P.sea1) });
-    // what people have wished with
+    // what people have wished with: three coins under the water, each with its glint
     s.rect(cx - 3, 48, 6, 1, P.sea3).rect(cx + 2, 49, 5, 1, P.sea4);
-    for (const [x, y] of [[cx - 5, 49], [cx + 6, 47], [cx - 1, 50]]) s.rect(x, y, 2, 1, P.yellow);
+    for (const [x, y] of [[cx - 7, 48], [cx - 1, 50], [cx + 4, 47]]) s.stamp(x, y, ["Wy", "yh"], { W: P.white, y: P.yellow, h: P.honey });
   }, { shadow: null });
   // posts, the drum between them with its rope, and the crank
   for (const x of [cx - 15.5, cx + 15.5]) t.part((s) => tube(s, [[x, 18], [x, rim + 1]], 2, M.timber, { caps: false }), { shadow: [1, 0] });
@@ -906,16 +959,23 @@ function well() {
     s.part((k) => tube(k, [[cx - 18, 4.6], [cx, 6.2], [cx + 18, 4.6]], 1.8, grained(M.terra, (u, v, tone) => (floor(v) % 6 === 5 ? tone - 1 : min(4, tone + 1)))), { shadow: [0, 1] });
     for (const [x, y, rows] of [[cx - 17, 7, [".mM.", "mMMm", ".nm."]], [cx - 13, 18, [".mM..", "mMMmm", ".nmn."]], [cx + 9, 6, ["mMm", ".nm"]]]) s.stamp(x, y, rows, { m: P.leaf2, M: P.leaf3, n: P.leaf1 });
   }, { shadow: [0, 3], dark: true });
-  // a lantern under the eave
+  // a lantern under the eave: its light falls on the stone below it and fades round in a curve
   t.part((s) => {
     s.rect(5, 23, 1, 3, P.slate1).stamp(3, 26, [".kkk.", "kYyyk", "kYyhk", "kyyhk", ".kkk."], { k: P.slate1, Y: P.sand3, y: P.yellow, h: P.honey });
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) s.lamp(4 + i, 27 + j, i + j < 3 ? LIGHT.window.hot : LIGHT.window.core, "window", 24);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) s.lamp(4 + i, 27 + j, i + j < 3 ? LIGHT.window.hot : LIGHT.window.core, "window", i === 1 && j === 1 ? 12 : 0);
   }, { shadow: null });
-  t.part((s) => s.stamp(cx + 13, 33, READER, { w: P.white, g: P.stone2, s: P.navy, p: P.pinkL, a: P.slate3, e: P.slate4 }), { shadow: [1, 1] });
-  t.lamp(cx + 15, 35, LIGHT.pink.core, "pink", 2).lamp(cx + 16, 35, LIGHT.pink.core, "pink", 2);
-  t.part((s) => s.stamp(cx + 3, 38, PRINCE, { y: P.yellow, Y: P.sand3, h: P.honey, w: P.white, k: P.ink, g: P.g3, G: P.g4, l: P.sand3, d: P.g2 }), { shadow: [1, 1] });
-  for (const [x, y] of [[cx - 9, 50], [cx - 6, 51]]) t.stamp(x, y, ["Yyy", "hhh"], { y: P.yellow, Y: P.sand3, h: P.s3 });
+  // the card reader, low on the stone where a hand finds it, clear of the post and the crank
+  t.part((s) => s.stamp(cx + 12, 38, READER, { w: P.white, g: P.stone2, s: P.navy, p: P.pinkL, a: P.slate3, e: P.slate4 }), { shadow: [1, 1] });
+  t.lamp(cx + 14, 40, LIGHT.pink.core, "pink", 2).lamp(cx + 15, 40, LIGHT.pink.core, "pink", 2);
+  // the frog on the near rim, with the dark of the well behind him and not the lawn
+  t.part((s) => s.stamp(cx + 1, 42, PRINCE, { y: P.yellow, Y: P.sand3, h: P.honey, w: P.white, k: P.ink, g: P.g3, G: P.g4, l: P.cream, d: P.g2 }), { shadow: [1, 1] });
+  // and the fourth coin, balanced on its edge on the rim
+  t.part((s) => s.stamp(cx - 12, 48, ["Wy", "yh", "hh"], { W: P.white, y: P.yellow, h: P.honey }), { shadow: [1, 0] });
   t.outline();
+  // the lantern warms the stone under it, in a round patch that fades off towards the frog
+  const STONE = M.stone.tones;
+  t.flood("window", 0, (x, y) => y > 40 && STONE.includes(t.get(x, y)) && within(x, y, 7, 44, 6, 5));
+  t.flood("window", 1, (x, y) => y > 40 && STONE.includes(t.get(x, y)) && within(x, y, 8, 46, 11, 8));
   for (const [x, y] of [[9, 62], [20, 65], [36, 64], [43, 59]]) t.stamp(x, y, ["..h..", "h.gh.", ".gg.g"], { h: P.g4, g: P.g3 });
   t.behind((x, y) => y > 46 && within(x, y, cx + 5, 60, 21, 7), P.g2);
   return standing("well", t, 2, 2, { spill: "#9a8ea0" });
@@ -946,29 +1006,40 @@ const CHAIR = [
   "f.......d",
 ];
 const WIRE = { L: P.sea3, f: P.sea2, d: P.sea1, S: P.pinkL, p: P.pink, P: P.berry };
+/** A cup on its saucer, six wide: rim, what is in it, the cup, the handle on the right. */
 const CUP = [
-  ".wwwww...",
-  ".wcccwaa.",
-  ".bwwwb.a.",
-  ".bbbbaa..",
-  "sabbbasss",
-  ".sssssss.",
+  ".wwww..",
+  "wccccw.",
+  "bbbbba.",
+  "abbbaa.",
+  ".aaa...",
+  "ssssss.",
 ];
-/** Left on the back of a chair, so there will have to be a second date. */
+/** Left over the back of a chair, so there will have to be a second date: four wide, striped, fringed. */
 const SCARF = [
-  ".yyyo..",
-  "yYyooy.",
-  "yy..yYo",
-  "oo..yyo",
-  "yy..ooo",
-  "oy..yyo",
-  "....yyo",
-  "....ooo",
-  "....yyo",
-  "....y.o",
+  ".yYyy.",
+  "yYyooo",
+  "oooyYo",
+  "...ooo",
+  "...yYy",
+  "...ooo",
+  "...yYy",
+  "...ooo",
+  "...y.o",
+];
+/** A candle in a jam jar, lit. */
+const JAR = [
+  "..f..",
+  "..F..",
+  ".gcg.",
+  ".gcG.",
+  ".GGG.",
 ];
 
-/** The table and its two chairs: `chairs` are [x, y] places, `laid` draws what is on it once the rest is outlined. */
+/**
+ * The table and its two chairs: `chairs` are [x, y] places, `laid` draws what is on it once the rest is outlined. The
+ * chairs stand on the grass with the table, each with its own shadow.
+ */
 function cafe(name, chairs, laid) {
   const t = new Thing(40, 32);
   const cx = 20;
@@ -979,20 +1050,32 @@ function cafe(name, chairs, laid) {
   }, { shadow: null });
   t.part((s) => turned(s, cx, 13, [[0, 10.6], [1, 10.8], [2, 10]], (deg, v) => (v > 0.3 ? M.gold : { tones: [P.stone1, P.stone2, P.stone3, P.stone3, P.cream, P.white] }), { tilt: 0.48 }), { shadow: [0, 3] });
   laid(t, cx);
-  t.behind((x, y) => y > 24 && within(x, y, cx + 2, 28.5, 18, 3), P.g2);
+  for (const [x, y] of chairs) t.behind((i, j) => j > y + 14 && within(i, j, x + 5.5, y + 16.8, 5.6, 1.8), P.g2);
+  t.behind((x, y) => y > 24 && within(x, y, cx + 2, 28.5, 12, 3), P.g2);
   return standing(name, t, 1, 1);
 }
-/** Two cups, still warm, and nobody at the table. One has lipstick on it; somebody has drawn on the napkin. */
+/**
+ * Two cups and one person left at the table, or none: one chair has been pushed back. One cup is empty and has
+ * lipstick on it; the other was never touched and is still steaming. Somebody has drawn on the napkin, and lit the
+ * candle. (The café's wall stands where a third chair would go, so the table keeps to its own tile and the one to its
+ * right.)
+ */
 function cafetable() {
-  return cafe("cafetable", [[1, 5], [30, 6]], (t, cx) => {
+  return cafe("cafetable", [[30, 11]], (t, cx) => {
     const [gold, blue] = [{ a: P.honey, b: P.yellow, w: P.sand3, s: P.stone2 }, { a: P.blue, b: P.blueL, w: P.lilacP, s: P.stone2 }];
-    t.part((s) => s.stamp(cx - 9, 8, CUP, { ...gold, c: P.s1 }), { shadow: null, line: "soft" });
-    t.part((s) => s.stamp(cx + 1, 9, CUP, { ...blue, c: P.s1 }, true), { shadow: null, line: "soft" });
-    t.set(cx - 7, 8, P.pink).set(cx - 6, 8, P.pink);
-    t.part((s) => s.stamp(cx - 5, 15, ["wwwww", "wpwpw", "wpppw", "wwpww"], { w: P.white, p: P.pink }), { shadow: null, line: "soft" });
-    t.part((s) => s.stamp(32, 4, SCARF, { y: P.yellow, Y: P.sand3, o: P.orange }), { shadow: [1, 0] });
+    t.part((s) => s.stamp(cx - 8, 9, CUP, { ...gold, c: P.s4 }), { shadow: null, line: "soft" });
+    t.part((s) => s.stamp(cx + 3, 10, CUP, { ...blue, c: P.s1 }), { shadow: null, line: "soft" });
+    t.set(cx - 8, 10, P.pink).set(cx - 7, 9, P.pink);
+    t.part((s) => s.stamp(cx, 14, ["wwwww", "wpwpw", "wpppw", "wwpww"], { w: P.white, p: P.pink }), { shadow: null, line: "soft" });
+    t.part((s) => s.stamp(cx - 3, 6, JAR, { f: P.yellow, F: P.orange, c: P.cream, g: P.sea3, G: P.sea2 }), { shadow: [1, 1], line: "soft" });
+    t.part((s) => s.stamp(33, 10, SCARF, { y: P.yellow, Y: P.sand3, o: P.orange }), { shadow: [1, 0] });
+    // the chair pushed back, nearer us than the table
+    t.part((s) => s.stamp(11, 15, CHAIR, WIRE), { shadow: null });
     t.outline();
-    for (const [x, y] of [[cx - 7, 1], [cx + 6, 2]]) t.stamp(x, y, [".w", "w.", "w.", ".w", ".w", "w."], { w: P.white });
+    t.behind((x, y) => y > 29 && within(x, y, 16.5, 31.4, 5.6, 1.6), P.g2);
+    // the flame, and what it shines on
+    t.lamp(cx - 1, 6, LIGHT.window.core, "window", 0).lamp(cx - 1, 7, LIGHT.window.hot, "window", 11).lamp(cx - 1, 8, LIGHT.window.hot, "window", 0).lamp(cx - 1, 9, LIGHT.window.core, "window", 0);
+    t.stamp(cx + 5, 3, [".w", "w.", "w.", ".w", ".w"], { w: P.white });
   });
 }
 
@@ -1015,7 +1098,7 @@ const SHAKE = [
 ];
 /** The other table: the chairs have been moved round to the same side, and it is one milkshake. */
 function milkshake() {
-  return cafe("cafetable.1", [[19, 1], [30, 4]], (t, cx) => {
+  return cafe("cafetable.1", [[19, 6], [30, 9]], (t, cx) => {
     t.part((s) => s.stamp(cx - 9, 3, SHAKE, { r: P.berry, q: P.pinkL, R: P.wine, w: P.white, s: P.stone3, g: P.slate4, l: P.pinkP, p: P.pinkL, P: P.pink }), { shadow: [2, 1] });
     t.outline();
     for (const [x, dx, c] of [[cx - 7, -1, P.sea2], [cx - 2, 1, P.yellow]]) t.line(x, 6, x + dx * 2, 1, c).set(x + dx * 3, 1, c).set(x + dx * 4, 1, c);
@@ -1058,6 +1141,7 @@ function lyingBook(t, x, y, w, h, m, band = 2) {
   t.rect(x, y, w, h, C[2]).rect(x, y, w, 1, C[3]).rect(x, y + h - 1, w, 1, C[1]);
   return t.rect(x + band, y, 1, h, P.yellow).rect(x + w - 1 - band, y, 1, h, P.honey);
 }
+/** A wheel with `spokes` spokes, dark between them, so they read as spokes and not as a flicker. */
 function spoked(t, cx, cy, r, m, spokes) {
   const C = m.tones;
   for (let y = floor(cy - r); y <= cy + r; y++)
@@ -1065,47 +1149,73 @@ function spoked(t, cx, cy, r, m, spokes) {
       const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
       const d = sqrt(dx * dx + dy * dy);
       if (d <= r && d > r - 2) t.set(x, y, C[-dx * 0.6 - dy * 0.7 > r * 0.4 ? 4 : -dx * 0.6 - dy * 0.7 > -r * 0.4 ? 3 : 2]);
+      else if (d <= r - 2) t.set(x, y, P.s1);
     }
   for (let i = 0; i < spokes; i++) {
-    const a = (i * 360) / spokes + 15;
-    t.line(floor(cx), floor(cy), floor(cx + (isin(a) * (r - 2)) / 1024), floor(cy - (icos(a) * (r - 2)) / 1024), C[2]);
+    const a = (i * 360) / spokes + 22;
+    t.line(floor(cx), floor(cy), floor(cx + (isin(a) * (r - 2)) / 1024), floor(cy - (icos(a) * (r - 2)) / 1024), C[i % 2 ? 2 : 3]);
   }
   return ball(t, cx, cy, 2.4, 2.4, m);
 }
 
+/** A book that has fallen open over the edge of the barrow: two pages, and its covers hanging down. */
+const OPEN = [
+  "ccwwwwcc",
+  "bcwwwwcb",
+  "b.wsww.b",
+  "b..ws..b",
+  "B......B",
+];
+
 function bookcart() {
-  const t = new Thing(46, 49);
-  const y0 = 3;
+  const t = new Thing(46, 50);
+  const y0 = 4;
+  const floor_ = 23 + y0; // where the books stand: the floor of the barrow, which we see from above
   // the handles and the leg it rests on
-  t.part((s) => { tube(s, [[30, 29 + y0], [42, 26 + y0]], 1.3, M.timber); tube(s, [[35, 28 + y0], [36.4, 42 + y0]], 1.4, M.timber); }, { shadow: null });
-  // the row along the back, with a gap where one has gone, and its neighbour leaning over to look
+  t.part((s) => { tube(s, [[30, 30 + y0], [42, 27 + y0]], 1.3, M.timber); tube(s, [[35, 29 + y0], [36.4, 42 + y0]], 1.4, M.timber); }, { shadow: null });
+  // the inside of the barrow, from above: its far rim and its floor, and the shade the books throw on it
   t.part((s) => {
-    let x = 5;
-    for (const [w, h, m, bands] of [[4, 14, M.berry, [4, 10]], [3, 11, M.sky, [3]], [5, 16, M.violet, [4, 5]], [4, 12, M.yellow, []], [3, 14, M.pink, [3, 9]]]) {
-      s.part((k) => standingBook(k, x, 25 + y0 - h, w, h + 2, m, bands), { shadow: null, line: "soft" });
+    for (let y = floor_ - 5; y <= floor_; y++) for (let x = 3 + (floor_ - y) * 0.3; x < 41 - (floor_ - y) * 0.3; x++) s.set(x, y, y === floor_ - 5 ? P.leaf3 : y === floor_ - 4 ? P.leaf2 : y === floor_ - 2 && x < 28 ? P.leaf0 : P.leaf1);
+  }, { shadow: null });
+  // the row along the back, with a gap where one has gone: two lean on each other, and the last leans over to look
+  t.part((s) => {
+    let x = 6;
+    for (const [w, h, m, bands, lean] of [[4, 14, M.berry, [4, 10], 0], [3, 11, M.sky, [3], 2], [5, 16, M.violet, [4, 5], 0], [4, 12, M.yellow, [], 0], [3, 14, M.pink, [3, 9], -2]]) {
+      const [bx, by] = [x, floor_ - 2 - h];
+      s.part((k) => {
+        standingBook(k, bx, by, w, h, m, bands);
+        if (lean) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const c = k.get(bx + i, by + j);
+          if (c) k.day.clear(bx + i, by + j);
+          if (c) k.lit.clear(bx + i, by + j);
+        }
+        if (lean) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) standingBook(k, bx + round(((h - j) * lean) / h), by + j, w, 1, m, []);
+      }, { shadow: null, line: "soft" });
       x += w;
     }
     s.part((k) => {
       for (let j = 0; j < 14; j++) {
         const at = x + 4 - floor(j / 3.4);
-        k.rect(at, 13 + y0 + j, 4, 1, j < 2 ? P.cream : j === 4 || j === 10 ? P.yellow : P.terra2);
-        if (j > 1) k.set(at, 13 + y0 + j, P.terra3).set(at + 3, 13 + y0 + j, P.terra1);
+        k.rect(at, floor_ - 16 + j, 4, 1, j < 2 ? P.cream : j === 4 || j === 10 ? P.yellow : P.terra2);
+        if (j > 1) k.set(at, floor_ - 16 + j, P.terra3).set(at + 3, floor_ - 16 + j, P.terra1);
       }
     }, { shadow: null, line: "soft" });
   }, { shadow: null });
-  // the worm, halfway through the pile
-  t.part((s) => s.stamp(24, 10, [".gg.", "Gggd", "dd.d", "Gg..", "Gg.."], { g: P.pinkL, G: P.pinkP, d: P.pink }), { shadow: null });
-  t.part((s) => s.stamp(28, 0, WORM, { g: P.pinkL, G: P.pinkP, d: P.pink, k: P.plum1, w: P.white, K: P.ink }), { shadow: null });
+  // the worm, halfway through the pile: its tail comes out of one book in rings and ends in a point
+  t.part((s) => s.stamp(24, 9 + y0 - 3, ["..g.", ".Gd.", ".dd.", "Ggd.", "ddd.", "Ggd.", "Gg.."], { g: P.pinkL, G: P.pinkP, d: P.pink }), { shadow: null });
+  t.part((s) => s.stamp(28, 1, WORM, { g: P.pinkL, G: P.pinkP, d: P.pink, k: P.plum1, w: P.white, K: P.ink }), { shadow: null });
   t.part((s) => {
     for (const [x, y, w, h, m] of [[29, 21, 12, 4, M.blue], [30, 18, 11, 3, M.orange], [29, 14, 12, 4, M.cream], [30, 11, 10, 3, M.leaf]]) s.part((k) => lyingBook(k, x, y + y0 - 1, w, h, m), { shadow: null, line: "soft" });
   }, { shadow: null });
-  // the barrow
-  t.part((s) => clay(s, 2, 23 + y0, 40, 11, inside([[0.6, 0.4], [39.4, 0.4], [36.6, 8.6], [34.6, 10.4], [5.4, 10.4], [3.4, 8.6]]), grained(M.leaf, (u, v, tone) => (v < 2 ? (u < 20 ? P.sand3 : P.yellow) : v < 3 ? 1 : tone)), { puff: 3 }), { shadow: null });
+  // the barrow: its near rim and its side
+  t.part((s) => clay(s, 2, floor_ + 1, 40, 11, inside([[0.6, 0.4], [39.4, 0.4], [36.6, 8.6], [34.6, 10.4], [5.4, 10.4], [3.4, 8.6]]), grained(M.leaf, (u, v, tone) => (v < 2 ? (u < 20 ? P.sand3 : P.yellow) : v < 3 ? 1 : tone)), { puff: 3 }), { shadow: null });
+  // a book fallen open over the near rim, its pages up
+  t.part((s) => s.stamp(25, floor_ - 1, OPEN, { c: P.cream, w: P.white, s: P.stone2, b: P.sea2, B: P.sea1 }), { shadow: [1, 1] });
   // the price, or what the worm has left of it
-  t.part((s) => s.stamp(30, 26 + y0, ["..s.....", "wwwww...", "wpppww..", "wwwwwwww", "wpppppww", "wwwwwwww"], { s: P.s1, w: P.cream, p: P.plum3 }), { shadow: [1, 1] });
-  t.part((s) => spoked(s, 15.5, 34 + y0, 9.6, M.gold, 10), { shadow: [1, 1] });
+  t.part((s) => s.stamp(30, floor_ + 4, ["..s.....", "wwwww...", "wpppww..", "wwwwwwww", "wpppppww", "wwwwwwww"], { s: P.s1, w: P.cream, p: P.plum3 }), { shadow: [1, 1] });
+  t.part((s) => spoked(s, 15.5, 35 + y0, 9.6, M.gold, 8), { shadow: [1, 1] });
   t.outline();
-  t.behind((x, y) => y > 38 + y0 && within(x, y, 23, 43 + y0, 20, 2.8), P.stone1);
+  t.behind((x, y) => y > 39 + y0 && within(x, y, 23, 43.6 + y0, 20, 2.8), P.stone1);
   return standing("bookcart", t, 2, 1, { left: 9 });
 }
 
@@ -1115,10 +1225,10 @@ function bookcart() {
 
 /** First to the top. */
 const CLIMBER = [
-  "........sfff..",
-  "........sfff..",
-  "........sfff..",
-  ".gg...ggsF....",
+  "........sfffff",
+  "........sffF..",
+  "........sfffff",
+  ".gg...ggs.....",
   "gPPg.gPPs.....",
   "gPPgggPPs.....",
   ".gGGGGGgs.....",
@@ -1134,20 +1244,23 @@ const dipped = (top, under, deep, seed) => (deg, v) => (v < deep + (dice(floor((
 function pots() {
   const t = new Thing(34, 70);
   const steps = [-0.2, 0.16, 0.56, 0.84];
-  const pot = (cx, y, k, profile, m, rim, after) =>
+  const pot = (cx, y, k, profile, m, rim, after, fill = P.plum1) =>
     slant(t, (s) => {
       after?.(s);
       s.part((one) => {
         turned(one, cx, y, profile, m, { open: true, steps });
-        mouth(one, cx, y, profile[0][1], rim, { rim: 1.4, deep: 2, fill: P.plum1 });
+        mouth(one, cx, y, profile[0][1], rim, { rim: 1.4, deep: 2, fill });
       }, { shadow: null });
     }, cx, k, { shadow: [1, 2] });
   const loop = (s, x, y, dx, m) => tube(s, [[x, y], [x + dx * 4.4, y + 0.6], [x + dx * 4.6, y + 4.6], [x + dx * 0.6, y + 5.6]], 1.1, m);
-  const stripes = (deg, v) => (floor(v) === 5 || floor(v) === 6 || floor(v) === 9 ? M.blue : M.cream);
-  pot(15, 53.6, 0, [[0, 9.4], [2.4, 9.6], [3, 8.4], [11.6, 6.8]], M.terra, M.terra);
+  // the jug's right side turns from the sun in one clean plane
+  const away = (m, low) => grained(m, (deg, v, tone) => (deg > 48 ? low : tone));
+  const stripes = (deg, v) => (floor(v) === 5 || floor(v) === 6 || floor(v) === 9 ? away(M.blue, 1) : away(M.cream, 0));
+  // the bottom pot holds the jug in its mouth: what shows round the jug's foot is the pot's own shade, not a hole
+  pot(15, 53.6, 0, [[0, 9.4], [2.4, 9.6], [3, 8.4], [11.6, 6.8]], M.terra, M.terra, null, P.terra1);
   // they did try to teach it to smile
   t.stamp(10, 59, ["ww...ww", "wk...wk", ".......", "k.....k", ".kk.kk.", "...k..."], { w: P.cream, k: P.wine });
-  pot(13.4, 42.8, 0.08, [[0, 6.6], [1.6, 6.8], [2.6, 5.6], [6.4, 7.2], [9, 6.6], [10.8, 4.8]], stripes, M.cream, (s) => { loop(s, 7.2, 46, -1, M.blue); loop(s, 19.6, 46, 1, M.blue); });
+  pot(13.4, 42.8, 0.08, [[0, 6.6], [1.6, 6.8], [2.6, 5.6], [6.4, 7.2], [9, 6.6], [10.2, 5.8], [11.4, 6.6]], stripes, M.cream, (s) => { loop(s, 7.2, 46, -1, M.blue); loop(s, 19.6, 46, 1, M.blue); });
   // this one broke, and somebody cared. Its spout has been low ever since
   pot(16, 30.4, -0.08, [[0, 3.8], [1, 4.6], [3.4, 6.8], [6, 7.6], [9, 6.8], [11.8, 4.8]], M.violet, M.violet, (s) => {
     loop(s, 22, 33.4, 1, M.violet);
@@ -1222,30 +1335,30 @@ function bike() {
       mouth(one, 7, 16, 6.4, M.pine, { rim: 1.2, fill: P.s1 });
     }, () => {
       s.part((k) => k.stamp(1, 1, BREAD, { h: P.honey, y: P.sand3, c: P.cream, s: P.s2 }), { shadow: null });
-      s.part((k) => k.stamp(0, 8, POSY, { p: P.pinkL, q: P.pinkP, r: P.pink, R: P.berry, y: P.yellow, Y: P.sand3, o: P.orange, w: P.white, v: P.lilac, V: P.violet, g: P.leaf1, l: P.leaf2, L: P.leaf3 }), { shadow: null });
+      s.part((k) => k.stamp(0, 11, POSY, { p: P.pinkL, q: P.pinkP, r: P.pink, R: P.berry, y: P.yellow, Y: P.sand3, o: P.orange, w: P.white, v: P.lilac, V: P.violet, g: P.leaf1, l: P.leaf2, L: P.leaf3 }), { shadow: null });
     }, brink(7, 16, 6.4, TILT));
   }, { shadow: null });
+  // the stand it leans on, kicked down behind the pedals
+  t.part((s) => tube(s, [[24.6, 31.4], [27, 37.2]], 0.8, M.steel), { shadow: null });
+  // a red lamp on the back mudguard, for the ride home
+  t.part((s) => s.stamp(40, 24, ["kk", "rR", "RR"], { k: P.slate2, r: P.pinkL, R: P.pink }), { shadow: null });
   t.outline();
-  // the little wheel on its arm
-  t.part((s) => {
-    s.rect(34, 29, 2, 2, P.slate4).rect(36, 30, 2, 2, P.slate3);
-    s.stamp(36, 32, [".ppr.", "pprrR", "prywR", "rryRR", ".RRR."], { p: P.pinkL, r: P.pink, R: P.berry, y: P.yellow, w: P.sand3 });
-    s.outline();
-  }, { shadow: null, line: false });
-  // the wheels stand behind all that: a pale tyre, a rim, and spokes as thin as they come
+  for (const [x, y] of [[40, 25], [41, 25], [40, 26], [41, 26]]) t.lamp(x, y, y < 26 ? LIGHT.pink.hot : LIGHT.pink.core, "pink", 3);
+  // the wheels stand behind all that: a dark tyre, a cream rim inside it, and six straight spokes
+  const spoke = (dx, dy, deg) => abs((dx * icos(deg) - dy * isin(deg)) / 1024) < 0.55;
   for (const [cx, cy] of [F, R])
     t.behind((x, y) => within(x, y, cx, cy, r + 0.9), (x, y) => {
       const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
       const d = sqrt(dx * dx + dy * dy);
       const lit = -dx * 0.6 - dy * 0.75;
-      if (d > r) return P.plum1;
-      if (d > r - 1.6) return lit > 4 ? P.white : lit > -3 ? P.cream : P.stone3;
-      if (d > r - 2.4) return P.s2;
+      if (d > r) return P.ink;
+      if (d > r - 2) return lit > 3 ? P.plum2 : P.plum1;
+      if (d > r - 2.8) return lit > 0 ? P.cream : P.stone2;
       if (d < 1.6) return P.slate2;
-      return abs(dx) < 0.6 || abs(dy) < 0.6 || abs(abs(dx) - abs(dy)) < 0.6 ? P.slate3 : null;
+      return spoke(dx, dy, 0) || spoke(dx, dy, 60) || spoke(dx, dy, 120) ? P.slate3 : null;
     });
   t.behind((x, y) => y > 33 && within(x, y, 24, 37, 19, 2.6), P.stone1);
-  return standing("bike", t, 2, 1, { left: 12 });
+  return standing("bike", t, 2, 1, { left: 12, spill: "#9a8ea8" });
 }
 
 export function sprites(world) {

@@ -12,10 +12,10 @@ export function paintSteps(c) {
   for (const d of p.doors) {
     if (!d.open) continue;
     if (d.m !== M.road) for (let y = d.y; y < d.y + 14; y++) for (let x = d.x - 18; x < d.x + 18; x++) if (c.sheet.at(x, y)) c.grass[y * c.w + x] = 0;
-    if (d.m === M.pave) slab(c, d, 15, 5);
+    if (d.m === M.pave) slab(c, d, 15, 5, PAVED);
     else if (d.m === M.path) setts(c, d);
-    else if (d.m === M.cobble) slab(c, d, 13, 6, true);
-    else if (d.m === M.flag) slab(c, d, 17, 5);
+    else if (d.m === M.cobble) slab(c, d, 14, 6, SETT);
+    else if (d.m === M.flag) slab(c, d, 17, 5, FLAG);
     else if (d.m === M.board) ramp(c, d);
     else if (d.m === M.sand) slats(c, d);
   }
@@ -36,43 +36,72 @@ function apron(c, cx, cy) {
   wheel(c, cx, cy, [{ to: 15, n: 12, tones: [K.stone2] }, { to: 21.5, n: 22, tones: [K.stone2h, K.stone3, K.stone2h, K.plum4] }, { to: far, n: 30, tones: [K.stone2, K.stone2h, K.stone2] }], { flat: FLAT, can: (x, y) => c.grass[y * c.w + x] === 0 });
 }
 
-/** One long stone, its front edge in shade, its middle hollowed by feet. Never wider than the wall it lies against. */
-function slab(c, d, half, deep, worn = false) {
+/**
+ * A step is one tone off the ground it lies on, never a pale label on it: by day it reads by its shape (a lit lip, a
+ * front edge in shade, the shadow it throws), and at night a door's pool lights it as it lights the ground.
+ * `joint` the line round it, `lip` its lit top edge, `face` its top, `worn` the hollow feet have made, `edge` and `riser`
+ * its front, `sett` the small stones its ends are broken into.
+ */
+const SETT = { joint: K.stone1h, lip: K.stone3, face: K.stone2, worn: K.stone2h, edge: K.stone1h, riser: K.stone1, sett: K.stone2 };
+const FLAG = { joint: K.stone1, lip: K.stone3, face: K.stone2h, worn: K.stone2, edge: K.stone2, riser: K.stone1, sett: K.stone2 };
+const PAVED = { joint: K.stone2, lip: K.cream, face: K.stone3, worn: K.stone2h, edge: K.stone2h, riser: K.stone2, sett: K.stone2h };
+/** How far in from each end of a step its end stones reach. */
+const END = 5;
+
+/** One long stone with a small one at each end, so that it sits among the stones round it. Never wider than its wall. */
+function slab(c, d, half, deep, tone) {
   const { sheet } = c;
   const x0 = Math.max(d.x - half, d.bx + 2);
   const x1 = Math.min(d.x + half, d.bx + d.w - 2);
   for (let y = 0; y < deep + 3; y++)
     for (let X = x0; X < x1; X++) {
-      const x = X - d.x;
       const Y = d.y + y;
-      const side = Math.min(X - x0, x1 - 1 - X);
-      if (y >= deep && side < 1) continue;
+      const u = Math.min(X - x0, x1 - 1 - X); // how far in from the nearer end
+      const left = X - x0 < x1 - 1 - X;
       let k;
-      if (y < deep) k = y === 0 ? K.stone2 : side === 0 ? (X === x0 ? K.white : K.stone2) : y === 1 ? K.white : K.cream;
-      else if (y === deep) k = K.stone2;
-      else if (y === deep + 1) k = K.stone1;
+      if (u < END) {
+        // An end stone: a row lower and a row shorter than the step, lit on its upper left, its outer corners round.
+        if (y < 1 || y > deep) continue;
+        const round = u === 0 && (y === 1 || y === deep);
+        if (round) continue;
+        if (y === 1 || u === 0 || u === END - 1) k = tone.joint;
+        else if (y === deep) k = tone.riser;
+        else if (y === 2 && (left ? u === 1 : u === END - 2)) k = tone.lip;
+        else k = tone.sett;
+        // Its shadow, down and to the right.
+        if (y === deep && !left) sheet.darken(X + 1, Y);
+      } else if (y === 0) k = tone.joint;
+      else if (y === 1) k = tone.lip;
+      else if (y < deep) k = Math.abs(X - d.x) < 6 + (hash(y, d.x, 900) & 1) && y > 2 ? tone.worn : tone.face;
+      else if (y === deep) k = tone.edge;
+      else if (y === deep + 1) k = tone.riser;
       else {
-        // A plum-coloured stone in the shade would be the loudest thing in the street.
+        // The shadow it throws. A plum-coloured stone in the shade would be the loudest thing in the street.
         if (sheet.at(X, Y) === K.plum4) sheet.put(X, Y, K.stone1);
         else sheet.darken(X, Y);
         continue;
       }
-      if (worn && y > 1 && y < deep && Math.abs(x) < 6 + (hash(y, d.x, 900) & 1)) k = K.stone3;
       sheet.put(X, Y, k);
     }
 }
 
-/** Gardenside: half a wheel of small setts, and no two neighbours have the same one. */
+/**
+ * Gardenside: half a wheel of small setts, and no two neighbours have the same one. Like the steps, in stone a tone off
+ * the gravel and not in white, so a door's light at night falls on it as on the walk; only its middle has a colour.
+ */
 const HALVES = [
-  [{ to: 5, n: 1, tones: [K.yellow] }, { to: 10.5, n: 12, tones: [K.white, K.cream] }, { to: 16, n: 20, tones: [K.stone3, K.cream, K.cream] }],
-  [{ to: 4.5, n: 1, tones: [K.pinkL] }, { to: 9.5, n: 10, tones: [K.pinkP, K.plum4] }, { to: 13, n: 18, tones: [K.cream, K.stone3] }, { to: 17, n: 24, tones: [K.stone3, K.stone2] }],
-  [{ to: 7, n: 8, tones: [K.lilacP, K.lilac] }, { to: 12, n: 16, tones: [K.cream, K.stone3] }, { to: 16, n: 22, tones: [K.lilacP, K.cream] }],
+  [{ to: 5, n: 1, tones: [K.yellow] }, { to: 10.5, n: 12, tones: [K.stone3, K.stone2h] }, { to: 16, n: 20, tones: [K.stone2, K.stone2h, K.stone2h] }],
+  [{ to: 4.5, n: 1, tones: [K.pinkL] }, { to: 9.5, n: 10, tones: [K.pinkP, K.plum4] }, { to: 13, n: 18, tones: [K.stone2h, K.stone3] }, { to: 17, n: 24, tones: [K.stone2, K.stone2h] }],
+  [{ to: 7, n: 8, tones: [K.lilacP, K.lilac] }, { to: 12, n: 16, tones: [K.stone2h, K.stone3] }, { to: 16, n: 22, tones: [K.lilacP, K.stone2h] }],
 ];
 function setts(c, d) {
-  wheel(c, d.x, d.y, HALVES[(d.x >> 4) % HALVES.length], { flat: 1.32, span: 180, joint: K.stone2 });
+  wheel(c, d.x, d.y, HALVES[(d.x >> 4) % HALVES.length], { flat: 1.32, span: 180, joint: K.stone1h });
 }
 
-/** The Docks: a ramp of two new boards with a cleat across it, for barrows. */
+/**
+ * The Docks: a ramp of two boards a shade newer than the deck, with a cleat across it, for barrows. Like a step it is one
+ * tone off the boards it lies on: the lit edge of each board, its seam and its front in shade say what it is.
+ */
 function ramp(c, d) {
   const { sheet } = c;
   for (let y = 0; y < 8; y++)
@@ -83,10 +112,12 @@ function ramp(c, d) {
         if (x > -13) sheet.darken(X, Y);
         continue;
       }
-      let k = y === 0 ? K.s5 : y === 3 ? K.s4 : y === 6 ? K.s3 : y === 1 || y === 4 ? K.cream : K.s7;
-      if (x === -14) k = K.s7;
+      let k = y === 0 ? K.s4 : y === 3 ? K.s4h : y === 6 ? K.s3 : y === 1 || y === 4 ? K.s7 : K.s5h;
+      if (x === -14) k = y === 6 ? K.s3 : K.s5h;
       if (x === 13) k = K.s3;
       if ((x === -11 || x === 10) && (y === 2 || y === 5)) k = K.s3;
+      // The cleat: a batten nailed across both boards.
+      if (x >= -2 && x <= 1) k = y === 0 || y === 6 ? K.s3 : x === -2 ? K.s7 : x === 1 ? K.s4 : K.s5;
       sheet.put(X, Y, k);
     }
 }

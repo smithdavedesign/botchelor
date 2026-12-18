@@ -45,7 +45,7 @@ import {
   type TownWeather,
 } from "./town-map";
 import { TILE, WALKABLE, tileAt, tileKey, type Tile } from "./town-walk";
-import { buildWorld, keptClear, type World } from "./town-world";
+import { buildWorld, keptClear, tooClose, type World } from "./town-world";
 import { venueBackdropCss, venueName } from "./venues";
 
 const HOUR_MS = 3_600_000;
@@ -490,6 +490,8 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     free(s) &&
     !world.buildings.some((b) => [...b.spots, ...b.inside, ...keptClear(b)].some((o) => o.tx === s.tx && o.ty === s.ty) || (Math.abs(s.tx - b.door.tx) <= 1 && s.ty >= b.door.ty && s.ty <= b.door.ty + 2)) &&
     !world.districts.some((d) => Math.abs(s.tx - d.spawn.tx) <= 1 && Math.abs(s.ty - d.spawn.ty) <= 1);
+  /** And clear of anybody already stood, as the places themselves are spaced (tooClose): a figure is wider than its tile. */
+  const roomy = (s: Tile) => spare(s) && !figures.some((o) => tooClose(o, s));
   for (const d of world.districts) {
     const v = d.slug === home ? first : townNow(f, d.slug, phase)!;
     for (const p of v.places) {
@@ -509,10 +511,12 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
         const two = a && c && ground(a) === ground(c) ? twoOf(ground(a).filter(free), way) : null;
         if (two) [a, c].forEach((g, i) => put(g, two[i]));
       }
-      // Everybody else in the order the street gave. Where every place is taken, on the nearest open ground: nobody who
-      // is out in town is left off the map.
+      // Everybody else in the order the street gave. Where every place is taken, on the nearest open ground a tile clear
+      // of anybody already there, so two who arrive last don't stand in each other wearing each other's names; in a yard
+      // packed full, the nearest open tile: nobody who is out in town is left off the map.
       for (const g of waiting) {
-        const spot = ground(g).find(free) ?? nearestOpen(world, ground(g) === b.inside ? b.inside[0] : b.door, spare);
+        const from = ground(g) === b.inside ? b.inside[0] : b.door;
+        const spot = ground(g).find(free) ?? nearestOpen(world, from, roomy) ?? nearestOpen(world, from, spare);
         if (spot) put(g, spot);
       }
     }

@@ -164,7 +164,7 @@ function banks(c) {
 }
 
 /** Boulders: the light on their upper left, the foot of each in its own shade. */
-const BOULDER = [
+export const BOULDER = [
   ["....LLLL.....", "..LLLLLLmm...", ".LLLLLLmmmm..", ".LLLLLmmmmdd.", "LLLLmmmmmmdd.", "mmmmmmmmdddd.", "mmmmmmmdddddD", ".mmmmddddddDD", ".DddddddDDDD.", "..DDDDDDDD..."],
   ["..LLLL...", ".LLLLmm..", "LLLmmmmd.", "mmmmmddd.", "mmmdddddD", ".DdddDDD.", "..DDDDD.."],
   [".LLm..", "LLmmd.", "mmdddD", ".DDDD."],

@@ -1,9 +1,8 @@
 /** Neon Mile's karaoke: a stage microphone bigger than the house lies across it, its head over the sign, and it is plugged in by the door. */
-import { LIGHT, P } from "../palette.mjs";
-import { M, add, board, both, clay, cushion, done, door, gable, grained, hip, litBy, model, pane, pipe, plot, star, tiles, tonesOf, tufts, turn, under, wall } from "./kit.mjs";
+import { LIGHT, P, shade } from "../palette.mjs";
+import { M, add, board, both, clay, cushion, done, door, gable, grained, hip, litBy, model, pane, pipe, plot, star, tiles, tonesOf, tufts, under, wall } from "./kit.mjs";
 
-const { abs, max, min, round, sqrt } = Math;
-const mod = (a, n) => ((a % n) + n) % n;
+const { abs, floor, max, min, round, sqrt } = Math;
 
 // The microphone: the middle of its head and how big that is, then the middle of its far end.
 const HEAD = [20.5, 35.5, 18.5];
@@ -13,28 +12,66 @@ const AX = [(TAIL[0] - HEAD[0]) / LONG, (TAIL[1] - HEAD[1]) / LONG]; // the way 
 /** A place on it: `far` pixels from the middle of its head toward its tail, `side` to the right of that. */
 const at = (far, side = 0) => [HEAD[0] + AX[0] * far - AX[1] * side, HEAD[1] + AX[1] * far + AX[0] * side];
 
-/** How far round a ball something is, in degrees either way, from how far out it looks (-1 to 1). */
-const degrees = (a) => {
-  const d = turn(sqrt(max(0, 1 - a * a)), a);
-  return d > 180 ? d - 360 : d;
-};
+/**
+ * How far along its handle a spot of its head (both -1 to 1) is, -1 at its tip to 1 at the handle. The handle runs up the
+ * roof, away from us, so a ring round it bows toward the handle: the band, and the slots, which run round it as the
+ * slots of an old stage microphone do.
+ */
+const along = (u, v) => (u * AX[0] + v * AX[1]) * 0.87 - sqrt(max(0, 1 - u * u - v * v)) * 0.5;
+const banded = (u, v) => abs(along(u, v) - 0.05) < 0.13;
+const SLOTS = [-0.26, -0.46, -0.66, -0.86];
 
-/** Is this spot of its head (both -1 to 1) on a wire, or on the brass band round the middle? */
-const wired = (u, v) => min(mod(degrees((u + v) * 0.7071) + 12, 24), mod(degrees((u - v) * 0.7071) + 12, 24)) < 4;
-const banded = (u, v) => abs(u * AX[0] + v * AX[1] - 0.05) < 0.14;
-
-/** Its head: a ball of woven steel, its wires crossing on the slant and closing up toward the rim. */
-function mesh(t) {
+/** Its head: a polished steel ball with slots round it, a brass band where it meets the handle, the sky in one crescent on its top left. */
+function chrome(t) {
   const [cx, cy, r] = HEAD;
-  const net = grained(M.steel, (u, v, tone) => (wired(u, v) ? max(0, tone - 1) : tone));
+  // no white of its own, for the crescent is the only one; and its lower right a step darker than plain steel would be
+  const steel = grained(M.steel, (u, v, tone) => (u * 0.62 + v * 0.78 > 0.34 ? max(0, tone - 1) : min(3, tone)));
   const band = grained(M.gold, (u, v, tone) => {
-    const k = u * AX[0] + v * AX[1];
-    return k < -0.02 ? min(5, tone + 1) : k > 0.14 ? max(0, tone - 1) : tone;
+    const k = along(u, v);
+    return k < -0.02 ? min(4, tone + 1) : k > 0.14 ? max(0, tone - 1) : min(4, tone);
   });
   model(t, cx - r, cy - r, r * 2, r * 2, (x, y) => {
     const [u, v] = [(x - cx) / r, (y - cy) / r];
     return u * u + v * v > 1 ? null : [u, v, u, v];
-  }, (u, v) => (banded(u, v) ? band : net));
+  }, (u, v) => (banded(u, v) ? band : steel));
+  // the slots, a step darker than the steel they are cut in, and as many pixels wide near the rim as in the middle
+  const inside = (x, y, m) => (x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy) < (r - m) * (r - m);
+  for (let y = floor(cy - r); y <= cy + r; y++)
+    for (let x = floor(cx - r); x <= cx + r; x++) {
+      const [u, v] = [(x + 0.5 - cx) / r, (y + 0.5 - cy) / r];
+      if (!inside(x, y, 2.6) || banded(u, v) || v > 0.7) continue; // lost in the shade under it
+      const z = sqrt(max(0.02, 1 - u * u - v * v));
+      const [gx, gy] = [(AX[0] * 0.87 + (u / z) * 0.5) / r, (AX[1] * 0.87 + (v / z) * 0.5) / r];
+      const wide = sqrt(gx * gx + gy * gy) * 0.9;
+      if (SLOTS.some((k) => abs(along(u, v) - k) < wide)) t.set(x, y, shade(t.get(x, y)));
+    }
+  // one crescent of sky where the sun is, on its top left: fattest halfway between nine and twelve, gone by both
+  for (let y = floor(cy - r); y < cy + 2; y++)
+    for (let x = floor(cx - r); x < cx + 4; x++) {
+      const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
+      const d = sqrt(dx * dx + dy * dy);
+      const toward = (dx * -0.68 - dy * 0.73) / (d || 1);
+      if (toward < 0.5 || banded(dx / r, dy / r)) continue;
+      const fat = 6 * (toward - 0.5) * 2;
+      if (d < r - 1.6 && d > r - 1.6 - fat) t.set(x, y, d > r - 1.6 - fat * 0.62 ? P.white : P.slate4);
+    }
+}
+
+/** Its head at night: dark steel in a ring of pink light round its edge, two pixels wide, and that light on its left side. */
+function ring(t) {
+  const [cx, cy, r] = HEAD;
+  const on = (x, y) => (x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy) <= r * r;
+  const edge = (x, y, test) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => test(x + i, y + j));
+  const outer = (x, y) => on(x, y) && edge(x, y, (i, j) => !on(i, j));
+  for (let y = floor(cy - r); y <= cy + r; y++)
+    for (let x = floor(cx - r); x <= cx + r; x++) {
+      if (!on(x, y)) continue;
+      const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
+      const left = -dx / r; // 1 at its left edge
+      if (outer(x, y)) t.beam(x, y, LIGHT.pink.core, "pink", 3, { soft: true });
+      else if (edge(x, y, outer)) t.glow(x, y, left > 0.2 ? LIGHT.pink.hot : litBy(t.get(x, y), "pink", 0));
+      else if (left > 0.45 && sqrt(dx * dx + dy * dy) > r - 5) t.glow(x, y, litBy(t.get(x, y), "pink", 2));
+    }
 }
 
 function microphone(t) {
@@ -50,19 +87,8 @@ function microphone(t) {
     const [x, y] = at(k, -6.6 + (k - 24) * 0.06);
     if (k < 38 || k > 40) t.set(x, y, k < 38 ? P.white : P.sea4); // the sky along it
   }
-  mesh(t);
-  // at night its head lights up from inside, as a party microphone's does: pink as far as the band, amber behind it
-  for (let y = 0; y < 56; y++)
-    for (let x = 0; x < 42; x++) {
-      const [u, v] = [(x + 0.5 - HEAD[0]) / HEAD[2], (y + 0.5 - HEAD[1]) / HEAD[2]];
-      const out = u * u + v * v;
-      if (out > 1.02 || !t.get(x, y)) continue;
-      const light = u * AX[0] + v * AX[1] < 0.05 ? "pink" : "amber";
-      if (banded(u, v)) t.glow(x, y, litBy(t.get(x, y), light, out < 0.8 ? 0 : 1));
-      else if (wired(u, v)) t.glow(x, y, litBy(P.plum2, light, out < 0.4 ? 0 : 1));
-      else if (out < 0.66) t.glow(x, y, out < 0.3 ? LIGHT[light].hot : LIGHT[light].core);
-      else t.beam(x, y, litBy(light === "pink" ? P.pink : P.honey, light, out < 0.86 ? 0 : 1), light, out < 0.86 ? 0 : 6, { soft: true });
-    }
+  chrome(t);
+  ring(t);
 }
 
 /** A booth: a wall in one colour of light, a spot on it, and whoever's turn it is. `who` is drawn from the floor up. */

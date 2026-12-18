@@ -351,43 +351,49 @@ function fenceH(grown) {
   return { name: grown ? `fence.h.${grown}` : "fence.h", pix: p, anchor: [x0, h - T] };
 }
 /**
- * fence.v: the run going away from us down the lawn, a capped post and two rails with the lawn between them. Dealt out
- * in turn with "rail" (no post), a post comes every second tile, and the plants in patches: "leaf" grows over the rails,
- * "flower" round a post. Each draws its rails in its own tile only, so no tile covers what hangs out of the one before.
+ * fence.v: the run going away from us up the lawn, seen end on. The pickets stand one behind another, so what shows of
+ * each is its top: a cream point lit on the left and a step darker on the right, three to a tile, each standing out
+ * against the lawn showing between it and the next. Down its right side the rail is glimpsed between them, and the lawn
+ * beside it has a hair of shade. Dealt out in turn with "rail" (no post), a square post stands up out of every second
+ * tile, and the plants climb it in patches: "leaf" over the pickets, "flower" round a post.
+ *
+ * A picket's foot is hidden behind the ones in front of it, so the tops of a tile's three stand over the tile before it,
+ * and each tile draws its own back to front.
  */
-const FENCE_POST = [
-  "...oo...",
-  "..oWCo..",
-  ".oWWCSo.",
-  "oWWWCSSo",
-  "oDDDDEEo",
-  ".oWWCSo.",
-  ".oWWCSo.",
-  ".oWWCSo.",
-  ".oWWCSo.",
-  ".oWWCSo.",
-  ".oWWCSo.",
-  ".oWWCSo.",
-  ".oDDEEo.",
-];
+const PICKET = 16; // from its point to its foot, as tall as the front fence's
+const FEET = [3, 8, 13]; // where in its tile each picket stands
+/** One picket's top, end on: its point, its shoulders, then darker where it goes down behind the next one. */
+const CAP = ["..W..", ".WWS.", "WWWSD", "WWCSD", "DDDEE"];
+/** The square post: a flat cap with its lit side, and a step down to the shaft. */
+const POST_TOP = [".WWWCS.", "WWWCCSD", "DDDDEEE", ".WWCSD.", ".WWCSD."];
+const RISE = PICKET - FEET[0] + 1; // how far the first picket's point stands up over its tile, and room for its line
 const ALONG = {
   leaf: {
-    clumps: [[8, 11, 3.2, 3], [11.8, 13.6, 3.2, 3], [15.2, 16.4, 2.8, 2], [11.4, 18.6, 2.6, 2], [7.4, 20.8, 2.4, 3]],
-    heads: [[14, 15, "p", "bud"], [6, 20, "p", "bud"]],
+    clumps: [[8, 7, 3.2, 3], [11.8, 9.6, 3.2, 3], [15.2, 12.4, 2.8, 2], [11.4, 14.6, 2.6, 2], [7.4, 16.8, 2.4, 3]],
+    heads: [[14, 11, "p", "bud"], [6, 16, "p", "bud"]],
   },
   flower: {
-    clumps: [[6.4, 12, 4.2, 3], [15.4, 13.4, 4, 2], [11, 10, 3.6, 3], [11, 16, 4.6, 2], [5.4, 17.4, 2.8, 2], [17, 18, 2.6, 1]],
-    heads: [[4, 9, "p", "big"], [13, 10, "q", "big"], [9, 14, "p"], [9, 7, "q", "bud"], [4, 16, "q"], [15, 17, "p", "bud"]],
+    clumps: [[6.4, 8, 4.2, 3], [15.4, 9.4, 4, 2], [11, 6, 3.6, 3], [11, 12, 4.6, 2], [5.4, 13.4, 2.8, 2], [17, 14, 2.6, 1]],
+    heads: [[4, 5, "p", "big"], [13, 6, "q", "big"], [9, 10, "p"], [9, 3, "q", "bud"], [4, 12, "q"], [15, 13, "p", "bud"]],
   },
 };
 function fenceV(kind) {
   const w = 22;
-  const h = 27;
+  const h = T + RISE;
   const post = kind !== "rail" && kind !== "leaf";
   const p = new Pix(w, h);
-  if (post) p.ellipse(9, h - 13, 10, 5, P.g2);
-  for (let y = h - T; y < h; y++) p.stamp(8, y, ["oWGgSo"], { ...WHITE, g: P.g2, G: P.g1 });
-  if (post) p.stamp(7, h - T - 7, FENCE_POST, WHITE).stamp(4, h - T + 5, ["h..", "gh.", ".gg"], { h: P.g4, g: P.g2 });
+  const x = 8; // the pickets' left edge: they stand down the middle of the tile
+  const top = (foot) => RISE + foot - PICKET; // the row of a picket's point
+  // Behind them: the rail down their right side, and a hair of shade on the lawn beside it, the tile's whole depth.
+  for (let y = top(FEET[0]) + 2; y < top(FEET[2]) + CAP.length + 4; y++) p.set(x + 5, y, (y & 3) === 0 ? P.stone2 : P.stone3);
+  for (let y = RISE; y < h; y++) p.set(x + 6, y, P.g2);
+  const fence = new Pix(w, h);
+  FEET.forEach((foot, k) => {
+    fence.stamp(x, top(foot), CAP, WHITE);
+    // The post, half way down the tile, stands a little taller and wider than the pickets round it.
+    if (post && k === 1) fence.stamp(x - 1, top(foot) - 2, POST_TOP, WHITE);
+  });
+  p.blit(fence.outline(whiteLine));
   if (ALONG[kind]) p.blit(climber(w, h, ALONG[kind], `climber v ${kind}`));
   return { name: kind ? `fence.v.${kind}` : "fence.v", pix: p, anchor: [3, h - T] };
 }

@@ -3,9 +3,12 @@
  * down along a street that stays up late. They are made in the workshop at the top of old.mjs.
  */
 import { LIGHT, P, shade, tint } from "../palette.mjs";
+import { underfoot } from "./docks.mjs";
 import { M, Thing, ball, bend, brink, clay, curve, dice, filled, grained, inside, model, mouth, pad, slant, standing, tube, turned, wanted, within } from "./old.mjs";
 
-const { abs, ceil, floor, max, min, round, sqrt } = Math;
+const { abs, ceil, floor, max, min, sqrt } = Math;
+/** What a glint throws on the ground at night: next to nothing (the docks call it moonlight). */
+const GLINT = "#9691cd";
 
 // =====================================================================================================================
 // Parts several of them share
@@ -38,30 +41,6 @@ function hull(t, top, foot, left, right, roll, m, { steps } = {}) {
     if (n > 0.97) [nx, ny] = [(nx / n) * 0.97, (ny / n) * 0.97];
     return [nx, ny, floor(x), floor(y)];
   }, m, { steps });
-}
-
-/** A bulb under its cap, hung at (x, y): three pixels wide, and a drop of glass. */
-function bulb(t, x, y, light = "amber", { reach = 4, day = [P.white, P.yellow, P.honey] } = {}) {
-  const { core, hot } = LIGHT[light];
-  ["-k-", "wyy", "yyh", "-h-"].forEach((row, j) =>
-    [...row].forEach((ch, i) => {
-      if (ch === "-") return;
-      t.set(x - 1 + i, y + j, ch === "k" ? P.plum1 : day["wyh".indexOf(ch)]);
-      if (ch !== "k") t.lamp(x - 1 + i, y + j, ch === "h" ? core : hot, light, reach);
-    }),
-  );
-  return t;
-}
-/** A wire from (x0, y0) to (x1, y1), hanging `sag` pixels, with a bulb at each place of `on` (0 to 1). */
-function string(t, x0, y0, x1, y1, sag, on, light = "amber") {
-  const at = (k) => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + sag * 4 * k * (1 - k)];
-  for (let i = 0, p = at(0); i < 24; i++) {
-    const q = at((i + 1) / 24);
-    t.line(p[0], p[1], q[0], q[1], P.plum2);
-    p = q;
-  }
-  for (const k of on) bulb(t, ...at(k).map(round), light);
-  return t;
 }
 
 /** A small heart, five by five. */
@@ -175,7 +154,8 @@ const MENU = [
   "ffffffffffff",
 ];
 
-function foodvan() {
+/** The pretzel van. `dark` is the shadow's colour on whatever it is parked on: the lot's paving, under its wheels. */
+function foodvan(dark) {
   const t = new Thing(104, 96);
   const left = curve([[34, 32], [36, 25], [39, 20], [44, 15.6], [52, 12.4], [60, 10.4], [66, 8], [71, 6.2], [80, 5.6], [86, 7], [90, 10]]);
   const right = curve([[34, 82], [36, 88], [40, 93], [46, 96.4], [56, 98], [78, 98], [86, 97], [90, 95]]);
@@ -195,8 +175,12 @@ function foodvan() {
     for (let y = 72; y < 90; y++) for (let x = 0; x < 104; x++) if (within(x, y, cx, 86, 11.5)) t.set(x, y, P.plum1);
     t.part((s) => wheel(s, cx, 86.5, 9), { shadow: null });
   }
-  // the nose: a headlamp as round as an eye, and a bumper that smiles
-  t.part((s) => { ball(s, 12.5, 71.5, 4.7, 4.7, M.steel); ball(s, 12.5, 71.5, 3.2, 3.2, { tones: [P.sand1, P.sand2, P.sand3, P.sand3, P.white, P.white] }); }, { shadow: [1, 1] });
+  // the nose: a headlamp as round as an eye, left on low, and a bumper that smiles
+  t.part((s) => {
+    ball(s, 12.5, 71.5, 4.7, 4.7, M.steel);
+    ball(s, 12.5, 71.5, 3.2, 3.2, { tones: [P.sand1, P.sand2, P.sand3, P.sand3, P.white, P.white] });
+    for (let y = 68; y < 75; y++) for (let x = 9; x < 16; x++) if (within(x, y, 12.5, 71.5, 3.2)) s.glow(x, y, within(x, y, 12, 71, 1.7) ? LIGHT.amber.core : P.honey);
+  }, { shadow: [1, 1] });
   t.part((s) => tube(s, [[4.6, 83.6], [8, 87], [13.4, 87.4]], 1.7, M.steel), { shadow: null });
   // the hatch, and it is warm in there
   t.part((s) => {
@@ -212,9 +196,6 @@ function foodvan() {
   t.flood("window", 0, (x, y) => baker(x, y) && y < 69 && [P.lilacP, P.white, P.pinkL, P.lilac].includes(t.get(x, y))).flood("window", 1, (x, y) => baker(x, y) && y < 73);
   t.part((s) => awning(s, 39, 41, 42, 8, 8, [M.pink, M.cream]), { shadow: [1, 3] });
   t.part((s) => s.stamp(85, 52, MENU, { f: P.s3, ".": P.slate1, k: P.slate1, w: P.cream, p: P.pinkL, y: P.yellow }), { shadow: [1, 1] });
-  // two poles, and the bulbs between them and the pretzel
-  for (const [x0, y0, x1, y1] of [[22, 40, 16, 19], [92, 42, 98, 19]])
-    t.part((s) => { tube(s, [[x0, y0], [x1, y1]], 1.5, (u, v) => ((v + u * 1.5) % 6 < 3 ? M.pink : M.cream)); ball(s, x1, y1 - 2, 2.5, 2.5, M.gold); }, { shadow: null });
   // painted on its side: what it is all about
   t.stamp(44, 78, [".pp.pp.", "pqppppp", "ppppppr", ".ppppr.", "..ppr..", "...r..."], { p: P.pink, q: P.pinkP, r: P.berry });
   t.stamp(53, 78, KNOT, { c: P.honey, b: P.s3 });
@@ -222,10 +203,8 @@ function foodvan() {
   // what stands on the counter
   t.part((s) => s.stamp(41, 62, [".r.", ".y.", "yYy", "yYh", "yYh", "yyh", "yyh"], { r: P.pink, y: P.yellow, Y: P.sand3, h: P.honey }), { shadow: null, line: "soft" });
   t.outline();
-  string(t, 17, 20, 40, 10, 7, [0.16, 0.42, 0.68]);
-  string(t, 80, 10, 98, 20, 7, [0.4, 0.78]);
   t.part((s) => pretzel(s, 60, 20).outline(), { shadow: [2, 3], line: false });
-  t.behind((x, y) => within(x, y, 54, 91, 49, 6), (x, y) => (y < 92 && x > 18 && x < 92 ? P.g1 : P.g2));
+  t.behind((x, y) => within(x, y, 54, 91, 49, 6), (x, y) => (y < 92 && x > 18 && x < 92 ? shade(dark(x)) : dark(x)));
   return standing("foodvan", t, 5, 2, { spill: "#d6b09e" });
 }
 
@@ -242,14 +221,20 @@ const hearted = (x, y, cx, cy, r) => {
   return v > 0 && (v < r * 0.7 ? u <= off + sqrt(r * r - v * v) : u + v <= off + r * 1.414);
 };
 
-const LETTERS = {
-  T: ["######", "######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."],
-  O: [".####.", "######", "##..##", "##..##", "##..##", "##..##", "######", ".####."],
-  N: ["##..##", "###.##", "######", "######", "##.###", "##..##", "##..##", "##..##"],
-  I: ["##", "##", "##", "##", "##", "##", "##", "##"],
-  G: [".####.", "######", "##....", "##.###", "##.###", "##..##", "######", ".####."],
-  H: ["##..##", "##..##", "##..##", "######", "######", "##..##", "##..##", "##..##"],
-};
+/** A crescent moon with its back to the sunset, lit on its rim, and the stars that come out with it. */
+const MOON = [
+  "...##....",
+  ".####....",
+  ".##s.....",
+  "##s......",
+  "##s......",
+  "##s.....#",
+  ".##ss.###",
+  "..######.",
+  "...####..",
+];
+const STAR = ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."];
+const TWINKLE = [".#.", "###", ".#."];
 /** One of them has leaned in with flowers. The other has put a hand out to shake. */
 const KEEN = [
   "...kkkk......",
@@ -320,12 +305,8 @@ function poster(t, x0, y0, W, H, lamps) {
       t.set(x0 + x, y0 + y, c);
       if (c !== P.ink) t.glow(x0 + x, y0 + y, light);
     }
-  let x = x0 + floor((W - 51) / 2);
-  for (const ch of "TONIGHT") {
-    const rows = LETTERS[ch];
-    t.stamp(x + 1, y0 + 3, rows, { "#": [P.berry, P.berry] }).stamp(x, y0 + 2, rows, { "#": [P.white, LIGHT.window.hot] });
-    x += rows[0].length + 2;
-  }
+  // tonight, said without a word in any language: the moon is up over the one with flowers, and three stars are out
+  for (const [x, y, rows] of [[13, 1, MOON], [52, 1, STAR], [30, 5, TWINKLE], [42, 2, TWINKLE]]) t.stamp(x0 + x, y0 + y, rows, { "#": [P.white, LIGHT.window.hot], s: [P.stone3, LIGHT.window.core] });
   // the two of them, with the last of the sun on the side that faces it
   for (const [who, left, side] of [[KEEN, 9, 1], [CAREFUL, W - 21, -1]])
     who.forEach((row, j) => {
@@ -349,7 +330,8 @@ function poster(t, x0, y0, W, H, lamps) {
 /** A lamp on a long neck, bent over to see what it says. */
 function gooseneck(t, x, y) {
   t.part((s) => tube(s, [[x + 8, y + 8], [x + 8, y + 2], [x + 5, y], [x + 1, y + 1.4]], 1, M.iron), { shadow: null });
-  t.part((s) => s.stamp(x - 4, y + 1, ["..SS....", ".Stttk..", "Sttttttk", "wyyyyyyh"], { S: P.sea3, t: P.sea2, k: P.sea1, w: P.white, y: P.sand3, h: P.yellow }), { shadow: null });
+  // the shade stays dark at night: only its rim catches the bulb under it
+  t.part((s) => s.stamp(x - 4, y + 1, ["..SS....", ".Stttk..", "Sttttttk", "wyyyyyyh"], { S: P.sea3, t: P.sea2, k: P.sea1, w: P.white, y: P.sand3, h: P.yellow }), { shadow: null, dark: true });
   for (let i = 0; i < 8; i++) t.lamp(x - 4 + i, y + 4, LIGHT.window.hot, "window", 4);
 }
 
@@ -408,30 +390,33 @@ const GLASSES = [
   [P.leaf4, P.leaf3, P.leaf2],
   [P.lilacP, P.lilac, P.violet],
 ];
-/** Somebody has moved in behind the flap, and reads them first. */
+/** Somebody has moved in behind the flap, and reads them first: this one he is holding up to show you. */
 const READER = [
-  "..ww...ww..",
-  "..wk...wk..",
-  "...o...o...",
-  ".c.ooooo.c.",
-  "ccwwwwwwwcc",
-  ".cwwpwpwwc.",
-  "..wwpppww..",
-  "..wwwpwww..",
+  ".........wwwww",
+  ".........wpwpw",
+  ".........wpppw",
+  ".........swpws",
+  "..........cc..",
+  ".ww..ww...c...",
+  ".wk..wk..cc...",
+  "..o..o...c....",
+  ".oyoooooc.....",
+  "coooooooO.....",
+  "cc.OOOOO......",
 ];
-const CRAB = { w: P.white, k: P.ink, o: P.orange, c: P.orange, p: P.pink };
+const CRAB = { w: P.white, s: P.stone2, k: P.ink, o: P.orange, y: P.yellow, O: P.terra2, c: P.orange, p: P.pink };
 
 /** The machine by the kerb: other towns sell lemonade, this one sells messages in bottles. */
 function vending() {
   const t = new Thing(30, 54);
   const [L, R, top] = [4, 26, 8];
-  const left = curve([[top, L + 8], [top + 1, L + 5], [top + 3, L + 2.6], [top + 6, L + 0.8], [top + 10, L], [51, L]]);
-  const right = curve([[top, R - 8], [top + 1, R - 5], [top + 3, R - 2.6], [top + 6, R - 0.8], [top + 10, R], [51, R]]);
+  const left = curve([[top, L + 8], [top + 1, L + 5], [top + 3, L + 2.6], [top + 6, L + 0.8], [top + 10, L], [48.6, L], [50.2, L + 0.8], [51, L + 2.2]]);
+  const right = curve([[top, R - 8], [top + 1, R - 5], [top + 3, R - 2.6], [top + 6, R - 0.8], [top + 10, R], [48.6, R], [50.2, R - 0.8], [51, R - 2.2]]);
   t.rect(L + 2, 50, 4, 3, P.slate1).rect(R - 6, 50, 4, 3, P.slate1);
   t.part((s) => hull(s, top, 51, left, right, [5, 5, 8, 4], (x, y) => (y > 36 && y < 39 ? M.cream : y >= 39 ? M.terra : M.yellow)), { shadow: null });
-  // the heart on top, which is how you find it in the dark
+  // the heart on top, which is how you find it in the dark: a lamp with a halo of its own and no more
   t.part((s) => {
-    for (let y = 0; y < 14; y++) for (let x = 8; x < 23; x++) if (hearted(x, y, 15, 4, 3)) s.set(x, y, x < 14 && y < 5 ? P.pinkL : x + y > 21 ? P.berry : P.pink).lamp(x, y, hearted(x, y, 15, 4.4, 1.8) ? LIGHT.pink.hot : LIGHT.pink.core, "pink", 4);
+    for (let y = 0; y < 14; y++) for (let x = 8; x < 23; x++) if (hearted(x, y, 15, 4, 3)) s.set(x, y, x < 14 && y < 5 ? P.pinkL : x + y > 21 ? P.berry : P.pink).lamp(x, y, hearted(x, y, 15, 4.4, 1.8) ? LIGHT.pink.hot : LIGHT.pink.core, "pink", 1);
     s.set(12, 2, P.white).set(11, 3, P.white).set(12, 3, P.white);
   }, { shadow: [1, 1] });
   // its window is arched, like any shrine's
@@ -442,10 +427,18 @@ function vending() {
   bottle(t, 11, 14, GLASSES[2]);
   for (let j = 0; j < 3; j++) t.rect(7, 20 + j * 7, 11, 1, P.slate4);
   for (const [i, j, g] of [[0, 0, 0], [1, 0, 1], [2, 0, 3], [0, 1, 4], [2, 1, 0]]) bottle(t, 7 + i * 4, 21 + j * 7, GLASSES[g]);
+  // and one that never came down: stuck at a slant against the glass, neck first, the oldest sorrow of these machines
+  const [hi, mid, lo] = GLASSES[1];
+  t.stamp(10, 29, ["..gd", ".lwd", "lwg.", "s..."], { s: [P.s5, P.s5], l: [hi, hi], g: [mid, mid], d: [lo, lo], w: [P.white, P.white] });
   // buttons, a slot, and the hatch it rolls out of
   for (const [y, light, c] of [[19, "pink", M.pink], [23, "green", M.leaf], [27, "violet", M.violet]]) t.rect(21, y, 3, 3, c.tones[2]).rect(21, y, 2, 1, c.tones[4]).lamp(21, y, LIGHT[light].hot, light, 2).lamp(22, y, LIGHT[light].core, light, 2).lamp(22, y + 1, LIGHT[light].core, light, 2).lamp(21, y + 1, LIGHT[light].core, light, 2);
   t.rect(22, 32, 1, 3, P.s1);
-  t.part((s) => { s.rect(8, 40, 14, 9, P.plum1).rect(8, 40, 14, 1, P.ink); s.stamp(10, 41, READER, CRAB); }, { shadow: null, line: "soft" });
+  t.part((s) => s.rect(8, 40, 14, 9, P.plum1).rect(8, 40, 14, 1, P.ink), { shadow: null, line: "soft" });
+  // he has a little light in there of his own, to read by
+  t.part((s) => {
+    s.stamp(8, 38, READER, CRAB);
+    s.lamp(9, 41, LIGHT.amber.core, "amber", 6).lamp(10, 41, LIGHT.amber.hot, "amber", 6);
+  }, { shadow: [1, 1] });
   t.outline();
   t.behind((x, y) => y > 48 && within(x, y, 17, 51.5, 13, 2.6), P.stone1);
   return standing("vending", t, 1, 1, { left: 10, spill: "#a9b9c0" });
@@ -498,7 +491,8 @@ const FUR = {
 function claw() {
   const t = new Thing(36, 64);
   const [cx, top, foot] = [18, 5, 61];
-  const half = curve([[top, 6], [top + 1, 9], [top + 3, 11.4], [top + 6, 13], [top + 10, 13.6], [56, 13.6], [61, 12.6]]);
+  // round in the head, and rounder in the belly
+  const half = curve([[top, 6], [top + 1, 9], [top + 3, 11.4], [top + 6, 13], [top + 10, 13.6], [26, 14.2], [36, 15.4], [46, 15.2], [55, 14], [61, 12.6]]);
   for (const [x, dx] of [[cx - 10.5, 0.6], [cx + 10.5, -0.6]]) t.part((s) => { ball(s, x, 6, 5.1, 5.1, M.lilac); ball(s, x + dx, 6.4, 3, 3, { tones: [P.berry, P.pink, P.pinkL, P.pinkL, P.pinkP, P.white] }); }, { shadow: null });
   t.part((s) => hull(s, top, foot, (y) => cx - half(y), (y) => cx + half(y), [6, 6, 8, 5], M.lilac), { shadow: null, line: "soft" });
   // its face
@@ -508,7 +502,8 @@ function claw() {
   // its belly: a glass box with the light on
   t.part((s) => pad(s, cx - 12, 19, 24, 31, M.gold, { r: 4, puff: 2 }), { shadow: null });
   t.part((s) => {
-    for (let y = 21; y < 48; y++) for (let x = cx - 10; x < cx + 10; x++) s.set(x, y, y < 23 ? P.lilac : P.lilacP).lamp(x, y, y < 26 ? LIGHT.pink.hot : LIGHT.pink.core, "pink", 3);
+    // its lamp hangs with the claw: the light falls from there in a round pool, not a ruled band
+    for (let y = 21; y < 48; y++) for (let x = cx - 10; x < cx + 10; x++) s.set(x, y, y < 23 ? P.lilac : P.lilacP).lamp(x, y, within(x, y, cx, 22, 9, 8) ? LIGHT.pink.hot : LIGHT.pink.core, "pink", 3);
     for (const [x, n] of [[cx - 4, 7], [cx - 1, 4]]) for (let i = 0; i < n; i++) s.rect(x - i, 23 + i, 2, 1, P.white).lamp(x - i, 23 + i, LIGHT.pink.hot, "pink", 0).lamp(x - i + 1, 23 + i, LIGHT.pink.hot, "pink", 0);
   }, { shadow: null });
   const stuffed = (x, y, rows, fur) => t.part((s) => s.stamp(x, y, rows, bright(FUR[fur])), { shadow: null, line: "soft" });
@@ -520,14 +515,19 @@ function claw() {
   t.stamp(cx - 3, 43, HEART, bright(HEARTS));
   // the ledge, with the stick that never quite does what you meant
   t.part((s) => s.rect(cx - 13, 48, 26, 2, P.sand3).rect(cx - 13, 50, 26, 2, P.honey), { shadow: [0, 2] });
-  t.part((s) => { s.rect(cx - 8, 45, 2, 4, P.slate3); ball(s, cx - 7, 44, 2.5, 2.5, M.pink); s.set(cx - 8, 43, P.white); }, { shadow: null });
+  // only the knob of the stick shows over the ledge, in yellow, clear of the toys
+  t.part((s) => { s.rect(cx - 8, 47, 2, 1, P.slate2); ball(s, cx - 7, 45.6, 2.2, 2, M.yellow); s.set(cx - 8, 44, P.white); }, { shadow: [1, 0] });
   t.part((s) => s.rect(cx + 5, 47, 4, 2, P.sea3).rect(cx + 5, 47, 2, 1, P.sea4), { shadow: null });
   for (let i = 0; i < 4; i++) t.lamp(cx + 5 + i, 47, LIGHT.cyan.hot, "cyan", 2).lamp(cx + 5 + i, 48, LIGHT.cyan.core, "cyan", 2);
   // where they come out, if they ever do, and its feet
   t.part((s) => { pad(s, cx - 6, 54, 12, 8, M.violet, { r: 3, puff: 2 }); s.rect(cx - 4, 56, 8, 5, P.plum1); s.stamp(cx - 2, 57, ["p.p.", "ppp.", ".p.."], { p: P.pinkL }); }, { shadow: null });
   for (const x of [cx - 9.5, cx + 9.5]) t.part((s) => { ball(s, x, 59.5, 4.8, 3.8, M.lilac); ball(s, x, 60, 2.6, 2, { tones: [P.pink, P.pink, P.pinkL, P.pinkL, P.pinkP, P.white] }); }, { shadow: null });
   t.outline();
-  t.behind((x, y) => y > 56 && within(x, y, cx + 2, 61.5, 16, 2.6), (x) => (x > cx + 5 ? P.g2 : P.stone1));
+  // the window's light comes up on its face: under the snout, the chin, the cheeks, and a glint in each eye
+  t.flood("pink", 1, (x, y) => y > 16 && y < 19 && abs(x + 0.5 - cx) < 7);
+  for (const x of [cx - 9, cx + 6]) t.glow(x, 11, LIGHT.pink.hot);
+  for (const x of [cx - 12, cx - 11, cx + 10, cx + 11]) t.glow(x, 14, LIGHT.pink.core);
+  t.behind((x, y) => y > 56 && within(x, y, cx + 2, 61.5, 16, 2.6), P.stone1);
   return standing("claw", t, 1, 1, { left: 8, spill: "#b7a0b4" });
 }
 
@@ -571,18 +571,25 @@ function along(path, step, from = 0) {
   return out;
 }
 
+/** A dandelion, come up through a crack, nodding a little under all that attention. */
 const DANDELION = [
-  "...yYy...",
-  ".yYyYyYy.",
-  ".YyYYYyh.",
-  "yYYyYyYyh",
-  ".yYyYyhy.",
-  ".hyYyhyh.",
-  "...hhh...",
-  "....g....",
-  "....g....",
-  "gg..g..gg",
-  ".gGggGgG.",
+  "...y..y.y....",
+  ".y.YyYYy.y...",
+  "..YYYyyyyy.y.",
+  ".yYYyyyyyyy..",
+  "yYyyyhhoyyyy.",
+  ".yyyhooohyy..",
+  "..yyyhhhyyyy.",
+  ".y.yyyyyyy...",
+  "....yy.y.y...",
+  "......dG.....",
+  ".....dG......",
+  ".....dG......",
+  "....dG.......",
+  "....dG.......",
+  ".Gg.dG...gG..",
+  "GggGdg..ggGd.",
+  ".gggddgggg...",
 ];
 /** The grandest sign on the street, and what it has to show. */
 function neonarrow() {
@@ -608,18 +615,23 @@ function neonarrow() {
     [...along(path, 5.6, 4), [11, 41.6]].forEach(([x, y], i) =>
       s.stamp(floor(x) - (i < 4 ? 0 : 1), floor(y) - 1, i < 4 ? ["wy", "yh"] : [".ww.", "wwyy", "wyyh", ".hh."], { w: [P.white, LIGHT.amber.hot], y: [P.yellow, LIGHT.amber.hot], h: [P.honey, LIGHT.amber.core] }));
   }, { shadow: null });
-  // a dandelion, come up through a crack
-  t.stamp(5, 68, ["kk..k....kk", "..kk.kkkk.."], { k: P.stone0 });
-  t.part((s) => s.stamp(7, 55, DANDELION, { y: P.yellow, Y: P.sand3, h: P.honey, g: P.leaf2, G: P.leaf3 }), { shadow: null });
-  for (const [x, y] of [[11, 59], [10, 58], [12, 60]]) t.lamps.push([x, y, "amber", 5]);
+  // a dandelion, come up through a crack in the pavement
+  const PETALS = [P.yellow, P.sand3, P.honey, P.orange];
+  t.part((s) => s.stamp(5, 51, DANDELION, { y: P.yellow, Y: P.sand3, h: P.honey, o: P.orange, g: P.leaf2, G: P.leaf3, d: P.leaf1 }), { shadow: [1, 1] });
   t.outline();
-  // and the rope that keeps the crowds off
+  // the arrow's light catches the top of every petal
+  t.flood("amber", 0, (x, y) => y < 61 && PETALS.includes(t.get(x, y)) && !PETALS.includes(t.get(x, y - 1)));
+  t.flood("amber", 1, (x, y) => y < 61 && PETALS.includes(t.get(x, y)) && y < 56);
+  // and the rope that keeps the crowds off, lit along its top
   t.part((s) => {
     for (const x of [3, 20]) { tube(s, [[x, 60], [x, 69]], 1, M.gold); ball(s, x, 59, 1.9, 1.9, M.gold); s.rect(x - 2, 69, 4, 2, P.honey).rect(x - 2, 70, 4, 1, P.s3); }
     s.outline();
   }, { shadow: null, line: false });
   t.part((s) => tube(s, [[4, 61], [7, 65.4], [11.5, 67], [16, 65.4], [19, 61]], 1.1, M.berry), { shadow: null });
-  t.behind((x, y) => y > 64 && within(x, y, 15, 69.5, 14, 2.5), P.stone1);
+  const ROPE = M.berry.tones;
+  t.flood("amber", 1, (x, y) => y > 59 && y < 69 && x > 3 && x < 20 && ROPE.includes(t.get(x, y)) && !ROPE.includes(t.get(x, y - 1)));
+  t.behind((x, y) => y > 66 && y < 69 && x > 9 && x < 12, P.stone0);
+  t.behind((x, y) => y > 64 && within(x, y, 14, 69.6, 13, 2.4), P.stone1);
   return standing("neonarrow", t, 1, 1, { left: 12, spill: "#b9a8a8" });
 }
 
@@ -674,85 +686,88 @@ function scooter() {
   return standing("scooter", all, 1, 1, { left: 12 });
 }
 
-/** A pigeon with a system: cap on, eyes shut. */
+/** A pigeon with a system: cap on, eyes shut, the size of the ones on the clock tower. */
 const BATHER = [
-  "...pPpp.....",
-  "..pwppPpq...",
-  ".pPpppppPq..",
-  ".pppwPppwq..",
-  "..qqqqqqq...",
-  "..ggggGg....",
-  ".ygkkggG....",
-  "yYgggggG....",
-  "..vvmvgG....",
-  "..mvmssgG...",
-  ".sSssssggG..",
-  ".sSssssgggk.",
-  ".ssssssggGkk",
-  "..ssssggG.kk",
-  "...ssggG....",
+  "...pwppP....",
+  "..pppppwP...",
+  "..PqqqqqqP..",
+  "...ggggGg...",
+  "..ygkkgGG...",
+  ".yYggggGG...",
+  "...vvmgGG...",
+  "..sSssggGG..",
+  ".sSsssgggGk.",
+  ".ssssssgGGkk",
+  "..ssssgGG.k.",
   "....o..o....",
   "...oo.oo....",
 ];
-/** A fat little fellow with a leak, and somebody who has been waiting for one all week. */
+const WATER = { tones: [P.sea2, P.sea3, P.sea4, P.sea4, P.white, P.white] };
+/**
+ * A fat little fellow with a leak, and somebody who has been waiting for one all week. He is a red dome with one brass
+ * band, his outlets stick out at his sides, and he is trying very hard not to look.
+ */
 function hydrant() {
-  const t = new Thing(34, 38);
-  const cx = 9;
+  const t = new Thing(34, 32);
+  const cx = 10;
   const steps = [-0.2, 0.2, 0.57, 0.84];
-  const puddle = (g) => (x, y) => within(x, y, 24, 34.4, 9.6 - g, 2.9 - g * 0.6) || within(x, y, 15, 35, 8 - g, 2 - g * 0.5);
-  for (let y = 26; y < 38; y++) for (let x = 0; x < 34; x++) if (puddle(0)(x, y)) t.set(x, y, puddle(1.2)(x, y) ? P.sea3 : P.sea2);
-  t.rect(16, 35, 3, 1, P.sea4).rect(28, 33, 3, 1, P.white).rect(19, 36, 5, 1, P.sea4);
-  // foot, barrel, collar and bonnet, all turned on one wheel
-  t.part((s) => {
-    turned(s, cx, 14, [[0, 6.4], [6, 6.6], [13.4, 6.4], [14.4, 7.8], [17, 8]], M.terra, { tilt: 0.3, steps });
-  }, { shadow: null });
-  for (const x of [3, 15.6]) t.part((s) => ball(s, x, 21, 2.2, 2.9, M.yellow), { shadow: null });
-  t.part((s) => {
-    turned(s, cx, 12.4, [[0, 7.6], [1.6, 7.6]], M.cream, { tilt: 0.3, steps });
-    turned(s, cx, 5.6, [[0, 1.6], [1, 3.8], [3, 5.4], [5.4, 6.4], [7, 6.8]], M.sky, { tilt: 0.3, steps: [-0.2, 0.3, 0.8, 0.95] });
-    turned(s, cx, 2.8, [[0, 1.8], [3, 1.8]], M.yellow, { tilt: 0.3 });
-  }, { shadow: [0, 2] });
-  // his nose is a brass cap, and he is trying not to look
-  t.part((s) => ball(s, cx - 0.5, 24.5, 2.7, 2.7, M.yellow), { shadow: [1, 1] });
-  t.rect(cx - 1, 24, 1, 1, P.s2);
-  for (const x of [cx - 5, cx + 1]) t.stamp(x, 18, ["lll", "wkk", "wkk"], { k: P.ink, w: P.white, l: P.wine });
-  // the bather, and the water
-  t.part((s) => s.stamp(20, 18, BATHER, { ...{ g: P.slate3, s: P.slate4, S: P.white, G: P.slate2, k: P.slate1, y: P.yellow, Y: P.terra3, v: P.leaf2, m: P.violet, o: P.terra2 }, p: P.pinkL, P: P.pinkP, w: P.white, q: P.pink }), { shadow: null });
+  // nut, dome, the brass collar, the barrel and its foot, all turned on one wheel
+  t.part((s) => turned(s, cx, 5, [[0, 1.6], [1.2, 2], [1.8, 3.4], [3.2, 4.6], [4.6, 5.3], [5.6, 5.5], [6, 6.1], [7.6, 6.1], [8, 5], [18.2, 5.3], [19, 6.3], [21, 6.5]], (deg, v) => (v > 5.8 && v < 7.8 ? M.gold : M.terra), { tilt: 0.3, steps }), { shadow: null });
+  // the outlets, low on his sides: the right one has worked loose
+  for (const dx of [-1, 1]) t.part((s) => { tube(s, [[cx + dx * 4.4, 20.5], [cx + dx * 6.4, 20.5]], 1.8, M.terra); ball(s, cx + dx * 7, 20.5, 1.3, 1.9, M.gold); }, { shadow: null });
+  // two weary eyes under the brass, looking the other way
+  for (const [x, rows] of [[cx - 4, ["lll", "lkw", ".ww"]], [cx + 1, ["lll", "kwl", "ww."]]]) t.stamp(x, 14, rows, { k: P.ink, w: P.white, l: P.wine });
+  // the bather
+  t.part((s) => s.stamp(21, 16, BATHER, { g: P.slate3, s: P.slate4, S: P.white, G: P.slate2, k: P.slate1, y: P.s4, Y: P.s5, v: P.leaf2, m: P.violet, o: P.terra2, p: P.pinkL, P: P.pink, w: P.white, q: P.pinkP }), { shadow: [1, 0] });
   t.outline();
-  t.part((s) => {
-    tube(s, [[18, 20], [19.4, 13], [23, 10], [26, 12], [26.6, 17]], 1.3, { tones: [P.sea2, P.sea3, P.sea4, P.sea4, P.white, P.white] });
-    s.outline(() => P.sea2);
-  }, { shadow: null, line: false });
-  for (const [x, y] of [[21, 15], [31, 15], [33, 19], [19, 21], [29, 12]]) t.stamp(x, y, ["w", "a"], { w: P.white, a: P.sea3 });
-  t.behind((x, y) => y > 29 && within(x, y, 11, 35, 11, 2.6), P.road0);
+  // the leak: a jet thick at the outlet, thinner as it climbs, that breaks into drops over the cap
+  t.part((s) => tube(s, [[18.2, 19.8], [19.2, 16], [21, 13.2], [23.4, 12]], (k) => 1.7 - k * 0.9, WATER), { shadow: null, line: false });
+  for (const [x, y, rows] of [[25, 11, ["ww", "aa"]], [27, 13, ["w", "a"]], [22, 14, ["w", "a"]], [30, 15, ["wa"]]]) t.stamp(x, y, rows, { w: P.white, a: P.sea3 });
+  // his shadow on the ground to the right, and in the water; then the puddle, which has no edge but its own
+  const puddle = (x, y) => within(x, y, 24.5, 29.6, 8.6, 2.1) || within(x, y, 17, 30, 6.4, 1.6) || within(x, y, 29, 28.6, 3.6, 1.4);
+  t.behind((x, y) => y > 27 && within(x, y, cx + 4.5, 28.8, 8, 2.2), (x, y) => (puddle(x, y) ? P.sea1 : P.road0));
+  t.behind(puddle, (x, y) => (y === 29 && x > 21 && x < 26 ? P.sea4 : y < 29 && x > 26 ? P.sea3 : P.sea2));
   return standing("hydrant", t, 1, 1, { left: 6 });
 }
 
-/** The gull that noticed. It has since moved in. */
+/** The gull that noticed. It has since moved in, and its neck goes into the bin the way a swan's goes into a lake. */
 const LODGER = [
-  "....wwwwww....",
-  "...wwwwwwwg...",
-  "..wwwwwwwwwg..",
-  "..wwkkwwwwwg..",
-  "ooowkkwwwwwg..",
-  "oooowwwwwwwg..",
-  ".OOOOwwwwwwg..",
-  "...wwwwwwwgg..",
-  "...wwwwwwwg...",
-  "...wwwwwwwgg..",
-  "..wwwwwwwwgg..",
-  "..wwwwwwwwwgg.",
+  "...wwwwww....",
+  "..wwwwwwwwg..",
+  "..wkkwwwwwg..",
+  "oowkkwwwwwg..",
+  "ooowwwwwwgg..",
+  ".OOO.wwwwwg..",
+  "......wwwwgg.",
+  ".......wwwgg.",
+  ".......wwwgg.",
+  "......wwwwg..",
+  ".....wwwwgg..",
+  "...wwwwwwwg..",
+  "..wwwwwwwwwg.",
 ];
+/** The love letter, thrown away and missed: it lies on the pavement, still sealed with its heart. */
 const LETTER = [
-  "....eee...",
-  "..eewwe...",
-  "eewwwwwe..",
-  "ewwpwpwe..",
-  ".ewpppwwe.",
-  ".ewwpwwwe.",
-  "..ewwwwwwe",
-  "..ewwwee..",
-  "...eee....",
+  ".eeeeeeeee.",
+  "ewwwwwwwwwe",
+  "ewSwwwwwSwe",
+  "ewwSpwpSwwe",
+  "ewwwpppwwwe",
+  "ewwwwpwwwwe",
+  ".eeeeeeeee.",
+];
+/** A banana skin over the rim: its stalk up, three flaps down the side with brown tips. */
+const PEEL = [
+  ".......s.......",
+  "......YYh......",
+  ".....YYyyh.....",
+  "....Yh.Yh.yh...",
+  "...Yh..Yh..yh..",
+  "..Yh...Yh...yh.",
+  ".Yh....Yh....yh",
+  ".Yh....Yh....yh",
+  ".ss....Yh....ss",
+  ".......ss......",
 ];
 /** The bin: lunch, a bouquet, a letter, and how the evening went. */
 function bin() {
@@ -770,18 +785,17 @@ function bin() {
     }, { shadow: null });
     t.part((s) => s.stamp(8, 16, LODGER, { w: P.white, g: P.stone2, k: P.ink, o: P.orange, O: P.terra2 }), { shadow: [1, 1] });
   }, brink(cx, rim, r, 0.36));
-  // the lid, which it wears
+  // the lid, which it wears, with a handle you could get a finger through
   slant(t, (s) => {
-    turned(s, 16, 9.4, [[0, 3], [1, 6.6], [2.4, 9], [3.4, 9.8], [4.6, 9.6]], can, { tilt: 0.3, steps });
-    tube(s, [[13.6, 8.6], [14, 6], [18, 6], [18.4, 8.6]], 0.9, M.iron);
-  }, 16, 0.26, { shadow: [0, 1] });
-  t.part((s) => s.stamp(20, 27, LETTER, { e: P.stone2, w: P.white, p: P.pink }), { shadow: [1, 1] });
-  // one ball of paper that missed
-  t.part((s) => { ball(s, 32, 44, 2.6, 2.4, M.cream); s.set(31, 43, P.stone2).set(32, 44, P.stone2); }, { shadow: null });
+    turned(s, 15, 9.4, [[0, 3], [1, 6.6], [2.4, 9], [3.4, 9.8], [4.6, 9.6]], can, { tilt: 0.3, steps });
+    tube(s, [[11.6, 9], [12, 6.4], [15, 5.2], [18, 6.4], [18.4, 9]], 0.75, M.iron);
+  }, 15, 0.26, { shadow: [0, 1] });
+  // the letter that missed, on the ground
+  t.part((s) => s.stamp(26, 40, LETTER, { e: P.stone2, S: P.stone3, w: P.white, p: P.pink }), { shadow: [1, 1] });
   t.outline();
   // a peel, and flowers, over the side with their heads down
   t.part((s) => {
-    for (const path of [[[14, 30.6], [12, 33], [11.6, 36.6]], [[14.6, 30.6], [15.4, 34], [14.8, 38]], [[15, 30.6], [18, 32.6], [18.8, 35.6]]]) tube(s, path, (k) => 1.5 - k * 0.8, M.yellow);
+    s.stamp(6, 25, PEEL, { s: P.s2, Y: P.sand3, y: P.yellow, h: P.honey });
     s.outline();
   }, { shadow: [1, 1], line: false });
   for (const [x0, y0, x1, y1, x2, y2] of [[9, 29, 6, 27, 4, 31], [10, 30, 8, 29, 7, 36]]) t.line(x0, y0, x1, y1, P.leaf1).line(x1, y1, x2, y2, P.leaf1);
@@ -789,74 +803,80 @@ function bin() {
     for (const [x, y, q, r, R] of [[1, 31, P.pinkL, P.pink, P.berry], [5, 36, P.lilacP, P.lilac, P.violet]]) s.stamp(x, y, ["..g..", ".qrr.", "qqrrR", "qrqRR", "q.r.R"], { g: P.leaf2, q, r, R });
     s.outline();
   }, { shadow: [1, 1], line: false });
+  // it keeps one eye open all night; a glint throws no light on the ground
+  t.glow(11, 18, P.white);
   t.behind((x, y) => y > 40 && within(x, y, cx + 3, 45, 12, 2.8), P.g2);
-  return standing("bin", t, 1, 1, { left: 10 });
+  return standing("bin", t, 1, 1, { left: 10, spill: GLINT });
 }
 
-/** Outside the comedy club: half of the oldest joke there is. */
+/** Outside the comedy club: half of the oldest joke there is, in chalk. */
 const HALF_A_JOKE = [
-  "....ppp.....",
-  "...pp.pp....",
-  "......pp....",
-  ".....pp.....",
-  "............",
-  ".....pp.....",
-  "............",
-  "..rr.....w..",
-  ".www....ww..",
-  "ywkww..wwww.",
-  "..wwwwwwww..",
-  "...wwwwww...",
-  "....wwww....",
-  "....y..y....",
-  "...yy.yy....",
-  "............",
-  ".cc.cc.cc.cc",
-  ".cc.cc.cc.cc",
-  "cc.cc.cc.cc.",
-  "cc.cc.cc.cc.",
+  "......ppp......",
+  ".....p...p.....",
+  ".........p.....",
+  "........p......",
+  ".......p.......",
+  "...............",
+  ".......p.......",
+  "...............",
+  "..rr......w....",
+  ".www.....ww....",
+  "ywkww...www....",
+  "..wwwwwwww.....",
+  "...wwwwwww.....",
+  "....wwwww......",
+  ".....y..y......",
+  "....yy.yy......",
+  ".cc..cc..cc..cc",
+  ".cc..cc..cc..cc",
+  ".cc..cc..cc..cc",
 ];
-/** A rubber chicken, hung up until the second show. */
+/** A rubber chicken, hung up by its feet off the corner until the second show, its neck gone limp. */
 const RUBBER = [
-  "....ww....",
-  "...w..w...",
-  "..rw..w...",
-  ".rryywy...",
-  ".oykyyw...",
-  "oooyyy....",
-  ".Orryy....",
-  "...yyh....",
-  "...yyh....",
-  "...yyh....",
-  "..yyyyh...",
-  ".yyYyyyh..",
-  "yYyyYyyhh.",
-  "yyyyyyyhh.",
-  "y.yyyyhh..",
-  "...yyhhh..",
-  "...yh.yh..",
-  "...yh.yh..",
-  "...yh..yh.",
-  "..oo...oo.",
-  "..o.o..o.o",
+  ".oo.oo..",
+  "..ooo...",
+  "...yy...",
+  "..yyyy..",
+  ".yYyyyh.",
+  "yYyyyyhh",
+  "yyyyyyhh",
+  "yyyyyhhh",
+  ".yyyyhh.",
+  "..yyhh..",
+  "...yh...",
+  "...yh...",
+  "..yyh...",
+  ".wkyy...",
+  ".rryyo..",
+  "..r..oo.",
 ];
+/** The sandwich board: a frame on two splayed legs, a slate in it, and a lamp clipped on top for the late show. */
 function aboard() {
-  const t = new Thing(34, 38);
-  // the far leg, then the board
-  t.part((s) => tube(s, [[21, 8], [27, 34]], 1.6, M.timber), { shadow: null });
-  const board = (g) => (x, y) => {
-    const k = (y - 3) / 32;
-    const [l, r] = [6.4 - 3.4 * k + g, 21.6 + 3.4 * k - g];
-    return x >= l && x <= r && y <= 33.6 - g && (y > 9 ? true : within(floor(x), floor(y), 14, 10, 7.6 - g, 7.4 - g));
-  };
-  t.part((s) => clay(s, 0, 0, 30, 36, board(0), M.leaf, { puff: 2.4 }), { shadow: null });
+  const t = new Thing(34, 34);
+  const [top, rail, foot] = [6, 25, 31];
+  const side = (y, d) => 15.5 + d * (6.4 + (y - top) * 0.16);
+  // the board behind, whose legs show under this one
+  t.part((s) => { for (const d of [-1, 1]) s.line(side(rail, d) - d * 3, rail + 1, side(foot, d) - d * 2.2, foot, P.s2); }, { shadow: null });
+  // the slate, which no lamp tints: only the chalk on it shines
   t.part((s) => {
-    for (let y = 0; y < 36; y++) for (let x = 0; x < 30; x++) if (board(3)(x + 0.5, y + 0.5)) s.set(x, y, y < 8 ? P.coal : P.slate1);
+    for (let y = top; y <= rail; y++) for (let x = floor(side(y, -1)); x <= side(y, 1); x++) s.set(x, y, y < top + 2 ? P.coal : P.slate1);
+  }, { shadow: null, dark: true });
+  // the frame round it: a top rail, a bottom rail and two legs splayed from the top
+  t.part((s) => {
+    for (const d of [-1, 1]) for (let y = top - 1; y <= foot; y++) s.set(side(y, d) + (d > 0 ? -0.5 : 0), y, P.leaf2).set(side(y, d) + (d > 0 ? 0.5 : -1), y, d > 0 ? P.leaf1 : P.leaf3);
+    for (let x = floor(side(top, -1)) - 1; x <= side(top, 1) + 1; x++) s.set(x, top - 1, P.leaf3).set(x, top, P.leaf2);
+    for (let x = floor(side(rail, -1)); x <= side(rail, 1); x++) s.set(x, rail, P.leaf2).set(x, rail + 1, P.leaf1);
+  }, { shadow: [1, 1] });
+  t.stamp(9, top + 1, HALF_A_JOKE, { p: [P.pinkL, LIGHT.pink.core], w: [P.cream, LIGHT.window.hot], k: P.coal, r: [P.pinkL, LIGHT.pink.core], y: [P.yellow, LIGHT.window.core], c: [P.slate4, P.stone2] });
+  // the lamp clipped to the top, bent over the slate; it is on for the second show
+  t.part((s) => {
+    tube(s, [[12, top - 1], [12, 2.4], [13.4, 1], [15.6, 1.4]], 0.7, M.iron);
+    s.stamp(15, 0, [".hh.", "hYYs", "yyyy"], { h: P.honey, Y: P.yellow, s: P.s3, y: P.sand3 });
+    for (let i = 0; i < 4; i++) s.lamp(15 + i, 2, i > 0 && i < 3 ? LIGHT.window.hot : LIGHT.window.core, "window", 3);
   }, { shadow: null });
-  t.stamp(8, 8, HALF_A_JOKE, { p: P.pinkL, w: P.cream, k: P.coal, r: P.pinkL, y: P.yellow, c: P.slate4 });
-  t.part((s) => s.stamp(20, 5, RUBBER, { r: P.pink, y: P.yellow, Y: P.honey, h: P.honey, k: P.ink, o: P.orange, O: P.terra2, w: P.cream }), { shadow: [1, 1] });
+  t.part((s) => s.stamp(22, 4, RUBBER, { r: P.pink, y: P.yellow, Y: P.sand3, h: P.honey, k: P.ink, w: P.white, o: P.orange }), { shadow: [1, 1] });
   t.outline();
-  t.behind((x, y) => y > 30 && within(x, y, 17, 35, 14, 2.8), P.road0);
+  t.behind((x, y) => y > 27 && within(x, y, 18, 31.5, 13, 2.6), P.road0);
   return standing("aboard", t, 1, 1, { left: 7 });
 }
 
@@ -926,8 +946,12 @@ const CHIPS = [
   ".wwrrwwrrR.",
 ];
 
-/** A trestle table and its two benches, `laid` with a cloth and what is left on it; `last` draws what is too thin for an outline. */
-function picnic(name, laid, last, more) {
+/**
+ * A trestle table and its two benches, `laid` with a cloth and what is left on it; `last` draws what is too thin for an
+ * outline. `dark` is the shadow's colour on the ground it stands on (the van's lot, paved right under it), a step deeper
+ * under the table.
+ */
+function picnic(name, dark, laid, last, more) {
   const t = new Thing(48, 50);
   // the far bench, the trestles, the top, and the near bench
   t.part((s) => planks(s, 6, 11, 36, [[3, 3], [2, 2]], 3), { shadow: null });
@@ -937,7 +961,7 @@ function picnic(name, laid, last, more) {
   laid(t);
   t.outline();
   last(t);
-  t.behind((x, y) => (y > 28 && y < 37 && x > 5 && x < 45) || (y > 42 && within(x, y, 25, 46.5, 22, 3)), (x, y) => (y < 33 && x > 8 && x < 42 ? P.g1 : P.g2));
+  t.behind((x, y) => (y > 28 && y < 37 && x > 5 && x < 45) || (y > 42 && within(x, y, 25, 46.5, 22, 3)), (x, y) => (y < 33 && x > 8 && x < 42 ? shade(dark(x)) : dark(x)));
   return standing(name, t, 2, 1, more);
 }
 /** A cloth over the table and its near edge, with a wavy hem. */
@@ -947,8 +971,8 @@ function cloth(t, x, w, threads) {
   }, { shadow: [1, 1], line: "soft" });
 }
 
-function picnictable() {
-  return picnic("picnictable", (t) => {
+function picnictable(dark) {
+  return picnic("picnictable", dark, (t) => {
     // a heart somebody cut in the bench
     t.stamp(9, 38, ["h.h", "hhh", ".h."], { h: P.s2 });
     cloth(t, 19, 22, [P.pinkL, P.pinkP]);
@@ -991,8 +1015,8 @@ const SPAGHETTI = [
   "...ggggggggg...",
 ];
 /** The other table. Somebody has gone to a great deal of trouble: a candle, one plate, two forks. */
-function candlelit() {
-  return picnic("picnictable.1", (t) => {
+function candlelit(dark) {
+  return picnic("picnictable.1", dark, (t) => {
     cloth(t, 11, 28, [P.blueL, P.lilacP]);
     t.part((s) => s.stamp(22, 15, SPAGHETTI, { y: P.yellow, Y: P.sand3, h: P.honey, r: P.terra2, R: P.terra1, w: P.white, g: P.stone2 }), { shadow: [1, 1] });
     t.part((s) => s.stamp(11, 8, CANDLE, { w: P.white, c: P.stone3, g: P.leaf2, G: P.leaf3, d: P.leaf1, s: P.s4, S: P.s7 }), { shadow: [2, 1] });
@@ -1004,7 +1028,9 @@ function candlelit() {
 }
 
 export function sprites(world) {
-  // The second table on the grass is laid differently, for a map that names it.
-  const spare = wanted(world, "picnictable.1") ? [candlelit()] : [];
-  return [foodvan(), billboard(), vending(), claw(), neonarrow(), scooter(), hydrant(), bin(), aboard(), picnictable(), ...spare];
+  // The van and its tables throw their shadows on the ground the map gives them: the lot's paving, not a pad of grass.
+  const dark = underfoot(world);
+  // The second table on the lot is laid differently, for a map that names it.
+  const spare = wanted(world, "picnictable.1") ? [candlelit(dark("picnictable.1", 8))] : [];
+  return [foodvan(dark("foodvan")), billboard(), vending(), claw(), neonarrow(), scooter(), hydrant(), bin(), aboard(), picnictable(dark("picnictable", 8)), ...spare];
 }
