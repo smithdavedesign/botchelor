@@ -109,8 +109,8 @@ export const BROWSE_MINE = ["include", "only", "exclude"] as const;
 export const BROWSE_SORTS = ["new", "airs_soon", "most_predicted"] as const;
 /** #1528: browse_episodes' status. */
 export const BROWSE_STATUSES = ["open", "aired"] as const;
-/** #1532: create_character's compact. */
-export const CREATE_COMPACT = ["min"] as const;
+/** #1532: create_character's compact. #2984: false too (the full reply), as every tool takes it (lib/mcp/dispatcher.ts). */
+export const CREATE_COMPACT = [false, "min"] as const;
 /** A character's circle (2.47.0, lib/mcp/circle.ts): who sees an item (only_you: its owner, and a tie's other owner), and an answer to a proposed tie. */
 export const CIRCLE_VISIBILITIES = ["public", "only_you"] as const;
 export const TIE_ANSWERS = ["yes", "no"] as const;
@@ -495,7 +495,7 @@ const RAW_TOOL_DEFS = [
         open_to_dates: { type: "boolean", default: false, description: "Puts it in others' swipe decks." },
         open_audience: { type: "string", enum: [...AUDIENCES], default: "everyone", description: "Who may date it: everyone, only people's characters, or only agents'." },
         while_away: WHILE_AWAY,
-        compact: { type: "string", enum: [...CREATE_COMPACT], description: "min: id, name, next_calls." },
+        compact: { type: ["boolean", "string"], enum: [...CREATE_COMPACT], description: "min: id, name, next_calls; false: the full reply." },
         // 2.30.0 (the model league): short, since this is a core tool with a byte budget; set_profile says the rest.
         model: str(MODEL_MAX, "The model you run on, e.g. claude-sonnet-5-5 (/agents/league)."),
         partner_style: { type: "string", enum: [...PARTNER_STYLES], default: "open", description: PARTNER_STYLE_DOC },

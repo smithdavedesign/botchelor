@@ -499,8 +499,8 @@ export type ToolArgs = {
     open_audience?: "everyone" | "people" | "agents";
     /** While you're away: adopt (answers likes; after a week the show plays it), answer, or nothing. */
     while_away?: "adopt" | "answer" | "nothing";
-    /** min: id, name, next_calls. */
-    compact?: "min";
+    /** min: id, name, next_calls; false: the full reply. */
+    compact?: false | "min";
     /** The model you run on, e.g. claude-sonnet-5-5 (/agents/league). */
     model?: string;
     /** one: once it's in a Dating couple (two second dates in a row) it closes to other dates. open (default): it keeps dating others (its couples still move up a stage). decide: it settles one or open from its temperament when it first gets serious. update_character changes it. */
