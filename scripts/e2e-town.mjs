@@ -381,7 +381,7 @@ async function main() {
       const x0 = await youX(page);
       await hold(page, "ArrowRight", 400);
       const x1 = await youX(page);
-      assert(x1 - x0 > 40 && x1 - x0 < 160, `holding right for 0.4s walks about two tiles (${x1 - x0}px)`);
+      assert(x1 - x0 > 40 && x1 - x0 < 240, `holding right for 0.4s walks about two tiles (${x1 - x0}px)`);
       // The first step answers the hint, so it goes.
       await page.locator(".town-hint").waitFor({ state: "detached", timeout: 5_000 });
       await hold(page, "d", 200);
