@@ -725,7 +725,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
         </nav>
       )}
 
-      {/* LaunchNest's and Toolradar's listings check the home page for their badges (their embed code, as given). Only
+      {/* LaunchNest's, Toolradar's and SaaSCity's listings check the home page for their badges (their embed code, as given). Only
           here, not on every page: they're third-party images, so each load tells the directory about the visit. Lazy, so
           only a visit that scrolls down to them asks for them, and the privacy notice says so (Analytics; the 2026-11-22
           audit). Toolradar's is its wide dark badge, drawn at LaunchNest's height. A badge that fails to load hides (HomeBadge). */}
@@ -738,6 +738,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           width={196}
           height={56}
         />
+        {/* SaaSCity's listing checks for its embed as given, alt text included, so its words stay theirs (2026-12-18). */}
+        <HomeBadge href="https://saascity.io" src="https://saascity.io/badges/featured-dark.svg" alt="Featured on SaaSCity" width={150} height={54} />
       </p>
     </div>
   );
