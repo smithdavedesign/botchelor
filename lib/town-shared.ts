@@ -17,11 +17,29 @@ export function townPhase(hour: number): TownPhase {
   return "late";
 }
 
-/** The looks a visitor's own figure can wear: a colour each, nothing to buy. */
+/**
+ * The looks a visitor's own figure can wear, nothing to buy: every figure of lib/town-sprite.ts VISITOR_LOOKS by its id,
+ * with the one colour the plain map draws it in (no picture yet, or none at all), so a chosen figure is never the first one's
+ * coral there. tests/town.test.ts keeps the two lists in step.
+ */
 export const TOWN_LOOKS = [
   { id: "coral", hue: 12 },
   { id: "teal", hue: 178 },
   { id: "violet", hue: 268 },
   { id: "amber", hue: 42 },
+  { id: "sky", hue: 200 },
+  { id: "cobalt", hue: 222 },
+  { id: "denim", hue: 212 },
+  { id: "clay", hue: 24 },
+  { id: "jade", hue: 162 },
+  { id: "fern", hue: 132 },
+  { id: "cherry", hue: 352 },
+  { id: "moss", hue: 88 },
+  { id: "pearl", hue: 322 },
+  { id: "navy", hue: 232 },
+  { id: "mint", hue: 150 },
+  { id: "wheat", hue: 54 },
+  { id: "lilac", hue: 284 },
+  { id: "ink", hue: 302 },
 ] as const;
 export type TownLookId = (typeof TOWN_LOOKS)[number]["id"];

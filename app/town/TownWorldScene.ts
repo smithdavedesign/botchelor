@@ -1,710 +1,903 @@
 /**
- * The walkable town as a picture, seen from above (docs/PRDs/walkable-heartsease.md, "The look"): drawn with PixiJS
- * behind the map's own buttons. Ground tiles in chunks (only the ones on screen are drawn), the sea moving under the
- * pier, buildings, trees, lamps and people sorted by depth so you walk behind and in front of things, the light of the
- * time of day multiplied over it all, lamps and windows glowing on top at night, and the weather across the screen.
+ * The walkable town as a picture, seen from above (docs/PRDs/walkable-heartsease.md, "The look"; docs/town-art.md):
+ * original pixel art, baked into two files, put together here with PixiJS behind the map's own buttons. Back to front:
+ * the sea, the ground, the hour's light over both, rings and shadows, everything standing (buildings, trees, people, by
+ * the y of their feet, so you walk behind and in front of things), the lamps' glow, the marks over heads, the weather.
  *
- * It only draws: where you are, where the camera is and who is in reach come from the loop (TownGame.ts) each frame.
+ * What stands where, how light falls and how a person is drawn are rules shared with the art's own previews
+ * (lib/town-things.ts, lib/town-light.ts, lib/town-sprite.ts; scripts/town-art/compose.mjs puts the same picture together
+ * in plain node), so what an artist approved is what a visitor sees.
+ *
+ * It only draws: where everyone is, where the camera is and who is in reach come from the loop (TownGame.ts) each frame.
  * Every person and place stays a real button in the page above it (TownStreet.tsx), where names, signs and speech stay
- * as text. If this file fails to load or the browser can't draw it, the plain map underneath is what shows. Colours
- * come from lib/town-scene-plan.ts. All of it is drawn here, by rule: no game's art is used or copied.
+ * as text. If this file fails to load or the browser can't draw it, the plain map underneath is what shows.
+ *
+ * Everything here is measured in ART pixels, a third of the map's own; one of them covers a whole number of the
+ * screen's, so the edges stay hard.
  */
 // Pixi builds its shader plumbing with `new Function` unless this is loaded first; the site's policy forbids that (lib/security-headers.ts).
 import "pixi.js/unsafe-eval";
-import { Application, Assets, Container, Graphics, Sprite, Texture, TilingSprite } from "pixi.js";
-import type { TownWorldView, WorldPlaceView } from "@/lib/town-now";
-import { frontStyle, hslHex, sceneParticles, seeded, worldLight, type Hsl } from "@/lib/town-scene-plan";
-import { MAX_DENSITY, TILE, WALKABLE, tileAt } from "@/lib/town-walk";
+import { Application, Assets, Container, GlProgram, Rectangle, Sprite, Texture, TextureSource, TilingSprite, type RenderGroup } from "pixi.js";
+import art from "@/lib/town-art.json";
+import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, glints, isLamp, lightRows, poolsFor, tintAt, tintOf, type Glint, type GroundAt, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
+import type { TownWorldView, WorldFigure } from "@/lib/town-now";
+import { hslHex, sceneParticles, seeded, worldLight } from "@/lib/town-scene-plan";
+import { SPRITE_FACINGS, SPRITE_FRAMES, SPRITE_H, SPRITE_W, VISITOR_LOOKS, drawSheet, type Look } from "@/lib/town-sprite";
+import { ANIMATED, thingsOn } from "@/lib/town-things";
+import { ART_TILE, MAX_DENSITY, MIN_DENSITY, TILE, canvasPerArt, tileAt, type Facing, type Tile } from "@/lib/town-walk";
 import type { GameDrawer, GameState } from "./TownGame";
 
-export type SceneLook = { hue: number; portrait: string | null };
-export type WorldSceneHandle = GameDrawer & { setView(view: TownWorldView): void; setLook(look: SceneLook): void; destroy(): void };
-
-const T = TILE;
-const CHUNK = 8;
-/** How many of the screen's pixels the picture is drawn with to one CSS pixel: the screen's own, up to MAX_DENSITY. */
-const density = (): number => Math.max(1, Math.min(window.devicePixelRatio || 1, MAX_DENSITY));
-const css = ([h, s, l]: Hsl, a = 1): string => `hsl(${h} ${s}% ${l}% / ${a})`;
-const shade = (c: Hsl, k: number): number => hslHex([c[0], c[1], Math.max(0, Math.min(100, c[2] * k))]);
-
-/** The ground's colours, a letter a tile (lib/town-walk.ts). */
-const GROUND: Record<string, Hsl> = {
-  g: [104, 36, 46],
-  f: [104, 36, 46],
-  r: [252, 8, 36],
-  c: [30, 14, 54],
-  p: [38, 22, 72],
-  s: [42, 62, 78],
-  w: [28, 38, 46],
-  l: [196, 62, 60],
+/** You: how the character you walk as looks, or the name of one of the visitor's own figures (lib/town-sprite.ts VISITOR_LOOKS). */
+export type YouLook = Look | string;
+/**
+ * The blank sign board on a place, for the page to write its name on: where it is inside the place's own button, in the
+ * map's pixels, how wide in art pixels, and the colour that reads on it.
+ */
+export type Board = { x: number; y: number; w: number; h: number; room: number; tall: number; ink: string };
+/** Where a place's picture is drawn, in the map's pixels, from the top-left of its button. */
+export type Picture = { x: number; y: number; w: number; h: number };
+export type WorldSceneHandle = GameDrawer & {
+  /** By place key, for the view being drawn. A place whose picture has no board isn't in it, and keeps the plain map's sign. */
+  boards(): Readonly<Record<string, Board>>;
+  /**
+   * By place key: the box its building's picture fills, in the map's pixels, from the top-left of the ground the place
+   * takes (its button). A building stands taller than that ground: the camera looks up at its roof (lib/town-walk.ts).
+   */
+  fronts(): Readonly<Record<string, Picture>>;
+  /**
+   * The big thing drawn at a point on the map (in its own pixels), for a tap that lands on no button: a building stands
+   * three tiles above the ground it takes, and its button covers only the ground. The place it is, if it is one, and the
+   * ground in front of it. Null for open ground, for what is no wider than a tile, and for what you are looking through.
+   */
+  at(x: number, y: number): { place: string | null; front: Tile } | null;
+  setView(view: TownWorldView): void;
+  setLook(look: YouLook): void;
+  destroy(): void;
 };
-/** What a solid tile stands on when nothing beside it says. */
-const UNDER: Record<string, string> = { t: "g", L: "g", h: "p", G: "p", F: "p", b: "p", B: "p", k: "w" };
+
+/** The map's own pixels (lib/town-walk.ts TILE) to one art pixel. */
+const A = TILE / ART_TILE;
+/**
+ * A walking step: how far, in art pixels, before the next of the four walking pictures. By distance, so feet don't
+ * slide: the sheet's contact strides are drawn for eight (lib/town-sprite.ts STRIDES), about 4.6 steps a second at a walk.
+ */
+const STEP = 8;
+/** A breath, standing: the first idle picture for BREATH_OUT seconds, then the second for the rest, each person from their own moment. */
+const BREATH = 2.4;
+const BREATH_OUT = 1.4;
+/** A blink: the eyes shut (drawSheet's blink sheet) for BLINK seconds, every 3 to 6, each person on their own dice. */
+const BLINK = 0.12;
+const BLINK_EVERY = [3, 6] as const;
+/** How far off, in art pixels, someone with something to say shows a speech mark. */
+const HAIL = 6 * ART_TILE;
+/** A frame slower than this, on average over two seconds, and the picture is drawn with fewer pixels. */
+const SLOW = 0.028;
+/** Further than the camera ever looks past the map, in art pixels: how far the hour's light is laid over the sea beyond it. */
+const FAR = 400;
+
+type Frame = readonly [x: number, y: number, w: number, h: number, ax: number, ay: number];
+const FRAMES = art.frames as unknown as Readonly<Record<string, Frame | undefined>>;
+const SPILLS = art.spills as unknown as Readonly<Record<string, string | undefined>>;
+const SIGNS = art.signs as unknown as Readonly<Record<string, readonly [x: number, y: number, w: number, h: number, ink: string] | undefined>>;
+
+const lookOf = (l: YouLook): Look => (typeof l === "string" ? (VISITOR_LOOKS.find((v) => v.id === l) ?? VISITOR_LOOKS[0]).look : l);
+
+/** Every place's board, from the picture its building is drawn with. */
+function boardsOf(view: TownWorldView): Record<string, Board> {
+  const out: Record<string, Board> = {};
+  for (const p of view.places) {
+    const name = p.kind === "newsstand" ? "b.newsstand" : `b.${p.key}`;
+    const sign = SIGNS[name];
+    const f = FRAMES[name];
+    if (!sign || !f) continue;
+    const [x, y, w, h, ink] = sign;
+    out[p.key] = { x: (x - f[4]) * A, y: (y - f[5]) * A, w: w * A, h: h * A, room: w, tall: h, ink };
+  }
+  return out;
+}
+
+/** Every place's picture, as its building is drawn. */
+function frontsOf(view: TownWorldView): Record<string, Picture> {
+  const out: Record<string, Picture> = {};
+  for (const p of view.places) {
+    const f = FRAMES[p.kind === "newsstand" ? "b.newsstand" : `b.${p.key}`];
+    if (f) out[p.key] = { x: -f[4] * A, y: -f[5] * A, w: f[2] * A, h: f[3] * A };
+  }
+  return out;
+}
+
+const rgbOf = (n: number): Rgb => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+const hexOf = ([r, g, b]: Rgb): number => (r << 16) | (g << 8) | b;
+/** The colour a thing's own light throws on the ground by it, or null for what has none. */
+const spillOf = (name: string): Rgb | null => {
+  if (!FRAMES[`${name}.lights`]) return null;
+  const own = SPILLS[name];
+  return own ? rgbOf(parseInt(own.slice(1), 16)) : WINDOW_LIGHT;
+};
+
+/** What is left of v after whole rounds of `n`: never below zero, unlike %. */
+const wrap = (v: number, n: number): number => ((v % n) + n) % n;
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  return [c, c.getContext("2d")!];
+  const g = c.getContext("2d");
+  if (!g) throw new Error("no 2D canvas");
+  return [c, g];
 }
 
-/** One ground tile, with an edge drawn on each side (bit 1 north, 2 east, 4 south, 8 west) where another ground begins. */
-function groundTile(ch: string, mask: number, variant: number): Texture {
-  const [c, g] = canvas(T, T);
-  const base = GROUND[ch] ?? GROUND.g;
-  const rnd = seeded(`tile:${ch}:${variant}`);
-  g.fillStyle = css(base);
-  g.fillRect(0, 0, T, T);
-  const speck = (n: number, dl: number, size: number, alpha = 0.5) => {
-    for (let i = 0; i < n; i++) {
-      g.fillStyle = css([base[0], base[1], base[2] + (rnd() < 0.5 ? dl : -dl)], alpha);
-      g.fillRect(Math.floor(rnd() * (T - size)), Math.floor(rnd() * (T - size)), size, size);
-    }
-  };
-  if (ch === "g" || ch === "f") {
-    speck(10, 5, 3);
-    g.strokeStyle = css([base[0], base[1] + 6, base[2] - 10], 0.7);
-    g.lineWidth = 1.5;
-    for (let i = 0; i < 4; i++) {
-      const x = 6 + rnd() * (T - 12);
-      const y = 8 + rnd() * (T - 14);
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x - 2, y - 5);
-      g.moveTo(x + 3, y);
-      g.lineTo(x + 5, y - 4);
-      g.stroke();
-    }
-    if (ch === "f")
-      for (let i = 0; i < 5; i++) {
-        const x = 6 + rnd() * (T - 12);
-        const y = 6 + rnd() * (T - 12);
-        g.fillStyle = css([[340, 80, 74] as Hsl, [48, 96, 66] as Hsl, [0, 0, 97] as Hsl, [276, 70, 74] as Hsl][Math.floor(rnd() * 4)]);
-        g.beginPath();
-        g.arc(x, y, 2.6, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = css([44, 90, 56]);
-        g.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
-      }
-  } else if (ch === "r") speck(16, 4, 2, 0.6);
-  else if (ch === "s") speck(18, 6, 2, 0.6);
-  else if (ch === "c") {
-    g.strokeStyle = css([base[0], base[1], base[2] - 16], 0.8);
-    g.lineWidth = 1.5;
-    for (let row = 0; row < 4; row++)
-      for (let col = -1; col < 4; col++) {
-        const x = col * 12 + (row % 2 ? 6 : 0);
-        g.fillStyle = css([base[0], base[1], base[2] + (rnd() - 0.5) * 12]);
-        g.beginPath();
-        g.roundRect(x + 1, row * 12 + 1, 10, 10, 3);
-        g.fill();
-        g.stroke();
-      }
-  } else if (ch === "p") {
-    speck(6, 3, 3, 0.4);
-    g.strokeStyle = css([base[0], base[1], base[2] - 12], 0.7);
-    g.lineWidth = 1;
-    g.strokeRect(0.5, 0.5, T / 2, T / 2);
-    g.strokeRect(T / 2 + 0.5, T / 2 + 0.5, T / 2, T / 2);
-  } else if (ch === "w") {
-    g.strokeStyle = css([base[0], base[1], base[2] - 14], 0.9);
-    g.lineWidth = 1.5;
-    for (let y = 0; y <= T; y += 12) {
-      g.beginPath();
-      g.moveTo(0, y + 0.5);
-      g.lineTo(T, y + 0.5);
-      g.stroke();
-    }
-    speck(8, 5, 2, 0.5);
-  } else if (ch === "l") {
-    g.strokeStyle = css([196, 70, 82], 0.7);
-    g.lineWidth = 2;
-    for (let i = 0; i < 3; i++) {
-      const x = 4 + rnd() * (T - 20);
-      const y = 6 + rnd() * (T - 12);
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + 10, y);
-      g.stroke();
-    }
-  }
-  // Edges: a kerb on a road, a bank round the lake, the deck's edge, a darker line elsewhere.
-  if (mask) {
-    const edge = ch === "r" ? css([40, 10, 74]) : ch === "l" ? css([40, 40, 62]) : ch === "w" ? css([28, 40, 26]) : ch === "s" ? css([0, 0, 100], 0.75) : css([base[0], base[1], base[2] - 18], 0.8);
-    const wth = ch === "r" || ch === "l" ? 4 : ch === "s" ? 5 : 3;
-    g.fillStyle = edge;
-    if (mask & 1) g.fillRect(0, 0, T, wth);
-    if (mask & 2) g.fillRect(T - wth, 0, wth, T);
-    if (mask & 4) g.fillRect(0, T - wth, T, wth);
-    if (mask & 8) g.fillRect(0, 0, wth, T);
-  }
-  return Texture.from(c);
+/** Something standing on the map and the box its picture fills: skipped while that is off the screen. */
+type Standing = { node: Container; thing: Lit; foot: number; x0: number; y0: number; x1: number; y1: number; wide: boolean };
+type Person = {
+  id: string;
+  look: Look;
+  node: Sprite;
+  shadow: Sprite;
+  /** Their pictures: three rows (facing down, up, to the side) of six. Null until they are drawn. */
+  poses: Texture[][] | null;
+  /** The same pictures with the eyes shut, drawn after everybody's open ones; null until then, with less motion asked for, and behind dark glasses. */
+  shut: Texture[][] | null;
+  /** By row (down, up, side): whether shutting the eyes changes anything there. From behind there are no eyes to shut. */
+  lids: readonly boolean[];
+  /** When their next blink begins, on the loop's clock, and the dice that space their blinks. */
+  blinkAt: number;
+  blinks: () => number;
+  x: number;
+  y: number;
+  facing: Facing;
+  moving: boolean;
+  /** How far they have walked, for which picture of the walk to show. */
+  walked: number;
+  /** Where in their breathing they are (seconds into a breath), so a crowd doesn't breathe as one. */
+  beat: number;
+  says: boolean;
+};
+/** A look's blink sheet: its pictures (none when shutting the eyes changes nothing, as behind dark glasses), and by row whether it does. */
+type Shut = { rows: Texture[][] | null; lids: readonly boolean[] };
+
+/** A fingerprint of each row of a drawn sheet (down, up, side): whether the eyes shut changes anything in a row. */
+function rowPrints(data: Uint8ClampedArray, w: number): number[] {
+  const band = SPRITE_H * w * 4;
+  return SPRITE_FACINGS.map((_, row) => {
+    let h = 2166136261;
+    for (let i = row * band; i < (row + 1) * band; i++) h = Math.imul(h ^ data[i], 16777619);
+    return h >>> 0;
+  });
 }
 
-/** The sea: one square of it, repeated across the screen and slid slowly. */
-function seaTexture(): Texture {
-  const [c, g] = canvas(96, 96);
-  g.fillStyle = css([204, 62, 46]);
-  g.fillRect(0, 0, 96, 96);
-  const rnd = seeded("sea");
-  g.lineCap = "round";
-  for (let i = 0; i < 9; i++) {
-    const x = rnd() * 76;
-    const y = 6 + rnd() * 84;
-    g.strokeStyle = css([198, 70, 72], 0.5 + rnd() * 0.4);
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + 7, y - 4, x + 14, y);
-    g.stroke();
-  }
-  return Texture.from(c);
-}
-
-/** A soft round light: tinted and added over whatever is lit. */
-function softDot(): Texture {
-  const [c, g] = canvas(128, 128);
-  const fill = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  fill.addColorStop(0, "rgba(255,255,255,1)");
-  fill.addColorStop(0.35, "rgba(255,255,255,0.4)");
-  fill.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = fill;
-  g.fillRect(0, 0, 128, 128);
-  return Texture.from(c);
-}
-
-/** A tree: a trunk and a canopy of three rounds, one of three shapes. */
-function treeTexture(variant: number): Texture {
-  const [c, g] = canvas(72, 92);
-  const rnd = seeded(`tree:${variant}`);
-  const hue = 112 + variant * 14;
-  g.fillStyle = "rgba(0,0,0,0.22)";
-  g.beginPath();
-  g.ellipse(36, 84, 22, 7, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = css([24, 36, 30]);
-  g.fillRect(31, 54, 10, 30);
-  const blob = (x: number, y: number, r: number, l: number) => {
-    g.fillStyle = css([hue, 42, l]);
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  };
-  blob(36, 44, 26, 26);
-  blob(22 + rnd() * 4, 40, 18, 32);
-  blob(48 - rnd() * 4, 38, 19, 34);
-  blob(36, 26 + rnd() * 4, 20, 40);
-  blob(30, 22, 9, 48);
-  return Texture.from(c);
-}
-
-async function load(url: string | null | undefined): Promise<Texture | null> {
-  if (!url) return null;
-  try {
-    return (await Assets.load(url)) as Texture;
-  } catch {
-    // A picture that didn't arrive: a plain head stands in.
-    return null;
-  }
-}
-
-/** A face cut to a circle from the top of a portrait, baked once: a head for a small figure. */
-function headTexture(portrait: Texture): Texture | null {
-  try {
-    const src = portrait.source.resource as CanvasImageSource | undefined;
-    if (!src) return null;
-    const [c, g] = canvas(64, 64);
-    const side = Math.min(portrait.width, portrait.height) * 0.62;
-    g.beginPath();
-    g.arc(32, 32, 31, 0, Math.PI * 2);
-    g.clip();
-    g.drawImage(src, (portrait.width - side) / 2, portrait.height * 0.02, side, side, 0, 0, 64, 64);
-    return Texture.from(c);
-  } catch {
-    return null;
-  }
-}
-
-type Person = { root: Container; body: Container; legs: [Graphics, Graphics]; seed: number; x: number; y: number };
-
-export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorldView; look: SceneLook; calm: boolean }): Promise<WorldSceneHandle> {
+export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorldView; look: YouLook; calm: boolean }): Promise<WorldSceneHandle> {
   const { frame, calm } = opts;
+  // Pixel art: never smoothed, whatever the picture comes from. Set before the first texture is made.
+  TextureSource.defaultOptions.scaleMode = "nearest";
+  // Looked up in full precision: in the 16 bits a phone is allowed otherwise, a picture this wide gets uneven pixels.
+  GlProgram.defaultOptions.preferredFragmentPrecision = "highp";
+  const load = (file: string) => Assets.load<Texture>({ src: `/town/art/${file}`, data: { scaleMode: "nearest" } });
   const app = new Application();
-  await app.init({
-    width: Math.max(1, frame.clientWidth),
-    height: Math.max(1, frame.clientHeight),
+  const ready = app.init({
+    width: 1,
+    height: 1,
     background: 0x2a6f9e,
     antialias: false,
     autoDensity: true,
-    resolution: density(),
+    resolution: 1,
+    roundPixels: true,
     preference: ["webgl", "canvas"],
     autoStart: false,
+    // Without its extras for pointers and screen readers: those put a button of Pixi's own, in English, on every phone's
+    // page, and everyone and every place here is a real button already.
+    skipExtensionImports: true,
   });
-  app.canvas.className = "town-scene";
-  app.canvas.setAttribute("aria-hidden", "true");
-  frame.prepend(app.canvas);
+  const [groundPicture, sheet] = await Promise.all([load(art.ground.file), load(art.atlas.file), ready]).catch((e: unknown) => {
+    // A picture that didn't come: the canvas and its graphics context go too, once they are there to let go of.
+    void ready.then(
+      () => app.destroy({ removeView: true }),
+      () => {},
+    );
+    throw e;
+  });
+  if (!groundPicture || !sheet) {
+    app.destroy({ removeView: true });
+    throw new Error("the town's pictures didn't load");
+  }
+  // Kept by name: once Pixi has shut down it can no longer be asked for its canvas.
+  const glass = app.canvas;
+  glass.className = "town-scene";
+  glass.setAttribute("aria-hidden", "true");
+  frame.prepend(glass);
 
   let view = opts.view;
-  let look = opts.look;
+  let look = lookOf(opts.look);
   let dead = false;
-  let heads = new Map<string, Texture>();
-  const dot = softDot();
-  const trees = [treeTexture(0), treeTexture(1), treeTexture(2)];
-  const tiles = new Map<string, Texture>();
-  const tileTexture = (ch: string, mask: number, variant: number): Texture => {
-    const key = `${ch}:${mask}:${variant}`;
-    let tx = tiles.get(key);
-    if (!tx) tiles.set(key, (tx = groundTile(ch, mask, variant)));
-    return tx;
+
+  /** Pictures cut from the sheet, by name. One that isn't there is left out, and said once while developing. */
+  const cuts = new Map<string, Texture | null>();
+  const cut = (name: string): Texture | null => {
+    let t = cuts.get(name);
+    if (t === undefined) {
+      const f = FRAMES[name];
+      t = f ? new Texture({ source: sheet.source, frame: new Rectangle(f[0], f[1], f[2], f[3]) }) : null;
+      if (!t && process.env.NODE_ENV !== "production") console.warn(`[town] no picture named ${name} (npm run town:art)`);
+      cuts.set(name, t);
+    }
+    return t;
   };
-
-  // Back to front: the sea, the map (ground, marks on it, everything standing on it), the light, the glows, the weather.
-  const sea = new TilingSprite({ texture: seaTexture(), width: 16, height: 16 });
-  const world = new Container();
-  const ground = new Container();
-  const marks = new Container();
-  const things = new Container();
-  things.sortableChildren = true;
-  world.addChild(ground, marks, things);
-  const tint = new Graphics();
-  tint.blendMode = "multiply";
-  const glows = new Container();
-  const weather = new Container();
-  app.stage.addChild(sea, world, tint, glows, weather);
-
-  const ring = new Graphics();
-  const goalMark = new Graphics();
-  marks.addChild(goalMark, ring);
-
-  let chunks: { c: Container; x: number; y: number }[] = [];
-  /** Everything standing on the map, with the box it is drawn in: off-screen ones are skipped. */
-  let standing: { o: Container; x: number; y: number; r: number }[] = [];
-  let people = new Map<string, Person>();
-  let player: Person | null = null;
-  let drops: { g: Graphics; x: number; y: number; v: number }[] = [];
-  let fog: Graphics | null = null;
-  let flash: Graphics | null = null;
-  let neon: { s: Sprite; seed: number }[] = [];
-  let lantern: Sprite | null = null;
-
-  async function loadPictures(v: TownWorldView, l: SceneLook) {
-    const urls = new Set<string>();
-    for (const f of v.figures) if (f.portrait && f.kind !== "local") urls.add(f.portrait);
-    if (l.portrait) urls.add(l.portrait);
-    const next = new Map<string, Texture>();
-    await Promise.all(
-      [...urls].map(async (u) => {
-        const had = heads.get(u);
-        if (had) return void next.set(u, had);
-        const t = await load(u);
-        const h = t ? headTexture(t) : null;
-        if (h) next.set(u, h);
-      }),
-    );
-    heads = next;
-  }
-
-  const put = (o: Container, x: number, y: number, z: number, r = 120) => {
-    o.zIndex = z;
-    things.addChild(o);
-    standing.push({ o, x, y, r });
-  };
-  const glow = (x: number, y: number, size: number, colour: number, alpha: number): Sprite => {
-    const s = new Sprite(dot);
-    s.anchor.set(0.5);
-    s.position.set(x, y);
-    s.width = s.height = size;
-    s.tint = colour;
-    s.alpha = alpha;
-    s.blendMode = "add";
-    glows.addChild(s);
+  /** A sprite of a picture, held by its anchor: the point that sits on the thing's own ground point. */
+  const spriteOf = (name: string): Sprite | null => {
+    const t = cut(name);
+    const f = FRAMES[name];
+    if (!t || !f) return null;
+    const s = new Sprite(t);
+    s.pivot.set(f[4], f[5]);
     return s;
   };
+  const showFrame = (s: Sprite, name: string) => {
+    const t = cut(name);
+    if (t && s.texture !== t) s.texture = t;
+  };
+  /** Whether a picture has anything drawn within three pixels of one of its own: a fingertip is no finer, and what stands on a roof has gaps in it. */
+  const drawnBy = (name: string, x: number, y: number): boolean => {
+    const f = FRAMES[name];
+    if (!f) return false;
+    const [, g] = canvas(7, 7);
+    g.drawImage(sheet.source.resource as CanvasImageSource, f[0] + x - 3, f[1] + y - 3, 7, 7, 0, 0, 7, 7);
+    return g.getImageData(0, 0, 7, 7).data.some((v, i) => i % 4 === 3 && v > 127);
+  };
 
-  /** A small figure seen from a little above: shadow, legs, coat and a head with their own face on it. */
-  function person(hue: number, head: Texture | null, seed: string, you = false): Person {
-    const root = new Container();
-    const shadow = new Graphics().ellipse(0, 9, 13, 5).fill({ color: 0x000000, alpha: 0.28 });
-    const body = new Container();
-    const coat: Hsl = [hue, 58, 52];
-    const legs: [Graphics, Graphics] = [new Graphics().roundRect(-8, -4, 7, 13, 2).fill(shade(coat, 0.5)), new Graphics().roundRect(1, -4, 7, 13, 2).fill(shade(coat, 0.5))];
-    const torso = new Graphics().roundRect(-12, -26, 24, 25, 8).fill(hslHex(coat)).roundRect(-12, -26, 24, 25, 8).stroke({ color: shade(coat, 0.6), width: 2 });
-    torso.roundRect(-3, -24, 6, 20, 2).fill({ color: shade(coat, 0.75), alpha: 0.8 });
-    body.addChild(legs[0], legs[1], torso);
-    if (head) {
-      const face = new Sprite(head);
-      face.anchor.set(0.5);
-      face.position.set(0, -38);
-      face.width = face.height = 32;
-      body.addChild(face, new Graphics().circle(0, -38, 16).stroke({ color: shade(coat, 0.55), width: 2.5 }));
-    } else {
-      const skin: Hsl = [26 + (hue % 20), 46, 66];
-      const h = new Graphics().circle(0, -38, 15).fill(hslHex(skin)).circle(0, -38, 15).stroke({ color: shade(skin, 0.6), width: 2 });
-      // Hair across the top, and two eyes.
-      h.arc(0, -38, 15, Math.PI, 0).lineTo(15, -38).lineTo(-15, -38).fill(shade(coat, 0.45));
-      h.circle(-5, -34, 2).circle(5, -34, 2).fill(0x2a1f2d);
-      body.addChild(h);
+  // The sea is four small pictures of its own, taken out of the sheet: a texture that repeats has to be one by itself.
+  const water = [0, 1, 2, 3].flatMap((i) => {
+    const f = FRAMES[`water.${i}`];
+    if (!f) return [];
+    const [c, g] = canvas(f[2], f[3]);
+    g.drawImage(sheet.source.resource as CanvasImageSource, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+    return [Texture.from(c, true)];
+  });
+  const sea = new TilingSprite({ texture: water[0] ?? Texture.EMPTY, width: 16, height: 16 });
+  const world = new Container();
+  const ground = new Sprite(groundPicture);
+  const light = new Sprite(Texture.WHITE);
+  light.blendMode = "multiply";
+  // The same light over the sea past the map's west and south sides, where the camera may look (TownGame's room): a lit
+  // strip of day beside a town at night would be the edge of the world.
+  const beyond = [new Sprite(Texture.WHITE), new Sprite(Texture.WHITE)];
+  for (const b of beyond) b.blendMode = "multiply";
+  const floor = new Container();
+  const things = new Container({ isRenderGroup: true });
+  things.sortableChildren = true;
+  const glows = new Container();
+  /**
+   * The lamps' light on the water by them (lib/town-light.ts glints): laid over the dark sea in the lamp's own colour,
+   * never multiplied into it, nor added to it, which turned the warm light pale blue.
+   */
+  const glinting = new Container();
+  const heads = new Container();
+  world.addChild(ground, light, ...beyond, glinting, floor, things, glows);
+  const weather = new Container();
+  // The marks move with the town but lie over the weather: they have to read in fog.
+  app.stage.addChild(sea, world, weather, heads);
+
+  const ring = spriteOf("ui.ring.0");
+  const goal = spriteOf("ui.goal");
+  for (const s of [goal, ring]) if (s) floor.addChild(s);
+  const shadows = new Container();
+  floor.addChild(shadows);
+  const youMark = spriteOf("ui.you.0");
+  const talkMark = spriteOf("ui.talk.0");
+  const pins = new Container();
+  heads.addChild(pins);
+  for (const s of [talkMark, youMark]) if (s) heads.addChild(s);
+
+  let hour: HourLight = { tint: [255, 255, 255], glow: 0 };
+  let pools: Pool[] = [];
+  /** The ground under an art pixel: light keeps off the sea and the lakes, and the pier's lamps light the jetty end to end. */
+  const groundAt: GroundAt = (x, y) => tileAt(view.map, Math.floor(x / ART_TILE), Math.floor(y / ART_TILE));
+  /** The glints of the 0.4 s they were worked out for (`glintsFor`), and which 0.4 s they were last laid out for. */
+  let dashes: Glint[] = [];
+  let glintsFor = -1;
+  let glintBeat = -1;
+  let lightPicture: Texture | null = null;
+  let standing: Standing[] = [];
+  let lamps: { s: Sprite; x: number; y: number }[] = [];
+  /** What moves by itself (the fountain), and its lights after dark, which change picture with it. */
+  let moving: { s: Sprite; shine: Sprite | null; names: readonly string[] }[] = [];
+  let neon: { s: Sprite; every: number; from: number }[] = [];
+  let people = new Map<string, Person>();
+  let marked: { s: Sprite; who: Person }[] = [];
+  let you: Person | null = null;
+  let greeter: string | null = null;
+  /** People whose pictures are still to be drawn, the nearest last: a few a frame, so a phone doesn't freeze. */
+  let waiting: Person[] = [];
+  /** And then their pictures with the eyes shut, in the order they were dressed: only once nobody is left waiting to appear. */
+  let closing: Person[] = [];
+  /** What the weather throws: where each piece is, in shares of the screen's width and height, so it goes round. */
+  let drops: { s: Sprite; x: number; y: number; v: number; turn: number }[] = [];
+  let falls: "rain" | "leaves" | "fog" | "none" = "none";
+  /**
+   * What the weather drew in the last frame, as the canvas says it for whoever checks the picture (scripts/e2e-town.mjs):
+   * `data-weather="<what falls>:<how many pieces of it lay on the screen>"`, e.g. "rain:84", "fog:14", "leaves:13", "none:0".
+   */
+  let weatherSaid = "";
+  /**
+   * Where the camera was in the last frame, as the canvas says it for whoever checks the page's buttons against the
+   * picture (scripts/e2e-town.mjs): `data-camera="<x>,<y>"`, the view's corner in the map's pixels as drawn, on the
+   * picture's own whole pixels (the screen's, or fewer on a screen denser than MAX_DENSITY or a device found too slow),
+   * e.g. "300.75,600".
+   */
+  let cameraSaid = "";
+  let veil: Sprite | null = null;
+  let flash: Sprite | null = null;
+  let seaFrom = Infinity;
+
+  /** A drawn sheet as its 18 pictures: three rows (down, up, side) of six. */
+  const cellsOf = (w: number, h: number, data: Uint8ClampedArray): Texture[][] => {
+    const [c, g] = canvas(w, h);
+    g.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+    const { source } = Texture.from(c, true);
+    return SPRITE_FACINGS.map((_, row) => Array.from({ length: SPRITE_FRAMES }, (_, col) => new Texture({ source, frame: new Rectangle(col * SPRITE_W, row * SPRITE_H, SPRITE_W, SPRITE_H) })));
+  };
+  /** Everyone's pictures, by how they look: two people dressed alike share them. Each row's fingerprint is kept, to tell where a blink shows. */
+  const sheets = new Map<string, Texture[][]>();
+  const prints = new Map<string, number[]>();
+  const posesOf = (l: Look): Texture[][] => {
+    const key = JSON.stringify(l);
+    let rows = sheets.get(key);
+    if (!rows) {
+      const { w, h, data } = drawSheet(l);
+      rows = cellsOf(w, h, data);
+      sheets.set(key, rows);
+      if (!calm) prints.set(key, rowPrints(data, w));
     }
-    root.addChild(shadow, body);
-    if (you) {
-      // The small marker that says which one is you.
-      const mark = new Graphics().poly([-7, -66, 7, -66, 0, -57]).fill(0xffffff).poly([-7, -66, 7, -66, 0, -57]).stroke({ color: shade(coat, 0.5), width: 2 });
-      mark.label = "you-mark";
-      body.addChild(mark);
+    return rows;
+  };
+  /** The same with the eyes shut. Where that changes nothing (from behind, or behind dark glasses) there is no blink to show. */
+  const shuts = new Map<string, Shut>();
+  const shutOf = (l: Look): Shut => {
+    const key = JSON.stringify(l);
+    let s = shuts.get(key);
+    if (!s) {
+      const { w, h, data } = drawSheet(l, { blink: true });
+      const open = prints.get(key);
+      const lids = rowPrints(data, w).map((print, row) => !open || print !== open[row]);
+      s = { rows: lids.some(Boolean) ? cellsOf(w, h, data) : null, lids };
+      shuts.set(key, s);
     }
-    return { root, body, legs, seed: seeded(seed)() * 10, x: 0, y: 0 };
+    return s;
+  };
+  const dress = (p: Person) => {
+    p.poses = posesOf(p.look);
+    p.node.texture = p.poses[0][0];
+    p.node.visible = true;
+    // Their shut eyes are drawn after everybody else is up, and never for a visitor who asked for less motion.
+    p.shut = null;
+    if (!calm) closing.push(p);
+  };
+  const closeEyes = (p: Person) => {
+    const s = shutOf(p.look);
+    p.shut = s.rows;
+    p.lids = s.lids;
+  };
+  // On the ground the light is laid on: on the pier's boards a person takes the lit strip the boards do, not the lamps'
+  // round pools, which left them darker than the planks under their feet.
+  const relight = (p: Person) => {
+    p.node.tint = hexOf(tintAt(hour, pools, p.x, p.y, PERSON_LIFT, groundAt));
+  };
+
+  function person(id: string, l: Look, x: number, y: number, says: boolean): Person {
+    const node = new Sprite(Texture.EMPTY);
+    // Between the feet, two pixels up from the bottom of the cell.
+    node.pivot.set(SPRITE_W / 2, SPRITE_H - 2);
+    node.visible = false;
+    const shadow = spriteOf("ui.shadow") ?? new Sprite(Texture.EMPTY);
+    const p: Person = {
+      id,
+      look: l,
+      node,
+      shadow,
+      poses: null,
+      shut: null,
+      lids: [],
+      blinkAt: -Infinity,
+      blinks: seeded(`blink:${id}`),
+      x: NaN,
+      y: NaN,
+      facing: "down",
+      moving: false,
+      walked: 0,
+      beat: seeded(`beat:${id}`)() * BREATH,
+      says,
+    };
+    things.addChild(node);
+    shadows.addChild(shadow);
+    move(p, x, y);
+    return p;
+  }
+  /** Put someone where the loop says they are. */
+  function move(p: Person, x: number, y: number) {
+    const far = Math.hypot(x - p.x, y - p.y);
+    if (far === 0) return;
+    // Further than anyone walks in a frame is a new place, not a step.
+    if (far < ART_TILE) p.walked += far;
+    p.x = x;
+    p.y = y;
+    p.node.position.set(x, y);
+    p.shadow.position.set(x, y);
+    const z = Math.round(y);
+    if (p.node.zIndex !== z) p.node.zIndex = z;
+    relight(p);
+  }
+  /** Whether somebody's eyes are shut this frame: for BLINK seconds every 3 to 6, on their own dice. */
+  function blinking(p: Person, clock: number): boolean {
+    // Not looked at for a while, or never yet: the next blink a little way off, not a run of the ones missed.
+    if (clock > p.blinkAt + BLINK_EVERY[1]) p.blinkAt = clock + p.blinks() * BLINK_EVERY[1];
+    while (clock >= p.blinkAt + BLINK) p.blinkAt += BLINK_EVERY[0] + p.blinks() * (BLINK_EVERY[1] - BLINK_EVERY[0]);
+    return clock >= p.blinkAt;
+  }
+  /**
+   * The picture for how somebody stands or walks this frame: walking, the step for how far they have come; standing, a
+   * slow breath (the first picture longer than the second); and now and then a blink, the same picture with the eyes
+   * shut. With less motion asked for, standing is the first picture, still.
+   */
+  function pose(p: Person, facing: Facing, walking: boolean, clock: number) {
+    p.facing = facing;
+    p.moving = walking;
+    if (!p.poses) return;
+    const row = facing === "down" ? 0 : facing === "up" ? 1 : 2;
+    const col = walking ? 2 + (Math.floor(p.walked / STEP) % 4) : calm ? 0 : wrap(clock + p.beat, BREATH) < BREATH_OUT ? 0 : 1;
+    const t = (p.shut && p.lids[row] && blinking(p, clock) ? p.shut : p.poses)[row][col];
+    if (p.node.texture !== t) p.node.texture = t;
+    const flip = facing === "left" ? -1 : 1;
+    if (p.node.scale.x !== flip) p.node.scale.x = flip;
   }
 
-  /** A building, drawn in its own box: a roof seen from above, and the front wall with its door below it. */
-  function building(p: Pick<WorldPlaceView, "kind" | "slug" | "key" | "w" | "h" | "tx" | "ty" | "door">, night: number, lit: boolean): Graphics {
-    const g = new Graphics();
-    const w = p.w * T;
-    const h = p.h * T;
-    const st = frontStyle(p.slug, p.key);
-    const wallH = p.kind === "newsstand" ? 40 : 58;
-    const roofTop = -16;
-    const roofH = h - wallH - roofTop;
-    const doorX = (p.door.tx - p.tx) * T + T / 2;
-    let wall = st.wall;
-    let roof = st.roof;
-    if (p.kind === "house") {
-      wall = [38, 40, 86];
-      roof = [352, 44, 40];
-    } else if (p.kind === "villa") {
-      wall = [0, 0, 96];
-      roof = [176, 52, 46];
-    } else if (p.kind === "newsstand") {
-      wall = [168, 34, 40];
-      roof = [4, 62, 50];
-    }
-    // Its shadow on the ground, the wall, then the roof over it.
-    g.rect(4, h - 6, w - 2, 10).fill({ color: 0x000000, alpha: 0.22 });
-    g.rect(2, h - wallH, w - 4, wallH).fill(hslHex(wall));
-    g.rect(2, h - 8, w - 4, 8).fill(shade(wall, 0.72));
-    g.roundRect(0, roofTop, w, roofH, 8).fill(hslHex(roof));
-    g.roundRect(0, roofTop + roofH - 12, w, 12, 4).fill(shade(roof, 0.7));
-    g.rect(6, roofTop + roofH / 2 - 2, w - 12, 4).fill({ color: shade(roof, 1.25), alpha: 0.9 });
-    if (p.kind === "newsstand" || p.key === "pier_at_night" || p.key === "night_beach") {
-      // A striped canopy.
-      for (let x = 0; x < w; x += 16) g.rect(x, roofTop + 2, 8, roofH - 14).fill({ color: 0xfff4e0, alpha: 0.85 });
-    } else if (p.slug === "the-docks") {
-      for (let x = 10; x < w - 4; x += 10) g.rect(x, roofTop + 4, 2, roofH - 18).fill({ color: shade(roof, 0.8), alpha: 0.9 });
-    } else {
-      // A chimney or a skylight, by the building's own name.
-      const rnd = seeded(`roof:${p.key}`);
-      const cx = 14 + rnd() * (w - 44);
-      if (rnd() < 0.5) g.rect(cx, roofTop + 8, 14, 14).fill(shade(roof, 0.6)).rect(cx + 3, roofTop + 11, 8, 8).fill(0x2b2330);
-      else g.roundRect(cx, roofTop + 10, 22, 14, 3).fill(lit ? 0xffe08a : 0x9fc7d8);
-    }
-    // The door, and a window or two beside it.
-    const dw = p.kind === "house" || p.kind === "villa" ? 30 : 22;
-    if (p.kind === "newsstand") {
-      g.rect(8, h - wallH + 8, w - 16, 14).fill(0x2b2330);
-      for (let x = 12; x < w - 16; x += 14) g.rect(x, h - wallH + 10, 10, 10).fill([0xfdf6e3, 0xf5d0c5, 0xd7e8f5][(x / 14) % 3 | 0]);
-    } else {
-      g.roundRect(doorX - dw / 2, h - 40, dw, 40, 4).fill(shade(st.trim, 1));
-      g.circle(doorX + dw / 2 - 6, h - 20, 2).fill(0xf2d16b);
-      const winFill = lit ? 0xffd97a : 0xa9d3e6;
-      const spots = [doorX + 44, doorX - 44, doorX + 88, doorX + 132].filter((x) => x > 22 && x < w - 22).slice(0, p.kind === "house" ? 4 : st.windows + (p.w > 4 ? 1 : 0));
-      for (const x of spots) {
-        g.roundRect(x - 13, h - 44, 26, 24, 3).fill(shade(st.trim, 0.9));
-        g.rect(x - 10, h - 41, 20, 18).fill(winFill);
-        g.rect(x - 1, h - 41, 2, 18).fill(shade(st.trim, 0.9));
-        if (lit) glow(p.tx * T + x, p.ty * T + h - 28, 110, 0xffc76a, 0.5 * night);
+  /** The hour's light over the ground and the sea: the tint, with a pool painted under every lamp and lit window. */
+  function layLight() {
+    const w = view.map.cols * ART_TILE;
+    const h = view.map.rows * ART_TILE;
+    const rows = lightRows(hour, pools, w, h, groundAt);
+    const old = lightPicture;
+    lightPicture = null;
+    if (rows.length) {
+      const [c, g] = canvas(w, h);
+      g.fillStyle = `rgb(${hour.tint.join(" ")})`;
+      g.fillRect(0, 0, w, h);
+      let colour: Rgb | null = null;
+      for (const r of rows) {
+        if (r.colour !== colour) g.fillStyle = `rgb(${r.colour.join(" ")})`;
+        colour = r.colour;
+        g.fillRect(r.x, r.y, r.w, 1);
       }
-      // An awning over the door.
-      if (p.kind === "venue") for (let i = 0; i < 4; i++) g.rect(doorX - 20 + i * 10, h - 50, 10, 9).fill(hslHex(st.awning[i % 2]));
-      if (p.kind === "house") for (const x of [doorX - 26, doorX + 26]) g.rect(x - 4, h - 52, 8, 52).fill(0xfffaf0);
+      lightPicture = Texture.from(c, true);
     }
-    if (st.neon && p.kind === "venue") {
-      g.roundRect(4, roofTop + roofH - 15, w - 8, 5, 2).fill(hslHex(st.neon));
-      if (night > 0) neon.push({ s: glow(p.tx * T + w / 2, p.ty * T + roofTop + roofH - 10, w * 1.5, hslHex(st.neon), 0.55 * night), seed: seeded(p.key)() * 10 });
+    light.texture = lightPicture ?? Texture.WHITE;
+    light.tint = lightPicture ? 0xffffff : hexOf(hour.tint);
+    light.setSize(w, h);
+    light.visible = lightPicture !== null || hour.tint.some((c) => c < 255);
+    beyond[0].position.set(-FAR, -FAR);
+    beyond[0].setSize(FAR, h + 2 * FAR);
+    beyond[1].position.set(0, h);
+    beyond[1].setSize(w + FAR, FAR);
+    for (const b of beyond) {
+      b.tint = hexOf(hour.tint);
+      b.visible = light.visible;
     }
-    g.position.set(p.tx * T, p.ty * T);
-    return g;
+    old?.destroy(true);
   }
 
   function build() {
-    for (const c of [ground, things, glows, weather]) c.removeChildren().forEach((ch) => ch.destroy({ children: true }));
-    chunks = [];
+    for (const c of [things, shadows, glows, glinting, pins, weather]) for (const child of c.removeChildren()) child.destroy({ children: true });
+    dashes = [];
+    glintsFor = -1;
+    glintBeat = -1;
+    const was = people;
     standing = [];
-    people = new Map();
-    drops = [];
+    lamps = [];
+    moving = [];
     neon = [];
-    fog = null;
-    flash = null;
-    const m = view.map;
-    const light = worldLight(view.phase, view.weather);
-    const night = light.glow;
-    const lit = light.night;
+    marked = [];
+    drops = [];
+    waiting = [];
+    closing = [];
+    people = new Map();
+    const at = worldLight(view.phase, view.weather);
+    hour = { tint: rgbOf(hslHex(at.tint)), glow: at.glow };
+    const night = hour.glow > 0;
 
-    // The ground, in chunks of eight tiles a side. The sea is left open: it moves underneath.
-    const under = (tx: number, ty: number): string => {
-      const ch = tileAt(m, tx, ty);
-      if (WALKABLE.includes(ch) || ch === "l" || ch === "~") return ch;
-      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
-        const n = tileAt(m, tx + dx, ty + dy);
-        if (WALKABLE.includes(n)) return n;
-      }
-      return UNDER[ch] ?? "g";
-    };
-    const kind = (ch: string): string => (ch === "f" ? "g" : ch);
-    for (let cy = 0; cy < m.rows; cy += CHUNK)
-      for (let cx = 0; cx < m.cols; cx += CHUNK) {
-        const c = new Container();
-        for (let ty = cy; ty < Math.min(m.rows, cy + CHUNK); ty++)
-          for (let tx = cx; tx < Math.min(m.cols, cx + CHUNK); tx++) {
-            const ch = under(tx, ty);
-            if (ch === "~") continue;
-            let mask = 0;
-            if (ch === "s") {
-              if (under(tx, ty + 1) === "~") mask |= 4;
-            } else if (ch !== "g" && ch !== "f") {
-              const here = kind(ch);
-              if (kind(under(tx, ty - 1)) !== here) mask |= 1;
-              if (kind(under(tx + 1, ty)) !== here) mask |= 2;
-              if (kind(under(tx, ty + 1)) !== here) mask |= 4;
-              if (kind(under(tx - 1, ty)) !== here) mask |= 8;
-            }
-            const s = new Sprite(tileTexture(ch, mask, (tx * 7 + ty * 13) % 3));
-            s.position.set(tx * T, ty * T);
-            c.addChild(s);
-          }
-        ground.addChild(c);
-        chunks.push({ c, x: cx * T, y: cy * T });
-      }
-    // The white dashes down the middle of the three roads.
-    const dashes = new Graphics();
-    for (let tx = 1; tx < m.cols - 1; tx++) if (tileAt(m, tx, 20) === "r" && tileAt(m, tx, 21) === "r") dashes.rect(tx * T + 10, 21 * T - 2, 28, 4).fill({ color: 0xffffff, alpha: 0.55 });
-    for (const x of [24, 49]) for (let ty = 1; ty < 40; ty++) if (ty !== 20 && ty !== 21) dashes.rect(x * T - 2, ty * T + 10, 4, 28).fill({ color: 0xffffff, alpha: 0.55 });
-    const dc = new Container();
-    dc.addChild(dashes);
-    ground.addChild(dc);
-    chunks.push({ c: dc, x: -1e6, y: -1e6 });
+    const list = thingsOn(view.map, view.places);
+    const onGround: Lit[] = list.map((t) => ({ name: t.name, x: t.tx * ART_TILE, y: t.ty * ART_TILE, w: t.w * ART_TILE, h: t.h * ART_TILE }));
+    pools = night ? poolsFor(onGround, spillOf, groundAt) : [];
+    layLight();
+    seaFrom = view.map.grid.findIndex((row) => row.includes("~"));
+    seaFrom = seaFrom < 0 ? Infinity : seaFrom * ART_TILE;
 
-    // What stands on single tiles: trees, lamps, fences, crates, benches.
-    for (let ty = 0; ty < m.rows; ty++)
-      for (let tx = 0; tx < m.cols; tx++) {
-        const ch = m.grid[ty][tx];
-        const x = tx * T;
-        const y = ty * T;
-        if (ch === "t") {
-          const s = new Sprite(trees[(tx * 5 + ty * 3) % 3]);
-          s.anchor.set(0.5, 1);
-          s.position.set(x + T / 2 + ((tx * 31 + ty * 17) % 9) - 4, y + T - 2);
-          put(s, s.x, y, y + T - 6);
-        } else if (ch === "L") {
-          const g = new Graphics().ellipse(T / 2, T - 8, 9, 4).fill({ color: 0x000000, alpha: 0.25 }).rect(T / 2 - 2.5, -22, 5, T + 14).fill(0x2f2a3a).roundRect(T / 2 - 9, -34, 18, 14, 5).fill(lit ? 0xffe9a8 : 0xd9dee8);
-          g.position.set(x, y);
-          put(g, x, y, y + T - 6);
-          if (night > 0) {
-            glow(x + T / 2, y - 26, 70, 0xffe2a0, 0.9 * night);
-            glow(x + T / 2, y + T / 2, 260, 0xffc978, 0.34 * night);
-          }
-        } else if (ch === "h" || ch === "G") {
-          const g = new Graphics();
-          const col = ch === "G" ? 0x3a3148 : 0xf3ede2;
-          const across = tileAt(m, tx - 1, ty) === "h" || tileAt(m, tx + 1, ty) === "h" || tileAt(m, tx - 1, ty) === "G" || tileAt(m, tx + 1, ty) === "G" || ch === "G";
-          if (across) {
-            g.rect(0, 14, T, 4).rect(0, 28, T, 4).fill(col);
-            for (let i = 0; i < 4; i++) g.roundRect(3 + i * 12, 4, 6, 36, 2).fill(col);
-          } else {
-            g.rect(T / 2 - 3, 0, 6, T).fill(col);
-            g.roundRect(T / 2 - 5, 2, 10, 8, 2).roundRect(T / 2 - 5, 26, 10, 8, 2).fill(col);
-          }
-          g.position.set(x, y);
-          put(g, x, y, y + T - 10);
-        } else if (ch === "k") {
-          const g = new Graphics().rect(5, 16, T - 8, T - 14).fill({ color: 0x000000, alpha: 0.2 }).roundRect(4, 4, T - 8, T - 10, 3).fill(0xb8834a).roundRect(4, 4, T - 8, T - 10, 3).stroke({ color: 0x6f4a25, width: 2 });
-          g.moveTo(4, 4).lineTo(T - 4, T - 6).moveTo(T - 4, 4).lineTo(4, T - 6).stroke({ color: 0x6f4a25, width: 2 });
-          g.position.set(x, y);
-          put(g, x, y, y + T - 8);
-        } else if (ch === "b") {
-          const g = new Graphics().roundRect(4, 14, T - 8, 10, 3).fill(0x8a5a34).roundRect(4, 24, T - 8, 8, 2).fill(0x6f4526).rect(8, 32, 4, 8).rect(T - 12, 32, 4, 8).fill(0x3d2a1c);
-          g.position.set(x, y);
-          put(g, x, y, y + T - 10);
+    const bright = new Set(view.places.filter((p) => p.slug === "neon-mile" && p.kind === "venue").map((p) => `b.${p.key}`));
+    for (const t of onGround) {
+      const lit = night && isLamp(t.name);
+      const name = lit ? `${t.name}.lit` : t.name;
+      const s = spriteOf(name);
+      const f = FRAMES[name];
+      if (!s || !f) continue;
+      s.tint = hexOf(tintOf(hour, pools, t, groundAt));
+      let node: Container = s;
+      const shine = night && FRAMES[`${name}.lights`] ? spriteOf(`${name}.lights`) : null;
+      if (shine) {
+        // Its windows and bulbs straight on top of it, untouched by the dark, so a lamp post in front still stands in front.
+        node = new Container();
+        node.addChild(s, shine);
+        const rnd = seeded(`neon:${t.name}`);
+        if (!calm && bright.has(t.name)) neon.push({ s: shine, every: 5 + rnd() * 6, from: rnd() * 10 });
+      }
+      node.position.set(t.x, t.y);
+      node.zIndex = t.y + t.h;
+      things.addChild(node);
+      const x0 = t.x - f[4];
+      const y0 = t.y - f[5];
+      standing.push({ node, thing: t, foot: t.y + t.h, x0, y0, x1: x0 + f[2], y1: y0 + f[3], wide: f[2] > SPRITE_W });
+      if (ANIMATED[t.name] && !calm) moving.push({ s, shine, names: ANIMATED[t.name] });
+      if (lit) {
+        const g = spriteOf("fx.glow");
+        if (g) {
+          g.blendMode = "add";
+          g.tint = hexOf(LAMP_LIGHT);
+          g.alpha = 0.3 * hour.glow;
+          g.position.set(t.x + t.w / 2, t.y - 22);
+          glows.addChild(g);
+          lamps.push({ s: g, x: t.x + t.w / 2, y: t.y - 22 });
         }
       }
-
-    // What only stands there: old houses, sheds, the crane, the boat, the fountain, the bandstand.
-    for (const d of m.decor) {
-      const x = d.tx * T;
-      const y = d.ty * T;
-      const w = d.w * T;
-      const h = d.h * T;
-      let g: Graphics;
-      if (d.kind === "home" || d.kind === "shed") g = building({ kind: "venue", slug: d.kind === "shed" ? "the-docks" : "the-heights", key: `${d.kind}:${d.tx}:${d.ty}`, w: d.w, h: d.h, tx: d.tx, ty: d.ty, door: { tx: d.tx + 1, ty: d.ty + d.h } }, night, lit && d.kind === "home");
-      else {
-        g = new Graphics();
-        if (d.kind === "fountain") {
-          g.circle(w / 2, h / 2, w / 2 - 2).fill(0xd8d2c6).circle(w / 2, h / 2, w / 2 - 10).fill(0x6fc0df).circle(w / 2, h / 2, 9).fill(0xd8d2c6).circle(w / 2, h / 2 - 4, 5).fill(0xe9f7fd);
-        } else if (d.kind === "bandstand") {
-          g.ellipse(w / 2, h - 6, w / 2, 10).fill({ color: 0x000000, alpha: 0.2 });
-          g.regularPoly(w / 2, h / 2, w / 2, 8).fill(0xc9485a).regularPoly(w / 2, h / 2, w / 4, 8).fill(0xe4707e).circle(w / 2, h / 2, 5).fill(0xfff4e0);
-        } else if (d.kind === "crane") {
-          g.rect(w / 2 - 20, h - 40, 40, 40).fill(0xc9a13a).rect(w / 2 - 6, -60, 12, h + 20).fill(0xe0b84a).rect(w / 2 - 6, -60, 110, 10).fill(0xe0b84a).rect(w / 2 + 92, -50, 3, 60).fill(0x3d3d48).rect(w / 2 + 84, 8, 18, 12).fill(0x8a4a3a);
-        } else {
-          // A boat tied up at the jetty.
-          g.roundRect(0, 10, w, h - 30, 26).fill(0xf4efe4).roundRect(8, 18, w - 16, h - 46, 20).fill(0xb85c45).rect(w / 2 - 16, 26, 32, 22).fill(0xf4efe4);
-        }
-        g.position.set(x, y);
-      }
-      put(g, x, y, d.kind === "boat" || d.kind === "fountain" ? y + 4 : y + h - 6, Math.max(w, h) + 140);
     }
 
-    for (const p of view.places) put(building(p, night, lit), p.tx * T, p.ty * T, (p.ty + p.h) * T - 6, Math.max(p.w, p.h) * T + 60);
-
+    greeter = view.figures.find((f) => f.bubble && f.greets)?.id ?? null;
     for (const f of view.figures) {
-      const who = person(f.hue ?? 300, f.kind !== "local" && f.portrait ? (heads.get(f.portrait) ?? null) : null, f.id);
-      who.x = f.x;
-      who.y = f.y;
-      who.root.position.set(f.x, f.y);
-      put(who.root, f.x, f.y, f.y + 4, 90);
-      people.set(f.id, who);
+      const old = was.get(f.id);
+      const p = person(f.id, f.look, f.x / A, f.y / A, speaks(f));
+      if (old) p.beat = old.beat;
+      people.set(f.id, p);
+      waiting.push(p);
+      const mark = f.marker ? spriteOf(f.marker === "paper" ? "ui.news" : "ui.date") : null;
+      if (mark) {
+        pins.addChild(mark);
+        marked.push({ s: mark, who: p });
+      }
     }
-    player = person(look.hue, look.portrait ? (heads.get(look.portrait) ?? null) : null, "you", true);
-    player.root.zIndex = 0;
-    things.addChild(player.root);
-    // A little light that walks with you at night, so you never lose yourself in the dark.
-    lantern = night > 0 ? glow(0, 0, 230, 0xffe6c0, 0.3 * night) : null;
+    const here = you ? { x: you.x, y: you.y } : { x: (view.spawn.tx + 0.5) * ART_TILE, y: (view.spawn.ty + 0.5) * ART_TILE };
+    you = person("you", look, here.x, here.y, false);
+    dress(you);
+    // Whoever is nearest first; the first few at once, so the first picture already has its people in it.
+    waiting.sort((a, b) => Math.hypot(b.x - here.x, b.y - here.y) - Math.hypot(a.x - here.x, a.y - here.y));
+    for (const p of waiting.splice(-6)) dress(p);
 
-    // The weather, across the screen.
-    const parts = sceneParticles(view.weather, calm);
-    if (parts.fog > 0) {
-      fog = new Graphics();
-      fog.alpha = parts.fog;
-      weather.addChild(fog);
-    }
-    const rnd = seeded(`weather:${view.weather}`);
-    for (let i = 0; i < parts.count; i++) {
-      const g = parts.kind === "rain" ? new Graphics().rect(0, 0, 1.5, 14).fill({ color: 0xdbe9ff, alpha: 0.55 }) : new Graphics().ellipse(0, 0, 5, 3).fill({ color: [0xd98a3a, 0xb8642a, 0xe0b04a][i % 3], alpha: 0.9 });
-      if (parts.kind === "rain") g.rotation = 0.18;
-      weather.addChild(g);
-      drops.push({ g, x: rnd(), y: rnd(), v: 0.7 + rnd() * 0.6 });
-    }
-    if (parts.lightning) {
-      flash = new Graphics();
-      flash.alpha = 0;
-      weather.addChild(flash);
-    }
+    fall();
+    const seen = [...people.values()].length;
+    app.canvas.dataset.people = String(seen);
     lastW = 0;
+  }
+  /** Someone with a line over their head who isn't already marked for the paper or tonight's date. */
+  const speaks = (f: WorldFigure): boolean => f.bubble !== null && f.marker === null;
+
+  /** The weather, across the screen. */
+  function fall() {
+    const parts = sceneParticles(view.weather, calm);
+    const wash = (colour: number, alpha: number): Sprite => {
+      const s = new Sprite(Texture.WHITE);
+      s.tint = colour;
+      s.alpha = alpha;
+      weather.addChild(s);
+      return s;
+    };
+    // Fog and rain take the colour of the hour, though never as dark: they catch what light there is.
+    const pale = hexOf(tintAt(hour, [], 0, 0, 0.5));
+    veil = parts.veil > 0 ? wash(0xdfe6ee, parts.veil) : null;
+    if (veil) veil.tint = hexOf(tintAt(hour, [], 0, 0, 0.5).map((c, i) => Math.round((c * [223, 230, 238][i]) / 255)) as unknown as Rgb);
+    const rnd = seeded(`weather:${view.weather}`);
+    falls = parts.kind;
+    for (let i = 0; i < parts.count; i++) {
+      const s = spriteOf(falls === "rain" ? "fx.rain" : falls === "fog" ? `fx.fog.${i % 2}` : `fx.leaf.${i % 3}`);
+      if (!s) break;
+      if (falls !== "rain") s.tint = pale;
+      weather.addChild(s);
+      // Fog is dealt out evenly, so a bank lies over every part of the screen; the rest falls where it falls.
+      drops.push({ s, x: falls === "fog" ? ((i * 5) % parts.count) / parts.count + rnd() * 0.06 : rnd(), y: falls === "fog" ? (i + rnd() * 0.5) / parts.count : rnd(), v: 0.7 + rnd() * 0.6, turn: i });
+    }
+    flash = parts.lightning ? wash(0xffffff, 0) : null;
   }
 
   let lastW = 0;
   let lastH = 0;
   let lastRes = 0;
-  let lastTint = -1;
+  let lastScale = 0;
+  /** Where the view's corner was in the last frame, in art pixels. */
+  let lastX = 0;
+  let lastY = 0;
+  /** How often the picture has been made coarser on this visit, and what the last two seconds of frames took. */
+  let coarser = 0;
+  let spent = 0;
+  let counted = 0;
+  /** How long the graphics card has been gone, in seconds. */
+  let lostFor = 0;
+  /** Draw the next frame whatever has changed: at a new size, and when the graphics card is back. */
+  let redraw = true;
+  app.canvas.addEventListener("webglcontextrestored", () => {
+    redraw = true;
+  });
+  /** Whether anything in the picture is set to something else than when it was last drawn: Pixi keeps that list itself, to update from. */
+  const changed = (g: RenderGroup | null): boolean =>
+    !g || g.structureDidChange || g.childrenRenderablesToUpdate.index > 0 || Object.values(g.childrenToUpdate).some((c) => c.index > 0) || g.renderGroupChildren.some(changed);
 
   function draw(s: GameState, dt: number) {
-    if (dead || !player) return;
+    if (dead || !you) return;
+    // A phone takes the graphics card back now and then and returns it. When it doesn't, the plain map is better than a dead picture.
+    const { context } = app.renderer as unknown as { context?: { isLost?: boolean } };
+    lostFor = context?.isLost ? lostFor + dt : 0;
+    if (lostFor > 3) throw new Error("the graphics card didn't come back");
     const W = Math.max(1, frame.clientWidth);
     const H = Math.max(1, frame.clientHeight);
-    const light = worldLight(view.phase, view.weather);
-    const tintNow = hslHex(light.tint);
-    // The screen's density changes too (the browser's zoom, a window dragged to another screen): the scale is snapped
-    // to it (lib/town-walk.ts viewScale), so the picture has to be drawn at it, or its pixels stop lining up.
-    const res = density();
-    if (W !== lastW || H !== lastH || res !== lastRes || tintNow !== lastTint) {
-      if (W !== lastW || H !== lastH || res !== lastRes) app.renderer.resize(W, H, res);
+    // One art pixel is `scale` CSS pixels, and a whole number of the screen's (lib/town-walk.ts viewScale). The canvas
+    // is drawn at that, or at half of it on a device that can't keep up, where the browser enlarges it the rest.
+    const scale = s.scale * A;
+    const perArt = canvasPerArt(scale * Math.max(MIN_DENSITY, Math.min(window.devicePixelRatio || 1, MAX_DENSITY)), coarser);
+    const res = perArt / scale;
+    // The scale by itself too: the page measures a new window a moment after the window has changed.
+    if (W !== lastW || H !== lastH || res !== lastRes || scale !== lastScale) {
       lastW = W;
       lastH = H;
       lastRes = res;
-      lastTint = tintNow;
-      sea.width = W;
-      sea.height = H;
-      tint.clear().rect(0, 0, W, H).fill(tintNow);
-      fog?.clear().rect(0, 0, W, H).fill(0xdfe6ee);
-      flash?.clear().rect(0, 0, W, H).fill(0xffffff);
+      lastScale = scale;
+      redraw = true;
+      // A whole number of the canvas's pixels, a hair past the frame's edge rather than short of it.
+      const wide = Math.ceil(W * res) / res;
+      const tall = Math.ceil(H * res) / res;
+      app.renderer.resize(wide, tall, res);
+      // Pixi leaves these alone when the canvas keeps its own size, as it does when the browser's zoom changes.
+      app.canvas.style.width = `${wide}px`;
+      app.canvas.style.height = `${tall}px`;
+      // How much the picture is enlarged, for whoever checks it against the page's own (scripts/e2e-town.mjs).
+      app.canvas.dataset.scale = String(scale);
+      sea.width = W + 1;
+      sea.height = H + 1;
+      sea.tileScale.set(scale);
+      for (const c of [world, weather, heads]) c.scale.set(scale);
+      for (const c of [veil, flash]) c?.setSize(W / scale + 2, H / scale + 2);
     }
-    // The map is enlarged `k` times on screen (lib/town-walk.ts viewScale); what lies across the screen (the light, the
-    // weather) is not. The offset is the one the page's own buttons scroll by, put on a whole pixel of the screen: on a
-    // screen with a pixel and a quarter to each CSS pixel, a whole CSS pixel would land the art between two.
-    const k = s.scale;
-    const offX = -Math.round(s.camX * k * res) / res;
-    const offY = -Math.round(s.camY * k * res) / res;
-    world.scale.set(k);
-    glows.scale.set(k);
+    const offX = -Math.round(s.camX * s.scale * res) / res;
+    const offY = -Math.round(s.camY * s.scale * res) / res;
     world.position.set(offX, offY);
-    glows.position.set(offX, offY);
-    sea.tileScale.set(k);
-    sea.tilePosition.set(offX + (calm ? 0 : Math.sin(s.clock * 0.5) * 10 * k), offY + (calm ? 0 : s.clock * 5 * k));
-    // What is in view, in the map's own pixels.
-    const camX = s.camX;
-    const camY = s.camY;
-    const viewW = W / k;
-    const viewH = H / k;
-    for (const c of chunks) c.c.visible = c.x < -1e5 || (c.x + CHUNK * T > camX && c.x < camX + viewW && c.y + CHUNK * T > camY && c.y < camY + viewH);
-    for (const o of standing) o.o.visible = o.x + o.r > camX - 80 && o.x - o.r < camX + viewW + 80 && o.y + o.r > camY - 120 && o.y - o.r < camY + viewH + 120;
+    heads.position.set(offX, offY);
+    const camera = `${Math.round((-offX / s.scale) * 100) / 100},${Math.round((-offY / s.scale) * 100) / 100}`;
+    if (camera !== cameraSaid) app.canvas.dataset.camera = cameraSaid = camera;
+    // What is in view, in art pixels.
+    const x0 = s.camX / A;
+    const y0 = s.camY / A;
+    const vw = W / scale;
+    const vh = H / scale;
+    const x1 = x0 + vw;
+    const y1 = y0 + vh;
+    // The sea lies south of the town, and past its west side where the camera may look beyond the map (a phone on its side).
+    sea.visible = y1 > seaFrom || x0 < 0;
+    if (sea.visible) {
+      sea.tilePosition.set(offX, offY);
+      const now = water[calm ? 0 : Math.floor(s.clock / 0.45) % water.length];
+      if (now && sea.texture !== now) sea.texture = now;
+    }
 
-    // You: where the loop says, legs stepping while you walk.
-    player.root.position.set(s.x, s.y);
-    player.root.zIndex = s.y + 4;
-    lantern?.position.set(s.x, s.y - 16);
-    const stride = s.moving ? Math.sin(s.clock * 16) : 0;
-    player.legs[0].y = stride * 3;
-    player.legs[1].y = -stride * 3;
-    player.body.y = s.moving ? -Math.abs(stride) * 2 : 0;
-    player.body.scale.x = s.facing === "left" ? -1 : 1;
-    const mark = player.body.getChildByLabel("you-mark");
-    if (mark) mark.y = calm ? 0 : Math.sin(s.clock * 4) * 2;
-    if (!calm) for (const p of people.values()) if (p.root.visible) p.body.y = Math.sin(s.clock * 1.6 + p.seed) * 1.2;
+    // The lamps' glints on the water shift a pixel every 0.4 s, and stand still for a visitor who asked for less motion.
+    // They are laid out only while one of them is in the view: a dash moved where nobody can see it still had the whole
+    // picture drawn again, twice a second anywhere in town after dark. Coming into the view, they are there at once.
+    const shimmer = calm ? 0 : Math.floor(s.clock / 0.4);
+    if (shimmer !== glintsFor && pools.length) {
+      glintsFor = shimmer;
+      dashes = glints(hour, pools, groundAt, calm ? 0 : s.clock);
+    }
+    if (glintsFor !== glintBeat && dashes.some((g) => g.x + g.w > x0 && g.x < x1 && g.y + g.h > y0 && g.y < y1)) {
+      glintBeat = glintsFor;
+      while (glinting.children.length < dashes.length) {
+        const d = new Sprite(Texture.WHITE);
+        d.blendMode = "normal";
+        glinting.addChild(d);
+      }
+      glinting.children.forEach((c, i) => {
+        const d = c as Sprite;
+        const g = dashes[i];
+        d.visible = g !== undefined;
+        if (!g) return;
+        d.position.set(g.x, g.y);
+        d.setSize(g.w, g.h);
+        d.tint = hexOf(g.colour);
+        d.alpha = g.alpha;
+      });
+    }
 
-    // A ring under whoever (or whatever doorstep) is in reach, and one where you tapped.
-    ring.clear();
-    if (s.reach) {
-      const who = people.get(s.reach);
-      const door = s.reach.startsWith("door:") ? view.places.find((p) => `door:${p.key}` === s.reach) : null;
-      const at = who ? { x: who.x, y: who.y + 8 } : door ? { x: (door.door.tx + 0.5) * T, y: (door.door.ty + 0.5) * T } : null;
-      if (at) {
-        const pulse = calm ? 0 : Math.sin(s.clock * 5) * 2;
-        ring.ellipse(at.x, at.y, 20 + pulse, 9 + pulse / 2).stroke({ color: 0xffffff, width: 3, alpha: 0.95 });
-        ring.ellipse(at.x, at.y, 20 + pulse, 9 + pulse / 2).fill({ color: 0xffe08a, alpha: 0.35 });
+    // Everyone's pictures, a few a frame until all are drawn; then the same with the eyes shut, so nobody waits longer to appear.
+    for (let i = 0; i < 2 && (waiting.length || closing.length); i++) {
+      if (waiting.length) dress(waiting.pop()!);
+      else closeEyes(closing.shift()!);
+    }
+
+    move(you, s.x / A, s.y / A);
+    pose(you, s.facing, s.moving, s.clock);
+    for (const p of s.people) {
+      const who = people.get(p.id);
+      if (!who) continue;
+      move(who, p.x / A, p.y / A);
+      const seen = who.x > x0 - SPRITE_W && who.x < x1 + SPRITE_W && who.y > y0 - 8 && who.y < y1 + SPRITE_H;
+      if (who.poses) who.node.visible = seen;
+      who.shadow.visible = seen;
+      if (seen) pose(who, p.facing, p.moving, s.clock);
+    }
+
+    // Only what is on screen is drawn, and what hides you is seen through.
+    for (const t of standing) {
+      const seen = t.x1 > x0 && t.x0 < x1 && t.y1 > y0 && t.y0 < y1;
+      if (t.node.visible !== seen) t.node.visible = seen;
+      if (!seen) continue;
+      const hides = t.wide && t.foot > you.y && t.y0 < you.y - SPRITE_H / 2 && t.x0 < you.x - 2 && t.x1 > you.x + 2;
+      const want = hides ? 0.5 : 1;
+      if (t.node.alpha !== want) t.node.alpha = calm ? want : want < t.node.alpha ? Math.max(want, t.node.alpha - dt * 4) : Math.min(want, t.node.alpha + dt * 4);
+    }
+    for (const l of lamps) l.s.visible = l.x > x0 - 30 && l.x < x1 + 30 && l.y > y0 - 30 && l.y < y1 + 30;
+
+    // A ring under whoever (or whatever doorstep) is in reach, one where you tapped, and a mark over you.
+    const beat = calm ? 0 : Math.floor(s.clock / 0.4) % 2;
+    const who = s.reach ? people.get(s.reach) : undefined;
+    const door = s.reach?.startsWith("door:") ? view.places.find((p) => `door:${p.key}` === s.reach) : null;
+    if (ring) {
+      ring.visible = Boolean(who ?? door);
+      if (who) ring.position.set(who.x, who.y);
+      else if (door) ring.position.set((door.door.tx + 0.5) * ART_TILE, (door.door.ty + 0.5) * ART_TILE);
+      if (ring.visible) showFrame(ring, `ui.ring.${beat}`);
+    }
+    if (goal) {
+      goal.visible = s.goal !== null;
+      if (s.goal) goal.position.set(s.goal.x / A, s.goal.y / A);
+    }
+    if (youMark) {
+      // Not while you stand with somebody: it would lie over the face of whoever is just behind you. Nor while you stand
+      // on a doorstep, where the ring is under you: it lay over a letter of the name on the board above the door.
+      youMark.visible = !who && !(door && !s.moving);
+      youMark.position.set(you.x, you.y);
+      showFrame(youMark, `ui.you.${calm ? 0 : Math.floor(s.clock / 0.5) % 2}`);
+    }
+    for (const m of marked) {
+      m.s.position.set(m.who.x, m.who.y);
+      // Its top is 58 above their feet, so it is in view a while before they are.
+      m.s.visible = m.who.x > x0 - SPRITE_W && m.who.x < x1 + SPRITE_W && m.who.y > y0 && m.who.y < y1 + 60;
+    }
+    // The nearest person with something to say, until you are close enough to read it: then the page shows the words,
+    // as it does from the start for the one who greets you.
+    if (talkMark) {
+      const speaking = who?.id ?? (s.moved ? null : greeter);
+      let best: Person | null = null;
+      let near = HAIL;
+      for (const p of people.values()) {
+        const d = Math.hypot(p.x - you.x, p.y - you.y);
+        if (p.says && d < near && p.id !== speaking) {
+          near = d;
+          best = p;
+        }
+      }
+      talkMark.visible = best !== null;
+      if (best) {
+        talkMark.position.set(best.x, best.y);
+        showFrame(talkMark, `ui.talk.${beat}`);
       }
     }
-    goalMark.clear();
-    if (s.goal) goalMark.ellipse(s.goal.x, s.goal.y, 12, 6).stroke({ color: 0xffffff, width: 2.5, alpha: 0.8 }).circle(s.goal.x, s.goal.y, 2.5).fill({ color: 0xffffff, alpha: 0.9 });
 
-    for (const n of neon) n.s.alpha = calm ? 0.5 : 0.42 + 0.14 * Math.sin(s.clock * 3 + n.seed) + (Math.sin(s.clock * 23 + n.seed * 7) > 0.96 ? -0.25 : 0);
-    for (const d of drops) {
-      if (view.weather === "wind") {
-        d.x = (d.x + dt * 0.22 * d.v) % 1;
-        d.y = (d.y + dt * 0.05 * d.v) % 1;
-        d.g.rotation += dt * 4 * d.v;
-      } else {
-        d.y = (d.y + dt * 1.5 * d.v) % 1;
-        d.x = (d.x + 1 - dt * 0.12) % 1;
-      }
-      d.g.position.set(d.x * (W + 40) - 20, d.y * (H + 40) - 20);
+    for (const m of moving) {
+      const name = m.names[Math.floor(s.clock / 0.3) % m.names.length];
+      showFrame(m.s, name);
+      // Each picture has lights of its own: left on the first, the lit water stood still over the moving one.
+      if (m.shine) showFrame(m.shine, `${name}.lights`);
     }
-    if (flash) flash.alpha = Math.sin(s.clock * 0.9) > 0.995 ? 0.5 : Math.max(0, flash.alpha - dt * 3);
-    app.render();
+    for (const n of neon) {
+      // Only a sign on the screen: the loop above has hidden the rest for this frame, and a dip of one nobody can see still
+      // had the whole picture drawn again. One coming back into the view is set right in that same frame.
+      if (!n.s.parent?.visible) continue;
+      // A tube that isn't quite right: two quick dips, then steady again for a while.
+      const t = (s.clock + n.from) % n.every;
+      n.s.alpha = t < 0.07 || (t > 0.16 && t < 0.22) ? 0.6 : 1;
+    }
+    let fell = 0;
+    if (drops.length) {
+      // On the same grid as the town under it, and left behind as you walk: it falls on the town, not on the glass.
+      weather.position.set(-wrap(-offX * res, perArt) / res, -wrap(-offY * res, perArt) / res);
+      const room = falls === "fog" ? 180 : 24;
+      const w = vw + room;
+      const h = vh + (falls === "fog" ? 60 : 24);
+      const backX = (x0 - lastX) / w;
+      const backY = (y0 - lastY) / h;
+      for (const d of drops) {
+        if (falls === "rain") {
+          d.x -= dt * 0.12;
+          d.y += dt * 1.5 * d.v;
+        } else if (falls === "leaves") {
+          d.x += dt * 0.22 * d.v;
+          d.y += dt * 0.05 * d.v;
+          showFrame(d.s, `fx.leaf.${Math.floor(s.clock * 5 * d.v + d.turn) % 3}`);
+        } else if (!calm) d.x += (dt * 7 * d.v) / w;
+        d.x = wrap(d.x - backX, 1);
+        d.y = wrap(d.y - backY, 1);
+        const px = Math.floor(d.x * w - room / 2);
+        const py = Math.floor(d.y * h - 12);
+        d.s.position.set(px, py);
+        // Some of it is always just off the screen's edge, on its way in.
+        if (d.s.visible && px + d.s.width > 0 && px < vw && py + d.s.height > 0 && py < vh) fell++;
+      }
+    }
+    const said = `${falls}:${fell}`;
+    if (said !== weatherSaid) app.canvas.dataset.weather = weatherSaid = said;
+    lastX = x0;
+    lastY = y0;
+    if (flash) {
+      // Lightning: two short flashes a tenth of a second apart, about every twelve seconds. Never a strobe.
+      const t = s.clock % 12;
+      flash.alpha = (t > 6 && t < 6.08) || (t > 6.2 && t < 6.3) ? 0.4 : 0;
+    }
+    // Standing still with nothing about, the same picture sixty times a second only warms the phone.
+    if (dt === 0 || redraw || changed(app.stage.renderGroup)) {
+      redraw = false;
+      app.render();
+    }
+
+    // A device that can't keep up gets a picture with half the pixels; the art looks the same and only moves less finely.
+    if (dt > 0 && dt < 0.25) {
+      spent += dt;
+      counted++;
+      if (spent > 2) {
+        if (spent / counted > SLOW && perArt > 2) coarser++;
+        spent = 0;
+        counted = 0;
+      }
+    }
   }
 
-  await loadPictures(view, look);
-  if (dead) return { draw() {}, setView() {}, setLook() {}, destroy() {} };
   build();
 
   return {
     draw,
+    boards: () => boardsOf(view),
+    fronts: () => frontsOf(view),
+    at(x, y) {
+      const px = Math.floor(x / A);
+      const py = Math.floor(y / A);
+      const here = standing.filter((s) => s.thing.w > ART_TILE && s.node.alpha === 1 && px >= s.x0 && px < s.x1 && py >= s.y0 && py < s.y1 && drawnBy(s.thing.name, px - s.x0, py - s.y0));
+      // What stands in front of the rest.
+      const t = here.sort((a, b) => b.foot - a.foot)[0]?.thing;
+      if (!t) return null;
+      const place = view.places.find((p) => p.tx * ART_TILE === t.x && p.ty * ART_TILE === t.y);
+      return { place: place?.key ?? null, front: { tx: Math.floor((t.x + t.w / 2) / ART_TILE), ty: (t.y + t.h) / ART_TILE } };
+    },
     setView(v) {
-      void loadPictures(v, look).then(() => {
-        if (dead) return;
-        view = v;
-        build();
-      });
+      if (dead || v === view) return;
+      view = v;
+      build();
     },
     setLook(l) {
-      if (l.hue === look.hue && l.portrait === look.portrait) return;
-      void loadPictures(view, l).then(() => {
-        if (dead) return;
-        look = l;
-        build();
-      });
+      const next = lookOf(l);
+      if (dead || next === look) return;
+      look = next;
+      if (!you) return;
+      you.look = next;
+      dress(you);
     },
     destroy() {
+      if (dead) return;
       dead = true;
-      app.destroy({ removeView: true }, { children: true });
+      try {
+        app.destroy({ removeView: true }, { children: true });
+        // What was made here goes; the two files stay in Pixi's cache for the next time the town opens.
+        for (const t of cuts.values()) t?.destroy();
+        lightPicture?.destroy(true);
+        for (const t of water) t.destroy(true);
+        for (const rows of sheets.values()) rows[0][0].destroy(true);
+        for (const s of shuts.values()) s.rows?.[0][0].destroy(true);
+      } catch (e) {
+        // A graphics card that is gone has nothing left to give back, and may say so: the page still has to get its map.
+        if (process.env.NODE_ENV !== "production") console.warn("[town] the picture didn't shut down cleanly", e);
+      }
+      sheets.clear();
+      shuts.clear();
+      prints.clear();
+      // Whatever happened above, no dead picture is left lying over the map.
+      glass.remove();
     },
   };
 }
-

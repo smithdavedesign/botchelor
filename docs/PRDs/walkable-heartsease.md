@@ -12,10 +12,11 @@ everyone stands is read from what the site already writes.
 **How it is built (2026-12-13, after David: "more like a full walkable world", "take this seriously like a game that
 follows best practices").** The first build was a street seen from the side that only scrolled; this replaced it.
 
-- **The map** (`lib/town-world.ts`): 74 by 52 tiles, built by rule and seeded, so it is the same town on every visit.
-  Six blocks round a crossroads, each neighbourhood's venues as buildings with a door on a lane, a newsstand in each,
-  the house behind a fence and a shut gate, a lake, a square with a fountain, the beach, a pier and a jetty over the
-  sea. `tests/town-world.test.ts` walks from every arrival point to every door.
+- **The map** (`lib/town-world.ts`): 89 by 78 tiles (74 by 52 until the pixel art, below), laid out by hand where a
+  town is and by rule where it just grows, and seeded, so it is the same town on every visit. Six blocks round a
+  crossroads, each neighbourhood's venues as buildings with a door on a lane, a newsstand in each, the house behind a
+  fence and a shut gate, a lake, a square with a fountain, the beach, a pier, and the harbour's quay with its jetties
+  over the sea. `tests/town-world.test.ts` walks from every arrival point to every door.
 - **The game core** (`lib/town-walk.ts`), pure and apart from anything that draws: a fixed step of 1/60 s (the same
   walk at any frame rate), movement an axis at a time so you slide along a wall, breadth-first path finding over open
   tiles (a tap walks round buildings; a goal that can't be stood on leads to the nearest tile beside it), a camera
@@ -24,24 +25,39 @@ follows best practices").** The first build was a street seen from the side that
   tapped destination; a hand on the keys cancels a tapped walk. It stops while the tab is hidden and never tries to
   catch up. The camera is the map's own scroll position, so the page's buttons move with the map, a finger can drag
   the map to look around, and walking brings the camera back. Where you stood is kept on the device only
-  (`bz_town_at`), so coming back to a neighbourhood puts you where you were.
+  (`bz_town_at`), so coming back to a neighbourhood puts you where you were. The camera makes room above whoever is
+  speaking for all they say, and on a touch screen held upright it keeps you in the middle of what is above the pad,
+  the action button and the card of who you have walked up to.
 - **The picture** (`app/town/TownWorldScene.ts`, [PixiJS](https://pixijs.com), MIT, free; chosen over Phaser, Kaplay,
-  Excalibur and Godot's web export because it is a drawing layer only): ground tiles in chunks of eight, only the
-  ones on screen drawn; the sea moving underneath; buildings, trees, lamps, fences and people sorted by depth, so you
-  walk behind and in front of things; the cast as small figures wearing their own face; the time of day as one colour
-  multiplied over the map, with lamps, windows and Neon Mile's signs glowing on top at night; rain, fog, leaves and
-  lightning across the screen. Colours come from `lib/town-scene-plan.ts`. All of it is drawn by code.
+  Excalibur and Godot's web export because it is a drawing layer only). Since December 2026 (after David: the town
+  should look like a real top-down pixel game, "the character on the game isn't good enough") it is original pixel art
+  on a 16-pixel grid, drawn by code and baked into two files, one picture of the whole ground and an atlas of
+  everything that stands on it ([docs/town-art.md](../town-art.md), `npm run town:art`). Back to front: the sea moving
+  underneath; the ground; the time of day as one colour multiplied over both, with a pool of light under every lamp and
+  lit window at night; buildings, trees, lamps, fences and people sorted by the foot of each, so you walk behind and in
+  front of things; lit windows and Neon Mile's signs on top at night; rain, fog, leaves and lightning across the screen.
+- **The people** are small full-body figures drawn in the browser, each from a look (`lib/town-sprite.ts`): the cast
+  and the locals from looks made by hand after their portraits (`lib/town-cast-looks.ts`), anybody else from their own
+  public sheet (`lib/town-looks.ts`: the look picked for them, then the words that describe them, then a deal from
+  their id that never argues with what is known; never an After Dark pick). A visitor walks as one of eighteen figures,
+  or as one of their own characters.
+- **The signs** are page text, written on the blank board each building's picture leaves for its name
+  (`lib/town-signs.ts`), so they translate and stay whole in every language.
 - **The whole window** (13 December, after David: "We should make the town full screen"). A street page fills the
   window: the site's header, footer and the phone's bottom bar step aside (`app/ux/town.css`, `.town-full`), and one
   bar over the map has the way out, where you are, the time of day and the weather, today's story, your figure, About
   (everything the page used to say under the map, so it is still text for a search engine and a screen reader) and the
   browser's own full screen. Before the script runs, the map of names and places is already there to scroll.
+  Today's story opens by itself after your first step in the bottom left-hand corner of a wide window worked with a
+  mouse (900 by 640 or more), and waits behind its button anywhere else; the day's notices wait for your first step
+  too, and step aside while somebody is speaking.
 - **The zoom** (`viewScale` in `lib/town-walk.ts`): the town is drawn on a 16-pixel grid, three world pixels to one art
   pixel, and enlarged to about 13 tiles across the shorter side of the window, snapped so one art pixel covers a whole
   number of the screen's own pixels: crisp on any screen. Everything in the game stays in world pixels; the page turns
   them into screen pixels with one number on the town's root, `--town-k`.
-- **Walking up.** Next to someone, a ring shows under them and one button offers "Talk to Wally" (Enter, Space or E do
-  the same); on a doorstep it offers the way in. Choosing a person or a place anywhere on the map walks you there first.
+- **Walking up.** Next to someone, a ring shows under them, a card shows them as they really look (their painted
+  portrait, their name and what they are doing) and one button offers "Talk to Wally" (Enter, Space or E do the same);
+  on a doorstep it offers the way in. Choosing a person or a place anywhere on the map walks you there first.
 - **Talking beside the map** (`app/town/TownPanel.tsx`). From 900 px wide the chat stands down the right-hand side, the
   town stays live next to it, and the camera keeps you in the middle of what is left; below that it is the same bottom
   sheet as the town's other panels.
@@ -61,6 +77,8 @@ follows best practices").** The first build was a street seen from the side that
 |---|---|---|
 | The map and the clock | `lib/town-map.ts`, `lib/town-shared.ts` | A street is its neighbourhood's venues in order, the newsstand first; the house ends the Heights, the villa ends the Front while Bot Island runs. Four times of day by the visitor's clock. `TOWN_HOURS`: each cast member's day, by hand. |
 | Who is where | `lib/town-now.ts` `townFacts` (reads) and `townNow` (pure) | One read, shared for a minute (`sharedTownFacts`). Rules below. |
+| The art | `scripts/town-art/`, `lib/town-art.json`, `public/town/art/`, `lib/town-things.ts`, `lib/town-light.ts` | [docs/town-art.md](../town-art.md): how a picture is drawn, named, placed and baked. Never edit a PNG by hand. |
+| How people look | `lib/town-sprite.ts`, `lib/town-cast-looks.ts`, `lib/town-looks.ts`, `lib/town-look-words.ts`, `lib/town-look-tongues.ts` | Only what anyone may see of a sheet is read; skin nobody has said is one middle tone, never dealt. |
 | The pages | `/town` (six neighbourhoods and who's out), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `GET /api/town/<neighbourhood>?phase=` (`townWorld`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
@@ -88,8 +106,9 @@ follows best practices").** The first build was a street seen from the side that
   shown. `TownFacts` has no field an ending could ride in. `tests/town.test.ts` checks every street at every time of day.
 - **The engine never reads the town.** Nothing a visitor does there reaches a date, a ceremony, a tie or the canon
   ledger. A walk-up is not a date. Town chats feed nothing but their own thread.
-- **Where someone walks is not kept.** A visitor's position lives in the page. The server sees the events below and the
-  one place a thread was opened at.
+- **Where someone walks is not kept by the site.** A visitor's position lives in the page and, so that coming back
+  puts them where they stood, on their own device (`bz_town_at`), with the figure they picked (`bz_town_look`). The
+  server sees the events below and the one place a thread was opened at.
 - **No coins, streaks, random rewards or pressure to stay.**
 - **Everything in 8 languages** except what the characters and locals say, which stays English like the rest of the show.
 - Events: `town_open`, `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
@@ -98,8 +117,9 @@ follows best practices").** The first build was a street seen from the side that
 ## Not built
 
 - Rooms you walk around inside a building: a door opens the place's panel (who's there, what happened, tonight's date).
-- Painted tiles, buildings and full-body figures in the show's own look: everything is drawn by code today. The approved
-  $25 goes here, once the Mac that holds the picture key is on.
+- Pictures painted by a model in the show's own look: the town is pixel art drawn by code
+  ([docs/town-art.md](../town-art.md)). The approved $25 was for painted pictures, once the Mac that holds the picture
+  key is on.
 - People who walk about: everyone stands where the hour puts them (no simulation, by design).
 - Sound, share pictures for a character in town, and a "3 others here now" counter.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).

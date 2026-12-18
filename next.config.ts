@@ -34,6 +34,13 @@ const SITEMAP_CACHE = "public, max-age=3600, s-maxage=3600";
  */
 const SHARE_PICTURE_CACHE = "public, max-age=86400, s-maxage=604800";
 
+/**
+ * The walkable town's baked art (public/town/art, written by `npm run town:art`): each file's name carries a hash of
+ * its own pixels (scripts/town-art/bake.mjs), so new art is a new address and an old address never changes. A year, and
+ * never asked for again. The version is in the name, not a query: the CDN skips its cache for any address with one.
+ */
+const TOWN_ART_CACHE = "public, max-age=31536000, immutable";
+
 const nextConfig: NextConfig = {
   // PGlite (local fallback database) ships WASM files and must be loaded by Node, not bundled. ffmpeg-static is a path to
   // a binary (lib/media-tools/ffmpeg.ts), loaded by Node too.
@@ -76,6 +83,8 @@ const nextConfig: NextConfig = {
     // Pages that show generated text say so to programs too (lib/ai-mark.ts AI_TEXT_PAGES; /content-policy#ai).
     ...aiTextPageHeaders(),
     { source: "/cast/:file*", headers: [...Object.entries(AI_HEADERS).map(([key, value]) => ({ key, value })), { key: "Cache-Control", value: CAST_CACHE }] },
+    // Drawn by code, not by a model, so no "AI-generated" headers here: only the long cache.
+    { source: "/town/art/:file*", headers: [{ key: "Cache-Control", value: TOWN_ART_CACHE }] },
     { source: "/sitemap.xml", headers: [{ key: "Cache-Control", value: SITEMAP_CACHE }] },
     { source: "/making-of/share.jpg", headers: [{ key: "Cache-Control", value: SHARE_PICTURE_CACHE }] },
   ],

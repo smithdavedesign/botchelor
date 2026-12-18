@@ -12,7 +12,8 @@ import { portraitPathSql } from "@/lib/portrait-sql";
 import { pageMetadata } from "@/lib/seo";
 import { soft } from "@/lib/soft";
 import { isTownPhase, neighbourhoodOfSlug, townOn, TOWN_SLUGS } from "@/lib/town-map";
-import { sharedTownFacts, townWorld, type TownWorldView } from "@/lib/town-now";
+import { lookFor } from "@/lib/town-looks";
+import { lookSql, sharedTownFacts, townWorld, type LookRow, type TownWorldView } from "@/lib/town-now";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import TownStreet, { type TownMe } from "../TownStreet";
 
@@ -50,11 +51,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** A signed-in person's own public characters: who they can walk the town as (the PRD's step 4). */
 async function myCharacters(userId: string): Promise<TownMe[]> {
   const db = await getDb();
-  const { rows } = await db.query<TownMe>(
-    `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue from characters c where c.owner_id = $1 and c.visibility = 'public' order by c.created_at desc limit 6`,
+  const { rows } = await db.query<Omit<TownMe, "look"> & LookRow>(
+    `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, ${lookSql("c")} from characters c where c.owner_id = $1 and c.visibility = 'public' order by c.created_at desc limit 6`,
     [userId],
   );
-  return rows;
+  return rows.map((c) => ({ id: c.id, name: c.name, portrait: c.portrait, hue: c.hue, look: lookFor(c) }));
 }
 
 /**
@@ -95,6 +96,18 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
         <Link href="/town">{t("Heartsease-on-Sea")}</Link>
       </p>
       <p>{view.description}</p>
+      {/* The other streets first: the way on is what About is opened for on a phone, and the list of who is out runs long. */}
+      <h3 id="town-streets">{t("Other streets")}</h3>
+      <nav aria-labelledby="town-streets" className="town-other">
+        {NEIGHBOURHOODS.filter((n) => n.name !== view!.name).map((n) => {
+          const s = n.key.replace(/^neighbourhood:/, "");
+          return (
+            <Link key={s} href={`/town/${s}`}>
+              {n.name}
+            </Link>
+          );
+        })}
+      </nav>
       <h3 id="town-who">{t("Out on {street} right now", { street: view.name })}</h3>
       {out.length ? (
         <ul className="town-who">
@@ -107,17 +120,6 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
       ) : (
         <p className="muted small">{t("Nobody from the cast is out here right now. Try another street.")}</p>
       )}
-      <h3 id="town-streets">{t("Other streets")}</h3>
-      <nav aria-labelledby="town-streets" className="town-other">
-        {NEIGHBOURHOODS.filter((n) => n.name !== view!.name).map((n) => {
-          const s = n.key.replace(/^neighbourhood:/, "");
-          return (
-            <Link key={s} href={`/town/${s}`}>
-              {n.name}
-            </Link>
-          );
-        })}
-      </nav>
       {/* The site's own doors: its header is out of sight in here, and these are not fetched until they are pressed, as
           the header's are not. */}
       <nav aria-label={t("More of Botchelor")} className="town-other town-doors">

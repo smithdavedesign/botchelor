@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:pg": "vitest run --config tests-pg/vitest.config.mts",
     "sdk:types": "UPDATE_SDK=1 vitest run tests/sdk.test.ts -t \"match the server\"",
+    "town:art": "TOWN_ART=1 vitest run tests/town-art.test.ts",
     "gate": "node scripts/gate.mjs",
     "coverage": "vitest run --coverage --maxWorkers=1",
     "routes:untested": "node scripts/untested-routes.mjs",

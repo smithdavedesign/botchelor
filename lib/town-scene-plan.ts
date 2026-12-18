@@ -1,7 +1,7 @@
 /**
- * What the walkable town's picture is made of (app/town/TownWorldScene.ts draws it): the light for the time of day and
- * the weather, each building's colours, and what the weather throws. Pure and seeded by each thing's own name, so the
- * town looks the same on every visit and a test can read the plan without a browser. Browser-safe: types only.
+ * The sky over the walkable town's picture (app/town/TownWorldScene.ts draws it): the light for the time of day and the
+ * weather, and what the weather throws. Pure and seeded, so the town looks the same on every visit and a test can read
+ * the plan without a browser. Browser-safe: types only.
  */
 import type { TownPhase } from "./town-shared";
 
@@ -33,7 +33,7 @@ export function seeded(seed: string): () => number {
 
 export type WorldLight = {
   night: boolean;
-  /** The colour the whole map is multiplied by: white at noon, warm in the morning, violet in the evening, deep blue late. */
+  /** The colour the whole map is multiplied by: white at noon, warm in the morning, lavender in the evening (a pinker one turns the lawns brown), deep blue late. */
   tint: Hsl;
   /** How bright lamps and windows glow: 0 by day, 1 late at night. */
   glow: number;
@@ -42,7 +42,7 @@ export type WorldLight = {
 const LIGHT: Record<TownPhase, WorldLight> = {
   morning: { night: false, tint: [36, 60, 94], glow: 0 },
   afternoon: { night: false, tint: [0, 0, 100], glow: 0 },
-  evening: { night: true, tint: [276, 34, 72], glow: 0.8 },
+  evening: { night: true, tint: [256, 50, 78], glow: 0.8 },
   late: { night: true, tint: [238, 34, 56], glow: 1 },
 };
 
@@ -58,72 +58,18 @@ export function worldLight(phase: TownPhase, weather: SceneWeather): WorldLight 
   };
 }
 
-export type FrontStyle = {
-  /** The wall's colour, the roof's, the trim's (frames, door) and the awning's two stripes. */
-  wall: Hsl;
-  roof: Hsl;
-  trim: Hsl;
-  awning: readonly [Hsl, Hsl];
-  /** Windows in the front wall, 1 or 2 beside the door. */
-  windows: number;
-  /** A neon tube along the roof's edge (Neon Mile's signature). */
-  neon: Hsl | null;
-};
+export type SceneParticles = { kind: "rain" | "leaves" | "fog" | "none"; count: number; /** How thick a pale sheet lies over it all. */ veil: number; lightning: boolean };
 
-const WALLS: readonly Hsl[] = [
-  [12, 46, 66],
-  [34, 52, 72],
-  [168, 30, 58],
-  [204, 36, 62],
-  [276, 28, 62],
-  [340, 40, 68],
-  [48, 44, 74],
-  [150, 26, 54],
-  [20, 30, 56],
-  [226, 30, 60],
-];
-const ROOFS: readonly Hsl[] = [
-  [8, 48, 42],
-  [20, 40, 36],
-  [210, 22, 38],
-  [262, 20, 36],
-  [160, 22, 32],
-  [0, 0, 34],
-];
-
-/** How one building is dressed, by its own name: the same café is the same café tomorrow. Each neighbourhood has a lean. */
-export function frontStyle(slug: string, placeId: string): FrontStyle {
-  const rnd = seeded(`${slug}:front:${placeId}`);
-  let wall = WALLS[Math.floor(rnd() * WALLS.length)];
-  let roof = ROOFS[Math.floor(rnd() * ROOFS.length)];
-  const hue = Math.floor(rnd() * 360);
-  if (slug === "the-docks") {
-    wall = [[18, 26, 46] as Hsl, [204, 16, 48] as Hsl, [34, 22, 52] as Hsl][Math.floor(rnd() * 3)];
-    roof = [210, 12, 34];
-  } else if (slug === "neon-mile") {
-    wall = [wall[0], Math.max(18, wall[1] - 14), Math.max(30, wall[2] - 22)];
-    roof = [258, 22, 22];
-  } else if (slug === "old-town") {
-    roof = [[8, 48, 42] as Hsl, [20, 40, 36] as Hsl][Math.floor(rnd() * 2)];
-  }
-  return {
-    wall,
-    roof,
-    trim: [wall[0], Math.max(10, wall[1] - 18), Math.max(18, wall[2] - 38)],
-    awning: [[hue, 62, 52], [hue, 30, 90]],
-    windows: 1 + Math.floor(rnd() * 2),
-    neon: slug === "neon-mile" ? [[326, 96, 62] as Hsl, [186, 96, 58] as Hsl, [52, 98, 60] as Hsl, [274, 96, 68] as Hsl][Math.floor(rnd() * 4)] : null,
-  };
-}
-
-export type SceneParticles = { kind: "rain" | "leaves" | "none"; count: number; fog: number; lightning: boolean };
-
-/** What the weather throws across the picture. `calm`: the visitor asked for less motion, so nothing falls. */
+/**
+ * What the weather throws across the picture. `calm`: the visitor asked for less motion, so nothing falls or flashes;
+ * banks of fog still lie there, and the scene keeps them still.
+ */
 export function sceneParticles(weather: SceneWeather, calm: boolean): SceneParticles {
-  const fog = weather === "fog" ? 0.42 : weather === "rain" || weather === "storm" ? 0.1 : 0;
-  if (calm) return { kind: "none", count: 0, fog, lightning: false };
-  if (weather === "rain") return { kind: "rain", count: 90, fog, lightning: false };
-  if (weather === "storm") return { kind: "rain", count: 160, fog, lightning: true };
-  if (weather === "wind") return { kind: "leaves", count: 14, fog, lightning: false };
-  return { kind: "none", count: 0, fog, lightning: false };
+  if (weather === "fog") return { kind: "fog", count: 14, veil: 0.2, lightning: false };
+  const veil = weather === "rain" || weather === "storm" ? 0.08 : 0;
+  if (calm) return { kind: "none", count: 0, veil, lightning: false };
+  if (weather === "rain") return { kind: "rain", count: 90, veil, lightning: false };
+  if (weather === "storm") return { kind: "rain", count: 160, veil, lightning: true };
+  if (weather === "wind") return { kind: "leaves", count: 14, veil, lightning: false };
+  return { kind: "none", count: 0, veil, lightning: false };
 }
