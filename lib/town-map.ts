@@ -209,7 +209,7 @@ export const TOWN_LOCALS: readonly TownLocal[] = [
     where: { morning: null, afternoon: "retro_arcade", evening: "retro_arcade", late: "retro_arcade" },
     lines: [
       { text: "Four tokens a go. The winner machine's broken, it says everyone wins." },
-      { text: "The magician at the comedy club owes me a coin. She says it's behind my ear. It never is.", about: "house-vesper" },
+      { text: "The magician at the comedy club owes me a coin. He says it's behind my ear. It never is.", about: "house-vesper" },
     ],
   },
   {

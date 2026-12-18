@@ -6,6 +6,7 @@ import { GET as getMeet } from "@/app/meet/route";
 import { GET as getStreet } from "@/app/api/town/[slug]/route";
 import { POST as openCompanion } from "@/app/api/companion/route";
 import { BOT_ISLAND } from "@/lib/bot-island-config";
+import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
 import { openThread, setCompanionModelForTests } from "@/lib/companion";
 import type { Db } from "@/lib/db";
 import { setSeasonCastForTests } from "@/lib/season-cast";
@@ -163,6 +164,25 @@ describe("the map is the town the site already has", () => {
       for (const line of l.lines) if (line.about) expect(TOWN_SPOTS[line.about], `${l.id} ${line.about}`).toBeDefined();
     }
     expect(new Set(TOWN_LOCALS.map((l) => l.id)).size).toBe(10);
+  });
+
+  it("speaks of each of the cast as the show does: a local's line about somebody uses their pronouns", () => {
+    // Tuck once said of Vesper, who is he/him, "She says it's behind my ear". A line names who it is about, so the words
+    // that give somebody a gender can be held to theirs.
+    const pronouns = new Map(ALL_HOUSE_CHARACTERS.map((c) => [c.id, c.pronouns]));
+    const SAYS = { "she/her": /\b(she|her|hers|herself|girl|lady|woman)\b/i, "he/him": /\b(he|him|his|himself|lad|fella|man|guy)\b/i } as const;
+    const wrong: string[] = [];
+    let checked = 0;
+    for (const l of TOWN_LOCALS)
+      for (const line of l.lines) {
+        if (!line.about) continue;
+        const theirs = pronouns.get(line.about);
+        expect(theirs, line.about).toBeDefined();
+        checked++;
+        for (const [p, words] of Object.entries(SAYS)) if (p !== theirs && words.test(line.text)) wrong.push(`${l.id} about ${line.about} (${theirs}): ${line.text}`);
+      }
+    expect(checked).toBeGreaterThan(10);
+    expect(wrong).toEqual([]);
   });
 
   it("opens unless TOWN=0, and has a few looks to wear", () => {
