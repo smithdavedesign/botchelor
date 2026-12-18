@@ -538,7 +538,8 @@ async function main() {
     // camera still on its way would pass for one at rest.
     const rest = await you(p).evaluate(async (el) => {
       const look = () => new Promise((seen) => requestAnimationFrame(() => seen([Math.round(el.getBoundingClientRect().left), Math.round(el.getBoundingClientRect().top)])));
-      const until = performance.now() + 15_000;
+      // Thirty seconds: a page at ratio 3 drawn in software on GitHub's runner can take a second a frame.
+      const until = performance.now() + 30_000;
       let at = await look();
       let still = 0;
       while (still < 10 && performance.now() < until) {
@@ -548,7 +549,7 @@ async function main() {
       }
       return { at, still };
     });
-    assert(rest.still >= 10, `the camera came to rest within 15s (still moving at ${rest.at})`);
+    assert(rest.still >= 10, `the camera came to rest within 30s (still moving at ${rest.at})`);
     return rest.at;
   };
   /**
@@ -1297,15 +1298,18 @@ async function main() {
       assert(feet - above / 2 > -8 && feet - above / 2 < above / 4, `you stand in the middle of what is above the pad, or just under it (feet at ${feet} of ${above}, the window ${height})`);
       const them = await p.locator(".town-figure:has(.town-bubble)").evaluate((el) => el.getBoundingClientRect().bottom);
       assert(them < 0, `whoever greets you is out of sight above (their foot at ${them})`);
+      // Done with this page, so the next one draws alone: on GitHub's runner both drew in one software GPU, and the next
+      // one's canvas (1170x2532) then drew under a frame a second.
+      await p.close();
       // The same place on a taller phone (844 high), where what is above the pad is tall enough for the camera to have
       // you in its very middle: the camera is there from the first frame. It once opened as if the pad took no room, half
       // the pad lower, and slid to its place in the first half second.
       await phone.addInitScript(() => {
         window.__tops = [];
-        const look = () => {
+        const look = (now) => {
           const me = document.querySelector('[data-testid="town-you"]');
           const stage = document.querySelector(".town-stage");
-          if (me?.dataset.x && stage) window.__tops.push(stage.scrollTop);
+          if (me?.dataset.x && stage) window.__tops.push([now, stage.scrollTop]);
           requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
@@ -1314,9 +1318,14 @@ async function main() {
       const q = await phone.newPage();
       await q.setViewportSize({ width: 390, height: 844 });
       await street(q, "the-front");
-      await q.waitForFunction(() => window.__tops.length >= 60, null, { timeout: 60_000 });
-      const tops = await q.evaluate(() => window.__tops.slice(0, 60));
-      assert(Math.max(...tops) - Math.min(...tops) <= 2, `the camera opens where it stays (in its first 60 frames it went from ${tops[0]} to ${tops.at(-1)}, ${Math.max(...tops) - Math.min(...tops)}px)`);
+      // Its first second in the page's own time, and ten frames at least: a slide like that one shows between the first
+      // frames of a page drawing one a second as it does over sixty on a fast machine. Waiting for sixty frames, however
+      // long they took, timed out on a slow runner (main at 9fd3e2288).
+      await q.waitForFunction(() => window.__tops.length >= 10 && window.__tops.at(-1)[0] - window.__tops[0][0] >= 1000, null, { timeout: 60_000 });
+      const first = await q.evaluate(() => window.__tops.slice());
+      const tops = first.map(([, top]) => top);
+      const span = Math.round(first.at(-1)[0] - first[0][0]);
+      assert(Math.max(...tops) - Math.min(...tops) <= 2, `the camera opens where it stays (in its first ${tops.length} frames, ${span} ms, it went from ${tops[0]} to ${tops.at(-1)}, ${Math.max(...tops) - Math.min(...tops)}px)`);
       // And where it stays is that middle: your place on the map, less where the camera is. Opened as if the pad took no
       // room, and never told otherwise, the camera would have you half the pad lower.
       await atRest(q);
