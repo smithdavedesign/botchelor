@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET as getMeet } from "@/app/meet/route";
 import { GET as getStreet } from "@/app/api/town/[slug]/route";
 import { POST as openCompanion } from "@/app/api/companion/route";
+import { withoutYou } from "@/app/town/TownStreet";
 import { BOT_ISLAND } from "@/lib/bot-island-config";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
 import { openThread, setCompanionModelForTests } from "@/lib/companion";
@@ -321,6 +322,19 @@ describe("who is where, by rule", () => {
     expect(res).toHaveLength(RESIDENTS_PER_PLACE);
     expect(res[0]).toMatchObject({ talk: true, figure: null, doing: "is a regular at the sticky dive bar on trivia night" });
     expect(res[1].talk).toBe(false);
+  });
+
+  // Walking as one of your own who works at the dive bar put a second of her at the bar, in her own look, to be walked up
+  // to: the page shows the town without her (app/town/TownStreet.tsx withoutYou), and as it was walking as nobody.
+  it("leaves out of the town the one of your own you walk as, and nobody else", () => {
+    const w = townWorld(facts({ residents: [{ ...face("oc-1", "Res 1"), venue: "dive_bar", role: "works" as const, companion: true }] }), "neon-mile", "evening")!;
+    expect(w.figures.filter((g) => g.id === "oc-1")).toHaveLength(1);
+    const seen = withoutYou(w, "oc-1");
+    expect(seen.figures.map((g) => g.id)).toEqual(w.figures.map((g) => g.id).filter((id) => id !== "oc-1"));
+    expect(seen.figures.find((g) => g.greets)).toEqual(w.figures.find((g) => g.greets));
+    expect({ ...seen, figures: [] }).toEqual({ ...w, figures: [] });
+    expect(withoutYou(w, null)).toBe(w);
+    expect(withoutYou(w, "oc-2")).toBe(w);
   });
 
   it("puts the locals where their day has them, each with lines that send you on", () => {
@@ -983,14 +997,12 @@ describe("the whole town on one map (townWorld)", () => {
 
   // In every other language whoever greeted you said this in English, the first words on the screen. The view names the
   // time of day's line, the catalogs' key, for the page to say in the visitor's language (app/town/TownStreet.tsx
-  // bubbleOf), and where it is the greeter's bubble it is that very line.
+  // bubbleOf).
   it("names the time of day's line for the page to say in the visitor's language, and every catalog has it", () => {
     for (const slug of TOWN_SLUGS)
       for (const phase of TOWN_PHASES) {
         const w = townWorld(facts(), slug, phase)!;
-        const g = w.figures.find((x) => x.greets)!;
         expect(HELLOS[phase], `${slug}, ${phase}`).toContain(w.hello);
-        if (HELLOS[phase].includes(g.bubble ?? "")) expect(g.bubble, `${slug}, ${phase}`).toBe(w.hello);
       }
     for (const [lang, catalog] of Object.entries(CATALOGS))
       for (const phase of TOWN_PHASES) for (const line of HELLOS[phase]) expect((catalog.client as Record<string, string>)[line], `${lang}: ${line}`).toBeTruthy();

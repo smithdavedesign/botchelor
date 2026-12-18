@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { createGame, type GameHandle, type GameWorld } from "@/app/town/TownGame";
 import { TOWN_SPOTS } from "@/lib/town";
 import { townWorld, type TownFacts } from "@/lib/town-now";
-import { TILE, centreOf, tileOf, type Facing, type Tile } from "@/lib/town-walk";
+import { TILE, centreOf, facingToward, tileOf, type Facing, type Tile } from "@/lib/town-walk";
 
 const SIZE = 40;
 
@@ -62,20 +62,21 @@ const frame = () => next?.((now += 1000 / 60));
 const run = (seconds: number) => {
   for (let i = 0; i < seconds * 60; i++) frame();
 };
-/** An open field with the named people on it. */
-const field = (people: Record<string, Tile>): GameWorld => ({
+/** An open field with the named people on it, and the one of them who greets you as you arrive, if a test names one. */
+const field = (people: Record<string, Tile>, greeter?: string): GameWorld => ({
   map: { cols: SIZE, rows: SIZE, grid: Array.from({ length: SIZE }, () => "g".repeat(SIZE)), districts: [{ x0: 0, y0: 0, x1: SIZE, y1: SIZE, spawn: { tx: 20, ty: 20 } }] },
   people: Object.entries(people).map(([id, t]) => ({ id, ...t, ...centreOf(t) })),
   doors: [],
+  greeter: greeter ? { id: greeter, ...centreOf(people[greeter]) } : null,
 });
 type Options = Parameters<typeof createGame>[0];
 /** You on the field, and whatever else of the loop's options or of the map's box a test sets for itself. */
-const start = (people: Record<string, Tile> = {}, from: Tile = { tx: 20, ty: 20 }, more: Partial<Pick<Options, "calm" | "insets" | "west" | "onReach">> & { past?: Box["past"] } = {}) => {
-  const { past, ...options } = more;
+const start = (people: Record<string, Tile> = {}, from: Tile = { tx: 20, ty: 20 }, more: Partial<Pick<Options, "calm" | "insets" | "west" | "onReach">> & { past?: Box["past"]; greeter?: string } = {}) => {
+  const { past, greeter, ...options } = more;
   const stage = new Box();
   if (past) stage.past = past;
   const nothing = () => {};
-  game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people), scale: 1, start: centreOf(from), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing, ...options });
+  game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people, greeter), scale: 1, start: centreOf(from), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing, ...options });
   return { stage, game, at: () => tileOf(game!.state().x, game!.state().y) };
 };
 /** Which way somebody on the map looks this frame. */
@@ -357,6 +358,28 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     expect(Math.abs(at().tx - 20)).toBe(2);
   });
 
+  // The final review: walked up to one of two on a date who stand two along and a row apart, you stopped right over the
+  // other one, and the ring, the name and the card named them while the first one's chat was open.
+  it("leaves the one you walked up to in reach, not the one beside them a row up or down", () => {
+    for (const bo of [{ tx: 22, ty: 21 }, { tx: 22, ty: 19 }]) {
+      const { game } = start({ ann: { tx: 20, ty: 20 }, bo }, { tx: 26, ty: 20 });
+      let met = 0;
+      let then: string | null = null;
+      game.walkUpTo("ann", () => {
+        met++;
+        then = game.state().reach;
+      });
+      run(4);
+      const s = game.state();
+      const ann = centreOf({ tx: 20, ty: 20 });
+      expect(met).toBe(1);
+      expect(then, `Bo at ${bo.tx},${bo.ty}: in reach as you arrive`).toBe("ann");
+      expect(s.reach, `Bo at ${bo.tx},${bo.ty}: in reach once you stand`).toBe("ann");
+      expect(s.facing, "and you face her").toBe(facingToward(s, ann.x, ann.y));
+      game.destroy();
+    }
+  });
+
   it("stops where it is when they have gone home, and meets nobody", () => {
     const { game, at } = start({ ann: { tx: 35, ty: 20 } });
     let met = 0;
@@ -542,5 +565,39 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
       looked.add(["talker", "near", "side1", "side2", "lone"].map(facing).join(" "));
     }
     expect([...looked]).toEqual(["left down down down down"]);
+  });
+
+  // The lead's look at the page, 2026-12-18: before your first step whoever greets you glanced about like everybody else,
+  // and looked away under their own words.
+  it("has whoever greets you look at you until your first step, less motion asked for or not, and then be like everybody else", () => {
+    for (const calm of [false, true])
+      for (const people of [{ wally: { tx: 27, ty: 19 } }, { wally: { tx: 27, ty: 19 }, ned: { tx: 29, ty: 19 } }] as Record<string, Tile>[]) {
+        const named = `${Object.keys(people).join(" and ")}${calm ? ", less motion asked for" : ""}`;
+        start(people, { tx: 20, ty: 20 }, { calm, greeter: "wally" });
+        const before = new Set<Facing>();
+        for (let i = 0; i < 30 * 60; i++) {
+          frame();
+          before.add(facing("wally"));
+        }
+        // Seven tiles off, a row up: to the left, where you stand.
+        expect([...before], `${named}: before your first step`).toEqual(["left"]);
+        game!.setPad(-1, 0);
+        run(0.3);
+        game!.setPad(0, 0);
+        const after = new Set<Facing>();
+        for (let i = 0; i < 10 * 60; i++) {
+          frame();
+          after.add(facing("wally"));
+        }
+        const alone = !("ned" in people);
+        // Beside somebody, to them; on his own, to the front with a glance to one side; with less motion asked for, to the front.
+        if (calm) expect([...after], `${named}: after`).toEqual(["down"]);
+        else if (!alone) expect([...after], `${named}: after`).toEqual(["right"]);
+        else {
+          expect(after.has("down"), `${named}: after`).toBe(true);
+          expect(after.has("left") || after.has("right"), `${named}: a glance after`).toBe(true);
+        }
+        game!.destroy();
+      }
   });
 });

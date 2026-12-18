@@ -1,7 +1,7 @@
 // How somebody looks as a town figure (lib/town-looks.ts), what the words of a description say of it
 // (lib/town-look-words.ts, lib/town-look-tongues.ts), the figures anyone can pick (app/town/TownLooks.tsx) and a look on
-// its way to the page (lib/town-now.ts). Lines marked "the review's" are the ones the review of 2026-12-13 ran, with
-// what it found each of them drawn as.
+// its way to the page (lib/town-now.ts). Lines marked "the review's" are the ones a review ran (2026-12-13, and the final
+// one of 2026-12-18), with what it found each of them drawn as.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
@@ -194,9 +194,11 @@ describe("how somebody looks in town (lib/town-looks.ts)", () => {
     expect(people(odd[1], 40)).toEqual(people({ looks: { gender: "robot" } as unknown as Looks }, 40));
     // And a list is no set of picks, whatever is in it.
     expect(people({ looks: ["tall", "bald"] as unknown as Looks }, 40)).toEqual(people({}, 40));
-    const t0 = performance.now();
-    people({ appearance: "A tall woman with ".concat("long red hair and a green coat, ".repeat(40)) }, 200);
-    expect(performance.now() - t0).toBeLessThan(2_000);
+    // A line is read only as far as its first 1200 characters, which is what bounds the time a long one takes: a "bald"
+    // after them says nothing.
+    const long = "A tall woman with ".concat("long red hair and a green coat, ".repeat(40), ", bald");
+    expect(long.length).toBeGreaterThan(1200);
+    expect(lookWords(long)).toEqual(lookWords(long.slice(0, 1200)));
   });
 
   it("draws the cast, from their own words, as nearly the people drawn by hand from their portraits", () => {
@@ -898,6 +900,32 @@ describe("a description in another language (lib/town-look-tongues.ts)", () => {
     // Who they are spoken of as is read the same way, so nobody's "mujer" is dealt a beard.
     for (const line of ["una mujer con un abrigo rojo", "une femme en manteau rouge", "eine Frau im roten Mantel", "赤いコートの女性", "빨간 코트를 입은 여자", "seorang wanita bermantel merah"]) for (const l of people(any(line), 150)) expect(l.face, line).toBeUndefined();
   });
+
+  it("takes \"une femme brune\", \"una chica castaña\" and \"uma mulher morena\" for a brunette, never for brown skin (the review's)", () => {
+    // Each was drawn brown-skinned with black coils, from the line or from a bio that opens with it.
+    for (const line of ["Une femme brune aux yeux verts", "Un homme châtain aux yeux marron", "Una chica castaña con gafas", "Una mujer morena de ojos verdes", "Uma mulher morena de olhos verdes", "Uma mulher castanha de olhos verdes", "Un grand homme brun aux yeux bleus"]) {
+      expect(lookWords(line).hairColour, line).toBe("brown");
+      expect(lookWords(line).skin, line).toBeUndefined();
+    }
+    for (const bio of ["Une femme brune, libraire à Lyon.", "Un homme châtain, prof de maths, fan de jazz.", "Una chica castaña que trabaja en una librería.", "Uma mulher morena que trabalha numa livraria."]) drawn({ bio }, { skin: "tan" });
+    // Brown eyes stay eyes, and skin said to be brown stays skin, "morena de piel" too.
+    for (const line of ["Una mujer de ojos castaños", "Uma mulher de olhos castanhos", "Une femme aux yeux marron"]) expect(lookWords(line).hairColour, line).toBeUndefined();
+    expect(["piel morena oscura", "peau brun foncé", "Une femme à la peau brune", "Una mujer de piel morena", "Una mujer morena de piel", "Un homme brun de peau"].map((line) => lookWords(line).skin)).toEqual(["deep", "deep", "brown", "brown", "brown", "brown"]);
+  });
+
+  it("takes \"un hombre de negro\" and \"uma mulher de branco\" for what they wear, never for their skin (the review's)", () => {
+    // A man in black was drawn deep-skinned in whatever he was dealt, and a woman in white fair-skinned.
+    expect(lookWords("Un hombre de negro")).toEqual({ clothes: "black", extras: [] });
+    expect(lookWords("Uma mulher de branco")).toEqual({ clothes: "white", extras: [] });
+    for (const bio of ["Un hombre de negro que vende discos en Madrid.", "Uma mulher de branco que dá aulas de piano."]) drawn({ bio }, { skin: "tan" });
+    drawn(any("Una chica de negro, pelo largo"), { skin: "tan", hair: "long", topColour: "black", bottomColour: "black" });
+    // With a word of them between, her hair said there too, or all of her in it.
+    expect(lookWords("Una mujer morena de negro")).toEqual({ hairColour: "brown", clothes: "black", extras: [] });
+    expect(lookWords("Un hombre alto de negro")).toEqual({ height: 1, clothes: "black", extras: [] });
+    expect(lookWords("Uma mulher toda de branco")).toEqual({ clothes: "white", extras: [] });
+    // What is no colour they wear is read as it was: her hair, her skin, a dress, hair that was dyed.
+    expect([lookWords("Una mujer de pelo negro").hairColour, lookWords("Una mujer negra con gafas").skin, lookWords("Una mujer de piel negra").skin, lookWords("Una mujer vestida de negro").clothes, lookWords("Pelo teñido de rojo").hairColour]).toEqual(["black", "deep", "deep", "black", "copper"]);
+  });
 });
 
 describe("the figures anyone can pick (app/town/TownLooks.tsx)", () => {
@@ -923,12 +951,20 @@ describe("the figures anyone can pick (app/town/TownLooks.tsx)", () => {
     expect(sheet).toMatch(/VISITOR_LOOK_NAMES\[v\.id\] \? t\(VISITOR_LOOK_NAMES\[v\.id\]\) : t\("Look \{n\}"/);
   });
 
-  it("says what the page keeps: where you stand, on your own device (the review's)", () => {
-    // It said "where you walk isn't kept", and the page kept it.
+  it("says what is kept and where: your look and where you stand on this device, and with a conversation where you met (the review's)", () => {
+    // It said "where you walk isn't kept", and the page kept it; then that both were kept "on this device only", while a
+    // conversation started in town keeps where the two of you met and who you walked as (app/town/TownChat.tsx `met`).
     const sheet = readFileSync(join(__dirname, "..", "app/town/TownLooks.tsx"), "utf8");
     const street = readFileSync(join(__dirname, "..", "app/town/TownStreet.tsx"), "utf8");
+    const chat = readFileSync(join(__dirname, "..", "app/town/TownChat.tsx"), "utf8");
     const keeps = /localStorage\.setItem\(AT_KEY/.test(street) && /localStorage\.setItem\(LOOK_KEY/.test(street);
-    expect(sheet.includes("Your look and where you stand are kept on this device only.")).toBe(keeps);
+    const meets = /\bmet: \{[^}]*\b(?:place|as)\b/.test(chat);
+    for (const mine of [[], [{ id: "c1", name: "Lukasz Brandt", portrait: null, hue: null, look: VISITOR_LOOKS[1].look }]]) {
+      const html = renderToStaticMarkup(createElement(TownLooks, { look: VISITOR_LOOKS[0].id, walkingAs: null, mine, signedIn: true, slug: "neon-mile", onLook: () => {}, onAs: () => {} }));
+      expect(html.includes("Your look and where you stand are remembered on this device."), html).toBe(keeps);
+      expect(html.includes("A conversation you start keeps where you met and who you walked as."), html).toBe(meets);
+      expect(meets && /\bonly\b/.test(html), html).toBe(false);
+    }
     expect(sheet).not.toMatch(/isn't kept|is not kept|never kept/);
     // Kept there and sent nowhere: the place goes into the browser's own store, and into no request.
     expect(street).not.toMatch(/fetch\([^)]*AT_KEY|body:[^\n]*AT_KEY/);

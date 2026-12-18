@@ -156,8 +156,17 @@ export function tintAt(hour: HourLight, pools: readonly Pool[], x: number, y: nu
   return lit(hour, colour, best, lift);
 }
 
-/** The colour a thing standing on the map is multiplied by: the light at its foot, or the hour's own for anything big. */
-export const tintOf = (hour: HourLight, pools: readonly Pool[], t: Lit): [number, number, number] => (big(t) ? [...hour.tint] : tintAt(hour, pools, t.x + t.w / 2, t.y + t.h - 2));
+/**
+ * The colour a thing standing on the map is multiplied by: the light at its foot, or the hour's own for anything big.
+ * Given the ground, on the pier's boards that is their lit strip, as the boards under it have; afloat (a boat, a buoy),
+ * still the light round it, its own lantern's too, though none of that lies on the water.
+ */
+export const tintOf = (hour: HourLight, pools: readonly Pool[], t: Lit, ground?: GroundAt): [number, number, number] => {
+  if (big(t)) return [...hour.tint];
+  const x = t.x + t.w / 2;
+  const y = t.y + t.h - 2;
+  return tintAt(hour, pools, x, y, 0, wetAt(ground, Math.floor(x), Math.floor(y)) ? undefined : ground);
+};
 
 /** A run of one colour on one row of the light over the ground: from x, y, w pixels wide. */
 export type LightRow = { x: number; y: number; w: number; colour: Rgb };
@@ -243,26 +252,29 @@ export function lightGround(data: ArrayLike<number>, w: number, h: number, hour:
   return out;
 }
 
-/** A short warm dash of a lamp's light on the water by it, in art pixels: added over the dark at `alpha`. */
+/** A short warm dash of a lamp's light on the water by it, in art pixels: laid over the water at `alpha`, which still shows through it. */
 export type Glint = { x: number; y: number; w: number; h: number; alpha: number; colour: Rgb };
 
 /**
  * A lamp's light on the dark water by it, where light never lies as a pool: a broken column of five short dashes in the
  * lamp's own colour, from the deck down, two pixels tall and eight wide under the lamp, narrowing to one pixel by two
- * and dimming from half strength over the next twenty-odd pixels. Each dash shifts a pixel to one side or the other every
+ * and fading a little over the next twenty-odd pixels. Each is laid over the water, nine tenths of the way to the lamp's
+ * colour at the top and seven tenths at the foot: added to the dark blue, that colour came out pale blue, and laid over
+ * it much under two thirds of the way, the blue still wins. Each dash shifts a pixel to one side or the other every
  * 0.4 s (`clock`, in seconds; still at 0, for a visitor who asked for less motion). Only over the water (`ground`), and
- * only as strong as the hour's glow.
+ * only while the lamps are lit (the hour's glow).
  */
 export function glints(hour: HourLight, pools: readonly Pool[], ground: GroundAt, clock: number): Glint[] {
   const out: Glint[] = [];
   if (hour.glow <= 0) return out;
   const beat = Math.floor(clock / 0.4);
+  // Down from the deck, wide, tall, and how far over the water to the lamp's colour.
   const DASHES = [
-    [1, 8, 2, 1],
-    [6, 6, 2, 0.8],
-    [11, 5, 1, 0.62],
-    [16, 3, 1, 0.45],
-    [21, 2, 1, 0.3],
+    [1, 8, 2, 0.9],
+    [6, 6, 2, 0.85],
+    [11, 5, 1, 0.8],
+    [16, 3, 1, 0.75],
+    [21, 2, 1, 0.7],
   ] as const;
   for (const p of pools) {
     if (!p.lamp) continue;
@@ -275,12 +287,12 @@ export function glints(hour: HourLight, pools: readonly Pool[], ground: GroundAt
         break;
       }
     if (deck < 0) continue;
-    DASHES.forEach(([down, w, h, strength], i) => {
+    DASHES.forEach(([down, w, h, alpha], i) => {
       const y = deck + down;
       const shift = (((beat + i * 2 + x) % 3) + 3) % 3 - 1;
       const left = x - Math.floor(w / 2) + shift;
       if (!wetAt(ground, left, y) || !wetAt(ground, left + w - 1, y + h - 1)) return;
-      out.push({ x: left, y, w, h, alpha: 0.5 * strength * hour.glow, colour: p.colour });
+      out.push({ x: left, y, w, h, alpha, colour: p.colour });
     });
   }
   return out;

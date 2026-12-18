@@ -4,7 +4,8 @@
  * and the page writes on it, so a sign is text like any other: translated, read out and never misspelt in a picture.
  * The house and the villa go by the names they have there. Browser-safe.
  */
-import { clientMsg } from "./i18n/translate";
+import type { Locale } from "./i18n/locales";
+import { clientMsg, type T } from "./i18n/translate";
 import { ART_TILE, MAX_DENSITY, MIN_DENSITY, TILE } from "./town-walk";
 
 /** By venue id (lib/venues.ts), one for every venue that stands in town (tests/town-signs.test.ts), and the newsstands' small board. */
@@ -45,6 +46,31 @@ export const TOWN_SIGNS: Readonly<Record<string, string>> = {
   night_beach: clientMsg("Beach hut"),
   pier_at_night: clientMsg("The pier"),
 };
+
+/** The places you walk out onto, not into: there the action button says "Go onto the pier". */
+const ONTO: ReadonlySet<string> = new Set(["pier_at_night", "ice_rink", "swan_pedalo"]);
+/**
+ * An article a sign starts with, written small where the action button puts the sign mid-sentence: "Go onto the pier",
+ * "Entrar en el muelle", "Aller sur la jetée", "Ir até o píer". Not German, which says the place first ("Die Seebrücke
+ * betreten"): it keeps the sign as it is.
+ */
+const ARTICLE: Partial<Record<Locale, RegExp>> = { en: /^(A|An|The) /, es: /^(El|La|Los|Las) /, fr: /^(Le |La |Les |L')/, pt: /^(O|A|Os|As) / };
+const GO_INTO = clientMsg("Go into {place}");
+const GO_ONTO = clientMsg("Go onto {place}");
+
+/**
+ * What the action button says at a place's door (app/town/TownStreet.tsx), in the visitor's language: in, or onto where
+ * you walk out on something (ONTO), and the words on its sign (`sign`, as the board has them) mid-sentence, as German
+ * always had them ("Eisbahn betreten", never "An ice rink betreten"), with an article small (ARTICLE). Portuguese folds
+ * "em" into the article that follows it: "Entrar na casa", never "Entrar em a casa" ("até" folds into nothing: "Ir até o
+ * píer").
+ */
+export function doorLabel(locale: Locale, t: T, place: { id: string; sign: string }): string {
+  const article = ARTICLE[locale];
+  const sign = article ? place.sign.replace(article, (a) => a.toLowerCase()) : place.sign;
+  const words = t(ONTO.has(place.id) ? GO_ONTO : GO_INTO, { place: sign });
+  return locale === "pt" ? words.replace(/\bem (o|a|os|as) /, "n$1 ") : words;
+}
 
 /**
  * How wide the town's pixel font sets each letter, the gap after it included, in the font's own pixels (Pixelify Sans
@@ -113,6 +139,20 @@ export function signLetter(words: string, wide: number, tall: number, scale: num
 /** A box on the screen, in CSS pixels. */
 export type ScreenBox = { left: number; top: number; right: number; bottom: number };
 
+/**
+ * The two sides what somebody says keeps between on the screen (placeWords `left` and `right`): `space` in from the
+ * window's, less the strip a panel beside the map covers (`inset`), as the box's own sticky place keeps it (app/ux/town.css
+ * .town-bubble); and `edge` in from the map's own box, which cuts off whatever is past its sides (.town-world): the art
+ * pixel of outline the words wear outside their box, and one of the picture past it. Where the box starts further in
+ * than the window (a touch screen under 500px tall, at the map's west end: --town-room-west), words kept to the window
+ * alone lost their first letters ("on't come out for"); kept `space` from the box as well, on the smallest phone the
+ * greeting's first line was two pixels too long for the room left, and in five lines it went up under the bar. Its top
+ * and its foot cut nothing off: the box reaches past the bar and the foot of the view, which the words keep inside.
+ */
+export function wordsBetween(frame: { left: number; right: number }, map: { left: number; right: number }, inset: number, space: number, edge: number): { left: number; right: number } {
+  return { left: Math.max(frame.left + space, map.left + edge), right: Math.min(frame.right - inset - space, map.right - edge) };
+}
+
 /** What somebody says, laid out one way: as wide as `width` lets it be, `shift` along its rail from over their head. */
 export type WordsTry = {
   width: number;
@@ -128,21 +168,26 @@ export type WordsTry = {
  * Each of `tries` is one width the page laid the words out at, and how big they came out: the widest it would have them
  * first, then narrower ones (a line more each) and wider ones (a line fewer). For each, the box slides along its rail
  * from right over the speaker's head (`tail`, the middle of them on the screen), nearest first, while the tail still
- * comes out of it `margin` in from its side, and stays between `left` and `right` (the window's sides, as the box's own
- * sticky place does). Its foot is `foot`, a little above their head; its top has to come out at or under `top` (the bar,
+ * comes out of it `margin` in from its side, and stays between `left` and `right` (wordsBetween: the window's sides and
+ * the map box's). Its foot is `foot`, a little above their head; its top has to come out at or under `top` (the bar,
  * less how far the camera could still raise them).
  *
  * Lifted a line (`lift`, its tail drawn out to their head), its foot is that much higher.
  *
  * Hung under their feet instead (`under`, its tail turned up), its top is `under.top`, and it has to end at or over
- * `under.bottom` (the window's foot) and lie on none of `under.keep` (you, the bar, and whatever stands across the foot
- * of the view: the hint, the pad, the card of who you walked up to).
+ * `under.bottom` (the window's foot), lie on none of `under.keep` (the bar, and whatever stands across the foot of the
+ * view: the hint, the pad, the card of who you walked up to), and miss you (`under.you`).
  *
  * Over their head, then lifted a line, then under their feet: the first place that misses every board in `boards` is it;
  * failing that, the first that covers each board it touches whole (a whole word hidden, never half of one); failing that,
- * the first that can be read whole (over their head under the bar, or under their feet), then the first there is.
+ * the first that can be read whole (over their head under the bar, or under their feet). Where none can, the same again
+ * hung over you: read whole, your picture under them for as long as they are said. Failing even that, wherever the
+ * fewest rows of them are out of sight (up under the bar, under what lies over the view's foot, past the window's foot),
+ * the first of those: on the smallest phone, a greeting too long for three lines over its speaker's head went up under
+ * the bar, its first line hidden, with room under their feet.
  * Returns which try, the shift, whether it is clear of the boards, how far it is lifted, and whether it hangs under their
- * feet.
+ * feet. The shift is the whole way along the rail, what keeping it between the sides took included: the box's own
+ * sticky place keeps it to the window's sides only, and a box left to the map's would be cut off by it.
  */
 export function placeWords(o: {
   tries: readonly WordsTry[];
@@ -154,8 +199,9 @@ export function placeWords(o: {
   top: number;
   boards: readonly ScreenBox[];
   lift?: number;
-  under?: { top: number; bottom: number; keep: readonly ScreenBox[] };
+  under?: { top: number; bottom: number; keep: readonly ScreenBox[]; you?: ScreenBox };
 }): { width: number; shift: number; clear: boolean; lift: number; under: boolean } {
+  type Place = { t: WordsTry; shift: number; box: ScreenBox; lift: number; under: boolean };
   const at = (t: WordsTry, shift: number, lift: number, under: boolean): ScreenBox => {
     const left = Math.max(o.left, Math.min(o.right - t.w, o.tail + shift - t.w / 2));
     const top = under && o.under ? o.under.top : o.foot - lift - t.h;
@@ -163,7 +209,7 @@ export function placeWords(o: {
   };
   const touches = (a: ScreenBox, b: ScreenBox): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   const whole = (a: ScreenBox, b: ScreenBox): boolean => a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom;
-  const places: { t: WordsTry; shift: number; box: ScreenBox; lift: number; under: boolean }[] = [];
+  const places: Place[] = [];
   const ways: [lift: number, under: boolean][] = [[0, false], ...(o.lift ? [[o.lift, false] as [number, boolean]] : []), ...(o.under ? [[0, true] as [number, boolean]] : [])];
   for (const [lift, under] of ways) {
     for (const t of o.tries) {
@@ -172,13 +218,45 @@ export function placeWords(o: {
       for (let s = 0; s <= most; s += 1) for (const shift of s === 0 ? [0] : [-s, s]) places.push({ t, shift, box: at(t, shift, lift, under), lift, under });
     }
   }
-  const fits = (p: (typeof places)[number]): boolean =>
-    p.under && o.under ? p.box.bottom <= o.under.bottom && !o.under.keep.some((k) => touches(p.box, k)) : p.box.top >= o.top;
-  const clear = places.find((p) => fits(p) && !o.boards.some((b) => touches(p.box, b)));
-  if (clear) return { width: clear.t.width, shift: clear.shift, clear: true, lift: clear.lift, under: clear.under };
-  const covering = places.find((p) => fits(p) && o.boards.every((b) => !touches(p.box, b) || whole(p.box, b)));
-  const chosen = covering ?? places.find(fits) ?? places[0];
-  return chosen ? { width: chosen.t.width, shift: chosen.shift, clear: false, lift: chosen.lift, under: chosen.under } : { width: 0, shift: 0, clear: false, lift: 0, under: false };
+  /** Read whole where it is: over their head under the bar, or hung over the window's foot on nothing over the view. */
+  const readable = (p: Place): boolean => (p.under && o.under ? p.box.bottom <= o.under.bottom && !o.under.keep.some((k) => touches(p.box, k)) : p.box.top >= o.top);
+  const you = o.under?.you;
+  const fits = (p: Place): boolean => readable(p) && !(p.under && you !== undefined && touches(p.box, you));
+  /** How many rows of a place's pixels have words out of sight in them: up under the bar, or hung under what lies over the view or past the window's foot. */
+  const hidden = (p: Place): number => {
+    if (!p.under || !o.under) return Math.max(0, o.top - p.box.top);
+    const out = [...o.under.keep.filter((k) => touches(p.box, k)), { ...p.box, top: Math.max(p.box.top, o.under.bottom) }]
+      .map((k): [number, number] => [Math.max(p.box.top, k.top), Math.min(p.box.bottom, k.bottom)])
+      .sort((a, b) => a[0] - b[0]);
+    let rows = 0;
+    let below = -Infinity;
+    for (const [from, to] of out) {
+      rows += Math.max(0, to - Math.max(from, below));
+      below = Math.max(below, to);
+    }
+    return rows;
+  };
+  /** How far along its rail a place has the words: its shift, and as far again as it was moved to keep between the sides. */
+  const along = (p: Place): number => p.shift + (p.box.left - (o.tail + p.shift - p.t.w / 2));
+  const said = (p: Place, clear: boolean) => ({ width: p.t.width, shift: along(p), clear, lift: p.lift, under: p.under });
+  for (const ok of [fits, readable]) {
+    const clear = places.find((p) => ok(p) && !o.boards.some((b) => touches(p.box, b)));
+    if (clear) return said(clear, true);
+    const chosen = places.find((p) => ok(p) && o.boards.every((b) => !touches(p.box, b) || whole(p.box, b))) ?? places.find(ok);
+    if (chosen) return said(chosen, false);
+  }
+  let least: Place | undefined;
+  let fewest = Infinity;
+  for (const p of places) {
+    const rows = hidden(p);
+    if (rows < fewest) {
+      least = p;
+      fewest = rows;
+    }
+  }
+  if (!least) return { width: 0, shift: 0, clear: false, lift: 0, under: false };
+  const box = least.box;
+  return said(least, !o.boards.some((b) => touches(box, b)));
 }
 
 /** Somebody on the screen, for laying out the names under people's feet (layNames). */

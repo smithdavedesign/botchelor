@@ -19,7 +19,7 @@
 import "pixi.js/unsafe-eval";
 import { Application, Assets, Container, GlProgram, Rectangle, Sprite, Texture, TextureSource, TilingSprite, type RenderGroup } from "pixi.js";
 import art from "@/lib/town-art.json";
-import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, glints, isLamp, lightRows, poolsFor, tintAt, tintOf, type GroundAt, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
+import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, glints, isLamp, lightRows, poolsFor, tintAt, tintOf, type Glint, type GroundAt, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
 import type { TownWorldView, WorldFigure } from "@/lib/town-now";
 import { hslHex, sceneParticles, seeded, worldLight } from "@/lib/town-scene-plan";
 import { SPRITE_FACINGS, SPRITE_FRAMES, SPRITE_H, SPRITE_W, VISITOR_LOOKS, drawSheet, type Look } from "@/lib/town-sprite";
@@ -265,7 +265,10 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   const things = new Container({ isRenderGroup: true });
   things.sortableChildren = true;
   const glows = new Container();
-  /** The lamps' light on the water by them (lib/town-light.ts glints): added over the dark sea, never multiplied into it. */
+  /**
+   * The lamps' light on the water by them (lib/town-light.ts glints): laid over the dark sea in the lamp's own colour,
+   * never multiplied into it, nor added to it, which turned the warm light pale blue.
+   */
   const glinting = new Container();
   const heads = new Container();
   world.addChild(ground, light, ...beyond, glinting, floor, things, glows);
@@ -288,7 +291,9 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   let pools: Pool[] = [];
   /** The ground under an art pixel: light keeps off the sea and the lakes, and the pier's lamps light the jetty end to end. */
   const groundAt: GroundAt = (x, y) => tileAt(view.map, Math.floor(x / ART_TILE), Math.floor(y / ART_TILE));
-  /** Which 0.4 s the glints were last laid out for. */
+  /** The glints of the 0.4 s they were worked out for (`glintsFor`), and which 0.4 s they were last laid out for. */
+  let dashes: Glint[] = [];
+  let glintsFor = -1;
   let glintBeat = -1;
   let lightPicture: Texture | null = null;
   let standing: Standing[] = [];
@@ -312,6 +317,13 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
    * `data-weather="<what falls>:<how many pieces of it lay on the screen>"`, e.g. "rain:84", "fog:14", "leaves:13", "none:0".
    */
   let weatherSaid = "";
+  /**
+   * Where the camera was in the last frame, as the canvas says it for whoever checks the page's buttons against the
+   * picture (scripts/e2e-town.mjs): `data-camera="<x>,<y>"`, the view's corner in the map's pixels as drawn, on the
+   * picture's own whole pixels (the screen's, or fewer on a screen denser than MAX_DENSITY or a device found too slow),
+   * e.g. "300.75,600".
+   */
+  let cameraSaid = "";
   let veil: Sprite | null = null;
   let flash: Sprite | null = null;
   let seaFrom = Infinity;
@@ -364,8 +376,10 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     p.shut = s.rows;
     p.lids = s.lids;
   };
+  // On the ground the light is laid on: on the pier's boards a person takes the lit strip the boards do, not the lamps'
+  // round pools, which left them darker than the planks under their feet.
   const relight = (p: Person) => {
-    p.node.tint = hexOf(tintAt(hour, pools, p.x, p.y, PERSON_LIFT));
+    p.node.tint = hexOf(tintAt(hour, pools, p.x, p.y, PERSON_LIFT, groundAt));
   };
 
   function person(id: string, l: Look, x: number, y: number, says: boolean): Person {
@@ -471,6 +485,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
 
   function build() {
     for (const c of [things, shadows, glows, glinting, pins, weather]) for (const child of c.removeChildren()) child.destroy({ children: true });
+    dashes = [];
+    glintsFor = -1;
     glintBeat = -1;
     const was = people;
     standing = [];
@@ -500,7 +516,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       const s = spriteOf(name);
       const f = FRAMES[name];
       if (!s || !f) continue;
-      s.tint = hexOf(tintOf(hour, pools, t));
+      s.tint = hexOf(tintOf(hour, pools, t, groundAt));
       let node: Container = s;
       const shine = night && FRAMES[`${name}.lights`] ? spriteOf(`${name}.lights`) : null;
       if (shine) {
@@ -646,6 +662,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     const offY = -Math.round(s.camY * s.scale * res) / res;
     world.position.set(offX, offY);
     heads.position.set(offX, offY);
+    const camera = `${Math.round((-offX / s.scale) * 100) / 100},${Math.round((-offY / s.scale) * 100) / 100}`;
+    if (camera !== cameraSaid) app.canvas.dataset.camera = cameraSaid = camera;
     // What is in view, in art pixels.
     const x0 = s.camX / A;
     const y0 = s.camY / A;
@@ -662,13 +680,18 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     }
 
     // The lamps' glints on the water shift a pixel every 0.4 s, and stand still for a visitor who asked for less motion.
+    // They are laid out only while one of them is in the view: a dash moved where nobody can see it still had the whole
+    // picture drawn again, twice a second anywhere in town after dark. Coming into the view, they are there at once.
     const shimmer = calm ? 0 : Math.floor(s.clock / 0.4);
-    if (shimmer !== glintBeat && pools.length) {
-      glintBeat = shimmer;
-      const dashes = glints(hour, pools, groundAt, calm ? 0 : s.clock);
+    if (shimmer !== glintsFor && pools.length) {
+      glintsFor = shimmer;
+      dashes = glints(hour, pools, groundAt, calm ? 0 : s.clock);
+    }
+    if (glintsFor !== glintBeat && dashes.some((g) => g.x + g.w > x0 && g.x < x1 && g.y + g.h > y0 && g.y < y1)) {
+      glintBeat = glintsFor;
       while (glinting.children.length < dashes.length) {
         const d = new Sprite(Texture.WHITE);
-        d.blendMode = "add";
+        d.blendMode = "normal";
         glinting.addChild(d);
       }
       glinting.children.forEach((c, i) => {
@@ -765,6 +788,9 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       if (m.shine) showFrame(m.shine, `${name}.lights`);
     }
     for (const n of neon) {
+      // Only a sign on the screen: the loop above has hidden the rest for this frame, and a dip of one nobody can see still
+      // had the whole picture drawn again. One coming back into the view is set right in that same frame.
+      if (!n.s.parent?.visible) continue;
       // A tube that isn't quite right: two quick dips, then steady again for a while.
       const t = (s.clock + n.from) % n.every;
       n.s.alpha = t < 0.07 || (t > 0.16 && t < 0.22) ? 0.6 : 1;

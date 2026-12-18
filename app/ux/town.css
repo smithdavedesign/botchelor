@@ -384,16 +384,19 @@ html:has(.town-full) {
 /* In the corner: beside the pad and under the other thumb on a touch screen, and in any window too short to spare its
    middle (a phone on its side, a laptop zoomed far in), where a button across the foot lay over whoever stood below you.
    Clear of the pad: on a tablet with a panel beside the map, half the window reached over the pad's right arrow. All the
-   room beside the pad is the button's: "Go into Mystery dinner" is one line at 390px across. */
+   room beside the pad is the button's: "Go into Mystery dinner" is one line at 390px across on an iPhone (three of the
+   screen's pixels to a CSS one; at fewer the town's letters are bigger, and it takes two). */
 @media (pointer: coarse), (height < 500px) {
   .town-meet { --town-at: none; left: auto; right: calc(var(--space-3) + env(safe-area-inset-right, 0px) + var(--town-inset-right, 0px)); align-items: flex-end; max-width: calc(100% - var(--town-inset-right, 0px) - 144px - 3 * var(--space-3)); }
   .town-act-more { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 /* A phone held upright: the box is the foot of the window, the pad's corner kept free on the left (its column holds the
    gap beside the pad, so the columns have none of their own: 8px more of it cut "Go into Flat-pack maze" in two at 390px
-   across). The card stands beside the pad over the button; a word too long for the button there gives it a row of its
-   own above the pad (TownStreet's is-long). Under 360px across the card is the width of the window, over the pad and
-   the button. */
+   across on an iPhone). The card stands beside the pad over the button; a word too long for the button there gives it a
+   row of its own above the pad (TownStreet's is-long). Under 360px across the card is the width of the window, over the
+   pad and the button, where the window is tall enough for that: at 320 by 453 there was no room above it for the bar,
+   what somebody says, them and you, and it lay over the two of you. Under 500px high it stays beside the pad, smaller
+   (below). */
 @media (pointer: coarse) and (width < 560px) {
   .town-meet { left: calc(var(--space-3) + env(safe-area-inset-left, 0px)); width: auto; max-width: none; display: grid; grid-template-columns: calc(144px + var(--space-3)) minmax(0, 1fr); column-gap: 0; align-items: end; }
   .town-met { grid-column: 2; justify-self: end; max-width: 20rem; }
@@ -401,9 +404,14 @@ html:has(.town-full) {
   .town-meet.is-long { grid-template-rows: auto auto 144px; }
   .town-meet.is-long .town-act { grid-column: 1 / -1; grid-row: 2; }
 }
-@media (pointer: coarse) and (width < 360px) {
+@media (pointer: coarse) and (width < 360px) and (min-height: 500px) {
   .town-meet { grid-template-rows: auto minmax(144px, auto); }
   .town-met { grid-column: 1 / -1; justify-self: stretch; max-width: none; }
+}
+/* Under 500px high the card keeps beside the pad when the button takes the row over it: above that row it lay across the
+   middle again. */
+@media (pointer: coarse) and (width < 560px) and (height < 500px) {
+  .town-meet.is-long .town-met { grid-row: 3; }
 }
 
 /*
@@ -663,12 +671,14 @@ html:has(.town-full) {
  * A phone held upright (TownStreet's NARROW asks the same): nothing new comes up under its bar. The day's news is one line
  * in the slot over the pad that the first-run hint leaves at your first step (.town-news: the story's headline, then each
  * notice, each folding away by itself into a dot on the bar's button for it), and today's story opens from the foot,
- * over the pad, never over you: the map's box grows by as much as it can take, and the camera keeps you above it.
+ * over the pad, never over you: the map's box grows by as much as it can take, and the camera keeps you above it. At
+ * most half of what the window shows (dvh): the page never scrolls, so a phone's browser keeps its bars, and half of the
+ * height without them (vh) was 55% of what a 360 by 640 phone shows.
  */
 @media (width < 560px) {
   .town-notices { display: none; }
-  .town-quest { position: fixed; left: calc(var(--space-2) + env(safe-area-inset-left, 0px)); right: calc(var(--space-2) + env(safe-area-inset-right, 0px)); bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px)); width: auto; max-height: min(20rem, 50vh); }
-  .town-full[data-story="open"] { --town-inset-bottom: calc(min(20rem, 50vh) + var(--space-2) + env(safe-area-inset-bottom, 0px)); }
+  .town-quest { position: fixed; left: calc(var(--space-2) + env(safe-area-inset-left, 0px)); right: calc(var(--space-2) + env(safe-area-inset-right, 0px)); bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px)); width: auto; max-height: min(20rem, 50dvh); }
+  .town-full[data-story="open"] { --town-inset-bottom: calc(min(20rem, 50dvh) + var(--space-2) + env(safe-area-inset-bottom, 0px)); }
   .town-full[data-story="open"] .town-tips { display: none; }
 }
 .town-news {
@@ -706,7 +716,8 @@ html:has(.town-full) {
 .town-news-line:is(:hover, :active):not(:disabled) { transform: none; box-shadow: none; background: var(--town-board-lit); }
 .town-news[data-whole] { flex-wrap: wrap; }
 .town-news[data-whole] .town-news-text { white-space: normal; }
-.town-news-kind { margin-right: var(--space-1); color: var(--town-accent); }
+/* In the town's letters at their own size, as every kind of them is (below): at the line's, they fell between pixels. */
+.town-news-kind { margin-right: var(--space-1); padding-left: var(--town-nudge); color: var(--town-accent); font-size: calc(11.06 * var(--town-letter)); }
 .town-news-more { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-1) var(--space-1) var(--space-3); }
 /* A dot on the bar's button that something folded into, while it is unread. */
 .town-hud-btn { position: relative; }
@@ -828,7 +839,7 @@ html:has(.town-full) {
 .town-about .kicker { margin: 0; }
 .town-about-news { display: grid; gap: var(--space-2); }
 .town-about-news h3 { margin: 0; }
-.town-who a { font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; }
+.town-who a { padding-inline-start: var(--town-nudge); font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; }
 
 .town-chat { display: grid; gap: var(--space-2); }
 .town-chat p { margin: 0; }
@@ -926,8 +937,9 @@ html:has(.town-full) {
   .town-met-face { grid-area: face; }
   .town-met-words span { grid-area: words; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--text-xs); }
 }
-/* Under 360px across the card is the window's width (above): a smaller portrait, and two lines of what they're doing. */
-@media (pointer: coarse) and (width < 360px) {
+/* Under 360px across the card is the window's width (above), and in a window under 500px high it stands beside the pad
+   over the button, in the strip the pad takes (above): a smaller portrait in both, and two lines of what they're doing. */
+@media (pointer: coarse) and (width < 360px), (pointer: coarse) and (width < 560px) and (height < 500px) {
   .town-met-face .avatar-fill { width: 40px; height: 40px; }
   .town-met-face .town-person { width: 60px; height: 40px; }
   .town-met-words span { -webkit-line-clamp: 2; }
@@ -1088,8 +1100,18 @@ html:has(.town-full) {
 .has-scene .town-says[data-under]::before,
 .has-scene .town-says[data-under]::after { top: auto; bottom: 100%; transform: scaleY(-1); }
 
-/* Windows' high-contrast colours drop every shadow, and the boards' edges are shadows: a plain line there instead. */
+/* Windows' high-contrast colours drop every shadow, and the edges of the boards, of a place's marker and of what is said
+   are shadows: a plain line there instead, each box named as the rule that drew its edge names it, so the line weighs as
+   much and comes later. The sheets keep their :has() inside the :is(), which the build leaves as it is: bare in a list,
+   the build wraps the whole list in :is() (above), or splits it off. */
 @media (forced-colors: active) {
-  .town-hud-left, .town-hud-right, .town-card, .town-tips, .town-hint, .town-met-card, .town .town-act, .town-pad button { border: 1px solid; }
+  .town-hud-left, .town-hud-right, .town-card, .town-tips, .town-hint, .town-news, .town-met-card, .town .town-act, .town-pad button, .has-scene .town-marker, .has-scene .town-bubble { border: 1px solid; }
+  :is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) { border: 1px solid; }
   .town-pad button::after { background: ButtonText; forced-color-adjust: none; }
+  /* The dot is only a colour: forced, it was the page's own, the same as the button under it, and it was gone. */
+  .town-dot { background: Highlight; forced-color-adjust: none; }
+  /* The look you chose was ringed by a shadow, and its pink frame gives way to the site's line for a button, the same on
+     every look: a line of the theme's own round it instead, where the ring was, but never over the focus ring. Its
+     picture keeps the ring round its feet: a canvas keeps its own colours. */
+  .town-look.is-on:not(:focus-visible) { outline: 2px solid Highlight; }
 }

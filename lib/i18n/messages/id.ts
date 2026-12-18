@@ -3050,7 +3050,6 @@ const catalog: Catalog = {
     "Beach hut": "Pondok pantai",
     "The pier": "Dermaga",
     "Look {n}": "Penampilan {n}",
-    "Pick a look. Nothing to buy. Your look and where you stand are kept on this device only.": "Pilih penampilan. Tidak ada yang perlu dibeli. Penampilanmu dan tempatmu berdiri hanya disimpan di perangkat ini.",
     "Long brown hair, coral coat, light skin": "Rambut cokelat panjang, mantel koral, kulit terang",
     "Dark tousled hair, teal jacket, tan skin": "Rambut gelap acak-acakan, jaket biru kehijauan, kulit sawo matang",
     "Black braids, violet blazer, dark skin": "Rambut kepang hitam, blazer ungu, kulit gelap",
@@ -3085,7 +3084,8 @@ const catalog: Catalog = {
     "Good evening to turn up. Everyone's out.": "Malam yang pas untuk muncul. Semua orang sedang di luar.",
     "Still up? So is everyone worth meeting.": "Masih melek? Begitu juga semua orang yang layak dikenal.",
     "It's late. People tell the truth around now.": "Sudah larut. Jam segini orang-orang mulai jujur.",
-    "The shops are shut. The people aren't.": "Toko-toko sudah tutup. Orang-orangnya belum."
+    "The shops are shut. The people aren't.": "Toko-toko sudah tutup. Orang-orangnya belum.",
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Pilih penampilan. Tidak ada yang perlu dibeli. Penampilanmu dan tempatmu berdiri disimpan di perangkat ini. Percakapan yang kamu mulai menyimpan tempat kalian bertemu dan sebagai siapa kamu berjalan."
   },
   "server": {
     "Ended": "Selesai",

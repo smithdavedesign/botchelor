@@ -3050,7 +3050,6 @@ const catalog: Catalog = {
     "Beach hut": "Casa de praia",
     "The pier": "O píer",
     "Look {n}": "Visual {n}",
-    "Pick a look. Nothing to buy. Your look and where you stand are kept on this device only.": "Escolha um visual. Não há nada para comprar. Seu visual e o lugar onde você está ficam guardados só neste aparelho.",
     "Long brown hair, coral coat, light skin": "Cabelo castanho comprido, casaco coral, pele clara",
     "Dark tousled hair, teal jacket, tan skin": "Cabelo escuro bagunçado, jaqueta verde-azulada, pele morena clara",
     "Black braids, violet blazer, dark skin": "Tranças pretas, blazer violeta, pele escura",
@@ -3085,7 +3084,8 @@ const catalog: Catalog = {
     "Good evening to turn up. Everyone's out.": "Ótima noite para aparecer. Está todo mundo na rua.",
     "Still up? So is everyone worth meeting.": "Ainda de pé? Como todo mundo que vale a pena conhecer.",
     "It's late. People tell the truth around now.": "Está tarde. A essa hora as pessoas falam a verdade.",
-    "The shops are shut. The people aren't.": "As lojas fecharam. As pessoas, não."
+    "The shops are shut. The people aren't.": "As lojas fecharam. As pessoas, não.",
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Escolha um visual. Não há nada para comprar. Este aparelho lembra o seu visual e o lugar onde você está. Uma conversa que você começa guarda onde vocês se encontraram e como quem você estava passeando."
   },
   "server": {
     "Ended": "Encerrado",

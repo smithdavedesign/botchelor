@@ -27,13 +27,13 @@ import TownDoor from "@/app/TownDoor";
 import TownStreetPage, { generateMetadata as streetMetadata } from "@/app/town/[slug]/page";
 import TownPage from "@/app/town/page";
 import { CATALOGS } from "@/lib/i18n/catalogs";
-import type { T } from "@/lib/i18n/translate";
+import { translator, type T } from "@/lib/i18n/translate";
 import { CRISIS_LINKS } from "@/lib/rules";
 import { clearSharedCache } from "@/lib/shared-cache";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import { ENDING_WORDS } from "@/lib/tabloid";
-import { TOWN_FIRST_SLUG, TOWN_LOCALS, TOWN_SLUGS, townAfterHoursOn, townHomeOn, townOn } from "@/lib/town-map";
-import { TOWN_SIGNS, signWidth } from "@/lib/town-signs";
+import { HOUSE_SPOT, TOWN_FIRST_SLUG, TOWN_LOCALS, TOWN_SLUGS, VILLA_SPOT, townAfterHoursOn, townHomeOn, townOn } from "@/lib/town-map";
+import { TOWN_SIGNS, doorLabel, signWidth } from "@/lib/town-signs";
 import { TILE, letterScale, viewScale } from "@/lib/town-walk";
 import { startTestDb } from "./helpers";
 
@@ -254,6 +254,11 @@ describe("a street's page", () => {
     expect(sheet).toContain('title={t("Your figure")}');
     // `fit` is for short content that never scrolls: it took the sheet's top, and its way out, off the top of the screen.
     expect(sheet).not.toMatch(/\bfit\b/);
+    // Walking as one of your own who lives or works in town put a second of her at her place, to walk up to. Everything
+    // the page draws from is the town without her (app/town/TownStreet.tsx withoutYou, tested in tests/town.test.ts).
+    expect(script).toContain("const view = useMemo(() => withoutYou(laidOut, walkingAs), [laidOut, walkingAs]);");
+    expect(script.match(/\bsetLaidOut\(/g)).toHaveLength(1);
+    expect(script).not.toMatch(/\binitial\.figures\b|\blaidOut\.figures\b/);
   });
 
   it("lets nothing lie over what somebody says: the notices wait for the first step, and step aside for whoever speaks", async () => {
@@ -428,10 +433,8 @@ describe("a street's page", () => {
       else expect(width - right - at(valueOf(upright, "left")) - at(padLeft), where).toBeGreaterThanOrEqual(longest * letter);
       // At a phone's 390px every door's words in English are one line: "Go into Mystery dinner", "Go onto the pier".
       if (width === 390) {
-        const onto = new Set(code().match(/const ONTO: ReadonlySet<string> = new Set\(\[([^\]]+)\]\);/)?.[1].match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)));
-        expect(onto.size).toBeGreaterThan(0);
         for (const id of Object.keys(TOWN_SIGNS).filter((i) => i !== "newsstand")) {
-          const label = `Go ${onto.has(id) ? "onto" : "into"} ${TOWN_SIGNS[id].replace(/^(A|An|The) /, (a) => a.toLowerCase())}`;
+          const label = doorLabel("en", en, { id, sign: TOWN_SIGNS[id] });
           expect(signWidth(label) * letter + at(`calc(${padLeft} + ${padRight})`), label).toBeLessThanOrEqual(room);
         }
       }
@@ -670,14 +673,32 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(css).toContain("height: calc(3 * var(--town-art) + var(--town-lift, 0px));");
   });
 
+  // At 320 by 453, at Neon Mile's west end, the map's box starts about 100px in from the window's side and cuts off what
+  // is past its own: whoever greeted you said "on't come out for / t anyone". The words keep inside the window and the
+  // box both (lib/town-signs.ts wordsBetween, tested there), and narrow to the room between: off the box's edge by two
+  // art pixels, their outline and one of the map, not by the window's 12px, which left the first line two short.
+  it("keeps what somebody says inside the map's box as well as the window, narrower where the box starts further in", () => {
+    const tell = piece("const tell = () => {");
+    expect(tell).toContain("const art = (TILE / 16) * k;");
+    expect(tell.indexOf("const art = (TILE / 16) * k;")).toBeLessThan(tell.indexOf("wordsBetween("));
+    expect(tell).toContain("const { left, right } = wordsBetween(edges, world.getBoundingClientRect(), inset, space, 2 * art);");
+    expect(tell).toMatch(/\.filter\(\(w, i, all\) => w >= 60 \* letter && w <= right - left && all\.indexOf\(w\) === i\)/);
+    // The outline one of those art pixels is: drawn past the words' box, where the map's box would cut it.
+    const bubble = rulesOf(read("app/ux/town.css")).find((r) => r.selector === ".has-scene .town-bubble")?.body ?? "";
+    expect(valueOf(bubble, "box-shadow")).toBe("0 calc(-1 * var(--town-art)) 0 var(--town-outline), 0 var(--town-art) 0 var(--town-outline), calc(-1 * var(--town-art)) 0 0 var(--town-outline), var(--town-art) 0 0 var(--town-outline)");
+  });
+
   // Where no place over the speaker's head was clear of the boards (or could be read whole under the bar, in a 320 by 453
   // window) the words lay on a board anyway, or were cut off by the window's top.
   it("hangs what somebody says under their feet, its tail turned up, when over their head it can't be clear or whole", () => {
     const tell = piece("const tell = () => {");
     expect(tell).toContain('rail.removeAttribute("data-under");');
-    expect(tell).toContain("const hang = { top: them.bottom + 4 * art, bottom: foot, keep };");
-    // Never on you, the bar, or what stands across the view's foot.
-    expect(tell).toContain("const keep: ScreenBox[] = [mine, ...[...(root.current?.querySelectorAll<HTMLElement>(`${AT_FOOT}, .town-hud-left, .town-hud-right, .town-card, .town-quest, .town-notice`)");
+    expect(tell).toContain("const hang = { top: them.bottom + 4 * art, bottom: foot, keep, you: mine };");
+    // Never on the bar, or what stands across the view's foot, which would hide them; on you only where nothing else can
+    // be read whole (lib/town-signs.ts placeWords): with you among what hides them, a greeting too long for three lines
+    // over its speaker's head went up under the bar on the smallest phone.
+    expect(tell).toContain("const keep: ScreenBox[] = [...(root.current?.querySelectorAll<HTMLElement>(`${AT_FOOT}, .town-hud-left, .town-hud-right, .town-card, .town-quest, .town-notice`)");
+    expect(tell).not.toMatch(/\[mine, /);
     expect(tell).toContain('if (pick.under) rail.setAttribute("data-under", "");');
     // Hung under them, the camera keeps room over the speaker's head only.
     expect(tell).toContain('const head = rail.hasAttribute("data-under") && them ? them.top : says.top;');
@@ -694,6 +715,11 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     const lay = piece("const lay = () => {");
     expect(lay).toContain("layNames(people, {");
     expect(lay).toContain("el.dataset.name = where[i]");
+    // Never under what lies over the map: the bar, the cards under it, and all that stands across its foot. Under a
+    // phone's pad, or the first-run hint, a name was hidden with the room over its owner's head free.
+    expect(lay).toContain("querySelectorAll<HTMLElement>(GLASS)");
+    expect(code()).toContain("const GLASS = `.town-hud-left, .town-hud-right, .town-card, ${AT_FOOT}`;");
+    expect(code().match(/const AT_FOOT = "([^"]+)";/)?.[1].split(", ")).toEqual(expect.arrayContaining([".town-pad button", ".town-hint", ".town-tips", ".town-news", ".town-act"]));
     const css = read("app/ux/town.css");
     expect(css).toMatch(/\.town-figure\[data-name="up"\] \.town-name \{ top: auto; bottom: calc\(100% \+ var\(--town-letter\)\); \}/);
     expect(css).toMatch(/\.town-figure\[data-name="gone"\] \.town-name \{ opacity: 0; \}/);
@@ -800,14 +826,17 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(code()).toMatch(/const news: News \| null = \(\[quest && story === null \? "story" : null, showCeremony \? "ceremony" : null, showEvent \? "event" : null\] as const\)\.find\(\(n\): n is News => n !== null && !folded\.includes\(n\)\)/);
     expect(element('<div className="town-news"')).toContain('className="town-news-line"');
     expect(code()).toMatch(/\{newsUp && news !== null && \(\s*<div className="town-news"/);
-    // Folded by itself, unless it is open to be read whole.
+    // Folded by itself, unless it is open to be read whole, and never while focus is in it (lib/town-news.ts foldLater,
+    // tested in tests/town-news.test.ts): the keys or a screen reader on it, the line stays up and the timer starts over.
     expect(code()).toContain("const NEWS_FOR = 8000;");
-    expect(code()).toMatch(/if \(!newsUp \|\| news === null \|\| whole === news\) return;\s*const fold = window\.setTimeout\(\(\) => setFolded\(\(was\) => \(was\.includes\(news\) \? was : \[\.\.\.was, news\]\)\), NEWS_FOR\);/);
-    // Into a dot on the story's button or on About's, which holds the notices whole; opening About reads them.
+    expect(code()).toMatch(/if \(!newsUp \|\| news === null \|\| whole === news\) return;\s*(\/\/[^\n]*\n\s*)?const fold = \(\) => setFolded\(\(was\) => \(was\.includes\(news\) \? was : \[\.\.\.was, news\]\)\);\s*return foldLater\(fold, \(\) => Boolean\(root\.current\?\.querySelector\("\.town-news"\)\?\.contains\(document\.activeElement\)\), NEWS_FOR\);/);
+    expect(code()).not.toMatch(/window\.setTimeout\(\(\) => setFolded/);
+    // Into a dot on the story's button or on About's, which holds the notices whole. Opening About reads what it lists,
+    // folded or not yet (lib/town-news.ts aboutDot and listedInAbout, tested in tests/town-news.test.ts).
     expect(element("<button ref={storyButton}")).toContain('{storyDot && <span className="town-dot" aria-hidden="true" />}');
-    expect(element("<button ref={aboutButton}")).toContain('{aboutDot && <span className="town-dot" aria-hidden="true" />}');
-    expect(code()).toContain('const aboutDot = narrow && folded.some((n) => n !== "story" && !closed.includes(n) && !readInAbout.includes(n));');
-    expect(piece("function openAbout() {")).toContain("setReadInAbout(folded);");
+    expect(element("<button ref={aboutButton}")).toContain('{aboutUnread && <span className="town-dot" aria-hidden="true" />}');
+    expect(code()).toContain("const aboutUnread = aboutDot({ narrow, folded, closed, read: readInAbout });");
+    expect(piece("function openAbout() {")).toContain("setReadInAbout(listedInAbout(view));");
     // Nobody has taken a step in the page as it is sent: no line yet.
     expect(await render(street("neon-mile", { t: "evening" }))).not.toContain('class="town-news"');
   });
@@ -820,7 +849,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     const phone = css.slice(css.indexOf("@media (width < 560px) {\n  .town-notices"));
     const block = phone.slice(0, phone.indexOf("\n}"));
     const tall = block.match(/\.town-quest \{ position: fixed; [^}]*bottom: calc\(var\(--space-2\) \+ env\(safe-area-inset-bottom, 0px\)\); [^}]*max-height: ([^;]+); \}/)?.[1];
-    expect(tall).toBe("min(20rem, 50vh)");
+    expect(tall).toBe("min(20rem, 50dvh)");
     expect(block).toContain(`.town-full[data-story="open"] { --town-inset-bottom: calc(${tall} + var(--space-2) + env(safe-area-inset-bottom, 0px)); }`);
     expect(block).toContain('.town-full[data-story="open"] .town-tips { display: none; }');
     expect(code()).toMatch(/const now = pastOf\(ground\.current\);\s*setPast\(\(was\) => \(was\.west === now\.west && was\.foot === now\.foot \? was : now\)\);\s*\}, \[storyOpen, narrow\]\);/);
@@ -917,27 +946,28 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
   // mid-sentence, and in English the venue's own name under them, smaller: the joke of the place, never English inside a
   // translated button.
   it("says at a door the words on its sign in the visitor's language, the venue's own name under them in English only", () => {
-    expect(piece("const doorWords = (p: WorldPlaceView): string => (")).toContain('ONTO.has(p.id) ? t("Go onto {place}", { place: doorName(p) }) : t("Go into {place}", { place: doorName(p) })');
+    expect(code()).toContain("const doorWords = (p: WorldPlaceView): string => doorLabel(locale, t, { id: p.id, sign: signText(p) });");
     expect(code()).toContain('const signText = (p: WorldPlaceView): string => (TOWN_SIGNS[p.id] ? t(TOWN_SIGNS[p.id]) : placeName(p));');
-    expect(piece("const doorName = (p: WorldPlaceView): string => {")).toContain("return article ? signText(p).replace(article, (a) => a.toLowerCase()) : signText(p);");
     expect(code()).toContain('const doorJoke = (p: WorldPlaceView): string | null => (locale === DEFAULT_LOCALE && p.kind === "venue" && p.name.toLowerCase() !== signText(p).toLowerCase() ? p.name : null);');
     const button = element("<button ref={actButton}");
     expect(button).toContain('<span className="town-act-main">{actWords}</span>');
     expect(button).toContain('{actJoke && <span className="town-act-more">{actJoke}</span>}');
-    // The article each language writes small where the button puts the place after a word of its own.
-    const ARTICLE = new Function(`return ${code().match(/const ARTICLE: Partial<Record<Locale, RegExp>> = (\{[^\n]+\});/)?.[1]};`)() as Record<string, RegExp | undefined>;
-    const label = (lang: string, template: string, place: string) => {
-      const say = (s: string) => (lang === "en" ? s : (CATALOGS[lang as keyof typeof CATALOGS].client as Record<string, string>)[s]);
-      const sign = say(place);
-      return say(template).replace("{place}", ARTICLE[lang] ? sign.replace(ARTICLE[lang]!, (a) => a.toLowerCase()) : sign);
+    // What the button says at the pier, the house, the villa and the café (lib/town-signs.ts doorLabel), from the sign as
+    // the board has it: an article written small mid-sentence; German says the place first, a capital where it stands;
+    // Portuguese folds "em" into the article ("Entrar na casa"): it said "Entrar em A casa" and "Ir até O píer".
+    const doors = (lang: "en" | keyof typeof CATALOGS) => {
+      const say = lang === "en" ? en : translator(CATALOGS[lang].client);
+      const at = (id: string, sign: string) => doorLabel(lang, say, { id, sign: say(sign) });
+      return [at("pier_at_night", TOWN_SIGNS.pier_at_night), at(HOUSE_SPOT, "The house"), at(VILLA_SPOT, "The villa"), at("corner_cafe", TOWN_SIGNS.corner_cafe)];
     };
-    expect(label("en", "Go onto {place}", "The pier")).toBe("Go onto the pier");
-    expect(label("es", "Go onto {place}", "The pier")).toBe("Entrar en el muelle");
-    expect(label("fr", "Go onto {place}", "The pier")).toBe("Aller sur la jetée");
-    expect(label("fr", "Go into {place}", "The house")).toBe("Entrer dans la maison");
-    // German says the place first, a capital where it stands; Portuguese "em" would fold into the article ("na casa").
-    expect(label("de", "Go onto {place}", "The pier")).toBe("Die Seebrücke betreten");
-    expect(ARTICLE.pt).toBeUndefined();
+    expect(doors("en")).toEqual(["Go onto the pier", "Go into the house", "Go into the villa", "Go into Café"]);
+    expect(doors("pt")).toEqual(["Ir até o píer", "Entrar na casa", "Entrar na villa", "Entrar em Café"]);
+    expect(doors("es")).toEqual(["Entrar en el muelle", "Entrar en la casa", "Entrar en la villa", "Entrar en Café"]);
+    expect(doors("fr")).toEqual(["Aller sur la jetée", "Entrer dans la maison", "Entrer dans la villa", "Entrer dans Café"]);
+    expect(doors("de")).toEqual(["Die Seebrücke betreten", "Das Haus betreten", "Die Villa betreten", "Café betreten"]);
+    expect(doors("id")).toEqual(["Pergi ke Dermaga", "Masuk ke Rumahnya", "Masuk ke Vila", "Masuk ke Kafe"]);
+    expect(doors("ja")).toEqual(["桟橋へ行く", "ハウスに入る", "ヴィラに入る", "カフェに入る"]);
+    expect(doors("ko")).toEqual(["부두에 가기", "하우스에 들어가기", "빌라에 들어가기", "카페에 들어가기"]);
     for (const [lang, c] of Object.entries(CATALOGS)) expect((c.client as Record<string, string>)["Go onto {place}"], lang).toContain("{place}");
     // A word too long for its line breaks where its language allows, with a hyphen, never past the button's edge.
     expect(valueOf(rulesOf(read("app/ux/town.css")).find((r) => r.selector === ".town .town-act")?.body ?? "", "hyphens")).toBe("auto");
@@ -965,10 +995,13 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(css).toContain('grid-template-areas: "name name" "face words";');
     expect(css).toContain(".town-met-words strong { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }");
     // Under 360px across, the width of the window over the pad and the button, a smaller face, two lines of words.
+    // Across the window only where it is tall enough for that; under 500px high it stands beside the pad, smaller too
+    // (tests/town-css.test.ts).
     const small = "(pointer: coarse) and (width < 360px)";
-    expect(mediaOf(css, "  .town-met { grid-column: 1 / -1; justify-self: stretch; max-width: none; }")).toBe(small);
-    expect(mediaOf(css, "  .town-met-face .avatar-fill { width: 40px; height: 40px; }")).toBe(small);
-    expect(mediaOf(css, "  .town-met-words span { -webkit-line-clamp: 2; }")).toBe(small);
+    const short = "(pointer: coarse) and (width < 560px) and (height < 500px)";
+    expect(mediaOf(css, "  .town-met { grid-column: 1 / -1; justify-self: stretch; max-width: none; }")).toBe(`${small} and (min-height: 500px)`);
+    expect(mediaOf(css, "  .town-met-face .avatar-fill { width: 40px; height: 40px; }")).toBe(`${small}, ${short}`);
+    expect(mediaOf(css, "  .town-met-words span { -webkit-line-clamp: 2; }")).toBe(`${small}, ${short}`);
     // The figure only from 720px high.
     expect(css).toMatch(/\n\.town-met-figure \{ display: none; \}/);
     expect(mediaOf(css, "  .town-met-figure { display: block;")).toBe("(min-width: 900px) and (min-height: 720px)");

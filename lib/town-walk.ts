@@ -138,19 +138,23 @@ export function findPath(m: WorldMap, blocked: ReadonlySet<number>, from: Tile, 
  * The way up to somebody: to the tile two to their left or two to their right, whichever is nearer, so the two of you
  * stand with about a tile of clear ground between your outlines (a person is drawn a tile and a bit wide): one tile off,
  * the two pictures touched. People here are taller than a tile, so stopping right below someone would hide them behind
- * you. Two off only with clear ground between; where neither of those can be stood on, the tile right beside them;
- * where neither side can be, or the way round to it is a long one, the nearest tile there is. Never one somebody stands
- * on (`blocked`).
+ * you. Two off only with clear ground between, and nobody right above or below it or the spot: from two off, they would
+ * be nearer to talk to than the one you came for (inReach). Where neither of those will do, the tile right beside them;
+ * where neither side can be stood on, or the way round to it is a long one, the nearest tile there is. Never one
+ * somebody stands on (`blocked`).
  */
 export function findPathBeside(m: WorldMap, blocked: ReadonlySet<number>, from: Tile, to: Tile): Tile[] | null {
   const straight = findPath(m, blocked, from, to);
   if (!straight) return null;
+  /** Nobody right above or below a tile of their row. */
+  const alone = (tx: number) => !blocked.has(tileKey(tx, to.ty - 1)) && !blocked.has(tileKey(tx, to.ty + 1));
   for (const off of [2, 1]) {
     let best: Tile[] | null = null;
     for (const side of [-1, 1]) {
       const tx = to.tx + side * off;
-      // Two off, only with clear ground between: never with somebody else, a lamp or a fence between the two of you.
-      if (!openTile(m, blocked, tx, to.ty) || (off === 2 && !openTile(m, blocked, to.tx + side, to.ty))) continue;
+      // Two off, only with clear ground between: never with somebody else, a lamp or a fence between the two of you, nor
+      // with somebody a row up or down from there or from where you stop, who would be in reach before them.
+      if (!openTile(m, blocked, tx, to.ty) || (off === 2 && !(openTile(m, blocked, to.tx + side, to.ty) && alone(tx) && alone(to.tx + side)))) continue;
       const way = findPath(m, blocked, from, { tx, ty: to.ty }) ?? [];
       const end = way[way.length - 1] ?? from;
       if (end.tx === tx && end.ty === to.ty && way.length <= straight.length + 3 + off && (!best || way.length < best.length)) best = way;

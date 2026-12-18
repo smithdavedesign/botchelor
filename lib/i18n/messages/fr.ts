@@ -3050,7 +3050,6 @@ const catalog: Catalog = {
     "Beach hut": "Cabane de plage",
     "The pier": "La jetée",
     "Look {n}": "Apparence {n}",
-    "Pick a look. Nothing to buy. Your look and where you stand are kept on this device only.": "Choisissez une apparence. Rien à acheter. Votre apparence et l'endroit où vous êtes restent sur cet appareil uniquement.",
     "Long brown hair, coral coat, light skin": "Longs cheveux bruns, manteau corail, peau claire",
     "Dark tousled hair, teal jacket, tan skin": "Cheveux foncés ébouriffés, blouson bleu canard, peau hâlée",
     "Black braids, violet blazer, dark skin": "Tresses noires, blazer violet, peau foncée",
@@ -3085,7 +3084,8 @@ const catalog: Catalog = {
     "Good evening to turn up. Everyone's out.": "Bonne soirée pour débarquer. Tout le monde est dehors.",
     "Still up? So is everyone worth meeting.": "Toujours debout ? Comme tous ceux qui valent d'être connus.",
     "It's late. People tell the truth around now.": "Il est tard. C'est l'heure où les gens disent la vérité.",
-    "The shops are shut. The people aren't.": "Les boutiques sont fermées. Les gens, non."
+    "The shops are shut. The people aren't.": "Les boutiques sont fermées. Les gens, non.",
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Choisissez une apparence. Rien à acheter. Votre apparence et l'endroit où vous êtes sont mémorisés sur cet appareil. Une conversation que vous commencez garde l'endroit de votre rencontre et le personnage avec lequel vous vous promeniez."
   },
   "server": {
     "Ended": "Terminé",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import art from "@/lib/town-art.json";
 import { CATALOGS } from "@/lib/i18n/catalogs";
-import { TOWN_SIGNS, layNames, placeWords, signLetter, signWidth, type NamedBody, type ScreenBox } from "@/lib/town-signs";
+import { TOWN_SIGNS, layNames, placeWords, signLetter, signWidth, wordsBetween, type NamedBody, type ScreenBox } from "@/lib/town-signs";
 import { buildWorld } from "@/lib/town-world";
 import { viewScale } from "@/lib/town-walk";
 import { venue } from "@/lib/venues";
@@ -164,6 +164,107 @@ describe("what somebody says and people's names, laid out against the boards and
     expect(placeWords({ ...over, right: 420, boards: [board(180, 230)] })).toEqual({ width: 168, shift: 14, clear: true, lift: 0, under: false });
   });
 
+  // The smallest phone, 320 by 453, at Neon Mile's west end: the map's box starts about 100 in from the window's side, and
+  // cuts off whatever is past its own. Whoever greeted you said "on't come out for / t anyone", kept inside the window only.
+  it("keeps them inside the map's box as well as the window: 12 in from the window's sides, 2 art pixels in from the box's", () => {
+    // An art pixel of 2.5: their outline is one, and one of the map shows past it.
+    expect(wordsBetween({ left: 0, right: 320 }, { left: 100, right: 2000 }, 0, 12, 5)).toEqual({ left: 105, right: 308 });
+    // The box's side just inside the window's: the window's, where their own sticky place keeps them anyway.
+    expect(wordsBetween({ left: 0, right: 320 }, { left: 4, right: 2000 }, 0, 12, 5)).toEqual({ left: 12, right: 308 });
+    // The window less the chat beside the map, where the box goes on under it.
+    expect(wordsBetween({ left: 0, right: 1440 }, { left: -800, right: 3000 }, 360, 12, 5)).toEqual({ left: 12, right: 1068 });
+    // The map's east end inside the window.
+    expect(wordsBetween({ left: 0, right: 1920 }, { left: -500, right: 1700 }, 0, 12, 5)).toEqual({ left: 12, right: 1695 });
+  });
+
+  // The lead's own look at that phone, before the first step: Wally at the newsstand, his words' foot at 131.24, the bar's
+  // foot at 56 and 6 under it (the camera can raise them 4 more there, before your feet come to the pad), you at 160, the
+  // pad's four arrows, and the line that everyone here is an AI beside it. The words as the page lays them out (letters of
+  // 1.5px, five letters' padding a side, lines 1.18 times 11.06 letters high, whole words to a line in the town font's own
+  // widths), at the widths it tries (app/town/TownStreet.tsx tell).
+  const greeting = "I don't come out for just anyone. Don't spread it around.";
+  const laidOut = (width: number) => {
+    const lines: string[] = [];
+    for (const word of greeting.split(" ")) {
+      const last = lines.at(-1);
+      if (last !== undefined && signWidth(`${last} ${word}`) * 1.5 + 15 <= width) lines[lines.length - 1] = `${last} ${word}`;
+      else lines.push(word);
+    }
+    return { width, w: lines.length > 1 ? width : signWidth(lines[0]) * 1.5 + 15, h: lines.length * 1.18 * 11.06 * 1.5 + 10.5 };
+  };
+  const widest = Math.min(150 * 1.5, 0.46 * 320);
+  const tried = (left: number, right: number) =>
+    [widest, widest * 0.84, widest * 0.7, widest * 0.58, widest * 1.3, widest * 1.65, right - left].filter((w, i, all) => w >= 60 * 1.5 && w <= right - left && all.indexOf(w) === i).map(laidOut);
+  const mine: ScreenBox = { left: 137.5, top: 241, right: 182.5, bottom: 336 };
+  const pad: ScreenBox[] = [
+    { left: 60, top: 297, right: 108, bottom: 345 },
+    { left: 12, top: 345, right: 60, bottom: 393 },
+    { left: 108, top: 345, right: 156, bottom: 393 },
+    { left: 60, top: 393, right: 108, bottom: 441 },
+  ];
+  const bar: ScreenBox[] = [
+    { left: 8, top: 8, right: 144, bottom: 56 },
+    { left: 180, top: 8, right: 312, bottom: 56 },
+  ];
+  const tips: ScreenBox = { left: 168, top: 376, right: 308, bottom: 441 };
+  const wally = { tail: 280.5, margin: 15, foot: 131.24, top: 58, boards: [], lift: 19.58, under: { top: 266, bottom: 453, keep: [...bar, ...pad, tips], you: mine } };
+  const boxOf = (pick: ReturnType<typeof placeWords>) => {
+    const t = laidOut(pick.width);
+    const left = wally.tail + pick.shift - t.w / 2;
+    const top = pick.under ? wally.under.top : wally.foot - pick.lift - t.h;
+    return [left, top, left + t.w, top + t.h].map((n) => Math.round(n * 10) / 10);
+  };
+
+  it("says a greeting whole over its speaker's head on the smallest phone, where the map's box starts 100 in", () => {
+    // Kept to the window alone, as the lead's look measured it: [65, 62, 308, 131], three lines, its first 35px cut off.
+    const kept = placeWords({ ...wally, left: 12, right: 308, tries: tried(12, 308) });
+    expect(boxOf(kept)).toEqual([65.1, 62, 308, 131.2]);
+    // Kept to the box too: 203 across for a first line 198 long, three lines under the bar, nothing past the box's side.
+    const { left, right } = wordsBetween({ left: 0, right: 320 }, { left: 100, right: 2860 }, 0, 12, 5);
+    const pick = placeWords({ ...wally, left, right, tries: tried(left, right) });
+    expect(pick).toEqual({ width: 203, shift: -74, clear: true, lift: 0, under: false });
+    expect(boxOf(pick)).toEqual([105, 62, 308, 131.2]);
+  });
+
+  it("hangs it over you, read whole, rather than up under the bar, where over their head it can't be", () => {
+    // Twelve in from the box's side, 196 across: the first line didn't go, and in four lines or more over Wally's head it
+    // went up under the bar ("I don't come" hidden). Under his feet it lies on you, and on nothing over the map.
+    const pick = placeWords({ ...wally, left: 112, right: 308, tries: tried(112, 308) });
+    expect(pick).toMatchObject({ width: widest, clear: true, lift: 0, under: true });
+    expect(boxOf(pick)).toEqual([160.8, 266, 308, 374.4]);
+    // On you only where nothing else can be read whole: over their head, the board's word whole, before that.
+    const you = { left: 250, right: 350, top: 240, bottom: 300 };
+    expect(placeWords({ ...over, boards: [board(290, 310)], under: { top: 230, bottom: 600, keep: [], you } })).toEqual({ width: 200, shift: 0, clear: false, lift: 0, under: false });
+    // On you, off a board's letters as anywhere else: slid along until they miss them.
+    const low = { left: 380, right: 420, top: 250, bottom: 270 };
+    expect(placeWords({ ...over, top: 120, boards: [low], under: { top: 230, bottom: 600, keep: [], you } })).toEqual({ width: 200, shift: -20, clear: true, lift: 0, under: true });
+  });
+
+  it("puts them where the fewest of their rows are out of sight, where they can be read whole nowhere", () => {
+    // The line that everyone here is an AI two rows taller: five lines under Wally's feet end in its top two rows, where
+    // over his head even four lines went fourteen rows up under the bar.
+    const taller = placeWords({ ...wally, left: 112, right: 308, tries: tried(112, 308), under: { ...wally.under, keep: [...bar, ...pad, { ...tips, top: 372 }] } });
+    expect(taller).toMatchObject({ width: widest, under: true });
+    expect(boxOf(taller)).toEqual([160.8, 266, 308, 374.4]);
+    // Hung behind the card of who you walked up to, all but their first line would be lost: up under the bar they lose two
+    // rows.
+    const card = { left: 0, top: 240, right: 1000, bottom: 400 };
+    expect(placeWords({ ...over, top: 102, boards: [], under: { top: 230, bottom: 600, keep: [card] } })).toMatchObject({ width: 200, shift: 0, under: false });
+  });
+
+  it("moves them along their rail as far as keeping between the sides took, so the page puts them where it measured", () => {
+    // Somebody at 150, 50 in from the map box's side at 100, the words kept 5 in from it: 141 wide over their head they
+    // would start at 79.5. Their own sticky place keeps them to the window, not to the box: the page moves them all the way.
+    const near = { tries: [{ width: 141, w: 141, h: 60 }], tail: 150, margin: 18, left: 105, right: 308, foot: 160, top: 0, boards: [] };
+    const west = placeWords(near);
+    expect(west).toEqual({ width: 141, shift: 25.5, clear: true, lift: 0, under: false });
+    expect(near.tail + west.shift - 141 / 2).toBe(105);
+    // And at the other side: 300 in, they would end at 370.5, past 308.
+    const east = placeWords({ ...near, tail: 300 });
+    expect(east.shift).toBe(-62.5);
+    expect(300 + east.shift + 141 / 2).toBe(308);
+  });
+
   it("covers a board's whole word when nothing is clear, never half of one", () => {
     // A board under the middle wherever they go, and one whose word they would cut in half over the speaker's head.
     const pick = placeWords({ ...over, boards: [board(290, 310), board(380, 420)] });
@@ -203,6 +304,8 @@ describe("what somebody says and people's names, laid out against the boards and
     expect(lay([person(500, 300)], { others: [you] })).toEqual(["up"]);
     // The bar over their head.
     expect(lay([person(500, 300), person(500, 360)], { glass: [{ left: 0, top: 0, right: 1000, bottom: 200 }] })).toEqual(["gone", "down"]);
+    // A phone's pad under their feet, its up arrow where the name would be: over their head.
+    expect(lay([person(500, 300)], { glass: [{ left: 470, top: 310, right: 530, bottom: 370 }] })).toEqual(["up"]);
   });
 
   it("keeps the nearer person's name of two too close together, and sends the other up", () => {

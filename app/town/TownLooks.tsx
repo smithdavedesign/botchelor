@@ -154,7 +154,7 @@ export default function TownLooks({ look, walkingAs, mine, signedIn, slug, onLoo
           <Link href={signedIn ? "/create" : `/account?next=${encodeURIComponent(`/town/${slug}`)}`}>{signedIn ? t("Make a character") : t("Make a free account →")}</Link>
         </p>
       )}
-      <p className="muted small">{t("Pick a look. Nothing to buy. Your look and where you stand are kept on this device only.")}</p>
+      <p className="muted small">{t("Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.")}</p>
       {art === false ? (
         <p role="alert">{t("That didn't load. Close this and open it again.")}</p>
       ) : (

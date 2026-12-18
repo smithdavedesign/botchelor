@@ -68,8 +68,8 @@ export type GameWorld = {
   people: (Reachable & Tile)[];
   /** Each place's doorstep, and the picture of its front: standing there, the camera looks up at it (doorCamera). */
   doors: (DoorSpot & { front?: Front | null })[];
-  /** Who speaks first as you arrive: until your first step the camera has them in the view as well. */
-  greeter?: { x: number; y: number } | null;
+  /** Who speaks first as you arrive: until your first step the camera has them in the view as well, and they look at you. */
+  greeter?: { id: string; x: number; y: number } | null;
   /** What the street you arrive in is about (its best building's picture): until your first step the camera looks up at it (firstCamera). */
   sight?: Front | null;
 };
@@ -347,16 +347,17 @@ export function createGame(opts: Opts): GameHandle {
     return other !== undefined && g.toward ? (other > p.x ? "right" : "left") : g.way;
   };
   /**
-   * Which way everybody standing looks. Whoever is in reach looks at you, as ever. Then, unless less motion is asked
-   * for: anybody within NOTICED tiles of you turns to you; two side by side face each other; and everybody else looks to
-   * the front, with a glance to one side now and then (to the nearest person, or up or down the street). With less
-   * motion asked for, everybody else keeps to the front.
+   * Which way everybody standing looks. Whoever is in reach looks at you, as ever, and so does whoever greets you, until
+   * your first step: their words are to you. Then, unless less motion is asked for: anybody within NOTICED tiles of you
+   * turns to you; two side by side face each other; and everybody else looks to the front, with a glance to one side now
+   * and then (to the nearest person, or up or down the street). With less motion asked for, everybody else keeps to the front.
    */
   const face = (r: Reach) => {
     const talking = r?.kind === "person" ? r.id : null;
+    const greets = moved ? null : (world.greeter?.id ?? null);
     const seen = (NOTICED * TILE) ** 2;
     for (const p of people) {
-      if (p.id === talking) p.facing = facingToward(p, walker.x, walker.y);
+      if (p.id === talking || p.id === greets) p.facing = facingToward(p, walker.x, walker.y);
       else if (calm) p.facing = "down";
       else if ((p.x - walker.x) ** 2 + (p.y - walker.y) ** 2 <= seen) p.facing = turnedTo(p.facing, p, walker.x, walker.y);
       else {

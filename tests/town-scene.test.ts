@@ -191,6 +191,72 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     expect(screen.drawn).toBe(still + 4);
   });
 
+  // The final review: after dark the lamps' glints on the water were moved every 0.4 s and the Mile's neon dipped wherever
+  // the camera was, and each had the whole picture drawn again for something nobody could see: about six times a second.
+  it("leaves the lamps' glints be while none of them is in the view, and lays them out the frame one comes into it", async () => {
+    const { draw, world } = await town("late", false);
+    const glinting = world.children[4];
+    const laid = () => glinting.children.map((c) => `${c.x},${c.y}`).join(" ");
+    // On the main road: no water in the window.
+    draw();
+    const seen = new Set([laid()]);
+    for (let i = 0; i < 10 * 60; i++) {
+      draw();
+      seen.add(laid());
+    }
+    expect(seen.size, "the dashes moved where nobody could see them").toBe(1);
+    // Over the pier and its lamps: there, in the first frame.
+    draw(at(44, 60));
+    const shown = glinting.children.filter((c) => c.visible);
+    expect(shown.length).toBeGreaterThan(4);
+    for (const c of shown) expect(c.y * 3, "on the water by the pier's lamps").toBeGreaterThan(55 * TILE);
+  });
+
+  // The lead's look at the page, 2026-12-18: added to the dark sea, the lamps' warm light came out pale blue.
+  it("lays the lamps' glints over the water in the lamp's own colour, not added to the blue", async () => {
+    const { draw, world } = await town("late", false);
+    draw(at(44, 60));
+    const shown = world.children[4].children.filter((c) => c.visible) as Sprite[];
+    expect(shown.length).toBeGreaterThan(4);
+    for (const d of shown) expect([d.blendMode, d.tint]).toEqual(["normal", 0xffe8b8]);
+  });
+
+  it("leaves the Mile's neon be while its building is off the screen, and dips it on the screen", async () => {
+    const { draw, world } = await town("late", false);
+    const standing = world.children[6] as Container;
+    /** What lies on everything standing that the frame left off the screen, and how see-through each piece of it is. */
+    const hidden = () => new Map(standing.children.filter((n) => !n.visible).flatMap((n) => n.children as Sprite[]).map((s) => [s, s.alpha]));
+    // On the main road, the Mile (x 1 to 27) out of the window.
+    draw();
+    let was = hidden();
+    const dipped: number[] = [];
+    for (let i = 0; i < 20 * 60; i++) {
+      draw();
+      const now = hidden();
+      for (const [s, alpha] of now) if (was.has(s) && was.get(s) !== alpha) dipped.push(alpha);
+      was = now;
+    }
+    expect(dipped, "off the screen").toEqual([]);
+    // At the arcade's door, its sign dips now and then.
+    const alphas = new Set<number>();
+    for (let i = 0; i < 20 * 60; i++) {
+      draw(at(7, 40));
+      for (const n of standing.children) if (n.visible) for (const s of n.children) alphas.add(s.alpha);
+    }
+    expect([...alphas].sort()).toEqual([0.6, 1]);
+  });
+
+  it("draws no more often after dark than by day, standing still away from the water and the Mile", async () => {
+    const idle = async (phase: string) => {
+      const { draw, screen } = await town(phase, false);
+      for (let i = 0; i < 4 * 60; i++) draw();
+      const from = screen.drawn;
+      for (let i = 0; i < 10 * 60; i++) draw();
+      return screen.drawn - from;
+    };
+    expect(await idle("late")).toBe(await idle("afternoon"));
+  });
+
   it("lights the lantern on every street lamp after dark, and none by day", async () => {
     // A lamp of any kind (the Mile's, the pier's, the dock's): each has a lantern of its own to light.
     const lanterns = new Set(Object.entries(art.frames as Record<string, number[]>).filter(([name]) => /^lamp(\.\w+)?\.lit\.lights$/.test(name)).map(([, f]) => `${f[0]},${f[1]}`));
@@ -219,6 +285,18 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     expect(shown()).toContain(where("fountain.1"));
     expect(shown()).toContain(where("fountain.1.lights"));
     expect(shown()).not.toContain(where("fountain.0.lights"));
+  });
+
+  // The final review: after dark the pier's boards between its lamps are lit as one strip, but a person on them was lit
+  // by the lamps' round pools alone: darker than the planks under their feet, darker again at each step between two lamps.
+  it("lights a person on the pier's boards as the boards under them after dark, all the way down", async () => {
+    const { world, draw } = await town("late", true, "clear", [{ ...someone, ...at(43, 56) }]);
+    // Before any frame: the first one moves her to where the loop says she is. Between the lamps the boards are a lamp's own light.
+    expect(figureAt(world, at(43, 56)).tint).toBe(0xffe8b8);
+    for (let ty = 55; ty <= 61; ty++) {
+      draw(at(43, ty));
+      expect(figureAt(world, at(43, ty)).tint, `you on the boards at 43,${ty}`).toBe(0xffe8b8);
+    }
   });
 
   it("lays the hour's light over the sea past the map's west and south sides too, and none by day", async () => {
@@ -258,6 +336,26 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     expect((screen.canvas as unknown as { dataset: { scale?: string } }).dataset.scale).toBe("4");
     draw({ scale: 5 / 3 });
     expect((screen.canvas as unknown as { dataset: { scale?: string } }).dataset.scale).toBe("5");
+  });
+
+  // The browser suite checked that a street's buttons stand where the picture has them against the very numbers they
+  // were set from, so a picture drawn a tile off them passed. It measures them against the camera the picture says.
+  it("says where its camera was, in the map's pixels, as it drew with it: once each time it moves", async () => {
+    const { draw, screen } = await town();
+    const canvas = screen.canvas as unknown as { dataset: { camera?: string } };
+    let written = 0;
+    canvas.dataset = new Proxy(canvas.dataset, { set: (to, key, value) => (key === "camera" && written++, Reflect.set(to, key, value)) });
+    // On you, 375 and 262.5 of the map's pixels in from the window's corner.
+    draw();
+    expect(canvas.dataset.camera).toBe(`${HERE.x - 375},${HERE.y - 262.5}`);
+    for (let i = 0; i < 60; i++) draw();
+    expect(written, "standing still").toBe(1);
+    // As drawn: 301 of the map's pixels is 401.33 of the screen's, and the picture lies on whole ones, 401 (300.75).
+    draw({ camX: 301, camY: 600 });
+    expect([canvas.dataset.camera, written]).toEqual(["300.75,600", 2]);
+    // West of the map, where a phone on its side may look.
+    draw({ camX: -120, camY: 600 });
+    expect(canvas.dataset.camera).toBe("-120,600");
   });
 
   it("shows the mark over somebody's head while only their feet are still off the screen", async () => {

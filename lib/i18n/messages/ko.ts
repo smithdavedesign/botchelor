@@ -3050,7 +3050,6 @@ const catalog: Catalog = {
     "Beach hut": "해변 오두막",
     "The pier": "부두",
     "Look {n}": "모습 {n}",
-    "Pick a look. Nothing to buy. Your look and where you stand are kept on this device only.": "모습을 골라 주세요. 살 것은 없어요. 고른 모습과 서 있는 위치는 이 기기에만 저장돼요.",
     "Long brown hair, coral coat, light skin": "긴 갈색 머리, 코랄색 코트, 밝은 피부",
     "Dark tousled hair, teal jacket, tan skin": "헝클어진 짙은 머리, 청록색 재킷, 구릿빛 피부",
     "Black braids, violet blazer, dark skin": "검은 땋은 머리, 보라색 블레이저, 어두운 피부",
@@ -3085,7 +3084,8 @@ const catalog: Catalog = {
     "Good evening to turn up. Everyone's out.": "나오기 좋은 저녁이에요. 다들 나와 있어요.",
     "Still up? So is everyone worth meeting.": "아직 안 자요? 만날 만한 사람들은 다 안 자요.",
     "It's late. People tell the truth around now.": "늦었네요. 이맘때면 사람들이 진실을 말해요.",
-    "The shops are shut. The people aren't.": "가게는 문을 닫았어요. 사람들은 아니고요."
+    "The shops are shut. The people aren't.": "가게는 문을 닫았어요. 사람들은 아니고요.",
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "모습을 골라 주세요. 살 것은 없어요. 고른 모습과 서 있는 위치는 이 기기에 저장돼요. 내가 시작한 대화에는 만난 장소와 누구로 걸었는지가 남아요."
   },
   "server": {
     "Ended": "종영",

@@ -28,6 +28,19 @@ type Tongue = {
 /** What a word that is not on a list becomes: no thing, no colour, and it breaks a run of describing words. */
 const BLANK = "zz";
 
+/**
+ * Who a Spanish, Portuguese or French line is about. Right after one of them, brun, châtain, castaño or moreno is their
+ * hair ("une femme brune", "una chica castaña", "uma mulher morena"), and anywhere else a colour ("piel morena", "ojos
+ * castaños"); "morena de piel" is still her skin. A colour after "de" there is what they wear ("un hombre de negro",
+ * "uma mulher toda de branco"), as it is after "vestido de".
+ */
+const ES_WOMAN = "mujer(?:es)?|chica|senyora|dama|muchacha";
+const ES_MAN = "hombres?|chico|senyor|muchacho|caballero";
+const PT_WOMAN = "mulher(?:es)?|moca|garota|senhora|menina|rapariga";
+const PT_MAN = "homem|homens|rapaz|garoto|senhor";
+const FR_WOMAN = "femmes?|filles?|dame|demoiselle";
+const FR_MAN = "hommes?|garcons?|monsieur|mec|gars";
+
 const ES: Tongue = {
   after: true,
   marks: "que|como|para|por|mas|esta|estan|siempre|tambien|tiene|tienen|ella|ellos|ojos|cuando|donde|porque|hasta|desde|todo|toda|todos|cada",
@@ -40,6 +53,9 @@ const ES: Tongue = {
     ["vestid[oa]s? de(?= (?:negro|blanco|rojo|azul|verde|gris|rosa))", "wears in"],
     ["de (?:baja|poca) estatura", "short"],
     ["pelo de punta", "hair spiky"],
+    [`(?<=\\b(?:${ES_WOMAN}|${ES_MAN})(?: [a-z]+)? )de(?= (?:negr[oa]|blanc[oa]|roj[oa]|azul|verde|gris|rosa|amarill[oa]|morad[oa]|marron)\\b)`, "in"],
+    [`(?:${ES_WOMAN}) (?:moren[oa]s?|castany[oa]s?)(?! de (?:piel|tez|cutis)\\b)`, "woman brunette"],
+    [`(?:${ES_MAN}) (?:moren[oa]s?|castany[oa]s?)(?! de (?:piel|tez|cutis)\\b)`, "man brunette"],
   ],
   words: [
     ["a|un|una|unos|unas|el|la|los|las|lo|su|sus|mi|mis|al|este|esta|ese|esa|es|son|era|tiene|parece", "a"],
@@ -141,8 +157,8 @@ const ES: Tongue = {
     ["hombros", "shoulders"],
     ["anch[oa]s?", "broad"],
     ["complexion|contextura|constitucion|cuerpo", "build"],
-    ["mujer(?:es)?|chica|senyora|dama|muchacha", "woman"],
-    ["hombres?|chico|senyor|muchacho|caballero", "man"],
+    [ES_WOMAN, "woman"],
+    [ES_MAN, "man"],
     ["ojos", "eyes"],
   ],
 };
@@ -159,6 +175,9 @@ const PT: Tongue = {
     ["cor de rosa", "pink"],
     ["capa de chuva", "raincoat"],
     ["vestid[oa]s? de(?= (?:preto|branco|vermelho|azul|verde|cinza|rosa))", "wears in"],
+    [`(?<=\\b(?:${PT_WOMAN}|${PT_MAN})(?: [a-z]+)? )de(?= (?:pret[oa]|negr[oa]|branc[oa]|vermelh[oa]|azul|verde|cinza|rosa|amarel[oa]|rox[oa]|marrom)\\b)`, "in"],
+    [`(?:${PT_WOMAN}) (?:moren[oa]s?|castanh[oa]s?)(?! de (?:pele|tez)\\b)`, "woman brunette"],
+    [`(?:${PT_MAN}) (?:moren[oa]s?|castanh[oa]s?)(?! de (?:pele|tez)\\b)`, "man brunette"],
   ],
   words: [
     ["a|um|uma|uns|umas|o|os|as|seu|sua|seus|suas|meu|minha|ao|aos|este|esta|esse|essa|sao|era|tem|parece", "a"],
@@ -258,8 +277,8 @@ const PT: Tongue = {
     ["ombros", "shoulders"],
     ["larg[oa]s?", "broad"],
     ["corpo|porte|fisico", "build"],
-    ["mulher(?:es)?|moca|garota|senhora|menina|rapariga", "woman"],
-    ["homem|homens|rapaz|garoto|senhor", "man"],
+    [PT_WOMAN, "woman"],
+    [PT_MAN, "man"],
     ["olhos", "eyes"],
   ],
 };
@@ -279,6 +298,8 @@ const FR: Tongue = {
     ["crane rase", "bald"],
     ["t shirts?|tee shirts?", "t shirt"],
     ["(?:vetue?|habillee?) de(?= (?:noir|blanc|rouge|bleu|vert|gris|rose))", "wears in"],
+    [`(?:${FR_WOMAN}) (?:brune?s?|chatains?)(?! de (?:peau|teint)\\b)`, "woman brunette"],
+    [`(?:${FR_MAN}) (?:brune?s?|chatains?)(?! de (?:peau|teint)\\b)`, "man brunette"],
   ],
   words: [
     ["un|une|des|le|la|les|l|son|sa|ses|mon|ma|mes|ce|cet|cette|ces|au|aux|est|sont|etait|ont|semble|qu|c|s|j", "a"],
@@ -376,8 +397,8 @@ const FR: Tongue = {
     ["epaules", "shoulders"],
     ["larges?", "broad"],
     ["carrure|silhouette|corpulence", "build"],
-    ["femmes?|filles?|dame|demoiselle", "woman"],
-    ["hommes?|garcons?|monsieur|mec|gars", "man"],
+    [FR_WOMAN, "woman"],
+    [FR_MAN, "man"],
     ["yeux", "eyes"],
   ],
 };

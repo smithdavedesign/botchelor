@@ -192,6 +192,25 @@ describe("the town's game core: walking up to somebody", () => {
     expect(end(findPathBeside(map, crowd, { tx: 6, ty: 5 }, them), { tx: 6, ty: 5 })).toEqual({ tx: 6, ty: 4 });
   });
 
+  // The final review: two on a date stand two along and a row apart (lib/town-now.ts BESIDE). Walked up to from the other
+  // one's side, you stopped two off right over them, and from there they were nearer to talk to than the one you came for.
+  it("never stops two off where somebody a row up or down is in reach before the one you walked up to", () => {
+    const field: WorldMap = { cols: 40, rows: 40, grid: Array.from({ length: 40 }, () => "g".repeat(40)) };
+    const ann = { tx: 20, ty: 20 };
+    // Beside the spot two off, or beside the ground between: a row up or down, on either side of her.
+    for (const dx of [2, 1, -2, -1])
+      for (const dy of [1, -1])
+        for (const from of [{ tx: 26, ty: 20 }, { tx: 14, ty: 20 }]) {
+          const bo = { tx: ann.tx + dx, ty: ann.ty + dy };
+          const stop = centreOf(end(findPathBeside(field, new Set([tileKey(ann.tx, ann.ty), tileKey(bo.tx, bo.ty)]), from, ann), from));
+          const them = centreOf(ann);
+          const you: Walker = { ...stop, facing: facingToward(stop, them.x, them.y), moving: false };
+          expect(inReach(you, [{ id: "ann", ...them }, { id: "bo", ...centreOf(bo) }], []), `Bo at ${bo.tx},${bo.ty}, from ${from.tx},${from.ty}`).toEqual({ kind: "person", id: "ann" });
+        }
+    // Somebody two rows down is in no row of theirs: still two off, on the near side.
+    expect(end(findPathBeside(field, new Set([tileKey(ann.tx, ann.ty), tileKey(22, 22)]), { tx: 26, ty: 20 }, ann), { tx: 26, ty: 20 })).toEqual({ tx: 22, ty: 20 });
+  });
+
   it("goes to the nearest tile where a side is taken, shut off or a long way round", () => {
     // Beside the building's corner: one side is its wall, the other is taken by somebody else.
     const them = { tx: 4, ty: 3 };
@@ -499,7 +518,7 @@ describe("the town's loop: whose scroll it was (app/town/TownGame.ts)", () => {
     };
     const you = { style: {}, dataset: {} };
     const start = centreOf({ tx, ty: 15 });
-    const game = createGame({ stage: stage as unknown as HTMLElement, you: you as unknown as HTMLElement, world: { map: field, people: [], doors: [], greeter: greeter && centreOf(greeter) }, scale: 1, start, calm: false, onReach() {}, onAction() {}, onStop() {}, onFirstMove() {}, onLost() {} });
+    const game = createGame({ stage: stage as unknown as HTMLElement, you: you as unknown as HTMLElement, world: { map: field, people: [], doors: [], greeter: greeter && { id: "greeter", ...centreOf(greeter) } }, scale: 1, start, calm: false, onReach() {}, onAction() {}, onStop() {}, onFirstMove() {}, onLost() {} });
     const run = (seconds: number) => {
       for (let i = 0; i < seconds * 60; i++) next?.((now += 1000 / 60));
     };

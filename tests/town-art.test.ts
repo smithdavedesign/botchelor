@@ -115,7 +115,11 @@ describe("the town's baked art", () => {
     expect(BUILDINGS).toContain("b.the_villa");
     const asked = new Set([...MARKS, ...FOOTPRINTS.keys()]);
     expect([...asked].filter((name) => !(name in frames))).toEqual([]);
-    expect(Object.keys(frames).filter((name) => !asked.has(name.replace(/\.lights$/, ""))), "a picture nothing asks for: a misspelt name?").toEqual([]);
+    // A picture's lights are laid over it after dark (the scene's `shine`) by their own name: over what stands on the map,
+    // each frame of what moves, and a lamp lit. Never over a mark, nor a lamp unlit, so a "lamp.lights" is one nothing draws.
+    const shone = new Set([...FOOTPRINTS.keys()].filter((name) => !isLamp(name) || name.endsWith(".lit")));
+    const unasked = Object.keys(frames).filter((name) => (name.endsWith(".lights") ? !shone.has(name.slice(0, -".lights".length)) : !asked.has(name)));
+    expect(unasked, "a picture nothing asks for: a misspelt name?").toEqual([]);
     // MARKS is what the scene asks for, not what it once did: each name it writes out in full is there, and each one here is in it.
     const scene = readFileSync("app/town/TownWorldScene.ts", "utf8");
     const written = [...scene.matchAll(/"((?:water|lamp|ui|fx)\.[a-z0-9.]+)"/g)].map(([, name]) => name);

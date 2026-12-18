@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import { useLocale, useT } from "@/app/I18nProvider";
@@ -8,11 +8,12 @@ import Sheet from "@/app/Sheet";
 import { queueEvent } from "@/app/engagement";
 import { useOverlay } from "@/app/useOverlay";
 import type { CrisisResources } from "@/lib/crisis";
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
 import { TOWN_LOOKS, townPhase } from "@/lib/town-shared";
 import type { TownWorldView, WorldFigure, WorldPlaceView } from "@/lib/town-now";
+import { aboutDot, foldLater, listedInAbout, type News } from "@/lib/town-news";
 import { okJson } from "@/lib/ok-json";
-import { TOWN_SIGNS, layNames, placeWords, signLetter, type ScreenBox } from "@/lib/town-signs";
+import { TOWN_SIGNS, doorLabel, layNames, placeWords, signLetter, wordsBetween, type ScreenBox } from "@/lib/town-signs";
 import type { Look } from "@/lib/town-sprite";
 import { HALF_BODY, TILE, UNDER_FEET, centreOf, districtAt, letterScale, padLift, padPoints, padPress, tileOf, viewScale, type Front, type Over, type PadHold } from "@/lib/town-walk";
 import { createGame, type GameHandle, type GameWorld, type Reach, type Speech } from "./TownGame";
@@ -52,14 +53,6 @@ const SIDEWAYS = "(height < 500px) and (width >= 560px)";
  * story opens from the foot, over the pad, never over you. app/ux/town.css lays it out by this same query.
  */
 const NARROW = "(width < 560px)";
-/** The places you walk out onto, not into: there the action button says "Go onto the pier". */
-const ONTO: ReadonlySet<string> = new Set(["pier_at_night", "ice_rink", "swan_pedalo"]);
-/**
- * An article a sign starts with, written small where the action button puts the sign mid-sentence: "Go onto the pier",
- * "Entrar en el muelle", "Aller sur la jetée". Not German, which says the place first ("Die Seebrücke betreten"), nor
- * Portuguese, whose "em" would fold into it ("na casa", never "em a casa"): those keep the sign as it is.
- */
-const ARTICLE: Partial<Record<Locale, RegExp>> = { en: /^(A|An|The) /, es: /^(El|La|Los|Las) /, fr: /^(Le |La |Les |L')/ };
 /** How long a line of the day's news stays up before it folds away by itself into a dot on the bar's button for it, in ms. */
 const NEWS_FOR = 8000;
 /** The least the map has to be wide, in CSS pixels, for the story to open by itself: its card, and beside it the action button with the card of who you have walked up to. */
@@ -80,8 +73,12 @@ const TOUCH = "(any-pointer: coarse)";
  * it. On a phone today's story opens there too (NARROW): the page counts it while it is open.
  */
 const AT_FOOT = ".town-tips, .town-hint, .town-news, .town-met-card, .town-met-figure, .town-act, .town-pad button";
-/** The day's news as a phone has it, one line at a time and in this order. */
-type News = "story" | "ceremony" | "event";
+/**
+ * What lies over the map that no name under somebody's feet is left under (lib/town-signs.ts layNames): the bar, the
+ * cards under it, and all that stands across the map's foot. A name there goes over its owner's head, or fades: under
+ * the pad's up arrow or the first-run hint it was hidden, with the room over their head free.
+ */
+const GLASS = `.town-hud-left, .town-hud-right, .town-card, ${AT_FOOT}`;
 
 /**
  * Whatever has focus already, for useOverlay, which moves focus into what it opens. Today's story opens over a map that
@@ -182,6 +179,14 @@ const NOBODY: readonly string[] = [];
 /** Who speaks first as you arrive, when they have something to say today. */
 const greeterOf = (v: TownWorldView) => v.figures.find((f) => f.bubble && f.greets) ?? null;
 
+/**
+ * The town as somebody walking as one of their own characters sees it: without that character's own figure, where they
+ * live or work in town or are out tonight. They are you, walking about; a second of them stood at their place, to be
+ * walked up to and told about themselves.
+ */
+export const withoutYou = (v: TownWorldView, walkingAs: string | null): TownWorldView =>
+  walkingAs && v.figures.some((f) => f.id === walkingAs) ? { ...v, figures: v.figures.filter((f) => f.id !== walkingAs) } : v;
+
 /** A place's picture on the map (lib/town-walk.ts Front), from the box the picture draws it in; null before the picture is up. */
 const frontOf = (p: WorldPlaceView, pictures: Readonly<Record<string, Picture>>): Front | null => {
   const f = pictures[p.key];
@@ -231,7 +236,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
   const t = useT();
   const locale = useLocale();
   const uid = useId();
-  const [view, setView] = useState(initial);
+  /** The town as the server laid it out, at the visitor's own hour once that has come. */
+  const [laidOut, setLaidOut] = useState(initial);
   const [moved, setMoved] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   /** CSS pixels to one world pixel. One until the script has measured the window: what the server drew the page with. */
@@ -263,7 +269,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
   const [folded, setFolded] = useState<News[]>([]);
   /** The line of news opened to be read whole. */
   const [whole, setWhole] = useState<News | null>(null);
-  /** The notices folded away by the time About was last opened: About lists them, so they are read. */
+  /** The notices About listed when it was last opened: read, whether they had folded into its dot by then or not. */
   const [readInAbout, setReadInAbout] = useState<News[]>([]);
   /**
    * Who was speaking when today's story was opened by hand, where its card hangs under the bar: they are hushed while it
@@ -278,6 +284,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
   const [tabbed, setTabbed] = useState(false);
   const [look, setLook] = useState<string>(TOWN_LOOKS[0].id);
   const [walkingAs, setWalkingAs] = useState<string | null>(null);
+  /** The town as you see it: everything the page, the loop and the picture are given, all without a second you in it. */
+  const view = useMemo(() => withoutYou(laidOut, walkingAs), [laidOut, walkingAs]);
   const [readPaper, setReadPaper] = useState(false);
   const [talked, setTalked] = useState<string[]>([]);
   /** Whether the town is at the visitor's own hour by now, or as near as it will get. */
@@ -348,7 +356,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
     void (async () => {
       try {
         const v = (await okJson(await fetch(`/api/town/${slug}?phase=${local}`))) as TownWorldView | null;
-        if (!gone && v && Array.isArray(v.figures)) setView(v);
+        if (!gone && v && Array.isArray(v.figures)) setLaidOut(v);
       } catch {
         /* the evening town stays */
       }
@@ -452,8 +460,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
   function openAbout() {
     const sheet = aboutSheet.current;
     if (sheet && !sheet.open) sheet.showModal();
-    // It lists the day's notices at its top: whatever had folded into its dot is read.
-    setReadInAbout(folded);
+    // It lists the day's notices at its top, whole: they are read, those yet to fold into its dot too.
+    setReadInAbout(listedInAbout(view));
   }
   async function toggleFull() {
     const el = root.current;
@@ -826,8 +834,10 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
         for (const b of roomNow.current.over) if (b.left < me.left - edges.left + HALF_BODY * k && b.right > me.left - edges.left - HALF_BODY * k) floor = Math.max(floor, b.rise + UNDER_FEET * k);
         const raise = Math.max(0, Math.min(stage.current?.scrollTop ?? 0, foot - floor - me.top));
         const space = 0.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
-        const left = edges.left + space;
-        const right = edges.right - inset - space;
+        const art = (TILE / 16) * k;
+        // Inside the window and inside the map's box, which cuts off whatever is past its sides: narrower where it is, kept
+        // off its edge by their outline's art pixel and one more.
+        const { left, right } = wordsBetween(edges, world.getBoundingClientRect(), inset, space, 2 * art);
         // The widest the stylesheet would have them first, then a line more at a time, then a line fewer.
         const widest = parseFloat(getComputedStyle(bubble).maxWidth) || says.width;
         const widths = [widest, widest * 0.84, widest * 0.7, widest * 0.58, widest * 1.3, widest * 1.65, right - left].filter((w, i, all) => w >= 60 * letter && w <= right - left && all.indexOf(w) === i);
@@ -840,12 +850,11 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
         const boards: ScreenBox[] = [...world.querySelectorAll<HTMLElement>(".town-sign.is-board > span")]
           .map((el) => el.getBoundingClientRect())
           .filter((b) => b.width > 0 && b.right > edges.left && b.left < edges.right && b.bottom > edges.top - raise && b.top < edges.bottom);
-        const art = (TILE / 16) * k;
-        // Hung under their feet, its tail turned up: never on you, the bar, a card or the story, or what stands across
-        // the view's foot.
+        // Hung under their feet, its tail turned up: never on the bar, a card or the story, or what stands across the
+        // view's foot, which would hide them; on you only where nothing else can be read whole.
         const mine = { left: me.left - HALF_BODY * k, right: me.left + HALF_BODY * k, top: me.top - 36 * art, bottom: me.top + 2 * art };
-        const keep: ScreenBox[] = [mine, ...[...(root.current?.querySelectorAll<HTMLElement>(`${AT_FOOT}, .town-hud-left, .town-hud-right, .town-card, .town-quest, .town-notice`) ?? [])].map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0)];
-        const hang = { top: them.bottom + 4 * art, bottom: foot, keep };
+        const keep: ScreenBox[] = [...(root.current?.querySelectorAll<HTMLElement>(`${AT_FOOT}, .town-hud-left, .town-hud-right, .town-card, .town-quest, .town-notice`) ?? [])].map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+        const hang = { top: them.bottom + 4 * art, bottom: foot, keep, you: mine };
         // A line higher, the tail drawn out to their head.
         const lift = parseFloat(getComputedStyle(bubble).lineHeight) || 0;
         const pick = placeWords({ tries, tail: (them.left + them.right) / 2, margin: 6 * art, left, right, foot: says.bottom, top: top + ceiling + SAY_GAP - raise, boards, lift, under: hang });
@@ -887,8 +896,8 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
     };
   }, [speaker, speakerX, speakerY, k, letter, drawn, past, inset, met, canAct, moved, view, boards, story, hush, narrow]);
   // The names under people's feet, laid out after the people (lib/town-signs.ts layNames): over the head of their owner,
-  // or faded out, where they would lie on somebody standing nearer, on a nearer person's name, under the bar or the card
-  // of who you have walked up to; shown only while their owner's feet are on the screen. Looked at each frame the camera,
+  // or faded out, where they would lie on somebody standing nearer, on a nearer person's name, or under what lies over
+  // the map (GLASS); shown only while their owner's feet are on the screen. Looked at each frame the camera,
   // you or what lies over the map has moved, and written as `data-name` on each person's button (app/ux/town.css).
   useEffect(() => {
     const world = ground.current;
@@ -901,9 +910,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
       const me = you.current?.getBoundingClientRect();
       const scroller = stage.current;
       if (!edges || !me || !scroller) return;
-      // The cards under the bar, and on a phone the line of news and today's story at the foot, are glass as well: a name
-      // under them goes over its owner's head, or fades.
-      const glassEls = [...(root.current?.querySelectorAll<HTMLElement>(".town-hud-left, .town-hud-right, .town-card, .town-news, .town-met-card, .town-met-figure, .town-act") ?? [])];
+      const glassEls = [...(root.current?.querySelectorAll<HTMLElement>(GLASS) ?? [])];
       const glass = glassEls.map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
       const words = [...world.querySelectorAll<HTMLElement>(".town-bubble")].map((el) => el.getBoundingClientRect());
       const hung = world.querySelector(".town-says[data-under]") !== null;
@@ -939,16 +946,10 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
   /** What a place's sign says: a word or two of its own (lib/town-signs.ts), where its name is a sentence or its board is small. */
   const signText = (p: WorldPlaceView): string => (TOWN_SIGNS[p.id] ? t(TOWN_SIGNS[p.id]) : placeName(p));
   /**
-   * A place as the action button says it, mid-sentence: the words on its sign, in the visitor's language, as German
-   * always had them ("Eisbahn betreten", never "An ice rink betreten"), with an article small (ARTICLE: "Go onto the
-   * pier"). Short enough for one line on a phone: "Go into a cooking class with a nervous smoke alarm" took three.
+   * What the action button says at a door, in or onto it (lib/town-signs.ts doorLabel): the words on its sign, short
+   * enough for one line on a phone. "Go into a cooking class with a nervous smoke alarm" took three.
    */
-  const doorName = (p: WorldPlaceView): string => {
-    const article = ARTICLE[locale];
-    return article ? signText(p).replace(article, (a) => a.toLowerCase()) : signText(p);
-  };
-  /** What the action button says at a door: in, or onto where you walk out on something (ONTO). */
-  const doorWords = (p: WorldPlaceView): string => (ONTO.has(p.id) ? t("Go onto {place}", { place: doorName(p) }) : t("Go into {place}", { place: doorName(p) }));
+  const doorWords = (p: WorldPlaceView): string => doorLabel(locale, t, { id: p.id, sign: signText(p) });
   /**
    * A venue's own name under that, smaller ("A cooking class with a nervous smoke alarm"): the joke of the place. Only
    * where it is in the visitor's language, English today: never English inside a translated button.
@@ -1016,14 +1017,15 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
   const newsUp = narrow && moved && news !== null && !canAct && !storyOpen && open === null;
   useEffect(() => {
     if (!newsUp || news === null || whole === news) return;
-    const fold = window.setTimeout(() => setFolded((was) => (was.includes(news) ? was : [...was, news])), NEWS_FOR);
-    return () => window.clearTimeout(fold);
+    // Never from under somebody reading it: while focus is in the line it stays up (lib/town-news.ts foldLater).
+    const fold = () => setFolded((was) => (was.includes(news) ? was : [...was, news]));
+    return foldLater(fold, () => Boolean(root.current?.querySelector(".town-news")?.contains(document.activeElement)), NEWS_FOR);
   }, [newsUp, news, whole]);
   /** A dot on the bar's button for what has folded into it and is still unread. */
   const storyDot = narrow && quest !== null && story === null && folded.includes("story");
-  const aboutDot = narrow && folded.some((n) => n !== "story" && !closed.includes(n) && !readInAbout.includes(n));
-  // Put away while it had focus (the notices or the story stepping aside for whoever speaks, the line of news folding or
-  // giving way to the action button): the bar's button for it takes focus, so the keys go on somewhere to be seen.
+  const aboutUnread = aboutDot({ narrow, folded, closed, read: readInAbout });
+  // Put away while it had focus (the notices or the story stepping aside for whoever speaks, the line of news giving way
+  // to the action button): the bar's button for it takes focus, so the keys go on somewhere to be seen.
   useEffect(() => {
     const town = root.current;
     if (!town) return;
@@ -1145,7 +1147,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
             <button ref={aboutButton} type="button" className="town-hud-btn" aria-label={t("About")} title={t("About")} aria-haspopup="dialog" onClick={openAbout} data-track="town-about">
               <Glyph name="about" />
               <span className="town-hud-label">{t("About")}</span>
-              {aboutDot && <span className="town-dot" aria-hidden="true" />}
+              {aboutUnread && <span className="town-dot" aria-hidden="true" />}
             </button>
             {canFull && (
               <button type="button" className="town-hud-btn" aria-label={fullLabel} title={fullLabel} onClick={() => void toggleFull()} data-track="town-fullscreen">

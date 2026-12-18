@@ -3050,7 +3050,6 @@ const catalog: Catalog = {
     "Beach hut": "海の家",
     "The pier": "桟橋",
     "Look {n}": "見た目 {n}",
-    "Pick a look. Nothing to buy. Your look and where you stand are kept on this device only.": "見た目を選んでください。買うものはありません。見た目と今いる場所は、この端末にだけ保存されます。",
     "Long brown hair, coral coat, light skin": "長い茶色の髪、コーラル色のコート、明るい肌",
     "Dark tousled hair, teal jacket, tan skin": "無造作な黒っぽい髪、青緑のジャケット、小麦色の肌",
     "Black braids, violet blazer, dark skin": "黒い編み込みの髪、紫のブレザー、濃い色の肌",
@@ -3085,7 +3084,8 @@ const catalog: Catalog = {
     "Good evening to turn up. Everyone's out.": "顔を出すにはいい夜ですね。みんな外に出てます。",
     "Still up? So is everyone worth meeting.": "まだ起きてるんですか。会う価値のある人はみんなそうです。",
     "It's late. People tell the truth around now.": "もう遅い時間です。このくらいの時間になると、みんな本当のことを言います。",
-    "The shops are shut. The people aren't.": "店は閉まりました。人はまだ開いてます。"
+    "The shops are shut. The people aren't.": "店は閉まりました。人はまだ開いてます。",
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "見た目を選んでください。買うものはありません。見た目と今いる場所は、この端末に保存されます。あなたが始めた会話には、出会った場所と、誰として歩いていたかが残ります。"
   },
   "server": {
     "Ended": "終了",

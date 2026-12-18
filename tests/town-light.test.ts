@@ -1,5 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, glints, isLamp, lightGround, lightRows, poolsFor, tintAt, type GroundAt, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
+import art from "@/lib/town-art.json";
+import { TOWN_WEATHERS } from "@/lib/town-map";
+import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, glints, isLamp, lightGround, lightRows, poolsFor, tintAt, tintOf, type GroundAt, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
+import { hslHex, worldLight } from "@/lib/town-scene-plan";
+import { TOWN_PHASES } from "@/lib/town-shared";
+import { decodePNG } from "../scripts/town-art/pix.mjs";
 
 const DAY: HourLight = { tint: [255, 255, 255], glow: 0 };
 const MORNING: HourLight = { tint: [249, 242, 231], glow: 0 };
@@ -114,6 +120,33 @@ describe("light by the water and along the pier (lib/town-light.ts)", () => {
     expect(poolsFor([{ name: "lamp", x: 0, y: 0, w: 16, h: 32 }], () => null)[0]).toEqual({ x: 8, y: 29, rx: 42, ry: 21, colour: LAMP_LIGHT, lamp: true });
   });
 
+  // The final review: a person on the boards between two of the pier's lamps was lit by their round pools alone, darker
+  // than the planks under their feet. The same rule for whatever small stands there; and what floats keeps its own light.
+  it("lights a small thing on the jetty's boards as the boards under it, all the way down, and one afloat by its own lantern", () => {
+    /** The light the ground's picture is painted with at a pixel: the last row over it wins, as on the canvas. */
+    const painted = (x: number, y: number): number[] => {
+      let colour: number[] = [...LATE.tint];
+      for (const r of lightRows(LATE, pools, 160, 260, ground)) if (r.y === y && x >= r.x && x < r.x + r.w) colour = [...r.colour];
+      return colour;
+    };
+    // A crate on the jetty's middle, its foot from the first lamps' row to the last's.
+    for (let foot = 77; foot <= 205; foot += 4) {
+      const crate: Lit = { name: "crate", x: 64, y: foot + 2 - 16, w: 16, h: 16 };
+      expect(tintOf(LATE, pools, crate, ground), `a crate on the boards, its foot at 72,${foot}`).toEqual(painted(72, foot));
+    }
+    // Between two lamps the round pools alone leave it darker than the strip it stands on.
+    const between: Lit = { name: "crate", x: 64, y: 93, w: 16, h: 16 };
+    const sum = (c: readonly number[]) => c[0] + c[1] + c[2];
+    expect(sum(tintOf(LATE, pools, between))).toBeLessThan(sum(painted(72, 107)));
+    // A buoy on the sea by the last lamp, with a red lantern: lit by it, though no light lies on the water round it.
+    const LANTERN: Rgb = [255, 96, 80];
+    const buoy: Lit = { name: "buoy", x: 8, y: 180, w: 16, h: 16 };
+    const afloat = poolsFor([...lamps, buoy], (name) => (name === "buoy" ? LANTERN : null), ground);
+    expect(ground(16, 194)).toBe("~");
+    expect(tintOf(LATE, afloat, buoy, ground)).toEqual([...LANTERN]);
+    expect(tintOf(EVENING, afloat, buoy, ground)).toEqual(tintOf(EVENING, afloat, buoy));
+  });
+
   it("never lays a pool on the water, on the ground's picture or on what stands there", () => {
     const rows = lightRows(LATE, pools, 160, 260, ground);
     expect(rows.length).toBeGreaterThan(0);
@@ -133,7 +166,8 @@ describe("light by the water and along the pier (lib/town-light.ts)", () => {
     for (const g of seen) {
       for (let x = g.x; x < g.x + g.w; x++) for (let y = g.y; y < g.y + g.h; y++) expect(ground(x, y)).toBe("~");
       expect(g.colour).toEqual(LAMP_LIGHT);
-      expect(g.alpha).toBeLessThanOrEqual(0.5);
+      // Laid over the water, which still shows through it (how warm it reads is the test after the next).
+      expect(g.alpha).toBeLessThan(1);
       expect(g.h === 1 || g.h === 2).toBe(true);
       expect(g.w).toBeGreaterThanOrEqual(2);
       expect(g.w).toBeLessThanOrEqual(8);
@@ -156,6 +190,43 @@ describe("light by the water and along the pier (lib/town-light.ts)", () => {
     expect(at(0.4)).not.toEqual(at(0));
     const still = at(0);
     for (const clock of [0.4, 0.8, 1.2, 1.6]) at(clock).forEach((x, i) => expect(Math.abs(x - still[i])).toBeLessThanOrEqual(2));
+  });
+
+  // The lead's look at the page, 2026-12-18: the dashes were the lamp's colour added at half strength to the dark sea,
+  // which came out pale blue (about 149,187,223 late), a cold light where every lamp on land is warm.
+  it("lays the dashes over the dark water warm, at every hour the lamps are lit: more red than blue over every colour of the sea", () => {
+    // Every colour of the sea's picture: the four water frames the scene shows in turn under the town.
+    const atlas = decodePNG(readFileSync(`public/town/art/${art.atlas.file}`));
+    const sea = new Map<string, Rgb>();
+    for (let i = 0; i < 4; i++) {
+      const [fx, fy, w, h] = art.frames[`water.${i}` as keyof typeof art.frames];
+      for (let y = fy; y < fy + h; y++)
+        for (let x = fx; x < fx + w; x++) {
+          const p = (y * atlas.w + x) * 4;
+          const rgb: Rgb = [atlas.data[p], atlas.data[p + 1], atlas.data[p + 2]];
+          sea.set(rgb.join(","), rgb);
+        }
+    }
+    expect(sea.size).toBeGreaterThan(1);
+    let lit = 0;
+    for (const phase of TOWN_PHASES)
+      for (const weather of TOWN_WEATHERS) {
+        const light = worldLight(phase, weather);
+        if (light.glow <= 0) continue;
+        lit++;
+        // The hour as the scene takes it, whose light it multiplies over the sea before the dashes are laid on top.
+        const t = hslHex(light.tint);
+        const hour: HourLight = { tint: [(t >> 16) & 255, (t >> 8) & 255, t & 255], glow: light.glow };
+        const seen = glints(hour, pools, ground, 0);
+        expect(seen.length, `${phase}, ${weather}`).toBe(glints(LATE, pools, ground, 0).length);
+        for (const g of seen)
+          for (const water of sea.values()) {
+            const [r, , b] = water.map((c, i) => ((c * hour.tint[i]) / 255) * (1 - g.alpha) + g.colour[i] * g.alpha);
+            expect(r, `${phase}, ${weather}: a dash ${g.w} wide over ${water}`).toBeGreaterThan(b);
+          }
+      }
+    // Evening and late in every weather, and a storm by day.
+    expect(lit).toBe(2 * TOWN_WEATHERS.length + 2);
   });
 
   it("steps a pool's bands softly on pale ground: a pixel's dither, every other pixel, just past each band's edge", () => {
