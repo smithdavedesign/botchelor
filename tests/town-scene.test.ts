@@ -177,6 +177,22 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     expect(await lit("afternoon")).toBe(0);
   });
 
+  it("lights the fountain frame by frame after dark: its lit water and fish move with the rest of it", async () => {
+    // A picture's place on the atlas: what tells one frame from another.
+    const where = (name: string) => (art.frames as Record<string, number[]>)[name].slice(0, 2).join(",");
+    const { world, draw } = await town("late", false);
+    const standing = world.children.find((layer) => layer.sortableChildren)!.children as Container[];
+    const shown = () => new Set(standing.flatMap((node) => node.children as Sprite[]).map((s) => `${s.texture.frame.x},${s.texture.frame.y}`));
+    draw({}, 0.01);
+    expect(shown()).toContain(where("fountain.0.lights"));
+    // A third of a second on, the fountain is at its second picture, and so are its lights. They stayed on the first: the
+    // lit water stood still, and the fish had a dark double beside it.
+    draw({}, 0.3);
+    expect(shown()).toContain(where("fountain.1"));
+    expect(shown()).toContain(where("fountain.1.lights"));
+    expect(shown()).not.toContain(where("fountain.0.lights"));
+  });
+
   it("lays the hour's light over the sea past the map's west and south sides too, and none by day", async () => {
     // The map's foot, in art pixels: a third of the map's own.
     const foot = (map.rows * TILE) / 3;

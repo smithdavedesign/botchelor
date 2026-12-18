@@ -209,6 +209,18 @@ export function raiseFor(cam: { x: number; y: number }, speech: { y: number; abo
 }
 
 /**
+ * How far above the foot of the view your feet have to keep for nothing standing across that foot to lie over you (the
+ * first-run hint, the card of who you have walked up to), in the screen's pixels as the page measures them: the top of
+ * the highest box that reaches into where you stand, `beside` either side of the middle, and `under` more, for what is
+ * drawn below your feet. A box with no size is put away. Zero when nothing reaches you.
+ */
+export function floorUnder(boxes: Iterable<{ left: number; top: number; right: number; width: number; height: number }>, middle: number, beside: number, foot: number, under: number): number {
+  let floor = 0;
+  for (const b of boxes) if (b.width > 0 && b.height > 0 && b.left < middle + beside && b.right > middle - beside) floor = Math.max(floor, foot - b.top + under);
+  return floor;
+}
+
+/**
  * How much the world is enlarged on screen, in CSS pixels to one world pixel: about 13 tiles across the shorter side
  * of the view, snapped so that one art pixel covers a whole number of device pixels (crisp at any screen density).
  * A screen denser than the picture is drawn at (MAX_DENSITY) counts as that dense: the snap is to the pixels the
@@ -277,6 +289,22 @@ export function stepsFor(carry: number, elapsed: number): { steps: number; carry
   const total = carry + Math.min(elapsed, 0.25);
   const steps = Math.floor(total / FIXED_STEP + 1e-9);
   return { steps, carry: Math.max(0, total - steps * FIXED_STEP) };
+}
+
+/** A direction held on the phone's pad, and the finger (the browser's pointer) holding it. */
+export type PadHold = { id: number; dx: number; dy: number };
+
+/**
+ * The phone's pad under more than one finger. Its four buttons once shared one direction, set by any press and cleared
+ * by any lift: with a thumb on one and a finger on another, lifting either stopped you though the other still held.
+ * Who holds what is a list, the newest press last: a press adds its finger (in place of whatever that finger held
+ * before), a lift takes it out, and the pad points where the newest finger still down does. Each returns a new list.
+ */
+export const padPress = (held: readonly PadHold[], press: PadHold): PadHold[] => [...held.filter((h) => h.id !== press.id), press];
+export const padLift = (held: readonly PadHold[], id: number): PadHold[] => held.filter((h) => h.id !== id);
+export function padPoints(held: readonly PadHold[]): { dx: number; dy: number } {
+  const newest = held[held.length - 1];
+  return newest ? { dx: newest.dx, dy: newest.dy } : { dx: 0, dy: 0 };
 }
 
 /** The neighbourhood a tile is in: its block, or the nearest one for the roads, the beach and the pier. */

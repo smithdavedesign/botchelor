@@ -242,7 +242,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   let lightPicture: Texture | null = null;
   let standing: Standing[] = [];
   let lamps: { s: Sprite; x: number; y: number }[] = [];
-  let moving: { s: Sprite; names: readonly string[] }[] = [];
+  /** What moves by itself (the fountain), and its lights after dark, which change picture with it. */
+  let moving: { s: Sprite; shine: Sprite | null; names: readonly string[] }[] = [];
   let neon: { s: Sprite; every: number; from: number }[] = [];
   let people = new Map<string, Person>();
   let marked: { s: Sprite; who: Person }[] = [];
@@ -398,7 +399,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       const x0 = t.x - f[4];
       const y0 = t.y - f[5];
       standing.push({ node, thing: t, foot: t.y + t.h, x0, y0, x1: x0 + f[2], y1: y0 + f[3], wide: f[2] > SPRITE_W });
-      if (ANIMATED[t.name] && !calm) moving.push({ s, names: ANIMATED[t.name] });
+      if (ANIMATED[t.name] && !calm) moving.push({ s, shine, names: ANIMATED[t.name] });
       if (lit) {
         const g = spriteOf("fx.glow");
         if (g) {
@@ -615,7 +616,12 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       }
     }
 
-    for (const m of moving) showFrame(m.s, m.names[Math.floor(s.clock / 0.3) % m.names.length]);
+    for (const m of moving) {
+      const name = m.names[Math.floor(s.clock / 0.3) % m.names.length];
+      showFrame(m.s, name);
+      // Each picture has lights of its own: left on the first, the lit water stood still over the moving one.
+      if (m.shine) showFrame(m.shine, `${name}.lights`);
+    }
     for (const n of neon) {
       // A tube that isn't quite right: two quick dips, then steady again for a while.
       const t = (s.clock + n.from) % n.every;

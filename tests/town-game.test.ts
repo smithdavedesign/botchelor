@@ -66,10 +66,14 @@ const field = (people: Record<string, Tile>): GameWorld => ({
   people: Object.entries(people).map(([id, t]) => ({ id, ...t, ...centreOf(t) })),
   doors: [],
 });
-const start = (people: Record<string, Tile> = {}, from: Tile = { tx: 20, ty: 20 }) => {
+type Options = Parameters<typeof createGame>[0];
+/** You on the field, and whatever else of the loop's options or of the map's box a test sets for itself. */
+const start = (people: Record<string, Tile> = {}, from: Tile = { tx: 20, ty: 20 }, more: Partial<Pick<Options, "calm" | "insets" | "west" | "onReach">> & { past?: Box["past"] } = {}) => {
+  const { past, ...options } = more;
   const stage = new Box();
+  if (past) stage.past = past;
   const nothing = () => {};
-  game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people), scale: 1, start: centreOf(from), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+  game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people), scale: 1, start: centreOf(from), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing, ...options });
   return { stage, game, at: () => tileOf(game!.state().x, game!.state().y) };
 };
 
@@ -97,19 +101,94 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     const usual = stage.scrollTop;
     // You stand at 984 down the map, 309 from the top of a window 480 high. Somebody a tile above you says something
     // that needs 400 clear over their feet: the camera goes up until it has that.
-    const you = centreOf({ tx: 20, ty: 20 }).y;
+    const { x, y: you } = centreOf({ tx: 20, ty: 20 });
     expect(usual).toBe(Math.round(you - 480 / 2 - 480 / 7));
-    game.setSpeech({ y: you - TILE, above: 400 });
+    game.setSpeech({ x, y: you - TILE, above: 400 });
     run(2);
     expect(stage.scrollTop).toBe(you - TILE - 400);
-    expect(stage.scrollLeft, "and not sideways").toBe(centreOf({ tx: 20, ty: 20 }).x - 240);
+    expect(stage.scrollLeft, "and not sideways").toBe(x - 240);
     // More than the window has: your feet stay half a tile above its foot, and the top of their words is lost.
-    game.setSpeech({ y: you - TILE, above: 470 });
+    game.setSpeech({ x, y: you - TILE, above: 470 });
     run(2);
     expect(stage.scrollTop).toBe(you - 480 + TILE / 2);
     game.setSpeech(null);
     run(2);
     expect(stage.scrollTop).toBe(usual);
+  });
+
+  it("makes no room for somebody out of sight: far up the street from where you last stood, or past the window's side", () => {
+    const { stage, game } = start();
+    run(1);
+    const usual = stage.scrollTop;
+    const { x, y: you } = centreOf({ tx: 20, ty: 20 });
+    // Back where you stood last time, whoever greets you may be twelve rows up the street, above the window's top: raised
+    // for words nobody could see, the camera stood you at the window's foot.
+    game.setSpeech({ x, y: you - 12 * TILE, above: 400 });
+    run(2);
+    expect(stage.scrollTop).toBe(usual);
+    // The same for somebody a row above you and six tiles to the side, in a window that ends five from you.
+    game.setSpeech({ x: x + 6 * TILE, y: you - TILE, above: 400 });
+    run(2);
+    expect(stage.scrollTop).toBe(usual);
+    // Two tiles nearer they are in it, and the room is made.
+    game.setSpeech({ x: x + 4 * TILE, y: you - TILE, above: 400 });
+    run(2);
+    expect(stage.scrollTop).toBe(you - TILE - 400);
+  });
+
+  it("keeps your feet above what stands across the window's foot, by as much as the page says that is", () => {
+    const { stage, game } = start();
+    run(1);
+    const { x, y: you } = centreOf({ tx: 20, ty: 20 });
+    // The first-run hint, its top 120 above the window's foot, and whoever greets you five rows up, in sight: the camera
+    // goes up for their words until your feet are at the hint's top, and no further.
+    game.setSpeech({ x, y: you - 5 * TILE, above: 400, floor: 120 });
+    run(2);
+    expect(you - stage.scrollTop).toBe(480 - 120);
+    // The card of who you have walked up to, in the middle of a short window worked with a mouse: the same.
+    game.setSpeech({ x, y: you - TILE, above: 470, floor: 150 });
+    run(2);
+    expect(you - stage.scrollTop).toBe(480 - 150);
+    // Something lower than half a tile is no reason to stand nearer the foot than that.
+    game.setSpeech({ x, y: you - TILE, above: 470, floor: 10 });
+    run(2);
+    expect(you - stage.scrollTop).toBe(480 - TILE / 2);
+  });
+
+  it("with less motion asked for, makes that room once you stand and never in the middle of a walk", () => {
+    // Somebody a row above the road, and you walking past them. The page says who speaks as the loop says who is in reach.
+    const them = centreOf({ tx: 20, ty: 19 });
+    let near = false;
+    const { stage, game } = start({ ann: { tx: 20, ty: 19 } }, { tx: 15, ty: 20 }, { calm: true, onReach: (reach) => void (near = reach !== null) });
+    run(1);
+    const usual = stage.scrollTop;
+    let told = false;
+    let most = 0;
+    let heard = 0;
+    game.setPad(1, 0);
+    for (let i = 0; i < 2 * 60; i++) {
+      if (near !== told) {
+        told = near;
+        game.setSpeech(near ? { ...them, above: 400 } : null);
+      }
+      if (near) heard++;
+      const was = stage.scrollTop;
+      frame();
+      most = Math.max(most, Math.abs(stage.scrollTop - was));
+    }
+    expect(heard, "frames in reach of them on the way past").toBeGreaterThan(20);
+    expect(near).toBe(false);
+    // The camera is set, not eased: made as they came into reach, the room was one cut of 139 mid-step, and another back.
+    expect(most).toBeLessThanOrEqual(4);
+    // Stopping beside them is where the one cut belongs.
+    game.setPad(-1, 0);
+    for (let i = 0; i < 2 * 60 && !near; i++) frame();
+    expect(near).toBe(true);
+    game.setPad(0, 0);
+    game.setSpeech({ ...them, above: 400 });
+    run(0.5);
+    expect(stage.scrollTop).toBe(them.y - 400);
+    expect(stage.scrollTop).toBeLessThan(usual);
   });
 
   it("looks past the map's west side as far as its box has room, with you in the middle again", () => {
@@ -148,9 +227,24 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     // 320 of window is left: you stand where you would in a window that high, with street in front of you.
     expect(you - stage.scrollTop).toBe(Math.round(320 / 2 + 320 / 7));
     // Somebody speaking pulls the camera up for their words, but never puts your feet under the pad.
-    game.setSpeech({ y: you - TILE, above: 400 });
+    game.setSpeech({ x: centreOf({ tx: 20, ty: 37 }).x, y: you - TILE, above: 400 });
     run(2);
     expect(you - stage.scrollTop).toBe(320 - TILE / 2);
+  });
+
+  it("opens with you already in the middle of what the pad leaves, when it is told of the pad as it is made", () => {
+    // The page can read what lies over the map's edges before it makes the loop. Told only afterwards, the loop opened
+    // as if the pad took no room, and the map slid to its place over the first half second of every visit on a phone.
+    const south = start({}, { tx: 20, ty: 37 }, { insets: { bottom: 160 }, past: { left: 0, bottom: 160 } });
+    const you = centreOf({ tx: 20, ty: 37 }).y;
+    expect(you - south.stage.scrollTop).toBe(Math.round(320 / 2 + 320 / 7));
+    run(1);
+    expect(you - south.stage.scrollTop).toBe(Math.round(320 / 2 + 320 / 7));
+    south.game.destroy();
+    // The same for the room west of the map, where the pad is with a phone on its side.
+    const west = start({}, { tx: 1, ty: 20 }, { west: 100, past: { left: 100, bottom: 0 } });
+    expect(west.game.state().camX).toBe(-100);
+    expect(west.stage.scrollLeft).toBe(0);
   });
 
   it("draws at once when its tab is looked at again, and nothing while it isn't", () => {

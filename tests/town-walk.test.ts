@@ -13,11 +13,15 @@ import {
   findPath,
   findPathBeside,
   fits,
+  floorUnder,
   followPath,
   facingToward,
   inReach,
   leanToward,
   letterScale,
+  padLift,
+  padPoints,
+  padPress,
   raiseFor,
   stepWalker,
   stepsFor,
@@ -240,6 +244,25 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(raiseFor({ x: 0, y: 50 }, { y: 100, above: 260 }, 200, 600, 24)).toEqual({ x: 0, y: 0 });
   });
 
+  it("keeps your feet clear of what stands across the foot of the view where you stand, and of nothing off to the side", () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, width: right - left, height: bottom - top });
+    // A phone 390 by 664 held upright: its pad takes the window's foot, so the view ends 496 down. You stand in the middle,
+    // 195 across, drawn 21 either side of your feet and 9 below them.
+    const upright = (...boxes: ReturnType<typeof box>[]) => floorUnder(boxes, 195, 21, 496, 9);
+    // The first-run hint across the middle, its top 419 down: your feet keep 77 above the view's foot, and your shadow's 9.
+    expect(upright(box(12, 419, 378, 496))).toBe(86);
+    // The highest of what is there.
+    expect(upright(box(12, 419, 378, 496), box(60, 380, 330, 470))).toBe(125);
+    // In a corner, clear of you; put away by the stylesheet, with no box, even where the browser puts it in the middle (a
+    // box as wide as nothing, or as tall); down in the pad's own strip: nothing to keep above.
+    expect(upright(box(230, 300, 378, 496))).toBe(0);
+    expect(upright(box(195, 300, 195, 300))).toBe(0);
+    expect(upright(box(180, 300, 210, 300), box(195, 300, 195, 496))).toBe(0);
+    expect(upright(box(12, 520, 378, 600))).toBe(0);
+    // Beside the pad on a phone 320 wide and 453 high, the hint starts 8 past the middle: it is under your side all the same.
+    expect(floorUnder([box(168, 331, 308, 441)], 160, 22.5, 453, 10)).toBe(132);
+  });
+
   it("sets your feet lower in a low window, so a building shows whole from its doorstep", () => {
     const big: WorldMap = { cols: 40, rows: 60, grid: [] };
     // Half of this window is 70 short of a building's height: your feet go 70 under the middle.
@@ -313,6 +336,36 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(a.carry).toBeCloseTo(FIXED_STEP * 0.5, 6);
     expect(stepsFor(a.carry, FIXED_STEP * 0.5).steps).toBe(1);
     expect(stepsFor(0, 30).steps).toBe(15);
+  });
+
+  it("walks where the newest finger still on the pad points, and stands once the last one lifts", () => {
+    const left = { id: 1, dx: -1, dy: 0 };
+    const up = { id: 2, dx: 0, dy: -1 };
+    const still = { dx: 0, dy: 0 };
+    expect(padPoints([])).toEqual(still);
+    // A thumb on Walk left, then a finger on Walk up: the newer press wins.
+    let held = padPress([], left);
+    expect(padPoints(held)).toEqual({ dx: -1, dy: 0 });
+    held = padPress(held, up);
+    expect(padPoints(held)).toEqual({ dx: 0, dy: -1 });
+    // The thumb lifts and the finger still holds Walk up: you walk on. Any lift used to stop you.
+    held = padLift(held, 1);
+    expect(padPoints(held)).toEqual({ dx: 0, dy: -1 });
+    expect(padPoints(padLift(held, 2))).toEqual(still);
+    // The finger lifting first leaves the thumb's direction, which was held all along.
+    expect(padPoints(padLift(padPress(padPress([], left), up), 2))).toEqual({ dx: -1, dy: 0 });
+    // One finger holds one direction, its newest: pressing again, when its lift went unheard, takes the place of its first.
+    held = padPress(padPress(padPress([], left), up), { id: 1, dx: 1, dy: 0 });
+    expect(held).toHaveLength(2);
+    expect(padPoints(held)).toEqual({ dx: 1, dy: 0 });
+    expect(padPoints(padLift(held, 1))).toEqual({ dx: 0, dy: -1 });
+    // A lift heard twice (a button hears a finger leave as well as lift) changes nothing the second time.
+    expect(padLift(padLift(held, 1), 1)).toEqual([up]);
+    // And the list handed in is left as it was: the page keeps it between presses.
+    const kept = [left, up];
+    padPress(kept, { id: 3, dx: 0, dy: 1 });
+    padLift(kept, 1);
+    expect(kept).toEqual([left, up]);
   });
 });
 

@@ -59,8 +59,11 @@ const WIDTHS: readonly (readonly [letters: string, width: number])[] = [
   ["MWmw", 9],
   ["æœÆŒ", 13],
 ];
-/** A Japanese or Korean letter, which the font doesn't have: the system's, as wide as it is high. */
-const FULL = 11;
+/**
+ * A Japanese or Korean letter, which the font doesn't have: the system's, as wide as it is high (11.06 of the font's
+ * pixels), and the gap the stylesheet puts after every letter comes after it too (0.047em, app/ux/town.css).
+ */
+const FULL = 11.58;
 const isFull = (c: string): boolean => c > "⺀";
 
 /** How wide some words are in the town's pixel font, in its own pixels. */
@@ -80,7 +83,9 @@ export const SIGN_EDGE = 2;
  * CSS pixels to one of the font's on a sign. `LEAST` is the smallest it is written at by choice, as for names and
  * speech (lib/town-walk.ts letterScale): a capital is seven of the font's pixels high, and under nine of the page's it
  * is hard work. `FEWEST` is the smallest there is, for a name that would otherwise be cut short: a sign stands still,
- * and whole and small beats half a word.
+ * and whole and small beats half a word. It is taken to the nearest whole pixel of the screen, one at least, not the
+ * next one up: in a window zoomed to 110% the next one up is two, as many as an art pixel has there, so no name that
+ * needed the smallest size could have it and all of them were cut.
  */
 const LEAST = 1.25;
 const FEWEST = 1;
@@ -98,7 +103,7 @@ export function signLetter(words: string, wide: number, tall: number, scale: num
   const width = Math.max(1, signWidth(words));
   const line = [...words].some(isFull) ? FULL_LINE : LINE;
   const least = Math.ceil(LEAST * density - 0.01);
-  const fewest = Math.max(1, Math.ceil(FEWEST * density - 0.01));
+  const fewest = Math.max(1, Math.round(FEWEST * density));
   const inside = Math.floor(((wide - 2 * SIGN_EDGE) * art) / width);
   const across = inside >= least ? inside : Math.floor((wide * art) / width);
   const fits = Math.min(art, across, Math.floor((tall * art) / line));

@@ -3,11 +3,12 @@
 # parallel shards so the whole run takes a few minutes and none of it lands on the 16 GB Mac. Locally, `npm run gate`
 # is enough before a PR.
 #
-# Guards: concurrency cancels older runs on a PR's branch, but never on main: each PR is tested against the main it
-# branched from, so main's own run is the only test of the merged result, and until 2026-11-28 the next merge cancelled
-# it (109 of 193 main runs in six days). On main GitHub now keeps one run going and one waiting, so the newest main is
-# always tested. A red main opens (or comments on) the issue "Main is red", which GitHub emails to the owner (main-red
-# below). A timeout kills a hung job.
+# Guards: concurrency cancels older runs on a PR's branch, but never on main. A PR is tested merged with main as main
+# was when its run started (the merge commit GitHub makes for a pull_request, which actions/checkout takes), and not
+# again when main moves, so main's own run is the only test of the newest merged result. Until 2026-11-28 the next
+# merge cancelled that run (109 of 193 main runs in six days); on main GitHub now keeps one run going and one waiting,
+# so the newest main is always tested. A red main opens (or comments on) the issue "Main is red", which GitHub emails
+# to the owner (main-red below). A timeout kills a hung job.
 #
 # Node is the version DigitalOcean builds and runs the apps with: both read package.json's engines.node (DO's Node
 # buildpack and setup-node's node-version-file), so CI tests what production runs. The shards split the files by their
@@ -180,6 +181,9 @@ jobs:
   # webhook, a cancel. Companion is the paid product, so it runs on every PR, not only weekly (2026-12-04 tech debt
   # review: about 300 PRs merge a week, many autonomously, and a broken checkout could have stayed live for days). Its
   # own build with a stub model, no keys, nothing paid. After Dark's suite stays weekly in browser-suites.yml.
+  # The walkable town's suite (scripts/e2e-town.mjs) runs after it on the same build (npm run e2e:companion-plan), the
+  # longer of the two: it stops itself at a deadline of its own (DEADLINE in the script), well inside this job's 25
+  # minutes, and says which steps it never ran. On CI it keeps no screenshots of steps that pass.
   e2e-companion-plan:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -192,7 +196,24 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: bash scripts/ci/apt-retry.sh npx playwright-core install --with-deps --only-shell chromium
       - run: echo "CHROMIUM_PATH=$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell | head -1)" >> "$GITHUB_ENV"
+      # The same harness build as the e2e job (scripts/harness.mjs), so the same cache: restored only, the e2e job saves it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run e2e:companion-plan
+      # What a failed step of the town's suite left: for each page it had open, a picture (failed-<step>-<page>.png), and
+      # the screenshots of the steps before it when SHOTS is set. Not its database.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-town
+          path: |
+            .data/e2e-town
+            !.data/e2e-town/db
+          if-no-files-found: ignore
+          retention-days: 7
 
   # A red main reaches someone: DigitalOcean deploys every push to main whatever CI says, so two green PRs that break each
   # other would otherwise ship with no signal. Runs only when a job above failed on a push to main (skipped on PRs, which

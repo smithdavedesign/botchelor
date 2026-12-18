@@ -24,7 +24,9 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
     expect(signWidth("Arcade")).toBe(43);
     expect(Math.abs(signWidth("Mystery dinner") - 91.6)).toBeLessThan(2);
     expect(Math.abs(signWidth("Climbing wall") - 70.1)).toBeLessThan(2);
-    expect(signWidth("カフェ")).toBe(33);
+    // A Japanese or Korean letter is the system's, as wide as it is high (11.06 of the font's pixels), and the gap the
+    // stylesheet puts after every letter comes after it too.
+    expect(signWidth("カフェ")).toBeCloseTo(3 * 11.06 * 1.047, 1);
     expect(signWidth("")).toBe(0);
   });
 
@@ -61,6 +63,13 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
     expect(signLetter("Haunted house", 76, 11, ...COARSE)).toBe(1);
     expect(signLetter("News", 28, 11, ...COARSE)).toBe(1);
     expect(signLetter("Arcade", 72, 11, ...COARSE)).toBe(2);
+    // A small window zoomed to 110%: the screen has eleven pixels to ten of the page's, and an art pixel is two of them.
+    // The smallest size there is one of the screen's own pixels, not two: at two "News" was wider than its board, and
+    // 58 more names in one language or another.
+    const ZOOMED = [viewScale(430, 450, 1.1), 1.1] as const;
+    expect(ZOOMED[0] * 3 * 1.1).toBeCloseTo(2, 9);
+    expect(signLetter("News", 28, 11, ...ZOOMED)).toBeCloseTo(1 / 1.1, 9);
+    expect(signWidth("News") / 1.1).toBeLessThanOrEqual(28 * ZOOMED[0] * 3);
     // Too long for the board at any size: at the size that reads, and the page cuts it short.
     expect(signLetter("Ein sehr langes Schild für ein kleines Brett", 44, 11, ...DESK)).toBe(2);
     expect(signLetter("Ein sehr langes Schild für ein kleines Brett", 44, 11, ...PHONE)).toBe(4 / 3);
@@ -69,7 +78,11 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
   // The boards as the art has them (lib/town-art.json): how wide and how high, in art pixels, two at each end their own edge.
   const BOARDS = art.signs as unknown as Record<string, [x: number, y: number, w: number, h: number, ink: string]>;
   const boardOf = (id: string) => BOARDS[id === "newsstand" ? "b.newsstand" : `b.${id}`];
-  /** Windows people have, by width, height and the screen's pixels to a CSS one: where an art pixel is 2, 3, 4, 5, 6, 7 and 8 of the screen's. */
+  /**
+   * Windows people have, by width, height and the screen's pixels to a CSS one: where an art pixel is 2, 3, 4, 5, 6, 7
+   * and 8 of the screen's. The last is a small window zoomed to 110%, where a pixel of the screen is less than one of
+   * the page's.
+   */
   const WINDOWS = [
     [1440, 900, 1],
     [390, 844, 3],
@@ -89,6 +102,7 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
     [1600, 1000, 0.9],
     [390, 844, 1],
     [500, 400, 1],
+    [430, 450, 1.1],
   ] as const;
 
   it("has a board in the art for every sign, wide enough for a long name", () => {
@@ -99,6 +113,7 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
   it("writes every sign whole on its board in every language, on every window: none is cut short", () => {
     const cut: string[] = [];
     const small: string[] = [];
+    const finer: string[] = [];
     for (const [id, words] of Object.entries(TOWN_SIGNS)) {
       const [, , wide, tall] = boardOf(id);
       for (const [lang, sign] of [["en", words], ...Object.entries(CATALOGS).map(([l, c]) => [l, c.client[words]])]) {
@@ -108,9 +123,12 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
           const letter = signLetter(sign, wide, tall, scale, dpr);
           // The page cuts what is wider than the whole board.
           if (signWidth(sign) * letter > wide * scale * 3 + 0.001) cut.push(`${lang} "${sign}" at ${w}x${h}@${dpr}`);
-          // Always whole pixels of the screen, and never under one CSS pixel to one of the font's.
+          // Always whole pixels of the screen, and one of them at least to one of the font's.
           expect(Math.abs(letter * Math.min(dpr, 3) - Math.round(letter * Math.min(dpr, 3))), sign).toBeLessThan(1e-9);
-          expect(letter, `${sign} at ${w}x${h}@${dpr}`).toBeGreaterThanOrEqual(1 - 1e-9);
+          expect(letter * Math.min(dpr, 3), `${sign} at ${w}x${h}@${dpr}`).toBeGreaterThanOrEqual(1 - 1e-9);
+          // Under one CSS pixel to one of the font's only where the screen's own pixel is the smaller one and nothing
+          // bigger fits: the small window zoomed to 110%.
+          if (letter < 1 - 1e-9) finer.push(`${w}x${h}@${dpr}`);
           // Under seven and a half CSS pixels to a capital only where an art pixel is two of a plain screen's: a small
           // window on a desk, never a phone or a laptop's whole screen.
           if (letter * 7 < 7.5) small.push(`${w}x${h}@${dpr}`);
@@ -118,6 +136,7 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
       }
     }
     expect(cut).toEqual([]);
-    expect([...new Set(small)].sort()).toEqual(["390x844@1", "500x400@1"]);
+    expect([...new Set(finer)]).toEqual(["430x450@1.1"]);
+    expect([...new Set(small)].sort()).toEqual(["390x844@1", "430x450@1.1", "500x400@1"]);
   });
 });

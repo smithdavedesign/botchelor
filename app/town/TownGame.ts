@@ -62,6 +62,8 @@ export type GameWorld = {
 };
 export type Reach = { kind: "person"; id: string } | { kind: "door"; key: string } | null;
 export type GameDrawer = { draw(state: GameState, dt: number): void };
+/** What somebody is saying, as the camera needs it (GameHandle's setSpeech). */
+export type Speech = { x: number; y: number; above: number; floor?: number };
 
 export type GameHandle = {
   setWorld(world: GameWorld): void;
@@ -86,8 +88,11 @@ export type GameHandle = {
   /**
    * Somebody is saying something over the map: where their feet are (the map's own pixels) and how much has to be clear
    * above them for all of it to show (CSS pixels). The camera makes that room while they speak. Null when nobody is.
+   * `floor` is how far above the foot of what the panels leave your own feet have to stay, in CSS pixels: up to the top
+   * of whatever stands across the middle of it (the first-run hint, the card of who you have walked up to). Never less
+   * than half a tile, which is what it is when left out.
    */
-  setSpeech(speech: { y: number; above: number } | null): void;
+  setSpeech(speech: Speech | null): void;
   state(): GameState;
   destroy(): void;
 };
@@ -101,6 +106,13 @@ type Opts = {
   /** CSS pixels to one world pixel when the loop starts (lib/town-walk.ts viewScale). */
   scale: number;
   start: { x: number; y: number };
+  /**
+   * What lies over the map's edges as the loop starts (GameHandle's setInsets and setWest): the first camera already
+   * has you in the middle of what is left. Told only afterwards, it opened as if a phone's pad took no room and slid
+   * to its place.
+   */
+  insets?: { right?: number; bottom?: number };
+  west?: number;
   /** The visitor asked for less motion: the camera steps instead of gliding. */
   calm: boolean;
   onReach(reach: Reach): void;
@@ -154,22 +166,29 @@ export function createGame(opts: Opts): GameHandle {
   // Everything in here is in world pixels. The screen is `k` times that: the scroll position, the view's size and
   // where your own element sits are converted at the edges, and nowhere else.
   let k = opts.scale > 0 ? opts.scale : 1;
-  let insets = { right: 0, bottom: 0 };
+  let insets = { right: Math.max(0, opts.insets?.right ?? 0), bottom: Math.max(0, opts.insets?.bottom ?? 0) };
   /** What the map's box has west of the map itself, in CSS pixels; and who is speaking. */
-  let west = 0;
-  let speech: { y: number; above: number } | null = null;
+  let west = Math.max(0, opts.west ?? 0);
+  let speech: Speech | null = null;
   const viewW = () => Math.max(1, (stage.clientWidth - insets.right) / k);
   const viewH = () => Math.max(1, (stage.clientHeight - insets.bottom) / k);
   let moved = false;
   /**
    * Where the camera belongs: you in the middle of what the panels leave and, until your first step, whoever greets you
    * in the view too; then raised as far as it takes to show all of what somebody is saying, your feet never nearer the
-   * foot of what is left than half a tile.
+   * foot of what is left than half a tile, nor than the page says something stands there (the speech's `floor`).
+   *
+   * Only for somebody whose feet are in the view as it is: back where you last stood, whoever greets you may be rows
+   * away, and room made for words out of sight stood you at the window's foot for nothing. And with less motion asked
+   * for, only while you stand: the camera is set, not eased, so room made as you walked past somebody was a cut of the
+   * whole picture in the middle of a step, and another as you left.
    */
   const home = (you: { x: number; y: number } = walker) => {
     const at = cameraFor(you.x, you.y, viewW(), viewH(), world.map, west / k);
     const leant = world.greeter && !moved ? leanToward(at, world.greeter, viewW(), viewH(), world.map, west / k) : at;
-    return speech ? raiseFor(leant, { y: speech.y, above: speech.above / k }, you.y, viewH(), TILE / 2) : leant;
+    if (!speech || (calm && walker.moving)) return leant;
+    if (speech.x < leant.x || speech.x > leant.x + viewW() || speech.y < leant.y || speech.y > leant.y + viewH()) return leant;
+    return raiseFor(leant, { y: speech.y, above: speech.above / k }, you.y, viewH(), Math.max(TILE / 2, (speech.floor ?? 0) / k));
   };
   let cam = home();
   let following = true;
