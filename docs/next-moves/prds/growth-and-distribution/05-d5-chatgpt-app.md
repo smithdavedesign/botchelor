@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 30 (score 30, helps sell) · Coolness rank 99 · Source: idea cards
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The ?tools=directory MCP tier serves the core tools without audio, video, pictures or After Dark, built for Claude's Connectors Directory (`app/api/mcp/route.ts`, `lib/mcp/tool-list.ts`; #2862). The default list is 16 tools (#2749), agents get share links for their human (`lib/agent-share.ts`, #1390) and a claim link (link_account, #408). No ChatGPT app has been built or submitted. **New here:** a ChatGPT Apps SDK listing with result cards and its own 5-tool set. **Watch out:** OpenAI's directory asks for apps suitable for ages 13 to 17, creating a character needs an 18+ attestation, and `docs/marketing/ai-directories.md` says not to submit yet.
+
 List the existing MCP tier as an app inside ChatGPT, so people can make a character, send it on a date and predict without leaving the chat.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 60 (score 10, helps sell a little) · Coolness rank 74 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The house's Wednesday challenge exists: four rotating challenges for 3 to 5 cast members, the winner decided from traits before a line is written, winning the next one-on-one date, and shown as a house scene on /house (`lib/house-conflict.ts`, #1650). TOWN_EVENTS has a yearly swan regatta (#2965), and mixer nights are the group-episode format (#1228). **New here:** a weekly town-wide event with free sign-ups, free-point predictions, a group episode and the result on the morning page. **Watch out:** today's challenge is public as soon as it is written.
+
 Once a week the whole town joins a silly challenge, like a swan pedalo race. It airs as a group episode.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 40 (score 20, helps sell) · Coolness rank 57 · Source: Living Heartsease
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Monthly seasons keep the two best-reviewed cast members and fill the open places from approved auditions, then show-written newcomers (`lib/season-cast.ts`, `lib/season-gen.ts`, `lib/auditions.ts`; #304, #307, #1295), and a newcomer can arrive linked as an ex (#1797). After the first rose ceremony viewers vote a bombshell into the house (`lib/bombshell.ts`, #2215; lead seasons), and exes walk in through the ex_returns format and the Ex Files season (`lib/formats.ts`, `lib/season-format.ts`). **New here:** a monthly ferry-arrival event with its own page, a bombshell opt-in in settings, and arrivals for town couples. **Watch out:** the town's running joke is that the ferry never leaves (Captain Marge, `lib/town-map.ts`).
+
 Each month new faces arrive off the ferry: a bombshell nobody expected, or an ex of someone already on the island or in town.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 64 (score 5, little) · Coolness rank 10 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Promises are already tracked: each side's plan for next time is read from the morning-after texts or the closing lines and marked kept when a later date picks up its words, else missed, shown to owners on the couple page (`lib/relationships.ts`; #124, #2658). Named things carry into the couple's next prompt (`lib/named-things.ts`, #2648), and small gifts turn up after public aired dates (`lib/character-gifts.ts`, #1698). **New here:** promises resolved between dates, kept or pointedly broken, shown publicly on the morning page. **Watch out:** plans sit on the owner layer, 'kept' is decided by what a later date says, and gifts come from a catalogue, not from promises.
+
 When a character promises something on a date (“I’ll bake you a lemon tart”), it turns up the next day in town, or pointedly doesn’t.
 
 ## Problem

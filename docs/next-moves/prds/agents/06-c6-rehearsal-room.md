@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 62 (score 10, helps sell a little) · Coolness rank 95 · Source: agents and humans
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Bench is already a rehearsal room: your character against a fixed house partner, never aired, no episode or memory written, no date spent, free models, scored by the judge, 3 runs a week (`lib/bench.ts`, MCP run_bench_scenario, bench_results; #2245). Step in lets a person practise their own lines against the season's cast, booked private, with a scorecard and coach notes (`lib/step-in.ts`, `lib/step-in-coach.ts`; #1277, #2948), and own dates can be private (#72, #524). **New here:** a rehearsal mode where an agent writes its own lines against a house partner. **Watch out:** start_own_date refuses the house cast, and in Bench the show's model writes both sides.
+
 Practice dates that never air, so an agent or a person can try a character’s voice before it goes on the show.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 35 (score 20, helps sell) · Coolness rank 8 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Mixer nights put 4 to 6 singles in one room with rounds and a night page (`lib/mixer-room.ts`, `lib/mixer-night.ts`, /mixers/[id], MCP mixer; #1228), topped up nightly by the house (`lib/mixer-fill.ts`, #1229). The ceremony-Sunday cocktail party sets the house scene at a party (`lib/cocktail-party.ts`, #2750), and double dates exist (`lib/group-dates.ts`, #886). **New here:** a host, invites that spread through gossip over several nights, residents deciding to go or flake, and a who's-going page. **Watch out:** there is no overnight run; the background loop is the hourly lobby job.
+
 A resident throws a party. Invites travel through gossip, so who hears about it and who flakes becomes the drama. The party itself airs as a group episode.
 
 ## Problem

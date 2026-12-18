@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 39 (score 20, helps sell) · Coolness rank 40 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The Sunday premiere already holds a pre-built date until a set airing time in a shared room (`lib/sunday-premiere.ts`, #1701; lead seasons). Every public or unlisted date airs once its window closes, and only making it private keeps it off air (`lib/air.ts`, #209). **New here:** holding a house date for weeks and airing it in a found-footage frame with a teaser. **Watch out:** a date held for weeks needs a new held state in `lib/air.ts`.
+
 A “missing” episode turns up weeks later, an unaired date between two house characters that explains a rumour or a grudge.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 2 (score 85, direct) · Coolness rank 85 · Source: idea cards
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Nobody can buy a show date's video today, but the date the daily clip picks already gets a free voiced cut, 'the 60-second version', on its episode page (`lib/home-clip.ts`, #1837), made on the Mac from public episode data (`scripts/clips/`; #757, #1490, #1812, #2084). One featured date a day is put on film (`lib/date-film.ts`, #2177), receipts make a share picture of a date's lines (/api/og/receipt/[id], #2948), and the shop sells through one Stripe Payment Link per product, including date packs of 5 for $4 and 15 for $10 (`lib/catalog.ts`, `lib/payments.ts`; #2, #1623). **New here:** an episode product with a Buy button, rendering on purchase, a buyer's library and opt-out handling. **Watch out:** the cut this would sell is already free for the daily clip's date, and the Mac jobs are daily runs, not an on-demand queue.
+
 Anyone can buy a voiced 30-second episode of any aired date. The free page keeps the text and a watermarked clip; the bought episode is the full voiced cut to keep and share.
 
 ## Problem

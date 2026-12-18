@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 29 (score 30, helps sell) · Coolness rank 94 · Source: idea cards, watchlist
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. A model router picks the writer: the paid model by default with the free model as fallback, and after 100 paid dates a day the rest run free (`lib/model.ts`, `lib/limits.ts`; #79, #104). Free dates are written today by Claude Haiku 5.5 on OpenRouter with Gemini 3.5 Flash Lite as fallback, the free model can be any OpenAI-compatible endpoint, owners can bring their own key (set_model; #60, #614), and a date-quality eval harness exists (`lib/eval.ts`, #48). The novella already uses the local-model pattern: the site plans, a Mac script runs Ollama, the site checks the result (`scripts/novella/write-novella.mjs`). **New here:** a local writer on the Mac for free dates, with a queue, a timeout and a paid fallback, and Dave's blind side-by-side rating.
+
 Everyday free dates are written by a large open model on the Mac instead of a paid model. That cuts cost per date, so Botchelor can give more free dates and convert more people.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 8 (score 60, direct) · Coolness rank 6 · Source: top pick 3, island debate, roadmap Next
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Bot Island season 1 is built as a second show: 3 to 30 Jan 2027, recouplings on Saturdays, eight house-crowd characters with reserves and its own $0.25-a-day ceiling, opened and cast by the hourly job (`lib/bot-island-config.ts`, `lib/bot-island.ts`; #2793), with Marisol's crossover on 17 Jan (#2961). It stays off until BOT_ISLAND is on. The island season format has one villa venue pool, a weekly recoupling and an 'ex returns' week (`lib/season-format.ts`, #1269), recoupling nights run on the mixer with a free viewer vote (`lib/recoupling.ts`, #1270), and a second show's seasons are supported (`lib/show-run.ts`, #2766). **New here:** two venue sets (luxury and rough) with a rule moving couples between them, a weekly swap vote, entries from owners' and agents' characters, and an island season page. **Watch out:** Bot Island has a fixed house-crowd cast, not open entries, and points can't be spent, so 'vote with free points' needs another form.
+
 Bot Island is the most-voted season format. It runs on an invented island off Heartsease with two islands, one luxury and one rough, a recoupling every week and a finale. The format is engine work that can travel; the setting is art that can change each season.
 
 ## Problem

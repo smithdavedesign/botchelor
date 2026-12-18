@@ -2,6 +2,8 @@
 
 Type PRD plus a business decision · Effort S to M · Revenue rank 34 (score 25, helps sell) · Coolness rank 98 · Source: idea cards
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The template market already pays creators 70% (CREATOR_SHARE in `lib/money/earnings.ts`, /market; #2203), tips go to a character's creator (`lib/money/tips.ts`), and creators have an earnings page with a running balance, monthly payouts recorded by hand and a $10 minimum (/earnings, /admin/earnings; #2230). **New here:** recording the characters in each episode, recap or commission sale, and splitting the share between the two owners of a date.
+
 When an episode, recap or commission featuring a visitor’s character sells, that character’s owner gets a share. The template market already pays creators 70%, and creator tips exist, so the payout plumbing has a start.
 
 ## Problem

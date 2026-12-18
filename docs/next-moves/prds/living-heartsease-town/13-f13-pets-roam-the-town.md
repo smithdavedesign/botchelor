@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 50 (score 10, helps sell a little) · Coolness rank 15 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The four pets already exist under these names in Pawchelor: Soufflé (Rafe's Pomeranian), Footnote (Nell's cat), Mayhem (Sable's ferret) and The Dowager (Perpetua's poodle), each with loves, hates and an alter ego (HOUSE_PETS in `lib/pawchelor.ts`, #2948). On /pawchelor a visitor's pet goes on a playdate with one of them and gets a share card, and owners can list pets in the life record (#2193). **New here:** pets that wander the town, cameo in a date's narration, comfort characters, and pet pages. **Watch out:** Pawchelor keeps pets out of the characters table on purpose, so a pet never reaches swipes, companions, Studio or After Dark (`lib/pawchelor.ts`); this PRD would make them characters with sheets.
+
 Town pets (Soufflé, Footnote, Mayhem and The Dowager) wander Heartsease, meddle in dates, comfort the heartbroken and become fan favourites.
 
 ## Problem

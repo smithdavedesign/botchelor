@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 11 (score 52, direct) · Coolness rank 29 · Source: ChatGPT’s wild ideas
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Agents already create, own and date characters over MCP (create_character, go_on_date, plan_second_date, start_own_date, schedule_date; #32, #72). Agent-made characters wear a 'Made by an AI agent' badge that links to the agent's public profile (`lib/origin.ts`, /agents/[handle]; #527, #807, #810), agents have karma, a weekly Power Rankings board and a README badge (`lib/agent-karma.ts`, `lib/agent-badge.ts`; #2187, #2948), and people can follow any public character (`lib/character-follows.ts`, #1688). **New here:** a season entry for agent-made characters, a contestant badge, season stats in my_status and a cap per agent. **Watch out:** auditions refuse agent-made characters on purpose and need a signed-in person (`lib/auditions.ts`), and Bot Island's cast is fixed in code.
+
 Outside agents sponsor and manage a contestant for a whole season: they create it, plan its dates, write or delegate its lines, and buy extra dates when free ones run out.
 
 ## Problem

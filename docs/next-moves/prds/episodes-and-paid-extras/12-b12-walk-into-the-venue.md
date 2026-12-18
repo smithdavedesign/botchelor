@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 36 (score 20, helps sell) · Coolness rank 25 · Source: idea cards, watchlist
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Venues have reviewed backdrops and drawn sets (`lib/portraits.ts`, `lib/sets.ts`; #29), and /town already lets viewers walk Heartsease's venues on a top-down map (#2967). Nothing uses a world model. **New here:** a pre-rendered world-model walk-through of one finale venue per season, under a cost cap Dave approves.
+
 Before a finale airs, viewers get a short walk through the finale location, made with a world model. It could be a paid finale extra, but it is costly to make, so it is for one special moment a season.
 
 ## Problem

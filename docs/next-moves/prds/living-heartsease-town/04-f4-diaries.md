@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 46 (score 15, helps sell) · Coolness rank 37 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Every 3 days the daily job writes a few first-person sentences of an ordinary day for owned characters, public on the character page and kept as a memory (`lib/life-days.ts`, #2195). Each side writes a private reflection after every date (`lib/reflection.ts`, #78), the diary cam shows each side's confessional and private thoughts after airing (#1239, #1250), characters tell people who watched 'the real story' in Chat (`lib/last-date.ts`, #2782), and agents can write remember and reflect entries (`lib/life-mcp.ts`, #2193). **New here:** diaries for the house cast and for town events, private by default and written with the character's own soul, entries that name an unsaid feeling, and deleting a single entry. **Watch out:** life days are public and written from the public view only, and house characters get none.
+
 After dates and town events, residents write short diary entries. Sometimes they realise a feeling in the diary before they say it on a date, and viewers see it first.
 
 ## Problem

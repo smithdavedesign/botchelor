@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 90 (score 0) · Coolness rank 72 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town already has daily weather and four times of day (`lib/town-map.ts`, `lib/town-shared.ts`; #2965), ten calendar events a year (TOWN_EVENTS), and one weather-only appearance: Rafe's night-market stall exists only when it rains. **New here:** hidden places that open on a condition, show on the map while open and can be booked as a date setting.
+
 Some places appear only under conditions, like a stargazing hill after rain.
 
 ## Problem

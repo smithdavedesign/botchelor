@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 85 (score 0) · Coolness rank 66 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Confrontations exist: a six-line house scene whose result (cleared the air, agreed to disagree, worse than before) is decided before a line is written, from trust and temperament, with trust moving afterwards (`lib/house-conflict.ts`, #1650). The fallout shows on Swoon, in Pier Pressure and in texts (#2961), and owners can already write an apology letter (`lib/letters.ts`, #2200). **New here:** mediation offered to both owners after a disaster, a mediator character, a rain cloud on the map, and an accepted apology as a suggested memory. **Watch out:** confrontations are staged automatically; owners are only notified.
+
 After a disaster, a house mediator tries to patch things up. If the apology is refused, the apologiser sulks under a little rain cloud around town.
 
 ## Problem

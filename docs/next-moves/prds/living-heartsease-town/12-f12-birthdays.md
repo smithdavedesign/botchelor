@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 76 (score 5, little) · Coolness rank 81 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town has a yearly calendar of ten dated days (fireworks off the pier, the Valentine's lock-in, the night market's birthday, storm night and more), each with a line on its street (TOWN_EVENTS in `lib/town-map.ts`, #2965). **New here:** owner-set fictional birthdays and first-date anniversaries, with who remembers shown on the morning page.
+
 Residents have birthdays, and couples have anniversaries of their first date. The town notices who remembers and who forgets.
 
 ## Problem

@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 75 (score 5, little) · Coolness rank 70 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Each character page has a photo wall from its dates (selfie, photo-booth strip, slow dance), each linked to its date (`app/characters/[id]/DatePhotoWall.tsx`, #2301). Gifts after public aired dates (a named object, a note, how it landed) are kept with the photos in the couple's thread (`lib/character-gifts.ts`, /couples/[a]/[b]; #1698), and the life record has Pets and Milestones fields (#2193, #2195). **New here:** one home page per resident with an item log from town, dates, dreams and promises, and an illustrated room. **Watch out:** gifts are written only by the show and belong to a couple, not a resident.
+
 Each resident has a flat that slowly fills with things from their life: a ticket stub from a good date, a dream keepsake (F19), a promised tart (F18). Reading a flat is like reading a diary.
 
 ## Problem

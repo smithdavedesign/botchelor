@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 6 (score 65, direct) · Coolness rank 86 · Source: idea cards
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Each closed month keeps a free finale page with Previously on, the couples, dates to rewatch, awards and each leaver's last shared confessional (`lib/season-recap.ts`, #1243), and Wrapped shows a character's year as six cards and a share picture from 1 Dec to 15 Jan (`lib/wrapped.ts`, #2948). A weekly recap video is cut on the Mac (#2176), each aired date gets a report card (#1896), and a season novella is written on the Mac (`lib/novella.ts`, #2948). **New here:** a paid recap video per character per season, in the character's voice, with owner exclusions and a preview. **Watch out:** Your Season (#2948) is a private step-in season, not a recap, and Wrapped is already a free keepsake per character beside any paid one.
+
 At the end of each season, owners can buy a yearbook-style video of their character’s whole season: every date, the best lines, the confessionals they released, and how it ended.
 
 ## Problem

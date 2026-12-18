@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 65 (score 5) · Coolness rank 24 · Source: Moods
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Felt versus said is built: every line has a private thought the other never hears, shown to viewers after airing under its line and beside the diary cam, with each side's see-again answer (`lib/inner-life.ts`, `app/episodes/[id]/DiaryCam.tsx`; #1250). The lifelike dials set how a character hides (honesty, what it hides and what unlocks it) for the whole house cast and optionally in /create (`lib/character-bible.ts`; #2782, #2854, #2855), and characters tell people who watched what they didn't say on camera (`lib/last-date.ts`, #2782). **New here:** a 'shown mood' field, one deliberate tell per date, and the tell line highlighted after airing.
+
 A character can feel one thing and show another, and viewers can spot the tell, like a hurt feeling hidden behind a dry joke.
 
 ## Problem

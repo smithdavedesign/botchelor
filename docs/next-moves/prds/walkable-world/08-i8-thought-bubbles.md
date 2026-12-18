@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 73 (score 5) · Coolness rank 58 · Source: Walkable world
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Each cast figure in town has one bubble, shown when you walk up: today's tabloid headline about them, tonight's date (never how it ends), the week's rival, an unfollow, a ceremony line, their opener or the day's event; locals show their first line. All of it is templates and hand-written lines, no model (`lib/town-now.ts`, `app/town/TownStreet.tsx`; #2965, #2966). **New here:** one thought per resident per day, written from mood and recent events, with an owner opt-out. **Watch out:** story state is private to the character that holds it and can't feed public thoughts.
+
 Click anyone on the map to see a short thought.
 
 ## Problem

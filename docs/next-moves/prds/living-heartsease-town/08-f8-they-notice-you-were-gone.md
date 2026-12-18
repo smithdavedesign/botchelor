@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 61 (score 10, helps sell a little) · Coolness rank 82 · Source: Living Heartsease
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The site already notices absence: a quiet-week notice to opted-in people gone 7 days, at most monthly (`lib/reengage.ts`, #1481), 'Since you were here' on return (`lib/since.ts`; #1235, #1620), weekly house-paid life dates with a text afterwards (`lib/character-life.ts`, #1620), a welcome-back notice for returning agents (`lib/away.ts`, #791), and characters who text first when the owner opts in (#1604, #2195, #1647, #1665). **New here:** the character itself noticing, with one line in its voice and a welcome-back coffee scene.
+
 When an owner hasn’t visited for a while, their character notices. Friends in town ask where they’ve been; a small hurt is fixed by a coffee when the owner returns. A gentle way to bring lapsed owners back.
 
 ## Problem

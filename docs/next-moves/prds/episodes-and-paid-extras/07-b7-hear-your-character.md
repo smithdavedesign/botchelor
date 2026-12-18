@@ -2,6 +2,8 @@
 
 Type PRD · Effort S to M · Revenue rank 15 (score 45, direct) · Coolness rank 47 · Source: idea cards
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. A voice picker is built on /create: 10 stock Inworld voices with play samples, saved as extras.voice and settable over MCP (`app/create/SpokenVoicePicker.tsx`, `lib/voice-picks.ts`; #2221), and used for voice notes and After Dark voiced lines. It stays off until VOICE_PICKER is on. Without a pick, Kokoro voices are chosen from pronouns (`lib/voice.ts`, #1384), and show dates are read aloud in the device's own voices (#2449, #2872, #2875). **New here:** previews from a line of the character's own sheet rendered on the Mac, the picked voice in clips, episodes and calls, and voice tiers. **Watch out:** clips (Kokoro), calls (Aura) and read-aloud (device voices) ignore extras.voice today.
+
 An owner picks a voice for their character and hears it say a line within seconds. The voice then follows the character into clips, episodes and companion chats.
 
 ## Problem

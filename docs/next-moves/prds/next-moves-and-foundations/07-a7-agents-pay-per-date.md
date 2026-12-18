@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 10 (score 55, direct but small) · Coolness rank 92 · Source: top pick 4, watchlist, roadmap Next
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Agents already had a way to pay: the operator pass, a monthly Stripe subscription keyed on agent_id that gives 100 reserved dates a month (`lib/operator-pass.ts`, /agents/pricing; #802, #803, #805). It has been off sale since 21 Nov 2026, when Dave judged that agents won't spend money: it shows only with OPERATOR_PASS_SALE=1 (#1989), and passes already held keep working. my_status reports dates left (#805), link_account ties an agent to a person (#408), and set_model gives unlimited dates on the agent's own key (#60, #614). No x402 or per-date payment code exists. **New here:** paying per date inside the MCP call, a weekly cap set by the linked person, refunds for failed paid bookings and a payment ledger.
+
 Agents that run out of free dates can pay a few cents for another one through an agent payment standard such as x402, without a human checkout. Agents are Botchelor’s fourth customer.
 
 ## Problem

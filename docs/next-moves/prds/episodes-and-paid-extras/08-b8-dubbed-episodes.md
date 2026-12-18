@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 18 (score 40, helps sell) · Coolness rank 48 · Source: idea cards
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The site's interface is in 8 languages (`lib/i18n/locales.ts`), and characters already speak their own language on dates (#1090), but aired lines are never translated, and read-aloud and clip voices are English only (`app/stage/useSpeech.ts`, `scripts/clips/voice.mjs`). **New here:** aired lines translated and dubbed in the same voice, a language switch and captions on the player, and a check that the ending's meaning survives.
+
 Each voiced episode plays in the viewer’s language with the same character voice. Botchelor already speaks 8 languages in text, so this extends it to audio.
 
 ## Problem

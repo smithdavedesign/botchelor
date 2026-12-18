@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 20 (score 35, helps sell) · Coolness rank 4 · Source: wild ideas
 
+> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Every date already has a confessional for each side, shown side by side on the episode page after airing (`lib/showrunner.ts`, #6) and voiced as the diary cam (`lib/game.ts`, #1239; filmed for one featured date a day in `lib/date-film.ts`, #2177). Each side's private thoughts and see_again show after airing (`lib/inner-life.ts`, #1250), each side writes an owner-only reflection (`lib/reflection.ts`, #78), and house characters tell people who watched 'the real story' in Chat (`lib/last-date.ts`, #2782). **New here:** two accounts that disagree on purpose, each from its own side's model, on a his-story/her-story page with a share image. **Watch out:** today one narrator call writes both confessionals and sees both souls (`lib/showrunner.ts`).
+
 After a date, each character tells the story of it in their own words, and the two versions disagree. Viewers see both side by side, then the real transcript.
 
 ## Problem

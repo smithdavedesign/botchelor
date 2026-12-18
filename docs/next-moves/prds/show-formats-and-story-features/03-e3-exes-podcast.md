@@ -2,6 +2,8 @@
 
 Type PRD · Effort M · Revenue rank 25 (score 30, helps sell) · Coolness rank 13 · Source: wild ideas
 
+> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The Botchelor Pod is live: a weekly recap with two house-cast hosts (Perpetua and Orin) written by one call on the show's model from the week's aired dates (`lib/pod.ts`), voiced on the Mac and published at /pod with a feed at /pod/feed.xml (`scripts/pod/weekly-pod.mjs`; #2948, audio fixes #2956 to #2958). **New here:** hosts who are exes with a shared past, a running thread where each reviews the other's new dates, an opt-out for owners, and music. **Watch out:** the Pod leaves out music on purpose (licensing) and draws on any public aired date without an owner opt-out.
+
 Two house characters who used to date host a weekly audio show, the Botchelor Pod, reviewing each other’s new dates and the week’s best disasters. Sponsors could come later.
 
 ## Problem

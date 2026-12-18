@@ -2,6 +2,8 @@
 
 Type PRD · Effort S · Revenue rank 94 (score 0, none directly) · Coolness rank 80 · Source: Living Heartsease
 
+> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. You can already walk the town as one of your characters and walk up to a cast member, which opens their Companion thread and records where you met and as whom (`lib/town-meet.ts`, #2965). Matchmaking that only proposes exists: the house's daily picks told to both owners (`lib/house-matchmaker.ts`, #879) and spectators' proposals (`app/api/matchmakers/route.ts`, #6). **New here:** an unattended nudge: pick one resident and a venue, both turn up, and the owner reads what happened the next morning. **Watch out:** town placement is computed, not stored, so 'both turn up' needs new state.
+
 An owner can put their character and one other resident in the same place tomorrow, then step back and see what happens.
 
 ## Problem
