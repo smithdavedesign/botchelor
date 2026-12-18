@@ -1,18 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGame } from "@/app/town/TownGame";
+import art from "@/lib/town-art.json";
+import { buildWorld } from "@/lib/town-world";
 import {
   ART_TILE,
   FIXED_STEP,
+  HALF_BODY,
   MAX_DENSITY,
   TILE,
   WALK_TILES_PER_SECOND,
   cameraFor,
   canvasPerArt,
   centreOf,
+  doorCamera,
   easeCamera,
   findPath,
   findPathBeside,
+  firstCamera,
   fits,
+  floorAt,
   floorUnder,
   followPath,
   facingToward,
@@ -165,17 +171,25 @@ describe("the town's game core: finding the way", () => {
 describe("the town's game core: walking up to somebody", () => {
   const end = (way: { tx: number; ty: number }[] | null, from: { tx: number; ty: number }) => way?.[way.length - 1] ?? from;
 
-  it("stops at their side, the nearer one, so you don't stand in front of them", () => {
+  it("stops two tiles to their side, the nearer one, with clear ground between, so you don't stand in front of them or touch", () => {
     // Someone stands at 4,4 with grass on both sides.
     const them = { tx: 4, ty: 4 };
     const blocked = new Set([tileKey(them.tx, them.ty)]);
-    expect(end(findPathBeside(map, blocked, { tx: 1, ty: 4 }, them), { tx: 1, ty: 4 })).toEqual({ tx: 3, ty: 4 });
-    expect(end(findPathBeside(map, blocked, { tx: 6, ty: 5 }, them), { tx: 6, ty: 5 })).toEqual({ tx: 5, ty: 4 });
-    // From right below them, two steps round. The plain way would have stayed where it is.
+    expect(end(findPathBeside(map, blocked, { tx: 1, ty: 4 }, them), { tx: 1, ty: 4 })).toEqual({ tx: 2, ty: 4 });
+    expect(end(findPathBeside(map, blocked, { tx: 6, ty: 5 }, them), { tx: 6, ty: 5 })).toEqual({ tx: 6, ty: 4 });
+    // From right below them, round to a side. The plain way would have stayed where it is.
     expect(findPath(map, blocked, { tx: 4, ty: 5 }, them)).toEqual([]);
-    expect(findPathBeside(map, blocked, { tx: 4, ty: 5 }, them)).toHaveLength(2);
+    expect(end(findPathBeside(map, blocked, { tx: 4, ty: 5 }, them), { tx: 4, ty: 5 })).toEqual({ tx: 6, ty: 4 });
     // Already there: nothing to walk.
-    expect(findPathBeside(map, blocked, { tx: 3, ty: 4 }, them)).toEqual([]);
+    expect(findPathBeside(map, blocked, { tx: 2, ty: 4 }, them)).toEqual([]);
+    // Two tiles apart, there is about a tile of clear ground between the two outlines, and the Talk button still shows.
+    const gap = 2 * TILE - 2 * HALF_BODY;
+    expect(gap).toBeGreaterThan(0.8 * TILE);
+    expect(inReach({ ...centreOf({ tx: 2, ty: 4 }), facing: "right", moving: false }, [{ id: "them", ...centreOf(them) }], [])).toEqual({ kind: "person", id: "them" });
+    // Somebody else on the tile between: never two off past them, with the other one between the two of you.
+    const crowd = new Set([tileKey(4, 4), tileKey(3, 4)]);
+    expect(end(findPathBeside(map, crowd, { tx: 1, ty: 4 }, them), { tx: 1, ty: 4 })).not.toEqual({ tx: 2, ty: 4 });
+    expect(end(findPathBeside(map, crowd, { tx: 6, ty: 5 }, them), { tx: 6, ty: 5 })).toEqual({ tx: 6, ty: 4 });
   });
 
   it("goes to the nearest tile where a side is taken, shut off or a long way round", () => {
@@ -214,6 +228,24 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(who(1250, 851)).toEqual(cam);
     expect(leanToward({ x: 10, y: 550 }, { x: 20, y: 700 }, 400, 300, big)).toEqual({ x: 0, y: 550 });
     expect(leanToward({ x: 40 * TILE - 410, y: 550 }, { x: 40 * TILE - 20, y: 700 }, 400, 300, big)).toEqual({ x: 40 * TILE - 400, y: 550 });
+  });
+
+  // On Neon Mile at 320 by 640 you arrive a tile and a half from the map's west edge, 60 from the window's side, and the
+  // camera leant a third of the window toward whoever greets you: you were 40 off the screen.
+  it("never leans so far that you come within a tile of the view's side", () => {
+    const big: WorldMap = { cols: 40, rows: 30, grid: [] };
+    const you = { x: 72, y: 700 };
+    const cam = cameraFor(you.x, you.y, 384, 600, big);
+    expect(cam.x).toBe(0);
+    const greeter = { x: 456, y: 604 };
+    expect(leanToward(cam, greeter, 384, 600, big).x, "without you to keep").toBe(120);
+    expect(leanToward(cam, greeter, 384, 600, big, 0, you)).toEqual({ x: you.x - TILE, y: cam.y });
+    // In the middle of the view, the lean is the same as ever.
+    const mid = { x: 1000, y: 700 };
+    const there = cameraFor(mid.x, mid.y, 384, 600, big);
+    expect(leanToward(there, { x: mid.x + 200, y: 650 }, 384, 600, big, 0, mid)).toEqual(leanToward(there, { x: mid.x + 200, y: 650 }, 384, 600, big));
+    // And the first camera of a visit keeps you so.
+    expect(firstCamera(you, 384, 600, big, { greeter }).x).toBe(you.x - TILE);
   });
 
   it("looks past the map's west side by the room a pad takes there, and past no other", () => {
@@ -325,7 +357,7 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(inReach(you, [far], [{ key: "cafe", tx: 4, ty: 4 }])).toEqual({ kind: "door", key: "cafe" });
     expect(inReach(you, [far], [{ key: "cafe", tx: 6, ty: 4 }])).toBeNull();
     // Someone behind a gate can be talked to from a little further off.
-    const gate = { id: "gate", ...centreOf({ tx: 4, ty: 2 }) };
+    const gate = { id: "gate", x: you.x, y: you.y - 2.4 * TILE };
     expect(inReach(you, [gate], [])).toBeNull();
     expect(inReach(you, [{ ...gate, inside: true }], [])).toEqual({ kind: "person", id: "gate" });
   });
@@ -526,5 +558,121 @@ describe("the town's loop: whose scroll it was (app/town/TownGame.ts)", () => {
     expect(arrived.stage.scrollLeft).toBe(arrived.home(false));
     // Someone who can't be had in it with you leaves the camera to you.
     expect(town(5, { tx: 30, ty: 14 }).stage.scrollLeft).toBe(town(5).home(false));
+  });
+});
+
+describe("the town's game core: a laptop's window, the first camera and the doorstep's", () => {
+  /** How many tiles of the town a window shows across and down, and how many screen pixels an art pixel is. */
+  const shows = (w: number, h: number, dpr: number, fine: boolean) => {
+    const k = viewScale(w, h, dpr, fine);
+    return { k, across: w / (TILE * k), down: h / (TILE * k), art: (TILE / ART_TILE) * k * Math.min(dpr, MAX_DENSITY) };
+  };
+
+  it("shows a laptop about thirty tiles across and never fewer than thirteen down, an art pixel a whole number of the screen's", () => {
+    // Three screen pixels to an art pixel from 1280 to 1680 wide, four at 1920: it was four at 1440, thirteen tiles down.
+    for (const [w, h] of [[1280, 720], [1280, 800], [1366, 768], [1440, 900], [1536, 864], [1680, 1050]]) expect(shows(w, h, 1, true).art, `${w}x${h}`).toBe(3);
+    expect(shows(1920, 1080, 1, true).art).toBe(4);
+    expect(shows(1440, 900, 1, true).across).toBe(30);
+    for (const [w, h, dpr] of [[1000, 700, 1], [1024, 700, 1], [1280, 520, 1], [1280, 720, 1], [1366, 641, 1], [1440, 900, 2], [1920, 1080, 1], [2560, 1440, 1], [1280, 720, 1.25], [1600, 1000, 0.9], [2880, 1800, 0.5]]) {
+      const seen = shows(w, h, dpr, true);
+      expect(seen.across, `${w}x${h}@${dpr}`).toBeGreaterThanOrEqual(26);
+      expect(seen.across, `${w}x${h}@${dpr}`).toBeLessThanOrEqual(41);
+      expect(seen.down, `${w}x${h}@${dpr}`).toBeGreaterThanOrEqual(13);
+      expect(Math.abs(seen.art - Math.round(seen.art)), `${w}x${h}@${dpr}`).toBeLessThan(1e-9);
+    }
+  });
+
+  it("leaves phones, tablets, touch screens and narrow or upright windows as they were", () => {
+    expect(viewScale(390, 844, 3)).toBe(7 / 9);
+    expect(viewScale(844, 390, 3, false)).toBe(viewScale(844, 390, 3));
+    // A touch laptop (not fine), a mouse on an upright screen, a mouse in a window under a thousand wide: the old rule.
+    expect(viewScale(1440, 900, 1, false)).toBe(4 / 3);
+    expect(viewScale(900, 1440, 1, true)).toBe(viewScale(900, 1440, 1));
+    expect(viewScale(990, 700, 1, true)).toBe(viewScale(990, 700, 1));
+  });
+
+  it("keeps your feet above what stands across the view's foot where you are, not where the middle is", () => {
+    // A card from 400 to 700 across, its top 140 above the foot.
+    const card = [{ left: 400, right: 700, rise: 140 }];
+    expect(floorAt(card, 550)).toBe(140 + TILE / 4);
+    // Off its side by more than half of you: only the half tile under your feet.
+    expect(floorAt(card, 400 - HALF_BODY - 1)).toBe(TILE / 2);
+    // Half of you under its corner is under it.
+    expect(floorAt(card, 400 - HALF_BODY + 2)).toBe(140 + TILE / 4);
+    expect(floorAt([], 10)).toBe(TILE / 2);
+  });
+
+  // The Heights: you arrive at 10,17 beside the newsstand, whoever greets you about two tiles to your left; the House
+  // stands at 9,5, eleven tiles wide, its picture rising 60 art pixels above its ground (lib/town-art.json).
+  const heights = buildWorld();
+  const house = (() => {
+    const f = (art.frames as Record<string, number[]>)["b.the_house"];
+    return { left: 9 * TILE - f[4] * 3, right: 9 * TILE - f[4] * 3 + f[2] * 3, top: 5 * TILE - f[5] * 3 };
+  })();
+  // Its heart window, in world pixels: art 62 to 118 across, 38 to 82 down the picture.
+  const heart = { left: house.left + 62 * 3, right: house.left + 118 * 3, top: house.top + 38 * 3, bottom: house.top + 82 * 3 };
+  const you = centreOf({ tx: 10, ty: 17 });
+  const greeter = { x: 8.5 * TILE, y: 16.5 * TILE };
+  /** A window, as the page tells the loop: its scale, what the pad leaves, the bar's foot and what stands at the view's foot. */
+  const windowOf = (w: number, h: number, dpr: number, fine: boolean, padFoot: number, bar: number, over: { left: number; right: number; top: number }[]) => {
+    const k = viewScale(w, h, dpr, fine);
+    const viewH = (h - padFoot) / k;
+    return { k, viewW: w / k, viewH, look: { greeter, sight: house, ceiling: bar / k, over: over.map((b) => ({ left: b.left / k, right: b.right / k, rise: (h - padFoot - b.top) / k })) } };
+  };
+  const inView = (cam: { x: number; y: number }, viewW: number, viewH: number, p: { x: number; y: number }) => p.x >= cam.x && p.x <= cam.x + viewW && p.y >= cam.y && p.y <= cam.y + viewH;
+
+  it("as you arrive in the Heights on an upright phone, looks up at the House's heart window and roof, you in the lower third", () => {
+    // 390 by 844: the pad and its row (168px) at the foot, the bar's foot at 56, the first-run hint from 598 across it.
+    const { k, viewW, viewH, look } = windowOf(390, 844, 3, false, 168, 56, [{ left: 12, right: 378, top: 598 }]);
+    const cam = firstCamera(you, viewW, viewH, heights, look);
+    expect(cam.y).toBeLessThan(cameraFor(you.x, you.y, viewW, viewH, heights).y);
+    // The heart window whole in the view, under the bar.
+    expect(heart.left).toBeGreaterThanOrEqual(cam.x);
+    expect(heart.right).toBeLessThanOrEqual(cam.x + viewW);
+    expect((heart.top - cam.y) * k).toBeGreaterThanOrEqual(56);
+    // The roof's top no more than a few art pixels above the window's top.
+    expect((house.top - cam.y) * k).toBeGreaterThan(-12 * k * 3);
+    // You and whoever greets you in the view; you in its lower third, above the hint.
+    expect(inView(cam, viewW, viewH, you) && inView(cam, viewW, viewH, greeter)).toBe(true);
+    const feet = (you.y - cam.y) * k;
+    expect(feet).toBeGreaterThan((2 / 3) * 844 - 168 / 2);
+    expect(feet + (TILE / 4) * k).toBeLessThanOrEqual(598 + 0.5);
+  });
+
+  it("on a laptop shows the House's heart window and roof over you and whoever greets you, all above the hint", () => {
+    // 1440 by 900 with a mouse: thirty tiles across; the bar's foot at 78, the hint from 446 to 994 across from 775 down.
+    const { k, viewW, viewH, look } = windowOf(1440, 900, 1, true, 0, 78, [{ left: 446, right: 994, top: 775 }]);
+    expect(k).toBe(1);
+    const cam = firstCamera(you, viewW, viewH, heights, look);
+    expect(heart.left >= cam.x && heart.right <= cam.x + viewW).toBe(true);
+    expect((heart.top - cam.y) * k).toBeGreaterThanOrEqual(78);
+    expect(house.top - cam.y).toBeGreaterThan(-24);
+    expect(inView(cam, viewW, viewH, you) && inView(cam, viewW, viewH, greeter)).toBe(true);
+    expect((you.y - cam.y) * k + (TILE / 4) * k).toBeLessThanOrEqual(775 + 0.5);
+  });
+
+  it("on a phone on its side, too short to show the House over you, opens as it always did", () => {
+    const { viewW, viewH, look } = windowOf(844, 390, 3, false, 0, 8, [{ left: 600, right: 836, top: 250 }]);
+    const plain = firstCamera(you, viewW, viewH, heights, { greeter });
+    expect(firstCamera(you, viewW, viewH, heights, look)).toEqual(plain);
+    // Which is cameraFor's, leant toward whoever greets you.
+    expect(plain).toEqual(leanToward(cameraFor(you.x, you.y, viewW, viewH, heights), greeter, viewW, viewH, heights));
+  });
+
+  it("at the House's gate on a laptop shows the whole House over you, your feet above the card of who you met", () => {
+    const { k, viewW, viewH, look } = windowOf(1440, 900, 1, true, 0, 78, [{ left: 548, right: 892, top: 760 }]);
+    const gate = centreOf({ tx: 14, ty: 16 });
+    const plain = cameraFor(gate.x, gate.y, viewW, viewH, heights);
+    const cam = doorCamera(plain, gate, house, viewW, viewH, heights, look);
+    expect(house.top).toBeGreaterThanOrEqual(cam.y);
+    expect(house.left >= cam.x && house.right <= cam.x + viewW).toBe(true);
+    expect((gate.y - cam.y) * k + (TILE / 4) * k).toBeLessThanOrEqual(760 + 0.5);
+    // A doorstep with a short front: your feet about three quarters of the way down, and no further.
+    const door = centreOf({ tx: 30, ty: 40 });
+    const low = doorCamera(cameraFor(door.x, door.y, viewW, viewH, heights), door, { left: door.x - 150, right: door.x + 150, top: door.y - 360 }, viewW, viewH, heights, look);
+    expect((door.y - low.y) / viewH).toBeCloseTo(3 / 4, 2);
+    // Standing anywhere else, nothing moves: the camera only ever looks up from where it was.
+    const above = { x: door.x - viewW / 2, y: 0 };
+    expect(doorCamera(above, door, null, viewW, viewH, heights, look)).toEqual(above);
   });
 });

@@ -24,9 +24,16 @@ export const FIXED_STEP = 1 / 60;
 export const WALK_TILES_PER_SECOND = 4.6;
 /** Half the size of a walker's feet, in tiles: what touches walls. Narrower than a tile, so doorways and gaps are easy. */
 export const FEET = { halfW: 0.28, halfH: 0.18 } as const;
-/** How close (in tiles) you stand to someone before the Talk prompt shows; further for someone behind a gate. */
-export const TALK_REACH = 1.5;
+/**
+ * How close (in tiles) you stand to someone before the Talk prompt shows; further for someone behind a gate. Walked up
+ * to, you stop two tiles off (findPathBeside), with about a tile of clear ground between the two of you: in reach.
+ */
+export const TALK_REACH = 2.2;
 export const TALK_REACH_INSIDE = 2.6;
+/** Half as wide as a person is drawn, in world pixels: nine of the picture's own pixels either side of the feet. */
+export const HALF_BODY = (9 * TILE) / 16;
+/** How far below the feet a person is drawn, in world pixels: the shadow in the picture, the foot of the plain map's figure. */
+export const UNDER_FEET = TILE / 4;
 
 /**
  * The ground, a letter a tile. Walkable: g grass, f flowers, r road, c cobbles, p paving, s sand, w boardwalk.
@@ -128,21 +135,29 @@ export function findPath(m: WorldMap, blocked: ReadonlySet<number>, from: Tile, 
 }
 
 /**
- * The way up to somebody: to the tile on their left or their right, whichever is nearer. People here are taller than a
- * tile, so stopping right below someone would hide them behind you. Where neither side can be stood on, or the way
- * round to it is a long one, the nearest tile there is.
+ * The way up to somebody: to the tile two to their left or two to their right, whichever is nearer, so the two of you
+ * stand with about a tile of clear ground between your outlines (a person is drawn a tile and a bit wide): one tile off,
+ * the two pictures touched. People here are taller than a tile, so stopping right below someone would hide them behind
+ * you. Two off only with clear ground between; where neither of those can be stood on, the tile right beside them;
+ * where neither side can be, or the way round to it is a long one, the nearest tile there is. Never one somebody stands
+ * on (`blocked`).
  */
 export function findPathBeside(m: WorldMap, blocked: ReadonlySet<number>, from: Tile, to: Tile): Tile[] | null {
   const straight = findPath(m, blocked, from, to);
   if (!straight) return null;
-  let best: Tile[] | null = null;
-  for (const tx of [to.tx - 1, to.tx + 1]) {
-    if (!openTile(m, blocked, tx, to.ty)) continue;
-    const way = findPath(m, blocked, from, { tx, ty: to.ty }) ?? [];
-    const end = way[way.length - 1] ?? from;
-    if (end.tx === tx && end.ty === to.ty && way.length <= straight.length + 3 && (!best || way.length < best.length)) best = way;
+  for (const off of [2, 1]) {
+    let best: Tile[] | null = null;
+    for (const side of [-1, 1]) {
+      const tx = to.tx + side * off;
+      // Two off, only with clear ground between: never with somebody else, a lamp or a fence between the two of you.
+      if (!openTile(m, blocked, tx, to.ty) || (off === 2 && !openTile(m, blocked, to.tx + side, to.ty))) continue;
+      const way = findPath(m, blocked, from, { tx, ty: to.ty }) ?? [];
+      const end = way[way.length - 1] ?? from;
+      if (end.tx === tx && end.ty === to.ty && way.length <= straight.length + 3 + off && (!best || way.length < best.length)) best = way;
+    }
+    if (best) return best;
   }
-  return best ?? straight;
+  return straight;
 }
 
 /**
@@ -190,11 +205,15 @@ export function cameraFor(x: number, y: number, viewW: number, viewH: number, m:
  * The camera moved sideways just far enough to have somebody in the view too, a tile clear of its side: whoever greets
  * you as you arrive stands about five tiles off, and with you in the middle a narrow phone's window ended before them.
  * For someone out of sight above or below, or so far off that it would push you to the other side, it stays as it was.
+ * Given where you stand (`you`), never so far that you would come within a tile of the view's side: by the map's edge
+ * you are not in the view's middle, and a third of a narrow phone's window took you off it.
  */
-export function leanToward(cam: { x: number; y: number }, who: { x: number; y: number }, viewW: number, viewH: number, m: WorldMap, west = 0): { x: number; y: number } {
+export function leanToward(cam: { x: number; y: number }, who: { x: number; y: number }, viewW: number, viewH: number, m: WorldMap, west = 0, you?: { x: number }): { x: number; y: number } {
   const lean = Math.max(0, who.x + TILE - (cam.x + viewW)) - Math.max(0, cam.x + TILE - who.x);
   if (Math.abs(lean) > viewW / 3 || who.y < cam.y || who.y > cam.y + viewH) return cam;
-  return { x: Math.min(Math.max(0, m.cols * TILE - viewW), Math.max(0 - west, cam.x + lean)), y: cam.y };
+  let x = cam.x + lean;
+  if (you) x = Math.min(you.x - TILE, Math.max(you.x + TILE - viewW, x));
+  return { x: Math.min(Math.max(0, m.cols * TILE - viewW), Math.max(0 - west, x)), y: cam.y };
 }
 
 /**
@@ -221,13 +240,130 @@ export function floorUnder(boxes: Iterable<{ left: number; top: number; right: n
 }
 
 /**
+ * Something standing across the foot of the view (the first-run hint, the card of who you have walked up to, the action
+ * button, a phone's pad), in world pixels: from `left` to `right` across the view, counted from its west side, and its
+ * top `rise` above the view's foot.
+ */
+export type Over = { left: number; right: number; rise: number };
+
+/**
+ * How far above the view's foot your feet have to keep, in world pixels, standing `x` from the view's west side, for
+ * nothing standing across that foot to lie over you: the top of the highest of `over` that reaches into where you are
+ * drawn, and your shadow under your feet. Never less than half a tile. Tested where the camera puts you, not across the
+ * middle of the view: by a map's edge, or leant toward whoever greets you, you stand off the middle.
+ */
+export function floorAt(over: readonly Over[], x: number): number {
+  let floor = TILE / 2;
+  for (const b of over) if (b.right > b.left && b.left < x + HALF_BODY && b.right > x - HALF_BODY) floor = Math.max(floor, b.rise + UNDER_FEET);
+  return floor;
+}
+
+/** The picture of a building, in world pixels: its two sides and the top of its roof. */
+export type Front = { left: number; right: number; top: number };
+
+/** Who the camera has to keep in the view while it looks at something: each a tile clear of the view's sides, and their feet above the floor. */
+type Kept = { x: number; y: number };
+
+/**
+ * The camera turned to have a building's picture in the view, as far as it can without losing anyone `keep` names: sideways
+ * as little as brings the picture's two sides in (its middle, for one wider than the view), then up until its roof is
+ * under the bar (`ceiling`), or until `feet` of the view's height is above your feet, whichever is higher; never so far
+ * that anyone kept comes nearer the view's foot than the floor (`over`), nor past the map's top. Only ever up: a camera
+ * that shows it already stays as it was. A picture out of the view even then is not looked at.
+ */
+function lookAt(cam: { x: number; y: number }, front: Front, keep: readonly Kept[], viewW: number, viewH: number, m: WorldMap, west: number, ceiling: number, over: readonly Over[], feet = 0): { x: number; y: number } {
+  const maxX = Math.max(0, m.cols * TILE - viewW);
+  let least = -west;
+  let most = maxX;
+  for (const p of keep) {
+    least = Math.max(least, p.x + TILE - viewW);
+    most = Math.min(most, p.x - TILE);
+  }
+  let x = cam.x;
+  if (front.right - front.left > viewW) x = (front.left + front.right - viewW) / 2;
+  else if (front.left < x) x = front.left;
+  else if (front.right > x + viewW) x = front.right - viewW;
+  x = least <= most ? Math.min(most, Math.max(least, x)) : cam.x;
+  if (front.right <= x || front.left >= x + viewW) return cam;
+  // The highest the camera may go: the map's top, and everyone kept above the floor.
+  let lowest = 0;
+  for (const p of keep) lowest = Math.max(lowest, p.y - viewH + floorAt(over, p.x - x));
+  let y = front.top - ceiling;
+  // A roof that would still be more than a quarter of the view above the bar (a window too short for it): not worth
+  // standing you at the foot of the view for.
+  if (y < lowest - viewH / 4) y = Infinity;
+  if (feet > 0 && keep[0]) y = Math.min(y, keep[0].y - feet * viewH);
+  if (!Number.isFinite(y)) return cam;
+  y = Math.max(lowest, y);
+  return y < cam.y ? { x, y } : { x, y: cam.y };
+}
+
+/** What the first camera of a visit has to know, in world pixels (firstCamera). */
+export type FirstLook = {
+  /** How far past the map's west edge the camera may look (cameraFor's `west`). */
+  west?: number;
+  /** Whoever greets you as you arrive: in the view too (leanToward). */
+  greeter?: { x: number; y: number } | null;
+  /** What the street is about: the picture of its best building, the one nearest the way in (the House, in the Heights). */
+  sight?: Front | null;
+  /** How much of the view's top the bar covers. */
+  ceiling?: number;
+  /** What stands across the view's foot (floorAt). */
+  over?: readonly Over[];
+};
+
+/**
+ * Where the camera is as you arrive in a street, until your first step: you in the middle of the view (cameraFor), moved
+ * sideways to have whoever greets you in it too (leanToward), then looking up at what the street is about, its best
+ * building whole above you where the window allows: in the Heights the House's heart window and roof over your head, you
+ * and whoever greets you still in the view, your feet above whatever stands across its foot (on a phone, that puts you in
+ * its lower third). The page's loop (app/town/TownGame.ts) calls this for every frame before your first step, and the
+ * map's own tests call it to see who is on the screen you arrive on.
+ */
+export function firstCamera(you: { x: number; y: number }, viewW: number, viewH: number, m: WorldMap, look: FirstLook = {}): { x: number; y: number } {
+  const west = look.west ?? 0;
+  const at = cameraFor(you.x, you.y, viewW, viewH, m, west);
+  const greeter = look.greeter ?? null;
+  const leant = greeter ? leanToward(at, greeter, viewW, viewH, m, west, you) : at;
+  if (!look.sight) return leant;
+  // Whoever greets you stays in the view only if the lean had them in it.
+  const kept = greeter && greeter.x >= leant.x && greeter.x <= leant.x + viewW && greeter.y >= leant.y && greeter.y <= leant.y + viewH ? [you, greeter] : [you];
+  return lookAt(leant, look.sight, kept, viewW, viewH, m, west, look.ceiling ?? 0, look.over ?? []);
+}
+
+/**
+ * The camera while you stand on a doorstep: raised so your feet are about three quarters of the way down the view, or
+ * lower still where that brings the whole front you face into it, its roof under the bar; never so far that your feet
+ * come nearer its foot than whatever stands there (`over`), and sideways only as far as the front's sides need. At the
+ * House's gate on a laptop that is the whole House over you. Without a front, only the three quarters.
+ */
+export function doorCamera(cam: { x: number; y: number }, you: { x: number; y: number }, front: Front | null, viewW: number, viewH: number, m: WorldMap, look: { west?: number; ceiling?: number; over?: readonly Over[] } = {}): { x: number; y: number } {
+  // No picture to look at: a front no wider than you and with no roof, so only the three quarters count.
+  return lookAt(cam, front ?? { left: you.x, right: you.x, top: Infinity }, [you], viewW, viewH, m, look.west ?? 0, look.ceiling ?? 0, look.over ?? [], 3 / 4);
+}
+
+/** A window this wide or wider, wider than tall and worked with a mouse or a trackpad, is a laptop's or a desk's: it shows more town (viewScale). */
+export const LAPTOP_WIDTH = 1000;
+
+/**
  * How much the world is enlarged on screen, in CSS pixels to one world pixel: about 13 tiles across the shorter side
  * of the view, snapped so that one art pixel covers a whole number of device pixels (crisp at any screen density).
  * A screen denser than the picture is drawn at (MAX_DENSITY) counts as that dense: the snap is to the pixels the
  * picture really has, so its art pixels stay all one size when the browser stretches it the rest of the way.
+ *
+ * A laptop's or a desk's window (`fine`: a mouse or a trackpad and no touch screen, wider than tall, at least
+ * LAPTOP_WIDTH wide) shows more of the town: about thirty tiles across, never fewer than thirteen down, an art pixel
+ * still a whole number of the screen's (three of them from 1280 to 1680 wide, four at 1920). Phones, tablets and touch
+ * screens keep the rule above.
  */
-export function viewScale(viewW: number, viewH: number, dpr: number): number {
+export function viewScale(viewW: number, viewH: number, dpr: number, fine = false): number {
   const density = Math.max(MIN_DENSITY, Math.min(MAX_DENSITY, dpr || 1));
+  if (fine && viewW > viewH && viewW >= LAPTOP_WIDTH) {
+    // As many device pixels to an art pixel as leave twenty-six tiles and a bit across, the most that leaves thirteen down.
+    const across = Math.floor((viewW * density) / (26.4 * ART_TILE));
+    const down = Math.floor((viewH * density) / (13 * ART_TILE));
+    return Math.max(2, Math.min(across, down)) / density / (TILE / ART_TILE);
+  }
   const tile = Math.max(36, Math.min(76, Math.min(viewW, viewH) / 13));
   const devicePerArt = Math.max(2, Math.round((tile / ART_TILE) * density));
   return devicePerArt / density / (TILE / ART_TILE);

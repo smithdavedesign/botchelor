@@ -8,6 +8,7 @@ import { POST as openCompanion } from "@/app/api/companion/route";
 import { BOT_ISLAND } from "@/lib/bot-island-config";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
 import { openThread, setCompanionModelForTests } from "@/lib/companion";
+import { CATALOGS } from "@/lib/i18n/catalogs";
 import type { Db } from "@/lib/db";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { clearSharedCache } from "@/lib/shared-cache";
@@ -875,6 +876,21 @@ describe("the whole town on one map (townWorld)", () => {
       }
     // The lines anyone can say give no ending away.
     for (const phase of TOWN_PHASES) for (const line of HELLOS[phase]) expect(line).not.toMatch(ENDING_WORDS);
+  });
+
+  // In every other language whoever greeted you said this in English, the first words on the screen. The view names the
+  // time of day's line, the catalogs' key, for the page to say in the visitor's language (app/town/TownStreet.tsx
+  // bubbleOf), and where it is the greeter's bubble it is that very line.
+  it("names the time of day's line for the page to say in the visitor's language, and every catalog has it", () => {
+    for (const slug of TOWN_SLUGS)
+      for (const phase of TOWN_PHASES) {
+        const w = townWorld(facts(), slug, phase)!;
+        const g = w.figures.find((x) => x.greets)!;
+        expect(HELLOS[phase], `${slug}, ${phase}`).toContain(w.hello);
+        if (HELLOS[phase].includes(g.bubble ?? "")) expect(g.bubble, `${slug}, ${phase}`).toBe(w.hello);
+      }
+    for (const [lang, catalog] of Object.entries(CATALOGS))
+      for (const phase of TOWN_PHASES) for (const line of HELLOS[phase]) expect((catalog.client as Record<string, string>)[line], `${lang}: ${line}`).toBeTruthy();
   });
 
   it("has whoever steps over to the newsstand to greet you say so, and be said to be there", () => {

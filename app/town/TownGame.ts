@@ -1,26 +1,30 @@
 /**
  * The walkable town's loop and input (docs/PRDs/walkable-heartsease.md): one place that reads the keys, the phone
  * pad and a tapped destination, moves your figure in fixed steps (lib/town-walk.ts decides how), eases the camera
- * after you and says who is in reach. It draws nothing: whatever draws (TownWorldScene.ts, PixiJS) is handed the state
- * each frame, and without it the page's own elements are moved instead, so the town works when the picture can't start.
+ * after you, says who is in reach and which way everybody standing looks. It draws nothing: whatever draws
+ * (TownWorldScene.ts, PixiJS) is handed the state each frame, and without it the page's own elements are moved instead,
+ * so the town works when the picture can't start.
  *
  * The camera is the street's own scroll position, so the page's buttons move with the map for free, a finger can drag
  * the map to look around, and walking brings the camera back.
  */
+import { seeded } from "@/lib/town-scene-plan";
 import {
   FIXED_STEP,
   TILE,
   cameraFor,
   centreOf,
   districtAt,
+  doorCamera,
   easeCamera,
   facingToward,
   findPath,
   findPathBeside,
+  firstCamera,
   fits,
+  floorAt,
   followPath,
   inReach,
-  leanToward,
   raiseFor,
   stepWalker,
   stepsFor,
@@ -28,13 +32,15 @@ import {
   tileOf,
   type DoorSpot,
   type Facing,
+  type Front,
+  type Over,
   type Reachable,
   type Tile,
   type Walker,
   type WorldMap,
 } from "@/lib/town-walk";
 
-/** Someone else on the map: where their feet are, in world pixels, and which way they look. */
+/** Someone else on the map: where their feet are, in world pixels, and which way they look (the loop's `face`). */
 export type Passer = { id: string; x: number; y: number; facing: Facing; moving: boolean };
 /** Your own x and y are where to DRAW you: between the loop's last two steps, so a walk is smooth at any frame rate. */
 export type GameState = Walker & {
@@ -55,10 +61,17 @@ export type GameState = Walker & {
 };
 export type GameWorld = {
   map: WorldMap & { districts: readonly { x0: number; y0: number; x1: number; y1: number; spawn: Tile }[] };
+  /**
+   * Everyone standing, in the town's own order (lib/town-now.ts townWorld), which at each place lists tonight's two on a
+   * date first: of three side by side, those two face each other (`sideBySide`).
+   */
   people: (Reachable & Tile)[];
-  doors: DoorSpot[];
+  /** Each place's doorstep, and the picture of its front: standing there, the camera looks up at it (doorCamera). */
+  doors: (DoorSpot & { front?: Front | null })[];
   /** Who speaks first as you arrive: until your first step the camera has them in the view as well. */
   greeter?: { x: number; y: number } | null;
+  /** What the street you arrive in is about (its best building's picture): until your first step the camera looks up at it (firstCamera). */
+  sight?: Front | null;
 };
 export type Reach = { kind: "person"; id: string } | { kind: "door"; key: string } | null;
 export type GameDrawer = { draw(state: GameState, dt: number): void };
@@ -93,6 +106,13 @@ export type GameHandle = {
    * than half a tile, which is what it is when left out.
    */
   setSpeech(speech: Speech | null): void;
+  /**
+   * What lies over the view, in CSS pixels, for the camera to keep clear of: how far down from its top the bar reaches
+   * (`ceiling`), and what stands across its foot (`over`: each across from `left` to `right`, counted from the view's west
+   * side, its top `rise` above the foot of what the panels leave). Your feet keep above whatever of it reaches where the
+   * camera puts you (lib/town-walk.ts floorAt), and a building looked up at keeps its roof under the bar.
+   */
+  setRoom(room: { ceiling: number; over: readonly Over[] }): void;
   state(): GameState;
   destroy(): void;
 };
@@ -136,6 +156,82 @@ const KEYS: Record<string, [number, number]> = {
   d: [1, 0],
 };
 
+/** How near you come, in tiles, before somebody standing turns to look at you. */
+const NOTICED = 4;
+/**
+ * How far apart along a row, in tiles, two standing are still side by side. The map never stands two people on touching
+ * tiles (lib/town-world.ts tooClose keeps a tile of ground between any two places): the nearest two can be is two tiles
+ * apart, as a couple on a date and the House's yard stand, and the commonest two at a place stand either side of its door, four apart.
+ */
+const SIDE_BY_SIDE = 4;
+/** Somebody standing on their own looks about: a glance to one side every 5 to 9 seconds (start to start), held 1.5 to 2.5. */
+const GLANCE_EVERY = [5, 9] as const;
+const GLANCE_FOR = [1.5, 2.5] as const;
+/** How far off, in tiles, the nearest person is still somebody a glance goes to. */
+const GLANCE_REACH = 6;
+
+type Placed = Reachable & Tile;
+
+/**
+ * Who stands side by side with whom: two in one row at most SIDE_BY_SIDE tiles apart, on the same side of a fence, and
+ * nobody in the row between them. Each person once: the nearest two first, and of two pairs as near, the one the town
+ * lists first (GameWorld's `people`), so of three in a row two tiles apart, the two on a date face each other and the third looks about.
+ */
+function sideBySide(people: readonly Placed[]): Map<string, Placed> {
+  const pairs: { a: Placed; b: Placed; apart: number; first: number; second: number }[] = [];
+  people.forEach((a, i) =>
+    people.forEach((b, j) => {
+      const apart = Math.abs(b.tx - a.tx);
+      if (j <= i || b.ty !== a.ty || apart < 1 || apart > SIDE_BY_SIDE || Boolean(b.inside) !== Boolean(a.inside)) return;
+      // Somebody between the two is who each of them is beside.
+      if (people.some((c) => c.ty === a.ty && Math.min(a.tx, b.tx) < c.tx && c.tx < Math.max(a.tx, b.tx))) return;
+      pairs.push({ a, b, apart, first: i, second: j });
+    }),
+  );
+  pairs.sort((p, q) => p.apart - q.apart || p.first - q.first || p.second - q.second);
+  const out = new Map<string, Placed>();
+  for (const { a, b } of pairs) {
+    if (out.has(a.id) || out.has(b.id)) continue;
+    out.set(a.id, b);
+    out.set(b.id, a);
+  }
+  return out;
+}
+
+/** Where (the x of the feet) each person's nearest neighbour stands, when one is within GLANCE_REACH tiles and not straight above or below. */
+function neighbours(people: readonly Placed[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const a of people) {
+    let best = (GLANCE_REACH * TILE) ** 2;
+    for (const b of people) {
+      const d = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      if (b.id === a.id || b.x === a.x || d >= best) continue;
+      best = d;
+      out.set(a.id, b.x);
+    }
+  }
+  return out;
+}
+
+/**
+ * Toward a point, as facingToward has it, but still the way they already look while that is nearly as near: walked
+ * past on a staircase of tiles (paths go four ways), somebody watching you turns once, not at every stair.
+ */
+function turnedTo(was: Facing, from: { x: number; y: number }, x: number, y: number): Facing {
+  const dx = x - from.x;
+  const dy = y - from.y;
+  const side = Math.abs(dx) * 1.25;
+  const along = Math.abs(dy) * 1.25;
+  const still = was === "left" ? dx < 0 && side >= Math.abs(dy) : was === "right" ? dx > 0 && side >= Math.abs(dy) : was === "up" ? dy < 0 && along >= Math.abs(dx) : dy > 0 && along >= Math.abs(dx);
+  return still ? was : facingToward(from, x, y);
+}
+
+/**
+ * One person's looking about, on the loop's clock: the glance they are in or will take next (from `at` until `until`),
+ * whether it goes to the nearest person or the `way` it goes otherwise (up or down the street), and their own dice.
+ */
+type Glance = { dice: () => number; at: number; until: number; toward: boolean; way: "left" | "right" };
+
 export function createGame(opts: Opts): GameHandle {
   const { stage, you, calm } = opts;
   let world = opts.world;
@@ -154,6 +250,11 @@ export function createGame(opts: Opts): GameHandle {
   let shown = { x: walker.x, y: walker.y };
   const passers = (): Passer[] => world.people.map((p) => ({ id: p.id, x: p.x, y: p.y, facing: "down", moving: false }));
   let people = passers();
+  /** Who stands beside whom, and where each one's nearest neighbour is: they only change with the world. */
+  let beside = sideBySide(world.people);
+  let nearest = neighbours(world.people);
+  /** Everybody's looking about, by id: kept when the hour changes, so the town doesn't all look round at once. */
+  const glances = new Map<string, Glance>();
   const held = new Set<string>();
   let pad = { dx: 0, dy: 0 };
   let path: Tile[] = [];
@@ -170,13 +271,17 @@ export function createGame(opts: Opts): GameHandle {
   /** What the map's box has west of the map itself, in CSS pixels; and who is speaking. */
   let west = Math.max(0, opts.west ?? 0);
   let speech: Speech | null = null;
+  /** What lies over the view (setRoom), in CSS pixels. */
+  let room: { ceiling: number; over: readonly Over[] } = { ceiling: 0, over: [] };
   const viewW = () => Math.max(1, (stage.clientWidth - insets.right) / k);
   const viewH = () => Math.max(1, (stage.clientHeight - insets.bottom) / k);
   let moved = false;
   /**
-   * Where the camera belongs: you in the middle of what the panels leave and, until your first step, whoever greets you
-   * in the view too; then raised as far as it takes to show all of what somebody is saying, your feet never nearer the
-   * foot of what is left than half a tile, nor than the page says something stands there (the speech's `floor`).
+   * Where the camera belongs: until your first step, where firstCamera has it (you in the middle of what the panels
+   * leave, whoever greets you in the view too, and the street's best building looked up at); after it, you in the middle.
+   * Standing on a doorstep it looks up at the front you face (doorCamera), and standing anywhere your feet keep above
+   * whatever stands across the view's foot where you are (`room`). Then raised as far as it takes to show all of what
+   * somebody is saying, your feet never nearer that foot than the same floor, nor than the speech's own `floor`.
    *
    * Only for somebody whose feet are in the view as it is: back where you last stood, whoever greets you may be rows
    * away, and room made for words out of sight stood you at the window's foot for nothing. And with less motion asked
@@ -184,14 +289,24 @@ export function createGame(opts: Opts): GameHandle {
    * whole picture in the middle of a step, and another as you left.
    */
   const home = (you: { x: number; y: number } = walker) => {
-    const at = cameraFor(you.x, you.y, viewW(), viewH(), world.map, west / k);
-    const leant = world.greeter && !moved ? leanToward(at, world.greeter, viewW(), viewH(), world.map, west / k) : at;
-    if (!speech || (calm && walker.moving)) return leant;
-    if (speech.x < leant.x || speech.x > leant.x + viewW() || speech.y < leant.y || speech.y > leant.y + viewH()) return leant;
-    return raiseFor(leant, { y: speech.y, above: speech.above / k }, you.y, viewH(), Math.max(TILE / 2, (speech.floor ?? 0) / k));
+    const over = room.over.map((b) => ({ left: b.left / k, right: b.right / k, rise: b.rise / k }));
+    const look = { west: west / k, ceiling: room.ceiling / k, over };
+    let at = moved ? cameraFor(you.x, you.y, viewW(), viewH(), world.map, west / k) : firstCamera(you, viewW(), viewH(), world.map, { ...look, greeter: world.greeter, sight: world.sight });
+    if (!walker.moving) {
+      const here = tileOf(walker.x, walker.y);
+      const door = world.doors.find((d) => d.tx === here.tx && d.ty === here.ty);
+      if (door) at = doorCamera(at, you, door.front ?? null, viewW(), viewH(), world.map, look);
+      const most = Math.max(0, world.map.rows * TILE - viewH());
+      at = { x: at.x, y: Math.max(at.y, Math.min(most, you.y - viewH() + floorAt(over, you.x - at.x))) };
+    }
+    if (!speech || (calm && walker.moving)) return at;
+    if (speech.x < at.x || speech.x > at.x + viewW() || speech.y < at.y || speech.y > at.y + viewH()) return at;
+    return raiseFor(at, { y: speech.y, above: speech.above / k }, you.y, viewH(), Math.max(floorAt(over, you.x - at.x), (speech.floor ?? 0) / k));
   };
   let cam = home();
   let following = true;
+  /** The street's best building came into the world before your first step: the camera is there at once, not eased. */
+  let jump = false;
   /** Where the map was last asked to scroll to, and where the browser then was. */
   let askedLeft = -1;
   let askedTop = -1;
@@ -210,10 +325,50 @@ export function createGame(opts: Opts): GameHandle {
   let wasMoving = false;
 
   const reachKey = (r: Reach): string | null => (r ? (r.kind === "person" ? r.id : `door:${r.key}`) : null);
+  /** Where somebody's glance goes now: to one side while they are in one, else to the front. */
+  const glancing = (p: Passer): Facing => {
+    let g = glances.get(p.id);
+    if (!g) {
+      const dice = seeded(`glance:${p.id}`);
+      // The first two seconds after they come into the town at the soonest, the street's spread over the seven after:
+      // the street you arrive in is seen as it stands first, and never looks round all at once.
+      const at = clock + 2 + dice() * (GLANCE_EVERY[1] - 2);
+      g = { dice, at, until: at + GLANCE_FOR[0] + dice() * (GLANCE_FOR[1] - GLANCE_FOR[0]), toward: dice() < 0.65, way: dice() < 0.5 ? "left" : "right" };
+      glances.set(p.id, g);
+    }
+    while (clock >= g.until) {
+      g.at += GLANCE_EVERY[0] + g.dice() * (GLANCE_EVERY[1] - GLANCE_EVERY[0]);
+      g.until = g.at + GLANCE_FOR[0] + g.dice() * (GLANCE_FOR[1] - GLANCE_FOR[0]);
+      g.toward = g.dice() < 0.65;
+      g.way = g.dice() < 0.5 ? "left" : "right";
+    }
+    if (clock < g.at) return "down";
+    const other = nearest.get(p.id);
+    return other !== undefined && g.toward ? (other > p.x ? "right" : "left") : g.way;
+  };
+  /**
+   * Which way everybody standing looks. Whoever is in reach looks at you, as ever. Then, unless less motion is asked
+   * for: anybody within NOTICED tiles of you turns to you; two side by side face each other; and everybody else looks to
+   * the front, with a glance to one side now and then (to the nearest person, or up or down the street). With less
+   * motion asked for, everybody else keeps to the front.
+   */
+  const face = (r: Reach) => {
+    const talking = r?.kind === "person" ? r.id : null;
+    const seen = (NOTICED * TILE) ** 2;
+    for (const p of people) {
+      if (p.id === talking) p.facing = facingToward(p, walker.x, walker.y);
+      else if (calm) p.facing = "down";
+      else if ((p.x - walker.x) ** 2 + (p.y - walker.y) ** 2 <= seen) p.facing = turnedTo(p.facing, p, walker.x, walker.y);
+      else {
+        const other = beside.get(p.id);
+        p.facing = other ? (other.x > p.x ? "right" : "left") : glancing(p);
+      }
+    }
+  };
   const look = () => {
     const next = inReach(walker, world.people, world.doors);
     // Whoever you walk up to turns to you, and away again when you go.
-    for (const p of people) p.facing = next?.kind === "person" && next.id === p.id ? facingToward(p, walker.x, walker.y) : "down";
+    face(next);
     if (reachKey(next) !== reachKey(reach)) {
       reach = next;
       opts.onReach(reach);
@@ -356,6 +511,8 @@ export function createGame(opts: Opts): GameHandle {
     shown = { x: before.x + (walker.x - before.x) * part, y: before.y + (walker.y - before.y) * part };
     clock += elapsed;
     if (walker.moving || wasMoving) look();
+    // Standing still, the town still looks about (a glance now and then), unless less motion is asked for.
+    else if (!calm) face(reach);
     if (wasMoving && !walker.moving) {
       // Stopped beside somebody: you turn to them, as they turned to you.
       const near = reach?.kind === "person" ? reach.id : null;
@@ -365,7 +522,8 @@ export function createGame(opts: Opts): GameHandle {
     }
     if (following) {
       const want = home(shown);
-      cam = calm ? want : easeCamera(cam, want, Math.min(elapsed, 0.1));
+      cam = calm || jump ? want : easeCamera(cam, want, Math.min(elapsed, 0.1));
+      jump = false;
       const x = onScreen(cam.x) + west;
       const y = onScreen(cam.y);
       // Off by as much as `onScroll` takes for a finger's drag, and no less: a slow drag would be put back every frame.
@@ -465,8 +623,12 @@ export function createGame(opts: Opts): GameHandle {
 
   return {
     setWorld(w) {
+      // Known once its picture is (the scene's), the street's best building is looked at from the first frame it shows.
+      if (!moved && !world.sight && w.sight) jump = true;
       world = w;
       people = passers();
+      beside = sideBySide(w.people);
+      nearest = neighbours(w.people);
       blocked = new Set(w.people.map((p) => tileKey(p.tx, p.ty)));
       if (!fits(world.map, blocked, walker.x, walker.y)) {
         walker = { ...walker, ...nearestFree(walker.x, walker.y) };
@@ -518,6 +680,9 @@ export function createGame(opts: Opts): GameHandle {
     },
     setSpeech(next) {
       speech = next;
+    },
+    setRoom(next) {
+      room = { ceiling: Math.max(0, next.ceiling), over: next.over };
     },
     state: snapshot,
     destroy() {

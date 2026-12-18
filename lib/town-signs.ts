@@ -109,3 +109,129 @@ export function signLetter(words: string, wide: number, tall: number, scale: num
   const fits = Math.min(art, across, Math.floor((tall * art) / line));
   return (fits >= fewest ? fits : least) / density;
 }
+
+/** A box on the screen, in CSS pixels. */
+export type ScreenBox = { left: number; top: number; right: number; bottom: number };
+
+/** What somebody says, laid out one way: as wide as `width` lets it be, `shift` along its rail from over their head. */
+export type WordsTry = {
+  width: number;
+  /** How wide and how tall it comes out at that width (its lines are as long as its words let them be). */
+  w: number;
+  h: number;
+};
+
+/**
+ * Where what somebody says goes over the map (app/town/TownStreet.tsx), so that it lies on no sign board's letters: the
+ * names on the boards are as much the town as what is said, and a word cut in half by a speech box reads as neither.
+ *
+ * Each of `tries` is one width the page laid the words out at, and how big they came out: the widest it would have them
+ * first, then narrower ones (a line more each) and wider ones (a line fewer). For each, the box slides along its rail
+ * from right over the speaker's head (`tail`, the middle of them on the screen), nearest first, while the tail still
+ * comes out of it `margin` in from its side, and stays between `left` and `right` (the window's sides, as the box's own
+ * sticky place does). Its foot is `foot`, a little above their head; its top has to come out at or under `top` (the bar,
+ * less how far the camera could still raise them).
+ *
+ * Lifted a line (`lift`, its tail drawn out to their head), its foot is that much higher.
+ *
+ * Hung under their feet instead (`under`, its tail turned up), its top is `under.top`, and it has to end at or over
+ * `under.bottom` (the window's foot) and lie on none of `under.keep` (you, the bar, and whatever stands across the foot
+ * of the view: the hint, the pad, the card of who you walked up to).
+ *
+ * Over their head, then lifted a line, then under their feet: the first place that misses every board in `boards` is it;
+ * failing that, the first that covers each board it touches whole (a whole word hidden, never half of one); failing that,
+ * the first that can be read whole (over their head under the bar, or under their feet), then the first there is.
+ * Returns which try, the shift, whether it is clear of the boards, how far it is lifted, and whether it hangs under their
+ * feet.
+ */
+export function placeWords(o: {
+  tries: readonly WordsTry[];
+  tail: number;
+  margin: number;
+  left: number;
+  right: number;
+  foot: number;
+  top: number;
+  boards: readonly ScreenBox[];
+  lift?: number;
+  under?: { top: number; bottom: number; keep: readonly ScreenBox[] };
+}): { width: number; shift: number; clear: boolean; lift: number; under: boolean } {
+  const at = (t: WordsTry, shift: number, lift: number, under: boolean): ScreenBox => {
+    const left = Math.max(o.left, Math.min(o.right - t.w, o.tail + shift - t.w / 2));
+    const top = under && o.under ? o.under.top : o.foot - lift - t.h;
+    return { left, right: left + t.w, top, bottom: top + t.h };
+  };
+  const touches = (a: ScreenBox, b: ScreenBox): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const whole = (a: ScreenBox, b: ScreenBox): boolean => a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom;
+  const places: { t: WordsTry; shift: number; box: ScreenBox; lift: number; under: boolean }[] = [];
+  const ways: [lift: number, under: boolean][] = [[0, false], ...(o.lift ? [[o.lift, false] as [number, boolean]] : []), ...(o.under ? [[0, true] as [number, boolean]] : [])];
+  for (const [lift, under] of ways) {
+    for (const t of o.tries) {
+      const most = Math.max(0, t.w / 2 - o.margin);
+      // Nearest first, a pixel at a time each way: the tail always under the box.
+      for (let s = 0; s <= most; s += 1) for (const shift of s === 0 ? [0] : [-s, s]) places.push({ t, shift, box: at(t, shift, lift, under), lift, under });
+    }
+  }
+  const fits = (p: (typeof places)[number]): boolean =>
+    p.under && o.under ? p.box.bottom <= o.under.bottom && !o.under.keep.some((k) => touches(p.box, k)) : p.box.top >= o.top;
+  const clear = places.find((p) => fits(p) && !o.boards.some((b) => touches(p.box, b)));
+  if (clear) return { width: clear.t.width, shift: clear.shift, clear: true, lift: clear.lift, under: clear.under };
+  const covering = places.find((p) => fits(p) && o.boards.every((b) => !touches(p.box, b) || whole(p.box, b)));
+  const chosen = covering ?? places.find(fits) ?? places[0];
+  return chosen ? { width: chosen.t.width, shift: chosen.shift, clear: false, lift: chosen.lift, under: chosen.under } : { width: 0, shift: 0, clear: false, lift: 0, under: false };
+}
+
+/** Somebody on the screen, for laying out the names under people's feet (layNames). */
+export type NamedBody = {
+  /** Their picture's box on the screen; their feet are `feet` down it. */
+  body: ScreenBox;
+  feet: number;
+  /** How wide and tall their name is, and how far it keeps from their head or their feet. */
+  w: number;
+  h: number;
+  gap: number;
+  /** The one in reach: their pink name never fades (it still goes over their head off somebody's body). */
+  near?: boolean;
+  /** Speaking, the words over their head: their name never goes there. (With the words hung under their feet, it does.) */
+  speaking?: boolean;
+};
+
+/**
+ * Where each name goes (app/town/TownStreet.tsx): under its owner's feet ("down"), over their head ("up"), or faded out
+ * ("gone") until it is clear again. Laid out after the people, the nearest (lowest on the screen) first, so the nearer of
+ * two people keeps theirs:
+ *
+ * - a name that would lie on the body of somebody standing lower on the screen (`others`: you, by your feet) goes over its
+ *   owner's head; with no room there, it goes;
+ * - of two names nearer each other than `apart`, the nearer person's stays and the other goes up, or goes;
+ * - a name shows only while its owner's feet are on the screen (`screen`), and never under the bar or over the card of
+ *   who you have walked up to (`glass`), nor in what somebody is saying (`words`);
+ * - the pink name of the one in reach always stays: over its owner's head off a body, else under their feet.
+ */
+export function layNames(people: readonly NamedBody[], o: { screen: ScreenBox; glass: readonly ScreenBox[]; words: readonly ScreenBox[]; others: readonly { body: ScreenBox; feet: number }[]; apart: number }): ("down" | "up" | "gone")[] {
+  const hits = (a: ScreenBox, b: ScreenBox, slack = 0): boolean => a.left - slack < b.right && a.right + slack > b.left && a.top - slack < b.bottom && a.bottom + slack > b.top;
+  const bodies = [...people.map((p) => ({ body: p.body, feet: p.feet })), ...o.others];
+  const out: ("down" | "up" | "gone")[] = people.map(() => "gone");
+  const placed: ScreenBox[] = [];
+  const order = people.map((_, i) => i).sort((a, b) => Number(people[b].near ?? false) - Number(people[a].near ?? false) || people[b].feet - people[a].feet);
+  for (const i of order) {
+    const p = people[i];
+    const x = (p.body.left + p.body.right) / 2;
+    const footOn = p.feet >= o.screen.top && p.feet <= o.screen.bottom && x >= o.screen.left && x <= o.screen.right;
+    if (!footOn) continue;
+    const down = { left: x - p.w / 2, right: x + p.w / 2, top: p.body.bottom + p.gap, bottom: p.body.bottom + p.gap + p.h };
+    const up = { left: x - p.w / 2, right: x + p.w / 2, top: p.body.top - p.gap - p.h, bottom: p.body.top - p.gap };
+    const free = (box: ScreenBox): boolean =>
+      box.top >= o.screen.top &&
+      box.bottom <= o.screen.bottom &&
+      !o.glass.some((g) => hits(box, g)) &&
+      !o.words.some((w) => hits(box, w)) &&
+      !bodies.some((b) => b.body !== p.body && b.feet > p.feet && hits(box, b.body)) &&
+      !placed.some((n) => hits(box, n, o.apart));
+    // The pink name of the one in reach never fades: over their head if it would lie on somebody, else where it is.
+    const where = free(down) ? "down" : !p.speaking && free(up) ? "up" : p.near ? "down" : "gone";
+    out[i] = where;
+    if (where !== "gone") placed.push(where === "up" ? up : down);
+  }
+  return out;
+}

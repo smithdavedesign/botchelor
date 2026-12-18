@@ -12,6 +12,7 @@ import type { Db } from "./db";
 import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 import { clipLine } from "./featured-date";
 import { latestHouseScene } from "./house-scenes";
+import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
 import { portraitPathSql } from "./portrait-sql";
 import { characterPortrait, stagePicture, venueBackdrop } from "./portraits";
@@ -437,14 +438,23 @@ export type TownWorldView = Omit<TownView, "places" | "figures" | "exits" | "wid
   figures: WorldFigure[];
   /** Where you arrive: the doorstep of the newsstand in the neighbourhood the address names. */
   spawn: Tile;
+  /**
+   * The time of day's line of whoever greets you (HELLOS), in English, the catalogs' key: the page says it in the
+   * visitor's language. It is their bubble when nothing today gives them one of their own; in another language they say
+   * it instead of their own (English) line until your first step. Null when nobody greets you.
+   */
+  hello?: string | null;
 };
 
-/** What the first person you meet says when nothing today gives them a line of their own, by the time of day. */
+/**
+ * What the first person you meet says when nothing today gives them a line of their own, by the time of day. Shown by
+ * the page, so each is in the catalogs' client half, translated by hand (app/town/TownStreet.tsx says it with t()).
+ */
 export const HELLOS: Readonly<Record<TownPhase, readonly string[]>> = {
-  morning: ["You're early. The town isn't speaking yet.", "Morning. You're new. Don't read the paper before coffee.", "Morning. Nobody's said anything they regret so far."],
-  afternoon: ["New face. Good. We were running out.", "You look lost. Everyone here started that way.", "Afternoon. Walk around. Nobody here minds being stared at."],
-  evening: ["You picked the right hour. The signs just came on.", "Evening. Say hello to people. They're waiting to be asked.", "Good evening to turn up. Everyone's out."],
-  late: ["Still up? So is everyone worth meeting.", "It's late. People tell the truth around now.", "The shops are shut. The people aren't."],
+  morning: [clientMsg("You're early. The town isn't speaking yet."), clientMsg("Morning. You're new. Don't read the paper before coffee."), clientMsg("Morning. Nobody's said anything they regret so far.")],
+  afternoon: [clientMsg("New face. Good. We were running out."), clientMsg("You look lost. Everyone here started that way."), clientMsg("Afternoon. Walk around. Nobody here minds being stared at.")],
+  evening: [clientMsg("You picked the right hour. The signs just came on."), clientMsg("Evening. Say hello to people. They're waiting to be asked."), clientMsg("Good evening to turn up. Everyone's out.")],
+  late: [clientMsg("Still up? So is everyone worth meeting."), clientMsg("It's late. People tell the truth around now."), clientMsg("The shops are shut. The people aren't.")],
 };
 
 /** Of some places to stand, the two nearest to each other (`way` 1) or farthest apart (-1). Null when there aren't two. */
@@ -540,9 +550,10 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     greeter = spot && (easy.find((g) => g.slug === home) ?? easy.find((g) => Math.hypot(g.tx - spawn.tx, g.ty - spawn.ty) <= 24) ?? could[0]);
     if (spot && greeter) Object.assign(greeter, { ...onTile(spot), slug: home, place: stand.key, doing: greeter.kind === "local" ? greeter.doing : "has stepped over to the newsstand", bubble: null });
   }
+  const hello = greeter ? HELLOS[phase][greeter.id.length % HELLOS[phase].length] : null;
   if (greeter) {
     greeter.greets = true;
-    greeter.bubble ??= HELLOS[phase][greeter.id.length % HELLOS[phase].length];
+    greeter.bubble ??= hello;
   }
   return {
     slug: home,
@@ -559,6 +570,7 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     quest: first.quest,
     paper: first.paper,
     overheard: f.overheard,
+    hello,
   };
 }
 

@@ -425,6 +425,8 @@ async function main() {
         bar: all(".town-hud-left, .town-hud-right"),
         story: box(document.querySelector(".town-quest")),
         notices: all(".town-notice"),
+        // On a phone the day's news instead: one line in the hint's slot over the pad (app/ux/town.css).
+        news: box(document.querySelector(".town-news")),
         hint: all(".town-tips, .town-hint"),
         pad: all(".town-pad button"),
         act: box(document.querySelector(".town-act")),
@@ -606,7 +608,7 @@ async function main() {
       const words = document.createRange();
       words.selectNodeContents(bubble);
       const lines = [...words.getClientRects()];
-      const glass = [...document.querySelectorAll(".town-hud-left, .town-hud-right, .town-card, .town-tips, .town-hint, .town-pad button, .town-act, .town-met-card")].filter((el) => el.checkVisibility() && el.getClientRects().length > 0);
+      const glass = [...document.querySelectorAll(".town-hud-left, .town-hud-right, .town-card, .town-tips, .town-hint, .town-news, .town-pad button, .town-act, .town-met-card")].filter((el) => el.checkVisibility() && el.getClientRects().length > 0);
       const covering = glass.filter((el) => {
         const g = el.getBoundingClientRect();
         return lines.some((r) => Math.min(r.right, g.right) - Math.max(r.left, g.left) > 1 && Math.min(r.bottom, g.bottom) - Math.max(r.top, g.top) > 1);
@@ -627,7 +629,7 @@ async function main() {
     const half = at.markers.filter((m) => over(m, at.says));
     assert(half.length === 0, `no marker shows half under what ${seen.who} says (${JSON.stringify(half)} under ${at.says})`);
     assert(inWindow(at.you), `you are in the window with them (${at.you} of ${width}x${height})`);
-    const onYou = [...at.pad, ...at.hint, ...at.notices, ...at.bar, at.story, at.met, at.metFigure, at.act].filter((glass) => over(at.you, glass));
+    const onYou = [...at.pad, ...at.hint, ...at.notices, ...at.bar, at.news, at.story, at.met, at.metFigure, at.act].filter((glass) => over(at.you, glass));
     assert(onYou.length === 0, `nothing lies over you (${JSON.stringify(onYou)} over ${at.you})`);
     return seen;
   };
@@ -736,10 +738,17 @@ async function main() {
     const seen = await inOnePlace(p, "as the street opens");
     assert(seen.density === density, `the screen has ${density} pixels to a CSS one (${seen.density})`);
     if (!seen.full) console.log(`      (this machine was too slow for a pixel of the picture to each of the screen's: it was drawn with ${seen.picture.pixels.join("x")})`);
-    // The scale is measured, not the 1 a page has before its script runs: that many tiles fit the window's shorter
-    // side.
-    const across = Math.min(width, height) / (TILE * seen.k);
-    assert(seen.k > 0 && across > 9 && across < 15, `about 13 tiles fit across the shorter side (${across} at --town-k ${seen.k})`);
+    // The scale is measured, not the 1 a page has before its script runs: on a phone or a tablet about thirteen tiles
+    // fit the window's shorter side; on a laptop (a mouse or a trackpad and no touch screen, a window wider than tall and
+    // 1000 or more across) about thirty fit across it, and never fewer than thirteen down.
+    const laptop = await p.evaluate(() => matchMedia("(pointer: fine)").matches && !matchMedia("(any-pointer: coarse)").matches && innerWidth > innerHeight && innerWidth >= 1000);
+    if (laptop) {
+      const [across, down] = [width / (TILE * seen.k), height / (TILE * seen.k)];
+      assert(seen.k > 0 && across > 24 && across < 42 && down >= 13, `about thirty tiles fit across a laptop's window, and thirteen or more down (${across} by ${down} at --town-k ${seen.k})`);
+    } else {
+      const across = Math.min(width, height) / (TILE * seen.k);
+      assert(seen.k > 0 && across > 9 && across < 15, `about 13 tiles fit across the shorter side (${across} at --town-k ${seen.k})`);
+    }
     const cut = await cutSigns(p);
     assert((await p.locator(".town-sign.is-board").count()) >= 30 && cut.length === 0, `every name fits its board (cut short: ${cut.slice(0, 5).join(", ")})`);
     await saysWhole(p);
@@ -1072,10 +1081,11 @@ async function main() {
 
     await step("walking up to somebody with a long line, the room made for their words never stands you under the card of who they are, nor under their figure standing up out of it", async () => {
       // A short laptop window (its browser's bars taken off), where the card is all there is at the foot; and a bigger one,
-      // where one of the cast stands up out of the card, cut out of their picture, a hundred pixels above it.
+      // where one of the cast stands up out of the card, cut out of their picture, a hundred pixels above it. Only from
+      // 720px high: at 640 it stood over your feet.
       for (const [viewport, what] of [
         [{ width: 1280, height: 520 }, "met"],
-        [{ width: 1024, height: 700 }, "metFigure"],
+        [{ width: 1024, height: 768 }, "metFigure"],
       ]) {
         const desk = await visitor({ screen: { viewport } });
         let chosen = null;
@@ -1103,6 +1113,7 @@ async function main() {
         const at = await layout(p);
         const glass = at[what];
         const size = `${viewport.width}x${viewport.height}`;
+        if (what === "met") assert(!at.metFigure, `at ${size} nobody stands up out of the card: the window is too short (${at.metFigure})`);
         assert(glass && glass[0] < at.you[2] && glass[2] > at.you[0], `at ${size} the ${what === "met" ? "card" : "figure over the card"} stands across where you stand (${glass} and you at ${at.you})`);
         for (const [who, box] of [["you", at.you], ["who you walked up to", at.near]]) {
           assert(box && !over(box, glass) && !over(box, at.act), `at ${size} the room made for a long line leaves ${who} clear of the ${what === "met" ? "card" : "figure over the card"} and the button (${who} at ${box}, ${glass}, the button ${at.act})`);
@@ -1191,8 +1202,14 @@ async function main() {
         };
         return { card: edges(document.querySelector(".town-met-card")), face: edges(document.querySelector(".town-met-card .town-met-face")) };
       });
-      assert(met.card[0] >= 0 && met.card[2] <= width && met.card[2] - met.card[0] >= 100, `the card of who you met is in the window and wide enough for their face and more (${met.card} of ${width})`);
+      // The window's width, over the pad and the button: beside the pad it was 140px, a word a line ("Wally / Osei / keeps").
+      assert(met.card[0] >= 0 && met.card[2] <= width && met.card[2] - met.card[0] >= width - 2 * 12 - 1, `the card of who you met is in the window, as wide as it (${met.card} of ${width})`);
       assert(met.face[0] >= met.card[0] && met.face[2] <= met.card[2] && met.face[1] >= met.card[1] && met.face[3] <= met.card[3], `their face is inside the card (${met.face} in ${met.card})`);
+      // And the camera keeps you above it and the button, as it does above the pad.
+      await atRest(p);
+      const near = await layout(p);
+      assert(!over(near.you, near.met) && !over(near.you, near.act), `the card and the button keep off you (${near.met}, ${near.act}, you at ${near.you})`);
+      await shot(p, "town-short-upright-met");
     });
 
     await step("with less motion asked for, the map still draws and you still walk; nothing is drawn while nothing moves, and the picture shows the figure you pick", async () => {
@@ -1293,8 +1310,9 @@ async function main() {
       const out = await page.locator('button.town-figure[data-street="neon-mile"]:not(.town-figure-local)').count();
       const names = about.locator('.town-who a[href^="/characters/"]');
       assert(out > 0 && (await names.count()) === out, `everyone of the cast on the street is named, with a link to them (${await names.count()} of ${out})`);
-      // The list lies in the sheet's own flow, between its heading and the next one, and each name takes a press: once it
-      // was printed over the rest of the sheet, with every link in it dead.
+      // The list lies in the sheet's own flow, between its heading and the site's doors, and each name takes a press: once
+      // it was printed over the rest of the sheet, with every link in it dead. The other streets come first: the way on is
+      // what About is opened for on a phone, and the list of who is out runs long.
       const laid = await about.evaluate((sheet) => {
         const edges = (el) => {
           const r = el.getBoundingClientRect();
@@ -1308,10 +1326,11 @@ async function main() {
           return !(top === a || a.contains(top));
         });
         list.scrollIntoView({ block: "center" });
-        return { list: edges(list), sheet: edges(sheet), heading: edges(sheet.querySelector("#town-who")), next: edges(sheet.querySelector("#town-streets")), dead: dead.map((a) => a.textContent), position: getComputedStyle(list).position };
+        return { list: edges(list), sheet: edges(sheet), heading: edges(sheet.querySelector("#town-who")), streets: edges(sheet.querySelector(".town-other:not(.town-doors)")), next: edges(sheet.querySelector(".town-doors")), dead: dead.map((a) => a.textContent), position: getComputedStyle(list).position };
       });
       assert(laid.position === "static" && laid.dead.length === 0, `every name in About can be pressed (dead: ${laid.dead.join(", ")}; the list is ${laid.position})`);
-      assert(laid.list[1] >= laid.heading[3] - 1 && laid.list[3] <= laid.next[1] + 1 && laid.list[0] >= laid.sheet[0] && laid.list[2] <= laid.sheet[2], `the list sits under its heading and over the next, inside the sheet (${JSON.stringify(laid)})`);
+      assert(laid.streets[3] <= laid.heading[1] + 1, `the other streets come before who is out (${JSON.stringify(laid)})`);
+      assert(laid.list[1] >= laid.heading[3] - 1 && laid.list[3] <= laid.next[1] + 1 && laid.list[0] >= laid.sheet[0] && laid.list[2] <= laid.sheet[2], `the list sits under its heading and over the site's doors, inside the sheet (${JSON.stringify(laid)})`);
       for (const slug of STREETS.filter((s) => s !== "neon-mile")) assert((await about.locator(`.town-other a[href="/town/${slug}"]`).count()) === 1, `About leads to ${slug}`);
       // The header is out of sight in here, so About holds the site's own doors too.
       for (const door of ["/watch", "/companion", "/characters", "/create"]) assert((await about.locator(`.town-doors a[href="${door}"]`).count()) === 1, `About leads to ${door}`);
@@ -1359,7 +1378,15 @@ async function main() {
       const frame = await sheet.boundingBox();
       assert(inWindow(frame), `the sheet is inside the window (${JSON.stringify(frame)} of ${width}x${height})`);
       assert(inWindow(await sheet.locator(".sheet-x").boundingBox()), "its way out is on the screen as it opens");
-      // Taller than the window can show: it scrolls, down to your own character.
+      // Your own characters first, the reason to have an account, in the window as it opens; the looks anyone can pick under them.
+      assert(inWindow(await own.boundingBox()), `your own character is in the window as the sheet opens (${JSON.stringify(await own.boundingBox())} of ${width}x${height})`);
+      const order = await sheet.evaluate((el) => [el.querySelector(".town-looks-mine"), el.querySelector(".town-looks:not(.town-looks-mine)")].map((g) => g.getBoundingClientRect().top));
+      assert(order[0] < order[1], `your own characters come before the looks anyone can pick (${order.join(" then ")})`);
+      // In the town's own letters, as the street's are: the sheet is drawn into the body, out of reach of the street's
+      // layout that names them, and its title and your character's name were in the site's smooth type.
+      const families = await p.evaluate(() => [document.querySelector("[data-town] .town-where"), document.querySelector("dialog[open] .sheet-head h2"), document.querySelector("dialog[open] .town-looks-mine .town-look span")].map((el) => (el ? getComputedStyle(el).fontFamily : null)));
+      assert(families[0] && families[1] === families[0] && families[2] === families[0], `the sheet's title and your character's name are in the town's letters (${families.join(" | ")})`);
+      // Taller than the window can show: it scrolls, down past the looks.
       const room = await sheet.locator(".sheet-body").evaluate((el) => [el.scrollHeight, el.clientHeight, getComputedStyle(el).overflowY]);
       assert(room[0] > room[1] && room[2] === "auto", `what doesn't fit is scrolled to (${room.join(", ")})`);
       await own.scrollIntoViewIfNeeded();
@@ -1397,10 +1424,11 @@ async function main() {
       assert((await chat(page).locator(".town-chat-ideas .chip").count()) === 3, "three things to say, one tap each");
       // The cursor in the box would bring the phone's keyboard up over what they just said.
       assert(!(await box(page).evaluate((el) => el === document.activeElement)), "the box waits to be tapped");
-      // You walked up to them: you're standing beside them now.
+      // You walked up to them: you're standing beside them now, a tile clear of them where the ground lets you (two tiles
+      // from them), never on them.
       const [fx, fy] = await someone.evaluate((el) => [Number(el.dataset.x), Number(el.dataset.y)]);
       const gap = Math.hypot((await youX(page)) - fx, (await youY(page)) - fy);
-      assert(gap > 20 && gap < 1.6 * TILE, `you stand beside ${who}, not on them (${Math.round(gap)}px away)`);
+      assert(gap > 0.8 * TILE && gap < 2.4 * TILE, `you stand beside ${who}, not on them (${Math.round(gap)}px away)`);
       await shot(page, "town-chat-phone");
       // Standing there, the action button offers to talk, and Enter does the same.
       await page.locator("dialog[open] .sheet-x").click();
@@ -1520,8 +1548,12 @@ async function main() {
       // You're on its doorstep now: the action button is the way in.
       const act = page.getByTestId("town-act");
       await act.waitFor({ timeout: 5_000 });
-      // By the place's own name, said mid-sentence: its article small.
-      assert((await act.innerText()).trim() === "Go into a karaoke booth", `the doorstep offers the way in (${await act.innerText()})`);
+      // By the words on the place's sign, one line on a phone ("Go into a cooking class with a nervous smoke alarm" took
+      // three), and the venue's own name under them, smaller: the joke of the place.
+      assert((await act.locator(".town-act-main").innerText()).trim() === "Go into Karaoke", `the doorstep offers the way in by its sign (${await act.innerText()})`);
+      const lines = await act.locator(".town-act-main").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      assert(lines === 1, `on one line (${lines})`);
+      assert((await act.locator(".town-act-more").innerText()).trim() === "A karaoke booth", `and the place's own name under it (${await act.innerText()})`);
       await act.click();
       await sheet.waitFor({ timeout: 5_000 });
       await page.locator("dialog[open] .sheet-x").click();
@@ -1926,7 +1958,8 @@ async function main() {
       await p.getByTestId("town-act").hover();
       const framed = await p.getByTestId("town-act").evaluate((el) => getComputedStyle(el).boxShadow);
       assert(framed.includes("inset") && !framed.includes("22px"), `the action button keeps its frame under the pointer (${framed})`);
-      // On a doorstep with a long name, the button stays between the story and the window's edge, on two lines.
+      // On a doorstep of a venue with a long name, the button stays between the story and the window's edge: the words on
+      // its sign, and the venue's own name under them, smaller.
       let door = "";
       for (const key of ["silent_disco", "dive_bar", "nightclub"]) {
         await choose(p.locator(`button[data-key="${key}"]`));
@@ -1941,7 +1974,14 @@ async function main() {
       assert(door.startsWith("Go into"), `a doorstep offers the way in (${door})`);
       const atDoor = await layout(p);
       assert(!over(atDoor.story, atDoor.act) && atDoor.act[0] >= atDoor.story[2] + 11 && atDoor.act[2] <= width - 11, `"${door}" lies between today's story and the window's edge (${atDoor.act}, the story to ${atDoor.story[2]}, the window ${width})`);
-      assert(atDoor.act[2] - atDoor.act[0] <= 401 && atDoor.act[3] - atDoor.act[1] > 50, `and goes on two lines, as wide as the foot leaves it on both sides of its middle (${atDoor.act})`);
+      assert(atDoor.act[2] - atDoor.act[0] <= 401 && atDoor.act[3] - atDoor.act[1] > 50, `and goes on two lines, the sign's words over the venue's own name, as wide as the foot leaves it on both sides of its middle (${atDoor.act})`);
+      assert((await p.getByTestId("town-act").locator(".town-act-more").count()) === 1, `the venue's own name is under the sign's words (${door})`);
+      // Asking about the story opens the chat beside the map, which leaves it too narrow for the story's corner: the card
+      // shuts as the chat opens, rather than hang over the map under the bar with nobody to shut it.
+      await p.locator("#town-quest").getByRole("button", { name: /^Ask .+ what really happened$/ }).click();
+      await p.locator('.town-full[data-story="closed"]').waitFor({ timeout: 5_000 });
+      await p.locator("dialog.town-panel[open]").waitFor({ timeout: 20_000 });
+      assert(!(await p.locator("#town-quest").isVisible()), "the story's card is shut, with the chat beside the map");
     });
 
     /** Talking to the first of the cast on Neon Mile, so the chat stands beside the map. */
@@ -1982,7 +2022,7 @@ async function main() {
       await shot(p, "town-large-text-desktop");
     });
 
-    await step("today's story opened by hand beside the chat in a window too narrow for its corner hangs under the bar, over neither the card of who you walked up to nor the action button", async () => {
+    await step("today's story opened by hand beside the chat in a window too narrow for its corner hangs under the bar, over neither the card of who you walked up to nor the action button, and steps aside for whoever speaks", async () => {
       const desk = await visitor({ screen: { viewport: { width: 1024, height: 700 } } });
       const p = await desk.newPage();
       await street(p, "neon-mile");
@@ -1995,7 +2035,19 @@ async function main() {
       const opened = await layout(p);
       assert((await p.locator(".town-full.has-story-low").count()) === 0 && opened.story && opened.story[1] < 350, `the story hangs under the bar (${opened.story})`);
       const { at } = await upToSecond(p);
-      assert(at.story && at.act && at.met && !over(at.story, at.act) && !over(at.story, at.met), `the story lies over neither the button nor the card (${at.story}, ${at.act}, ${at.met})`);
+      // Whoever you walked up to may have something to say: the card under the bar steps aside for their words, as the
+      // notices do (it lay over them). With nobody speaking it stays, over neither the button nor the card.
+      if (at.says) assert(!at.story, `the story steps aside while they speak (${at.story} over ${at.says})`);
+      else assert(at.story && at.act && at.met && !over(at.story, at.act) && !over(at.story, at.met), `the story lies over neither the button nor the card (${at.story}, ${at.act}, ${at.met})`);
+      if (at.says) {
+        // Asked for by hand over them, it is what was asked for: they are hushed until they stop instead.
+        const button = bar(p, "Today's story");
+        if ((await button.getAttribute("aria-expanded")) === "true") await button.click();
+        await button.click();
+        await p.locator("#town-quest").waitFor({ timeout: 5_000 });
+        const hushed = await layout(p);
+        assert(hushed.story && !hushed.says && !over(hushed.story, hushed.act) && !over(hushed.story, hushed.met), `opened by hand over them, the story shows and they are hushed (${hushed.story}, ${hushed.says})`);
+      }
       await shot(p, "town-story-by-hand-desktop");
     });
 
@@ -2009,6 +2061,12 @@ async function main() {
       assert(!(await card.isVisible()) && (await button.getAttribute("aria-expanded")) === "false", "the card is shut until it is asked for");
       await button.click();
       await card.getByText(HEADLINE).waitFor({ timeout: 5_000 });
+      // From the foot, over the pad: under the bar it lay over the top half of the street, you and whoever greeted you.
+      await atRest(p);
+      const { height } = p.viewportSize();
+      const opened = await layout(p);
+      assert(opened.story && height - opened.story[3] < 30 && opened.story[1] > height / 3, `the card opens from the foot of the window (${opened.story} of ${height})`);
+      assert(!over(opened.you, opened.story), `and never over you: the camera keeps you above it (${opened.you} under ${opened.story})`);
       await shot(p, "town-story-phone");
       await card.getByRole("button", { name: "Read the paper at the newsstand" }).click();
       const paper = p.locator("dialog[open] .town-paper");
@@ -2022,7 +2080,7 @@ async function main() {
       assert((await done.count()) === 1 && /Read the paper/.test(await done.innerText()), `reading it ticks that step off, and only that one (${(await done.allInnerTexts()).join(" | ")})`);
     });
 
-    await step("the day's notices wait for your first step and step aside for whoever speaks, and a Polish or Turkish name stays in the town's own letters", async () => {
+    await step("on a phone the day's news waits for your first step, then comes one line at a time over the pad, each folding into a dot on the bar's button for it; it steps aside for whoever speaks, and a Polish or Turkish name stays in the town's own letters", async () => {
       const fresh = await visitor({ screen: PHONE_IN_BROWSER });
       // A day with an event and a ceremony, and somebody with a name the font's first file can't spell.
       let renamed = "";
@@ -2042,8 +2100,8 @@ async function main() {
       await p.locator('[data-town][data-phase="afternoon"]').waitFor({ timeout: 30_000 });
       assert(!town.failed && renamed, `the afternoon's town was changed on its way to the page (${town.failed})`);
       await drawn(p);
-      // As you arrive, whoever greets you has the screen: both notices wait, and so does what is said of them out loud.
-      assert((await p.locator(".town-notice").count()) === 2 && (await layout(p)).notices.length === 0, "the notices are in the page, and wait while somebody greets you");
+      // As you arrive, whoever greets you has the screen: the news waits, and so does what is said of it out loud.
+      assert((await p.locator(".town-notice").count()) === 2 && (await layout(p)).notices.length === 0 && (await p.locator(".town-news").count()) === 0, "the notices are in the page, and wait while somebody greets you");
       const aloud = p.locator('.town-top > p.sr-only[role="status"]');
       // Read only once there is one: a locator's text waits half a minute for a line that isn't there, and its timeout
       // would be the message instead of this one.
@@ -2052,14 +2110,49 @@ async function main() {
       await saysWhole(p);
       await mapHasKeys(p, "as the street opens");
       assert((await strides(p)) > 20, "a first step");
-      await p.locator(".town-notice").first().waitFor({ timeout: 5_000 });
-      assert((await layout(p)).notices.length === 2, "after it, with nobody speaking, both notices show");
-      // A screen reader is told them once, by a line of its own: the notices' box, which comes and goes, says nothing.
+      // The line waits while you stand in reach of somebody or a door (the card and the action button take the foot).
+      const news = p.locator(".town-news");
+      for (const key of ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]) {
+        if ((await news.count()) > 0) break;
+        await hold(p, key, 700);
+      }
+      await news.waitFor({ timeout: 5_000 });
+      // A screen reader is told the notices once, by a line of its own: the boxes, which come and go, say nothing.
       const told = await aloud.textContent();
       assert(told.includes(ceremony) && told.includes(`${event.name}. ${event.line}`), `the day's notices are said aloud at your first step ("${told}")`);
       const live = await p.locator(".town-notices").evaluate((el) => [el.getAttribute("role"), el.getAttribute("aria-live")]);
       assert(live[0] === null && live[1] === null, `the notices' own box is not read out each time it comes back (role ${live[0]}, aria-live ${live[1]})`);
-      // Up to somebody with something to say: on a phone the notices hang where their words come up, so they step aside.
+      // Today's story first, its headline in one line over the pad; nothing comes up under the bar.
+      const first = await layout(p);
+      assert((await news.getAttribute("data-news")) === "story" && (await news.innerText()).includes(HEADLINE), `the story's headline is the first line of news (${await news.innerText()})`);
+      assert(first.notices.length === 0 && !first.story, `nothing comes up under the bar (${JSON.stringify(first.notices)}, ${first.story})`);
+      const barFoot = Math.max(...first.bar.map((b) => b[3]));
+      const padTop = Math.min(...first.pad.map((b) => b[1]));
+      assert(first.news && first.news[1] >= barFoot && first.news[3] <= padTop && !over(first.news, first.you), `the line is between the bar and the pad, clear of you (${first.news}; the bar to ${barFoot}, the pad from ${padTop}, you ${first.you})`);
+      await shot(p, "town-news-phone");
+      // Left alone it folds away into a dot on the story's button, and the ceremony is next.
+      await p.locator('.town-news[data-news="ceremony"]').waitFor({ timeout: 15_000 });
+      assert((await bar(p, "Today's story").locator(".town-dot").count()) === 1, "the story folded into a dot on its button");
+      // Tapped, a notice opens to be read whole, with its way there and its ×. Put away by hand, it goes, and what was
+      // said aloud stays as it was: nothing is said twice.
+      await news.locator(".town-news-line").click();
+      await p.locator(".town-news[data-whole] .town-news-more").waitFor({ timeout: 5_000 });
+      assert((await news.getByRole("link", { name: "Watch it" }).getAttribute("href")) === "/watch", "the ceremony leads to where it is watched");
+      await news.getByRole("button", { name: "Dismiss", exact: true }).click();
+      await p.locator('.town-news[data-news="event"]').waitFor({ timeout: 5_000 });
+      assert((await aloud.textContent()) === told, `putting a notice away says nothing new ("${await aloud.textContent()}")`);
+      // The event folds by itself into About's dot; About has the day's notices whole, and opening it reads them.
+      await news.waitFor({ state: "detached", timeout: 15_000 });
+      const about = bar(p, "About");
+      assert((await about.locator(".town-dot").count()) === 1, "the event folded into a dot on About");
+      await about.click();
+      const sheet = p.locator("dialog.town-about-sheet[open]");
+      await sheet.getByRole("heading", { name: "Today in town" }).waitFor({ timeout: 5_000 });
+      assert((await sheet.locator(".town-about-news").innerText()).includes(event.name), "About lists the day's event");
+      await p.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached", timeout: 5_000 });
+      assert((await about.locator(".town-dot").count()) === 0, "and its dot is gone once About has been opened");
+      // Up to somebody with something to say: nothing of the day's news lies where their words come up.
       const them = await p.locator(`button[data-figure="${renamed}"]`).evaluate((el) => ({ x: Number(el.dataset.x), y: Number(el.dataset.y) }));
       const bubble = p.locator(`button[data-figure="${renamed}"] .town-bubble`);
       for (const side of [1, -1, 2, -2]) {
@@ -2071,7 +2164,8 @@ async function main() {
       }
       assert((await bubble.count()) === 1, "you are beside them, and they speak");
       const seen = await saysWhole(p, "whoever you walked up to");
-      assert((await layout(p)).notices.length === 0, `no notice shows while ${seen.who} speaks`);
+      const near = await layout(p);
+      assert(near.notices.length === 0 && !near.news, `nothing of the day's news shows while ${seen.who} speaks`);
       // What they say is read out with who they are, from the card that comes up as you walk up to them.
       const [card, spoken, met] = await p.evaluate(() => [document.querySelector(".town-met-card .sr-only")?.textContent ?? null, document.querySelector(".town-figure.is-near .town-bubble")?.textContent ?? null, document.querySelector('.town-met[role="status"]')?.textContent ?? ""]);
       assert(spoken && card === spoken && met.includes(spoken), `what ${seen.who} says is read out with the card of who they are ("${card}" for "${spoken}")`);
@@ -2094,17 +2188,6 @@ async function main() {
       assert(fonts.length > 0 && fonts.every((f) => f.isCustomFont && /pixelify/i.test(f.familyName)), `every letter of the name is drawn in Pixelify Sans (${fonts.map((f) => `${f.familyName} x${f.glyphCount}`).join(", ")})`);
       assert(fetched.some((u) => /latin[_-]ext/.test(u)), "the second file of the town's letters was fetched for the name that needs it");
       await shot(p, "town-notices-phone");
-      // Walking on, nobody is speaking: the notices are back.
-      await p.locator(".town-stage").focus();
-      for (const key of ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]) {
-        await hold(p, key, 700);
-        if ((await p.locator(".town-bubble").count()) === 0) break;
-      }
-      await p.locator(".town-notice").first().waitFor({ timeout: 5_000 });
-      // One put away by hand goes, and what was said aloud stays as it was: nothing is said twice.
-      await p.locator(".town-notice .town-x").first().click();
-      await p.waitForFunction(() => document.querySelectorAll(".town-notice").length === 1, null, { timeout: 5_000 });
-      assert((await aloud.textContent()) === told, `putting a notice away says nothing new ("${await aloud.textContent()}")`);
     });
 
     await step("rain, fog, wind and a storm are each drawn over the street, and you walk in them with the picture still there", async () => {
@@ -2184,6 +2267,7 @@ async function main() {
           await way.waitFor({ timeout: 5_000 });
           const [sign, offered] = [(await p.locator('button[data-key="karaoke_booth"] .town-sign').innerText()).trim(), (await way.innerText()).trim()];
           assert(sign.length > 0 && offered.includes(sign) && !/booth/i.test(offered), `${lang}: the doorstep's button says the place as its sign does ("${offered}" under "${sign}")`);
+          assert((await way.locator(".town-act-more").count()) === 0, `${lang}: with no English line under it ("${offered}")`);
         }
         // One language at a time. One that failed is left open for the step's report, which closes it.
         await there.close();

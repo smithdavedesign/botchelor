@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import art from "@/lib/town-art.json";
 import { CATALOGS } from "@/lib/i18n/catalogs";
-import { TOWN_SIGNS, signLetter, signWidth } from "@/lib/town-signs";
+import { TOWN_SIGNS, layNames, placeWords, signLetter, signWidth, type NamedBody, type ScreenBox } from "@/lib/town-signs";
 import { buildWorld } from "@/lib/town-world";
 import { viewScale } from "@/lib/town-walk";
 import { venue } from "@/lib/venues";
@@ -138,5 +138,93 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
     expect(cut).toEqual([]);
     expect([...new Set(finer)]).toEqual(["430x450@1.1"]);
     expect([...new Set(small)].sort()).toEqual(["390x844@1", "430x450@1.1", "500x400@1"]);
+  });
+});
+
+// The judges found what somebody said lying over the boards round them ("News" cut in half, the first venue's name hidden
+// but for its last letters), and names lying on whoever stood in front, the pink one of who you met included.
+describe("what somebody says and people's names, laid out against the boards and each other (lib/town-signs.ts)", () => {
+  // Words 200 wide and 60 tall at the widest, 168 by 75 a line narrower; over the head of somebody at x 300, its foot at
+  // 160. The tail keeps 18 in from either side.
+  const tries = [
+    { width: 200, w: 200, h: 60 },
+    { width: 168, w: 168, h: 75 },
+  ];
+  const over = { tries, tail: 300, margin: 18, left: 12, right: 1428, foot: 160, top: 0 };
+  const board = (left: number, right: number): ScreenBox => ({ left, right, top: 110, bottom: 130 });
+
+  it("slides the words along their rail, nearest first, until they miss every board, the tail still under them", () => {
+    expect(placeWords({ ...over, boards: [] })).toEqual({ width: 200, shift: 0, clear: true, lift: 0, under: false });
+    // A board's end under their left side: 30 to the right clears it.
+    expect(placeWords({ ...over, boards: [board(180, 230)] })).toEqual({ width: 200, shift: 30, clear: true, lift: 0, under: false });
+  });
+
+  it("narrows them a line where the window's side stops the slide", () => {
+    // The window ends at 420: 200 wide they can't get past the board's end at 230, 168 wide they can.
+    expect(placeWords({ ...over, right: 420, boards: [board(180, 230)] })).toEqual({ width: 168, shift: 14, clear: true, lift: 0, under: false });
+  });
+
+  it("covers a board's whole word when nothing is clear, never half of one", () => {
+    // A board under the middle wherever they go, and one whose word they would cut in half over the speaker's head.
+    const pick = placeWords({ ...over, boards: [board(290, 310), board(380, 420)] });
+    expect(pick).toEqual({ width: 200, shift: -20, clear: false, lift: 0, under: false });
+  });
+
+  it("lifts them a line, the tail drawn out to the speaker's head, where sliding and narrowing leave them on a board", () => {
+    // A board's letters just over the speaker's head, wider than the words can slide: a line (25) higher they miss it.
+    const low = { left: 150, right: 450, top: 140, bottom: 158 };
+    expect(placeWords({ ...over, boards: [low] }).clear).toBe(false);
+    expect(placeWords({ ...over, boards: [low], lift: 25 })).toEqual({ width: 200, shift: 0, clear: true, lift: 25, under: false });
+    // Not where the bar would cut them off.
+    expect(placeWords({ ...over, top: 90, boards: [low], lift: 25 }).lift).toBe(0);
+  });
+
+  it("hangs them under the speaker's feet, tail up, where over their head nothing is clear, or they can't be read whole", () => {
+    const hang = { top: 230, bottom: 600, keep: [] as ScreenBox[] };
+    expect(placeWords({ ...over, boards: [board(290, 310)], under: hang })).toEqual({ width: 200, shift: 0, clear: true, lift: 0, under: true });
+    // Over their head they would be cut off by the window's top (the bar's foot at 120).
+    expect(placeWords({ ...over, top: 120, boards: [], under: hang })).toEqual({ width: 200, shift: 0, clear: true, lift: 0, under: true });
+    // Never on you, or on what stands across the window's foot: over their head, the board's word whole, instead.
+    const you = { left: 250, right: 350, top: 240, bottom: 300 };
+    expect(placeWords({ ...over, boards: [board(290, 310)], under: { ...hang, keep: [you] } })).toEqual({ width: 200, shift: 0, clear: false, lift: 0, under: false });
+    // Nor past the window's foot.
+    expect(placeWords({ ...over, boards: [board(290, 310)], under: { ...hang, bottom: 280 } }).under).toBe(false);
+  });
+
+  // People 54 wide and 114 tall, their feet 6 up from their picture's foot; names 40 by 33, 3 under it.
+  const screen: ScreenBox = { left: 0, top: 0, right: 1000, bottom: 800 };
+  const person = (x: number, feet: number, more: Partial<NamedBody> = {}): NamedBody => ({ body: { left: x - 27, right: x + 27, top: feet - 108, bottom: feet + 6 }, feet, w: 40, h: 33, gap: 3, ...more });
+  const lay = (people: NamedBody[], o: Partial<Parameters<typeof layNames>[1]> = {}) => layNames(people, { screen, glass: [], words: [], others: [], apart: 3.5, ...o });
+
+  it("puts a name that would lie on somebody standing lower over its owner's head, and fades it with no room there", () => {
+    expect(lay([person(500, 300), person(500, 360)])).toEqual(["up", "down"]);
+    // You, lower on the screen, count as somebody.
+    const you = { body: { left: 473, right: 527, top: 252, bottom: 366 }, feet: 360 };
+    expect(lay([person(500, 300)], { others: [you] })).toEqual(["up"]);
+    // The bar over their head.
+    expect(lay([person(500, 300), person(500, 360)], { glass: [{ left: 0, top: 0, right: 1000, bottom: 200 }] })).toEqual(["gone", "down"]);
+  });
+
+  it("keeps the nearer person's name of two too close together, and sends the other up", () => {
+    expect(lay([person(500, 300), person(540, 302)])).toEqual(["up", "down"]);
+    // Further apart than 3.5 pixels, both stay.
+    expect(lay([person(500, 300), person(545, 302)])).toEqual(["down", "down"]);
+  });
+
+  it("shows a name only while its owner's feet are on the screen, and never in what somebody says", () => {
+    expect(lay([person(500, 820)])).toEqual(["gone"]);
+    expect(lay([person(1020, 300)])).toEqual(["gone"]);
+    const words = [{ left: 450, top: 305, right: 550, bottom: 360 }];
+    expect(lay([person(500, 300)], { words })).toEqual(["up"]);
+    // Their words over their head: their name never goes there.
+    expect(lay([person(500, 300, { speaking: true })], { words })).toEqual(["gone"]);
+  });
+
+  it("never fades the pink name of who is in reach: it goes over their head off somebody's body, and stays put with no room there", () => {
+    const you = { body: { left: 473, right: 527, top: 252, bottom: 366 }, feet: 360 };
+    expect(lay([person(500, 300, { near: true })], { others: [you] })).toEqual(["up"]);
+    expect(lay([person(500, 300, { near: true })], { others: [you], glass: [{ left: 0, top: 0, right: 1000, bottom: 200 }] })).toEqual(["down"]);
+    // Laid out first: the other of two too close goes up.
+    expect(lay([person(540, 302), person(500, 300, { near: true })])).toEqual(["up", "down"]);
   });
 });

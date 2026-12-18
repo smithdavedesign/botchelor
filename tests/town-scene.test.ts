@@ -6,22 +6,41 @@ import type { GameState } from "@/app/town/TownGame";
 import { mountWorldScene } from "@/app/town/TownWorldScene";
 import art from "@/lib/town-art.json";
 import type { TownWorldView } from "@/lib/town-now";
-import { VISITOR_LOOKS } from "@/lib/town-sprite";
+import { SPRITE_H, SPRITE_W, VISITOR_LOOKS } from "@/lib/town-sprite";
 import { TILE } from "@/lib/town-walk";
 import { buildWorld } from "@/lib/town-world";
 
 type Screen = { options: Record<string, unknown>; stage: Container; canvas: HTMLCanvasElement; renderer: { context: { isLost: boolean } }; drawn: number; gone: boolean };
-/** `inked`: whether the baked sheet has anything drawn at one of its pixels. */
-const pixi = vi.hoisted(() => ({ screens: [] as unknown[], missing: "", broken: false, inked: (_x: number, _y: number): boolean => true }));
+/** `inked`: whether the baked sheet has anything drawn at one of its pixels. `sheets`: every person's sheet drawn, in order, open or shut-eyed. */
+const pixi = vi.hoisted(() => ({ screens: [] as unknown[], missing: "", broken: false, inked: (_x: number, _y: number): boolean => true, sheets: [] as { blink: boolean }[] }));
 
 vi.mock("pixi.js/unsafe-eval", () => ({}));
+// The people's own drawing, as it is, with a note of each sheet it is asked for.
+vi.mock("@/lib/town-sprite", async (original) => {
+  const real = await original<typeof import("@/lib/town-sprite")>();
+  const drawSheet: typeof real.drawSheet = (look, opts) => {
+    pixi.sheets.push({ blink: opts?.blink === true });
+    return real.drawSheet(look, opts);
+  };
+  return { ...real, drawSheet };
+});
 vi.mock("pixi.js", async (original) => {
   const real = await original<typeof import("pixi.js")>();
   /** What Pixi does to its lists of changes when it draws. */
   const pipe = { updateRenderable() {} };
+  type Seen = Container & { didViewUpdate?: boolean; globalDisplayStatus: number };
+  /** Everything shown in a group, down to where another group begins: what Pixi lays out again when the group's shape changed. */
+  const shown = (c: Seen, root: boolean): Seen[] => (c.globalDisplayStatus < 7 || (c.renderGroup && !root) ? [] : [c, ...(c.children as Seen[]).flatMap((k) => shown(k, false))]);
   const settle = (g: RenderGroup) => {
     g.instructionSet.renderPipes = { sprite: pipe, tilingSprite: pipe };
+    const laidOut = g.structureDidChange;
     real.updateRenderGroupTransforms(g);
+    // As its RenderGroupSystem does, every picture that changed (a sprite given another texture) is let go of once it is
+    // drawn, so that its next change is noted again: all that is shown when the group is laid out again (a sprite that
+    // turned visible), else those on its list. Only the ones that moved were, and a figure that breathed once stood still for good.
+    if (laidOut) for (const c of shown(g.root as Seen, true)) c.didViewUpdate = false;
+    const { list, index } = g.childrenRenderablesToUpdate;
+    for (let i = 0; i < index; i++) if (list[i].didViewUpdate) g.updateRenderable(list[i] as Parameters<RenderGroup["updateRenderable"]>[0]);
     g.structureDidChange = false;
     g.childrenRenderablesToUpdate.index = 0;
     g.renderGroupChildren.forEach(settle);
@@ -94,6 +113,7 @@ beforeEach(() => {
   pixi.missing = "";
   pixi.broken = false;
   pixi.inked = () => true;
+  pixi.sheets.length = 0;
 });
 
 const map = buildWorld();
@@ -101,10 +121,18 @@ const someone = { id: "cora", look: VISITOR_LOOKS[1].look, bubble: null, marker:
 const at = (tx: number, ty: number) => ({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
 const HERE = at(44, 32);
 
+/** The small figure whose feet are at a point of the map (its own pixels), in the layer of everything standing. */
+const figureAt = (world: Container, { x, y }: { x: number; y: number }) =>
+  (world.children.find((layer) => layer.sortableChildren)!.children as Sprite[]).find((s) => s.pivot.x === SPRITE_W / 2 && s.pivot.y === SPRITE_H - 2 && Math.abs(s.x - x / 3) < 1e-6 && Math.abs(s.y - y / 3) < 1e-6)!;
+/** Which of the six pictures of its row a figure shows (two standing, four walking), and which row (down, up, side). */
+const cell = (s: Sprite) => ({ col: s.texture.frame.x / SPRITE_W, row: s.texture.frame.y / SPRITE_H });
+/** Runs of frames alike, as [what, how many frames]. */
+const runs = <T,>(list: readonly T[]): [T, number][] => list.reduce<[T, number][]>((out, v) => (out.length && out[out.length - 1][0] === v ? (out[out.length - 1][1]++, out) : [...out, [v, 1]]), []);
+
 /** The town on a 1000 by 700 window at 4 CSS pixels to an art pixel, you on the main road, Cora ten steps to your right. */
-async function town(phase = "afternoon", calm = true) {
+async function town(phase = "afternoon", calm = true, weather = "clear", figures: object[] = [{ ...someone, ...at(54, 32) }]) {
   const box = { clientWidth: 1000, clientHeight: 700, prepend() {} };
-  const view = { phase, weather: "clear", map, places: map.buildings, figures: [{ ...someone, ...at(54, 32) }], spawn: { tx: 44, ty: 32 } } as unknown as TownWorldView;
+  const view = { phase, weather, map, places: map.buildings, figures, spawn: { tx: 44, ty: 32 } } as unknown as TownWorldView;
   const scene = await mountWorldScene({ frame: box as unknown as HTMLElement, view, look: VISITOR_LOOKS[0].id, calm });
   const state = { ...HERE, facing: "down", moving: false, scale: 4 / 3, clock: 0, goal: null, reach: null, moved: false, people: [{ id: "cora", ...at(54, 32), facing: "down", moving: false }] } as unknown as GameState;
   const screen = pixi.screens.at(-1) as Screen;
@@ -319,5 +347,185 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     const { screen } = await town();
     expect(screen.options.skipExtensionImports).toBe(true);
     expect(GlProgram.defaultOptions.preferredFragmentPrecision).toBe("highp");
+  });
+
+  // The code review: the browser suite's weather step could not see whether anything was drawn.
+  it("says what weather it drew in its last frame, and how many pieces of it lay on the screen", async () => {
+    const said = async (weather: string, calm = false) => {
+      const { draw, screen } = await town("afternoon", calm, weather);
+      draw();
+      draw();
+      return (screen.canvas as unknown as { dataset: { weather?: string } }).dataset.weather;
+    };
+    const count = (s: string | undefined, kind: string) => {
+      const m = new RegExp(`^${kind}:(\\d+)$`).exec(s ?? "");
+      return m ? Number(m[1]) : -1;
+    };
+    // Rain is 90 drops, a storm 160, wind 14 leaves, fog 14 banks (lib/town-scene-plan.ts): most of each on the screen.
+    const rain = count(await said("rain"), "rain");
+    expect(rain).toBeGreaterThan(45);
+    expect(rain).toBeLessThanOrEqual(90);
+    expect(count(await said("storm"), "rain")).toBeGreaterThan(90);
+    expect(count(await said("wind"), "leaves")).toBeGreaterThan(5);
+    expect(count(await said("fog"), "fog")).toBeGreaterThan(5);
+    expect(await said("clear")).toBe("none:0");
+    // With less motion asked for, no rain falls (its veil stays).
+    expect(await said("rain", true)).toBe("none:0");
+  });
+});
+
+// The judges, round 1: the idle swapped its two pictures every 0.6 s, a breath that read as bobbing; nobody blinked;
+// and a walk took a new picture every 6 art pixels, a scurry.
+describe("how people stand and walk in the picture (app/town/TownWorldScene.ts)", () => {
+  it("breathes slowly: the first picture for 1.4 seconds and the second for 1.0, each person from their own moment", async () => {
+    const { draw, world } = await town("afternoon", false);
+    const cora = at(54, 32);
+    // The camera where both of you are in view.
+    const view = { camX: HERE.x - 140, camY: HERE.y - 262 };
+    draw(view);
+    const mine: number[] = [];
+    const hers: number[] = [];
+    for (let i = 0; i < 8 * 60; i++) {
+      draw(view);
+      mine.push(cell(figureAt(world, HERE)).col);
+      hers.push(cell(figureAt(world, cora)).col);
+    }
+    // Whole runs only: the first and last are cut by when the test began and ended.
+    const whole = runs(mine).slice(1, -1);
+    expect(whole.length).toBeGreaterThanOrEqual(4);
+    for (const [col, frames] of whole) {
+      expect([0, 1]).toContain(col);
+      expect(Math.abs(frames - (col === 0 ? 84 : 60)), `picture ${col} for ${frames} frames`).toBeLessThanOrEqual(1);
+    }
+    expect(hers.join(""), "she breathes on her own clock").not.toBe(mine.join(""));
+  });
+
+  it("blinks: the same picture with the eyes shut, for about a tenth of a second every three to six, in the row it faces", async () => {
+    const { draw, world } = await town("afternoon", false);
+    const you = figureAt(world, HERE);
+    // Dressed as the picture is built, before the shut-eyed sheets are drawn: every open picture comes from this one.
+    const open = you.texture.source;
+    // Everybody's sheets first, the shut ones after.
+    for (let i = 0; i < 30; i++) draw();
+    const blinks = async (facing: string, seconds: number) => {
+      const shut: { from: number; to: number; cells: string[]; around: string[] }[] = [];
+      let last = "";
+      for (let i = 0; i < seconds * 60; i++) {
+        draw({ facing } as Partial<GameState>);
+        const { col, row } = cell(you);
+        const here = `${row}:${col}`;
+        if (you.texture.source === open) {
+          const was = shut.at(-1);
+          if (was && was.to === i - 1) was.around.push(here);
+          last = here;
+          continue;
+        }
+        const now = shut.at(-1);
+        if (now && now.to === i - 1) Object.assign(now, { to: i, cells: [...now.cells, here] });
+        else shut.push({ from: i, to: i, cells: [here], around: [last] });
+      }
+      return shut;
+    };
+    const ahead = await blinks("down", 30);
+    expect(ahead.length, "blinks in thirty seconds").toBeGreaterThanOrEqual(4);
+    expect(ahead.length).toBeLessThanOrEqual(11);
+    for (const [i, b] of ahead.entries()) {
+      // 0.12 s is seven or eight frames at sixty a second.
+      expect(b.to - b.from + 1, `blink ${i}: frames`).toBeGreaterThanOrEqual(7);
+      expect(b.to - b.from + 1, `blink ${i}: frames`).toBeLessThanOrEqual(8);
+      // The picture it stands in for: the same row and column as just before or just after.
+      expect(b.cells.every((c) => c.startsWith("0:")), `blink ${i} faces down`).toBe(true);
+      expect(b.around.some((c) => b.cells.includes(c)), `blink ${i}: ${b.cells} among ${b.around}`).toBe(true);
+      if (i > 0) {
+        expect((b.from - ahead[i - 1].from) / 60, `blink ${i}: since the last`).toBeGreaterThanOrEqual(3 - 1 / 60);
+        expect((b.from - ahead[i - 1].from) / 60, `blink ${i}: since the last`).toBeLessThanOrEqual(6 + 1 / 60);
+      }
+    }
+    // To the side, in the side row; from behind there are no eyes to shut, and nothing is drawn again for one.
+    const aside = await blinks("right", 12);
+    expect(aside.length).toBeGreaterThan(0);
+    expect(aside.every((b) => b.cells.every((c) => c.startsWith("2:")))).toBe(true);
+    expect(await blinks("up", 12)).toEqual([]);
+  });
+
+  it("shows no blink behind dark glasses, where shut eyes look the same: nothing is drawn again for one", async () => {
+    const look = VISITOR_LOOKS[1].look;
+    const shaded = { ...look, extras: [...(look.extras ?? []).filter((e) => e.kind !== "glasses"), { kind: "shades" }] };
+    const cora = at(54, 32);
+    const { draw, world } = await town("afternoon", false, "clear", [{ ...someone, look: shaded, ...cora }]);
+    const her = figureAt(world, cora);
+    const open = her.texture.source;
+    const view = { camX: HERE.x - 140, camY: HERE.y - 262 };
+    const sources = new Set<unknown>();
+    for (let i = 0; i < 30 * 60; i++) {
+      draw(view);
+      sources.add(her.texture.source);
+    }
+    expect([...sources]).toEqual([open]);
+    // Her shut-eyed sheet was drawn to find that out.
+    expect(pixi.sheets.filter((s) => s.blink).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("draws everybody's own pictures before any with the eyes shut, so nobody waits longer to appear", async () => {
+    const crowd = VISITOR_LOOKS.slice(0, 12).map((v, i) => ({ ...someone, id: `p${i}`, look: v.look, marker: null, ...at(30 + 2 * i, 36) }));
+    const { draw } = await town("afternoon", false, "clear", crowd);
+    for (let i = 0; i < 30; i++) draw();
+    const open = pixi.sheets.filter((s) => !s.blink).length;
+    expect(open).toBeGreaterThan(6);
+    expect(pixi.sheets.filter((s) => s.blink).length, "and then every one shut-eyed").toBe(open);
+    expect(pixi.sheets.findIndex((s) => s.blink), "the first shut-eyed sheet").toBe(open);
+  });
+
+  it("with less motion asked for, stands still: no breath, no blink, and the shut-eyed pictures are never drawn", async () => {
+    const { draw, world, screen } = await town("afternoon", true);
+    for (let i = 0; i < 5; i++) draw();
+    const you = figureAt(world, HERE);
+    const first = you.texture;
+    const still = screen.drawn;
+    for (let i = 0; i < 20 * 60; i++) {
+      draw();
+      expect(you.texture).toBe(first);
+    }
+    expect(screen.drawn, "and nothing is drawn again for it").toBe(still);
+    expect(pixi.sheets.some((s) => s.blink)).toBe(false);
+  });
+
+  it("draws a breath or a blink when it changes the picture, and not every frame in between", async () => {
+    const { draw, world, screen } = await town("afternoon", false);
+    for (let i = 0; i < 30; i++) draw();
+    const you = figureAt(world, HERE);
+    let changes = 0;
+    let missed = 0;
+    const from = screen.drawn;
+    for (let i = 0; i < 10 * 60; i++) {
+      const was = you.texture;
+      const before = screen.drawn;
+      draw();
+      if (you.texture === was) continue;
+      changes++;
+      if (screen.drawn === before) missed++;
+    }
+    expect(changes, "breaths and blinks in ten seconds").toBeGreaterThan(8);
+    expect(missed, "a change of picture never waits for the next thing to move").toBe(0);
+    // The marks over heads change too, but nothing like every frame.
+    expect(screen.drawn - from).toBeLessThan(200);
+  });
+
+  it("takes the next walking picture every eight art pixels, the step the sheet's strides are drawn for", async () => {
+    const { draw, world } = await town();
+    draw();
+    const cols: number[] = [];
+    // One art pixel (three of the map's) a frame.
+    for (let i = 1; i <= 80; i++) {
+      const you = { x: HERE.x + 3 * i, y: HERE.y };
+      draw({ ...you, moving: true, facing: "right" });
+      cols.push(cell(figureAt(world, you)).col);
+    }
+    const whole = runs(cols).slice(1, -1);
+    expect(whole.length).toBeGreaterThanOrEqual(6);
+    for (const [col, frames] of whole) {
+      expect([2, 3, 4, 5]).toContain(col);
+      expect(frames).toBe(8);
+    }
   });
 });

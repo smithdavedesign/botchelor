@@ -3,9 +3,14 @@
  * the whole window while you are in it, like a game. The picture is a canvas behind (app/town/TownWorldScene.ts); what
  * is here is the frame, the buttons laid over the map where each person and place stands, the bar across the top with
  * its cards under it, the phone's pad and the action button. The map is its own scene in both themes (like /graph's
- * sky), so its few colours are the town's own properties.
+ * sky), so its few colours are the town's own properties. They are named on the town's sheets too, which are drawn
+ * straight into the body (app/Sheet.tsx), out of the town's reach: found by what they hold (TownStreet's .town-sheet).
+ * The sheet's half weighs nothing (:where): the build wraps a list holding :has() in :is(), which weighs as its heaviest
+ * part, and at two classes this rule outweighed every `.town { --town-… }` below it, the pad's slot for the hint and
+ * the room the camera keeps over the pad among them.
  */
-.town {
+.town,
+:where(.sheet-dialog:has(.town-sheet)) {
   --town-ground: hsl(104 30% 34%);
   --town-sea: hsl(204 58% 39%);
   --town-ink: hsl(300 30% 96%);
@@ -219,14 +224,16 @@ html:has(.town-full) {
 .town-figure.is-near .town-name { background: var(--town-glow); color: hsl(270 40% 10%); }
 /* What someone says floats over the map, above their head; a tap on it goes to whatever is behind it. This is the rail the
    bubble slides along when they stand near the window's edge, so it can be read whole: kept in its place, it was cut in
-   half by the side of a phone. The tail stays with them, so the words are still theirs over somebody else's head. */
+   half by the side of a phone. The tail stays with them, so the words are still theirs over somebody else's head.
+   TownStreet moves the rail along by --town-shift, and narrows or widens the words (--town-says), so that they lie on no
+   sign board's letters; the tail is moved back by as much, and stays over the speaker's head. */
 .town-says {
   --town-says: min(220px, 44vw);
   position: absolute;
   bottom: calc(100% + var(--space-1));
   left: 50%;
   width: calc(2 * var(--town-says) - 28px);
-  margin-left: calc(14px - var(--town-says));
+  margin-left: calc(14px - var(--town-says) + var(--town-shift, 0px));
   display: flex;
   justify-content: center;
   z-index: 2;
@@ -235,7 +242,7 @@ html:has(.town-full) {
 .town-says::after {
   content: "";
   position: absolute;
-  left: calc(50% - 4px);
+  left: calc(50% - 4px - var(--town-shift, 0px));
   bottom: -4px;
   width: 8px;
   height: 8px;
@@ -320,21 +327,38 @@ html:has(.town-full) {
    kept for the widest card (36rem) ran to the map's edge or past it, under the chat beside it, and the button there was
    its padding alone. Where the widest card fits beside the story (a map 49.25rem wide) the two say the same. */
 .town-frame { --town-mid: max(calc((100% - var(--town-inset-right, 0px)) / 2), min(var(--town-story-mid), calc((100% - var(--town-inset-right, 0px) + var(--town-story)) / 2))); }
-/* In that middle: the one loud thing on the screen, in the town's own letters. It keeps its place and its frame under the
-   pointer (the lift above would have slid it half its width to the right, and the site's glow took the frame's place).
-   As wide as its words, and as the map's foot lets it be on both sides of that middle, as the card of who you have met
-   is (below): clear of today's story in its corner and of a panel beside the map, with the browser's text up to the
-   largest its settings name (24px). A long name at a door goes on two lines. */
-.town .town-act {
+/* In that middle: who you have walked up to and what to do there, the card of who they are over the action button, in
+   one box so neither ever lies over the other (a button of three lines once painted over the card's foot). As wide as
+   the map's foot lets it be on both sides of that middle: clear of today's story in its corner and of a panel beside
+   the map, with the browser's text up to the largest its settings name (24px). The box takes no taps; what is in it does. */
+.town-meet {
   --town-at: translateX(-50%);
-  --town-act-frame: inset 0 var(--town-letter) 0 var(--town-accent), inset 0 calc(-2 * var(--town-letter)) 0 var(--town-glow-low), var(--town-line), 0 calc(3 * var(--town-letter)) 0 var(--town-drop);
   position: absolute;
   left: var(--town-mid);
   bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   transform: var(--town-at);
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   width: max-content;
   max-width: min(56%, calc(2 * (var(--town-mid) - var(--town-story) - var(--space-3))), calc(2 * (100% - var(--town-inset-right, 0px) - var(--space-3) - var(--town-mid))));
+  pointer-events: none;
+}
+/* The one loud thing on the screen, in the town's own letters. It keeps its place and its frame under the pointer (the
+   lift above would have slid it, and the site's glow took the frame's place). As wide as its words: at a door the words
+   on the place's sign, on one line on a phone, and in English the venue's own name under them, smaller. A word too long
+   for its line breaks where its language allows, with a hyphen, never past the button's edge. */
+.town .town-act {
+  --town-act-frame: inset 0 var(--town-letter) 0 var(--town-accent), inset 0 calc(-2 * var(--town-letter)) 0 var(--town-glow-low), var(--town-line), 0 calc(3 * var(--town-letter)) 0 var(--town-drop);
+  display: grid;
+  justify-items: center;
+  /* In the middle of its 44px, as a button's words are: a grid's rows start at its top, and one line of words on a
+     phone sat high with the empty half of the button under it. */
+  align-content: center;
+  gap: var(--town-letter);
+  max-width: 100%;
   min-height: 44px;
   margin: 0;
   padding: calc(4 * var(--town-letter)) calc(8 * var(--town-letter) - var(--town-nudge)) calc(5 * var(--town-letter)) calc(8 * var(--town-letter) + var(--town-nudge));
@@ -345,19 +369,41 @@ html:has(.town-full) {
   box-shadow: var(--town-act-frame);
   font-size: calc(11.06 * var(--town-letter));
   line-height: 1.1;
+  text-align: center;
+  hyphens: auto;
+  pointer-events: auto;
   transition: none;
 }
-.town .town-act:hover:not(:disabled) { background: var(--town-glow-lit); box-shadow: var(--town-act-frame); transform: var(--town-at); }
-.town .town-act:active:not(:disabled) { box-shadow: inset 0 var(--town-letter) 0 var(--town-glow-low), var(--town-line); transform: var(--town-at); translate: 0 var(--town-letter); }
+.town .town-act:hover:not(:disabled) { background: var(--town-glow-lit); box-shadow: var(--town-act-frame); transform: none; }
+.town .town-act:active:not(:disabled) { box-shadow: inset 0 var(--town-letter) 0 var(--town-glow-low), var(--town-line); transform: none; translate: 0 var(--town-letter); }
+.town-act-main { text-wrap: balance; }
+.town-act-more { max-width: 22rem; font-family: var(--font-body), system-ui, sans-serif; font-size: var(--text-xs); font-weight: 600; line-height: 1.25; letter-spacing: 0; word-spacing: 0; text-wrap: balance; }
 @media (pointer: coarse) {
   .town-pad { display: grid; }
 }
 /* In the corner: beside the pad and under the other thumb on a touch screen, and in any window too short to spare its
    middle (a phone on its side, a laptop zoomed far in), where a button across the foot lay over whoever stood below you.
-   Clear of the pad, as the card of who you have met is: on a tablet with a panel beside the map, half the window
-   reached over the pad's right arrow. */
+   Clear of the pad: on a tablet with a panel beside the map, half the window reached over the pad's right arrow. All the
+   room beside the pad is the button's: "Go into Mystery dinner" is one line at 390px across. */
 @media (pointer: coarse), (height < 500px) {
-  .town .town-act { --town-at: none; left: auto; right: calc(var(--space-3) + env(safe-area-inset-right, 0px) + var(--town-inset-right, 0px)); max-width: min(50%, calc(100% - var(--town-inset-right, 0px) - 144px - 3 * var(--space-3))); }
+  .town-meet { --town-at: none; left: auto; right: calc(var(--space-3) + env(safe-area-inset-right, 0px) + var(--town-inset-right, 0px)); align-items: flex-end; max-width: calc(100% - var(--town-inset-right, 0px) - 144px - 3 * var(--space-3)); }
+  .town-act-more { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
+/* A phone held upright: the box is the foot of the window, the pad's corner kept free on the left (its column holds the
+   gap beside the pad, so the columns have none of their own: 8px more of it cut "Go into Flat-pack maze" in two at 390px
+   across). The card stands beside the pad over the button; a word too long for the button there gives it a row of its
+   own above the pad (TownStreet's is-long). Under 360px across the card is the width of the window, over the pad and
+   the button. */
+@media (pointer: coarse) and (width < 560px) {
+  .town-meet { left: calc(var(--space-3) + env(safe-area-inset-left, 0px)); width: auto; max-width: none; display: grid; grid-template-columns: calc(144px + var(--space-3)) minmax(0, 1fr); column-gap: 0; align-items: end; }
+  .town-met { grid-column: 2; justify-self: end; max-width: 20rem; }
+  .town .town-act { grid-column: 2; justify-self: end; }
+  .town-meet.is-long { grid-template-rows: auto auto 144px; }
+  .town-meet.is-long .town-act { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (pointer: coarse) and (width < 360px) {
+  .town-meet { grid-template-rows: auto minmax(144px, auto); }
+  .town-met { grid-column: 1 / -1; justify-self: stretch; max-width: none; }
 }
 
 /*
@@ -450,6 +496,10 @@ html:has(.town-full) {
   .town { --town-hint-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
   .town-tips { left: calc(144px + 2 * var(--space-3) + env(safe-area-inset-left, 0px)); width: auto; margin-inline: 0; }
   .has-act .town-tips { display: none; }
+  /* The line of news after your first step takes the same corner (below), in two lines: in one, as narrow as the corner
+     is at 320px across, the story's headline was cut to "Today's stor…". */
+  .town-full .town-news { left: calc(144px + 2 * var(--space-3) + env(safe-area-inset-left, 0px)); }
+  .town-full .town-news:not([data-whole]) .town-news-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 }
 @media (pointer: coarse) and (min-width: 700px) and (min-height: 500px) {
   .town-tips { left: calc(144px + 3 * var(--space-3) + env(safe-area-inset-left, 0px)); right: calc(144px + 3 * var(--space-3) + env(safe-area-inset-right, 0px)); }
@@ -460,8 +510,20 @@ html:has(.town-full) {
 @media (pointer: coarse) and (height < 500px) and (width >= 560px) {
   .town-tips { left: auto; max-width: 17rem; margin-inline: 0; }
 }
+/* The smallest of all, upright and under 500px high: beside the pad the box was so narrow and tall that it reached up over
+   you as the street opened. There it keeps only the line that everyone here is an AI character, which stays; the pad
+   says how to walk by itself. */
+@media (pointer: coarse) and (width < 560px) and (height < 500px) {
+  .town-hint { display: none; }
+}
 .town-hint { margin: 0; font-size: var(--text-sm); line-height: 1.35; text-wrap: balance; }
 .town-ai { margin: 0; color: var(--town-dim); font-size: var(--text-xs); line-height: 1.3; }
+/* The hint in the words for the screen it is on: a touch screen has its pad and no arrow keys, and is told to tap. */
+.town-hint-touch { display: none; }
+@media (pointer: coarse) {
+  .town-hint-keys { display: none; }
+  .town-hint-touch { display: inline; }
+}
 
 /* The bar's buttons: a sign each, and its name beside it where there is room (its name is said either way). */
 .town-hud-btn {
@@ -592,10 +654,63 @@ html:has(.town-full) {
   .has-story-low .town-quest { position: fixed; left: calc(var(--space-3) + env(safe-area-inset-left, 0px)); bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); width: 22rem; max-height: min(24rem, 100vh - 12rem); }
   .has-story-low { --town-story: calc(22rem + var(--space-3)); --town-story-mid: calc(22rem + 2 * var(--space-3) + 12.5rem); }
 }
-/* Held upright, a phone is as wide as the open story, and the end of those words stuck out from under it. */
-@media (width < 480px) {
-  .town-full[data-story="open"] .town-says { display: none; }
+/* What somebody says is never under a box: while anyone speaks, today's story hanging under the bar steps aside for
+   their words, as the notices do (TownStreet's is-story-aside). Opened by hand over somebody already speaking, it was
+   asked for over them: they are hushed until they stop instead (is-hushed). */
+.town-full.is-story-aside .town-quest { display: none; }
+.town-full.is-hushed .town-says { display: none; }
+/*
+ * A phone held upright (TownStreet's NARROW asks the same): nothing new comes up under its bar. The day's news is one line
+ * in the slot over the pad that the first-run hint leaves at your first step (.town-news: the story's headline, then each
+ * notice, each folding away by itself into a dot on the bar's button for it), and today's story opens from the foot,
+ * over the pad, never over you: the map's box grows by as much as it can take, and the camera keeps you above it.
+ */
+@media (width < 560px) {
+  .town-notices { display: none; }
+  .town-quest { position: fixed; left: calc(var(--space-2) + env(safe-area-inset-left, 0px)); right: calc(var(--space-2) + env(safe-area-inset-right, 0px)); bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px)); width: auto; max-height: min(20rem, 50vh); }
+  .town-full[data-story="open"] { --town-inset-bottom: calc(min(20rem, 50vh) + var(--space-2) + env(safe-area-inset-bottom, 0px)); }
+  .town-full[data-story="open"] .town-tips { display: none; }
 }
+.town-news {
+  position: fixed;
+  left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
+  bottom: var(--town-hint-bottom);
+  display: flex;
+  align-items: flex-start;
+  background: var(--town-board);
+  color: var(--town-ink);
+  box-shadow: var(--town-frame);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  pointer-events: auto;
+}
+.town-news-line {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  overflow: hidden;
+  transition: none;
+}
+.town-news-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.town-news-line:is(:hover, :active):not(:disabled) { transform: none; box-shadow: none; background: var(--town-board-lit); }
+.town-news[data-whole] { flex-wrap: wrap; }
+.town-news[data-whole] .town-news-text { white-space: normal; }
+.town-news-kind { margin-right: var(--space-1); color: var(--town-accent); }
+.town-news-more { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-1) var(--space-1) var(--space-3); }
+/* A dot on the bar's button that something folded into, while it is unread. */
+.town-hud-btn { position: relative; }
+.town-dot { position: absolute; top: var(--space-1); right: var(--space-1); width: calc(3 * var(--town-letter)); height: calc(3 * var(--town-letter)); background: var(--town-glow); box-shadow: var(--town-line); }
 /* A window too short for all of it at once (a phone on its side): with today's story open the notices would reach down
    over the action button, so then they wait; and the story lies over the first-run hint, whose last line stuck out from
    under it, so the hint waits as well. */
@@ -676,10 +791,44 @@ html:has(.town-full) {
 .town-panel .town-chat { grid-template-rows: auto minmax(6rem, 1fr); min-height: 0; }
 .town-panel .town-chat-log { max-height: none; align-content: start; }
 
-/* About (TownStreet's always-there dialog, the look of a Sheet): what the page says about the street, as words and links. */
+/*
+ * The town's sheets: About (TownStreet's always-there dialog), your figure, a local, the paper and a place. Each is the
+ * town's own box, not the site's white card over a pixel game: the bar's plum ground with its frame and drop edge, cream
+ * words, pink links, titles and names in the town's letters, square corners. A Sheet is the whole site's (app/Sheet.tsx):
+ * the town's are found by what they hold, and the site's own colours are named as the town's inside them, so what the
+ * site draws in there (its buttons, its quiet text) is in the town's colours too. What a screen reader hears, focus and
+ * Escape are the Sheet's own, as anywhere.
+ */
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) {
+  --card: var(--town-board);
+  --ink: var(--town-ink);
+  --muted: var(--town-dim);
+  --line: var(--town-board-lit);
+  --soft: var(--town-board-low);
+  --paper-2: var(--town-board-lit);
+  --accent: var(--town-glow);
+  --accent-text: var(--town-accent);
+  --accent-btn: var(--town-glow);
+  --accent-ink: var(--town-outline);
+  --grad: var(--town-glow);
+  border: 0;
+  border-radius: 0;
+  background: var(--town-board);
+  color: var(--town-ink);
+  box-shadow: var(--town-frame);
+}
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) .sheet-body::before { border-radius: 0; }
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) .sheet-head h2 { padding-left: var(--town-nudge); color: var(--town-ink); font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; }
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) button.sheet-x { border-radius: 0; color: var(--town-dim); }
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) button.sheet-x:hover:not(:disabled) { background: var(--town-board-lit); color: var(--town-ink); }
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) :is(a.button, button.button) { border-radius: 0; box-shadow: var(--town-line); }
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) .kicker { padding-left: var(--town-nudge); color: var(--town-accent); font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; text-transform: none; }
 .town-about { display: grid; gap: var(--space-2); }
-.town-about h3 { margin: var(--space-2) 0 0; font-size: var(--text-md); }
+.town-about h3, .town-about-news h3 { margin: var(--space-2) 0 0; padding-left: var(--town-nudge); color: var(--town-accent); font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; }
 .town-about .kicker { margin: 0; }
+.town-about-news { display: grid; gap: var(--space-2); }
+.town-about-news h3 { margin: 0; }
+.town-who a { font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; }
 
 .town-chat { display: grid; gap: var(--space-2); }
 .town-chat p { margin: 0; }
@@ -698,37 +847,45 @@ html:has(.town-full) {
 .town-sheet-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
 .town-local-line { font-family: var(--font-display), serif; font-size: var(--text-lg); margin: var(--space-2) 0; }
 .town-paper ul, .town-here, .town-who { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-2); }
-.town-overheard { margin: var(--space-3) 0; padding: var(--space-3); border-left: 3px solid var(--accent); background: var(--soft); border-radius: var(--radius-sm); }
+.town-overheard { margin: var(--space-3) 0; padding: var(--space-3); border-left: var(--town-letter) solid var(--accent); background: var(--soft); border-radius: 0; }
 .town-overheard p { margin: 0 0 var(--space-1); }
-/* The figures to walk the town as: each drawn three screen pixels to one of its own, as small people on a patch of lawn. */
-.town-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
+/* The figures to walk the town as: each drawn three screen pixels to one of its own, a whole number of the screen's,
+   standing on a swatch of the town's cream paving with its shadow under its feet (TownLooks' Figure draws that). */
+.town-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-1) 0 var(--space-3); }
 /* Three rows of four: their height is kept while what draws them is on its way. */
 .town-looks.is-waiting { min-height: 424px; }
 .town-look {
-  --look-ground: hsl(104 42% 66%);
+  --look-pave: hsl(38 42% 80%);
+  --look-joint: hsl(30 24% 64%);
   display: grid;
   justify-items: center;
   align-content: end;
   min-width: 0;
-  padding: var(--space-1) 0 var(--space-2);
+  padding: var(--space-1) 0 0;
   overflow: hidden;
-  border: 2px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--look-ground);
-  color: var(--ink);
+  border: 2px solid var(--town-outline);
+  border-radius: 0;
+  /* Slabs of paving, three of the picture's pixels to one of theirs: a joint along the top and the left of each. */
+  background: linear-gradient(var(--look-joint) 3px, transparent 3px) 0 0 / 36px 24px, linear-gradient(90deg, var(--look-joint) 3px, transparent 3px) 0 0 / 36px 24px, var(--look-pave);
+  color: var(--town-ink);
   cursor: pointer;
 }
-/* The ring stays on the one you chose under the pointer, and on a touch screen, where what was tapped stays hovered: the
+/* The one you chose: the pink ring round its feet that the map draws round whoever you reach, and its slab framed in the
+   same pink. The ring stays on it under the pointer, and on a touch screen, where what was tapped stays hovered: the
    town's reset above weighs as much and would take it off. */
-.town-look.is-on, .town-look.is-on:is(:hover, :active):not(:disabled) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.town-look.is-on, .town-look.is-on:is(:hover, :active):not(:disabled) { border-color: var(--town-glow); box-shadow: 0 0 0 2px var(--town-glow); }
 .town-look:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .town-person { display: block; width: 72px; height: 120px; image-rendering: pixelated; }
-.town-looks-mine .town-look { align-content: space-between; padding-bottom: 0; }
+.town-person.is-standing { height: 132px; }
+.town-looks-mine { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.town-looks-mine .town-look { align-content: space-between; }
 /* A character's name on up to three lines: cut after one, "Lukasz Brandt" and "Lukasz Brandt II" both read "Lukasz Bra…". */
-.town-looks-mine .town-look span { display: -webkit-box; width: 100%; padding: var(--space-1); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; background: var(--card); font-size: var(--text-xs); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.town-looks-mine .town-look span { display: -webkit-box; width: 100%; padding: var(--space-1) var(--space-1) calc(var(--space-1) + var(--town-letter)) calc(var(--space-1) + var(--town-nudge)); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; background: var(--town-board); font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; overflow-wrap: anywhere; }
+.town-you-offer { margin: 0; }
 /* On the narrowest phones four in a row are each narrower than a figure, and the sides of the widest were cut off. */
 @media (width < 350px) {
   .town-looks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .town-looks-mine { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .town-streets { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; }
@@ -739,19 +896,11 @@ html:has(.town-full) {
 .town-door { display: grid; gap: var(--space-2); }
 
 /*
- * Who you have walked up to: the small figure's painted self, their name and what they're doing, over the action button.
- * On a wide screen one of the cast stands there, cut out of their picture; elsewhere it is their portrait.
+ * Who you have walked up to: the small figure's painted self, their name and what they're doing, over the action button
+ * in the box they share (.town-meet, above). In a big window one of the cast stands there, cut out of their picture;
+ * elsewhere it is their portrait.
  */
-.town-met {
-  position: absolute;
-  left: var(--town-mid);
-  bottom: calc(var(--control-h) + var(--space-3) + var(--space-2) + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 5;
-  /* As wide as the map's foot lets it be on both sides of that middle. */
-  max-width: min(25rem, calc(2 * (100% - var(--town-inset-right, 0px) - var(--space-3) - var(--town-mid))));
-  pointer-events: none;
-}
+.town-met { max-width: 25rem; }
 .town-met-card {
   display: flex;
   align-items: center;
@@ -767,18 +916,31 @@ html:has(.town-full) {
 .town-met-words { display: grid; gap: 2px; min-width: 0; font-size: var(--text-sm); line-height: 1.3; }
 .town-met-words strong { padding-left: var(--town-nudge); font-size: calc(11.06 * var(--town-letter)); line-height: 1.1; }
 .town-met-words span { color: var(--town-dim); }
-/* In the corner with the action button (above): a narrow card, so a long line of what they're doing is cut. */
+/* In the corner with the action button (above): a narrow card. The name is one line across the top of it, over the
+   portrait and the words (at 390px across it was cut to "Wally / Osei" beside the face), and what they're doing is cut
+   at three lines. */
 @media (pointer: coarse), (height < 500px) {
-  .town-met-words span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--text-xs); }
-  .town-met { left: auto; right: calc(var(--space-3) + env(safe-area-inset-right, 0px) + var(--town-inset-right, 0px)); transform: none; max-width: min(20rem, calc(100% - 144px - 3 * var(--space-3) - var(--town-inset-right, 0px))); }
+  .town-met-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "name name" "face words"; column-gap: var(--space-3); row-gap: var(--space-1); align-items: start; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); }
+  .town-met-card .town-met-words { display: contents; }
+  .town-met-words strong { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .town-met-face { grid-area: face; }
+  .town-met-words span { grid-area: words; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--text-xs); }
+}
+/* Under 360px across the card is the window's width (above): a smaller portrait, and two lines of what they're doing. */
+@media (pointer: coarse) and (width < 360px) {
+  .town-met-face .avatar-fill { width: 40px; height: 40px; }
+  .town-met-face .town-person { width: 60px; height: 40px; }
+  .town-met-words span { -webkit-line-clamp: 2; }
 }
 /* In a short window the card comes up as high as you stand, so on its side (TownStreet's SIDEWAYS) it also keeps to the
    right of you and of whoever you are with: a tile and a half past the middle. Held upright, as short a window is too
    narrow for that: the card was 64px, less than the face in it. */
 @media (height < 500px) and (width >= 560px) {
-  .town-met { max-width: min(20rem, calc(50% - 6rem)); }
+  .town-meet { max-width: min(20rem, calc(50% - 6rem)); }
 }
-@media (min-width: 900px) and (min-height: 640px) {
+/* Their figure stands up out of the card a hundred pixels: only in a window tall enough that it stays off you (at 640
+   high it stood 7px above your feet at rest, and lay over them wherever it reached your column). */
+@media (min-width: 900px) and (min-height: 720px) {
   .town-met-figure { display: block; flex: none; align-self: flex-end; width: 128px; height: 172px; margin: -104px 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); object-fit: cover; object-position: 50% 0; }
   .town-met-figure + .town-met-face { display: none; }
 }
@@ -798,7 +960,13 @@ html:has(.town-full) {
 .town-where,
 .town .town-act,
 .town-met-words strong,
-.has-scene :is(.town-sign, .town-marker, .town-name, .town-bubble) {
+.has-scene :is(.town-sign, .town-marker, .town-name, .town-bubble),
+.town-news-kind,
+:is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) :is(.sheet-head h2, .kicker),
+.town-about h3,
+.town-about-news h3,
+.town-who a,
+.town-looks-mine .town-look span {
   font-family: var(--town-font);
   font-weight: 400;
   font-kerning: none;
@@ -867,10 +1035,20 @@ html:has(.town-full) {
     var(--town-letter) calc(-1 * var(--town-letter)) 0 var(--town-outline), calc(-1 * var(--town-letter)) calc(-1 * var(--town-letter)) 0 var(--town-outline);
 }
 .has-scene .town-figure.is-near .town-name { background: none; color: var(--town-accent); }
+/* Laid out after the people (TownStreet, lib/town-signs.ts layNames): a name that would lie on somebody standing nearer,
+   on a nearer person's name, under the bar or the card of who you have walked up to goes over its owner's head, or fades
+   out until it is clear. The pink name of the one in reach always stays. */
+.has-scene .town-name { transition: opacity 150ms linear; }
+.has-scene .town-figure[data-name="up"] .town-name { top: auto; bottom: calc(100% + var(--town-letter)); }
+.has-scene .town-figure[data-name="gone"] .town-name { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .has-scene .town-name { transition: none; }
+}
 
 /* Speech: a paper box with the art's dark line round it, and a tail down to whoever is talking. The box slides along its
    rail to stay in the window (.town-says, above); the tail is the rail's, so it stays over their head. */
-.has-scene .town-says { --town-says: min(calc(150 * var(--town-letter)), 46vw); bottom: calc(100% + 4 * var(--town-art)); }
+/* Lifted a line off a board's letters (--town-lift, TownStreet), the tail is drawn out to their head as long. */
+.has-scene .town-says { --town-says: min(calc(150 * var(--town-letter)), 46vw); bottom: calc(100% + 4 * var(--town-art) + var(--town-lift, 0px)); }
 .has-scene .town-bubble {
   padding: calc(3 * var(--town-letter)) calc(5 * var(--town-letter) - var(--town-nudge)) calc(4 * var(--town-letter)) calc(5 * var(--town-letter) + var(--town-nudge));
   border-radius: 0;
@@ -881,9 +1059,34 @@ html:has(.town-full) {
   line-height: 1.18;
 }
 .has-scene .town-says::before,
-.has-scene .town-says::after { content: ""; position: absolute; left: 50%; bottom: auto; transform: none; }
-.has-scene .town-says::before { top: 100%; width: calc(7 * var(--town-art)); height: calc(4 * var(--town-art)); margin-left: calc(-3.5 * var(--town-art)); background: var(--town-outline); clip-path: polygon(0 0, 100% 0, 100% 25%, 85.8% 25%, 85.8% 50%, 71.5% 50%, 71.5% 75%, 57.2% 75%, 57.2% 100%, 42.8% 100%, 42.8% 75%, 28.5% 75%, 28.5% 50%, 14.2% 50%, 14.2% 25%, 0 25%); }
-.has-scene .town-says::after { top: 100%; width: calc(5 * var(--town-art)); height: calc(3 * var(--town-art)); margin-left: calc(-2.5 * var(--town-art)); background: var(--town-paper); clip-path: polygon(0 0, 100% 0, 100% 33.4%, 80.1% 33.4%, 80.1% 66.7%, 60.1% 66.7%, 60.1% 100%, 39.9% 100%, 39.9% 66.7%, 19.9% 66.7%, 19.9% 33.4%, 0 33.4%); }
+.has-scene .town-says::after { content: ""; position: absolute; left: calc(50% - var(--town-shift, 0px)); bottom: auto; transform: none; }
+.has-scene .town-says::before {
+  --town-tail-step: var(--town-art);
+  --town-tail-from: var(--town-lift, 0px);
+  top: 100%;
+  width: calc(7 * var(--town-art));
+  height: calc(4 * var(--town-art) + var(--town-lift, 0px));
+  margin-left: calc(-3.5 * var(--town-art));
+  background: var(--town-outline);
+  clip-path: polygon(0 0, 100% 0, 100% calc(var(--town-tail-from) + var(--town-tail-step)), 85.8% calc(var(--town-tail-from) + var(--town-tail-step)), 85.8% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 71.5% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 71.5% calc(var(--town-tail-from) + 3 * var(--town-tail-step)), 57.2% calc(var(--town-tail-from) + 3 * var(--town-tail-step)), 57.2% 100%, 42.8% 100%, 42.8% calc(var(--town-tail-from) + 3 * var(--town-tail-step)), 28.5% calc(var(--town-tail-from) + 3 * var(--town-tail-step)), 28.5% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 14.2% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 14.2% calc(var(--town-tail-from) + var(--town-tail-step)), 0 calc(var(--town-tail-from) + var(--town-tail-step)));
+}
+.has-scene .town-says::after {
+  --town-tail-step: var(--town-art);
+  --town-tail-from: var(--town-lift, 0px);
+  top: 100%;
+  width: calc(5 * var(--town-art));
+  height: calc(3 * var(--town-art) + var(--town-lift, 0px));
+  margin-left: calc(-2.5 * var(--town-art));
+  background: var(--town-paper);
+  clip-path: polygon(0 0, 100% 0, 100% calc(var(--town-tail-from) + var(--town-tail-step)), 80.1% calc(var(--town-tail-from) + var(--town-tail-step)), 80.1% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 60.1% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 60.1% 100%, 39.9% 100%, 39.9% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 19.9% calc(var(--town-tail-from) + 2 * var(--town-tail-step)), 19.9% calc(var(--town-tail-from) + var(--town-tail-step)), 0 calc(var(--town-tail-from) + var(--town-tail-step)));
+}
+/* Where over their head it would lie on a board's letters or can't be read whole, it hangs under their feet, the tail
+   turned up to them (TownStreet, lib/town-signs.ts placeWords); their name goes over their head meanwhile. */
+.town-says[data-under] { bottom: auto; top: calc(100% + var(--space-1)); }
+.town-says[data-under]::after { bottom: auto; top: -4px; }
+.has-scene .town-says[data-under] { top: calc(100% + 4 * var(--town-art)); bottom: auto; }
+.has-scene .town-says[data-under]::before,
+.has-scene .town-says[data-under]::after { top: auto; bottom: 100%; transform: scaleY(-1); }
 
 /* Windows' high-contrast colours drop every shadow, and the boards' edges are shadows: a plain line there instead. */
 @media (forced-colors: active) {

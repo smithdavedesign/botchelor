@@ -19,12 +19,12 @@
 import "pixi.js/unsafe-eval";
 import { Application, Assets, Container, GlProgram, Rectangle, Sprite, Texture, TextureSource, TilingSprite, type RenderGroup } from "pixi.js";
 import art from "@/lib/town-art.json";
-import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, isLamp, lightRows, poolsFor, tintAt, tintOf, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
+import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, glints, isLamp, lightRows, poolsFor, tintAt, tintOf, type GroundAt, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
 import type { TownWorldView, WorldFigure } from "@/lib/town-now";
 import { hslHex, sceneParticles, seeded, worldLight } from "@/lib/town-scene-plan";
 import { SPRITE_FACINGS, SPRITE_FRAMES, SPRITE_H, SPRITE_W, VISITOR_LOOKS, drawSheet, type Look } from "@/lib/town-sprite";
 import { ANIMATED, thingsOn } from "@/lib/town-things";
-import { ART_TILE, MAX_DENSITY, MIN_DENSITY, TILE, canvasPerArt, type Facing, type Tile } from "@/lib/town-walk";
+import { ART_TILE, MAX_DENSITY, MIN_DENSITY, TILE, canvasPerArt, tileAt, type Facing, type Tile } from "@/lib/town-walk";
 import type { GameDrawer, GameState } from "./TownGame";
 
 /** You: how the character you walk as looks, or the name of one of the visitor's own figures (lib/town-sprite.ts VISITOR_LOOKS). */
@@ -34,9 +34,16 @@ export type YouLook = Look | string;
  * map's pixels, how wide in art pixels, and the colour that reads on it.
  */
 export type Board = { x: number; y: number; w: number; h: number; room: number; tall: number; ink: string };
+/** Where a place's picture is drawn, in the map's pixels, from the top-left of its button. */
+export type Picture = { x: number; y: number; w: number; h: number };
 export type WorldSceneHandle = GameDrawer & {
   /** By place key, for the view being drawn. A place whose picture has no board isn't in it, and keeps the plain map's sign. */
   boards(): Readonly<Record<string, Board>>;
+  /**
+   * By place key: the box its building's picture fills, in the map's pixels, from the top-left of the ground the place
+   * takes (its button). A building stands taller than that ground: the camera looks up at its roof (lib/town-walk.ts).
+   */
+  fronts(): Readonly<Record<string, Picture>>;
   /**
    * The big thing drawn at a point on the map (in its own pixels), for a tap that lands on no button: a building stands
    * three tiles above the ground it takes, and its button covers only the ground. The place it is, if it is one, and the
@@ -50,8 +57,17 @@ export type WorldSceneHandle = GameDrawer & {
 
 /** The map's own pixels (lib/town-walk.ts TILE) to one art pixel. */
 const A = TILE / ART_TILE;
-/** A walking step: how far, in art pixels, before the next of the four walking pictures. By distance, so feet don't slide. */
-const STEP = 6;
+/**
+ * A walking step: how far, in art pixels, before the next of the four walking pictures. By distance, so feet don't
+ * slide: the sheet's contact strides are drawn for eight (lib/town-sprite.ts STRIDES), about 4.6 steps a second at a walk.
+ */
+const STEP = 8;
+/** A breath, standing: the first idle picture for BREATH_OUT seconds, then the second for the rest, each person from their own moment. */
+const BREATH = 2.4;
+const BREATH_OUT = 1.4;
+/** A blink: the eyes shut (drawSheet's blink sheet) for BLINK seconds, every 3 to 6, each person on their own dice. */
+const BLINK = 0.12;
+const BLINK_EVERY = [3, 6] as const;
 /** How far off, in art pixels, someone with something to say shows a speech mark. */
 const HAIL = 6 * ART_TILE;
 /** A frame slower than this, on average over two seconds, and the picture is drawn with fewer pixels. */
@@ -76,6 +92,16 @@ function boardsOf(view: TownWorldView): Record<string, Board> {
     if (!sign || !f) continue;
     const [x, y, w, h, ink] = sign;
     out[p.key] = { x: (x - f[4]) * A, y: (y - f[5]) * A, w: w * A, h: h * A, room: w, tall: h, ink };
+  }
+  return out;
+}
+
+/** Every place's picture, as its building is drawn. */
+function frontsOf(view: TownWorldView): Record<string, Picture> {
+  const out: Record<string, Picture> = {};
+  for (const p of view.places) {
+    const f = FRAMES[p.kind === "newsstand" ? "b.newsstand" : `b.${p.key}`];
+    if (f) out[p.key] = { x: -f[4] * A, y: -f[5] * A, w: f[2] * A, h: f[3] * A };
   }
   return out;
 }
@@ -110,16 +136,35 @@ type Person = {
   shadow: Sprite;
   /** Their pictures: three rows (facing down, up, to the side) of six. Null until they are drawn. */
   poses: Texture[][] | null;
+  /** The same pictures with the eyes shut, drawn after everybody's open ones; null until then, with less motion asked for, and behind dark glasses. */
+  shut: Texture[][] | null;
+  /** By row (down, up, side): whether shutting the eyes changes anything there. From behind there are no eyes to shut. */
+  lids: readonly boolean[];
+  /** When their next blink begins, on the loop's clock, and the dice that space their blinks. */
+  blinkAt: number;
+  blinks: () => number;
   x: number;
   y: number;
   facing: Facing;
   moving: boolean;
   /** How far they have walked, for which picture of the walk to show. */
   walked: number;
-  /** Where in their breathing they are, so a crowd doesn't breathe as one. */
+  /** Where in their breathing they are (seconds into a breath), so a crowd doesn't breathe as one. */
   beat: number;
   says: boolean;
 };
+/** A look's blink sheet: its pictures (none when shutting the eyes changes nothing, as behind dark glasses), and by row whether it does. */
+type Shut = { rows: Texture[][] | null; lids: readonly boolean[] };
+
+/** A fingerprint of each row of a drawn sheet (down, up, side): whether the eyes shut changes anything in a row. */
+function rowPrints(data: Uint8ClampedArray, w: number): number[] {
+  const band = SPRITE_H * w * 4;
+  return SPRITE_FACINGS.map((_, row) => {
+    let h = 2166136261;
+    for (let i = row * band; i < (row + 1) * band; i++) h = Math.imul(h ^ data[i], 16777619);
+    return h >>> 0;
+  });
+}
 
 export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorldView; look: YouLook; calm: boolean }): Promise<WorldSceneHandle> {
   const { frame, calm } = opts;
@@ -220,8 +265,10 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   const things = new Container({ isRenderGroup: true });
   things.sortableChildren = true;
   const glows = new Container();
+  /** The lamps' light on the water by them (lib/town-light.ts glints): added over the dark sea, never multiplied into it. */
+  const glinting = new Container();
   const heads = new Container();
-  world.addChild(ground, light, ...beyond, floor, things, glows);
+  world.addChild(ground, light, ...beyond, glinting, floor, things, glows);
   const weather = new Container();
   // The marks move with the town but lie over the weather: they have to read in fog.
   app.stage.addChild(sea, world, weather, heads);
@@ -239,6 +286,10 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
 
   let hour: HourLight = { tint: [255, 255, 255], glow: 0 };
   let pools: Pool[] = [];
+  /** The ground under an art pixel: light keeps off the sea and the lakes, and the pier's lamps light the jetty end to end. */
+  const groundAt: GroundAt = (x, y) => tileAt(view.map, Math.floor(x / ART_TILE), Math.floor(y / ART_TILE));
+  /** Which 0.4 s the glints were last laid out for. */
+  let glintBeat = -1;
   let lightPicture: Texture | null = null;
   let standing: Standing[] = [];
   let lamps: { s: Sprite; x: number; y: number }[] = [];
@@ -251,32 +302,67 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   let greeter: string | null = null;
   /** People whose pictures are still to be drawn, the nearest last: a few a frame, so a phone doesn't freeze. */
   let waiting: Person[] = [];
+  /** And then their pictures with the eyes shut, in the order they were dressed: only once nobody is left waiting to appear. */
+  let closing: Person[] = [];
   /** What the weather throws: where each piece is, in shares of the screen's width and height, so it goes round. */
   let drops: { s: Sprite; x: number; y: number; v: number; turn: number }[] = [];
   let falls: "rain" | "leaves" | "fog" | "none" = "none";
+  /**
+   * What the weather drew in the last frame, as the canvas says it for whoever checks the picture (scripts/e2e-town.mjs):
+   * `data-weather="<what falls>:<how many pieces of it lay on the screen>"`, e.g. "rain:84", "fog:14", "leaves:13", "none:0".
+   */
+  let weatherSaid = "";
   let veil: Sprite | null = null;
   let flash: Sprite | null = null;
   let seaFrom = Infinity;
 
-  /** Everyone's pictures, by how they look: two people dressed alike share them. */
+  /** A drawn sheet as its 18 pictures: three rows (down, up, side) of six. */
+  const cellsOf = (w: number, h: number, data: Uint8ClampedArray): Texture[][] => {
+    const [c, g] = canvas(w, h);
+    g.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+    const { source } = Texture.from(c, true);
+    return SPRITE_FACINGS.map((_, row) => Array.from({ length: SPRITE_FRAMES }, (_, col) => new Texture({ source, frame: new Rectangle(col * SPRITE_W, row * SPRITE_H, SPRITE_W, SPRITE_H) })));
+  };
+  /** Everyone's pictures, by how they look: two people dressed alike share them. Each row's fingerprint is kept, to tell where a blink shows. */
   const sheets = new Map<string, Texture[][]>();
+  const prints = new Map<string, number[]>();
   const posesOf = (l: Look): Texture[][] => {
     const key = JSON.stringify(l);
     let rows = sheets.get(key);
     if (!rows) {
       const { w, h, data } = drawSheet(l);
-      const [c, g] = canvas(w, h);
-      g.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
-      const { source } = Texture.from(c, true);
-      rows = SPRITE_FACINGS.map((_, row) => Array.from({ length: SPRITE_FRAMES }, (_, col) => new Texture({ source, frame: new Rectangle(col * SPRITE_W, row * SPRITE_H, SPRITE_W, SPRITE_H) })));
+      rows = cellsOf(w, h, data);
       sheets.set(key, rows);
+      if (!calm) prints.set(key, rowPrints(data, w));
     }
     return rows;
+  };
+  /** The same with the eyes shut. Where that changes nothing (from behind, or behind dark glasses) there is no blink to show. */
+  const shuts = new Map<string, Shut>();
+  const shutOf = (l: Look): Shut => {
+    const key = JSON.stringify(l);
+    let s = shuts.get(key);
+    if (!s) {
+      const { w, h, data } = drawSheet(l, { blink: true });
+      const open = prints.get(key);
+      const lids = rowPrints(data, w).map((print, row) => !open || print !== open[row]);
+      s = { rows: lids.some(Boolean) ? cellsOf(w, h, data) : null, lids };
+      shuts.set(key, s);
+    }
+    return s;
   };
   const dress = (p: Person) => {
     p.poses = posesOf(p.look);
     p.node.texture = p.poses[0][0];
     p.node.visible = true;
+    // Their shut eyes are drawn after everybody else is up, and never for a visitor who asked for less motion.
+    p.shut = null;
+    if (!calm) closing.push(p);
+  };
+  const closeEyes = (p: Person) => {
+    const s = shutOf(p.look);
+    p.shut = s.rows;
+    p.lids = s.lids;
   };
   const relight = (p: Person) => {
     p.node.tint = hexOf(tintAt(hour, pools, p.x, p.y, PERSON_LIFT));
@@ -288,7 +374,24 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     node.pivot.set(SPRITE_W / 2, SPRITE_H - 2);
     node.visible = false;
     const shadow = spriteOf("ui.shadow") ?? new Sprite(Texture.EMPTY);
-    const p: Person = { id, look: l, node, shadow, poses: null, x: NaN, y: NaN, facing: "down", moving: false, walked: 0, beat: seeded(`beat:${id}`)() * 2, says };
+    const p: Person = {
+      id,
+      look: l,
+      node,
+      shadow,
+      poses: null,
+      shut: null,
+      lids: [],
+      blinkAt: -Infinity,
+      blinks: seeded(`blink:${id}`),
+      x: NaN,
+      y: NaN,
+      facing: "down",
+      moving: false,
+      walked: 0,
+      beat: seeded(`beat:${id}`)() * BREATH,
+      says,
+    };
     things.addChild(node);
     shadows.addChild(shadow);
     move(p, x, y);
@@ -308,13 +411,25 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     if (p.node.zIndex !== z) p.node.zIndex = z;
     relight(p);
   }
+  /** Whether somebody's eyes are shut this frame: for BLINK seconds every 3 to 6, on their own dice. */
+  function blinking(p: Person, clock: number): boolean {
+    // Not looked at for a while, or never yet: the next blink a little way off, not a run of the ones missed.
+    if (clock > p.blinkAt + BLINK_EVERY[1]) p.blinkAt = clock + p.blinks() * BLINK_EVERY[1];
+    while (clock >= p.blinkAt + BLINK) p.blinkAt += BLINK_EVERY[0] + p.blinks() * (BLINK_EVERY[1] - BLINK_EVERY[0]);
+    return clock >= p.blinkAt;
+  }
+  /**
+   * The picture for how somebody stands or walks this frame: walking, the step for how far they have come; standing, a
+   * slow breath (the first picture longer than the second); and now and then a blink, the same picture with the eyes
+   * shut. With less motion asked for, standing is the first picture, still.
+   */
   function pose(p: Person, facing: Facing, walking: boolean, clock: number) {
     p.facing = facing;
     p.moving = walking;
     if (!p.poses) return;
     const row = facing === "down" ? 0 : facing === "up" ? 1 : 2;
-    const col = walking ? 2 + (Math.floor(p.walked / STEP) % 4) : calm ? 0 : Math.floor(clock / 0.6 + p.beat) % 2;
-    const t = p.poses[row][col];
+    const col = walking ? 2 + (Math.floor(p.walked / STEP) % 4) : calm ? 0 : wrap(clock + p.beat, BREATH) < BREATH_OUT ? 0 : 1;
+    const t = (p.shut && p.lids[row] && blinking(p, clock) ? p.shut : p.poses)[row][col];
     if (p.node.texture !== t) p.node.texture = t;
     const flip = facing === "left" ? -1 : 1;
     if (p.node.scale.x !== flip) p.node.scale.x = flip;
@@ -324,7 +439,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   function layLight() {
     const w = view.map.cols * ART_TILE;
     const h = view.map.rows * ART_TILE;
-    const rows = lightRows(hour, pools, w, h);
+    const rows = lightRows(hour, pools, w, h, groundAt);
     const old = lightPicture;
     lightPicture = null;
     if (rows.length) {
@@ -355,7 +470,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   }
 
   function build() {
-    for (const c of [things, shadows, glows, pins, weather]) for (const child of c.removeChildren()) child.destroy({ children: true });
+    for (const c of [things, shadows, glows, glinting, pins, weather]) for (const child of c.removeChildren()) child.destroy({ children: true });
+    glintBeat = -1;
     const was = people;
     standing = [];
     lamps = [];
@@ -364,6 +480,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     marked = [];
     drops = [];
     waiting = [];
+    closing = [];
     people = new Map();
     const at = worldLight(view.phase, view.weather);
     hour = { tint: rgbOf(hslHex(at.tint)), glow: at.glow };
@@ -371,7 +488,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
 
     const list = thingsOn(view.map, view.places);
     const onGround: Lit[] = list.map((t) => ({ name: t.name, x: t.tx * ART_TILE, y: t.ty * ART_TILE, w: t.w * ART_TILE, h: t.h * ART_TILE }));
-    pools = night ? poolsFor(onGround, spillOf) : [];
+    pools = night ? poolsFor(onGround, spillOf, groundAt) : [];
     layLight();
     seaFrom = view.map.grid.findIndex((row) => row.includes("~"));
     seaFrom = seaFrom < 0 ? Infinity : seaFrom * ART_TILE;
@@ -544,8 +661,33 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       if (now && sea.texture !== now) sea.texture = now;
     }
 
-    // Everyone's pictures, a few a frame until all are drawn.
-    for (let i = 0; i < 2 && waiting.length; i++) dress(waiting.pop()!);
+    // The lamps' glints on the water shift a pixel every 0.4 s, and stand still for a visitor who asked for less motion.
+    const shimmer = calm ? 0 : Math.floor(s.clock / 0.4);
+    if (shimmer !== glintBeat && pools.length) {
+      glintBeat = shimmer;
+      const dashes = glints(hour, pools, groundAt, calm ? 0 : s.clock);
+      while (glinting.children.length < dashes.length) {
+        const d = new Sprite(Texture.WHITE);
+        d.blendMode = "add";
+        glinting.addChild(d);
+      }
+      glinting.children.forEach((c, i) => {
+        const d = c as Sprite;
+        const g = dashes[i];
+        d.visible = g !== undefined;
+        if (!g) return;
+        d.position.set(g.x, g.y);
+        d.setSize(g.w, g.h);
+        d.tint = hexOf(g.colour);
+        d.alpha = g.alpha;
+      });
+    }
+
+    // Everyone's pictures, a few a frame until all are drawn; then the same with the eyes shut, so nobody waits longer to appear.
+    for (let i = 0; i < 2 && (waiting.length || closing.length); i++) {
+      if (waiting.length) dress(waiting.pop()!);
+      else closeEyes(closing.shift()!);
+    }
 
     move(you, s.x / A, s.y / A);
     pose(you, s.facing, s.moving, s.clock);
@@ -627,6 +769,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       const t = (s.clock + n.from) % n.every;
       n.s.alpha = t < 0.07 || (t > 0.16 && t < 0.22) ? 0.6 : 1;
     }
+    let fell = 0;
     if (drops.length) {
       // On the same grid as the town under it, and left behind as you walk: it falls on the town, not on the glass.
       weather.position.set(-wrap(-offX * res, perArt) / res, -wrap(-offY * res, perArt) / res);
@@ -646,9 +789,15 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
         } else if (!calm) d.x += (dt * 7 * d.v) / w;
         d.x = wrap(d.x - backX, 1);
         d.y = wrap(d.y - backY, 1);
-        d.s.position.set(Math.floor(d.x * w - room / 2), Math.floor(d.y * h - 12));
+        const px = Math.floor(d.x * w - room / 2);
+        const py = Math.floor(d.y * h - 12);
+        d.s.position.set(px, py);
+        // Some of it is always just off the screen's edge, on its way in.
+        if (d.s.visible && px + d.s.width > 0 && px < vw && py + d.s.height > 0 && py < vh) fell++;
       }
     }
+    const said = `${falls}:${fell}`;
+    if (said !== weatherSaid) app.canvas.dataset.weather = weatherSaid = said;
     lastX = x0;
     lastY = y0;
     if (flash) {
@@ -679,6 +828,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   return {
     draw,
     boards: () => boardsOf(view),
+    fronts: () => frontsOf(view),
     at(x, y) {
       const px = Math.floor(x / A);
       const py = Math.floor(y / A);
@@ -712,11 +862,14 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
         lightPicture?.destroy(true);
         for (const t of water) t.destroy(true);
         for (const rows of sheets.values()) rows[0][0].destroy(true);
+        for (const s of shuts.values()) s.rows?.[0][0].destroy(true);
       } catch (e) {
         // A graphics card that is gone has nothing left to give back, and may say so: the page still has to get its map.
         if (process.env.NODE_ENV !== "production") console.warn("[town] the picture didn't shut down cleanly", e);
       }
       sheets.clear();
+      shuts.clear();
+      prints.clear();
       // Whatever happened above, no dead picture is left lying over the map.
       glass.remove();
     },

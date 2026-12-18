@@ -96,6 +96,18 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
         <Link href="/town">{t("Heartsease-on-Sea")}</Link>
       </p>
       <p>{view.description}</p>
+      {/* The other streets first: the way on is what About is opened for on a phone, and the list of who is out runs long. */}
+      <h3 id="town-streets">{t("Other streets")}</h3>
+      <nav aria-labelledby="town-streets" className="town-other">
+        {NEIGHBOURHOODS.filter((n) => n.name !== view!.name).map((n) => {
+          const s = n.key.replace(/^neighbourhood:/, "");
+          return (
+            <Link key={s} href={`/town/${s}`}>
+              {n.name}
+            </Link>
+          );
+        })}
+      </nav>
       <h3 id="town-who">{t("Out on {street} right now", { street: view.name })}</h3>
       {out.length ? (
         <ul className="town-who">
@@ -108,17 +120,6 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
       ) : (
         <p className="muted small">{t("Nobody from the cast is out here right now. Try another street.")}</p>
       )}
-      <h3 id="town-streets">{t("Other streets")}</h3>
-      <nav aria-labelledby="town-streets" className="town-other">
-        {NEIGHBOURHOODS.filter((n) => n.name !== view!.name).map((n) => {
-          const s = n.key.replace(/^neighbourhood:/, "");
-          return (
-            <Link key={s} href={`/town/${s}`}>
-              {n.name}
-            </Link>
-          );
-        })}
-      </nav>
       {/* The site's own doors: its header is out of sight in here, and these are not fetched until they are pressed, as
           the header's are not. */}
       <nav aria-label={t("More of Botchelor")} className="town-other town-doors">

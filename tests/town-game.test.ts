@@ -3,7 +3,9 @@
 // looks at, and somebody who has moved on before you reach them.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createGame, type GameHandle, type GameWorld } from "@/app/town/TownGame";
-import { TILE, centreOf, tileOf, type Tile } from "@/lib/town-walk";
+import { TOWN_SPOTS } from "@/lib/town";
+import { townWorld, type TownFacts } from "@/lib/town-now";
+import { TILE, centreOf, tileOf, type Facing, type Tile } from "@/lib/town-walk";
 
 const SIZE = 40;
 
@@ -76,6 +78,24 @@ const start = (people: Record<string, Tile> = {}, from: Tile = { tx: 20, ty: 20 
   game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people), scale: 1, start: centreOf(from), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing, ...options });
   return { stage, game, at: () => tileOf(game!.state().x, game!.state().y) };
 };
+/** Which way somebody on the map looks this frame. */
+const facing = (id: string): Facing => game!.state().people.find((p) => p.id === id)!.facing;
+/** Every glance somebody took over a while: when it began, how long it lasted and which way it went, sampled each frame. */
+const glancesOver = (ids: readonly string[], seconds: number) => {
+  const seen = new Map(ids.map((id) => [id, [] as { from: number; to: number; way: Facing[] }[]]));
+  for (let i = 0; i < seconds * 60; i++) {
+    frame();
+    for (const id of ids) {
+      const list = seen.get(id)!;
+      const now = facing(id);
+      const last = list.at(-1);
+      if (now === "down") continue;
+      if (last && last.to === i - 1) Object.assign(last, { to: i, way: [...last.way, now] });
+      else list.push({ from: i, to: i, way: [now] });
+    }
+  }
+  return seen;
+};
 
 describe("the town's loop (app/town/TownGame.ts)", () => {
   it("leaves the map where a finger drags it, however slowly, until you walk again", () => {
@@ -134,6 +154,67 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     game.setSpeech({ x: x + 4 * TILE, y: you - TILE, above: 400 });
     run(2);
     expect(stage.scrollTop).toBe(you - TILE - 400);
+  });
+
+  // The floor under you was taken from under the window's middle: a hint at the foot to one side stood you on it, and one
+  // under the middle lifted you off nothing.
+  it("keeps you off what stands across the window's foot where you stand, and not off what stands only under its middle", () => {
+    const { stage, game } = start({}, { tx: 2, ty: 20 });
+    run(1);
+    const { y: you } = centreOf({ tx: 2, ty: 20 });
+    const usual = Math.round(you - 480 / 2 - 480 / 7);
+    expect(stage.scrollLeft, "at the map's west edge you stand 120 across the window").toBe(0);
+    expect(stage.scrollTop).toBe(usual);
+    // A box 200 high across the window's foot from 60 to 180: under you, not under the window's middle.
+    game.setRoom({ ceiling: 0, over: [{ left: 60, right: 180, rise: 200 }] });
+    run(2);
+    expect(you - stage.scrollTop).toBe(480 - 200 - TILE / 4);
+    // One from 200 to 280: under the middle, not under you.
+    game.setRoom({ ceiling: 0, over: [{ left: 200, right: 280, rise: 200 }] });
+    run(2);
+    expect(stage.scrollTop).toBe(usual);
+  });
+
+  // Arriving at the Heights, the House's heart window and roof were over the window's top until you walked up to it.
+  it("looks up at the street's best building until your first step, and comes back down once you take it", () => {
+    const { x, y: you } = centreOf({ tx: 20, ty: 20 });
+    const stage = new Box();
+    const nothing = () => {};
+    const world = { ...field({}), sight: { left: x - 200, right: x + 200, top: you - 420 } };
+    game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world, scale: 1, start: centreOf({ tx: 20, ty: 20 }), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+    run(1);
+    // Its top at the window's top, and you lower than usual, still on the screen.
+    expect(stage.scrollTop).toBe(you - 420);
+    // Known only once the scene has the building's picture, it is looked at from the next frame, not slid to.
+    game.setWorld(field({}));
+    run(2);
+    expect(stage.scrollTop).toBe(Math.round(you - 480 / 2 - 480 / 7));
+    game.setWorld(world);
+    frame();
+    expect(stage.scrollTop).toBe(you - 420);
+    game.setPad(1, 0);
+    run(0.5);
+    game.setPad(0, 0);
+    run(2);
+    expect(stage.scrollTop).toBe(Math.round(you - 480 / 2 - 480 / 7));
+  });
+
+  // On the House's gate the camera stayed where it was: the House's roof cut off over the window's top.
+  it("leans up on a door's spot until your feet are three quarters down the window, the front you face in it", () => {
+    const { x, y: you } = centreOf({ tx: 20, ty: 20 });
+    const stage = new Box();
+    const nothing = () => {};
+    const world = { ...field({}), doors: [{ key: "door", tx: 20, ty: 20, front: { left: x - 150, right: x + 150, top: you - 330 } }] };
+    game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world, scale: 1, start: centreOf({ tx: 20, ty: 20 }), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+    run(1);
+    expect(you - stage.scrollTop).toBe(480 * (3 / 4));
+    // A step off it, and the camera is its usual self again.
+    game.setPad(0, 1);
+    run(0.3);
+    game.setPad(0, 0);
+    run(2);
+    expect(game.state().moving).toBe(false);
+    expect(stage.scrollTop).toBe(Math.round(game.state().y - 480 / 2 - 480 / 7));
   });
 
   it("keeps your feet above what stands across the window's foot, by as much as the page says that is", () => {
@@ -272,7 +353,8 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     run(20);
     expect(met).toBe(1);
     expect(at().ty).toBe(5);
-    expect(Math.abs(at().tx - 20)).toBe(1);
+    // Two tiles to their side: a tile of clear ground between the two of you.
+    expect(Math.abs(at().tx - 20)).toBe(2);
   });
 
   it("stops where it is when they have gone home, and meets nobody", () => {
@@ -308,5 +390,157 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     run(20);
     expect(at()).toEqual({ tx: 30, ty: 30 });
     expect(met).toBe(0);
+  });
+});
+
+// The judges, round 1: every standing person faced the camera, and nobody noticed you until you were in reach. A street
+// looked like a line-up of cut-outs.
+describe("who faces whom (app/town/TownGame.ts)", () => {
+  it("turns anybody within four tiles of you toward you, and back to the front as you walk off", () => {
+    start({ east: { tx: 23, ty: 20 }, north: { tx: 20, ty: 17 }, south: { tx: 20, ty: 23 }, corner: { tx: 17, ty: 22 }, far: { tx: 20, ty: 26 }, later: { tx: 15, ty: 20 } });
+    run(0.2);
+    expect(["east", "north", "south", "corner", "far"].map(facing)).toEqual(["left", "down", "up", "right", "down"]);
+    // Somebody five tiles off, until you come within four.
+    const them = centreOf({ tx: 15, ty: 20 });
+    const off = () => Math.hypot(game!.state().x - them.x, game!.state().y - them.y) / TILE;
+    expect(facing("later")).toBe("down");
+    game!.setPad(-1, 0);
+    run(0.3);
+    game!.setPad(0, 0);
+    expect(off()).toBeLessThan(4);
+    expect(facing("later")).toBe("right");
+    game!.setPad(1, 0);
+    run(0.45);
+    game!.setPad(0, 0);
+    run(0.1);
+    expect(off()).toBeGreaterThan(4);
+    expect(facing("later")).toBe("down");
+  });
+
+  it("keeps somebody looking the way they look while you are nearly as far that way: walked past, they turn once", () => {
+    const at = (dx: number, dy: number) => {
+      const them = centreOf({ tx: 20, ty: 16 });
+      const nothing = () => {};
+      game?.destroy();
+      game = createGame({ stage: new Box() as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field({ them: { tx: 20, ty: 16 } }), scale: 1, start: { x: them.x + dx, y: them.y + dy }, calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+      return facing("them");
+    };
+    // Down and a hair more to the side, three tiles off: still to the front, where they looked.
+    expect(at(2 * TILE + 4, 2 * TILE)).toBe("down");
+    // Clearly to the side: to you.
+    expect(at(3 * TILE, TILE)).toBe("right");
+  });
+
+  it("faces two who stand side by side in a row toward each other, the nearest two first and then the town's order", () => {
+    start(
+      {
+        // Either side of a door, four tiles apart.
+        door1: { tx: 10, ty: 25 },
+        door2: { tx: 14, ty: 25 },
+        // Five apart is too far, and two rows apart is no row.
+        wide1: { tx: 10, ty: 28 },
+        wide2: { tx: 15, ty: 28 },
+        high: { tx: 10, ty: 32 },
+        low: { tx: 12, ty: 34 },
+        // Four apart and two apart: the two who are nearer face each other.
+        lone: { tx: 10, ty: 20 },
+        near1: { tx: 14, ty: 20 },
+        near2: { tx: 16, ty: 20 },
+        // Three two tiles apart: the two the town lists first.
+        mid: { tx: 32, ty: 10 },
+        right: { tx: 34, ty: 10 },
+        left: { tx: 30, ty: 10 },
+      },
+      { tx: 38, ty: 38 },
+    );
+    run(0.2);
+    expect([facing("door1"), facing("door2")]).toEqual(["right", "left"]);
+    expect(["wide1", "wide2", "high", "low", "lone"].map(facing)).toEqual(["down", "down", "down", "down", "down"]);
+    expect([facing("near1"), facing("near2")]).toEqual(["right", "left"]);
+    expect([facing("mid"), facing("right"), facing("left")]).toEqual(["right", "left", "down"]);
+    // Listed the other way round, the other two.
+    game!.destroy();
+    start({ left: { tx: 30, ty: 10 }, mid: { tx: 32, ty: 10 }, right: { tx: 34, ty: 10 } }, { tx: 38, ty: 38 });
+    run(0.2);
+    expect([facing("left"), facing("mid"), facing("right")]).toEqual(["right", "left", "down"]);
+  });
+
+  it("faces tonight's two on a date toward each other at their venue, and leaves the rest there looking about", () => {
+    // A quiet evening in town, but for a date at the diner: the town stands the two side by side, and others at the door.
+    const face = (id: string) => ({ id, name: `${id.replace("house-", "")} Test`, portrait: null, hue: 200 });
+    const facts: TownFacts = {
+      now: "2026-11-10T19:30:00Z",
+      cast: Object.keys(TOWN_SPOTS).map(face),
+      onSeason: [],
+      lead: null,
+      villa: null,
+      dates: [{ episode_id: "e1", venue: "late_night_diner", aired: false, a: { ...face("house-teo"), house: true }, b: { ...face("house-kaz"), house: true } }],
+      history: {},
+      stories: [],
+      paper_day: null,
+      apart: [],
+      race: [],
+      ceremony_on: null,
+      residents: [],
+      overheard: null,
+      weather: "clear",
+      event: null,
+    };
+    const view = townWorld(facts, "the-front", "evening")!;
+    const there = view.figures.filter((f) => f.place === "late_night_diner");
+    const [teo, kaz] = ["house-teo", "house-kaz"].map((id) => there.find((f) => f.id === id)!);
+    expect(teo.ty, "side by side").toBe(kaz.ty);
+    expect(there.length, "and not alone at the diner").toBeGreaterThan(2);
+    const world: GameWorld = { map: view.map, people: view.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside })), doors: [] };
+    const nothing = () => {};
+    game = createGame({ stage: new Box() as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world, scale: 1, start: centreOf(view.spawn), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+    run(0.2);
+    expect([facing(teo.id), facing(kaz.id)]).toEqual(teo.tx < kaz.tx ? ["right", "left"] : ["left", "right"]);
+    for (const f of there.filter((g) => g !== teo && g !== kaz)) expect(facing(f.id), f.id).toBe("down");
+  });
+
+  it("has everybody else glance to one side every five to nine seconds, for a second and a half to two and a half, then back to the front", () => {
+    // Two a few tiles apart in different rows, each the other's nearest; one with nobody near.
+    start({ lou: { tx: 10, ty: 10 }, ned: { tx: 14, ty: 12 }, mo: { tx: 30, ty: 30 } }, { tx: 38, ty: 38 });
+    const seen = glancesOver(["lou", "ned", "mo"], 60);
+    const frames = 1 / 60;
+    for (const [id, list] of seen) {
+      expect(list.length, `${id}: glances in a minute`).toBeGreaterThanOrEqual(6);
+      expect(list.length, `${id}: glances in a minute`).toBeLessThanOrEqual(12);
+      expect(list[0].from / 60, `${id}: the first, a moment after they are in the town`).toBeGreaterThanOrEqual(2 - frames);
+      expect(list[0].from / 60).toBeLessThanOrEqual(9 + frames);
+      for (const [i, g] of list.entries()) {
+        // One way, to the side, the whole glance.
+        expect(new Set(g.way).size, `${id}'s glance ${i}`).toBe(1);
+        expect(["left", "right"]).toContain(g.way[0]);
+        // The last may still be going when the minute ends.
+        if (i < list.length - 1 || g.to < 60 * 60 - 1) {
+          expect((g.to - g.from + 1) / 60, `${id}'s glance ${i}: how long`).toBeGreaterThanOrEqual(1.5 - frames);
+          expect((g.to - g.from + 1) / 60, `${id}'s glance ${i}: how long`).toBeLessThanOrEqual(2.5 + frames);
+        }
+        if (i > 0) {
+          expect((g.from - list[i - 1].from) / 60, `${id}'s glance ${i}: since the last began`).toBeGreaterThanOrEqual(5 - frames);
+          expect((g.from - list[i - 1].from) / 60, `${id}'s glance ${i}: since the last began`).toBeLessThanOrEqual(9 + frames);
+        }
+      }
+    }
+    // Mostly to the nearest person; with nobody near, up and down the street, both ways.
+    const ways = (id: string, way: Facing) => seen.get(id)!.filter((g) => g.way[0] === way).length;
+    expect(ways("lou", "right")).toBeGreaterThan(ways("lou", "left"));
+    expect(ways("ned", "left")).toBeGreaterThan(ways("ned", "right"));
+    expect(ways("mo", "left")).toBeGreaterThan(0);
+    expect(ways("mo", "right")).toBeGreaterThan(0);
+    // Never the town all at once.
+    expect(new Set([...seen.values()].map((list) => list[0].from)).size).toBe(3);
+  });
+
+  it("with less motion asked for, keeps today's still facing: whoever is in reach looks at you, everybody else to the front", () => {
+    start({ talker: { tx: 21, ty: 20 }, near: { tx: 20, ty: 17 }, side1: { tx: 10, ty: 10 }, side2: { tx: 12, ty: 10 }, lone: { tx: 30, ty: 30 } }, { tx: 20, ty: 20 }, { calm: true });
+    const looked = new Set<string>();
+    for (let i = 0; i < 20 * 60; i++) {
+      frame();
+      looked.add(["talker", "near", "side1", "side2", "lone"].map(facing).join(" "));
+    }
+    expect([...looked]).toEqual(["left down down down down"]);
   });
 });

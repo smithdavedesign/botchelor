@@ -4,8 +4,11 @@
 // what it found each of them drawn as.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { VISITOR_LOOK_NAMES } from "@/app/town/TownLooks";
+import TownLooks, { VISITOR_LOOK_NAMES } from "@/app/town/TownLooks";
+import type { TownMe } from "@/app/town/TownStreet";
 import { ALL_HOUSE_CHARACTERS, HOUSE_CHARACTERS } from "@/lib/house";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import { LOOK_DETAILS, looksAppearance, optionPrompt, optionsFor, stepsFor, type Looks } from "@/lib/looks";
@@ -16,7 +19,7 @@ import { inEnglish } from "@/lib/town-look-tongues";
 import { lookWords } from "@/lib/town-look-words";
 import { TOWN_LOCALS } from "@/lib/town-map";
 import { townFacts, townWorld } from "@/lib/town-now";
-import { BEARDS, BOTTOM_STYLES, BUILDS, CLOTH_COLOURS, EXTRAS, HAIR_COLOURS, HAIR_STYLES, SKIN_TONES, STANCES, TOP_STYLES, VISITOR_LOOKS, drawSheet, type Look } from "@/lib/town-sprite";
+import { BEARDS, BOTTOM_STYLES, BUILDS, CLOTH_COLOURS, EXTRAS, HAIR_COLOURS, HAIR_STYLES, SKIN_TONES, SPRITE_H, SPRITE_W, STANCES, TOP_STYLES, VISITOR_LOOKS, drawSheet, type Look } from "@/lib/town-sprite";
 import { CAST_LOOKS, LOCAL_LOOKS } from "@/lib/town-cast-looks";
 import { startTestDb } from "./helpers";
 
@@ -929,6 +932,42 @@ describe("the figures anyone can pick (app/town/TownLooks.tsx)", () => {
     expect(sheet).not.toMatch(/isn't kept|is not kept|never kept/);
     // Kept there and sent nowhere: the place goes into the browser's own store, and into no request.
     expect(street).not.toMatch(/fetch\([^)]*AT_KEY|body:[^\n]*AT_KEY/);
+  });
+
+  // The sheet opened on eighteen strangers, and somebody's own characters, the reason to have an account, were under
+  // them, past the bottom of a phone. Without any, the line that says how to have one was last.
+  it("offers your own characters first, then the looks anyone can pick; without any, the way to have one under the title", () => {
+    const sheet = (mine: TownMe[], signedIn: boolean) => renderToStaticMarkup(createElement(TownLooks, { look: VISITOR_LOOKS[0].id, walkingAs: null, mine, signedIn, slug: "neon-mile", onLook: () => {}, onAs: () => {} }));
+    const html = sheet([{ id: "c1", name: "Lukasz Brandt", portrait: null, hue: null, look: VISITOR_LOOKS[1].look }], true);
+    const order = ["Walk as one of your characters", 'class="town-looks town-looks-mine"', "Lukasz Brandt", "Or pick a look", "Pick a look. Nothing to buy.", 'class="town-looks is-waiting"'].map((s) => html.indexOf(s));
+    expect(order.every((at) => at >= 0), html).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(html).not.toContain("town-you-offer");
+    for (const signedIn of [true, false]) {
+      const bare = sheet([], signedIn);
+      expect(bare.indexOf('<p class="town-you-offer">'), `signed in: ${signedIn}`).toBe(bare.indexOf(">") + 1);
+      expect(bare.indexOf("town-you-offer")).toBeLessThan(bare.indexOf("Pick a look. Nothing to buy."));
+      expect(bare).not.toContain("Or pick a look");
+    }
+  });
+
+  // On white cards with the browser's smoothing they were blurred little dolls floating on nothing. Each is drawn at three
+  // screen pixels to one of its own, standing on the town's paving with its shadow at its feet, and the one chosen has the
+  // pink ring the map draws round whoever you reach.
+  it("stands every figure on the ground at a whole number of pixels, its shadow under it, the one chosen ringed in the map's pink", () => {
+    const src = readFileSync(join(__dirname, "..", "app/town/TownLooks.tsx"), "utf8");
+    expect(src.match(/<Figure art=\{art\} look=\{[\w.]+\} walks=\{on\} ground ring=\{on\} \/>/g)).toHaveLength(2);
+    const under = Number(src.match(/const UNDER = (\d+);/)?.[1]);
+    expect(under).toBeGreaterThan(0);
+    expect(src).toContain("const h = art.SPRITE_H + (ground ? UNDER : 0);");
+    const css = readFileSync(join(__dirname, "..", "app/ux/town.css"), "utf8");
+    // Three of the screen's pixels to one of the picture's, standing or not.
+    expect(css).toContain(`.town-person { display: block; width: ${3 * SPRITE_W}px; height: ${3 * SPRITE_H}px; image-rendering: pixelated; }`);
+    expect(css).toContain(`.town-person.is-standing { height: ${3 * (SPRITE_H + under)}px; }`);
+    // The ring is the pink the town calls its glow, as the slab's frame round the chosen one is.
+    const glow = css.match(/--town-glow: ([^;]+);/)?.[1];
+    expect(src).toContain(`const RING = "${glow}";`);
+    expect(css).toContain(".town-look.is-on, .town-look.is-on:is(:hover, :active):not(:disabled) { border-color: var(--town-glow); box-shadow: 0 0 0 2px var(--town-glow); }");
   });
 });
 
