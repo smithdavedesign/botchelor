@@ -1,7 +1,11 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { BOT_ISLAND } from "@/lib/bot-island-config";
+import { NEIGHBOURHOODS } from "@/lib/social/world";
+import { TOWN_SPOTS } from "@/lib/town";
 import art from "@/lib/town-art.json";
 import { isLamp } from "@/lib/town-light";
+import { townWorld, type TownFacts } from "@/lib/town-now";
 import { RISE, TWIN_REACH, crowned, growsOn, thingsOn, type Thing } from "@/lib/town-things";
 import { ART_TILE, WALKABLE, tileKey, type Tile } from "@/lib/town-walk";
 import { buildWorld, type WorldDistrict } from "@/lib/town-world";
@@ -320,6 +324,48 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     // Where you arrive you are seen whole, or as good as: it is the first a visitor sees of themselves. A tile further
     // along the lane, the jazz bar's saxophone hid the legs of whoever arrived in Old Town.
     expect(stand.filter((s) => s.who.startsWith("arriving") && hidden(s) > 0.1).map((s) => `${s.who} at ${s.tx},${s.ty}: ${Math.round(hidden(s) * 100)}%`)).toEqual([]);
+  });
+
+  it("stands nobody out of sight when a door is crowded: with three dates and two residents at every venue, or six, a fifth of everybody shows", () => {
+    // Whoever finds every place at a door taken stands on the open ground beyond (lib/town-now.ts townWorld): never in
+    // the rows behind a building, whose roof rises over them, or behind a stall (lib/town-world.ts inSight). Held less
+    // strictly than the places themselves (above): a lamp or a bush may stand in front of them. The street stands on
+    // this world, so with the villa Bot Island is out in front of it too; whoever is behind the House's gate is left out.
+    // Six dates at one door send some a long way out, where the map's letters don't tell everything that hides somebody
+    // (an old tree, a shed's roof): so near the door first, where there is room. Further out first, the stargazing
+    // hill's second resident stood 99% behind the old tree at 2,25.
+    const face = (id: string, name: string) => ({ id, name, portrait: `/cast/${id}-v5.webp`, hue: 200 });
+    const yards = new Set(world.buildings.filter((b) => b.inside.length).map((b) => b.key));
+    const crowds = [
+      [["house-teo", "house-kaz", "house-ines"], ["evening", "late"]],
+      [["house-rafe", "house-juniper", "house-dex", "house-marisol", "house-teo", "house-nell"], ["evening"]],
+    ] as const;
+    const hid: string[] = [];
+    for (const venue of NEIGHBOURHOODS.flatMap((n) => n.venues))
+      for (const [daters, phases] of crowds)
+        for (const phase of phases) {
+          const facts: TownFacts = {
+            now: "2026-11-10T19:30:00Z",
+            cast: Object.keys(TOWN_SPOTS).map((id) => face(id, `${id} Test`)),
+            onSeason: [],
+            lead: null,
+            villa: villa ? [...BOT_ISLAND.cast, BOT_ISLAND.bombshell!].map((c) => face(c.id, c.name)) : null,
+            dates: daters.map((id, i) => ({ episode_id: `e${i}`, venue, aired: false, a: { ...face(id, "One Test"), house: true }, b: { ...face(`oc-${i}`, `Guest ${i}`), house: false } })),
+            history: {},
+            stories: [],
+            paper_day: null,
+            apart: [],
+            race: [],
+            ceremony_on: null,
+            residents: [0, 1].map((i) => ({ ...face(`res-${venue}-${i}`, `Res ${i}`), venue, role: "regular" as const, companion: true })),
+            overheard: null,
+            weather: "clear",
+            event: null,
+          };
+          for (const g of townWorld(facts, "neon-mile", phase)!.figures)
+            if (!(g.inside && yards.has(g.place)) && over(g) > 0.8 * 528) hid.push(`${g.id} at ${g.tx},${g.ty} for ${g.place}, ${daters.length} dates at ${venue}, ${phase}: ${Math.round(over(g) / 5.28)}%`);
+        }
+    expect(hid).toEqual([]);
   });
 
   it("stands nothing in front of a sign or a door, and no tree in front of what was put there to be looked at", () => {
