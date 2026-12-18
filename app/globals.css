@@ -1205,7 +1205,7 @@ h2 {
   font-weight: 600;
 }
 
-/* The directories' badges (LaunchNest, Toolradar): one centred row, wrapping on a phone. */
+/* The directories' badges (LaunchNest, Toolradar, SaaSCity): one centred row, wrapping on a phone. */
 .home-badges {
   display: flex;
   flex-wrap: wrap;
