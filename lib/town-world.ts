@@ -15,7 +15,7 @@
 import { NEIGHBOURHOODS } from "./social/world";
 import { HOUSE_SPOT, NEWSSTAND_SPOT, VILLA_SPOT, townSlug } from "./town-map";
 import { seeded } from "./town-scene-plan";
-import { WALKABLE, tileKey, type Tile, type WorldMap } from "./town-walk";
+import { WALKABLE, tileAt, tileKey, type Tile, type WorldMap } from "./town-walk";
 
 export const WORLD_COLS = 89;
 export const WORLD_ROWS = 78;
@@ -306,9 +306,11 @@ const NEWS_PLACES = [[3, 0], [3, 2]] as const;
 /**
  * Where people stand outside a door, in the order they are filled: either side of it against the wall, then along the
  * lane's far side, the door's own column clear, and last further along the wall, so that a second couple on a date
- * still finds two places side by side. No two that can be taken at once within a tile of each other, corners included,
- * or one right behind the other two rows back, where the name under the one behind lands on the one in front: a figure
- * is wider than its tile.
+ * finds two places side by side too. Where the next door's places and what stands in the lane leave only three (the
+ * dive bar's, the escape room's), the second couple, like any couple who find no two left, stands together on the open
+ * ground beyond (lib/town-now.ts). No two that can be taken at once within a tile of each other, corners included, or
+ * one right behind the other two rows back, where the name under the one behind lands on the one in front: a figure is
+ * wider than its tile.
  */
 const DOOR_PLACES = [[-2, 0], [2, 0], [-3, 2], [3, 2], [-1, 2], [1, 2], [-4, 0], [4, 0]] as const;
 /** Whether two places to stand are too close to be taken at once: within a tile, corners included, or in line two rows apart. */
@@ -325,6 +327,21 @@ export const keptClear = (b: Pick<WorldBuilding, "key" | "door">): Tile[] => (KE
  * to stand there. tests/town-things.test.ts measures it on the pictures themselves.
  */
 const HIDES: Readonly<Record<string, number>> = { crane: 5, billboard: 3, clocktower: 3, "container.0": 3, foodvan: 3, neonarrow: 3, pots: 3, "stall.0": 3, carousel: 2, claw: 2, fountain: 2, icecream: 2, "stall.1": 2, surfboards: 2, vending: 2 };
+/**
+ * Whether somebody on a tile is out of sight, by the ground round it (`at` reads its letters): a tree right below on
+ * either side, whose crown stands in front of them; something on their right whose foot is on the same row (drawn right
+ * after them, its picture lies across them); or something tall in front, as far back as it hides somebody.
+ */
+const outOfSight = (at: (tx: number, ty: number) => string, decor: readonly WorldDecor[], s: Tile): boolean =>
+  at(s.tx - 1, s.ty + 1) === "t" ||
+  at(s.tx + 1, s.ty + 1) === "t" ||
+  decor.some((d) => (d.tx === s.tx + 1 && d.ty + d.h - 1 === s.ty) || (s.tx >= d.tx && s.tx < d.tx + d.w && s.ty < d.ty && s.ty >= d.ty - (HIDES[d.kind] ?? 0)));
+/**
+ * Whether somebody stood on a tile is seen (lib/town-now.ts, for whoever finds every place taken): what a place's own
+ * places are held to, and not in the two rows behind a building either, where its roof rises over them.
+ */
+export const inSight = (world: Pick<World, "cols" | "rows" | "grid" | "decor" | "buildings">, s: Tile): boolean =>
+  !outOfSight((tx, ty) => tileAt(world, tx, ty), world.decor, s) && !world.buildings.some((b) => s.tx >= b.tx && s.tx < b.tx + b.w && s.ty < b.ty && s.ty >= b.ty - 2);
 
 /**
  * The whole town. `villa`: Bot Island's villa stands on the Front while that show runs.
@@ -559,14 +576,13 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
   // too close to another place that can be taken at the same time, the house's yard and the next door's places too
   // (tooClose): a newsstand's first, so whoever greets you keeps theirs, and a newsstand's own places never at once, as
   // only that one person stands there. Where the woods come right up to a doorstep, they leave a gap beside it.
-  const hidden = (s: Tile) => decor.some((d) => (d.tx === s.tx + 1 && d.ty + d.h - 1 === s.ty) || (s.tx >= d.tx && s.tx < d.tx + d.w && s.ty < d.ty && s.ty >= d.ty - (HIDES[d.kind] ?? 0)));
   const arriving = (s: Tile) => districts.some(({ spawn }) => Math.abs(spawn.tx - s.tx) <= 1 && Math.abs(spawn.ty - s.ty) <= 1);
   const taken: Tile[] = [];
   for (const b of [...buildings].sort((a, c) => Number(c.kind === "newsstand") - Number(a.kind === "newsstand"))) {
     const before = taken.length;
     const apart = (s: Tile) => !taken.some((t, i) => (b.kind !== "newsstand" || i < before) && tooClose(t, s)) && taken.push(s) > 0;
     b.inside = b.inside.filter(apart);
-    b.spots = b.spots.filter((s) => WALKABLE.includes(at(s.tx, s.ty) || "~") && at(s.tx - 1, s.ty + 1) !== "t" && at(s.tx + 1, s.ty + 1) !== "t" && !hidden(s) && !arriving(s) && apart(s));
+    b.spots = b.spots.filter((s) => WALKABLE.includes(at(s.tx, s.ty) || "~") && !outOfSight(at, decor, s) && !arriving(s) && apart(s));
     for (const s of [b.door, ...b.spots, ...b.inside]) keep.add(tileKey(s.tx, s.ty));
     if (at(b.door.tx - 1, b.door.ty) === "t") set(b.door.tx - 1, b.door.ty, "g");
     // Whoever stands in a yard's back corner is talked to through the side fence: the ground two tiles across stays

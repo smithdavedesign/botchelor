@@ -26,7 +26,9 @@ import {
   TOWN_LOOKS,
   TOWN_OPENERS,
   TOWN_PHASES,
+  TOWN_STEPOVERS,
   TOWN_SLUGS,
+  TOWN_WEATHERS,
   VILLA_SPOT,
   streetOf,
   townEventOn,
@@ -39,7 +41,10 @@ import {
 import { dueTownOpener, isTownPlace, townMeetLines, townMeetingFor } from "@/lib/town-meet";
 import { meetArm, meetCookie, meetLanding } from "@/lib/town-meet-split";
 import { VISITOR_LOOKS } from "@/lib/town-sprite";
-import { HELLOS, RESIDENTS_PER_PLACE, isAt, lookSql, placePhrase, signOf, townFacts, townHereLine, townNow, townOpener, townOverview, townWorld, whereIs, type TownFacts } from "@/lib/town-now";
+import art from "@/lib/town-art.json";
+import { TILE, WALKABLE, firstCamera, tileAt, viewScale, type Tile, type WorldMap } from "@/lib/town-walk";
+import { tooClose } from "@/lib/town-world";
+import { HELLOS, RESIDENTS_PER_PLACE, isAt, lookSql, placePhrase, signOf, townFacts, townHereLine, townNow, townOpener, townOverview, townWorld, whereIs, type TownFacts, type TownWorldView, type WorldPlaceView } from "@/lib/town-now";
 import { DATE_VENUES } from "@/lib/venues";
 import { BASE_URL, TEST_SESSION_SECRET, signedInCookie, startTestDb } from "./helpers";
 
@@ -169,9 +174,16 @@ describe("the map is the town the site already has", () => {
 
   it("speaks of each of the cast as the show does: a local's line about somebody uses their pronouns", () => {
     // Tuck once said of Vesper, who is he/him, "She says it's behind my ear". A line names who it is about, so the words
-    // that give somebody a gender can be held to theirs.
+    // that give somebody a gender can be held to theirs: the pronouns, and what a local might call a woman or a man. Not
+    // "miss" or "boy", which are plain words too ("I miss the ferry", "oh boy").
     const pronouns = new Map(ALL_HOUSE_CHARACTERS.map((c) => [c.id, c.pronouns]));
-    const SAYS = { "she/her": /\b(she|her|hers|herself|girl|lady|woman)\b/i, "he/him": /\b(he|him|his|himself|lad|fella|man|guy)\b/i } as const;
+    const SAYS = {
+      "she/her": /\b(she|her|hers|herself|girl|lady|woman|lass|gal|madam|mrs|ms)\b/i,
+      "he/him": /\b(he|him|his|himself|lad|fella|man|guy|bloke|chap|sir|mr)\b/i,
+    } as const;
+    const misspoken = (about: string, text: string) => Object.entries(SAYS).some(([p, words]) => p !== pronouns.get(about) && words.test(text));
+    // That line is caught, however a local puts it.
+    expect(misspoken("house-vesper", "The lass says it's behind my ear.")).toBe(true);
     const wrong: string[] = [];
     let checked = 0;
     for (const l of TOWN_LOCALS)
@@ -180,7 +192,7 @@ describe("the map is the town the site already has", () => {
         const theirs = pronouns.get(line.about);
         expect(theirs, line.about).toBeDefined();
         checked++;
-        for (const [p, words] of Object.entries(SAYS)) if (p !== theirs && words.test(line.text)) wrong.push(`${l.id} about ${line.about} (${theirs}): ${line.text}`);
+        if (misspoken(line.about, line.text)) wrong.push(`${l.id} about ${line.about} (${theirs}): ${line.text}`);
       }
     expect(checked).toBeGreaterThan(10);
     expect(wrong).toEqual([]);
@@ -416,9 +428,12 @@ describe("what they say when you walk up", () => {
   });
 
   it("knows somebody who has stepped over to the newsstand is at the newsstand", () => {
+    // In their own voice, and nothing about the jazz bar they have walked away from; somebody with no line of their own
+    // for it (one of the season's newcomers) says why they are there.
     const [hello] = townOpener(facts(), "house-marisol", "newsstand:old-town");
-    expect(hello).toMatch(/came over for the paper/);
+    expect(hello).toBe(TOWN_STEPOVERS["house-marisol"]);
     expect(hello).not.toBe(TOWN_OPENERS["house-marisol"]);
+    expect(townOpener(facts(), "oc-newcomer", "newsstand:old-town")[0]).toMatch(/came over for the paper/);
     expect(townHereLine(facts(), "house-marisol", "newsstand:old-town", "evening")).toMatch(/walked up to you in person at the newsstand, in Old Town/);
     expect(placePhrase("newsstand:old-town")).toBe("the newsstand");
     expect(townHereLine(facts(), "house-marisol", "newsstand:atlantis", "evening")).toBeNull();
@@ -690,9 +705,9 @@ describe("read from the database", () => {
     const f = await townFacts(t.db, NOW);
     const greeter = townWorld(f, "old-town", "evening")!.figures.find((g) => g.greets)!;
     expect(greeter).toMatchObject({ id: "house-marisol", place: "newsstand:old-town", slug: "old-town" });
-    expect(await townMeetingFor(t.db, greeter.id, { place: greeter.place, phase: "evening" }, NOW)).toMatchObject({ place: "newsstand:old-town", phase: "evening", opener: [expect.stringMatching(/came over for the paper/)] });
+    expect(await townMeetingFor(t.db, greeter.id, { place: greeter.place, phase: "evening" }, NOW)).toMatchObject({ place: "newsstand:old-town", phase: "evening", opener: [TOWN_STEPOVERS["house-marisol"]] });
     expect(await townMeetingFor(t.db, "house-dex", { place: greeter.place, phase: "evening" }, NOW)).toBeNull();
-    // On Neon Mile somebody is in sight anyway, so nobody is at the newsstand.
+    // Nor at another street's newsstand: on Neon Mile it is one of the Mile's own who has stepped over.
     expect(await townMeetingFor(t.db, greeter.id, { place: "newsstand:neon-mile", phase: "evening" }, NOW)).toBeNull();
     expect(isAt(f, "house-marisol", "jazz_bar", "evening")).toBe(true);
   });
@@ -781,19 +796,35 @@ describe("the whole town on one map (townWorld)", () => {
     }
   });
 
-  it("leaves nobody out, however full a place gets: the whole of Bot Island, three dates at one door, the season in its yard", () => {
+  it("leaves nobody out, however full a place gets: the whole of Bot Island, two to four dates at one door, the season in its yard", () => {
     const guest = (n: number) => ({ ...face(`oc-${n}`, `Guest ${n}`), house: false });
     const date = (n: number, id: string, venue: string) => ({ episode_id: `e${n}`, venue, aired: false, a: { ...face(id, "One Test"), house: true }, b: guest(n) });
+    const residents = (venue: string) => [0, 1].map((n) => ({ ...face(`res-${venue}-${n}`, `Res ${n}`), venue, role: "regular" as const, companion: true }));
+    const crowd = (venue: string, daters: string[]) => facts({ dates: daters.map((id, i) => date(i, id, venue)), residents: residents(venue) });
+    const four = (venue: string) => crowd(venue, ["house-rafe", "house-juniper", "house-dex", "house-marisol"]);
     const islanders = [...BOT_ISLAND.cast, BOT_ISLAND.bombshell!].map((c) => face(c.id, c.name));
     const newcomers = Array.from({ length: 10 }, (_, i) => face(`new-${i}`, `New ${i}`));
     const crowds: Record<string, TownFacts> = {
       island: facts({ villa: islanders }),
       dates: facts({ dates: ["house-teo", "house-kaz", "house-ines"].map((id, i) => date(i, id, "dive_bar")) }),
       season: facts({ cast: [...CAST, ...newcomers], onSeason: [...CAST, ...newcomers].map((c) => c.id), lead: "house-teo" }),
+      // Four couples and two residents at one door, with the street's own people at the places next to it.
+      market: four("night_market"),
+      diner: four("late_night_diner"),
+      // And at doors a few tiles from the next neighbourhood, where the nearest open ground in sight is across the road.
+      jazz: four("jazz_bar"),
+      bowling: four("bowling_alley"),
+      // Two couples and two residents a few doors along from where you arrive. Whoever steps over to the newsstand to greet
+      // you does so once everybody else is stood: a resident who found the café's or the pedalos' places taken stood right
+      // beside the stand's place before them.
+      cafe: crowd("corner_cafe", ["house-teo", "house-kaz"]),
+      pedalos: crowd("swan_pedalo", ["house-teo", "house-kaz"]),
     };
+    // Where you arrive: on the Mile, or in the neighbourhood of the crowded door.
+    const arriving: Record<string, string> = { cafe: "old-town", pedalos: "gardenside" };
     for (const [name, f] of Object.entries(crowds))
       for (const phase of TOWN_PHASES) {
-        const w = townWorld(f, "neon-mile", phase)!;
+        const w = townWorld(f, arriving[name] ?? "neon-mile", phase)!;
         const out = TOWN_SLUGS.flatMap((slug) => townNow(f, slug, phase)!.figures);
         expect(w.figures.map((g) => g.id).sort(), `${name}, ${phase}`).toEqual(out.map((g) => g.id).sort());
         expect(new Set(w.figures.map((g) => `${g.tx},${g.ty}`)).size, `${name}, ${phase}: two on one tile`).toBe(w.figures.length);
@@ -801,7 +832,16 @@ describe("the whole town on one map (townWorld)", () => {
           expect("gfrcpsw", `${name}, ${phase}: ${g.id} at ${g.tx},${g.ty}`).toContain(w.map.grid[g.ty][g.tx]);
           expect(w.places.some((p) => p.door.tx === g.tx && p.door.ty === g.ty), `${name}, ${phase}: ${g.id} stands on a doorstep`).toBe(false);
           expect(Math.hypot(g.tx - w.spawn.tx, g.ty - w.spawn.ty), `${name}, ${phase}: ${g.id} stands where you arrive`).toBeGreaterThan(1.5);
+          // On their own street, or on the ground between the streets: never in the next neighbourhood's block.
+          const block = w.map.districts.find((d) => g.tx >= d.x0 && g.tx <= d.x1 && g.ty >= d.y0 && g.ty <= d.y1);
+          expect(block?.slug ?? g.slug, `${name}, ${phase}: ${g.id} at ${g.tx},${g.ty}, for ${g.place}`).toBe(g.slug);
         }
+        // Nor does anybody out in the street stand in anybody else (lib/town-world.ts tooClose), whoever greets you
+        // included, as the places themselves don't, whichever door they came to and however late: a figure is wider than
+        // its tile. Behind the House's gate the yard packs them in.
+        const street = w.figures.filter((g) => !(g.inside && g.place === HOUSE_SPOT));
+        const close = street.flatMap((g, i) => street.slice(i + 1).flatMap((o) => (tooClose(g, o) ? [`${g.id} at ${g.tx},${g.ty} and ${o.id} at ${o.tx},${o.ty}`] : [])));
+        expect(close, `${name}, ${phase}`).toEqual([]);
       }
     // Out on the pier and by the beach huts one tile is kept clear (the hatch, the fire): the ones who find every place
     // taken are not stood on it either. Three dates at one door is one couple more than either place has room for.
@@ -819,20 +859,41 @@ describe("the whole town on one map (townWorld)", () => {
     for (const g of home) expect(g.ty, g.id).toBeLessThan(gate);
   });
 
-  it("stands two on a date side by side, at every venue, and two dates at one door as two couples", () => {
+  it("stands two on a date side by side, nothing between them, at every venue, and two, three or six dates at one door as so many couples", () => {
     const guest = (n: number) => ({ ...face(`oc-${n}`, `Guest ${n}`), house: false });
+    /** Whether a walk straight from one tile to the other, a step at a time toward it, finds open ground all the way. */
+    const nothingBetween = (m: WorldMap, from: Tile, to: Tile) => {
+      let at = [from];
+      for (let steps = Math.abs(to.tx - from.tx) + Math.abs(to.ty - from.ty); steps > 0; steps--)
+        at = at.flatMap((t) =>
+          [
+            { tx: t.tx + Math.sign(to.tx - t.tx), ty: t.ty },
+            { tx: t.tx, ty: t.ty + Math.sign(to.ty - t.ty) },
+          ].filter((s) => (s.tx !== t.tx || s.ty !== t.ty) && WALKABLE.includes(tileAt(m, s.tx, s.ty))),
+        );
+      return at.some((t) => t.tx === to.tx && t.ty === to.ty);
+    };
+    // Six: the most of tonight's dates the town reads at once (lib/town-now.ts townFacts).
+    const daters = ["house-teo", "house-kaz", "house-ines", "house-rafe", "house-dex", "house-nell"];
     for (const venue of NEIGHBOURHOODS.flatMap((n) => n.venues))
-      for (const phase of ["evening", "late"] as const) {
-        const dates = ["house-teo", "house-kaz"].map((id, i) => ({ episode_id: `e${i}`, venue, aired: false, a: { ...face(id, "One Test"), house: true }, b: guest(i) }));
-        const w = townWorld(facts({ dates }), "neon-mile", phase)!;
-        for (const [i, d] of dates.entries()) {
-          const [a, b] = [d.a, d.b].map((x) => w.figures.find((g) => g.id === x.id)!);
-          // No two places that can be taken at once lie within a tile of each other (lib/town-world.ts tooClose), so the
-          // nearest two are two across, with a clear tile between them: the first couple has those; the second has what
-          // is left, two across or one across and two down.
-          expect(Math.hypot(a.tx - b.tx, a.ty - b.ty), `${venue}, ${phase}: couple ${i + 1}`).toBeLessThanOrEqual(i === 0 ? 2 : Math.hypot(1, 2));
+      for (const phase of ["evening", "late"] as const)
+        for (const couples of [daters.slice(0, 2), daters.slice(0, 3), daters]) {
+          const dates = couples.map((id, i) => ({ episode_id: `e${i}`, venue, aired: false, a: { ...face(id, "One Test"), house: true }, b: guest(i) }));
+          const w = townWorld(facts({ dates }), "neon-mile", phase)!;
+          for (const [i, d] of dates.entries()) {
+            const [a, b] = [d.a, d.b].map((x) => w.figures.find((g) => g.id === x.id)!);
+            // No two places that can be taken at once lie within a tile of each other (lib/town-world.ts tooClose), so the
+            // nearest two are two across, with a clear tile between them: the first couple has those. Every couple after
+            // stands no further apart than one across and two down, or two across and one down: on two of the door's places
+            // as near as that while it has them, else together on the open ground beyond (lib/town-now.ts), never split
+            // up wherever there is room.
+            expect(Math.hypot(a.tx - b.tx, a.ty - b.ty), `${venue}, ${phase}, ${dates.length} dates: couple ${i + 1}`).toBeLessThanOrEqual(i === 0 ? 2 : Math.hypot(1, 2));
+            // And with nothing standing between the two (lib/town-now.ts joined): without that, the fifth or sixth couple at
+            // the night beach, the corner café, the bookshop, the escape room or the surf school stood either side of the
+            // lifeguard's chair, a café table, the barrels or a flowerbed.
+            expect(nothingBetween(w.map, a, b), `${venue}, ${phase}, ${dates.length} dates: couple ${i + 1} at ${a.tx},${a.ty} and ${b.tx},${b.ty}`).toBe(true);
+          }
         }
-      }
   });
 
   it("stands two who are keeping apart as far apart as their place goes, a couple there or not", () => {
@@ -859,23 +920,65 @@ describe("the whole town on one map (townWorld)", () => {
   });
 
   it("has somebody to greet you on the screen you arrive on, with something to say, from every arrival point at every hour", () => {
-    for (const slug of TOWN_SLUGS)
-      for (const phase of TOWN_PHASES) {
-        const w = townWorld(facts(), slug, phase)!;
-        const greeters = w.figures.filter((g) => g.greets);
-        expect(greeters.length, `${slug}, ${phase}`).toBe(1);
-        const g = greeters[0];
-        expect(g.bubble, `${g.id} greets with nothing to say`).toBeTruthy();
-        expect(g.kind, "a person somebody made never has a line written for them").not.toBe("resident");
-        // A laptop shows 22 tiles by 14 round you, and the hint lies along the bottom of it.
-        expect(Math.abs(g.tx - w.spawn.tx), `${g.id}, ${slug}, ${phase}`).toBeLessThanOrEqual(9);
-        expect(g.ty - w.spawn.ty, `${g.id}, ${slug}, ${phase}`).toBeGreaterThanOrEqual(-5);
-        expect(g.ty - w.spawn.ty, `${g.id}, ${slug}, ${phase}`).toBeLessThanOrEqual(3);
-        expect(w.figures.filter((o) => o.tx === g.tx && o.ty === g.ty), `${slug}, ${phase}: two on one tile`).toHaveLength(1);
-        expect("gfrcpsw", `${slug}, ${phase}`).toContain(w.map.grid[g.ty][g.tx]);
-      }
-    // The lines anyone can say give no ending away.
+    // On any kind of day: in every weather (the rain moves Rafe's stall), with the villa open, with people from outside
+    // the cast at the places, and on a day like the season's, some up at the house and two keeping apart.
+    const venues = [...new Set(Object.values(TOWN_SPOTS).map((s) => s.venue))];
+    const residents = venues.flatMap((venue) => [1, 2].map((n) => ({ ...face(`oc-${venue}-${n}`, `Res ${n}`), venue, role: "regular" as const, companion: true })));
+    const days: Record<string, TownFacts> = {
+      ...Object.fromEntries(TOWN_WEATHERS.map((weather) => [weather, facts({ weather })])),
+      island: facts({ villa: [...BOT_ISLAND.cast, BOT_ISLAND.bombshell!].map((c) => face(c.id, c.name)) }),
+      residents: facts({ residents }),
+      season: facts({ onSeason: ["house-nell", "house-ines", "house-marisol", "house-kaz"], lead: "house-teo", apart: [{ from: "house-sable", to: "house-imogen", from_name: "Sable Test", to_name: "Imogen Test" }] }),
+    };
+    // The page's first frame on a phone, as app/town/TownGame.ts asks lib/town-walk.ts firstCamera for it: you in the middle
+    // of what the pad leaves, leant toward whoever greets you, then looking up at the street's best building. Upright, a
+    // touch screen keeps its pad, button and card across the foot (168px, app/ux/town.css) under a bar whose foot is at
+    // 56px; on its side, the whole height under a thin bar. Upright from the narrowest to the widest, and one on its side.
+    const PHONES = [[320, 640, 2], [360, 780, 3], [375, 667, 2], [390, 844, 3], [393, 852, 3], [430, 932, 3], [844, 390, 3]] as const;
+    const FRAMES = art.frames as Record<string, number[]>;
+    // What the camera looks up at (app/town/TownStreet.tsx sightOf): of the street's places, the one nearest the way in
+    // that isn't the newsstand, as the scene draws its picture (app/town/TownWorldScene.ts frontsOf).
+    const sightOf = (w: TownWorldView) => {
+      const off = (p: WorldPlaceView) => Math.hypot(p.door.tx - w.spawn.tx, p.door.ty - w.spawn.ty);
+      const best = w.places.filter((p) => p.slug === w.slug && p.kind !== "newsstand").sort((a, b) => off(a) - off(b))[0];
+      const f = best && FRAMES[`b.${best.key}`];
+      return f ? { left: best.tx * TILE - f[4] * 3, right: best.tx * TILE + (f[2] - f[4]) * 3, top: best.ty * TILE - f[5] * 3 } : null;
+    };
+    const off: string[] = [];
+    for (const [day, f] of Object.entries(days))
+      for (const slug of TOWN_SLUGS)
+        for (const phase of TOWN_PHASES) {
+          const w = townWorld(f, slug, phase)!;
+          const at = `${day}, ${slug}, ${phase}`;
+          const greeters = w.figures.filter((g) => g.greets);
+          expect(greeters.length, at).toBe(1);
+          const g = greeters[0];
+          expect(g.bubble, `${g.id} greets with nothing to say`).toBeTruthy();
+          // Something of their own, in their own voice (lib/town-map.ts TOWN_STEPOVERS when they have walked over to meet
+          // you): never one of the hellos anyone could say.
+          expect(Object.values(HELLOS).flat(), `${g.id}, ${at}: a hello anyone could say`).not.toContain(g.bubble);
+          expect(g.kind, "a person somebody made never has a line written for them").not.toBe("resident");
+          // A laptop shows 22 tiles by 14 round you, and the hint lies along the bottom of it.
+          expect(Math.abs(g.tx - w.spawn.tx), `${g.id}, ${at}`).toBeLessThanOrEqual(9);
+          expect(g.ty - w.spawn.ty, `${g.id}, ${at}`).toBeGreaterThanOrEqual(-5);
+          expect(g.ty - w.spawn.ty, `${g.id}, ${at}`).toBeLessThanOrEqual(3);
+          expect(w.figures.filter((o) => o.tx === g.tx && o.ty === g.ty), `${at}: two on one tile`).toHaveLength(1);
+          expect("gfrcpsw", at).toContain(w.map.grid[g.ty][g.tx]);
+          // Their middle a tile clear of the frame's sides, and their tile all inside it, under the bar.
+          const you = { x: (w.spawn.tx + 0.5) * TILE, y: (w.spawn.ty + 0.5) * TILE };
+          for (const [width, height, dpr] of PHONES) {
+            const k = viewScale(width, height, dpr);
+            const upright = height >= 500;
+            const [vw, vh, ceiling] = [width / k, (height - (upright ? 168 : 0)) / k, (upright ? 56 : 8) / k];
+            const cam = firstCamera(you, vw, vh, w.map, { greeter: g, sight: sightOf(w), ceiling });
+            const seen = cam.x + TILE <= g.x && g.x <= cam.x + vw - TILE && cam.y + ceiling <= g.ty * TILE && (g.ty + 1) * TILE <= cam.y + vh;
+            if (!seen) off.push(`${g.id} at ${g.tx - w.spawn.tx},${g.ty - w.spawn.ty} from you, on ${width}x${height}: ${at}`);
+          }
+        }
+    expect(off).toEqual([]);
+    // The lines anyone can say, and those whoever walks over to meet you says, give no ending away.
     for (const phase of TOWN_PHASES) for (const line of HELLOS[phase]) expect(line).not.toMatch(ENDING_WORDS);
+    for (const line of Object.values(TOWN_STEPOVERS)) expect(line).not.toMatch(ENDING_WORDS);
   });
 
   // In every other language whoever greeted you said this in English, the first words on the screen. The view names the
@@ -903,8 +1006,11 @@ describe("the whole town on one map (townWorld)", () => {
         // A local's line is who they are ("who delivers to the show's house"), never where they stand, so they keep it.
         const own = g.kind === "local" ? TOWN_LOCALS.find((l) => l.id === g.id)!.role : "has stepped over to the newsstand";
         expect(g, `${slug}, ${phase}`).toMatchObject({ place: `newsstand:${slug}`, slug, doing: own });
-        // Nothing about the lane, the stall or the machine they have walked away from.
-        expect(HELLOS[phase], `${slug}, ${phase}`).toContain(g.bubble);
+        // A line of their own for the newsstand, nothing about the lane, the stall or the machine they have walked away
+        // from: a local's lines start with it, and talking to one of the cast there opens with it.
+        expect(g.bubble, `${slug}, ${phase}`).toBe(TOWN_STEPOVERS[g.id]);
+        if (g.kind === "local") expect(g.lines![0], `${slug}, ${phase}`).toMatchObject({ text: TOWN_STEPOVERS[g.id], about: null });
+        else expect(townOpener(facts(), g.id, g.place), `${slug}, ${phase}`).toEqual([TOWN_STEPOVERS[g.id]]);
         // At the stand's far place, past the lamp at its corner and two tiles or more along from where you arrive, either
         // side (in the Heights you arrive further along the lane, east of the stand, in sight of the House's gate):
         // nearer, their name lay across your face and they stood in front of the lamp (in Old Town, of the postbox).
@@ -919,11 +1025,17 @@ describe("the whole town on one map (townWorld)", () => {
     expect(whereIs(facts(), "house-sable", "morning")!.slug).toBe("the-front");
   });
 
+  it("gives each of the cast with a job and each local a line for walking over to meet you, short enough to read whole", () => {
+    const who = [...Object.keys(TOWN_SPOTS), ...TOWN_LOCALS.map((l) => l.id)];
+    for (const id of who) expect(TOWN_STEPOVERS[id]?.length, id).toBeLessThanOrEqual(72);
+    expect(Object.keys(TOWN_STEPOVERS).sort()).toEqual(who.sort());
+  });
+
   it("finds somebody to greet you on a day like the season's: some up at the house, two keeping apart, a date tonight", () => {
     // 13 December 2026, as the site had it: late at night the only one near Gardenside is keeping away from somebody.
     const onSeason = ["house-nell", "house-ines", "house-marisol", "house-kaz"];
     const apart = [{ from: "house-sable", to: "house-imogen", from_name: "Sable Test", to_name: "Imogen Test" }];
-    // Tonight's date is tonight's: in the morning Kaz is free to come over, and he is the only one on the Docks.
+    // Tonight's date is tonight's: in the morning Kaz is free to come over, and she is the only one on the Docks.
     const dates = [{ episode_id: "e1", venue: "dive_bar", aired: false, a: { ...face("house-kaz", "Kaz Test"), house: true }, b: { ...face("oc-1", "Lexi Marlowe"), house: false } }];
     for (const f of [facts({ onSeason, lead: "house-teo", apart }), facts({ dates })])
       for (const slug of TOWN_SLUGS) for (const phase of TOWN_PHASES) expect(townWorld(f, slug, phase)!.figures.filter((g) => g.greets), `${slug}, ${phase}`).toHaveLength(1);

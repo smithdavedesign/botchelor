@@ -32,6 +32,7 @@ import {
   NEWSSTAND_SPOT,
   TOWN_LOCALS,
   TOWN_OPENERS,
+  TOWN_STEPOVERS,
   VILLA_SPOT,
   isRaining,
   neighbourhoodOfSlug,
@@ -46,7 +47,7 @@ import {
   type TownWeather,
 } from "./town-map";
 import { TILE, WALKABLE, tileAt, tileKey, type Tile } from "./town-walk";
-import { buildWorld, keptClear, tooClose, type World } from "./town-world";
+import { buildWorld, inSight, keptClear, tooClose, type World } from "./town-world";
 import { venueBackdropCss, venueName } from "./venues";
 
 const HOUR_MS = 3_600_000;
@@ -457,11 +458,35 @@ export const HELLOS: Readonly<Record<TownPhase, readonly string[]>> = {
   late: [clientMsg("Still up? So is everyone worth meeting."), clientMsg("It's late. People tell the truth around now."), clientMsg("The shops are shut. The people aren't.")],
 };
 
+/**
+ * Two on a date stand side by side: as near as two people stand without standing in each other (lib/town-world.ts
+ * tooClose), two along, two along and a row up or down, or one along and two rows up or down. Where the other stands
+ * from the first, nearest first; and the furthest apart two side by side are.
+ */
+const BESIDE = [[2, 0], [-2, 0], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]] as const;
+const SIDE_BY_SIDE = Math.hypot(1, 2);
+
 /** Of some places to stand, the two nearest to each other (`way` 1) or farthest apart (-1). Null when there aren't two. */
 function twoOf(spots: readonly Tile[], way: 1 | -1): [Tile, Tile] | null {
   const pairs = spots.flatMap((a, i) => spots.slice(i + 1).map((b) => [a, b] as [Tile, Tile]));
   const apart = ([a, b]: [Tile, Tile]) => way * Math.hypot(a.tx - b.tx, a.ty - b.ty);
   return pairs.sort((p, q) => apart(p) - apart(q))[0] ?? null;
+}
+
+/** Whether a walk straight from one tile to another, a step at a time toward it, finds open ground all the way: nothing stands between them. */
+function joined(world: World, from: Tile, to: Tile): boolean {
+  let at = [from];
+  for (let steps = Math.abs(to.tx - from.tx) + Math.abs(to.ty - from.ty); steps > 0; steps--)
+    at = at.flatMap((t) =>
+      [
+        [Math.sign(to.tx - t.tx), 0],
+        [0, Math.sign(to.ty - t.ty)],
+      ]
+        .filter(([dx, dy]) => dx || dy)
+        .map(([dx, dy]) => ({ tx: t.tx + dx, ty: t.ty + dy }))
+        .filter((next) => WALKABLE.includes(tileAt(world, next.tx, next.ty))),
+    );
+  return at.some((t) => t.tx === to.tx && t.ty === to.ty);
 }
 
 /** The first tile `fits` allows, walking out from `from` over open ground (so never across a fence). */
@@ -495,13 +520,27 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
   const figures: WorldFigure[] = [];
   const onTile = (s: Tile) => ({ tx: s.tx, ty: s.ty, x: (s.tx + 0.5) * TILE, y: (s.ty + 0.5) * TILE });
   const free = (s: Tile) => !figures.some((o) => o.tx === s.tx && o.ty === s.ty);
-  /** Ground nobody needs: no place's own, not what a place keeps clear (a hatch, a fire), and not in front of a door or where you arrive. */
-  const spare = (s: Tile) =>
-    free(s) &&
-    !world.buildings.some((b) => [...b.spots, ...b.inside, ...keptClear(b)].some((o) => o.tx === s.tx && o.ty === s.ty) || (Math.abs(s.tx - b.door.tx) <= 1 && s.ty >= b.door.ty && s.ty <= b.door.ty + 2)) &&
-    !world.districts.some((d) => Math.abs(s.tx - d.spawn.tx) <= 1 && Math.abs(s.ty - d.spawn.ty) <= 1);
-  /** And clear of anybody already stood, as the places themselves are spaced (tooClose): a figure is wider than its tile. */
-  const roomy = (s: Tile) => spare(s) && !figures.some((o) => tooClose(o, s));
+  /**
+   * Ground somebody needs: every place's own, what a place keeps clear (a hatch, a fire), in front of a door and where you
+   * arrive; and round a newsstand's places, which whoever steps over to greet you takes once everybody else is stood.
+   */
+  const needed = new Set<number>();
+  for (const b of world.buildings) {
+    for (const o of [...b.spots, ...b.inside, ...keptClear(b)]) needed.add(tileKey(o.tx, o.ty));
+    for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 2; dy++) needed.add(tileKey(b.door.tx + dx, b.door.ty + dy));
+    if (b.kind === "newsstand")
+      for (const o of b.spots) for (let dx = -1; dx <= 1; dx++) for (let dy = -2; dy <= 2; dy++) if (tooClose(o, { tx: o.tx + dx, ty: o.ty + dy })) needed.add(tileKey(o.tx + dx, o.ty + dy));
+  }
+  for (const { spawn: s } of world.districts) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) needed.add(tileKey(s.tx + dx, s.ty + dy));
+  const spare = (s: Tile) => free(s) && !needed.has(tileKey(s.tx, s.ty));
+  /** Clear of anybody already stood, as the places themselves are spaced (tooClose): a figure is wider than its tile. */
+  const clear = (s: Tile) => !figures.some((o) => tooClose(o, s));
+  const roomy = (s: Tile) => spare(s) && clear(s);
+  /**
+   * Whoever finds no place of their own left, in the order they came: stood only once everybody all over town is on
+   * theirs, so that nobody stands a tile from a place somebody takes after them.
+   */
+  const later: (() => void)[] = [];
   for (const d of world.districts) {
     const v = d.slug === home ? first : townNow(f, d.slug, phase)!;
     for (const p of v.places) {
@@ -515,27 +554,66 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
       };
       /** Behind the gate when they're inside and the place has a yard; otherwise outside. */
       const ground = (g: TownFigure) => (g.inside && b.inside.length ? b.inside : b.spots);
+      const from = (g: TownFigure) => (ground(g) === b.inside ? b.inside[0] : b.door);
+      // Where every place is taken: on the nearest open ground a tile clear of anybody already there, so two who arrive last
+      // don't stand in each other wearing each other's names, and where they are seen (lib/town-world.ts inSight): near
+      // the door where there is room, else further out on their own street or the ground between the streets (not across
+      // the road in the next neighbourhood's block), else anywhere, and only then where something may hide them. Never
+      // nearer for less room. In a yard packed full, the nearest open tile: nobody who is out in town is left off the map.
+      const near = (s: Tile) => Math.hypot(s.tx - b.door.tx, s.ty - b.door.ty) <= 4.5;
+      const ours = (s: Tile) => !world.districts.some((o) => o.slug !== d.slug && s.tx >= o.x0 && s.tx <= o.x1 && s.ty >= o.y0 && s.ty <= o.y1);
+      const roomyInSight = (s: Tile) => roomy(s) && inSight(world, s);
+      const out = [(s: Tile) => near(s) && roomyInSight(s), (s: Tile) => ours(s) && roomyInSight(s), roomyInSight, roomy];
+      const alone = (g: TownFigure) => {
+        const spot = [...out, spare].reduce<Tile | null>((found, fits) => found ?? nearestOpen(world, from(g), fits), null);
+        if (spot) put(g, spot);
+      };
+      // A couple who find no two places side by side: together on the nearest ground with room for both, looked for in the
+      // same order as for somebody on their own, either of them on one of the door's own places still free, and nothing
+      // standing between the two (BESIDE, joined); else each on their own.
+      const together = (a: TownFigure, c: TownFigure) => {
+        const own = (s: Tile) => ground(a).some((o) => o.tx === s.tx && o.ty === s.ty) && free(s) && clear(s);
+        for (const fits of out) {
+          const ok = (s: Tile) => own(s) || fits(s);
+          const beside = (s: Tile) => BESIDE.map(([dx, dy]) => ({ tx: s.tx + dx, ty: s.ty + dy })).find((o) => joined(world, s, o) && ok(o));
+          const one = nearestOpen(world, from(a), (s) => ok(s) && !!beside(s));
+          if (!one) continue;
+          const other = beside(one)!;
+          put(a, one);
+          put(c, other);
+          return;
+        }
+        alone(a);
+        alone(c);
+      };
       // Two on a date choose first, and stand side by side; then two who are keeping apart, as far apart as it goes.
       for (const [one, other, way] of [...dates.map((t) => [t.a.id, t.b.id, 1] as const), ...f.apart.map((u) => [u.from, u.to, -1] as const)]) {
         const [a, c] = [...waiting].filter((g) => g.id === one || g.id === other);
-        const two = a && c && ground(a) === ground(c) ? twoOf(ground(a).filter(free), way) : null;
-        if (two) [a, c].forEach((g, i) => put(g, two[i]));
+        if (!a || !c || ground(a) !== ground(c)) continue;
+        const two = twoOf(ground(a).filter(free), way);
+        if (two && (way === -1 || Math.hypot(two[0].tx - two[1].tx, two[0].ty - two[1].ty) <= SIDE_BY_SIDE)) [a, c].forEach((g, i) => put(g, two[i]));
+        else if (way === 1) {
+          waiting.delete(a);
+          waiting.delete(c);
+          later.push(() => together(a, c));
+        }
       }
-      // Everybody else in the order the street gave. Where every place is taken, on the nearest open ground a tile clear
-      // of anybody already there, so two who arrive last don't stand in each other wearing each other's names; in a yard
-      // packed full, the nearest open tile: nobody who is out in town is left off the map.
+      // Everybody else in the order the street gave, on a place of their own while there is one.
       for (const g of waiting) {
-        const from = ground(g) === b.inside ? b.inside[0] : b.door;
-        const spot = ground(g).find(free) ?? nearestOpen(world, from, roomy) ?? nearestOpen(world, from, spare);
-        if (spot) put(g, spot);
+        const own = ground(g).find(free);
+        if (own) put(g, own);
+        else later.push(() => alone(g));
       }
     }
   }
+  for (const go of later) go();
   // Who a newcomer meets first: the nearest of the cast or the locals who is on the screen you arrive on (clear of the
   // hint along its bottom), before others if they have something of their own to say, and one of the cast if they are
-  // nearly as near as a local.
+  // nearly as near as a local. That screen is the narrowest phone's, upright: eight tiles across with you in the middle,
+  // and the camera leans toward whoever greets you by a third of that at most (lib/town-walk.ts leanToward), so five
+  // tiles either side is as far as somebody can stand and still be a tile clear of its edge.
   const near = (g: WorldFigure) => Math.hypot(g.tx - spawn.tx, g.ty - spawn.ty) + (g.bubble ? 0 : 4) + (g.talk ? 0 : 4);
-  const inView = (g: WorldFigure) => Math.abs(g.tx - spawn.tx) <= 9 && g.ty >= spawn.ty - 5 && g.ty <= spawn.ty + 3;
+  const inView = (g: WorldFigure) => Math.abs(g.tx - spawn.tx) <= 5 && g.ty >= spawn.ty - 5 && g.ty <= spawn.ty + 3;
   const canGreet = (g: WorldFigure) => !g.inside && (g.kind === "cast" ? g.talk : g.kind === "local");
   let greeter: WorldFigure | undefined = figures.filter((g) => canGreet(g) && inView(g)).sort((a, b) => near(a) - near(b))[0];
   if (!greeter) {
@@ -548,7 +626,24 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     const could = figures.filter((g) => canGreet(g) && !dates.some((d) => d.a.id === g.id || d.b.id === g.id)).sort((a, b) => near(a) - near(b));
     const easy = could.filter((g) => !g.apart_from);
     greeter = spot && (easy.find((g) => g.slug === home) ?? easy.find((g) => Math.hypot(g.tx - spawn.tx, g.ty - spawn.ty) <= 24) ?? could[0]);
-    if (spot && greeter) Object.assign(greeter, { ...onTile(spot), slug: home, place: stand.key, doing: greeter.kind === "local" ? greeter.doing : "has stepped over to the newsstand", bubble: null });
+    if (spot && greeter) {
+      // What they say there is their own: what they had to say already if it is about them or the night (the paper, a
+      // rival, the ceremony), else their line for the newsstand (lib/town-map.ts TOWN_STEPOVERS), and only failing both a
+      // hello anyone could say. Never a line about the lane, the stall or the machine they have walked away from, which a
+      // local's first line is too.
+      const g = greeter;
+      const local = TOWN_LOCALS.find((l) => l.id === g.id);
+      const left = [TOWN_OPENERS[g.id], f.event?.line, local?.lines[0]?.text].some((s) => !!s && g.bubble === firstSentence(s));
+      const here = TOWN_STEPOVERS[g.id] ?? null;
+      Object.assign(g, {
+        ...onTile(spot),
+        slug: home,
+        place: stand.key,
+        doing: g.kind === "local" ? g.doing : "has stepped over to the newsstand",
+        bubble: (left ? null : g.bubble) ?? here,
+        ...(g.lines && here ? { lines: [{ text: here, about: null, about_name: null, about_slug: null }, ...g.lines.slice(1)] } : {}),
+      });
+    }
   }
   const hello = greeter ? HELLOS[phase][greeter.id.length % HELLOS[phase].length] : null;
   if (greeter) {
@@ -597,7 +692,7 @@ export function townOpener(f: TownFacts, characterId: string, place: string): st
   const hour = TOWN_SPOTS[characterId];
   const lines: string[] = [];
   if (place === HOUSE_SPOT) lines.push("You can't come in, we're mid-season and there are cameras in the hedge. Talk to me through the gate. Quickly.");
-  else if (standOf(place)) lines.push("I only came over for the paper. Then you turned up looking new, so I'm the welcome committee now. Hello.");
+  else if (standOf(place)) lines.push(TOWN_STEPOVERS[characterId] ?? "I only came over for the paper. Then you turned up looking new, so I'm the welcome committee now. Hello.");
   else if (hour && hour.venue === place && TOWN_OPENERS[characterId]) lines.push(TOWN_OPENERS[characterId]);
   else lines.push(`Oh, hello. You found me at ${placePhrase(place)}. Not many people do.`);
   const story = f.stories.find((s) => s.character_ids.includes(characterId) && safe(s.headline));

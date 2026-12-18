@@ -61,9 +61,11 @@ asked for by the map, or the test fails with "a picture nothing asks for":
 The map keeps what is there to be seen in sight, by rule: no tree in the two rows below a bench, a stall, a door or
 somewhere people stand, none beside something low, none right behind a roof or behind something tall (`HIDES`), no lamp
 squeezed against something wide, and nobody stood in front of a hatch (`KEPT_CLEAR`), not even the ones who find every
-place taken. You arrive in front of a newsstand, two rows out, where no roof on the next street reaches your legs (in
-Old Town and on Neon Mile that is a tile further west: `ARRIVES_WEST`), and whoever steps over to greet you stands at the
-stand's far place, clear of the lamp at its corner and with their name clear of you. `tests/town-things.test.ts`
+place taken: they stand where they are seen (`inSight`), near the door if there is room, else on their own street, never
+in the next neighbourhood's block. You arrive in front of a newsstand, two rows out, where no roof on the next street
+reaches your legs (`ARRIVES`: in Old Town and on Neon Mile a tile further west, on the Front a row nearer, and in the
+Heights four tiles further east and a row nearer, in sight of the House), and whoever steps over to greet you stands at
+the stand's far place, clear of the lamp at its corner and with their name clear of you. `tests/town-things.test.ts`
 measures the result on the pictures themselves: what share of a sign, a door, a lamp post or a person is behind
 something drawn later (a tenth at most of whoever has just arrived).
 
