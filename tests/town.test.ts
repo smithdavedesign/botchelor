@@ -25,6 +25,7 @@ import {
   TOWN_LOOKS,
   TOWN_OPENERS,
   TOWN_PHASES,
+  TOWN_STEPOVERS,
   TOWN_SLUGS,
   TOWN_WEATHERS,
   VILLA_SPOT,
@@ -425,9 +426,12 @@ describe("what they say when you walk up", () => {
   });
 
   it("knows somebody who has stepped over to the newsstand is at the newsstand", () => {
+    // In their own voice, and nothing about the jazz bar they have walked away from; somebody with no line of their own
+    // for it (one of the season's newcomers) says why they are there.
     const [hello] = townOpener(facts(), "house-marisol", "newsstand:old-town");
-    expect(hello).toMatch(/came over for the paper/);
+    expect(hello).toBe(TOWN_STEPOVERS["house-marisol"]);
     expect(hello).not.toBe(TOWN_OPENERS["house-marisol"]);
+    expect(townOpener(facts(), "oc-newcomer", "newsstand:old-town")[0]).toMatch(/came over for the paper/);
     expect(townHereLine(facts(), "house-marisol", "newsstand:old-town", "evening")).toMatch(/walked up to you in person at the newsstand, in Old Town/);
     expect(placePhrase("newsstand:old-town")).toBe("the newsstand");
     expect(townHereLine(facts(), "house-marisol", "newsstand:atlantis", "evening")).toBeNull();
@@ -699,7 +703,7 @@ describe("read from the database", () => {
     const f = await townFacts(t.db, NOW);
     const greeter = townWorld(f, "old-town", "evening")!.figures.find((g) => g.greets)!;
     expect(greeter).toMatchObject({ id: "house-marisol", place: "newsstand:old-town", slug: "old-town" });
-    expect(await townMeetingFor(t.db, greeter.id, { place: greeter.place, phase: "evening" }, NOW)).toMatchObject({ place: "newsstand:old-town", phase: "evening", opener: [expect.stringMatching(/came over for the paper/)] });
+    expect(await townMeetingFor(t.db, greeter.id, { place: greeter.place, phase: "evening" }, NOW)).toMatchObject({ place: "newsstand:old-town", phase: "evening", opener: [TOWN_STEPOVERS["house-marisol"]] });
     expect(await townMeetingFor(t.db, "house-dex", { place: greeter.place, phase: "evening" }, NOW)).toBeNull();
     // Nor at another street's newsstand: on Neon Mile it is one of the Mile's own who has stepped over.
     expect(await townMeetingFor(t.db, greeter.id, { place: "newsstand:neon-mile", phase: "evening" }, NOW)).toBeNull();
@@ -937,6 +941,9 @@ describe("the whole town on one map (townWorld)", () => {
           expect(greeters.length, at).toBe(1);
           const g = greeters[0];
           expect(g.bubble, `${g.id} greets with nothing to say`).toBeTruthy();
+          // Something of their own, in their own voice (lib/town-map.ts TOWN_STEPOVERS when they have walked over to meet
+          // you): never one of the hellos anyone could say.
+          expect(Object.values(HELLOS).flat(), `${g.id}, ${at}: a hello anyone could say`).not.toContain(g.bubble);
           expect(g.kind, "a person somebody made never has a line written for them").not.toBe("resident");
           // A laptop shows 22 tiles by 14 round you, and the hint lies along the bottom of it.
           expect(Math.abs(g.tx - w.spawn.tx), `${g.id}, ${at}`).toBeLessThanOrEqual(9);
@@ -954,8 +961,9 @@ describe("the whole town on one map (townWorld)", () => {
           }
         }
     expect(off).toEqual([]);
-    // The lines anyone can say give no ending away.
+    // The lines anyone can say, and those whoever walks over to meet you says, give no ending away.
     for (const phase of TOWN_PHASES) for (const line of HELLOS[phase]) expect(line).not.toMatch(ENDING_WORDS);
+    for (const line of Object.values(TOWN_STEPOVERS)) expect(line).not.toMatch(ENDING_WORDS);
   });
 
   it("has whoever steps over to the newsstand to greet you say so, and be said to be there", () => {
@@ -968,8 +976,11 @@ describe("the whole town on one map (townWorld)", () => {
         // A local's line is who they are ("who delivers to the show's house"), never where they stand, so they keep it.
         const own = g.kind === "local" ? TOWN_LOCALS.find((l) => l.id === g.id)!.role : "has stepped over to the newsstand";
         expect(g, `${slug}, ${phase}`).toMatchObject({ place: `newsstand:${slug}`, slug, doing: own });
-        // Nothing about the lane, the stall or the machine they have walked away from.
-        expect(HELLOS[phase], `${slug}, ${phase}`).toContain(g.bubble);
+        // A line of their own for the newsstand, nothing about the lane, the stall or the machine they have walked away
+        // from: a local's lines start with it, and talking to one of the cast there opens with it.
+        expect(g.bubble, `${slug}, ${phase}`).toBe(TOWN_STEPOVERS[g.id]);
+        if (g.kind === "local") expect(g.lines![0], `${slug}, ${phase}`).toMatchObject({ text: TOWN_STEPOVERS[g.id], about: null });
+        else expect(townOpener(facts(), g.id, g.place), `${slug}, ${phase}`).toEqual([TOWN_STEPOVERS[g.id]]);
         // At the stand's far place, past the lamp at its corner and two tiles or more along from where you arrive, either
         // side (in the Heights you arrive further along the lane, east of the stand, in sight of the House's gate):
         // nearer, their name lay across your face and they stood in front of the lamp (in Old Town, of the postbox).
@@ -982,6 +993,12 @@ describe("the whole town on one map (townWorld)", () => {
     // the beach, and Boaz is a tile nearer, at the bowling alley on Neon Mile.
     expect(townWorld(facts(), "the-front", "morning")!.figures.find((g) => g.greets)!.id).toBe("house-sable");
     expect(whereIs(facts(), "house-sable", "morning")!.slug).toBe("the-front");
+  });
+
+  it("gives each of the cast with a job and each local a line for walking over to meet you, short enough to read whole", () => {
+    const who = [...Object.keys(TOWN_SPOTS), ...TOWN_LOCALS.map((l) => l.id)];
+    for (const id of who) expect(TOWN_STEPOVERS[id]?.length, id).toBeLessThanOrEqual(72);
+    expect(Object.keys(TOWN_STEPOVERS).sort()).toEqual(who.sort());
   });
 
   it("finds somebody to greet you on a day like the season's: some up at the house, two keeping apart, a date tonight", () => {

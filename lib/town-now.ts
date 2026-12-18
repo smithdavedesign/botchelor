@@ -31,6 +31,7 @@ import {
   NEWSSTAND_SPOT,
   TOWN_LOCALS,
   TOWN_OPENERS,
+  TOWN_STEPOVERS,
   VILLA_SPOT,
   isRaining,
   neighbourhoodOfSlug,
@@ -615,7 +616,24 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     const could = figures.filter((g) => canGreet(g) && !dates.some((d) => d.a.id === g.id || d.b.id === g.id)).sort((a, b) => near(a) - near(b));
     const easy = could.filter((g) => !g.apart_from);
     greeter = spot && (easy.find((g) => g.slug === home) ?? easy.find((g) => Math.hypot(g.tx - spawn.tx, g.ty - spawn.ty) <= 24) ?? could[0]);
-    if (spot && greeter) Object.assign(greeter, { ...onTile(spot), slug: home, place: stand.key, doing: greeter.kind === "local" ? greeter.doing : "has stepped over to the newsstand", bubble: null });
+    if (spot && greeter) {
+      // What they say there is their own: what they had to say already if it is about them or the night (the paper, a
+      // rival, the ceremony), else their line for the newsstand (lib/town-map.ts TOWN_STEPOVERS), and only failing both a
+      // hello anyone could say. Never a line about the lane, the stall or the machine they have walked away from, which a
+      // local's first line is too.
+      const g = greeter;
+      const local = TOWN_LOCALS.find((l) => l.id === g.id);
+      const left = [TOWN_OPENERS[g.id], f.event?.line, local?.lines[0]?.text].some((s) => !!s && g.bubble === firstSentence(s));
+      const here = TOWN_STEPOVERS[g.id] ?? null;
+      Object.assign(g, {
+        ...onTile(spot),
+        slug: home,
+        place: stand.key,
+        doing: g.kind === "local" ? g.doing : "has stepped over to the newsstand",
+        bubble: (left ? null : g.bubble) ?? here,
+        ...(g.lines && here ? { lines: [{ text: here, about: null, about_name: null, about_slug: null }, ...g.lines.slice(1)] } : {}),
+      });
+    }
   }
   if (greeter) {
     greeter.greets = true;
@@ -662,7 +680,7 @@ export function townOpener(f: TownFacts, characterId: string, place: string): st
   const hour = TOWN_SPOTS[characterId];
   const lines: string[] = [];
   if (place === HOUSE_SPOT) lines.push("You can't come in, we're mid-season and there are cameras in the hedge. Talk to me through the gate. Quickly.");
-  else if (standOf(place)) lines.push("I only came over for the paper. Then you turned up looking new, so I'm the welcome committee now. Hello.");
+  else if (standOf(place)) lines.push(TOWN_STEPOVERS[characterId] ?? "I only came over for the paper. Then you turned up looking new, so I'm the welcome committee now. Hello.");
   else if (hour && hour.venue === place && TOWN_OPENERS[characterId]) lines.push(TOWN_OPENERS[characterId]);
   else lines.push(`Oh, hello. You found me at ${placePhrase(place)}. Not many people do.`);
   const story = f.stories.find((s) => s.character_ids.includes(characterId) && safe(s.headline));

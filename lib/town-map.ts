@@ -152,6 +152,41 @@ export const TOWN_OPENERS: Readonly<Record<string, string>> = {
   "house-odalys": "One swan left, and it's the fast one. I keep score of every passenger, so sit up straight.",
 };
 
+/**
+ * What each one says when nobody is in sight where you arrive and they have walked over to the newsstand to meet you
+ * (lib/town-now.ts townWorld), in the same voice: never about the place they have left, at any hour they are out, short
+ * enough to be read whole over their head. The cast and the locals alike.
+ */
+export const TOWN_STEPOVERS: Readonly<Record<string, string>> = {
+  "house-rafe": "I left the buns proving to come and look at you. Worth it, so far.",
+  "house-juniper": "Don't mind the microphone. New arrivals are good for ratings.",
+  "house-dex": "Sorry about the clay. I ran over before I'd washed. You're new, then?",
+  "house-marisol": "A new face. I'll start a file. Relax, it's the living kind.",
+  "house-teo": "I had a gap in the diary, and then you walked in. Funny, that.",
+  "house-nell": "A visitor! Welcome to stop one of the tour. Stop two is also me.",
+  "house-sable": "Surprise! Well, it will be. I'm planning you a welcome party.",
+  "house-orin": "First question: who are you? Take your time. I'll know if you cheat.",
+  "house-imogen": "I left the soup on its own to meet you. It will have things to say.",
+  "house-kaz": "Ran over to say hello. Timed it: forty seconds. Not bad, eh?",
+  "house-wally": "I don't come out for just anyone. Don't spread it around.",
+  "house-perpetua": "An arrival. I do love... an arrival. Do go on.",
+  "house-ines": "Mind the verge. I planted something there last night. Don't tell.",
+  "house-boaz": "Boaz. I bowl. If you do too, I'll keep a lane warm. Quietly.",
+  "house-lior": "You came in on foot? I'll find you a bike. Where are you headed?",
+  "house-vesper": "Welcome. Don't check your pockets yet. I'm still practising.",
+  "house-odalys": "A new passenger! You start on ten points. Try not to lose them.",
+  "local-gull": "New in town? Hold still. Arrivals are the only honest pictures.",
+  "local-dot": "You look like you haven't eaten since the station. The diner's open.",
+  "local-sal": "I came over for the paper. I don't read it. I like how it smells.",
+  "local-tuck": "Tokens are four a go. Thought you'd want to hear it from me.",
+  "local-marge": "Ferry's not in yet. Give it a year. You'll want a ticket, though.",
+  "local-hesper": "The bookshop's open till I say. I came over to say it to you.",
+  "local-pilar": "The trumpet's late again, so I've got a minute. Welcome.",
+  "local-nan": "New, are you? Come by the market. I'll save you the fresh one.",
+  "local-fogg": "I'd play you in, but I only know three songs. You'd hear them all.",
+  "local-bex": "I'm up and down that hill all day. You're new. Want the gossip?",
+};
+
 /** A local you can stop and hear out (the PRD's step 5): not a chat, a few written lines that send you on to someone. */
 export type TownLocal = {
   id: string;
