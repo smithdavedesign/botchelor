@@ -135,6 +135,9 @@ const homeFaq = (t: (s: string, v?: Record<string, string | number>) => string) 
 /** A group label from a line's lead-in ("Free tools:" becomes "Free tools"), with any language's colon. */
 const label = (s: string) => s.replace(/\s*[:：]\s*$/, "");
 
+/** SaaSCity's check looks for its embed word for word, alt text included, so this stays English in every language. */
+const SAASCITY_BADGE_ALT = "Featured on SaaSCity";
+
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
   const { ref, said, bots } = await searchParams;
   const refSlug = cleanRef(typeof ref === "string" ? ref : undefined);
@@ -739,7 +742,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           height={56}
         />
         {/* SaaSCity's listing checks for its embed as given, alt text included, so its words stay theirs (2026-12-18). */}
-        <HomeBadge href="https://saascity.io" src="https://saascity.io/badges/featured-dark.svg" alt="Featured on SaaSCity" width={150} height={54} />
+        <HomeBadge href="https://saascity.io" src="https://saascity.io/badges/featured-dark.svg" alt={SAASCITY_BADGE_ALT} width={150} height={54} />
       </p>
     </div>
   );
