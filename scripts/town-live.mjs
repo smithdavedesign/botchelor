@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Live proof of the walkable town (docs/PRDs/walkable-heartsease.md): the header's Town door, the town filling the
- * window, a walk with the keys and with the pad, and walking up to someone, on a desktop and on a phone, against the
- * live site, into docs/screenshots/.
+ * window, a walk with the keys and with the pad, and walking up to someone, on a desktop and on a phone; then the pixel
+ * art at two more hours (the Front in the morning on a desktop, Old Town late on a phone) and Your figure's picker,
+ * against the live site, into docs/screenshots/.
  *
  *   node scripts/town-live.mjs [prefix]      # LIVE_BASE=https://botchelor.com, OUT_DIR=docs/screenshots by default
  *
@@ -100,6 +101,32 @@ for (const [name, view] of Object.entries(VIEWS)) {
   check(await act.isVisible().catch(() => false), `${name}: walking up to someone offers "${(await act.textContent().catch(() => ""))?.trim()}"`);
   await page.screenshot({ path: join(OUT, `${PREFIX}-meet-${name}.png`) });
   check(errors.length === 0, `${name}: no errors on the page${errors.length ? `: ${errors.join(" | ")}` : ""}`);
+  await ctx.close();
+}
+// The pixel art (docs/town-art.md) at two more hours on two more streets, and the figures Your figure offers.
+for (const [name, slug, hour] of [["desktop", "the-front", "morning"], ["phone", "old-town", "late"]]) {
+  const ctx = await browser.newContext(VIEWS[name]);
+  await ctx.route("**/*", (route) => (QUIET.test(route.request().url()) || route.request().method() !== "GET" ? route.abort() : route.continue()));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
+  page.on("console", (m) => m.type() === "error" && !/ERR_FAILED|net::/.test(m.text()) && errors.push(m.text().slice(0, 200)));
+  const res = await page.goto(`${BASE}/town/${slug}?t=${hour}`, { waitUntil: "load" });
+  check(res?.status() === 200, `${name}: /town/${slug}?t=${hour} answers ${res?.status()}`);
+  await page.waitForSelector('[data-town][data-scene="drawn"]', { timeout: 30_000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const seen = await state(page);
+  check(seen.scene === "drawn" && seen.district === slug, `${name}: ${slug} ${hour === "late" ? "late at night" : `in the ${hour}`} is drawn (${seen.scene}, ${seen.district})`);
+  await page.screenshot({ path: join(OUT, `${PREFIX}-${hour}-${name}.png`) });
+  if (name === "phone") {
+    await page.locator('button[data-track="town-you"]').evaluate((el) => el.click());
+    await page.locator("dialog[open] .town-looks:not(.is-waiting) .town-look").first().waitFor({ timeout: 20_000 }).catch(() => {});
+    const looks = await page.locator("dialog[open] .town-look").count();
+    check(looks > 3, `${name}: Your figure offers ${looks} figures to walk as`);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: join(OUT, `${PREFIX}-figure-${name}.png`) });
+  }
+  check(errors.length === 0, `${name}: no errors on ${slug}${errors.length ? `: ${errors.join(" | ")}` : ""}`);
   await ctx.close();
 }
 await browser.close();
