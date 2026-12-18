@@ -1690,11 +1690,12 @@ function launch({ body, sail, guest = null }) {
 
 // ---- The slipway at the west end of the main road ----
 
-/** Amber glass: what a bollard's cap is made of, by day. */
+/** Amber glass: what a bollard's cap is made of. */
 const LENS = six("s3", "honey", "yellow", "sand3", "white", "white");
 /**
- * A short iron bollard, its middle at `cx` and its foot on row `foot`: a lamp in its cap, a white band to be seen by,
- * and rust where the spray gets at it.
+ * A short iron bollard, its middle at `cx` and its foot on row `foot`: an amber reflector in its cap, a white band to
+ * be seen by, and rust where the spray gets at it. It has no lamp: the slip's own lamp lights it, and a lamp this low
+ * would throw a streak of light down the grass.
  */
 function bollard(t, cx, foot) {
   add(t, floor(cx) - 6, foot - 15, 13, 17, (l) => {
@@ -1703,7 +1704,6 @@ function bollard(t, cx, foot) {
     // where the spray gets at it: one streak of rust down from the paint, on the side away from the sun
     for (let j = 10; j < 13; j++) l.set(8, j, j < 12 ? P.terra1 : P.wine);
     l.set(9, 10, P.terra1);
-    lampOn(l, 6, 3.8, 2.8, "amber", { reach: 6, ry: 1.8, test: (i, j) => LENS.includes(l.get(i, j)) });
   }, { cast: [2, 1] });
   return t;
 }
@@ -1737,51 +1737,55 @@ function slipchain(dark) {
   return t;
 }
 
-/** The ferry's sign, the boat over two waves, wordless in every language; and under it, when the next one goes. */
+/** The ferry's sign, the boat over two waves, wordless in every language. */
 const FERRY = [
-  ".......ww....",
-  "...wwwwwwww..",
-  "...w.w.w.ww..",
-  "wwwwwwwwwwwww",
-  ".wwwwwwwwwww.",
-  "..wwwwwwwww..",
-  ".............",
-  ".ww...ww...ww",
-  "w..www..www..",
-  ".............",
-  ".ww...ww...ww",
-  "w..www..www..",
+  "......ww...",
+  "..wwwwwww..",
+  "..w.w.w.w..",
+  "wwwwwwwwwww",
+  ".wwwwwwwww.",
+  "..wwwwwww..",
+  "...........",
+  ".ww..ww..w.",
+  "w..ww..ww.w",
+  "...........",
+  ".ww..ww..w.",
+  "w..ww..ww.w",
 ];
+/** Enamel: the plate's white rim, cream where it turns from the sun and never grey. */
+const ENAMEL = six("stone3", "stone3", "cream", "white", "white", "white");
 /**
- * The ferry stop: a round blue plate on a white post, and a clock with movable hands under it, as on any shop door
- * that says when it will be back. The ferry has never once left; the clock still says four.
+ * The ferry stop, on the verge by the slip's lamp: a round blue plate on a white post, and under it a little clock with
+ * movable hands, as on any shop door that says when it will be back. The ferry has never once left; the clock still
+ * says four. It stands two pixels right of its tile's middle (`left: 2` below), so that at the sea's edge, the map's
+ * first column, the whole plate is on the map.
  */
 function ferrypost(dark) {
-  const t = new Toy(28, 56);
-  const cx = 14;
-  add(t, cx - 4, 0, 9, 54, (l) => {
-    turned(l, 4.5, 2, [[0, 1.3], [1, 1.9], [2, 1.5], [2.6, 1.9], [45, 1.9], [46.4, 2.7], [49, 3]], (u, v, tone) => (v < 2.4 ? PAINT.gold : v > 44.6 ? PAINT.cream : PAINT.white)[tone]);
+  const t = new Toy(24, 40);
+  const cx = 12;
+  // the post, turned: a brass knob over the plate, a white stem, a cream foot
+  add(t, cx - 4, 0, 9, 39, (l) => {
+    turned(l, 4.5, 1.4, [[0, 1.2], [0.8, 1.7], [1.8, 1.3], [2.4, 1.5], [32.2, 1.5], [32.8, 2.3], [35.2, 2.4]], (u, v, tone) => (v < 2.2 ? PAINT.gold : v > 32.4 ? PAINT.cream : PAINT.white)[tone]);
   }, { cast: null });
   // the plate: blue, rimmed in white, a little domed, so its top left catches the sun
-  add(t, cx - 10, 3, 21, 21, (l) => {
-    shape(l, 0, 0, 20, 20, (x, y) => {
-      const [u, v] = [(x - 10) / 9.5, (y - 10) / 9.5];
+  add(t, cx - 9, 2, 19, 19, (l) => {
+    shape(l, 0, 0, 18, 18, (x, y) => {
+      const [u, v] = [(x - 9) / 8.6, (y - 9) / 8.6];
       const d = sqrt(u * u + v * v);
       if (d > 1) return null;
-      const k = d > 0.78 ? (d - 0.78) * 4 : 0.1;
+      const k = d > 0.76 ? (d - 0.76) * 4 : 0.1;
       return [u * k, v * k, d, 0];
-    }, (d, _v, tone) => (d > 0.83 ? PAINT.white : PAINT.blue)[tone]);
-    l.stamp(4, 4, FERRY, { w: P.white });
+    }, (d, _v, tone) => (d > 0.84 ? ENAMEL : PAINT.blue)[tone]);
+    l.stamp(4, 3, FERRY, { w: P.white });
   }, { cast: [1, 2] });
-  // the clock that says when: a brass rim, a cream face, and two hands that anyone can turn
-  add(t, cx - 6, 24, 13, 13, (l) => {
-    ball(l, 6, 6, 5.6, PAINT.gold, { shine: false });
-    for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) if (inOval(x + 0.5, y + 0.5, 6.3, 6.3, 3.9, 3.9)) l.set(x, y, x + y < 10 ? P.white : P.cream);
-    // the long hand up at twelve, the short one down at four, and the brass pin they turn on
-    l.stamp(6, 3, ["k..", "k..", "k..", "hk.", "..k"], { k: P.plum1, h: P.honey });
+  // the clock that says when: a brass rim, a cream face, the long hand up at twelve and the short one down at four
+  add(t, cx - 4, 21, 9, 9, (l) => {
+    ball(l, 4, 4, 3.9, PAINT.gold, { shine: false });
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (inOval(x + 0.5, y + 0.5, 4.4, 4.4, 2.4, 2.4)) l.set(x, y, x + y < 7 ? P.white : P.cream);
+    l.stamp(4, 2, ["k.", "k.", "h.", ".k"], { k: P.plum1, h: P.honey });
   }, { cast: [1, 1] });
   finish(t);
-  ground(t.day, (x, y) => inOval(x, y, 17, 52.4, 6, 2), dark);
+  ground(t.day, (x, y) => inOval(x, y, 14.5, 37.4, 5, 1.8), dark);
   return t;
 }
 
@@ -1807,7 +1811,7 @@ export function sprites(world) {
     standing("anchor", anchor(dark("anchor")), 1, 1, { left: 12 }),
     standing("buoys", buoys(dark("buoys")), 1, 1, { left: 12, lights: true, spill: MOONLIGHT }),
     // the slipway at the main road's west end, for a map that has one
-    ...(world?.things?.some((t) => t.name === "slipchain") ? [standing("slipchain", slipchain(dark("slipchain", 6)), 1, 3, { left: 6, lights: true, spill: "#c4a284" })] : []),
-    ...(world?.things?.some((t) => t.name === "ferrypost") ? [standing("ferrypost", ferrypost(dark("ferrypost", 6)), 1, 1, { left: 6 })] : []),
+    ...(world?.things?.some((t) => t.name === "slipchain") ? [standing("slipchain", slipchain(dark("slipchain", 6)), 1, 3, { left: 6 })] : []),
+    ...(world?.things?.some((t) => t.name === "ferrypost") ? [standing("ferrypost", ferrypost(dark("ferrypost", 2)), 1, 1, { left: 2 })] : []),
   ];
 }

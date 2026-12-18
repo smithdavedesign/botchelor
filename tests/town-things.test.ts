@@ -184,6 +184,38 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     expect(things.filter((t) => t.tx === 0 && /^pine\./.test(t.name)).length).toBeGreaterThanOrEqual(6);
   });
 
+  it("hangs no crown over anybody down the avenues from the woods to the main road, and keeps them green with lower planting", () => {
+    // An avenue is two lanes paved all the way from the woods to the main road, with a strip of beds between them. Nobody
+    // who walks down either lane, or steps into a bed, is under a crown: the strip is planted low, and beside an avenue
+    // the trees stand a tile back. A bush may brush their feet.
+    const road = world.grid.findIndex((row) => row[0] === "r" && row[world.cols - 1] === "r");
+    const lanes = [...world.grid[2]].flatMap((_, tx) => (world.grid.slice(2, road).every((row) => "rcpw".includes(row[tx])) ? [tx] : []));
+    expect(lanes).toEqual([28, 30, 58, 60]);
+    const strips = lanes.filter((tx) => lanes.includes(tx + 2)).map((tx) => tx + 1);
+    const hung: string[] = [];
+    let walked = 0;
+    for (let ty = 2; ty < road; ty++)
+      for (const tx of [...lanes, ...strips]) {
+        if (!open.has(tileKey(tx, ty))) continue;
+        walked++;
+        const n = over({ tx, ty }, (t) => crowned(t.name));
+        if (n) hung.push(`${tx},${ty}: ${n} pixels`);
+      }
+    expect(walked).toBeGreaterThan(150);
+    expect(hung).toEqual([]);
+    // Green all the same: something grows in every third bed of a strip, flowers in the others, and beside the avenues
+    // flowers stand where the trees did.
+    for (const tx of strips) {
+      const beds = world.grid.slice(2, road).map((row) => row[tx]);
+      expect(beds.filter((c) => c === "t").length, `the strip down ${tx}`).toBeGreaterThanOrEqual(4);
+      expect(beds.filter((c) => c === "f").length, `the strip down ${tx}`).toBeGreaterThanOrEqual(8);
+    }
+    for (const tx of [...strips.map((x) => x - 2), ...strips.map((x) => x + 2)]) {
+      const verge = world.grid.slice(2, road).map((row) => row[tx]);
+      expect(verge.filter((c) => c === "f").length, `beside the avenue at ${tx}`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
   it("knows how high every plant it deals rises over its tile, as the art draws it", () => {
     for (const [name, rise] of Object.entries(RISE)) expect(FRAMES[name]?.[5], name).toBe(rise);
     for (const name of new Set(things.filter((t) => world.grid[t.ty][t.tx] === "t").map((t) => t.name))) expect(RISE[name], name).toBeDefined();
@@ -198,9 +230,17 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
       const home = world.decor.find((d) => d.kind === kind)!;
       for (const dy of [0, 1]) expect(over({ tx: home.tx + Math.floor(home.w / 2), ty: home.ty + home.h + dy }, (t) => !GROWS.test(t.name)), `${kind}, ${dy + 1} out`).toBe(0);
     }
-    // The slip's chain and the ferry's sign: a life ring at the sign's foot, no more. (Until the bake draws them, the
+    // The slip's chain and the ferry's sign, on the verge above the slip beside its lamp. (Until the bake draws them, the
     // test above that names only baked pictures fails for them.)
     for (const [name, most] of [["slipchain", 0.05], ["ferrypost", 0.2]] as const) if (name in FRAMES) expect(covered(one(name)), name).toBeLessThanOrEqual(most);
+    // Nothing on the verge below the slip rises over its setts, which run down into the sea west of the chain.
+    const chain = one("slipchain");
+    const [sx1, sy0, sy1] = [chain.tx * ART_TILE, chain.ty * ART_TILE, (chain.ty + chain.h) * ART_TILE];
+    for (const p of pictures.filter((p) => p.t.tx <= chain.tx && p.t.ty >= chain.ty + chain.h && p.t.ty <= chain.ty + chain.h + 3)) {
+      let n = 0;
+      for (let py = Math.max(sy0, p.y0); py < Math.min(sy1, p.y1); py++) for (let px = Math.max(0, p.x0); px < Math.min(sx1, p.x1); px++) if (p.at(px, py)) n++;
+      expect(n, `${p.t.name} at ${p.t.tx},${p.t.ty}: pixels over the slip`).toBe(0);
+    }
   });
 
   it("never deals a picture twice within six tiles along a row or in the three rows above while it has another to deal", () => {
@@ -332,14 +372,22 @@ describe("how a tree's tile is dealt its picture (lib/town-things.ts)", () => {
     for (let i = 0; i < row.length; i++) for (let j = i + 1; j < row.length && (j - i) * 2 <= TWIN_REACH.along; j++) expect(row[j], `trees ${i} and ${j}`).not.toBe(row[i]);
   });
 
-  it("deals low things under a lane, willows by the lake and small trees down the middle of an avenue", () => {
+  it("deals low things under a lane, willows by the lake, small trees in a bed between two paths and bushes down an avenue's middle", () => {
     expect(new Set(strip("gardenside", ["p".repeat(30), "tg".repeat(15)])).size).toBe(3);
     for (const name of strip("gardenside", ["p".repeat(30), "tg".repeat(15)])) expect(["bush.1", "tree.street.0", "tree.3"]).toContain(name);
     expect(strip("gardenside", ["g".repeat(30), "g".repeat(30), "tgg".repeat(10), "l".repeat(30)])).toContain("tree.willow");
-    const avenue = { cols: 5, rows: 12, grid: Array.from({ length: 12 }, (_, i) => (i % 2 ? "ggptp" : "ggpfp")), decor: [], districts: [] };
-    const middle = thingsOn(avenue, []).map((t) => t.name);
+    const beds = Array.from({ length: 12 }, (_, i) => (i % 2 ? "ggptp" : "ggpfp"));
+    const between = { cols: 5, rows: 12, grid: beds, decor: [], districts: [] };
+    const middle = thingsOn(between, []).map((t) => t.name);
     expect(middle.length).toBe(6);
     for (const name of middle) expect(name).toMatch(/^(tree\.street\.\d|tree\.3|bush\.\d)$/);
+    expect(middle.some(crowned)).toBe(true);
+    // The same beds between two lanes that run on from the woods down to the main road: an avenue, where nothing with a
+    // crown grows in the middle, which would hang over the lanes.
+    const grid = ["ttttt", "ttttt", ...beds, "rrrrr"];
+    const avenue = thingsOn({ cols: 5, rows: grid.length, grid, decor: [], districts: [] }, []).filter((t) => t.tx === 3 && t.ty > 1).map((t) => t.name);
+    expect(avenue.length).toBe(6);
+    for (const name of avenue) expect(name).toMatch(/^bush\.\d$/);
   });
 
   it("plants low under the main road and a palm only where its crown lands on the lawn", () => {

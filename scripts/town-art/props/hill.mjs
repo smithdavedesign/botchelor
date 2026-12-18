@@ -2,7 +2,7 @@
  * The Heights: what the film crew has left standing about the garden, and two neighbours who are only looking.
  * Modelled with the same tools as the quay (props/docks.mjs).
  */
-import { LIGHT, P } from "../palette.mjs";
+import { LIGHT, P, shade } from "../palette.mjs";
 import { Pix } from "../pix.mjs";
 import { MOONLIGHT, PAINT, Toy, add, awning, ball, clay, finish, ground, inOval, indoors, lampOn, pipe, shape, slab, standing, tub, turned, underfoot, wheel } from "./docks.mjs";
 import { Tones, crown } from "./trees.mjs";
@@ -43,8 +43,11 @@ const STARLET = [
 
 const SLIPPERS = [".ww...ww...", "wPPw.wPPw..", "pPPppPPPpp.", "ppppppppppp", ".qqqqq.qqqq"];
 
-/** The make-up trailer: a silver loaf with a star on its door. Whoever is in there will be ready in five minutes. */
-function trailer() {
+/**
+ * The make-up trailer: a silver loaf with a star on its door. Whoever is in there will be ready in five minutes. `dark`
+ * is the shadow's colour on whatever it is parked on (its wheels stand on the lane's flags).
+ */
+function trailer(dark) {
   const t = new Toy(88, 64);
   // the hitch and its little wheel, the wheel on the far side
   add(t, 0, 43, 18, 21, (l) => {
@@ -108,8 +111,9 @@ function trailer() {
   }, { cast: null });
   add(t, 35, 57, 11, 6, (l) => l.stamp(0, 0, SLIPPERS, { p: P.pinkL, P: P.pinkP, q: P.pink, w: P.white }), { cast: null });
   finish(t);
-  ground(t.day, (x, y) => inOval(x, y, 46, 58, 37, 5.5), P.g1);
-  ground(t.day, (x, y) => inOval(x, y, 48, 59, 42, 7), P.g2);
+  // its shadow on the ground it stands on, a step deeper under its belly: no pad of grass on the lane's paving
+  ground(t.day, (x, y) => inOval(x, y, 46, 58, 37, 5.5), (x) => shade(dark(x)));
+  ground(t.day, (x, y) => inOval(x, y, 48, 59, 42, 7), dark);
   return t;
 }
 
@@ -453,7 +457,7 @@ function gnome(dark) {
 export function sprites(world) {
   const dark = underfoot(world);
   return [
-    standing("trailer", trailer(), 4, 2, { lights: true, spill: "#e6b4a8" }),
+    standing("trailer", trailer(dark("trailer")), 4, 2, { lights: true, spill: "#e6b4a8" }),
     standing("filmcamera", filmcamera(dark("filmcamera")), 1, 1, { left: 12, lights: true }),
     standing("softbox", softbox(dark("softbox")), 1, 1, { left: 12, lights: true }),
     standing("setchairs", setchairs(dark("setchairs")), 2, 1, { left: 12, lights: true, spill: MOONLIGHT }),

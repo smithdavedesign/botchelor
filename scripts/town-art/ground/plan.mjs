@@ -11,6 +11,8 @@ const PAVING = { [Z.front]: M.pave, [Z.garden]: M.path, [Z.heights]: M.flag, [Z.
 const PLAIN = { g: M.grass, f: M.grass, r: M.road, c: M.cobble, w: M.board, s: M.sand, l: M.lake };
 /** Things that stand on the green even beside a lane. Everything else out of doors stands on the lane's own ground. */
 const ON_GRASS = /^(home|trailer|bandstand|flowerbed|picnic|gnome|well|billboard|foodvan|telescope|topiary|hedge|tree|stump)/;
+/** Parked on the green with its wheels on the lane: the row of it the lane runs on through, either side, is the lane's. */
+const WHEELS = /^(trailer|foodvan)/;
 
 /** A street lamp of any kind: the town's, the Mile's, the quay's, the pier's (lib/town-light.ts). */
 export { isLamp } from "../../../lib/town-light.ts";
@@ -106,10 +108,12 @@ export function plan(world) {
     if (c === "~" || c === "l") continue;
     let m;
     if (c === "B") {
-      // A building stands on grass, except on a pier or a beach (its lane in front says nothing about that).
+      // A building stands on grass, except on a pier or a beach (its lane in front says nothing about that), or out on a
+      // square with paving on every side of it (the Front's kiosk): there it stands on the paving.
       const n = round(t.tx, t.ty, t.w, t.h, false);
       const top = most(n, [M.sand, M.board]);
-      m = top && n[top] > n[M.grass] && n[top] >= t.w ? top : M.grass;
+      const lane = most(n, [M.pave, M.flag, M.path, M.cobble]);
+      m = top && n[top] > n[M.grass] && n[top] >= t.w ? top : lane && !n[M.grass] && n[lane] >= t.w + t.h ? lane : M.grass;
     } else if (c === "t") {
       const n = round(t.tx, t.ty, 1, 1);
       m = n[M.grass] || zoneAt(t.tx, t.ty) === Z.woods ? M.grass : most(n) || M.grass;
@@ -127,7 +131,11 @@ export function plan(world) {
       if (t.name.startsWith("container") && zoneAt(t.tx, t.ty) === Z.docks) m = M.board; // the containers' yard
     }
     standing.push({ ...t, m });
-    for (let y = t.ty; y < t.ty + t.h; y++) for (let x = t.tx; x < t.tx + t.w; x++) if (!known(x, y)) set(x, y, m);
+    for (let y = t.ty; y < t.ty + t.h; y++) {
+      const side = known(t.tx - 1, y);
+      const row = WHEELS.test(t.name) && side === known(t.tx + t.w, y) && [M.cobble, M.pave, M.flag, M.path, M.board].includes(side) ? side : m;
+      for (let x = t.tx; x < t.tx + t.w; x++) if (!known(x, y)) set(x, y, row);
+    }
   }
   // Anything still without a ground (a letter nothing stands on): its neighbours', or grass.
   for (let y = 0; y < rows; y++)
@@ -218,6 +226,19 @@ export function plan(world) {
       const [xs, ys] = [patch.map((q) => q[0]), patch.map((q) => q[1])];
       // Its first row stays green: that is where the hedge is.
       pave(Math.min(...xs), Math.min(...ys) + 1, Math.max(...xs), Math.max(...ys), true);
+      // Its tables stand out on the road's edge, and the lot's paving runs on under them: between two of them too, so
+      // they stand on one forecourt and not on pads on the asphalt.
+      const foot = Math.max(...ys);
+      const lot = (x) => real(x, foot) && mat[foot * cols + x] === M.yard;
+      const gaps = [];
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
+        if (mat[foot * cols + x] !== M.road || mat[(foot - 1) * cols + x] !== M.yard) continue;
+        let [a, b] = [x - 1, x + 1];
+        while (a > x - 3 && real(a, foot) && mat[foot * cols + a] === M.road) a--;
+        while (b < x + 3 && real(b, foot) && mat[foot * cols + b] === M.road) b++;
+        if (lot(a) && lot(b)) gaps.push(x);
+      }
+      for (const x of gaps) set(x, foot, M.yard);
     }
   for (const t of standing) if (t.m === M.grass && mat[(t.ty + t.h - 1) * cols + t.tx] === M.yard) t.m = M.yard;
 

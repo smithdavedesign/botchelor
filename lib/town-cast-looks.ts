@@ -125,12 +125,14 @@ export const CAST_LOOKS: Record<string, Look> = {
     extras: [{ kind: "chalkbag", colour: "violet" }, { kind: "lashes" }, { kind: "boots" }, { kind: "eyes", colour: "sky" }, { kind: "calm" }],
   },
   // Runs the swan pedalos: a low dark ponytail going grey, a captain's navy coat buttoned to the neck with brass on it and a
-  // cream collar inside (one warm light piece, or she is a silhouette at night), the scorecard.
+  // cream collar inside (one warm light piece, or she is a silhouette at night), the scorecard. The ponytail covers the back
+  // of the collar, so it is tied in the brass of her buttons (a yellow tie is drawn in their very colour): from behind at
+  // night she is not one navy shape.
   "house-odalys": {
     build: "average", skin: "tan", stance: "hold",
     hair: { style: "ponytail", colour: "black", second: "grey" },
     top: { style: "greatcoat", colour: "navy", under: "cream", trim: "mustard" }, bottom: { style: "trousers", colour: "charcoal" }, shoes: "black",
-    extras: [{ kind: "clipboard" }, { kind: "boots" }, { kind: "tie", colour: "charcoal" }, { kind: "stern" }],
+    extras: [{ kind: "clipboard" }, { kind: "boots" }, { kind: "tie", colour: "yellow" }, { kind: "stern" }],
   },
   // Mends clocks: a brown tweed waistcoat with gold buttons, cream sleeves, a watch chain, hands in his pockets.
   "house-barnaby": {

@@ -644,6 +644,34 @@ function ledge(t, y, half, h, { cut = 9, drop = 3, deep = 3, m = M.stone, joints
   return t;
 }
 
+/**
+ * The buttress that props up the tower's shady side: one long slope of the same stone, from under the dial down to the
+ * ground, flaring at its foot. Its face to us is in the light; its back is one band of shade, carried on down from the
+ * tower's own shady corner. `inner(y)` is where the tower's front face ends on the right.
+ */
+function buttress(t, inner, { top = 87, foot = 133, from = 55.6, to = 67.6, band = 4 } = {}) {
+  const S = M.sandstone.tones;
+  const out = (y) => {
+    const s = (y - top) / (foot - top);
+    return from + (to - from) * (0.45 * s + 0.55 * s * s);
+  };
+  for (let y = top; y < foot; y++) {
+    const xo = out(y + 0.5);
+    const row = floor(y / 6);
+    for (let x = floor(inner(y)); x < t.w; x++) {
+      // nothing of the ledges and steps behind it pokes out past its slope
+      if (x + 0.5 >= xo) {
+        t.day.clear(x, y);
+        continue;
+      }
+      // its face keeps the tower's courses, laid plain: a joint every six rows, and one between the stones of each
+      const joint = y % 6 === 5 || (x + (row % 2) * 6) % 12 === 0;
+      t.set(x, y, xo - (x + 0.5) < band ? S[2] : S[joint ? 2 : 3]);
+    }
+  }
+  return t;
+}
+
 /** A place on a dial: `far` pixels from its middle at `deg` degrees (0 is up, going round with the clock). */
 const onDial = (cx, cy, deg, far) => [cx + (isin(deg) * far) / 1024, cy - (icos(deg) * far) / 1024];
 // The whole dial has slipped round since it was last looked at: the heart marks twelve.
@@ -689,24 +717,27 @@ function bell(t, cx, y) {
 }
 
 /**
- * The cap: copper gone green, dressed in long sheets, and bent over at the top like the nightcap it has always looked
- * like. One sheet has been mended, and is still the colour the whole of it was once.
+ * The cap: copper gone green, made of four long sheets that meet in four seams, from the brim up round the bend to the
+ * bobble, and bent over at the top like the nightcap it has always looked like. One sheet has been mended, and is still
+ * the colour the whole of it was once.
  */
 function cap(t, cx, y) {
-  const SEAMS = [-62, -28, 8, 42, 70];
-  const copper = (deg, v, tone, r, laps, mended) => {
-    const n = SEAMS.filter((s) => deg > s).length;
-    const near = min(...SEAMS.map((s) => abs(deg - s))) * r;
-    const fresh = mended && n === 2 && v > laps[0] && v < laps[1];
-    const line = (near < 36 && r > 3.5) || (r > 5 && laps.some((lap, i) => abs(v - lap - ((n + i) % 2) * 3) < 0.5 && n > 0 && n < 5));
-    if (fresh) return line ? P.terra1 : [P.terra1, P.terra2, P.terra2, P.terra3, P.terra3, P.s7][tone];
-    return line ? max(0, tone - 1) : tone;
-  };
-  turned(t, cx, y - 11, [[0, 13.2], [3, 14], [6, 16.4], [9, 20.4], [11, 23.4], [12, 23.6], [13.5, 22.6]], grained(M.mint, (deg, v, tone, r) => copper(deg, v, tone, r, [30, 40], false)), { open: true, tilt: 0.28, steps: [-0.28, 0.16, 0.74, 0.985] });
+  // where each seam lies across the cap, as a share of its radius: the same four on the brim and on the bent top
+  const SEAMS = [-58, -18, 22, 60].map((deg) => isin(deg) / 1024);
+  // a seam is wherever it falls within half a pixel on the picture, so it runs as one unbroken line
+  const seam = (across, r) => r > 3 && SEAMS.some((s) => abs(r * (across - s)) < 0.55);
+  turned(t, cx, y - 11, [[0, 13.2], [3, 14], [6, 16.4], [9, 20.4], [11, 23.4], [12, 23.6], [13.5, 22.6]], grained(M.mint, (deg, v, tone, r) => (seam(isin(deg) / 1024, r) ? max(0, tone - 1) : tone)), { open: true, tilt: 0.28, steps: [-0.28, 0.16, 0.74, 0.985] });
   const path = [[cx, y - 8], [cx - 0.8, y - 14], [cx, y - 20.5], [cx + 4, y - 26], [cx + 10, y - 27.6], [cx + 15, y - 24]];
-  // across a round thing, degrees crowd toward its sides: a fit good enough for a seam
-  const round_ = (u) => u * (57 + 33 * u * u * u * u);
-  tube(t, path, (k) => 13.4 - 17.6 * k + 6.6 * k * k, grained(M.mint, (u, v, tone, r) => copper(round_(-u), v, tone, r, [4, 13], true)), { steps: [-0.36, 0.1, 0.68, 0.965], caps: false });
+  const cone = new Thing(t.w, t.h);
+  tube(cone, path, (k) => 13.4 - 17.6 * k + 6.6 * k * k, grained(M.mint, (u, v, tone, r) => {
+    const line = seam(-u, r);
+    // the mended sheet: the middle one, between rows 4 and 13 of the bend, edged where it was riveted on
+    if (-u > SEAMS[1] && -u < SEAMS[2] && v > 4 && v < 13) return line || v < 5 || v > 12 ? P.terra1 : [P.terra1, P.terra2, P.terra2, P.terra3, P.terra3, P.s7][tone];
+    return line ? max(0, tone - 1) : tone;
+  }), { steps: [-0.36, 0.1, 0.68, 0.965], caps: false });
+  // the bent top sits in the brim along the near half of the brim's top ring, so each seam runs on down the flare
+  const ring = (x) => y - 11 + 13.2 * 0.28 * sqrt(max(0, 1 - ((x - cx) / 13.2) * ((x - cx) / 13.2)));
+  for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (cone.solid(i, j) && j + 0.5 < ring(i + 0.5)) t.set(i, j, cone.get(i, j));
 }
 
 /** Somebody's heart, in brass, through the hasp: a padlock left by two people who then lost the key. */
@@ -790,6 +821,7 @@ function clocktower() {
   shaft(t, { top: 100, foot: 120, half: body, salt: 3 });
   shaft(t, { top: 62, foot: 100, half: 20, salt: 5 });
   ledge(t, 99, 23, 3);
+  buttress(t, (y) => middle(y) + (y < 100 ? 12 : body(y) - 8));
   shaft(t, { top: 38, foot: 60, half: 17, cut: 7, salt: 8 });
   // where the rain runs off the copper
   for (const [x, y, n] of [[19, 39, 9], [20, 39, 5], [24, 42, 4], [47, 42, 8], [51, 39, 6]]) t.rect(x, y, 1, n, P.sea3).set(x, y + n - 1, P.sea2);

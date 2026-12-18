@@ -104,13 +104,13 @@ const PLOTS: Record<string, readonly [street: 0 | 1 | 2, x: number, w: 5 | 7]> =
 
 /**
  * Where each neighbourhood's newsstand stands, by its top-left tile on the map: you arrive in front of it, on the street
- * the neighbourhood is about. Old Town, Neon Mile and the Docks at the west end of their top street. The Heights at the
- * west end of the lane under the House's fence, the gate and the film crew along it; Gardenside on the swan-boat lane at
- * the foot of the bandstand's path; the Front in its square, on the edge of the lane under the rooftop bar, the fountain
- * and the carousel in front of you.
+ * the neighbourhood is about. Old Town, Neon Mile and the Docks at the west end of their top street. The Heights in the
+ * corner west of the House's fence, on the lane under it, the gate and the film crew along it; Gardenside on the
+ * swan-boat lane at the foot of the bandstand's path; the Front in its square, on the edge of the lane under the rooftop
+ * bar, the fountain and the carousel in front of you.
  */
 const NEWSSTANDS: Record<string, readonly [tx: number, ty: number]> = {
-  "the-heights": [1, 14],
+  "the-heights": [5, 14],
   gardenside: [33, 16],
   "old-town": [61, 7],
   "neon-mile": [1, 38],
@@ -140,7 +140,9 @@ const STANDING: Record<string, readonly (readonly [kind: string, x: number, y: n
     ["gnome", 19, 24, 1, 1],
     ["filmcamera", 7, 10, 1, 1],
     ["softbox", 9, 10, 1, 1],
-    ["setchairs", 17, 10, 2, 1],
+    // The director's chairs a row out from the house and a tile in from its corner, clear of the foot of the stage flat
+    // there (its brace and sandbags), and of whoever stands in the yard's corner by the fence.
+    ["setchairs", 16, 11, 2, 1],
     ["topiary", 11, 9, 1, 1],
     ["topiary", 15, 9, 1, 1],
   ],
@@ -245,27 +247,39 @@ const SHORE: readonly (readonly [kind: string, tx: number, ty: number, w: number
   ["lifering", 39, 74, 1, 1],
   ["rod", 50, 74, 1, 1],
   // The main road's west end is a ferry slip down into the sea: a chain across its head, so nobody walks down onto it,
-  // the ferry's sign on the verge below its foot and a life ring at the sign's own foot, under its clock, where the ring
-  // hides neither the clock nor anybody on the road. Rocks where the shore opens, and where the beach comes round.
+  // the ferry's sign on the verge above it, at the sea's edge beside the slip's lamp, where it rises over the shore's
+  // grass and hides neither the slip nor anybody on the road; nothing on the verge below rises over the slip's setts: the
+  // life ring stands on the third row below it, where the top of its board stops at the setts' foot. Rocks where the
+  // shore opens, and where the beach comes round.
   ["slipchain", 1, 31, 1, 3],
-  ["ferrypost", 0, 34, 1, 1],
+  ["ferrypost", 0, 30, 1, 1],
   ["lifering", 0, 36, 1, 1],
   ["rocks.1", 0, 3, 2, 2],
   ["rocks.0", 0, 61, 3, 2],
 ];
 /**
  * The west shore, under the woods' corner: its file of pines broken into clumps, with grass and rocks between them
- * (SHORE above), the rows of the first column left open here by hand and the rest where something stands to be seen. In
- * front of two clumps their undergrowth a column in, [first row, last row], so the pines behind it can rise where nobody
- * walks: what grows on the shore is dealt so that nothing with a crown stands in front of anybody (lib/town-things.ts).
+ * (SHORE above), the rows of the first column left open here by hand and the rest where something stands to be seen: the
+ * Heights' lane comes out on the shore at its west end, open to the sea across its three rows. In front of two clumps
+ * their undergrowth a column in, [first row, last row], so the pines behind it can rise where nobody walks, the first
+ * ending a row above the Heights' old tree: what grows on the shore is dealt so that nothing with a crown stands in front
+ * of anybody (lib/town-things.ts).
  */
-const SHORE_OPEN: readonly number[] = [2, 11, 27, 44, 52, 60];
-const UNDERGROWTH: readonly (readonly [y0: number, y1: number])[] = [[21, 26], [54, 57]];
+const SHORE_OPEN: readonly number[] = [2, 11, 16, 17, 18, 27, 44, 52, 60];
+const UNDERGROWTH: readonly (readonly [y0: number, y1: number])[] = [[21, 25], [54, 57]];
+/**
+ * And the rows of the first column where nothing grows and nobody walks, for the sea to bite into (ground/coast.mjs):
+ * behind the ferry's sign, so that its plate stands against the water and not in a bush, and at the slip's foot on the
+ * verge below, so that nobody walks round the chain onto the setts and nothing there rises over them.
+ */
+const SHORE_BARE: readonly number[] = [29, 34];
 /**
  * What was planted by hand, in tiles on the map itself: four old trees, each with nothing to hide in the rows behind its
- * crown; the two stumps at the wood's edge; and the hedges along the verges, [first tile, last tile, row].
+ * crown; the two stumps at the wood's edge; and the hedges along the verges, [first tile, last tile, row]. The Heights'
+ * old tree stands at the west end of its bottom lane, beside the observatory, its crown over the shore's undergrowth: the
+ * corner west of the House's fence, where it stood, is the newsstand's now.
  */
-const OLD_TREES: readonly (readonly [tx: number, ty: number])[] = [[5, 14], [32, 9], [63, 4], [84, 4]];
+const OLD_TREES: readonly (readonly [tx: number, ty: number])[] = [[2, 26], [32, 9], [63, 4], [84, 4]];
 const STUMPS: readonly (readonly [tx: number, ty: number])[] = [[16, 1], [74, 1]];
 const HEDGES: readonly (readonly [x0: number, x1: number, ty: number])[] = [[14, 19, 19], [5, 8, 30], [17, 22, 30], [35, 38, 30], [49, 53, 30], [69, 73, 30], [78, 80, 30]];
 /**
@@ -280,10 +294,13 @@ const SLIM = /^(crate|postbox|topiary|planter)/;
  * Where you arrive, as steps from the newsstand's door: two rows out and a tile along, far enough not to hide it. Right
  * below the door in Old Town and on Neon Mile: a tile along, the jazz bar's saxophone and the silent disco's headphones
  * reached up into the lane from the next street down and hid your legs. On the Front one row out, between the carousel's
- * canopy and the ice cream cart, which hide whoever stands a row further down. By hand, because the map knows no
- * picture; tests/town-things.test.ts measures every arrival point on the pictures themselves.
+ * canopy and the ice cream cart, which hide whoever stands a row further down. In the Heights a row out and five tiles
+ * along the lane toward the House's gate: an upright phone shows 10.4 tiles across, and from there its first frame has
+ * the newsstand at one side, the gate at the other, the House above it and whoever greets you in between (from in
+ * front of the stand, the view ended four tiles short of the gate). By hand, because the map knows no picture;
+ * tests/town-things.test.ts measures every arrival point on the pictures themselves.
  */
-const ARRIVES: Readonly<Record<string, readonly [dx: number, dy: number]>> = { "old-town": [0, 2], "neon-mile": [0, 2], "the-front": [1, 1] };
+const ARRIVES: Readonly<Record<string, readonly [dx: number, dy: number]>> = { "old-town": [0, 2], "neon-mile": [0, 2], "the-front": [1, 1], "the-heights": [5, 1] };
 /** A newsstand's places: only whoever steps over to greet you stands at one, at the far one if they can (lib/town-now.ts). */
 const NEWS_PLACES = [[3, 0], [3, 2]] as const;
 /**
@@ -366,6 +383,7 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
   fill(0, 2, 0, 30, "t");
   fill(0, 34, 0, 60, "t");
   for (const ty of SHORE_OPEN) set(0, ty, "g");
+  for (const ty of SHORE_BARE) set(0, ty, "d");
   for (const [y0, y1] of UNDERGROWTH) fill(1, y0, 1, y1, "t");
 
   const streetOf = (slug: string, n: 0 | 1 | 2) => {
@@ -437,8 +455,10 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
     w: 11,
     h: 6,
     door: { tx: 14, ty: 16 },
-    // On the lane, a tile apart and the gate's own way clear: under the fence, then along the lane's far side.
-    spots: [...[17, 11, 19, 9].map((tx) => ({ tx, ty: 16 })), ...[16, 12, 18, 10].map((tx) => ({ tx, ty: 18 }))],
+    // On the lane, a tile apart and the gate's own way clear, and none within a tile of where you arrive: first the one
+    // between you and the gate, so that whoever stands there and greets you is in the first frame with the newsstand;
+    // then under the fence east of the gate, clear of the yard's front row; then along the lane's far side.
+    spots: [{ tx: 12, ty: 18 }, ...[17, 19].map((tx) => ({ tx, ty: 16 })), ...[16, 18, 20].map((tx) => ({ tx, ty: 18 }))],
     // In the yard, a loose group with a clear tile between any two: either side of the gate first, then the yard's two
     // back corners, talked to through the side fences, then along the front. Everybody near enough to talk to.
     inside: [[12, 14], [16, 14], [8, 13], [20, 13], [14, 14], [10, 14], [18, 14]].map(([tx, ty]) => ({ tx, ty })),
@@ -555,7 +575,8 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
       if (s.ty < b.door.ty - 2) for (let ty = s.ty; ty < b.door.ty; ty++) keep.add(tileKey(s.tx < b.door.tx ? s.tx - 2 : s.tx + 2, ty));
   }
 
-  // The avenues' middle strip: a tree in every third bed, flowers in the rest, and gaps where a lane crosses.
+  // The avenues' middle strip: something growing in every third bed, low enough to keep off the lanes either side
+  // (lib/town-things.ts), flowers in the rest, and gaps where a lane crosses.
   for (const tx of [29, 59])
     for (let ty = 3; ty <= 29; ty++) {
       const crossing = STREETS.north.some((top) => ty >= 2 + top + FRONT_DEEP - 1 && ty <= 2 + top + FRONT_DEEP + LANE_DEEP);
@@ -585,10 +606,17 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
     for (let tx = tall ? d.tx - 1 : d.tx; tx < d.tx + d.w + (tall ? 1 : 0); tx++) for (let ty = d.ty - (tall ? HIDES[d.kind] + 1 : 1); ty < d.ty; ty++) show(tx, ty);
   }
   for (const b of buildings) for (let tx = b.tx; tx < b.tx + b.w; tx++) show(tx, b.ty - 1);
+  // Nor right beside a newsstand, which is no wider than a crown: a tree there muddled the stand's outline (on Neon
+  // Mile, behind its lamp), and in the Heights' corner it hung over the cottage's path too.
+  for (const b of buildings) if (b.kind === "newsstand") for (let ty = b.ty; ty < b.ty + b.h; ty++) for (const tx of [b.tx - 1, b.tx + b.w]) show(tx, ty);
+  // Nor behind an old tree, whose crown is three tiles wide and rises four rows: a tree there showed only as a sliver of
+  // blossom at its side.
+  for (const [tx, ty] of OLD_TREES) for (let y = ty - 4; y < ty; y++) for (let x = tx - 1; x <= tx + 1; x++) show(x, y);
   for (let tx = VILLA.tx; tx < VILLA.tx + VILLA.w; tx++) for (const up of [1, 2]) show(tx, VILLA.ty - up);
-  // Nor right beside the two streets that run down from the main road to the sea, where a crown would hang over whoever
-  // walks down them (under the main road itself lib/town-things.ts plants low).
-  for (const [x0] of WAYS_DOWN) for (let ty = 34; ty <= 60; ty++) for (const tx of [x0 - 1, x0 + 3]) show(tx, ty);
+  // Nor right beside the two ways down, the avenues from the woods to the main road and the streets from it to the sea,
+  // where a crown would hang over whoever walks down them: their trees stand a tile back (under the main road itself and
+  // down an avenue's middle strip lib/town-things.ts plants low).
+  for (const [x0] of WAYS_DOWN) for (let ty = 2; ty <= 60; ty++) for (const tx of [x0 - 1, x0 + 3]) show(tx, ty);
   for (const { slug, x0, y0, x1, y1 } of districts) {
     const rnd = seeded(`world:green:${slug}`);
     const trees = slug === "the-heights" ? 0.46 : slug === "gardenside" ? 0.36 : slug === "the-docks" ? 0.14 : 0.2;

@@ -889,11 +889,12 @@ describe("the whole town on one map (townWorld)", () => {
         expect(g, `${slug}, ${phase}`).toMatchObject({ place: `newsstand:${slug}`, slug, doing: own });
         // Nothing about the lane, the stall or the machine they have walked away from.
         expect(HELLOS[phase], `${slug}, ${phase}`).toContain(g.bubble);
-        // At the stand's far place, past the lamp at its corner and two tiles or more along from where you arrive:
+        // At the stand's far place, past the lamp at its corner and two tiles or more along from where you arrive, either
+        // side (in the Heights you arrive further along the lane, east of the stand, in sight of the House's gate):
         // nearer, their name lay across your face and they stood in front of the lamp (in Old Town, of the postbox).
         const w = townWorld(facts(), slug, phase)!;
         expect(g.tx - w.places.find((p) => p.key === g.place)!.door.tx, `${slug}, ${phase}: in front of the lamp`).toBe(3);
-        expect(g.tx - w.spawn.tx, `${slug}, ${phase}: beside whoever has just arrived`).toBeGreaterThanOrEqual(2);
+        expect(Math.abs(g.tx - w.spawn.tx), `${slug}, ${phase}: beside whoever has just arrived`).toBeGreaterThanOrEqual(2);
       }
     expect(moved).toBeGreaterThan(0);
     // One of the neighbourhood's own before a nearer somebody from the next: on the Front in the morning Sable is out on

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import { HOUSE_SPOT, NEWSSTAND_SPOT, TOWN_SLUGS, VILLA_SPOT } from "@/lib/town-map";
 import { sceneParticles, worldLight } from "@/lib/town-scene-plan";
-import { TALK_REACH_INSIDE, WALKABLE, districtAt, findPath, openTile, tileKey, type Tile } from "@/lib/town-walk";
+import { TALK_REACH_INSIDE, TILE, WALKABLE, districtAt, findPath, openTile, tileKey, viewScale, type Tile } from "@/lib/town-walk";
 import { WORLD_COLS, WORLD_ROWS, buildWorld, type World } from "@/lib/town-world";
 
 const none = new Set<number>();
@@ -90,8 +90,10 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
   });
 
   it("ends the main road at a ferry slip down into the sea that nobody walks onto, and breaks the shore's file of pines into clumps", () => {
-    // The slip is the road's last tile, behind a chain across its head: walkers stop a tile short of the chain. The
-    // ferry's sign and a life ring stand on the verge below it, a lamp on the verge above, so it is a lit place at night.
+    // The slip is the road's last tile, behind a chain across its head: walkers stop a tile short of the chain. A lamp
+    // stands on the verge above it, so it is a lit place at night, and the ferry's sign beside the lamp at the sea's edge,
+    // where it stands in front of nothing; on the verge below, nothing but a life ring, on the third row below the slip
+    // (tests/town-things.test.ts measures that nothing there rises over the slip).
     const chain = world.decor.find((d) => d.kind === "slipchain")!;
     expect([chain.tx, chain.ty, chain.w, chain.h]).toEqual([1, 31, 1, 3]);
     const open = reachable(world, world.districts[0].spawn);
@@ -100,10 +102,10 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
       expect(open.has(tileKey(0, ty)), `the slip at 0,${ty}`).toBe(false);
       expect(open.has(tileKey(2, ty)), `the road at 2,${ty}`).toBe(true);
     }
-    const verge = (kind: string) => world.decor.filter((d) => d.kind === kind && d.tx <= 1 && d.ty > chain.ty + chain.h - 1 && d.ty <= chain.ty + chain.h + 2);
-    expect(verge("ferrypost")).toHaveLength(1);
-    expect(verge("lifering")).toHaveLength(1);
     expect(world.grid[chain.ty - 1][chain.tx]).toBe("L");
+    expect(world.decor.filter((d) => d.kind === "ferrypost").map((d) => [d.tx, d.ty])).toEqual([[chain.tx - 1, chain.ty - 1]]);
+    const below = world.decor.filter((d) => d.tx <= chain.tx && d.ty >= chain.ty + chain.h && d.ty <= chain.ty + chain.h + 2);
+    expect(below.map((d) => [d.kind, d.tx, d.ty])).toEqual([["lifering", chain.tx - 1, chain.ty + chain.h + 2]]);
     // Nothing stands beyond the map's west edge, and the shore along it is not one file of pines: clumps, with ground left
     // open between them, rocks, and trees a column in, in front of some.
     expect(world.decor.filter((d) => d.tx < 0)).toEqual([]);
@@ -289,16 +291,18 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     for (const { spawn: s } of world.districts)
       for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) if (s.tx + dx > 0 && s.tx + dx < WORLD_COLS - 1 && world.grid[s.ty + dy]?.[s.tx + dx] === "t") hidden.push(`${s.tx},${s.ty}`);
     expect(hidden).toEqual([]);
-    // You arrive in front of the newsstand, a row or two out: below its door, or a tile along from there.
+    // You arrive in front of the newsstand, a row or two out: below its door, or a tile along from there. In the Heights
+    // further along its lane, toward the House's gate (the test below).
     for (const d of world.districts) {
       const stand = world.buildings.find((b) => b.slug === d.slug && b.id === NEWSSTAND_SPOT)!;
       expect([1, 2], d.slug).toContain(d.spawn.ty - stand.door.ty);
-      expect([0, 1], d.slug).toContain(d.spawn.tx - stand.door.tx);
+      if (d.slug === "the-heights") expect(d.spawn.tx - stand.door.tx, d.slug).toBeGreaterThan(1);
+      else expect([0, 1], d.slug).toContain(d.spawn.tx - stand.door.tx);
     }
     for (const d of world.districts) expect("L".includes(world.grid[d.spawn.ty + 2][d.spawn.tx]), `${d.slug}: a lamp post in front of you`).toBe(false);
   });
 
-  it("arrives where each street is about: in the Front's square by the fountain, under the House's fence, by the bandstand on the swan-boat lane", () => {
+  it("arrives where each street is about: in the Front's square by the fountain, under the House's fence in sight of its gate, by the bandstand on the swan-boat lane", () => {
     const at = (slug: string) => world.districts.find((d) => d.slug === slug)!.spawn;
     const thing = (kind: string) => world.decor.find((d) => d.kind === kind)!;
     const building = (key: string) => world.buildings.find((b) => b.key === key)!;
@@ -308,11 +312,23 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     expect(Math.hypot(front.tx - fountain.tx, front.ty - fountain.ty), "by its north-west corner").toBeLessThanOrEqual(3.2);
     expect(front.ty, "below the bar's lane").toBeGreaterThan(bar.door.ty + 2);
     expect(front.tx >= bar.tx && front.tx <= bar.tx + bar.w).toBe(true);
-    // The Heights: on the lane under the House's fence, at its west end, west of the gate.
+    // The Heights: on the lane under the House's fence, between the newsstand in the corner west of it and the gate. An
+    // upright phone (390 by 844) shows 10.4 tiles across, centred on you (lib/town-walk.ts, viewScale and cameraFor): its
+    // first frame has most of the newsstand and of the gate, the House above it, and whoever greets you a tile clear of
+    // its sides, at the newsstand's place or the House's first on the lane, so the camera has no need to lean to them.
     const [heights, house] = [at("the-heights"), world.buildings.find((b) => b.id === HOUSE_SPOT)!];
+    const stand = world.buildings.find((b) => b.slug === "the-heights" && b.id === NEWSSTAND_SPOT)!;
     expect(heights.ty - house.door.ty, "on the lane under the fence").toBeGreaterThanOrEqual(0);
     expect(heights.ty - house.door.ty, "on the lane under the fence").toBeLessThanOrEqual(2);
-    expect(heights.tx, "at its west end").toBeLessThan(world.grid[house.door.ty].indexOf("L"));
+    const gate = [...world.grid[house.door.ty - 1]].flatMap((c, tx) => (c === "G" ? [tx] : []));
+    expect(heights.tx, "west of the gate").toBeLessThan(gate[0]);
+    expect(heights.tx, "east of the newsstand").toBeGreaterThanOrEqual(stand.tx + stand.w);
+    const across = 390 / viewScale(390, 844, 3) / TILE;
+    const [x0, x1] = [heights.tx + 0.5 - across / 2, heights.tx + 0.5 + across / 2];
+    const shown = (a: number, b: number) => (Math.min(b, x1) - Math.max(a, x0)) / (b - a);
+    expect(shown(stand.tx, stand.tx + stand.w), "the newsstand in the first frame").toBeGreaterThanOrEqual(0.8);
+    expect(shown(gate[0], gate[gate.length - 1] + 1), "the gate in the first frame").toBeGreaterThanOrEqual(0.8);
+    for (const s of [stand.spots[0], house.spots[0]]) expect(s.tx + 0.5 >= x0 + 1 && s.tx + 0.5 <= x1 - 1, `whoever greets you at ${s.tx},${s.ty}`).toBe(true);
     // Gardenside: on the lane in front of the swan boats, at the foot of the bandstand's path.
     const [garden, band, swans] = [at("gardenside"), thing("bandstand"), building("swan_pedalo")];
     expect(garden.ty - swans.door.ty, "on the swan-boat lane").toBeGreaterThanOrEqual(0);

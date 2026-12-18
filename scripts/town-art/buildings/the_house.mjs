@@ -1,16 +1,16 @@
 /**
- * The house on the Heights: where the show lives. A mansion, two wings either side of a tower that wears a heart for a
- * crown; and the right-hand wing is a picture of one, painted on a board and propped up from behind.
+ * The house on the Heights: where the show lives, and the grandest thing in town. A tower that is mostly one big heart
+ * window, under a wide pink hood whose gold edge is the top of a bigger heart, between two wings; and the right-hand
+ * wing is a picture of one, painted on a board and propped up from behind.
  */
 import { LIGHT, P } from "../palette.mjs";
 import {
-  M, add, arc, bay, board, both, clay, darker, done, door, festoon, grained, heart, lip, model, pane, pipe, plot, pool, sandbags,
-  searchlight, tonesOf, tufts, under, wall,
+  M, add, arc, bay, board, both, clay, curve, darker, done, door, festoon, grained, heart, lip, model, pane, pipe, plot, pool,
+  sandbags, searchlight, tonesOf, tufts, under, wall,
 } from "./kit.mjs";
 
 const { abs, floor, max, min, round, sqrt } = Math;
 const mod = (a, n) => ((a % n) + n) % n;
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const WALLS = darker(M.cream, -1);
 /** What somebody in a window is at night. */
 const DARK = "#572f5c";
@@ -26,56 +26,24 @@ const seam = (u, v) => {
 };
 const TILES = grained(M.pink, (u, v, tone) => (seam(u, v) ? tone - 1 : tone));
 
-/** Inside an upside-down heart `w` by `h`, its tip at the top drawn out a little, its cleft cut `notch` deeper. */
-const crownShape = (w, h, notch) => {
-  const f = heart(w, h);
-  return (i, j) => {
-    const pull = j < h * 0.5 ? (0.22 * (h * 0.5 - j)) / (h * 0.5) : 0;
-    const lift = notch * max(0, 1 - abs(i - w / 2) / (w * 0.2));
-    return f(w / 2 + (i - w / 2) * (1 + pull), h - j - lift);
-  };
-};
-
 /**
- * The tower's crown: a heart standing on its lobes and rising to a point, in the same tiles as the wings, with a gold
- * rim all round it. Down in the cleft between the lobes the roof falls into a deep valley. (x, y) is its top left.
+ * The tower's roof: a wide pink hood, pulled down round the big window so that its gold edge is the top of a bigger
+ * heart, and swept out and down at both ends over the wings. `crown` and `edge` give its top and its lower edge at x.
  */
-function crown(t, x, y, w, h) {
-  const inside = crownShape(w, h, 7);
-  const is = (i, j) => inside(i + 0.5, j + 0.5);
-  const cx = w / 2;
-  const halfAt = (j) => {
-    for (let i = 0; i < cx; i++) if (is(i, j)) return max(2, cx - i);
-    return 2;
-  };
-  // the valley in the cleft, first: it lies behind the lobes, in their shade
-  for (let j = floor(h * 0.6); j < h; j++)
-    for (let i = floor(cx - 9); i < cx + 9; i++) if (!is(i, j)) t.set(x + i, y + j, j > h - 3 ? P.wine : i < cx ? P.berry : P.wine);
-  model(t, x, y, w, h, (px, py) => {
-    const [i, j] = [floor(px - x), floor(py - y)];
-    if (!is(i, j)) return null;
-    const nx = clamp((i + 0.5 - cx) / halfAt(j), -1, 1) * 0.9;
-    const ny = -0.72 + (j / h) * 0.98; // it looks up at the sky near its tip and down at the street under its lobes
-    const s = sqrt(nx * nx + ny * ny);
-    return [nx * min(1, 0.96 / s), ny * min(1, 0.96 / s), i, j];
-  }, TILES);
-  const G = tonesOf(M.gold);
-  const near = (i, j, r) => {
-    for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (a * a + b * b <= r * r && !is(i + a, j + b)) return true;
-    return false;
-  };
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      if (!is(i, j) || !near(i, j, 2)) continue;
-      // the rim takes the sun on the left and up top, and goes brown round the right and under the lobes
-      let tone = i + 0.5 < cx ? (j < h * 0.62 ? 4 : 3) : j < h * 0.3 ? 3 : 2;
-      if (near(i, j, 1)) tone -= 1;
-      if (j > h * 0.8) tone -= 1;
-      t.set(x + i, y + j, G[clamp(tone, 1, 5)]);
-    }
+function hood(t, { x, w, crown, edge }) {
+  const cx = x + w / 2;
+  model(t, x, crown(cx), w, 70, (px, py) => {
+    const [a, z] = [crown(px), edge(px)];
+    if (px < x || px > x + w || py < a || py > z) return null;
+    const k = (py - a) / (z - a || 1);
+    const d = (px - cx) / (w / 2);
+    // the tiles' courses arch over it, so it reads as one round hood and not as a wall of tiles
+    return [d * (0.4 + 0.5 * abs(d)), -0.7 + k * 0.66, px, py - 10 * sqrt(max(0, 1 - d * d)) + 99];
+  }, TILES, { bounce: false });
+  lip(t, x, w, edge, 5, M.gold, { r: 1 });
 }
 
-/** A gold heart set on the crown's point, a heart of pink glass in it that is a lamp at night: over the trees, the house's star. 26 by 22. */
+/** A gold heart set on the hood's peak, a heart of pink glass in it that is a lamp at night: over the trees, the house's star. 26 by 22. */
 function finial(t) {
   clay(t, 1, 0, heart(24, 21), M.gold, { w: 24, h: 21, puff: 5 });
   const core = heart(14, 11);
@@ -86,9 +54,11 @@ function finial(t) {
       const d = dx * dx + dy * dy;
       const edge = !core(i - 0.5, j + 0.5) || !core(i + 1.5, j + 0.5) || !core(i + 0.5, j + 1.5);
       t.set(6 + i, 4 + j, edge ? P.berry : d < 0.25 ? P.pinkP : d < 1.1 ? P.pinkL : P.pink);
-      t.beam(6 + i, 4 + j, d < 0.3 ? P.white : d < 1.2 ? LIGHT.pink.hot : LIGHT.pink.core, "pink", edge ? 5 : 0);
+      // lit, but a step below the big window: the kiss is what the night is for
+      t.beam(6 + i, 4 + j, edge ? "#d36595" : d < 0.3 ? LIGHT.pink.hot : LIGHT.pink.core, "pink", edge ? 3 : 0);
     }
   t.rect(9, 6, 2, 2, P.white);
+  for (const [i, j] of [[9, 6], [10, 6], [9, 7], [10, 7]]) t.glow(i, j, LIGHT.pink.hot); // the glint is the lamp's hot spot at night
 }
 
 /**
@@ -138,8 +108,8 @@ function heartPool(t, lit) {
 // Who lives here
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** A room full of lamplight: brightest under the ceiling. */
-const lamplit = (s) => both(both(s, 0, 0, s.w, s.h, [P.sea2, LIGHT.window.core]), 0, 0, s.w, 7, [P.sea1, LIGHT.window.hot]);
+/** A room full of lamplight, brightest under the ceiling: warm, and a step below the big heart upstairs. */
+const lamplit = (s) => both(both(s, 0, 0, s.w, s.h, [P.sea2, "#feba61"]), 0, 0, s.w, 7, [P.sea1, LIGHT.window.core]);
 
 /** Through the right-hand window: a pair who were getting on so well. 27 by 28. */
 function quarrel(s) {
@@ -233,18 +203,20 @@ function serenade(s) {
   ], { h: [P.s0, DARK], f: [P.s4, DARK], k: [P.ink, DARK], c: [P.sea4, DARK], g: [P.orange, DARK], j: [P.blue, DARK], s: [P.s2, DARK] });
 }
 
-/** Behind the big heart: drapes, the good chandelier, and two who have forgotten the cameras. 42 by 32. */
+/** Behind the big heart: drapes, the good chandelier, and two who have forgotten the cameras. 48 by 40. */
 function lastDance(s) {
   for (let y = 0; y < s.h; y++)
     for (let x = 0; x < s.w; x++) {
       const dx = abs(x + 0.5 - s.w / 2);
-      const cloth = dx > 13.5 - y * 0.16 + (y > 14 ? (y - 14) * 0.08 : 0);
+      const cloth = dx > 16 - y * 0.12 + (y > 18 ? (y - 18) * 0.06 : 0);
       const pleat = mod(x < s.w / 2 ? x : s.w - 1 - x, 4);
-      const d = dx * dx + (y - 11) * (y - 11) * 1.2;
-      s.set(x, y, cloth ? (pleat === 0 ? P.pink : pleat === 3 ? P.wine : P.berry) : d < 70 ? P.pinkL : P.pink);
-      s.glow(x, y, cloth ? (pleat === 3 ? "#bc2364" : "#f26595") : d < 34 ? P.white : d < 120 ? LIGHT.pink.hot : d < 260 ? "#ffa7c9" : LIGHT.pink.core);
+      // the room is brightest right behind the two of them, so that at night their kiss is the sharpest shape on the house
+      const d = dx * dx + (y - 16) * (y - 16) * 1.2;
+      s.set(x, y, cloth ? (pleat === 0 ? P.pink : pleat === 3 ? P.wine : P.berry) : d < 90 ? P.pinkL : P.pink);
+      s.glow(x, y, cloth ? (pleat === 3 ? "#bc2364" : "#f26595") : d < 60 ? P.white : d < 170 ? LIGHT.pink.hot : d < 340 ? "#ffa7c9" : LIGHT.pink.core);
     }
-  s.stamp(13, 3, [
+  s.stamp(16, 5, [
+    ".......gg.......",
     ".......gg.......",
     ".w....gggg....w.",
     ".y.w..gyyg..w.y.",
@@ -252,8 +224,9 @@ function lastDance(s) {
     ".gggggggggggggg.",
     "..g..gggggg..g..",
     "......gwwg......",
+    ".......ww.......",
   ], { g: [P.honey, "#ffcf6b"], y: [P.yellow, P.white], w: [P.white, P.white] });
-  s.stamp(7, 10, [
+  s.stamp(11, 16, [
     "....ggggg......hhhhh......",
     "...ggggggg....hhhhhhh.....",
     "..ggggggfff..fffhhhhhh....",
@@ -448,30 +421,34 @@ export const BUILDINGS = {
     wing(b, { x: 20, w: 20, rx: 14, rw: 47, side: -1, real: true });
     wing(b, { x: 136, w: 20, rx: 115, rw: 47, side: 1, real: false });
     propped(b, { from: 115, paint: 150, cut: 161, base: 150 });
-    add(b, 1, 25, 26, 48, moon);
-    add(b, 121, 11, 55, 51, crane, { shadow: null });
-    // the tower, under a heart for a crown
-    wall(b, { x: 60, y: 56, w: 56, h: 44, m: WALLS, bow: 0, plinth: null });
-    lip(b, 57, 62, 54, 5, M.gold, { r: 1 });
-    under(b, 60, 56, 59, 4);
-    crown(b, 58, 18, 60, 38);
+    // the tower, which is mostly a heart, under the hood; the hood's edge runs round the window's lobes, then sweeps out
+    wall(b, { x: 57, y: 30, w: 62, h: 70, m: WALLS, bow: 0, plinth: null });
+    // its ends flick up like the lip of a wave: as a black shape it is a swept roof, never a dome
+    const half = [[0, 39], [13, 31], [23, 33], [32, 41], [40, 51], [46, 55], [52, 56], [57, 54]];
+    const rise = [[0, 15], [14, 16], [27, 21], [36, 30], [42, 40], [47, 48], [52, 52], [57, 51]];
+    const mirrored = (list) => curve([...list.slice(1).reverse().map(([d, y]) => [88 - d, y]), ...list.map(([d, y]) => [88 + d, y])]);
+    const edge = mirrored(half);
+    under(b, 57, 62, (px) => edge(px) + 4, 5);
+    hood(b, { x: 31, w: 114, crown: mirrored(rise), edge });
     add(b, 75, 1, 26, 22, finial, { shadow: null });
-    pane(b, { x: 64, y: 58, w: 48, h: 38, shape: "heart", frame: M.gold, thick: 3, sill: null, light: "pink", back: [P.pink, LIGHT.pink.core], reach: 5, inside: lastDance });
+    pane(b, { x: 61, y: 39, w: 54, h: 46, shape: "heart", frame: M.gold, thick: 3, sill: null, light: "pink", back: [P.pink, LIGHT.pink.core], reach: 5, inside: lastDance });
+    add(b, 121, 11, 55, 51, crane, { shadow: null });
+    add(b, 1, 25, 26, 48, moon);
     // the middle comes forward to carry the balcony
     bay(b, { x: 36, y: 92, w: 104, m: WALLS, out: 4 });
     under(b, 37, 102, 94, 5);
     const rim = arc(33, 110, 2);
-    pool(b, 63, 74, 16, 15, "window", { test: (x) => x > 52 });
-    add(b, 55, 66, 16, 17, (t) => t.stamp(0, 0, WISTFUL, {
+    pool(b, 60, 72, 16, 15, "window", { test: (x) => x > 50 });
+    add(b, 53, 64, 16, 17, (t) => t.stamp(0, 0, WISTFUL, {
       o: [P.plum1, "#572f5c"], h: [P.plum2, "#99588a"], f: [P.s5, "#edbf94"], k: [P.ink, P.ink], p: [P.terra3, "#fe9ab3"], m: [P.berry, P.pink], c: [P.sea3, P.sea4], C: [P.sea4, P.white],
     }), { shadow: null });
     lip(b, 33, 110, (px) => 88 + rim(px), 6, M.cream, { r: 1 });
     for (let x = 34; x < 142; x++) {
-      const y = 82 + rim(x);
+      const y = 80 + rim(x);
       b.set(x, y, P.yellow).set(x, y + 1, P.honey);
-      if (x % 5 === 0) b.vline(x, y + 2, 4, P.honey).vline(x + 1, y + 2, 4, P.s3);
+      if (x % 5 === 0) b.vline(x, y + 2, 6, P.honey).vline(x + 1, y + 2, 6, P.s3);
     }
-    for (let k = 0; k < 5; k++) festoon(b, 35 + k * 21.2, 84 + rim(35 + k * 21.2), 35 + (k + 1) * 21.2, 84 + rim(35 + (k + 1) * 21.2), { sag: 2, every: 7, lights: ["amber", "pink", "cyan"], wire: P.plum2 });
+    for (let k = 0; k < 5; k++) festoon(b, 35 + k * 21.2, 82 + rim(35 + k * 21.2), 35 + (k + 1) * 21.2, 82 + rim(35 + (k + 1) * 21.2), { sag: 2, every: 7, lights: ["amber", "pink", "cyan"], wire: P.plum2 });
     const sign = board(b, { y: 94, face: P.berry, frame: M.gold, ink: P.cream });
     pane(b, { x: 106, y: 111, w: 31, h: 32, frame: M.pink, sill: M.blush, inside: quarrel });
     pane(b, { x: 39, y: 111, w: 31, h: 32, frame: M.pink, sill: M.blush, inside: serenade });
@@ -480,7 +457,7 @@ export const BUILDINGS = {
       peek: (s) => both(s, 0, 0, s.w, 4, [P.sea1, LIGHT.window.hot]),
     });
     grandSteps(b, 88, 144);
-    searchlight(b, 17, 41, 63, 72, { w0: 8, w1: 24 });
+    searchlight(b, 17, 41, 60, 71, { w0: 8, w1: 24 });
     tufts(b, [22, 33, 143], { bloom: M.pink });
     return done(b, { sign, spill: LIGHT.pink.core });
   },

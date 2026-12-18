@@ -33,7 +33,7 @@ const GREEN: Readonly<Record<string, { tall: readonly string[]; low: readonly st
 };
 /** On the bank of the boating lake. */
 const LAKESIDE = ["tree.willow", "tree.willow", "tree.0", "grass.tall"] as const;
-/** In a bed with paving on both sides: the avenues' middle strip. */
+/** In a bed with paving on both sides: the avenues' middle strip, where only its bushes fit (room, below). */
 const ISLAND = ["tree.street.0", "bush.2", "bush.1", "tree.3", "tree.street.1"] as const;
 /** The woods round the map: deep inside, along their front where the light gets in, and down the two sides. */
 const WOODS = {
@@ -73,19 +73,43 @@ const districtAt = (map: Town, tx: number, ty: number): string | undefined => ma
 const mainRoad = (map: WorldMap, ty: number): boolean => tileAt(map, 0, ty) === "r" && tileAt(map, map.cols - 1, ty) === "r";
 
 /**
+ * The avenues down to the main road from the woods (lib/town-world.ts): the columns of their lanes, paved on every row
+ * from the woods' edge to the road, and of the strip between each two, with the rows they run down. Once for each map.
+ */
+const AVENUES = new WeakMap<readonly string[], { cols: ReadonlySet<number>; top: number; bottom: number }>();
+function avenues(map: WorldMap): { cols: ReadonlySet<number>; top: number; bottom: number } {
+  const known = AVENUES.get(map.grid);
+  if (known) return known;
+  const [top, road] = [2, map.grid.findIndex((_, ty) => mainRoad(map, ty))];
+  const lanes = new Set<number>();
+  for (let tx = 0; road > top && tx < map.cols; tx++) {
+    let ty = top;
+    while (ty < road && PAVED.includes(tileAt(map, tx, ty))) ty++;
+    if (ty === road) lanes.add(tx);
+  }
+  const cols = new Set(lanes);
+  for (const tx of lanes) if (lanes.has(tx + 2)) cols.add(tx + 1);
+  const found = { cols, top, bottom: road - 1 };
+  AVENUES.set(map.grid, found);
+  return found;
+}
+
+/**
  * How high a picture on a tile may rise over it, in art pixels: anything at all (`rise`), and anything with a crown
  * (`crown`). Under the main road nothing reaches the feet of whoever walks along it and no crown hangs over it: its palms
- * and trees stand back until their crowns land on the lawn. Along the west shore (the map's first two columns) nothing
- * with a crown stands in front of anybody, beside them or within its height above, where a walker behind it would turn
- * into a see-through ghost by the sea.
+ * and trees stand back until their crowns land on the lawn. Along the west shore (the map's first two columns) and down
+ * the avenues nothing with a crown stands in front of anybody, beside them or within its height above: by the sea a
+ * walker behind it would turn into a see-through ghost, and on an avenue a crown in its middle strip or at its side hung
+ * over its lanes, so what grows there is low.
  */
 function room(map: Town, tx: number, ty: number): { rise: number; crown: number } {
   let rise = Infinity;
   let crown = Infinity;
   for (let k = 1; k <= 4 && rise === Infinity; k++) if (mainRoad(map, ty - k)) [rise, crown] = [16 * k - 8, 16 * (k - 1)];
-  if (tx <= 1)
-    for (let j = 0; j <= 4; j++)
-      for (let x = tx - 1; x <= tx + 1; x++) if (!(x === tx && j === 0) && WALKABLE.includes(tileAt(map, x, ty - j))) crown = Math.min(crown, j ? 16 * j - 8 : -1);
+  const { cols, top, bottom } = avenues(map);
+  const watched = (x: number, y: number) => tx <= 1 || (cols.has(x) && y >= top && y <= bottom);
+  for (let j = 0; j <= 4; j++)
+    for (let x = tx - 1; x <= tx + 1; x++) if (!(x === tx && j === 0) && watched(x, ty - j) && WALKABLE.includes(tileAt(map, x, ty - j))) crown = Math.min(crown, j ? 16 * j - 8 : -1);
   return { rise, crown };
 }
 /** A list of pictures with only those that fit: one array for each list and room, so the dealing can count on it. */
@@ -160,8 +184,9 @@ export function thingsOn(map: Town & { decor: readonly WorldDecor[] }, buildings
    * A lamp's kind. The Mile has its own, with a ring of bulbs. Everywhere else something hangs on the post: a basket of
    * flowers in town (`lamp` on its right, `lamp.left`), by the water a life ring on the right (`lamp.dock`) or a pennant
    * on the left (`lamp.pier`). It hangs clear of a wall and of whatever stands by the post, and never on the right when
-   * something stands right there, which would be drawn over it. Down the pier it hangs out over the sea, and so does the
-   * one at the head of the slip on the west shore, where the sea is on its left.
+   * something stands right there, which would be drawn over it. Down the pier it hangs out over the sea, and so would the
+   * one at the head of the slip on the west shore, where the sea is on its left, but the ferry's sign stands there, right
+   * beside it: its ring hangs on the other side, over the verge.
    */
   const lamp = (tx: number, ty: number): string => {
     const slug = districtAt(map, tx, ty);
@@ -170,7 +195,7 @@ export function thingsOn(map: Town & { decor: readonly WorldDecor[] }, buildings
     const [left, right] = [crowd(-1), crowd(1)];
     const shore = "s~".includes(at(tx, ty - 1)) || "s~".includes(at(tx, ty + 1));
     const seaward = tx <= 1 ? -1 : !shore ? 0 : at(tx + 1, ty) === "w" ? -1 : at(tx - 1, ty) === "w" ? 1 : 0;
-    const onRight = right === 2 ? false : seaward ? seaward === 1 : right > left ? false : left > right ? true : dealt(tx, ty, 2) === 1;
+    const onRight = right === 2 ? false : left === 2 ? true : seaward ? seaward === 1 : right > left ? false : left > right ? true : dealt(tx, ty, 2) === 1;
     if (seaward || slug === "the-docks") return onRight ? "lamp.dock" : "lamp.pier";
     return onRight ? "lamp" : "lamp.left";
   };

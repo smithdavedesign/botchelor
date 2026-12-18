@@ -3,6 +3,7 @@
  * down along a street that stays up late. They are made in the workshop at the top of old.mjs.
  */
 import { LIGHT, P, shade, tint } from "../palette.mjs";
+import { underfoot } from "./docks.mjs";
 import { M, Thing, ball, bend, brink, clay, curve, dice, filled, grained, inside, model, mouth, pad, slant, standing, tube, turned, wanted, within } from "./old.mjs";
 
 const { abs, ceil, floor, max, min, sqrt } = Math;
@@ -153,7 +154,8 @@ const MENU = [
   "ffffffffffff",
 ];
 
-function foodvan() {
+/** The pretzel van. `dark` is the shadow's colour on whatever it is parked on: the lot's paving, under its wheels. */
+function foodvan(dark) {
   const t = new Thing(104, 96);
   const left = curve([[34, 32], [36, 25], [39, 20], [44, 15.6], [52, 12.4], [60, 10.4], [66, 8], [71, 6.2], [80, 5.6], [86, 7], [90, 10]]);
   const right = curve([[34, 82], [36, 88], [40, 93], [46, 96.4], [56, 98], [78, 98], [86, 97], [90, 95]]);
@@ -202,7 +204,7 @@ function foodvan() {
   t.part((s) => s.stamp(41, 62, [".r.", ".y.", "yYy", "yYh", "yYh", "yyh", "yyh"], { r: P.pink, y: P.yellow, Y: P.sand3, h: P.honey }), { shadow: null, line: "soft" });
   t.outline();
   t.part((s) => pretzel(s, 60, 20).outline(), { shadow: [2, 3], line: false });
-  t.behind((x, y) => within(x, y, 54, 91, 49, 6), (x, y) => (y < 92 && x > 18 && x < 92 ? P.g1 : P.g2));
+  t.behind((x, y) => within(x, y, 54, 91, 49, 6), (x, y) => (y < 92 && x > 18 && x < 92 ? shade(dark(x)) : dark(x)));
   return standing("foodvan", t, 5, 2, { spill: "#d6b09e" });
 }
 
@@ -944,8 +946,12 @@ const CHIPS = [
   ".wwrrwwrrR.",
 ];
 
-/** A trestle table and its two benches, `laid` with a cloth and what is left on it; `last` draws what is too thin for an outline. */
-function picnic(name, laid, last, more) {
+/**
+ * A trestle table and its two benches, `laid` with a cloth and what is left on it; `last` draws what is too thin for an
+ * outline. `dark` is the shadow's colour on the ground it stands on (the van's lot, paved right under it), a step deeper
+ * under the table.
+ */
+function picnic(name, dark, laid, last, more) {
   const t = new Thing(48, 50);
   // the far bench, the trestles, the top, and the near bench
   t.part((s) => planks(s, 6, 11, 36, [[3, 3], [2, 2]], 3), { shadow: null });
@@ -955,7 +961,7 @@ function picnic(name, laid, last, more) {
   laid(t);
   t.outline();
   last(t);
-  t.behind((x, y) => (y > 28 && y < 37 && x > 5 && x < 45) || (y > 42 && within(x, y, 25, 46.5, 22, 3)), (x, y) => (y < 33 && x > 8 && x < 42 ? P.g1 : P.g2));
+  t.behind((x, y) => (y > 28 && y < 37 && x > 5 && x < 45) || (y > 42 && within(x, y, 25, 46.5, 22, 3)), (x, y) => (y < 33 && x > 8 && x < 42 ? shade(dark(x)) : dark(x)));
   return standing(name, t, 2, 1, more);
 }
 /** A cloth over the table and its near edge, with a wavy hem. */
@@ -965,8 +971,8 @@ function cloth(t, x, w, threads) {
   }, { shadow: [1, 1], line: "soft" });
 }
 
-function picnictable() {
-  return picnic("picnictable", (t) => {
+function picnictable(dark) {
+  return picnic("picnictable", dark, (t) => {
     // a heart somebody cut in the bench
     t.stamp(9, 38, ["h.h", "hhh", ".h."], { h: P.s2 });
     cloth(t, 19, 22, [P.pinkL, P.pinkP]);
@@ -1009,8 +1015,8 @@ const SPAGHETTI = [
   "...ggggggggg...",
 ];
 /** The other table. Somebody has gone to a great deal of trouble: a candle, one plate, two forks. */
-function candlelit() {
-  return picnic("picnictable.1", (t) => {
+function candlelit(dark) {
+  return picnic("picnictable.1", dark, (t) => {
     cloth(t, 11, 28, [P.blueL, P.lilacP]);
     t.part((s) => s.stamp(22, 15, SPAGHETTI, { y: P.yellow, Y: P.sand3, h: P.honey, r: P.terra2, R: P.terra1, w: P.white, g: P.stone2 }), { shadow: [1, 1] });
     t.part((s) => s.stamp(11, 8, CANDLE, { w: P.white, c: P.stone3, g: P.leaf2, G: P.leaf3, d: P.leaf1, s: P.s4, S: P.s7 }), { shadow: [2, 1] });
@@ -1022,7 +1028,9 @@ function candlelit() {
 }
 
 export function sprites(world) {
-  // The second table on the grass is laid differently, for a map that names it.
-  const spare = wanted(world, "picnictable.1") ? [candlelit()] : [];
-  return [foodvan(), billboard(), vending(), claw(), neonarrow(), scooter(), hydrant(), bin(), aboard(), picnictable(), ...spare];
+  // The van and its tables throw their shadows on the ground the map gives them: the lot's paving, not a pad of grass.
+  const dark = underfoot(world);
+  // The second table on the lot is laid differently, for a map that names it.
+  const spare = wanted(world, "picnictable.1") ? [candlelit(dark("picnictable.1", 8))] : [];
+  return [foodvan(dark("foodvan")), billboard(), vending(), claw(), neonarrow(), scooter(), hydrant(), bin(), aboard(), picnictable(dark("picnictable", 8)), ...spare];
 }
