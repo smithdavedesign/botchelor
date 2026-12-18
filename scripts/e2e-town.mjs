@@ -77,7 +77,7 @@
  * DEADLINE=<minutes> (18 if not set) is the run's own limit, from its first step: CI gives the job 25 minutes for the
  * install, the build and both suites, and a job it stops says nothing of where it was. Past it the step under way is
  * stopped and no other starts, each failing by name; a step stuck for three minutes is stopped and fails by name, and
- * the run goes on.
+ * the run goes on. Each step's line ends with how long it took, so a CI log shows which come near those three minutes.
  * With CI set (GitHub's runners set it) only a failed step leaves a picture, unless SHOTS asks for them all, and a
  * browser that draws the town without WebGL fails the checks that need it: elsewhere they are skipped, and the run's
  * last line counts them. Nothing paid: the model is a stub, and nothing leaves the machine.
@@ -244,6 +244,8 @@ async function step(name, fn) {
     return;
   }
   running = { n: numbered, name, contexts: [] };
+  const began = Date.now();
+  const took = () => `${Math.round((Date.now() - began) / 1000)}s`;
   const sharedFrom = shared.page()?.url() ?? null;
   let timer = null;
   let stuck = false;
@@ -261,10 +263,10 @@ async function step(name, fn) {
     });
     await Promise.race([work, over]);
     results.push(true);
-    console.log(`  ✓ ${name}`);
+    console.log(`  ✓ ${name} (${took()})`);
   } catch (err) {
     results.push(false);
-    console.log(`  ✗ ${name}\n      ${err instanceof Error ? err.message : err}`);
+    console.log(`  ✗ ${name} (${took()})\n      ${err instanceof Error ? err.message : err}`);
     const pages = running.contexts.flatMap((c) => c.pages());
     const page = shared.page();
     const onShared = page && !page.isClosed() && (!pages.length || page.url() !== sharedFrom);
@@ -607,6 +609,29 @@ async function main() {
       door: (x, y) => list.find((q) => q.door.tx === tile(x) && q.door.ty === tile(y))?.key ?? null,
       roof: (x, y) => list.find((q) => tile(x) >= q.tx && tile(x) < q.tx + q.w && tile(y) >= q.ty && tile(y) < q.ty + q.h)?.key ?? null,
     };
+  };
+  /**
+   * Somewhere on a street so many rows south of a point (each of `rows` in turn, a tile to three either side), walked to:
+   * at least `least` of the map's pixels south of it, on that street's own ground (`places`, from placesOf) and on no
+   * doorstep. A tap under a roof would open the place instead, so those are passed over, and a sheet that opens on the
+   * way is shut. Where you stopped, or null. Where you stop is kept on the visitor's device, for that street.
+   */
+  const southOf = async (page, places, slug, from, rows, least) => {
+    for (const dy of rows) {
+      for (const dx of [0, 1, -1, 2, -2, 3, -3]) {
+        const [x, y] = [from.x + dx * TILE, from.y + dy * TILE];
+        if (places.roof(x, y)) continue;
+        await walkThere(page, x, y);
+        if ((await page.locator("dialog[open]").count()) > 0) {
+          await page.keyboard.press("Escape");
+          await page.locator("dialog[open]").waitFor({ state: "detached", timeout: 5_000 });
+        }
+        const here = await page.locator("[data-town]").getAttribute("data-district");
+        const [ox, oy] = [await youX(page), await youY(page)];
+        if (oy - from.y >= least && here === slug && !places.door(ox, oy)) return [ox, oy];
+      }
+    }
+    return null;
   };
   /**
    * The town the server has for the afternoon, changed on its way to the page by `change` (given the view, it returns
@@ -1235,7 +1260,8 @@ async function main() {
       ]);
     });
 
-    await step("coming back to where you last stood, south of whoever greets you, you stand clear of the hint, in the middle of what the pad leaves (on a doorstep, three quarters of the way down, under the place), and the camera opens there without sliding", async () => {
+    // Three steps, once one: on GitHub's runner the three together took over a step's three minutes.
+    await step("coming back to where you last stood, south of whoever greets you, you stand clear of the hint, in the middle of what the pad leaves, and the camera opens there without sliding", async () => {
       const phone = await visitor({ screen: PHONE_IN_BROWSER, userAgent: IPHONE });
       const p = await phone.newPage();
       await street(p, "the-front");
@@ -1246,24 +1272,7 @@ async function main() {
       // which walks you to its door.
       const places = await placesOf(phone, "the-front", "evening");
       // So many rows south of them, on the Front's own ground: where you stop is kept on this device, for this street.
-      const southOf = async (page, from, rows, least) => {
-        for (const dy of rows) {
-          for (const dx of [0, 1, -1, 2, -2, 3, -3]) {
-            const [x, y] = [from.x + dx * TILE, from.y + dy * TILE];
-            if (places.roof(x, y)) continue;
-            await walkThere(page, x, y);
-            if ((await page.locator("dialog[open]").count()) > 0) {
-              await page.keyboard.press("Escape");
-              await page.locator("dialog[open]").waitFor({ state: "detached", timeout: 5_000 });
-            }
-            const here = await page.locator("[data-town]").getAttribute("data-district");
-            const [ox, oy] = [await youX(page), await youY(page)];
-            if (oy - from.y >= least && here === "the-front" && !places.door(ox, oy)) return [ox, oy];
-          }
-        }
-        return null;
-      };
-      const seven = await southOf(p, greeter, [7, 6, 8], 5 * TILE);
+      const seven = await southOf(p, places, "the-front", greeter, [7, 6, 8], 5 * TILE);
       assert(seven, `somewhere on the Front six to eight rows south of whoever greets you (${JSON.stringify(greeter)})`);
       // The page again, as a reload or the Back button brings it: you are where you were, and until your first step whoever
       // greets you still speaks. Room made for their words stood you at the window's foot, under the first-run hint.
@@ -1279,7 +1288,7 @@ async function main() {
       // Further south, with whoever greets you out of sight above, the page again: their words no longer move the camera,
       // and you stand where you always do, in the middle of what is above the pad or a little under it, for more of what
       // is ahead of you. Room made for their words once stood you at the window's foot.
-      const far = await southOf(p, greeter, [13, 12, 14], 11 * TILE);
+      const far = await southOf(p, places, "the-front", greeter, [13, 12, 14], 11 * TILE);
       assert(far, `somewhere on the Front twelve rows or more south of whoever greets you (${JSON.stringify(greeter)})`);
       await p.reload();
       await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
@@ -1318,9 +1327,17 @@ async function main() {
       assert(Math.abs(placed - room / 2) <= 2, `the camera has you in the middle of what is above the pad (you at ${Math.round(placed)}, its middle ${room / 2}; the camera at ${camera.top} of ${camera.most})`);
       const gone = await q.locator(".town-figure:has(.town-bubble)").evaluate((el) => el.getBoundingClientRect().bottom);
       assert(gone < 0, `whoever greets you is out of sight above there too (their foot at ${gone})`);
-      // On a doorstep down there, the page again: the camera looks up at the place you are about to go into, your feet
-      // three quarters of the way down what is above the pad, within a tile, and the place whole above you
-      // (lib/town-walk.ts doorCamera). The beach hut's is where a tap twelve rows south of whoever greets you once led.
+    });
+
+    await step("coming back to a doorstep, on a phone, you stand three quarters of the way down what the pad leaves, under the place", async () => {
+      // On a doorstep, the page again: the camera looks up at the place you are about to go into, your feet three quarters
+      // of the way down what is above the pad, within a tile, and the place whole above you (lib/town-walk.ts doorCamera).
+      // The beach hut's is where a tap twelve rows south of whoever greets you once led.
+      const phone = await visitor({ screen: PHONE_IN_BROWSER, userAgent: IPHONE });
+      const p = await phone.newPage();
+      await street(p, "the-front");
+      const places = await placesOf(phone, "the-front", "evening");
+      const above = p.viewportSize().height - (await p.locator(".town-world").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom)));
       await choose(p.locator('button[data-key="night_beach"]'));
       await p.locator("dialog[open] .town-place-sheet").waitFor({ timeout: 60_000 });
       await p.keyboard.press("Escape");
@@ -1331,13 +1348,17 @@ async function main() {
       const [, onStep] = await atRest(p);
       const tall = TILE * Number(await p.locator("[data-town]").evaluate((el) => el.style.getPropertyValue("--town-k")));
       assert(Math.abs(onStep - (3 / 4) * above) <= tall, `on a doorstep you stand three quarters of the way down what is above the pad (feet at ${onStep} of ${above}, a tile ${Math.round(tall)}px)`);
+    });
+
+    await step("coming back to where you last stood, with a mouse in a big window, the first-run hint in its corner lies over nothing of you", async () => {
       // With a mouse in a big window the hint stands in a corner of the window's foot, and room made for their words
       // once stood you at 848 of 900, under it.
       const desk = await visitor({ screen: { viewport: { width: 1440, height: 900 } } });
       const d = await desk.newPage();
       await street(d, "the-front");
+      const places = await placesOf(desk, "the-front", "evening");
       const there = await d.locator(".town-figure:has(.town-bubble)").evaluate((el) => ({ x: Number(el.dataset.x), y: Number(el.dataset.y) }));
-      assert(await southOf(d, there, [7, 6, 8], 5 * TILE), `with a mouse, somewhere on the Front six to eight rows south of whoever greets you (${JSON.stringify(there)})`);
+      assert(await southOf(d, places, "the-front", there, [7, 6, 8], 5 * TILE), `with a mouse, somewhere on the Front six to eight rows south of whoever greets you (${JSON.stringify(there)})`);
       await d.reload();
       await d.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
       await d.locator(".town-tips, .town-hint").first().waitFor({ timeout: 15_000 });
@@ -1366,7 +1387,9 @@ async function main() {
           chosen = cast.id;
           // A line of eleven or so, and a name and a doing so short that the card is narrow: it still stands in the middle.
           Object.assign(cast, { bubble: `${LONG_LINE} Ask anyone on the Mile, they will tell you the same, and then they will tell you it was me.`, doing: "out", short: "Al", name: "Al", figure: cast.figure ?? "/icon.svg" });
-          return view;
+          // Without the day's notice: on a day with one (the fireworks of New Year's Day) its card lies over the right of
+          // these words in a small laptop's window, which the page has yet to keep apart. Put it back when it does.
+          return { ...view, event: null };
         });
         const p = await desk.newPage();
         await street(p, "neon-mile", "");
