@@ -88,6 +88,20 @@ No screenshots yet for these; the full list with every pull request is in [ROADM
 
 ## Screenshots
 
+### Heartsease-on-Sea in pixel art (2026-12-18)
+
+- **The whole town redrawn** ([#2988](https://github.com/smithdavedesign/botchelor/pull/2988)). Every street, building, tree and lamp of [the town](https://botchelor.com/town/neon-mile) is original pixel art, lit for the hour (morning, afternoon, evening and late) and for the day's weather.
+- **Everyone looks like themselves.** The cast's figures are drawn from their painted portraits, and the locals' from what the town says about them. A character you made is dressed from its own description, in any of the site's languages. Walk up to someone and their portrait comes up, with a button to talk.
+- **People are alive.** They breathe and blink, turn to look at you as you come near, and face whoever they stand with. Whoever greets you at a street's newsstand says a line of their own.
+- **Your figure.** Pick one of 18 looks to walk as, or walk as your own character with a free account. Your look and where you stand are kept on your device.
+- Live at 1440 and 390 wide on 2026-12-18 (`node scripts/town-live.mjs town-pixel` checks it again: the door, the whole window, a walk, walking up to someone, two more hours on two more streets, and Your figure).
+
+<img src="docs/screenshots/town-pixel-desktop.png" width="420" alt="Neon Mile at 1440 wide in the afternoon: the arcade under a giant gumball, karaoke under a microphone, the nightclub under a disco ball, the comedy club's HA sign, the dive bar in a barrel and the bowling alley under its pins, with Wally at the newsstand saying I don't come out for just anyone and the cast out on the street"> <img src="docs/screenshots/town-pixel-morning-desktop.png" width="420" alt="The Front at 1440 wide in the morning: the rooftop bar under a cocktail glass, the surf school under a wave, palms, a carousel, a fountain and a duck stall on the promenade, and Lior by the newsstand saying You came in on foot? I'll find you a bike">
+
+<img src="docs/screenshots/town-pixel-meet-desktop.png" width="420" alt="After walking up to Wally on a desktop: his painted portrait in a card at the foot of the window saying Wally Osei has stepped over to the newsstand, a Talk to Wally button, and Today's story open in the corner">
+
+<img src="docs/screenshots/town-pixel-late-phone.png" width="180" alt="Old Town late at night on a phone: the café's lit windows, Pilar at the newsstand saying The trumpet's late again, so I've got a minute, the jazz bar's neon saxophone, and the pad in the corner"> <img src="docs/screenshots/town-pixel-meet-phone.png" width="180" alt="After walking up to Wally on a phone: his painted portrait beside the pad, and a Talk to Wally button"> <img src="docs/screenshots/town-pixel-figure-phone.png" width="180" alt="Your figure on a phone: 18 pixel figures to walk as, of every build and skin, the one picked framed in pink, under Make a free account to walk as your own character">
+
 ### The town fills the window, and the header has a door to it (2026-12-17)
 
 - **Heartsease-on-Sea, full screen** ([#2977](https://github.com/smithdavedesign/botchelor/pull/2977)). [botchelor.com/town/neon-mile](https://botchelor.com/town/neon-mile) is the whole window now: walk with the arrow keys, the phone's pad or a tap, and walk up to anyone to talk. Everyone there is an AI character.
