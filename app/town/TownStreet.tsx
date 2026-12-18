@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
-import { useT } from "@/app/I18nProvider";
+import { useLocale, useT } from "@/app/I18nProvider";
 import Sheet from "@/app/Sheet";
 import { queueEvent } from "@/app/engagement";
 import { useOverlay } from "@/app/useOverlay";
 import type { CrisisResources } from "@/lib/crisis";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
 import { TOWN_LOOKS, townPhase } from "@/lib/town-shared";
 import type { TownWorldView, WorldFigure, WorldPlaceView } from "@/lib/town-now";
 import { okJson } from "@/lib/ok-json";
@@ -164,6 +165,7 @@ const gameWorld = (v: TownWorldView): GameWorld => ({
  */
 export default function TownStreet({ initial, pinned, mine, signedIn, find, help, about }: { initial: TownWorldView; pinned: boolean; mine: TownMe[]; signedIn: boolean; find: string | null; help: CrisisResources; about: ReactNode }) {
   const t = useT();
+  const locale = useLocale();
   const uid = useId();
   const [view, setView] = useState(initial);
   const [moved, setMoved] = useState(false);
@@ -658,6 +660,12 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
   const placeName = (p: WorldPlaceView): string => (p.kind === "newsstand" ? t("Newsstand") : p.kind === "house" ? t("The house") : p.kind === "villa" ? t("The villa") : p.name);
   /** What a place's sign says: a word or two of its own (lib/town-signs.ts), where its name is a sentence or its board is small. */
   const signText = (p: WorldPlaceView): string => (TOWN_SIGNS[p.id] ? t(TOWN_SIGNS[p.id]) : placeName(p));
+  /**
+   * A place as the action button says it, mid-sentence: its own name with the article small ("Go into an ice rink"). A
+   * venue's own name is English, so in another language it is the words on its sign, which are in that language: under
+   * "Eisbahn" the button read "An ice rink betreten".
+   */
+  const doorName = (p: WorldPlaceView): string => (locale === DEFAULT_LOCALE ? placeName(p).replace(/^(A|An|The) /, (article) => article.toLowerCase()) : signText(p));
   /** The newsstand nearest to where you stand. */
   const nearestStand = (): WorldPlaceView | null => {
     const s = game.current?.state();
@@ -989,7 +997,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
                 : t("Listen to {name}", { name: reachFigure.short })
               : reachPlace!.kind === "newsstand"
                 ? t("Read the paper")
-                : t("Go into {place}", { place: placeName(reachPlace!) })}
+                : t("Go into {place}", { place: doorName(reachPlace!) })}
           </button>
         )}
       </div>

@@ -151,6 +151,10 @@ describe("a street's page", () => {
     expect(await render(street("neon-mile", { t: "evening" }))).toContain('data-story="closed"');
     expect(css).toContain('.town-full[data-story="closed"] .town-quest { display: none; }');
     expect(css).not.toContain('data-story="auto"');
+    // In a window too short for both (a phone on its side) the story, opened by hand, lies over the first-run hint: the
+    // hint waits for it, as the notices do. Its last line stuck out from under the card.
+    const short = css.slice(css.indexOf('@media (max-height: 499px) {\n  .town-full[data-story="open"] .town-notices'));
+    expect(short.slice(0, short.indexOf("\n}"))).toContain('.town-full[data-story="open"] .town-tips { display: none; }');
   });
 
   it("keeps About's list of who is out in the sheet's own flow: nothing else in the page has its class, and no rule lifts it out", async () => {

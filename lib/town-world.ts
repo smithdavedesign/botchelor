@@ -236,8 +236,16 @@ const HEDGES: readonly (readonly [x0: number, x1: number, ty: number])[] = [[14,
 const VILLA = { tx: 49, ty: 36, w: 9, h: 4 } as const;
 /** What a street lamp can stand right beside: anything else is too wide for the tile it stands on, and would hide the post. */
 const SLIM = /^(crate|postbox|topiary|planter)/;
+/**
+ * Where you arrive right below the newsstand's door, a tile west of where you do elsewhere: on the next street down the
+ * jazz bar's saxophone and the silent disco's headphones rise into the lane, and hid your legs. By hand, because the
+ * map knows no picture; tests/town-things.test.ts measures every arrival point on the pictures themselves.
+ */
+const ARRIVES_WEST: ReadonlySet<string> = new Set(["old-town", "neon-mile"]);
 /** Where nobody is stood, as steps from a building's door: somebody there would hide the hatch on the pier, the fire by the beach huts. */
 const KEPT_CLEAR: Readonly<Record<string, readonly (readonly [dx: number, dy: number])[]>> = { pier_at_night: [[2, 0]], night_beach: [[2, 0]] };
+/** Those tiles for one building: whoever finds every place taken is not stood there either (lib/town-now.ts). */
+export const keptClear = (b: Pick<WorldBuilding, "key" | "door">): Tile[] => (KEPT_CLEAR[b.key] ?? []).map(([dx, dy]) => ({ tx: b.door.tx + dx, ty: b.door.ty + dy }));
 /**
  * The tall things, and how many rows behind each somebody still disappears behind its picture: nobody is given a place
  * to stand there. tests/town-things.test.ts measures it on the pictures themselves.
@@ -317,8 +325,10 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
     fill(b.tx, b.ty, b.tx + b.w - 1, b.ty + b.h - 1, "B");
     const door = b.door ?? { tx: b.tx + Math.floor(b.w / 2), ty: b.ty + b.h };
     // Either side of the door first, against the wall; then a step out from it. The doorstep and the tiles beside it stay
-    // clear. Nobody stands in front of a newsstand, where they would hide it, or within a word of where you arrive.
-    const round = b.kind === "newsstand" ? [[2, 0], [3, 2], [3, 0]] : [[-2, 0], [2, 0], [-3, 1], [3, 1], [-1, 2], [1, 2]];
+    // clear. Nobody stands in front of a newsstand, where they would hide it, or within a word of where you arrive: the
+    // far place first, because from the near one a name lay across the face of whoever had just arrived, and whoever
+    // stood there hid the lamp (in Old Town the postbox) at the stand's corner.
+    const round = b.kind === "newsstand" ? [[3, 0], [3, 2], [2, 0]] : [[-2, 0], [2, 0], [-3, 1], [3, 1], [-1, 2], [1, 2]];
     const free = round.filter(([dx, dy]) => !KEPT_CLEAR[b.key]?.some(([x, y]) => x === dx && y === dy));
     const spots = b.spots ?? free.map(([dx, dy]) => ({ tx: door.tx + dx, ty: door.ty + dy }));
     const built: WorldBuilding = { ...b, door, spots, inside: b.inside ?? [] };
@@ -456,7 +466,7 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
     const [x0, y0, x1, y1] = BLOCKS[slug].rect;
     const news = buildings.find((b) => b.key === `${NEWSSTAND_SPOT}:${slug}`)!;
     // You arrive on the lane in front of the newsstand, far enough out not to hide it.
-    const spawn = { tx: news.door.tx + 1, ty: news.door.ty + 2 };
+    const spawn = { tx: news.door.tx + (ARRIVES_WEST.has(slug) ? 0 : 1), ty: news.door.ty + 2 };
     districts.push({ slug, name: n.name, x0, y0, x1, y1, spawn });
     keep.add(tileKey(spawn.tx, spawn.ty));
   }
@@ -475,7 +485,9 @@ export function buildWorld(opts: { villa?: boolean } = {}): World {
   // would only muddle the outline in front.
   const seen = new Set<number>();
   const show = (tx: number, ty: number) => seen.add(tileKey(tx, ty));
-  for (const s of [...buildings.flatMap((b) => [b.door, ...b.spots]), ...districts.map((d) => d.spawn)]) for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) show(s.tx + dx, s.ty + dy);
+  for (const s of buildings.flatMap((b) => [b.door, ...b.spots])) for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) show(s.tx + dx, s.ty + dy);
+  // Below where you arrive too, but for the wood at the map's own edge: that stands beside you, and hides nothing of you.
+  for (const { spawn } of districts) for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) if (spawn.tx + dx > 0 && spawn.tx + dx < WORLD_COLS - 1) show(spawn.tx + dx, spawn.ty + dy);
   // Two rows below whatever stands there, and beside it too when it is low.
   for (const d of decor) for (let tx = d.tx - 1; tx <= d.tx + d.w; tx++) for (let ty = d.h > 2 ? d.ty + d.h : d.ty; ty <= d.ty + d.h + 1; ty++) show(tx, ty);
   // The woods along the edge of the map give way there too, and leave a glade. Where they are only a backdrop they stay.

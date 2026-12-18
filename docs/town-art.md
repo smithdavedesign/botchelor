@@ -19,7 +19,10 @@ app icon, [brand.md](brand.md)). People are not in those files: the game draws e
    - **the ground, the sea, the shore:** `scripts/town-art/ground.mjs` and `scripts/town-art/ground/`;
    - **a marker, a ring, rain, a leaf:** `scripts/town-art/marks.mjs`, `scripts/town-art/weather.mjs`;
    - **a person, a hairstyle, a hat:** `lib/town-sprite.ts`. Who wears what: `lib/town-cast-looks.ts` for the cast and
-     the locals, `lib/town-looks.ts` for everyone else (worked out from what their character says about themselves).
+     the locals, `lib/town-looks.ts` for everyone else, part by part in this order: the look picked for them, then the
+     words that describe them (`lib/town-look-words.ts`, with `lib/town-look-tongues.ts` for a line in one of the site's
+     other languages), then a deal from their id that never argues with what is known. A new thing to wear needs its name
+     in `lib/town-sprite.ts` before the words can say it.
 3. Look at it in the town, by day and at night, without baking anything:
 
    ```sh
@@ -55,9 +58,12 @@ asked for by the map, or the test fails with "a picture nothing asks for":
 
 The map keeps what is there to be seen in sight, by rule: no tree in the two rows below a bench, a stall, a door or
 somewhere people stand, none beside something low, none right behind a roof or behind something tall (`HIDES`), no lamp
-squeezed against something wide, and nobody stood in front of a hatch (`KEPT_CLEAR`). `tests/town-things.test.ts`
+squeezed against something wide, and nobody stood in front of a hatch (`KEPT_CLEAR`), not even the ones who find every
+place taken. You arrive in front of a newsstand, two rows out, where no roof on the next street reaches your legs (in
+Old Town and on Neon Mile that is a tile further west: `ARRIVES_WEST`), and whoever steps over to greet you stands at the
+stand's far place, clear of the lamp at its corner and with their name clear of you. `tests/town-things.test.ts`
 measures the result on the pictures themselves: what share of a sign, a door, a lamp post or a person is behind
-something drawn later.
+something drawn later (a tenth at most of whoever has just arrived).
 
 ## A picture
 

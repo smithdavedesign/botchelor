@@ -227,6 +227,22 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     expect(pin.visible).toBe(false);
   });
 
+  it("takes the mark over you away while you stand on a doorstep, where it lay over the name above the door", async () => {
+    const { draw, heads } = await town();
+    // Over the heads: the pins, the speech mark, then the mark over you.
+    const mark = heads.children[2];
+    draw();
+    expect(mark.visible).toBe(true);
+    const arcade = map.buildings.find((b) => b.key === "retro_arcade")!;
+    // Walking across the doorstep it stays: it is how you follow yourself down a street.
+    draw({ ...at(arcade.door.tx, arcade.door.ty), reach: "door:retro_arcade", moving: true });
+    expect(mark.visible).toBe(true);
+    draw({ moving: false });
+    expect(mark.visible).toBe(false);
+    draw({ ...HERE, reach: null });
+    expect(mark.visible).toBe(true);
+  });
+
   it("knows a building by its top, where a tap lands on no button, and the ground in front of anything else that is big", async () => {
     const { draw, scene } = await town();
     draw();

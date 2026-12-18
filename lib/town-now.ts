@@ -45,7 +45,7 @@ import {
   type TownWeather,
 } from "./town-map";
 import { TILE, WALKABLE, tileAt, tileKey, type Tile } from "./town-walk";
-import { buildWorld, type World } from "./town-world";
+import { buildWorld, keptClear, type World } from "./town-world";
 import { venueBackdropCss, venueName } from "./venues";
 
 const HOUR_MS = 3_600_000;
@@ -485,10 +485,10 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
   const figures: WorldFigure[] = [];
   const onTile = (s: Tile) => ({ tx: s.tx, ty: s.ty, x: (s.tx + 0.5) * TILE, y: (s.ty + 0.5) * TILE });
   const free = (s: Tile) => !figures.some((o) => o.tx === s.tx && o.ty === s.ty);
-  /** Ground nobody needs: no place's own, and not in front of a door or where you arrive. */
+  /** Ground nobody needs: no place's own, not what a place keeps clear (a hatch, a fire), and not in front of a door or where you arrive. */
   const spare = (s: Tile) =>
     free(s) &&
-    !world.buildings.some((b) => [...b.spots, ...b.inside].some((o) => o.tx === s.tx && o.ty === s.ty) || (Math.abs(s.tx - b.door.tx) <= 1 && s.ty >= b.door.ty && s.ty <= b.door.ty + 2)) &&
+    !world.buildings.some((b) => [...b.spots, ...b.inside, ...keptClear(b)].some((o) => o.tx === s.tx && o.ty === s.ty) || (Math.abs(s.tx - b.door.tx) <= 1 && s.ty >= b.door.ty && s.ty <= b.door.ty + 2)) &&
     !world.districts.some((d) => Math.abs(s.tx - d.spawn.tx) <= 1 && Math.abs(s.ty - d.spawn.ty) <= 1);
   for (const d of world.districts) {
     const v = d.slug === home ? first : townNow(f, d.slug, phase)!;
@@ -607,21 +607,35 @@ export function townHereLine(f: TownFacts, characterId: string, place: string, p
 const face = (r: LookSource & { name: string; portrait: string | null; hue: number | null }): Face => ({ id: r.id, name: r.name, portrait: r.portrait ?? characterPortrait(r.id), hue: r.hue, look: lookFor(r) });
 
 /**
- * What a small figure is drawn from, for the character at `alias`: what their own page shows anyone anyway, as columns
- * that start with `as`. Their After Dark picks are private, so those never leave the table for this.
+ * What a small figure is drawn from, for the character at `alias`: what their own page shows anyone anyway (how they are
+ * spoken of, how they look, who, how old and what they are, the look picked for them) and the words their portrait was
+ * drawn from, as columns that start with `as`. Their After Dark picks are private, so those never leave the table for
+ * this.
  */
 export const lookSql = (alias: string, as = ""): string =>
-  `${alias}.pronouns as ${as}pronouns, ${alias}.appearance as ${as}appearance, case when jsonb_typeof(${alias}.extras->'looks') = 'object' then (${alias}.extras->'looks') - 'after_dark' end as ${as}looks`;
-export type LookRow = Required<Pick<LookSource, "pronouns" | "appearance" | "looks">>;
+  `${alias}.pronouns as ${as}pronouns, ${alias}.appearance as ${as}appearance, ${alias}.look as ${as}physical, ${alias}.bio as ${as}bio, ${alias}.age as ${as}age, ${alias}.extras->>'kind' as ${as}kind, ` +
+  `case when jsonb_typeof(${alias}.extras->'looks') = 'object' then (${alias}.extras->'looks') - 'after_dark' end as ${as}looks`;
+export type LookRow = Required<Pick<LookSource, "pronouns" | "appearance" | "physical" | "bio" | "age" | "kind" | "looks">>;
+/** A character as the town reads them: who they are, their picture, and what their figure is drawn from. */
+type FaceRow = { id: string; name: string; portrait: string | null; hue: number | null } & LookRow;
 
 /** Everything the town is laid out from, read as of `now`. Each source fails soft: a street with less on it, never a 500. */
 export async function townFacts(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<TownFacts> {
   const nowIso = now.toISOString();
-  const [castRows, dateRows, historyRows, issue, follows, season, residentRows, scene] = await Promise.all([
+  const bombshell = BOT_ISLAND.bombshell;
+  const islanders = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends ? [...BOT_ISLAND.cast, ...(bombshell && now >= bombshell.joins ? [bombshell] : [])] : null;
+  const [castRows, villaRows, dateRows, historyRows, issue, follows, season, residentRows, scene] = await Promise.all([
     db
-      .query<{ id: string; name: string; portrait: string | null; hue: number | null; locked: boolean }>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, (c.premium_sku is not null) as locked from characters c where c.is_house and c.visibility = 'public' order by c.id`)
+      .query<FaceRow & { locked: boolean }>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, (c.premium_sku is not null) as locked, ${lookSql("c")} from characters c where c.is_house and c.visibility = 'public' order by c.id`)
       .then((r) => r.rows)
-      .catch(soft("town: cast", [] as { id: string; name: string; portrait: string | null; hue: number | null; locked: boolean }[])),
+      .catch(soft("town: cast", [] as (FaceRow & { locked: boolean })[])),
+    // The villa's people are the crowd's characters, not the house's: their own sheets, read like a resident's.
+    islanders
+      ? db
+          .query<FaceRow>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, ${lookSql("c")} from characters c where c.id = any($1) and c.visibility = 'public'`, [islanders.map((c) => c.id)])
+          .then((r) => r.rows)
+          .catch(soft("town: villa", [] as FaceRow[]))
+      : Promise.resolve([] as FaceRow[]),
     db
       .query<
         { id: string; venue: string | null; aired: boolean; a: string; a_name: string; a_portrait: string | null; a_hue: number | null; a_house: boolean; b: string; b_name: string; b_portrait: string | null; b_hue: number | null; b_house: boolean } & {
@@ -658,7 +672,7 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
     unfollowWatch(db, now).catch(soft("town: swoon", [] as Awaited<ReturnType<typeof unfollowWatch>>)),
     seasonStorylines(db, now).catch(soft("town: storylines", null)),
     db
-      .query<{ id: string; name: string; portrait: string | null; hue: number | null; venue: string; role: string; companion: boolean } & LookRow>(
+      .query<FaceRow & { venue: string; role: string; companion: boolean }>(
         `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, p.venue_id as venue, m.role, c.companion_open as companion, ${lookSql("c")}
            from social_place_members m join social_places p on p.id = m.place_id join characters c on c.id = m.character_id
           where p.venue_id is not null and m.role in ('works', 'regular', 'lives') and m.ended_at is null
@@ -672,10 +686,12 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
   ]);
   const cast = castRows.filter((c) => TOWN_SPOTS[c.id] || isOnSeasonCast(c.id, now)).map((c) => ({ ...face(c), ...(c.locked ? { locked: true } : {}) }));
   const onSeason = cast.filter((c) => isOnSeasonCast(c.id, now)).map((c) => c.id);
-  const island = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends;
-  const bombshell = BOT_ISLAND.bombshell;
-  const villa: Face[] | null = island
-    ? [...BOT_ISLAND.cast, ...(bombshell && now >= bombshell.joins ? [bombshell] : [])].map((c) => cast.find((x) => x.id === c.id) ?? { id: c.id, name: c.name, portrait: characterPortrait(c.id), hue: null })
+  // One whose sheet can't be read (gone private, or the read failed) keeps their name and their place, drawn from their id.
+  const villa: Face[] | null = islanders
+    ? islanders.map((c) => {
+        const row = villaRows.find((r) => r.id === c.id);
+        return row ? face(row) : { id: c.id, name: c.name, portrait: characterPortrait(c.id), hue: null };
+      })
     : null;
   const history: TownFacts["history"] = {};
   for (const r of historyRows) {
@@ -701,7 +717,15 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
     villa,
     dates: dateRows.flatMap((d) =>
       d.venue
-        ? [{ episode_id: d.id, venue: d.venue, aired: d.aired, a: { ...face({ id: d.a, name: d.a_name, portrait: d.a_portrait, hue: d.a_hue, pronouns: d.a_pronouns, appearance: d.a_appearance, looks: d.a_looks }), house: d.a_house }, b: { ...face({ id: d.b, name: d.b_name, portrait: d.b_portrait, hue: d.b_hue, pronouns: d.b_pronouns, appearance: d.b_appearance, looks: d.b_looks }), house: d.b_house } }]
+        ? [
+            {
+              episode_id: d.id,
+              venue: d.venue,
+              aired: d.aired,
+              a: { ...face({ id: d.a, name: d.a_name, portrait: d.a_portrait, hue: d.a_hue, pronouns: d.a_pronouns, appearance: d.a_appearance, physical: d.a_physical, bio: d.a_bio, age: d.a_age, kind: d.a_kind, looks: d.a_looks }), house: d.a_house },
+              b: { ...face({ id: d.b, name: d.b_name, portrait: d.b_portrait, hue: d.b_hue, pronouns: d.b_pronouns, appearance: d.b_appearance, physical: d.b_physical, bio: d.b_bio, age: d.b_age, kind: d.b_kind, looks: d.b_looks }), house: d.b_house },
+            },
+          ]
         : [],
     ),
     history,

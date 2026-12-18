@@ -3,10 +3,37 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/app/I18nProvider";
+import { msg } from "@/lib/i18n/translate";
 import type { Look } from "@/lib/town-sprite";
 import type { TownMe } from "./TownStreet";
 
 type Art = typeof import("@/lib/town-sprite");
+
+/**
+ * Who each of the figures anyone can walk as is, in words, by its id (lib/town-sprite.ts VISITOR_LOOKS): a picture says
+ * nothing to a screen reader, and "Look 7" says no more. Hair, clothes and skin, since those are what somebody picks one
+ * by. tests/town-looks.test.ts keeps the words and the pictures in step.
+ */
+export const VISITOR_LOOK_NAMES: Readonly<Record<string, string>> = {
+  coral: msg("Long brown hair, coral coat, light skin"),
+  teal: msg("Dark tousled hair, teal jacket, tan skin"),
+  violet: msg("Black braids, violet blazer, dark skin"),
+  amber: msg("Red hair and beard, mustard jumper, light skin"),
+  sky: msg("Blonde plait, blue sundress, light skin"),
+  cobalt: msg("Short black hair, blue striped top, light skin"),
+  denim: msg("Afro, denim jacket, dark skin"),
+  clay: msg("Bald with a beard, cream jumper, dark skin"),
+  jade: msg("Aqua hijab, plum coat, olive skin"),
+  fern: msg("Brown hair and glasses, green hoodie, light skin"),
+  cherry: msg("Black hair with a fringe, red dress, olive skin"),
+  moss: msg("Locs and a goatee, green coat, brown skin"),
+  pearl: msg("Silver bob and red glasses, pink cardigan, tan skin"),
+  navy: msg("Silver hair, moustache and glasses, navy blazer, tan skin"),
+  mint: msg("Hair in a puff, aqua sleeveless top, brown skin"),
+  wheat: msg("Short dark hair and a goatee, white tee, tan skin"),
+  lilac: msg("Silver curls, lilac cardigan, light skin"),
+  ink: msg("Pink hair, black jacket, light skin"),
+};
 
 /**
  * What draws the town's small people (lib/town-sprite.ts), once it is here: the map's picture brings it along, so it is
@@ -63,7 +90,7 @@ export default function TownLooks({ look, walkingAs, mine, signedIn, slug, onLoo
   const chosen = art ? (art.VISITOR_LOOKS.find((v) => v.id === look) ?? art.VISITOR_LOOKS[0]).id : look;
   return (
     <div className="town-you-sheet">
-      <p className="muted small">{t("Pick a look. Nothing to buy, and where you walk isn't kept.")}</p>
+      <p className="muted small">{t("Pick a look. Nothing to buy. Your look and where you stand are kept on this device only.")}</p>
       {art === false ? (
         <p role="alert">{t("That didn't load. Close this and open it again.")}</p>
       ) : (
@@ -71,8 +98,10 @@ export default function TownLooks({ look, walkingAs, mine, signedIn, slug, onLoo
           {art &&
             art.VISITOR_LOOKS.map((v, i) => {
               const on = !walkingAs && chosen === v.id;
+              // A look the art has and this list hasn't yet still has a name to press, if only a number.
+              const name = VISITOR_LOOK_NAMES[v.id] ? t(VISITOR_LOOK_NAMES[v.id]) : t("Look {n}", { n: i + 1 });
               return (
-                <button key={v.id} type="button" className={`town-look${on ? " is-on" : ""}`} onClick={() => onLook(v.id)} aria-pressed={on} aria-label={t("Look {n}", { n: i + 1 })}>
+                <button key={v.id} type="button" className={`town-look${on ? " is-on" : ""}`} onClick={() => onLook(v.id)} aria-pressed={on} aria-label={name}>
                   <Figure art={art} look={v.look} walks={on} />
                 </button>
               );

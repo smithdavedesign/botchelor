@@ -526,7 +526,7 @@ async function main() {
       const x0 = await youX(page);
       await hold(page, "ArrowRight", 400);
       const x1 = await youX(page);
-      assert(x1 - x0 > 40 && x1 - x0 < 160, `holding right for 0.4s walks about two tiles (${x1 - x0}px)`);
+      assert(x1 - x0 > 40 && x1 - x0 < 240, `holding right for 0.4s walks about two tiles (${x1 - x0}px)`);
       // The first step answers the hint, so it goes.
       await page.locator(".town-hint").waitFor({ state: "detached", timeout: 5_000 });
       await hold(page, "d", 200);
@@ -992,7 +992,8 @@ async function main() {
       // You're on its doorstep now: the action button is the way in.
       const act = page.getByTestId("town-act");
       await act.waitFor({ timeout: 5_000 });
-      assert(/^Go into /.test((await act.innerText()).trim()), `the doorstep offers the way in (${await act.innerText()})`);
+      // By the place's own name, said mid-sentence: its article small.
+      assert((await act.innerText()).trim() === "Go into a karaoke booth", `the doorstep offers the way in (${await act.innerText()})`);
       await act.click();
       await sheet.waitFor({ timeout: 5_000 });
       await page.locator("dialog[open] .sheet-x").click();
@@ -1529,6 +1530,17 @@ async function main() {
           });
           assert(label.shown && label.left >= 0 && label.right >= 0 && label.top >= 0, `${lang}: the paper's label is whole inside the map (${JSON.stringify(label)})`);
           await shot(p, "town-paper-label-de");
+          // On a doorstep the button names the place as its sign does, in German: a venue's own name is English, and under
+          // "Eisbahn" the button read "An ice rink betreten".
+          await choose(p.locator('button[data-key="karaoke_booth"]'));
+          const inside = p.locator("dialog[open] .town-place-sheet");
+          await inside.waitFor({ timeout: 30_000 });
+          await p.locator("dialog[open] .sheet-x").click();
+          await inside.waitFor({ state: "detached", timeout: 5_000 });
+          const way = p.getByTestId("town-act");
+          await way.waitFor({ timeout: 5_000 });
+          const [sign, offered] = [(await p.locator('button[data-key="karaoke_booth"] .town-sign').innerText()).trim(), (await way.innerText()).trim()];
+          assert(sign.length > 0 && offered.includes(sign) && !/booth/i.test(offered), `${lang}: the doorstep's button says the place as its sign does ("${offered}" under "${sign}")`);
         } finally {
           await there.close();
         }

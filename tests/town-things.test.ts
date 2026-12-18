@@ -185,6 +185,9 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
     // The house's own people stand behind its gate, which is meant to be in front of them.
     const stand = [...world.buildings.flatMap((b) => [b.door, ...b.spots].map((s) => ({ ...s, who: b.key }))), ...world.districts.map((d) => ({ ...d.spawn, who: `arriving in ${d.slug}` }))];
     expect(stand.filter((s) => hidden(s) > 0.25).map((s) => `${s.who} at ${s.tx},${s.ty}`)).toEqual([]);
+    // Where you arrive you are seen whole, or as good as: it is the first a visitor sees of themselves. A tile further
+    // along the lane, the jazz bar's saxophone hid the legs of whoever arrived in Old Town.
+    expect(stand.filter((s) => s.who.startsWith("arriving") && hidden(s) > 0.1).map((s) => `${s.who} at ${s.tx},${s.ty}: ${Math.round(hidden(s) * 100)}%`)).toEqual([]);
   });
 
   it("stands nothing in front of a sign or a door, and no tree in front of what was put there to be looked at", () => {

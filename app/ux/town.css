@@ -578,9 +578,11 @@ html:has(.town-full) {
 }
 /* A window too short for all of it at once (a phone on its side): what people say comes up as high as the bar, so it
    keeps to the gap between the place's name and the buttons. With today's story open the notices would reach down over
-   the action button, so then they wait too. */
+   the action button, so then they wait too; and the story lies over the first-run hint, whose last line stuck out from
+   under it, so the hint waits as well. */
 @media (max-height: 499px) {
   .town-full[data-story="open"] .town-notices { display: none; }
+  .town-full[data-story="open"] .town-tips { display: none; }
   .town-bubble { left: calc(11rem + var(--town-half)); right: calc(13rem + var(--town-inset-right, 0px) - var(--town-half)); }
 }
 /* There the pad reaches halfway up the left edge, so what hangs under the bar hangs down the other one. */
@@ -696,7 +698,12 @@ html:has(.town-full) {
 .town-look:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .town-person { display: block; width: 72px; height: 120px; image-rendering: pixelated; }
 .town-looks-mine .town-look { align-content: space-between; padding-bottom: 0; }
-.town-looks-mine .town-look span { width: 100%; padding: var(--space-1); overflow: hidden; background: var(--card); font-size: var(--text-xs); font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+/* A character's name on up to three lines: cut after one, "Lukasz Brandt" and "Lukasz Brandt II" both read "Lukasz Bra…". */
+.town-looks-mine .town-look span { display: -webkit-box; width: 100%; padding: var(--space-1); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; background: var(--card); font-size: var(--text-xs); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+/* On the narrowest phones four in a row are each narrower than a figure, and the sides of the widest were cut off. */
+@media (max-width: 349px) {
+  .town-looks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 .town-streets { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; }
 .town-street-card h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }

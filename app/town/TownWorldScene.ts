@@ -572,8 +572,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     // A ring under whoever (or whatever doorstep) is in reach, one where you tapped, and a mark over you.
     const beat = calm ? 0 : Math.floor(s.clock / 0.4) % 2;
     const who = s.reach ? people.get(s.reach) : undefined;
+    const door = s.reach?.startsWith("door:") ? view.places.find((p) => `door:${p.key}` === s.reach) : null;
     if (ring) {
-      const door = s.reach?.startsWith("door:") ? view.places.find((p) => `door:${p.key}` === s.reach) : null;
       ring.visible = Boolean(who ?? door);
       if (who) ring.position.set(who.x, who.y);
       else if (door) ring.position.set((door.door.tx + 0.5) * ART_TILE, (door.door.ty + 0.5) * ART_TILE);
@@ -584,8 +584,9 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       if (s.goal) goal.position.set(s.goal.x / A, s.goal.y / A);
     }
     if (youMark) {
-      // Not while you stand with somebody: it would lie over the face of whoever is just behind you.
-      youMark.visible = !who;
+      // Not while you stand with somebody: it would lie over the face of whoever is just behind you. Nor while you stand
+      // on a doorstep, where the ring is under you: it lay over a letter of the name on the board above the door.
+      youMark.visible = !who && !(door && !s.moving);
       youMark.position.set(you.x, you.y);
       showFrame(youMark, `ui.you.${calm ? 0 : Math.floor(s.clock / 0.5) % 2}`);
     }

@@ -7,11 +7,14 @@ import { GET as getStreet } from "@/app/api/town/[slug]/route";
 import { POST as openCompanion } from "@/app/api/companion/route";
 import { BOT_ISLAND } from "@/lib/bot-island-config";
 import { openThread, setCompanionModelForTests } from "@/lib/companion";
+import type { Db } from "@/lib/db";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { clearSharedCache } from "@/lib/shared-cache";
 import { NEIGHBOURHOODS, neighbourhoodOfVenue } from "@/lib/social/world";
 import { ENDING_WORDS } from "@/lib/tabloid";
 import { TOWN_SPOTS } from "@/lib/town";
+import { CAST_LOOKS } from "@/lib/town-cast-looks";
+import { lookFor, type LookSource } from "@/lib/town-looks";
 import {
   HOUSE_SPOT,
   NEWSSTAND_SPOT,
@@ -33,7 +36,8 @@ import {
 } from "@/lib/town-map";
 import { dueTownOpener, isTownPlace, townMeetLines, townMeetingFor } from "@/lib/town-meet";
 import { meetArm, meetCookie, meetLanding } from "@/lib/town-meet-split";
-import { HELLOS, RESIDENTS_PER_PLACE, isAt, placePhrase, signOf, townFacts, townHereLine, townNow, townOpener, townOverview, townWorld, whereIs, type TownFacts } from "@/lib/town-now";
+import { VISITOR_LOOKS } from "@/lib/town-sprite";
+import { HELLOS, RESIDENTS_PER_PLACE, isAt, lookSql, placePhrase, signOf, townFacts, townHereLine, townNow, townOpener, townOverview, townWorld, whereIs, type TownFacts } from "@/lib/town-now";
 import { DATE_VENUES } from "@/lib/venues";
 import { BASE_URL, TEST_SESSION_SECRET, signedInCookie, startTestDb } from "./helpers";
 
@@ -165,6 +169,12 @@ describe("the map is the town the site already has", () => {
     expect(townOn({})).toBe(true);
     expect(townOn({ TOWN: "0" })).toBe(false);
     expect(TOWN_LOOKS.length).toBeGreaterThanOrEqual(3);
+    // A look kept on somebody's device from before the figures (bz_town_look) is still one of them, and the same one.
+    expect(VISITOR_LOOKS.slice(0, 4).map((v) => v.id)).toEqual(["coral", "teal", "violet", "amber"]);
+    for (const l of TOWN_LOOKS) expect(VISITOR_LOOKS.map((v) => v.id), l.id).toContain(l.id);
+    // And every figure has a colour of its own on the plain map: one that had none was drawn as the first, in coral.
+    for (const v of VISITOR_LOOKS) expect(TOWN_LOOKS.map((l) => l.id), v.id).toContain(v.id);
+    expect(new Set(TOWN_LOOKS.map((l) => l.hue)).size).toBe(TOWN_LOOKS.length);
   });
 });
 
@@ -477,6 +487,115 @@ describe("read from the database", () => {
     expect(townNow(f, "neon-mile", "evening")!.figures.find((g) => g.id === oc)).toMatchObject({ kind: "resident", doing: "works at the sticky dive bar on trivia night" });
   });
 
+  /** Somebody with a sheet of their own, under an id that is given: one of the villa, a newcomer to the cast. */
+  type Sheet = Omit<LookSource, "id" | "hue"> & { house?: boolean; hidden?: boolean };
+  async function sheet(id: string, name: string, s: Sheet) {
+    await t.db.query(
+      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, created_via, visibility, pronouns, appearance, look, extras)
+       values ($1, $2, $3, $4, $5, $6, '["dry","warm"]'::jsonb, 'Someone who listens', 'Rudeness', 'web', $7, $8, $9, $10, $11::jsonb)`,
+      [id, s.house ? null : "crowd-owner", Boolean(s.house), name, s.age ?? 29, s.bio ?? "Restores old radios.", s.hidden ? "private" : "public", s.pronouns ?? null, s.appearance ?? null, s.physical ?? null, JSON.stringify({ ...(s.looks ? { looks: s.looks } : {}), ...(s.kind ? { kind: s.kind } : {}) })],
+    );
+    // What the town should draw them from: the same sheet, as anyone may read it.
+    return { id, hue: null, pronouns: s.pronouns, appearance: s.appearance, physical: s.physical, bio: s.bio ?? "Restores old radios.", age: s.age ?? 29, kind: s.kind, looks: s.looks };
+  }
+
+  it("draws Bot Island's people from their own sheets, like anybody else in town", async () => {
+    // The review, 2026-12-13: all eight were drawn from their ids alone, strangers to their own portraits, and Felix, on
+    // the men's side, got a bun, lashes and earrings.
+    const DURING = new Date("2027-01-05T19:30:00Z");
+    const SHEETS: Sheet[] = [
+      { pronouns: "she/her", appearance: "Curvy, long black braids, deep brown skin, a white sundress" },
+      { pronouns: "she/her", physical: "a woman in her fifties with pale skin, a silver bob and round glasses, in a red coat", age: 54 },
+      { pronouns: "she/her", appearance: "Broad shoulders, an auburn undercut, a denim jacket" },
+      { pronouns: "she/her", looks: { gender: "woman", ethnicity: "latina", hair_style: "ponytail", hair_color: "black", outfit: "sporty" } },
+      { pronouns: "he/him", appearance: "tall, a blond quiff, a linen shirt", age: 31 },
+      { pronouns: "he/him", appearance: "Short brown hair, clean-shaven, a navy suit" },
+      { pronouns: "he/him", bio: "A Black firefighter from Atlanta who bakes wedding cakes.", age: 36 },
+      { pronouns: "he/him", appearance: "Side-parted blue hair, never seen", hidden: true },
+    ];
+    const drawnFrom = new Map<string, LookSource>();
+    for (const [i, c] of BOT_ISLAND.cast.entries()) drawnFrom.set(c.id, await sheet(c.id, c.name, SHEETS[i]));
+    const f = await townFacts(t.db, DURING, { BOT_ISLAND: "1" });
+    expect(f.villa!.map((v) => v.name)).toEqual(BOT_ISLAND.cast.map((c) => c.name));
+    const hidden = BOT_ISLAND.cast[7].id;
+    for (const v of f.villa!.filter((x) => x.id !== hidden)) expect(v.look, v.name).toEqual(lookFor(drawnFrom.get(v.id)!));
+    const look = (i: number) => f.villa![i].look!;
+    expect(look(0)).toMatchObject({ build: "curvy", skin: "deep", hair: { style: "braids", colour: "black" }, top: { style: "sundress", colour: "white" } });
+    expect(look(1)).toMatchObject({ skin: "pale", hair: { style: "bob", colour: "silver" }, top: { style: "coat", colour: "red" } });
+    expect(look(4)).toMatchObject({ height: 1, hair: { style: "quiff", colour: "blonde" }, top: { style: "shirt" } });
+    // Felix: no bun, no lashes, no earrings, and no beard he doesn't have.
+    expect(look(5)).toMatchObject({ hair: { style: "crop", colour: "brown" }, top: { style: "blazer", colour: "navy" }, bottom: { style: "trousers", colour: "navy" } });
+    expect([look(5).face, (look(5).extras ?? []).map((e) => e.kind).filter((k) => ["lashes", "earrings", "lipstick"].includes(k))]).toEqual([undefined, []]);
+    expect(look(6).skin).toBe("deep");
+    // One whose sheet has gone private keeps a name and a place, and nothing of the sheet: not a word of it is read.
+    expect(f.villa![7]).toEqual({ id: hidden, name: BOT_ISLAND.cast[7].name, portrait: null, hue: null });
+    // It is those looks that stand at the villa.
+    const front = townWorld(f, "the-front", "evening")!;
+    for (const v of f.villa!.filter((x) => x.look)) expect(front.figures.find((g) => g.id === v.id)!.look, v.name).toEqual(v.look);
+    expect(front.figures.find((g) => g.id === hidden)!.look).toEqual(lookFor({ id: hidden }));
+    // Who walks in halfway through is one of the cast, in the look drawn for her by hand.
+    const later = await townFacts(t.db, new Date("2027-01-20T19:30:00Z"), { BOT_ISLAND: "1" });
+    expect(later.villa!.at(-1)).toMatchObject({ id: "house-marisol", look: CAST_LOOKS["house-marisol"] });
+    // With the show switched off, or over, there is no villa and nobody's sheet is read for one.
+    expect((await townFacts(t.db, DURING, {})).villa).toBeNull();
+    expect((await townFacts(t.db, new Date("2027-02-02T19:30:00Z"), { BOT_ISLAND: "1" })).villa).toBeNull();
+  });
+
+  it("never reads an After Dark pick, for anybody the town draws: not for the cast, a date, a resident or the villa", async () => {
+    // What anyone may see is all that is ever read. A sheet's After Dark picks are its owner's alone (lib/looks.ts
+    // publicLooks), so they never leave the table for a figure: the same people, drawn the same, with them and without.
+    const DURING = new Date("2027-01-05T19:30:00Z");
+    const open = { gender: "woman", hair_style: "bun", hair_color: "pink", outfit: "cozy" } as const;
+    const marked = { ...open, after_dark: { outfit: "PRIVATE-OUTFIT", butt: "PRIVATE-BUTT", grooming: "PRIVATE-GROOMING" } } as unknown as LookSource["looks"];
+    const islander = BOT_ISLAND.cast[0];
+    const who = {
+      newcomer: await sheet("house-newcomer", "Nova Quill", { house: true, pronouns: "she/her", looks: marked }),
+      guest: await sheet("oc-guest", "Guest Vane", { pronouns: "she/her", looks: marked }),
+      resident: await sheet("oc-resident", "Res Vane", { pronouns: "she/her", looks: marked }),
+      islander: await sheet(islander.id, islander.name, { pronouns: "she/her", looks: marked }),
+    };
+    setSeasonCastForTests(["house-teo", "house-newcomer"]);
+    await episode("house-orin", "oc-guest", "dive_bar", null, new Date(DURING.getTime() - 3_600_000).toISOString());
+    await t.db.query(`insert into social_places (id, key, kind, name, venue_id, source) values ('pl-jazz_bar', 'venue:jazz_bar', 'hangout', 'jazz_bar', 'jazz_bar', 'house') on conflict (id) do nothing`);
+    await t.db.query(`insert into social_place_members (place_id, character_id, role, source, updated_at) values ('pl-jazz_bar', 'oc-resident', 'regular', 'owner', $1)`, [DURING.toISOString()]);
+
+    // Every row the town's read gets back from the database, whatever asked for it.
+    const rows: unknown[] = [];
+    const watched = new Proxy(t.db, {
+      get: (db, key) =>
+        key === "query"
+          ? async (...args: Parameters<Db["query"]>) => {
+              const result = await db.query(...args);
+              rows.push(result.rows);
+              return result;
+            }
+          : Reflect.get(db, key),
+    }) as Db;
+    const f = await townFacts(watched, DURING, { BOT_ISLAND: "1" });
+    expect(rows.length).toBeGreaterThan(5);
+    expect(JSON.stringify(rows)).toContain('"hair_color":"pink"');
+    expect(JSON.stringify(rows)).not.toMatch(/PRIVATE-|after_dark/);
+    expect(JSON.stringify(f)).not.toMatch(/PRIVATE-|after_dark/);
+
+    // All four are there, each drawn as the picks anyone may see draw them.
+    const guest = f.dates.flatMap((d) => [d.a, d.b]).find((x) => x.id === "oc-guest")!;
+    const drawn = { newcomer: f.cast.find((c) => c.id === "house-newcomer")!, guest, resident: f.residents.find((r) => r.id === "oc-resident")!, islander: f.villa!.find((v) => v.id === islander.id)! };
+    for (const [which, face] of Object.entries(drawn)) {
+      expect(face.look, which).toEqual(lookFor({ ...who[which as keyof typeof who], looks: open }));
+      expect(face.look, which).toMatchObject({ hair: { style: "bun", colour: "pink" }, top: { style: "jumper", colour: "cream" } });
+    }
+    // The one piece of SQL every one of those reads goes through, and the page's own (app/town/[slug]/page.tsx).
+    const row = (await t.db.query<{ looks: unknown }>(`select ${lookSql("c")} from characters c where c.id = 'oc-resident'`)).rows[0];
+    expect(row.looks).toEqual(open);
+    expect(lookSql("x", "a_")).toContain("- 'after_dark'");
+    // Somebody whose only picks are private ones is drawn as somebody with none: not even that they have any shows.
+    const secret = await sheet("oc-secret", "Sec Vane", { pronouns: "he/him", looks: { after_dark: { outfit: "PRIVATE-OUTFIT" } } as unknown as LookSource["looks"] });
+    const plain = await sheet("oc-plain", "Pla Vane", { pronouns: "he/him" });
+    const both = (await t.db.query<LookSource>(`select c.id, ${lookSql("c")} from characters c where c.id in ('oc-secret', 'oc-plain') order by c.id`)).rows;
+    expect(both.map((r) => r.looks)).toEqual([null, {}]);
+    expect(both.map((r) => lookFor(r))).toEqual([lookFor({ ...plain, looks: undefined }), lookFor({ ...secret, looks: undefined })]);
+  });
+
   it("serves a street as JSON at the asked time of day, and nothing when the town is closed", async () => {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
     try {
@@ -663,6 +782,14 @@ describe("the whole town on one map (townWorld)", () => {
           expect(Math.hypot(g.tx - w.spawn.tx, g.ty - w.spawn.ty), `${name}, ${phase}: ${g.id} stands where you arrive`).toBeGreaterThan(1.5);
         }
       }
+    // Out on the pier and by the beach huts one tile is kept clear (the hatch, the fire): the ones who find every place
+    // taken are not stood on it either. Three dates at one door is one couple more than either place has room for.
+    for (const venue of ["pier_at_night", "night_beach"]) {
+      const full = townWorld(facts({ dates: ["house-teo", "house-kaz", "house-ines"].map((id, i) => date(i, id, venue)) }), "the-front", "evening")!;
+      const there = full.places.find((p) => p.key === venue)!;
+      expect(full.figures.filter((g) => g.place === venue).length, venue).toBeGreaterThan(5);
+      expect(full.figures.filter((g) => g.tx === there.door.tx + 2 && g.ty === there.door.ty).map((g) => g.id), `${venue}: on the tile kept clear`).toEqual([]);
+    }
     // Behind the gate is still behind the gate, for the ones the yard's own places don't reach too.
     const house = townWorld(crowds.season, "the-heights", "late")!;
     const home = house.figures.filter((g) => g.place === HOUSE_SPOT && g.inside);
@@ -738,6 +865,11 @@ describe("the whole town on one map (townWorld)", () => {
         expect(g, `${slug}, ${phase}`).toMatchObject({ place: `newsstand:${slug}`, slug, doing: "has stepped over to the newsstand" });
         // Nothing about the lane, the stall or the machine they have walked away from.
         expect(HELLOS[phase], `${slug}, ${phase}`).toContain(g.bubble);
+        // At the stand's far place, past the lamp at its corner and two tiles or more along from where you arrive:
+        // nearer, their name lay across your face and they stood in front of the lamp (in Old Town, of the postbox).
+        const w = townWorld(facts(), slug, phase)!;
+        expect(g.tx - w.places.find((p) => p.key === g.place)!.door.tx, `${slug}, ${phase}: in front of the lamp`).toBe(3);
+        expect(g.tx - w.spawn.tx, `${slug}, ${phase}: beside whoever has just arrived`).toBeGreaterThanOrEqual(2);
       }
     expect(moved).toBeGreaterThan(0);
     // One of the neighbourhood's own before a nearer somebody from the next: on the Front in the morning Sable is out on

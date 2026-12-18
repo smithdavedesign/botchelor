@@ -232,9 +232,19 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
 
   it("hides nobody behind a tree: none stands right below a place to stand or where you arrive", () => {
     const hidden: string[] = [];
-    for (const s of [...world.buildings.flatMap((b) => b.spots), ...world.districts.map((d) => d.spawn)])
+    for (const s of world.buildings.flatMap((b) => b.spots))
       for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) if (world.grid[s.ty + dy]?.[s.tx + dx] === "t") hidden.push(`${s.tx},${s.ty}`);
+    // Where you arrive, too; but the wood along the map's own edge stays, beside you (tests/town-things.test.ts measures
+    // on the pictures that it hides nothing of you).
+    for (const { spawn: s } of world.districts)
+      for (const dy of [1, 2]) for (const dx of [-1, 0, 1]) if (s.tx + dx > 0 && s.tx + dx < WORLD_COLS - 1 && world.grid[s.ty + dy]?.[s.tx + dx] === "t") hidden.push(`${s.tx},${s.ty}`);
     expect(hidden).toEqual([]);
+    // You arrive in front of the newsstand, two rows out: below its door, or a tile along from there.
+    for (const d of world.districts) {
+      const stand = world.buildings.find((b) => b.slug === d.slug && b.id === NEWSSTAND_SPOT)!;
+      expect(d.spawn.ty, d.slug).toBe(stand.door.ty + 2);
+      expect([0, 1], d.slug).toContain(d.spawn.tx - stand.door.tx);
+    }
     for (const d of world.districts) expect("L".includes(world.grid[d.spawn.ty + 2][d.spawn.tx]), `${d.slug}: a lamp post in front of you`).toBe(false);
   });
 
