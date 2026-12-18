@@ -18,6 +18,7 @@ import {
   inReach,
   leanToward,
   letterScale,
+  raiseFor,
   stepWalker,
   stepsFor,
   tileKey,
@@ -209,6 +210,34 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(who(1250, 851)).toEqual(cam);
     expect(leanToward({ x: 10, y: 550 }, { x: 20, y: 700 }, 400, 300, big)).toEqual({ x: 0, y: 550 });
     expect(leanToward({ x: 40 * TILE - 410, y: 550 }, { x: 40 * TILE - 20, y: 700 }, 400, 300, big)).toEqual({ x: 40 * TILE - 400, y: 550 });
+  });
+
+  it("looks past the map's west side by the room a pad takes there, and past no other", () => {
+    const big: WorldMap = { cols: 40, rows: 30, grid: [] };
+    // At the south-west corner, in a window 400 by 900: without room your feet are 100 from its side and 10 from its foot.
+    expect(cameraFor(100, 30 * TILE - 10, 400, 900, big)).toEqual({ x: 0, y: 30 * TILE - 900 });
+    // With 200 of it you are in the middle again sideways; the south has none.
+    expect(cameraFor(100, 30 * TILE - 10, 400, 900, big, 200)).toEqual({ x: -100, y: 30 * TILE - 900 });
+    expect(cameraFor(0, 30 * TILE, 4000, 900, big, 200).x).toBe(-200);
+    // Nor have the north and the east, and in the middle of the map nothing changes.
+    expect(cameraFor(40 * TILE, 10, 400, 900, big, 200)).toEqual({ x: 40 * TILE - 400, y: 0 });
+    expect(cameraFor(1000, 700, 400, 900, big, 200)).toEqual(cameraFor(1000, 700, 400, 900, big));
+    // Whoever greets you can pull the camera into that room too, and not past it.
+    expect(leanToward({ x: 10, y: 550 }, { x: 20, y: 700 }, 400, 300, big, 200)).toEqual({ x: 20 - TILE, y: 550 });
+    expect(leanToward({ x: -190, y: 550 }, { x: -170, y: 700 }, 400, 300, big, 200)).toEqual({ x: -200, y: 550 });
+  });
+
+  it("raises the camera just far enough to show all of what somebody says, and never loses you for it", () => {
+    const cam = { x: 300, y: 1000 };
+    // Their words reach 260 over their feet: with their feet at 1300 that is all in the view already.
+    expect(raiseFor(cam, { y: 1300, above: 260 }, 1350, 600, 24)).toBe(cam);
+    // Standing higher up, the top of it is 60 out of the view: the camera goes up by that much, and stays where it is sideways.
+    expect(raiseFor(cam, { y: 1200, above: 260 }, 1350, 600, 24)).toEqual({ x: 300, y: 940 });
+    // In a low window that would put your own feet under its foot: it stops with them 24 above it, and their words are cut.
+    expect(raiseFor(cam, { y: 1200, above: 260 }, 1350, 380, 24)).toEqual({ x: 300, y: 994 });
+    // You that low already: nothing to give. And never above the top of the map.
+    expect(raiseFor(cam, { y: 1200, above: 260 }, 1350, 360, 24)).toBe(cam);
+    expect(raiseFor({ x: 0, y: 50 }, { y: 100, above: 260 }, 200, 600, 24)).toEqual({ x: 0, y: 0 });
   });
 
   it("sets your feet lower in a low window, so a building shows whole from its doorstep", () => {

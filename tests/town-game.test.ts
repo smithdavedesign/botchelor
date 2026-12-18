@@ -11,24 +11,30 @@ const SIZE = 40;
 class Box extends EventTarget {
   clientWidth = 480;
   clientHeight = 480;
-  scrollWidth = SIZE * TILE;
-  scrollHeight = SIZE * TILE;
+  /** What the map's box has past the map, to the west and the south: the page's stylesheet gives it that. */
+  past = { left: 0, bottom: 0 };
   style = {};
   dataset = {};
   private left = 0;
   private top = 0;
-  private within = (v: number) => Math.round(Math.max(0, Math.min(SIZE * TILE - 480, v)));
+  private within = (v: number, size: number) => Math.round(Math.max(0, Math.min(size - 480, v)));
+  get scrollWidth() {
+    return SIZE * TILE + this.past.left;
+  }
+  get scrollHeight() {
+    return SIZE * TILE + this.past.bottom;
+  }
   get scrollLeft() {
     return this.left;
   }
   set scrollLeft(v: number) {
-    this.left = this.within(v);
+    this.left = this.within(v, this.scrollWidth);
   }
   get scrollTop() {
     return this.top;
   }
   set scrollTop(v: number) {
-    this.top = this.within(v);
+    this.top = this.within(v, this.scrollHeight);
   }
 }
 
@@ -60,10 +66,10 @@ const field = (people: Record<string, Tile>): GameWorld => ({
   people: Object.entries(people).map(([id, t]) => ({ id, ...t, ...centreOf(t) })),
   doors: [],
 });
-const start = (people: Record<string, Tile> = {}) => {
+const start = (people: Record<string, Tile> = {}, from: Tile = { tx: 20, ty: 20 }) => {
   const stage = new Box();
   const nothing = () => {};
-  game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people), scale: 1, start: centreOf({ tx: 20, ty: 20 }), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+  game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people), scale: 1, start: centreOf(from), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
   return { stage, game, at: () => tileOf(game!.state().x, game!.state().y) };
 };
 
@@ -83,6 +89,68 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     game.setPad(0, -1);
     run(1);
     expect(stage.scrollLeft, "walking").toBe(from);
+  });
+
+  it("has all of what somebody says in the view while they say it, and you in your usual place again after", () => {
+    const { stage, game } = start();
+    run(1);
+    const usual = stage.scrollTop;
+    // You stand at 984 down the map, 309 from the top of a window 480 high. Somebody a tile above you says something
+    // that needs 400 clear over their feet: the camera goes up until it has that.
+    const you = centreOf({ tx: 20, ty: 20 }).y;
+    expect(usual).toBe(Math.round(you - 480 / 2 - 480 / 7));
+    game.setSpeech({ y: you - TILE, above: 400 });
+    run(2);
+    expect(stage.scrollTop).toBe(you - TILE - 400);
+    expect(stage.scrollLeft, "and not sideways").toBe(centreOf({ tx: 20, ty: 20 }).x - 240);
+    // More than the window has: your feet stay half a tile above its foot, and the top of their words is lost.
+    game.setSpeech({ y: you - TILE, above: 470 });
+    run(2);
+    expect(stage.scrollTop).toBe(you - 480 + TILE / 2);
+    game.setSpeech(null);
+    run(2);
+    expect(stage.scrollTop).toBe(usual);
+  });
+
+  it("looks past the map's west side as far as its box has room, with you in the middle again", () => {
+    // A tile from the west side: the camera stops at it, and you stand at the window's edge.
+    const { stage, game } = start({}, { tx: 1, ty: 20 });
+    run(1);
+    expect(stage.scrollLeft).toBe(0);
+    expect(game.state().camX).toBe(0);
+    // A phone's pad lies over that corner, so the page's stylesheet gives the box 100 more to the west.
+    stage.past = { left: 100, bottom: 0 };
+    game.setWest(100);
+    run(2);
+    // The west side of the map is now 100 into the box: the scroll is where it was, and the camera 100 west of the map.
+    expect(stage.scrollLeft).toBe(0);
+    expect(game.state().camX).toBe(-100);
+    // Walking east, the camera comes back over the map and follows as ever.
+    game.setPad(1, 0);
+    run(3);
+    game.setPad(0, 0);
+    run(2);
+    expect(game.state().camX).toBeGreaterThan(0);
+    expect(stage.scrollLeft).toBe(Math.round(game.state().x - 240) + 100);
+  });
+
+  it("keeps you in the middle of what a phone's pad leaves of the window, at the map's south end too", () => {
+    // Two tiles from the south side: the camera stops there, and you stand 120 from the window's foot, under the pad.
+    const { stage, game } = start({}, { tx: 20, ty: 37 });
+    run(1);
+    const you = centreOf({ tx: 20, ty: 37 }).y;
+    expect(stage.scrollTop).toBe(SIZE * TILE - 480);
+    expect(you - stage.scrollTop).toBe(360);
+    // The pad takes 160 of the window's foot, and the page's stylesheet makes the map's box that much taller.
+    stage.past = { left: 0, bottom: 160 };
+    game.setInsets({ bottom: 160 });
+    run(2);
+    // 320 of window is left: you stand where you would in a window that high, with street in front of you.
+    expect(you - stage.scrollTop).toBe(Math.round(320 / 2 + 320 / 7));
+    // Somebody speaking pulls the camera up for their words, but never puts your feet under the pad.
+    game.setSpeech({ y: you - TILE, above: 400 });
+    run(2);
+    expect(you - stage.scrollTop).toBe(320 - TILE / 2);
   });
 
   it("draws at once when its tab is looked at again, and nothing while it isn't", () => {

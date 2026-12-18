@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import art from "@/lib/town-art.json";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import { TOWN_SIGNS, signLetter, signWidth } from "@/lib/town-signs";
 import { buildWorld } from "@/lib/town-world";
@@ -31,33 +32,92 @@ describe("the signs on the town's buildings (lib/town-signs.ts)", () => {
   const PHONE = [viewScale(390, 844, 3), 3] as const;
 
   it("writes as big as the board lets it, in whole screen pixels, never coarser than the art", () => {
-    // A laptop's art pixel is four screen pixels, a phone's seven (a CSS pixel is three of them).
-    expect(signLetter("Arcade", 68, 11, ...DESK)).toBe(4);
-    expect(signLetter("Arcade", 68, 11, ...PHONE)).toBe(7 / 3);
+    // A laptop's art pixel is four screen pixels, a phone's seven (a CSS pixel is three of them). A board is given by its
+    // whole width, two art pixels at each end its own edge.
+    expect(signLetter("Arcade", 72, 11, ...DESK)).toBe(4);
+    expect(signLetter("Arcade", 72, 11, ...PHONE)).toBe(7 / 3);
     // Longer words, or a lower board: smaller letters, still whole pixels.
-    expect(signLetter("Mystery dinner", 76, 11, ...DESK)).toBe(3);
-    expect(signLetter("Mystery dinner", 76, 11, ...PHONE)).toBe(5 / 3);
-    expect(signLetter("Arcade", 68, 5, ...DESK)).toBe(2);
-    // The newsstand's board is 28 wide, two of them its edges.
-    expect(signLetter("News", 24, 9, ...DESK)).toBe(3);
+    expect(signLetter("Mystery dinner", 80, 11, ...DESK)).toBe(3);
+    expect(signLetter("Mystery dinner", 80, 11, ...PHONE)).toBe(5 / 3);
+    expect(signLetter("Arcade", 72, 5, ...DESK)).toBe(2);
+    // The newsstand's board is 28 wide.
+    expect(signLetter("News", 28, 9, ...DESK)).toBe(3);
     // A Japanese or Korean letter is taller than a capital: on the same low board it is smaller.
-    expect(signLetter("新聞", 24, 9, ...DESK)).toBe(3);
-    expect(signLetter("カフェ", 56, 11, ...DESK)).toBe(3);
-    // Never too small to read, whatever the words: the page cuts them short.
-    expect(signLetter("Ein sehr langes Schild für ein kleines Brett", 40, 11, ...DESK)).toBe(2);
-    expect(signLetter("", 40, 11, ...DESK)).toBe(4);
+    expect(signLetter("新聞", 28, 9, ...DESK)).toBe(3);
+    expect(signLetter("カフェ", 60, 11, ...DESK)).toBe(3);
+    expect(signLetter("", 44, 11, ...DESK)).toBe(4);
   });
 
-  it("fits every sign on its building's board in every language, on a laptop and on a phone", () => {
-    // What scripts/town-art draws: 60 art pixels of board on a venue five tiles wide, 72 on one of seven, 28 on a
-    // newsstand, two at each end the board's own edge.
-    const tiles = new Map(buildWorld({ villa: true }).buildings.map((b) => [b.id, b.w]));
-    const room = (id: string) => (id === "newsstand" ? 24 : tiles.get(id)! >= 7 ? 68 : 56);
+  it("keeps a name whole before it keeps it big, and one that is too long for any size readable", () => {
+    const LAPTOP = [viewScale(1366, 641, 1), 1] as const;
+    // On a small laptop an art pixel is three of the screen's. "Diarios" is 42 of the font's pixels: between the edges of
+    // the newsstand's board it would have to be one screen pixel to each, so it is written from side to side at two.
+    expect(signLetter("Diarios", 28, 11, ...LAPTOP)).toBe(2);
+    expect(signWidth("Diarios") * 2).toBeLessThanOrEqual(28 * 3);
+    // A window the size of a phone with a desk monitor's coarse pixels: an art pixel is two of them, and "Haunted house"
+    // at two would be cut to "Haunted h". At one it is whole.
+    const COARSE = [viewScale(390, 844, 1), 1] as const;
+    expect(COARSE[0] * 3).toBe(2);
+    expect(signLetter("Haunted house", 76, 11, ...COARSE)).toBe(1);
+    expect(signLetter("News", 28, 11, ...COARSE)).toBe(1);
+    expect(signLetter("Arcade", 72, 11, ...COARSE)).toBe(2);
+    // Too long for the board at any size: at the size that reads, and the page cuts it short.
+    expect(signLetter("Ein sehr langes Schild für ein kleines Brett", 44, 11, ...DESK)).toBe(2);
+    expect(signLetter("Ein sehr langes Schild für ein kleines Brett", 44, 11, ...PHONE)).toBe(4 / 3);
+  });
+
+  // The boards as the art has them (lib/town-art.json): how wide and how high, in art pixels, two at each end their own edge.
+  const BOARDS = art.signs as unknown as Record<string, [x: number, y: number, w: number, h: number, ink: string]>;
+  const boardOf = (id: string) => BOARDS[id === "newsstand" ? "b.newsstand" : `b.${id}`];
+  /** Windows people have, by width, height and the screen's pixels to a CSS one: where an art pixel is 2, 3, 4, 5, 6, 7 and 8 of the screen's. */
+  const WINDOWS = [
+    [1440, 900, 1],
+    [390, 844, 3],
+    [1366, 641, 1],
+    [1280, 720, 1],
+    [412, 785, 2.625],
+    [384, 722, 2.8125],
+    [412, 780, 1.75],
+    [360, 664, 3],
+    [375, 553, 2],
+    [320, 640, 2],
+    [844, 390, 3],
+    [1280, 593, 1.5],
+    [1536, 730, 1.25],
+    [1440, 789, 2],
+    [683, 320, 2],
+    [1600, 1000, 0.9],
+    [390, 844, 1],
+    [500, 400, 1],
+  ] as const;
+
+  it("has a board in the art for every sign, wide enough for a long name", () => {
+    for (const id of Object.keys(TOWN_SIGNS)) expect(boardOf(id), id).toBeTruthy();
+    for (const b of venues) expect(boardOf(b.id)[2], b.id).toBeGreaterThanOrEqual(b.w >= 7 ? 92 : 72);
+  });
+
+  it("writes every sign whole on its board in every language, on every window: none is cut short", () => {
+    const cut: string[] = [];
+    const small: string[] = [];
     for (const [id, words] of Object.entries(TOWN_SIGNS)) {
+      const [, , wide, tall] = boardOf(id);
       for (const [lang, sign] of [["en", words], ...Object.entries(CATALOGS).map(([l, c]) => [l, c.client[words]])]) {
         expect(sign, `${words} has no ${lang}`).toBeTruthy();
-        for (const [scale, dpr] of [DESK, PHONE]) expect(signWidth(sign) * signLetter(sign, room(id), 11, scale, dpr), `${lang}: ${sign}`).toBeLessThanOrEqual(room(id) * scale * 3 + 0.001);
+        for (const [w, h, dpr] of WINDOWS) {
+          const scale = viewScale(w, h, dpr);
+          const letter = signLetter(sign, wide, tall, scale, dpr);
+          // The page cuts what is wider than the whole board.
+          if (signWidth(sign) * letter > wide * scale * 3 + 0.001) cut.push(`${lang} "${sign}" at ${w}x${h}@${dpr}`);
+          // Always whole pixels of the screen, and never under one CSS pixel to one of the font's.
+          expect(Math.abs(letter * Math.min(dpr, 3) - Math.round(letter * Math.min(dpr, 3))), sign).toBeLessThan(1e-9);
+          expect(letter, `${sign} at ${w}x${h}@${dpr}`).toBeGreaterThanOrEqual(1 - 1e-9);
+          // Under seven and a half CSS pixels to a capital only where an art pixel is two of a plain screen's: a small
+          // window on a desk, never a phone or a laptop's whole screen.
+          if (letter * 7 < 7.5) small.push(`${w}x${h}@${dpr}`);
+        }
       }
     }
+    expect(cut).toEqual([]);
+    expect([...new Set(small)].sort()).toEqual(["390x844@1", "500x400@1"]);
   });
 });

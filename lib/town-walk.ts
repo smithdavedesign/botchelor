@@ -175,13 +175,15 @@ const SEE_ABOVE = 8.75 * TILE;
 /**
  * Where the camera's top-left corner sits to keep your feet in the middle of the view, without showing past the map's
  * edge. In a window too low to show a building whole from its door, your feet stand lower than the middle: by what is
- * missing, and by a seventh of the window at most, so there is still street in front of you.
+ * missing, and by a seventh of the window at most, so there is still street in front of you. `west` is how far past the
+ * map's west side it may look, in world pixels: what a phone's pad covers of that corner when the phone is on its side,
+ * so that arriving at the west end you stand beside the pad. Beyond the map there is only sea.
  */
-export function cameraFor(x: number, y: number, viewW: number, viewH: number, m: WorldMap): { x: number; y: number } {
+export function cameraFor(x: number, y: number, viewW: number, viewH: number, m: WorldMap, west = 0): { x: number; y: number } {
   const maxX = Math.max(0, m.cols * TILE - viewW);
   const maxY = Math.max(0, m.rows * TILE - viewH);
   const above = viewH / 2 + Math.min(viewH / 7, Math.max(0, SEE_ABOVE - viewH / 2));
-  return { x: Math.min(maxX, Math.max(0, x - viewW / 2)), y: Math.min(maxY, Math.max(0, y - above)) };
+  return { x: Math.min(maxX, Math.max(0 - west, x - viewW / 2)), y: Math.min(maxY, Math.max(0, y - above)) };
 }
 
 /**
@@ -189,10 +191,21 @@ export function cameraFor(x: number, y: number, viewW: number, viewH: number, m:
  * you as you arrive stands about five tiles off, and with you in the middle a narrow phone's window ended before them.
  * For someone out of sight above or below, or so far off that it would push you to the other side, it stays as it was.
  */
-export function leanToward(cam: { x: number; y: number }, who: { x: number; y: number }, viewW: number, viewH: number, m: WorldMap): { x: number; y: number } {
+export function leanToward(cam: { x: number; y: number }, who: { x: number; y: number }, viewW: number, viewH: number, m: WorldMap, west = 0): { x: number; y: number } {
   const lean = Math.max(0, who.x + TILE - (cam.x + viewW)) - Math.max(0, cam.x + TILE - who.x);
   if (Math.abs(lean) > viewW / 3 || who.y < cam.y || who.y > cam.y + viewH) return cam;
-  return { x: Math.min(Math.max(0, m.cols * TILE - viewW), Math.max(0, cam.x + lean)), y: cam.y };
+  return { x: Math.min(Math.max(0, m.cols * TILE - viewW), Math.max(0 - west, cam.x + lean)), y: cam.y };
+}
+
+/**
+ * The camera raised just far enough to have all of what somebody says in the view. `above` is how much has to be clear
+ * over their feet (at `y`): their figure, the words over their head and the bar across the window's top, in world
+ * pixels. Never so far that your own feet (at `youY`) come within `floor` of the view's foot: then the top of their
+ * words goes before you do. A camera that shows it all already stays as it was.
+ */
+export function raiseFor(cam: { x: number; y: number }, speech: { y: number; above: number }, youY: number, viewH: number, floor: number): { x: number; y: number } {
+  const y = Math.max(0, speech.y - speech.above, youY - viewH + floor);
+  return y < cam.y ? { x: cam.x, y } : cam;
 }
 
 /**

@@ -12,7 +12,7 @@ import { buildWorld } from "@/lib/town-world";
 
 type Screen = { options: Record<string, unknown>; stage: Container; canvas: HTMLCanvasElement; renderer: { context: { isLost: boolean } }; drawn: number; gone: boolean };
 /** `inked`: whether the baked sheet has anything drawn at one of its pixels. */
-const pixi = vi.hoisted(() => ({ screens: [] as unknown[], missing: "", inked: (_x: number, _y: number): boolean => true }));
+const pixi = vi.hoisted(() => ({ screens: [] as unknown[], missing: "", broken: false, inked: (_x: number, _y: number): boolean => true }));
 
 vi.mock("pixi.js/unsafe-eval", () => ({}));
 vi.mock("pixi.js", async (original) => {
@@ -44,6 +44,7 @@ vi.mock("pixi.js", async (original) => {
     }
     destroy() {
       this.gone = true;
+      if (pixi.broken) throw new Error("the context is lost");
     }
   }
   const load = async ({ src }: { src: string }) => {
@@ -60,7 +61,11 @@ class Canvas extends EventTarget {
   className = "";
   style = { width: "", height: "" };
   dataset = {};
+  removed = false;
   setAttribute() {}
+  remove() {
+    this.removed = true;
+  }
   getContext() {
     let from = [0, 0];
     return {
@@ -87,6 +92,7 @@ afterAll(() => {
 beforeEach(() => {
   pixi.screens.length = 0;
   pixi.missing = "";
+  pixi.broken = false;
   pixi.inked = () => true;
 });
 
@@ -158,14 +164,56 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
   });
 
   it("lights the lantern on every street lamp after dark, and none by day", async () => {
-    const lantern = art.frames["lamp.lit.lights"];
+    // A lamp of any kind (the Mile's, the pier's, the dock's): each has a lantern of its own to light.
+    const lanterns = new Set(Object.entries(art.frames as Record<string, number[]>).filter(([name]) => /^lamp(\.\w+)?\.lit\.lights$/.test(name)).map(([, f]) => `${f[0]},${f[1]}`));
+    expect(lanterns.size).toBeGreaterThan(0);
     const lit = async (phase: string) => {
       const { world } = await town(phase);
-      const standing = world.children[3].children as Container[];
-      return standing.flatMap((node) => node.children as Sprite[]).filter((s) => s.texture.frame.x === lantern[0] && s.texture.frame.y === lantern[1]).length;
+      // Everything standing is the one layer that is sorted, back to front.
+      const standing = world.children.find((layer) => layer.sortableChildren)!.children as Container[];
+      return standing.flatMap((node) => node.children as Sprite[]).filter((s) => lanterns.has(`${s.texture.frame.x},${s.texture.frame.y}`)).length;
     };
     expect(await lit("late")).toBe(map.grid.join("").split("L").length - 1);
     expect(await lit("afternoon")).toBe(0);
+  });
+
+  it("lays the hour's light over the sea past the map's west and south sides too, and none by day", async () => {
+    // The map's foot, in art pixels: a third of the map's own.
+    const foot = (map.rows * TILE) / 3;
+    const strips = async (phase: string) => {
+      const { world } = await town(phase);
+      // Flat sheets that multiply what is under them, lying outside the map.
+      return (world.children as Sprite[]).filter((s) => s.blendMode === "multiply" && s.visible && (s.x < 0 || s.y >= foot)).map((s) => ({ tint: s.tint, west: s.x + s.width === 0 && s.y < 0 && s.y + s.height > foot, south: s.y === foot && s.x === 0 && s.height > 100 }));
+    };
+    const late = await strips("late");
+    expect(late.filter((s) => s.west)).toHaveLength(1);
+    expect(late.filter((s) => s.south)).toHaveLength(1);
+    for (const s of late) expect(s.tint).toBeLessThan(0xffffff);
+    expect(await strips("afternoon")).toEqual([]);
+  });
+
+  it("draws the sea where the camera looks past the map's west side, and leaves it out over dry land", async () => {
+    const { draw, screen } = await town();
+    const sea = screen.stage.children[0];
+    // Up in the town there is no sea in the window: it starts some rows from the map's foot.
+    draw();
+    expect(sea.visible).toBe(false);
+    // A phone on its side lets the camera look a pad's width west of the map, where there is nothing else to show.
+    draw({ camX: -120, camY: HERE.y - 262 });
+    expect(sea.visible).toBe(true);
+    draw({ camX: 0, camY: HERE.y - 262 });
+    expect(sea.visible).toBe(false);
+    // And as ever at the south, where the bay is.
+    draw({ camX: 600, camY: map.rows * TILE - 525 });
+    expect(sea.visible).toBe(true);
+  });
+
+  it("says how much it is enlarged, for whoever checks the picture against the page", async () => {
+    const { draw, screen } = await town();
+    draw();
+    expect((screen.canvas as unknown as { dataset: { scale?: string } }).dataset.scale).toBe("4");
+    draw({ scale: 5 / 3 });
+    expect((screen.canvas as unknown as { dataset: { scale?: string } }).dataset.scale).toBe("5");
   });
 
   it("shows the mark over somebody's head while only their feet are still off the screen", async () => {
@@ -220,6 +268,13 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     expect(() => {
       for (let i = 0; i < 3; i++) draw();
     }).toThrow("graphics card");
+  });
+
+  it("takes its canvas out of the page when it is shut down, even by a graphics card that is past shutting down", async () => {
+    const { scene, screen } = await town();
+    pixi.broken = true;
+    expect(() => scene.destroy()).not.toThrow();
+    expect((screen.canvas as unknown as { removed: boolean }).removed).toBe(true);
   });
 
   it("lets go of the graphics card when a picture doesn't come", async () => {

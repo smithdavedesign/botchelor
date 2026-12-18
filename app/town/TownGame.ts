@@ -21,6 +21,7 @@ import {
   followPath,
   inReach,
   leanToward,
+  raiseFor,
   stepWalker,
   stepsFor,
   tileKey,
@@ -77,6 +78,16 @@ export type GameHandle = {
   setScale(scale: number): void;
   /** How much of the view a panel covers, in CSS pixels: the camera keeps you in the middle of what is left. */
   setInsets(insets: { right?: number; bottom?: number }): void;
+  /**
+   * How much wider than the map its box is on the west side, in CSS pixels: what a phone's pad covers of that corner when
+   * the phone is on its side. The camera may look that far past the map's west edge, so you stand beside the pad there.
+   */
+  setWest(px: number): void;
+  /**
+   * Somebody is saying something over the map: where their feet are (the map's own pixels) and how much has to be clear
+   * above them for all of it to show (CSS pixels). The camera makes that room while they speak. Null when nobody is.
+   */
+  setSpeech(speech: { y: number; above: number } | null): void;
   state(): GameState;
   destroy(): void;
 };
@@ -144,13 +155,21 @@ export function createGame(opts: Opts): GameHandle {
   // where your own element sits are converted at the edges, and nowhere else.
   let k = opts.scale > 0 ? opts.scale : 1;
   let insets = { right: 0, bottom: 0 };
+  /** What the map's box has west of the map itself, in CSS pixels; and who is speaking. */
+  let west = 0;
+  let speech: { y: number; above: number } | null = null;
   const viewW = () => Math.max(1, (stage.clientWidth - insets.right) / k);
   const viewH = () => Math.max(1, (stage.clientHeight - insets.bottom) / k);
   let moved = false;
-  /** Where the camera belongs: you in the middle and, until your first step, whoever greets you in the view too. */
+  /**
+   * Where the camera belongs: you in the middle of what the panels leave and, until your first step, whoever greets you
+   * in the view too; then raised as far as it takes to show all of what somebody is saying, your feet never nearer the
+   * foot of what is left than half a tile.
+   */
   const home = (you: { x: number; y: number } = walker) => {
-    const at = cameraFor(you.x, you.y, viewW(), viewH(), world.map);
-    return world.greeter && !moved ? leanToward(at, world.greeter, viewW(), viewH(), world.map) : at;
+    const at = cameraFor(you.x, you.y, viewW(), viewH(), world.map, west / k);
+    const leant = world.greeter && !moved ? leanToward(at, world.greeter, viewW(), viewH(), world.map, west / k) : at;
+    return speech ? raiseFor(leant, { y: speech.y, above: speech.above / k }, you.y, viewH(), TILE / 2) : leant;
   };
   let cam = home();
   let following = true;
@@ -187,7 +206,7 @@ export function createGame(opts: Opts): GameHandle {
    * read below as a finger's drag, which would leave the camera where it stopped.
    */
   const scrollTo = (x: number, y: number) => {
-    askedLeft = onScreen(x);
+    askedLeft = onScreen(x) + west;
     askedTop = onScreen(y);
     stage.scrollLeft = askedLeft;
     stage.scrollTop = askedTop;
@@ -206,7 +225,7 @@ export function createGame(opts: Opts): GameHandle {
     roomY = y;
     setLeft = stage.scrollLeft;
     setTop = stage.scrollTop;
-    cam = { x: setLeft / k, y: setTop / k };
+    cam = { x: (setLeft - west) / k, y: setTop / k };
     return true;
   };
   /** World pixels as a scroll position: on one of the screen's own pixels, which on a dense screen are finer than CSS ones. */
@@ -217,10 +236,12 @@ export function createGame(opts: Opts): GameHandle {
   // A browser that rounds a scroll to whole CSS pixels puts the buttons that little bit off; the picture still gets the
   // camera's own place, so a walk doesn't judder.
   const seenFrom = (want: number, scrolled: number): number => (following && Math.abs(want * k - scrolled) < 1 ? want : scrolled / k);
+  /** The map's own west edge is `west` into its box: the scroll position counts from the box's. */
+  const scrolledX = () => stage.scrollLeft - west;
   const snapshot = (): GameState => ({
     ...walker,
     ...shown,
-    camX: seenFrom(cam.x, stage.scrollLeft),
+    camX: seenFrom(cam.x, scrolledX()),
     camY: seenFrom(cam.y, stage.scrollTop),
     viewW: stage.clientWidth,
     viewH: stage.clientHeight,
@@ -326,7 +347,7 @@ export function createGame(opts: Opts): GameHandle {
     if (following) {
       const want = home(shown);
       cam = calm ? want : easeCamera(cam, want, Math.min(elapsed, 0.1));
-      const x = onScreen(cam.x);
+      const x = onScreen(cam.x) + west;
       const y = onScreen(cam.y);
       // Off by as much as `onScroll` takes for a finger's drag, and no less: a slow drag would be put back every frame.
       if (x !== askedLeft || y !== askedTop || Math.abs(x - stage.scrollLeft) > 2 || Math.abs(y - stage.scrollTop) > 2) scrollTo(cam.x, cam.y);
@@ -365,7 +386,7 @@ export function createGame(opts: Opts): GameHandle {
     if (refit()) return;
     if (Math.abs(stage.scrollLeft - setLeft) > 2 || Math.abs(stage.scrollTop - setTop) > 2) {
       following = false;
-      cam = { x: stage.scrollLeft / k, y: stage.scrollTop / k };
+      cam = { x: scrolledX() / k, y: stage.scrollTop / k };
     }
   };
   // A tab that isn't looked at doesn't run; coming back doesn't jump.
@@ -465,6 +486,19 @@ export function createGame(opts: Opts): GameHandle {
       if (right === insets.right && bottom === insets.bottom) return;
       insets = { right, bottom };
       following = true;
+    },
+    setWest(px) {
+      const next = Math.max(0, px);
+      if (next === west) return;
+      west = next;
+      // The map's box has changed with it, and the same spot stays under you: as for a change of scale.
+      following = true;
+      cam = home();
+      scrollTo(cam.x, cam.y);
+      show(0);
+    },
+    setSpeech(next) {
+      speech = next;
     },
     state: snapshot,
     destroy() {

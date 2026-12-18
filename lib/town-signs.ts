@@ -74,16 +74,33 @@ export function signWidth(words: string): number {
 const LINE = 9;
 const FULL_LINE = 12;
 
+/** What a board keeps clear at each end of the words where it can, in art pixels: its own edge. */
+export const SIGN_EDGE = 2;
+/**
+ * CSS pixels to one of the font's on a sign. `LEAST` is the smallest it is written at by choice, as for names and
+ * speech (lib/town-walk.ts letterScale): a capital is seven of the font's pixels high, and under nine of the page's it
+ * is hard work. `FEWEST` is the smallest there is, for a name that would otherwise be cut short: a sign stands still,
+ * and whole and small beats half a word.
+ */
+const LEAST = 1.25;
+const FEWEST = 1;
+
 /**
  * How big a sign is written on its board: CSS pixels to one of the font's pixels. A whole number of the screen's own, so
- * the letters are as crisp as the picture; as many as the words and the board allow, never coarser than the art, and
- * never so few that they can't be read (words that still don't fit are cut short by the page). `room` and `tall` are the
- * board's inside in art pixels; `scale` and `dpr` are the map's (lib/town-walk.ts viewScale).
+ * the letters are as crisp as the picture, and never coarser than the art. As big as fits between the board's edges;
+ * where that would be hard to read, as big as fits the board from side to side; smaller still only to keep the name
+ * whole. Words too long for any of that are written at the size that reads, and cut short by the page. `wide` and `tall`
+ * are the board in art pixels; `scale` and `dpr` are the map's (lib/town-walk.ts viewScale).
  */
-export function signLetter(words: string, room: number, tall: number, scale: number, dpr: number): number {
+export function signLetter(words: string, wide: number, tall: number, scale: number, dpr: number): number {
   const density = Math.max(MIN_DENSITY, Math.min(MAX_DENSITY, dpr || 1));
   const art = Math.round(scale * (TILE / ART_TILE) * density);
+  const width = Math.max(1, signWidth(words));
   const line = [...words].some(isFull) ? FULL_LINE : LINE;
-  const fits = Math.min(art, Math.floor((room * art) / Math.max(1, signWidth(words))), Math.floor((tall * art) / line));
-  return Math.max(fits, Math.ceil(1.25 * density - 0.01)) / density;
+  const least = Math.ceil(LEAST * density - 0.01);
+  const fewest = Math.max(1, Math.ceil(FEWEST * density - 0.01));
+  const inside = Math.floor(((wide - 2 * SIGN_EDGE) * art) / width);
+  const across = inside >= least ? inside : Math.floor((wide * art) / width);
+  const fits = Math.min(art, across, Math.floor((tall * art) / line));
+  return (fits >= fewest ? fits : least) / density;
 }

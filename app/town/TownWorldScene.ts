@@ -56,6 +56,8 @@ const STEP = 6;
 const HAIL = 6 * ART_TILE;
 /** A frame slower than this, on average over two seconds, and the picture is drawn with fewer pixels. */
 const SLOW = 0.028;
+/** Further than the camera ever looks past the map, in art pixels: how far the hour's light is laid over the sea beyond it. */
+const FAR = 400;
 
 type Frame = readonly [x: number, y: number, w: number, h: number, ax: number, ay: number];
 const FRAMES = art.frames as unknown as Readonly<Record<string, Frame | undefined>>;
@@ -153,9 +155,11 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     app.destroy({ removeView: true });
     throw new Error("the town's pictures didn't load");
   }
-  app.canvas.className = "town-scene";
-  app.canvas.setAttribute("aria-hidden", "true");
-  frame.prepend(app.canvas);
+  // Kept by name: once Pixi has shut down it can no longer be asked for its canvas.
+  const glass = app.canvas;
+  glass.className = "town-scene";
+  glass.setAttribute("aria-hidden", "true");
+  frame.prepend(glass);
 
   let view = opts.view;
   let look = lookOf(opts.look);
@@ -208,12 +212,16 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   const ground = new Sprite(groundPicture);
   const light = new Sprite(Texture.WHITE);
   light.blendMode = "multiply";
+  // The same light over the sea past the map's west and south sides, where the camera may look (TownGame's room): a lit
+  // strip of day beside a town at night would be the edge of the world.
+  const beyond = [new Sprite(Texture.WHITE), new Sprite(Texture.WHITE)];
+  for (const b of beyond) b.blendMode = "multiply";
   const floor = new Container();
   const things = new Container({ isRenderGroup: true });
   things.sortableChildren = true;
   const glows = new Container();
   const heads = new Container();
-  world.addChild(ground, light, floor, things, glows);
+  world.addChild(ground, light, ...beyond, floor, things, glows);
   const weather = new Container();
   // The marks move with the town but lie over the weather: they have to read in fog.
   app.stage.addChild(sea, world, weather, heads);
@@ -334,6 +342,14 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     light.tint = lightPicture ? 0xffffff : hexOf(hour.tint);
     light.setSize(w, h);
     light.visible = lightPicture !== null || hour.tint.some((c) => c < 255);
+    beyond[0].position.set(-FAR, -FAR);
+    beyond[0].setSize(FAR, h + 2 * FAR);
+    beyond[1].position.set(0, h);
+    beyond[1].setSize(w + FAR, FAR);
+    for (const b of beyond) {
+      b.tint = hexOf(hour.tint);
+      b.visible = light.visible;
+    }
     old?.destroy(true);
   }
 
@@ -500,6 +516,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       // Pixi leaves these alone when the canvas keeps its own size, as it does when the browser's zoom changes.
       app.canvas.style.width = `${wide}px`;
       app.canvas.style.height = `${tall}px`;
+      // How much the picture is enlarged, for whoever checks it against the page's own (scripts/e2e-town.mjs).
+      app.canvas.dataset.scale = String(scale);
       sea.width = W + 1;
       sea.height = H + 1;
       sea.tileScale.set(scale);
@@ -517,7 +535,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     const vh = H / scale;
     const x1 = x0 + vw;
     const y1 = y0 + vh;
-    sea.visible = y1 > seaFrom;
+    // The sea lies south of the town, and past its west side where the camera may look beyond the map (a phone on its side).
+    sea.visible = y1 > seaFrom || x0 < 0;
     if (sea.visible) {
       sea.tilePosition.set(offX, offY);
       const now = water[calm ? 0 : Math.floor(s.clock / 0.45) % water.length];
@@ -679,13 +698,20 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     destroy() {
       if (dead) return;
       dead = true;
-      app.destroy({ removeView: true }, { children: true });
-      // What was made here goes; the two files stay in Pixi's cache for the next time the town opens.
-      for (const t of cuts.values()) t?.destroy();
-      lightPicture?.destroy(true);
-      for (const t of water) t.destroy(true);
-      for (const rows of sheets.values()) rows[0][0].destroy(true);
+      try {
+        app.destroy({ removeView: true }, { children: true });
+        // What was made here goes; the two files stay in Pixi's cache for the next time the town opens.
+        for (const t of cuts.values()) t?.destroy();
+        lightPicture?.destroy(true);
+        for (const t of water) t.destroy(true);
+        for (const rows of sheets.values()) rows[0][0].destroy(true);
+      } catch (e) {
+        // A graphics card that is gone has nothing left to give back, and may say so: the page still has to get its map.
+        if (process.env.NODE_ENV !== "production") console.warn("[town] the picture didn't shut down cleanly", e);
+      }
       sheets.clear();
+      // Whatever happened above, no dead picture is left lying over the map.
+      glass.remove();
     },
   };
 }

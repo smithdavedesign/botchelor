@@ -1,7 +1,7 @@
 // The walkable town's pages (app/town, app/TownDoor.tsx, app/after-dark/town; docs/PRDs/walkable-heartsease.md): each
 // draws on the server, so a street shows (and reads, to a search engine and a screen reader) before any script runs;
 // the three switches open and close what they say they do.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -56,6 +56,9 @@ const en: T = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ??
 const render = async (el: Promise<ReactElement> | ReactElement) => renderToStaticMarkup(await el);
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&[#\w]+;/g, " ").replace(/\s+/g, " ");
 const street = (slug: string, sp: Record<string, string> = {}) => TownStreetPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve(sp) });
+const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
+/** Every rule of a stylesheet, inside a media query or not, as its selector and what it declares. */
+const rulesOf = (css: string): { selector: string; body: string }[] => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
 
 describe("the town's front page", () => {
   it("lists the six streets, each a link, with one button onto the first", async () => {
@@ -131,16 +134,108 @@ describe("a street's page", () => {
     expect(tag(/<div[^>]*data-testid="town-world"[^>]*>/)).toMatch(/style="width:calc\(\d+px \* var\(--town-k\) \+ var\(--town-inset-right, 0px\)\);height:calc\(\d+px \* var\(--town-k\)\)"/);
   });
 
-  // The card's button says whether it is open (aria-expanded) and the stylesheet opens it: asked two different questions,
-  // the button would say "open" over a card that isn't there.
-  it("opens today's story by itself by one query, in the script and in the stylesheet", () => {
-    const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
-    const wide = read("app/town/TownStreet.tsx").match(/const WIDE = "([^"]+)";/)?.[1];
-    expect(wide).toBeTruthy();
+  // The stylesheet puts the card in its corner and the script opens it there by itself: asked two different questions, it
+  // would open by itself where it hangs over the map, over you and whoever greets you.
+  it("gives today's story its corner by one query, in the script and in the stylesheet, and sends the page with it shut", async () => {
+    const roomy = read("app/town/TownStreet.tsx").match(/const ROOMY = "([^"]+)";/)?.[1];
+    expect(roomy).toBeTruthy();
     const css = read("app/ux/town.css");
-    const at = css.indexOf(`@media ${wide} {`);
+    const at = css.indexOf(`@media ${roomy} {`);
     expect(at).toBeGreaterThan(0);
-    expect(css.slice(at, css.indexOf("\n}", at))).toContain('.town-full[data-story="auto"] .town-quest { display: block; }');
+    const corner = css.slice(at, css.indexOf("\n}", at));
+    expect(corner).toMatch(/\.town-quest \{[^}]*position: fixed;[^}]*bottom: /);
+    // What else stands along the map's foot is told how much the card takes, by the class the script sets while it is open there.
+    expect(corner).toMatch(/\.has-story-low \{ --town-story: [^;]+; --town-story-mid: [^;]+; \}/);
+    expect(read("app/town/TownStreet.tsx")).toContain('${storyLow ? " has-story-low" : ""}');
+    // Nobody has taken a step in a page as it is sent: the story is shut on any screen, and no rule opens it but the script.
+    expect(await render(street("neon-mile", { t: "evening" }))).toContain('data-story="closed"');
+    expect(css).toContain('.town-full[data-story="closed"] .town-quest { display: none; }');
+    expect(css).not.toContain('data-story="auto"');
+  });
+
+  it("keeps About's list of who is out in the sheet's own flow: nothing else in the page has its class, and no rule lifts it out", async () => {
+    const html = await render(street("neon-mile", { t: "evening" }));
+    // The card of who you have walked up to once shared the class. Laid over the map and taking no taps, its rules printed
+    // the list over the rest of About and made every name in it dead.
+    expect(html.match(/class="town-who"/g)).toHaveLength(1);
+    expect(html).toMatch(/<ul class="town-who"><li><a[^>]*href="\/characters\//);
+    expect(html).toContain('<div class="town-met" role="status">');
+    const list = rulesOf(read("app/ux/town.css")).filter((r) => /\.town-who(?![\w-])/.test(r.selector));
+    expect(list.length).toBeGreaterThan(0);
+    for (const r of list) expect(r.body, r.selector).not.toMatch(/position|pointer-events|transform|z-index|\bleft|\bbottom/);
+  });
+
+  it("opens the figures to walk as in a sheet that scrolls: with a character of your own it is taller than a phone", () => {
+    const script = read("app/town/TownStreet.tsx");
+    const sheet = script.match(/<Sheet open=\{open\?\.kind === "you"\}.*$/m)?.[0] ?? "";
+    expect(sheet).toContain('title={t("Your figure")}');
+    // `fit` is for short content that never scrolls: it took the sheet's top, and its way out, off the top of the screen.
+    expect(sheet).not.toMatch(/\bfit\b/);
+  });
+
+  it("lets nothing lie over what somebody says: the notices wait for the first step, and step aside for whoever speaks", async () => {
+    const html = await render(street("neon-mile", { t: "evening" }));
+    // Somebody greets you in the page as it is sent, and the root says so for the stylesheet.
+    expect(html).toMatch(/<div[^>]*class="town town-full[^"]* is-speaking[^"]*"[^>]*data-town="neon-mile"/);
+    expect(html).toContain('class="town-bubble"');
+    const css = read("app/ux/town.css");
+    const hides = rulesOf(css).filter((r) => r.selector.endsWith(".town-notices") && /display: none/.test(r.body)).map((r) => r.selector);
+    expect(hides).toContain(".town-full:not(.has-moved) .town-notices");
+    expect(hides).toContain(".town-full.is-speaking .town-notices");
+    expect(hides).toContain(".town-full.is-docked.is-speaking .town-notices");
+    // The first of them on every screen: no media query round it.
+    expect(css).toMatch(/\n\.town-full:not\(\.has-moved\) \.town-notices \{ display: none; \}/);
+  });
+
+  it("loads both files of the town's own letters, the second only when a name needs it, and asks for them in that order", () => {
+    const files = readdirSync(join(__dirname, "..", "app/town/fonts")).filter((f) => f.endsWith(".woff2")).sort();
+    expect(files).toEqual(["pixelify-sans-latin-ext-wght-normal.woff2", "pixelify-sans-latin-wght-normal.woff2"]);
+    const layout = read("app/town/[slug]/layout.tsx");
+    const loaded = [...layout.matchAll(/localFont\(\{([^}]*)\}\)/g)].map(([, options]) => ({
+      file: options.match(/src: "\.\.\/fonts\/([^"]+)"/)?.[1] ?? "",
+      variable: options.match(/variable: "([^"]+)"/)?.[1] ?? "",
+      ahead: !/preload: false/.test(options),
+    }));
+    expect(loaded.map((f) => f.file).sort()).toEqual(files);
+    const [ext, latin] = [...loaded].sort((a, b) => a.file.localeCompare(b.file));
+    // Fetched with the page, and only for a letter the first one lacks.
+    expect([latin.ahead, ext.ahead]).toEqual([true, false]);
+    // Both names are on the element the street is drawn in, and the stylesheet asks for the first, then the second, then the site's.
+    expect(layout.match(/\.variable\}/g)).toHaveLength(2);
+    const family = read("app/ux/town.css").match(/--town-font:([^;]+);/)?.[1] ?? "";
+    const order = [`var(${latin.variable},`, `var(${ext.variable},`, "var(--font-body)"].map((name) => family.indexOf(name));
+    expect(order.every((at) => at >= 0), family).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("sets the town's pixel letters without kerning, and moved onto the screen's own pixels, wherever it uses them", () => {
+    const css = read("app/ux/town.css");
+    const lettered = rulesOf(css).filter((r) => /font-family:\s*var\(--town-font\)/.test(r.body));
+    expect(lettered).toHaveLength(1);
+    for (const r of lettered) {
+      expect(r.body, r.selector).toContain("font-kerning: none;");
+      expect(r.body, r.selector).toContain("letter-spacing: 0.047em;");
+      for (const kind of [".town-where", ".town .town-act", ".town-met-words strong", ".town-sign", ".town-marker", ".town-name", ".town-bubble"]) expect(r.selector).toContain(kind);
+    }
+    expect(css).toContain("--town-nudge: calc(0.28 * var(--town-letter));");
+    // Each kind of words is moved by it: seven uses, one a kind (a sign's letters have a size of their own).
+    expect(css.match(/var\(--town-nudge\)/g)?.length).toBeGreaterThanOrEqual(9);
+    expect(css).toContain("left: calc(0.28 * var(--town-sign-letter, var(--town-art)));");
+  });
+
+  it("gives the map's box what a phone's controls cover of it, and reads that off the box where the stylesheet put it", () => {
+    const css = read("app/ux/town.css");
+    const box = rulesOf(css).find((r) => r.selector === ".town-world")?.body ?? "";
+    expect(box).toContain("box-sizing: content-box;");
+    expect(box).toContain("margin-left: var(--town-room-west);");
+    expect(box).toContain("padding-bottom: var(--town-inset-bottom);");
+    const script = read("app/town/TownStreet.tsx");
+    expect(script).toContain("box?.marginLeft");
+    expect(script).toContain("box?.paddingBottom");
+    // Only where there is a pad to stand clear of: under you on a touch screen held upright, beside you with it on its side.
+    expect(rulesOf(css).filter((r) => r.selector === ".town" && /--town-(room-west|inset-bottom): calc/.test(r.body))).toHaveLength(2);
+    expect(css).toMatch(/@media \(pointer: coarse\) and \(min-height: 500px\) \{\n  \.town \{ --town-inset-bottom: /);
+    expect(css).toMatch(/@media \(pointer: coarse\) and \(max-height: 499px\) \{\n  \.town \{ --town-room-west: /);
   });
 
   it("never says how a date ended, on any street at any time of day", async () => {
