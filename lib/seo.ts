@@ -32,6 +32,7 @@ import { soft } from "./soft";
 import { paymentLinkFromEnv } from "./stripe";
 import { FREE_TOOLS, TOOLS_PATH } from "./tools";
 import { OG_LOCALE, type Locale } from "./i18n/locales";
+import { msg } from "./i18n/translate";
 import { isLocalizedPath, languageAlternates, localizedPath } from "./i18n/paths";
 
 /**
@@ -39,7 +40,8 @@ import { isLocalizedPath, languageAlternates, localizedPath } from "./i18n/paths
  * browser (lib/i18n/server.ts), but the metadata isn't translated, and a scraper sends neither the bz_lang cookie nor an
  * Accept-Language that picks another, so the share tags are English and og:locale says so. The pages whose words are
  * translated also answer at an address per language (/es/watch: lib/i18n/paths.ts), each naming the others as hreflang
- * alternates (pageMetadata `lang`); their titles and descriptions are still English.
+ * alternates (pageMetadata `lang`), with the title and description in that address's language (urlMetaT in
+ * lib/i18n/server.ts, passed as `locale` too). Every other page's are English.
  */
 export const METADATA_LOCALE: Locale = "en";
 /** og:locale for metadata written in `locale` (METADATA_LOCALE unless a page translates its own). */
@@ -49,9 +51,10 @@ export const ogLocale = (locale: Locale = METADATA_LOCALE): string => OG_LOCALE[
  * The home page's title and description, and the fallback for any page that doesn't set its own. "AI" is in it: it's the
  * word in every search in this space (2026-11-22 audit), and the title never said it.
  */
-export const SITE_TITLE = "Botchelor: an AI blind-date show for original characters";
-export const SITE_DESCRIPTION =
-  "Give your original character a love life: AI-written blind dates nobody steers. They text you how it went and take your advice into the next one. Free, no sign-up.";
+export const SITE_TITLE = msg("Botchelor: an AI blind-date show for original characters");
+export const SITE_DESCRIPTION = msg(
+  "Give your original character a love life: AI-written blind dates nobody steers. They text you how it went and take your advice into the next one. Free, no sign-up.",
+);
 /** After Dark's own host says what it is instead (the 2026-11-22 audit: it carried the show's "Free, no sign-up"). */
 export const AFTER_DARK_DESCRIPTION =
   "Botchelor After Dark: the private, adults-only side of the season. AI-generated fiction between fictional adults, invite only while it's in beta.";

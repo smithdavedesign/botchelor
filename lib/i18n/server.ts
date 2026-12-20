@@ -41,6 +41,16 @@ export const urlLocale = cache(async (): Promise<Locale> => {
   }
 });
 
+/**
+ * For a page with an address per language (lib/i18n/paths.ts): its title and description in the address's language,
+ * whoever reads it. /watch is English and /es/watch Spanish, as their canonical, hreflang and og:locale say
+ * (lib/seo.ts pageMetadata, passed as both `lang` and `locale`). English outside a request.
+ */
+export async function urlMetaT(): Promise<{ lang: Locale; t: T }> {
+  const lang = await urlLocale();
+  return { lang, t: tFor(lang) };
+}
+
 /** A translator for this request's language, over both halves of its catalog. */
 export const getT = cache(async (): Promise<T> => tFor(await getLocale()));
 

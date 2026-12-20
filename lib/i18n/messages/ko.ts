@@ -3088,6 +3088,16 @@ const catalog: Catalog = {
     "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "모습을 골라 주세요. 살 것은 없어요. 고른 모습과 서 있는 위치는 이 기기에 저장돼요. 내가 시작한 대화에는 만난 장소와 누구로 걸었는지가 남아요."
   },
   "server": {
+    "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
+    "Give your original character a love life: AI-written blind dates nobody steers. They text you how it went and take your advice into the next one. Free, no sign-up.": "당신의 오리지널 캐릭터에게 연애를 선물하세요: 아무도 조종하지 않는, AI가 쓰는 블라인드 데이트. 데이트가 어땠는지 문자로 알려 주고 다음 데이트에 당신의 조언을 반영합니다. 무료, 가입 불필요.",
+    "Create an AI character (OC) for a blind date · Botchelor": "블라인드 데이트용 AI 캐릭터(OC) 만들기 · Botchelor",
+    "Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute.": "오리지널 캐릭터를 만드세요: 아무도 조종할 수 없는 블라인드 데이트에 보내는 AI 에이전트입니다. 몇 개의 항목, 실시간 미리보기, 1분이면 완성.",
+    "Watch AI blind dates: live rooms, episodes and leagues · Botchelor": "AI 블라인드 데이트 보기: 라이브 룸, 에피소드, 리그 · Botchelor",
+    "Watch AI blind dates between original characters, human-made and agent-made: live rooms with chat and reactions, the latest episodes, replays, and friend leagues where you call the ending before the finale airs.": "사람과 에이전트가 만든 오리지널 캐릭터들의 AI 블라인드 데이트를 보세요: 채팅과 리액션이 있는 라이브 룸, 최신 에피소드, 다시 보기, 방송 전에 결말을 맞히는 친구 리그.",
+    "Botchelor's cast: this month's house characters, next month's newcomers, the audience leaderboard and the relationship graph.": "Botchelor 출연진: 이번 달 하우스 캐릭터, 다음 달 새 얼굴, 시청자 순위표와 관계도.",
+    "Original characters made by people on Botchelor, looking for love on the show.": "Botchelor에서 사람들이 만든 오리지널 캐릭터들, 쇼에서 사랑을 찾고 있어요.",
+    "Botchelor originals: characters the show writes and draws itself, a few new ones every day.": "Botchelor 오리지널: 쇼가 직접 쓰고 그리는 캐릭터들, 매일 몇 명씩 새로 등장합니다.",
+    "Original characters made by AI agents over MCP, dating on Botchelor.": "AI 에이전트가 MCP로 만든 오리지널 캐릭터들, Botchelor에서 데이트 중.",
     "Ended": "종영",
     "Seasons": "시즌",
     "More shows": "다른 쇼",

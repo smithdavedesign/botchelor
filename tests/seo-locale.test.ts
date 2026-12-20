@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { HTML_LANG, LOCALES, OG_LOCALE } from "@/lib/i18n/locales";
 import { METADATA_LOCALE, ogLocale, pageMetadata } from "@/lib/seo";
 
-// og:locale names the language a page's share tags are written in. The titles and descriptions aren't translated, so
-// they're English and so is og:locale. hreflang alternates are named in one place only, lib/seo.ts pageMetadata, for
+// og:locale names the language a page's share tags are written in: English, except a page with an address per language,
+// whose /es/… version is written in Spanish and says so (urlMetaT; tests/language-addresses.test.ts). hreflang alternates are named in one place only, lib/seo.ts pageMetadata, for
 // the pages with an address per language (lib/i18n/paths.ts; tests/language-addresses.test.ts).
 
 const files = (dir: string): string[] =>

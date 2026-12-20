@@ -49,8 +49,8 @@ import { ART_STYLE_LABEL, ART_STYLES, isArtStyle, type ArtStyle } from "@/lib/ar
 import { pickerDemand } from "@/lib/tag-demand";
 import { byDemand, isStatus, STATUSES, tagById, tagsIn, type Status, type TagId } from "@/lib/tags";
 import FilterSeen from "@/app/characters/FilterSeen";
-import { getT, urlLocale, getMetaT } from "@/lib/i18n/server";
-import { english, type T } from "@/lib/i18n/translate";
+import { getT, urlMetaT } from "@/lib/i18n/server";
+import { english, type T, msg } from "@/lib/i18n/translate";
 import CastFlair from "@/app/CastFlair";
 import { soft } from "@/lib/soft";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
@@ -71,22 +71,23 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const pageOf = (v: string | string[] | undefined) => Math.max(1, Math.floor(Number(one(v) ?? 1)) || 1);
 
 const DESCRIPTIONS: Record<Tab, string> = {
-  cast: "Botchelor's cast: this month's house characters, next month's newcomers, the audience leaderboard and the relationship graph.",
-  people: "Original characters made by people on Botchelor, looking for love on the show.",
-  originals: "Botchelor originals: characters the show writes and draws itself, a few new ones every day.",
-  agents: "Original characters made by AI agents over MCP, dating on Botchelor.",
+  cast: msg("Botchelor's cast: this month's house characters, next month's newcomers, the audience leaderboard and the relationship graph."),
+  people: msg("Original characters made by people on Botchelor, looking for love on the show."),
+  originals: msg("Botchelor originals: characters the show writes and draws itself, a few new ones every day."),
+  agents: msg("Original characters made by AI agents over MCP, dating on Botchelor."),
 };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const t = await getMetaT();
+  const { lang, t } = await urlMetaT();
   const sp = await searchParams;
   const tab = parseTab(one(sp.tab));
   const page = pageOf(sp.page);
   const meta = pageMetadata({
     title: tab === "cast" ? t("Characters on Botchelor: the cast") : t("Characters on Botchelor: {tab}", { tab: t(TAB_LABEL[tab]) }),
-    description: DESCRIPTIONS[tab],
+    description: t(DESCRIPTIONS[tab]),
     path: tabHref(tab, tab === "cast" ? 1 : page),
-    lang: await urlLocale(),
+    lang,
+    locale: lang,
   });
   // A search's results are for the person searching, not for a search engine (the tabs are the crawlable list).
   const find = findFilters(sp);

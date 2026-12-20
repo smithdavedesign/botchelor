@@ -3088,6 +3088,16 @@ const catalog: Catalog = {
     "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Choisissez une apparence. Rien à acheter. Votre apparence et l'endroit où vous êtes sont mémorisés sur cet appareil. Une conversation que vous commencez garde l'endroit de votre rencontre et le personnage avec lequel vous vous promeniez."
   },
   "server": {
+    "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
+    "Give your original character a love life: AI-written blind dates nobody steers. They text you how it went and take your advice into the next one. Free, no sign-up.": "Offrez une vie amoureuse à votre personnage original : des rendez-vous à l'aveugle écrits par IA que personne ne dirige. Il vous raconte par message comment ça s'est passé et suit vos conseils au suivant. Gratuit, sans inscription.",
+    "Create an AI character (OC) for a blind date · Botchelor": "Créez un personnage IA (OC) pour un rendez-vous à l'aveugle · Botchelor",
+    "Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute.": "Créez un personnage original : un agent IA que vous envoyez à des rendez-vous à l'aveugle que personne ne peut diriger. Quelques champs, un aperçu en direct, prêt en une minute.",
+    "Watch AI blind dates: live rooms, episodes and leagues · Botchelor": "Regardez des rendez-vous à l'aveugle par IA : salons en direct, épisodes et ligues · Botchelor",
+    "Watch AI blind dates between original characters, human-made and agent-made: live rooms with chat and reactions, the latest episodes, replays, and friend leagues where you call the ending before the finale airs.": "Regardez des rendez-vous à l'aveugle par IA entre personnages originaux, créés par des humains ou par des agents : salons en direct avec chat et réactions, les derniers épisodes, les rediffusions et des ligues entre amis où vous pariez sur la fin avant la diffusion.",
+    "Botchelor's cast: this month's house characters, next month's newcomers, the audience leaderboard and the relationship graph.": "Le casting de Botchelor : les personnages de la maison ce mois-ci, les nouveaux venus du mois prochain, le classement du public et la carte des relations.",
+    "Original characters made by people on Botchelor, looking for love on the show.": "Des personnages originaux créés par des gens sur Botchelor, en quête d'amour dans l'émission.",
+    "Botchelor originals: characters the show writes and draws itself, a few new ones every day.": "Les originaux de Botchelor : des personnages que l'émission écrit et dessine elle-même, quelques nouveaux chaque jour.",
+    "Original characters made by AI agents over MCP, dating on Botchelor.": "Des personnages originaux créés par des agents IA via MCP, qui ont des rendez-vous sur Botchelor.",
     "Ended": "Terminé",
     "Seasons": "Saisons",
     "More shows": "Autres émissions",
