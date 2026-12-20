@@ -21,7 +21,7 @@ import { castingBadgesOf, castingLead, type Casting } from "@/lib/casting";
 import { seasonPageLiveOn } from "@/lib/season-page";
 import { seasonPath } from "@/lib/season-ref";
 import { shared } from "@/lib/shared-cache";
-import { characterPortrait, stagePicture, venueBackdrop } from "@/lib/portraits";
+import { CARD_BACKDROP_SIZE, cardBackdrop, characterPortrait, stagePicture, venueBackdrop } from "@/lib/portraits";
 import CharacterFigure from "@/app/stage/CharacterFigure";
 import Silhouette from "@/app/stage/Silhouette";
 import { showSetPath } from "@/lib/show-sets";
@@ -670,7 +670,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           )
           .then((r) => r.rows[0]?.venue ?? null)
           .catch(() => null);
-  const backdrop = (lastVenue && venueBackdrop(lastVenue)) || showSetPath("stage");
+  const backdrop = cardBackdrop((lastVenue && venueBackdrop(lastVenue)) || showSetPath("stage"));
   const faceSrc = characterPortrait(c.id) ?? (c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}.webp?w=384` : null);
   // The hero as a stage (2026-11-28 design review, item 7): a house character with a stage picture stands full length on
   // the card's stage, as they do on a date; someone with no picture yet stands as their silhouette. A hello clip or an
@@ -840,8 +840,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       <div className={intro ? "contestant contestant-card has-intro" : "contestant contestant-card"} data-standing={standing ? "figure" : faceless ? "silhouette" : undefined} data-track-area="character-card">
         <div className="contestant-card-stage" aria-hidden="true">
           {/* The page's largest paint on most screens, so it isn't held back behind the rest (it was fetchPriority="low"). */}
-          {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset (1024×576), blurred behind the card */}
-          <img src={backdrop} alt="" width={1024} height={576} decoding="async" fetchPriority="high" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset (768×432, cardBackdrop), blurred behind the card */}
+          <img src={backdrop} alt="" width={CARD_BACKDROP_SIZE.width} height={CARD_BACKDROP_SIZE.height} decoding="async" fetchPriority="high" />
         </div>
         <div className="contestant-card-face">
           {intro ? (

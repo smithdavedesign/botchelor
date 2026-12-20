@@ -1,7 +1,8 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { afterDarkPortrait, characterPortrait, HOUSE_PORTRAIT_IDS, HOUSE_STAGE_PICTURES, showStyleOf, stagePicture, venueBackdrop, VENUES_WITH_BACKDROPS } from "@/lib/portraits";
+import { afterDarkPortrait, cardBackdrop, characterPortrait, HOUSE_PORTRAIT_IDS, HOUSE_STAGE_PICTURES, showStyleOf, stagePicture, venueBackdrop, VENUES_WITH_BACKDROPS } from "@/lib/portraits";
+import { showSetPath } from "@/lib/show-sets";
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { EXTRA_VENUES, VENUE_IDS } from "@/lib/venues";
 
@@ -84,5 +85,12 @@ describe("portraits — in sync with the cast, the venues and the files", () => 
       expect(files.has(venueBackdrop(id)!.replace(/^\/cast\//, "")), id).toBe(true);
     }
     expect(venueBackdrop("gothic_manor")).toBe("/cast/venue-gothic_manor-v3.webp");
+  });
+
+  it("every backdrop a character's card can show has its lighter card copy on disk (scripts/card-backdrops.mjs)", () => {
+    expect(cardBackdrop("/cast/venue-jazz_bar-v2.webp")).toBe("/cast/venue-jazz_bar-v2-card.webp");
+    for (const path of [...[...VENUES_WITH_BACKDROPS].map((id) => venueBackdrop(id)!), showSetPath("stage")]) {
+      expect(files.has(cardBackdrop(path).replace(/^\/cast\//, "")), path).toBe(true);
+    }
   });
 });
