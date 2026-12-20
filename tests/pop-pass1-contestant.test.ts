@@ -17,9 +17,10 @@ const css = source("app/ux/stage.css");
 describe("the contestant card", () => {
   it("is one dark card: the place behind, the face, then the header as it was", () => {
     expect(page).toContain('"contestant contestant-card has-intro" : "contestant contestant-card"');
-    expect(page).toMatch(/<div className="contestant-card-stage" aria-hidden="true">[\s\S]{0,300}<img src=\{backdrop\} alt="" width=\{1024\} height=\{576\} decoding="async" fetchPriority="high" \/>/);
+    expect(page).toMatch(/<div className="contestant-card-stage" aria-hidden="true">[\s\S]{0,300}<img src=\{backdrop\} alt="" width=\{CARD_BACKDROP_SIZE\.width\} height=\{CARD_BACKDROP_SIZE\.height\} decoding="async" fetchPriority="high" \/>/);
     // The place of their latest aired date, else the stage.
-    expect(page).toContain('const backdrop = (lastVenue && venueBackdrop(lastVenue)) || showSetPath("stage");');
+    // The lighter copy drawn at the card's size (lib/portraits.ts cardBackdrop, the 2026-12-20 SEO audit).
+    expect(page).toContain('const backdrop = cardBackdrop((lastVenue && venueBackdrop(lastVenue)) || showSetPath("stage"));');
     expect(page).toContain('<ul className="contestant-stats"');
   });
 

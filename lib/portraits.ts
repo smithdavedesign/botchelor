@@ -124,3 +124,12 @@ export function venueBackdrop(id: PlaceId | string | null | undefined): string |
   const base = placeParts(id).id;
   return base && VENUES_WITH_BACKDROPS.has(base) ? `/cast/venue-${base}-${BACKDROP_VERSIONS[base] ?? BACKDROP_VERSION}.webp` : null;
 }
+
+/**
+ * A backdrop at the size it's drawn behind a character's card, blurred: 768 wide and lighter (the 2026-12-20 SEO audit:
+ * it's the page's largest paint, and the full 1024-wide file was ~50 KB of detail the blur throws away). Beside each
+ * backdrop as <name>-card.webp, made by scripts/card-backdrops.mjs; a backdrop's other places (the date's own scene, the
+ * share cards) keep the full file. CARD_BACKDROP_SIZE is the file's size, for the <img>.
+ */
+export const cardBackdrop = (path: string): string => path.replace(/\.webp$/, "-card.webp");
+export const CARD_BACKDROP_SIZE = { width: 768, height: 432 } as const;
