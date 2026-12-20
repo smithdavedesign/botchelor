@@ -9,6 +9,10 @@
     {
       "name": "anti-slop",
       "specifier": "./tools/oxlint/anti-slop/index.ts"
+    },
+    {
+      "name": "craft",
+      "specifier": "./tools/oxlint/craft/index.ts"
     }
   ],
   "categories": {
@@ -72,7 +76,20 @@
     "anti-slop/no-unsafe-dictionary-type": "warn",
     "anti-slop/no-widen-then-assert": "warn",
     "anti-slop/require-readable-spacing": "warn",
-    "anti-slop/require-safety-comment-for-type-assertion": "warn"
+    "anti-slop/require-safety-comment-for-type-assertion": "warn",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": "allow-with-description",
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-check": false,
+        "minimumDescriptionLength": 3
+      }
+    ],
+    "craft/no-stock-copy": "error",
+    "craft/no-narrating-comment": "warn",
+    "craft/no-raw-colour": "warn"
   },
   "overrides": [
     {

@@ -9,6 +9,7 @@ came from (PR, build log or incident).
 
 | Date | What kept happening | Check that catches it now | Came from |
 | --- | --- | --- | --- |
+| 2026-12-20 | Generic AI output: `@ts-ignore` instead of a fix, stock marketing copy, comments that restate the code, colours typed inline instead of the tokens | `typescript/ban-ts-comment` and `craft/no-stock-copy` at `error`; `craft/no-narrating-comment` and `craft/no-raw-colour` at `warn` (`tools/oxlint/craft`) | AI factory upgrade spec, second round |
 | 2026-12-20 | Low-evidence TypeScript from agents: chained `as` casts, `unknown` escape hatches, module mocks, quadratic reducers | anti-slop Oxlint rules (`tools/oxlint/anti-slop`), at `warn` for now | AI factory upgrade spec |
 
 Existing checks that already work this way are listed in `AGENTS.md` under "Tests that catch new work".
