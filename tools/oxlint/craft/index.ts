@@ -57,18 +57,22 @@ const RAW_COLOUR = /^\s*(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\([^)]*\))\s*$/i;
 
 function inJsx(node: ESTree.Node): boolean {
   const parent = node.parent;
+
   return parent?.type === "JSXAttribute" || parent?.type === "JSXExpressionContainer";
 }
 
 /** True for a value inside `style={{ … }}` on a JSX element. */
 function inStyleProp(node: ESTree.Node): boolean {
   let current: ESTree.Node | null | undefined = node.parent;
+
   for (let depth = 0; current && depth < 6; depth++) {
     if (current.type === "JSXAttribute") {
       return current.name.type === "JSXIdentifier" && current.name.name === "style";
     }
+
     current = current.parent;
   }
+
   return false;
 }
 
@@ -83,14 +87,16 @@ export const noStockCopyRule = defineRule({
   createOnce(context) {
     const check = (node: ESTree.Node, text: string) => {
       const hit = STOCK_COPY.exec(text);
+
       if (hit) context.report({ node, messageId: "stockCopy", data: { phrase: hit[0] } });
     };
+
     return {
       JSXText(node) {
         check(node, node.value);
       },
       Literal(node) {
-        if (typeof node.value === "string" && inJsx(node)) check(node, node.value);
+        if (inJsx(node)) check(node, String(node.value));
       },
     };
   },
@@ -109,6 +115,7 @@ export const noNarratingCommentRule = defineRule({
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
           const first = comment.value.split("\n").find((line) => line.trim().length > 0) ?? "";
+
           if (NARRATING.test(first.trim())) context.report({ node: comment, messageId: "narrating" });
         }
       },
@@ -127,8 +134,10 @@ export const noRawColourRule = defineRule({
   createOnce(context) {
     return {
       Literal(node) {
-        if (typeof node.value === "string" && RAW_COLOUR.test(node.value) && inStyleProp(node)) {
-          context.report({ node, messageId: "rawColour", data: { value: node.value } });
+        const value = String(node.value);
+
+        if (RAW_COLOUR.test(value) && inStyleProp(node)) {
+          context.report({ node, messageId: "rawColour", data: { value } });
         }
       },
     };
