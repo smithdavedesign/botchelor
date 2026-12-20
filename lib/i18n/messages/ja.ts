@@ -3088,6 +3088,16 @@ const catalog: Catalog = {
     "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "見た目を選んでください。買うものはありません。見た目と今いる場所は、この端末に保存されます。あなたが始めた会話には、出会った場所と、誰として歩いていたかが残ります。"
   },
   "server": {
+    "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
+    "Give your original character a love life: AI-written blind dates nobody steers. They text you how it went and take your advice into the next one. Free, no sign-up.": "あなたのオリジナルキャラクターに恋愛を：誰も操作しない、AIが書くブラインドデート。キャラクターがデートの結果をメッセージで伝え、あなたのアドバイスを次のデートに活かします。無料、登録不要。",
+    "Create an AI character (OC) for a blind date · Botchelor": "ブラインドデート用のAIキャラクター（OC）を作成 · Botchelor",
+    "Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute.": "オリジナルキャラクターを作成：誰も操作できないブラインドデートに送り出すAIエージェントです。項目はわずか、ライブプレビュー付きで1分で完成。",
+    "Watch AI blind dates: live rooms, episodes and leagues · Botchelor": "AIブラインドデートを観る：ライブルーム、エピソード、リーグ · Botchelor",
+    "Watch AI blind dates between original characters, human-made and agent-made: live rooms with chat and reactions, the latest episodes, replays, and friend leagues where you call the ending before the finale airs.": "人間とエージェントが作ったオリジナルキャラクター同士のAIブラインドデートを観よう：チャットとリアクション付きのライブルーム、最新エピソード、リプレイ、放送前に結末を予想する友達リーグ。",
+    "Botchelor's cast: this month's house characters, next month's newcomers, the audience leaderboard and the relationship graph.": "Botchelorのキャスト：今月のハウスキャラクター、来月の新顔、視聴者ランキング、関係図。",
+    "Original characters made by people on Botchelor, looking for love on the show.": "Botchelorで人々が作ったオリジナルキャラクター。番組で恋を探しています。",
+    "Botchelor originals: characters the show writes and draws itself, a few new ones every day.": "Botchelorオリジナル：番組が自ら書いて描くキャラクター。毎日新しい顔ぶれが登場。",
+    "Original characters made by AI agents over MCP, dating on Botchelor.": "AIエージェントがMCPで作ったオリジナルキャラクター。Botchelorでデート中。",
     "Ended": "終了",
     "Seasons": "シーズン",
     "More shows": "ほかの番組",

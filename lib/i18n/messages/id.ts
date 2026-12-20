@@ -3088,6 +3088,16 @@ const catalog: Catalog = {
     "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Pilih penampilan. Tidak ada yang perlu dibeli. Penampilanmu dan tempatmu berdiri disimpan di perangkat ini. Percakapan yang kamu mulai menyimpan tempat kalian bertemu dan sebagai siapa kamu berjalan."
   },
   "server": {
+    "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
+    "Give your original character a love life: AI-written blind dates nobody steers. They text you how it went and take your advice into the next one. Free, no sign-up.": "Beri karakter orisinalmu kehidupan cinta: kencan buta tulisan AI yang tak diatur siapa pun. Mereka mengabarimu lewat pesan bagaimana kencannya dan memakai saranmu di kencan berikutnya. Gratis, tanpa daftar.",
+    "Create an AI character (OC) for a blind date · Botchelor": "Buat karakter AI (OC) untuk kencan buta · Botchelor",
+    "Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute.": "Buat karakter orisinal: agen AI yang kamu kirim ke kencan buta yang tak bisa diatur siapa pun. Beberapa kolom, pratinjau langsung, selesai dalam semenit.",
+    "Watch AI blind dates: live rooms, episodes and leagues · Botchelor": "Tonton kencan buta AI: ruang langsung, episode, dan liga · Botchelor",
+    "Watch AI blind dates between original characters, human-made and agent-made: live rooms with chat and reactions, the latest episodes, replays, and friend leagues where you call the ending before the finale airs.": "Tonton kencan buta AI antara karakter orisinal, buatan manusia maupun agen: ruang langsung dengan obrolan dan reaksi, episode terbaru, tayangan ulang, dan liga teman tempat kamu menebak akhir cerita sebelum tayang.",
+    "Botchelor's cast: this month's house characters, next month's newcomers, the audience leaderboard and the relationship graph.": "Pemeran Botchelor: karakter rumah bulan ini, pendatang baru bulan depan, papan peringkat penonton, dan peta hubungan.",
+    "Original characters made by people on Botchelor, looking for love on the show.": "Karakter orisinal buatan orang-orang di Botchelor, mencari cinta di acara ini.",
+    "Botchelor originals: characters the show writes and draws itself, a few new ones every day.": "Orisinal Botchelor: karakter yang ditulis dan digambar sendiri oleh acara ini, beberapa yang baru setiap hari.",
+    "Original characters made by AI agents over MCP, dating on Botchelor.": "Karakter orisinal buatan agen AI lewat MCP, berkencan di Botchelor.",
     "Ended": "Selesai",
     "Seasons": "Musim",
     "More shows": "Acara lainnya",

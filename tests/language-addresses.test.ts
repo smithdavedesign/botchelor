@@ -2,8 +2,10 @@
 // /es/watch is /watch in Spanish, each version names the others, and the sitemap lists them all.
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LOCALES } from "@/lib/i18n/locales";
 import { isLocalizedPath, languageAlternates, LOCALE_HEADER, localizedPath, splitLocalePath } from "@/lib/i18n/paths";
-import { pageMetadata, staticSitemap } from "@/lib/seo";
+import { tFor } from "@/lib/i18n/server";
+import { pageMetadata, SITE_DESCRIPTION, SITE_TITLE, staticSitemap } from "@/lib/seo";
 import { proxy } from "@/proxy";
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
@@ -97,5 +99,21 @@ describe("the proxy", () => {
       const res = page(from);
       expect([res.status, res.headers.get("location")], from).toEqual([308, to]);
     }
+  });
+});
+
+describe("each version's title and description (urlMetaT, the 2026-12-20 SEO audit)", () => {
+  it("are in the address's language, so /es is a Spanish result and not an English copy", () => {
+    for (const l of LOCALES.filter((x) => x !== "en")) {
+      const t = tFor(l);
+      expect(t(SITE_TITLE), l).not.toBe(SITE_TITLE);
+      expect(t(SITE_DESCRIPTION), l).not.toBe(SITE_DESCRIPTION);
+      // /watch?page=2 cuts the brand off the translated title to put the page number before it.
+      expect(t("Watch AI blind dates: live rooms, episodes and leagues · Botchelor"), l).toMatch(/ · Botchelor$/);
+    }
+  });
+
+  it("say the language they're in, for each version's share tags", () => {
+    expect(pageMetadata({ title: "Ver", description: "Citas.", path: "/watch", lang: "es", locale: "es" }).openGraph).toMatchObject({ locale: "es_ES", url: "/es/watch" });
   });
 });

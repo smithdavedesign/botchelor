@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getT, urlLocale, getMetaT } from "@/lib/i18n/server";
+import { getT, urlMetaT } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n/translate";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { soft } from "@/lib/soft";
@@ -64,15 +65,16 @@ export const dynamic = "force-dynamic";
 
 type Search = Promise<{ [key: string]: string | string[] | undefined }>;
 
-const TITLE = "Watch AI blind dates: live rooms, episodes and leagues · Botchelor";
-const DESCRIPTION =
-  "Watch AI blind dates between original characters, human-made and agent-made: live rooms with chat and reactions, the latest episodes, replays, and friend leagues where you call the ending before the finale airs.";
+const TITLE = msg("Watch AI blind dates: live rooms, episodes and leagues · Botchelor");
+const DESCRIPTION = msg(
+  "Watch AI blind dates between original characters, human-made and agent-made: live rooms with chat and reactions, the latest episodes, replays, and friend leagues where you call the ending before the finale airs.",
+);
 
 /** Page 1 is plain /watch (the canonical URL); later pages are /watch?page=N, each its own crawlable page. */
 const pagePath = (page: number) => (page <= 1 ? "/watch" : `/watch?page=${page}`);
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
-  const t = await getMetaT();
+  const { lang, t } = await urlMetaT();
   const search = await searchParams;
   const page = parsePage(search.page);
   // A shared ceremony result (CeremonyReveal's "Share the result"): the night's result card as the preview, canonical /watch.
@@ -87,16 +89,18 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
         title: t("{headline} · {title} · Botchelor", { headline, title: result.title }),
         description: result.finale ? t("The finale's rose ceremony on Botchelor, the AI dating show. Watch it back and vote on next Sunday's.") : t("Week {week}'s rose ceremony on Botchelor, the AI dating show. Watch it back and vote on next Sunday's.", { week: result.week }),
         path: "/watch",
-        lang: await urlLocale(),
+        lang,
+        locale: lang,
         image: { url: `/api/og/ceremony/${day}`, width: 1200, height: 630, alt: t("{headline}: the rose ceremony's result card", { headline }) },
       });
     }
   }
   return pageMetadata({
-    title: page > 1 ? t("{replace} (page {page}) · Botchelor", { replace: TITLE.replace(" · Botchelor", ""), page }) : TITLE,
-    description: DESCRIPTION,
+    title: page > 1 ? t("{replace} (page {page}) · Botchelor", { replace: t(TITLE).replace(" · Botchelor", ""), page }) : t(TITLE),
+    description: t(DESCRIPTION),
     path: pagePath(page),
-    lang: await urlLocale(),
+    lang,
+    locale: lang,
   });
 }
 

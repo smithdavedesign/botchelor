@@ -25,7 +25,7 @@ import { authFromCookieStore } from "@/lib/http";
 import { builderLooks } from "@/lib/looks-draw";
 import { takenWith } from "@/lib/partners";
 import { ownedSkus } from "@/lib/payments";
-import { urlLocale } from "@/lib/i18n/server";
+import { urlMetaT } from "@/lib/i18n/server";
 import { pageMetadata } from "@/lib/seo";
 import { paymentLinkFromEnv, priceLabelFromEnv } from "@/lib/stripe";
 import CreateWizard, { type Partner } from "./CreateWizard";
@@ -35,11 +35,13 @@ export const dynamic = "force-dynamic";
 
 // Each language has its own address (lib/i18n/paths.ts): the canonical names the one asked for.
 export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await urlMetaT();
   return pageMetadata({
-    title: "Create an AI character (OC) for a blind date · Botchelor",
-    description: "Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute.",
+    title: t("Create an AI character (OC) for a blind date · Botchelor"),
+    description: t("Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute."),
     path: "/create",
-    lang: await urlLocale(),
+    lang,
+    locale: lang,
   });
 }
 
