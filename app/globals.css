@@ -16034,6 +16034,28 @@ button.thread-menu-item:hover:not(:disabled) {
 .situation-last {
   margin: var(--space-3) 0 0;
 }
+/* The crowd's call on a date (app/episodes/[id]/CrowdCallCard.tsx): three endings, each with its share of the picks on
+   the situation ballot's bar. */
+.crowd-call-bars {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.crowd-call-bars li {
+  display: grid;
+  gap: var(--space-1);
+}
+.crowd-call-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.crowd-call-bars .mine .situation-bar span {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
 /* Tonight's two votes as one card on home (app/TonightVotes.tsx): the situation and the dare under one heading and in
    one frame, side by side on a wide screen and one after the other on a phone. Each part keeps its own question, its
    choices (one under another here: a part is half the card's width) and its last result. */

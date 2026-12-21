@@ -260,6 +260,7 @@ const CALL_SITES = [
   "app/watch/page.tsx",
   "lib/casting.ts",
   "lib/ceremony.ts",
+  "lib/crowd-call.ts",
   "lib/watch.ts",
 ];
 
