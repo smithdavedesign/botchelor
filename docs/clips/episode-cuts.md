@@ -85,6 +85,12 @@ The edit, about 25 to 35 s (`TARGET_SECONDS` 34; the earliest lead-up lines go f
 3. **The lead-up and the answer:** up to three lines before the best line and the one after it, each shortened to its first sentences (under 150 characters).
 4. **How it ended,** read by the host.
 5. **Tonight:** the day's beat. When it's a vote ("you pick who gets the date with Sable") the card and the caption send people to `botchelor.com/vote`; otherwise to watch at botchelor.com.
+6. **The confessional (2026-12-21):** when one of the two has a public diary line, the cut closes on it: the ending,
+   then what they told the camera about it (`closingConfessional`: its opening sentences, up to `CLOSER_SECONDS` 7; the
+   one who didn't speak the cold open, so the cut ends on the other face), then the card. `EPISODE_CONFESSIONAL=last`
+   puts the card first and ends on the confessional itself; `EPISODE_CONFESSIONAL=0` leaves it out. It counts toward
+   the 34 seconds, so a lead-up line gives way. Only this full cut has it: the cliffhanger keeps its question last and
+   its confessional mid-cut, because a line said after the date is where the ending leaks.
 
 "Day N" counts the daily episodes already in `CLIPS_DIR/posts` (their checklists say `Daily episode: Day N`), so the numbering survives a skipped day.
 

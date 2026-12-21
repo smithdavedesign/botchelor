@@ -128,6 +128,47 @@ export function keepShort(text) {
 /** What a kept line says (pure): its kept sentences, in order. */
 const keptText = (text, keep) => (keep?.length ? keep.map((i) => sentences(text)[i]).join(" ") : sentences(text).join(" "));
 
+/** The closing confessional runs no longer than this, seconds (estimated): it's a reaction, not a second act. */
+export const CLOSER_SECONDS = 7;
+
+/**
+ * Where the full cut's confessional goes (pure; 2026-12-21, "end every clip on a strong beat"): "after_verdict" (the
+ * default: the ending, then what one of them told the camera about it, then the closing card), "last" (the card first,
+ * so the cut ends on the confessional itself) or "off" (the cut as it was). EPISODE_CONFESSIONAL=last or =0 chooses.
+ */
+export function closerPlace(env = process.env) {
+  const v = String(env.EPISODE_CONFESSIONAL ?? "").trim().toLowerCase();
+
+  return v === "0" || v === "off" ? "off" : v === "last" ? "last" : "after_verdict";
+}
+
+/**
+ * The confessional that closes the full cut (pure), as a "diary" segment, or null: one of the two's public diary lines
+ * (episode-cut's resolveBeats shows no other), its opening sentences while they fit CLOSER_SECONDS. With both, the one
+ * who didn't speak the cold open, so the cut ends on the other face. The full cut has already told the ending by then,
+ * so the line may speak of it: that's the beat, how it felt once it was over.
+ */
+export function closingConfessional(e, { coldSide = null } = {}) {
+  const found = [];
+  for (const side of ["a", "b"]) {
+    const me = (e.characters ?? [])[side === "a" ? 0 : 1];
+    const line = String((e.diary ?? []).find((d) => d.character_id === me?.id)?.line ?? "").trim();
+    if (!line) continue;
+
+    const all = sentences(line);
+    const keep = [0];
+    while (keep.length < all.length && estimateSeconds(keptText(line, [...keep, keep.length])) <= CLOSER_SECONDS) keep.push(keep.length);
+    const est = estimateSeconds(keptText(line, keep));
+    // A first sentence that alone runs well past the limit isn't a closer.
+    if (est > CLOSER_SECONDS * 1.5) continue;
+
+    found.push({ side, est, segment: { kind: "diary", side, ...(keep.length < all.length ? { keep } : {}), label: `${firstName(me.name)} · confessional` } });
+  }
+  found.sort((x, y) => Number(x.side === coldSide) - Number(y.side === coldSide) || x.est - y.est);
+
+  return found[0] ?? null;
+}
+
 /** "Tonight: you pick who gets the date with Sable." → "You pick who gets the date with Sable." (pure). */
 export function tonightLine(tonight) {
   const t = String(tonight ?? "").replace(/^tonight:\s*/i, "").trim();
@@ -180,7 +221,7 @@ export const isVote = (tonight) => /\byou pick\b/i.test(String(tonight ?? ""));
  * The episode's edit decision list (pure), for episode-cut.mjs. `story`: GET /api/story ({day, tonight, episodes:
  * [{id, logline}]}) or null; `n`: the day number. Throws when the date has too little to cut.
  */
-export function autoEdl(e, { story = null, n = 1, report = null, text = null, base = "https://botchelor.com", vote: ballot = null } = {}) {
+export function autoEdl(e, { story = null, n = 1, report = null, text = null, base = "https://botchelor.com", vote: ballot = null, closer = closerPlace() } = {}) {
   const lines = (e.transcript ?? []).map((t, i) => ({ i, text: String(t?.dialogue ?? "").trim() })).filter((l) => l.text);
   if (lines.length < 4) throw new Error(`the date has ${lines.length} spoken lines; a daily episode needs 4`);
   const [a, b] = (e.characters ?? []).map((c) => firstName(c.name));
@@ -225,10 +266,14 @@ export function autoEdl(e, { story = null, n = 1, report = null, text = null, ba
         ? { kind: "card", kicker: "Tonight on Botchelor", title: tonight, url: "botchelor.com", say: `Tonight, ${tonight.charAt(0).toLowerCase()}${tonight.slice(1)} Watch at botchelor dot com.` }
         : { kind: "card", kicker: "Make your own character", title: "Send them on a date. Watch how it ends.", url: "botchelor.com", say: "Make your own character at botchelor dot com." };
 
+  // The confessional (closingConfessional): only once the cut has told the ending, since the line may speak of it.
+  const confessional = reveal && closer !== "off" ? closingConfessional(e, { coldSide: e.transcript[bi].side }) : null;
+
   // Fit the estimate: drop the earliest lead-up lines first (the answer to the best line stays).
-  const fixed = estimateSeconds(keptText(e.transcript[bi].dialogue, coldKeep)) + (title.say ? estimateSeconds(title.say) : 2.6) + (reveal ? Math.max(estimateSeconds(reveal.say), reveal.secs ?? 0) : 0) + estimateSeconds(card.say);
+  const fixed = estimateSeconds(keptText(e.transcript[bi].dialogue, coldKeep)) + (title.say ? estimateSeconds(title.say) : 2.6) + (reveal ? Math.max(estimateSeconds(reveal.say), reveal.secs ?? 0) : 0) + (confessional?.est ?? 0) + estimateSeconds(card.say);
   while (body.length > 1 && fixed + body.reduce((s, x) => s + x.est, 0) > TARGET_SECONDS) body.shift();
-  const segments = [cold, title, ...body.map(({ est, ...s }) => s), ...(reveal ? [reveal] : []), card];
+  const close = confessional ? (closer === "last" ? [card, confessional.segment] : [confessional.segment, card]) : [card];
+  const segments = [cold, title, ...body.map(({ est, ...s }) => s), ...(reveal ? [reveal] : []), ...close];
   return {
     name: `Day ${n}: ${a} × ${b}`,
     direction: "daily episode",
