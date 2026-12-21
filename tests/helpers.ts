@@ -319,6 +319,7 @@ export async function startTestDb() {
         "character_links",
         "story_arcs",
         "cast_chats",
+        "show_chats",
         "tabloid_issues",
         // The story state (lib/story-state.ts) hangs off the house cast too.
         "character_knows_said",

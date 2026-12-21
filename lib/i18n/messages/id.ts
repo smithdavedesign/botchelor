@@ -6146,7 +6146,8 @@ const catalog: Catalog = {
     "The crowd's call": "Tebakan penonton",
     "of picks": "dari tebakan",
     "From 1 pick.": "Dari 1 tebakan.",
-    "From {n} picks.": "Dari {n} tebakan."
+    "From {n} picks.": "Dari {n} tebakan.",
+    "Leaked from the {show} cast chat": "Bocoran dari grup chat para pemain {show}"
   }
 };
 

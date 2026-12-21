@@ -6146,7 +6146,8 @@ const catalog: Catalog = {
     "The crowd's call": "관객의 예측",
     "of picks": "(예측 비율)",
     "From 1 pick.": "예측 1건 기준.",
-    "From {n} picks.": "예측 {n}건 기준."
+    "From {n} picks.": "예측 {n}건 기준.",
+    "Leaked from the {show} cast chat": "{show} 출연진 단체방에서 유출"
   }
 };
 

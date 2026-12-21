@@ -7,14 +7,15 @@ import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * Leaked from the cast group chat (lib/cast-chat.ts): yesterday's messages among this season's cast, as a phone
- * thread — faces first, first names, the lines. Only ever about what has aired. /watch shows it in full.
+ * thread — faces first, first names, the lines. Only ever about what has aired. /watch shows it in full; a second
+ * show's own chat is on that show's page, under its name.
  */
-export default function CastChat({ chat, t = english }: { chat: Chat; t?: T }) {
+export default function CastChat({ chat, show = null, t = english }: { chat: Chat; /** A second show's own chat (lib/cast-chat.ts latestShowChat): its title, for the kicker. */ show?: string | null; t?: T }) {
   // A back-and-forth, each voice on its own side (app/chat-sides.ts), as on /house.
   const right = rightSide(chat.lines.map((l) => l.character_id));
   return (
     <section id="cast-chat" className="watch-section cast-chat" aria-labelledby="cast-chat-head" data-track-area="cast-chat">
-      <p className="watch-tonight-kicker">{t("Leaked from the cast group chat")}</p>
+      <p className="watch-tonight-kicker">{show ? t("Leaked from the {show} cast chat", { show }) : t("Leaked from the cast group chat")}</p>
       <h2 id="cast-chat-head">{chat.code ? t("The morning after {replace}", { replace: chat.code.replace("S", "Season ").replace(" · ", ", ") }) : t("The morning after")}</h2>
       <ol className="cast-chat-thread cast-chat-sides">
         {chat.lines.map((l, i) => (

@@ -6146,7 +6146,8 @@ const catalog: Catalog = {
     "The crowd's call": "O palpite do público",
     "of picks": "dos palpites",
     "From 1 pick.": "Com base em 1 palpite.",
-    "From {n} picks.": "Com base em {n} palpites."
+    "From {n} picks.": "Com base em {n} palpites.",
+    "Leaked from the {show} cast chat": "Vazado do chat do elenco de {show}"
   }
 };
 

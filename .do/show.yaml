@@ -470,6 +470,11 @@ services:
       # - key: CROWD_CALL
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # A second show's own cast chat (docs/shows-plan.md): one a day on its page, for each show on air beside
+      # Botchelor, held against that show's own day. On by default; "0" writes and shows none.
+      # - key: SHOW_CHATS
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The random ship generator's cast (lib/random-ship.ts; /tools/random-ship-generator): on by default, pairs draw
       # on public characters with an aired date, their public face only. "0" pairs random OCs only, with no database
       # read, without a deploy of code.
