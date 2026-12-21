@@ -121,6 +121,25 @@ services:
       # - key: VOICE_PICKER
       #   value: "1"
       #   scope: RUN_AND_BUILD_TIME
+      # Caramel-2 voices (docs/companions.md "Caramel-2 and Gemini voices", lib/voice-engines.ts): the https address of the
+      # Caramel server on the Mac (the ai-stack's, over a Cloudflare Tunnel) and its bearer token. Unset: Caramel's voices
+      # aren't offered. Needs VOICE_PICKER=1.
+      # - key: VOICE_CARAMEL_URL
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      # - key: VOICE_CARAMEL_TOKEN
+      #   type: SECRET
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      # Gemini Live voices (same doc): unset or "0" off; "own" only on an owner's own Google key (the house key says the
+      # picker's samples); "1" the house GOOGLE_API_KEY also says them. VOICE_GEMINI_MODEL swaps the model (default
+      # gemini-live-1). Needs VOICE_PICKER=1.
+      # - key: VOICE_GEMINI
+      #   value: "own"
+      #   scope: RUN_TIME
+      # - key: VOICE_GEMINI_MODEL
+      #   value: "gemini-live-1"
+      #   scope: RUN_TIME
       # Cross-mode memory (docs/PRDs/cross-mode-memory.md). Each is on by default; "0" turns it off without a deploy of
       # code. MEMORY_EPISODES: the shared memory every mode reads and writes. MEMORY_EMBED: recall by meaning (words only
       # without it). LIFE_RECORD: the life record in prompts (the page still shows it). LIFE_FIELDS_OPEN: characters'

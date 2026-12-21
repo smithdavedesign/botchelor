@@ -3870,6 +3870,18 @@ do $$ begin
   end if;
 end $$;
 
+-- Voice notes in a Gemini voice on someone's own Google key (lib/voice-engines.ts; David, 2026-12-21: "allow byok"): the
+-- Voices job. Widen the CHECK once more, keeping every job it allowed.
+do $$ begin
+  if exists (
+    select 1 from pg_constraint where conname = 'user_connection_jobs_job_check'
+       and pg_get_constraintdef(oid) not like '%''voice''%'
+  ) then
+    alter table user_connection_jobs drop constraint if exists user_connection_jobs_job_check;
+    alter table user_connection_jobs add constraint user_connection_jobs_job_check check (job in ('text', 'image', 'video', 'voice', 'after_dark', 'after_dark_video'));
+  end if;
+end $$;
+
 -- What they wear tonight (David, 2026-11-03: "what they're wearing should be defined at the start of chapter one"):
 -- fixed at the night's first picture, or a roleplay's first for its costume, so a moment drawn ahead can't change clothes
 -- mid-night (lib/adult/beats.ts lockOutfits). Cleared when a night ends; a filed chapter keeps its own copy.

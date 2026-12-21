@@ -26,6 +26,7 @@ import OriginalityPanel from "./OriginalityPanel";
 import TemperamentSliders, { type TemperamentSource } from "./TemperamentSliders";
 import { deriveSoulSignals, type SoulSignals } from "@/lib/engine";
 import { sheetSignals } from "@/lib/temperament";
+import SpokenVoicePicker from "./SpokenVoicePicker";
 import VoiceStep from "./VoiceStep";
 import LooksBuilder from "./LooksBuilder";
 import { isLooksLine, looksAppearance } from "@/lib/looks";
@@ -1602,6 +1603,9 @@ export default function CreateWizard({
                 </label>
               ))}
             </fieldset>
+            {/* Their speaking voice, chosen at the start (David, 2026-12-21): the quick track skips the Voice step, where it
+                otherwise sits, so it's offered here, after the pronouns it's grouped by. */}
+            {!track.includes(S.voice) && <SpokenVoicePicker extras={extras} setExtras={setExtras} compact />}
           </fieldset>
         )}
 

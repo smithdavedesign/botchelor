@@ -74,7 +74,9 @@ export async function voiceLines(db: Db, ownerId: string, ask: VoiceAsk): Promis
   // The narrator is Kokoro's NARRATOR_VOICE on either, whatever the characters' model.
   const stock = { a: voiceFor(ca), b: voiceFor(cb) };
   const model: VoiceModel = onReplicate ? "kokoro" : settings.voice_model;
-  const chosen = { a: pickedVoice(ca) ?? modelVoice(model, ca), b: pickedVoice(cb) ?? modelVoice(model, cb) };
+  // An owner's pick counts here only when it's one of Venice's (Inworld): Gemini's terms bar sexual content, and Caramel is
+  // said on the Mac, so a character with either voice keeps their After Dark one (lib/voice-picks.ts).
+  const chosen = { a: pickedVoice(ca, undefined, ["inworld"]) ?? modelVoice(model, ca), b: pickedVoice(cb, undefined, ["inworld"]) ?? modelVoice(model, cb) };
   const voiceOf = (who: "a" | "b") => (onReplicate ? replicateVoice(stock[who]) : chosen[who]);
   const names = { a: shortName(ca.name), b: shortName(cb.name) };
 

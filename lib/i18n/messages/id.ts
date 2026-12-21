@@ -3085,7 +3085,20 @@ const catalog: Catalog = {
     "Still up? So is everyone worth meeting.": "Masih melek? Begitu juga semua orang yang layak dikenal.",
     "It's late. People tell the truth around now.": "Sudah larut. Jam segini orang-orang mulai jujur.",
     "The shops are shut. The people aren't.": "Toko-toko sudah tutup. Orang-orangnya belum.",
-    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Pilih penampilan. Tidak ada yang perlu dibeli. Penampilanmu dan tempatmu berdiri disimpan di perangkat ini. Percakapan yang kamu mulai menyimpan tempat kalian bertemu dan sebagai siapa kamu berjalan."
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Pilih penampilan. Tidak ada yang perlu dibeli. Penampilanmu dan tempatmu berdiri disimpan di perangkat ini. Percakapan yang kamu mulai menyimpan tempat kalian bertemu dan sebagai siapa kamu berjalan.",
+    "Studio voices": "Suara studio",
+    "Caramel-2: laughs and breathes": "Caramel-2: bisa tertawa dan bernapas",
+    "Gemini voices": "Suara Gemini",
+    "Their speaking voice": "Suara bicaranya",
+    "The voice of their voice notes. Tap ▶ to hear each one. Stock voices only, never a real person's. You can change it whenever you edit them.": "Suara untuk pesan suaranya. Ketuk ▶ untuk mendengar masing-masing. Hanya suara bawaan, tidak pernah suara orang sungguhan. Kamu bisa menggantinya setiap kali mengedit karakter.",
+    "These speak on your own Google key, added under Account, Keys, Voices. Without one, they speak in their default voice.": "Suara ini berbicara memakai kunci Google milikmu, yang ditambahkan di Akun, Kunci, Suara. Tanpa kunci, karakter berbicara dengan suara bawaannya.",
+    "Higher voices": "Suara lebih tinggi",
+    "Lower voices": "Suara lebih rendah",
+    "Stop {voice}": "Hentikan {voice}",
+    "Hear {voice}": "Dengarkan {voice}",
+    "Stop": "Hentikan",
+    "Hear it": "Dengarkan",
+    "That sample isn't available right now. You can still pick it.": "Contoh itu sedang tidak tersedia. Kamu tetap bisa memilihnya."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6147,7 +6160,10 @@ const catalog: Catalog = {
     "of picks": "dari tebakan",
     "From 1 pick.": "Dari 1 tebakan.",
     "From {n} picks.": "Dari {n} tebakan.",
-    "Leaked from the {show} cast chat": "Bocoran dari grup chat para pemain {show}"
+    "Leaked from the {show} cast chat": "Bocoran dari grup chat para pemain {show}",
+    "Voices": "Suara",
+    "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Pesan suara dengan suara Gemini yang kamu pilih untuk karakter, memakai kunci Google milikmu sendiri.",
+    "only voice notes in a Gemini voice, on your Google bill": "hanya pesan suara dengan suara Gemini, di tagihan Google-mu"
   }
 };
 

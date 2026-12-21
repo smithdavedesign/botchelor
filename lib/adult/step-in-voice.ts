@@ -73,7 +73,8 @@ export async function stepInVoice(db: Db, viewer: string, sceneId: string, messa
   // is Kokoro's NARRATOR_VOICE on either.
   const stock = narrated ? NARRATOR_VOICE : voiceFor(character);
   const model: VoiceModel = onReplicate ? "kokoro" : settings.voice_model;
-  const chosen = narrated ? NARRATOR_VOICE : (pickedVoice(character) ?? modelVoice(model, character));
+  // Venice's picks only (Inworld): After Dark never says a line in Gemini's or Caramel's voices (lib/adult/voice-lines.ts).
+  const chosen = narrated ? NARRATOR_VOICE : (pickedVoice(character, undefined, ["inworld"]) ?? modelVoice(model, character));
   const voice = onReplicate ? replicateVoice(stock) : chosen;
   const key = voiceKey(viewer, voice, words);
   const keptRow = async () =>

@@ -3085,7 +3085,20 @@ const catalog: Catalog = {
     "Still up? So is everyone worth meeting.": "Ainda de pé? Como todo mundo que vale a pena conhecer.",
     "It's late. People tell the truth around now.": "Está tarde. A essa hora as pessoas falam a verdade.",
     "The shops are shut. The people aren't.": "As lojas fecharam. As pessoas, não.",
-    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Escolha um visual. Não há nada para comprar. Este aparelho lembra o seu visual e o lugar onde você está. Uma conversa que você começa guarda onde vocês se encontraram e como quem você estava passeando."
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Escolha um visual. Não há nada para comprar. Este aparelho lembra o seu visual e o lugar onde você está. Uma conversa que você começa guarda onde vocês se encontraram e como quem você estava passeando.",
+    "Studio voices": "Vozes de estúdio",
+    "Caramel-2: laughs and breathes": "Caramel-2: ri e respira",
+    "Gemini voices": "Vozes do Gemini",
+    "Their speaking voice": "A voz dele ao falar",
+    "The voice of their voice notes. Tap ▶ to hear each one. Stock voices only, never a real person's. You can change it whenever you edit them.": "A voz das mensagens de voz. Toque em ▶ para ouvir cada uma. Só vozes de catálogo, nunca a de uma pessoa real. Você pode mudar sempre que editar o personagem.",
+    "These speak on your own Google key, added under Account, Keys, Voices. Without one, they speak in their default voice.": "Estas falam com sua própria chave do Google, adicionada em Conta, Chaves, Vozes. Sem ela, o personagem fala com a voz padrão.",
+    "Higher voices": "Vozes mais agudas",
+    "Lower voices": "Vozes mais graves",
+    "Stop {voice}": "Parar {voice}",
+    "Hear {voice}": "Ouvir {voice}",
+    "Stop": "Parar",
+    "Hear it": "Ouvir",
+    "That sample isn't available right now. You can still pick it.": "Essa amostra não está disponível agora. Você ainda pode escolhê-la."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",
@@ -6147,7 +6160,10 @@ const catalog: Catalog = {
     "of picks": "dos palpites",
     "From 1 pick.": "Com base em 1 palpite.",
     "From {n} picks.": "Com base em {n} palpites.",
-    "Leaked from the {show} cast chat": "Vazado do chat do elenco de {show}"
+    "Leaked from the {show} cast chat": "Vazado do chat do elenco de {show}",
+    "Voices": "Vozes",
+    "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Mensagens de voz numa voz do Gemini que você escolheu para um personagem, com sua própria chave do Google.",
+    "only voice notes in a Gemini voice, on your Google bill": "só mensagens de voz numa voz do Gemini, na sua conta do Google"
   }
 };
 

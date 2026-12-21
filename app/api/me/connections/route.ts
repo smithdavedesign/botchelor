@@ -3,9 +3,10 @@ import { getDb } from "@/lib/db";
 import { authFromRequest, handle, json, parseBody, readJson } from "@/lib/http";
 import { checkKey, currentUsage, listConnections, removeConnection, saveConnection, assignJob, unassignJob } from "@/lib/connections";
 import { checkLimit, connectionsGate, ModelId, PastedKey } from "@/lib/connections-http";
-import { ADULT_JOBS, CAP_MAX_USD, JOB_INFO, JOBS, jobCards, ON_CAP, PRESET_IDS, PROVIDER_INFO, isUserProvider, providersFor, type Feel, type Job } from "@/lib/connections-shared";
+import { ADULT_JOBS, CAP_MAX_USD, JOB_INFO, JOBS, jobCards, jobShown, ON_CAP, PRESET_IDS, PROVIDER_INFO, isUserProvider, providersFor, type Feel, type Job } from "@/lib/connections-shared";
 import { REPLICATE_MODEL_ID } from "@/lib/replicate-model";
 import { canAfterDark } from "@/lib/adult/entitlement";
+import { geminiVoiceMode } from "@/lib/voice";
 import { lockedForRequest } from "@/lib/adult/privacy";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ async function view(req: Request, userId: string) {
   const listing = await listConnections(db, userId);
   const open = await adultOpen(req, userId);
   return {
-    cards: jobCards(listing, Date.now(), await currentUsage(db, userId)).filter((c) => open || !ADULT_JOBS.includes(c.job)),
+    cards: jobCards(listing, Date.now(), await currentUsage(db, userId)).filter((c) => (open || !ADULT_JOBS.includes(c.job)) && jobShown(c.job, geminiVoiceMode() !== "off")),
     connections: listing.connections.map(({ provider, last4, verified_at, last_used_at, last_error, last_error_at, created_at, jobs }) => ({
       provider,
       last4,

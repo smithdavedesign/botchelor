@@ -3085,7 +3085,20 @@ const catalog: Catalog = {
     "Still up? So is everyone worth meeting.": "まだ起きてるんですか。会う価値のある人はみんなそうです。",
     "It's late. People tell the truth around now.": "もう遅い時間です。このくらいの時間になると、みんな本当のことを言います。",
     "The shops are shut. The people aren't.": "店は閉まりました。人はまだ開いてます。",
-    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "見た目を選んでください。買うものはありません。見た目と今いる場所は、この端末に保存されます。あなたが始めた会話には、出会った場所と、誰として歩いていたかが残ります。"
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "見た目を選んでください。買うものはありません。見た目と今いる場所は、この端末に保存されます。あなたが始めた会話には、出会った場所と、誰として歩いていたかが残ります。",
+    "Studio voices": "スタジオボイス",
+    "Caramel-2: laughs and breathes": "Caramel-2：笑い声や息づかいも",
+    "Gemini voices": "Gemini のボイス",
+    "Their speaking voice": "話すときの声",
+    "The voice of their voice notes. Tap ▶ to hear each one. Stock voices only, never a real person's. You can change it whenever you edit them.": "ボイスメモの声です。▶ をタップするとそれぞれ試聴できます。用意された声だけで、実在の人の声は使いません。編集するたびに変更できます。",
+    "These speak on your own Google key, added under Account, Keys, Voices. Without one, they speak in their default voice.": "これらの声は、アカウント › キー › ボイス で追加したあなた自身の Google キーで話します。キーがない場合は標準の声で話します。",
+    "Higher voices": "高めの声",
+    "Lower voices": "低めの声",
+    "Stop {voice}": "{voice} を停止",
+    "Hear {voice}": "{voice} を試聴",
+    "Stop": "停止",
+    "Hear it": "試聴",
+    "That sample isn't available right now. You can still pick it.": "このサンプルは今は再生できません。選ぶことはできます。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6147,7 +6160,10 @@ const catalog: Catalog = {
     "of picks": "（予想の割合）",
     "From 1 pick.": "1件の予想から。",
     "From {n} picks.": "{n}件の予想から。",
-    "Leaked from the {show} cast chat": "{show}キャストのグループチャットから流出"
+    "Leaked from the {show} cast chat": "{show}キャストのグループチャットから流出",
+    "Voices": "ボイス",
+    "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "キャラクターに選んだ Gemini の声でのボイスメモを、あなた自身の Google キーで作ります。",
+    "only voice notes in a Gemini voice, on your Google bill": "Gemini の声でのボイスメモのみ、あなたの Google の請求で"
   }
 };
 

@@ -10,7 +10,10 @@ import { forgetUnusedVoices, signedVoiceUrl, voiceLinkValid } from "@/lib/compan
 import { GET as voicePicksRoute } from "@/app/api/voice/route";
 import { GET as voiceSampleRoute } from "@/app/api/voice/sample/[id]/route";
 import { ExtrasInput, normaliseExtras } from "@/lib/extras";
+import { assignJob, saveConnection } from "@/lib/connections";
 import { pickedVoice } from "@/lib/voice";
+import { setVoiceEnginesForTests } from "@/lib/voice-engines";
+import { wavOf } from "@/lib/date-film-wav";
 import { VOICE_PICKS, VOICE_SAMPLE_LINE } from "@/lib/voice-picks";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
@@ -299,7 +302,7 @@ describe("picked voices", () => {
     vi.stubEnv("VOICE_PICKER", "1");
     const listed = (await (await voicePicksRoute()).json()) as Any;
     expect(listed.on).toBe(true);
-    expect(listed.picks).toHaveLength(VOICE_PICKS.length);
+    expect(listed.picks).toHaveLength(VOICE_PICKS.filter((p) => p.engine === "inworld").length);
     const play = (id: string) => voiceSampleRoute(new Request(`${BASE_URL}/api/voice/sample/${id}`), { params: Promise.resolve({ id }) });
     const first = await play("olivia");
     expect(first.status).toBe(200);
@@ -310,5 +313,158 @@ describe("picked voices", () => {
     expect((await play("pixie")).status).toBe(404);
     await forgetUnusedVoices(t.db);
     expect((await t.db.query(`select 1 from companion_voice where key like 'sample:%'`)).rows).toHaveLength(1);
+  });
+});
+
+// Caramel-2 and Gemini voices (lib/voice-engines.ts, 2026-12-21): two more engines in the same picker, each off until
+// switched on, a note said in the default voice when its engine can't say it, and Gemini on the owner's own Google key.
+describe("Caramel-2 and Gemini voices", () => {
+  const WAV = wavOf(new Uint8Array(480), 48_000);
+  const pick = (id: string) => t.db.query(`update characters set extras = coalesce(extras, '{}'::jsonb) || jsonb_build_object('voice', $2::text) where id = $1`, [CAST.id, id]);
+  let caramel: { url: string; auth: string | null; body: Any }[] = [];
+  let caramelDown = false;
+  let sockets: { url: string; key: string | undefined; sent: Any[] }[] = [];
+  /** A stand-in for Gemini's live socket: answers setup, then one turn of 24 kHz PCM. */
+  class FakeSocket {
+    binaryType = "blob";
+    onopen: ((ev: unknown) => void) | null = null;
+    onmessage: ((ev: { data: unknown }) => void) | null = null;
+    onerror: ((ev: unknown) => void) | null = null;
+    onclose: ((ev: { code?: number; reason?: string }) => void) | null = null;
+    seen: { url: string; key: string | undefined; sent: Any[] };
+    constructor(url: string, init?: { headers?: Record<string, string> }) {
+      this.seen = { url, key: init?.headers?.["x-goog-api-key"], sent: [] };
+      sockets.push(this.seen);
+      setTimeout(() => this.onopen?.({}), 0);
+    }
+    send(data: string) {
+      const m = JSON.parse(data);
+      this.seen.sent.push(m);
+      const say = (x: unknown) => setTimeout(() => this.onmessage?.({ data: new TextEncoder().encode(JSON.stringify(x)).buffer }), 0);
+      if (m.setup) say({ setupComplete: {} });
+      if (m.clientContent) {
+        say({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.alloc(960).toString("base64") } }] } } });
+        say({ serverContent: { turnComplete: true } });
+      }
+    }
+    close() {}
+  }
+
+  beforeEach(() => {
+    caramel = [];
+    caramelDown = false;
+    sockets = [];
+    vi.stubEnv("VOICE_PICKER", "1");
+    vi.stubEnv("KEY_ENCRYPTION_SECRET", "k".repeat(48));
+    setVoiceEnginesForTests({
+      fetch: async (input, init) => {
+        caramel.push({ url: String(input), auth: new Headers(init?.headers).get("authorization"), body: JSON.parse(String(init?.body)) });
+        return caramelDown ? new Response("asleep", { status: 503 }) : new Response(new Uint8Array(WAV), { headers: { "content-type": "audio/wav" } });
+      },
+      socket: FakeSocket as Any,
+    });
+  });
+  afterEach(() => setVoiceEnginesForTests({ fetch: null, socket: null }));
+
+  it("offers each engine only while it's on, and keeps a pick of one that's off unused", async () => {
+    expect(pickedVoice({ extras: { voice: "caramel_female" } })).toBeNull();
+    expect(pickedVoice({ extras: { voice: "gemini_kore" } })).toBeNull();
+    let listed = (await (await voicePicksRoute()).json()) as Any;
+    expect(new Set(listed.picks.map((p: Any) => p.engine))).toEqual(new Set(["inworld"]));
+    vi.stubEnv("VOICE_CARAMEL_URL", "https://caramel.example.test/");
+    vi.stubEnv("VOICE_GEMINI", "own");
+    expect(pickedVoice({ extras: { voice: "caramel_female" } })).toBe("caramel:caramel-2-female");
+    expect(pickedVoice({ extras: { voice: "gemini_kore" } })).toBe("gemini:Kore");
+    // After Dark's voiced lines take Venice's picks only (Google's terms bar sexual content; Caramel is on the Mac).
+    expect(pickedVoice({ extras: { voice: "gemini_kore" } }, process.env, ["inworld"])).toBeNull();
+    expect(pickedVoice({ extras: { voice: "ashley" } }, process.env, ["inworld"])).toBe("inworld:Ashley");
+    listed = (await (await voicePicksRoute()).json()) as Any;
+    expect(listed.picks).toHaveLength(VOICE_PICKS.length);
+    expect(listed.own_key).toEqual(["gemini"]);
+    expect(normaliseExtras(ExtrasInput.parse({ voice: "gemini_kore" })).voice).toBe("gemini_kore");
+  });
+
+  it("says a Caramel voice note on the Mac's server", async () => {
+    vi.stubEnv("VOICE_CARAMEL_URL", "https://caramel.example.test");
+    vi.stubEnv("VOICE_CARAMEL_TOKEN", "caramel-token");
+    await pick("caramel_female");
+    const me = await person({ admin: true });
+    const { id, reply } = await thread(me.cookie);
+    const res = await voice(me.cookie, id, reply);
+    expect(res.status).toBe(200);
+    expect(caramel).toEqual([
+      { url: "https://caramel.example.test/speak", auth: "Bearer caramel-token", body: { text: "Tell me more about it.", voice: "caramel-2-female", style: "normal" } },
+    ]);
+    expect(asked).toHaveLength(0);
+    expect((await t.db.query(`select voice, provider, mime from companion_voice`)).rows).toEqual([{ voice: "caramel:caramel-2-female", provider: "caramel", mime: "audio/wav" }]);
+  });
+
+  it("says it in the default voice when the Mac doesn't answer, and kept as that", async () => {
+    vi.stubEnv("VOICE_CARAMEL_URL", "https://caramel.example.test");
+    caramelDown = true;
+    await pick("caramel_male");
+    const me = await person({ admin: true });
+    const { id, reply } = await thread(me.cookie);
+    expect((await voice(me.cookie, id, reply)).status).toBe(200);
+    expect(caramel).toHaveLength(1);
+    expect(asked.at(-1)).toMatchObject({ model: "tts-kokoro", voice: voiceFor(CAST) });
+    expect((await t.db.query<{ voice: string }>(`select voice from companion_voice`)).rows.map((r) => r.voice)).toEqual([voiceFor(CAST)]);
+  });
+
+  it("says a Gemini voice note on the owner's own Google key, taking none of their voice notes", async () => {
+    vi.stubEnv("VOICE_GEMINI", "own");
+    await pick("gemini_kore");
+    const me = await person();
+    await t.db.query(`insert into accounts (user_id, google_sub, email) values ($1, $2, $3)`, [me.id, `g-${me.id}`, `${me.id}@example.com`]);
+    await saveConnection(t.db, me.id, "google", "AIza-own-key-1234");
+    await assignJob(t.db, me.id, "voice", "google", null);
+    const { id, reply } = await thread(me.cookie);
+    const res = await voice(me.cookie, id, reply);
+    // No plan, no credits and no tokens: a note on the show's voices would be refused with its price (402).
+    expect(res.status).toBe(200);
+    expect(await credits(me.id)).toBe(0);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0].url).toBe("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent");
+    expect(sockets[0].key).toBe("AIza-own-key-1234");
+    expect(sockets[0].sent[0].setup).toMatchObject({
+      model: "models/gemini-live-1",
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
+    });
+    expect(sockets[0].sent[1]).toEqual({ clientContent: { turns: [{ role: "user", parts: [{ text: "Tell me more about it." }] }], turnComplete: true } });
+    expect(asked).toHaveLength(0);
+    const kept = (await t.db.query<{ voice: string; provider: string; mime: string }>(`select voice, provider, mime from companion_voice`)).rows;
+    expect(kept).toEqual([{ voice: "gemini:Kore", provider: "gemini", mime: "audio/wav" }]);
+  });
+
+  it("without a key of their own (VOICE_GEMINI=own), a Gemini pick is said in the default voice; with 1, on the house key", async () => {
+    vi.stubEnv("VOICE_GEMINI", "own");
+    vi.stubEnv("GOOGLE_API_KEY", "AIza-house-key");
+    await pick("gemini_puck");
+    const me = await person({ admin: true });
+    const { id, reply } = await thread(me.cookie);
+    expect((await voice(me.cookie, id, reply)).status).toBe(200);
+    expect(sockets).toHaveLength(0);
+    expect(asked.at(-1)).toMatchObject({ model: "tts-kokoro", voice: voiceFor(CAST) });
+    vi.stubEnv("VOICE_GEMINI", "1");
+    const other = await person({ admin: true });
+    const second = await thread(other.cookie);
+    await t.db.query(`update companion_messages set voice_key = null where id = $1`, [second.reply]);
+    await t.db.query(`delete from companion_voice`);
+    expect((await voice(other.cookie, second.id, second.reply)).status).toBe(200);
+    expect(sockets.at(-1)?.key).toBe("AIza-house-key");
+    expect(sockets.at(-1)?.sent[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Puck");
+  });
+
+  it("plays each engine's samples on that engine, the Gemini ones on the house key", async () => {
+    vi.stubEnv("VOICE_CARAMEL_URL", "https://caramel.example.test");
+    vi.stubEnv("VOICE_GEMINI", "own");
+    vi.stubEnv("GOOGLE_API_KEY", "AIza-house-key");
+    const play = (id: string) => voiceSampleRoute(new Request(`${BASE_URL}/api/voice/sample/${id}`), { params: Promise.resolve({ id }) });
+    expect((await play("caramel_male")).status).toBe(200);
+    expect(caramel.at(-1)?.body).toEqual({ text: VOICE_SAMPLE_LINE, voice: "caramel-2-male", style: "normal" });
+    expect((await play("gemini_sulafat")).status).toBe(200);
+    expect(sockets.at(-1)?.sent[1].clientContent.turns[0].parts[0].text).toBe(VOICE_SAMPLE_LINE);
+    expect(asked).toHaveLength(0);
+    expect((await t.db.query(`select provider from companion_voice where key like 'sample:%' order by provider`)).rows.map((r: Any) => r.provider)).toEqual(["caramel", "gemini"]);
   });
 });
