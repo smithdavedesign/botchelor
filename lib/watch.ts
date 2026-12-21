@@ -1103,7 +1103,7 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
       JSON.stringify(transcript),
       // Which plan it played from, like a booked date's (lib/jobs.ts): "producer" | "rules", or "director" with the switch off.
       // A marquee date's narration, as a booked narrated date keeps it (docs/writing-styles.md reads its cost there).
-      JSON.stringify({ ...gen.generatedWith, plan: gen.plan?.source ?? null, turn: gen.plan?.turn?.kind ?? null, ...(opts.marquee ? { marquee: true } : {}), ...(narration ? { narration } : {}) }),
+      JSON.stringify({ ...gen.generatedWith, plan: gen.plan?.source ?? null, turn: gen.plan?.turn?.kind ?? null, ...(gen.plan?.interruption ? { interruption: gen.plan.interruption.kind } : {}), ...(gen.plan?.errands ? { errands: [gen.plan.errands.a?.id ?? null, gen.plan.errands.b?.id ?? null] } : {}), ...(opts.marquee ? { marquee: true } : {}), ...(narration ? { narration } : {}) }),
       trace ? JSON.stringify(trace) : null,
       JSON.stringify(transcript.map(() => ({ at, by: "show" }))),
       // Living dates: the lines' private thoughts, shown once the room airs it (lib/inner-life.ts).

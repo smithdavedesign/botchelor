@@ -263,6 +263,18 @@ services:
       # - key: EARNED_ENDINGS
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The interruption (lib/date-interruption.ts; docs/date-quality.md "Round: the interruption"): off by default.
+      # "1" has about every second classic date carry one thing the place does late on, told to both sides on two
+      # lines. Not measured yet: turn it on only after the blind eval. Never changes an ending.
+      # - key: DATE_INTERRUPTIONS
+      #   value: "1"
+      #   scope: RUN_AND_BUILD_TIME
+      # The errand (lib/date-errand.ts; docs/date-quality.md "Round: the errand"): off by default. "1" deals each
+      # side of a classic date one small thing to get from the other tonight, in its own prompt only. Not measured
+      # yet: turn it on only after the blind eval. Lines only: the engine never sees it.
+      # - key: DATE_ERRANDS
+      #   value: "1"
+      #   scope: RUN_AND_BUILD_TIME
       # One-sentence create (lib/express-create.ts; docs/flows.md): on by default. Uncomment with "0" to put the form
       # back as /create's first step without a deploy.
       # - key: EXPRESS_CREATE

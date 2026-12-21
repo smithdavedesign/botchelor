@@ -183,6 +183,8 @@ another name shows up as a value: its doc says how it defaults.
 | `COMPANION_DEBUG` | `lib/companion.ts` | - | **nowhere else** |
 | `COMPANION_OPEN` | `lib/companion-shared.ts` | show.yaml | docs/companions.md, docs/flows.md +2 |
 | `CSP_ENFORCE` | `lib/security-headers.ts` | show.yaml, app.yaml | **nowhere else** |
+| `DATE_ERRANDS` | `lib/date-errand.ts` | show.yaml | docs/date-quality.md |
+| `DATE_INTERRUPTIONS` | `lib/date-interruption.ts` | show.yaml | docs/date-quality.md |
 | `FREE_WEEKLY_SECOND_DATE` | `lib/allowance.ts` | - | BUILD.md, docs/companions.md +2 |
 | `FRONTIER_DEFAULT` | `lib/model.ts` | show.yaml | BUILD.md, docs/agents-and-people.md +2 |
 | `HOUSE_CROWD_PAUSED` | `lib/house-bots.ts` | - | docs/house-crowd.md, docs/runbooks/abuse.md |
