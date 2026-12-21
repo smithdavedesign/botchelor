@@ -3098,7 +3098,18 @@ const catalog: Catalog = {
     "Hear {voice}": "Ouvir {voice}",
     "Stop": "Parar",
     "Hear it": "Ouvir",
-    "That sample isn't available right now. You can still pick it.": "Essa amostra não está disponível agora. Você ainda pode escolhê-la."
+    "That sample isn't available right now. You can still pick it.": "Essa amostra não está disponível agora. Você ainda pode escolhê-la.",
+    "Linked. {name} is in your Discord messages now.": "Vinculado. {name} já está nas suas mensagens do Discord.",
+    "Linked, but Discord didn't deliver our first message. Open the Botchelor app there and say something.": "Vinculado, mas o Discord não entregou nossa primeira mensagem. Abra o app do Botchelor lá e escreva algo.",
+    "That took too long, so nothing was linked. Try again.": "Demorou demais, então nada foi vinculado. Tente de novo.",
+    "Nothing was linked.": "Nada foi vinculado.",
+    "Discord didn't confirm it, so nothing was linked. Try again in a minute.": "O Discord não confirmou, então nada foi vinculado. Tente de novo em um minuto.",
+    "{name} texts you on Discord too.": "{name} também te escreve pelo Discord.",
+    "Talk with {name} on Discord": "Fale com {name} no Discord",
+    "Get {name}'s texts on Discord": "Receba as mensagens de {name} no Discord",
+    "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "O Discord pede para você adicionar o app do Botchelor. Lá é só texto, e são {n} respostas por dia com ou sem o plano.",
+    "Open Discord": "Abrir o Discord",
+    "Unlink Discord": "Desvincular o Discord"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",
@@ -6163,7 +6174,31 @@ const catalog: Catalog = {
     "Leaked from the {show} cast chat": "Vazado do chat do elenco de {show}",
     "Voices": "Vozes",
     "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Mensagens de voz numa voz do Gemini que você escolheu para um personagem, com sua própria chave do Google.",
-    "only voice notes in a Gemini voice, on your Google bill": "só mensagens de voz numa voz do Gemini, na sua conta do Google"
+    "only voice notes in a Gemini voice, on your Google bill": "só mensagens de voz numa voz do Gemini, na sua conta do Google",
+    "Linked. You're talking with {name} here: say something, and {first} answers.": "Vinculado. Aqui você fala com {name}: escreva algo e {first} responde.",
+    "Linked. Pick who to talk with: /who": "Vinculado. Escolha com quem falar: /who",
+    "Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.": "Todos no Botchelor são personagens de IA, não pessoas. /who troca de acompanhante, /stop desvincula.",
+    "Words only here for now. Pictures and voice notes are on the site.": "Por enquanto, aqui é só texto. As fotos e as notas de voz ficam no site.",
+    "To talk with a companion here, open one on Botchelor, go to its settings and link Discord.": "Para falar com um acompanhante aqui, abra um no Botchelor, vá aos ajustes dele e vincule o Discord.",
+    "Unlinked. Your conversations are still on the site, and nothing more will arrive here.": "Desvinculado. Suas conversas continuam no site, e nada mais vai chegar aqui.",
+    "Open Botchelor": "Abrir o Botchelor",
+    "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.": "Eu levo as mensagens entre você e seu acompanhante do Botchelor. Todos no Botchelor são personagens de IA.",
+    "/who: pick which companion you're talking with": "/who: escolha com qual acompanhante você fala",
+    "/stop: unlink, and nothing more arrives here": "/stop: desvincula, e nada mais chega aqui",
+    "You get {n} replies a day. Pictures, voice notes and settings are on the site.": "Você tem {n} respostas por dia. Fotos, notas de voz e ajustes ficam no site.",
+    "Something wrong? Report it:": "Algo errado? Denuncie:",
+    "You haven't started a conversation yet. Pick a companion on the site first.": "Você ainda não começou nenhuma conversa. Escolha primeiro um acompanhante no site.",
+    "Meet the companions": "Conheça os acompanhantes",
+    "Who do you want to talk with here?": "Com quem você quer falar aqui?",
+    "That conversation is gone. Try /who again.": "Essa conversa não existe mais. Tente /who de novo.",
+    "You're talking with {name} here now.": "Agora você fala aqui com {name}.",
+    "Companions aren't open on your account right now.": "Os acompanhantes não estão disponíveis na sua conta agora.",
+    "That's a lot of talking for now. Take a breather and come back in a bit.": "Já é bastante conversa por enquanto. Respire um pouco e volte daqui a pouco.",
+    "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "Essas são as respostas de hoje aqui. Elas voltam à meia-noite UTC, e sua conversa está no site a qualquer hora.",
+    "Open the conversation": "Abrir a conversa",
+    "Carry on, on the site": "Continuar no site",
+    "There's a photo with this one, on the site.": "Esta vem com uma foto, no site.",
+    "Answer {name} on the site": "Responder a {name} no site"
   }
 };
 

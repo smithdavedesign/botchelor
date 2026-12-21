@@ -675,6 +675,17 @@ services:
       #   value: "CHANGE_ME"
       #   scope: RUN_TIME
       #   type: SECRET
+      # Companions on Discord (lib/discord-app.ts, docs/discord-app.md): the app's bot token and its OAuth2 client secret.
+      # Off until both are set (no link button, no connection). Not the show's own server's webhooks: those are below.
+      # After setting them, run scripts/discord-app/setup.mjs once on the Mac.
+      # - key: DISCORD_APP_TOKEN
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      #   type: SECRET
+      # - key: DISCORD_APP_SECRET
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      #   type: SECRET
       # Copied from the old Vercel project's values (not secret, but deployment-specific).
       - key: CONTACT_EMAIL
         value: "CHANGE_ME"

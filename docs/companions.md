@@ -185,7 +185,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
 ## Texts from your own character (built 2026-11-14)
 
 (2026-12-11: a person who linked the show's Telegram bot gets these texts there too, and can answer there under the
-same rules; see [telegram.md](telegram.md).)
+same rules; see [telegram.md](telegram.md). 2026-12-21: and one who linked Discord gets them in their private messages
+with the companions' Discord app: [discord-app.md](discord-app.md).)
 
 The first time a companion speaks without being spoken to. At the end of a creator's just-filmed date, the theater's
 verdict card (`app/episodes/[id]/VerdictCard.tsx`) shows the ending, who they dated, a line of what their character

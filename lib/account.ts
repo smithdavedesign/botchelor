@@ -115,6 +115,8 @@ export type AccountExport = {
   your_seasons: Record<string, unknown>[];
     /** The Telegram link, if any (lib/telegram.ts): when it was made and which conversation it talks to; never the code. */
   telegram: Record<string, unknown>[];
+  /** The Discord link, if any (lib/discord-app.ts): the Discord account, when and which conversation; never the code. */
+  discord: Record<string, unknown>[];
   /** Email notifications: the address, whether it's on, and how many emails were sent (lib/email.ts). */
   email: Record<string, unknown>[];
   /** Feedback they sent from the site (lib/user-feedback.ts): what they wrote and what was captured with it. */
@@ -552,6 +554,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     notifications: await q("select kind, title, body, link, created_at, read_at from notifications where user_id = $1 order by created_at", [userId]),
     push_subscriptions: await q("select split_part(endpoint, '/', 3) as push_service, created_at from push_subscriptions where user_id = $1", [userId]),
     telegram: await q("select chat_id, thread_id, linked_at, created_at from telegram_links where user_id = $1", [userId]),
+    discord: await q("select discord_id, channel_id, thread_id, locale, day, replies, linked_at, created_at from discord_links where user_id = $1", [userId]),
     your_seasons: await q("select id, status, likes, persona, suitors, dates, round, winner_id, started_at, ended_at from your_seasons where user_id = $1 order by started_at", [userId]),
     email: await q(
       `select p.email, p.status, p.confirmed_at, p.last_digest_at, (select count(*)::int from email_sends s where s.user_id = p.user_id) as emails_sent
@@ -1185,6 +1188,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from notifications where user_id = $1", [userId]);
   await run("delete from push_subscriptions where user_id = $1", [userId]);
   await run("delete from telegram_links where user_id = $1", [userId]);
+  await run("delete from discord_links where user_id = $1", [userId]);
   await run("delete from your_seasons where user_id = $1", [userId]);
   await run("delete from email_prefs where user_id = $1", [userId]);
   await run("delete from email_sends where user_id = $1", [userId]);

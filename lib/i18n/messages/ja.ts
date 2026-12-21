@@ -3098,7 +3098,18 @@ const catalog: Catalog = {
     "Hear {voice}": "{voice} を試聴",
     "Stop": "停止",
     "Hear it": "試聴",
-    "That sample isn't available right now. You can still pick it.": "このサンプルは今は再生できません。選ぶことはできます。"
+    "That sample isn't available right now. You can still pick it.": "このサンプルは今は再生できません。選ぶことはできます。",
+    "Linked. {name} is in your Discord messages now.": "連携しました。{name}がDiscordのメッセージに届くようになりました。",
+    "Linked, but Discord didn't deliver our first message. Open the Botchelor app there and say something.": "連携しましたが、最初のメッセージをDiscordが届けませんでした。DiscordでBotchelorアプリを開いて、何か送ってください。",
+    "That took too long, so nothing was linked. Try again.": "時間がかかりすぎたため、連携されませんでした。もう一度お試しください。",
+    "Nothing was linked.": "何も連携されませんでした。",
+    "Discord didn't confirm it, so nothing was linked. Try again in a minute.": "Discordで確認できなかったため、連携されませんでした。1分後にもう一度お試しください。",
+    "{name} texts you on Discord too.": "{name}はDiscordにもメッセージを送ります。",
+    "Talk with {name} on Discord": "Discordで{name}と話す",
+    "Get {name}'s texts on Discord": "{name}のメッセージをDiscordで受け取る",
+    "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "DiscordでBotchelorアプリの追加を求められます。Discordでは文字のみで、返信はプランの有無にかかわらず1日{n}回です。",
+    "Open Discord": "Discordを開く",
+    "Unlink Discord": "Discordの連携を解除"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6163,7 +6174,31 @@ const catalog: Catalog = {
     "Leaked from the {show} cast chat": "{show}キャストのグループチャットから流出",
     "Voices": "ボイス",
     "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "キャラクターに選んだ Gemini の声でのボイスメモを、あなた自身の Google キーで作ります。",
-    "only voice notes in a Gemini voice, on your Google bill": "Gemini の声でのボイスメモのみ、あなたの Google の請求で"
+    "only voice notes in a Gemini voice, on your Google bill": "Gemini の声でのボイスメモのみ、あなたの Google の請求で",
+    "Linked. You're talking with {name} here: say something, and {first} answers.": "連携しました。ここでは{name}と話せます。何か送ると、{first}が返事をします。",
+    "Linked. Pick who to talk with: /who": "連携しました。話す相手を選んでください: /who",
+    "Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.": "Botchelorの登場人物は全員AIキャラクターで、人間ではありません。/whoでコンパニオンを切り替え、/stopで連携を解除します。",
+    "Words only here for now. Pictures and voice notes are on the site.": "ここでは今のところ文字のみです。写真とボイスメモはサイトにあります。",
+    "To talk with a companion here, open one on Botchelor, go to its settings and link Discord.": "ここでコンパニオンと話すには、Botchelorでコンパニオンを開き、設定からDiscordを連携してください。",
+    "Unlinked. Your conversations are still on the site, and nothing more will arrive here.": "連携を解除しました。会話はサイトに残っています。ここにはもう何も届きません。",
+    "Open Botchelor": "Botchelorを開く",
+    "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.": "あなたとBotchelorのコンパニオンのメッセージをお届けします。Botchelorの登場人物は全員AIキャラクターです。",
+    "/who: pick which companion you're talking with": "/who: 話すコンパニオンを選ぶ",
+    "/stop: unlink, and nothing more arrives here": "/stop: 連携を解除し、ここに何も届かないようにする",
+    "You get {n} replies a day. Pictures, voice notes and settings are on the site.": "返信は1日{n}回です。写真、ボイスメモ、設定はサイトにあります。",
+    "Something wrong? Report it:": "問題がありましたか?こちらから報告できます:",
+    "You haven't started a conversation yet. Pick a companion on the site first.": "まだ会話を始めていません。まずサイトでコンパニオンを選んでください。",
+    "Meet the companions": "コンパニオンに会う",
+    "Who do you want to talk with here?": "ここで誰と話しますか?",
+    "That conversation is gone. Try /who again.": "その会話はもうありません。もう一度/whoを試してください。",
+    "You're talking with {name} here now.": "ここでは今、{name}と話しています。",
+    "Companions aren't open on your account right now.": "現在、あなたのアカウントではコンパニオンを利用できません。",
+    "That's a lot of talking for now. Take a breather and come back in a bit.": "たくさん話しましたね。少し休んで、また後で来てください。",
+    "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "ここでの今日の返信はここまでです。UTCの午前0時に戻ります。会話はいつでもサイトで続けられます。",
+    "Open the conversation": "会話を開く",
+    "Carry on, on the site": "サイトで続ける",
+    "There's a photo with this one, on the site.": "このメッセージには写真があります。サイトで見られます。",
+    "Answer {name} on the site": "サイトで{name}に返信する"
   }
 };
 

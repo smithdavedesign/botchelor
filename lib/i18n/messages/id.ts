@@ -3098,7 +3098,18 @@ const catalog: Catalog = {
     "Hear {voice}": "Dengarkan {voice}",
     "Stop": "Hentikan",
     "Hear it": "Dengarkan",
-    "That sample isn't available right now. You can still pick it.": "Contoh itu sedang tidak tersedia. Kamu tetap bisa memilihnya."
+    "That sample isn't available right now. You can still pick it.": "Contoh itu sedang tidak tersedia. Kamu tetap bisa memilihnya.",
+    "Linked. {name} is in your Discord messages now.": "Tertaut. {name} sekarang ada di pesan Discord-mu.",
+    "Linked, but Discord didn't deliver our first message. Open the Botchelor app there and say something.": "Tertaut, tetapi Discord tidak mengirimkan pesan pertama kami. Buka aplikasi Botchelor di sana dan tulis sesuatu.",
+    "That took too long, so nothing was linked. Try again.": "Terlalu lama, jadi tidak ada yang ditautkan. Coba lagi.",
+    "Nothing was linked.": "Tidak ada yang ditautkan.",
+    "Discord didn't confirm it, so nothing was linked. Try again in a minute.": "Discord tidak mengonfirmasinya, jadi tidak ada yang ditautkan. Coba lagi sebentar lagi.",
+    "{name} texts you on Discord too.": "{name} juga mengirimimu pesan di Discord.",
+    "Talk with {name} on Discord": "Mengobrol dengan {name} di Discord",
+    "Get {name}'s texts on Discord": "Terima pesan {name} di Discord",
+    "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord memintamu menambahkan aplikasi Botchelor. Di sana hanya teks, dan {n} balasan sehari, dengan atau tanpa paket.",
+    "Open Discord": "Buka Discord",
+    "Unlink Discord": "Putuskan Discord"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6163,7 +6174,31 @@ const catalog: Catalog = {
     "Leaked from the {show} cast chat": "Bocoran dari grup chat para pemain {show}",
     "Voices": "Suara",
     "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Pesan suara dengan suara Gemini yang kamu pilih untuk karakter, memakai kunci Google milikmu sendiri.",
-    "only voice notes in a Gemini voice, on your Google bill": "hanya pesan suara dengan suara Gemini, di tagihan Google-mu"
+    "only voice notes in a Gemini voice, on your Google bill": "hanya pesan suara dengan suara Gemini, di tagihan Google-mu",
+    "Linked. You're talking with {name} here: say something, and {first} answers.": "Tertaut. Di sini kamu mengobrol dengan {name}: tulis sesuatu, dan {first} akan membalas.",
+    "Linked. Pick who to talk with: /who": "Tertaut. Pilih mau mengobrol dengan siapa: /who",
+    "Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.": "Semua orang di Botchelor adalah karakter AI, bukan manusia. /who mengganti companion, /stop memutuskan tautan.",
+    "Words only here for now. Pictures and voice notes are on the site.": "Untuk sekarang di sini hanya teks. Foto dan voice note ada di situs.",
+    "To talk with a companion here, open one on Botchelor, go to its settings and link Discord.": "Untuk mengobrol dengan companion di sini, buka salah satu di Botchelor, masuk ke pengaturannya, lalu tautkan Discord.",
+    "Unlinked. Your conversations are still on the site, and nothing more will arrive here.": "Tautan diputus. Percakapanmu tetap ada di situs, dan tidak ada lagi yang akan masuk ke sini.",
+    "Open Botchelor": "Buka Botchelor",
+    "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.": "Aku mengantar pesan antara kamu dan companion Botchelor-mu. Semua orang di Botchelor adalah karakter AI.",
+    "/who: pick which companion you're talking with": "/who: pilih companion yang kamu ajak mengobrol",
+    "/stop: unlink, and nothing more arrives here": "/stop: putuskan tautan, dan tidak ada lagi yang masuk ke sini",
+    "You get {n} replies a day. Pictures, voice notes and settings are on the site.": "Kamu dapat {n} balasan sehari. Foto, voice note, dan pengaturan ada di situs.",
+    "Something wrong? Report it:": "Ada yang salah? Laporkan:",
+    "You haven't started a conversation yet. Pick a companion on the site first.": "Kamu belum memulai percakapan. Pilih dulu companion di situs.",
+    "Meet the companions": "Kenalan dengan para companion",
+    "Who do you want to talk with here?": "Kamu mau mengobrol dengan siapa di sini?",
+    "That conversation is gone. Try /who again.": "Percakapan itu sudah tidak ada. Coba /who lagi.",
+    "You're talking with {name} here now.": "Sekarang kamu mengobrol dengan {name} di sini.",
+    "Companions aren't open on your account right now.": "Companion belum tersedia di akunmu saat ini.",
+    "That's a lot of talking for now. Take a breather and come back in a bit.": "Sudah banyak mengobrol untuk sekarang. Istirahat sebentar, lalu kembali lagi nanti.",
+    "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "Itu balasan hari ini di sini. Balasan kembali pada tengah malam UTC, dan percakapanmu ada di situs kapan saja.",
+    "Open the conversation": "Buka percakapan",
+    "Carry on, on the site": "Lanjutkan di situs",
+    "There's a photo with this one, on the site.": "Pesan ini disertai foto, di situs.",
+    "Answer {name} on the site": "Balas {name} di situs"
   }
 };
 

@@ -6072,4 +6072,22 @@ create table if not exists character_canon (
   unique (character_id, source, kind)
 );
 create index if not exists character_canon_character on character_canon (character_id, at desc);
+-- 2026-12-21: companions on Discord (lib/discord-app.ts). One row a person: the one-time code that rides the trip to
+-- Discord's page and back (hashed, 15 minutes), the Discord account and its private messages with the app, the thread
+-- Discord talks with, the language the app writes in, the newest message answered (a deploy has two servers hear the
+-- same one) and the day's replies for someone on the plan. A Discord account belongs to one account here at a time.
+create table if not exists discord_links (
+  user_id text primary key,
+  discord_id text unique,
+  channel_id text,
+  thread_id text,
+  locale text,
+  code_hash text unique,
+  code_expires_at timestamptz,
+  last_event_id bigint,
+  day date,
+  replies integer not null default 0,
+  linked_at timestamptz,
+  created_at timestamptz not null default now()
+);
 `;

@@ -3098,7 +3098,18 @@ const catalog: Catalog = {
     "Hear {voice}": "{voice} 듣기",
     "Stop": "정지",
     "Hear it": "듣기",
-    "That sample isn't available right now. You can still pick it.": "지금은 이 샘플을 들을 수 없어요. 그래도 고를 수는 있어요."
+    "That sample isn't available right now. You can still pick it.": "지금은 이 샘플을 들을 수 없어요. 그래도 고를 수는 있어요.",
+    "Linked. {name} is in your Discord messages now.": "연결됐어요. 이제 {name}이(가) Discord 메시지에 있어요.",
+    "Linked, but Discord didn't deliver our first message. Open the Botchelor app there and say something.": "연결됐지만 Discord가 첫 메시지를 전달하지 않았어요. Discord에서 Botchelor 앱을 열고 무엇이든 말해 보세요.",
+    "That took too long, so nothing was linked. Try again.": "시간이 너무 오래 걸려서 연결되지 않았어요. 다시 시도해 주세요.",
+    "Nothing was linked.": "아무것도 연결되지 않았어요.",
+    "Discord didn't confirm it, so nothing was linked. Try again in a minute.": "Discord가 확인해 주지 않아 연결되지 않았어요. 1분 뒤에 다시 시도해 주세요.",
+    "{name} texts you on Discord too.": "{name}이(가) Discord로도 메시지를 보내요.",
+    "Talk with {name} on Discord": "Discord에서 {name}와(과) 대화하기",
+    "Get {name}'s texts on Discord": "{name}의 메시지를 Discord로 받기",
+    "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord에서 Botchelor 앱을 추가하라고 물어봐요. 거기서는 글자만 되고, 답장은 플랜이 있든 없든 하루 {n}개예요.",
+    "Open Discord": "Discord 열기",
+    "Unlink Discord": "Discord 연결 해제"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6163,7 +6174,31 @@ const catalog: Catalog = {
     "Leaked from the {show} cast chat": "{show} 출연진 단체방에서 유출",
     "Voices": "목소리",
     "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "캐릭터에게 고른 Gemini 목소리로 만드는 음성 메모, 내 Google 키로 만들어요.",
-    "only voice notes in a Gemini voice, on your Google bill": "Gemini 목소리의 음성 메모만, 내 Google 요금으로"
+    "only voice notes in a Gemini voice, on your Google bill": "Gemini 목소리의 음성 메모만, 내 Google 요금으로",
+    "Linked. You're talking with {name} here: say something, and {first} answers.": "연결됐어요. 여기서는 {name}와(과) 대화해요. 무엇이든 말하면 {first}이(가) 답해요.",
+    "Linked. Pick who to talk with: /who": "연결됐어요. 누구와 대화할지 골라 주세요: /who",
+    "Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.": "Botchelor의 모든 인물은 사람이 아니라 AI 캐릭터예요. /who로 컴패니언을 바꾸고 /stop으로 연결을 해제해요.",
+    "Words only here for now. Pictures and voice notes are on the site.": "지금은 여기서 글자만 돼요. 사진과 음성 메모는 사이트에 있어요.",
+    "To talk with a companion here, open one on Botchelor, go to its settings and link Discord.": "여기서 컴패니언과 대화하려면 Botchelor에서 컴패니언을 열고 설정에서 Discord를 연결하세요.",
+    "Unlinked. Your conversations are still on the site, and nothing more will arrive here.": "연결을 해제했어요. 대화는 사이트에 그대로 있고, 여기로는 더 이상 아무것도 오지 않아요.",
+    "Open Botchelor": "Botchelor 열기",
+    "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.": "당신과 Botchelor 컴패니언 사이의 메시지를 전해 드려요. Botchelor의 모든 인물은 AI 캐릭터예요.",
+    "/who: pick which companion you're talking with": "/who: 어떤 컴패니언과 대화할지 고르기",
+    "/stop: unlink, and nothing more arrives here": "/stop: 연결을 해제하고 여기로 아무것도 오지 않게 하기",
+    "You get {n} replies a day. Pictures, voice notes and settings are on the site.": "하루에 답장 {n}개를 받을 수 있어요. 사진, 음성 메모, 설정은 사이트에 있어요.",
+    "Something wrong? Report it:": "문제가 있나요? 신고해 주세요:",
+    "You haven't started a conversation yet. Pick a companion on the site first.": "아직 시작한 대화가 없어요. 먼저 사이트에서 컴패니언을 골라 주세요.",
+    "Meet the companions": "컴패니언 만나기",
+    "Who do you want to talk with here?": "여기서 누구와 대화하고 싶어요?",
+    "That conversation is gone. Try /who again.": "그 대화는 이제 없어요. /who를 다시 해 보세요.",
+    "You're talking with {name} here now.": "이제 여기서 {name}와(과) 대화해요.",
+    "Companions aren't open on your account right now.": "지금은 이 계정에서 컴패니언을 이용할 수 없어요.",
+    "That's a lot of talking for now. Take a breather and come back in a bit.": "지금은 충분히 많이 이야기했어요. 잠깐 쉬었다가 다시 와 주세요.",
+    "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "여기서 받을 수 있는 오늘 답장은 여기까지예요. UTC 자정에 다시 채워지고, 대화는 언제든 사이트에서 이어갈 수 있어요.",
+    "Open the conversation": "대화 열기",
+    "Carry on, on the site": "사이트에서 계속하기",
+    "There's a photo with this one, on the site.": "이 메시지에는 사진이 있어요. 사이트에서 볼 수 있어요.",
+    "Answer {name} on the site": "사이트에서 {name}에게 답하기"
   }
 };
 
