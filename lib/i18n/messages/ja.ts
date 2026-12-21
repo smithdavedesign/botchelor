@@ -6138,6 +6138,15 @@ const catalog: Catalog = {
     "sister": "姉妹",
     "brother": "兄弟",
     "Talk": "うわさ",
+    "How everyone has called it so far. It can still move until the date airs.": "これまでのみんなの予想です。デートが放送されるまで変わることがあります。",
+    "The crowd was split on this one.": "今回は観客の予想が割れました。",
+    "An upset: {share}% of the crowd called it “{pick}”.": "番狂わせ：観客の{share}%が「{pick}」と予想していました。",
+    "The crowd saw it coming: {share}% called it “{pick}”.": "観客の読みどおり：{share}%が「{pick}」と予想していました。",
+    "The crowd leaned toward “{pick}”, at {share}%.": "観客は「{pick}」寄りでした（{share}%）。",
+    "The crowd's call": "観客の予想",
+    "of picks": "（予想の割合）",
+    "From 1 pick.": "1件の予想から。",
+    "From {n} picks.": "{n}件の予想から。",
     "Leaked from the {show} cast chat": "{show}キャストのグループチャットから流出"
   }
 };

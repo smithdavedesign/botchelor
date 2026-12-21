@@ -6138,6 +6138,15 @@ const catalog: Catalog = {
     "sister": "irmã",
     "brother": "irmão",
     "Talk": "Papo",
+    "How everyone has called it so far. It can still move until the date airs.": "É assim que todo mundo palpitou até agora. Ainda pode mudar até o encontro ir ao ar.",
+    "The crowd was split on this one.": "O público ficou dividido neste.",
+    "An upset: {share}% of the crowd called it “{pick}”.": "Zebra: {share}% do público apostou em “{pick}”.",
+    "The crowd saw it coming: {share}% called it “{pick}”.": "O público já esperava: {share}% apostou em “{pick}”.",
+    "The crowd leaned toward “{pick}”, at {share}%.": "O público pendia para “{pick}”, com {share}%.",
+    "The crowd's call": "O palpite do público",
+    "of picks": "dos palpites",
+    "From 1 pick.": "Com base em 1 palpite.",
+    "From {n} picks.": "Com base em {n} palpites.",
     "Leaked from the {show} cast chat": "Vazado do chat do elenco de {show}"
   }
 };

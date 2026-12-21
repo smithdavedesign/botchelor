@@ -6138,6 +6138,15 @@ const catalog: Catalog = {
     "sister": "자매",
     "brother": "형제",
     "Talk": "소문",
+    "How everyone has called it so far. It can still move until the date airs.": "지금까지 모두의 예측이에요. 데이트가 방송되기 전까지는 바뀔 수 있어요.",
+    "The crowd was split on this one.": "이번에는 관객의 예측이 갈렸어요.",
+    "An upset: {share}% of the crowd called it “{pick}”.": "이변: 관객의 {share}%가 “{pick}”을(를) 예측했어요.",
+    "The crowd saw it coming: {share}% called it “{pick}”.": "관객이 맞혔어요: {share}%가 “{pick}”을(를) 예측했어요.",
+    "The crowd leaned toward “{pick}”, at {share}%.": "관객은 {share}%로 “{pick}” 쪽으로 기울었어요.",
+    "The crowd's call": "관객의 예측",
+    "of picks": "(예측 비율)",
+    "From 1 pick.": "예측 1건 기준.",
+    "From {n} picks.": "예측 {n}건 기준.",
     "Leaked from the {show} cast chat": "{show} 출연진 단체방에서 유출"
   }
 };

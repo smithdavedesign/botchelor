@@ -6138,6 +6138,15 @@ const catalog: Catalog = {
     "sister": "saudari",
     "brother": "saudara",
     "Talk": "Gosip",
+    "How everyone has called it so far. It can still move until the date airs.": "Begini tebakan semua orang sejauh ini. Masih bisa berubah sampai kencannya tayang.",
+    "The crowd was split on this one.": "Penonton terbelah untuk yang satu ini.",
+    "An upset: {share}% of the crowd called it “{pick}”.": "Kejutan: {share}% penonton menebak “{pick}”.",
+    "The crowd saw it coming: {share}% called it “{pick}”.": "Penonton sudah menduganya: {share}% menebak “{pick}”.",
+    "The crowd leaned toward “{pick}”, at {share}%.": "Penonton condong ke “{pick}”, dengan {share}%.",
+    "The crowd's call": "Tebakan penonton",
+    "of picks": "dari tebakan",
+    "From 1 pick.": "Dari 1 tebakan.",
+    "From {n} picks.": "Dari {n} tebakan.",
     "Leaked from the {show} cast chat": "Bocoran dari grup chat para pemain {show}"
   }
 };

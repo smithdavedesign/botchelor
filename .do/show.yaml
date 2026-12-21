@@ -465,6 +465,11 @@ services:
       # - key: SHOW_IDEAS_PROPOSE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The crowd's call (docs/predictions-reveal.md): one date's split of picks on its page, before airing only to
+      # someone who has picked. On by default; "0" hides it everywhere.
+      # - key: CROWD_CALL
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # A second show's own cast chat (docs/shows-plan.md): one a day on its page, for each show on air beside
       # Botchelor, held against that show's own day. On by default; "0" writes and shows none.
       # - key: SHOW_CHATS
