@@ -30,8 +30,10 @@ export const followUpTextsOn = (env: Env = process.env): boolean => env.FOLLOW_U
 
 /** The hour from which a day's follow-up is asked, in the person's own clock: by the evening, most of a day has happened. */
 export const FOLLOW_UP_FROM_HOUR = 18;
+
 /** How many days past its day a follow-up is still worth asking. */
 export const FOLLOW_UP_DAYS = 2;
+
 /** After this many in a row from one character with no word from the person, it asks no more until they write. */
 export const FOLLOW_UPS_UNANSWERED = 2;
 
@@ -42,6 +44,7 @@ export const PRIVATE_NOTICE = "They're asking about something you told them.";
 
 /** Whether a character may ask, as the thread's Settings show it, and the hours it keeps out of. */
 export type FollowUpsView = { on: false } | ({ on: true } & QuietHours);
+
 export type FollowUpsInput = { on: boolean; quiet_from?: number; quiet_to?: number; time_zone?: string };
 
 type HoursRow = { quiet_from: number | null; quiet_to: number | null; time_zone: string | null };
@@ -60,16 +63,19 @@ export async function quietHoursOf(db: Db, userId: string): Promise<QuietHours> 
 /** Saves what was given of them; the rest stays as it was. A zone the runtime doesn't know is kept as UTC. */
 export async function saveQuietHours(db: Db, userId: string, input: Omit<FollowUpsInput, "on">): Promise<QuietHours> {
   const before = await quietHoursOf(db, userId);
+
   const next: QuietHours = {
     quiet_from: hourOf(input.quiet_from, before.quiet_from),
     quiet_to: hourOf(input.quiet_to, before.quiet_to),
     time_zone: input.time_zone === undefined ? before.time_zone : timeZoneOf(input.time_zone),
   };
+
   await db.query(
     `insert into companion_prefs (user_id, quiet_from, quiet_to, time_zone) values ($1, $2, $3, $4)
      on conflict (user_id) do update set quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, time_zone = excluded.time_zone, updated_at = now()`,
     [userId, next.quiet_from, next.quiet_to, next.time_zone],
   );
+
   return next;
 }
 
@@ -92,6 +98,7 @@ export type FollowUpAround = {
 };
 
 export type FollowUpWhy = "too_soon" | "too_late" | "already_over" | "quiet_hours" | "unanswered" | "day_pace";
+
 /** `days`: how long ago its day is for them (0: today). */
 export type FollowUpDecision = { ask: true; days: number } | { ask: false; why: FollowUpWhy };
 
@@ -101,14 +108,21 @@ const daysBetween = (from: string, to: string): number => Math.round((Date.parse
 export function followUpDecision(quiet: QuietHours, f: FollowUp, around: FollowUpAround, now: Date): FollowUpDecision {
   const no = (why: FollowUpWhy): FollowUpDecision => ({ ask: false, why });
   const today = localDay(now, quiet.time_zone);
+
   // A day already gone when they talked about it was talked about then.
   if (localDay(new Date(f.told_at), quiet.time_zone) > f.due_on) return no("already_over");
   const days = daysBetween(f.due_on, today);
+
   if (days < 0 || (days === 0 && localHour(now, quiet.time_zone) < FOLLOW_UP_FROM_HOUR)) return no("too_soon");
+
   if (days > FOLLOW_UP_DAYS) return no("too_late");
+
   if (inQuietHours(now, quiet)) return no("quiet_hours");
+
   if (around.unanswered >= FOLLOW_UPS_UNANSWERED) return no("unanswered");
+
   if (around.last_asked && localDay(new Date(around.last_asked), quiet.time_zone) === today) return no("day_pace");
+
   return { ask: true, days };
 }
 

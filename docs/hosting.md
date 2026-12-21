@@ -230,7 +230,7 @@ the container. Ways to cut the restarts themselves, each David's call because it
   Commented in `.do/show.yaml`; the rules are in [companions.md](companions.md), "When the house talks about them".
 - **`FOLLOW_UP_TEXTS`** (the show's app, not a secret; on unless it is `0`): a companion texts to ask how a plan went on
   the evening of its day (`lib/follow-up-texts.ts`), for each person who turned that on for that character. From the
-  hourly job, at most 20 texts and 20 sittings read a pass, each one small call on the companions' writer (about
+  hourly job, at most 20 texts and 20 threads read a pass, each one small call on the companions' writer (about
   $0.001). `0` sends none and takes the setting away, without a deploy. Commented in `.do/show.yaml`; the rules are in
   [companions.md](companions.md), "Asking how it went".
 - **`ACCOUNT_CLAIM`** (the show's app, not a secret; on unless it is `0`): claiming what a browser made before signing in

@@ -35,9 +35,12 @@ export function deviceTimeZone(): string | undefined {
 export function timeZoneOf(raw: unknown): string {
   if (typeof raw !== "string") return "UTC";
   const zone = raw.trim();
+
   if (!zone || zone.length > 64 || !/^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(zone)) return "UTC";
+
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone });
+
     return zone;
   } catch {
     return "UTC";
@@ -48,6 +51,7 @@ export function timeZoneOf(raw: unknown): string {
 export function localHour(now: Date, timeZone: string): number {
   const part = new Intl.DateTimeFormat("en-US", { timeZone: timeZoneOf(timeZone), hour: "numeric", hourCycle: "h23" }).formatToParts(now).find((p) => p.type === "hour");
   const hour = Number(part?.value);
+
   return Number.isInteger(hour) ? hour % 24 : now.getUTCHours();
 }
 
@@ -55,12 +59,14 @@ export function localHour(now: Date, timeZone: string): number {
 export function localDay(now: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: timeZoneOf(timeZone), year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 /** An hour someone gave (0 to 23), else `fallback`. */
 export const hourOf = (raw: unknown, fallback: number): number => {
   const n = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? ""), 10);
+
   return Number.isInteger(n) && n >= 0 && n <= 23 ? n : fallback;
 };
 
@@ -70,7 +76,9 @@ export const hourOf = (raw: unknown, fallback: number): number => {
  */
 export function inQuietHours(now: Date, quiet: QuietHours): boolean {
   const { quiet_from: from, quiet_to: to } = quiet;
+
   if (from === to) return false;
   const h = localHour(now, quiet.time_zone);
+
   return from < to ? h >= from && h < to : h >= from || h < to;
 }

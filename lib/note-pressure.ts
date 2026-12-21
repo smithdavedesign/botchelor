@@ -9,6 +9,7 @@ const I = "(?:i|we|she|he|they)";
 const HAS = "(?:['’]ve|['’]d| have| had)";
 const ME = "(?:me|her|him|them)";
 const pressure = (source: string) => new RegExp(source, "i");
+
 /**
  * The ways a note can make someone feel bad for being away, or press them to come back. A note that does any of these
  * isn't kept (whoever wrote it draws it once more, then writes nothing). Deliberately short and literal: it reads
@@ -65,5 +66,6 @@ export const NOTE_PRESSURE: readonly { id: string; pattern: RegExp }[] = [
 /** The first way a note presses or guilts, by its id; null for a note that does none of them. */
 export function notePressure(text: string): string | null {
   const plain = text.replace(/\s+/g, " ");
+
   return NOTE_PRESSURE.find((p) => p.pattern.test(plain))?.id ?? null;
 }

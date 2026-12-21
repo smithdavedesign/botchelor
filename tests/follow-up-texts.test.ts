@@ -22,9 +22,11 @@ vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackgr
 type Any = any;
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
+
 beforeAll(async () => {
   t = await startTestDb();
 });
+
 afterAll(async () => {
   await t.close();
 });
@@ -33,6 +35,7 @@ const [CAST, OTHER] = HOUSE_CHARACTERS;
 const LA = "America/Los_Angeles";
 const QUIET = { quiet_from: 22, quiet_to: 8, time_zone: LA };
 const HOUR = 3_600_000;
+
 /** Pacific time is eight hours behind UTC in December: "2026-12-11 18:20" there. */
 const la = (s: string) => new Date(`${s.replace(" ", "T")}:00-08:00`);
 const WEDNESDAY = la("2026-12-09 20:00");
@@ -57,16 +60,22 @@ beforeEach(async () => {
   setCompanionModelForTests({
     async complete(messages) {
       const system = messages[0]?.content ?? "";
+
       if (system.startsWith("You check one message")) return `{"risk": false}`;
+
       if (system.startsWith("You keep ")) return JSON.stringify(digest);
+
       if (!system.startsWith("You are ")) return "{}";
+
       if (!messages.at(-1)!.content.includes("You're texting them first")) return JSON.stringify({ messages: ["Good luck. Tell me everything after."] });
       asked.push(messages);
       const next = drafts.length > 1 ? drafts.shift()! : drafts[0];
+
       return typeof next === "string" ? next : next();
     },
   });
 });
+
 afterEach(() => {
   setCompanionModelForTests(null);
   setPushSenderForTests(null);
@@ -78,22 +87,29 @@ async function thread(o: { user?: string; character?: string; at?: Date; off?: b
   const user = o.user ?? crypto.randomUUID();
   const at = o.at ?? WEDNESDAY;
   const opened = await openThread(t.db, user, o.character ?? CAST.id, at, { opener: false });
+
   if (!opened.ok) throw new Error("no thread");
   const id = opened.thread_id;
   await t.db.query(`update companion_threads set last_at = $2, recaps_upto = $2 where id = $1`, [id, at.toISOString()]);
+
   if (!o.off) {
     await setTexts(t.db, user, id, true);
     await setFollowUps(t.db, user, id, { on: true, ...QUIET, ...o.quiet });
   }
+
   return { user, id };
 }
+
 const followUp = async (threadId: string, text = "Ask how their interview at the bank went", due: string | null = FRIDAY, at: Date = WEDNESDAY) => {
   const id = crypto.randomUUID();
   await t.db.query(`insert into companion_loops (id, thread_id, text, due_on, from_at, to_at, created_at) values ($1, $2, $3, $4, $5, $5, $5)`, [id, threadId, text, due, at.toISOString()]);
+
   return id;
 };
+
 const texts = async (threadId: string) =>
   (await t.db.query<{ text: string; action: string }>(`select text, action from companion_messages where thread_id = $1 and role = 'character' and action like 'follow_up:%' order by created_at, id`, [threadId])).rows;
+
 const notices = async (user: string) => (await t.db.query<Any>(`select title, body, link from notifications where user_id = $1 order by created_at, id`, [user])).rows;
 
 describe("when a follow-up is asked", () => {
@@ -147,6 +163,7 @@ describe("the text", () => {
     const pushed: Any[] = [];
     setPushSenderForTests(async (_sub, payload) => {
       pushed.push(JSON.parse(payload));
+
       return { statusCode: 201 };
     });
     // One line and its answer on Wednesday night, and they close the app.
@@ -167,6 +184,7 @@ describe("the text", () => {
     expect(pushed).toEqual([{ title: `💬 ${CAST.name.split(" ")[0]} texted you`, body: "So, how did the interview go?", url: `/companion/${id}` }]);
     // The AI notice went in first: they'd been away two days.
     const view = await getThread(t.db, user, id);
+
     if (!view.ok) throw new Error("no view");
     expect(view.view.messages.slice(-2).map((m) => m.role)).toEqual(["system", "character"]);
     expect(view.view.messages.at(-1)!.action).toBeNull();
@@ -182,7 +200,7 @@ describe("the text", () => {
   });
 
   it("keeps a private subject off the notification, and one the writer didn't mark", async () => {
-    for (const mark of [true, undefined, "no"]) {
+    for (const mark of [true, null, "no"]) {
       const { user, id } = await thread();
       await followUp(id, "Ask how their scan went");
       drafts = [words("How was the scan?", mark)];
@@ -274,6 +292,7 @@ describe("the text", () => {
     const both = await Promise.all([sendFollowUpTexts(t.db, FRIDAY_EVENING), sendFollowUpTexts(t.db, FRIDAY_EVENING)]);
     expect(both.reduce((n, r) => n + r.sent, 0)).toBe(1);
     expect(await texts(out.id)).toHaveLength(1);
+
     for (const x of [muted, paused, closed, undated]) expect(await texts(x.id)).toEqual([]);
   });
 
@@ -283,6 +302,7 @@ describe("the text", () => {
     drafts = [
       async () => {
         await t.db.query(`update companion_threads set last_at = $2 where id = $1`, [wrote.id, FRIDAY_EVENING.toISOString()]);
+
         return words("How did it go?");
       },
     ];
@@ -292,6 +312,7 @@ describe("the text", () => {
     drafts = [
       async () => {
         await setFollowUps(t.db, off.user, off.id, { on: false });
+
         return words("How did it go?");
       },
     ];
@@ -313,8 +334,13 @@ describe("the text", () => {
 });
 
 describe("the switch", () => {
+  beforeEach(() => {
+    vi.stubEnv("COMPANION_OPEN", "1");
+  });
+
   const act = async (id: string, cookie: string, body: Record<string, unknown>) => {
     const res = await actRoute(new Request(`${BASE_URL}/api/companion/${id}`, { method: "POST", headers: { "content-type": "application/json", cookie: `${cookie}; bz_adult=1` }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+
     return { status: res.status, body: (await res.json()) as Any };
   };
 
@@ -352,7 +378,7 @@ describe("the switch", () => {
     const { user, id } = await thread({ off: true });
     await setTexts(t.db, user, id, true);
     const guest = await act(id, `bz_sess=${signSession({ uid: user, authenticated: false })}`, { action: "follow_ups", on: true });
-    expect([guest.status, guest.body.error]).toEqual([401, "sign_in"]);
+    expect([guest.status, guest.body.message]).toEqual([401, "This comes with a free account. Sign in to turn it on."]);
     vi.stubEnv("FOLLOW_UP_TEXTS", "0");
     expect((await act(id, signedInCookie(user), { action: "follow_ups", on: true })).status).toBe(404);
     expect(await quietHoursOf(t.db, user)).toEqual({ quiet_from: 22, quiet_to: 8, time_zone: "UTC" });

@@ -13,6 +13,7 @@ import { deviceTimeZone, HOURS_OF_DAY, hourLabel } from "@/lib/quiet-hours";
 export default function FollowUps({ first, value, busy, pushKey, onSave }: { first: string; value: FollowUpsView; busy: boolean; pushKey: string | null; onSave: (next: FollowUpsInput) => void }) {
   const t = useT();
   const save = (hours: Partial<FollowUpsInput>) => onSave({ on: true, ...hours, time_zone: deviceTimeZone() });
+
   const hours = (name: "quiet_from" | "quiet_to", label: string, chosen: number) => (
     <select aria-label={label} value={chosen} disabled={busy} onChange={(e) => save({ [name]: Number(e.target.value) })}>
       {HOURS_OF_DAY.map((h) => (
@@ -22,6 +23,7 @@ export default function FollowUps({ first, value, busy, pushKey, onSave }: { fir
       ))}
     </select>
   );
+
   return (
     <div className="follow-ups" data-follow-ups={value.on ? "on" : "off"}>
       <label className="check">

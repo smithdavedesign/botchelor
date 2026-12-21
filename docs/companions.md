@@ -1617,7 +1617,7 @@ Dave, 2026-12-21, picked it first of four ways to reach people off the site. The
   told them." Settings offers this browser's notifications beside the switch when they're off.
 - **The pass** (`sendFollowUpTexts`, step `follow_up_texts` of the hourly lobby job): each follow-up is claimed in one
   statement (`companion_loops.ask_tried_at`), so two passes write one text, and the thread is checked again after the
-  words are drawn. At most 20 sittings read and 20 texts sent a pass, 45 seconds of starting new work. When far more
+  words are drawn. At most 20 threads read and 20 texts sent a pass, 45 seconds of starting new work. When far more
   people use it, it needs a job of its own.
 - **Cost:** about $0.001 a text and the same a sitting read, on the companions' writer alone (never the show's model
   behind it); free for the person.
