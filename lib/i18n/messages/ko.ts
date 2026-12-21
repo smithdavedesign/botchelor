@@ -3085,7 +3085,20 @@ const catalog: Catalog = {
     "Still up? So is everyone worth meeting.": "아직 안 자요? 만날 만한 사람들은 다 안 자요.",
     "It's late. People tell the truth around now.": "늦었네요. 이맘때면 사람들이 진실을 말해요.",
     "The shops are shut. The people aren't.": "가게는 문을 닫았어요. 사람들은 아니고요.",
-    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "모습을 골라 주세요. 살 것은 없어요. 고른 모습과 서 있는 위치는 이 기기에 저장돼요. 내가 시작한 대화에는 만난 장소와 누구로 걸었는지가 남아요."
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "모습을 골라 주세요. 살 것은 없어요. 고른 모습과 서 있는 위치는 이 기기에 저장돼요. 내가 시작한 대화에는 만난 장소와 누구로 걸었는지가 남아요.",
+    "Studio voices": "스튜디오 목소리",
+    "Caramel-2: laughs and breathes": "Caramel-2: 웃음과 숨소리까지",
+    "Gemini voices": "Gemini 목소리",
+    "Their speaking voice": "말하는 목소리",
+    "The voice of their voice notes. Tap ▶ to hear each one. Stock voices only, never a real person's. You can change it whenever you edit them.": "음성 메모에 쓰이는 목소리예요. ▶를 눌러 하나씩 들어 보세요. 준비된 목소리만 쓰고, 실제 사람의 목소리는 절대 쓰지 않아요. 캐릭터를 수정할 때마다 바꿀 수 있어요.",
+    "These speak on your own Google key, added under Account, Keys, Voices. Without one, they speak in their default voice.": "이 목소리들은 계정 › 키 › 목소리에 추가한 내 Google 키로 말해요. 키가 없으면 기본 목소리로 말해요.",
+    "Higher voices": "높은 목소리",
+    "Lower voices": "낮은 목소리",
+    "Stop {voice}": "{voice} 정지",
+    "Hear {voice}": "{voice} 듣기",
+    "Stop": "정지",
+    "Hear it": "듣기",
+    "That sample isn't available right now. You can still pick it.": "지금은 이 샘플을 들을 수 없어요. 그래도 고를 수는 있어요."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6147,7 +6160,10 @@ const catalog: Catalog = {
     "of picks": "(예측 비율)",
     "From 1 pick.": "예측 1건 기준.",
     "From {n} picks.": "예측 {n}건 기준.",
-    "Leaked from the {show} cast chat": "{show} 출연진 단체방에서 유출"
+    "Leaked from the {show} cast chat": "{show} 출연진 단체방에서 유출",
+    "Voices": "목소리",
+    "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "캐릭터에게 고른 Gemini 목소리로 만드는 음성 메모, 내 Google 키로 만들어요.",
+    "only voice notes in a Gemini voice, on your Google bill": "Gemini 목소리의 음성 메모만, 내 Google 요금으로"
   }
 };
 

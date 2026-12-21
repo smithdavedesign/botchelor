@@ -32,7 +32,6 @@
   "app/create/LooksBuilder.tsx": 30,
   "app/create/OriginalityPanel.tsx": 3,
   "app/create/ShowReadyPanel.tsx": 11,
-  "app/create/SpokenVoicePicker.tsx": 5,
   "app/create/TemperamentSliders.tsx": 3,
   "app/create/TypeTagChips.tsx": 8,
   "app/create/VoiceStep.tsx": 30,

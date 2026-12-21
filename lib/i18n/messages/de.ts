@@ -3085,7 +3085,20 @@ const catalog: Catalog = {
     "Still up? So is everyone worth meeting.": "Noch wach? Wie alle, die man kennen sollte.",
     "It's late. People tell the truth around now.": "Es ist spät. Um diese Zeit sagen die Leute die Wahrheit.",
     "The shops are shut. The people aren't.": "Die Läden haben zu. Die Leute nicht.",
-    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Wähle einen Look. Es gibt nichts zu kaufen. Dein Look und wo du stehst, werden auf diesem Gerät gespeichert. Ein Gespräch, das du beginnst, merkt sich, wo ihr euch getroffen habt und als wer du unterwegs warst."
+    "Pick a look. Nothing to buy. Your look and where you stand are remembered on this device. A conversation you start keeps where you met and who you walked as.": "Wähle einen Look. Es gibt nichts zu kaufen. Dein Look und wo du stehst, werden auf diesem Gerät gespeichert. Ein Gespräch, das du beginnst, merkt sich, wo ihr euch getroffen habt und als wer du unterwegs warst.",
+    "Studio voices": "Studiostimmen",
+    "Caramel-2: laughs and breathes": "Caramel-2: lacht und atmet",
+    "Gemini voices": "Gemini-Stimmen",
+    "Their speaking voice": "Ihre Sprechstimme",
+    "The voice of their voice notes. Tap ▶ to hear each one. Stock voices only, never a real person's. You can change it whenever you edit them.": "Die Stimme ihrer Sprachnachrichten. Tippe auf ▶, um jede anzuhören. Nur Archivstimmen, nie die einer echten Person. Du kannst sie jedes Mal ändern, wenn du die Figur bearbeitest.",
+    "These speak on your own Google key, added under Account, Keys, Voices. Without one, they speak in their default voice.": "Diese sprechen mit deinem eigenen Google-Schlüssel, hinzugefügt unter Konto, Schlüssel, Stimmen. Ohne ihn spricht die Figur mit ihrer Standardstimme.",
+    "Higher voices": "Höhere Stimmen",
+    "Lower voices": "Tiefere Stimmen",
+    "Stop {voice}": "{voice} stoppen",
+    "Hear {voice}": "{voice} anhören",
+    "Stop": "Stopp",
+    "Hear it": "Anhören",
+    "That sample isn't available right now. You can still pick it.": "Diese Hörprobe ist gerade nicht verfügbar. Du kannst sie trotzdem wählen."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -6147,7 +6160,10 @@ const catalog: Catalog = {
     "of picks": "der Tipps",
     "From 1 pick.": "Aus 1 Tipp.",
     "From {n} picks.": "Aus {n} Tipps.",
-    "Leaked from the {show} cast chat": "Geleakt aus dem Cast-Chat von {show}"
+    "Leaked from the {show} cast chat": "Geleakt aus dem Cast-Chat von {show}",
+    "Voices": "Stimmen",
+    "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Sprachnachrichten in einer Gemini-Stimme, die du für eine Figur gewählt hast, mit deinem eigenen Google-Schlüssel.",
+    "only voice notes in a Gemini voice, on your Google bill": "nur Sprachnachrichten in einer Gemini-Stimme, auf deiner Google-Rechnung"
   }
 };
 

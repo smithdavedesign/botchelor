@@ -6,7 +6,7 @@
  */
 
 /** What a key can be used for. Each job has at most one key (one connection) at a time. */
-export const JOBS = ["text", "image", "video", "live_face", "after_dark", "after_dark_video"] as const;
+export const JOBS = ["text", "image", "video", "voice", "live_face", "after_dark", "after_dark_video"] as const;
 export type Job = (typeof JOBS)[number];
 export const isJob = (v: unknown): v is Job => typeof v === "string" && (JOBS as readonly string[]).includes(v);
 
@@ -44,6 +44,15 @@ export const JOB_INFO: Record<Job, JobInfo> = {
     anchor: "clips",
     costHint: "about 20¢ a clip on your Google bill",
   },
+  // Voice notes in a Gemini voice the owner picked for their character (lib/voice-engines.ts geminiVoice; David,
+  // 2026-12-21: "allow byok"). Shown only while Gemini voices are on (VOICE_GEMINI, jobShown below).
+  voice: {
+    title: "Voices",
+    what: "Your characters' voice notes in a Gemini voice you picked for them, said on your own Google key, free of extras.",
+    free: "Botchelor's own voices",
+    anchor: "voices",
+    costHint: "Gemini Live's price, on your Google bill",
+  },
   // A companion's live face on a call rendered by a hosted model instead of the show's own (lib/live-face/renderers.ts;
   // the admin compare picks among them, 2026-11-14). Admins only until the compare says which is worth it.
   live_face: {
@@ -73,10 +82,13 @@ export const JOB_INFO: Record<Job, JobInfo> = {
 };
 
 /** The mark on a job's card while it has no key (the tile used to be blank, which read as a missing icon). */
-export const JOB_GLYPH: Record<Job, string> = { text: "💬", image: "🖼", video: "🎬", live_face: "📞", after_dark: "🌙", after_dark_video: "🎥" };
+export const JOB_GLYPH: Record<Job, string> = { text: "💬", image: "🖼", video: "🎬", voice: "🔊", live_face: "📞", after_dark: "🌙", after_dark_video: "🎥" };
 
 /** The jobs only someone After Dark is open to sees (the Connections page leaves them out for everyone else). */
 export const ADULT_JOBS: readonly Job[] = ["after_dark", "after_dark_video"];
+
+/** Whether a job's card is offered: Voices only while Gemini voices are on (lib/voice.ts geminiVoiceMode), so it's unseen until then. */
+export const jobShown = (job: Job, geminiVoicesOn: boolean): boolean => job !== "voice" || geminiVoicesOn;
 
 /**
  * Providers whose chat API is OpenAI-compatible at a known base URL. No custom endpoints (SSRF / prompt theft).
@@ -194,7 +206,7 @@ export const PROVIDER_INFO: Record<UserProvider, ProviderInfo> = {
   google: {
     label: "Google",
     mark: "G",
-    jobs: ["text", "video"],
+    jobs: ["text", "video", "voice"],
     blurb: "Gemini for dates (it has a free tier), and Veo for intro clips (billing on).",
     keyHint: "From AI Studio, starts with AIza",
     keysUrl: "https://aistudio.google.com/apikey",
@@ -277,6 +289,8 @@ export type ModelChoice = { id: string; note: string; recommended?: boolean };
 /** The portrait model (lib/image.ts DEFAULT_IMAGE_MODEL) and the clip model (lib/video.ts VEO_MODEL). */
 export const IMAGE_MODEL = "gpt-image-2";
 export const VIDEO_MODEL = "veo-3.1-lite-generate-preview";
+/** The Voices job's model (lib/voice-engines.ts GEMINI_VOICE_MODEL). */
+export const VOICE_MODEL = "gemini-live-1";
 
 
 /**
@@ -337,6 +351,7 @@ export function curatedModels(provider: string, job: Job): ModelChoice[] {
   if (job === "live_face") return LIVE_FACE_MODELS[provider] ?? [];
   if (job === "after_dark") return AFTER_DARK_MODELS[provider] ?? [];
   if (job === "after_dark_video") return AFTER_DARK_VIDEO_MODELS[provider] ?? [];
+  if (job === "voice") return provider === "google" ? [{ id: VOICE_MODEL, note: "Gemini Live 1, Google's real-time voice model", recommended: true }] : [];
   return provider === "google" ? [{ id: VIDEO_MODEL, note: "Veo 3.1 Lite: 4 s at 720p, about $0.20 a clip", recommended: true }] : [];
 }
 
@@ -465,6 +480,7 @@ const UNSET_STATUS: Record<Job, string> = {
   text: "Using: Botchelor's free model",
   image: "Not set up: every character gets a free portrait; your own OpenAI key draws more.",
   video: "Not set up: clips need your own Google key, with billing on.",
+  voice: "Using: Botchelor's own voices. A Gemini voice speaks on your own Google key; without one, the default voice stands in.",
   live_face: "Using: Botchelor's own renderer",
   after_dark: "Using: Botchelor's models, for tokens",
   after_dark_video: "Using: Botchelor's models, for tokens",
@@ -484,7 +500,7 @@ export function keyMeta(c: Pick<ConnectionSummary, "last4" | "verified_at" | "la
 }
 
 /** What waits at the cap for each job, when it isn't the free model standing in. */
-const WAITS: Record<Job, string> = { text: "your dates wait", image: "portraits wait", video: "clips wait", live_face: "the face on your calls goes back to ours", after_dark: "Studio pictures on your key wait", after_dark_video: "videos on your key wait" };
+const WAITS: Record<Job, string> = { text: "your dates wait", image: "portraits wait", video: "clips wait", voice: "Gemini voices fall back to the default ones", live_face: "the face on your calls goes back to ours", after_dark: "Studio pictures on your key wait", after_dark_video: "videos on your key wait" };
 
 /** Every job's card, from a person's connections, assignments and this month's spend. Pure: the page and the tests share it. */
 export function jobCards(
