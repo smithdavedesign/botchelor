@@ -395,11 +395,14 @@ describe("the Mac's setup (scripts/telegram/setup.mjs)", () => {
 
   it("asks the site first, and says what's missing when it isn't ready", async () => {
     const asked: Request[] = [];
+
     const site = (path: string, init: RequestInit) => {
       const request = new Request(path, init);
       asked.push(request);
+
       return webhook(request);
     };
+
     expect(await siteProblem(`${BASE_URL}/`, TOKEN, site)).toBeNull();
     expect(asked[0].url).toBe(`${BASE_URL}${TELEGRAM_WEBHOOK_PATH}`);
     expect(sent).toEqual([]);

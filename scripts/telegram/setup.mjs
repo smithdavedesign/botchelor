@@ -38,9 +38,13 @@ const webhookUrl = (base) => `${base.replace(/\/$/, "")}${TELEGRAM_WEBHOOK_PATH}
  */
 export async function siteProblem(base, token, ask = fetch) {
   const res = await ask(webhookUrl(base), { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": webhookSecret(token) }, body: "{}", signal: AbortSignal.timeout(15_000) });
+
   if (res.ok) return null;
+
   if (res.status === 404) return "the site has no bot token yet: add TELEGRAM_BOT_TOKEN to botchelor-show in DigitalOcean, wait for its deploy to finish, then run this again";
+
   if (res.status === 403) return "the site has a different bot token from this Mac: paste the same one into both, then run this again";
+
   return `the site answered HTTP ${res.status}: try again in a minute`;
 }
 
@@ -90,8 +94,10 @@ async function main(argv) {
     console.log(JSON.stringify({ site: problem ?? "ready", url: info.url, pending: info.pending_update_count, last_error: info.last_error_message ?? null, allowed_updates: info.allowed_updates ?? null }, null, 2));
     return;
   }
+
   if (!argv.includes("--dry")) {
     const problem = await siteProblem(base, token);
+
     if (problem) throw new Error(problem);
     console.log("ok the site has this bot's token");
   }

@@ -185,6 +185,7 @@ const siteButton = (text: string, path: string): Button[][] => [[{ text, url: `$
 /** `/paysupport`, which Telegram's bot terms (6.2.1) have every bot answer: this one takes no payments, so it says who helps. */
 function paySupport(env: Env): string {
   const email = contactEmail(env);
+
   return `This bot takes no payments. For help with your Botchelor account, ${email ? `write to ${email}` : "use the contact page"}.`;
 }
 
@@ -228,9 +229,11 @@ export async function handleTelegramUpdate(db: Db, update: TelegramUpdate, env: 
     const [command, arg] = text.startsWith("/") ? [head.split("@")[0].toLowerCase(), second] : [null, ""];
     if (command === "/start") return await startChat(db, chatId, arg, env, now);
     if (command === "/help") return void (await say(chatId, HELP, [], env));
+
     if (command === "/privacy") {
       return void (await say(chatId, "What Botchelor keeps when you talk here, and how to delete it, is in the privacy notice.", siteButton("Read the privacy notice", "/privacy"), env));
     }
+
     if (command === "/paysupport") return void (await say(chatId, paySupport(env), siteButton("Contact Botchelor", "/contact"), env));
     if (!row) return void (await say(chatId, howToLink(), siteButton("Open Botchelor", "/companion"), env));
     if (command === "/stop") {
