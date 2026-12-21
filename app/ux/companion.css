@@ -1574,6 +1574,27 @@ body:has(.companion-fullscreen) .site-footer {
   margin: 0;
 }
 
+/* "Let {name} ask how your plans went" (lib/follow-up-texts.ts), under the switch it belongs to: its quiet hours on a row. */
+.follow-ups {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
+}
+.follow-ups p {
+  margin: 0;
+}
+.follow-ups-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.follow-ups-quiet select {
+  width: auto;
+}
+
 /* Practise a language (lib/companion-practice.ts): the two pickers in Settings. The note's own style is global. */
 .practice-set {
   display: grid;

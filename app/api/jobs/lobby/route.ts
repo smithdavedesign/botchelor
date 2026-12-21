@@ -39,6 +39,7 @@ import { nightPlansOn, writeNightPlans } from "@/lib/night-plans";
 import { ensureHouseScene, houseUpkeep } from "@/lib/house-scenes";
 import { ensureChallenge, ensureConfrontation } from "@/lib/house-conflict";
 import { houseTextsSweep } from "@/lib/house-texts";
+import { sendFollowUpTexts } from "@/lib/follow-up-texts-pass";
 import { runDueReveal } from "@/lib/weekly-reveal";
 import { revealDueSeasonPool } from "@/lib/season-pool";
 import { postDueDiscord } from "@/lib/discord-posts";
@@ -199,6 +200,9 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // it names; this picks up one whose text didn't go out, and the producer's line for today once the scenes have had
   // their turn. Templates and rows; it never throws, so it can't fail the pass.
   const houseTexts = await step("house_texts", () => houseTextsSweep(db), null);
+  // Companions ask how a plan went (lib/follow-up-texts.ts), on the evening of its day where the person is, for those who
+  // turned it on. A small call each on the companions' writer, within its own time budget; a day missed is asked the next.
+  const followUps = Date.now() - started > LONG_RUN_MS ? null : await step("follow_up_texts", () => sendFollowUpTexts(db), null);
   // The producer (lib/producer.ts): once a night, on the 23:20 pass, tomorrow's beat from the story state, the wants of
   // the people it is about and the vote's twists; a missed pass is caught up by the next. Rows, templates and one small
   // call for the logline. It sets situations, never an outcome.
@@ -315,7 +319,7 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // The story check (lib/story-check.ts): aired dates whose lines and ending disagree are kept off the featured places,
   // a few short paid calls a pass (featured first), within its own time budget; not on a run that's already long.
   const storyCheck = Date.now() - started > LONG_RUN_MS ? null : await step("story_check", () => storyCheckSweep(db), null);
-  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, house_texts: houseTexts, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
+  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
 }
 
 export const GET = handle(run);

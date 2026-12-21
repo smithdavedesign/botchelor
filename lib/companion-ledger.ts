@@ -172,7 +172,8 @@ export async function ledgerForPrompt(db: Db, threadId: string, about: string, n
       SELF_PER_THREAD,
     ]),
     db.query<{ id: string; text: string; due_on: string | Date | null; created_at: string | Date }>(
-      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open'`,
+      // One it has already texted about (lib/follow-up-texts.ts) is in the thread itself: asking again would nag.
+      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' and asked_at is null`,
       [threadId],
     ),
   ]);

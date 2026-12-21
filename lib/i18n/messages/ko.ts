@@ -3098,7 +3098,16 @@ const catalog: Catalog = {
     "Hear {voice}": "{voice} 듣기",
     "Stop": "정지",
     "Hear it": "듣기",
-    "That sample isn't available right now. You can still pick it.": "지금은 이 샘플을 들을 수 없어요. 그래도 고를 수는 있어요."
+    "That sample isn't available right now. You can still pick it.": "지금은 이 샘플을 들을 수 없어요. 그래도 고를 수는 있어요.",
+    "Let {name} ask how your plans went": "{name}이(가) 일정이 어땠는지 물어보게 하기",
+    "Mention a day that's coming up, like an interview on Friday, and {name} texts that evening to ask. One a day at most, and {name} stops if you leave two unanswered.": "금요일 면접처럼 다가오는 날을 이야기해 두면, 그날 저녁 {name}이(가) 어땠는지 메시지로 물어봐요. 하루에 최대 한 번이고, 두 번 답이 없으면 {name}이(가) 그만 보내요.",
+    "Quiet hours": "방해 금지 시간",
+    "Quiet hours start": "방해 금지 시작 시간",
+    "Quiet hours end": "방해 금지 종료 시간",
+    "Your time zone: {zone}": "내 시간대: {zone}",
+    "A notification on this device, even with the site closed.": "사이트를 닫아도 이 기기로 알림이 와요.",
+    "{name} texts you about the ones with a day, that evening.": "날짜가 있는 일은 그날 저녁 {name}이(가) 메시지로 물어봐요.",
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "날짜가 있는 일은 그날 저녁 {name}이(가) 메시지로 물어볼 수 있어요. 대화 설정에서 켜세요."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",

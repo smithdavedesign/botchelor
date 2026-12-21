@@ -3098,7 +3098,16 @@ const catalog: Catalog = {
     "Hear {voice}": "{voice} anhören",
     "Stop": "Stopp",
     "Hear it": "Anhören",
-    "That sample isn't available right now. You can still pick it.": "Diese Hörprobe ist gerade nicht verfügbar. Du kannst sie trotzdem wählen."
+    "That sample isn't available right now. You can still pick it.": "Diese Hörprobe ist gerade nicht verfügbar. Du kannst sie trotzdem wählen.",
+    "Let {name} ask how your plans went": "{name} darf fragen, wie deine Pläne gelaufen sind",
+    "Mention a day that's coming up, like an interview on Friday, and {name} texts that evening to ask. One a day at most, and {name} stops if you leave two unanswered.": "Erwähne einen Tag, der ansteht, etwa ein Vorstellungsgespräch am Freitag, und {name} schreibt dir an dem Abend und fragt nach. Höchstens einmal am Tag, und {name} hört auf, wenn du zwei unbeantwortet lässt.",
+    "Quiet hours": "Ruhezeiten",
+    "Quiet hours start": "Beginn der Ruhezeiten",
+    "Quiet hours end": "Ende der Ruhezeiten",
+    "Your time zone: {zone}": "Deine Zeitzone: {zone}",
+    "A notification on this device, even with the site closed.": "Eine Benachrichtigung auf diesem Gerät, auch bei geschlossener Seite.",
+    "{name} texts you about the ones with a day, that evening.": "Bei allem mit einem Datum schreibt {name} dir am selben Abend.",
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "Bei allem mit einem Datum kann {name} dir am selben Abend schreiben. Schalte es in den Einstellungen der Unterhaltung ein."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",

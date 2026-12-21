@@ -228,6 +228,11 @@ the container. Ways to cut the restarts themselves, each David's call because it
   texts on, holds what it texted about, and its companion prompt carries the last public things said about it.
   Templates and rows: no model call. `0` sends nothing, holds nothing and removes the prompt block, without a deploy.
   Commented in `.do/show.yaml`; the rules are in [companions.md](companions.md), "When the house talks about them".
+- **`FOLLOW_UP_TEXTS`** (the show's app, not a secret; on unless it is `0`): a companion texts to ask how a plan went on
+  the evening of its day (`lib/follow-up-texts.ts`), for each person who turned that on for that character. From the
+  hourly job, at most 20 texts and 20 threads read a pass, each one small call on the companions' writer (about
+  $0.001). `0` sends none and takes the setting away, without a deploy. Commented in `.do/show.yaml`; the rules are in
+  [companions.md](companions.md), "Asking how it went".
 - **`ACCOUNT_CLAIM`** (the show's app, not a secret; on unless it is `0`): claiming what a browser made before signing in
   (`lib/account-claim.ts`): the offer cookie set at sign-in, the card on `/account` and `POST /api/me/claim`. `0`: no
   offer is made, no card shows and the route answers 404; signing in works as before. Commented in `.do/show.yaml`;
