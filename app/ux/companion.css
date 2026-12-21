@@ -1564,13 +1564,16 @@ body:has(.companion-fullscreen) .site-footer {
 }
 
 
-/* Settings' way to Telegram (app/companion/[id]/TelegramLink.tsx): a button, a line under it, the way out. */
-.telegram-link {
+/* Settings' ways to Telegram and Discord (app/companion/[id]/TelegramLink.tsx, DiscordLink.tsx): a button, a line under
+   it, the way out. */
+.telegram-link,
+.discord-link {
   display: grid;
   gap: var(--space-1);
   justify-items: start;
 }
-.telegram-link p {
+.telegram-link p,
+.discord-link p {
   margin: 0;
 }
 

@@ -33,6 +33,7 @@ import { useNarrator } from "@/app/stage/useNarrator";
 import { replyParts } from "@/lib/narrator";
 import type { CrisisResources } from "@/lib/crisis";
 import type { CompanionAllowance } from "@/lib/companion-plan";
+import type { DiscordLinkEnd } from "@/lib/discord-app";
 import {
   COMPANION_MESSAGE_MAX,
   COMPANION_EXTRAS,
@@ -61,6 +62,7 @@ import { venueName, type VenueId } from "@/lib/venues";
 import type { FaceKit } from "@/lib/face-kit-shared";
 import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
+import DiscordLink from "./DiscordLink";
 import FollowUps from "./FollowUps";
 import type { FollowUpsInput } from "@/lib/follow-up-texts";
 import TelegramLink from "./TelegramLink";
@@ -154,6 +156,7 @@ export default function CompanionChat({
   telegram = false,
   followUps = false,
   pushKey = null,
+  discord = null,
   locale = "en",
 }: {
   initial: CompanionThreadView;
@@ -190,6 +193,8 @@ export default function CompanionChat({
   followUps?: boolean;
   /** The site's public push key (lib/push.ts), for the notification offered with it; null when push isn't set up. */
   pushKey?: string | null;
+  /** The companions' Discord app is set up (lib/discord-app.ts): Settings offers the link. `back`: how the trip to Discord's page just ended, which opens Settings to say so. */
+  discord?: { back: DiscordLinkEnd | null } | null;
   /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
   locale?: Locale;
 }) {
@@ -225,7 +230,7 @@ export default function CompanionChat({
   const [picking, setPicking] = useState(false);
   // ⚙️ Settings: a menu on the overlay primitive (app/useOverlay.ts): Escape, its ✕ or a tap outside closes it, and the
   // thread behind is inert and still while it's open.
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(Boolean(discord?.back));
   const menuRef = useRef<HTMLDetailsElement>(null);
   const closeMenu = () => setMenuOpen(false);
   useOverlay(menuOpen, { root: menuRef, onClose: closeMenu });
@@ -1045,6 +1050,7 @@ export default function CompanionChat({
               </fieldset>
             )}
             {telegram && signedIn && <TelegramLink threadId={view.id} first={first} />}
+            {discord && <DiscordLink threadId={view.id} first={first} back={discord.back} />}
             {ideas && (
               // Ideas for what to say (lib/companion-ideas.ts): this device's choice, remembered for every thread. No note
               // under it: the menu has to fit the chat on a 360 px phone, and the row it switches explains itself.

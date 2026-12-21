@@ -3121,7 +3121,18 @@ const catalog: Catalog = {
     "Your time zone: {zone}": "Seu fuso horário: {zone}",
     "A notification on this device, even with the site closed.": "Uma notificação neste aparelho, mesmo com o site fechado.",
     "{name} texts you about the ones with a day, that evening.": "Para o que tem data, {name} te manda mensagem naquela mesma noite.",
-    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "Para o que tem data, {name} pode te mandar mensagem naquela mesma noite. Ative nos Ajustes da conversa."
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "Para o que tem data, {name} pode te mandar mensagem naquela mesma noite. Ative nos Ajustes da conversa.",
+    "Linked. {name} is in your Discord messages now.": "Vinculado. {name} já está nas suas mensagens do Discord.",
+    "Linked, but Discord didn't deliver our first message. Open the Botchelor app there and say something.": "Vinculado, mas o Discord não entregou nossa primeira mensagem. Abra o app do Botchelor lá e escreva algo.",
+    "That took too long, so nothing was linked. Try again.": "Demorou demais, então nada foi vinculado. Tente de novo.",
+    "Nothing was linked.": "Nada foi vinculado.",
+    "Discord didn't confirm it, so nothing was linked. Try again in a minute.": "O Discord não confirmou, então nada foi vinculado. Tente de novo em um minuto.",
+    "{name} texts you on Discord too.": "{name} também te escreve pelo Discord.",
+    "Talk with {name} on Discord": "Fale com {name} no Discord",
+    "Get {name}'s texts on Discord": "Receba as mensagens de {name} no Discord",
+    "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "O Discord pede para você adicionar o app do Botchelor. Lá é só texto, e são {n} respostas por dia com ou sem o plano.",
+    "Open Discord": "Abrir o Discord",
+    "Unlink Discord": "Desvincular o Discord"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",
@@ -6198,7 +6209,31 @@ const catalog: Catalog = {
     "Nothing is sold here. Your free dates and replies come back on their own, and anything you already have works in the app too.": "Nada é vendido aqui. Seus encontros e respostas grátis voltam sozinhos, e tudo o que você já tem também funciona no app.",
     "{n} date left this week; free ones come back {when}.": "Resta {n} encontro nesta semana; os grátis voltam: {when}.",
     "{n} dates left this week; free ones come back {when}.": "Restam {n} encontros nesta semana; os grátis voltam: {when}.",
-    "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one.": "O grátis de hoje já foi usado e você não tem mais encontros esta semana. Volte amanhã para o próximo grátis."
+    "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one.": "O grátis de hoje já foi usado e você não tem mais encontros esta semana. Volte amanhã para o próximo grátis.",
+    "Linked. You're talking with {name} here: say something, and {first} answers.": "Vinculado. Aqui você fala com {name}: escreva algo e {first} responde.",
+    "Linked. Pick who to talk with: /who": "Vinculado. Escolha com quem falar: /who",
+    "Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.": "Todos no Botchelor são personagens de IA, não pessoas. /who troca de acompanhante, /stop desvincula.",
+    "Words only here for now. Pictures and voice notes are on the site.": "Por enquanto, aqui é só texto. As fotos e as notas de voz ficam no site.",
+    "To talk with a companion here, open one on Botchelor, go to its settings and link Discord.": "Para falar com um acompanhante aqui, abra um no Botchelor, vá aos ajustes dele e vincule o Discord.",
+    "Unlinked. Your conversations are still on the site, and nothing more will arrive here.": "Desvinculado. Suas conversas continuam no site, e nada mais vai chegar aqui.",
+    "Open Botchelor": "Abrir o Botchelor",
+    "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.": "Eu levo as mensagens entre você e seu acompanhante do Botchelor. Todos no Botchelor são personagens de IA.",
+    "/who: pick which companion you're talking with": "/who: escolha com qual acompanhante você fala",
+    "/stop: unlink, and nothing more arrives here": "/stop: desvincula, e nada mais chega aqui",
+    "You get {n} replies a day. Pictures, voice notes and settings are on the site.": "Você tem {n} respostas por dia. Fotos, notas de voz e ajustes ficam no site.",
+    "Something wrong? Report it:": "Algo errado? Denuncie:",
+    "You haven't started a conversation yet. Pick a companion on the site first.": "Você ainda não começou nenhuma conversa. Escolha primeiro um acompanhante no site.",
+    "Meet the companions": "Conheça os acompanhantes",
+    "Who do you want to talk with here?": "Com quem você quer falar aqui?",
+    "That conversation is gone. Try /who again.": "Essa conversa não existe mais. Tente /who de novo.",
+    "You're talking with {name} here now.": "Agora você fala aqui com {name}.",
+    "Companions aren't open on your account right now.": "Os acompanhantes não estão disponíveis na sua conta agora.",
+    "That's a lot of talking for now. Take a breather and come back in a bit.": "Já é bastante conversa por enquanto. Respire um pouco e volte daqui a pouco.",
+    "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "Essas são as respostas de hoje aqui. Elas voltam à meia-noite UTC, e sua conversa está no site a qualquer hora.",
+    "Open the conversation": "Abrir a conversa",
+    "Carry on, on the site": "Continuar no site",
+    "There's a photo with this one, on the site.": "Esta vem com uma foto, no site.",
+    "Answer {name} on the site": "Responder a {name} no site"
   }
 };
 

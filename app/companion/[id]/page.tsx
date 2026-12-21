@@ -21,6 +21,7 @@ import { faceKitOf } from "@/lib/face-kit";
 import { leadAndSuitors } from "@/lib/season-cast";
 import { isAdmin } from "@/lib/admins";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { discordAppOn, discordLinkEnd } from "@/lib/discord-app";
 import { telegramOn } from "@/lib/telegram";
 import { getLocale } from "@/lib/i18n/server";
 import type { CharacterExtras } from "@/lib/extras";
@@ -50,7 +51,7 @@ async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId
 }
 
 /** Your thread with a companion (lib/companion.ts), live. */
-export default async function CompanionThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ preview?: string | string[] }> }) {
+export default async function CompanionThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ preview?: string | string[]; discord?: string | string[] }> }) {
   const { id } = await params;
   const store = await cookies();
   const db = await getDb();
@@ -108,6 +109,7 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       telegram={!access.guest && telegramOn()}
       followUps={!access.guest && followUpTextsOn()}
       pushKey={access.guest ? null : (pushKeys()?.publicKey ?? null)}
+      discord={!access.guest && discordAppOn() ? { back: discordLinkEnd((await searchParams).discord) } : null}
       locale={await getLocale()}
     />
   );

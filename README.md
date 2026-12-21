@@ -828,6 +828,7 @@ Also current:
 - [Marketing](docs/marketing.md): who posts where, the rules, and the public /marketing page
 - [Launch kit](docs/launch-kit.md): Season 1 post drafts, tagged links, the MCP directories (Registry, mcp.so, Glama) and an r/mcp post
 - [The show's Discord](docs/discord.md): what the bot posts and when (the episode digest, Sunday's vote, the board), its settings, and setting up the server
+- [Companions on Discord](docs/discord-app.md): talking with a companion in Discord's private messages, how the plan fits Discord's rules, and setting up the app
 - [Relationship simulation evidence](docs/relationship-sim-evidence.md): ten couples on five dates each, on the stub and on the real model (`npm run sim:relationships`) — what holds together, what grows, what was fixed (engine v3, memory, names, labels), and what only live players can answer
 
 By area:

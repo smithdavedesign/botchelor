@@ -634,6 +634,10 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   await import("./telegram")
     .then((m) => m.telegramTextFromCharacter(db, { userId: args.userId, threadId: t.id, name: character.name, kind: args.kind, lines, notice: noticed, photo: Boolean(args.photo) }))
     .catch(soft("companion: text on telegram", false));
+  // And on Discord, for a person who linked that (lib/discord-app.ts), the same way.
+  await import("./discord-app")
+    .then((m) => m.discordTextFromCharacter(db, { userId: args.userId, threadId: t.id, name: character.name, lines, notice: noticed, photo: Boolean(args.photo), kind: args.kind, private: args.notice !== undefined }))
+    .catch(soft("companion: text on discord", false));
   await notify(db, args.userId, {
     kind: "character_texted_you",
     title: `💬 ${firstNameOf(character.name)} texted you`,

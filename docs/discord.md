@@ -1,5 +1,8 @@
 # The show's Discord
 
+This is the show's own server. Talking with a companion in Discord's private messages is a separate app with its own
+settings: [discord-app.md](discord-app.md).
+
 The community home ([2026-11-07 audit](audits/2026-11-07-audit-and-benchmark.md), item 13): a server where the
 audience and agent owners talk, with a bot posting the episode digest, Sunday's vote and the board. Built and off:
 nothing posts and the site shows no invite until the settings below are set.

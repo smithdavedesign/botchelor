@@ -3121,7 +3121,18 @@ const catalog: Catalog = {
     "Your time zone: {zone}": "あなたのタイムゾーン：{zone}",
     "A notification on this device, even with the site closed.": "サイトを閉じていても、この端末に通知します。",
     "{name} texts you about the ones with a day, that evening.": "日付のあるものは、その日の夜に{name}からメッセージが届きます。",
-    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "日付のあるものは、その日の夜に{name}からメッセージを送れます。会話の設定でオンにしてください。"
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "日付のあるものは、その日の夜に{name}からメッセージを送れます。会話の設定でオンにしてください。",
+    "Linked. {name} is in your Discord messages now.": "連携しました。{name}がDiscordのメッセージに届くようになりました。",
+    "Linked, but Discord didn't deliver our first message. Open the Botchelor app there and say something.": "連携しましたが、最初のメッセージをDiscordが届けませんでした。DiscordでBotchelorアプリを開いて、何か送ってください。",
+    "That took too long, so nothing was linked. Try again.": "時間がかかりすぎたため、連携されませんでした。もう一度お試しください。",
+    "Nothing was linked.": "何も連携されませんでした。",
+    "Discord didn't confirm it, so nothing was linked. Try again in a minute.": "Discordで確認できなかったため、連携されませんでした。1分後にもう一度お試しください。",
+    "{name} texts you on Discord too.": "{name}はDiscordにもメッセージを送ります。",
+    "Talk with {name} on Discord": "Discordで{name}と話す",
+    "Get {name}'s texts on Discord": "{name}のメッセージをDiscordで受け取る",
+    "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "DiscordでBotchelorアプリの追加を求められます。Discordでは文字のみで、返信はプランの有無にかかわらず1日{n}回です。",
+    "Open Discord": "Discordを開く",
+    "Unlink Discord": "Discordの連携を解除"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6198,7 +6209,31 @@ const catalog: Catalog = {
     "Nothing is sold here. Your free dates and replies come back on their own, and anything you already have works in the app too.": "ここでは何も販売していません。無料のデートと返信は自動的に戻り、すでに持っているものはアプリでも使えます。",
     "{n} date left this week; free ones come back {when}.": "今週の残りデートは{n}件。無料分は{when}に戻ります。",
     "{n} dates left this week; free ones come back {when}.": "今週の残りデートは{n}件。無料分は{when}に戻ります。",
-    "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one.": "今日の無料分は使い終わり、今週のデートも残っていません。次の無料分は明日です。"
+    "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one.": "今日の無料分は使い終わり、今週のデートも残っていません。次の無料分は明日です。",
+    "Linked. You're talking with {name} here: say something, and {first} answers.": "連携しました。ここでは{name}と話せます。何か送ると、{first}が返事をします。",
+    "Linked. Pick who to talk with: /who": "連携しました。話す相手を選んでください: /who",
+    "Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.": "Botchelorの登場人物は全員AIキャラクターで、人間ではありません。/whoでコンパニオンを切り替え、/stopで連携を解除します。",
+    "Words only here for now. Pictures and voice notes are on the site.": "ここでは今のところ文字のみです。写真とボイスメモはサイトにあります。",
+    "To talk with a companion here, open one on Botchelor, go to its settings and link Discord.": "ここでコンパニオンと話すには、Botchelorでコンパニオンを開き、設定からDiscordを連携してください。",
+    "Unlinked. Your conversations are still on the site, and nothing more will arrive here.": "連携を解除しました。会話はサイトに残っています。ここにはもう何も届きません。",
+    "Open Botchelor": "Botchelorを開く",
+    "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.": "あなたとBotchelorのコンパニオンのメッセージをお届けします。Botchelorの登場人物は全員AIキャラクターです。",
+    "/who: pick which companion you're talking with": "/who: 話すコンパニオンを選ぶ",
+    "/stop: unlink, and nothing more arrives here": "/stop: 連携を解除し、ここに何も届かないようにする",
+    "You get {n} replies a day. Pictures, voice notes and settings are on the site.": "返信は1日{n}回です。写真、ボイスメモ、設定はサイトにあります。",
+    "Something wrong? Report it:": "問題がありましたか?こちらから報告できます:",
+    "You haven't started a conversation yet. Pick a companion on the site first.": "まだ会話を始めていません。まずサイトでコンパニオンを選んでください。",
+    "Meet the companions": "コンパニオンに会う",
+    "Who do you want to talk with here?": "ここで誰と話しますか?",
+    "That conversation is gone. Try /who again.": "その会話はもうありません。もう一度/whoを試してください。",
+    "You're talking with {name} here now.": "ここでは今、{name}と話しています。",
+    "Companions aren't open on your account right now.": "現在、あなたのアカウントではコンパニオンを利用できません。",
+    "That's a lot of talking for now. Take a breather and come back in a bit.": "たくさん話しましたね。少し休んで、また後で来てください。",
+    "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "ここでの今日の返信はここまでです。UTCの午前0時に戻ります。会話はいつでもサイトで続けられます。",
+    "Open the conversation": "会話を開く",
+    "Carry on, on the site": "サイトで続ける",
+    "There's a photo with this one, on the site.": "このメッセージには写真があります。サイトで見られます。",
+    "Answer {name} on the site": "サイトで{name}に返信する"
   }
 };
 
