@@ -116,6 +116,8 @@ export type AnalyticsEvent =
   | "novella_unpublished" // a season's novella was taken down: the season
   | "pod_script_written" // a week's Botchelor Pod script was written (lib/pod.ts): the week and how many turns; never the words
   | "pod_published" // a week's Botchelor Pod got its audio and went public: the week, its length and size
+  | "companion_follow_ups_on" // a person let a character ask how their plans went (lib/follow-up-texts.ts)
+  | "companion_follow_ups_off" // …and stopped it
   | "companion_practice_on" // a thread started practising a language (lib/companion-practice.ts): which one and the level
   | "companion_practice_off" // …and stopped
   | "telegram_linked" // a person linked their account to the Telegram bot (lib/telegram.ts)

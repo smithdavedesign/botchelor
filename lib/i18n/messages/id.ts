@@ -3098,7 +3098,16 @@ const catalog: Catalog = {
     "Hear {voice}": "Dengarkan {voice}",
     "Stop": "Hentikan",
     "Hear it": "Dengarkan",
-    "That sample isn't available right now. You can still pick it.": "Contoh itu sedang tidak tersedia. Kamu tetap bisa memilihnya."
+    "That sample isn't available right now. You can still pick it.": "Contoh itu sedang tidak tersedia. Kamu tetap bisa memilihnya.",
+    "Let {name} ask how your plans went": "Biarkan {name} menanyakan kabar rencanamu",
+    "Mention a day that's coming up, like an interview on Friday, and {name} texts that evening to ask. One a day at most, and {name} stops if you leave two unanswered.": "Sebut hari yang akan datang, misalnya wawancara hari Jumat, dan {name} mengirim pesan malam itu untuk bertanya. Paling banyak sekali sehari, dan {name} berhenti kalau dua pesan tidak kamu balas.",
+    "Quiet hours": "Jam tenang",
+    "Quiet hours start": "Mulai jam tenang",
+    "Quiet hours end": "Akhir jam tenang",
+    "Your time zone: {zone}": "Zona waktumu: {zone}",
+    "A notification on this device, even with the site closed.": "Notifikasi di perangkat ini, bahkan saat situsnya tertutup.",
+    "{name} texts you about the ones with a day, that evening.": "Untuk yang ada tanggalnya, {name} mengirimimu pesan malam itu juga.",
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "Untuk yang ada tanggalnya, {name} bisa mengirimimu pesan malam itu juga. Aktifkan di Pengaturan percakapan."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",

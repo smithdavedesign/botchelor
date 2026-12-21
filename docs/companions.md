@@ -226,7 +226,8 @@ them again?" when the ending allows a second date; never guilt, never "I miss yo
 
 A character texts first on three occasions, each tied to one of its dates and each only to a thread whose person tapped
 "Hear from" once (`muted_proactive = false`). Nothing is sent on silence: no "miss you", no "where were you", no text
-because the person has been away. Every one goes through `postFromCharacter`, so the AI notice, the paused rule and the
+because the person has been away. (Since 2026-12-21 a character may also ask how a plan went, on the day the person
+named, for those who turned that on: "Asking how it went" below. That isn't silence either.) Every one goes through `postFromCharacter`, so the AI notice, the paused rule and the
 one-per-tag dedupe hold for all three.
 
 1. **After the date, on the tap** (above): `after_date:<episode id>`, from the verdict card.
@@ -1575,6 +1576,54 @@ next to `day_after_texts`) and the upkeep of what the characters hold (`house_wo
 **What isn't there yet.** Only the "Hear from" tap turns a thread's texts on, and only an owner sees that button, so
 today the texts reach owners; a person texting a house character has no control to turn them on yet (the sender is
 ready for it: it only reads `muted_proactive`). Tests: `tests/house-texts.test.ts`.
+
+### Asking how it went (built 2026-12-21)
+
+A companion keeps dated follow-ups from what its person says ("Ask how their interview at the bank went", Friday:
+"Sharper memory" above), and until now brought one up only once they opened the chat. Now it can text them on the day.
+Dave, 2026-12-21, picked it first of four ways to reach people off the site. The rules and the cue are in
+`lib/follow-up-texts.ts`, the pass in `lib/follow-up-texts-pass.ts`, the words in `lib/companion.ts draftFirstText`.
+
+- **Turning it on.** Settings → "Let {name} text you first", and under it **"Let {name} ask how your plans went"**
+  (`companion_threads.follow_up_texts`, `action: "follow_ups"`). Off until ticked, for each character. It is a second
+  switch because the first one's own words promise show news and "never just to check in", and people turned it on for
+  that. Turning the first one off, or unfollowing when the follow turned it on, turns this off too. Accounts only: a
+  guest's few replies would leave them nothing to answer with. The memory page says which state it's in beside the
+  follow-ups.
+- **Quiet hours.** 22:00 to 08:00 to start with, two whole hours, the same for all of a person's companions, in the time
+  zone their browser gave at the last save (`companion_prefs.quiet_from`, `quiet_to`, `time_zone`; `lib/quiet-hours.ts`,
+  shared with After Dark's first notes). They cover these texts only: a date airing or house talk still arrives when it
+  happens.
+- **When** (`followUpDecision`, pure, with its reason when it isn't): from 18:00 on the follow-up's day in their clock, or
+  within the two days after when that evening was quiet hours or the job missed it. Only a follow-up with a day, and
+  never one whose day was already gone when they talked about it. Nobody may be mid-conversation (four quiet hours, as a
+  sitting ends), and nothing they said may be unread, since it may be the answer.
+- **How often.** Once a follow-up. One a day at most from all their companions together. Two in a row from one character
+  with no word back and it asks no more until they write. Someone out of free replies today isn't texted: they couldn't
+  answer.
+- **What was said last is read sooner.** A sitting used to be read for follow-ups only when the person's next message
+  came, so "my interview is Friday" and closing the app left nothing to ask about. For the threads that may be asked, the
+  pass reads a sitting once it's over, a line and its answer included. The same draw as before, only earlier; it's also
+  what closes a follow-up they already answered.
+- **What it says.** The character's own words, one or two short messages, from the prompt a reply gets: its sheet, what it
+  remembers, the last turns. Held to a reply's checks (PG, the crisis list, its canon and its dates) and to
+  `notePressure` (`lib/note-pressure.ts`, the check After Dark's notes had): nothing about missing them, waiting, or
+  where they've been. A draft that trips is drawn once more, then nothing is sent and the follow-up waits six hours. It
+  goes out through `postFromCharacter`, tag `follow_up:<id>`, so the AI notice, a paused thread, Telegram and the inbox,
+  push and email are what they are for every text. Once asked, a follow-up leaves the prompt, so it isn't asked again in
+  the chat.
+- **On a locked phone.** The notification shows the text's first line, unless the writer marked the subject private
+  (health, money, faith, a loss, trouble at home or work) or didn't say: then only "They're asking about something you
+  told them." Settings offers this browser's notifications beside the switch when they're off.
+- **The pass** (`sendFollowUpTexts`, step `follow_up_texts` of the hourly lobby job): each follow-up is claimed in one
+  statement (`companion_loops.ask_tried_at`), so two passes write one text, and the thread is checked again after the
+  words are drawn. At most 20 sittings read and 20 texts sent a pass, 45 seconds of starting new work. When far more
+  people use it, it needs a job of its own.
+- **Cost:** about $0.001 a text and the same a sitting read, on the companions' writer alone (never the show's model
+  behind it); free for the person.
+- **The switch:** `FOLLOW_UP_TEXTS`, on unless it is `0`: nothing is sent and Settings doesn't offer it.
+- **Not built:** follow-ups with no day, a pace to choose, and the show's own texts keeping to the quiet hours.
+- Tests: `tests/follow-up-texts.test.ts`.
 
 ### A picture they kept, locked (built 2026-11-16)
 

@@ -10,7 +10,7 @@ import type { LedgerView } from "@/lib/companion-ledger";
  * you talked, what it has told you about itself, and what it means to ask you about. All of it from this conversation
  * only; forget any one, or mark a follow-up done.
  */
-export default function LedgerMemory({ threadId, first, initial }: { threadId: string; first: string; initial: LedgerView }) {
+export default function LedgerMemory({ threadId, first, initial, asks = null }: { threadId: string; first: string; initial: LedgerView; /** Whether it may text to ask about the ones with a day (lib/follow-up-texts.ts); null where that isn't offered. */ asks?: boolean | null }) {
   const t = useT();
   const locale = useLocale();
   const [view, setView] = useState(initial);
@@ -39,6 +39,13 @@ export default function LedgerMemory({ threadId, first, initial }: { threadId: s
       {view.loops.length > 0 && (
         <>
           <h2>{t("What {name} means to ask you about", { name: first })}</h2>
+          {asks !== null && (
+            <p className="muted small">
+              {asks
+                ? t("{name} texts you about the ones with a day, that evening.", { name: first })
+                : t("{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.", { name: first })}
+            </p>
+          )}
           <ul className="companion-facts">
             {view.loops.map((l) => (
               <li key={l.id}>

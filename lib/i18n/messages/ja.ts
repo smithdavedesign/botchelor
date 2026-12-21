@@ -3098,7 +3098,16 @@ const catalog: Catalog = {
     "Hear {voice}": "{voice} を試聴",
     "Stop": "停止",
     "Hear it": "試聴",
-    "That sample isn't available right now. You can still pick it.": "このサンプルは今は再生できません。選ぶことはできます。"
+    "That sample isn't available right now. You can still pick it.": "このサンプルは今は再生できません。選ぶことはできます。",
+    "Let {name} ask how your plans went": "予定がどうだったか{name}に聞いてもらう",
+    "Mention a day that's coming up, like an interview on Friday, and {name} texts that evening to ask. One a day at most, and {name} stops if you leave two unanswered.": "「金曜に面接がある」のようにこれからの予定を話しておくと、その日の夜に{name}がどうだったかメッセージで聞いてくれます。1日1回まで。2回続けて返信がなければ、{name}は送るのをやめます。",
+    "Quiet hours": "通知しない時間帯",
+    "Quiet hours start": "通知しない時間帯の開始",
+    "Quiet hours end": "通知しない時間帯の終了",
+    "Your time zone: {zone}": "あなたのタイムゾーン：{zone}",
+    "A notification on this device, even with the site closed.": "サイトを閉じていても、この端末に通知します。",
+    "{name} texts you about the ones with a day, that evening.": "日付のあるものは、その日の夜に{name}からメッセージが届きます。",
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "日付のあるものは、その日の夜に{name}からメッセージを送れます。会話の設定でオンにしてください。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",

@@ -116,7 +116,7 @@ export async function unfollowCharacter(
   if (!characterFollowOn(opts.env ?? process.env)) return OFF;
   const gone = (await db.query<{ texts_on: boolean }>(`delete from character_follows where user_id = $1 and character_id = $2 returning texts_on`, [userId, characterId])).rows[0];
   const textsOff = gone?.texts_on === true;
-  if (textsOff) await db.query(`update companion_threads set muted_proactive = true where user_id = $1 and character_id = $2`, [userId, characterId]);
+  if (textsOff) await db.query(`update companion_threads set muted_proactive = true, follow_up_texts = false where user_id = $1 and character_id = $2`, [userId, characterId]);
   return { ok: true, state: await characterFollowState(db, characterId, userId), texts_off: textsOff };
 }
 
