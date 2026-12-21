@@ -168,3 +168,71 @@ export function sendFunnel(kind: FunnelKind): void {
     /* the beacon must never break the page */
   }
 }
+
+const ACTS = ["scroll", "pointerdown", "keydown"] as const;
+
+/** How long a page has to be on screen before its visit counts (lib/engagement.ts calls anything shorter a glance). */
+export const SEEN_MS = 2000;
+
+/** Whether a page was really looked at (pure): on screen for SEEN_MS in all, or scrolled, clicked or typed in. */
+export function visitSeen(s: { visibleMs: number; acted: boolean }): boolean {
+  return s.acted || s.visibleMs >= SEEN_MS;
+}
+
+/**
+ * Sends this session's `visit` once the page has really been on screen (visitSeen), not the moment it loads. A load
+ * alone also comes from Chrome prerendering a page nobody opens, a link-preview fetcher with a browser's name and a
+ * script that loads the page and quits: our own analytics leaves those out as glances, RepoHQ's beacon counted them,
+ * and on 2026-12-09 it showed 1,734 visitors for a week in which /admin/analytics had 54 new ones. Returns the cleanup.
+ */
+export function sendVisitWhenSeen(): () => void {
+  const doc = document as Document & { prerendering?: boolean };
+  let visibleMs = 0;
+  let since: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let done = false;
+
+  const onScreen = () => !doc.prerendering && document.visibilityState === "visible";
+
+  const cleanup = () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onVisibility);
+    document.removeEventListener("prerenderingchange", onVisibility);
+
+    for (const e of ACTS) document.removeEventListener(e, onAct, true);
+  };
+
+  const finish = () => {
+    if (done) return;
+
+    done = true;
+    cleanup();
+    sendFunnel("visit");
+  };
+
+  function onVisibility() {
+    if (onScreen()) {
+      if (since !== null) return;
+
+      since = Date.now();
+      timer = setTimeout(finish, Math.max(0, SEEN_MS - visibleMs));
+    } else if (since !== null) {
+      visibleMs += Date.now() - since;
+      since = null;
+      clearTimeout(timer);
+    }
+  }
+
+  function onAct() {
+    if (onScreen() && visitSeen({ visibleMs, acted: true })) finish();
+  }
+
+  document.addEventListener("visibilitychange", onVisibility);
+  document.addEventListener("prerenderingchange", onVisibility);
+
+  for (const e of ACTS) document.addEventListener(e, onAct, { capture: true, passive: true });
+
+  onVisibility();
+
+  return cleanup;
+}
