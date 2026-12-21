@@ -46,7 +46,7 @@ count better access for paying users as a paid feature. Read 2026-12-21. The way
 |---|---|---|
 | The same replies for everyone | Nothing | **Built.** The app has no paid feature, so there is nothing Discord must sell |
 | Sell the plan on Discord too, and let either purchase count in both places | Discord has to [verify the app](https://docs.discord.com/developers/monetization/enabling-monetization), which belongs to a developer team with two-factor sign-in and payouts set up; at most $9.99 a month there, of which Discord keeps 15%; then code to read Discord's purchases | Worth it once people reach the 15 often (`discord_wall`) |
-| Honour the plan on Discord and sell it only here, as Telegram does | | Breaks the policy |
+| Honour the plan on Discord and sell it only on the site | | Breaks the policy |
 
 ## Discord's other rules, and where each is kept
 
@@ -88,8 +88,15 @@ At [discord.com/developers/applications](https://discord.com/developers/applicat
 4. **OAuth2** → Redirects: add `https://botchelor.com/api/companion/discord/callback`, exactly. On the same page, Reset
    Secret gives the client secret.
 5. **Bot**: Reset Token gives the bot's token. Turn Public Bot on. Leave every Privileged Gateway Intent off.
-6. Keep both in the keychain as `vault/botchelor/DISCORD_APP_TOKEN` and `vault/botchelor/DISCORD_APP_SECRET`, and put
-   them in the show app's encrypted values on DigitalOcean under the same names. Never in the repo.
+6. Keep both in the Mac's keychain. Each command asks for the value and shows nothing as you paste:
+
+   ```bash
+   security add-generic-password -U -s vault/botchelor/DISCORD_APP_TOKEN -a botchelor -w
+   security add-generic-password -U -s vault/botchelor/DISCORD_APP_SECRET -a botchelor -w
+   ```
+
+   Then add the same two to the show in DigitalOcean: Apps → `botchelor-show` → Settings → the `web` component →
+   Environment Variables → Edit, **Encrypt**, run time → Save. Saving redeploys the show. Never in the repo.
 7. On the Mac: `node scripts/discord-app/setup.mjs`. It adds the three commands and the description, and lists anything
    above that's still missing. `--status` only lists; `--dry` prints the calls.
 8. **Check**: link your own account from a companion's Settings, say something in Discord, then try `/who` and `/stop`.
