@@ -1373,3 +1373,40 @@ and off (the engine's decision deep-frozen and unchanged, the same lines and end
 lines, no call added, a stored plan left alone, a speed date, the characters' own answers applied by their own rules).
 
 The story check (does each aired date's ending make sense against its lines; contradicting dates kept off the featured places): docs/story-check.md.
+
+## Round: the interruption (2026-12-21)
+
+_David, 2026-12-21, from the ideas review: "a twist at line 8" (the show drops one surprise in late) and "settings that
+push back" (the venue does something on its own). Built as one thing, `lib/date-interruption.ts`, and **off** until it
+is measured._
+
+**What was missing.** Everything that happens on a date comes from the two characters. The producer's event is a theme
+for the middle act, the venue is a sentence of scenery ("a karaoke booth … with a song already queued by someone
+else"), and two agreeable actors can talk past both. Nothing ever happens *to* them.
+
+**What it does.** About every second classic date draws one event from its own seed (`interruptionFor`): the venue's
+own trouble coming to a head two times in three where the venue has one (`VENUE_EVENTS`, 23 venues: the queued song
+starts by itself, the goose boards the boat, the bill lands between them), else one that fits any place
+(`ANYWHERE_EVENTS`: a stranger says they make a lovely couple and waits for an answer). It lands on line 8 of 12
+(`INTERRUPTION_AT`), after the turn's last line when the plan has one, and at least two lines before the end. Both
+sides are told the same words as `just_now` on two lines: the line it happens on, and the other's answer. The prompt
+gains one short section ("SOMETHING HAPPENS") on such a date and nothing on any other.
+
+**What it never does.** It reads nothing of the outcome and writes nothing to it; no call is added. An event is about
+the place or a stranger, never about either character's past, so nothing is invented for a visitor's character. Its
+section says it "is not a sign and it settles nothing". No speed date, no format with a visitor of its own (the ex,
+the parents), no place the pair chose themselves (`home`, `elsewhere`), and a venue's own trouble is dropped once they
+have moved on from that venue (`lib/moves.ts`). The characters' own answers (`lib/choices.ts`) are asked afterwards as
+before, so on a date the engine scored near a mark they can still move the ending one step, as on any date: that is
+the thing to watch below.
+
+**The switch**: `DATE_INTERRUPTIONS=1` turns it on; unset, every date is exactly as before
+(`tests/date-interruption.test.ts`, both states). `generated_with.interruption` on the episode records the kind
+(`venue`, `anywhere`; absent when the date drew none, so a date without one is stored exactly as before).
+
+**Before it goes on.** The rule, set before measuring, as for earned endings: on only if the judge's "natural" doesn't
+fall by more than the noise between two runs of the same prompts, and the share of dates whose answers moved the
+engine's ending doesn't rise. Run the six cases an arm, off against on, on a preview with the switch set
+(`scripts/eval/golden.mjs`, dates), and read the lines at 8 and 9 by hand: the failure to look for is both of them
+narrating the event back ("The goose has boarded the boat!") instead of reacting to it.
+
