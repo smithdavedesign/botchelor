@@ -465,6 +465,11 @@ services:
       # - key: SHOW_IDEAS_PROPOSE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The crowd's call (docs/predictions-reveal.md): one date's split of picks on its page, before airing only to
+      # someone who has picked. On by default; "0" hides it everywhere.
+      # - key: CROWD_CALL
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The random ship generator's cast (lib/random-ship.ts; /tools/random-ship-generator): on by default, pairs draw
       # on public characters with an aired date, their public face only. "0" pairs random OCs only, with no database
       # read, without a deploy of code.
