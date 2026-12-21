@@ -6137,7 +6137,16 @@ const catalog: Catalog = {
     "mum": "mère",
     "sister": "sœur",
     "brother": "frère",
-    "Talk": "Bruits"
+    "Talk": "Bruits",
+    "How everyone has called it so far. It can still move until the date airs.": "Voici les pronostics de tout le monde pour l'instant. Ça peut encore bouger jusqu'à la diffusion du rendez-vous.",
+    "The crowd was split on this one.": "Le public était partagé sur celui-ci.",
+    "An upset: {share}% of the crowd called it “{pick}”.": "Surprise : {share} % du public avait misé sur « {pick} ».",
+    "The crowd saw it coming: {share}% called it “{pick}”.": "Le public l'avait vu venir : {share} % avaient misé sur « {pick} ».",
+    "The crowd leaned toward “{pick}”, at {share}%.": "Le public penchait pour « {pick} », à {share} %.",
+    "The crowd's call": "Le pronostic du public",
+    "of picks": "des pronostics",
+    "From 1 pick.": "Sur 1 pronostic.",
+    "From {n} picks.": "Sur {n} pronostics."
   }
 };
 

@@ -77,6 +77,7 @@ import DateScenes from "./DateScenes";
 import DiaryCam from "./DiaryCam";
 import ConfessionalShare from "./ConfessionalShare";
 import CreatorReveal from "./CreatorReveal";
+import CrowdCallCard from "./CrowdCallCard";
 import DealbreakerQuiz from "./DealbreakerQuiz";
 import EpisodeActions from "./EpisodeActions";
 import DatePhotos from "./DatePhotos";
@@ -92,6 +93,7 @@ import RecapToggle from "./RecapToggle";
 import ShowSpoilerFold from "./ShowSpoilerFold";
 import TranscriptRead from "./TranscriptRead";
 import { airIfDue, airWindowMinutes } from "@/lib/air";
+import { crowdCall } from "@/lib/crowd-call";
 import { endingsLately, LATELY_SHOWN_FROM } from "@/lib/endings-lately";
 import SafetyActions from "./SafetyActions";
 import SlidingDoors from "./SlidingDoors";
@@ -387,6 +389,7 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     film,
     figures,
     gallery,
+    crowd,
   ] = await Promise.all([
     // When an unaired date airs on its own (its booking plus the prediction window), for the host's controls.
     !episode.revealed && episode.is_host
@@ -473,10 +476,13 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     figuresP,
     // 📸 The date's photos for anyone who may see them (lib/studio/date-photos.ts episodeDatePhotos), shown full screen.
     ready ? episodeDatePhotos(db, id, viewerId).catch((): ShownDatePhoto[] => []) : ([] as ShownDatePhoto[]),
+    // The crowd's call (lib/crowd-call.ts): how everyone's picks split. Before airing only once the viewer's own pick is
+    // in; after it, for anyone. Null (and no read) otherwise.
+    crowdCall(db, id, { revealed: episode.revealed, hasPick: Boolean(episode.my_pick), viewerId }).catch(soft("episode crowd call", null)),
   ]);
   const story = await storyState.catch(() => ({ open: false, kept: null, price: undefined }));
   const talkable = await talkP;
-  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable, gallery };
+  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable, gallery, crowd };
 }
 type EpisodeReads = Awaited<ReturnType<typeof episodeReads>>;
 
@@ -550,7 +556,7 @@ export default async function EpisodePage({
     own = await ownReads(reads.episode);
   }
   const [afterDarkLink, adBridge, continueNight] = own;
-  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery } = reads;
+  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery, crowd } = reads;
   // The receipts (lib/receipt.ts): only a public date that has aired has a picture to post, and only when it has the lines for one.
   const receipt = !episode.hidden && episode.revealed && episode.visibility === "public" && episode.transcript && receiptOf(episode.transcript, { bestLine: episode.best_line ?? null }) ? receiptPath(episode.id) : null;
   const { open: storyOpen, kept: keptStory, price: storyPrice } = reads.story;
@@ -957,6 +963,8 @@ export default async function EpisodePage({
             lately={lately}
             receiptPath={receipt}
           />
+          {/* Their pick is in and the date hasn't aired: how everyone else called it (never shown before picking). */}
+          {crowd && !episode.revealed && <CrowdCallCard call={crowd} myPick={episode.my_pick} dateNumber={dateNo} t={t} />}
         </div>
 
         {episode.transcript && episode.transcript.length > 0 && (
@@ -1001,6 +1009,8 @@ export default async function EpisodePage({
               {/* A reader who scrolled this far saw how it ended: the funnel's "Watched it end" (EndingSeen.tsx). */}
               {episode.revealed && <EndingSeen />}
             </div>
+            {/* Beside the ending, inside the same fold: whether the crowd saw it coming (lib/crowd-call.ts). */}
+            {crowd && episode.revealed && <CrowdCallCard call={crowd} ending={episode.ending} myPick={episode.my_pick} dateNumber={dateNo} inCard t={t} />}
             {episode.drama_question && episode.drama_answer && (
               <p>
                 {DRAMA_QUESTION_LABELS[episode.drama_question]}{" "}
