@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import Avatar from "@/app/Avatar";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import Icon from "@/app/Icon";
 import Scene, { sceneBackground } from "@/app/Scene";
 import { bigLine, speakerOf } from "@/lib/theater-beats";
@@ -46,11 +47,13 @@ function RoomNext({ state }: { state: RoomState }) {
             ))}
           </p>
           {planTrial > 0 && (
-            <p className="small">
-              <Link href="/companion/plan" data-track="room-plan-offer">
-                {t("Talk without a limit: {n}-day free trial", { n: planTrial })}
-              </Link>
-            </p>
+            <NotInStoreApp>
+              <p className="small">
+                <Link href="/companion/plan" data-track="room-plan-offer">
+                  {t("Talk without a limit: {n}-day free trial", { n: planTrial })}
+                </Link>
+              </p>
+            </NotInStoreApp>
           )}
         </div>
       )}
@@ -1255,6 +1258,12 @@ function Chat({ state, onDone }: { state: RoomState; onDone: () => void }) {
     onDone();
   }
 
+  /** Block whoever wrote it (their messages go, for you only), or with no message, unblock everyone. */
+  async function block(messageId?: string) {
+    await requestJson(`/api/watch-parties/${state.id}/block`, messageId ? { message_id: messageId } : {}, messageId ? "POST" : "DELETE");
+    onDone();
+  }
+
   return (
     <div className="watch-chat">
       <div className="watch-messages" ref={listRef}>
@@ -1269,14 +1278,27 @@ function Chat({ state, onDone }: { state: RoomState; onDone: () => void }) {
             <p key={m.id} className={`watch-msg${m.mine ? " mine" : ""}`}>
               <strong>{m.handle}</strong> {m.body}
               {!m.mine && (
-                <button type="button" className="watch-report" title={t("Report")} onClick={() => report(m.id)}>
-                  ⚑
-                </button>
+                <>
+                  <button type="button" className="watch-report" title={t("Report")} aria-label={t("Report {name}'s message", { name: m.handle })} onClick={() => report(m.id)}>
+                    ⚑
+                  </button>
+                  <button type="button" className="watch-report" onClick={() => block(m.id)} aria-label={t("Block {name}", { name: m.handle })}>
+                    {t("Block")}
+                  </button>
+                </>
               )}
             </p>
           ))
         )}
       </div>
+      {state.chat_blocked > 0 && (
+        <p className="muted small">
+          {state.chat_blocked === 1 ? t("You've blocked 1 person in the chat.") : t("You've blocked {n} people in the chat.", { n: state.chat_blocked })}{" "}
+          <button type="button" className="linklike small" onClick={() => block()}>
+            {t("Unblock")}
+          </button>
+        </p>
+      )}
       {/* Reactions by the composer, where the thumb already is (as a stream's emote bar sits by its chat box). */}
       <Reactions state={state} onDone={onDone} />
       <form

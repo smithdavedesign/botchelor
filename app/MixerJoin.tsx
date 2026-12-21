@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
 
 type Status = {
@@ -91,7 +92,7 @@ export default function MixerJoin({ characterId, first }: { characterId: string;
         )}
         {note && (
           <span className="muted small" role="status">
-            {note} {shop && <Link href="/shop">{t("Get dates")}</Link>}
+            {note} {shop && <NotInStoreApp><Link href="/shop">{t("Get dates")}</Link></NotInStoreApp>}
           </span>
         )}
       </div>

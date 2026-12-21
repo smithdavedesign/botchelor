@@ -25,6 +25,7 @@ import PlanBand from "@/app/companion/PlanBand";
 import { fillNodes } from "@/app/fillNodes";
 import { pageMetadata } from "@/lib/seo";
 import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
 
@@ -60,7 +61,9 @@ function PlanLine({ a, t = english, lang = "en-US" }: { a: CompanionAllowance; t
         {a.plan === "cancelled" && a.plan_ends
           ? t("no daily limit, until {date}.", { date: new Date(a.plan_ends).toLocaleDateString(lang, { month: "long", day: "numeric", timeZone: "UTC" }) })
           : t("no daily limit.")}{" "}
-        <Link href="/companion/plan">{t("Your plan")}</Link>
+        <NotInStoreApp>
+          <Link href="/companion/plan">{t("Your plan")}</Link>
+        </NotInStoreApp>
       </p>
     );
   }
@@ -68,12 +71,12 @@ function PlanLine({ a, t = english, lang = "en-US" }: { a: CompanionAllowance; t
     <p className="companion-plan-line small">
       {t("Free: {n} replies a day across every companion ({left} left today).", { n: a.per_day, left: a.left ?? 0 })}
       {a.on_sale && (
-        <>
+        <NotInStoreApp>
           {" "}
           {fillNodes(t("{plan} has no daily limit, {price}.", { price: priceIn(a.price, t) }), {
             plan: <Link href="/companion/plan">{t("The Companion Plan")}</Link>,
           })}
-        </>
+        </NotInStoreApp>
       )}
     </p>
   );

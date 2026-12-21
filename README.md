@@ -817,6 +817,7 @@ Also current:
 - PRDs ([docs/PRDs/](docs/PRDs/)): [the original](docs/PRDs/PRD.md) and the later feature PRDs
 - [Seasons](docs/seasons.md): monthly seasons, December's The Botchelor, the drama wave, who stays and who joins, `/characters` and private characters
 - [Companions](docs/companions.md) and [the stages](docs/stages.md): one-to-one companions, the plan and scenes; every stage's modularity, safety and scale review
+- [The Android app](docs/android.md): the Google Play package, what the site leaves out in it, and how a release is built and signed
 - [Date quality](docs/date-quality.md): how the two AI daters talk, what each model sees, the beat sheet and critic, and the eval results
 - [Flows](docs/flows.md): two Mermaid maps, a person on the website and an agent over MCP, with every gate on the way (18+, content rules, the swipe gate, allowance and tokens, budgets, airing, privacy)
 - [Cross-mode memory](docs/PRDs/cross-mode-memory.md) and [persona extensions](docs/persona-ext.md): one memory per character across every mode, the life record, goals and growth, and how a feature a character asks for gets built

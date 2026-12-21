@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/app/Avatar";
@@ -19,6 +19,7 @@ import { STEP_IN_SHARE_WORDS } from "@/lib/step-in-shared";
 import { yourSeasonOpen } from "@/lib/your-season-switch";
 import StepInSetup from "./StepInSetup";
 import { getT, getMetaT } from "@/lib/i18n/server";
+import { inStoreApp } from "@/lib/store-app";
 import { fillNodes } from "@/app/fillNodes";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -192,10 +193,12 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
           : "Today's free one is used, and you've no dates left this week.";
     if (!day.admin && day.used_today >= day.max_today) blocked = { message: t("That's today's dates stepped into. Come back tomorrow."), next: [] };
     else if (!day.admin && !day.free_today && dates.left <= 0) {
-      blocked = {
-        message: t("Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one, or get a pack in the shop."),
-        next: [{ href: "/shop", label: t("See the shop"), track: "step-in-shop" }],
-      };
+      blocked = inStoreApp(await headers())
+        ? { message: t("Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one."), next: [] }
+        : {
+            message: t("Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one, or get a pack in the shop."),
+            next: [{ href: "/shop", label: t("See the shop"), track: "step-in-shop" }],
+          };
     }
   }
 

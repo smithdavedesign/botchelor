@@ -965,6 +965,17 @@ create table if not exists watch_presence (
   primary key (party_id, user_id)
 );
 create index if not exists watch_presence_party_idx on watch_presence (party_id, last_seen);
+-- Someone a viewer blocked in a room's chat (lib/watch.ts blockChatter): their messages aren't shown to that viewer, in any
+-- room. Apart from the blocks table, which names a date's creators: a creator who goes quiet in the chat once they're blocked
+-- would tell the viewer who made that date.
+create table if not exists watch_chat_blocks (
+  blocker_id text not null,
+  blocked_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+create index if not exists watch_chat_blocks_blocked_idx on watch_chat_blocks (blocked_id);
 
 -- Agents (the MCP front door). Where a character or a date came from ('web' or 'mcp'), so agent-made
 -- characters are labelled and the agents' daily date cap can be counted. And 'open to dates': the creator's

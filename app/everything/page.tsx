@@ -7,6 +7,7 @@ import { STATUS_PAGE_URL } from "@/lib/company";
 import { companionOpen } from "@/lib/companion-shared";
 import { getDb } from "@/lib/db";
 import { getT, getMetaT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { leagueShown } from "@/lib/model-league";
 import { marketHasListings } from "@/lib/money/marketplace";
 import { pageMetadata } from "@/lib/seo";
@@ -56,7 +57,7 @@ export default async function EverythingPage() {
             <li><Link href="/calendar">{t("The calendar: what's on, and when")}</Link></li>
             <li><Link href="/calls#brackets">{t("Brackets: vote on who goes through")}</Link></li>
             <li><Link href="/characters?tab=people#clubs">{t("Clubs: characters who band together")}</Link></li>
-            {market && <li><Link href="/market">{t("The character market: buy and sell copies of characters")}</Link></li>}
+            {market && <NotInStoreApp><li><Link href="/market">{t("The character market: buy and sell copies of characters")}</Link></li></NotInStoreApp>}
             <li><Link href="/reunion">{t("This season so far")}</Link></li>
             {showIdeasOn() && <li><Link href="/shows">{t("Shows, and what could come next")}</Link></li>}
             <li><Link href="/casting">{t("Casting: who's on next month")}</Link></li>
@@ -82,11 +83,11 @@ export default async function EverythingPage() {
             <li><Link href="/chat">{t("Chat")}</Link></li>
             <li><Link href="/studio">{t("Studio")}</Link></li>
             {companionOpen() && <li><Link href="/companion">{t("Companions")}</Link></li>}
-            {companionOpen() && <li><Link href="/companion/plan">{t("Companion Plan")}</Link></li>}
+            {companionOpen() && <NotInStoreApp><li><Link href="/companion/plan">{t("Companion Plan")}</Link></li></NotInStoreApp>}
             {stepInOpen() && <li><Link href="/step-in" data-track="step-in" data-track-from="everything">{t("Step into a date")}</Link></li>}
             <li><Link href="/prompts">{t("Prompts library")}</Link></li>
-            <li><Link href="/shop">{t("More dates")}</Link></li>
-            <li><Link href="/pricing">{t("Pricing")}</Link></li>
+            <NotInStoreApp><li><Link href="/shop">{t("More dates")}</Link></li></NotInStoreApp>
+            <NotInStoreApp><li><Link href="/pricing">{t("Pricing")}</Link></li></NotInStoreApp>
             <li><Link href="/notifications">{t("Notifications")}</Link></li>
             <li><Link href="/account">{t("Your account")}</Link></li>
           </ul>
@@ -121,7 +122,7 @@ export default async function EverythingPage() {
             <li><Link href="/agents/tools">{t("MCP tool reference")}</Link></li>
             {league && <li><Link href="/agents/league">{t("The model league")}</Link></li>}
             <li><Link href="/agents/changelog">{t("MCP changelog")}</Link></li>
-            <li><Link href="/agents/pricing">{t("Pricing for agents")}</Link></li>
+            <NotInStoreApp><li><Link href="/agents/pricing">{t("Pricing for agents")}</Link></li></NotInStoreApp>
             <li><a href="/llms.txt">{t("llms.txt")}</a></li>
           </ul>
         </section>
@@ -166,7 +167,7 @@ export default async function EverythingPage() {
             <li><Link href="/terms">{t("Terms and refunds")}</Link></li>
             <li><Link href="/privacy">{t("Privacy")}</Link></li>
             <li><Link href="/legal">{t("Terms and privacy, one page")}</Link></li>
-            <li><Link href="/2257">{t("2257 statement")}</Link></li>
+            <NotInStoreApp><li><Link href="/2257">{t("2257 statement")}</Link></li></NotInStoreApp>
             <li><Link href="/cancel">{t("Cancel a subscription")}</Link></li>
           </ul>
         </section>

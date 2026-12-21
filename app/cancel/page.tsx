@@ -4,6 +4,7 @@ import { companionFreePerDay } from "@/lib/companion-plan";
 import { PROCESSORS } from "@/lib/legal-entity";
 import { planPrice, portalLink } from "@/lib/paid-plans";
 import { pageMetadata } from "@/lib/seo";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { Contact, LAST_UPDATED, Mail, PolicyLinks } from "../legal/sections";
 
 export const metadata: Metadata = pageMetadata({
@@ -25,7 +26,20 @@ export const dynamic = "force-dynamic";
 export default function CancelPage() {
   const { ccbill, segpay, verotel } = PROCESSORS;
   const portal = portalLink();
+  // In the Google Play app (lib/store-app.ts): the email way, which opens no payment page, and nothing of After Dark's.
+  const inApp = (
+    <article className="legal-page">
+      <h1>Cancel a subscription</h1>
+      <p>
+        To cancel the Companion Plan, email <Mail /> from the address you subscribed with and say you want to cancel. We
+        cancel it for you and confirm by email. You can also cancel on our website, on the same page as this one.
+      </p>
+      <p>You&apos;re not charged again, and the plan runs to the end of the month you&apos;ve already paid for.</p>
+      <Contact />
+    </article>
+  );
   return (
+    <NotInStoreApp instead={inApp}>
     <article className="legal-page">
       <h1>Cancel a subscription</h1>
       <p className="muted">{LAST_UPDATED}</p>
@@ -137,5 +151,6 @@ export default function CancelPage() {
       <Contact />
       <PolicyLinks current="/cancel" />
     </article>
+    </NotInStoreApp>
   );
 }

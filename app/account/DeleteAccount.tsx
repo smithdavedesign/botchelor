@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useT } from "@/app/I18nProvider";
+import { useStoreApp } from "@/app/StoreApp";
 import { requestJson } from "../request";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -44,6 +45,7 @@ export default function DeleteAccount({
   /** Agents linked to the account (lib/agent-links.ts). */ agents?: number;
 }) {
   const t = useT();
+  const storeApp = useStoreApp();
   const fold = useRef<HTMLDetailsElement>(null);
   const [typed, setTyped] = useState("");
   const [withAgents, setWithAgents] = useState(false);
@@ -87,7 +89,8 @@ export default function DeleteAccount({
     setError(deleteFailure(r, t));
   }
 
-  const cancelAt = renews?.manage ?? portal;
+  // No link to a payment page in the Google Play app (lib/store-app.ts).
+  const cancelAt = storeApp ? null : (renews?.manage ?? portal);
   const planWarning = renews !== null || plan === "active";
   return (
     <details ref={fold} className="ux-fold account-delete" id={DELETE_ACCOUNT_ID}>

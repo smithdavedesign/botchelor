@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
 import type { CrisisResources } from "@/lib/crisis";
@@ -242,10 +243,12 @@ export default function TownChat({
       )}
       {wall?.kind === "plan" && (
         <p className="notice small town-chat-wall">
-          {wall.message ?? t("That's today's free replies.")}{" "}
-          <Link href="/companion/plan" data-track="town-plan-open">
-            {t("Keep talking with the Companion Plan →")}
-          </Link>
+          <NotInStoreApp instead={t("That's today's free replies. They come back tomorrow.")}>
+            {wall.message ?? t("That's today's free replies.")}{" "}
+            <Link href="/companion/plan" data-track="town-plan-open">
+              {t("Keep talking with the Companion Plan →")}
+            </Link>
+          </NotInStoreApp>
         </p>
       )}
       {wall?.kind === "age" && (

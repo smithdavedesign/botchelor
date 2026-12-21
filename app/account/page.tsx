@@ -32,6 +32,7 @@ import CharacterName from "@/app/CharacterName";
 import { companionOpen } from "@/lib/companion-shared";
 import { planState, portalLink } from "@/lib/paid-plans";
 import { getT, getMetaT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { moneyOn } from "@/lib/money/switches";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -194,15 +195,17 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           {companionPlan.status === "cancelled" && <p>{companionPlan.period_end ? t("Cancelled: no more charges. It runs until {day}.", { day: day(companionPlan.period_end) }) : t("Cancelled: no more charges. It runs until the end of the month.")}</p>}
           {companionPlan.status === "lapsed" && <p>{t("Your plan has ended.")}</p>}
           <p className="muted small">
-            <Link href="/companion/plan">{t("Your plan")}</Link>
-            {companionPlan.status !== "lapsed" && portalLink() && (
-              <>
-                {" · "}
-                <a href={portalLink()!} rel="noopener">
-                  {companionPlan.status === "cancelled" ? t("Keep it going, or change your card") : t("Cancel or change your card")}
-                </a>
-              </>
-            )}
+            <NotInStoreApp instead={<Link href="/cancel">{t("How to cancel")}</Link>}>
+              <Link href="/companion/plan">{t("Your plan")}</Link>
+              {companionPlan.status !== "lapsed" && portalLink() && (
+                <>
+                  {" · "}
+                  <a href={portalLink()!} rel="noopener">
+                    {companionPlan.status === "cancelled" ? t("Keep it going, or change your card") : t("Cancel or change your card")}
+                  </a>
+                </>
+              )}
+            </NotInStoreApp>
           </p>
         </section>
       )}

@@ -315,6 +315,8 @@ export type RoomState = {
   my_prediction: Ending | null;
   revealed: boolean;
   messages: WatchMessage[];
+  /** How many people this viewer has blocked in the chat (blockChatter): theirs to undo. */
+  chat_blocked: number;
 };
 
 type RoomRow = {
@@ -502,14 +504,20 @@ export async function getRoomState(
       ).rows[0]?.pick ?? null
     : null;
 
-  const messageRows = (
-    await db.query<{ id: string; handle: string; body: string; created_at: Date | string; mine: boolean }>(
-      `select id, handle, body, created_at, user_id = $2 as mine
-         from watch_messages where party_id = $1 and not hidden
-         order by created_at desc, id desc limit $3`,
-      [partyId, viewerId, WATCH_CHAT_LIMIT],
-    )
-  ).rows;
+  const [messageRows, chatBlocked] = await Promise.all([
+    db
+      .query<{ id: string; handle: string; body: string; created_at: Date | string; mine: boolean }>(
+        `select id, handle, body, created_at, user_id = $2 as mine
+           from watch_messages where party_id = $1 and not hidden
+             and not exists (select 1 from watch_chat_blocks b where b.blocker_id = $2 and b.blocked_id = watch_messages.user_id)
+           order by created_at desc, id desc limit $3`,
+        [partyId, viewerId, WATCH_CHAT_LIMIT],
+      )
+      .then((r) => r.rows),
+    viewerId
+      ? db.query<{ n: number }>(`select count(*)::int as n from watch_chat_blocks where blocker_id = $1`, [viewerId]).then((r) => r.rows[0].n)
+      : 0,
+  ]);
   const messages: WatchMessage[] = messageRows
     .map((m) => ({ id: m.id, handle: m.handle, body: m.body, at: new Date(m.created_at).toISOString(), mine: m.mine }))
     .reverse();
@@ -597,6 +605,7 @@ export async function getRoomState(
     my_prediction: myPrediction,
     revealed: row.revealed,
     messages,
+    chat_blocked: chatBlocked,
   };
 }
 
@@ -1464,6 +1473,23 @@ export async function reportMessage(
     )
   ).rows[0];
   return { ok: true, hidden: Boolean(hidden) };
+}
+
+/**
+ * Blocks whoever wrote a chat message, for this viewer only: their messages, before and after, aren't shown to them in any
+ * room. Nobody is told, and the message itself stays for everyone else (reportMessage is the way to take it down).
+ */
+export async function blockChatter(db: Db, partyId: string, messageId: string, blockerId: string): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const message = (await db.query<{ user_id: string }>(`select user_id from watch_messages where id = $1 and party_id = $2`, [messageId, partyId])).rows[0];
+  if (!message) return { ok: false, status: 404, error: "message_not_found" };
+  if (message.user_id === blockerId) return { ok: false, status: 422, error: "nothing_to_block" };
+  await db.query(`insert into watch_chat_blocks (blocker_id, blocked_id) values ($1, $2) on conflict do nothing`, [blockerId, message.user_id]);
+  return { ok: true };
+}
+
+/** Takes back every chat block this viewer made: a block hides who it was, so they go together. */
+export async function unblockChatters(db: Db, blockerId: string): Promise<void> {
+  await db.query(`delete from watch_chat_blocks where blocker_id = $1`, [blockerId]);
 }
 
 /** The watch party for an episode, if one has been created (the episode page links to it). */

@@ -4,6 +4,7 @@ import { PG_FIELD_LABELS } from "@/lib/pg-public";
 import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
 import { getT, getMetaT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -114,6 +115,7 @@ import { socialLensesOn } from "@/lib/social/lens-sky";
 import { PERSONA_OWNER_PREFIX } from "@/lib/step-in-shared";
 import { storyView } from "@/lib/story-state";
 import AfterDarkTeaser from "@/app/AfterDarkTeaser";
+import CharacterSafety from "./CharacterSafety";
 import AfterDarkPhotos, { afterDarkPhotosOf } from "./AfterDarkPhotos";
 import OriginBadge from "@/app/OriginBadge";
 import { originOf, originsOf } from "@/lib/origin";
@@ -932,12 +934,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               </>
             )}
           </p>
-          {tipOpen && <TipCreator characterId={c.id} name={shortName(c.name)} tips={tipCount} needsAccount={sessionsSignable() && !signedIn} />}
+          {tipOpen && <NotInStoreApp><TipCreator characterId={c.id} name={shortName(c.name)} tips={tipCount} needsAccount={sessionsSignable() && !signedIn} /></NotInStoreApp>}
           {listing && (
-            <div className="contestant-buy" data-market-listing={listing.id}>
+            <NotInStoreApp><div className="contestant-buy" data-market-listing={listing.id}>
               <p className="muted small">{t("{name} is on the market: buy a copy to make your own version. Their creator gets 70%.", { name: shortName(c.name) })}</p>
               <BuyTemplate listingId={listing.id} price={`$${(listing.price_cents / 100).toFixed(listing.price_cents % 100 ? 2 : 0)}`} back={`/characters/${c.id}`} />
-            </div>
+            </div></NotInStoreApp>
           )}
           {(c.extras.occupation || c.extras.hometown) && (
             <p className="contestant-job">
@@ -1457,6 +1459,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       <p className="muted character-more">
         <Link href="/create">{t("Make your own character")}</Link> · <Link href={listHref}>{t("See every character")}</Link>
       </p>
+      {!isOwner && !c.private && <CharacterSafety characterId={c.id} canBlock={!c.house && c.owner_id !== DELETED_OWNER} />}
       </div>
     </article>
   );

@@ -60,6 +60,8 @@ import { CrisisResources } from "./Notices";
 import Icon from "@/app/Icon";
 import { THEME_COOKIE, themeAttribute, themeFromCookie } from "@/lib/theme";
 import I18nProvider from "./I18nProvider";
+import StoreAppProvider from "./StoreApp";
+import { STORE_APP_HEADER, STORE_APP_VALUE, storeAppScript } from "@/lib/store-app";
 import { clientMessages, getLocale, tFor } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import "./globals.css";
@@ -230,10 +232,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // The page's language (docs/i18n.md): the nav's pick, else the browser's, else English; always English on After Dark's host.
   const locale = await getLocale();
   const t = tFor(locale);
+  // The Google Play app (lib/store-app.ts): the same site with nothing on sale and no After Dark.
+  const storeApp = requestHeaders.get(STORE_APP_HEADER) === STORE_APP_VALUE;
 
   return (
-    <html lang={HTML_LANG[locale]} data-theme={themeAttribute(theme)} className={fontVariables}>
+    <html lang={HTML_LANG[locale]} data-theme={themeAttribute(theme)} data-store-app={storeApp || undefined} className={fontVariables}>
       <head>
+        {storeApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: storeAppScript }} />}
         {google && (
           <>
             {/* Before the Google tags load: GA stays off on After Dark's pages, and in a tab after it (lib/ga-guard.ts). */}
@@ -250,6 +255,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       {/* After Dark's own host is night from edge to edge (the design kit's After Dark frame): app/ux/after-dark.css body.ad-host. */}
       <body className={adHost ? "ad-host" : undefined}>
         <I18nProvider locale={locale} messages={clientMessages(locale)}>
+        <StoreAppProvider on={storeApp}>
         {/* Search params need a Suspense boundary, or a static page would render on the client only. */}
         <Suspense fallback={null}>
           <NavProgress />
@@ -318,8 +324,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <li><Link prefetch={false} href="/graph">{t("The Constellation")}</Link></li>
                 {/* The show's shop sells dates through Stripe, whose rules bar paying for adult content: never linked from After
                     Dark's host (the 2026-11-22 audit), whose tokens page is its account's. */}
-                {!adHost && <li><Link prefetch={false} href="/shop">{t("More dates")}</Link></li>}
-                {!adHost && <li><Link prefetch={false} href="/pricing">{t("Pricing")}</Link></li>}
+                {!adHost && !storeApp && <li><Link prefetch={false} href="/shop">{t("More dates")}</Link></li>}
+                {!adHost && !storeApp && <li><Link prefetch={false} href="/pricing">{t("Pricing")}</Link></li>}
                 <li><Link prefetch={false} href="/everything" className="footer-all">{t("Everything on Botchelor")} →</Link></li>
               </FooterGroup>
               <FooterGroup title={t("Tools")}>
@@ -347,7 +353,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <li><Link prefetch={false} href="/accessibility">{t("Accessibility")}</Link></li>
                 {/* After Dark's waitlist (David, 2026-11-28: it has one; the 40-visitor rerun found no way to it). A plain text link to
                     the visitor landing, which shows nothing adult, so the show's pages stay PG for a launch-day visitor. */}
-                {!adHost && <li><a href={afterDarkHref("/after-dark/subscribe")} rel="nofollow">{t("After Dark (18+) waitlist")}</a></li>}
+                {!adHost && !storeApp && <li><a href={afterDarkHref("/after-dark/subscribe")} rel="nofollow">{t("After Dark (18+) waitlist")}</a></li>}
               </FooterGroup>
               {/* The two ways to tell us something stay side by side (tests/user-feedback.test.ts). On After Dark's host the
                   group stays open on a phone too: reporting and the 2257 statement are never a tap away there. Terms and
@@ -362,7 +368,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <li><Link prefetch={false} href="/safety">{t("Safety")}</Link></li>
                 <li><Link prefetch={false} href="/terms">{t("Terms and refunds")}</Link></li>
                 <li><Link prefetch={false} href="/privacy">{t("Privacy")}</Link></li>
-                <li><Link prefetch={false} href="/2257">{t("2257 statement")}</Link></li>
+                {!storeApp && <li><Link prefetch={false} href="/2257">{t("2257 statement")}</Link></li>}
                 <li><Link prefetch={false} href="/cancel">{t("Cancel a subscription")}</Link></li>
               </FooterGroup>
             </nav>
@@ -387,12 +393,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {!adHost && <PhoneTabBar companions={companionOpen()} chat={navChat} unread={texts} hasCharacter={hasCharacter} />}
         <FeedbackDock />
         {/* The show's app, installed: not offered on After Dark's host (its legal pages are served there too). */}
-        {!adHost && <InstallHint hasCharacter={hasCharacter} />}
+        {!adHost && !storeApp && <InstallHint hasCharacter={hasCharacter} />}
         {google && consent.ask && <ConsentBanner />}
         <FunnelBeacon production={TRACKING.production} consentDefault={consent.granted} />
         {/* A page kept at Cloudflare's edge counts its landing from the browser (lib/edge-cache.ts). */}
         {requestHeaders.get(EDGE_REQUEST_HEADER) === "1" && <EdgeLanding />}
         <EngagementBeacon afterDarkHost={adHost} />
+        </StoreAppProvider>
         </I18nProvider>
       </body>
     </html>

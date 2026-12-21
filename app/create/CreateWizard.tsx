@@ -43,6 +43,8 @@ import { findCliches } from "@/lib/originality";
 import { AVATAR_HUES, imageTraits, type ImageSignals } from "@/lib/avatar";
 import { languageName } from "@/lib/language";
 import { useLocale, useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { msg } from "@/lib/i18n/translate";
 import { newCharacterLanguage } from "@/lib/i18n/locales";
 import {
@@ -940,6 +942,16 @@ export default function CreateWizard({
   const canAdvance = step === S.identity ? identityOk : step === S.details ? profileOk : true;
   // Why Create is greyed out (#1109: an unticked box near the bottom, and nothing pointed to it).
   const createWhy = !identityOk ? "identity" : !profileOk ? "profile" : !attest ? "attest" : null;
+  // Under the promise, before Create: Google Play asks that people accept the rules before they make something others see
+  // (docs/android.md). In a new tab, so what they've written so far stays.
+  const termsLine = (
+    <p className="muted small">
+      {fillNodes(tr("Creating a character means you agree to the {terms} and the {policy}."), {
+        terms: <a href="/terms" target="_blank" rel="noopener">{tr("terms")}</a>,
+        policy: <a href="/content-policy" target="_blank" rel="noopener">{tr("content policy")}</a>,
+      })}
+    </p>
+  );
 
   // What this step still needs before Next, in words, each with the field to take them to. 2026-10-31 UX audit: Next
   // sat greyed out and nothing said why; now Next always answers, and once tried, the line under it says what's left.
@@ -1839,6 +1851,7 @@ export default function CreateWizard({
                     <span aria-hidden>✍️ </span>{tr("I'm 18 or older, and this is my own original character: a fictional adult, not a real person.")}
                   </span>
                 </label>
+                {termsLine}
                 <button type="submit" disabled={busy !== null || !attest || !identityOk || !profileOk} data-track="create-top">
                   {busy === "character" ? tr("Creating…") : sheet.name ? tr("Create {name}", { name: sheet.name }) : tr("Create character")}
                 </button>
@@ -1995,12 +2008,15 @@ export default function CreateWizard({
           {step === last && !createOnTop && (
             // The promise sits just above the bar (UX audit 2026-10-31, B7; 2026-11-20 mobile audit, B4: inside it, the bar
             // took a fifth of a phone's screen): one line, right before Create. A first character's is at the top.
-            <label className="check wizard-attest">
-              <input id="wizard-attest" type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} required />
-              <span>
-                <span aria-hidden>✍️ </span>{tr("I'm 18 or older, and this is my own original character: a fictional adult, not a real person.")}
-              </span>
-            </label>
+            <>
+              <label className="check wizard-attest">
+                <input id="wizard-attest" type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} required />
+                <span>
+                  <span aria-hidden>✍️ </span>{tr("I'm 18 or older, and this is my own original character: a fictional adult, not a real person.")}
+                </span>
+              </label>
+              {termsLine}
+            </>
           )}
           <div className="wizard-actions">
             {/* Why Create is greyed out, in the bar beside it (B4): it used to sit a screen below, after the form. */}
@@ -2654,7 +2670,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
         <p className="muted">
           {/* In the nav's words (app/Nav.tsx: "1 date left"). */}
           {tokens.left === 1 ? tr("1 date left") : tr("{n} dates left", { n: tokens.left })} · {tr("free dates come back {when}.", { when: datesBack })}{" "}
-          {tokens.left <= 1 && offer && <Link href="/shop">{offer}</Link>}
+          {tokens.left <= 1 && offer && <NotInStoreApp><Link href="/shop">{offer}</Link></NotInStoreApp>}
         </p>
       )}
 
@@ -2721,7 +2737,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
           {error && !pending && wall && <OutOfDates data={wall} first={first} />}
           {error && !pending && !wall && (
             <p className="error small" role="alert">
-              {error} {outOfTokens && offer && <Link href="/shop">{offer}</Link>}
+              {error} {outOfTokens && offer && <NotInStoreApp><Link href="/shop">{offer}</Link></NotInStoreApp>}
               {watchLink && <Link href={watchLink}>{tr("Watch it")}</Link>}
             </p>
           )}

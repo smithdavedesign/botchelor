@@ -15,6 +15,7 @@ import { CLIP_HOLD_MS, CLIP_LATE_MS, LISTEN_MIN_SPEECH_MS, LISTEN_PAUSE_MS, REAC
 import { TRANSCRIPT_START, transcriptStep, type Transcript, type TranscriptEvent } from "@/lib/companion-call-transcript";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { english, type T } from "@/lib/i18n/translate";
 import CallNotice from "./CallNotice";
 import CallTranscript from "./CallTranscript";
@@ -1245,7 +1246,7 @@ export default function CompanionCall({
               </fieldset>
             )}
             {canLive && mode === "live" && live?.face === "plan" && (
-              <p className="muted small" data-testid="call-face-offer">
+              <NotInStoreApp><p className="muted small" data-testid="call-face-offer">
                 {fillNodes(t("With the {plan}, {name}'s face moves as they talk on a live call.", { name: first }), {
                   plan: (
                     <Link href="/companion/plan" data-track="companion-call-face-plan">
@@ -1253,7 +1254,7 @@ export default function CompanionCall({
                     </Link>
                   ),
                 })}
-              </p>
+              </p></NotInStoreApp>
             )}
             {voicePrice !== null && !(canLive && mode === "live") && (
               <fieldset className="companion-call-voices">

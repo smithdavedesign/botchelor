@@ -11,6 +11,7 @@ import MlConsent from "./MlConsent";
 import PasswordSettings from "./PasswordSettings";
 import YourDates from "./YourDates";
 import { DELETE_ACCOUNT_ID } from "./DeleteAccount";
+import { fillNodes } from "@/app/fillNodes";
 import Avatar from "../Avatar";
 import CharacterName from "../CharacterName";
 import Icon from "../Icon";
@@ -293,6 +294,11 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
               <button type="submit" disabled={busy}>
                 {busy ? "…" : mode === "register" ? t("Create account") : t("Sign in")}
               </button>
+              {mode === "register" && (
+                <p className="muted small">
+                  {fillNodes(t("Creating an account means you agree to the {terms} and the {privacy}."), { terms: <Link href="/terms">{t("terms")}</Link>, privacy: <Link href="/privacy">{t("privacy notice")}</Link> })}
+                </p>
+              )}
             </form>
             {error && <p className="error">{error}</p>}
             {mode === "login" && (

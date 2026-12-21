@@ -1,6 +1,7 @@
 import { fillNodes } from "@/app/fillNodes";
 import NewsletterInline from "@/app/NewsletterInline";
 import { getT, getMetaT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { english, type T } from "@/lib/i18n/translate";
 import type { Metadata } from "next";
 import StoryButton from "@/app/StoryButton";
@@ -1282,11 +1283,13 @@ export default async function EpisodePage({
                 })}
               </div>
               {planOffer && (
-                <p className="small episode-talk-plan">
-                  <Link href="/companion/plan" data-track="episode-plan-offer">
-                    {t("Talk without a limit: {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}
-                  </Link>
-                </p>
+                <NotInStoreApp>
+                  <p className="small episode-talk-plan">
+                    <Link href="/companion/plan" data-track="episode-plan-offer">
+                      {t("Talk without a limit: {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}
+                    </Link>
+                  </p>
+                </NotInStoreApp>
               )}
             </section>
           )}

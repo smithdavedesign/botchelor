@@ -20,6 +20,7 @@ import { getDb, type Db } from "@/lib/db";
 import { decideTraced } from "@/lib/engine";
 import { getEpisodeView, listFeed, toEpisodeJson, type CharacterRef, type StoredEpisode } from "@/lib/game";
 import { handle, json, parseBody, readJson, session, userIdFromRequest, type Session } from "@/lib/http";
+import { inStoreApp } from "@/lib/store-app";
 import { crisisAware, str } from "@/lib/crisis";
 import { frontierAuthorized } from "@/lib/model";
 import { generationPaused, PAUSED_MESSAGE } from "@/lib/compute";
@@ -412,7 +413,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
           error: "premium_character_locked",
           sku: partner.premium_sku,
           shop_path: "/shop",
-          message: `${partner.name} is a premium house character. Unlock them in the shop first.`,
+          message: `${partner.name} is a premium house character${inStoreApp(req.headers) ? ", and isn't unlocked on your account." : ". Unlock them in the shop first."}`,
         },
         402,
         sess,
@@ -467,7 +468,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
         error: "format_locked",
         sku: fmt.premiumSku,
         shop_path: "/shop",
-        message: `${fmt.label} is a premium format. Unlock it in the shop first.`,
+        message: `${fmt.label} is a premium format${inStoreApp(req.headers) ? ", and isn't unlocked on your account." : ". Unlock it in the shop first."}`,
       },
       402,
       sess,
@@ -523,7 +524,9 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     // on sale and where else to go (app/OutOfDates.tsx renders it): the packs whose links are set, the shop, the
     // Companion Plan while it's open, and the person's own companion thread with this character, if they have one.
     const thread = await threadIdFor(db, sess.userId, own.id).catch(() => null);
-    const plan = companionOpen() && planLink("companion") !== null ? "/companion/plan" : undefined;
+    // Nothing is offered for sale to the Google Play app (lib/store-app.ts).
+    const storeApp = inStoreApp(req.headers);
+    const plan = !storeApp && companionOpen() && planLink("companion") !== null ? "/companion/plan" : undefined;
     return json(
       {
         error: "episode_limit_reached",
@@ -531,13 +534,13 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
         shop_path: "/shop",
         shop: "/shop",
         // Only packs that can be bought now: pack_5 is always listed in the shop, but its link may still be unset.
-        packs: onSale()
+        packs: (storeApp ? [] : onSale())
           .filter((p) => paymentLinkFromEnv(process.env, p.sku) !== null)
           .map((p) => ({ sku: p.sku, name: p.name, price_cents: p.price_cents, episodes: p.episodes ?? 0 })),
         ...(plan ? { plan } : {}),
         ...(thread ? { thread: companionThreadHref(thread) } : {}),
         newsletter: newsletterOpen(),
-        message: `No dates left: you've used this week's ${FREE_EPISODES_PER_SEASON} free ones (and any pack dates). Free dates come back Monday 00:00 UTC, or get ${PACK_5.name} in the shop. Packs add dates, never points.`,
+        message: `No dates left: you've used this week's ${FREE_EPISODES_PER_SEASON} free ones (and any pack dates). Free dates come back Monday 00:00 UTC${storeApp ? "." : `, or get ${PACK_5.name} in the shop. Packs add dates, never points.`}`,
       },
       429,
       sess,

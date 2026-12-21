@@ -6,6 +6,7 @@ import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
 import { requestJson } from "@/app/request";
 import { useT } from "@/app/I18nProvider";
+import { useStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
 
 /** One pack on sale, as the 429 lists it (lib/catalog.ts onSale). */
@@ -58,8 +59,11 @@ function resetDay(iso: string): string {
  * Checkout works as the shop's Buy button does (app/shop/BuyButton.tsx): a pending order, then Stripe's own page.
  * Nothing here changes points, pairings or endings.
  */
-export default function OutOfDates({ data, first }: { data: OutOfDatesData; first: string }) {
+export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData; first: string }) {
   const t = useT();
+  // In the Google Play app nothing is sold (lib/store-app.ts): the wall says when the free ones come back, and no more.
+  const storeApp = useStoreApp();
+  const data: OutOfDatesData = storeApp ? { ...wall, packs: [], plan: undefined } : wall;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signin, setSignin] = useState<string | null>(null);
@@ -109,7 +113,7 @@ export default function OutOfDates({ data, first }: { data: OutOfDatesData; firs
         )}
         {!offer && !data.thread && (
           <>
-            {fillNodes(t("Free dates come back {resetDay}. {link}"), { resetDay: resetDay(data.resets_at), link: <Link href={data.shop}>{t("The shop")}</Link> })}
+            {fillNodes(t("Free dates come back {resetDay}. {link}"), { resetDay: resetDay(data.resets_at), link: storeApp ? null : <Link href={data.shop}>{t("The shop")}</Link> })}
           </>
         )}
       </p>
