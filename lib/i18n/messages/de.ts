@@ -6137,7 +6137,8 @@ const catalog: Catalog = {
     "mum": "Mutter",
     "sister": "Schwester",
     "brother": "Bruder",
-    "Talk": "Gerede"
+    "Talk": "Gerede",
+    "Leaked from the {show} cast chat": "Geleakt aus dem Cast-Chat von {show}"
   }
 };
 

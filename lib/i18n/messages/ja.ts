@@ -6137,7 +6137,8 @@ const catalog: Catalog = {
     "mum": "母",
     "sister": "姉妹",
     "brother": "兄弟",
-    "Talk": "うわさ"
+    "Talk": "うわさ",
+    "Leaked from the {show} cast chat": "{show}キャストのグループチャットから流出"
   }
 };
 

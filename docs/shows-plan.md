@@ -74,6 +74,15 @@ Step 4: `/watch` has a "More shows" row (app/watch/ShowRows.tsx, lib/show-rows.t
 coming up, with its cast, its story so far and its latest date. `/shows/<id>` is that show's own page. Both are empty
 while Botchelor is the only show. A character page's other shows are still to come.
 
+A second show's own cast chat (2026-12-21, lib/cast-chat.ts `ensureShowChats`): the leaked group chat on /watch is
+Botchelor's cast, so a second show's cast said nothing about its own nights. Now each show on air beside Botchelor gets
+one a day, the morning after: its own in-play cast, about its own aired public dates and its own recoupling night (the
+audience's "couple in trouble" pick included), on the same writer and the same line checks as Botchelor's. It is held
+against the show's own day (`SHOW_CHAT_USD`, a fifth of a cent; past the day's ceiling the $0 template stands in), stored
+in `show_chats` and shown on `/shows/<id>` under "Leaked from the {show} cast chat". A quiet day writes nothing.
+`SHOW_CHATS=0` turns it off; it does nothing while Botchelor is the only show. Botchelor's own chat no longer reports
+another show's recoupling night as its own.
+
 Step 5 (David, 2026-12-09): Bot Island is set up behind `BOT_ISLAND=1` (lib/bot-island-config.ts, lib/bot-island.ts).
 Sunday 3 to Saturday 30 January 2027, recouplings on Saturdays (9, 16, 23, 30), never on Botchelor's Sundays. Cast:
 Greta Harlow, Genevieve Tiercel, Brig Ransom, Marlo Sable, Callan Skye, Felix DeVere, Carson Vallis and Dax Veer, all
