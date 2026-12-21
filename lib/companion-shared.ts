@@ -4,6 +4,7 @@
  */
 import type { Bond } from "./bond";
 import type { Practice } from "./companion-practice";
+import type { FollowUpsView } from "./follow-up-texts";
 import type { SceneStory } from "./scene-story";
 import { clientMsg, english, type T } from "./i18n/translate";
 import type { MomentPictures } from "./moment-picture";
@@ -430,6 +431,8 @@ export type CompanionThreadView = {
   practice?: Practice | null;
   /** Whether this character may text first when something happens to them (the thread's switch; off until turned on). */
   texts: boolean;
+  /** Under `texts`: whether it may ask how a plan they mentioned went, and the hours it keeps out of (lib/follow-up-texts.ts). */
+  follow_ups?: FollowUpsView;
   /** Whether they let this character quote their texts on the show, unsigned (lib/viewer-quotes.ts). */
   quote_ok?: boolean;
   /** The scene they're playing now (null: texting). */

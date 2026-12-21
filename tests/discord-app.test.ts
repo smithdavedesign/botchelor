@@ -542,6 +542,13 @@ describe("a text the character starts", () => {
     expect(calls).toEqual([]);
   });
 
+  it("lights up no screen for a text the site keeps off its own notification, and does for the rest", async () => {
+    const me = await linked();
+    expect(await send(me.id, "n7", { kind: "follow_up", dedupeKey: "follow_up:l1", notice: "They're asking about something you told them." })).not.toBeNull();
+    expect(await send(me.id, "n8")).not.toBeNull();
+    expect(said().map((m) => m.flags)).toEqual([(1 << 2) | (1 << 12), 1 << 2]);
+  });
+
   it("leaves a text about a locked picture on the site", async () => {
     const me = await linked();
     expect(await send(me.id, "n6", { kind: "locked_picture", dedupeKey: "locked_picture:e1" })).not.toBeNull();

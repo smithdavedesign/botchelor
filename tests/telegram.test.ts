@@ -15,7 +15,7 @@ import { COMPANION_FREE_PER_DAY } from "@/lib/companion-plan";
 import { companionNotice } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { handleTelegramUpdate, setTelegramFetchForTests, startTelegramLink, TELEGRAM_CODE_MINUTES, telegramLinkState, telegramSecretOk, telegramTextFromCharacter, telegramWebhookSecret, type TelegramUpdate } from "@/lib/telegram";
-import { botToken, setupCalls, TELEGRAM_COMMANDS, TELEGRAM_WEBHOOK_PATH, webhookSecret } from "@/scripts/telegram/setup.mjs";
+import { botToken, setupCalls, siteProblem, TELEGRAM_COMMANDS, TELEGRAM_WEBHOOK_PATH, webhookSecret } from "@/scripts/telegram/setup.mjs";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -107,7 +107,7 @@ describe("off until the bot has a token", () => {
     expect((await linkRoute(req("/api/companion/telegram", { action: "link", thread_id: threadId }, me.cookie))).status).toBe(404);
     expect((await webhook(req("/api/webhooks/telegram", text(1, "hi")))).status).toBe(404);
     expect(await telegramLinkState(t.db, me.id, threadId)).toEqual({ on: false, linked: false, here: false });
-    expect(await telegramTextFromCharacter(t.db, { userId: me.id, threadId, name: CAST.name, lines: ["hi"], notice: false, photo: false })).toBe(false);
+    expect(await telegramTextFromCharacter(t.db, { userId: me.id, threadId, name: CAST.name, kind: "house_news", lines: ["hi"], notice: false, photo: false })).toBe(false);
     expect(telegramSecretOk("anything")).toBe(false);
     expect(sent).toEqual([]);
   });
@@ -225,7 +225,8 @@ describe("a line typed in Telegram", () => {
     expect(said().map((m) => m.text)).toEqual([`ℹ️ ${companionNotice(CAST.name)}`, "Tell me more."]);
   });
 
-  it("stops at the end of the free replies with the way to the plan, and keeps nothing", async () => {
+  it("stops at the end of the free replies, keeps nothing, and never sells the plan there (Telegram's Stars rule)", async () => {
+    vi.stubEnv("COMPANION_PLAN_LINK", "https://buy.stripe.com/test-plan");
     const me = await linked();
     // One instant for the count's day and the line: the two can't fall either side of midnight.
     const now = new Date();
@@ -233,7 +234,8 @@ describe("a line typed in Telegram", () => {
     const before = await messages(me.threadId);
     await hear(text(me.chatId, "one more?"), now);
     expect(sent.map((s) => s.method)).toEqual(["sendMessage"]);
-    expect(said()[0].reply_markup.inline_keyboard[0][0]).toEqual({ text: "See the Companion Plan", url: `${BASE_URL}/pricing?utm_source=telegram` });
+    expect(said()[0].text).toBe(`That's today's ${COMPANION_FREE_PER_DAY} free replies. They come back at midnight UTC.`);
+    expect(said()[0].reply_markup).toBeUndefined();
     expect(await messages(me.threadId)).toEqual(before);
     expect(await used(me.id)).toBe(COMPANION_FREE_PER_DAY);
   });
@@ -277,6 +279,25 @@ describe("a line typed in Telegram", () => {
     await hear(text(me.chatId, "hi all", "group"));
     await hear(text(-me.chatId, "hi all", "supergroup"));
     expect(sent).toEqual([]);
+  });
+});
+
+describe("/privacy and /paysupport", () => {
+  it("answers both to anyone, linked or not: where the privacy notice is, and that nothing is paid for there", async () => {
+    vi.stubEnv("CONTACT_EMAIL", "help@example.com");
+    const stranger = newChat();
+    await hear(text(stranger, "/privacy"));
+    expect(said()[0].reply_markup.inline_keyboard[0][0].url).toBe(`${BASE_URL}/privacy`);
+    sent = [];
+    await hear(text(stranger, "/paysupport"));
+    expect(said()[0].text).toContain("takes no payments");
+    expect(said()[0].text).toContain("help@example.com");
+    expect(said()[0].reply_markup.inline_keyboard[0][0].url).toBe(`${BASE_URL}/contact`);
+    // Without a support address set, the contact page is the way.
+    vi.stubEnv("CONTACT_EMAIL", "");
+    const me = await linked();
+    await hear(text(me.chatId, "/paysupport"));
+    expect(said()[0].text).toContain("use the contact page");
   });
 });
 
@@ -344,6 +365,9 @@ describe("a text the character starts", () => {
     await openThread(other.cookie);
     expect(await postFromCharacter(t.db, { userId: other.id, characterId: CAST.id, lines: ["Hello you."], kind: "house_news", dedupeKey: "house_news:n2" })).not.toBeNull();
     expect(sent).toEqual([]);
+    // A picture kept in After Dark: on the site, where its lock and its 18+ line are, never on Telegram.
+    expect(await postFromCharacter(t.db, { userId: me.id, characterId: CAST.id, lines: ["I took one picture."], kind: "locked_picture", dedupeKey: "locked_picture:e1" })).not.toBeNull();
+    expect(sent).toEqual([]);
     telegramDown = true;
     expect(await postFromCharacter(t.db, { userId: me.id, characterId: CAST.id, lines: ["Still here."], kind: "house_news", dedupeKey: "house_news:n3" })).not.toBeNull();
   });
@@ -358,7 +382,7 @@ describe("the Mac's setup (scripts/telegram/setup.mjs)", () => {
     const calls = setupCalls("https://botchelor.com/", TOKEN);
     expect(calls.map(([method]) => method)).toEqual(["setWebhook", "setMyCommands", "setMyShortDescription", "setMyDescription"]);
     expect(calls[0][1]).toMatchObject({ url: `https://botchelor.com${TELEGRAM_WEBHOOK_PATH}`, secret_token: webhookSecret(TOKEN), allowed_updates: ["message", "callback_query"] });
-    expect(TELEGRAM_COMMANDS.map((c) => c.command)).toEqual(["who", "help", "stop"]);
+    expect(TELEGRAM_COMMANDS.map((c) => c.command)).toEqual(["who", "help", "stop", "privacy"]);
     expect(JSON.stringify(calls.slice(2))).toContain("AI character");
     expect(botToken({}, () => "")).toBeNull();
     expect(botToken({ TELEGRAM_BOT_TOKEN: " abc " })).toBe("abc");
@@ -367,5 +391,24 @@ describe("the Mac's setup (scripts/telegram/setup.mjs)", () => {
         throw new Error("no keychain here");
       }),
     ).toBeNull();
+  });
+
+  it("asks the site first, and says what's missing when it isn't ready", async () => {
+    const asked: Request[] = [];
+
+    const site = (path: string, init: RequestInit) => {
+      const request = new Request(path, init);
+      asked.push(request);
+
+      return webhook(request);
+    };
+
+    expect(await siteProblem(`${BASE_URL}/`, TOKEN, site)).toBeNull();
+    expect(asked[0].url).toBe(`${BASE_URL}${TELEGRAM_WEBHOOK_PATH}`);
+    expect(sent).toEqual([]);
+    expect(await siteProblem(BASE_URL, "another-token", site)).toContain("different bot token");
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "");
+    expect(await siteProblem(BASE_URL, TOKEN, site)).toContain("no bot token yet");
+    expect(await siteProblem(BASE_URL, TOKEN, async () => ({ ok: false, status: 502 }))).toContain("HTTP 502");
   });
 });

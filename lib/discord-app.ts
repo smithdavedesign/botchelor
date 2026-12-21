@@ -70,6 +70,9 @@ const CATCH_UP = { people: 25, lines: 10, minutes: 15 };
 
 const DIRECT_MESSAGES = 1 << 12;
 const SUPPRESS_EMBEDS = 1 << 2;
+
+/** The message arrives without a push or a desktop notification. */
+const SUPPRESS_NOTIFICATIONS = 1 << 12;
 const COMPONENT = { row: 1, button: 2, select: 3 } as const;
 const LINK_BUTTON = 5;
 
@@ -94,16 +97,16 @@ const siteButton = (label: string, path: string): Component[] => {
   return [{ type: COMPONENT.row, components: [{ type: COMPONENT.button, style: LINK_BUTTON, label, url: url.toString() }] }];
 };
 
-/** A message as Discord takes it: cut to its limit, never a ping, no link previews. */
-const messageBody = (text: string, components: Component[] = []) => ({
+/** A message as Discord takes it: cut to its limit, never a ping, no link previews. `quietly`: it lights up no screen. */
+const messageBody = (text: string, components: Component[] = [], quietly = false) => ({
   content: text.length > DISCORD_TEXT_MAX ? `${text.slice(0, DISCORD_TEXT_MAX - 1).replace(/\\+$/, "")}…` : text,
   allowed_mentions: { parse: [] },
-  flags: SUPPRESS_EMBEDS,
+  flags: quietly ? SUPPRESS_EMBEDS | SUPPRESS_NOTIFICATIONS : SUPPRESS_EMBEDS,
   components,
 });
 
-const say = (k: Keys, channelId: string, text: string, components: Component[] = []): Promise<DiscordAnswer<null>> =>
-  discordCall({ what: "message", method: "POST", path: `/channels/${channelId}/messages`, auth: bot(k), json: messageBody(text, components), reads: NOTHING });
+const say = (k: Keys, channelId: string, text: string, components: Component[] = [], quietly = false): Promise<DiscordAnswer<null>> =>
+  discordCall({ what: "message", method: "POST", path: `/channels/${channelId}/messages`, auth: bot(k), json: messageBody(text, components, quietly), reads: NOTHING });
 
 /** Discord's no to a private message: they blocked the app, removed it or closed their messages to it. */
 const turnedAway = (a: DiscordAnswer<null>): boolean => a.status === 403;
@@ -560,11 +563,12 @@ async function takeOwnReply(db: Db, userId: string, now: Date, cap: number): Pro
  * A text a character started (lib/companion.ts postFromCharacter), on Discord too when its person is linked: their name
  * first (it may not be who Discord is talking with), the AI notice when the thread just got one, the lines, and the way
  * to the thread. Best effort: the text is on the site either way. When Discord says they don't take the app's messages
- * any more (blocked, removed), that is a no: the link ends.
+ * any more (blocked, removed), that is a no: the link ends. `private`: the site keeps these words off its own
+ * notification (a plan about their health, say), so Discord is asked not to show one, which would have them in full.
  */
 export async function discordTextFromCharacter(
   db: Db,
-  a: { userId: string; threadId: string; name: string; lines: readonly string[]; notice: boolean; photo: boolean; kind: string },
+  a: { userId: string; threadId: string; name: string; lines: readonly string[]; notice: boolean; photo: boolean; kind: string; private?: boolean },
   env: Env = process.env,
 ): Promise<boolean> {
   const k = keys(env);
@@ -584,7 +588,8 @@ export async function discordTextFromCharacter(
     ...(a.photo ? [`📷 ${t("There's a photo with this one, on the site.")}`] : []),
   ].join("\n");
 
-  const sent = await say(k, row.channel_id, text, siteButton(here ? t("Open the conversation") : t("Answer {name} on the site", { name: first }), `/companion/${a.threadId}`));
+  const button = siteButton(here ? t("Open the conversation") : t("Answer {name} on the site", { name: first }), `/companion/${a.threadId}`);
+  const sent = await say(k, row.channel_id, text, button, a.private);
 
   if (turnedAway(sent)) await endDiscordLink(db, a.userId, "turned_away");
 

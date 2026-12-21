@@ -1215,6 +1215,14 @@ create table if not exists companion_loops (
   closed_at timestamptz
 );
 create index if not exists companion_loops_thread_idx on companion_loops (thread_id, status);
+-- 2026-12-21: a follow-up with a day is texted about once (lib/follow-up-texts.ts). asked_at: when it was; ask_tried_at:
+-- when a pass last took it to write one, so two passes never write the same and a failed try waits its turn.
+alter table companion_loops add column if not exists asked_at timestamptz;
+alter table companion_loops add column if not exists ask_tried_at timestamptz;
+create index if not exists companion_loops_due_idx on companion_loops (due_on) where status = 'open' and asked_at is null;
+-- The person let this character ask how a plan they mentioned went (Settings, under "Let {name} text you first"). Off
+-- until turned on, and never without that first switch.
+alter table companion_threads add column if not exists follow_up_texts boolean not null default false;
 -- Replies drawn per person a UTC day (lib/companion-plan.ts): the free tier's count, the plan's fair use; '*free*' is
 -- every free reply that day, the cap on what the free tier can cost.
 create table if not exists companion_usage (
@@ -5870,6 +5878,11 @@ create table if not exists companion_prefs (
   picture_newest boolean not null default false,
   updated_at timestamptz not null default now()
 );
+-- 2026-12-21: when none of their companions may ask after a plan (lib/follow-up-texts.ts): two whole hours in their own
+-- clock, and the time zone their browser gave when they turned it on. Null: never set.
+alter table companion_prefs add column if not exists quiet_from smallint;
+alter table companion_prefs add column if not exists quiet_to smallint;
+alter table companion_prefs add column if not exists time_zone text;
 -- A companion scene's roleplay story and its continuity sheet, the same as Step in's (lib/companion-story.ts,
 -- lib/companion-sheet.ts). story: { scene, beats, upto }: which of the card's beats have played (only ever ticked, one a
 -- reading) and the reply it was last read at. tracker: { scene, upto, sheet, before, reads, cost }: where they are, when,

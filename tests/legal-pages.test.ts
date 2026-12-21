@@ -233,7 +233,8 @@ describe("the privacy notice", () => {
 
   it("is dated 21 December 2026, with what changed (and the earlier changes kept under it)", () => {
     expect(render(PrivacyPage)).toMatch(/Last updated 21 December 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(21 December\): if you link Discord to a companion/);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(21 December\): you can let a companion text you to ask how a plan you mentioned went/);
+    expect(strip(render(PrivacyPage))).toMatch(/And if you link Discord to a companion/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(11 December\): if you ask for a guest spot on the show/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(9 December\): with the Companion Plan you can let the season's lead quote your texts/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(8 December\): making an account with a handle now asks for your email address/);

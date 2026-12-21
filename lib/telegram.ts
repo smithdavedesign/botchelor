@@ -8,6 +8,9 @@
  * button, and the webhook answers 404. $0: Telegram's Bot API is free, and nothing here calls a model the site's own
  * reply wouldn't. Words only: no pictures or voice either way, and After Dark never leaves the site.
  *
+ * Nothing is sold here, and nothing here says what the plan costs or links to it: Telegram allows digital goods to be
+ * sold in a bot only for its own Stars (docs/telegram.md, "Telegram's payment rule"). A plan bought on the site counts.
+ *
  * The link is one row a person (telegram_links): a one-time code that the bot's `/start <code>` trades for the chat's
  * id, and the thread Telegram talks to. A chat belongs to one account at a time.
  */
@@ -18,7 +21,9 @@ import { giveBackReply, takeReply } from "./companion-plan";
 import { companionAfterReply } from "./companion-scene-reads";
 import { companionNotice, type CompanionThreadView } from "./companion-shared";
 import type { Db } from "./db";
+import { contactEmail } from "./legal-entity";
 import { overLimit } from "./limits";
+import { LOCKED_PICTURE_KIND } from "./locked-picture";
 import { inBackground } from "./sets";
 import { siteUrl } from "./site";
 import { firstNameOf } from "./social/person-names";
@@ -173,9 +178,16 @@ export type TelegramUpdate = {
 };
 
 const HELP =
-  "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.\n\n/who: pick which companion you're talking with\n/stop: unlink this chat\n\nPictures, voice notes and settings are on the site.";
+  "I carry texts between you and your Botchelor companion. Everyone on Botchelor is an AI character.\n\n/who: pick which companion you're talking with\n/stop: unlink this chat\n/privacy: what's kept, and how to delete it\n\nPictures, voice notes and settings are on the site.";
 const howToLink = () => `To link this chat, open a companion on ${siteUrl()}/companion, then its settings, and press "Get their texts on Telegram".`;
 const siteButton = (text: string, path: string): Button[][] => [[{ text, url: `${siteUrl()}${path}` }]];
+
+/** `/paysupport`, which Telegram's bot terms (6.2.1) have every bot answer: this one takes no payments, so it says who helps. */
+function paySupport(env: Env): string {
+  const email = contactEmail(env);
+
+  return `This bot takes no payments. For help with your Botchelor account, ${email ? `write to ${email}` : "use the contact page"}.`;
+}
 
 /** A refusal's words for Telegram: the site's own message, the helplines spelled out when it's the crisis one. */
 function refusalText(r: CompanionFail): string {
@@ -217,6 +229,12 @@ export async function handleTelegramUpdate(db: Db, update: TelegramUpdate, env: 
     const [command, arg] = text.startsWith("/") ? [head.split("@")[0].toLowerCase(), second] : [null, ""];
     if (command === "/start") return await startChat(db, chatId, arg, env, now);
     if (command === "/help") return void (await say(chatId, HELP, [], env));
+
+    if (command === "/privacy") {
+      return void (await say(chatId, "What Botchelor keeps when you talk here, and how to delete it, is in the privacy notice.", siteButton("Read the privacy notice", "/privacy"), env));
+    }
+
+    if (command === "/paysupport") return void (await say(chatId, paySupport(env), siteButton("Contact Botchelor", "/contact"), env));
     if (!row) return void (await say(chatId, howToLink(), siteButton("Open Botchelor", "/companion"), env));
     if (command === "/stop") {
       await endTelegramLink(db, row.user_id, "telegram");
@@ -306,10 +324,10 @@ async function relay(db: Db, row: LinkRow, chatId: number, text: string, env: En
   if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) {
     return void (await say(chatId, "That's a lot of talking for now. Take a breather and come back in a bit.", [], env));
   }
-  const ticket = await takeReply(db, userId, now, env);
+  const ticket = await takeReply(db, userId, now, env, { offer: false });
   if (!ticket.ok) {
     track("telegram_wall", { error: ticket.error });
-    return void (await say(chatId, ticket.message, ticket.status === 402 ? siteButton("See the Companion Plan", "/pricing?utm_source=telegram") : [], env));
+    return void (await say(chatId, ticket.message, [], env));
   }
   await telegramCall("sendChatAction", { chat_id: chatId, action: "typing" }, env);
   const r = await sendMessage(db, userId, row.thread_id, text, now, "companion");
@@ -329,14 +347,15 @@ async function relay(db: Db, row: LinkRow, chatId: number, text: string, env: En
 /**
  * A text a character started (lib/companion.ts postFromCharacter), on Telegram too when its person is linked: their
  * name first (it may not be who Telegram is talking with), the AI notice when the thread just got one, the lines, and
- * the way to the thread. Best effort: the text is on the site either way.
+ * the way to the thread. A text about a picture in After Dark stays on the site, where its lock and its 18+ line are.
+ * Best effort: the text is on the site either way.
  */
 export async function telegramTextFromCharacter(
   db: Db,
-  args: { userId: string; threadId: string; name: string; lines: readonly string[]; notice: boolean; photo: boolean },
+  args: { userId: string; threadId: string; name: string; kind: string; lines: readonly string[]; notice: boolean; photo: boolean },
   env: Env = process.env,
 ): Promise<boolean> {
-  if (!telegramOn(env)) return false;
+  if (!telegramOn(env) || args.kind === LOCKED_PICTURE_KIND) return false;
   const row = (await db.query<LinkRow>(`select user_id, chat_id, thread_id, last_update_id from telegram_links where user_id = $1 and chat_id is not null`, [args.userId])).rows[0];
   if (!row?.chat_id) return false;
   const chatId = Number(row.chat_id);

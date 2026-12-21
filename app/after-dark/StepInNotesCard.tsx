@@ -3,18 +3,7 @@
 import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { NOTE_PACES, NOTES_ABOUT, PACES, type NotePace, type NotePrefs } from "@/lib/adult/step-in-notes";
-
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
-/** An hour as the card says it: 22:00, 08:00. The same words on the server and in the browser. */
-const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
-/** This device's time zone, as the browser names it; the server keeps one it doesn't know as UTC. */
-const deviceZone = (): string | undefined => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
-};
+import { deviceTimeZone, HOURS_OF_DAY, hourLabel } from "@/lib/quiet-hours";
 
 /**
  * Whether the characters someone has scenes running with may write to them first (lib/adult/step-in-notes.ts; David,
@@ -32,7 +21,7 @@ export default function StepInNotesCard({ initial }: { initial: NotePrefs }) {
     setBusy(true);
     setNote(null);
     // The zone goes with every save while it's on: where this device is now is what the quiet hours are judged in.
-    const res = await requestJson("/api/admin/after-dark/step-in/notes", { action: "save", ...next, ...(next.pace ? { time_zone: deviceZone() } : {}) }).catch(() => null);
+    const res = await requestJson("/api/admin/after-dark/step-in/notes", { action: "save", ...next, ...(next.pace ? { time_zone: deviceTimeZone() } : {}) }).catch(() => null);
     setBusy(false);
     const saved = (res?.data as { notes?: NotePrefs } | undefined)?.notes;
     if (!res?.ok || !saved) return setNote({ text: res?.message ?? "That didn't save. Try again in a moment.", error: true });
@@ -61,7 +50,7 @@ export default function StepInNotesCard({ initial }: { initial: NotePrefs }) {
         <p className="ad-notes-quiet" data-step-in-notes-quiet>
           <label htmlFor="ad-notes-from">Quiet from</label>{" "}
           <select id="ad-notes-from" value={prefs.quiet_from} disabled={busy} onChange={(e) => void save({ pace: prefs.pace, quiet_from: Number(e.target.value), quiet_to: prefs.quiet_to })}>
-            {HOURS.map((h) => (
+            {HOURS_OF_DAY.map((h) => (
               <option key={h} value={h}>
                 {hourLabel(h)}
               </option>
@@ -69,7 +58,7 @@ export default function StepInNotesCard({ initial }: { initial: NotePrefs }) {
           </select>{" "}
           <label htmlFor="ad-notes-to">to</label>{" "}
           <select id="ad-notes-to" value={prefs.quiet_to} disabled={busy} onChange={(e) => void save({ pace: prefs.pace, quiet_from: prefs.quiet_from, quiet_to: Number(e.target.value) })}>
-            {HOURS.map((h) => (
+            {HOURS_OF_DAY.map((h) => (
               <option key={h} value={h}>
                 {hourLabel(h)}
               </option>

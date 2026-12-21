@@ -29,7 +29,8 @@ carrying on happens on the site), the under-18 rule, the abuse limit, bans, and 
 on the site, by an account past the 18+ gate.
 
 Words only: no pictures or voice either way, and no answer outside private messages. After Dark never leaves the site,
-and a text about a locked picture isn't sent to Discord.
+and a text about a locked picture isn't sent to Discord. A text whose words the site keeps off its own notification (one
+asking after something private, `lib/follow-up-texts.ts`) arrives with Discord's notification turned off.
 
 ## The plan
 
