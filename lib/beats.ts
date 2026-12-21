@@ -27,6 +27,7 @@ import { formatNote, type FormatContext, type FormatId } from "./formats";
 import type { ChatMessage, Model } from "./model";
 import { pairHasMet, personLabel } from "./memory";
 import { allTells } from "./personality";
+import type { DateErrands } from "./date-errand";
 import type { DateInterruption } from "./date-interruption";
 import { contentWords } from "./quality";
 import { agenda, DATE_ACTS, dateLabel, dramaAnswerLabel, endingLabel, producerEvent, type AgendaId, type ProducerId } from "./rules";
@@ -68,6 +69,8 @@ export type DatePlan = {
   turn?: DateTurn;
   /** One thing the place does late in the date, to both of them (lib/date-interruption.ts); absent unless it's switched on. */
   interruption?: DateInterruption;
+  /** One small thing each side is privately after tonight (lib/date-errand.ts); absent unless it's switched on. */
+  errands?: DateErrands;
 };
 
 type Side = 0 | 1;

@@ -26,6 +26,7 @@
  */
 import type { Beat } from "./narration";
 import { shortName } from "./names";
+import { errandNote } from "./date-errand";
 import { interruptionNote, interruptionStart } from "./date-interruption";
 import { turnNote, turnStart } from "./date-turn";
 import { z } from "zod";
@@ -339,6 +340,13 @@ const TURN_SECTION = `THE MOMENT IT TURNS
 Some nights turn on one moment. When "this_moment" is in your data, it is what this one line of yours does: do it here, once, in your own words and your own way, as something that would really come out of you tonight. It matters more than being agreeable: people don't smooth over the thing that matters to them. "since_then" is where that moment left you. It holds for the rest of the night: your lines show it, and never explain it.`;
 const withTurnSection = (prompt: string): string => prompt.replace("\n\nJSON\n", `\n\n${TURN_SECTION}\n\nJSON\n`);
 /**
+ * What a side adds when the date dealt it an errand (lib/date-errand.ts, DATE_ERRANDS): how to play the one small thing
+ * it is after. Only for such a side, so every other prompt stays as it was.
+ */
+const ERRAND_SECTION = `WHAT YOU'RE AFTER TONIGHT
+"tonight_youre_after" is one small thing you privately want to get out of them before the night is over. It is yours alone: they don't know it, and they may be after something of their own. Go after it across the night through what you ask, offer and dare, the way a person angles for something without saying so; come back to it if the first try misses. Never say it out loud, and never ask for it in those words. Whether you get it is up to them. Getting it or not changes nothing about how you feel about them or how tonight ends: it is the game inside the evening, never its verdict.`;
+const withErrandSection = (prompt: string): string => prompt.replace("\n\nJSON\n", `\n\n${ERRAND_SECTION}\n\nJSON\n`);
+/**
  * What a date adds when its plan carries an interruption (lib/date-interruption.ts, DATE_INTERRUPTIONS): how to read the
  * block that arrives on two late lines. Only on such a date, so every other prompt stays as it was.
  */
@@ -562,6 +570,8 @@ export function buildTurnMessages(
     ...turnNote(plan.turn, turnIndex, totalTurns, side),
     // The interruption (lib/date-interruption.ts): the same event for both sides, on its two lines only.
     ...interruptionNote(plan, turnIndex, totalTurns, { place, venueId, wrapping: Boolean(shape?.wrapping) }),
+    // The errand (lib/date-errand.ts): this side's own, on every line; never the other side's.
+    ...errandNote(plan, side),
   };
 
   const system = shape?.enabled ? SYSTEM_PROMPT_MOVES : SYSTEM_PROMPT;
@@ -574,7 +584,8 @@ export function buildTurnMessages(
         const deep = wentDeeper(meChar) ? withDeeper(withRp) : withRp;
         const turned = plan.turn && turnStart(plan.turn, totalTurns) !== null ? withTurnSection(deep) : deep;
         const interrupted = interruptionStart(plan, totalTurns) !== null ? withInterruptionSection(turned) : turned;
-        const secret = meChar.secrets?.length ? withSecrets(interrupted) : interrupted;
+        const errand = plan.errands?.[side] ? withErrandSection(interrupted) : interrupted;
+        const secret = meChar.secrets?.length ? withSecrets(errand) : errand;
         const kept = meChar.rivalry ? withRivalry(secret) : secret;
         // The same system prompt for the whole date (the heard note stays even after one came up: "at most once").
         return (storyPrompt(meChar.story) ? withStory(kept, bringable(meChar.story).length > 0) : kept) + languageBlock(meChar, themChar);
