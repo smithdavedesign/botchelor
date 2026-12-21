@@ -21,6 +21,7 @@
  */
 import { AfterglowError, simulateAfterglow, type AfterglowLine } from "./afterglow";
 import { planDate, rulesPlan, type DatePlan } from "./beats";
+import { dateErrandsOn, withErrands } from "./date-errand";
 import { dateInterruptionsOn, withInterruption } from "./date-interruption";
 import { earnedEndingsOn, withTurn } from "./date-turn";
 import type { Character } from "./character";
@@ -244,6 +245,9 @@ export async function generateDate(
     // The interruption (lib/date-interruption.ts, DATE_INTERRUPTIONS): one thing the place does late in a classic date,
     // dealt from the date's seed. It reads nothing of the outcome and writes nothing to it.
     if (dateInterruptionsOn()) plan = withInterruption(plan, decided.seed, venueId, opts.formatId);
+    // The errand (lib/date-errand.ts, DATE_ERRANDS): one small thing each side is privately after tonight, dealt from
+    // the date's seed. Lines only: the engine never sees it, and nothing here reads or writes the outcome.
+    if (dateErrandsOn()) plan = withErrands(plan, decided.seed, opts.formatId, { roleplay: [Boolean(characters[0].roleplay), Boolean(characters[1].roleplay)] });
     const converse = (from?: Turn[]) =>
       simulateConversation(actor.model, built.input, decided, characters, producer, venueId, opts.formatId, opts.talk?.date, opts.formatCtx, plan ?? undefined, keyForSide, onTurn, {
         moves: opts.moves,
