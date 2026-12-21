@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "../../I18nProvider";
+import { useStoreApp } from "@/app/StoreApp";
 import { clientMsg } from "@/lib/i18n/translate";
 import { requestJson } from "../../request";
 import { TALK, TALK_LEVELS, type TalkLevel } from "@/lib/talk";
@@ -51,6 +52,7 @@ type Message = { text: string; error?: boolean; link?: { href: string; label: st
 export default function OwnerControls(props: Props) {
   const router = useRouter();
   const t = useT();
+  const storeApp = useStoreApp();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [openToDates, setOpenToDates] = useState(props.openToDates);
@@ -179,7 +181,7 @@ export default function OwnerControls(props: Props) {
     const start = await requestJson(`/api/characters/${props.id}/clip`, { style }, "POST").catch(() => ({ ok: false, status: 0, message: t("Network error."), data: {} as Record<string, unknown> }));
     if (!start.ok) {
       setBusy(false);
-      if (start.status === 402) setMessage({ text: start.message ?? t("A clip costs bought tokens."), error: true, link: { href: "/shop", label: t("Get tokens") } });
+      if (start.status === 402) setMessage({ text: start.message ?? t("A clip costs bought tokens."), error: true, link: storeApp ? undefined : { href: "/shop", label: t("Get tokens") } });
       else if (start.status === 409) setMessage({ text: start.message ?? t("Approve a portrait first."), error: true });
       else if (start.status === 400) setMessage({ text: start.message ?? t("Add a Google key first."), error: true, link: { href: "/account/keys#clips", label: t("Connect a Google key") } });
       else setMessage({ text: start.message ?? t("Google couldn't start the clip."), error: true });

@@ -1,5 +1,6 @@
 "use client";
 
+import { NotInStoreApp } from "@/app/StoreApp";
 import { useState } from "react";
 import { applyTheme, THEME_LABELS, THEMES, type Theme } from "@/lib/theme";
 import { useT } from "@/app/I18nProvider";
@@ -19,7 +20,9 @@ export default function ThemeSetting({ initial }: { initial: Theme }) {
   return (
     <section className="card" id="appearance" aria-labelledby="appearance-head">
       <h2 id="appearance-head">{t("Appearance")}</h2>
-      <p className="muted small">{t("Light or dark for the show. After Dark is always night.")}</p>
+      <NotInStoreApp>
+        <p className="muted small">{t("Light or dark for the show. After Dark is always night.")}</p>
+      </NotInStoreApp>
       <fieldset className="theme-picker">
         <legend className="sr-only">{t("Theme")}</legend>
         {THEMES.map((th) => (

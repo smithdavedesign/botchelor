@@ -3,6 +3,7 @@ import { track } from "@/lib/analytics";
 import { sessionsSignable } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { inStoreApp, NOT_SOLD_IN_APP } from "@/lib/store-app";
 import { BLURB_MAX, buyTemplate, delistTemplate, listTemplate, MARKET_SKUS, marketListings, purchasesOf, salesOf } from "@/lib/money/marketplace";
 import { moneyOn } from "@/lib/money/switches";
 import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
@@ -30,6 +31,7 @@ export const POST = handle(async (req) => {
   if (!moneyOn("marketplace")) return notFound();
   const sess = session(req);
   const input = parseBody(Action, await readJson(req), "invalid_request");
+  if (input.action === "buy" && inStoreApp(req.headers)) return json(NOT_SOLD_IN_APP, 403, sess);
   if (sessionsSignable() && !sess.authenticated) return json({ error: "account_required", message: "Sign in first. Nothing was charged." }, 401, sess);
   const db = await getDb();
   // A dispute open on one of their payments: buying waits until Stripe closes it (lib/payment-disputes.ts).

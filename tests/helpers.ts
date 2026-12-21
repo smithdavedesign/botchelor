@@ -93,6 +93,7 @@ type Table =
   | "afterglow_consents"
   | "reports"
   | "blocks"
+  | "watch_chat_blocks"
   | "leagues"
   | "league_members"
   | "orders"
@@ -496,6 +497,7 @@ export async function startTestDb() {
         "league_members",
         "leagues",
         "blocks",
+        "watch_chat_blocks",
         "reports",
         "reports_reviewed",
         "rate_hits",

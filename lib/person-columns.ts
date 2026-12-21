@@ -233,6 +233,8 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "blocks", column: "blocked_id", export: out("who blocked them is the blocker's to know"), delete: ROWS, move: merge(["blocker_id", "via_episode_id", "via_character_id"]) },
   { table: "reports", column: "reporter_id", export: at("reports.dates"), delete: ROWS, move: SAID_AS },
   { table: "reports_reviewed", column: "reporter_id", export: at("reports.dates_reviewed"), delete: ROWS, move: SAID_AS },
+  { table: "watch_chat_blocks", column: "blocker_id", export: at("chat_blocks"), delete: ROWS, move: merge(["blocked_id"]) },
+  { table: "watch_chat_blocks", column: "blocked_id", export: out("who blocked them is the blocker's to know"), delete: ROWS, move: merge(["blocker_id"]) },
   { table: "watch_message_reports", column: "reporter_id", export: at("reports.watch_messages"), delete: ROWS, move: SAID_AS },
   { table: "house_scene_reports", column: "reporter_id", export: at("reports.house_scenes"), delete: ROWS, move: SAID_AS },
   { table: "content_reports", column: "reporter_id", export: at("content_reports"), delete: cleared("null"), move: SAID_AS },

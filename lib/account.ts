@@ -201,6 +201,8 @@ export type AccountExport = {
   character_reviews: Record<string, unknown>[];
   /** The dates they blocked a creator from: never who that creator is (lib/game.ts keeps that from them too). */
   blocks: Record<string, unknown>[];
+  /** When they blocked someone in a watch room's chat: never who. */
+  chat_blocks: Record<string, unknown>[];
   /** What they reported: dates (open and reviewed), watch-party messages and house-scene lines. */
   reports: { dates: Record<string, unknown>[]; dates_reviewed: Record<string, unknown>[]; watch_messages: Record<string, unknown>[]; house_scenes: Record<string, unknown>[] };
   /** League badges they won. */
@@ -634,7 +636,7 @@ type TheRest = Pick<
   AccountExport,
   | "admin" | "last_seen" | "dates_booked" | "scheduled_dates" | "date_links" | "double_dates" | "date_roleplays" | "thread_reads" | "identity_reveals"
   | "afterglow_consents" | "auditions" | "audition_tapes" | "casting_invites_used" | "audition_votes" | "ceremony_votes" | "bombshell_votes" | "fantasy_picks" | "tell_all_votes" | "advice_votes" | "tournament_votes" | "letters_sent" | "letters_received" | "clubs" | "money" | "scene_suggestions" | "character_ratings"
-  | "confessionals" | "confessional_votes" | "character_reviews" | "blocks" | "reports" | "badges" | "usage" | "watch_parties" | "studio" | "showcase" | "agent" | "plans" | "operator_pass"
+  | "confessionals" | "confessional_votes" | "character_reviews" | "blocks" | "chat_blocks" | "reports" | "badges" | "usage" | "watch_parties" | "studio" | "showcase" | "agent" | "plans" | "operator_pass"
   | "call_renderer" | "renderer_compares" | "languages_written" | "social"
 >;
 
@@ -711,6 +713,7 @@ async function exportTheRest(db: Db, userId: string): Promise<TheRest> {
     character_ratings: await q("select character_id, category, created_at from character_ratings where rater_id = $1 order by created_at"),
     character_reviews: await q("select character_id, stars, body, via, created_at, updated_at from character_reviews where reviewer_id = $1 order by created_at"),
     blocks: await q("select via_episode_id as episode_id, via_character_id as character_id, created_at from blocks where blocker_id = $1 order by created_at"),
+    chat_blocks: await q("select created_at from watch_chat_blocks where blocker_id = $1 order by created_at"),
     reports: {
       dates: await q("select episode_id, reason, created_at from reports where reporter_id = $1 order by created_at"),
       dates_reviewed: await q("select episode_id, reason, created_at, reviewed_at, decision from reports_reviewed where reporter_id = $1 order by created_at"),
@@ -1170,6 +1173,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from reports_reviewed where reporter_id = $1", [userId]);
   // Both ways: the blocks they made, and the ones made against them (there is nobody left to block).
   await run("delete from blocks where blocker_id = $1 or blocked_id = $1", [userId]);
+  await run("delete from watch_chat_blocks where blocker_id = $1 or blocked_id = $1", [userId]);
   // Payment records are kept as tax rules ask (the privacy notice), unlinked: our ids, the sku, amounts and dates, nothing more.
   await run("update orders set user_id = null where user_id = $1", [userId]);
   await run("delete from badges where user_id = $1", [userId]);

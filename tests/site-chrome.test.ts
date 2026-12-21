@@ -54,8 +54,9 @@ describe("the footer", () => {
     // The prompts library stays on /everything (design review 2026-11-16, D-15), not in every page's footer.
     expect(groups).not.toContain('href="/prompts"');
     // After Dark's host: no Pricing or agents' door, and never the show's shop (Stripe's checkout; the 2026-11-22 audit).
-    expect(group("The show")).toContain('{!adHost && <li><Link prefetch={false} href="/shop">{t("More dates")}</Link></li>}');
-    expect(group("The show")).toContain('{!adHost && <li><Link prefetch={false} href="/pricing">{t("Pricing")}</Link></li>}');
+    // Nor in the Google Play app, where nothing is sold (tests/store-app.test.ts).
+    expect(group("The show")).toContain('{!adHost && !storeApp && <li><Link prefetch={false} href="/shop">{t("More dates")}</Link></li>}');
+    expect(group("The show")).toContain('{!adHost && !storeApp && <li><Link prefetch={false} href="/pricing">{t("Pricing")}</Link></li>}');
     expect(group("The show")).not.toContain("Tokens");
     // …and its Help and legal never folds there: Report and the 2257 statement stay in the open on a phone.
     expect(groups).toContain('<FooterGroup title={t("Help and legal")} keepOpen={adHost}>');

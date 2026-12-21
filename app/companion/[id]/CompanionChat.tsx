@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Avatar, { sized } from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
+import { useStoreApp } from "@/app/StoreApp";
 import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
@@ -195,7 +196,10 @@ export default function CompanionChat({
   const t = useT();
   const router = useRouter();
   const [view, setView] = useState(initial);
-  const [allowance, setAllowance] = useState(initialAllowance);
+  const [allowanceNow, setAllowance] = useState(initialAllowance);
+  // Nothing is on sale in the Google Play app (lib/store-app.ts): the count stays, every offer goes.
+  const storeApp = useStoreApp();
+  const allowance = storeApp ? { ...allowanceNow, on_sale: false } : allowanceNow;
   const [extras, setExtras] = useState<Extras>(initialExtras);
   // The reply being recorded as a voice note, and the one playing.
   const [voicing, setVoicing] = useState<string | null>(null);
@@ -781,6 +785,8 @@ export default function CompanionChat({
   function planOffered(kind: "picture" | "voice"): boolean {
     return allowance.on_sale && onlyThePlanPays(extras?.[kind]);
   }
+  /** In the app, an extra nothing here can pay for isn't offered: its button would only lead to a price. */
+  const outOfReach = (kind: "picture" | "voice"): boolean => storeApp && onlyThePlanPays(extras?.[kind]);
   const withPlan = t("with the Companion Plan");
   const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice);
   // What a picture costs this person before it's taken ("" when the next one is already paid for), in the page's words.
@@ -1029,9 +1035,11 @@ export default function CompanionChat({
                 ) : (
                   <p className="muted small">
                     {t("{name} texts in the language you're learning, at your level, with a short note under each reply.", { name: first })}{" "}
-                    <a href="/pricing" data-track="companion-practice-plan">
-                      {t("It's part of the Companion Plan")}
-                    </a>
+                    {!storeApp && (
+                      <a href="/pricing" data-track="companion-practice-plan">
+                        {t("It's part of the Companion Plan")}
+                      </a>
+                    )}
                   </p>
                 )}
               </fieldset>
@@ -1045,7 +1053,7 @@ export default function CompanionChat({
                 <span>💡 {t("Ideas for what to say")}</span>
               </label>
             )}
-            {extras && (
+            {extras && !outOfReach("voice") && (
               <p className="muted small">
                 🔊 {t("Voice notes:")}{" "}
                 {extras.voice.free
@@ -1055,7 +1063,7 @@ export default function CompanionChat({
                         ? t("{left} of {n} left this month with the plan", { left: extras.voice.included_left, n: COMPANION_EXTRAS.voice.included })
                         : null,
                       extras.voice.credits ? t("{n} bought", { n: extras.voice.credits }) : null,
-                      extras.voice.tokens === 1
+                      storeApp ? null : extras.voice.tokens === 1
                         ? t("1 bought date buys {bundle}", { bundle: extras.voice.bundle })
                         : t("{n} bought dates buys {bundle}", { n: extras.voice.tokens, bundle: extras.voice.bundle }),
                     ]
@@ -1063,7 +1071,7 @@ export default function CompanionChat({
                       .join(" · ")}
               </p>
             )}
-            {extras?.picture && (
+            {extras?.picture && !outOfReach("picture") && (
               // Pictures of the moment are an extra too (lib/companion-extras.ts), said the same way.
               <p className="muted small" data-companion-picture-terms>
                 📷 {t("Pictures:")}{" "}
@@ -1074,7 +1082,7 @@ export default function CompanionChat({
                         ? t("{left} of {n} left this month with the plan", { left: extras.picture.included_left, n: COMPANION_EXTRAS.picture.included })
                         : null,
                       extras.picture.credits ? t("{n} bought", { n: extras.picture.credits }) : null,
-                      extras.picture.tokens === 1
+                      storeApp ? null : extras.picture.tokens === 1
                         ? t("1 bought date buys {bundle}", { bundle: extras.picture.bundle })
                         : t("{n} bought dates buys {bundle}", { n: extras.picture.tokens, bundle: extras.picture.bundle }),
                     ]
@@ -1357,7 +1365,7 @@ export default function CompanionChat({
                         src={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         href={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         drawing={snapping === m.id || view.pictures.drawing.includes(m.id)}
-                        canAsk={Boolean(extras) && view.pictures.can && !paused && newestSaid?.id === m.id && snapping === null}
+                        canAsk={Boolean(extras) && !outOfReach("picture") && view.pictures.can && !paused && newestSaid?.id === m.id && snapping === null}
                         price={picturePrice}
                         left={pictureLeft?.for === m.id ? pictureLeft.text : null}
                         error={pictureError?.for === m.id ? pictureError.text : null}
@@ -1399,7 +1407,7 @@ export default function CompanionChat({
                             {playing === m.id ? `⏸ ${t("Playing")}` : `▶ ${t("Voice note")}`}
                           </button>
                         ) : !footOpen(m) ? null : extras ? (
-                          !paused && (
+                          !paused && !outOfReach("voice") && (
                             <button
                               type="button"
                               className="button-ghost small companion-voice-note"
@@ -1769,7 +1777,7 @@ export default function CompanionChat({
         <CompanionCall
           character={c}
           left={allowance.unlimited ? null : allowance.left}
-          voicePrice={extras ? voicePrice : null}
+          voicePrice={extras && !outOfReach("voice") ? voicePrice : null}
           onSay={callSay}
           onVoice={voiceOf}
           onStart={callStart}

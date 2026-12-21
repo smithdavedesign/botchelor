@@ -3,6 +3,7 @@ import { track } from "@/lib/analytics";
 import { sessionsSignable } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { inStoreApp, NOT_SOLD_IN_APP } from "@/lib/store-app";
 import { moneyOn } from "@/lib/money/switches";
 import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { startTip, TIP_NOTE_MAX, TIP_SKUS, tipsReceived } from "@/lib/money/tips";
@@ -28,6 +29,7 @@ const Tip = z.object({
 export const POST = handle(async (req) => {
   if (!moneyOn("tips")) return notFound();
   const sess = session(req);
+  if (inStoreApp(req.headers)) return json(NOT_SOLD_IN_APP, 403, sess);
   const input = parseBody(Tip, await readJson(req), "invalid_tip");
   if (sessionsSignable() && !sess.authenticated) return json({ error: "account_required", message: "Sign in to tip. Nothing was charged." }, 401, sess);
   const db = await getDb();

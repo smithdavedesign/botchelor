@@ -115,6 +115,12 @@ services:
       # - key: CSP_ENFORCE
       #   value: "1"
       #   scope: RUN_AND_BUILD_TIME
+      # The Google Play app's signing certificate (docs/android.md, lib/store-app.ts assetLinks): its SHA-256 fingerprint from
+      # Play Console's App integrity page, several with commas. Public, not a secret. Unset: /.well-known/assetlinks.json
+      # answers 404 and Android shows the browser's bar over the app.
+      # - key: ANDROID_CERT_SHA256
+      #   value: "AA:BB:..."
+      #   scope: RUN_TIME
       # The voice picker (docs/companions.md "A voice of their own", lib/voice-picks.ts): off unless "1". Owners pick one of
       # ten stock Inworld voices for their character's voice notes and After Dark's voiced lines. Off through the feature
       # freeze (to 2026-12-08); set "1" to open it.

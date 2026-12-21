@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import CharacterPicker from "@/app/CharacterPicker";
 import Icon from "@/app/Icon";
 import IntentLink from "@/app/IntentLink";
+import { useStoreApp } from "@/app/StoreApp";
 import { SPENT_EVENT } from "@/app/spent";
 import { afterDarkHref } from "@/lib/after-dark-host";
 import { NO_AD_DOORS, studioDoorLabel, type AdDoors } from "@/lib/adult/door-links";
@@ -194,6 +195,7 @@ export default function Nav({
   character?: string | null;
 }) {
   const t = useT();
+  const storeApp = useStoreApp();
   const pf = prefetchShow ? undefined : false;
   // The show's doors prefetch on intent (a hovered or keyboard-focused link); After Dark's own, on its own host, as before.
   const Door = adHost ? Link : IntentLink;
@@ -278,6 +280,13 @@ export default function Nav({
             <span className="token-count">{tokens}</span>
             <span className="token-word">{tokens === 1 ? "token" : "tokens"}</span>
           </Link>
+        ) : storeApp ? (
+          // In the Google Play app the count leads nowhere: nothing is sold there (lib/store-app.ts).
+          <span className={`token-pill token-pill--dates${personal ? tone : ""}`} title={t("Everyone gets free dates every week. One sends a character on one date.")}>
+            <Icon name="clapper" className="token-pip" />
+            <span className="token-count">{tokens}</span>
+            <span className="token-word">{personal ? (tokens === 1 ? t("date left") : t("dates left")) : tokens === 1 ? t("free date") : t("free dates")}</span>
+          </span>
         ) : personal ? (
           <IntentLink prefetch={pf} href="/shop" className={`token-pill token-pill--dates${tone}`} title={t("Dates left: your free dates this week plus any tokens you've topped up. One sends a character on one date.")}>
             <Icon name="clapper" className="token-pip" />

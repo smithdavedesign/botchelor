@@ -7,6 +7,7 @@ import { requestJson } from "@/app/request";
 import { shortName } from "@/lib/names";
 import type { OvernightOffer as Offer } from "@/lib/overnight";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
 
 /**
@@ -67,10 +68,10 @@ export default function OvernightOffer({ offer }: { offer: Offer }) {
         <p className={message.error ? "error" : "muted"} role="status">
           {message.text}
           {message.shop && (
-            <>
+            <NotInStoreApp>
               {" "}
               <Link href="/shop">{t("Get more dates")}</Link>
-            </>
+            </NotInStoreApp>
           )}
         </p>
       )}
