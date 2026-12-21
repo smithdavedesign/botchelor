@@ -1,0 +1,45 @@
+# The Android app (android/, docs/android.md): lint, a build to try on a phone and the unsigned bundle for Google Play, on
+# GitHub's free hosted runners, whose image already has the Android SDK and Java. Runs only when the app itself changes:
+# the pages come from botchelor.com, so a change to the site needs no new build. Nothing is signed or published here, and
+# no key is kept in the repo or its secrets: the owner signs the bundle on their own computer (android/sign.sh).
+name: Android app
+
+on:
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The wrapper is a program checked into the repo, so it's held to the checksum Gradle publishes for that version.
+      - name: Check the Gradle wrapper
+        run: |
+          version=$(sed -n 's/.*gradle-\(.*\)-bin\.zip$/\1/p' gradle/wrapper/gradle-wrapper.properties)
+          want=$(curl -fsSL "https://services.gradle.org/distributions/gradle-$version-wrapper.jar.sha256")
+          echo "$want  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon lintRelease assembleDebug bundleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: botchelor-android
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30

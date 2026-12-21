@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/brand.md's paper, light and dark (lib/pwa.ts PAPER_LIGHT, PAPER_DARK). -->
+<resources>
+    <color name="paper">#FDF6F4</color>
+    <color name="paper_dark">#130A16</color>
+</resources>
