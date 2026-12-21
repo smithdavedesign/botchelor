@@ -4112,6 +4112,16 @@ create table if not exists cast_chats (
   created_at timestamptz not null default now(),
   written_at timestamptz
 );
+-- A second show's own cast chat (lib/cast-chat.ts ensureShowChats): one a day for each show on air beside Botchelor.
+create table if not exists show_chats (
+  show_id text not null,
+  day text not null,
+  lines jsonb not null default '[]'::jsonb,
+  source text not null,
+  created_at timestamptz not null default now(),
+  written_at timestamptz,
+  primary key (show_id, day)
+);
 -- Pier Pressure, the town tabloid (lib/tabloid.ts): one issue a day, written by the hourly lobby job, read by pages.
 create table if not exists tabloid_issues (
   day text primary key,

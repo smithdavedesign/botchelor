@@ -1,5 +1,6 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { chatDayOf, chatFacts, chatPrompt, checkChatLine, ensureCastChat, isMemeSpeak, latestCastChat, misattributed, templateChat, writeChat, CHAT_MIN, type ChatFacts } from "@/lib/cast-chat";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { chatDayOf, chatFacts, chatPrompt, checkChatLine, ensureCastChat, ensureShowChats, isMemeSpeak, latestCastChat, latestShowChat, misattributed, templateChat, writeChat, CHAT_MIN, SHOW_CHAT_USD, type ChatFacts } from "@/lib/cast-chat";
+import { castShowSeason, openShowSeason } from "@/lib/show-run";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import type { ChatMessage, Model } from "@/lib/model";
 import { checkShowText, checkSheetText } from "@/lib/safety";
@@ -228,3 +229,87 @@ describe("the cast group chat (lib/cast-chat.ts)", () => {
 
 const first0 = (c: { name: string }) => shortName(c.name);
 
+
+describe("a second show's own cast chat (ensureShowChats)", () => {
+  const ISLAND = HOUSE_CHARACTERS.slice(4, 7);
+  const island = (i: number) => shortName(ISLAND[i].name);
+  const HOUR = 60 * 60 * 1000;
+
+  beforeEach(async () => {
+    // Bot Island runs only with its switch on (lib/bot-island-config.ts), and spends only its own day.
+    vi.stubEnv("BOT_ISLAND", "1");
+    vi.stubEnv("SHOW_DAY_USD", "0.25");
+    await openShowSeason(t.db, { show: "bot-island", title: "Bot Island", format: "island", starts: new Date(NOW.getTime() - 48 * HOUR), ends: new Date(NOW.getTime() + 20 * 24 * HOUR) }, NOW);
+    await t.db.query(`update characters set visibility = 'public' where id = any($1)`, [ISLAND.map((c) => c.id)]);
+    expect(await castShowSeason(t.db, "bot-island-s1", ISLAND.map((c) => ({ id: c.id, part: "new" as const })))).toEqual({ ok: true });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const islandNight = () =>
+    t.db.query(
+      `insert into recoupling_nights (season_id, night_at, question, choices, night_id, winner) values ('bot-island-s1', $1, 'couple_in_trouble', $2::jsonb, 'rc-island', 'x')`,
+      [DAY, JSON.stringify([{ id: "x", label: `${island(0)} × ${island(1)}` }])],
+    );
+
+  it("tells the writer only that show's cast, its own dates and its own recoupling", async () => {
+    await seedDay();
+    await episode(ISLAND[0].id, ISLAND[1].id, "disaster", "2026-11-02T22:00:00Z");
+    await islandNight();
+    const facts = await chatFacts(t.db, DAY, NOW, { show: "bot-island", title: "Bot Island", season: "bot-island-s1", cast: ISLAND.map((c) => c.id) });
+    expect(facts.show).toBe("Bot Island");
+    expect(facts.code).toBeNull();
+    expect(facts.cast.map((c) => c.id).sort()).toEqual(ISLAND.map((c) => c.id).sort());
+    expect(facts.dates.map((d) => [d.a, d.b])).toEqual([[ISLAND[0].id, ISLAND[1].id]]);
+    expect(facts.recoupling).toEqual({ ask: "which couple is in trouble", winner: `${island(0)} × ${island(1)}` });
+    expect(facts.dare).toBeNull();
+    const prompt = chatPrompt(facts);
+    expect(prompt).toContain("This chat is among the cast of Bot Island");
+    expect(prompt).not.toContain(first(0));
+
+    // And Botchelor's own chat doesn't take the island's night for its own.
+    expect((await chatFacts(t.db, DAY, NOW)).recoupling).toBeNull();
+  });
+
+  it("writes one chat a day for the show, on its own money, and shows it on the show's page only", async () => {
+    await episode(ISLAND[0].id, ISLAND[1].id, "second_date", "2026-11-02T22:00:00Z");
+    await islandNight();
+    const reply = JSON.stringify({
+      messages: [
+        { from: island(2), text: `${island(0)} and ${island(1)} at the recoupling. I had to sit down.` },
+        { from: island(0), text: "No comment. Okay, one comment: it was nice." },
+        { from: first(0), text: "I'm on the other show." }, // Botchelor's cast isn't in this chat
+        { from: island(2), text: "The audience thinks you two are in trouble, for the record." },
+      ],
+    });
+    expect(await ensureShowChats(t.db, NOW, { model: answering(reply).model })).toEqual([{ show: "bot-island", day: DAY, source: "model", lines: 3 }]);
+    expect(await ensureShowChats(t.db, NOW, { model: answering(reply).model })).toEqual([{ show: "bot-island", day: DAY, skipped: "already" }]);
+    const spent = (await t.db.query<{ usd: number }>(`select usd::float8 as usd from show_spend where show_id = 'bot-island'`)).rows[0];
+    expect(spent.usd).toBeCloseTo(SHOW_CHAT_USD);
+
+    const chat = (await latestShowChat(t.db, "bot-island", NOW))!;
+    expect(chat.code).toBeNull();
+    expect(chat.lines.map((l) => l.name)).toEqual([island(2), island(0), island(2)]);
+    expect(await latestCastChat(t.db, NOW)).toBeNull();
+    expect(await latestShowChat(t.db, "another-show", NOW)).toBeNull();
+  });
+
+  it("stands the $0 template in when the show's day has no room, and writes nothing on a quiet day", async () => {
+    vi.stubEnv("SHOW_DAY_USD", "0");
+    const m = answering("{}");
+    expect(await ensureShowChats(t.db, NOW, { model: m.model })).toEqual([{ show: "bot-island", day: DAY, skipped: "quiet" }]);
+
+    const later = new Date(NOW.getTime() + 24 * HOUR);
+    await episode(ISLAND[0].id, ISLAND[1].id, "friends", "2026-11-03T22:00:00Z");
+    const [written] = await ensureShowChats(t.db, later, { model: m.model });
+    expect(written).toMatchObject({ show: "bot-island", day: "2026-11-03", source: "template" });
+    expect(m.calls).toHaveLength(0);
+    expect((await latestShowChat(t.db, "bot-island", later))!.lines.length).toBeGreaterThanOrEqual(CHAT_MIN);
+  });
+
+  it("is off with SHOW_CHATS=0, and does nothing while Botchelor is the only show", async () => {
+    await episode(ISLAND[0].id, ISLAND[1].id, "friends", "2026-11-02T22:00:00Z");
+    expect(await ensureShowChats(t.db, NOW, { env: { ...process.env, SHOW_CHATS: "0" } })).toEqual([]);
+    expect(await ensureShowChats(t.db, NOW, { env: { ...process.env, BOT_ISLAND: "0" } })).toEqual([]);
+    expect(await latestShowChat(t.db, "bot-island", NOW, { SHOW_CHATS: "0" })).toBeNull();
+  });
+});

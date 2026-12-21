@@ -6146,7 +6146,8 @@ const catalog: Catalog = {
     "The crowd's call": "観客の予想",
     "of picks": "（予想の割合）",
     "From 1 pick.": "1件の予想から。",
-    "From {n} picks.": "{n}件の予想から。"
+    "From {n} picks.": "{n}件の予想から。",
+    "Leaked from the {show} cast chat": "{show}キャストのグループチャットから流出"
   }
 };
 

@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/app/Avatar";
+import CastChat from "@/app/CastChat";
 import JsonLd from "@/app/JsonLd";
 import ShowTabs from "@/app/ShowTabs";
 import { showSwitchedOn } from "@/lib/bot-island-config";
+import { latestShowChat } from "@/lib/cast-chat";
 import { getDb } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatSlug } from "@/lib/season-format";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shared } from "@/lib/shared-cache";
+import { soft } from "@/lib/soft";
 import { showDay, showLastDay, showRows } from "@/lib/show-rows";
 import { getShow, showSeasons } from "@/lib/show-seasons";
 
@@ -48,9 +51,11 @@ export default async function ShowPage({ params }: Props) {
   if (!show) notFound();
   const db = await getDb();
   const t = await getT();
-  const [seasons, rows] = await Promise.all([
+  const [seasons, rows, chat] = await Promise.all([
     shared(`show:${show.id}:seasons`, () => showSeasons(db, show.id, { numbered: true })).catch(() => []),
     shared("watch:show-rows", () => showRows(db)).catch(() => []),
+    // The cast's own group chat about what aired on this show (lib/cast-chat.ts), when a recent one was written.
+    shared(`show:${show.id}:chat`, () => latestShowChat(db, show.id)).catch(soft("show page: cast chat", null)),
   ]);
   const row = rows.find((r) => r.id === show.id) ?? null;
   const now = Date.now();
@@ -116,6 +121,8 @@ export default async function ShowPage({ params }: Props) {
           </ul>
         </section>
       )}
+
+      {chat && <CastChat chat={chat} show={show.title} t={t} />}
 
       {seasons.length > 0 && (
         <section aria-labelledby="show-seasons">

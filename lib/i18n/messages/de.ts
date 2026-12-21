@@ -6146,7 +6146,8 @@ const catalog: Catalog = {
     "The crowd's call": "Der Tipp des Publikums",
     "of picks": "der Tipps",
     "From 1 pick.": "Aus 1 Tipp.",
-    "From {n} picks.": "Aus {n} Tipps."
+    "From {n} picks.": "Aus {n} Tipps.",
+    "Leaked from the {show} cast chat": "Geleakt aus dem Cast-Chat von {show}"
   }
 };
 
