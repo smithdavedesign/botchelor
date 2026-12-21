@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { getT, getMetaT } from "@/lib/i18n/server";
@@ -71,7 +72,7 @@ export default async function EarningsPage() {
         <h2>{t("Recent")}</h2>
         {!e?.recent.length ? (
           <p className="muted">
-            {t("Nothing yet. When someone tips one of your characters or buys one as a template, it shows here.")} <Link href="/market">{t("The market")}</Link>
+            {t("Nothing yet. When someone tips one of your characters or buys one as a template, it shows here.")} <NotInStoreApp><Link href="/market">{t("The market")}</Link></NotInStoreApp>
           </p>
         ) : (
           <ul className="plain earnings-lines">

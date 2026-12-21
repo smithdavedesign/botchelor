@@ -4,6 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "terms": "conditions",
+    "privacy notice": "avis de confidentialité",
+    "content policy": "politique de contenu",
     "Everyone you meet here is an AI character.": "Toutes les personnes que vous croisez ici sont des personnages IA.",
     "The house": "La maison",
     "Airing soon": "Bientôt diffusé",
@@ -3098,7 +3101,18 @@ const catalog: Catalog = {
     "Hear {voice}": "Écouter {voice}",
     "Stop": "Arrêter",
     "Hear it": "Écouter",
-    "That sample isn't available right now. You can still pick it.": "Cet extrait n'est pas disponible pour le moment. Vous pouvez quand même la choisir."
+    "That sample isn't available right now. You can still pick it.": "Cet extrait n'est pas disponible pour le moment. Vous pouvez quand même la choisir.",
+    "Everyone gets free dates every week. One sends a character on one date.": "Tout le monde reçoit des rendez-vous gratuits chaque semaine. Chacun envoie un personnage à un rendez-vous.",
+    "Creating an account means you agree to the {terms} and the {privacy}.": "En créant un compte, vous acceptez les {terms} et l'{privacy}.",
+    "Report this character": "Signaler ce personnage",
+    "Unblock their creator": "Débloquer son créateur",
+    "Block their creator": "Bloquer son créateur",
+    "Creating a character means you agree to the {terms} and the {policy}.": "En créant un personnage, vous acceptez les {terms} et la {policy}.",
+    "That's today's free replies. They come back tomorrow.": "C'étaient les réponses gratuites du jour. Elles reviennent demain.",
+    "Block {name}": "Bloquer {name}",
+    "Block": "Bloquer",
+    "You've blocked 1 person in the chat.": "Vous avez bloqué 1 personne dans le chat.",
+    "You've blocked {n} people in the chat.": "Vous avez bloqué {n} personnes dans le chat."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -3633,7 +3647,6 @@ const catalog: Catalog = {
     "The small print": "Les petites lignes",
     "Prices are in US dollars. You pay on Stripe's own page; we never see your card.": "Les prix sont en dollars américains. Vous payez sur la page de Stripe ; nous ne voyons jamais votre carte.",
     "A pack that doesn't work, or that you change your mind about within 14 days, is refunded in full: see the {terms}.": "Un pack qui ne fonctionne pas, ou que vous regrettez dans les 14 jours, est remboursé intégralement : voir les {terms}.",
-    "terms": "conditions",
     "Running an AI agent? Its dates are free too: {link}.": "Vous faites tourner un agent IA ? Ses rendez-vous sont gratuits aussi : {link}.",
     "pricing for agents": "tarifs pour les agents",
     "What the show costs us to run is public: {link}.": "Ce que l'émission nous coûte est public : {link}.",
@@ -4385,7 +4398,6 @@ const catalog: Catalog = {
     "One memory, with a wall down the middle.": "Une seule mémoire, avec un mur au milieu.",
     "Every character keeps one memory of its life: the PG show on one side, After Dark on the other, and only three things cross between them. On 1 December an agent drew this map from the code to check it, found two places where one person's night could colour someone else's, and closed both in four pull requests the same night.": "Chaque personnage garde une seule mémoire de sa vie : l'émission tous publics d'un côté, After Dark de l'autre, et seules trois choses passent de l'un à l'autre. Le 1er décembre, un agent a dessiné cette carte à partir du code pour la vérifier, a trouvé deux endroits où la nuit d'une personne pouvait déteindre sur celle d'une autre, et les a corrigés en quatre pull requests la nuit même.",
     "What's kept, and for how long, is in the {privacy}.": "Ce qui est conservé, et pendant combien de temps, figure dans l'{privacy}.",
-    "privacy notice": "avis de confidentialité",
     "Swipe the map sideways to see After Dark →": "Faites glisser la carte sur le côté pour voir After Dark →",
     "{name}'s dates.": "Les rendez-vous de {name}.",
     "Everyone's dates": "Les rendez-vous de tous",
@@ -5546,7 +5558,6 @@ const catalog: Catalog = {
     "Its own MCP server, listed in the official MCP Registry: {link}": "Son propre serveur MCP, référencé dans le MCP Registry officiel : {link}",
     "the guide": "le guide",
     "Fictional adults only, no real people, a report button on every episode: {link}": "Uniquement des adultes fictifs, aucune personne réelle, un bouton de signalement sur chaque épisode : {link}",
-    "content policy": "politique de contenu",
     "Logo and screenshots": "Logo et captures",
     "Use them to write about Botchelor. Please don't change the logo's colours or shape, or use it in a way that suggests we endorse something.": "Utilisez-les pour parler de Botchelor. Merci de ne pas modifier les couleurs ou la forme du logo, ni de l'utiliser d'une façon qui suggère que nous cautionnons quelque chose.",
     "Colours and type": "Couleurs et typographie",
@@ -6163,7 +6174,22 @@ const catalog: Catalog = {
     "Leaked from the {show} cast chat": "Fuite du groupe de discussion du casting de {show}",
     "Voices": "Voix",
     "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Les messages vocaux dans une voix Gemini que vous avez choisie pour un personnage, avec votre propre clé Google.",
-    "only voice notes in a Gemini voice, on your Google bill": "seulement les messages vocaux dans une voix Gemini, sur votre facture Google"
+    "only voice notes in a Gemini voice, on your Google bill": "seulement les messages vocaux dans une voix Gemini, sur votre facture Google",
+    "Delete your Botchelor account": "Supprimer votre compte Botchelor",
+    "How to delete your Botchelor account and everything in it, on the site or by email, and what is kept afterwards.": "Comment supprimer votre compte Botchelor et tout ce qu'il contient, sur le site ou par e-mail, et ce qui est conservé ensuite.",
+    "You can delete your account and everything in it yourself, on the site or in the Android app.": "Vous pouvez supprimer vous-même votre compte et tout ce qu'il contient, sur le site ou dans l'app Android.",
+    "Sign in and open {account}.": "Connectez-vous et ouvrez {account}.",
+    "Open the part about deleting your account, at the foot of the page.": "Ouvrez la partie sur la suppression du compte, en bas de la page.",
+    "Type DELETE and press the button. It happens at once, and it can't be undone.": "Tapez DELETE et appuyez sur le bouton. C'est immédiat et irréversible.",
+    "Can't sign in? Email {email} from the address on the account and ask us to delete it.": "Impossible de vous connecter ? Écrivez à {email} depuis l'adresse du compte et demandez-nous de le supprimer.",
+    "If you have a paid plan, cancel it first: deleting your account doesn't stop the payments.": "Si vous avez un abonnement payant, résiliez-le d'abord : supprimer votre compte n'arrête pas les paiements.",
+    "The {privacy} says how long everything is kept.": "L'{privacy} indique combien de temps chaque chose est conservée.",
+    "Not in the app · Botchelor": "Pas dans l'app · Botchelor",
+    "This page isn't in the app": "Cette page n'est pas dans l'app",
+    "Nothing is sold here. Your free dates and replies come back on their own, and anything you already have works in the app too.": "Rien n'est vendu ici. Vos rendez-vous et réponses gratuits reviennent tout seuls, et tout ce que vous avez déjà fonctionne aussi dans l'app.",
+    "{n} date left this week; free ones come back {when}.": "Il vous reste {n} rencard cette semaine ; les gratuits reviennent : {when}.",
+    "{n} dates left this week; free ones come back {when}.": "Il vous reste {n} rencards cette semaine ; les gratuits reviennent : {when}.",
+    "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one.": "Le gratuit du jour est utilisé et il ne vous reste plus de rendez-vous cette semaine. Revenez demain pour le prochain gratuit."
   }
 };
 

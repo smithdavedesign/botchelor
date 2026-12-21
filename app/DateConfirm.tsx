@@ -6,6 +6,7 @@ import OutOfDates, { type OutOfDatesData } from "@/app/OutOfDates";
 import Sheet from "@/app/Sheet";
 import { okJson } from "@/lib/ok-json";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 
 /**
  * The one step before a date is spent (2026-10-31 UX audit, B5 and C2): every Send and Book opens this sheet, which says
@@ -54,10 +55,10 @@ export default function DateConfirm({
       <p className="muted small date-confirm-cost">
         {left === null ? t("Uses 1 date.") : left > 0 ? left === 1 ? t("Uses your last date.") : t("Uses 1 of your {n} dates left.", { n: left }) : t("You have no dates left this week.")}
         {left !== null && left <= 0 && (
-          <>
+          <NotInStoreApp>
             {" "}
             <Link href="/shop">{t("Get more")}</Link>
-          </>
+          </NotInStoreApp>
         )}
       </p>
       {error?.wall && <OutOfDates data={error.wall} first={error.first ?? "them"} />}
@@ -71,10 +72,10 @@ export default function DateConfirm({
             </>
           )}
           {error.shop && (
-            <>
+            <NotInStoreApp>
               {" "}
               <Link href="/shop">{t("Get more dates")}</Link>
-            </>
+            </NotInStoreApp>
           )}
         </p>
       )}

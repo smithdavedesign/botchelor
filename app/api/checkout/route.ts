@@ -3,6 +3,7 @@ import { sessionsSignable } from "@/lib/auth";
 import { catalogItem, PACK_SKUS } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { inStoreApp, NOT_SOLD_IN_APP } from "@/lib/store-app";
 import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { createPendingOrder } from "@/lib/payments";
 import { paymentLinkFromEnv, paymentLinkUrl } from "@/lib/stripe";
@@ -27,6 +28,7 @@ const CheckoutInput = z.object({
  */
 export const POST = handle(async (req) => {
   const sess = session(req);
+  if (inStoreApp(req.headers)) return json(NOT_SOLD_IN_APP, 403, sess);
   const input = parseBody(CheckoutInput, await readJson(req), "invalid_request");
   const item = catalogItem(input.sku)!;
 

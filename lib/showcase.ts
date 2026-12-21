@@ -27,6 +27,7 @@ import { detectBot } from "./bots";
 import { ratingOf, type ContentRating } from "./content-rating";
 import type { Db } from "./db";
 import type { ThumbSize } from "./showcase-thumbs";
+import { inStoreApp } from "./store-app";
 import { authFromRequest } from "./http";
 import { madeInSql } from "./made-in";
 import { ART_STYLES, artStyleSql } from "./art-style";
@@ -96,9 +97,11 @@ export async function showcaseViewer(db: Db, req: Request): Promise<ShowcaseView
   const bot = Boolean(detectBot(req.headers.get("user-agent")));
   const admin = id ? await isAdmin(db, id) : false;
   const ratings: ContentRating[] = ["pg"];
-  if (id && !bot) ratings.push("suggestive");
+  // The Google Play app shows the safest rating only (lib/store-app.ts).
+  const storeApp = inStoreApp(req.headers);
+  if (id && !bot && !storeApp) ratings.push("suggestive");
   // After Dark open to them (and media where they are): what lets an asked owner see an explicit post they're asked about.
-  const adultId = id && !bot ? await adultViewer(db, req) : null;
+  const adultId = id && !bot && !storeApp ? await adultViewer(db, req) : null;
   const adult = Boolean(adultId && (admin || (await mediaAllowedFor(db, adultId))));
   if (adult && (admin || (await explicitOpen(db)))) ratings.push("nsfw");
   return { id, admin, ratings, adult, bot, visitor: bot ? null : (auth?.userId ?? null) };

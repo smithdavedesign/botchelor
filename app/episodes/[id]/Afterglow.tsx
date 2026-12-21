@@ -13,6 +13,7 @@ import type { CharacterRef, EpisodeView } from "@/lib/game";
 import { afterglowVerdictKind, dateLabel } from "@/lib/rules";
 import type { SecondDateState } from "@/lib/second-date";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
 import { clientMsg, type T } from "@/lib/i18n/translate";
 
@@ -182,10 +183,10 @@ export function SecondDate({ episodeId, state }: { episodeId: string; state: Sec
         <p className={message.error ? "error" : "muted"}>
           {message.text}
           {message.shop && (
-            <>
+            <NotInStoreApp>
               {" "}
               <Link href="/shop">{t("Get more dates")}</Link>
-            </>
+            </NotInStoreApp>
           )}
         </p>
       )}

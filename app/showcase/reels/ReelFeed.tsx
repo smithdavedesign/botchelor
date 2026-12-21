@@ -14,6 +14,7 @@ import { feedOf, loads, motionOf, type ReelCard } from "./reel-shared";
 import styles from "./reels.module.css";
 import { okJson } from "@/lib/ok-json";
 import { useT } from "@/app/I18nProvider";
+import { useStoreApp } from "@/app/StoreApp";
 
 type Props = {
   initial: Post[];
@@ -62,6 +63,7 @@ const cta = (name: "date" | "see_all" | "after_dark" | "create" | "night") => ()
  */
 export default function ReelFeed(props: Props) {
   const router = useRouter();
+  const storeApp = useStoreApp();
   const [posts, setPosts] = useState(props.initial);
   const [locked, setLocked] = useState(props.locked);
   const [more, setMore] = useState(props.more);
@@ -77,7 +79,7 @@ export default function ReelFeed(props: Props) {
   const [sound, setSound] = useSound();
   const scroller = useRef<HTMLDivElement>(null);
   const place = props.place ?? "show";
-  const feed = useMemo(() => feedOf(posts, { afterDarkCard: !props.explicit && props.side === "pg", place }), [posts, props.explicit, props.side, place]);
+  const feed = useMemo(() => feedOf(posts, { afterDarkCard: !props.explicit && props.side === "pg" && !storeApp, place }), [posts, props.explicit, props.side, place, storeApp]);
   const nights = useMemo(() => new Set(props.nights ?? []), [props.nights]);
   const total = feed.length + (more ? 0 : 1);
 
@@ -350,6 +352,7 @@ function Slide({
   onSound: () => void;
 }) {
   const t = useT();
+  const storeApp = useStoreApp();
   const video = p.mime.startsWith("video/");
   // Where the file comes from; the show's own route once that fails.
   const [fallback, setFallback] = useState(false);
@@ -443,7 +446,7 @@ function Slide({
             </Link>
           </p>
           )}
-          {locked > 0 && (
+          {locked > 0 && !storeApp && (
             <Link href="/after-dark/subscribe" className={styles.lock} onClick={cta("after_dark")}>
               🌙 {locked} more of {first} after dark{inviteOnly ? " · invite only" : ""}
             </Link>

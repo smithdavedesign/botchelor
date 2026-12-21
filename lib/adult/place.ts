@@ -13,6 +13,7 @@ import type { Db } from "../db";
 import { json } from "../http";
 import { adminAccess, afterDarkAccess, mediaAllowed, verifyOpens, withAgePass, type Access, type AfterDarkMode, type Place } from "../jurisdiction";
 import { requestPlace } from "../place";
+import { inStoreApp } from "../store-app";
 import { hasAgePass } from "./age-check";
 import { canAfterDark, openEverywhere, REVIEWER_PROVIDER, type Entitlement } from "./entitlement";
 import { isTasting } from "./taste";
@@ -31,6 +32,9 @@ export async function accessForUser(db: Db, userId: string | null, where: Place,
   const pass = Boolean(userId) && verifyOpens(where) && (await hasAgePass(db, userId!));
   return accessFor(where, false, pass);
 }
+
+/** After Dark in the Google Play app (lib/store-app.ts): not offered to anyone, an admin included. */
+const notInApp = (where: Place): Access => ({ mode: "blocked", place: where, reason: "After Dark isn't in the app." });
 
 /** Remembers the person's mode and place, when it changed or the last write is old. Best effort: a failed write is logged. */
 export async function rememberAccess(db: Db, userId: string, access: Access, now = Date.now()): Promise<void> {
@@ -52,6 +56,8 @@ export async function rememberAccess(db: Db, userId: string, access: Access, now
 
 /** The viewer's access from this request's place, remembered for background work. */
 export async function viewerAccess(db: Db, userId: string, admin: boolean, headers: Headers): Promise<Access> {
+  // Never remembered: the app closes it for this visit, not for the person (their background work goes by the place).
+  if (inStoreApp(headers)) return notInApp(requestPlace(headers));
   const access = await accessForUser(db, userId, requestPlace(headers), admin);
   await rememberAccess(db, userId, access);
   return access;
@@ -126,7 +132,8 @@ export async function accessHere(db: Db, auth: { userId: string; authenticated: 
   const entitled = await canAfterDark(db, auth);
   const admin = entitled.ok && entitled.why === "admin";
   const userId = auth?.authenticated ? auth.userId : null;
-  const access = await accessForUser(db, userId, requestPlace(headers ?? (await pageHeaders())), openEverywhere(entitled));
+  const from = headers ?? (await pageHeaders());
+  const access = inStoreApp(from) ? notInApp(requestPlace(from)) : await accessForUser(db, userId, requestPlace(from), openEverywhere(entitled));
   return { ...access, entitled, admin, userId };
 }
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import FaceRibbon from "@/app/FaceRibbon";
 import { PRACTICE_LANG_CODES, PRACTICE_LANGS } from "@/lib/companion-practice";
 import { getMetaT, getT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { pageMetadata } from "@/lib/seo";
 
 const PATH = "/language-practice";
@@ -72,7 +73,9 @@ export default async function LanguagePracticePage() {
         </p>
         <p className="muted small">
           {t("Everyone on Botchelor is a fictional adult played by AI, and a note can be wrong now and then, as a friend's can. It's practice, not a course.")}{" "}
-          <Link href="/pricing">{t("See the Companion Plan")}</Link>
+          <NotInStoreApp>
+            <Link href="/pricing">{t("See the Companion Plan")}</Link>
+          </NotInStoreApp>
         </p>
       </section>
     </>

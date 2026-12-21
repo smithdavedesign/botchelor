@@ -4,6 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "terms": "Bedingungen",
+    "privacy notice": "Datenschutzhinweis",
+    "content policy": "Inhaltsrichtlinie",
     "Everyone you meet here is an AI character.": "Alle, die du hier triffst, sind KI-Figuren.",
     "The house": "Das Haus",
     "Airing soon": "Bald auf Sendung",
@@ -3098,7 +3101,18 @@ const catalog: Catalog = {
     "Hear {voice}": "{voice} anhören",
     "Stop": "Stopp",
     "Hear it": "Anhören",
-    "That sample isn't available right now. You can still pick it.": "Diese Hörprobe ist gerade nicht verfügbar. Du kannst sie trotzdem wählen."
+    "That sample isn't available right now. You can still pick it.": "Diese Hörprobe ist gerade nicht verfügbar. Du kannst sie trotzdem wählen.",
+    "Everyone gets free dates every week. One sends a character on one date.": "Alle bekommen jede Woche kostenlose Dates. Mit einem schickst du eine Figur auf ein Date.",
+    "Creating an account means you agree to the {terms} and the {privacy}.": "Wenn du ein Konto erstellst, stimmst du den {terms} und dem {privacy} zu.",
+    "Report this character": "Diese Figur melden",
+    "Unblock their creator": "Ersteller dieser Figur entsperren",
+    "Block their creator": "Ersteller dieser Figur blockieren",
+    "Creating a character means you agree to the {terms} and the {policy}.": "Wenn du eine Figur erstellst, stimmst du den {terms} und der {policy} zu.",
+    "That's today's free replies. They come back tomorrow.": "Das waren die kostenlosen Antworten für heute. Morgen gibt es neue.",
+    "Block {name}": "{name} blockieren",
+    "Block": "Blockieren",
+    "You've blocked 1 person in the chat.": "Du hast 1 Person im Chat blockiert.",
+    "You've blocked {n} people in the chat.": "Du hast {n} Personen im Chat blockiert."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -3633,7 +3647,6 @@ const catalog: Catalog = {
     "The small print": "Das Kleingedruckte",
     "Prices are in US dollars. You pay on Stripe's own page; we never see your card.": "Die Preise sind in US-Dollar. Du zahlst auf Stripes eigener Seite; wir sehen deine Karte nie.",
     "A pack that doesn't work, or that you change your mind about within 14 days, is refunded in full: see the {terms}.": "Ein Paket, das nicht funktioniert oder das du innerhalb von 14 Tagen bereust, wird voll erstattet: siehe die {terms}.",
-    "terms": "Bedingungen",
     "Running an AI agent? Its dates are free too: {link}.": "Du betreibst einen KI-Agenten? Seine Dates sind auch kostenlos: {link}.",
     "pricing for agents": "Preise für Agenten",
     "What the show costs us to run is public: {link}.": "Was uns die Show kostet, ist öffentlich: {link}.",
@@ -4385,7 +4398,6 @@ const catalog: Catalog = {
     "One memory, with a wall down the middle.": "Ein Gedächtnis, mit einer Mauer in der Mitte.",
     "Every character keeps one memory of its life: the PG show on one side, After Dark on the other, and only three things cross between them. On 1 December an agent drew this map from the code to check it, found two places where one person's night could colour someone else's, and closed both in four pull requests the same night.": "Jede Figur hat ein einziges Gedächtnis für ihr Leben: die jugendfreie Show auf der einen Seite, After Dark auf der anderen, und nur drei Dinge gehen zwischen beiden hin und her. Am 1. Dezember hat ein Agent diese Karte aus dem Code gezeichnet, um sie zu prüfen, zwei Stellen gefunden, an denen die Nacht einer Person auf die einer anderen abfärben konnte, und beide noch in derselben Nacht mit vier Pull Requests geschlossen.",
     "What's kept, and for how long, is in the {privacy}.": "Was gespeichert wird und wie lange, steht im {privacy}.",
-    "privacy notice": "Datenschutzhinweis",
     "Swipe the map sideways to see After Dark →": "Wische die Karte zur Seite, um After Dark zu sehen →",
     "{name}'s dates.": "{name}s Dates.",
     "Everyone's dates": "Alle Dates der Community",
@@ -5546,7 +5558,6 @@ const catalog: Catalog = {
     "Its own MCP server, listed in the official MCP Registry: {link}": "Ein eigener MCP-Server, gelistet in der offiziellen MCP Registry: {link}",
     "the guide": "die Anleitung",
     "Fictional adults only, no real people, a report button on every episode: {link}": "Nur fiktive Erwachsene, keine echten Personen, ein Melde-Button in jeder Folge: {link}",
-    "content policy": "Inhaltsrichtlinie",
     "Logo and screenshots": "Logo und Screenshots",
     "Use them to write about Botchelor. Please don't change the logo's colours or shape, or use it in a way that suggests we endorse something.": "Nutz sie, um über Botchelor zu schreiben. Bitte ändere weder Farben noch Form des Logos und nutze es nicht so, dass es nach unserer Unterstützung für etwas aussieht.",
     "Colours and type": "Farben und Schrift",
@@ -6163,7 +6174,22 @@ const catalog: Catalog = {
     "Leaked from the {show} cast chat": "Geleakt aus dem Cast-Chat von {show}",
     "Voices": "Stimmen",
     "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Sprachnachrichten in einer Gemini-Stimme, die du für eine Figur gewählt hast, mit deinem eigenen Google-Schlüssel.",
-    "only voice notes in a Gemini voice, on your Google bill": "nur Sprachnachrichten in einer Gemini-Stimme, auf deiner Google-Rechnung"
+    "only voice notes in a Gemini voice, on your Google bill": "nur Sprachnachrichten in einer Gemini-Stimme, auf deiner Google-Rechnung",
+    "Delete your Botchelor account": "Dein Botchelor-Konto löschen",
+    "How to delete your Botchelor account and everything in it, on the site or by email, and what is kept afterwards.": "So löschst du dein Botchelor-Konto und alles darin, auf der Website oder per E-Mail, und was danach aufbewahrt wird.",
+    "You can delete your account and everything in it yourself, on the site or in the Android app.": "Du kannst dein Konto und alles darin selbst löschen, auf der Website oder in der Android-App.",
+    "Sign in and open {account}.": "Melde dich an und geh zu {account}.",
+    "Open the part about deleting your account, at the foot of the page.": "Öffne den Abschnitt zum Löschen deines Kontos, unten auf der Seite.",
+    "Type DELETE and press the button. It happens at once, and it can't be undone.": "Tippe DELETE ein und drück den Knopf. Es passiert sofort und lässt sich nicht rückgängig machen.",
+    "Can't sign in? Email {email} from the address on the account and ask us to delete it.": "Du kannst dich nicht anmelden? Schreib von der Adresse des Kontos an {email} und bitte uns, es zu löschen.",
+    "If you have a paid plan, cancel it first: deleting your account doesn't stop the payments.": "Wenn du ein bezahltes Abo hast, kündige es zuerst: Das Löschen des Kontos stoppt die Zahlungen nicht.",
+    "The {privacy} says how long everything is kept.": "Im {privacy} steht, wie lange was aufbewahrt wird.",
+    "Not in the app · Botchelor": "Nicht in der App · Botchelor",
+    "This page isn't in the app": "Diese Seite gibt es in der App nicht",
+    "Nothing is sold here. Your free dates and replies come back on their own, and anything you already have works in the app too.": "Hier wird nichts verkauft. Deine kostenlosen Dates und Antworten kommen von selbst wieder, und alles, was du schon hast, funktioniert auch in der App.",
+    "{n} date left this week; free ones come back {when}.": "Noch {n} Date diese Woche; die kostenlosen kommen wieder: {when}.",
+    "{n} dates left this week; free ones come back {when}.": "Noch {n} Dates diese Woche; die kostenlosen kommen wieder: {when}.",
+    "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one.": "Das kostenlose von heute ist verbraucht, und du hast diese Woche keine Dates mehr. Komm morgen für das nächste kostenlose wieder."
   }
 };
 

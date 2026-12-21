@@ -6,6 +6,7 @@ import { useState } from "react";
 import Avatar from "@/app/Avatar";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { requestJson } from "@/app/request";
 import { textPath } from "@/lib/clip-text-path";
 import type { CrisisResources } from "@/lib/crisis";
@@ -241,9 +242,11 @@ export default function YourSeasonBoard({ initial, initialAllowance, persona }: 
                   {t("Start a new season")}
                 </button>
               ) : (
-                <Link className="button secondary" href="/pricing" data-track="your-season-plan">
-                  {t("A new season comes with the Companion Plan")}
-                </Link>
+                <NotInStoreApp>
+                  <Link className="button secondary" href="/pricing" data-track="your-season-plan">
+                    {t("A new season comes with the Companion Plan")}
+                  </Link>
+                </NotInStoreApp>
               )}
             </p>
           </>

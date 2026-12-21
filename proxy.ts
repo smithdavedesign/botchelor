@@ -12,6 +12,7 @@ import { EDGE_MARK_HEADER, EDGE_REQUEST_HEADER, EDGE_VARY, edgeCacheable } from 
 import { showcaseSideMove } from "@/lib/showcase-paths";
 import { CSP_REPORT_SAMPLE, cspEnforced, NONCE_HEADER, newNonce, reportOnlyPolicy } from "@/lib/security-headers";
 import { OLD_HOSTS, requestHost, siteUrl } from "@/lib/site";
+import { closedInStoreApp, hasStoreAppCookie, NOT_IN_APP_PATH, openedByStoreApp, STORE_APP_COOKIE, STORE_APP_HEADER, STORE_APP_VALUE } from "@/lib/store-app";
 import { NOTRACK_COOKIE } from "@/lib/tracking";
 
 /*
@@ -261,6 +262,8 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
   "/2257",
   "/report",
   "/cancel",
+  // How to delete an account (app/delete-account/page.tsx): asked by someone who may not be able to sign in.
+  "/delete-account",
   "/contact",
   "/press",
   "/faq",
@@ -284,6 +287,8 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
   "/calendar",
   // Guest spots (2026-12-11, lib/guest-requests.ts): the pitch to creators and its ask, PG and for people who have never been here.
   "/guest",
+  // Where a page that sells something lands in the Google Play app (lib/store-app.ts).
+  "/not-in-app",
 ]);
 
 /**
@@ -296,10 +301,10 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   ".well-known", "2257", "about", "accessibility", "account", "admin", "after-dark", "agents", "ai-dating-show", "alternatives",
   "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
   "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
-  "date", "dates", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
+  "date", "dates", "delete-account", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
   "graph", "guest", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
   "legal", "letters", "link", "llm.txt", "llms-full.txt", "llms.txt", "making-of", "market", "marketing", "matches",
-  "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
+  "messages", "mixers", "motion", "newsletter", "not-in-app", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
   "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice", "pawchelor", "novella",
@@ -385,7 +390,7 @@ export function badlyEncoded(pathname: string): boolean {
 
 /** Whether this page request's answer may be kept at Cloudflare's edge (lib/edge-cache.ts edgeCacheable). */
 function isEdgeRequest(req: NextRequest): boolean {
-  if (afterDarkOnly()) return false;
+  if (afterDarkOnly() || fromStoreApp(req)) return false;
   return edgeCacheable({
     method: req.method,
     pathname: req.nextUrl.pathname,
@@ -396,13 +401,39 @@ function isEdgeRequest(req: NextRequest): boolean {
   });
 }
 
+/** Whether this page request is from the Google Play app (lib/store-app.ts): just opened by it, or known by its cookie. */
+function fromStoreApp(req: NextRequest): boolean {
+  return !afterDarkOnly() && (hasStoreAppCookie(req.headers.get("cookie")) || openedByStoreApp(req.nextUrl.searchParams, req.headers.get("referer")));
+}
+
+/** In the app, a page that sells something or leads to After Dark is closed: its address says so instead. */
+function closeInStoreApp(req: NextRequest): NextResponse | null {
+  if (!fromStoreApp(req)) return null;
+  const { pathname } = req.nextUrl;
+  if (!closedInStoreApp(splitLocalePath(pathname)?.path ?? pathname) && !showcaseSideMove(pathname, req.nextUrl.search)) return null;
+  const url = req.nextUrl.clone();
+  url.pathname = NOT_IN_APP_PATH;
+  url.search = "";
+  return NextResponse.redirect(url, 307);
+}
+
 export function proxy(req: NextRequest): NextResponse {
+  const res = answer(req);
+  // For the rest of the visit: a session cookie a script can read, since the same phone's Chrome takes it back
+  // (lib/store-app.ts storeAppScript).
+  if (!req.nextUrl.pathname.startsWith("/api/") && fromStoreApp(req) && !hasStoreAppCookie(req.headers.get("cookie"))) {
+    res.cookies.set(STORE_APP_COOKIE, STORE_APP_VALUE, { path: "/", sameSite: "lax", secure: req.nextUrl.protocol === "https:" || req.headers.get("x-forwarded-proto") === "https" });
+  }
+  return res;
+}
+
+function answer(req: NextRequest): NextResponse {
   if (badlyEncoded(req.nextUrl.pathname)) {
     return new NextResponse("Bad request: that address isn't encoded properly.", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
   }
   // An /api path comes here only for that check (the matcher's "/api/(.*%.*)"): nothing below is for it.
   if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
-  const moved = moveToCanonical(req) ?? moveFromOtherHost(req) ?? moveShowcaseSide(req) ?? moveForAfterDark(req) ?? renewPlace(req);
+  const moved = moveToCanonical(req) ?? moveFromOtherHost(req) ?? closeInStoreApp(req) ?? moveShowcaseSide(req) ?? moveForAfterDark(req) ?? renewPlace(req);
   if (moved) return moved; // the query (?repohq-notrack=1 included) travels with it and is handled on arrival
   // Where the visit came from, counted with no cookie or id before any consent (lib/landing.ts); bots aren't visits, and
   // After Dark's own host isn't counted.
@@ -463,6 +494,9 @@ function onward(req: NextRequest, lang?: Locale, edge = false): NextResponse {
   // Whether this page may be kept at the edge is the proxy's to say (lib/edge-cache.ts), never the request's.
   headers.delete(EDGE_REQUEST_HEADER);
   if (edge) headers.set(EDGE_REQUEST_HEADER, "1");
+  // Whether it's the Google Play app is the proxy's to say too (lib/store-app.ts).
+  headers.delete(STORE_APP_HEADER);
+  if (fromStoreApp(req)) headers.set(STORE_APP_HEADER, STORE_APP_VALUE);
   const res = lang ? NextResponse.rewrite(req.nextUrl, { request: { headers } }) : NextResponse.next({ request: { headers } });
   res.headers.set(name, policy);
   if (edge) {

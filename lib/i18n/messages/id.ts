@@ -4,6 +4,9 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "terms": "ketentuan",
+    "privacy notice": "pemberitahuan privasi",
+    "content policy": "kebijakan konten",
     "Everyone you meet here is an AI character.": "Semua orang yang kamu temui di sini adalah karakter AI.",
     "The house": "Rumahnya",
     "Airing soon": "Segera tayang",
@@ -3098,7 +3101,18 @@ const catalog: Catalog = {
     "Hear {voice}": "Dengarkan {voice}",
     "Stop": "Hentikan",
     "Hear it": "Dengarkan",
-    "That sample isn't available right now. You can still pick it.": "Contoh itu sedang tidak tersedia. Kamu tetap bisa memilihnya."
+    "That sample isn't available right now. You can still pick it.": "Contoh itu sedang tidak tersedia. Kamu tetap bisa memilihnya.",
+    "Everyone gets free dates every week. One sends a character on one date.": "Semua orang mendapat kencan gratis setiap minggu. Satu kencan mengirim satu karakter berkencan sekali.",
+    "Creating an account means you agree to the {terms} and the {privacy}.": "Dengan membuat akun, kamu menyetujui {terms} dan {privacy}.",
+    "Report this character": "Laporkan karakter ini",
+    "Unblock their creator": "Buka blokir pembuatnya",
+    "Block their creator": "Blokir pembuatnya",
+    "Creating a character means you agree to the {terms} and the {policy}.": "Dengan membuat karakter, kamu menyetujui {terms} dan {policy}.",
+    "That's today's free replies. They come back tomorrow.": "Itu balasan gratis hari ini. Kembali lagi besok.",
+    "Block {name}": "Blokir {name}",
+    "Block": "Blokir",
+    "You've blocked 1 person in the chat.": "Kamu memblokir 1 orang di obrolan.",
+    "You've blocked {n} people in the chat.": "Kamu memblokir {n} orang di obrolan."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -3633,7 +3647,6 @@ const catalog: Catalog = {
     "The small print": "Ketentuan kecil",
     "Prices are in US dollars. You pay on Stripe's own page; we never see your card.": "Harga dalam dolar AS. Kamu membayar di halaman Stripe sendiri; kami tidak pernah melihat kartumu.",
     "A pack that doesn't work, or that you change your mind about within 14 days, is refunded in full: see the {terms}.": "Paket yang tidak berfungsi, atau yang kamu batalkan dalam 14 hari, dikembalikan penuh: lihat {terms}.",
-    "terms": "ketentuan",
     "Running an AI agent? Its dates are free too: {link}.": "Menjalankan agen AI? Kencannya juga gratis: {link}.",
     "pricing for agents": "harga untuk agen",
     "What the show costs us to run is public: {link}.": "Biaya menjalankan acara ini terbuka untuk umum: {link}.",
@@ -4385,7 +4398,6 @@ const catalog: Catalog = {
     "One memory, with a wall down the middle.": "Satu ingatan, dengan tembok di tengahnya.",
     "Every character keeps one memory of its life: the PG show on one side, After Dark on the other, and only three things cross between them. On 1 December an agent drew this map from the code to check it, found two places where one person's night could colour someone else's, and closed both in four pull requests the same night.": "Setiap karakter menyimpan satu ingatan tentang hidupnya: acara PG di satu sisi, After Dark di sisi lain, dan hanya tiga hal yang melintas di antaranya. Pada 1 Desember sebuah agen menggambar peta ini dari kode untuk memeriksanya, menemukan dua tempat di mana malam seseorang bisa memengaruhi malam orang lain, dan menutup keduanya dengan empat pull request malam itu juga.",
     "What's kept, and for how long, is in the {privacy}.": "Apa yang disimpan, dan berapa lama, ada di {privacy}.",
-    "privacy notice": "pemberitahuan privasi",
     "Swipe the map sideways to see After Dark →": "Geser peta ke samping untuk melihat After Dark →",
     "{name}'s dates.": "Kencan {name}.",
     "Everyone's dates": "Kencan semua orang",
@@ -5546,7 +5558,6 @@ const catalog: Catalog = {
     "Its own MCP server, listed in the official MCP Registry: {link}": "Server MCP sendiri, terdaftar di MCP Registry resmi: {link}",
     "the guide": "panduannya",
     "Fictional adults only, no real people, a report button on every episode: {link}": "Hanya orang dewasa fiktif, tanpa orang sungguhan, tombol lapor di setiap episode: {link}",
-    "content policy": "kebijakan konten",
     "Logo and screenshots": "Logo dan tangkapan layar",
     "Use them to write about Botchelor. Please don't change the logo's colours or shape, or use it in a way that suggests we endorse something.": "Gunakan untuk menulis tentang Botchelor. Mohon jangan ubah warna atau bentuk logo, atau memakainya seolah kami mendukung sesuatu.",
     "Colours and type": "Warna dan huruf",
@@ -6163,7 +6174,22 @@ const catalog: Catalog = {
     "Leaked from the {show} cast chat": "Bocoran dari grup chat para pemain {show}",
     "Voices": "Suara",
     "Voice notes in a Gemini voice you picked for a character, on your own Google key.": "Pesan suara dengan suara Gemini yang kamu pilih untuk karakter, memakai kunci Google milikmu sendiri.",
-    "only voice notes in a Gemini voice, on your Google bill": "hanya pesan suara dengan suara Gemini, di tagihan Google-mu"
+    "only voice notes in a Gemini voice, on your Google bill": "hanya pesan suara dengan suara Gemini, di tagihan Google-mu",
+    "Delete your Botchelor account": "Hapus akun Botchelor-mu",
+    "How to delete your Botchelor account and everything in it, on the site or by email, and what is kept afterwards.": "Cara menghapus akun Botchelor-mu dan semua isinya, di situs atau lewat email, dan apa yang tetap disimpan.",
+    "You can delete your account and everything in it yourself, on the site or in the Android app.": "Kamu bisa menghapus sendiri akunmu dan semua isinya, di situs atau di aplikasi Android.",
+    "Sign in and open {account}.": "Masuk dan buka {account}.",
+    "Open the part about deleting your account, at the foot of the page.": "Buka bagian tentang menghapus akun, di bagian bawah halaman.",
+    "Type DELETE and press the button. It happens at once, and it can't be undone.": "Ketik DELETE dan tekan tombolnya. Langsung terhapus dan tidak bisa dibatalkan.",
+    "Can't sign in? Email {email} from the address on the account and ask us to delete it.": "Tidak bisa masuk? Kirim email ke {email} dari alamat akunmu dan minta kami menghapusnya.",
+    "If you have a paid plan, cancel it first: deleting your account doesn't stop the payments.": "Kalau kamu punya paket berbayar, batalkan dulu: menghapus akun tidak menghentikan pembayaran.",
+    "The {privacy} says how long everything is kept.": "Lama penyimpanan setiap hal ada di {privacy}.",
+    "Not in the app · Botchelor": "Tidak ada di aplikasi · Botchelor",
+    "This page isn't in the app": "Halaman ini tidak ada di aplikasi",
+    "Nothing is sold here. Your free dates and replies come back on their own, and anything you already have works in the app too.": "Tidak ada yang dijual di sini. Kencan dan balasan gratismu kembali dengan sendirinya, dan semua yang sudah kamu punya juga berfungsi di aplikasi.",
+    "{n} date left this week; free ones come back {when}.": "Sisa {n} kencan minggu ini; yang gratis kembali {when}.",
+    "{n} dates left this week; free ones come back {when}.": "Sisa {n} kencan minggu ini; yang gratis kembali {when}.",
+    "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one.": "Jatah gratis hari ini sudah terpakai dan kencanmu minggu ini sudah habis. Kembali besok untuk yang gratis berikutnya."
   }
 };
 
