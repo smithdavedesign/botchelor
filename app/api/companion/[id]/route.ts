@@ -28,6 +28,7 @@ import {
   setReplyLength,
   setQuoteOk,
   setTexts,
+  setFollowUps,
   setScene,
   swipeReply,
   type CompanionSend,
@@ -40,6 +41,7 @@ import { drawCompanionPicture, setPictureBeside, setPictureNewest } from "@/lib/
 import { companionRefusal } from "../access";
 import { companionAfterReply } from "@/lib/companion-scene-reads";
 import { bookingAsk } from "@/lib/date-roleplays";
+import { followUpTextsOn } from "@/lib/follow-up-texts";
 import { CARD_OPENING_MAX } from "@/lib/scene-cards";
 import { POST as createEpisode } from "@/app/api/episodes/route";
 import { POST as bookSecondDate } from "@/app/api/episodes/[id]/second-date/route";
@@ -92,6 +94,14 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("carry_on") }),
   // The thread's switch for texts the character starts (a date aired, the house talked about them); never on silence.
   z.object({ action: z.literal("texts"), on: z.boolean() }),
+  // Under it: it may ask how a plan they mentioned went, outside their quiet hours (lib/follow-up-texts.ts). Accounts only.
+  z.object({
+    action: z.literal("follow_ups"),
+    on: z.boolean(),
+    quiet_from: z.number().int().min(0).max(23).optional(),
+    quiet_to: z.number().int().min(0).max(23).optional(),
+    time_zone: z.string().max(64).optional(),
+  }),
   z.object({ action: z.literal("quote"), on: z.boolean() }),
   z.object({ action: z.literal("report"), message_id: z.string().min(1).max(64), reason: z.enum(COMPANION_REPORT_REASONS) }),
   // A reply as a voice note (lib/companion-voice.ts); `buy`: the button showed the price, so a token may buy a bundle.
@@ -193,6 +203,10 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
     }
     return json({ ...(picture ? { picture } : {}), ...(view.ok ? { view: view.view } : {}), allowance, extras }, 200, sess);
   }
+  if (input.action === "follow_ups") {
+    if (!followUpTextsOn()) return json({ error: "not_found", message: "Not found." }, 404, sess);
+    if (!sess.authenticated) return json({ error: "sign_in", message: "This comes with a free account. Sign in to turn it on." }, 401, sess);
+  }
   if (input.action === "call") {
     // Counted, never charged: a call's turns are replies like any other (send), each taken from the count as it's said.
     const t = await getThread(db, sess.userId, id);
@@ -270,6 +284,9 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       break;
     case "texts":
       r = await setTexts(db, sess.userId, id, input.on);
+      break;
+    case "follow_ups":
+      r = await setFollowUps(db, sess.userId, id, input);
       break;
     case "quote":
       r = await setQuoteOk(db, sess.userId, id, input.on);

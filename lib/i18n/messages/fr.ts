@@ -3112,7 +3112,16 @@ const catalog: Catalog = {
     "Block {name}": "Bloquer {name}",
     "Block": "Bloquer",
     "You've blocked 1 person in the chat.": "Vous avez bloqué 1 personne dans le chat.",
-    "You've blocked {n} people in the chat.": "Vous avez bloqué {n} personnes dans le chat."
+    "You've blocked {n} people in the chat.": "Vous avez bloqué {n} personnes dans le chat.",
+    "Let {name} ask how your plans went": "Laisser {name} vous demander comment ça s'est passé",
+    "Mention a day that's coming up, like an interview on Friday, and {name} texts that evening to ask. One a day at most, and {name} stops if you leave two unanswered.": "Parlez d'un jour à venir, comme un entretien vendredi, et {name} vous écrit ce soir-là pour prendre des nouvelles. Une fois par jour au plus, et {name} arrête si vous en laissez deux sans réponse.",
+    "Quiet hours": "Heures calmes",
+    "Quiet hours start": "Début des heures calmes",
+    "Quiet hours end": "Fin des heures calmes",
+    "Your time zone: {zone}": "Votre fuseau horaire : {zone}",
+    "A notification on this device, even with the site closed.": "Une notification sur cet appareil, même site fermé.",
+    "{name} texts you about the ones with a day, that evening.": "Pour tout ce qui a une date, {name} vous écrit le soir même.",
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "Pour tout ce qui a une date, {name} peut vous écrire le soir même. Activez-le dans les réglages de la conversation."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",

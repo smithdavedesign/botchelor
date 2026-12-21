@@ -61,6 +61,8 @@ import { venueName, type VenueId } from "@/lib/venues";
 import type { FaceKit } from "@/lib/face-kit-shared";
 import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
+import FollowUps from "./FollowUps";
+import type { FollowUpsInput } from "@/lib/follow-up-texts";
 import TelegramLink from "./TelegramLink";
 import { isPracticeNote, PRACTICE_LANG_CODES, PRACTICE_LANGS, PRACTICE_LEVEL_LABELS, PRACTICE_LEVELS, practiceNoteText, type PracticeLang, type PracticeLevel } from "@/lib/companion-practice";
 import type { Locale } from "@/lib/i18n/locales";
@@ -150,6 +152,8 @@ export default function CompanionChat({
   ideas = false,
   quoteOffer = false,
   telegram = false,
+  followUps = false,
+  pushKey = null,
   locale = "en",
 }: {
   initial: CompanionThreadView;
@@ -182,6 +186,10 @@ export default function CompanionChat({
   quoteOffer?: boolean;
   /** The show's Telegram bot is set up (lib/telegram.ts): Settings offers the link to it. */
   telegram?: boolean;
+  /** They may let this character ask how their plans went (lib/follow-up-texts.ts followUpTextsOn): accounts only. */
+  followUps?: boolean;
+  /** The site's public push key (lib/push.ts), for the notification offered with it; null when push isn't set up. */
+  pushKey?: string | null;
   /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
   locale?: Locale;
 }) {
@@ -391,6 +399,13 @@ export default function CompanionChat({
   }
 
   const post = async (body: Record<string, unknown>): Promise<boolean> => (await postData(body)).ok;
+
+  /** Shown at once, and put back if it didn't save; the hours not chosen yet are the server's to fill in. */
+  async function saveFollowUps(next: FollowUpsInput) {
+    const before = view.follow_ups ?? { on: false as const };
+    if (before.on) setView((v) => ({ ...v, follow_ups: next.on ? { ...before, ...next, on: true } : { on: false } }));
+    if (!(await post({ action: "follow_ups", ...next }))) setView((v) => ({ ...v, follow_ups: before }));
+  }
 
   /** A line said on the call: in like a message (marked 📞), and their reply back for the call to say. */
   async function callSay(text: string): Promise<CallTurn> {
@@ -939,6 +954,15 @@ export default function CompanionChat({
             <p className="muted small">
               {t("Only when something happens to them: a date airs, or the house talks about them. Never just to check in.")}
             </p>
+            {followUps && view.texts && (
+              <FollowUps
+                first={first}
+                value={view.follow_ups ?? { on: false }}
+                busy={busy}
+                pushKey={pushKey}
+                onSave={(next) => void saveFollowUps(next)}
+              />
+            )}
             {quoteOffer && (
               // Subscribers' texts on the show (lib/viewer-quotes.ts): off until they turn it on, never signed.
               <>

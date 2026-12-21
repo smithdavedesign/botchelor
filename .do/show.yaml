@@ -401,6 +401,11 @@ services:
       # - key: HOUSE_TEXTS
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # A companion asks how a plan went, on the evening of its day (lib/follow-up-texts.ts; docs/companions.md "Asking how
+      # it went"): on by default, and off for each person until they turn it on. "0" sends none and hides the setting.
+      # - key: FOLLOW_UP_TEXTS
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # This week's story map on /house and /graph, and the circle (lib/story-map.ts; docs/relationship-graph.md "The
       # story map"): on by default, reads only. "0" leaves both pages as they were, without a deploy of code.
       # - key: STORY_MAP

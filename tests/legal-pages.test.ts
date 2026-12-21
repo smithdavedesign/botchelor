@@ -166,7 +166,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (11 December)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (21 December)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -231,9 +231,10 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 11 December 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 11 December 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(11 December\): if you ask for a guest spot on the show/);
+  it("is dated 21 December 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 21 December 2026\./);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(21 December\): you can let a companion text you to ask how a plan you mentioned went/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(11 December\): if you ask for a guest spot on the show/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(9 December\): with the Companion Plan you can let the season's lead quote your texts/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(8 December\): making an account with a handle now asks for your email address/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(1 December\): the After Dark section now shows, in a picture, what a character remembers/);

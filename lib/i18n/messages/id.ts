@@ -3112,7 +3112,16 @@ const catalog: Catalog = {
     "Block {name}": "Blokir {name}",
     "Block": "Blokir",
     "You've blocked 1 person in the chat.": "Kamu memblokir 1 orang di obrolan.",
-    "You've blocked {n} people in the chat.": "Kamu memblokir {n} orang di obrolan."
+    "You've blocked {n} people in the chat.": "Kamu memblokir {n} orang di obrolan.",
+    "Let {name} ask how your plans went": "Biarkan {name} menanyakan kabar rencanamu",
+    "Mention a day that's coming up, like an interview on Friday, and {name} texts that evening to ask. One a day at most, and {name} stops if you leave two unanswered.": "Sebut hari yang akan datang, misalnya wawancara hari Jumat, dan {name} mengirim pesan malam itu untuk bertanya. Paling banyak sekali sehari, dan {name} berhenti kalau dua pesan tidak kamu balas.",
+    "Quiet hours": "Jam tenang",
+    "Quiet hours start": "Mulai jam tenang",
+    "Quiet hours end": "Akhir jam tenang",
+    "Your time zone: {zone}": "Zona waktumu: {zone}",
+    "A notification on this device, even with the site closed.": "Notifikasi di perangkat ini, bahkan saat situsnya tertutup.",
+    "{name} texts you about the ones with a day, that evening.": "Untuk yang ada tanggalnya, {name} mengirimimu pesan malam itu juga.",
+    "{name} can text you about the ones with a day, that evening. Turn it on in the conversation's Settings.": "Untuk yang ada tanggalnya, {name} bisa mengirimimu pesan malam itu juga. Aktifkan di Pengaturan percakapan."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
