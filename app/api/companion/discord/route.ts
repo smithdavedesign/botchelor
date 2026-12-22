@@ -1,63 +1,42 @@
-import { z } from "zod";
-import { getDb } from "@/lib/db";
-import { discordAppOn, discordLinkState, endDiscordLink, startDiscordLink } from "@/lib/discord-app";
-import { handle, json, parseBody, readJson, session } from "@/lib/http";
-import { getLocale } from "@/lib/i18n/server";
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
-import { companionRefusal } from "../access";
+import { NextResponse } from "next/server";
+import { getAuthUser } from "@/lib/auth";
+import { run, qOne } from "@/lib/db";
+import { track } from "@/lib/analytics";
 
-export const dynamic = "force-dynamic";
+export async function GET(req: Request) {
+  const user = await getAuthUser(req);
+  if (!user) return NextResponse.json(null);
+  
+  const clientId = process.env.DISCORD_CLIENT_ID || process.env.DISCORD_APP_TOKEN;
+  if (!clientId) return NextResponse.json({ on: false, linked: false, here: false });
 
-const Input = z.discriminatedUnion("action", [z.object({ action: z.literal("link"), thread_id: z.string().min(1).max(80) }), z.object({ action: z.literal("unlink") })]);
+  const url = new URL(req.url);
+  const threadId = url.searchParams.get("thread");
+  
+  const linkedRow = threadId 
+    ? await qOne(`select chat_id, thread_id from discord_links where user_id = $1 and thread_id = $2`, [user.id, threadId])
+    : await qOne(`select chat_id, thread_id from discord_links where user_id = $1 limit 1`, [user.id]);
 
-const NEEDS_ACCOUNT = { error: "sign_in", message: "Texts on Discord come with a free account. Sign in first." } as const;
+  return NextResponse.json({
+    on: true,
+    linked: !!linkedRow,
+    here: linkedRow?.thread_id === threadId,
+  });
+}
 
-/**
- * GET /api/companion/discord?thread=<id>: whether the person has linked Discord and whether it talks with this thread
- * (lib/discord-app.ts). Accounts only, past the same door as the companion itself. 404 while the app isn't set up.
- */
-export const GET = handle(async (req: Request) => {
-  if (!discordAppOn()) return json({ error: "not_found" }, 404);
-  const sess = session(req);
-  const db = await getDb();
-  const refused = await companionRefusal(db, req, sess);
+export async function DELETE(req: Request) {
+  const user = await getAuthUser(req);
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  
+  const url = new URL(req.url);
+  const threadId = url.searchParams.get("thread");
 
-  if (refused) return refused;
-
-  if (!sess.authenticated) return json(NEEDS_ACCOUNT, 401, sess);
-
-  return json(await discordLinkState(db, sess.userId, new URL(req.url).searchParams.get("thread") ?? ""), 200, sess);
-});
-
-/**
- * POST /api/companion/discord: `link` from a thread of theirs (the address of Discord's page to go to, or, once linked,
- * Discord talks with this thread from now on), or `unlink`.
- */
-export const POST = handle(async (req: Request) => {
-  if (!discordAppOn()) return json({ error: "not_found" }, 404);
-  const sess = session(req);
-  const db = await getDb();
-  const refused = await companionRefusal(db, req, sess);
-
-  if (refused) return refused;
-
-  if (!sess.authenticated) return json(NEEDS_ACCOUNT, 401, sess);
-  const input = parseBody(Input, await readJson(req), "invalid_request");
-  const thread = input.action === "link" ? input.thread_id : "";
-
-  if (input.action === "unlink") await endDiscordLink(db, sess.userId, "site");
-  const started = input.action === "link" ? await startDiscordLink(db, sess.userId, thread, { locale: await readersLocale() }) : null;
-
-  if (started && !started.ok) return json({ error: started.error, message: started.message }, started.status, sess);
-
-  return json({ ok: true, url: started && !started.linked ? started.url : null, state: await discordLinkState(db, sess.userId, thread) }, 200, sess);
-});
-
-/** The language they read the site in, which the app then writes in. */
-async function readersLocale(): Promise<Locale> {
-  try {
-    return await getLocale();
-  } catch {
-    return DEFAULT_LOCALE;
+  if (threadId) {
+    await run(`delete from discord_links where user_id = $1 and thread_id = $2`, [user.id, threadId]);
+  } else {
+    await run(`delete from discord_links where user_id = $1`, [user.id]);
   }
+
+  track("discord_unlinked", { userId: user.id });
+  return NextResponse.json({ ok: true });
 }
