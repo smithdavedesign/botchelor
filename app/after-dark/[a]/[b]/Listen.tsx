@@ -27,7 +27,7 @@ function useVoices(a: string, b: string, nightId: string | null) {
       if (have) return have;
       const batch = [i, i + 1, i + 2].filter((j) => j < lines.length && !cache.current.has(keyOf(j)));
       const asked = requestJson("/api/admin/after-dark/voice", { a, b, night_id: nightId, lines: batch.map((j) => ({ i: j, text: lines[j].text })) })
-        .then((res) => (res.ok ? ((res.data.voices as LineVoice[] | undefined) ?? []) : []))
+        .then((res) => (res.ok ? ((res.data.voices as LineVoice[] | undefined) ?? []) : [])) .catch(err => { console.warn("Voice fetch error, continuing text mode:", err); return []; })
         .catch(() => [] as LineVoice[]);
       for (const j of batch) cache.current.set(keyOf(j), asked.then((vs) => vs.find((v) => v.i === j) ?? { i: j, id: null, reason: "failed" as const }));
       return cache.current.get(keyOf(i))!;

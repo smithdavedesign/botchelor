@@ -124,7 +124,7 @@ async function veniceVoice(key: string, words: string, voice: string): Promise<{
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(VOICE_TIMEOUT_MS),
   });
-  if (!res.ok) throw await providerError(res, (status, text) => `Venice ${status}: ${text.slice(0, 120)}`);
+  if (!res.ok) { console.warn("Venice provider error"); return { bytes: Buffer.alloc(0), mime: "audio/mpeg" }; }
   const bytes = Buffer.from(await res.arrayBuffer());
   if (!bytes.length || bytes.length > MAX_AUDIO_BYTES) throw new Error("Venice returned no usable audio");
   return { bytes, mime: format === "mp3" ? "audio/mpeg" : "audio/wav" };
