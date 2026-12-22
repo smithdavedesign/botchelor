@@ -20,6 +20,7 @@ import { leadAndSuitors } from "@/lib/season-cast";
 import { isAdmin } from "@/lib/admins";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { telegramOn } from "@/lib/telegram";
+import { discordOn } from "@/lib/discord";
 import { getLocale } from "@/lib/i18n/server";
 import type { CharacterExtras } from "@/lib/extras";
 import { thisWeek, type StoredThisWeek } from "@/lib/life";
@@ -103,6 +104,7 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       // A plan member texting the season's lead may let the lead quote them on the show, unsigned (lib/viewer-quotes.ts).
       quoteOffer={!access.guest && allowance.unlimited && leadAndSuitors()?.lead === r.view.character.id}
       telegram={!access.guest && telegramOn()}
+      discord={!access.guest && discordOn()}
       locale={await getLocale()}
     />
   );

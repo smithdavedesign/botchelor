@@ -61,6 +61,7 @@ import type { FaceKit } from "@/lib/face-kit-shared";
 import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
 import TelegramLink from "./TelegramLink";
+import DiscordLink from "./DiscordLink";
 import { isPracticeNote, PRACTICE_LANG_CODES, PRACTICE_LANGS, PRACTICE_LEVEL_LABELS, PRACTICE_LEVELS, practiceNoteText, type PracticeLang, type PracticeLevel } from "@/lib/companion-practice";
 import type { Locale } from "@/lib/i18n/locales";
 import CompanionCall, { callSupported, liveSupported, type CallStats, type CallTurn, type CallVoice } from "./CompanionCall";
@@ -149,6 +150,7 @@ export default function CompanionChat({
   ideas = false,
   quoteOffer = false,
   telegram = false,
+  discord = false,
   locale = "en",
 }: {
   initial: CompanionThreadView;
@@ -181,6 +183,7 @@ export default function CompanionChat({
   quoteOffer?: boolean;
   /** The show's Telegram bot is set up (lib/telegram.ts): Settings offers the link to it. */
   telegram?: boolean;
+  discord?: boolean;
   /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
   locale?: Locale;
 }) {
@@ -1013,6 +1016,7 @@ export default function CompanionChat({
               </fieldset>
             )}
             {telegram && signedIn && <TelegramLink threadId={view.id} first={first} />}
+            {discord && signedIn && <DiscordLink threadId={view.id} first={first} />}
             {ideas && (
               // Ideas for what to say (lib/companion-ideas.ts): this device's choice, remembered for every thread. No note
               // under it: the menu has to fit the chat on a 360 px phone, and the row it switches explains itself.
