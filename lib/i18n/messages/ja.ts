@@ -6233,7 +6233,11 @@ const catalog: Catalog = {
     "Open the conversation": "会話を開く",
     "Carry on, on the site": "サイトで続ける",
     "There's a photo with this one, on the site.": "このメッセージには写真があります。サイトで見られます。",
-    "Answer {name} on the site": "サイトで{name}に返信する"
+    "Answer {name} on the site": "サイトで{name}に返信する",
+    "This week's last dates decide who gets it.": "誰がそれを手にするかは、今週の最後のデートで決まります。",
+    "Last date with {name} still to come": "{name}との最後のデートはこれから",
+    "1 last date with {name} this week": "今週、{name}との最後のデート1回",
+    "{n} last dates with {name} this week": "今週、{name}との最後のデート{n}回"
   }
 };
 

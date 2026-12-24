@@ -339,12 +339,14 @@ export async function seasonWeek(db: Db, seasonId: string, def: SeasonFormatDef,
       vote: weekVoteState({ finale, opensAt, ballot: (row?.n ?? 0) >= 2, held: Boolean(row?.held_at), now }),
       opens_at: opensAt.toISOString(),
     };
-    if (house.lead && house.suitors.length && !finale) {
+    // Finale week too (the weekly producer, 2026-12-24): the final two's last dates with the lead are what the final rose
+    // weighs, so the page counts them like any week's. Counts only; the two-on-one and hometowns are never a finale's.
+    if (house.lead && house.suitors.length) {
       const since = await verdictsSince(db, seasonId, heldOn, false, now);
       const [week, two, cards] = await Promise.all([
         leadVerdicts(db, house.lead, house.suitors, since, now),
-        twoOnOne(db, def, now, heldOn).catch(soft("season-week: the two-on-one", null)),
-        hometownsWeek
+        finale ? Promise.resolve(null) : twoOnOne(db, def, now, heldOn).catch(soft("season-week: the two-on-one", null)),
+        hometownsWeek && !finale
           ? db
               .query<{ id: string; extras: CharacterExtras | null }>(`select id, extras from characters where id = any($1) and visibility = 'public'`, [house.suitors])
               .then((r) => r.rows)
@@ -675,7 +677,19 @@ export type SeasonPosterData = {
   faces: PosterFace[];
   facesAre: "suitors" | "auditions";
   places: number;
+  /**
+   * A lead season down to its last two before the final rose (the weekly producer, 2026-12-24): those two, in billing
+   * order, so the poster can sell the finale ("One rose left"). Null any other time, and once the final rose is given.
+   */
+  final_two: PosterFace[] | null;
 };
+
+/** The two suitors still in, while no final rose is given (pure); null otherwise. */
+export function finalTwoOf(suitors: readonly Pick<SuitorCard, "id" | "name" | "hue" | "portrait" | "house" | "state">[]): PosterFace[] | null {
+  if (suitors.some((s) => s.state === "final_rose" || s.state === "runner_up")) return null;
+  const left = suitors.filter((s) => s.state === "in");
+  return left.length === 2 ? left.map((s) => ({ id: s.id, name: s.name, hue: s.hue, portrait: s.portrait, house: s.house })) : null;
+}
 
 /**
  * What the season's poster shows: the lead and their suitors (or, before the cast is picked on the 1st, the top of
@@ -711,6 +725,7 @@ export async function loadSeasonPoster(db: Db, seasonId: string, phase: SeasonPa
     faces,
     facesAre: suitors || queued.length ? "suitors" : "auditions",
     places,
+    final_two: suitors && def.lead ? finalTwoOf(suitors) : null,
   };
 }
 

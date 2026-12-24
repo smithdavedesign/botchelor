@@ -355,6 +355,26 @@ describe("the page (app/shows/botchelor/[slug])", () => {
     expect(html).toMatch(/Who should .+ keep\? Vote/);
   });
 
+  it("finale week: the final two's last dates with the lead, counted since the last ceremony, and what they decide", async () => {
+    await botchelorDecember();
+    await record();
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, 0, 'lead')`, [SEASON, LEAD]);
+    for (const [i, id] of ["p-ana", "p-bo"].entries())
+      await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, 'suitor')`, [SEASON, id, i + 1]);
+    await t.db.query(`insert into ceremonies (season_id, held_on, week, lead_id, choices, held_at) values ($1, '2026-12-20', 3, $2, '[]'::jsonb, $3)`, [SEASON, LEAD, DEC(20, 23).toISOString()]);
+    await dated("e-dec-bo-early", "p-bo", { ending: "friends", aired: DEC(15) });
+    await dated("e-dec-bo-last", "p-bo", { ending: "second_date", aired: DEC(22) });
+    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), DEC(24), ON);
+    expect(data.week?.ceremony).toMatchObject({ held_on: "2026-12-27", finale: true, vote: "none" });
+    expect(data.week?.dates).toEqual({ "p-ana": 0, "p-bo": 1 });
+    expect(data.week?.two_on_one).toEqual([]);
+    const html = htmlOf(await page("december-2026", DEC(24)));
+    expect(html).toContain("1 last date with");
+    expect(html).toContain("still to come");
+    expect(html).toContain("This week&#x27;s last dates decide who gets it.");
+    expect(html).not.toContain("NOBODY SHOULD SEE");
+  });
+
   it("hometowns week: who each suitor still in brings home, from their card; nobody on file is left out", async () => {
     await botchelorDecember();
     await record();

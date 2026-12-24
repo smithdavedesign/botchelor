@@ -448,7 +448,7 @@ export async function runCeremony(db: Db, def: SeasonFormatDef, heldOn: string, 
     const extrasOf = new Map(cards.rows.map((r) => [r.id, publicExtras(r.extras)]));
     for (const [id, by] of leaving) {
       const v = verdicts.find((x) => x.suitor === id) ?? null;
-      exits.push({ id, by, lines: exitInterview({ lead: leadName, by, week: v, extras: extrasOf.get(id), place: placeShort }) });
+      exits.push({ id, by, lines: exitInterview({ lead: leadName, by, week: v, extras: extrasOf.get(id), place: placeShort, finale }) });
     }
   }
   await db.query(

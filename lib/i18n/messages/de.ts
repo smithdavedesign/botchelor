@@ -6233,7 +6233,11 @@ const catalog: Catalog = {
     "Open the conversation": "Unterhaltung öffnen",
     "Carry on, on the site": "Auf der Website weitermachen",
     "There's a photo with this one, on the site.": "Dazu gehört ein Foto, auf der Website.",
-    "Answer {name} on the site": "{name} auf der Website antworten"
+    "Answer {name} on the site": "{name} auf der Website antworten",
+    "This week's last dates decide who gets it.": "Die letzten Dates dieser Woche entscheiden, wer sie bekommt.",
+    "Last date with {name} still to come": "Das letzte Date mit {name} steht noch aus",
+    "1 last date with {name} this week": "1 letztes Date mit {name} diese Woche",
+    "{n} last dates with {name} this week": "{n} letzte Dates mit {name} diese Woche"
   }
 };
 

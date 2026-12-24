@@ -34,12 +34,13 @@ const clip = (s: string) => (s.length > MAX_LINE ? `${s.slice(0, MAX_LINE - 1).t
  * The lines a suitor says in the limo: their own "when something goes wrong" sample when their card has one, then the
  * week in a sentence, then how it ended for them. First person, from the aired record only.
  */
-export function exitInterview(o: { lead: string; by: "vote" | "lead"; week: ExitWeek | null; extras?: CharacterExtras | null; place?: (venue: string) => string }): string[] {
+export function exitInterview(o: { lead: string; by: "vote" | "lead"; week: ExitWeek | null; extras?: CharacterExtras | null; place?: (venue: string) => string; finale?: boolean }): string[] {
   const out: string[] = [];
   const own = o.extras?.lines?.upset?.trim();
   if (own) out.push(clip(own));
   const w = o.week;
   const at = (v: string | null) => (v && o.place ? ` at ${o.place(v)}` : "");
+  if (o.finale) return [...out, ...finaleExit(o.lead, w, at)];
   if (!w || w.dates === 0) out.push(`I never got a date with ${o.lead} this week. That's the part that stings.`);
   else if (w.best?.ending === "second_date") out.push(`We had a second date${at(w.best.venue)}. I really thought that meant something.`);
   else if (w.worst?.ending === "disaster") out.push(`That date${at(w.worst.venue)} was a disaster. I'd take it back if I could.`);
@@ -49,6 +50,24 @@ export function exitInterview(o: { lead: string; by: "vote" | "lead"; week: Exit
 }
 
 const AUDIENCE_EXIT = "The audience sent me home. I hope they were watching closely.";
+
+/**
+ * The finale's runner-up in the limo (the weekly producer, 2026-12-24): the whole season is their record (the finale's
+ * verdicts weigh it all), so the words say "this season", never "this week", and end on the last Sunday, not a cut.
+ */
+function finaleExit(lead: string, w: ExitWeek | null, at: (v: string | null) => string): string[] {
+  const n = w?.dates ?? 0;
+  const season = n === 1 ? `One date with ${lead} all season` : `${n} dates with ${lead} this season`;
+  const middle =
+    !w || n === 0
+      ? `I made the final two and still feel like I never got ${lead} alone. Explain that.`
+      : w.best?.ending === "second_date"
+        ? `We had a second date${at(w.best.venue)}. I thought that was the rose, right there.`
+        : w.worst?.ending === "disaster"
+          ? `One date${at(w.worst.venue)} went sideways, and I think it followed me all the way to the last Sunday.`
+          : `${season}, and we kept landing on friends. Somewhere in there was my answer.`;
+  return [middle, "Final two, no rose. I made it to the last Sunday, and nobody gets to take that back."];
+}
 
 /**
  * A held ceremony's exits as they should read (pure): with no votes cast, nobody was sent home by the audience, so an
