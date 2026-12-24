@@ -6233,7 +6233,11 @@ const catalog: Catalog = {
     "Open the conversation": "Buka percakapan",
     "Carry on, on the site": "Lanjutkan di situs",
     "There's a photo with this one, on the site.": "Pesan ini disertai foto, di situs.",
-    "Answer {name} on the site": "Balas {name} di situs"
+    "Answer {name} on the site": "Balas {name} di situs",
+    "This week's last dates decide who gets it.": "Kencan terakhir minggu ini menentukan siapa yang mendapatkannya.",
+    "Last date with {name} still to come": "Kencan terakhir dengan {name} masih akan datang",
+    "1 last date with {name} this week": "1 kencan terakhir dengan {name} minggu ini",
+    "{n} last dates with {name} this week": "{n} kencan terakhir dengan {name} minggu ini"
   }
 };
 

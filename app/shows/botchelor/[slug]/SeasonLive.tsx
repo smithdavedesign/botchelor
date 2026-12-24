@@ -97,7 +97,11 @@ function ThisWeek({ week, title, leadShort, t = english }: { week: SeasonWeek; t
         </p>
       )}
       {c && c.vote === "soon" && <p className="small">{t("The save vote opens {day}. The roses go out {sunday}.", { day: thursdayWords(c.opens_at), sunday: sundayWords(c.held_on) })}</p>}
-      {c && c.finale && <p className="small">{t("The finale: {name} hands out the final rose on {day}.", { name: leadShort, day: sundayWords(c.held_on) })}</p>}
+      {c && c.finale && (
+        <p className="small">
+          {t("The finale: {name} hands out the final rose on {day}.", { name: leadShort, day: sundayWords(c.held_on) })} {t("This week's last dates decide who gets it.")}
+        </p>
+      )}
       {week.next_twist && (
         <p className="muted small season-week-next">
           <strong>{fillNodes(t("Next week: {label}."), { label: week.next_twist.label })}</strong> {week.next_twist.tease}
@@ -109,9 +113,12 @@ function ThisWeek({ week, title, leadShort, t = english }: { week: SeasonWeek; t
 
 /** A suitor still in, this week (move 3, unequal dates): their dates with the lead since the last ceremony, and the two-on-one. */
 function suitorWeekLine(id: string, week: SeasonWeek | null, leadShort: string, t: T): string | null {
-  if (!week?.ceremony || week.ceremony.finale) return null;
+  if (!week?.ceremony) return null;
   const n = week.dates[id];
   if (n === undefined) return null;
+  // Finale week: the last dates before the final rose.
+  if (week.ceremony.finale)
+    return n === 0 ? t("Last date with {name} still to come", { name: leadShort }) : n === 1 ? t("1 last date with {name} this week", { name: leadShort }) : t("{n} last dates with {name} this week", { n, name: leadShort });
   const dates = n === 0 ? t("No date with {name} yet this week", { name: leadShort }) : n === 1 ? t("1 date with {name} this week", { name: leadShort }) : t("{n} dates with {name} this week", { n, name: leadShort });
   return week.two_on_one.includes(id) ? `${dates} · ${t("in the two-on-one")}` : dates;
 }

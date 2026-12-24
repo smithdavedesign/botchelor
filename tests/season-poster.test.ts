@@ -48,6 +48,8 @@ const SEASON = "2026-12-01";
 const LEAD = HOUSE_CHARACTERS[0].id;
 const NOV28 = new Date(Date.UTC(2026, 10, 28, 12));
 const DEC5 = new Date(Date.UTC(2026, 11, 5, 12));
+const DEC20 = new Date(Date.UTC(2026, 11, 20, 23, 30));
+const DEC24 = new Date(Date.UTC(2026, 11, 24, 12));
 
 async function person(id: string, name: string) {
   await t.db.query(
@@ -97,6 +99,26 @@ describe("the season's poster", () => {
     expect(d.facesAre).toBe("suitors");
     expect(d.faces.map((f) => f.id)).toEqual(["p-ana", "p-cy"]);
     expect(d.arc?.night).toBe(5);
+  });
+
+  it("down to the final two before the final rose, sells the finale with those two; once it's given, back to the row", async () => {
+    await december();
+    for (const [i, id] of ["p-ana", "p-bo", "p-cy"].entries())
+      await t.db.query(`insert into season_casts (season_id, character_id, slot, source, withdrawn_at) values ($1, $2, $3, 'suitor', $4)`, [SEASON, id, i + 1, id === "p-cy" ? DEC20 : null]);
+    await t.db.query(`insert into ceremonies (season_id, held_on, week, lead_id, choices, held_at, eliminated_by_lead) values ($1, '2026-12-20', 3, $2, '[]'::jsonb, $3, 'p-cy')`, [SEASON, LEAD, DEC20]);
+    const d = await loadSeasonPoster(t.db, SEASON, "season", seasonFormat("botchelor"), DEC24);
+    expect(d.final_two?.map((f) => f.id)).toEqual(["p-ana", "p-bo"]);
+    vi.useFakeTimers({ now: DEC24, toFake: ["Date"] });
+    og.elements.length = 0;
+    const res = await seasonPoster(t.db, SEASON, "og", DEC24);
+    keep("december-final-two", Buffer.from(await res.arrayBuffer()));
+    const words = renderToStaticMarkup(og.elements[0] as ReactElement);
+    expect(words).toContain("THE FINAL TWO");
+    expect(words).toContain("One rose left. Ana or Bo?");
+    expect(words).not.toContain(">Cy<");
+    // The final rose given: no final two (the poster never says who it went to).
+    await t.db.query(`insert into suitor_badges (season_id, character_id, badge, week) values ($1, 'p-ana', 'final_rose', 4), ($1, 'p-bo', 'runner_up', 4)`, [SEASON]);
+    expect((await loadSeasonPoster(t.db, SEASON, "season", seasonFormat("botchelor"), DEC24)).final_two).toBeNull();
   });
 
   it("draws a PNG in each of its three sizes", async () => {

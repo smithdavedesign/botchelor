@@ -102,6 +102,9 @@ function Tile({ face, src, size, radius, ring }: { face: PosterFace; src: string
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const countWord = (n: number): string => COUNT_WORDS[n] ?? String(n);
 
+/** The finale's sell, down to two: who the last rose is between, never who it goes to. */
+export const finalTwoLine = (two: readonly PosterFace[]): string => `One rose left. ${two.map((f) => shortName(f.name) || f.name).join(" or ")}?`;
+
 /** "Starts Tuesday, December 1", "Night 5 of 31 · 26 days to the finale", or how the season ended. */
 function clockLine(d: SeasonPosterData): string {
   if (d.phase === "preseason") {
@@ -150,7 +153,7 @@ export function suitorRow<T>(faces: readonly T[], slots: number): { shown: T[]; 
 
 function Suitors({ d, faces, slots, size, gap, center = false }: { d: SeasonPosterData; faces: Pictured[]; slots: number; size: number; gap: number; center?: boolean }) {
   if (!faces.length) return null;
-  const label = d.facesAre === "suitors" ? `THE ${faces.length === 1 ? "SUITOR" : "SUITORS"}` : "CASTING · TOP OF THE VOTE";
+  const label = d.final_two ? "THE FINAL TWO" : d.facesAre === "suitors" ? `THE ${faces.length === 1 ? "SUITOR" : "SUITORS"}` : "CASTING · TOP OF THE VOTE";
   const { shown, more } = suitorRow(faces, slots);
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: center ? "center" : "flex-start" }}>
@@ -221,19 +224,27 @@ export async function seasonPoster(db: Db, seasonId: string, format: PosterForma
   const d = live ? await loadSeasonPoster(db, seasonId, live.phase, live.def, now).catch(() => null) : null;
   const tall = format === "story";
   const leadSize = tall ? { width: 640, height: 800 } : { width: Math.round(size.height * 0.5), height: Math.round(size.height * 0.625) };
-  const faceSize = tall ? 150 : Math.round(size.height * 0.135);
+  // Down to the final two, the row is two big faces instead of a line of small ones.
+  const two = d?.final_two ?? null;
+  const faceSize = Math.round((tall ? 150 : size.height * 0.135) * (two ? 1.45 : 1));
   const [bg, leadSrc, faceSrcs] = await Promise.all([
     castJpeg(showSetPath("stage"), size).catch(() => null),
     d?.lead ? roseJpeg(db, d.lead.id, leadSize).then((r) => r ?? portraitJpeg(db, d.lead!.id, leadSize)).catch(() => null) : Promise.resolve(null),
-    Promise.all((d?.faces ?? []).slice(0, MAX_FACES).map((f) => portraitJpeg(db, f.id, { width: faceSize * 2, height: faceSize * 2 }).catch(() => null))),
+    Promise.all((two ?? d?.faces ?? []).slice(0, MAX_FACES).map((f) => portraitJpeg(db, f.id, { width: faceSize * 2, height: faceSize * 2 }).catch(() => null))),
   ]);
   const lead: Pictured | null = d?.lead ? { face: { id: d.lead.id, name: d.lead.name, hue: d.lead.hue, portrait: d.lead.portrait, house: d.lead.house }, src: leadSrc } : null;
   // Every suitor counts toward the row's "+N" (only the ones drawn need a picture, but which those are depends on the row).
-  const faces: Pictured[] = (d?.faces ?? []).map((face, i) => ({ face, src: faceSrcs[i] ?? null }));
+  const faces: Pictured[] = (two ?? d?.faces ?? []).map((face, i) => ({ face, src: faceSrcs[i] ?? null }));
   const pictured = Boolean(bg || leadSrc || faceSrcs.some(Boolean));
 
   const title = d?.def.title ?? `Season ${ref.number}`;
-  const sub = d ? (d.def.slug === "botchelor" ? `One lead. ${countWord(d.places)} suitors. A rose ceremony every Sunday.` : d.def.pitch) : `${ref.label} on Botchelor: AI characters on blind dates nobody steers.`;
+  const sub = two
+    ? finalTwoLine(two)
+    : d
+      ? d.def.slug === "botchelor"
+        ? `One lead. ${countWord(d.places)} suitors. A rose ceremony every Sunday.`
+        : d.def.pitch
+      : `${ref.label} on Botchelor: AI characters on blind dates nobody steers.`;
   const words = { number: ref.number, month: d?.month ?? ref.label };
   const clock = d ? clockLine(d) : null;
   const site = `botchelor.com${ref.path}`;

@@ -6233,7 +6233,11 @@ const catalog: Catalog = {
     "Open the conversation": "대화 열기",
     "Carry on, on the site": "사이트에서 계속하기",
     "There's a photo with this one, on the site.": "이 메시지에는 사진이 있어요. 사이트에서 볼 수 있어요.",
-    "Answer {name} on the site": "사이트에서 {name}에게 답하기"
+    "Answer {name} on the site": "사이트에서 {name}에게 답하기",
+    "This week's last dates decide who gets it.": "누가 받을지는 이번 주 마지막 데이트가 결정합니다.",
+    "Last date with {name} still to come": "{name}와의 마지막 데이트가 아직 남아 있어요",
+    "1 last date with {name} this week": "이번 주 {name}와의 마지막 데이트 1번",
+    "{n} last dates with {name} this week": "이번 주 {name}와의 마지막 데이트 {n}번"
   }
 };
 

@@ -47,6 +47,8 @@ lands somewhere).
    is in; "opens <Thursday>" before), the finale's line on the last week, and next week's twist.
    On hometowns week (move 5, 2026-12-17) each suitor still in also says who they bring home and from where
    (`SeasonWeek.hometowns`, [`lib/hometowns.ts`](../lib/hometowns.ts)), and the week's card says the family sits in.
+   On finale week (2026-12-24) the final two show their last dates with the lead since the last ceremony ("1 last date
+   with <lead> this week", "still to come"), counts only, and the finale's line adds that this week's last dates decide it.
 5. **When things happen**, every line from the code's own clocks (`seasonSchedule`), shown in the viewer's time:
 
    | Line | Source |
@@ -95,6 +97,10 @@ suitors in a row, or in preseason the top of casting's board ("Casting · top of
 ("Starts Tuesday, December 1", then "Night N of 31 · N days to the final rose"). Words stay English, like every share
 card. Every suitor counts: the row shows them all when they fit, else one fewer and a "+N" chip for the rest (seven
 suitors on the preview: five faces and "+2").
+
+Down to the final two on a lead season (two suitors still in, no final rose yet; `final_two`, `finalTwoOf`), the row is
+those two, half again as big, under "The final two", and the line under the title reads "One rose left. Ana or Bo?".
+It never says who the rose went to: once the finale is held, the poster is back to the row.
 
 - `/seasons/<slug>/opengraph-image`: 1200×630, the preview, as a JPEG (quality 82; next/og draws PNG and sharp
   re-encodes it): the December PNG was 859 KB and took 3 s cold, which unfurlers time out on.
