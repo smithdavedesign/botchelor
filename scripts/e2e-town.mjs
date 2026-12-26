@@ -2543,6 +2543,9 @@ async function main() {
         await hold(p, key, 700);
       }
       await news.waitFor({ timeout: 5_000 });
+      // With the keys on it, it stays up (checked below): left alone it folds 8s on, and on a day whose scene is slow to
+      // draw the checks up to there took longer than that (every run on 2026-12-26).
+      await news.locator(".town-news-line").focus();
       // A screen reader is told the notices once, by a line of its own: the boxes, which come and go, say nothing.
       const told = await aloud.textContent();
       assert(told.includes(ceremony) && told.includes(`${event.name}. ${event.line}`), `the day's notices are said aloud at your first step ("${told}")`);
