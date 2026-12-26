@@ -1,15 +1,25 @@
 /**
  * A second show's "Previously" and "Tonight" (docs/shows-plan.md step 2): Botchelor's come from the producer's nightly
  * beat (lib/producer.ts, one a day for Botchelor); another show's are read from what it has already done, its last aired
- * date and its next recoupling. $0: no model, nothing stored. Never says how a date ended.
+ * date and its next recoupling. $0: no model, nothing stored. Never says how a date ended. Facts, not words: the pages
+ * word them in the visitor's language (storyLines), as one cached copy serves every language.
  */
 import type { Db } from "./db";
+import type { T } from "./i18n/translate";
 import { shortName } from "./names";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { nextRecouplingDay } from "./season-format";
 import type { ShowRun } from "./show-run";
 
-export type ShowStory = { previously: string | null; tonight: string };
+export type ShowStory = { previously: { a: string; b: string } | null; tonight: "recoupling" | "date" };
+
+/** The two lines as a visitor reads them. */
+export function storyLines(story: ShowStory, t: T): { previously: string | null; tonight: string } {
+  return {
+    previously: story.previously ? t("Previously: {a} and {b} went on a date.", story.previously) : null,
+    tonight: story.tonight === "recoupling" ? t("Tonight: the Recoupling. Everyone chooses again.") : t("Tonight: another pair, another date."),
+  };
+}
 
 export async function showStory(db: Db, run: ShowRun, now: Date = new Date()): Promise<ShowStory> {
   const window = { start: new Date(run.season.starts_at), end: new Date(run.season.ends_at) };
@@ -25,7 +35,7 @@ export async function showStory(db: Db, run: ShowRun, now: Date = new Date()): P
   const night = run.format.lead ? null : nextRecouplingDay(run.format, now, window);
   const today = now.toISOString().slice(0, 10);
   return {
-    previously: last ? `Previously: ${shortName(last.a)} and ${shortName(last.b)} went on a date.` : null,
-    tonight: night === today ? "Tonight: the Recoupling. Everyone chooses again." : "Tonight: another pair, another date.",
+    previously: last ? { a: shortName(last.a), b: shortName(last.b) } : null,
+    tonight: night === today ? "recoupling" : "date",
   };
 }

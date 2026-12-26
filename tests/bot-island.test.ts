@@ -1,5 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { ensureBotIsland } from "@/lib/bot-island";
+import { bombshellCanJoin, ensureBotIsland } from "@/lib/bot-island";
+import { english } from "@/lib/i18n/translate";
+import { llmsText } from "@/lib/agents";
+import { formatsTakenIn, seasonBallot, seasonBallotTally, voteSeasonFormat } from "@/lib/season-vote";
+import { staticSitemap } from "@/lib/seo";
+import { storyLines } from "@/lib/show-story";
+import { tabloidFacts } from "@/lib/tabloid";
 import { BOT_ISLAND, botIslandOn, showDefaultDayUsd } from "@/lib/bot-island-config";
 import type { Db } from "@/lib/db";
 import { recouplingNightDays, seasonFormat } from "@/lib/season-format";
@@ -15,13 +21,16 @@ const JAN = (d: number) => new Date(Date.UTC(2027, 0, d, 12));
 beforeAll(async () => {
   t = await startTestDb();
 });
+
 afterAll(async () => {
   await t.close();
 });
+
 beforeEach(async () => {
   await t.reset();
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -77,6 +86,7 @@ it("on, opens Sunday 3 to Saturday 30 January, casts the eight once, and holds $
 
 it("fills all eight places when some of the eight are closed to dates, as five were on 26 December", async () => {
   await seedCast(t.db);
+
   const close = async (names: string[]) => {
     const ids = [...BOT_ISLAND.cast, ...BOT_ISLAND.reserves].flatMap((p) => (names.includes(p.name) ? [p.id] : []));
 
@@ -147,4 +157,56 @@ it("lets the crossover bombshell walk in from its day, once, after the eight", a
   const walked = await ensureBotIsland(t.db, JAN(17), ON);
   expect(walked).toMatchObject({ state: "ready", bombshell: "walked_in", cast: [...BOT_ISLAND.cast.map((p) => p.id), b.id] });
   expect(await ensureBotIsland(t.db, JAN(18), ON)).toEqual({ state: "ready", season: "bot-island-s1", cast: [...BOT_ISLAND.cast.map((p) => p.id), b.id] });
+});
+
+// The launch check (2026-12-19): the paper's crossover tease, and Marisol leaving town, only if she can really walk in.
+it("teases the bombshell only when she can still walk in", async () => {
+  const b = BOT_ISLAND.bombshell!;
+
+  await seedCast(t.db);
+  expect(await bombshellCanJoin(t.db, ON)).toBe(false);
+  await ensureBotIsland(t.db, DEC, ON);
+  expect(await bombshellCanJoin(t.db, {})).toBe(false);
+  expect(await bombshellCanJoin(t.db, ON)).toBe(true);
+  vi.stubEnv("BOT_ISLAND", "1");
+  expect((await tabloidFacts(t.db, JAN(12))).crossover).toEqual({ id: b.id, name: "Marisol" });
+  expect((await tabloidFacts(t.db, JAN(5))).crossover).toBeNull();
+  await t.db.query(`update characters set is_house = false, owner_id = 'island-test-owner', open_to_dates = false where id = $1`, [b.id]);
+  expect(await bombshellCanJoin(t.db, ON)).toBe(false);
+  expect((await tabloidFacts(t.db, JAN(12))).crossover).toBeNull();
+});
+
+it("leaves the island format off Botchelor's January ballot while Bot Island is on", async () => {
+  expect(formatsTakenIn("2027-01-01", ON)).toEqual(["island"]);
+  expect(formatsTakenIn("2027-01-01", {})).toEqual([]);
+  expect(formatsTakenIn("2027-02-01", ON)).toEqual([]);
+  expect(formatsTakenIn("2026-12-01", ON)).toEqual([]);
+
+  for (const [user, pick] of [["u1", "island"], ["u2", "island"], ["u3", "island"], ["u4", "classic"]]) {
+    await t.db.query(`insert into season_format_votes (season_id, user_id, pick) values ('2027-01-01', $1, $2)`, [user, pick]);
+  }
+
+  expect([...(await seasonBallotTally(t.db, "2027-01-01", {})).entries()]).toEqual(expect.arrayContaining([["island", 3]]));
+  expect([...(await seasonBallotTally(t.db, "2027-01-01", ON)).entries()]).toEqual([["classic", 1]]);
+  const ballot = await seasonBallot(t.db, "u1", "classic", DEC, ON);
+
+  expect(ballot.choices.map((c) => c.slug)).not.toContain("island");
+  expect(ballot.my_pick).toBeNull();
+  expect(await voteSeasonFormat(t.db, "u5", "island", DEC, ON)).toMatchObject({ ok: false, error: "not_on_the_ballot" });
+  expect(await voteSeasonFormat(t.db, "u5", "island", DEC, {})).toMatchObject({ ok: true });
+});
+
+it("words the show's story in the visitor's language, and lists the show's page while it's on", () => {
+  expect(storyLines({ previously: { a: "Greta", b: "Dax" }, tonight: "recoupling" }, english)).toEqual({
+    previously: "Previously: Greta and Dax went on a date.",
+    tonight: "Tonight: the Recoupling. Everyone chooses again.",
+  });
+  expect(storyLines({ previously: null, tonight: "date" }, english)).toEqual({ previously: null, tonight: "Tonight: another pair, another date." });
+  const listed = () => staticSitemap("https://botchelor.com").some((e) => e.url === "https://botchelor.com/shows/bot-island");
+
+  expect(listed()).toBe(false);
+  expect(llmsText("https://botchelor.com", null, null)).not.toContain("/shows/bot-island");
+  vi.stubEnv("BOT_ISLAND", "1");
+  expect(listed()).toBe(true);
+  expect(llmsText("https://botchelor.com", null, null)).toContain("/shows/bot-island");
 });

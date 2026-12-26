@@ -13,6 +13,10 @@ import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { listShowIdeas, showIdeasOn, showProposalsOn } from "@/lib/show-ideas";
 import ShowTabs from "@/app/ShowTabs";
 import { SHOW_ID } from "@/lib/show-id";
+import { showRows } from "@/lib/show-rows";
+import { shared } from "@/lib/shared-cache";
+import { soft } from "@/lib/soft";
+import ShowRows from "@/app/watch/ShowRows";
 import ShowIdeas from "./ShowIdeas";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
@@ -41,7 +45,12 @@ export default async function ShowsPage() {
   const auth = authFromCookieStore(await cookies());
   const viewerId = auth?.userId ?? null;
   const now = new Date();
-  const [ideas, insider, format] = await Promise.all([listShowIdeas(db, viewerId), isInsider(db, viewerId), seasonFormatNow(db, now).catch(() => null)]);
+  const [ideas, insider, format, others] = await Promise.all([
+    listShowIdeas(db, viewerId),
+    isInsider(db, viewerId),
+    seasonFormatNow(db, now).catch(() => null),
+    shared("watch:show-rows", () => showRows(db)).catch(soft("shows: other shows", [])),
+  ]);
   const running = seasonRef(seasonIdOf(now));
   return (
     <article className="shows-page page-wide">
@@ -56,7 +65,11 @@ export default async function ShowsPage() {
       />
       <p className="kicker">{t("Botchelor")}</p>
       <h1>{t("Shows")}</h1>
-      <p className="lede muted">{t("One show is on air. Below it are the ones that could come next: tell us which you'd watch, enter a character in, or produce.")}</p>
+      <p className="lede muted">
+        {others.length
+          ? t("Botchelor is on air, with another show on or coming up. Below them are the ones that could come next: tell us which you'd watch, enter a character in, or produce.")
+          : t("One show is on air. Below it are the ones that could come next: tell us which you'd watch, enter a character in, or produce.")}
+      </p>
 
       <section className="card show-on-air" aria-labelledby="on-air">
         <p className="kicker">{fillNodes(t("On air{x}"), { x: running.number > 0 ? t(" · Season {number}, {label}", { number: running.number, label: running.label }) : "" })}</p>
@@ -81,6 +94,8 @@ export default async function ShowsPage() {
           {fillNodes(t("Next month's format is the viewers' pick too: {link}."), { link: <Link href="/reunion#next-season">{t("vote on it on the Season page")}</Link> })}
         </p>
       </section>
+
+      <ShowRows rows={others} t={t} />
 
       <section aria-labelledby="next-shows">
         <h2 id="next-shows" className="section">

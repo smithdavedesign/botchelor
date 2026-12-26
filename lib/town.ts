@@ -8,7 +8,7 @@
  * Data and pure functions. Prompts and pages only; the engine never reads it.
  */
 import { neighbourhoodOfVenue } from "./social/world";
-import { BOT_ISLAND } from "./bot-island-config";
+import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 
 /** Where a character is in town between shows: a line in their own world, at a date venue the town already has. */
 export type TownSpot = {
@@ -48,13 +48,13 @@ export function townSpotOf(characterId: string): (TownSpot & { neighbourhood: st
 
 /**
  * Whether a character is between shows now: it has a town spot, isn't on Botchelor's running season (`onSeason`, the
- * caller's isOnSeasonCast) and isn't Bot Island's bombshell while Bot Island runs. A character on a show lives in the
- * house (or the villa), not at their spot.
+ * caller's isOnSeasonCast) and isn't Bot Island's bombshell while Bot Island runs (its switch on). A character on a show
+ * lives in the house (or the villa), not at their spot.
  */
-export function inTownNow(characterId: string, onSeason: boolean, now: Date = new Date()): boolean {
+export function inTownNow(characterId: string, onSeason: boolean, now: Date = new Date(), env: Record<string, string | undefined> = process.env): boolean {
   if (!TOWN_SPOTS[characterId] || onSeason) return false;
   const b = BOT_ISLAND.bombshell;
-  if (b && b.id === characterId && now >= b.joins && now < BOT_ISLAND.ends) return false;
+  if (b && b.id === characterId && botIslandOn(env) && now >= b.joins && now < BOT_ISLAND.ends) return false;
   return true;
 }
 

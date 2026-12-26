@@ -35,8 +35,10 @@ describe("alumni stay in town", () => {
   it("is in town only between shows", () => {
     expect(inTownNow("house-teo", true)).toBe(false);
     expect(inTownNow("house-teo", false)).toBe(true);
-    expect(inTownNow("house-marisol", false, new Date(Date.UTC(2027, 0, 20)))).toBe(false);
-    expect(inTownNow("house-marisol", false, new Date(Date.UTC(2027, 1, 2)))).toBe(true);
+    expect(inTownNow("house-marisol", false, new Date(Date.UTC(2027, 0, 20)), { BOT_ISLAND: "1" })).toBe(false);
+    expect(inTownNow("house-marisol", false, new Date(Date.UTC(2027, 1, 2)), { BOT_ISLAND: "1" })).toBe(true);
+    // With Bot Island off she never leaves.
+    expect(inTownNow("house-marisol", false, new Date(Date.UTC(2027, 0, 20)), {})).toBe(true);
   });
   it("says it to the character in the second person", () => {
     expect(townSelfLine(townSpotOf("house-juniper")!)).toContain("records your ghost podcast");
