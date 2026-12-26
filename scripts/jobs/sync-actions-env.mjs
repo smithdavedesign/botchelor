@@ -8,10 +8,10 @@
 // Again after changing a setting or rotating a key the daily job uses, since the runner reads only this copy.
 //
 // What goes in: only the settings the daily job's code reads (the names in the built runner, scripts/jobs/build.mjs),
-// taken from the show's live app spec (doctl, so settings changed in DigitalOcean's dashboard come along; the repo's
-// .do/show.yaml when doctl isn't there), plain values as they are, and each key from the keychain
-// (vault/botchelor/<NAME>, as everywhere else). Values never reach the screen, a file or an argument: they go to gh on
-// its standard input.
+// taken from the show's live app spec (DigitalOcean's API, so settings changed in its dashboard come along), plain
+// values as they are, and each key from the keychain (vault/botchelor/<NAME>, as everywhere else). A name the keychain
+// holds is a key even when the app has it unencrypted, so the runner masks it in the public log. Values never reach the
+// screen, a file or an argument: they go to gh on its standard input.
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 
@@ -32,55 +32,43 @@ function usedNames() {
   return names;
 }
 
-/** The show's envs: [{ key, value, secret }] from the app level and the web service, the service's last. */
-function specEnvs() {
-  let spec = null;
-  let from = "the live app (doctl)";
-  try {
-    const apps = JSON.parse(execFileSync("doctl", ["apps", "list", "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
-    spec = apps.find((a) => a.spec?.name === APP)?.spec ?? null;
-  } catch {
-    /* no doctl, or not signed in */
-  }
-  if (!spec) {
-    from = "the repo's .do/show.yaml (doctl not available: settings changed only in DigitalOcean's dashboard are missed)";
-    spec = yamlEnvs(readFileSync(".do/show.yaml", "utf8"));
-  }
-  const all = [...(spec.envs ?? []), ...(spec.services ?? []).flatMap((s) => s.envs ?? [])];
-  return { from, envs: all.map((e) => ({ key: e.key, value: e.value ?? "", secret: e.type === "SECRET" })) };
-}
-
-/** The envs of .do/show.yaml without a YAML parser: each "- key:" with its value: and type: lines. */
-function yamlEnvs(text) {
-  const envs = [];
-  let cur = null;
-  for (const line of text.split("\n")) {
-    const k = /^\s*- key: ([A-Z0-9_]+)\s*(?:#.*)?$/.exec(line);
-    if (k) envs.push((cur = { key: k[1] }));
-    else if (cur && /^\s*value: /.test(line)) cur.value = line.replace(/^\s*value: /, "").replace(/^"(.*)"$/, "$1").trim();
-    else if (cur && /^\s*type: SECRET/.test(line)) cur.type = "SECRET";
-  }
-  return { envs };
-}
-
 function keychain(name) {
   const r = spawnSync("security", ["find-generic-password", "-s", `vault/botchelor/${name}`, "-w"], { encoding: "utf8" });
   return r.status === 0 ? r.stdout.replace(/\n$/, "") : null;
 }
 
+/**
+ * The live app's envs: [{ key, value, secret }] from the app level and the web service, the service's last. Read from
+ * DigitalOcean's API with the keychain's DO_APPS_TOKEN; null when it can't be read.
+ */
+async function liveEnvs() {
+  const token = keychain("DO_APPS_TOKEN");
+  if (!token) return null;
+  const res = await fetch("https://api.digitalocean.com/v2/apps?per_page=100", { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  if (!res?.ok) return null;
+  const spec = (await res.json()).apps?.find((a) => a.spec?.name === APP)?.spec;
+  if (!spec) return null;
+  const all = [...(spec.envs ?? []), ...(spec.services ?? []).flatMap((s) => s.envs ?? [])];
+  return all.map((e) => ({ key: e.key, value: e.value ?? "", secret: e.type === "SECRET" }));
+}
+
 const used = usedNames();
-const { from, envs } = specEnvs();
+const envs = await liveEnvs();
+if (!envs) {
+  // Never from the repo's .do/show.yaml instead: it has CHANGE_ME where the live app has a value, so a good secret
+  // would be replaced by one with settings missing.
+  console.error("Couldn't read botchelor-show's live settings (DigitalOcean's API, vault/botchelor/DO_APPS_TOKEN): nothing sent.");
+  process.exit(1);
+}
 const out = { env: {}, secret: {} };
 const missing = [];
 for (const e of envs) {
   if (!used.has(e.key) || NEVER.has(e.key)) continue;
-  if (e.secret) {
-    const v = keychain(e.key);
-    if (v) out.secret[e.key] = v;
-    else missing.push(e.key);
-  } else if (e.value && !PLACEHOLDER.test(e.value)) out.env[e.key] = e.value;
+  const key = keychain(e.key);
+  if (key) out.secret[e.key] = key;
+  else if (e.secret) missing.push(e.key);
+  else if (e.value && !PLACEHOLDER.test(e.value)) out.env[e.key] = e.value;
 }
-console.log(`From ${from}.`);
 console.log(`Settings (${Object.keys(out.env).length}): ${Object.keys(out.env).sort().join(", ")}`);
 console.log(`Keys from the keychain (${Object.keys(out.secret).length}): ${Object.keys(out.secret).sort().join(", ")}`);
 if (missing.length) console.log(`Not in the keychain, so left out (add with ~/ai-stack/bin/secrets add botchelor <NAME>, then run again): ${missing.sort().join(", ")}`);

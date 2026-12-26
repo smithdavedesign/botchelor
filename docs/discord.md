@@ -112,6 +112,20 @@ Dark's app, but it calls `botchelor.com/api/jobs/lobby`, which the show serves.
   webhook can't spend money, so it has no cap. Never paste one into a file, a commit or a chat.
 - Off again: delete the variable, or set it back to `CHANGE_ME`.
 
+## The house's own channel
+
+`REPORT_ALERT_WEBHOOK` is the webhook of a **private** channel only David and the admins can read. It's separate from
+the variables above, whose channels are public, and must never be one of them: it says what came in about reports and
+money. It gets, beside the emails:
+
+- a report's reason, id and admin link, never its words (`lib/content-reports.ts`);
+- a payment that needs a decision (`lib/payment-alerts.ts`), an under-18 flag (`lib/minor-flags.ts`), Venice's balance
+  (`lib/venice-meter.ts`), a casting prize to confirm and identities about to expire;
+- the morning numbers, once a UTC day (`lib/metrics-digest.ts`).
+
+It's set in three places: the show's app, After Dark's app (its report form is served there too) and `SHOW_JOB_ENV`
+for the daily job on GitHub ([hosting.md](hosting.md)). The keychain has it as `vault/botchelor/REPORT_ALERT_WEBHOOK`.
+
 ## Setting up the server (David)
 
 1. **Create it**: in Discord, + → Create My Own → For a club or community. Name it Botchelor, with the show's icon

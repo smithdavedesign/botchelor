@@ -656,15 +656,17 @@ services:
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
       # The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources, once a UTC day from
-      # the daily job's upkeep part. To a Slack incoming webhook when METRICS_DIGEST_SLACK_WEBHOOK is set (a secret: the
-      # URL is the credential), else by email to the report recipients. METRICS_DIGEST "0": off.
-      # - key: METRICS_DIGEST_SLACK_WEBHOOK
-      #   value: "https://hooks.slack.com/services/..."
-      #   scope: RUN_TIME
-      #   type: SECRET
+      # the daily job's upkeep part, by email to the report recipients and to REPORT_ALERT_WEBHOOK. METRICS_DIGEST "0": off.
       # - key: METRICS_DIGEST
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The house's alerts (docs/discord.md, "The house's own channel"): reports, payments, under-18 flags, Venice's
+      # balance and the morning numbers, beside their emails. The webhook of a PRIVATE channel, never one of the
+      # DISCORD_WEBHOOK_* below. A secret: the address is the credential. Also on After Dark's app (.do/app.yaml).
+      - key: REPORT_ALERT_WEBHOOK
+        type: SECRET
+        value: "CHANGE_ME"
+        scope: RUN_TIME
       # Your Season (lib/your-season.ts, docs/your-season.md): a person as the lead of a private season of their own. On
       # by default; "0" closes it without a deploy of code (the page is a 404, seasons under way stay stored).
       # - key: YOUR_SEASON
