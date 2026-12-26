@@ -43,27 +43,48 @@ export function clipSource(s: string | null | undefined): string {
   return SOURCES.has(v) ? v : "clip";
 }
 
-/** Where a short address lands (pure): the character's page with the visit's tags, or the cast when nobody matched. */
-export function textLanding(id: string | null, { who, source, season }: { who: string | null; source: string; season: string }): string {
+/**
+ * Where a short address lands (pure): the character's page with the visit's tags, or the cast when nobody matched.
+ * `content` tags the visit in place of the tail (the /meet front door's plain page: utm_content=meet-text).
+ */
+export function textLanding(id: string | null, { who, source, season, content }: { who: string | null; source: string; season: string; content?: string }): string {
   const q = new URLSearchParams({ utm_source: source, utm_medium: "video", utm_campaign: `season-${season}` });
-  if (who) q.set("utm_content", who);
+  const tag = content ?? who;
+  if (tag) q.set("utm_content", tag);
   // ?text=1: their page opens on the text they've already sent (lib/companion-preview.ts firstTextLines).
   if (id) q.set("text", "1");
   return `${id ? `/characters/${encodeURIComponent(id)}` : "/characters"}?${q.toString()}`;
 }
+
+/** The SQL both short addresses resolve a tail with: $1 the candidate ids, $2 the deleted owner. */
+const TARGET_SQL = `from characters c where c.id = any($1::text[]) and c.visibility = 'public' and c.owner_id is distinct from $2
+      order by array_position($1::text[], c.id) limit 1`;
 
 /**
  * The public character a short address names, or null: a house character by first name, or any public character by id.
  * Private and deleted characters never resolve, so the address can't be used to find one.
  */
 export async function resolveTextTarget(db: Db, who: string): Promise<string | null> {
-  const ids = whoCandidates(who);
-  const { rows } = await db.query<{ id: string }>(
-    `select c.id from characters c where c.id = any($1::text[]) and c.visibility = 'public' and c.owner_id is distinct from $2
-      order by array_position($1::text[], c.id) limit 1`,
-    [ids, DELETED_OWNER],
-  );
+  const { rows } = await db.query<{ id: string }>(`select c.id ${TARGET_SQL}`, [whoCandidates(who), DELETED_OWNER]);
   return rows[0]?.id ?? null;
+}
+
+/** Who a /meet/<who> address names, and whether a stranger can text them right now (as clipLead says it). */
+export type MeetTarget = { id: string; textable: boolean };
+
+/**
+ * The character a /meet/<who> address names (resolveTextTarget's rule, in the same one query) and whether a stranger can
+ * text them now: the Companion is open (COMPANION_OPEN) and they are anyone's to text (companionEligibleSql). Only
+ * someone textable can be dealt a door: the plain door is their texts, the town door walks up to talk to them.
+ */
+export async function resolveMeetTarget(db: Db, who: string, env: Record<string, string | undefined> = process.env): Promise<MeetTarget | null> {
+  const { rows } = await db.query<{ id: string; eligible: boolean }>(`select c.id, ${companionEligibleSql("c", "$3", "$2")} as eligible ${TARGET_SQL}`, [
+    whoCandidates(who),
+    DELETED_OWNER,
+    "",
+  ]);
+  const row = rows[0];
+  return row ? { id: row.id, textable: companionOpen(env) && row.eligible === true } : null;
 }
 
 /** The season's lead for the clips: who, and whether a stranger can text them right now. */

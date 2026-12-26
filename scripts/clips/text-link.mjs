@@ -1,10 +1,13 @@
-// "Text them yourself" (2026-12-08, Dave: use the show as bait for the Companion). Every daily short ends on a person
-// you can text right now and an address short enough to type off a phone screen: botchelor.com/text/teo
-// (app/text/[who]/route.ts, lib/clip-text.ts) lands on that character's page, where Text is the first thing offered,
-// with the visit tagged utm_source=clip. On a month with a lead (December 2026: Teo), the lead is who you text, and the
-// lead's dates come first in the pick (daily-clip.mjs pickClip `lead`). Never a character who can't be texted: the
-// lead only when /api/story says a stranger may text them, else a house character in the date (the house cast is
-// always open to texts), else nobody, and the clip ends as before.
+// "Meet them yourself" (2026-12-08, Dave: use the show as bait for the Companion). Every daily short ends on a person
+// you can talk to right now and an address short enough to type off a phone screen: botchelor.com/meet/teo
+// (app/meet/[who]/route.ts, lib/meet-door.ts). Since 2026-12-19 it is the front-door test's (docs/PRDs/walkable-heartsease.md):
+// a new visitor is dealt, half and half and for good, Teo's page, where Text is the first thing offered (what
+// botchelor.com/text/teo has always done), or the walkable town, on the street where Teo is, walking straight up to him.
+// So the words are true behind either door: "Meet Teo", never "Text Teo". The visit is tagged utm_source=clip, or
+// ?s=<channel>. On a month with a lead (December 2026: Teo), the lead is who you meet, and the lead's dates come first in
+// the pick (daily-clip.mjs pickClip `lead`). Never a character who can't be texted: the lead only when /api/story says a
+// stranger may text them, else a house character in the date (the house cast is always open to texts), else nobody,
+// and the clip ends as before.
 
 /** A house character's id is `house-<first name>`: its short address drops the prefix (lib/clip-text.ts textSlug). */
 export function textSlug(id) {
@@ -52,20 +55,25 @@ export function textTarget(e, lead = null) {
   return pick ? { id: pick.id, name: pick.name, first: firstName(pick.name), slug: textSlug(pick.id) } : null;
 }
 
-/** The short address for a target (pure), without the scheme: "botchelor.com/text/teo". `s`: the channel tag. */
+/** The short address for a target (pure), without the scheme: "botchelor.com/meet/teo". `s`: the channel tag. */
 export function textUrl(target, base = "https://botchelor.com", s = null) {
   const host = new URL(base).host;
-  return `${host}/text/${encodeURIComponent(target.slug)}${s ? `?s=${encodeURIComponent(s)}` : ""}`;
+  return `${host}/meet/${encodeURIComponent(target.slug)}${s ? `?s=${encodeURIComponent(s)}` : ""}`;
 }
 
-/** The caption's line (pure): "Text Teo yourself, right now: botchelor.com/text/teo?s=tiktok". */
+/** The caption's line (pure): "Meet Teo yourself: botchelor.com/meet/teo?s=tiktok". */
 export function textLine(target, base = "https://botchelor.com", s = "tiktok") {
-  return `Text ${target.first} yourself, right now: ${textUrl(target, base, s)}`;
+  return `Meet ${target.first} yourself: ${textUrl(target, base, s)}`;
 }
 
-/** The end card's line (pure), short enough for the card: "Text Teo: botchelor.com/text/teo". */
+/** The end card's line (pure), short enough to type off the card: "Meet Teo: botchelor.com/meet/teo". */
 export function textCardUrl(target, base = "https://botchelor.com") {
-  return `Text ${target.first}: ${textUrl(target, base)}`;
+  return `Meet ${target.first}: ${textUrl(target, base)}`;
+}
+
+/** What the host says over the end card (pure): "Meet Teo yourself, at botchelor dot com slash meet slash teo." */
+export function textSay(target) {
+  return `Meet ${target.first} yourself, at botchelor dot com slash meet slash ${target.slug}.`;
 }
 
 /** The caption's vote line (pure): "Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok". Null without an open vote. */

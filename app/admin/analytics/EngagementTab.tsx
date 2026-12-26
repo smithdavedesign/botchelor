@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { bucket, shortDay, type Interval } from "@/lib/chart";
 import type { CountRow, Engagement, LandingRow, PageRow, SectionRow, SourceRow } from "@/lib/engagement";
 import { TimeChart } from "./charts";
+import FrontDoorTest from "./FrontDoorTest";
 import type { AdminFetch } from "./ProductTab";
 import SortableTable, { type Column } from "./SortableTable";
 
@@ -89,7 +90,16 @@ export default function EngagementTab({ from, to, includeOurs, interval, adminFe
       ))}
     </div>
   );
-  if (!data) return <>{hostPicker}<p className={error ? "error" : "muted"}>{error ?? (loading ? "Loading…" : "Nothing loaded yet.")}</p></>;
+  // The /meet front-door test: its own fetch, started with the tab's (the same key in both branches keeps it mounted).
+  const frontDoor = <FrontDoorTest key="front-door" from={from} to={to} includeOurs={includeOurs} adminFetch={adminFetch} />;
+  if (!data)
+    return (
+      <>
+        {hostPicker}
+        <p className={error ? "error" : "muted"}>{error ?? (loading ? "Loading…" : "Nothing loaded yet.")}</p>
+        {frontDoor}
+      </>
+    );
 
   const t = data.totals;
   const visitors = bucket(data.days, data.daily.map((d) => d.visitors), interval, "sum");
@@ -168,6 +178,8 @@ export default function EngagementTab({ from, to, includeOurs, interval, adminFe
           Companion {data.paid.plans === 1 ? "Plan" : "Plans"} started in these days. &ldquo;Bought&rdquo; above counts only browsers that allowed analytics and came back from Stripe.
         </p>
       )}
+
+      {frontDoor}
 
       <h2>Where they came from</h2>
       <SortableTable caption="Sources" csvName="engagement-sources" rows={data.sources} rowKey={(r) => r.source} columns={sourceColumns} initialSort={{ key: "sessions", dir: "desc" }} />

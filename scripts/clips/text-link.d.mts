@@ -11,3 +11,4 @@ export function voteLine(vote: ClipVote | null | undefined, base?: string, s?: s
 export function textUrl(target: TextTarget, base?: string, s?: string | null): string;
 export function textLine(target: TextTarget, base?: string, s?: string): string;
 export function textCardUrl(target: TextTarget, base?: string): string;
+export function textSay(target: TextTarget): string;

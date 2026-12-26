@@ -40,7 +40,7 @@ import {
   type TownPhase,
 } from "@/lib/town-map";
 import { dueTownOpener, isTownPlace, townMeetLines, townMeetingFor } from "@/lib/town-meet";
-import { meetArm, meetCookie, meetLanding } from "@/lib/town-meet-split";
+import { meetArm, meetArmOf, meetCookie, meetLanding } from "@/lib/town-meet-split";
 import { VISITOR_LOOKS } from "@/lib/town-sprite";
 import art from "@/lib/town-art.json";
 import { TILE, WALKABLE, firstCamera, tileAt, viewScale, type Tile, type WorldMap } from "@/lib/town-walk";
@@ -459,7 +459,12 @@ describe("the two front doors", () => {
     expect(meetArm(0)).toBe("town");
     expect(meetArm(0.49)).toBe("town");
     expect(meetArm(0.5)).toBe("text");
-    expect(meetCookie("town")).toMatch(/^bz_meet=town; Path=\/; Max-Age=\d+; SameSite=Lax$/);
+    // Only /meet's own addresses get it back (so it never keeps a page off the edge copy), no script reads it, Secure in production.
+    expect(meetCookie("town", false)).toBe("bz_meet=town; Path=/meet; Max-Age=5184000; HttpOnly; SameSite=Lax");
+    expect(meetCookie("text", true)).toMatch(/; Secure$/);
+    expect(meetArmOf("a=1; bz_meet=text; b=2")).toBe("text");
+    expect(meetArmOf("bz_meet=texts")).toBeNull();
+    expect(meetArmOf(null)).toBeNull();
     expect(meetLanding("reddit", "2026-12-01")).toBe("/town/neon-mile?utm_source=reddit&utm_medium=video&utm_campaign=season-2026-12-01&utm_content=meet-town");
   });
 });

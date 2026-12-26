@@ -253,6 +253,10 @@ export default function CompanionChat({
   const callStarted = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // Logged once a page, as the town's chat logs its own (app/town/TownChat.tsx), so the engagement log can set the /meet
+  // front door's two doors side by side (lib/front-door.ts): the first message sent here, and the plan first offered.
+  const firstReplyLogged = useRef(false);
+  const planWallLogged = useRef(false);
   // A chip being tapped (its kind), and the date a chip just booked: "Watch it" under the character's answer.
   const [offering, setOffering] = useState<CompanionOfferKind | null>(null);
   const [watch, setWatch] = useState<string | null>(null);
@@ -541,6 +545,10 @@ export default function CompanionChat({
     setDraft("");
     const ok = await post(editing ? { action: "edit", text } : { action: "send", text });
     setPending(null);
+    if (ok && !editing && !firstReplyLogged.current) {
+      firstReplyLogged.current = true;
+      queueEvent("companion_first_reply", { character_id: c.id });
+    }
     if (ok) setEditing(false);
     else setDraft(text);
   }
@@ -806,6 +814,14 @@ export default function CompanionChat({
   // The picture standing in the character's place in the scene (Step in's "Use as the scene's picture").
   const scenePicture = view.scene ? besidePicture(view.pictures) : null;
   const outOfReplies = !allowance.unlimited && allowance.left === 0;
+  // The plan offered where the free replies ran out (the block under the thread, with its button): logged the first time
+  // it shows on this page, as the town logs its plan wall (town_plan_offer).
+  const planWallShown = !paused && outOfReplies && !allowance.guest && allowance.on_sale;
+  useEffect(() => {
+    if (!planWallShown || planWallLogged.current) return;
+    planWallLogged.current = true;
+    queueEvent("companion_plan_offer", { character_id: c.id, why: "replies" });
+  }, [planWallShown, c.id]);
   const typing = busy && (pending !== null || waitingOnThem || opening || continuing);
   // The newest reply's row (draws, Continue, ↻ Again…): under it while it's the last word and nothing is on the way.
   const underReply = !paused && lastIsCharacter && !typing && !(picking && !view.scene);

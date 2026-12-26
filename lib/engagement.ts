@@ -12,6 +12,7 @@ import { INVITE_PAGE, isInvitePath } from "./casting-invite-shared";
 import { addDays, daysBetween } from "./chart";
 import type { Db } from "./db";
 import { eventName } from "./event-name";
+import { MEET_ARRIVAL_PATTERN } from "./landing-counts";
 import { loadOurIds } from "./our-traffic";
 
 /** The most events one beacon may carry; the browser flushes every few seconds, so a real batch is far smaller. */
@@ -558,15 +559,17 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
      from web_events where ${scope} and utm_source is not null group by 1 order by count desc limit 25`,
   );
   // Counted in the proxy before any consent (lib/landing-counts.ts), so the visitors who never allowed analytics are
-  // here too. Only the show's host counts them, and with no ids our own visits can't be told apart.
+  // here too. Only the show's host counts them, and with no ids our own visits can't be told apart. The /meet front
+  // door's arrival rows are left out: the page each one was sent to counts its own landing, and the front-door block
+  // (lib/front-door.ts) reads them.
   const landings =
     q.host === "after_dark"
       ? []
       : (
           await db.query<LandingRow>(
-            `select source, path, sum(n)::int as landings from landing_counts where day >= $1 and day <= $2
+            `select source, path, sum(n)::int as landings from landing_counts where day >= $1 and day <= $2 and path !~ $3
              group by source, path order by landings desc, source, path limit 50`,
-            [q.from, q.to],
+            [q.from, q.to, MEET_ARRIVAL_PATTERN],
           )
         ).rows.map((r) => ({ source: r.source, path: r.path, landings: n(r.landings) }));
   const devices = await rows<CountRow>(

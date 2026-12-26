@@ -117,22 +117,22 @@ describe("who the clip says to text", () => {
   it("ends the cliffhanger's card and caption on the text line, and leaves them as they were without one", () => {
     const e = date("d1", [teo, ines], { transcript: lines(12), best_line: "Line number 5, said out loud." });
     const text = textTarget(e, lead)!;
-    expect(textCardUrl(text)).toBe("Text Teo: botchelor.com/text/teo");
+    expect(textCardUrl(text)).toBe("Meet Teo: botchelor.com/meet/teo");
     const edl = cliffhangerEdl(e as never, { n: 2, text });
-    expect(edl.segments.at(-1)).toMatchObject({ ask: true, url: "Text Teo: botchelor.com/text/teo" });
+    expect(edl.segments.at(-1)).toMatchObject({ ask: true, url: "Meet Teo: botchelor.com/meet/teo" });
     expect(cliffCaption(e as never, edl, { text })).toContain(textLine(text));
-    expect(textLine(text)).toBe("Text Teo yourself, right now: botchelor.com/text/teo?s=tiktok");
+    expect(textLine(text)).toBe("Meet Teo yourself: botchelor.com/meet/teo?s=tiktok");
     const plain = cliffhangerEdl(e as never, { n: 2 });
     expect(plain.segments.at(-1)).toMatchObject({ url: "botchelor.com" });
-    expect(cliffCaption(e as never, plain)).not.toContain("/text/");
+    expect(cliffCaption(e as never, plain)).not.toContain("/meet/");
   });
 
   it("closes the full episode on the text card unless tonight is a vote", () => {
     const e = date("d2", [teo, ines], { transcript: lines(12), best_line: "Line number 5, said out loud.", ending: "second_date" });
     const text = textTarget(e, lead)!;
     const edl = autoEdl(e as never, { text });
-    expect(edl.segments.at(-1)).toMatchObject({ kind: "card", kicker: "Text them yourself", url: "Text Teo: botchelor.com/text/teo" });
-    expect(dailyCaption(e as never, edl, { text })).toContain("botchelor.com/text/teo?s=tiktok");
+    expect(edl.segments.at(-1)).toMatchObject({ kind: "card", kicker: "Meet them yourself", url: "Meet Teo: botchelor.com/meet/teo" });
+    expect(dailyCaption(e as never, edl, { text })).toContain("botchelor.com/meet/teo?s=tiktok");
     const voting = autoEdl(e as never, { text, story: { tonight: "Tonight, you pick who gets the rose." } as never });
     expect(voting.segments.at(-1)).toMatchObject({ url: "botchelor.com/vote" });
   });
@@ -161,7 +161,7 @@ describe("any format: the show's featured cast and an open vote", () => {
     expect(edl.segments.at(-1)).toMatchObject({ kicker: "Vote now", title: "Who should Teo keep Sunday?", url: "botchelor.com/watch" });
     const caption = dailyCaption(e as never, edl, { text, vote });
     expect(caption).toContain("Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok");
-    expect(caption).toContain("botchelor.com/text/teo");
+    expect(caption).toContain("botchelor.com/meet/teo");
     const cliff = cliffhangerEdl(e as never, { n: 1, text });
     expect(cliffCaption(e as never, cliff, { text, vote })).toContain("Vote: botchelor.com/watch");
   });

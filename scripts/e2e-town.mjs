@@ -2110,15 +2110,21 @@ async function main() {
       assert((await ring()) !== "none", "the first Tab brings the ring");
     });
 
-    await step("/meet sends a new visitor to one of the two front doors, tagged, and to the same one next time", async () => {
-      const fresh = await visitor();
+    await step("/meet and /meet/<who> send a new visitor through one of the two front doors, tagged, and the same one next time by either address", async () => {
+      // A phone's own browser: the run's (HeadlessChrome) is a bot to the door (lib/bots.ts), and a bot is never dealt one.
+      const fresh = await visitor({ userAgent: IPHONE });
       const first = await fresh.request.get(`${base}/meet`, { maxRedirects: 0 });
       assert(first.status() === 307, `/meet redirects (HTTP ${first.status()})`);
       const to = first.headers().location ?? "";
-      const arm = /\/town\/neon-mile\?/.test(to) ? "town" : "text";
+      const arm = /^\/town\//.test(to) ? "town" : "text";
       assert(arm === "town" ? /utm_content=meet-town/.test(to) : /utm_content=meet-text/.test(to), `the door is tagged with its arm (${to})`);
-      const cookies = await fresh.cookies(base);
-      assert(cookies.some((c) => c.name === "bz_meet" && c.value === arm), `the arm is kept in a cookie (${JSON.stringify(cookies.map((c) => [c.name, c.value]))})`);
+      // Kept for /meet's own addresses only (Path=/meet), out of reach of scripts, and never sent to the pages.
+      const cookies = await fresh.cookies(`${base}/meet`);
+      assert(
+        cookies.some((c) => c.name === "bz_meet" && c.value === arm && c.path === "/meet" && c.httpOnly),
+        `the arm is kept in a cookie for /meet (${JSON.stringify(cookies.map((c) => [c.name, c.value, c.path, c.httpOnly]))})`,
+      );
+      assert(!(await fresh.cookies(`${base}/watch`)).some((c) => c.name === "bz_meet"), "and the pages are never sent it");
       for (let i = 0; i < 3; i++) {
         const again = await fresh.request.get(`${base}/meet`, { maxRedirects: 0 });
         assert((again.headers().location ?? "") === to, "the same door next time");
@@ -2127,6 +2133,28 @@ async function main() {
       const p = await fresh.newPage();
       const res = await p.goto(`${base}/meet`);
       assert(res.status() === 200, `the door /meet leads to opens (HTTP ${res.status()}, ${p.url()})`);
+      // A clip's address names someone (the same tail /text/<who> takes): the same door, to them. Someone out on the
+      // street who can be talked to.
+      await street(p, "neon-mile");
+      const id = await talkable(p).first().getAttribute("data-figure");
+      const tail = id.replace(/^house-/, "");
+      const named = await fresh.request.get(`${base}/meet/${tail}?s=tiktok`, { maxRedirects: 0 });
+      const there = named.headers().location ?? "";
+      assert(named.status() === 307 && there.includes("utm_source=tiktok"), `/meet/${tail} redirects, tagged with the channel (HTTP ${named.status()}, ${there})`);
+      assert(named.headers()["set-cookie"] === undefined, "the door it was dealt by /meet, not a new one");
+      if (arm === "town") {
+        assert(/^\/town\/[a-z-]+\?/.test(there) && there.includes(`find=${encodeURIComponent(id)}`) && there.includes("utm_content=meet-town"), `the town door walks up to ${id} (${there})`);
+        const opened = await p.goto(`${base}${there}`);
+        assert(opened.status() === 200, `the street opens (HTTP ${opened.status()})`);
+        await chat(p).waitFor({ timeout: 20_000 });
+        // Sent by a clip, not by the day's story: the chat offers a plain hello first, not a question about the paper.
+        await chat(p).getByRole("button", { name: "What's going on with you today?" }).waitFor({ timeout: 15_000 });
+        assert((await chat(p).getByRole("button", { name: "So what really happened? The paper left something out." }).count()) === 0, "and nothing about the paper");
+      } else {
+        assert(there.startsWith(`/characters/${encodeURIComponent(id)}?`) && there.includes("utm_content=meet-text") && there.includes("text=1"), `the plain door opens on ${id}'s texts (${there})`);
+        const opened = await p.goto(`${base}${there}`);
+        assert(opened.status() === 200, `the plain door opens (HTTP ${opened.status()})`);
+      }
     });
 
     await step("a visitor who hasn't answered the 18+ question walks the street, and is asked before talking", async () => {
@@ -2609,18 +2637,20 @@ async function main() {
       const held = [await news.getAttribute("data-news"), await p.evaluate(() => document.activeElement?.classList.contains("town-news-line"))];
       assert(held[0] === "story" && held[1], `the line waits while it has the keys (9s on: ${held[0]}, the keys still on it: ${held[1]})`);
       await p.locator(".town-stage").focus();
-      // Left alone it folds away into a dot on the story's button, and the ceremony is next.
+      // Left alone it folds away into a dot on the story's button, and the ceremony is next. Tapped at once, a notice
+      // opens to be read whole: the ceremony folds into the event NEWS_FOR (8s) on, sooner than the looks at the dot
+      // below take on a slow runner, so taking them first tapped the event (CI, 2026-12-26).
       await p.locator('.town-news[data-news="ceremony"]').waitFor({ timeout: 15_000 });
+      await news.locator(".town-news-line").click();
+      await p.locator('.town-news[data-news="ceremony"][data-whole] .town-news-more').waitFor({ timeout: 5_000 });
       assert((await bar(p, "Today's story").locator(".town-dot").count()) === 1, "the story folded into a dot on its button");
       // The dot is only a colour: with forced colours it keeps one of its own, not the button's under it.
       const dotLook = (el) => ({ adjust: getComputedStyle(el).forcedColorAdjust, colour: getComputedStyle(el).backgroundColor, button: getComputedStyle(el.closest("button")).backgroundColor, bar: getComputedStyle(document.querySelector(".town-hud-right")).backgroundColor });
       const dotted = (look) => look.adjust === "none" && look.colour !== "rgba(0, 0, 0, 0)" && look.colour !== look.button && look.colour !== look.bar;
       const [storyDot] = await forced(p, () => bar(p, "Today's story").locator(".town-dot").evaluate(dotLook));
       assert(dotted(storyDot), `with forced colours the story's dot keeps a colour of its own (${JSON.stringify(storyDot)})`);
-      // Tapped, a notice opens to be read whole, with its way there and its ×. Put away by hand, it goes, and what was
-      // said aloud stays as it was: nothing is said twice.
-      await news.locator(".town-news-line").click();
-      await p.locator(".town-news[data-whole] .town-news-more").waitFor({ timeout: 5_000 });
+      // Read whole, it has its way there and its ×. Put away by hand, it goes, and what was said aloud stays as it was:
+      // nothing is said twice.
       assert((await news.getByRole("link", { name: "Watch it" }).getAttribute("href")) === "/watch", "the ceremony leads to where it is watched");
       await news.getByRole("button", { name: "Dismiss", exact: true }).click();
       await p.locator('.town-news[data-news="event"]').waitFor({ timeout: 5_000 });
@@ -2952,6 +2982,10 @@ async function main() {
         const res = await fetch(`${closed.base}/meet`, { redirect: "manual" });
         assert(res.status === 307 && !/\/town\//.test(res.headers.get("location") ?? ""), `/meet leads away from the town (${res.headers.get("location")})`);
       }
+      // And a clip's address goes where /text/<who> goes, with no door of the test's: nobody was dealt one.
+      const named = await fetch(`${closed.base}/meet/teo`, { redirect: "manual" });
+      const there = named.headers.get("location") ?? "";
+      assert(named.status === 307 && !/\/town\//.test(there) && !/meet-(?:town|text)/.test(there) && !named.headers.get("set-cookie"), `/meet/teo goes where /text/teo goes (${there})`);
     });
   } finally {
     await stopApp(closed);
