@@ -190,7 +190,7 @@ describe("operator pass webhook (app/api/webhooks/stripe-operator)", () => {
     vi.stubEnv("REPORT_ALERT_WEBHOOK", "https://hooks.example.test/alert");
     const posted: string[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
-      posted.push(JSON.parse(String(init.body)).text);
+      posted.push(JSON.parse(String(init.body)).content);
       return new Response("ok");
     });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -32,7 +32,7 @@ function venice(state: { usd: number; refused?: boolean }) {
       return Response.json({ data: { accessPermitted: !state.refused, balances: { USD: state.refused ? 0 : state.usd, DIEM: 0 } } });
     }
     if (url === HOOK) {
-      posts.push(String(JSON.parse(String(init?.body)).text));
+      posts.push(String(JSON.parse(String(init?.body)).content));
       return new Response("ok");
     }
     throw new Error(`unexpected fetch ${url}`);

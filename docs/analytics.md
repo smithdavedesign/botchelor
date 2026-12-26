@@ -301,12 +301,13 @@ numbers (`lib/metrics-digest.ts`):
 They come from `loadEngagement` (the Engagement tab's own numbers, show host only), so the two always agree, and our own
 browsers and accounts are left out of both the visits and the money. Counts only: no visitor id or email.
 
-**Where it goes.** A Slack incoming webhook when `METRICS_DIGEST_SLACK_WEBHOOK` is set (a secret in the DigitalOcean
-dashboard; Slack → Apps → Incoming Webhooks → pick the channel), else an email to the report recipients
-(`CONTACT_EMAIL` and admins with a confirmed address). `METRICS_DIGEST=0` turns it off.
+**Where it goes.** An email to the report recipients (`CONTACT_EMAIL` and admins with a confirmed address), and the
+house's private Discord channel when `REPORT_ALERT_WEBHOOK` is set
+([discord.md](discord.md#the-houses-own-channel)). `METRICS_DIGEST=0` turns both off.
 
-**Once a day.** The day is claimed in `metrics_digests` (`via = 'pending'`) before anything is sent, marked `slack` or
-`email` once it went out, and let go when nothing did (Slack refused, the send failed), so the next pass tries again. A
+**Once a day.** The day is claimed in `metrics_digests` (`via = 'pending'`) before anything is sent, marked `discord`,
+`email` or `both` once it went out, and let go when neither did, so the next pass tries again. One that went out is
+enough: a day Discord got and the email didn't isn't sent again. A
 pending claim older than 15 minutes (a deploy killed the run mid-send) is taken over.
 
 **Getting through (hardened 2026-12-08).** It has the alerts' email reserve (`ALERT_EMAIL_KINDS`), so the daily cap

@@ -126,6 +126,12 @@ services:
         type: SECRET
         value: CHANGE_ME
         scope: RUN_AND_BUILD_TIME
+      # The house's alerts in a private Discord channel (docs/discord.md): this host serves the report form too. The same
+      # value as the show's.
+      - key: REPORT_ALERT_WEBHOOK
+        type: SECRET
+        value: CHANGE_ME
+        scope: RUN_TIME
       # Never set here: ADULT_MODE, NEXT_PUBLIC_GA_ID, NEXT_PUBLIC_GTM_ID, the site-verification tokens, MEDIA_S3_*.
 # The scheduled jobs run from here: one small container calls the show's (lobby, daily) on botchelor.com, so that work
 # runs on the show's own app (.do/show.yaml), and After Dark's (after-dark-daily, showcase-check) on ad.botchelor.com,
