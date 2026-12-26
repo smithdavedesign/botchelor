@@ -2637,18 +2637,20 @@ async function main() {
       const held = [await news.getAttribute("data-news"), await p.evaluate(() => document.activeElement?.classList.contains("town-news-line"))];
       assert(held[0] === "story" && held[1], `the line waits while it has the keys (9s on: ${held[0]}, the keys still on it: ${held[1]})`);
       await p.locator(".town-stage").focus();
-      // Left alone it folds away into a dot on the story's button, and the ceremony is next.
+      // Left alone it folds away into a dot on the story's button, and the ceremony is next. Tapped at once, a notice
+      // opens to be read whole: the ceremony folds into the event NEWS_FOR (8s) on, sooner than the looks at the dot
+      // below take on a slow runner, so taking them first tapped the event (CI, 2026-12-26).
       await p.locator('.town-news[data-news="ceremony"]').waitFor({ timeout: 15_000 });
+      await news.locator(".town-news-line").click();
+      await p.locator('.town-news[data-news="ceremony"][data-whole] .town-news-more').waitFor({ timeout: 5_000 });
       assert((await bar(p, "Today's story").locator(".town-dot").count()) === 1, "the story folded into a dot on its button");
       // The dot is only a colour: with forced colours it keeps one of its own, not the button's under it.
       const dotLook = (el) => ({ adjust: getComputedStyle(el).forcedColorAdjust, colour: getComputedStyle(el).backgroundColor, button: getComputedStyle(el.closest("button")).backgroundColor, bar: getComputedStyle(document.querySelector(".town-hud-right")).backgroundColor });
       const dotted = (look) => look.adjust === "none" && look.colour !== "rgba(0, 0, 0, 0)" && look.colour !== look.button && look.colour !== look.bar;
       const [storyDot] = await forced(p, () => bar(p, "Today's story").locator(".town-dot").evaluate(dotLook));
       assert(dotted(storyDot), `with forced colours the story's dot keeps a colour of its own (${JSON.stringify(storyDot)})`);
-      // Tapped, a notice opens to be read whole, with its way there and its ×. Put away by hand, it goes, and what was
-      // said aloud stays as it was: nothing is said twice.
-      await news.locator(".town-news-line").click();
-      await p.locator(".town-news[data-whole] .town-news-more").waitFor({ timeout: 5_000 });
+      // Read whole, it has its way there and its ×. Put away by hand, it goes, and what was said aloud stays as it was:
+      // nothing is said twice.
       assert((await news.getByRole("link", { name: "Watch it" }).getAttribute("href")) === "/watch", "the ceremony leads to where it is watched");
       await news.getByRole("button", { name: "Dismiss", exact: true }).click();
       await p.locator('.town-news[data-news="event"]').waitFor({ timeout: 5_000 });
