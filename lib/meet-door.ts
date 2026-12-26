@@ -55,13 +55,16 @@ export async function meetDoor(req: Request, rawWho: string | null, deps: MeetDe
   let target: MeetTarget | null = null;
   let stop: MeetStop | null = null;
   let failed = false;
+
   try {
     const db = await (deps.db ?? getDb)();
+
     if (!bare) target = who ? await resolveMeetTarget(db, who, env) : null;
     else {
       const lead = await clipLead(db, now, env);
       target = lead ? { id: lead.id, textable: lead.textable } : null;
     }
+
     if (open && target?.textable) stop = meetStop(await (deps.facts ?? sharedTownFacts)(db, now), target.id);
   } catch (err) {
     logSoft("meet: door", err);
@@ -75,24 +78,35 @@ export async function meetDoor(req: Request, rawWho: string | null, deps: MeetDe
   const whoTag = !bare && target ? meetWho(target.id) : null;
   // In the test: someone textable with a place in town to find them, or bare /meet with no such lead to send them to.
   const inTest = open && !failed && (target?.textable ? stop !== null : bare);
+
   const door = (arm: MeetArm): string =>
     arm === "town"
       ? meetLanding(source, season, stop && target ? { id: target.id, stop } : null)
       : textLanding(target?.textable ? target.id : null, { who: null, source, season, content: "meet-text" });
+
   const answer = (location: string, cookie: string | null = null): Response => {
     const headers = new Headers({ location, "cache-control": "no-store" });
+
     if (cookie) headers.append("set-cookie", cookie);
+
     return new Response(null, { status: 307, headers });
   };
 
   if (!inTest) {
     if (visit) countMeetArrival(source, meetArrivalPath({ door: open ? "out" : "off" }, whoTag), now.getTime());
+
     return answer(plain);
   }
+
   if (!visit) return answer(had ? door(had) : plain);
   const arm = had ?? meetArm((deps.roll ?? Math.random)());
   countMeetArrival(source, meetArrivalPath({ door: arm, state: had ? "again" : "new" }, whoTag), now.getTime());
+
   if (had) return answer(door(arm));
-  track("meet_split", { arm, source, ...(whoTag ? { who: whoTag } : {}) });
+  const split: Record<string, string> = { arm, source };
+
+  if (whoTag) split.who = whoTag;
+  track("meet_split", split);
+
   return answer(door(arm), meetCookie(arm, env.NODE_ENV === "production"));
 }

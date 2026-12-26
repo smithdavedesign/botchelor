@@ -19,7 +19,10 @@ export const GET = handle(async (req) => {
   const today = isoDay(new Date());
   let to = isDay(p.get("to")) && p.get("to")! <= today ? p.get("to")! : today;
   let from = isDay(p.get("from")) ? p.get("from")! : addDays(to, -29);
+
   if (from > to) [from, to] = [to, from];
+
   if (dayDiff(from, to) + 1 > MAX_DAYS) from = addDays(to, -(MAX_DAYS - 1));
+
   return json(await loadFrontDoor(await getDb(), { from, to, includeOurs: p.get("include_ours") === "1" }));
 });

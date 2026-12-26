@@ -20,6 +20,7 @@ import { MEET_ARRIVAL_PATTERN } from "./landing-counts";
 import { loadOurIds } from "./our-traffic";
 
 export type FrontDoorQuery = { from: string; to: string; includeOurs: boolean };
+
 export type Door = "town" | "text";
 
 /** One door's numbers for the range. */
@@ -63,21 +64,26 @@ export type FrontDoor = {
  */
 export function evenSplitP(a: number, b: number): number | null {
   const n = a + b;
+
   if (!Number.isFinite(n) || n <= 0) return null;
   const k = Math.min(a, b);
   let logP = -n * Math.LN2; // P(X = 0)
   let tail = 0;
+
   for (let i = 0; i <= k; i++) {
     tail += Math.exp(logP);
     logP += Math.log(n - i) - Math.log(i + 1); // P(X = i + 1) from P(X = i)
   }
+
   return Math.min(1, 2 * tail);
 }
 
 /** An arrival row's page, read back (pure): "/meet/town/new/teo" → town, new, teo. Null for anything else. */
 export function arrivalOf(source: string, path: string, n: number): FrontDoorArrival | null {
   const m = /^\/meet\/(?:(town|text)\/(new|again)|(out|off))(?:\/([a-z0-9-]{1,40}))?$/.exec(path);
+
   if (!m) return null;
+
   return { source, door: (m[1] ?? m[3]) as FrontDoorArrival["door"], state: (m[2] as FrontDoorArrival["state"]) ?? null, who: m[4] ?? null, n };
 }
 
@@ -129,18 +135,23 @@ export async function loadFrontDoor(db: Db, q: FrontDoorQuery, now = new Date())
   const start = `${q.from}T00:00:00.000Z`;
   const end = `${addDays(q.to, 1)}T00:00:00.000Z`;
   const cohort = (await db.query<CohortRow>(COHORT_SQL, [start, end, ours, now.toISOString()])).rows;
+
   const counted = (
     await db.query<{ source: string; path: string; n: number }>(
       `select source, path, sum(n)::int as n from landing_counts where day >= $1 and day <= $2 and path ~ $3 group by source, path`,
       [q.from, q.to, MEET_ARRIVAL_PATTERN],
     )
   ).rows;
+
   const arrivals = counted
     .flatMap((r) => arrivalOf(r.source, r.path, Number(r.n)) ?? [])
     .sort((a, b) => b.n - a.n || a.source.localeCompare(b.source) || a.door.localeCompare(b.door) || (a.who ?? "").localeCompare(b.who ?? ""));
+
   const sum = (keep: (a: FrontDoorArrival) => boolean) => arrivals.filter(keep).reduce((s, a) => s + a.n, 0);
+
   const doorOf = (door: Door): DoorNumbers => {
     const r = cohort.find((c) => c.door === door) ?? NONE;
+
     return {
       door,
       dealt: sum((a) => a.door === door && a.state === "new"),
@@ -155,7 +166,9 @@ export async function loadFrontDoor(db: Db, q: FrontDoorQuery, now = new Date())
       plan_offer: Number(r.plan_offer),
     };
   };
+
   const doors: [DoorNumbers, DoorNumbers] = [doorOf("town"), doorOf("text")];
+
   return {
     from: q.from,
     to: q.to,

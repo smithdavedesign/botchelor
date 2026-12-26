@@ -46,12 +46,14 @@ export default function FrontDoorTest({ from, to, includeOurs, adminFetch }: { f
     adminFetch(`/api/admin/front-door?from=${from}&to=${to}${includeOurs ? "&include_ours=1" : ""}`)
       .then(async (res) => {
         if (!live) return;
+
         if (res.ok) {
           setData(await res.json());
           setError(null);
         } else setError(`The front-door test didn't load (${res.status}).`);
       })
       .catch((err: unknown) => live && setError(`The front-door test didn't load (${err instanceof Error ? err.message : "network error"}).`));
+
     return () => {
       live = false;
     };
@@ -59,6 +61,7 @@ export default function FrontDoorTest({ from, to, includeOurs, adminFetch }: { f
 
   const [town, text] = data?.doors ?? [];
   const uneven = data?.split_p != null && data.split_p < UNEVEN_P;
+
   return (
     <section aria-labelledby="front-door-test" data-front-door>
       <h2 id="front-door-test">Front-door test</h2>
