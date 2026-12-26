@@ -6237,7 +6237,12 @@ const catalog: Catalog = {
     "This week's last dates decide who gets it.": "Die letzten Dates dieser Woche entscheiden, wer sie bekommt.",
     "Last date with {name} still to come": "Das letzte Date mit {name} steht noch aus",
     "1 last date with {name} this week": "1 letztes Date mit {name} diese Woche",
-    "{n} last dates with {name} this week": "{n} letzte Dates mit {name} diese Woche"
+    "{n} last dates with {name} this week": "{n} letzte Dates mit {name} diese Woche",
+    "Botchelor is on air, with another show on or coming up. Below them are the ones that could come next: tell us which you'd watch, enter a character in, or produce.": "Botchelor läuft, und eine weitere Show läuft oder startet bald. Darunter stehen die, die als Nächstes kommen könnten: Sag uns, welche du schauen, für welche du eine Figur anmelden oder welche du produzieren würdest.",
+    "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Ein Monat in der Sonne: Strände, Dachterrassen und Campingplätze, und am Ende jeder Woche ein Recoupling.",
+    "Previously: {a} and {b} went on a date.": "Zuvor: {a} und {b} hatten ein Date.",
+    "Tonight: the Recoupling. Everyone chooses again.": "Heute Abend: das Recoupling. Alle wählen neu.",
+    "Tonight: another pair, another date.": "Heute Abend: ein neues Paar, ein neues Date."
   }
 };
 

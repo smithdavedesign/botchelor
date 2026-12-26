@@ -14,6 +14,7 @@ import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shared } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
 import { showDay, showLastDay, showRows } from "@/lib/show-rows";
+import { storyLines } from "@/lib/show-story";
 import { getShow, showSeasons } from "@/lib/show-seasons";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +82,7 @@ export default async function ShowPage({ params }: Props) {
         {def && <span aria-hidden="true">{def.emoji} </span>}
         {show.title}
       </h1>
-      {def && <p className="lede muted">{def.pitch}</p>}
+      {def && <p className="lede muted">{t(def.pitch)}</p>}
 
       {row && (
         <section className="card show-on-air" aria-labelledby="show-now">
@@ -89,8 +90,8 @@ export default async function ShowPage({ params }: Props) {
             {row.state === "now" ? t("On now") : t("Coming up")} · {span(row.season)}
           </p>
           <h2 id="show-now">{t("Season {n}", { n: row.season.number ?? 1 })}</h2>
-          {row.story?.previously && <p className="muted">{row.story.previously}</p>}
-          {row.story && <p>{row.story.tonight}</p>}
+          {row.story && storyLines(row.story, t).previously && <p className="muted">{storyLines(row.story, t).previously}</p>}
+          {row.story && <p>{storyLines(row.story, t).tonight}</p>}
           <p className="cta-row">
             {row.room && (
               <Link className="button" href={row.room} data-track="show-latest-date">
@@ -140,7 +141,7 @@ export default async function ShowPage({ params }: Props) {
                   </strong>
                   {state === "now" && <span className="chip">{t("On now")}</span>}
                   {state === "next" && <span className="chip">{t("Coming up")}</span>}
-                  {f && <p className="muted small">{f.pitch}</p>}
+                  {f && <p className="muted small">{t(f.pitch)}</p>}
                 </li>
               );
             })}

@@ -6237,7 +6237,12 @@ const catalog: Catalog = {
     "This week's last dates decide who gets it.": "誰がそれを手にするかは、今週の最後のデートで決まります。",
     "Last date with {name} still to come": "{name}との最後のデートはこれから",
     "1 last date with {name} this week": "今週、{name}との最後のデート1回",
-    "{n} last dates with {name} this week": "今週、{name}との最後のデート{n}回"
+    "{n} last dates with {name} this week": "今週、{name}との最後のデート{n}回",
+    "Botchelor is on air, with another show on or coming up. Below them are the ones that could come next: tell us which you'd watch, enter a character in, or produce.": "Botchelor は放送中で、もう一つの番組も放送中か近日スタートです。その下は次に来るかもしれない番組です。見たいもの、キャラクターを出したいもの、プロデュースしたいものを教えてください。",
+    "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "太陽の下での一か月。ビーチ、屋上、キャンプ場、そして毎週末にカップル組み替え。",
+    "Previously: {a} and {b} went on a date.": "前回：{a} と {b} がデートしました。",
+    "Tonight: the Recoupling. Everyone chooses again.": "今夜：カップル組み替え。全員が選び直します。",
+    "Tonight: another pair, another date.": "今夜：新しいペアで、新しいデート。"
   }
 };
 

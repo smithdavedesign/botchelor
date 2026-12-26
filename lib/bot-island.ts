@@ -39,13 +39,18 @@ export async function islandCast(db: Db, season: string): Promise<IslandPick[]> 
   });
 }
 
+/** Bot Island's season row, once the switch has opened it. */
+async function islandSeason(db: Db): Promise<string | null> {
+  const { rows } = await db.query<{ id: string }>(`select id from show_seasons where show_id = $1 and starts_at = $2`, [BOT_ISLAND.id, BOT_ISLAND.starts.toISOString()]);
+
+  return rows[0]?.id ?? null;
+}
+
 /** The hourly job's part: with the switch on, open Bot Island's season and cast it, once. */
 export async function ensureBotIsland(db: Db, now: Date = new Date(), env: Env = process.env): Promise<BotIslandSetup> {
   if (!botIslandOn(env)) return { state: "off" };
   if (now >= BOT_ISLAND.ends) return { state: "over" };
-  let season =
-    (await db.query<{ id: string }>(`select id from show_seasons where show_id = $1 and starts_at = $2`, [BOT_ISLAND.id, BOT_ISLAND.starts.toISOString()])).rows[0]?.id ??
-    null;
+  let season = await islandSeason(db);
   if (!season) {
     const opened = await openShowSeason(db, { show: BOT_ISLAND.id, title: BOT_ISLAND.title, format: BOT_ISLAND.format, starts: BOT_ISLAND.starts, ends: BOT_ISLAND.ends }, now);
     if (!opened.ok) return { state: "refused", season: null, reason: opened.reason };
@@ -78,8 +83,7 @@ export async function ensureBotIsland(db: Db, now: Date = new Date(), env: Env =
 export async function bombshellWalksIn(db: Db, season: string, cast: readonly string[], now: Date): Promise<"walked_in" | "busy" | null> {
   const b = BOT_ISLAND.bombshell;
   if (!b || now < b.joins || cast.includes(b.id)) return null;
-  const [open, busy] = await Promise.all([castable(db, [b.id]), castElsewhere(db, season, [b.id])]);
-  if (!open.has(b.id) || busy.length) return "busy";
+  if (!(await bombshellFree(db, season, b.id))) return "busy";
   const { rows } = await db.query(
     `insert into season_casts (season_id, character_id, slot, source)
      select $1, $2, coalesce(max(slot), -1) + 1, 'new' from season_casts where season_id = $1
@@ -87,4 +91,23 @@ export async function bombshellWalksIn(db: Db, season: string, cast: readonly st
     [season, b.id],
   );
   return rows.length ? "walked_in" : null;
+}
+
+/** Open to dates and on no other show's cast over the island's season. */
+async function bombshellFree(db: Db, season: string, id: string): Promise<boolean> {
+  const [open, busy] = await Promise.all([castable(db, [id]), castElsewhere(db, season, [id])]);
+
+  return open.has(id) && !busy.length;
+}
+
+/**
+ * Whether the bombshell can still walk in: the switch on, the island's season open, and she is free (bombshellFree).
+ * The tabloid's crossover tease asks first, so the paper never promises a walk-in that can't happen.
+ */
+export async function bombshellCanJoin(db: Db, env: Env = process.env): Promise<boolean> {
+  const b = BOT_ISLAND.bombshell;
+  if (!b || !botIslandOn(env)) return false;
+  const season = await islandSeason(db);
+
+  return season !== null && (await bombshellFree(db, season, b.id));
 }
