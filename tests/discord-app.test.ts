@@ -18,6 +18,7 @@ import { companionNotice } from "@/lib/companion-shared";
 import { DISCORD_LINK_MINUTES, DISCORD_TEXT_MAX, discordAppOn, discordLinkEnd, discordLinkState, discordTextFromCharacter, finishDiscordLink, handleDiscordEvent, startDiscordApp, startDiscordLink, stopDiscordApp } from "@/lib/discord-app";
 import { setDiscordFetchForTests, type DiscordRequest, type Json } from "@/lib/discord-api";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { characterPortrait, portraitAt } from "@/lib/portraits";
 import { botToken, DISCORD_COMMANDS, DISCORD_REDIRECT_PATH, missing, setupCalls } from "@/scripts/discord-app/setup.mjs";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
@@ -144,6 +145,8 @@ let messageNo = 0;
 const typed = (from: string, content: string, at = Date.now()) => ({ id: idAt(at, ++messageNo), channel_id: channelOf(from), type: 0, content, author: { id: from } });
 const hear = (m: Json, now?: Date) => handleDiscordEvent("MESSAGE_CREATE", m, { now });
 const said = (): Any[] => calls.filter((c) => c.method === "POST" && c.path.endsWith("/messages")).map((c) => ({ channel: c.path.split("/")[2], ...c.body }));
+/** What a message says: the app's own words, or the character's on their card. */
+const wordsOf = (m: Any): string => m.content || m.embeds[0].description;
 const buttonOf = (m: Any) => m.components[0]?.components[0];
 const messages = async (threadId: string) => (await t.db.query<{ role: string; text: string }>(`select role, text from companion_messages where thread_id = $1 order by created_at, id`, [threadId])).rows;
 const used = async (userId: string) => (await t.db.query<{ n: number }>(`select coalesce(sum(replies), 0)::int as n from companion_usage where user_id = $1`, [userId])).rows[0].n;
@@ -283,7 +286,7 @@ describe("linking", () => {
     // Linked all the same: a word from them opens it.
     expect((await discordLinkState(t.db, me.id, threadId)).open).toBe(`https://discord.com/users/${APP_ID}`);
     await hear(typed(discordUser, "hello", Date.now() + 1000));
-    expect(said().at(-1)!.content).toBe("Tell me \\~more.");
+    expect(wordsOf(said().at(-1))).toBe("Tell me \\~more.");
     expect(["linked", "closed", "<script>", ["linked"]].map(discordLinkEnd)).toEqual(["linked", "closed", null, null]);
   });
 
@@ -304,6 +307,45 @@ describe("linking", () => {
   });
 });
 
+/** The cast member's own file, at the size the card draws it. */
+const FACE = `${BASE_URL}${portraitAt(characterPortrait(CAST.id), 24)}`;
+
+describe("a character's face", () => {
+  it("heads what they say, and shows who Discord talks with from now on", async () => {
+    const me = await linked();
+    await hear(typed(me.discordId, "hi"));
+    // Not the flag that stops link previews: it hides cards too.
+    expect(said()[0]).toMatchObject({ flags: 0, embeds: [{ author: { name: CAST.name, icon_url: FACE } }] });
+    expect(FACE).toMatch(/^https?:.*\/cast\/.*\.webp$/);
+    const second = await openThread(me.cookie, OTHER.id);
+    calls = [];
+    await startDiscordLink(t.db, me.id, second);
+    expect(said()[0].embeds).toEqual([{ author: { name: OTHER.name, icon_url: `${BASE_URL}${portraitAt(characterPortrait(OTHER.id), 24)}` } }]);
+  });
+
+  it("is an approved PG portrait or none: only the name without one", async () => {
+    const me = await linked();
+    const id = crypto.randomUUID();
+    await t.db.query(`insert into characters (id, owner_id, name, age, bio, traits, want, dealbreaker) values ($1, $2, 'Ada Quill', 30, 'b', '[]', 'w', 'd')`, [id, me.id]);
+    const threadId = crypto.randomUUID();
+    await t.db.query(`insert into companion_threads (id, user_id, character_id) values ($1, $2, $3)`, [threadId, me.id, id]);
+    const text = () => discordTextFromCharacter(t.db, { userId: me.id, threadId, name: "Ada Quill", lines: ["Hello."], notice: false, photo: false, kind: "day" });
+
+    const portrait = (asset: string, rating: string, status: string) =>
+      t.db.query(`insert into character_assets (id, character_id, kind, source_type, url, review_status, content_rating) values ($1, $2, 'portrait', 'uploaded', $3, $4, $5)`, [asset, id, `data:image/png;base64,${"A".repeat(300)}`, status, rating]);
+
+    await portrait("a-waiting", "pg", "pending");
+    await portrait("a-nsfw", "nsfw", "approved");
+    calls = [];
+    expect(await text()).toBe(true);
+    expect(said()[0].embeds[0].author).toEqual({ name: "Ada Quill" });
+    await portrait("a-face", "pg", "approved");
+    calls = [];
+    expect(await text()).toBe(true);
+    expect(said()[0].embeds[0].author).toEqual({ name: "Ada Quill", icon_url: `${BASE_URL}/api/assets/a-face.webp?w=48` });
+  });
+});
+
 describe("a line typed in Discord", () => {
   it("is a message in the thread, answered there, counted like one on the site, and answered once", async () => {
     const me = await linked();
@@ -313,7 +355,7 @@ describe("a line typed in Discord", () => {
     await Promise.all([hear(line), hear(line)]);
     expect(calls.map((c) => c.path.split("/").at(-1))).toEqual(["typing", "messages"]);
     // What Discord would read as formatting stays as it is on the site.
-    expect(said()[0]).toMatchObject({ channel: channelOf(me.discordId), content: "Tell me \\~more.", allowed_mentions: { parse: [] } });
+    expect(said()[0]).toMatchObject({ channel: channelOf(me.discordId), content: "", embeds: [{ description: "Tell me \\~more." }], allowed_mentions: { parse: [] } });
     const rows = await messages(me.threadId);
     expect(rows.slice(before).map((m) => [m.role, m.text])).toEqual([
       ["user", "so how was the date?"],
@@ -333,7 +375,7 @@ describe("a line typed in Discord", () => {
   it("carries the AI notice when the thread is due one", async () => {
     const me = await linked();
     await hear(typed(me.discordId, "you still up?"), new Date(Date.now() + 4 * 3_600_000));
-    expect(said().map((m) => m.content.replaceAll("\\", ""))).toEqual([`ℹ️ ${companionNotice(CAST.name)}`, "Tell me ~more."]);
+    expect(said().map((m) => wordsOf(m).replaceAll("\\", ""))).toEqual([`ℹ️ ${companionNotice(CAST.name)}`, "Tell me ~more."]);
   });
 
   it("stops at the end of the day's replies without naming a plan or a price, and keeps nothing", async () => {
@@ -360,13 +402,13 @@ describe("a line typed in Discord", () => {
 
     for (const [i, word] of ["one", "two", "three"].entries()) await hear(typed(me.discordId, word), new Date(now.getTime() + i * 1000));
     // The day's AI notice aside.
-    const heard = said().filter((m) => !m.content.startsWith("ℹ️")).map((m) => m.content);
+    const heard = said().filter((m) => !m.content.startsWith("ℹ️")).map(wordsOf);
     expect(heard).toEqual(["Tell me \\~more.", "Tell me \\~more.", expect.stringContaining("That's today's replies here")]);
     expect(await used(me.id)).toBe(2);
     // The next day starts again.
     calls = [];
     await hear(typed(me.discordId, "morning"), new Date(now.getTime() + 24 * 3_600_000));
-    expect(said().at(-1)!.content).toBe("Tell me \\~more.");
+    expect(wordsOf(said().at(-1))).toBe("Tell me \\~more.");
   });
 
   it("answers crisis words with the helplines in full, keeps none of them and takes no reply", async () => {
@@ -438,8 +480,8 @@ describe("a line typed in Discord", () => {
     });
     expect(await discordTextFromCharacter(t.db, { userId: me.id, threadId: me.threadId, name: CAST.name, lines: ["*".repeat(1500)], notice: false, photo: false, kind: "day" })).toBe(true);
     expect(said()).toHaveLength(2);
-    expect(said()[1].content.length).toBeLessThanOrEqual(DISCORD_TEXT_MAX);
-    expect(said()[1].content).not.toMatch(/\\…$/);
+    expect(said()[1].embeds[0].description.length).toBeLessThanOrEqual(DISCORD_TEXT_MAX);
+    expect(said()[1].embeds[0].description).not.toMatch(/\\…$/);
   });
 });
 
@@ -518,7 +560,8 @@ describe("a text the character starts", () => {
     const me = await linked();
     expect(await send(me.id, "n1", { now: new Date(Date.now() + 4 * 3_600_000) })).not.toBeNull();
     expect(said()).toHaveLength(1);
-    expect(said()[0].content.replaceAll("\\", "")).toBe(`ℹ️ ${companionNotice(CAST.name)}\n\n💬 **${CAST.name.split(" ")[0]}**\nI got picked tonight.\nCan you believe it?`);
+    expect(said()[0].content.replaceAll("\\", "")).toBe(`ℹ️ ${companionNotice(CAST.name)}\n\n💬 ${CAST.name.split(" ")[0]} texted you`);
+    expect(said()[0].embeds).toEqual([{ author: { name: CAST.name, icon_url: FACE }, description: "I got picked tonight." }, { description: "Can you believe it?" }]);
     expect(buttonOf(said()[0])).toMatchObject({ label: "Open the conversation", url: `${BASE_URL}/companion/${me.threadId}?utm_source=discord` });
 
     calls = [];
@@ -546,7 +589,7 @@ describe("a text the character starts", () => {
     const me = await linked();
     expect(await send(me.id, "n7", { kind: "follow_up", dedupeKey: "follow_up:l1", notice: "They're asking about something you told them." })).not.toBeNull();
     expect(await send(me.id, "n8")).not.toBeNull();
-    expect(said().map((m) => m.flags)).toEqual([(1 << 2) | (1 << 12), 1 << 2]);
+    expect(said().map((m) => m.flags)).toEqual([1 << 12, 0]);
   });
 
   it("leaves a text about a locked picture on the site", async () => {

@@ -14,8 +14,8 @@ connection, and the routes answer 404.
    page, which asks them to add the Botchelor app to their account, and comes back to the chat, where Settings says how
    it went.
 2. The app writes to them first: it's linked, who they're talking with, and that everyone on Botchelor is an AI character.
-3. What they type there is a message in that same thread, and the reply comes back as a Discord message. A text the
-   character starts arrives there too, with a button back to the thread.
+3. What they type there is a message in that same thread, and the reply comes back as a Discord message, on a card headed
+   by the character's face and name. A text the character starts arrives there too, with a button back to the thread.
 4. `/who` picks which companion Discord talks with (their ten newest), `/stop` unlinks, `/help` explains and links the
    report page. The site's Settings shows the link, opens Discord and has **Unlink Discord**.
 
@@ -28,9 +28,20 @@ calls `lib/companion.ts` `sendMessage`. So it has the PG line, the self-harm pro
 carrying on happens on the site), the under-18 rule, the abuse limit, bans, and the AI notice when due. The link is made
 on the site, by an account past the 18+ gate.
 
-Words only: no pictures or voice either way, and no answer outside private messages. After Dark never leaves the site,
+Words only: no pictures or voice either way beyond the character's face ([below](#the-face)), and no answer outside private messages. After Dark never leaves the site,
 and a text about a locked picture isn't sent to Discord. A text whose words the site keeps off its own notification (one
 asking after something private, `lib/follow-up-texts.ts`) arrives with Discord's notification turned off.
+
+## The face
+
+An app has one picture and one name for everybody. Only a server's webhooks may change them for each message, and private
+messages have none, so the app's own icon stays the show's. What a character says comes on cards (Discord's embeds)
+instead: the first is headed by their face and name, and each bubble is a card. `/who`, and the first message after
+linking, show the face too.
+
+The face is the one the site's avatar uses: the cast's own file, else their newest approved PG portrait, as a small copy
+Discord fetches from the site. Without one, only the name shows. A text the character starts also says who texted in
+plain words, since a phone's notification may not show what's on a card.
 
 ## The plan
 
