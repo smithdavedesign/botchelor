@@ -2543,6 +2543,11 @@ async function main() {
         await hold(p, key, 700);
       }
       await news.waitFor({ timeout: 5_000 });
+      // The keys go on it at once (a screen reader's cursor moves them too): it folds by itself NEWS_FOR (8s) after it
+      // comes up, and the looks below take longer than that on a slow runner, so taking them first let it fold away
+      // before the keys ever reached it (CI, 2026-12-26).
+      await news.locator(".town-news-line").focus();
+      const keysOn = Date.now();
       // A screen reader is told the notices once, by a line of its own: the boxes, which come and go, say nothing.
       const told = await aloud.textContent();
       assert(told.includes(ceremony) && told.includes(`${event.name}. ${event.line}`), `the day's notices are said aloud at your first step ("${told}")`);
@@ -2567,9 +2572,8 @@ async function main() {
       assert(Math.abs(kind.size - 11.06 * kind.letter) <= 0.01 && Math.abs(grid - Math.round(grid)) <= 0.02 && Math.abs(kind.nudge - 0.28 * kind.letter) <= 0.01 && kind.town, `the line's label is in the town's letters, on their whole pixels (${JSON.stringify(kind)})`);
       const newsEdge = await forced(p, () => news.evaluate(edgeOf));
       assert(newsEdge[0] === "1px solid" && newsEdge[1].startsWith("0px"), `with forced colours the line has an edge of the theme's own (${newsEdge.join("; without: ")})`);
-      // With the keys on it (a screen reader's cursor moves them too) it waits to be read: it folded under them at 8s.
-      await news.locator(".town-news-line").focus();
-      await p.waitForTimeout(9_000);
+      // With the keys on it it waits to be read: past the 8s it would have folded at, it is still up.
+      await p.waitForTimeout(Math.max(0, keysOn + 9_000 - Date.now()));
       const held = [await news.getAttribute("data-news"), await p.evaluate(() => document.activeElement?.classList.contains("town-news-line"))];
       assert(held[0] === "story" && held[1], `the line waits while it has the keys (9s on: ${held[0]}, the keys still on it: ${held[1]})`);
       await p.locator(".town-stage").focus();
