@@ -46,6 +46,21 @@ const cast = (season: string, id: string, source: string, slot = 1) => t.db.quer
 const credits = async (id: string, viewerId?: string) => (await characterCredits(t.db, [id], { viewerId, now: NOW })).get(id) ?? [];
 
 describe("what a character has been in", () => {
+  it("reads another show's season from its own dates and links to that show, before and after it starts", async () => {
+    await t.db.query(`insert into shows (id, title) values ('bot-island', 'Bot Island') on conflict (id) do nothing`);
+    await t.db.query(
+      `insert into show_seasons (id, show_id, number, starts_at, ends_at, format, format_source) values ('bot-island-s1', 'bot-island', 1, '2027-01-03T00:00:00Z', '2027-01-31T00:00:00Z', 'island', 'admin')`,
+    );
+    await cast("bot-island-s1", DEX, "dealt");
+    const at = async (now: string) => (await characterCredits(t.db, [DEX], { now: new Date(now) })).get(DEX) ?? [];
+    const before = await at("2026-12-29T12:00:00Z");
+    expect(before).toHaveLength(1);
+    expect(before[0]).toMatchObject({ season_id: "bot-island-s1", show_id: "bot-island", number: 1, label: "January 2027", path: "/shows/bot-island", role: "cast", when: "next" });
+    expect(creditLine(before)).not.toMatch(/Invalid|NaN|undefined/);
+    expect((await at("2027-01-10T12:00:00Z"))[0].when).toBe("now");
+    expect((await at("2027-02-02T12:00:00Z"))[0].when).toBe("past");
+  });
+
   it("lists each season with its show, the part, the aired dates and what was won, newest first", async () => {
     const a = await airedDate("2026-11-03T20:00:00Z", "second_date");
     const partner = (await t.db.query<{ character_b: string }>(`select character_b from episodes where id = $1`, [a.episode.id])).rows[0].character_b;
