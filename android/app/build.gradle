@@ -1,0 +1,51 @@
+plugins {
+    id "com.android.application"
+}
+
+// The app is botchelor.com opened full screen (docs/android.md). The address, and nothing else, says what it shows.
+def site = "botchelor.com"
+
+android {
+    namespace "com.botchelor.app"
+    compileSdk 36
+
+    defaultConfig {
+        // The app's id on Google Play (lib/store-app.ts ANDROID_PACKAGE). It can never change once it's published.
+        applicationId "com.botchelor.app"
+        minSdk 24
+        targetSdk 36
+        // Google Play refuses an upload whose code isn't higher than the last one's.
+        versionCode 1
+        versionName "1.0.0"
+
+        manifestPlaceholders = [site: site]
+        resValue "string", "launch_url", "https://${site}/"
+        // The site's half of the proof is /.well-known/assetlinks.json; this is the app's.
+        resValue "string", "asset_statements",
+            "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${site}\\\"}}]"
+    }
+
+    buildTypes {
+        release {
+            // Nothing signs it here: android/sign.sh does, with a key that never enters the repo.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        abortOnError true
+        warningsAsErrors false
+    }
+}
+
+dependencies {
+    // Google's own library for this kind of app: the launcher, the splash screen and notifications in the app's name.
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.7.4"
+}

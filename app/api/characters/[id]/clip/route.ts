@@ -8,6 +8,7 @@ import { DEFAULT_PORTRAIT_STYLE, isPortraitStyle } from "@/lib/image";
 import { userVideoKey } from "@/lib/keys";
 import { ownsCharacter } from "@/lib/souls";
 import { CLIP_PROMPT_VERSION_VEO, CLIP_PROVIDER_COST_USD, downloadVeoClip, pollVeoClip, startVeoClip, VideoError } from "@/lib/video";
+import { inStoreApp } from "@/lib/store-app";
 
 type Ctx = { params: Promise<{ id: string }> };
 type Row = { name: string; age: number; bio: string; traits: string[]; appearance: string | null; pronouns: string | null };
@@ -82,7 +83,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     return json(
       {
         error: "needs_tokens",
-        message: `A clip costs ${cost} bought token${cost === 1 ? "" : "s"} (you have ${left}). Get 5 more on the Tokens page.`,
+        message: `A clip costs ${cost} bought token${cost === 1 ? "" : "s"} (you have ${left}).${inStoreApp(req.headers) ? "" : " Get 5 more on the Tokens page."}`,
         shop: "/shop",
         bought_tokens: left,
       },

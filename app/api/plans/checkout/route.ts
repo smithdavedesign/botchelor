@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { inStoreApp, NOT_SOLD_IN_APP } from "@/lib/store-app";
 import { PLAN_IDS, PLAN_TERMS, startPlanCheckout } from "@/lib/paid-plans";
 import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { passedAgeGate } from "../../step-in/access";
@@ -21,6 +22,7 @@ const CheckoutInput = z.object({
  */
 export const POST = handle(async (req) => {
   const sess = session(req);
+  if (inStoreApp(req.headers)) return json(NOT_SOLD_IN_APP, 403, sess);
   const input = parseBody(CheckoutInput, await readJson(req), "invalid_request");
   if (!sess.authenticated) {
     return json({ error: "account_required", message: "Sign in or create an account first, so your plan follows you to any device. Nothing was charged.", signin: "/account?next=%2Fcompanion%2Fplan" }, 401, sess);

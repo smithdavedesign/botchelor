@@ -13,6 +13,7 @@ import type { CrisisResources } from "@/lib/crisis";
 import { TURN_DIALOGUE_MAX } from "@/lib/rules";
 import { stepInShareText, type StepInView } from "@/lib/step-in-shared";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
 
 type Reply = { view?: StepInView; refused?: string; message?: string };
@@ -355,11 +356,13 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
                   <span className="small">{t("Three notes: what landed, what fell flat, and one thing to try next time.")}</span>
                 </p>
               ) : view.ending.card.ask === "plan" ? (
-                <p className="small">
-                  {fillNodes(t("Your free coach's notes are used. {link}, after every date."), { link: <Link href="/pricing" data-track="step-in-coach-plan">
-                    {t("They come with the Companion Plan")}
-                  </Link> })}
-                </p>
+                <NotInStoreApp>
+                  <p className="small">
+                    {fillNodes(t("Your free coach's notes are used. {link}, after every date."), { link: <Link href="/pricing" data-track="step-in-coach-plan">
+                      {t("They come with the Companion Plan")}
+                    </Link> })}
+                  </p>
+                </NotInStoreApp>
               ) : null}
               {note && (
                 <p className="small" role="status">

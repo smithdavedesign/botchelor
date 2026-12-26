@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
   autoEdl,
   bestLineIndex,
+  closerPlace,
+  CLOSER_SECONDS,
+  closingConfessional,
   dailyCaption,
   estimateSeconds,
   isVote,
@@ -212,6 +215,50 @@ describe("the report card beat (2026-11-20)", () => {
     const beats = resolveBeats(edl, [date]);
     expect(beats.at(-2)).toMatchObject({ kind: "report", image: "/api/og/report-card/ep9?format=story", voiced: true });
     expect(autoEdl(date, { n: 3 }).segments.at(-2)).toEqual({ kind: "reveal", say: "A ninth date." });
+  });
+
+  describe("the closing confessional", () => {
+    const sable = { character_id: "house-sable", line: "He said sorry and meant it. I didn't know what to do with that." };
+    const barnaby = { character_id: "house-barnaby", line: "I held the other end of the hat." };
+    const filmed = { ...date, diary: [barnaby, sable] };
+
+    it("comes after the ending and before the closing card, from the one who didn't open the cut", () => {
+      const edl = autoEdl(filmed, { story, n: 4, closer: "after_verdict" });
+      expect(edl.segments.map((s) => s.kind).slice(-3)).toEqual(["reveal", "diary", "card"]);
+      // The cold open is Barnaby's line (side a): the cut closes on Sable.
+      expect(edl.segments.at(-2)).toEqual({ kind: "diary", side: "b", label: "Sable · confessional" });
+      expect(resolveBeats(edl, [filmed]).at(-2)).toMatchObject({ kind: "diary", text: sable.line, voiced: true });
+    });
+
+    it("can be the cut's last beat, after the card, or left out", () => {
+      expect(autoEdl(filmed, { story, n: 4, closer: "last" }).segments.map((s) => s.kind).slice(-3)).toEqual(["reveal", "card", "diary"]);
+      expect(autoEdl(filmed, { story, n: 4, closer: "off" }).segments.map((s) => s.kind).slice(-2)).toEqual(["reveal", "card"]);
+      expect(closerPlace({})).toBe("after_verdict");
+      expect(closerPlace({ EPISODE_CONFESSIONAL: "last" })).toBe("last");
+      expect(closerPlace({ EPISODE_CONFESSIONAL: "0" })).toBe("off");
+    });
+
+    it("is only a diary line the page shows, and only once the cut tells the ending", () => {
+      expect(closingConfessional(date)).toBeNull();
+      expect(closingConfessional({ ...date, diary: [barnaby] })?.segment).toMatchObject({ side: "a" });
+      const open = { ...filmed, ending: null, why: null };
+      expect(autoEdl(open, { story, n: 4, closer: "after_verdict" }).segments.some((s) => s.kind === "diary")).toBe(false);
+    });
+
+    it("keeps a long line's opening sentences, and passes over one whose first sentence alone runs long", () => {
+      const wordy = { character_id: "house-sable", line: `It was fine. ${long(1)} ${long(2)}` };
+      const picked = closingConfessional({ ...date, diary: [wordy] })!;
+      expect(picked.segment.keep).toEqual([0, 1]);
+      expect(picked.est).toBeLessThanOrEqual(CLOSER_SECONDS);
+      const endless = { character_id: "house-sable", line: `${Array.from({ length: 40 }, () => "and then").join(" ")} it ended.` };
+      expect(closingConfessional({ ...date, diary: [endless] })).toBeNull();
+    });
+
+    it("counts toward the cut's length, so lead-up lines give way", () => {
+      const withCloser = autoEdl(filmed, { story, n: 4, closer: "after_verdict" });
+      const without = autoEdl(filmed, { story, n: 4, closer: "off" });
+      expect(withCloser.segments.filter((s) => s.kind === "line").length).toBeLessThanOrEqual(without.segments.filter((s) => s.kind === "line").length);
+    });
   });
 
   it("asks for the card when it builds the day's episode", () => {

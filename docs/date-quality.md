@@ -1373,3 +1373,78 @@ and off (the engine's decision deep-frozen and unchanged, the same lines and end
 lines, no call added, a stored plan left alone, a speed date, the characters' own answers applied by their own rules).
 
 The story check (does each aired date's ending make sense against its lines; contradicting dates kept off the featured places): docs/story-check.md.
+
+## Round: the interruption (2026-12-21)
+
+_David, 2026-12-21, from the ideas review: "a twist at line 8" (the show drops one surprise in late) and "settings that
+push back" (the venue does something on its own). Built as one thing, `lib/date-interruption.ts`, and **off** until it
+is measured._
+
+**What was missing.** Everything that happens on a date comes from the two characters. The producer's event is a theme
+for the middle act, the venue is a sentence of scenery ("a karaoke booth … with a song already queued by someone
+else"), and two agreeable actors can talk past both. Nothing ever happens *to* them.
+
+**What it does.** About every second classic date draws one event from its own seed (`interruptionFor`): the venue's
+own trouble coming to a head two times in three where the venue has one (`VENUE_EVENTS`, 23 venues: the queued song
+starts by itself, the goose boards the boat, the bill lands between them), else one that fits any place
+(`ANYWHERE_EVENTS`: a stranger says they make a lovely couple and waits for an answer). It lands on line 8 of 12
+(`INTERRUPTION_AT`), after the turn's last line when the plan has one, and at least two lines before the end. Both
+sides are told the same words as `just_now` on two lines: the line it happens on, and the other's answer. The prompt
+gains one short section ("SOMETHING HAPPENS") on such a date and nothing on any other.
+
+**What it never does.** It reads nothing of the outcome and writes nothing to it; no call is added. An event is about
+the place or a stranger, never about either character's past, so nothing is invented for a visitor's character. Its
+section says it "is not a sign and it settles nothing". No speed date, no format with a visitor of its own (the ex,
+the parents), no place the pair chose themselves (`home`, `elsewhere`), and a venue's own trouble is dropped once they
+have moved on from that venue (`lib/moves.ts`). The characters' own answers (`lib/choices.ts`) are asked afterwards as
+before, so on a date the engine scored near a mark they can still move the ending one step, as on any date: that is
+the thing to watch below.
+
+**The switch**: `DATE_INTERRUPTIONS=1` turns it on; unset, every date is exactly as before
+(`tests/date-interruption.test.ts`, both states). `generated_with.interruption` on the episode records the kind
+(`venue`, `anywhere`; absent when the date drew none, so a date without one is stored exactly as before).
+
+**Before it goes on.** The rule, set before measuring, as for earned endings: on only if the judge's "natural" doesn't
+fall by more than the noise between two runs of the same prompts, and the share of dates whose answers moved the
+engine's ending doesn't rise. Run the six cases an arm, off against on, on a preview with the switch set
+(`scripts/eval/golden.mjs`, dates), and read the lines at 8 and 9 by hand: the failure to look for is both of them
+narrating the event back ("The goose has boarded the boat!") instead of reacting to it.
+
+## Round: the errand (2026-12-21)
+
+_David, 2026-12-21, from the ideas review: "hidden agendas … characters reacting instead of wanting something. Give it
+to the date, not the character, so visitors' characters never get anything added to their sheet." Built as
+`lib/date-errand.ts`, and **off** until it is measured. This branch sits on the interruption's, because both touch the
+same lines of the plan and the turn prompt._
+
+**Why not the agenda that exists.** Every date already deals each side a `secret_agenda` (`AGENDAS`, six of them), on
+the date and not the sheet, exactly as asked. But it is the engine's: `readSide` matches it against the other's sheet
+to help decide the ending, the beats then stage whether it "pays off", and it reads as a taste ("find someone
+genuinely funny") rather than something to go and get. Making it only colour the lines would change how endings are
+decided. So the agenda stays as it is, and the errand is a second, smaller secret that nothing reads.
+
+**What it is.** One of sixteen small things to get *from the other person* tonight (`ERRANDS`): a nickname, an
+admission of something they're bad at, one argument won fair and square, a story they don't usually tell. Each side of
+a classic date is dealt one from the date's seed (`errandsFor`; never the same one for both), and its prompt carries it
+as `tonight_youre_after` on every line, with one short section ("WHAT YOU'RE AFTER TONIGHT"): go after it through what
+you ask, offer and dare, never say it, and "getting it or not changes nothing about how you feel about them or how
+tonight ends".
+
+**What it never does.** Nothing is written to a character: the errand is on the plan for one date. The engine, the
+beats and the other side's prompt never see it, and no call is added. No errand off the classic format, and none for a
+side playing a roleplay, which has that game's own want. None asks for a secret, for anything about seeing each other
+again, or for anything else that would say how the night ends (`tests/date-errand.test.ts`).
+
+**The switch**: `DATE_ERRANDS=1` turns it on; unset, every date is exactly as before (both states tested).
+`generated_with.errands` on the episode records the two ids, `[a, b]`, only on a date that dealt them.
+
+**Before it goes on.** The same rule as the interruption: on only if the judge's "natural" doesn't fall by more than
+the noise and the share of dates whose own answers moved the engine's ending doesn't rise. The failure to look for by
+hand is a side that drops the conversation to chase its errand, or says it out loud ("give me a nickname"). The two new
+switches are measured one at a time, then together: an errand and an interruption on the same date is three asks on a
+few lines.
+
+**Not built.** The reveal: "Juniper wanted a nickname out of him. She got one." beside the diary cam once the date has
+aired. The ids are stored for it; saying whether a side got what it was after needs one cheap reading call a side, as
+the dare's verdict does (`lib/dare-verdict.ts`), so it waits for the eval to say the errand stays.
+

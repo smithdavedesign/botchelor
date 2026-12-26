@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Avatar, { sized } from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
+import { useStoreApp } from "@/app/StoreApp";
 import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
@@ -32,6 +33,7 @@ import { useNarrator } from "@/app/stage/useNarrator";
 import { replyParts } from "@/lib/narrator";
 import type { CrisisResources } from "@/lib/crisis";
 import type { CompanionAllowance } from "@/lib/companion-plan";
+import type { DiscordLinkEnd } from "@/lib/discord-app";
 import {
   COMPANION_MESSAGE_MAX,
   COMPANION_EXTRAS,
@@ -60,6 +62,9 @@ import { venueName, type VenueId } from "@/lib/venues";
 import type { FaceKit } from "@/lib/face-kit-shared";
 import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
+import DiscordLink from "./DiscordLink";
+import FollowUps from "./FollowUps";
+import type { FollowUpsInput } from "@/lib/follow-up-texts";
 import TelegramLink from "./TelegramLink";
 import { isPracticeNote, PRACTICE_LANG_CODES, PRACTICE_LANGS, PRACTICE_LEVEL_LABELS, PRACTICE_LEVELS, practiceNoteText, type PracticeLang, type PracticeLevel } from "@/lib/companion-practice";
 import type { Locale } from "@/lib/i18n/locales";
@@ -149,6 +154,9 @@ export default function CompanionChat({
   ideas = false,
   quoteOffer = false,
   telegram = false,
+  followUps = false,
+  pushKey = null,
+  discord = null,
   locale = "en",
 }: {
   initial: CompanionThreadView;
@@ -181,13 +189,22 @@ export default function CompanionChat({
   quoteOffer?: boolean;
   /** The show's Telegram bot is set up (lib/telegram.ts): Settings offers the link to it. */
   telegram?: boolean;
+  /** They may let this character ask how their plans went (lib/follow-up-texts.ts followUpTextsOn): accounts only. */
+  followUps?: boolean;
+  /** The site's public push key (lib/push.ts), for the notification offered with it; null when push isn't set up. */
+  pushKey?: string | null;
+  /** The companions' Discord app is set up (lib/discord-app.ts): Settings offers the link. `back`: how the trip to Discord's page just ended, which opens Settings to say so. */
+  discord?: { back: DiscordLinkEnd | null } | null;
   /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
   locale?: Locale;
 }) {
   const t = useT();
   const router = useRouter();
   const [view, setView] = useState(initial);
-  const [allowance, setAllowance] = useState(initialAllowance);
+  const [allowanceNow, setAllowance] = useState(initialAllowance);
+  // Nothing is on sale in the Google Play app (lib/store-app.ts): the count stays, every offer goes.
+  const storeApp = useStoreApp();
+  const allowance = storeApp ? { ...allowanceNow, on_sale: false } : allowanceNow;
   const [extras, setExtras] = useState<Extras>(initialExtras);
   // The reply being recorded as a voice note, and the one playing.
   const [voicing, setVoicing] = useState<string | null>(null);
@@ -213,7 +230,7 @@ export default function CompanionChat({
   const [picking, setPicking] = useState(false);
   // ⚙️ Settings: a menu on the overlay primitive (app/useOverlay.ts): Escape, its ✕ or a tap outside closes it, and the
   // thread behind is inert and still while it's open.
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(Boolean(discord?.back));
   const menuRef = useRef<HTMLDetailsElement>(null);
   const closeMenu = () => setMenuOpen(false);
   useOverlay(menuOpen, { root: menuRef, onClose: closeMenu });
@@ -391,6 +408,13 @@ export default function CompanionChat({
   }
 
   const post = async (body: Record<string, unknown>): Promise<boolean> => (await postData(body)).ok;
+
+  /** Shown at once, and put back if it didn't save; the hours not chosen yet are the server's to fill in. */
+  async function saveFollowUps(next: FollowUpsInput) {
+    const before = view.follow_ups ?? { on: false as const };
+    if (before.on) setView((v) => ({ ...v, follow_ups: next.on ? { ...before, ...next, on: true } : { on: false } }));
+    if (!(await post({ action: "follow_ups", ...next }))) setView((v) => ({ ...v, follow_ups: before }));
+  }
 
   /** A line said on the call: in like a message (marked 📞), and their reply back for the call to say. */
   async function callSay(text: string): Promise<CallTurn> {
@@ -774,6 +798,8 @@ export default function CompanionChat({
   function planOffered(kind: "picture" | "voice"): boolean {
     return allowance.on_sale && onlyThePlanPays(extras?.[kind]);
   }
+  /** In the app, an extra nothing here can pay for isn't offered: its button would only lead to a price. */
+  const outOfReach = (kind: "picture" | "voice"): boolean => storeApp && onlyThePlanPays(extras?.[kind]);
   const withPlan = t("with the Companion Plan");
   const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice);
   // What a picture costs this person before it's taken ("" when the next one is already paid for), in the page's words.
@@ -949,6 +975,15 @@ export default function CompanionChat({
             <p className="muted small">
               {t("Only when something happens to them: a date airs, or the house talks about them. Never just to check in.")}
             </p>
+            {followUps && view.texts && (
+              <FollowUps
+                first={first}
+                value={view.follow_ups ?? { on: false }}
+                busy={busy}
+                pushKey={pushKey}
+                onSave={(next) => void saveFollowUps(next)}
+              />
+            )}
             {quoteOffer && (
               // Subscribers' texts on the show (lib/viewer-quotes.ts): off until they turn it on, never signed.
               <>
@@ -1021,14 +1056,17 @@ export default function CompanionChat({
                 ) : (
                   <p className="muted small">
                     {t("{name} texts in the language you're learning, at your level, with a short note under each reply.", { name: first })}{" "}
-                    <a href="/pricing" data-track="companion-practice-plan">
-                      {t("It's part of the Companion Plan")}
-                    </a>
+                    {!storeApp && (
+                      <a href="/pricing" data-track="companion-practice-plan">
+                        {t("It's part of the Companion Plan")}
+                      </a>
+                    )}
                   </p>
                 )}
               </fieldset>
             )}
             {telegram && signedIn && <TelegramLink threadId={view.id} first={first} />}
+            {discord && <DiscordLink threadId={view.id} first={first} back={discord.back} />}
             {ideas && (
               // Ideas for what to say (lib/companion-ideas.ts): this device's choice, remembered for every thread. No note
               // under it: the menu has to fit the chat on a 360 px phone, and the row it switches explains itself.
@@ -1037,7 +1075,7 @@ export default function CompanionChat({
                 <span>💡 {t("Ideas for what to say")}</span>
               </label>
             )}
-            {extras && (
+            {extras && !outOfReach("voice") && (
               <p className="muted small">
                 🔊 {t("Voice notes:")}{" "}
                 {extras.voice.free
@@ -1047,7 +1085,7 @@ export default function CompanionChat({
                         ? t("{left} of {n} left this month with the plan", { left: extras.voice.included_left, n: COMPANION_EXTRAS.voice.included })
                         : null,
                       extras.voice.credits ? t("{n} bought", { n: extras.voice.credits }) : null,
-                      extras.voice.tokens === 1
+                      storeApp ? null : extras.voice.tokens === 1
                         ? t("1 bought date buys {bundle}", { bundle: extras.voice.bundle })
                         : t("{n} bought dates buys {bundle}", { n: extras.voice.tokens, bundle: extras.voice.bundle }),
                     ]
@@ -1055,7 +1093,7 @@ export default function CompanionChat({
                       .join(" · ")}
               </p>
             )}
-            {extras?.picture && (
+            {extras?.picture && !outOfReach("picture") && (
               // Pictures of the moment are an extra too (lib/companion-extras.ts), said the same way.
               <p className="muted small" data-companion-picture-terms>
                 📷 {t("Pictures:")}{" "}
@@ -1066,7 +1104,7 @@ export default function CompanionChat({
                         ? t("{left} of {n} left this month with the plan", { left: extras.picture.included_left, n: COMPANION_EXTRAS.picture.included })
                         : null,
                       extras.picture.credits ? t("{n} bought", { n: extras.picture.credits }) : null,
-                      extras.picture.tokens === 1
+                      storeApp ? null : extras.picture.tokens === 1
                         ? t("1 bought date buys {bundle}", { bundle: extras.picture.bundle })
                         : t("{n} bought dates buys {bundle}", { n: extras.picture.tokens, bundle: extras.picture.bundle }),
                     ]
@@ -1349,7 +1387,7 @@ export default function CompanionChat({
                         src={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         href={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         drawing={snapping === m.id || view.pictures.drawing.includes(m.id)}
-                        canAsk={Boolean(extras) && view.pictures.can && !paused && newestSaid?.id === m.id && snapping === null}
+                        canAsk={Boolean(extras) && !outOfReach("picture") && view.pictures.can && !paused && newestSaid?.id === m.id && snapping === null}
                         price={picturePrice}
                         left={pictureLeft?.for === m.id ? pictureLeft.text : null}
                         error={pictureError?.for === m.id ? pictureError.text : null}
@@ -1391,7 +1429,7 @@ export default function CompanionChat({
                             {playing === m.id ? `⏸ ${t("Playing")}` : `▶ ${t("Voice note")}`}
                           </button>
                         ) : !footOpen(m) ? null : extras ? (
-                          !paused && (
+                          !paused && !outOfReach("voice") && (
                             <button
                               type="button"
                               className="button-ghost small companion-voice-note"
@@ -1761,7 +1799,7 @@ export default function CompanionChat({
         <CompanionCall
           character={c}
           left={allowance.unlimited ? null : allowance.left}
-          voicePrice={extras ? voicePrice : null}
+          voicePrice={extras && !outOfReach("voice") ? voicePrice : null}
           onSay={callSay}
           onVoice={voiceOf}
           onStart={callStart}

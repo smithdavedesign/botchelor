@@ -1564,14 +1564,38 @@ body:has(.companion-fullscreen) .site-footer {
 }
 
 
-/* Settings' way to Telegram (app/companion/[id]/TelegramLink.tsx): a button, a line under it, the way out. */
-.telegram-link {
+/* Settings' ways to Telegram and Discord (app/companion/[id]/TelegramLink.tsx, DiscordLink.tsx): a button, a line under
+   it, the way out. */
+.telegram-link,
+.discord-link {
   display: grid;
   gap: var(--space-1);
   justify-items: start;
 }
-.telegram-link p {
+.telegram-link p,
+.discord-link p {
   margin: 0;
+}
+
+/* "Let {name} ask how your plans went" (lib/follow-up-texts.ts), under the switch it belongs to: its quiet hours on a row. */
+.follow-ups {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
+}
+.follow-ups p {
+  margin: 0;
+}
+.follow-ups-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.follow-ups-quiet select {
+  width: auto;
 }
 
 /* Practise a language (lib/companion-practice.ts): the two pickers in Settings. The note's own style is global. */

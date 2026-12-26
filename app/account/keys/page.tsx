@@ -13,6 +13,7 @@ import {
   JOB_INFO,
   JOBS,
   jobCards,
+  jobShown,
   modelOptions,
   PROVIDER_INFO,
   providersFor,
@@ -22,6 +23,7 @@ import {
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { byokAvailable } from "@/lib/keys";
+import { geminiVoiceMode } from "@/lib/voice";
 import ConnectionCard from "./ConnectionCard";
 import JobCard from "./JobCard";
 import type { AlsoJob, FlowProvider } from "./KeyForm";
@@ -40,6 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The page's three surfaces, each its own group of jobs (2026-11-14: one key can serve several; the groups say where it goes). */
 const GROUPS: { id: string; title: string; intro: string; jobs: Job[] }[] = [
   { id: "show", title: msg("The show"), intro: msg("Your own characters' dates, texts, portraits and intro clips."), jobs: ["text", "image", "video"] },
+  { id: "voices", title: msg("Voices"), intro: msg("Voice notes in a Gemini voice you picked for a character, on your own Google key."), jobs: ["voice"] },
   { id: "calls", title: msg("Companion calls"), intro: msg("The face that talks on your live calls. The show's own renderer is free; a hosted model runs on your key."), jobs: ["live_face"] },
   { id: "after-dark", title: msg("After Dark"), intro: msg("Studio pictures and videos of your own characters, free of tokens on your key. Everything is still checked before it's kept."), jobs: ["after_dark", "after_dark_video"] },
 ];
@@ -49,6 +52,7 @@ const ALSO_NOTE: Record<Job, string> = {
   text: msg("your characters' lines on dates and texts"),
   image: msg("only when you make a portrait"),
   video: msg("only when you make a clip, on your Google bill"),
+  voice: msg("only voice notes in a Gemini voice, on your Google bill"),
   live_face: msg("only the face on your live calls, a clause at a time, on your bill"),
   after_dark: msg("only Studio pictures you ask for, on your bill"),
   after_dark_video: msg("only videos you make in After Dark, on your bill"),
@@ -136,7 +140,8 @@ export default async function KeysPage() {
   // After Dark's own job (the Studio's pictures, on Venice or Replicate) shows only to someone After Dark is open to, on an
   // unlocked device (lib/adult/privacy.ts); for everyone else it isn't there at all.
   const adultOpen = (await canAfterDark(db, auth)).ok && !(await lockedForCookies(db, auth.userId, store));
-  const shown = (j: Job) => adultOpen || !ADULT_JOBS.includes(j);
+  // Voices shows only while Gemini voices are on (VOICE_GEMINI, lib/voice.ts).
+  const shown = (j: Job) => (adultOpen || !ADULT_JOBS.includes(j)) && jobShown(j, geminiVoiceMode() !== "off");
   const unassigned = JOBS.filter((j) => shown(j) && !listing.jobs.some((a) => a.job === j));
   const alsoFor = (job: Job): AlsoJob[] =>
     unassigned.filter((j) => j !== job).map((j) => ({ job: j, title: JOB_INFO[j].title, providers: providersFor(j), note: t(ALSO_NOTE[j]) }));

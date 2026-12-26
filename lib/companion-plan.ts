@@ -125,10 +125,11 @@ const unbump = (db: Db, userId: string, day: string) =>
 
 /**
  * Takes one reply before it's drawn: counted for the plan's fair use, or out of today's free ones (and the free tier's
- * ceiling). Refused before anything is sent, never in the middle of a reply. Refusals are 4xx (402 used up, 429 busy or
+ * ceiling). `offer: false` leaves the plan and its price out of a refusal, for an app whose rules bar selling it there
+ * (lib/telegram.ts). Refused before anything is sent, never in the middle of a reply. Refusals are 4xx (402 used up, 429 busy or
  * fair use): a 503 reached people as Cloudflare's bare 504, offer and all (docs/hosting.md, 2026-12-09 site audit).
  */
-export async function takeReply(db: Db, userId: string, now: Date = new Date(), env: Env = process.env, opts: { guest?: boolean } = {}): Promise<ReplyTicket> {
+export async function takeReply(db: Db, userId: string, now: Date = new Date(), env: Env = process.env, opts: { guest?: boolean; offer?: boolean } = {}): Promise<ReplyTicket> {
   const day = dayOf(now);
   const allowance = await companionAllowance(db, userId, now, env, opts);
   if (opts.guest) {
@@ -159,7 +160,7 @@ export async function takeReply(db: Db, userId: string, now: Date = new Date(), 
   }
   const perDay = companionFreePerDay(env);
   const usedUp = { ok: false as const, status: 402, error: "free_used_up" as const, allowance: { ...allowance, left: 0 } };
-  const offer = allowance.on_sale ? ` Or the Companion Plan (${allowance.price}) has no daily limit.` : "";
+  const offer = allowance.on_sale && opts.offer !== false ? ` Or the Companion Plan (${allowance.price}) has no daily limit.` : "";
   if (perDay === 0 || !(await bump(db, userId, day, perDay)).rows.length) {
     return { ...usedUp, message: `That's today's ${perDay} free replies. They come back at midnight UTC.${offer}` };
   }

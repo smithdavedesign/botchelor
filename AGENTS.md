@@ -63,3 +63,18 @@ off, abuse, takedowns, data breaches, payments, a full database pool). Dated sec
   - a test that hard-codes a date pins its clock (`vi.useFakeTimers({ now, toFake: ["Date"] })`) or builds its dates
     from now: the weekly clock-ahead workflow runs the suite 14, 45 and 90 days ahead and at the month's, year's and
     week's edges (`CLOCK_AHEAD_DAYS=<n>` or `CLOCK_AT=<ISO instant>` locally), and `tests/clock-pins.test.ts` holds the list of files that compare a future date with the real clock.
+
+## Owning the code and the guardrails (2026-12-20)
+
+- **You own this codebase and will keep building on it.** Before writing new logic, look for code that already
+  does it and for a library the repo already uses; reuse it, or refactor so the next feature fits. Delete code
+  your change makes dead. Passing today's tests isn't enough if it makes the next feature harder.
+- **Lint has anti-slop rules** (`tools/oxlint/anti-slop`, see its `UPSTREAM.md`). They start as warnings: don't add
+  new ones in code you write, and fix the ones in files you touch.
+- **Craft rules** (`tools/oxlint/craft`): no `@ts-ignore` or `@ts-nocheck` (an `@ts-expect-error` needs its reason),
+  no stock marketing copy ("supercharge your…", "unlock the power of…"), no comments that restate the next line,
+  and colours in JSX `style` props come from the tokens in `app/globals.css` (`var(--ink)`, `var(--paper)`, …), not
+  typed-in hex values. `typescript/no-explicit-any` was already an error.
+- **A mistake that shows up twice becomes a check.** Add the lint rule, test or hook, and a line in
+  [GUARDRAILS.md](GUARDRAILS.md).
+- **Say when an agent wrote it.** A pull request an agent opens carries the `agent-written` label.

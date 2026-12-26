@@ -78,7 +78,8 @@ import TalkButton from "@/app/companion/TalkButton";
 import { shortName } from "@/lib/names";
 import { COMPANION_TRIAL_DAYS, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { companionPreview } from "@/lib/companion-preview";
-import { getLocale, getT, urlLocale } from "@/lib/i18n/server";
+import { getLocale, getT, urlMetaT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
 import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
@@ -96,7 +97,8 @@ export const dynamic = "force-dynamic";
  */
 export async function generateMetadata(): Promise<Metadata> {
   const card = await shared("home:share-card", async () => runningSeasonCard(await getDb())).catch(soft("home share card", null));
-  return pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/", lang: await urlLocale(), ...(card ? { image: card } : {}) });
+  const { lang, t } = await urlMetaT();
+  return pageMetadata({ title: t(SITE_TITLE), description: t(SITE_DESCRIPTION), path: "/", lang, locale: lang, ...(card ? { image: card } : {}) });
 }
 
 /** The house cast on the landing page: a taste (three rows of two); the directory has them all. */
@@ -334,7 +336,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           </ul>
           {showNews && <ShowSince card={showNews} inside />}
           <p className="muted small since-foot">
-            {fillNodes(tokens.left === 1 ? t("{n} date left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }) : t("{n} dates left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }), { shop: <IntentLink href="/shop">{t("shop")}</IntentLink>, when: <WeeklyTime weekday={1} /> })}{" "}
+            <NotInStoreApp instead={fillNodes(tokens.left === 1 ? t("{n} date left this week; free ones come back {when}.", { n: tokens.left }) : t("{n} dates left this week; free ones come back {when}.", { n: tokens.left }), { when: <WeeklyTime weekday={1} /> })}>
+              {fillNodes(tokens.left === 1 ? t("{n} date left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }) : t("{n} dates left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }), { shop: <IntentLink href="/shop">{t("shop")}</IntentLink>, when: <WeeklyTime weekday={1} /> })}
+            </NotInStoreApp>{" "}
             <IntentLink href="/create">{t("Build a new character")}</IntentLink>.
           </p>
         </section>
@@ -353,7 +357,11 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             incoming ? (
               <p className="home-open-text">
                 <TalkButton characterId={incoming.id} name={shortName(incoming.name)} label={t("Or text {name} now", { name: shortName(incoming.name) })} className="button-ghost" track="home-open-text" />{" "}
-                {COMPANION_TRIAL_DAYS > 0 && <span className="small">{t("First replies free, then a {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}</span>}
+                {COMPANION_TRIAL_DAYS > 0 && (
+                  <NotInStoreApp>
+                    <span className="small">{t("First replies free, then a {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}</span>
+                  </NotInStoreApp>
+                )}
               </p>
             ) : null
           }

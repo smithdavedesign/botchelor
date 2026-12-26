@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AiFiction } from "@/app/AiLabel";
+import { useStoreApp } from "@/app/StoreApp";
 import {
   detailsFor,
   genderTileId,
@@ -103,8 +104,11 @@ function lockedTile(gender: Gender, step: LookStep, option: string): string {
   return tileId(gender, step.id, option, false);
 }
 
-export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark, onAppearance, onGender, occupation = "", setOccupation }: Props) {
+export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: afterDarkOpen, onAppearance, onGender, occupation = "", setOccupation }: Props) {
   const [tab, setTab] = useState<"show" | "after_dark">("show");
+  // Not in the Google Play app (lib/store-app.ts), whoever is looking.
+  const storeApp = useStoreApp();
+  const afterDark = afterDarkOpen && !storeApp;
   const adTab = tab === "after_dark";
   const locked = adTab && !afterDark;
   const gender: Gender = looks.gender ?? "woman";

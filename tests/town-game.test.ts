@@ -237,6 +237,33 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     expect(you - stage.scrollTop).toBe(480 - TILE / 2);
   });
 
+  // The final round: on a short window the card of who you met stands beside the pad, and whoever you stand beside could
+  // stand over it where you don't, or a row nearer the window's foot than you: kept clear of it only by chance.
+  it("keeps whoever you stand beside off what stands across the window's foot where they stand, as it keeps you", () => {
+    const { stage, game } = start({ ann: { tx: 21, ty: 21 } });
+    run(1);
+    expect(game.state().reach, "a tile east of you and a row down: in reach").toBe("ann");
+    const you = centreOf({ tx: 20, ty: 20 });
+    const ann = centreOf({ tx: 21, ty: 21 });
+    // A box 200 high across the window's foot under her and not under you: from 30 to 100 east of your middle.
+    const left = you.x - stage.scrollLeft + 30;
+    game.setRoom({ ceiling: 0, over: [{ left, right: left + 70, rise: 200 }] });
+    run(2);
+    expect(ann.y - stage.scrollTop).toBe(480 - 200 - TILE / 4);
+    // While she talks the camera goes up for her words, but never so far that she stands on the box again.
+    game.setSpeech({ x: ann.x, y: ann.y, above: 470, floor: 0 });
+    run(2);
+    expect(ann.y - stage.scrollTop).toBe(480 - 200 - TILE / 4);
+    // Walked off, out of her reach: you alone again.
+    game.setSpeech(null);
+    game.setPad(-1, 0);
+    run(0.6);
+    game.setPad(0, 0);
+    run(2);
+    expect(game.state().reach).toBe(null);
+    expect(stage.scrollTop).toBe(Math.round(game.state().y - 480 / 2 - 480 / 7));
+  });
+
   it("with less motion asked for, makes that room once you stand and never in the middle of a walk", () => {
     // Somebody a row above the road, and you walking past them. The page says who speaks as the loop says who is in reach.
     const them = centreOf({ tx: 20, ty: 19 });

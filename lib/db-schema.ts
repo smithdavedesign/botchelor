@@ -965,6 +965,17 @@ create table if not exists watch_presence (
   primary key (party_id, user_id)
 );
 create index if not exists watch_presence_party_idx on watch_presence (party_id, last_seen);
+-- Someone a viewer blocked in a room's chat (lib/watch.ts blockChatter): their messages aren't shown to that viewer, in any
+-- room. Apart from the blocks table, which names a date's creators: a creator who goes quiet in the chat once they're blocked
+-- would tell the viewer who made that date.
+create table if not exists watch_chat_blocks (
+  blocker_id text not null,
+  blocked_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+create index if not exists watch_chat_blocks_blocked_idx on watch_chat_blocks (blocked_id);
 
 -- Agents (the MCP front door). Where a character or a date came from ('web' or 'mcp'), so agent-made
 -- characters are labelled and the agents' daily date cap can be counted. And 'open to dates': the creator's
@@ -1215,6 +1226,14 @@ create table if not exists companion_loops (
   closed_at timestamptz
 );
 create index if not exists companion_loops_thread_idx on companion_loops (thread_id, status);
+-- 2026-12-21: a follow-up with a day is texted about once (lib/follow-up-texts.ts). asked_at: when it was; ask_tried_at:
+-- when a pass last took it to write one, so two passes never write the same and a failed try waits its turn.
+alter table companion_loops add column if not exists asked_at timestamptz;
+alter table companion_loops add column if not exists ask_tried_at timestamptz;
+create index if not exists companion_loops_due_idx on companion_loops (due_on) where status = 'open' and asked_at is null;
+-- The person let this character ask how a plan they mentioned went (Settings, under "Let {name} text you first"). Off
+-- until turned on, and never without that first switch.
+alter table companion_threads add column if not exists follow_up_texts boolean not null default false;
 -- Replies drawn per person a UTC day (lib/companion-plan.ts): the free tier's count, the plan's fair use; '*free*' is
 -- every free reply that day, the cap on what the free tier can cost.
 create table if not exists companion_usage (
@@ -3870,6 +3889,18 @@ do $$ begin
   end if;
 end $$;
 
+-- Voice notes in a Gemini voice on someone's own Google key (lib/voice-engines.ts; David, 2026-12-21: "allow byok"): the
+-- Voices job. Widen the CHECK once more, keeping every job it allowed.
+do $$ begin
+  if exists (
+    select 1 from pg_constraint where conname = 'user_connection_jobs_job_check'
+       and pg_get_constraintdef(oid) not like '%''voice''%'
+  ) then
+    alter table user_connection_jobs drop constraint if exists user_connection_jobs_job_check;
+    alter table user_connection_jobs add constraint user_connection_jobs_job_check check (job in ('text', 'image', 'video', 'voice', 'after_dark', 'after_dark_video'));
+  end if;
+end $$;
+
 -- What they wear tonight (David, 2026-11-03: "what they're wearing should be defined at the start of chapter one"):
 -- fixed at the night's first picture, or a roleplay's first for its costume, so a moment drawn ahead can't change clothes
 -- mid-night (lib/adult/beats.ts lockOutfits). Cleared when a night ends; a filed chapter keeps its own copy.
@@ -4111,6 +4142,16 @@ create table if not exists cast_chats (
   source text not null,
   created_at timestamptz not null default now(),
   written_at timestamptz
+);
+-- A second show's own cast chat (lib/cast-chat.ts ensureShowChats): one a day for each show on air beside Botchelor.
+create table if not exists show_chats (
+  show_id text not null,
+  day text not null,
+  lines jsonb not null default '[]'::jsonb,
+  source text not null,
+  created_at timestamptz not null default now(),
+  written_at timestamptz,
+  primary key (show_id, day)
 );
 -- Pier Pressure, the town tabloid (lib/tabloid.ts): one issue a day, written by the hourly lobby job, read by pages.
 create table if not exists tabloid_issues (
@@ -5848,6 +5889,11 @@ create table if not exists companion_prefs (
   picture_newest boolean not null default false,
   updated_at timestamptz not null default now()
 );
+-- 2026-12-21: when none of their companions may ask after a plan (lib/follow-up-texts.ts): two whole hours in their own
+-- clock, and the time zone their browser gave when they turned it on. Null: never set.
+alter table companion_prefs add column if not exists quiet_from smallint;
+alter table companion_prefs add column if not exists quiet_to smallint;
+alter table companion_prefs add column if not exists time_zone text;
 -- A companion scene's roleplay story and its continuity sheet, the same as Step in's (lib/companion-story.ts,
 -- lib/companion-sheet.ts). story: { scene, beats, upto }: which of the card's beats have played (only ever ticked, one a
 -- reading) and the reply it was last read at. tracker: { scene, upto, sheet, before, reads, cost }: where they are, when,
@@ -6050,4 +6096,22 @@ create table if not exists character_canon (
   unique (character_id, source, kind)
 );
 create index if not exists character_canon_character on character_canon (character_id, at desc);
+-- 2026-12-21: companions on Discord (lib/discord-app.ts). One row a person: the one-time code that rides the trip to
+-- Discord's page and back (hashed, 15 minutes), the Discord account and its private messages with the app, the thread
+-- Discord talks with, the language the app writes in, the newest message answered (a deploy has two servers hear the
+-- same one) and the day's replies for someone on the plan. A Discord account belongs to one account here at a time.
+create table if not exists discord_links (
+  user_id text primary key,
+  discord_id text unique,
+  channel_id text,
+  thread_id text,
+  locale text,
+  code_hash text unique,
+  code_expires_at timestamptz,
+  last_event_id bigint,
+  day date,
+  replies integer not null default 0,
+  linked_at timestamptz,
+  created_at timestamptz not null default now()
+);
 `;

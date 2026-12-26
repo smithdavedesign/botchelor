@@ -196,6 +196,7 @@ export function jobsFromModels(provider: UserProvider, models: string[] | null):
   return jobs.filter((job) => {
     if (job === "image") return models.some((m) => /^(gpt-image|dall-e)/.test(m));
     if (job === "video") return models.some((m) => /^veo/.test(m));
+    // Dates and Gemini voices (Voices): any Gemini model listed; the live voice model may not be in the list itself.
     if (provider === "google") return models.some((m) => /^gemini/.test(m));
     return true;
   });

@@ -22,7 +22,8 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
  * what's running and tell a deploy from a restart after the container's own log is gone.
  * After Dark's own host (lib/after-dark-host.ts) also asks after the videos being made while nobody has their page open
  * (lib/adult/reel-collector.ts): a reel's shots come back only when asked, and Replicate drops one nobody collected in
- * half an hour. The test runner starts nothing.
+ * half an hour. The live show also keeps the companions' line to Discord (lib/discord-app.ts), when that is set up. The
+ * test runner starts nothing.
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV === "test") return;
@@ -34,7 +35,12 @@ export async function register(): Promise<void> {
   const { recordBoot } = await import("./lib/ops-log");
   await prepareDb({ onReady: (db) => recordBoot(db) });
   const { afterDarkOnly } = await import("./lib/after-dark-host");
-  if (!afterDarkOnly()) return;
+  if (!afterDarkOnly()) {
+    // Only the live site: a second server with the same token would answer real people from its own database.
+    const { isProductionDeploy } = await import("./lib/deploy");
+    if (isProductionDeploy()) (await import("./lib/discord-app")).startDiscordApp();
+    return;
+  }
   const { startReelCollector } = await import("./lib/adult/reel-collector");
   startReelCollector();
 }

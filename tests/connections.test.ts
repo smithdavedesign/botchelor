@@ -106,7 +106,7 @@ describe("the live check (free: each provider's key or model list, never a model
     const r = await checkKey("google", key, {
       fetchImpl: providers(() => jsonRes({ models: [{ name: "models/gemini-3.5-flash-lite" }, { name: "models/veo-3.1-lite-generate-preview" }] }), seen),
     });
-    expect(r).toMatchObject({ ok: true, models: ["gemini-3.5-flash-lite", "veo-3.1-lite-generate-preview"], can: ["text", "video"] });
+    expect(r).toMatchObject({ ok: true, models: ["gemini-3.5-flash-lite", "veo-3.1-lite-generate-preview"], can: ["text", "video", "voice"] });
     expect(seen[0].url).toBe("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000");
     expect(seen[0].url).not.toContain(key);
     expect(seen[0].headers.get("x-goog-api-key")).toBe(key);
@@ -254,6 +254,7 @@ describe("the shared pieces the page uses", () => {
       ["text", "unset", "Free model", "Using: Botchelor's free model"],
       ["image", "unset", "Not set up", "Not set up: every character gets a free portrait; your own OpenAI key draws more."],
       ["video", "unset", "Not set up", "Not set up: clips need your own Google key, with billing on."],
+      ["voice", "unset", "Free model", "Using: Botchelor's own voices. A Gemini voice speaks on your own Google key; without one, the default voice stands in."],
       ["live_face", "unset", "Free model", "Using: Botchelor's own renderer"],
       ["after_dark", "unset", "For tokens", "Using: Botchelor's models, for tokens"],
       ["after_dark_video", "unset", "For tokens", "Using: Botchelor's models, for tokens"],

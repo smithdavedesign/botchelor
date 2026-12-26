@@ -93,6 +93,7 @@ type Table =
   | "afterglow_consents"
   | "reports"
   | "blocks"
+  | "watch_chat_blocks"
   | "leagues"
   | "league_members"
   | "orders"
@@ -319,6 +320,7 @@ export async function startTestDb() {
         "character_links",
         "story_arcs",
         "cast_chats",
+        "show_chats",
         "tabloid_issues",
         // The story state (lib/story-state.ts) hangs off the house cast too.
         "character_knows_said",
@@ -495,6 +497,7 @@ export async function startTestDb() {
         "league_members",
         "leagues",
         "blocks",
+        "watch_chat_blocks",
         "reports",
         "reports_reviewed",
         "rate_hits",

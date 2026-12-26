@@ -943,3 +943,19 @@ a.chat-who-chip:hover {
 .site-footer .footer-legal .rose-seal {
   margin-right: 0.35rem;
 }
+
+/* The Google Play app (lib/store-app.ts, html[data-store-app]): nothing is sold there and After Dark isn't in it. The offers
+   aren't drawn at all (app/StoreApp.tsx); this is the net under them, for a link inside a sentence on a page of words (the
+   FAQ, the terms). One to a page that sells reads as plain words, and one to After Dark isn't there. The behind-the-scenes
+   pages are closed there too, so the footer leaves them out. */
+[data-store-app] a:is([href^="/shop"], [href^="/pricing"], [href^="/companion/plan"], [href^="/market"]:not([href^="/marketing"]), [href^="/agents/pricing"], [href="/about"], [href="/costs"], [href^="/making-of"], [href*="stripe.com"]) {
+  color: inherit;
+  pointer-events: none;
+  text-decoration: none;
+}
+[data-store-app] a:is([href*="/after-dark"], [href*="%2Fafter-dark"], [href*="//ad.botchelor.com"], [href="/2257"]) {
+  display: none;
+}
+[data-store-app] .site-footer li:has(> a:is([href="/about"], [href="/costs"], [href^="/making-of"])) {
+  display: none;
+}

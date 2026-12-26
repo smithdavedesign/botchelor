@@ -115,12 +115,37 @@ services:
       # - key: CSP_ENFORCE
       #   value: "1"
       #   scope: RUN_AND_BUILD_TIME
+      # The Google Play app's signing certificate (docs/android.md, lib/store-app.ts assetLinks): its SHA-256 fingerprint from
+      # Play Console's App integrity page, several with commas. Public, not a secret. Unset: /.well-known/assetlinks.json
+      # answers 404 and Android shows the browser's bar over the app.
+      # - key: ANDROID_CERT_SHA256
+      #   value: "AA:BB:..."
+      #   scope: RUN_TIME
       # The voice picker (docs/companions.md "A voice of their own", lib/voice-picks.ts): off unless "1". Owners pick one of
       # ten stock Inworld voices for their character's voice notes and After Dark's voiced lines. Off through the feature
       # freeze (to 2026-12-08); set "1" to open it.
       # - key: VOICE_PICKER
       #   value: "1"
       #   scope: RUN_AND_BUILD_TIME
+      # Caramel-2 voices (docs/companions.md "Caramel-2 and Gemini voices", lib/voice-engines.ts): the https address of the
+      # Caramel server on the Mac (the ai-stack's, over a Cloudflare Tunnel) and its bearer token. Unset: Caramel's voices
+      # aren't offered. Needs VOICE_PICKER=1.
+      # - key: VOICE_CARAMEL_URL
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      # - key: VOICE_CARAMEL_TOKEN
+      #   type: SECRET
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      # Gemini Live voices (same doc): unset or "0" off; "own" only on an owner's own Google key (the house key says the
+      # picker's samples); "1" the house GOOGLE_API_KEY also says them. VOICE_GEMINI_MODEL swaps the model (default
+      # gemini-live-1). Needs VOICE_PICKER=1.
+      # - key: VOICE_GEMINI
+      #   value: "own"
+      #   scope: RUN_TIME
+      # - key: VOICE_GEMINI_MODEL
+      #   value: "gemini-live-1"
+      #   scope: RUN_TIME
       # Cross-mode memory (docs/PRDs/cross-mode-memory.md). Each is on by default; "0" turns it off without a deploy of
       # code. MEMORY_EPISODES: the shared memory every mode reads and writes. MEMORY_EMBED: recall by meaning (words only
       # without it). LIFE_RECORD: the life record in prompts (the page still shows it). LIFE_FIELDS_OPEN: characters'
@@ -263,6 +288,18 @@ services:
       # - key: EARNED_ENDINGS
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The interruption (lib/date-interruption.ts; docs/date-quality.md "Round: the interruption"): off by default.
+      # "1" has about every second classic date carry one thing the place does late on, told to both sides on two
+      # lines. Not measured yet: turn it on only after the blind eval. Never changes an ending.
+      # - key: DATE_INTERRUPTIONS
+      #   value: "1"
+      #   scope: RUN_AND_BUILD_TIME
+      # The errand (lib/date-errand.ts; docs/date-quality.md "Round: the errand"): off by default. "1" deals each
+      # side of a classic date one small thing to get from the other tonight, in its own prompt only. Not measured
+      # yet: turn it on only after the blind eval. Lines only: the engine never sees it.
+      # - key: DATE_ERRANDS
+      #   value: "1"
+      #   scope: RUN_AND_BUILD_TIME
       # One-sentence create (lib/express-create.ts; docs/flows.md): on by default. Uncomment with "0" to put the form
       # back as /create's first step without a deploy.
       # - key: EXPRESS_CREATE
@@ -364,6 +401,11 @@ services:
       # - key: HOUSE_TEXTS
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # A companion asks how a plan went, on the evening of its day (lib/follow-up-texts.ts; docs/companions.md "Asking how
+      # it went"): on by default, and off for each person until they turn it on. "0" sends none and hides the setting.
+      # - key: FOLLOW_UP_TEXTS
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # This week's story map on /house and /graph, and the circle (lib/story-map.ts; docs/relationship-graph.md "The
       # story map"): on by default, reads only. "0" leaves both pages as they were, without a deploy of code.
       # - key: STORY_MAP
@@ -463,6 +505,16 @@ services:
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
       # - key: SHOW_IDEAS_PROPOSE
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
+      # The crowd's call (docs/predictions-reveal.md): one date's split of picks on its page, before airing only to
+      # someone who has picked. On by default; "0" hides it everywhere.
+      # - key: CROWD_CALL
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
+      # A second show's own cast chat (docs/shows-plan.md): one a day on its page, for each show on air beside
+      # Botchelor, held against that show's own day. On by default; "0" writes and shows none.
+      # - key: SHOW_CHATS
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
       # The random ship generator's cast (lib/random-ship.ts; /tools/random-ship-generator): on by default, pairs draw
@@ -631,6 +683,17 @@ services:
       # Companions on Telegram (lib/telegram.ts, docs/telegram.md): the bot's token from BotFather. Unset: the feature is
       # off (no link button, the webhook answers 404). After setting it, run scripts/telegram/setup.mjs once on the Mac.
       # - key: TELEGRAM_BOT_TOKEN
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      #   type: SECRET
+      # Companions on Discord (lib/discord-app.ts, docs/discord-app.md): the app's bot token and its OAuth2 client secret.
+      # Off until both are set (no link button, no connection). Not the show's own server's webhooks: those are below.
+      # After setting them, run scripts/discord-app/setup.mjs once on the Mac.
+      # - key: DISCORD_APP_TOKEN
+      #   value: "CHANGE_ME"
+      #   scope: RUN_TIME
+      #   type: SECRET
+      # - key: DISCORD_APP_SECRET
       #   value: "CHANGE_ME"
       #   scope: RUN_TIME
       #   type: SECRET

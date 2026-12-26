@@ -280,28 +280,37 @@ export function createGame(opts: Opts): GameHandle {
    * Where the camera belongs: until your first step, where firstCamera has it (you in the middle of what the panels
    * leave, whoever greets you in the view too, and the street's best building looked up at); after it, you in the middle.
    * Standing on a doorstep it looks up at the front you face (doorCamera), and standing anywhere your feet keep above
-   * whatever stands across the view's foot where you are (`room`). Then raised as far as it takes to show all of what
-   * somebody is saying, your feet never nearer that foot than the same floor, nor than the speech's own `floor`.
+   * whatever stands across the view's foot where you are (`room`), and so do the feet of whoever you stand beside: on a
+   * short window the card of who you met stands beside the pad, where they may stand over it and you not, or a row
+   * nearer the foot than you. Then raised as far as it takes to show all of what somebody is saying, your feet never
+   * nearer that foot than the same floor, nor than the speech's own `floor`, and theirs never nearer than their floor.
    *
    * Only for somebody whose feet are in the view as it is: back where you last stood, whoever greets you may be rows
    * away, and room made for words out of sight stood you at the window's foot for nothing. And with less motion asked
    * for, only while you stand: the camera is set, not eased, so room made as you walked past somebody was a cut of the
    * whole picture in the middle of a step, and another as you left.
    */
+  /** Who is in reach of you, as the loop last worked it out: somebody, a door, or nobody. */
+  let reach: Reach = null;
   const home = (you: { x: number; y: number } = walker) => {
     const over = room.over.map((b) => ({ left: b.left / k, right: b.right / k, rise: b.rise / k }));
     const look = { west: west / k, ceiling: room.ceiling / k, over };
     let at = moved ? cameraFor(you.x, you.y, viewW(), viewH(), world.map, west / k) : firstCamera(you, viewW(), viewH(), world.map, { ...look, greeter: world.greeter, sight: world.sight });
+    const near = reach;
+    const beside = !walker.moving && near?.kind === "person" ? world.people.find((p) => p.id === near.id) : undefined;
+    const kept = beside ? [you, beside] : [you];
     if (!walker.moving) {
       const here = tileOf(walker.x, walker.y);
       const door = world.doors.find((d) => d.tx === here.tx && d.ty === here.ty);
       if (door) at = doorCamera(at, you, door.front ?? null, viewW(), viewH(), world.map, look);
       const most = Math.max(0, world.map.rows * TILE - viewH());
-      at = { x: at.x, y: Math.max(at.y, Math.min(most, you.y - viewH() + floorAt(over, you.x - at.x))) };
+      for (const p of kept) at = { x: at.x, y: Math.max(at.y, Math.min(most, p.y - viewH() + floorAt(over, p.x - at.x))) };
     }
     if (!speech || (calm && walker.moving)) return at;
     if (speech.x < at.x || speech.x > at.x + viewW() || speech.y < at.y || speech.y > at.y + viewH()) return at;
-    return raiseFor(at, { y: speech.y, above: speech.above / k }, you.y, viewH(), Math.max(floorAt(over, you.x - at.x), (speech.floor ?? 0) / k));
+    // The lowest feet the view must keep clear of its foot, each by its own floor: yours, and theirs beside you.
+    const lowest = Math.max(you.y + Math.max(floorAt(over, you.x - at.x), (speech.floor ?? 0) / k), ...(beside ? [beside.y + floorAt(over, beside.x - at.x)] : []));
+    return raiseFor(at, { y: speech.y, above: speech.above / k }, lowest, viewH(), 0);
   };
   let cam = home();
   let following = true;
@@ -315,7 +324,6 @@ export function createGame(opts: Opts): GameHandle {
   /** How far the map could scroll when that was last looked at: it changes with the window, the scale and a panel. */
   let roomX = -1;
   let roomY = -1;
-  let reach: Reach = null;
   let drawer: GameDrawer | null = null;
   let raf = 0;
   let last = 0;

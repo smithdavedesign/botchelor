@@ -27,7 +27,8 @@ import { overLimit } from "./limits";
 import { keepBytes, objectStore, readBytes } from "./object-store";
 import { checkFamilyTalk } from "./safety";
 import { storySpeech } from "./story-reply";
-import { pickedVoice, sayable, sayLine, voiceFor, voiceKey, voiceReady } from "./voice";
+import { hasJobKey } from "./connections";
+import { pickedEngine, pickedVoice, sayable, sayLine, sayPicked, voiceFor, voiceKey, voiceReady } from "./voice";
 
 /** One person's voice notes made an hour and a day (abuse only: each is paid for). */
 export const COMPANION_VOICE_LIMITS = { perHour: 60, perDay: 300 };
@@ -35,7 +36,7 @@ export const COMPANION_VOICE_LIMITS = { perHour: 60, perDay: 300 };
 export const COMPANION_VOICE_ALL = { perHour: 1000, perDay: 3000 };
 
 export type VoiceNoteFail = { ok: false; status: number; error: string; message: string; price?: ExtraRefusal["price"] };
-export type VoiceNote = { ok: true; message_id: string; url: string; cached: boolean; paid_with: "admin" | "included" | "credit" | "kept" };
+export type VoiceNote = { ok: true; message_id: string; url: string; cached: boolean; paid_with: "admin" | "included" | "credit" | "kept" | "own_key" };
 
 const fail = (status: number, error: string, message: string): VoiceNoteFail => ({ ok: false, status, error, message });
 
@@ -92,13 +93,22 @@ export async function voiceNote(
   if (await overLimit(db, "companion_voice_all", "all", COMPANION_VOICE_ALL, now)) {
     return fail(503, "busy", "Voice notes are busy right now. Try again later: nothing was taken.");
   }
-  const ticket: ExtraTicket | ExtraRefusal = opts.agent ? { ok: true, kind: "voice", source: "admin", month: "", bought: false } : await takeExtra(db, userId, "voice", { buy: opts.buy, now });
+  // A Gemini voice on the owner's own Google key (Connections' Voices job) is on their bill: it takes nothing of theirs here.
+  const engine = pickedEngine(picked);
+  const ownKey = engine === "gemini" && !opts.agent && (await hasJobKey(db, userId, "voice"));
+  const ticket: ExtraTicket | ExtraRefusal =
+    opts.agent || ownKey ? { ok: true, kind: "voice", source: "admin", month: "", bought: false } : await takeExtra(db, userId, "voice", { buy: opts.buy, now });
   if (!ticket.ok) return { ok: false, status: ticket.status, error: ticket.error, message: ticket.message, price: ticket.price };
+  const paidWith = ownKey ? "own_key" : ticket.source;
   const started = Date.now();
   try {
-    const said = await sayLine(db, { words, stock: voiceFor(character), chosen: picked ?? undefined });
-    // A picked voice is Venice's: said on the fallback provider it came out in the default voice, so it's kept as that.
-    const keptVoice = picked && said.provider !== "venice" ? voiceFor(character) : voice;
+    // A Caramel or Gemini voice is said on its own engine (lib/voice-engines.ts); when it can't be (the Mac away, no key),
+    // the line is said in the default voice, never left silent.
+    const other = engine && picked ? await sayPicked(db, userId, picked, { words, text: m.text }) : null;
+    const said = other ? { value: other.audio, provider: other.provider, fell_back: false } : await sayLine(db, { words, stock: voiceFor(character), chosen: engine ? undefined : (picked ?? undefined) });
+    // A picked voice not said in it (Venice's on the fallback provider, or another engine's that couldn't) came out in the
+    // default voice, so it's kept as that.
+    const keptVoice = picked && !other && (engine || said.provider !== "venice") ? voiceFor(character) : voice;
     if (keptVoice !== voice) key = voiceKey("companion", keptVoice, words);
     const id = randomUUID();
     const kept = await keepBytes("companion", id, said.value.bytes, said.value.mime);
@@ -112,8 +122,8 @@ export async function voiceNote(
       await giveBackExtra(db, userId, ticket);
     }
     await db.query(`update companion_messages set voice_key = $2 where id = $1`, [m.id, key]);
-    track("companion_voice", { ms: Date.now() - started, chars: words.length, paid_with: ticket.source, ...(ticket.bought ? { bought: true } : {}), ...(said.fell_back ? { fell_back: true } : {}) });
-    return { ok: true, message_id: m.id, url, cached: !won.rows.length, paid_with: won.rows.length ? ticket.source : "kept" };
+    track("companion_voice", { ms: Date.now() - started, chars: words.length, paid_with: paidWith, ...(engine ? { engine, said_in: other ? engine : "default" } : {}), ...(ticket.bought ? { bought: true } : {}), ...(said.fell_back ? { fell_back: true } : {}) });
+    return { ok: true, message_id: m.id, url, cached: !won.rows.length, paid_with: won.rows.length ? paidWith : "kept" };
   } catch (err) {
     await giveBackExtra(db, userId, ticket);
     console.error(`[companion] voice note failed: ${err instanceof Error ? err.message.slice(0, 200) : "error"}`);

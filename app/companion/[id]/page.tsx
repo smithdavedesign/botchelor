@@ -12,6 +12,8 @@ import { companionIdeasOn } from "@/lib/companion-ideas";
 import { companionMessageDelete, companionThreadHref } from "@/lib/companion-shared";
 import { markCharacterTextsRead } from "@/lib/notifications";
 import { extrasState } from "@/lib/companion-extras";
+import { followUpTextsOn } from "@/lib/follow-up-texts";
+import { pushKeys } from "@/lib/push";
 import { liveCallsOn } from "@/lib/companion-live";
 import { liveFaceOffer } from "@/lib/live-face";
 import { callVoiceOn } from "@/lib/companion-call-voice";
@@ -19,6 +21,7 @@ import { faceKitOf } from "@/lib/face-kit";
 import { leadAndSuitors } from "@/lib/season-cast";
 import { isAdmin } from "@/lib/admins";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { discordAppOn, discordLinkEnd } from "@/lib/discord-app";
 import { telegramOn } from "@/lib/telegram";
 import { getLocale } from "@/lib/i18n/server";
 import type { CharacterExtras } from "@/lib/extras";
@@ -48,7 +51,7 @@ async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId
 }
 
 /** Your thread with a companion (lib/companion.ts), live. */
-export default async function CompanionThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ preview?: string | string[] }> }) {
+export default async function CompanionThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ preview?: string | string[]; discord?: string | string[] }> }) {
   const { id } = await params;
   const store = await cookies();
   const db = await getDb();
@@ -75,8 +78,9 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       : Promise.all([headers(), searchParams]).then(([h, q]) =>
           lockedDoors(db, signedIn, new Headers(h), store, store.get(ADULT_COOKIE)?.value === "1", lockedDates, { remember: true, asVisitor: q.preview === "visitor" }),
         ),
-    // Their own character's texts are read once the thread is open (the home phone's "New text" dot goes by this).
-    r.view.character.yours ? markCharacterTextsRead(db, access.userId, companionThreadHref(id)) : 0,
+    // What the character texted them first is read once the thread is open (Chat's unread count and the home phone's
+    // "New text" dot go by this): anyone's, since a cast member texts too.
+    markCharacterTextsRead(db, access.userId, companionThreadHref(id)),
   ]);
   // Live calls (P6, lib/companion-live.ts): on with a Deepgram key, for accounts; otherwise a call takes turns (v1).
   const live = liveCallsOn(process.env, { admin, guest: access.guest });
@@ -103,6 +107,9 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       // A plan member texting the season's lead may let the lead quote them on the show, unsigned (lib/viewer-quotes.ts).
       quoteOffer={!access.guest && allowance.unlimited && leadAndSuitors()?.lead === r.view.character.id}
       telegram={!access.guest && telegramOn()}
+      followUps={!access.guest && followUpTextsOn()}
+      pushKey={access.guest ? null : (pushKeys()?.publicKey ?? null)}
+      discord={!access.guest && discordAppOn() ? { back: discordLinkEnd((await searchParams).discord) } : null}
       locale={await getLocale()}
     />
   );

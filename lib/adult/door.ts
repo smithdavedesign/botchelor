@@ -11,6 +11,7 @@ import type { Db } from "../db";
 import { getDb } from "../db";
 import { requestPlace } from "../place";
 import { shared } from "../shared-cache";
+import { inStoreApp } from "../store-app";
 import { adultAvailable } from "./mode";
 import { accessFor, accessHere } from "./place";
 import { rolloutConfigOf, rolloutOn, type RolloutConfig } from "./rollout";
@@ -32,6 +33,7 @@ export type Door = { door: boolean; threshold: boolean; admin: boolean };
 
 /** The header's door for this viewer here, and whether crossing it shows the arrival screen. */
 export async function afterDarkDoor(db: Db | null, auth: { userId: string; authenticated: boolean } | null, headers: Headers): Promise<Door> {
+  if (inStoreApp(headers)) return { door: false, threshold: false, admin: false };
   const rollout = await adRollout();
   const here = db && auth ? await accessHere(db, auth, headers).catch(() => null) : null;
   const admin = Boolean(here?.admin);

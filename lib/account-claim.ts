@@ -237,6 +237,7 @@ export function claimStatements(fromId: string, toId: string): string[] {
     `insert into account_aliases (alias_id, user_id) values (${from}, ${to})`,
     // A block between the two identities is a person blocking themselves: it goes, so no row breaks blocker <> blocked.
     `delete from blocks where (blocker_id = ${from} and blocked_id = ${to}) or (blocker_id = ${to} and blocked_id = ${from})`,
+    `delete from watch_chat_blocks where (blocker_id = ${from} and blocked_id = ${to}) or (blocker_id = ${to} and blocked_id = ${from})`,
     // When each character came in: the account's consents cover it from now on, never its past (lib/ml-consent.ts).
     `update characters set claimed_at = now() where owner_id = ${from} or owner_id = ${persona(from)}`,
     ...PERSON_COLUMNS.flatMap((e) => moveColumn(e, from, to)),

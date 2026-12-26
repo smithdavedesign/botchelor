@@ -127,6 +127,14 @@ describe("exit interviews (lib/ceremony-night.ts exitInterview)", () => {
     expect(lines).toEqual(["Well, that happened.", "We had a second date at a rooftop. I really thought that meant something.", "Mara made the call. For the record, I'd have kept me."]);
   });
 
+  it("the finale's runner-up speaks to the whole season and the last Sunday, never 'this week'", () => {
+    const friends = exitInterview({ lead: "Teo", by: "lead", week: { dates: 3, best: { ending: "friends", venue: null }, worst: { ending: "friends", venue: null } }, finale: true });
+    expect(friends).toEqual(["3 dates with Teo this season, and we kept landing on friends. Somewhere in there was my answer.", "Final two, no rose. I made it to the last Sunday, and nobody gets to take that back."]);
+    const second = exitInterview({ lead: "Teo", by: "lead", week: { dates: 2, best: { ending: "second_date", venue: "x" }, worst: null }, extras: { lines: { upset: "Noted." } }, place: () => "the pier", finale: true });
+    expect(second).toEqual(["Noted.", "We had a second date at the pier. I thought that was the rose, right there.", "Final two, no rose. I made it to the last Sunday, and nobody gets to take that back."]);
+    for (const l of [...friends, ...second]) expect(l).not.toMatch(/this week|made the call/);
+  });
+
   it("is written when the ceremony is held, and the card's reveal reads it with who kept a rose", async () => {
     const run = await weekOne();
     expect(run).toMatchObject({ held: true, went_home: ["suitor-5", "suitor-4"] });

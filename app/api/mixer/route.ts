@@ -5,6 +5,7 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { venueName } from "@/lib/venues";
 import { episodeAllowance } from "@/lib/allowance";
 import { operatorReserved } from "@/lib/operator-pass";
+import { inStoreApp } from "@/lib/store-app";
 import type { Db } from "@/lib/db";
 
 /** This person's dates from mixers in the last two days, newest first: the one each character booked (its own date). */
@@ -59,7 +60,7 @@ export const POST = handle(async (req) => {
   const reserved = ((await operatorReserved(db, sess.userId).catch(() => null))?.reserved_left ?? 0) > 0;
   if (left <= 0 && !reserved) {
     return json(
-      { error: "no_dates_left", shop_path: "/shop", message: "A mixer spends one of your dates when it runs, and you have none left this week. Free dates come back Monday, or top up in the shop." },
+      { error: "no_dates_left", shop_path: "/shop", message: `A mixer spends one of your dates when it runs, and you have none left this week. Free dates come back Monday${inStoreApp(req.headers) ? "." : ", or top up in the shop."}` },
       402,
       sess,
     );

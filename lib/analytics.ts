@@ -116,6 +116,8 @@ export type AnalyticsEvent =
   | "novella_unpublished" // a season's novella was taken down: the season
   | "pod_script_written" // a week's Botchelor Pod script was written (lib/pod.ts): the week and how many turns; never the words
   | "pod_published" // a week's Botchelor Pod got its audio and went public: the week, its length and size
+  | "companion_follow_ups_on" // a person let a character ask how their plans went (lib/follow-up-texts.ts)
+  | "companion_follow_ups_off" // …and stopped it
   | "companion_practice_on" // a thread started practising a language (lib/companion-practice.ts): which one and the level
   | "companion_practice_off" // …and stopped
   | "telegram_linked" // a person linked their account to the Telegram bot (lib/telegram.ts)
@@ -123,6 +125,11 @@ export type AnalyticsEvent =
   | "telegram_message" // a line typed in Telegram got its companion's reply; never the words
   | "telegram_wall" // …or met the free replies' end or the plan's fair use there: which one
   | "telegram_text_out" // a text a character started also went to Telegram: whether it's the thread Telegram talks to
+  | "discord_linked" // a person linked their Discord account to the companions' app (lib/discord-app.ts)
+  | "discord_unlinked" // …and unlinked it: from the site, by /stop, or because Discord turned a message away
+  | "discord_message" // a line typed in Discord got its companion's reply; never the words
+  | "discord_wall" // …or met the end of the day's replies there: which count
+  | "discord_text_out" // a text a character started also went to Discord: whether it's the thread Discord talks with
   | "your_season_started" // a person started a private season (lib/your-season.ts): who they're into, whether it's their first
   | "your_season_date" // …started one of its dates: the round and which date of the season
   | "your_season_ceremony" // …held a round's rose ceremony

@@ -16,7 +16,10 @@ import { providerError, runMedia, type Ran } from "./adult/fallback";
 import { runModel } from "./adult/replicate";
 import { logRequest } from "./adult/request-log";
 import { adultKeys, getAdultSettings, type VoiceModel } from "./adult/settings";
-import { pickVoice, voicePick } from "./voice-picks";
+import { pickVoice, voicePick, type VoiceEngine } from "./voice-picks";
+import { caramelConfig, caramelStyle, caramelVoice, geminiVoice } from "./voice-engines";
+import { jobKey, recordUse } from "./connections";
+import { logSoft, soft } from "./soft";
 import { pickBySide, type VoiceSideOf } from "./voice-side";
 import { assertGenerating } from "./compute";
 
@@ -52,11 +55,41 @@ const VOICES = {
  */
 export const voicePickerOn = (env: Record<string, string | undefined> = process.env): boolean => env.VOICE_PICKER?.trim() === "1";
 
-/** The voice an owner picked for this character, as "inworld:Name" (Venice only), or null for their default one. */
-export function pickedVoice(c: { extras?: { voice?: string } | null }, env: Record<string, string | undefined> = process.env): string | null {
-  if (!voicePickerOn(env)) return null;
+/**
+ * Gemini voices (lib/voice-engines.ts geminiVoice), VOICE_GEMINI: off unless set. `own`: only on the owner's own Google
+ * key (Connections' Voices job); the house key (GOOGLE_API_KEY) says the picker's samples only. `1`: the house key also
+ * says them for owners without a key of their own, on the house's Google bill.
+ */
+export type GeminiVoiceMode = "off" | "own" | "house";
+export function geminiVoiceMode(env: Record<string, string | undefined> = process.env): GeminiVoiceMode {
+  const v = env.VOICE_GEMINI?.trim().toLowerCase();
+  return v === "own" ? "own" : v === "1" || v === "house" ? "house" : "off";
+}
+
+/**
+ * The engines an owner can pick a voice from now (lib/voice-picks.ts): none while VOICE_PICKER is off; Inworld (on
+ * Venice) with it; Caramel while the Mac's server is set (VOICE_CARAMEL_URL); Gemini while VOICE_GEMINI is on.
+ */
+export function voiceEngines(env: Record<string, string | undefined> = process.env): VoiceEngine[] {
+  if (!voicePickerOn(env)) return [];
+  return ["inworld", ...(caramelConfig(env) ? (["caramel"] as const) : []), ...(geminiVoiceMode(env) !== "off" ? (["gemini"] as const) : [])];
+}
+
+/**
+ * The voice an owner picked for this character, as "engine:Name" ("inworld:Ashley", "caramel:caramel-2-female",
+ * "gemini:Kore"), or null for their default one: none picked, or its engine is off. `only`: the engines the caller can
+ * say (After Dark: Venice's Inworld only).
+ */
+export function pickedVoice(c: { extras?: { voice?: string } | null }, env: Record<string, string | undefined> = process.env, only?: readonly VoiceEngine[]): string | null {
   const pick = voicePick(c.extras?.voice);
-  return pick ? pickVoice(pick) : null;
+  if (!pick || !voiceEngines(env).includes(pick.engine) || (only && !only.includes(pick.engine))) return null;
+  return pickVoice(pick);
+}
+
+/** The engine of a voice as pickedVoice gives it ("gemini:Kore" → gemini); null for one of Venice's models or Kokoro's. */
+export function pickedEngine(voice: string | null | undefined): Exclude<VoiceEngine, "inworld"> | null {
+  const engine = voice?.split(":")[0];
+  return engine === "caramel" || engine === "gemini" ? engine : null;
 }
 
 /**
@@ -180,4 +213,41 @@ export async function sayOnVenice(db: Db, words: string, voice: string): Promise
 export async function voiceReady(db: Db): Promise<boolean> {
   const [settings, keys] = await Promise.all([getAdultSettings(db), adultKeys(db).catch(() => ({ venice: null, replicate: null }))]);
   return Boolean(settings.media_provider === "replicate" ? keys.replicate : keys.venice);
+}
+
+/**
+ * One line in a Caramel or Gemini voice an owner picked (pickedVoice, pickedEngine), or null when it can't be said there
+ * now: Caramel's Mac away, no Gemini key, or the engine failed. The caller then says it in the character's default voice,
+ * so a pick never leaves a line silent. `text`: the line as written, whose *action* sets Caramel's tone. `own_key`: said
+ * on the owner's own Google key (Connections' Voices job), so it's on their bill, not the show's.
+ */
+export async function sayPicked(
+  db: Db,
+  ownerId: string,
+  voice: string,
+  line: { words: string; text?: string },
+  env: Record<string, string | undefined> = process.env,
+): Promise<{ audio: Audio; provider: "caramel" | "gemini"; own_key: boolean } | null> {
+  const engine = pickedEngine(voice);
+  const name = voice.slice(voice.indexOf(":") + 1);
+  if (engine === "caramel") {
+    try {
+      return { audio: await caramelVoice(line.words, name, caramelStyle(line.text ?? line.words), env), provider: "caramel", own_key: false };
+    } catch (err) {
+      logSoft("voice: caramel", err);
+      return null;
+    }
+  }
+  if (engine !== "gemini") return null;
+  const own = await jobKey(db, ownerId, "voice", env).catch(soft("voice: own gemini key", null));
+  const apiKey = own?.apiKey ?? (geminiVoiceMode(env) === "house" ? env.GOOGLE_API_KEY?.trim() || null : null);
+  if (!apiKey) return null;
+  try {
+    const audio = await geminiVoice(apiKey, line.words, name, env, own?.model);
+    if (own) await recordUse(db, ownerId, own.provider).catch(soft("voice: record gemini key use"));
+    return { audio, provider: "gemini", own_key: Boolean(own) };
+  } catch (err) {
+    logSoft("voice: gemini", err);
+    return null;
+  }
 }

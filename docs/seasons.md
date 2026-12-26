@@ -214,7 +214,8 @@ is held on Monday's passes before 06:00 UTC):
     <lead> before the ceremony" when the Companion can (`companionEligibleSql`).
 - **The finale**, the season's last Sunday: no vote; the final rose goes to the better record of the final week's last
   dates, the whole season breaking a tie (`finalRoseOf`); the season recap's first award is "The final rose"
-  (`finalRoseAward`); everyone else left is a runner-up.
+  (`finalRoseAward`); everyone else left is a runner-up. A runner-up's limo lines speak to the whole season ("3 dates with <lead> this season") and the last
+  Sunday, never "this week" (`exitInterview` with `finale`, 2026-12-24).
 - A suitor sent home leaves the cast at once (`season_casts.withdrawn_at`, like an owner's withdrawal), keeps a
   **"Season N suitor"** badge (`suitor_badges`: `suitor`, `runner_up`, `final_rose`; `suitorBadgesOf`), and their
   owner hears (`ceremony_held`) plus, when they opted in to hear from the character (`companion_threads.muted_proactive =

@@ -4,6 +4,7 @@ import { PG_FIELD_LABELS } from "@/lib/pg-public";
 import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
 import { getT, getMetaT } from "@/lib/i18n/server";
+import { NotInStoreApp } from "@/app/StoreApp";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -21,7 +22,7 @@ import { castingBadgesOf, castingLead, type Casting } from "@/lib/casting";
 import { seasonPageLiveOn } from "@/lib/season-page";
 import { seasonPath } from "@/lib/season-ref";
 import { shared } from "@/lib/shared-cache";
-import { characterPortrait, stagePicture, venueBackdrop } from "@/lib/portraits";
+import { CARD_BACKDROP_SIZE, cardBackdrop, characterPortrait, stagePicture, venueBackdrop } from "@/lib/portraits";
 import CharacterFigure from "@/app/stage/CharacterFigure";
 import Silhouette from "@/app/stage/Silhouette";
 import { showSetPath } from "@/lib/show-sets";
@@ -114,6 +115,7 @@ import { socialLensesOn } from "@/lib/social/lens-sky";
 import { PERSONA_OWNER_PREFIX } from "@/lib/step-in-shared";
 import { storyView } from "@/lib/story-state";
 import AfterDarkTeaser from "@/app/AfterDarkTeaser";
+import CharacterSafety from "./CharacterSafety";
 import AfterDarkPhotos, { afterDarkPhotosOf } from "./AfterDarkPhotos";
 import OriginBadge from "@/app/OriginBadge";
 import { originOf, originsOf } from "@/lib/origin";
@@ -670,7 +672,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           )
           .then((r) => r.rows[0]?.venue ?? null)
           .catch(() => null);
-  const backdrop = (lastVenue && venueBackdrop(lastVenue)) || showSetPath("stage");
+  const backdrop = cardBackdrop((lastVenue && venueBackdrop(lastVenue)) || showSetPath("stage"));
   const faceSrc = characterPortrait(c.id) ?? (c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}.webp?w=384` : null);
   // The hero as a stage (2026-11-28 design review, item 7): a house character with a stage picture stands full length on
   // the card's stage, as they do on a date; someone with no picture yet stands as their silhouette. A hello clip or an
@@ -840,8 +842,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       <div className={intro ? "contestant contestant-card has-intro" : "contestant contestant-card"} data-standing={standing ? "figure" : faceless ? "silhouette" : undefined} data-track-area="character-card">
         <div className="contestant-card-stage" aria-hidden="true">
           {/* The page's largest paint on most screens, so it isn't held back behind the rest (it was fetchPriority="low"). */}
-          {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset (1024×576), blurred behind the card */}
-          <img src={backdrop} alt="" width={1024} height={576} decoding="async" fetchPriority="high" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset (768×432, cardBackdrop), blurred behind the card */}
+          <img src={backdrop} alt="" width={CARD_BACKDROP_SIZE.width} height={CARD_BACKDROP_SIZE.height} decoding="async" fetchPriority="high" />
         </div>
         <div className="contestant-card-face">
           {intro ? (
@@ -932,12 +934,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               </>
             )}
           </p>
-          {tipOpen && <TipCreator characterId={c.id} name={shortName(c.name)} tips={tipCount} needsAccount={sessionsSignable() && !signedIn} />}
+          {tipOpen && <NotInStoreApp><TipCreator characterId={c.id} name={shortName(c.name)} tips={tipCount} needsAccount={sessionsSignable() && !signedIn} /></NotInStoreApp>}
           {listing && (
-            <div className="contestant-buy" data-market-listing={listing.id}>
+            <NotInStoreApp><div className="contestant-buy" data-market-listing={listing.id}>
               <p className="muted small">{t("{name} is on the market: buy a copy to make your own version. Their creator gets 70%.", { name: shortName(c.name) })}</p>
               <BuyTemplate listingId={listing.id} price={`$${(listing.price_cents / 100).toFixed(listing.price_cents % 100 ? 2 : 0)}`} back={`/characters/${c.id}`} />
-            </div>
+            </div></NotInStoreApp>
           )}
           {(c.extras.occupation || c.extras.hometown) && (
             <p className="contestant-job">
@@ -1457,6 +1459,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       <p className="muted character-more">
         <Link href="/create">{t("Make your own character")}</Link> · <Link href={listHref}>{t("See every character")}</Link>
       </p>
+      {!isOwner && !c.private && <CharacterSafety characterId={c.id} canBlock={!c.house && c.owner_id !== DELETED_OWNER} />}
       </div>
     </article>
   );

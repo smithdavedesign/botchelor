@@ -639,12 +639,13 @@ async function main() {
    * the one to send): the page asks for it because its clock says two, so the street is opened with no hour of its own
    * (`street(p, slug, "")`) and read once `[data-phase="afternoon"]` is up. What the change throws is kept, not thrown in a
    * callback nobody awaits (which ended the whole run), and the page gets the town unchanged: `failed` says what it was.
+   * atHour is the same at another hour of the page's clock (one in the morning: the late town, `[data-phase="late"]`).
    */
-  const afternoon = async (ctx, change) => {
+  const atHour = async (ctx, hour, change) => {
     const seen = { failed: null };
-    await ctx.addInitScript(() => {
-      Date.prototype.getHours = () => 14;
-    });
+    await ctx.addInitScript((h) => {
+      Date.prototype.getHours = () => h;
+    }, hour);
     await ctx.route("**/api/town/*", async (route) => {
       try {
         const real = await route.fetch();
@@ -656,6 +657,7 @@ async function main() {
     });
     return seen;
   };
+  const afternoon = (ctx, change) => atHour(ctx, 14, change);
   /** Somebody saying a lot: about 30 characters a line in what is said over the map, so this is eight lines or more. */
   const LONG_LINE = "Funny you should walk up now. I was just telling the whole street about the night the pier lights went out, and how everybody swore they saw a boat out there with nobody on it, which nobody believes, except me.";
   const talkable = (p, slug = "neon-mile") => p.locator(`button.town-figure-cast[data-street="${slug}"][aria-label^="Talk to "]`);
@@ -2752,14 +2754,15 @@ async function main() {
     await step("late at night the lamps at the pier's head lay warm light on the water, not a pale blue", async () => {
       // With less motion asked for the dashes of light stand still, and a pixel of one can be read where it lies.
       const calm = await visitor({ screen: WIDE, reducedMotion: "reduce" });
+      // The weather is the calendar's (lib/town-map.ts), and on a foggy day, one in ten, fog lies over the water: a run
+      // on one would see no light to look at. So the late town is sent clear on its way to the page, whatever the day's.
+      const town = await atHour(calm, 1, (view) => ({ ...view, weather: "clear" }));
       const p = await calm.newPage();
-      await street(p, "the-front", "t=late");
+      await street(p, "the-front", "");
+      await p.locator('[data-town][data-phase="late"]').waitFor({ timeout: 30_000 });
+      const sky = await p.locator("[data-town]").getAttribute("class");
+      assert(!town.failed && /\btown-weather-clear\b/.test(sky), `the late town was sent with a clear sky (${town.failed ?? sky})`);
       await drawn(p);
-      // The weather is the day's: fog lies over the water (rain's thin veil doesn't hide it).
-      if (/\btown-weather-fog\b/.test(await p.locator("[data-town]").getAttribute("class"))) {
-        console.log("      (a foggy day: the light on the water under the fog was not looked at)");
-        return;
-      }
       // Stood on the pier, the pair of lamps at its head throws its top dashes of light on the water over the map's pixels
       // 3027 to 3032 down, the west one's 2031 to 2054 across and the east one's 2217 to 2240 (lib/town-light.ts glints).
       // The pair behind them, on the shore, throws its own where those lamps' heads stand over the water, and none shows.

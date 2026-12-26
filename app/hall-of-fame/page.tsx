@@ -8,7 +8,7 @@ import SetHero from "@/app/SetHero";
 import { getDb } from "@/lib/db";
 import { hallOfFame, SHARPEST_MIN_CALLS, type HallCaller, type HallChar, type HallOfFame } from "@/lib/hall-of-fame";
 import { fillNodes } from "@/app/fillNodes";
-import { getT, urlLocale, getMetaT } from "@/lib/i18n/server";
+import { getT, urlMetaT } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { sharedStale } from "@/lib/shared-cache";
@@ -18,12 +18,13 @@ export const dynamic = "force-dynamic";
 
 // Each language has its own address (lib/i18n/paths.ts): the canonical names the one asked for.
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getMetaT();
+  const { lang, t } = await urlMetaT();
   return pageMetadata({
     title: t("Hall of Fame: Botchelor's all-time records"),
     description: t("Every season's final rose and golden couple, the most-awarded characters, the longest-running couples and the best callers of all time on Botchelor."),
     path: "/hall-of-fame",
-    lang: await urlLocale(),
+    lang,
+    locale: lang,
   });
 }
 

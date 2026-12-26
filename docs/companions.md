@@ -185,7 +185,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
 ## Texts from your own character (built 2026-11-14)
 
 (2026-12-11: a person who linked the show's Telegram bot gets these texts there too, and can answer there under the
-same rules; see [telegram.md](telegram.md).)
+same rules; see [telegram.md](telegram.md). 2026-12-21: and one who linked Discord gets them in their private messages
+with the companions' Discord app: [discord-app.md](discord-app.md).)
 
 The first time a companion speaks without being spoken to. At the end of a creator's just-filmed date, the theater's
 verdict card (`app/episodes/[id]/VerdictCard.tsx`) shows the ending, who they dated, a line of what their character
@@ -226,7 +227,8 @@ them again?" when the ending allows a second date; never guilt, never "I miss yo
 
 A character texts first on three occasions, each tied to one of its dates and each only to a thread whose person tapped
 "Hear from" once (`muted_proactive = false`). Nothing is sent on silence: no "miss you", no "where were you", no text
-because the person has been away. Every one goes through `postFromCharacter`, so the AI notice, the paused rule and the
+because the person has been away. (Since 2026-12-21 a character may also ask how a plan went, on the day the person
+named, for those who turned that on: "Asking how it went" below. That isn't silence either.) Every one goes through `postFromCharacter`, so the AI notice, the paused rule and the
 one-per-tag dedupe hold for all three.
 
 1. **After the date, on the tap** (above): `after_date:<episode id>`, from the verdict card.
@@ -1124,6 +1126,47 @@ David, 2026-11-28: "make sure they are good voices and don't sound fake". The ow
   pick is kept but not used, so turning it off is the whole way back.
 - Tests: `tests/companion-voice.test.ts` ("picked voices").
 
+### Caramel-2 and Gemini voices (built 2026-12-21, off until switched on)
+
+David, 2026-12-21: "Let's add both and allow byok to botchelor. And allow people to switch the voices for there
+characters. Also allow them to choose it at the start." Two more engines beside Inworld's, each in the same picker.
+- **Caramel-2** (`naklecha/caramel-2` on Hugging Face, Apache 2.0 by Cloudy: free, commercial use allowed; keep its
+  LICENSE and NOTICE and credit Cloudy if the model itself is ever passed on). A 1.1B text-to-speech model with two
+  voices, `caramel-2-female` and `caramel-2-male`, six tones (normal, thinking, happy, excited, serious, shout) and laughs
+  and breaths of its own; 48 kHz WAV. It runs on Apple Silicon only (MLX), so not on DigitalOcean: the ai-stack's
+  Caramel server on David's Mac says it, reached over a Cloudflare Tunnel at `VOICE_CARAMEL_URL`
+  (`POST <url>/speak {text, voice, style}` → WAV, `Authorization: Bearer VOICE_CARAMEL_TOKEN`). A line's tone comes
+  from its action where it keeps one (`*laughs*` is happy: `lib/voice-engines.ts caramelStyle`); a companion's reply is
+  kept without its actions, so voice notes are said in the normal tone, with Caramel's own laughs and breaths. The Mac off or asleep: the connection is
+  given up after 4 seconds and the line is said in the character's default voice, so the site never waits on the Mac.
+  Picked as "Caramel-2: laughs and breathes", two voices.
+- **Gemini Live 1** (`gemini-live-1`, Google's Gemini API, launched 2026-12-16). A real-time model with no plain
+  speech endpoint, so one line is one short WebSocket session told to read the words exactly (`READ_ALOUD`), its
+  24 kHz PCM gathered into a WAV (`lib/voice-engines.ts geminiVoice`). Google claims over 2,000 voices but documents 30
+  by name (its Live API voice list); ten of those are offered, by Google's own one-word descriptions (not "Youthful"
+  Leda). Google's page gave no price; Vercel's AI Gateway lists it at $0.75 a million tokens in and $4.50 out.
+  `VOICE_GEMINI_MODEL` swaps the model (Google's dedicated TTS models take the same voice names) if Live reads lines
+  badly.
+- **Bring your own key:** Connections' new Voices job (`/account/keys#voices`, `lib/connections-shared.ts`), on a Google
+  key. A voice note in a Gemini voice is said on the owner's key when they have one, and takes none of their included
+  voice notes or credits (`paid_with: "own_key"`). The card shows only while `VOICE_GEMINI` is on. Caramel is free and
+  has no key.
+- **Choosing at the start, switching later:** the picker is on the first step of the quick track too (after the pronouns,
+  closed until opened), as well as on the Voice step of the full track and when editing, so a voice can be chosen at
+  creation and changed whenever. Agents set `extras.voice` through `create_character` and `update_character` (the ids
+  are in `extrasJsonSchema`).
+- **Never After Dark:** Google's Generative AI Prohibited Use Policy bars sexually explicit content, so After Dark's
+  voiced lines and Step in use only Inworld picks (`pickedVoice(c, env, ["inworld"])`); a character with a Caramel or
+  Gemini voice keeps their After Dark voice. Voice notes are PG already (`checkFamilyTalk`).
+- **When an engine can't say a line** (the Mac away, no key, a refusal): the note is said in the default voice and kept
+  as that, as with Venice's fallback, and tried in the picked voice again next time.
+- **Switches:** `VOICE_PICKER=1` opens picking at all (as before). `VOICE_CARAMEL_URL` (https, with
+  `VOICE_CARAMEL_TOKEN`) offers Caramel's voices; unset, they aren't offered. `VOICE_GEMINI`: unset or `0`, off; `own`,
+  Gemini's voices speak only on the owner's own key (the house key, `GOOGLE_API_KEY`, says only the ten picker samples,
+  once); `1`, the house key also speaks them for owners without a key, on the house's Google bill. A pick of an engine
+  that's off is kept but not used.
+- Tests: `tests/voice-engines.test.ts`.
+
 ### What extras cost (`lib/companion-extras.ts`)
 
 David's pricing call (2026-11-09): the Companion Plan includes some each month, then the show's bought tokens at about
@@ -1534,6 +1577,54 @@ next to `day_after_texts`) and the upkeep of what the characters hold (`house_wo
 **What isn't there yet.** Only the "Hear from" tap turns a thread's texts on, and only an owner sees that button, so
 today the texts reach owners; a person texting a house character has no control to turn them on yet (the sender is
 ready for it: it only reads `muted_proactive`). Tests: `tests/house-texts.test.ts`.
+
+### Asking how it went (built 2026-12-21)
+
+A companion keeps dated follow-ups from what its person says ("Ask how their interview at the bank went", Friday:
+"Sharper memory" above), and until now brought one up only once they opened the chat. Now it can text them on the day.
+Dave, 2026-12-21, picked it first of four ways to reach people off the site. The rules and the cue are in
+`lib/follow-up-texts.ts`, the pass in `lib/follow-up-texts-pass.ts`, the words in `lib/companion.ts draftFirstText`.
+
+- **Turning it on.** Settings → "Let {name} text you first", and under it **"Let {name} ask how your plans went"**
+  (`companion_threads.follow_up_texts`, `action: "follow_ups"`). Off until ticked, for each character. It is a second
+  switch because the first one's own words promise show news and "never just to check in", and people turned it on for
+  that. Turning the first one off, or unfollowing when the follow turned it on, turns this off too. Accounts only: a
+  guest's few replies would leave them nothing to answer with. The memory page says which state it's in beside the
+  follow-ups.
+- **Quiet hours.** 22:00 to 08:00 to start with, two whole hours, the same for all of a person's companions, in the time
+  zone their browser gave at the last save (`companion_prefs.quiet_from`, `quiet_to`, `time_zone`; `lib/quiet-hours.ts`,
+  shared with After Dark's first notes). They cover these texts only: a date airing or house talk still arrives when it
+  happens.
+- **When** (`followUpDecision`, pure, with its reason when it isn't): from 18:00 on the follow-up's day in their clock, or
+  within the two days after when that evening was quiet hours or the job missed it. Only a follow-up with a day, and
+  never one whose day was already gone when they talked about it. Nobody may be mid-conversation (four quiet hours, as a
+  sitting ends), and nothing they said may be unread, since it may be the answer.
+- **How often.** Once a follow-up. One a day at most from all their companions together. Two in a row from one character
+  with no word back and it asks no more until they write. Someone out of free replies today isn't texted: they couldn't
+  answer.
+- **What was said last is read sooner.** A sitting used to be read for follow-ups only when the person's next message
+  came, so "my interview is Friday" and closing the app left nothing to ask about. For the threads that may be asked, the
+  pass reads a sitting once it's over, a line and its answer included. The same draw as before, only earlier; it's also
+  what closes a follow-up they already answered.
+- **What it says.** The character's own words, one or two short messages, from the prompt a reply gets: its sheet, what it
+  remembers, the last turns. Held to a reply's checks (PG, the crisis list, its canon and its dates) and to
+  `notePressure` (`lib/note-pressure.ts`, the check After Dark's notes had): nothing about missing them, waiting, or
+  where they've been. A draft that trips is drawn once more, then nothing is sent and the follow-up waits six hours. It
+  goes out through `postFromCharacter`, tag `follow_up:<id>`, so the AI notice, a paused thread, Telegram and the inbox,
+  push and email are what they are for every text. Once asked, a follow-up leaves the prompt, so it isn't asked again in
+  the chat.
+- **On a locked phone.** The notification shows the text's first line, unless the writer marked the subject private
+  (health, money, faith, a loss, trouble at home or work) or didn't say: then only "They're asking about something you
+  told them." Settings offers this browser's notifications beside the switch when they're off.
+- **The pass** (`sendFollowUpTexts`, step `follow_up_texts` of the hourly lobby job): each follow-up is claimed in one
+  statement (`companion_loops.ask_tried_at`), so two passes write one text, and the thread is checked again after the
+  words are drawn. At most 20 threads read and 20 texts sent a pass, 45 seconds of starting new work. When far more
+  people use it, it needs a job of its own.
+- **Cost:** about $0.001 a text and the same a sitting read, on the companions' writer alone (never the show's model
+  behind it); free for the person.
+- **The switch:** `FOLLOW_UP_TEXTS`, on unless it is `0`: nothing is sent and Settings doesn't offer it.
+- **Not built:** follow-ups with no day, a pace to choose, and the show's own texts keeping to the quiet hours.
+- Tests: `tests/follow-up-texts.test.ts`.
 
 ### A picture they kept, locked (built 2026-11-16)
 

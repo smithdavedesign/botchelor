@@ -60,9 +60,10 @@ Lines marked [roleplay: …] are a game they played: the recap notes it as a gam
 /**
  * Recaps the sittings that are over since the thread's last recap: ones followed by a gap, and the latest once it's been
  * quiet for SESSION_GAP_HOURS. At most RECAPS_PER_DRAW model calls, oldest first; a failed call leaves that sitting for
- * the next follow-up. Returns how many recaps were kept.
+ * the next follow-up. Returns how many recaps were kept. `min`: a sitting shorter than this is passed over (the
+ * follow-up pass reads shorter ones, lib/follow-up-texts-pass.ts: "my interview is Friday, wish me luck" is two).
  */
-export async function updateRecaps(db: Db, threadId: string, name: string, model: Model, now: Date = new Date()): Promise<number> {
+export async function updateRecaps(db: Db, threadId: string, name: string, model: Model, now: Date = new Date(), min: number = RECAP_MIN_MESSAGES): Promise<number> {
   const t = (await db.query<{ recaps_upto: string | null }>(`select recaps_upto from companion_threads where id = $1`, [threadId])).rows[0];
   if (!t) return 0;
   const { rows } = await db.query<RecapMessage>(
@@ -88,7 +89,7 @@ export async function updateRecaps(db: Db, threadId: string, name: string, model
   let drawn = 0;
   for (const sitting of over) {
     const end = sitting[sitting.length - 1].created_at;
-    if (sitting.filter((m) => m.role === "user").length && sitting.length >= RECAP_MIN_MESSAGES) {
+    if (sitting.filter((m) => m.role === "user").length && sitting.length >= min) {
       if (drawn >= RECAPS_PER_DRAW) break;
       drawn++;
       const open = await openLoops(db, threadId);

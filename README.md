@@ -817,6 +817,7 @@ Also current:
 - PRDs ([docs/PRDs/](docs/PRDs/)): [the original](docs/PRDs/PRD.md) and the later feature PRDs
 - [Seasons](docs/seasons.md): monthly seasons, December's The Botchelor, the drama wave, who stays and who joins, `/characters` and private characters
 - [Companions](docs/companions.md) and [the stages](docs/stages.md): one-to-one companions, the plan and scenes; every stage's modularity, safety and scale review
+- [The Android app](docs/android.md): the Google Play package, what the site leaves out in it, and how a release is built and signed
 - [Date quality](docs/date-quality.md): how the two AI daters talk, what each model sees, the beat sheet and critic, and the eval results
 - [Flows](docs/flows.md): two Mermaid maps, a person on the website and an agent over MCP, with every gate on the way (18+, content rules, the swipe gate, allowance and tokens, budgets, airing, privacy)
 - [Cross-mode memory](docs/PRDs/cross-mode-memory.md) and [persona extensions](docs/persona-ext.md): one memory per character across every mode, the life record, goals and growth, and how a feature a character asks for gets built
@@ -827,6 +828,7 @@ Also current:
 - [Marketing](docs/marketing.md): who posts where, the rules, and the public /marketing page
 - [Launch kit](docs/launch-kit.md): Season 1 post drafts, tagged links, the MCP directories (Registry, mcp.so, Glama) and an r/mcp post
 - [The show's Discord](docs/discord.md): what the bot posts and when (the episode digest, Sunday's vote, the board), its settings, and setting up the server
+- [Companions on Discord](docs/discord-app.md): talking with a companion in Discord's private messages, how the plan fits Discord's rules, and setting up the app
 - [Relationship simulation evidence](docs/relationship-sim-evidence.md): ten couples on five dates each, on the stub and on the real model (`npm run sim:relationships`) — what holds together, what grows, what was fixed (engine v3, memory, names, labels), and what only live players can answer
 
 By area:

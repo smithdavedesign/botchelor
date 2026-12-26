@@ -7,6 +7,7 @@ import { getThread } from "@/lib/companion";
 import { companionAccessFromCookies } from "@/lib/companion-access";
 import { listFacts } from "@/lib/companion-memory";
 import { listLedger } from "@/lib/companion-ledger";
+import { followUpTextsOn } from "@/lib/follow-up-texts";
 import CompanionMemory from "./CompanionMemory";
 import LedgerMemory from "./LedgerMemory";
 import { firstNameOf } from "@/lib/filmed-as";
@@ -32,7 +33,7 @@ export default async function CompanionMemoryPage({ params }: { params: Promise<
       {/* Lines an import kept for this character and couldn't write yet (lib/import-history.ts): only your own character's. */}
       {r.view.character.yours && <HeldImport characterId={r.view.character.id} first={r.view.character.name.split(/\s+/)[0] || r.view.character.name} />}
       <CompanionMemory threadId={id} character={r.view.character} initial={await listFacts(db, id)} />
-      <LedgerMemory threadId={id} first={firstNameOf(r.view.character.name) || r.view.character.name} initial={await listLedger(db, id)} />
+      <LedgerMemory threadId={id} first={firstNameOf(r.view.character.name) || r.view.character.name} initial={await listLedger(db, id)} asks={!access.guest && followUpTextsOn() ? r.view.texts && r.view.follow_ups?.on === true : null} />
     </>
   );
 }

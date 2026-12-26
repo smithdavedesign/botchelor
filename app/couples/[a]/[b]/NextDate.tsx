@@ -11,6 +11,7 @@ import { SecondDate } from "@/app/episodes/[id]/Afterglow";
 import type { NextDate as NextDateData } from "@/lib/date-proposals";
 import { shortName } from "@/lib/names";
 import { useT } from "@/app/I18nProvider";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
 
 /**
@@ -160,10 +161,10 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
         <p className={message.error ? "error" : "muted"} role="status">
           {message.text}
           {message.shop && (
-            <>
+            <NotInStoreApp>
               {" "}
               <Link href="/shop">{t("Get more dates")}</Link>
-            </>
+            </NotInStoreApp>
           )}
         </p>
       )}

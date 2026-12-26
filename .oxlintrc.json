@@ -5,6 +5,16 @@
     "nextjs",
     "typescript"
   ],
+  "jsPlugins": [
+    {
+      "name": "anti-slop",
+      "specifier": "./tools/oxlint/anti-slop/index.ts"
+    },
+    {
+      "name": "craft",
+      "specifier": "./tools/oxlint/craft/index.ts"
+    }
+  ],
   "categories": {
     "correctness": "error"
   },
@@ -47,7 +57,39 @@
     "react/preserve-manual-memoization": "off",
     "react/immutability": "off",
     "nextjs/no-html-link-for-pages": "off",
-    "eslint/no-unused-expressions": "off"
+    "eslint/no-unused-expressions": "off",
+    "oxc/no-accumulating-spread": "warn",
+    "anti-slop/no-array-filter-map": "warn",
+    "anti-slop/no-reduce-accumulator-copy": "warn",
+    "anti-slop/no-chained-type-assertions": "warn",
+    "anti-slop/no-conditional-empty-object-spread": "warn",
+    "anti-slop/no-known-value-widening": "warn",
+    "anti-slop/no-module-mocking": "warn",
+    "anti-slop/no-object-parameters": "warn",
+    "anti-slop/no-reflect-apply": "warn",
+    "anti-slop/no-reflect-get": "warn",
+    "anti-slop/no-runtime-typeof": "warn",
+    "anti-slop/no-shape-in-symbol-names": "warn",
+    "anti-slop/no-unknown-parameters": "warn",
+    "anti-slop/no-unknown-returns": "warn",
+    "anti-slop/no-unknown-type-aliases": "warn",
+    "anti-slop/no-unsafe-dictionary-type": "warn",
+    "anti-slop/no-widen-then-assert": "warn",
+    "anti-slop/require-readable-spacing": "warn",
+    "anti-slop/require-safety-comment-for-type-assertion": "warn",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": "allow-with-description",
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-check": false,
+        "minimumDescriptionLength": 3
+      }
+    ],
+    "craft/no-stock-copy": "error",
+    "craft/no-narrating-comment": "warn",
+    "craft/no-raw-colour": "warn"
   },
   "overrides": [
     {
@@ -80,6 +122,13 @@
     ".next/**",
     "node_modules/**",
     "next-env.d.ts",
-    "video/**"
+    "video/**",
+    ".agent/**",
+    ".agents/**",
+    ".claude/**",
+    ".codex/**",
+    ".cursor/**",
+    ".opencode/**",
+    "tools/oxlint/anti-slop/**"
   ]
 }

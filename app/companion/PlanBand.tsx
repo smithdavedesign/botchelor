@@ -2,6 +2,7 @@ import Link from "next/link";
 import { COMPANION_EXTRAS, COMPANION_FAIR_USE_PER_MONTH, COMPANION_TRIAL_DAYS } from "@/lib/companion-shared";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import type { T } from "@/lib/i18n/translate";
+import { NotInStoreApp } from "@/app/StoreApp";
 
 /**
  * The Companion Plan, said on the companions' own page (2026-11-28 design audit, item 2: the main paid product's page
@@ -13,6 +14,7 @@ export default function PlanBand({ t, lang }: { t: T; lang: string }) {
   const onSale = planLink("companion") !== null;
   const price = planPrice("companion").replace(/ a month$/, ` ${t("a month")}`);
   return (
+    <NotInStoreApp>
     <aside className="companion-plan-band" aria-labelledby="companion-plan-band-head" data-track-area="companion-plan-band">
       <div>
         <p className="kicker">{onSale ? price : t("Not on sale yet.")}</p>
@@ -31,5 +33,6 @@ export default function PlanBand({ t, lang }: { t: T; lang: string }) {
         {t("See the plan")}
       </Link>
     </aside>
+    </NotInStoreApp>
   );
 }

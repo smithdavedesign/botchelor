@@ -19,6 +19,10 @@
  *    names from those dates (or any venue it names) is from the speaker's own. A message that doesn't is dropped, as is
  *    one in meme-speak ("my Roman Empire"); too few left and the template stands in. Deterministic, no extra call.
  *  - A quiet day (nothing aired) writes nothing; the page keeps showing the last chat while it's recent.
+ *  - A second show has a chat of its own (2026-12-21, "a gossip feed after each recoupling"): ensureShowChats writes one
+ *    a day for each show on air beside Botchelor (lib/show-run.ts), from that show's cast, its own aired dates and its
+ *    own recoupling night, on the same writer and the same checks, held against the show's own day (SHOW_CHAT_USD;
+ *    past it, the $0 template). Stored in show_chats and shown on the show's page. SHOW_CHATS=0 turns it off.
  */
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
@@ -33,6 +37,8 @@ import { portraitPathSql } from "./assets";
 import { dateLabel, REPORT_HIDE_THRESHOLD, type Ending } from "./rules";
 import { checkSheetText, checkShowText } from "./safety";
 import { showCastIds } from "./season-cast";
+import { SHOW_ID } from "./show-id";
+import { holdShowBudget, secondShows, type ShowRun } from "./show-run";
 import { venueName, venuePhrase } from "./venues";
 import { escapeRegExp } from "./text";
 
@@ -57,9 +63,13 @@ export type ChatLine = { character_id: string; text: string };
 
 type CastMember = { id: string; name: string; bio: string };
 type AiredDate = { a: string; b: string; a_name: string; b_name: string; ending: Ending; venue: string | null; date_number: number | null; episode_id: string };
+/** Whose chat it is, when it isn't Botchelor's: a second show's own cast, season and name (lib/show-run.ts). */
+export type ChatScope = { show: string; title: string; season: string; cast: readonly string[] };
 export type ChatFacts = {
   day: string;
   code: string | null;
+  /** The second show this chat is among, by its title; absent for Botchelor's. */
+  show?: string;
   cast: CastMember[];
   dates: AiredDate[];
   dare: { name: string; text: string; outcome: string } | null;
@@ -80,10 +90,10 @@ function endedWords(d: AiredDate): string {
 }
 
 /** Everything the writer may know about one UTC day: public, aired, and nothing else. */
-export async function chatFacts(db: Db, day: string, now: Date = new Date()): Promise<ChatFacts> {
+export async function chatFacts(db: Db, day: string, now: Date = new Date(), scope: ChatScope | null = null): Promise<ChatFacts> {
   const from = dayStart(day);
   const to = new Date(from.getTime() + DAY_MS);
-  const castIds = showCastIds(from);
+  const castIds = scope ? [...scope.cast] : showCastIds(from);
   const [cast, dates, nights] = await Promise.all([
     db.query<CastMember>(`select id, name, bio from characters where id = any($1) and visibility = 'public'`, [castIds]),
     db.query<AiredDate>(
@@ -93,23 +103,30 @@ export async function chatFacts(db: Db, day: string, now: Date = new Date()): Pr
         where e.revealed_at >= $1 and e.revealed_at < $2 and e.revealed_at <= $5 and e.status = 'ready' and e.visibility = 'public'
           and e.ending is not null and ca.visibility = 'public' and cb.visibility = 'public'
           and (select count(*) from reports r where r.episode_id = e.id) < $3
+          -- A second show's cast talks about its own villa: only dates one of them was on.
+          and (not $6::boolean or e.character_a = any($4) or e.character_b = any($4))
         order by (e.character_a = any($4) or e.character_b = any($4)) desc, e.revealed_at desc
         limit ${FACT_DATES}`,
-      [from.toISOString(), to.toISOString(), REPORT_HIDE_THRESHOLD, castIds, now.toISOString()],
+      [from.toISOString(), to.toISOString(), REPORT_HIDE_THRESHOLD, castIds, now.toISOString(), scope !== null],
     ),
+    // The night of the chat's own show: a second show's by its season, Botchelor's by not being another show's.
     db.query<{ question: string; winner: string | null; choices: { id: string; label: string }[] }>(
-      `select question, winner, choices from recoupling_nights where night_at = $1 and night_id is not null`,
-      [day],
+      `select question, winner, choices from recoupling_nights
+        where night_at = $1 and night_id is not null
+          and case when $2::text is null then coalesce((select show_id from show_seasons where id = season_id), $3) = $3 else season_id = $2 end`,
+      [day, scope?.season ?? null, SHOW_ID],
     ),
   ]);
-  // The dare whose date aired that day, as its reveal reads it.
-  const dareRow = (
-    await db.query<{ episode_id: string }>(
-      `select n.episode_id from dare_nights n join episodes e on e.id = n.episode_id
-        where e.revealed_at >= $1 and e.revealed_at < $2 and e.revealed_at <= $3 and e.visibility = 'public' limit 1`,
-      [from.toISOString(), to.toISOString(), now.toISOString()],
-    )
-  ).rows[0];
+  // The dare whose date aired that day, as its reveal reads it. The dare is Botchelor's: another show's chat has none.
+  const dareRow = scope
+    ? undefined
+    : (
+        await db.query<{ episode_id: string }>(
+          `select n.episode_id from dare_nights n join episodes e on e.id = n.episode_id
+            where e.revealed_at >= $1 and e.revealed_at < $2 and e.revealed_at <= $3 and e.visibility = 'public' limit 1`,
+          [from.toISOString(), to.toISOString(), now.toISOString()],
+        )
+      ).rows[0];
   const reveal = dareRow ? await dareReveal(db, dareRow.episode_id).catch(() => null) : null;
   const night = nights.rows[0];
   // Secrets that came out that day (they're public now), never one still hidden.
@@ -118,9 +135,10 @@ export async function chatFacts(db: Db, day: string, now: Date = new Date()): Pr
     const s = await castSecrets(db, c.id, asOfDay(day, now)).catch(() => null);
     for (const o of s?.out ?? []) if (o.at >= from.toISOString() && o.at < to.toISOString()) secrets.push({ name: shortName(c.name), secret: o.secret });
   }
-  return {
+  const facts: ChatFacts = {
     day,
-    code: episodeCode(from),
+    // "S2 · Night 1" counts Botchelor's nights; a second show's chat goes by its day.
+    code: scope ? null : episodeCode(from),
     cast: cast.rows,
     dates: dates.rows,
     dare: reveal
@@ -139,6 +157,9 @@ export async function chatFacts(db: Db, day: string, now: Date = new Date()): Pr
       : null,
     secrets,
   };
+  if (scope) facts.show = scope.title;
+
+  return facts;
 }
 
 /** Whether a day had anything to gossip about. */
@@ -161,6 +182,7 @@ const SYSTEM =
 /** The writer's facts, as the prompt says them. */
 export function chatPrompt(f: ChatFacts): string {
   const lines = [`The cast (only these people are in the chat): ${f.cast.map((c) => `${shortName(c.name)} — ${c.bio.slice(0, 90)}`).join("; ")}.`];
+  if (f.show) lines.unshift(`This chat is among the cast of ${f.show}, a sister show of Botchelor's with a cast of its own. They talk about their own show.`);
   lines.push(`What aired yesterday${f.code ? ` (${f.code})` : ""}:`);
   for (const d of f.dates) lines.push(`- ${shortName(d.a_name)} and ${shortName(d.b_name)}'s ${dateLabel(d.date_number ?? 1).toLowerCase()}${d.venue ? ` at ${venuePhrase(d.venue)}` : ""}: ${endedWords(d)}.`);
   if (f.dare) lines.push(`- The audience dared ${f.dare.name} to ${lowerFirst(f.dare.text)} They ${f.dare.outcome}.`);
@@ -309,6 +331,14 @@ export type CastChatWritten = { day: string; source: "model" | "template"; lines
 /** The UTC day before `now`: the day a chat written now is about. */
 export const chatDayOf = (now: Date): string => new Date(now.getTime() - DAY_MS).toISOString().slice(0, 10);
 
+/** A day's chat from its facts: the model's when one is given and enough of its messages pass, else the template. */
+async function chatFrom(db: Db, facts: ChatFacts, now: Date, model: Model | null): Promise<{ lines: ChatLine[]; source: "model" | "template" }> {
+  const hidden = (await Promise.all(facts.cast.map((c) => hiddenCastSecrets(db, c.id, asOfDay(facts.day, now)).catch(() => [] as string[])))).flat();
+  const written = model ? await writeChat(model, facts, hidden) : null;
+
+  return written ? { lines: written, source: "model" } : { lines: templateChat(facts).filter((l) => !hidden.some((s) => slipped(l.text, s))), source: "template" };
+}
+
 /**
  * The hourly lobby job's part: writes yesterday's chat once. Claims the day's row first (two passes can't both call the
  * model), then fills it; a quiet day keeps an empty row so the job doesn't ask again.
@@ -326,13 +356,63 @@ export async function ensureCastChat(db: Db, now: Date = new Date(), opts: { mod
     await db.query(`update cast_chats set source = 'quiet' where day = $1`, [day]);
     return { day, skipped: "quiet" };
   }
-  const hidden = (await Promise.all(facts.cast.map((c) => hiddenCastSecrets(db, c.id, asOfDay(day, now)).catch(() => [] as string[])))).flat();
-  const model = opts.model ?? (voiceEnabled ? getModel(undefined, false) : null);
-  const written = model ? await writeChat(model, facts, hidden) : null;
-  const lines = written ?? templateChat(facts).filter((l) => !hidden.some((s) => slipped(l.text, s)));
-  const source = written ? "model" : "template";
+  const { lines, source } = await chatFrom(db, facts, now, opts.model ?? (voiceEnabled ? getModel(undefined, false) : null));
   await db.query(`update cast_chats set lines = $2::jsonb, source = $3, written_at = now() where day = $1`, [day, JSON.stringify(lines), source]);
   return { day, source, lines: lines.length };
+}
+
+type Env = Record<string, string | undefined>;
+
+/** SHOW_CHATS=0: no second show gets a chat of its own. On by default (and nothing runs without a second show on air). */
+export const showChatsOn = (env: Env = process.env): boolean => env.SHOW_CHATS?.trim() !== "0";
+
+/** What one show chat is held for against the show's own day (lib/show-run.ts holdShowBudget): a free-model call's worth. */
+export const SHOW_CHAT_USD = 0.002;
+
+const scopeOf = (run: ShowRun): ChatScope => ({
+  show: run.show.id,
+  title: run.show.title,
+  season: run.season.id,
+  cast: run.cast.filter((c) => c.in_play).map((c) => c.character_id),
+});
+
+export type ShowChatWritten = { show: string } & CastChatWritten;
+
+/**
+ * The hourly lobby job's part for the shows beside Botchelor: yesterday's chat for each one on air, once, among its own
+ * cast and about its own dates and recoupling (chatFacts with the show's scope). The writer runs only when the show's
+ * own day has room for it (SHOW_CHAT_USD); past that the $0 template stands in, so a show never spends Botchelor's money.
+ */
+export async function ensureShowChats(db: Db, now: Date = new Date(), opts: { model?: Model; env?: Env } = {}): Promise<ShowChatWritten[]> {
+  const env = opts.env ?? process.env;
+  if (!showChatsOn(env)) return [];
+
+  const day = chatDayOf(now);
+  const out: ShowChatWritten[] = [];
+  for (const run of await secondShows(db, now, env)) {
+    const show = run.show.id;
+    const claimed = await db.query(`insert into show_chats (show_id, day, lines, source) values ($1, $2, '[]'::jsonb, 'pending') on conflict (show_id, day) do nothing returning day`, [show, day]);
+    if (!claimed.rows.length) {
+      out.push({ show, day, skipped: "already" });
+      continue;
+    }
+
+    const facts = await chatFacts(db, day, now, scopeOf(run));
+    const quiet = facts.cast.length < 2 ? "no_cast" : hasNews(facts) ? null : "quiet";
+    if (quiet) {
+      await db.query(`update show_chats set source = 'quiet' where show_id = $1 and day = $2`, [show, day]);
+      out.push({ show, day, skipped: quiet });
+      continue;
+    }
+
+    const writer = opts.model ?? (voiceEnabled ? getModel(undefined, false) : null);
+    const paidFor = writer ? await holdShowBudget(db, show, SHOW_CHAT_USD, now, env) : false;
+    const { lines, source } = await chatFrom(db, facts, now, paidFor ? writer : null);
+    await db.query(`update show_chats set lines = $3::jsonb, source = $4, written_at = now() where show_id = $1 and day = $2`, [show, day, JSON.stringify(lines), source]);
+    out.push({ show, day, source, lines: lines.length });
+  }
+
+  return out;
 }
 
 export type CastChatLineView = { character_id: string; name: string; hue: number | null; portrait: string | null; text: string };
@@ -344,16 +424,10 @@ export type CastChat = {
   lines: CastChatLineView[];
 };
 
-/** The newest chat with lines, if it's from the last CHAT_SHOWN_DAYS: /watch's card and Since you were here. */
-export async function latestCastChat(db: Db, now: Date = new Date()): Promise<CastChat | null> {
-  const row = (
-    await db.query<{ day: string; lines: ChatLine[]; written_at: Date | string }>(
-      `select day, lines, written_at from cast_chats
-        where source in ('model', 'template') and jsonb_array_length(lines) > 0 and day >= $1
-        order by day desc limit 1`,
-      [new Date(now.getTime() - (CHAT_SHOWN_DAYS + 1) * DAY_MS).toISOString().slice(0, 10)],
-    )
-  ).rows[0];
+type StoredChat = { day: string; lines: ChatLine[]; written_at: Date | string };
+
+/** A stored chat as the page shows it: each line with its speaker's face. Null when nobody in it is public any more. */
+async function chatView(db: Db, row: StoredChat | undefined, code: (day: string) => string | null): Promise<CastChat | null> {
   if (!row) return null;
   const ids = [...new Set(row.lines.map((l) => l.character_id))];
   const chars = await db.query<{ id: string; name: string; hue: number | null; portrait: string | null; visibility: string }>(
@@ -367,5 +441,35 @@ export async function latestCastChat(db: Db, now: Date = new Date()): Promise<Ca
     return c && c.visibility === "public" ? [{ character_id: c.id, name: shortName(c.name), hue: c.hue, portrait: c.portrait, text: l.text }] : [];
   });
   if (!lines.length) return null;
-  return { day: row.day, code: episodeCode(dayStart(row.day)), written_at: new Date(row.written_at).toISOString(), lines };
+  return { day: row.day, code: code(row.day), written_at: new Date(row.written_at).toISOString(), lines };
+}
+
+const shownSince = (now: Date): string => new Date(now.getTime() - (CHAT_SHOWN_DAYS + 1) * DAY_MS).toISOString().slice(0, 10);
+
+/** The newest chat with lines, if it's from the last CHAT_SHOWN_DAYS: /watch's card and Since you were here. */
+export async function latestCastChat(db: Db, now: Date = new Date()): Promise<CastChat | null> {
+  const row = (
+    await db.query<StoredChat>(
+      `select day, lines, written_at from cast_chats
+        where source in ('model', 'template') and jsonb_array_length(lines) > 0 and day >= $1
+        order by day desc limit 1`,
+      [shownSince(now)],
+    )
+  ).rows[0];
+  return chatView(db, row, (day) => episodeCode(dayStart(day)));
+}
+
+/** A second show's newest chat with lines, from the last CHAT_SHOWN_DAYS: its own page's card. Null with SHOW_CHATS=0. */
+export async function latestShowChat(db: Db, showId: string, now: Date = new Date(), env: Env = process.env): Promise<CastChat | null> {
+  if (!showChatsOn(env)) return null;
+
+  const row = (
+    await db.query<StoredChat>(
+      `select day, lines, written_at from show_chats
+        where show_id = $1 and source in ('model', 'template') and jsonb_array_length(lines) > 0 and day >= $2
+        order by day desc limit 1`,
+      [showId, shownSince(now)],
+    )
+  ).rows[0];
+  return chatView(db, row, () => null);
 }
