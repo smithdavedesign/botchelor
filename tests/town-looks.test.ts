@@ -958,7 +958,7 @@ describe("the figures anyone can pick (app/town/TownLooks.tsx)", () => {
     const street = readFileSync(join(__dirname, "..", "app/town/TownStreet.tsx"), "utf8");
     const chat = readFileSync(join(__dirname, "..", "app/town/TownChat.tsx"), "utf8");
     const keeps = /localStorage\.setItem\(AT_KEY/.test(street) && /localStorage\.setItem\(LOOK_KEY/.test(street);
-    const meets = /\bmet: \{[^}]*\b(?:place|as)\b/.test(chat);
+    const meets = /\bmet(?:: Met =)? \{[^}]*\b(?:place|as)\b/.test(chat);
     for (const mine of [[], [{ id: "c1", name: "Lukasz Brandt", portrait: null, hue: null, look: VISITOR_LOOKS[1].look }]]) {
       const html = renderToStaticMarkup(createElement(TownLooks, { look: VISITOR_LOOKS[0].id, walkingAs: null, mine, signedIn: true, slug: "neon-mile", onLook: () => {}, onAs: () => {} }));
       expect(html.includes("Your look and where you stand are remembered on this device."), html).toBe(keeps);
