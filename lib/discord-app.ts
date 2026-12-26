@@ -15,7 +15,10 @@
  *  - Nothing is for sale here, and the plan buys nothing here: everyone has the free tier's replies a day. Discord wants
  *    an app's paid features sold through its own store too (docs/discord-app.md "The plan"), so the end of the day's
  *    replies says when they come back and never names a price.
- *  - Words only, never After Dark: no pictures or voice either way, and a text about a locked picture stays on the site.
+ *  - An app has one picture for everyone, and only a server's webhooks may change it per message. So a character's words
+ *    come on cards headed by their own face and name (Discord's embeds), whoever /who picked.
+ *  - Words only, never After Dark: no pictures or voice either way beyond that face (their approved PG portrait), and a
+ *    text about a locked picture stays on the site.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -32,6 +35,8 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/server";
 import type { T } from "./i18n/translate";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
+import { portraitPathSql } from "./portrait-sql";
+import { characterPortrait, portraitAt } from "./portraits";
 import { siteUrl } from "./site";
 import { firstNameOf } from "./social/person-names";
 import { logSoft } from "./soft";
@@ -97,16 +102,55 @@ const siteButton = (label: string, path: string): Component[] => {
   return [{ type: COMPONENT.row, components: [{ type: COMPONENT.button, style: LINK_BUTTON, label, url: url.toString() }] }];
 };
 
-/** A message as Discord takes it: cut to its limit, never a ping, no link previews. `quietly`: it lights up no screen. */
-const messageBody = (text: string, components: Component[] = [], quietly = false) => ({
-  content: text.length > DISCORD_TEXT_MAX ? `${text.slice(0, DISCORD_TEXT_MAX - 1).replace(/\\+$/, "")}…` : text,
+type Said = { text: string; components?: Component[]; cards?: Card[]; quietly?: boolean };
+
+const fitted = (text: string): string => (text.length > DISCORD_TEXT_MAX ? `${text.slice(0, DISCORD_TEXT_MAX - 1).replace(/\\+$/, "")}…` : text);
+
+/**
+ * A message as Discord takes it: cut to its limit, never a ping, no link previews. `quietly`: it lights up no screen.
+ * The flag that stops link previews hides cards too, so a message with cards goes without it.
+ */
+const messageBody = ({ text, components = [], cards = [], quietly = false }: Said) => ({
+  content: fitted(text),
   allowed_mentions: { parse: [] },
-  flags: quietly ? SUPPRESS_EMBEDS | SUPPRESS_NOTIFICATIONS : SUPPRESS_EMBEDS,
+  flags: (cards.length ? 0 : SUPPRESS_EMBEDS) | (quietly ? SUPPRESS_NOTIFICATIONS : 0),
   components,
+  embeds: cards,
 });
 
-const say = (k: Keys, channelId: string, text: string, components: Component[] = [], quietly = false): Promise<DiscordAnswer<null>> =>
-  discordCall({ what: "message", method: "POST", path: `/channels/${channelId}/messages`, auth: bot(k), json: messageBody(text, components, quietly), reads: NOTHING });
+const say = (k: Keys, channelId: string, said: Said): Promise<DiscordAnswer<null>> =>
+  discordCall({ what: "message", method: "POST", path: `/channels/${channelId}/messages`, auth: bot(k), json: messageBody(said), reads: NOTHING });
+
+/* ---------------------------------------------------- the face ---------------------------------------------------- */
+
+/** A card (Discord's embed): the character's face and name at its head, or only their words. */
+type Card = { author?: { name: string; icon_url?: string }; description?: string };
+
+/** The face is drawn at 24 px. */
+const FACE_PX = 24;
+
+type Speaker = { id: string; name: string; portrait: string | null };
+
+/** The character a person's own thread is with, or null when the thread isn't theirs. The portrait is an approved, PG one. */
+const speakerIn = async (db: Db, userId: string, threadId: string): Promise<Speaker | null> =>
+  (
+    await db.query<Speaker>(
+      `select c.id, c.name, ${portraitPathSql("c")} as portrait from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2`,
+      [threadId, userId],
+    )
+  ).rows[0] ?? null;
+
+/** Their face and name. The same picture as the site's avatar (app/Avatar.tsx): the cast's own file first, then the portrait. */
+function faceOf(s: Speaker): NonNullable<Card["author"]> {
+  const path = characterPortrait(s.id) ?? s.portrait;
+  const small = path?.startsWith("/api/assets/") ? `${path}.webp?w=${FACE_PX * 2}` : portraitAt(path, FACE_PX);
+
+  return small ? { name: s.name, icon_url: new URL(small, siteUrl()).toString() } : { name: s.name };
+}
+
+/** What they say, a card a bubble, their face and name on the first. */
+const cardsOf = (s: Speaker, bubbles: readonly string[]): Card[] =>
+  bubbles.map((b, i) => (i === 0 ? { author: faceOf(s), description: fitted(b) } : { description: fitted(b) }));
 
 /** Discord's no to a private message: they blocked the app, removed it or closed their messages to it. */
 const turnedAway = (a: DiscordAnswer<null>): boolean => a.status === 403;
@@ -140,10 +184,6 @@ const linkOfDiscord = async (db: Db, discordId: string): Promise<LinkRow | null>
 
 const wordsFor = (row: Pick<LinkRow, "locale"> | null): T => tFor(isLocale(row?.locale) ? row.locale : DEFAULT_LOCALE);
 const hashOf = (code: string) => createHash("sha256").update(code).digest("hex");
-
-/** The name of the character a person's own thread is with, or null when the thread isn't theirs. */
-const nameIn = async (db: Db, userId: string, threadId: string): Promise<string | null> =>
-  (await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2`, [threadId, userId])).rows[0]?.name ?? null;
 
 /** Where Discord sends a person back: registered in the app's OAuth2 settings, letter for letter. */
 export const discordRedirectUri = (env: Env = process.env): string => `${siteUrl(env)}/api/companion/discord/callback`;
@@ -187,15 +227,15 @@ export async function startDiscordLink(
 ): Promise<{ ok: true; linked: true } | { ok: true; linked: false; url: string } | Refusal> {
   const { locale = DEFAULT_LOCALE, env = process.env, now = new Date() } = opts;
   const k = keys(env);
-  const name = k ? await nameIn(db, userId, threadId) : null;
+  const speaker = k ? await speakerIn(db, userId, threadId) : null;
 
-  if (!k || !name) return NOT_FOUND;
+  if (!k || !speaker) return NOT_FOUND;
   const row = await linkOf(db, userId);
 
   if (row?.discord_id) {
     await db.query(`update discord_links set thread_id = $2, locale = $3 where user_id = $1`, [userId, threadId, locale]);
 
-    if (row.thread_id !== threadId && row.channel_id) await say(k, row.channel_id, tFor(locale)("You're talking with {name} here now.", { name: escapeDiscord(name) }));
+    if (row.thread_id !== threadId && row.channel_id) await say(k, row.channel_id, nowWith(tFor(locale), speaker));
 
     return { ok: true, linked: true };
   }
@@ -278,14 +318,16 @@ export async function finishDiscordLink(
   if (!channel) return { end: "closed", threadId };
   await db.query(`update discord_links set channel_id = $2 where user_id = $1`, [userId, channel]);
   const t = wordsFor(mine);
-  const name = threadId ? await nameIn(db, userId, threadId) : null;
+  const speaker = threadId ? await speakerIn(db, userId, threadId) : null;
 
   const hello = [
-    name ? t("Linked. You're talking with {name} here: say something, and {first} answers.", { name: escapeDiscord(name), first: escapeDiscord(firstNameOf(name)) }) : t("Linked. Pick who to talk with: /who"),
+    speaker
+      ? t("Linked. You're talking with {name} here: say something, and {first} answers.", { name: escapeDiscord(speaker.name), first: escapeDiscord(firstNameOf(speaker.name)) })
+      : t("Linked. Pick who to talk with: /who"),
     t("Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks."),
   ].join("\n\n");
 
-  return { end: (await say(k, channel, hello)).ok ? "linked" : "closed", threadId };
+  return { end: (await say(k, channel, { text: hello, cards: speaker ? [{ author: faceOf(speaker) }] : [] })).ok ? "linked" : "closed", threadId };
 }
 
 /** Trades the code Discord sent back for the id of the account that agreed. The access token is used once and dropped. */
@@ -400,7 +442,7 @@ type Line = { id: string; channelId: string; from: string; text: string };
  */
 async function hearLine(db: Db, line: Line, on: On): Promise<void> {
   const row = await linkOfDiscord(db, line.from);
-  const answer = (text: string, components?: Component[]) => say(on.k, line.channelId, text, components);
+  const answer = (text: string, components?: Component[]) => say(on.k, line.channelId, { text, components });
 
   if (!row) return void (await answer(howToLink(tFor(DEFAULT_LOCALE)), siteButton("Open Botchelor", "/companion")));
 
@@ -425,7 +467,8 @@ async function hearLine(db: Db, line: Line, on: On): Promise<void> {
   await relay(db, row, line, on);
 }
 
-type Said = { text: string; components?: Component[] };
+/** Who Discord talks with from now on, and their face. */
+const nowWith = (t: T, s: Speaker): Said => ({ text: t("You're talking with {name} here now.", { name: escapeDiscord(s.name) }), cards: [{ author: faceOf(s) }] });
 
 const howToLink = (t: T): string => t("To talk with a companion here, open one on Botchelor, go to its settings and link Discord.");
 
@@ -471,7 +514,7 @@ async function hearInteraction(db: Db, i: Interaction, on: On): Promise<void> {
       method: "POST",
       path: `/interactions/${i.id}/${encodeURIComponent(i.token)}/callback`,
       auth: null,
-      json: { type, data: messageBody(said.text, said.components) },
+      json: { type, data: messageBody(said) },
       reads: NOTHING,
     });
 
@@ -482,12 +525,12 @@ async function hearInteraction(db: Db, i: Interaction, on: On): Promise<void> {
   if (i.type !== INTERACTION.component || i.data.custom_id !== WHO_LIST || !row) return;
 
   const t = wordsFor(row);
-  const picked = (await newestThreads(db, row.user_id, WHO_MAX)).find((p) => p.id === i.data.values[0]);
+  const picked = await speakerIn(db, row.user_id, i.data.values[0] ?? "");
 
   if (!picked) return void (await answer(ANSWER.update, { text: t("That conversation is gone. Try /who again.") }));
 
-  await db.query(`update discord_links set thread_id = $2 where user_id = $1`, [row.user_id, picked.id]);
-  await answer(ANSWER.update, { text: t("You're talking with {name} here now.", { name: escapeDiscord(picked.name) }) });
+  await db.query(`update discord_links set thread_id = $2 where user_id = $1`, [row.user_id, i.data.values[0]]);
+  await answer(ANSWER.update, nowWith(t, picked));
 }
 
 /** A line for the companion, and the reply back. */
@@ -495,14 +538,16 @@ async function relay(db: Db, row: LinkRow, line: Line, on: On): Promise<void> {
   const { k, env } = on;
   const now = on.now ?? new Date();
   const t = wordsFor(row);
-  const answer = (text: string, components?: Component[]) => say(k, line.channelId, text, components);
+  const answer = (text: string, components?: Component[]) => say(k, line.channelId, { text, components });
 
   const pick = async () => {
     const said = await whoList(db, row);
     await answer(said.text, said.components);
   };
 
-  if (!row.thread_id) return pick();
+  const speaker = row.thread_id ? await speakerIn(db, row.user_id, row.thread_id) : null;
+
+  if (!row.thread_id || !speaker) return pick();
 
   const r = await relayLine(db, {
     userId: row.user_id,
@@ -519,11 +564,16 @@ async function relay(db: Db, row: LinkRow, line: Line, on: On): Promise<void> {
   const thread = `/companion/${row.thread_id}`;
 
   switch (r.kind) {
-    case "replied":
-      for (const l of r.lines) await answer(asMessage(l));
+    case "replied": {
+      for (const l of r.lines.filter((x) => x.role === "system")) await answer(asMessage(l));
+      const cards = cardsOf(speaker, r.lines.filter((x) => x.role === "character").map(asMessage));
+
+      if (cards.length) await say(k, line.channelId, { text: "", cards });
       track("discord_message");
 
       return;
+    }
+
     case "closed":
       return void (await answer(t("Companions aren't open on your account right now.")));
     case "too_fast":
@@ -560,9 +610,9 @@ async function takeOwnReply(db: Db, userId: string, now: Date, cap: number): Pro
 /* ------------------------------------------- texts the character starts ------------------------------------------- */
 
 /**
- * A text a character started (lib/companion.ts postFromCharacter), on Discord too when its person is linked: their name
- * first (it may not be who Discord is talking with), the AI notice when the thread just got one, the lines, and the way
- * to the thread. Best effort: the text is on the site either way. When Discord says they don't take the app's messages
+ * A text a character started (lib/companion.ts postFromCharacter), on Discord too when its person is linked: the AI
+ * notice when the thread just got one, whose text it is (it may not be who Discord is talking with; in plain words,
+ * since a phone's notification may not show a card), the lines under their face, and the way to the thread. Best effort: the text is on the site either way. When Discord says they don't take the app's messages
  * any more (blocked, removed), that is a no: the link ends. `private`: the site keeps these words off its own
  * notification (a plan about their health, say), so Discord is asked not to show one, which would have them in full.
  */
@@ -583,13 +633,14 @@ export async function discordTextFromCharacter(
 
   const text = [
     ...(a.notice ? [`ℹ️ ${escapeDiscord(companionNotice(a.name))}`, ""] : []),
-    `💬 **${escapeDiscord(first)}**`,
-    ...a.lines.map(escapeDiscord),
+    `💬 ${t("{name} texted you", { name: escapeDiscord(first) })}`,
     ...(a.photo ? [`📷 ${t("There's a photo with this one, on the site.")}`] : []),
   ].join("\n");
 
-  const button = siteButton(here ? t("Open the conversation") : t("Answer {name} on the site", { name: first }), `/companion/${a.threadId}`);
-  const sent = await say(k, row.channel_id, text, button, a.private);
+  const speaker = (await speakerIn(db, a.userId, a.threadId)) ?? { id: "", name: a.name, portrait: null };
+
+  const components = siteButton(here ? t("Open the conversation") : t("Answer {name} on the site", { name: first }), `/companion/${a.threadId}`);
+  const sent = await say(k, row.channel_id, { text, components, cards: cardsOf(speaker, a.lines.map(escapeDiscord)), quietly: a.private });
 
   if (turnedAway(sent)) await endDiscordLink(db, a.userId, "turned_away");
 
