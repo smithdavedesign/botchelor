@@ -179,7 +179,7 @@ another name shows up as a value: its doc says how it defaults.
 |---|---|---|---|
 | `AD_SPEND_SHOW_TOKENS` | `lib/adult/tokens.ts` | - | docs/after-dark.md |
 | `AFTER_DARK_ONLY` | `lib/adult/mode.ts` +1 | show.yaml, app.yaml | BUILD.md, docs/PRDs/after-dark.md +3 |
-| `BOT_ISLAND` | `lib/bot-island-config.ts` | - | docs/next-moves/prds/agents/04-c4-agent-run-spin-offs.md, docs/next-moves/prds/next-moves-and-foundations/06-a6-bot-island-with-two-islands.md +4 |
+| `BOT_ISLAND` | `lib/bot-island-config.ts` | show.yaml | docs/next-moves/prds/agents/04-c4-agent-run-spin-offs.md, docs/next-moves/prds/next-moves-and-foundations/06-a6-bot-island-with-two-islands.md +4 |
 | `BOTCHELOR_INLINE_GENERATION` | `lib/jobs.ts` | - | docs/agent-visitor-test.md, docs/history/roadmap-to-2026-10-16.md |
 | `COMPANION_DEBUG` | `lib/companion.ts` | - | **nowhere else** |
 | `COMPANION_OPEN` | `lib/companion-shared.ts` | show.yaml | docs/companions.md, docs/flows.md +2 |
@@ -374,7 +374,7 @@ another name shows up as a value: its doc says how it defaults.
 | `SEGPAY_TOKEN_PRICE_POINTS` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |
 | `SESSION_SECRET` | `lib/account-recovery.ts` +14 | show.yaml, app.yaml | BUILD.md, docs/PRDs/connections.md +9 |
 | `SHARE_NEXT` | `lib/share-next.ts` | - | docs/hosting.md |
-| `SHOW_DAY_USD` | `lib/show-run.ts` | - | docs/shows-plan.md |
+| `SHOW_DAY_USD` | `lib/show-run.ts` | show.yaml | docs/shows-plan.md |
 | `SIMLI_API_KEY` | `lib/live-face/compare.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `SIMLI_BACKGROUND_ID` | `lib/live-face/index.ts` | - | **nowhere else** |
 | `SITE_URL` | `lib/ceremony-film.ts` +4 | show.yaml, app.yaml | LAUNCH-READY.md, docs/after-dark-hosting.md +2 |

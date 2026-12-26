@@ -733,20 +733,29 @@ type FaceRow = { id: string; name: string; portrait: string | null; hue: number 
 /** Everything the town is laid out from, read as of `now`. Each source fails soft: a street with less on it, never a 500. */
 export async function townFacts(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<TownFacts> {
   const nowIso = now.toISOString();
-  const bombshell = BOT_ISLAND.bombshell;
-  const islanders = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends ? [...BOT_ISLAND.cast, ...(bombshell && now >= bombshell.joins ? [bombshell] : [])] : null;
+  const islandOn = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends;
   const [castRows, villaRows, dateRows, historyRows, issue, follows, season, residentRows, scene] = await Promise.all([
     db
       .query<FaceRow & { locked: boolean }>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, (c.premium_sku is not null) as locked, ${lookSql("c")} from characters c where c.is_house and c.visibility = 'public' order by c.id`)
       .then((r) => r.rows)
       .catch(soft("town: cast", [] as (FaceRow & { locked: boolean })[])),
-    // The villa's people are the crowd's characters, not the house's: their own sheets, read like a resident's.
-    islanders
+    // The villa's people are whoever the season actually cast (a reserve standing in, the bombshell once she has walked
+    // in), in billing order: the crowd's characters, not the house's, read from their own sheets like a resident's. A
+    // sheet that has gone private is not read at all (`shown` false).
+    islandOn
       ? db
-          .query<FaceRow>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, ${lookSql("c")} from characters c where c.id = any($1) and c.visibility = 'public'`, [islanders.map((c) => c.id)])
+          .query<FaceRow & { shown: boolean }>(
+            `select sc.character_id as id, case when c.visibility = 'public' then c.name end as name, (c.visibility = 'public') as shown,
+                    ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, ${lookSql("c")}
+               from season_casts sc join show_seasons s on s.id = sc.season_id
+               left join characters c on c.id = sc.character_id and c.visibility = 'public'
+              where s.show_id = $1 and s.starts_at <= $2 and s.ends_at > $2 and sc.withdrawn_at is null
+              order by sc.slot`,
+            [BOT_ISLAND.id, nowIso],
+          )
           .then((r) => r.rows)
-          .catch(soft("town: villa", [] as FaceRow[]))
-      : Promise.resolve([] as FaceRow[]),
+          .catch(soft("town: villa", [] as (FaceRow & { shown: boolean })[]))
+      : Promise.resolve([] as (FaceRow & { shown: boolean })[]),
     db
       .query<
         { id: string; venue: string | null; aired: boolean; a: string; a_name: string; a_portrait: string | null; a_hue: number | null; a_house: boolean; b: string; b_name: string; b_portrait: string | null; b_hue: number | null; b_house: boolean } & {
@@ -798,11 +807,9 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
   const cast = castRows.filter((c) => TOWN_SPOTS[c.id] || isOnSeasonCast(c.id, now)).map((c) => ({ ...face(c), ...(c.locked ? { locked: true } : {}) }));
   const onSeason = cast.filter((c) => isOnSeasonCast(c.id, now)).map((c) => c.id);
   // One whose sheet can't be read (gone private, or the read failed) keeps their name and their place, drawn from their id.
-  const villa: Face[] | null = islanders
-    ? islanders.map((c) => {
-        const row = villaRows.find((r) => r.id === c.id);
-        return row ? face(row) : { id: c.id, name: c.name, portrait: characterPortrait(c.id), hue: null };
-      })
+  const named = new Map([...BOT_ISLAND.cast, ...BOT_ISLAND.reserves, ...(BOT_ISLAND.bombshell ? [BOT_ISLAND.bombshell] : [])].map((p) => [p.id, p.name]));
+  const villa: Face[] | null = villaRows.length
+    ? villaRows.map((r) => (r.shown ? face(r) : { id: r.id, name: named.get(r.id) ?? "An islander", portrait: characterPortrait(r.id), hue: null }))
     : null;
   const history: TownFacts["history"] = {};
   for (const r of historyRows) {
