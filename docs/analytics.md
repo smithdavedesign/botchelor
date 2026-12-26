@@ -238,7 +238,18 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
   previous period; a daily chart; the first-visit funnel (visited → past the 18+ gate → clicked → opened Make your
   character → described them in a sentence → got a draft back → made a character → started a date → watched it end → turned on texts → account → Buy → bought); sources,
   tagged links, landings before consent (`landing_counts`, below) and landing pages; pages with time and scroll; events, clicks and links out; devices and countries. Both
-  sites, or one (`?host=`).
+  sites, or one (`?host=`). Above "Where they came from", the **Front-door test** (below).
+- **Front-door test** (2026-12-19, `lib/front-door.ts`, `GET /api/admin/front-door`; docs/PRDs/walkable-heartsease.md):
+  the two doors of `/meet` and `/meet/<who>` side by side for the range. Visits dealt each door and visits back with
+  it, counted before consent (`landing_counts`, numbers only, our own visits in), with the dealt split held to half and
+  half (an exact binomial test; under p = 0.01 it says so in red: something deals or counts unevenly), and the visits
+  kept out or sent past a closed town. Then, from browsers that allowed analytics: each browser's first visit tagged
+  `utm_content=meet-town` or `meet-text` in the range, our own left out unless included and glances left out as
+  everywhere on the tab; of the new ones, a first message and 5 or more (`companion_messages`, through the ids the
+  browser was seen with, since a minute before it arrived), an email given (an account made since), back on a later
+  UTC day within 7 days (only once those 7 days are over) and the plan offer seen (`town_plan_offer`,
+  `companion_plan_offer`). The counting run of 2026-12-19 (0 visitors: nothing linked to `/meet`) used the same rules.
+  Its fetch starts with the tab's.
 - **"Past the 18+ gate"** (2026-11-14, `entered`): visitors with a `page_view` on any page but `/gate`. A step may
   exclude a page (`ENGAGEMENT_FUNNEL` `not_path`, `funnelStepFilter`). The gate's loss was invisible before; the same
   day the PG show pages (home, Watch, episodes, seasons, couples, characters, creators, the builder, /import, /agents)
@@ -380,6 +391,13 @@ source and fails on one the server would not keep, or on two that would collapse
   stops (up to a minute's) are lost. `/admin/analytics` → Engagement → "Where they came from" shows them as
   **Landings (before consent)** for the range (the show's host only; with no ids, our own visits can't be left out).
   Tests: `tests/landing-counts.test.ts`.
+- **The front door's arrivals (2026-12-19)**: `/meet` and `/meet/<who>` (`lib/meet-door.ts`) add a row of their own
+  for every visit, in the same table and the same way, numbers only: the channel as the source, and the door as the
+  page, `/meet/town/new`, `/meet/text/again`, `/meet/out` (kept out of the test), `/meet/off` (the town closed), with
+  whose address after it (`/meet/town/new/teo`: a house character's short name, `other` for anyone else's). A fixed
+  set, so these rows are neither held to the day's cap nor counted toward it. Bots, prefetches and HEADs aren't
+  counted. They're left out of "Landings (before consent)", where the page each visit was sent to counts its own
+  landing, and read by the Front-door test.
 - **Directories as sources**: Toolradar, LaunchNest, SaaSHub, Uneed, Peerlist, DevHunt, NeuronFeed, Insidr,
   FutureTools, Smithery and MCP Market each have their own source name (`lib/engagement.ts` SOURCES) instead of `other`.
 - **`share_click {kind}`**: every share control carries `data-share="<kind>"` (the Share button, Copy link and each

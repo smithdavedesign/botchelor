@@ -30,11 +30,18 @@ function outsideHost(referer: string | null, host: string): string | null {
   return h;
 }
 
+/**
+ * A link's prefetch or the router's own fetch: not a visit, as the page load it leads to is (or was) counted. Also how
+ * the /meet front door (lib/meet-door.ts) knows not to deal one a door.
+ */
+export function prefetchOnly(h: Headers): boolean {
+  return h.get("rsc") === "1" || Boolean(h.get("next-router-prefetch")) || /prefetch/i.test(h.get("sec-purpose") ?? h.get("purpose") ?? "");
+}
+
 /** The landing line for this page request, or null when it isn't one we count. Pure. */
 export function landingOf(req: { pathname: string; search: URLSearchParams; headers: Headers; host: string }): Landing | null {
   const h = req.headers;
-  // A link's prefetch or the router's own fetch isn't a visit; the page load it leads to is (or was) counted.
-  if (h.get("rsc") === "1" || h.get("next-router-prefetch") || /prefetch/i.test(h.get("sec-purpose") ?? h.get("purpose") ?? "")) return null;
+  if (prefetchOnly(h)) return null;
   if (req.pathname === "/gate" && req.search.has("from")) return null;
   const utm = req.search.get("utm_source")?.trim();
   const ref = req.search.get("ref");

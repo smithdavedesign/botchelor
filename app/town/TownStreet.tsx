@@ -231,8 +231,29 @@ const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>
  * page's own HTML for a search engine; here it sits in a <dialog> that is always in the page and closed until asked for.
  * `help` is who to call or text, for a chat the self-harm protocol has paused (TownChat); it comes from the page too,
  * because lib/crisis.ts is the server's.
+ *
+ * `find` walks straight up to someone (?find=); `findFromStory` (?story=1) says the day's story sent the visitor to
+ * them, so the chat opens on asking about it. A visitor from /meet/<who> is sent to find someone with no story.
  */
-export default function TownStreet({ initial, pinned, mine, signedIn, find, help, about }: { initial: TownWorldView; pinned: boolean; mine: TownMe[]; signedIn: boolean; find: string | null; help: CrisisResources; about: ReactNode }) {
+export default function TownStreet({
+  initial,
+  pinned,
+  mine,
+  signedIn,
+  find,
+  findFromStory = false,
+  help,
+  about,
+}: {
+  initial: TownWorldView;
+  pinned: boolean;
+  mine: TownMe[];
+  signedIn: boolean;
+  find: string | null;
+  findFromStory?: boolean;
+  help: CrisisResources;
+  about: ReactNode;
+}) {
   const t = useT();
   const locale = useLocale();
   const uid = useId();
@@ -711,12 +732,12 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
     scene.current.setView(view);
     setBoards(scene.current.boards());
   }, [view]);
-  // Sent here to find someone (the story thread, a local's pointer, back from signing up): straight up to them, once the
-  // town is at the hour it stays at. At another hour they are somewhere else.
+  // Sent here to find someone (the story thread, back from signing up, a clip's /meet/<who>): straight up to them, once
+  // the town is at the hour it stays at. At another hour they are somewhere else. From the story only when it says so.
   useEffect(() => {
     const sought = settled && find ? viewNow.current.figures.find((f) => f.id === find) : null;
-    if (sought) walkUp(sought, true);
-  }, [settled, find, walkUp]);
+    if (sought) walkUp(sought, findFromStory);
+  }, [settled, find, findFromStory, walkUp]);
 
   const reachFigure = reach?.kind === "person" ? (view.figures.find((f) => f.id === reach.id) ?? null) : null;
   const reachPlace = reach?.kind === "door" ? (view.places.find((p) => p.key === reach.key) ?? null) : null;
@@ -1192,7 +1213,7 @@ export default function TownStreet({ initial, pinned, mine, signedIn, find, help
                         {t("Ask {name} what really happened", { name: quest.name })}
                       </button>
                     ) : (
-                      <Link className="town-link" href={`/town/${quest.slug}?find=${encodeURIComponent(quest.character_id)}`} data-track="town-quest-find">
+                      <Link className="town-link" href={`/town/${quest.slug}?find=${encodeURIComponent(quest.character_id)}&story=1`} data-track="town-quest-find">
                         {t("Find {name} and ask what really happened", { name: quest.name })}
                       </Link>
                     )}

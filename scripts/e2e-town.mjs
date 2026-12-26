@@ -2095,15 +2095,21 @@ async function main() {
       assert((await ring()) !== "none", "the first Tab brings the ring");
     });
 
-    await step("/meet sends a new visitor to one of the two front doors, tagged, and to the same one next time", async () => {
-      const fresh = await visitor();
+    await step("/meet and /meet/<who> send a new visitor through one of the two front doors, tagged, and the same one next time by either address", async () => {
+      // A phone's own browser: the run's (HeadlessChrome) is a bot to the door (lib/bots.ts), and a bot is never dealt one.
+      const fresh = await visitor({ userAgent: IPHONE });
       const first = await fresh.request.get(`${base}/meet`, { maxRedirects: 0 });
       assert(first.status() === 307, `/meet redirects (HTTP ${first.status()})`);
       const to = first.headers().location ?? "";
-      const arm = /\/town\/neon-mile\?/.test(to) ? "town" : "text";
+      const arm = /^\/town\//.test(to) ? "town" : "text";
       assert(arm === "town" ? /utm_content=meet-town/.test(to) : /utm_content=meet-text/.test(to), `the door is tagged with its arm (${to})`);
-      const cookies = await fresh.cookies(base);
-      assert(cookies.some((c) => c.name === "bz_meet" && c.value === arm), `the arm is kept in a cookie (${JSON.stringify(cookies.map((c) => [c.name, c.value]))})`);
+      // Kept for /meet's own addresses only (Path=/meet), out of reach of scripts, and never sent to the pages.
+      const cookies = await fresh.cookies(`${base}/meet`);
+      assert(
+        cookies.some((c) => c.name === "bz_meet" && c.value === arm && c.path === "/meet" && c.httpOnly),
+        `the arm is kept in a cookie for /meet (${JSON.stringify(cookies.map((c) => [c.name, c.value, c.path, c.httpOnly]))})`,
+      );
+      assert(!(await fresh.cookies(`${base}/watch`)).some((c) => c.name === "bz_meet"), "and the pages are never sent it");
       for (let i = 0; i < 3; i++) {
         const again = await fresh.request.get(`${base}/meet`, { maxRedirects: 0 });
         assert((again.headers().location ?? "") === to, "the same door next time");
@@ -2112,6 +2118,28 @@ async function main() {
       const p = await fresh.newPage();
       const res = await p.goto(`${base}/meet`);
       assert(res.status() === 200, `the door /meet leads to opens (HTTP ${res.status()}, ${p.url()})`);
+      // A clip's address names someone (the same tail /text/<who> takes): the same door, to them. Someone out on the
+      // street who can be talked to.
+      await street(p, "neon-mile");
+      const id = await talkable(p).first().getAttribute("data-figure");
+      const tail = id.replace(/^house-/, "");
+      const named = await fresh.request.get(`${base}/meet/${tail}?s=tiktok`, { maxRedirects: 0 });
+      const there = named.headers().location ?? "";
+      assert(named.status() === 307 && there.includes("utm_source=tiktok"), `/meet/${tail} redirects, tagged with the channel (HTTP ${named.status()}, ${there})`);
+      assert(named.headers()["set-cookie"] === undefined, "the door it was dealt by /meet, not a new one");
+      if (arm === "town") {
+        assert(/^\/town\/[a-z-]+\?/.test(there) && there.includes(`find=${encodeURIComponent(id)}`) && there.includes("utm_content=meet-town"), `the town door walks up to ${id} (${there})`);
+        const opened = await p.goto(`${base}${there}`);
+        assert(opened.status() === 200, `the street opens (HTTP ${opened.status()})`);
+        await chat(p).waitFor({ timeout: 20_000 });
+        // Sent by a clip, not by the day's story: the chat offers a plain hello first, not a question about the paper.
+        await chat(p).getByRole("button", { name: "What's going on with you today?" }).waitFor({ timeout: 15_000 });
+        assert((await chat(p).getByRole("button", { name: "So what really happened? The paper left something out." }).count()) === 0, "and nothing about the paper");
+      } else {
+        assert(there.startsWith(`/characters/${encodeURIComponent(id)}?`) && there.includes("utm_content=meet-text") && there.includes("text=1"), `the plain door opens on ${id}'s texts (${there})`);
+        const opened = await p.goto(`${base}${there}`);
+        assert(opened.status() === 200, `the plain door opens (HTTP ${opened.status()})`);
+      }
     });
 
     await step("a visitor who hasn't answered the 18+ question walks the street, and is asked before talking", async () => {
@@ -2937,6 +2965,10 @@ async function main() {
         const res = await fetch(`${closed.base}/meet`, { redirect: "manual" });
         assert(res.status === 307 && !/\/town\//.test(res.headers.get("location") ?? ""), `/meet leads away from the town (${res.headers.get("location")})`);
       }
+      // And a clip's address goes where /text/<who> goes, with no door of the test's: nobody was dealt one.
+      const named = await fetch(`${closed.base}/meet/teo`, { redirect: "manual" });
+      const there = named.headers.get("location") ?? "";
+      assert(named.status === 307 && !/\/town\//.test(there) && !/meet-(?:town|text)/.test(there) && !named.headers.get("set-cookie"), `/meet/teo goes where /text/teo goes (${there})`);
     });
   } finally {
     await stopApp(closed);

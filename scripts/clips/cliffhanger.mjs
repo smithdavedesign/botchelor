@@ -894,7 +894,7 @@ async function cutCliffhanger(edl, e, { base, posts, out, day, text, vote, log }
       "Format: cliffhanger (asks how it ended; the next episode's caption answers)",
       `Cut automatically (scripts/clips/cliffhanger.mjs) · ${secs.toFixed(1)} s · ${edl.segments.length} beats · voices: ${voices} · faces: ${faces.join(", ")}`,
       ...(answer ? [`Answers the last one: ${answer}`] : []),
-      ...(text ? [`Ends on: ${textCardUrl(text, base)} (the Companion; keep that line in the caption)`] : []),
+      ...(text ? [`Ends on: ${textCardUrl(text, base)} (the /meet front-door test; keep that line in the caption)`] : []),
       "",
       "1. TikTok → + → Upload → post.mp4 (the voices are on it; a quiet instrumental under them is fine).",
       "2. Cover: cover.png is the first frame (the faces and the line); keep it.",

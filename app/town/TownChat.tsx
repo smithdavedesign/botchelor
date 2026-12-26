@@ -91,8 +91,8 @@ export default function TownChat({
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
   // The way back here, from signing up or the 18+ answer, at the time of day it is now: without one the page draws the
-  // evening first and walks you up to where they stand then.
-  const here = `/town/${slug}?find=${encodeURIComponent(figure.id)}&t=${phase}`;
+  // evening first and walks you up to where they stand then. Opened from the day's story, it comes back to the story.
+  const here = `/town/${slug}?find=${encodeURIComponent(figure.id)}&t=${phase}${fromStory ? "&story=1" : ""}`;
 
   /** What is in the box, kept as a draft until it is sent. */
   function write(words: string) {
