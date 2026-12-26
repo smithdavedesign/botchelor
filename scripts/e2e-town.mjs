@@ -1195,6 +1195,8 @@ async function main() {
      * a roof opens the place under it, and fails the step at once by the place's name (the chat beside a wide map stays).
      */
     const besideThem = async (p, x, y, what) => {
+      // A camera still gliding would put something else under the tap by the time it lands.
+      await atRest(p);
       await walkThere(p, x, y);
       const opened = await p.locator("dialog[open]:not(.town-panel)").evaluateAll((els) => els.map((el) => el.querySelector("h2")?.textContent ?? el.className));
       assert(opened.length === 0, `the tap ${what} (${Math.round(x)}, ${Math.round(y)}) opened ${opened.join(", ")}`);
@@ -1421,6 +1423,9 @@ async function main() {
           const them = await standing(p, id);
           // Below them, a row nearer the foot of the window than they are, or else beside them.
           for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [2, 0], [-2, 0]]) {
+            // The street opens with the camera still gliding, and a tap reads where the tile is, then lands there: on a slow
+            // machine it landed on Boaz, or the bowling alley behind him, instead of the ground below (2026-12-26).
+            await atRest(p);
             await walkThere(p, them.x + dx * TILE, them.y + dy * TILE);
             // A tile that is a door opens its place: shut it and try the next tile.
             const place = p.locator("dialog[open]:not(.town-panel)");
