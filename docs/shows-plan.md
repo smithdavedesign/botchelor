@@ -86,7 +86,8 @@ another show's recoupling night as its own.
 Step 5 (David, 2026-12-09): Bot Island is set up behind `BOT_ISLAND=1` (lib/bot-island-config.ts, lib/bot-island.ts).
 Sunday 3 to Saturday 30 January 2027, recouplings on Saturdays (9, 16, 23, 30), never on Botchelor's Sundays. Cast:
 Greta Harlow, Genevieve Tiercel, Brig Ransom, Marlo Sable, Callan Skye, Felix DeVere, Carson Vallis and Dax Veer, all
-house-run crowd characters (so the house keeps its own for Botchelor), with four reserves. Its day is $0.25 (about $2
+house-run crowd characters (so the house keeps its own for Botchelor), with four reserves (nine since 2026-12-26: five of the twelve were closed to dates that day, each in a
+relationship, which left the men a place short). Its day is $0.25 (about $2
 for the season, $7 at most; `SHOW_DAY_USD` overrides it, 0 stops it). Off, nothing is written and nothing runs. On, the
 hourly job opens and casts the season once; turned off again, it stops running and leaves the site. It goes on only
 when David says go.

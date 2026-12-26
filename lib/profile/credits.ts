@@ -133,7 +133,34 @@ type Row = {
   number: number | null;
   format: string | null;
   show_id: string | null;
+  starts_at: Date | string | null;
+  ends_at: Date | string | null;
 };
+
+/**
+ * Where a season stands and how it reads. Botchelor's own seasons are months whose id is their first day; another
+ * show's season has an id of its own ("bot-island-s1"), so it reads from its registry dates and links to the show's
+ * page, never to a month of Botchelor's.
+ */
+type SeasonPlace = Pick<CharacterCredit, "when"> & { label: string; path: string; starts: number };
+
+function seasonPlace(r: Row, now: Date): SeasonPlace {
+  const show = r.show_id ?? "botchelor";
+
+  if (show === "botchelor" || r.starts_at === null || r.ends_at === null) {
+    const current = seasonIdOf(now);
+    const when = r.season_id === current ? "now" : r.season_id > current ? "next" : "past";
+
+    return { label: seasonLabel(r.season_id), path: seasonPath(r.season_id), when, starts: Date.parse(`${r.season_id}T00:00:00.000Z`) || 0 };
+  }
+
+  const starts = new Date(r.starts_at).getTime();
+  const ends = new Date(r.ends_at).getTime();
+  const label = new Date(starts).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const when = now.getTime() < starts ? "next" : now.getTime() < ends ? "now" : "past";
+
+  return { label, path: `/shows/${encodeURIComponent(show)}`, when, starts };
+}
 
 const isSlug = (s: string | null): s is SeasonFormatSlug => s !== null && (SEASON_FORMAT_SLUGS as readonly string[]).includes(s);
 
@@ -179,13 +206,12 @@ export async function characterCredits(db: Db, ids: readonly string[], opts: { v
        union all
        select au.character_id, au.season_id, 'audition', au.status::text, false, 0, 0
          from cast_auditions au join ok on ok.id = au.character_id where au.owner_id = $2)
-     select f.character_id, f.season_id, f.kind, f.detail, f.flag, f.n, f.m, s.number, s.format, s.show_id
+     select f.character_id, f.season_id, f.kind, f.detail, f.flag, f.n, f.m, s.number, s.format, s.show_id, s.starts_at, s.ends_at
        from facts f left join show_seasons s on s.id = f.season_id`,
     [wanted, viewer],
   );
 
-  const current = seasonIdOf(now);
-  type Building = CharacterCredit & { roles: Set<CreditRole>; leadPick: boolean };
+  type Building = CharacterCredit & { roles: Set<CreditRole>; leadPick: boolean; starts: number };
   const byKey = new Map<string, Building>();
   for (const r of rows) {
     // The leaderboard weeks before the first monthly season are not seasons of the show: no number, no credit.
@@ -193,12 +219,13 @@ export async function characterCredits(db: Db, ids: readonly string[], opts: { v
     const key = `${r.character_id}\n${r.season_id}`;
     let c = byKey.get(key);
     if (!c) {
+      const place = seasonPlace(r, now);
       c = {
         season_id: r.season_id,
         show_id: r.show_id ?? "botchelor",
         number: r.number,
-        label: seasonLabel(r.season_id),
-        path: seasonPath(r.season_id),
+        label: place.label,
+        path: place.path,
         format: isSlug(r.format) ? r.format : null,
         format_title: null,
         role: "guest",
@@ -206,9 +233,10 @@ export async function characterCredits(db: Db, ids: readonly string[], opts: { v
         dates: 0,
         second_dates: 0,
         honours: [],
-        when: r.season_id === current ? "now" : r.season_id > current ? "next" : "past",
+        when: place.when,
         roles: new Set(),
         leadPick: false,
+        starts: place.starts,
       };
       byKey.set(key, c);
       out.set(r.character_id, [...(out.get(r.character_id) ?? []), c]);
@@ -238,10 +266,12 @@ export async function characterCredits(db: Db, ids: readonly string[], opts: { v
   // A season that hasn't started has no frozen format yet: ask the store (an admin's pick, else the ballot), once each.
   const unfrozen = [...new Set([...byKey.values()].filter((c) => !c.format).map((c) => c.season_id))];
   const resolved = new Map(await Promise.all(unfrozen.map(async (id) => [id, await seasonFormatSlug(db, id).catch(() => null)] as const)));
+  const order = new Map<CharacterCredit, number>();
   for (const [characterId, list] of out) {
     const done: CharacterCredit[] = [];
     for (const b of list as Building[]) {
-      const { roles, leadPick, ...credit } = b;
+      const { roles, leadPick, starts, ...credit } = b;
+      order.set(credit, starts);
       credit.format = credit.format ?? resolved.get(credit.season_id) ?? null;
       credit.format_title = credit.format ? seasonFormat(credit.format).title : null;
       // A lead pick only means something on a season whose format has a lead (The Botchelor): on any other it is a
@@ -251,11 +281,12 @@ export async function characterCredits(db: Db, ids: readonly string[], opts: { v
       // An audition alone (never cast, never dated that season) is the owner's business only, and still a row for them.
       // A season with nothing to say is not a credit.
       if (credit.role === "guest" && credit.dates === 0 && !credit.honours.length && !credit.audition) continue;
-      const order = ["final_rose", "peoples_rose", "runner_up", "roses"];
-      credit.honours.sort((x, y) => (order.indexOf(x.key) + 1 || 99) - (order.indexOf(y.key) + 1 || 99));
+      const rank = ["final_rose", "peoples_rose", "runner_up", "roses"];
+      credit.honours.sort((x, y) => (rank.indexOf(x.key) + 1 || 99) - (rank.indexOf(y.key) + 1 || 99));
       done.push(credit);
     }
-    done.sort((x, y) => (x.season_id < y.season_id ? 1 : x.season_id > y.season_id ? -1 : 0));
+    // Newest first by when each season starts: another show's ids don't sort against Botchelor's months.
+    done.sort((x, y) => (order.get(y) ?? 0) - (order.get(x) ?? 0));
     if (done.length) out.set(characterId, done);
     else out.delete(characterId);
   }

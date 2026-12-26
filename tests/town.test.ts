@@ -565,6 +565,12 @@ describe("read from the database", () => {
     ];
     const drawnFrom = new Map<string, LookSource>();
     for (const [i, c] of BOT_ISLAND.cast.entries()) drawnFrom.set(c.id, await sheet(c.id, c.name, SHEETS[i]));
+    // Switched on but not cast yet (the pass refused, say): no villa.
+    expect((await townFacts(t.db, DURING, { BOT_ISLAND: "1" })).villa).toBeNull();
+    // The season as the hourly job casts it (lib/bot-island.ts): the villa is its cast rows, in billing order.
+    await t.db.query(`insert into shows (id, title) values ('bot-island', 'Bot Island') on conflict (id) do nothing`);
+    await t.db.query(`insert into show_seasons (id, show_id, number, starts_at, ends_at, format, format_source) values ('bot-island-s1', 'bot-island', 1, $1, $2, 'island', 'admin')`, [BOT_ISLAND.starts.toISOString(), BOT_ISLAND.ends.toISOString()]);
+    for (const [slot, c] of BOT_ISLAND.cast.entries()) await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ('bot-island-s1', $1, $2, 'dealt')`, [c.id, slot]);
     const f = await townFacts(t.db, DURING, { BOT_ISLAND: "1" });
     expect(f.villa!.map((v) => v.name)).toEqual(BOT_ISLAND.cast.map((c) => c.name));
     const hidden = BOT_ISLAND.cast[7].id;
@@ -583,9 +589,20 @@ describe("read from the database", () => {
     const front = townWorld(f, "the-front", "evening")!;
     for (const v of f.villa!.filter((x) => x.look)) expect(front.figures.find((g) => g.id === v.id)!.look, v.name).toEqual(v.look);
     expect(front.figures.find((g) => g.id === hidden)!.look).toEqual(lookFor({ id: hidden }));
-    // Who walks in halfway through is one of the cast, in the look drawn for her by hand.
-    const later = await townFacts(t.db, new Date("2027-01-20T19:30:00Z"), { BOT_ISLAND: "1" });
+    // Who walks in halfway through is in the villa only once she has (lib/bot-island.ts bombshellWalksIn writes her row),
+    // in the look drawn for her by hand; while she can't, she isn't.
+    const LATER = new Date("2027-01-20T19:30:00Z");
+    expect((await townFacts(t.db, LATER, { BOT_ISLAND: "1" })).villa!.map((v) => v.id)).not.toContain("house-marisol");
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ('bot-island-s1', 'house-marisol', 8, 'new')`);
+    const later = await townFacts(t.db, LATER, { BOT_ISLAND: "1" });
     expect(later.villa!.at(-1)).toMatchObject({ id: "house-marisol", look: CAST_LOOKS["house-marisol"] });
+    // A reserve who stood in is there, and whoever they replaced is not.
+    const stand = BOT_ISLAND.reserves[0];
+    await sheet(stand.id, stand.name, { pronouns: "she/her" });
+    await t.db.query(`update season_casts set character_id = $1 where season_id = 'bot-island-s1' and character_id = $2`, [stand.id, BOT_ISLAND.cast[1].id]);
+    const swapped = (await townFacts(t.db, DURING, { BOT_ISLAND: "1" })).villa!.map((v) => v.name);
+    expect(swapped).toContain(stand.name);
+    expect(swapped).not.toContain(BOT_ISLAND.cast[1].name);
     // With the show switched off, or over, there is no villa and nobody's sheet is read for one.
     expect((await townFacts(t.db, DURING, {})).villa).toBeNull();
     expect((await townFacts(t.db, new Date("2027-02-02T19:30:00Z"), { BOT_ISLAND: "1" })).villa).toBeNull();
@@ -605,6 +622,9 @@ describe("read from the database", () => {
       islander: await sheet(islander.id, islander.name, { pronouns: "she/her", looks: marked }),
     };
     setSeasonCastForTests(["house-teo", "house-newcomer"]);
+    await t.db.query(`insert into shows (id, title) values ('bot-island', 'Bot Island') on conflict (id) do nothing`);
+    await t.db.query(`insert into show_seasons (id, show_id, number, starts_at, ends_at, format, format_source) values ('bot-island-s1', 'bot-island', 1, $1, $2, 'island', 'admin')`, [BOT_ISLAND.starts.toISOString(), BOT_ISLAND.ends.toISOString()]);
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ('bot-island-s1', $1, 0, 'dealt')`, [islander.id]);
     await episode("house-orin", "oc-guest", "dive_bar", null, new Date(DURING.getTime() - 3_600_000).toISOString());
     await t.db.query(`insert into social_places (id, key, kind, name, venue_id, source) values ('pl-jazz_bar', 'venue:jazz_bar', 'hangout', 'jazz_bar', 'jazz_bar', 'house') on conflict (id) do nothing`);
     await t.db.query(`insert into social_place_members (place_id, character_id, role, source, updated_at) values ('pl-jazz_bar', 'oc-resident', 'regular', 'owner', $1)`, [DURING.toISOString()]);
