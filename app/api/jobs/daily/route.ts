@@ -116,7 +116,7 @@ async function upkeep({ db, step, soft, fail }: Ctx): Promise<PartResult> {
   // The providers' balances read once a day (lib/spend.ts), and the admins emailed when one that doesn't top itself up
   // has under a week left at its recent pace. Billing APIs only: nothing spends.
   const lowBalances = await step("low_balances", () => alertLowBalances(db).catch(soft("low_balances", 0)));
-  // The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources to Slack or email, once a
+  // The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources to email and Discord, once a
   // UTC day. A handful of reads, no model call. METRICS_DIGEST=0: off.
   // A day it couldn't send (capped, refused, no one to send to) marks the step failed, so /api/health?jobs=1 names it,
   // and the hourly job tries again from 17:00 UTC (app/api/jobs/lobby).

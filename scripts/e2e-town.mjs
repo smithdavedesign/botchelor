@@ -74,7 +74,8 @@
  * message gets their reply" needs "walking up to one of the cast opens the chat" run before it, and "coming back finds
  * the same conversation" needs both. SLOW_FRAMES=<ms> has every page draw a frame only that often, as a slow machine's
  * does: what the steps bound is what the page does in its own frames, never how fast the machine is.
- * DEADLINE=<minutes> (18 if not set) is the run's own limit, from its first step: CI gives the job 25 minutes for the
+ * PART=1 or PART=2 runs that half of the steps and nothing of the other's: CI runs the two on machines of their own.
+ * DEADLINE=<minutes> (26 if not set) is the run's own limit, from its first step: CI gives the job 35 minutes for the
  * install, the build and both suites, and a job it stops says nothing of where it was. Past it the step under way is
  * stopped and no other starts, each failing by name; a step stuck for three minutes is stopped and fails by name, and
  * the run goes on. Each step's line ends with how long it took, so a CI log shows which come near those three minutes.
@@ -130,13 +131,16 @@ const TILE = 48;
 const HEADLINE = "The change machine works again, and somebody left a note inside";
 const results = [];
 const ONLY = process.env.STEPS ? new RegExp(process.env.STEPS, "i") : null;
+/** PART=1 or PART=2: half of the run, for CI to do the two at once (ci.yml). Every step is in one of them. */
+const PART = process.env.PART ? Number(process.env.PART) : null;
+if (PART !== null && PART !== 1 && PART !== 2) throw new Error(`PART is 1 or 2, not "${process.env.PART}"`);
 /** SLOW_FRAMES=<ms>: every page of the run draws a frame only that often (slowFrames, below), as a slow runner's does. */
 const SLOW_FRAMES = Math.max(0, Number(process.env.SLOW_FRAMES) || 0);
 /**
- * The run's own deadline, counted from its first step. CI gives the whole job 30 minutes, and in them it also installs,
+ * The run's own deadline, counted from its first step. CI gives the whole job 35 minutes, and in them it also installs,
  * builds and runs the Companion Plan's suite; a job it stops says nothing of which step it was on.
  */
-const DEADLINE = (Number(process.env.DEADLINE) || 22) * 60_000;
+const DEADLINE = (Number(process.env.DEADLINE) || 26) * 60_000;
 /** The longest a step may take: the walk across the whole town takes about a minute here. */
 const STEP_LIMIT = 3 * 60_000;
 /** On GitHub's runners (they set CI): no screenshot of a step that passes unless SHOTS asks, and a browser with no WebGL is a failure. */
@@ -152,6 +156,8 @@ const said = new WeakMap();
 /** The step that is running: its number in the run, its name, and the browser contexts made for it (closed as it ends). */
 let running = null;
 let numbered = 0;
+/** The half of the run the next step is in: main() starts the second where it says so. */
+let part = 1;
 let startedAt = 0;
 const late = () => startedAt > 0 && Date.now() - startedAt > DEADLINE;
 
@@ -232,11 +238,13 @@ const shared = { page: () => null, renew: async () => {} };
  * A step of the run, by its name. It fails by name if it throws or takes longer than STEP_LIMIT, or is still under way
  * when the run's DEADLINE passes; after that it is not started, and counts as failed. On a failure every page it had
  * open is reported (above): those of the contexts visitor() made for it, and the shared ones when it used them. Its
- * contexts are closed as it ends, whatever happened; a shared page it left stuck is replaced.
+ * contexts are closed as it ends, whatever happened; a shared page it left stuck is replaced. With PART set, a step of
+ * the other half is passed by, unless it looks at the run as a whole (`bothParts`).
  */
-async function step(name, fn) {
+async function step(name, fn, { bothParts = false } = {}) {
   numbered += 1;
   if (ONLY && !ONLY.test(name)) return;
+  if (PART && PART !== part && !bothParts) return;
   if (!startedAt) startedAt = Date.now();
   if (late()) {
     results.push(false);
@@ -1187,6 +1195,8 @@ async function main() {
      * a roof opens the place under it, and fails the step at once by the place's name (the chat beside a wide map stays).
      */
     const besideThem = async (p, x, y, what) => {
+      // A camera still gliding would put something else under the tap by the time it lands.
+      await atRest(p);
       await walkThere(p, x, y);
       const opened = await p.locator("dialog[open]:not(.town-panel)").evaluateAll((els) => els.map((el) => el.querySelector("h2")?.textContent ?? el.className));
       assert(opened.length === 0, `the tap ${what} (${Math.round(x)}, ${Math.round(y)}) opened ${opened.join(", ")}`);
@@ -1413,6 +1423,9 @@ async function main() {
           const them = await standing(p, id);
           // Below them, a row nearer the foot of the window than they are, or else beside them.
           for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [2, 0], [-2, 0]]) {
+            // The street opens with the camera still gliding, and a tap reads where the tile is, then lands there: on a slow
+            // machine it landed on Boaz, or the bowling alley behind him, instead of the ground below (2026-12-26).
+            await atRest(p);
             await walkThere(p, them.x + dx * TILE, them.y + dy * TILE);
             // A tile that is a door opens its place: shut it and try the next tile.
             const place = p.locator("dialog[open]:not(.town-panel)");
@@ -1818,6 +1831,8 @@ async function main() {
       await looksSaid(q, "signed in, at 320x640,");
     });
 
+    // The run's second half, about as long as the first. The three steps from here on need each other: keep them together.
+    part = 2;
     await step("walking up to one of the cast opens the chat: the AI notice, a written hello, no model call, free replies counted; beside them a card shows who they really are", async () => {
       await street(page, "neon-mile");
       const before = model.replies;
@@ -2913,7 +2928,7 @@ async function main() {
     await step("no page of the run threw a script error, and the site's policy refused nothing on any of them", async () => {
       assert(pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
       assert(cspBlocked.length === 0, `the policy refused: ${cspBlocked.slice(0, 3).join(" | ")}`);
-    });
+    }, { bothParts: true });
   } finally {
     await browser.close().catch(() => {});
     await stopApp(app);
@@ -2954,6 +2969,7 @@ async function main() {
   const unchecked = skipped.length ? ` ${skipped.length} check${skipped.length > 1 ? "s" : ""} skipped, this browser having no graphics card: ${skipped.join("; ")}.` : "";
   const pictures = failed ? ` What the failed steps left is in ${DATA_DIR}.` : CI && !process.env.SHOTS ? "" : ` Screenshots in ${SHOTS_DIR}`;
   if (ONLY) console.log(`\nOnly the steps matching ${ONLY} were run: this says nothing about the rest.`);
+  if (PART) console.log(`\nOnly part ${PART} of 2 was run: the other half has the rest.`);
   console.log(failed ? `\n${failed} of ${results.length} steps failed${took}.${unchecked}${pictures}` : `\nAll ${results.length} steps passed${took}.${unchecked}${pictures}`);
   process.exit(failed ? 1 : 0);
 }

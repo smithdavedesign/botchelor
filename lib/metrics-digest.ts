@@ -1,9 +1,11 @@
 import type { Db } from "./db";
+import { escapeDiscord, type DiscordMessage } from "./discord";
 import { loadEngagement, OURS_FILTER, SEEN_FILTER, type Engagement } from "./engagement";
 import { loadOurIds } from "./our-traffic";
 import { companionFreePerDay } from "./companion-plan";
 import { planPriceCents } from "./paid-plans";
 import { companionGuestReplies } from "./companion-shared";
+import { soft } from "./soft";
 
 /**
  * The morning numbers (2026-11-27 product audit, David: "do 3"). Once a day the daily job's upkeep part sends the last UTC
@@ -12,10 +14,10 @@ import { companionGuestReplies } from "./companion-shared";
  * date, watched one end, clicked Buy), real money in (paid orders and new plans, our own accounts left out), and the top
  * sources.
  *
- * Where it goes: a Slack incoming webhook when METRICS_DIGEST_SLACK_WEBHOOK is set, else an email to the people the
- * content reports go to (lib/content-reports.ts reportRecipients). METRICS_DIGEST=0 turns it off. One a UTC day: the
- * day is claimed in metrics_digests before anything is sent, and the claim is let go when nothing went out, so the
- * next pass tries again.
+ * Where it goes: the house's private Discord channel when REPORT_ALERT_WEBHOOK is set (the one webhook every house alert
+ * uses, lib/content-reports.ts), and always an email to the people the content reports go to (reportRecipients).
+ * METRICS_DIGEST=0 turns it off. One a UTC day: the day is claimed in metrics_digests before anything is sent, and the
+ * claim is let go when neither went out, so the next pass tries again.
  *
  * Hardened 2026-12-08: as everyday mail the show's daily email cap (lib/email.ts EMAIL_DAILY_CAP) could take its
  * room, so it has the alerts' reserve (ALERT_EMAIL_KINDS); a send that doesn't go out marks the step failed (so
@@ -382,7 +384,7 @@ export function businessLines(d: Digest): string[] {
   ];
 }
 
-/** The message, as plain lines: Slack shows *bold*, and an email reads fine with the stars. */
+/** The message, as plain lines with *bold* labels: digestForDiscord and the email's HTML each turn those into their own. */
 export function formatDigest(d: Digest, site: string): string {
   const money =
     d.money.orders || d.money.new_plans
@@ -411,6 +413,19 @@ export function formatDigest(d: Digest, site: string): string {
   ].join("\n");
 }
 
+/**
+ * The message as Discord reads it: **bold** labels, and everything between them escaped, since a source or a page's path
+ * is whatever a visitor's link said. In an embed, whose 4,096 characters hold it (a plain message's 2,000 may not).
+ */
+export function digestForDiscord(text: string): DiscordMessage {
+  const description = text
+    .split(/(\*[^*\n]+\*|https?:\/\/\S+)/)
+    .map((part, i) => (i % 2 === 0 ? escapeDiscord(part) : part.startsWith("*") ? `*${part}*` : part))
+    .join("");
+
+  return { embeds: [{ description }] };
+}
+
 /** A claim this old that never became a send is a run that died mid-send (a deploy): it can be taken again. */
 const STALE_CLAIM_MINUTES = 15;
 
@@ -429,7 +444,7 @@ async function claimDay(db: Db, day: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-async function markSent(db: Db, day: string, via: "slack" | "email"): Promise<void> {
+async function markSent(db: Db, day: string, via: DigestVia): Promise<void> {
   await db.query(`update metrics_digests set via = $2, sent_at = now() where day = $1`, [day, via]);
 }
 
@@ -450,13 +465,13 @@ async function releaseDay(db: Db, day: string): Promise<void> {
   await db.query(`delete from metrics_digests where day = $1`, [day]);
 }
 
-export type DigestResult = { sent: "slack" | "email" | null; day: string; reason?: "off" | "already_sent" | "no_recipients" | "no_email" | "failed" | "capped" };
+type DigestVia = "discord" | "email" | "both";
+export type DigestResult = { sent: DigestVia | null; day: string; reason?: "off" | "already_sent" | "no_recipients" | "no_email" | "failed" | "capped" };
 
 /** Sends yesterday's numbers once. Never throws. */
 export async function sendMetricsDigest(db: Db, env: Env = process.env, doFetch: Fetch = fetch, now = new Date()): Promise<DigestResult> {
   const day = digestDay(now);
   if (!metricsDigestOn(env)) return { sent: null, day, reason: "off" };
-  const webhook = env.METRICS_DIGEST_SLACK_WEBHOOK?.trim();
   try {
     if (!(await claimDay(db, day))) return { sent: null, day, reason: "already_sent" };
   } catch {
@@ -465,22 +480,15 @@ export async function sendMetricsDigest(db: Db, env: Env = process.env, doFetch:
   try {
     const { siteUrl } = await import("./site");
     const text = formatDigest(await loadDigest(db, day, now), siteUrl());
-    if (webhook) {
-      const res = await doFetch(webhook, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text, unfurl_links: false }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) throw new Error(`slack ${res.status}`);
-      await markSent(db, day, "slack").catch(() => {});
-      return { sent: "slack", day };
-    }
-    const [{ reportRecipients }, { sendAccountEmail }] = await Promise.all([import("./content-reports"), import("./email")]);
-    const to = await reportRecipients(db, env);
+    const [{ postHouseAlert, reportRecipients }, { sendAccountEmail }] = await Promise.all([import("./content-reports"), import("./email")]);
+    const posted = await postHouseAlert(digestForDiscord(text), env, doFetch);
+    // Marked as soon as one is out, so a run that dies in the emails never posts the day twice.
+    if (posted) await markSent(db, day, "discord").catch(soft("metrics_digest_mark"));
+    const to = await reportRecipients(db, env).catch(soft("metrics_digest_recipients", []));
+    if (!to.length && posted) return { sent: "discord", day };
     if (!to.length) {
       await releaseDay(db, day);
-      return { sent: null, day, reason: "no_recipients" };
+      return { sent: null, day, reason: env.REPORT_ALERT_WEBHOOK?.trim() ? "failed" : "no_recipients" };
     }
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const html = `<div style="font-family:system-ui,sans-serif;max-width:600px">${text
@@ -491,17 +499,20 @@ export async function sendMetricsDigest(db: Db, env: Env = process.env, doFetch:
     let capped = false;
     let unavailable = false;
     for (const r of to) {
-      const sent = await sendAccountEmail(db, r.userId, METRICS_DIGEST_EMAIL, r.email, { subject: `Botchelor numbers for ${day}`, text: text.replace(/\*/g, ""), html }, env);
+      const mail = { subject: `Botchelor numbers for ${day}`, text: text.replace(/\*/g, ""), html };
+      const sent = await sendAccountEmail(db, r.userId, METRICS_DIGEST_EMAIL, r.email, mail, env).catch(soft("metrics_digest_email", null));
       if (sent === "sent") any = true;
       if (sent === "capped") capped = true;
       if (sent === "unavailable") unavailable = true;
     }
+    if (!any && posted) return { sent: "discord", day };
     if (!any) {
       await releaseDay(db, day);
       return { sent: null, day, reason: capped ? "capped" : unavailable ? "no_email" : "failed" };
     }
-    await markSent(db, day, "email").catch(() => {});
-    return { sent: "email", day };
+    const via = posted ? "both" : "email";
+    await markSent(db, day, via).catch(soft("metrics_digest_mark"));
+    return { sent: via, day };
   } catch {
     await releaseDay(db, day).catch(() => {});
     return { sent: null, day, reason: "failed" };

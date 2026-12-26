@@ -13,6 +13,7 @@
  */
 import { removeTape } from "./audition-tape-read";
 import type { Db } from "./db";
+import { sendToWebhook, webhookBody, type DiscordMessage } from "./discord";
 import { sendAccountEmail } from "./email";
 import { recordServerError } from "./errors";
 import { contactEmail } from "./legal-entity";
@@ -135,8 +136,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /**
  * Tells the house about a report, and never quietly fails to (2026-11-28 audit, OPS-1: past the daily email cap an urgent
- * report reached nobody, and nothing said so). Emails every recipient; posts to REPORT_ALERT_WEBHOOK (a Slack or Discord
- * incoming webhook) when it's set, with only the reason, the id and the admin link, never the report's words; and when
+ * report reached nobody, and nothing said so). Emails every recipient; posts to REPORT_ALERT_WEBHOOK (a private
+ * Discord channel's webhook) when it's set, with only the reason, the id and the admin link, never the report's words; and when
  * nothing reached anyone, writes a server_errors row, which GET /api/health counts.
  */
 export async function alertAdmins(
@@ -161,19 +162,15 @@ async function postAlert(r: { id: string; category: ContentReportCategory }, env
 }
 
 /**
- * One line to REPORT_ALERT_WEBHOOK (a Slack or Discord incoming webhook), when it's set; whether it was taken. The house's
- * other alerts (lib/payment-alerts.ts) post the same way. Callers keep people's words and details out of the line.
+ * One message to REPORT_ALERT_WEBHOOK, when it's set; whether it was taken. It's a webhook of a private Discord channel
+ * (never one of the show's public ones, DISCORD_WEBHOOK_*: docs/discord.md). The house's other alerts
+ * (lib/payment-alerts.ts, lib/minor-flags.ts, lib/venice-meter.ts) and the morning numbers (lib/metrics-digest.ts) post
+ * here too. Never a ping (webhookBody). Callers keep people's words and details out of it.
  */
-export async function postHouseAlert(text: string, env: Record<string, string | undefined> = process.env, doFetch: typeof fetch = fetch): Promise<boolean> {
+export async function postHouseAlert(message: string | DiscordMessage, env: Record<string, string | undefined> = process.env, doFetch: typeof fetch = fetch): Promise<boolean> {
   const hook = env.REPORT_ALERT_WEBHOOK?.trim();
   if (!hook) return false;
-  try {
-    // `text` for Slack, `content` for Discord; each ignores the other's.
-    const res = await doFetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(10_000) });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  return (await sendToWebhook(hook, webhookBody(typeof message === "string" ? { content: message } : message), doFetch)).ok;
 }
 
 /** Emails each recipient; how many it reached. */

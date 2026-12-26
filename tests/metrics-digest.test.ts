@@ -1,6 +1,6 @@
 // The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources, once a UTC day.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { digestDay, digestFailed, digestPending, formatDigest, loadBusiness, loadHealth, metricsDigestOn, sendMetricsDigest, shareText, type Digest } from "@/lib/metrics-digest";
+import { digestDay, digestFailed, digestForDiscord, digestPending, formatDigest, loadBusiness, loadHealth, metricsDigestOn, sendMetricsDigest, shareText, type Digest } from "@/lib/metrics-digest";
 import { emailRoom } from "@/lib/email";
 import { startTestDb } from "./helpers";
 
@@ -115,7 +115,7 @@ describe("the message", () => {
 });
 
 describe("sending", () => {
-  it("posts yesterday's numbers to the Slack webhook once, leaving our own traffic and purchases out", async () => {
+  it("posts yesterday's numbers to the house's Discord channel once, leaving our own traffic and purchases out", async () => {
     await visit("v-one-aaaaaa", ["character_created", "date_started"]);
     await visit("v-two-bbbbbb", ["begin_checkout"], "reddit");
     await visit("v-old-cccccc", [], "direct", "2026-11-29T10:00:00Z");
@@ -130,17 +130,17 @@ describe("sending", () => {
     );
     const posts: string[] = [];
     const fake = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      posts.push(JSON.parse(String(init?.body)).text);
+      posts.push(JSON.parse(String(init?.body)).embeds[0].description);
       return new Response("ok");
     }) as unknown as typeof fetch;
-    const env = { METRICS_DIGEST_SLACK_WEBHOOK: "https://hooks.slack.test/x" };
+    const env = { REPORT_ALERT_WEBHOOK: "https://discord.com/api/webhooks/1/x" };
 
-    expect(await sendMetricsDigest(t.db, env, fake, NOW)).toEqual({ sent: "slack", day: DAY });
+    expect(await sendMetricsDigest(t.db, env, fake, NOW)).toEqual({ sent: "discord", day: DAY });
     expect(posts).toHaveLength(1);
-    expect(posts[0]).toContain("*Visitors:* 2");
+    expect(posts[0]).toContain("**Visitors:** 2");
     expect(posts[0]).toContain("1 made a character · 1 started a date");
     expect(posts[0]).toContain("1 clicked Buy");
-    expect(posts[0]).toContain("1 paid order ($10: 1 episode pack)");
+    expect(posts[0]).toContain("1 paid order ($10\\: 1 episode pack)");
     expect(posts[0]).not.toContain("v-one");
 
     // The resume pass, an hour later: already sent.
@@ -148,17 +148,44 @@ describe("sending", () => {
     expect(posts).toHaveLength(1);
   });
 
-  it("lets the day go when Slack refuses, so the next pass tries again", async () => {
-    const env = { METRICS_DIGEST_SLACK_WEBHOOK: "https://hooks.slack.test/x" };
+  it("lets the day go when Discord refuses, so the next pass tries again", async () => {
+    const env = { REPORT_ALERT_WEBHOOK: "https://discord.com/api/webhooks/1/x" };
     const down = vi.fn(async () => new Response("no", { status: 500 })) as unknown as typeof fetch;
     expect(await sendMetricsDigest(t.db, env, down, NOW)).toMatchObject({ sent: null, reason: "failed" });
     const up = vi.fn(async () => new Response("ok")) as unknown as typeof fetch;
-    expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "slack", day: DAY });
+    expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "discord", day: DAY });
+  });
+
+  it("emails it as well when there's someone to email, and one of the two getting out is enough", async () => {
+    vi.stubEnv("RESEND_API_KEY", "test");
+    const mail = vi.fn(async () => Response.json({ id: "e1" }));
+    vi.stubGlobal("fetch", mail);
+    try {
+      const env = { ...process.env, CONTACT_EMAIL: "owner@example.test", REPORT_ALERT_WEBHOOK: "https://discord.com/api/webhooks/1/x" };
+      const up = vi.fn(async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+      const down = vi.fn(async () => new Response("no", { status: 500 })) as unknown as typeof fetch;
+      expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "both", day: DAY });
+      expect(mail).toHaveBeenCalledTimes(1);
+      await t.db.query(`delete from metrics_digests`);
+      expect(await sendMetricsDigest(t.db, env, down, NOW)).toEqual({ sent: "email", day: DAY });
+      await t.db.query(`delete from metrics_digests`);
+      mail.mockImplementation(async () => new Response("no", { status: 500 }));
+      expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "discord", day: DAY });
+      expect(await digestPending(t.db, NOW)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("reads as bold labels in Discord, and a source's own markdown stays words", () => {
+    const { embeds } = digestForDiscord("*Top sources:* [free](x) 2 · a_b_c 1\nMore: https://botchelor.com/admin/analytics");
+    expect(embeds?.[0].description).toBe("**Top sources:** \\[free\\](x) 2 · a\\_b\\_c 1\nMore\\: https://botchelor.com/admin/analytics");
   });
 
   it("sends nothing when switched off, and nothing by email without anyone to send to", async () => {
     const fake = vi.fn() as unknown as typeof fetch;
-    expect(await sendMetricsDigest(t.db, { METRICS_DIGEST: "0", METRICS_DIGEST_SLACK_WEBHOOK: "https://x" }, fake, NOW)).toMatchObject({ reason: "off" });
+    expect(await sendMetricsDigest(t.db, { METRICS_DIGEST: "0", REPORT_ALERT_WEBHOOK: "https://x" }, fake, NOW)).toMatchObject({ reason: "off" });
     expect(await sendMetricsDigest(t.db, {}, fake, NOW)).toMatchObject({ sent: null, reason: "no_recipients" });
     expect(fake).not.toHaveBeenCalled();
     expect((await t.db.query(`select 1 from metrics_digests`)).rows).toHaveLength(0);
@@ -174,15 +201,15 @@ describe("sending", () => {
     );
     const posts: string[] = [];
     const fake = vi.fn(async (_u: string | URL | Request, init?: RequestInit) => {
-      posts.push(JSON.parse(String(init?.body)).text);
+      posts.push(JSON.parse(String(init?.body)).embeds[0].description);
       return new Response("ok");
     }) as unknown as typeof fetch;
-    await sendMetricsDigest(t.db, { METRICS_DIGEST_SLACK_WEBHOOK: "https://hooks.slack.test/x" }, fake, NOW);
+    await sendMetricsDigest(t.db, { REPORT_ALERT_WEBHOOK: "https://discord.com/api/webhooks/1/x" }, fake, NOW);
     expect(posts[0]).toContain("2 opened a checkout");
   });
 
   it("is owed until it went out, and a claim from a run that died mid-send is taken back", async () => {
-    const env = { METRICS_DIGEST_SLACK_WEBHOOK: "https://hooks.slack.test/x" };
+    const env = { REPORT_ALERT_WEBHOOK: "https://discord.com/api/webhooks/1/x" };
     const up = vi.fn(async () => new Response("ok")) as unknown as typeof fetch;
     expect(await digestPending(t.db, NOW)).toBe(true);
     expect(await digestPending(t.db, NOW, { METRICS_DIGEST: "0" })).toBe(false);
@@ -191,9 +218,9 @@ describe("sending", () => {
     expect(await digestPending(t.db, NOW)).toBe(true);
     expect(await sendMetricsDigest(t.db, env, up, NOW)).toMatchObject({ reason: "already_sent" });
     await t.db.query(`update metrics_digests set sent_at = '2026-11-01T00:00:00Z' where day = $1`, [DAY]);
-    expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "slack", day: DAY });
+    expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "discord", day: DAY });
     expect(await digestPending(t.db, NOW)).toBe(false);
-    expect((await t.db.query(`select via from metrics_digests where day = $1`, [DAY])).rows[0]).toEqual({ via: "slack" });
+    expect((await t.db.query(`select via from metrics_digests where day = $1`, [DAY])).rows[0]).toEqual({ via: "discord" });
   });
 
   it("says which results need someone to look", () => {

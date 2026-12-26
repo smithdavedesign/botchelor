@@ -59,7 +59,8 @@ The move was `region` in each app's spec, at the same price; Bunny's storage zon
   ran. A failed run is red in the repo's Actions tab, and GitHub emails the owner.
   - **Its settings** are one repo secret, `SHOW_JOB_ENV`: JSON `{"env": {...}, "secret": {...}}` of only the names the
     job's code reads. `node scripts/jobs/sync-actions-env.mjs` on the Mac writes it: plain settings from the live app
-    spec (`doctl`; the repo's `.do/show.yaml` without it) and each key from the keychain, straight into `gh secret set`
+    spec (DigitalOcean's API, `DO_APPS_TOKEN`; it sends nothing when it can't read it) and each key from the keychain,
+    straight into `gh secret set`
     (`--dry-run` lists the names and what's missing, never a value). Run it again after changing a setting or rotating
     a key the daily job uses. The runner masks each key in the log and makes up its own `CRON_SECRET`. The workflow runs
     only on its schedule and by hand (Actions → Daily job → Run workflow, an optional `part`), never on a pull request,
