@@ -2,6 +2,7 @@ import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import { english, type T } from "@/lib/i18n/translate";
 import { showDay, showLastDay, type ShowRow } from "@/lib/show-rows";
+import { storyLines } from "@/lib/show-story";
 
 /**
  * The other shows on /watch (docs/shows-plan.md step 4): a card for each second show on now or coming up, with its
@@ -25,8 +26,8 @@ export default function ShowRows({ rows, t = english }: { rows: ShowRow[]; t?: T
             <h3>
               <span aria-hidden="true">{s.emoji}</span> {s.title}
             </h3>
-            <p className="muted small">{s.story?.previously ?? s.pitch}</p>
-            {s.story && <p className="small">{s.story.tonight}</p>}
+            <p className="muted small">{(s.story && storyLines(s.story, t).previously) ?? t(s.pitch)}</p>
+            {s.story && <p className="small">{storyLines(s.story, t).tonight}</p>}
             {s.cast.length > 0 && (
               <ul className="season-faces" aria-label={t("The cast")}>
                 {s.cast.map((c) => (

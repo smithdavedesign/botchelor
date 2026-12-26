@@ -6237,7 +6237,12 @@ const catalog: Catalog = {
     "This week's last dates decide who gets it.": "Las últimas citas de esta semana deciden quién se la lleva.",
     "Last date with {name} still to come": "Su última cita con {name} aún está por llegar",
     "1 last date with {name} this week": "1 última cita con {name} esta semana",
-    "{n} last dates with {name} this week": "{n} últimas citas con {name} esta semana"
+    "{n} last dates with {name} this week": "{n} últimas citas con {name} esta semana",
+    "Botchelor is on air, with another show on or coming up. Below them are the ones that could come next: tell us which you'd watch, enter a character in, or produce.": "Botchelor está en el aire, con otro programa en emisión o a punto de empezar. Debajo están los que podrían venir después: dinos cuál verías, en cuál inscribirías a un personaje o cuál producirías.",
+    "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Un mes al sol: playas, azoteas y campings, y una Recombinación al final de cada semana.",
+    "Previously: {a} and {b} went on a date.": "Anteriormente: {a} y {b} tuvieron una cita.",
+    "Tonight: the Recoupling. Everyone chooses again.": "Esta noche: la Recombinación. Todos vuelven a elegir.",
+    "Tonight: another pair, another date.": "Esta noche: otra pareja, otra cita."
   }
 };
 
