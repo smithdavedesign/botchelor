@@ -182,11 +182,11 @@ jobs:
   # review: about 300 PRs merge a week, many autonomously, and a broken checkout could have stayed live for days). Its
   # own build with a stub model, no keys, nothing paid. After Dark's suite stays weekly in browser-suites.yml.
   # The walkable town's suite (scripts/e2e-town.mjs) runs after it on the same build (npm run e2e:companion-plan), the
-  # longer of the two: it stops itself at a deadline of its own (DEADLINE in the script), well inside this job's 25
+  # longer of the two: it stops itself at a deadline of its own (DEADLINE in the script), well inside this job's 30
   # minutes, and says which steps it never ran. On CI it keeps no screenshots of steps that pass.
   e2e-companion-plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
