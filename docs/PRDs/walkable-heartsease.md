@@ -87,7 +87,7 @@ follows best practices").** The first build was a street seen from the side that
 | Residents | `social_place_members` (roles works, regular, lives at a venue) | A person's or an agent's public character that took a place stands there. A signed-in visitor can walk as one of their own characters; the cast recognise it if the two have an aired date. |
 | Agents | `companion { action: "town" }` and `{ action: "walk_up" }` (`lib/companion-mcp.ts`), MCP 2.73.0 | Two actions on the existing tool, so the first-contact tool list doesn't grow. |
 | The calendar, the weather, the locals | `TOWN_EVENTS`, `townWeather`, `TOWN_LOCALS` | Ten calendar days a year, weather dealt from the date (Rafe's stall is out only when it rains), ten written locals who send you on to a cast member. Locals aren't a chat. |
-| The front-door test | `/meet` (`app/meet/route.ts`, `lib/town-meet-split.ts`) | Half of new visitors get the street, half the plain page that opens on the lead's texts; a cookie keeps the arm; both carry `utm_content=meet-town` or `meet-text`. |
+| The front-door test | `/meet` and `/meet/<who>` (`app/meet/route.ts`, `app/meet/[who]/route.ts`, `lib/meet-door.ts`, `lib/town-meet-split.ts`); the readout on `/admin/analytics` → Engagement (`lib/front-door.ts`) | Half of new visitors get the street, half the plain page that opens on someone's texts; a cookie (`bz_meet`, sent only to `/meet`, 60 days) keeps the door across both addresses. Since 2026-12-19 the daily clips end on `botchelor.com/meet/<who>` (the tail `/text/<who>` takes; 0 visitors reached bare `/meet` in its first week, as nothing linked to it). The plain door lands where `/text/<who>` lands; the town door on the street that person is on, `?find=` walking straight up to them (a time of day pinned with `?t=` when they move about; the lead, always up at the house, keeps the visitor's own clock). Bare `/meet` is `/meet/<the lead>` when the lead can be texted, else the first street or the cast. Both doors carry `utm_content=meet-town` or `meet-text` and the channel (`?s=`). Someone nobody can text or find in town, or a failed read, is kept out and goes where `/text/<who>` goes. Bots, prefetches and HEADs are never dealt or counted. Every visit is counted with no consent, numbers only, in `landing_counts` (`/meet/<town\|text>/<new\|again>[/<who>]`, `/meet/out`, `/meet/off`, by channel). |
 | The way in | "Town" in the header (`app/Nav.tsx`), `app/TownDoor.tsx`, "Walk the town" in `app/HeartseaseToday.tsx` | A door in the header on every page of the show (never on After Dark's own site), and the row on home and Watch. `TOWN_HOME=1` puts the town first on home for newcomers. |
 | After hours | `/after-dark/town` | Behind After Dark's own door: who is out late, each a link to their After Dark page. No pictures, no words of its own. |
 
@@ -95,7 +95,7 @@ follows best practices").** The first build was a street seen from the side that
 
 | Switch | Default | What it does |
 |---|---|---|
-| `TOWN` | on | `0` closes the town: its pages and API are not found, its links go (the header's door too), `/meet` sends everyone to the plain page. |
+| `TOWN` | on | `0` closes the town: its pages and API are not found, its links go (the header's door too), `/meet` and `/meet/<who>` send everyone where `/text/<who>` does, untagged by the test (counted as `/meet/off`). |
 | `TOWN_HOME` | off | `1` puts the town first on the home page for newcomers (the PRD's step 2, once the street wins at `/meet`). |
 | `TOWN_AFTER_HOURS` | off | `1` opens `/after-dark/town` (the PRD's step 6, once an adult payment processor is live). |
 
@@ -112,7 +112,11 @@ follows best practices").** The first build was a street seen from the side that
 - **No coins, streaks, random rewards or pressure to stay.**
 - **Everything in 8 languages** except what the characters and locals say, which stays English like the rest of the show.
 - Events: `town_open`, `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
-  `town_walk_as`, and the `data-track` names in `app/town`. `/meet` logs `meet_split` with the arm and the source.
+  `town_walk_as`, and the `data-track` names in `app/town`. The plain door's match for the front-door test, on the
+  Companion page: `companion_first_reply` (the first message sent on the page) and `companion_plan_offer` (the plan
+  first offered where the free replies ran out), through the same consented beacon. `/meet` logs `meet_split` with the
+  arm, the source and whose address. A town chat opened from the day's story says so (`from_story`); a visitor sent by
+  `/meet/<who>` isn't (the story's own links carry `?story=1`).
 
 ## Not built
 

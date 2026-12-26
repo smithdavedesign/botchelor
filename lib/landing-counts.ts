@@ -9,6 +9,10 @@
  * added to one (more) row for the day. The proxy counts (countLanding) and has no database; the app's own requests
  * write the sums (flushLandingsIfDue, from lib/db.ts getDb). The two are separate bundles, so the counts live on
  * globalThis and both copies of this module read the same ones.
+ *
+ * The /meet front door's arrivals are kept here too (countMeetArrival, from lib/meet-door.ts): the door each visit was
+ * sent through, by channel, in a fixed set of pages ("/meet/town/new/teo", MEET_ARRIVAL_PATTERN) that the cap leaves
+ * alone. Nothing here may import the town: the proxy bundles this file.
  */
 import type { Db } from "./db";
 import type { Landing } from "./landing";
@@ -21,6 +25,22 @@ export const LANDING_FLUSH_MS = 60_000;
 export const LANDING_FLUSH_KEYS = 100;
 /** The row a day's landings past its cap go to. */
 export const OVERFLOW = "(more)";
+
+/**
+ * The /meet front door's arrival pages (lib/meet-door.ts): /meet/town/new and /meet/text/new for a visit dealt that door
+ * just now, .../again for one back with the door it was dealt, /meet/out for one kept out of the test (nobody the town
+ * can find, or a read that failed) and /meet/off for one that came while the town was closed; from a /meet/<who>
+ * address, then whose (lib/town-meet-split.ts meetWho). A string, as the flush's SQL tests it too. The proxy's own
+ * landing on a /meet address is "/meet/:slug" (landingPath), which this never matches.
+ */
+export const MEET_ARRIVAL_PATTERN = "^/meet/(?:(?:town|text)/(?:new|again)|out|off)(?:/[a-z0-9-]{1,40})?$";
+const MEET_ARRIVAL = new RegExp(MEET_ARRIVAL_PATTERN);
+export type MeetArrival = { door: "town" | "text"; state: "new" | "again" } | { door: "out" | "off" };
+
+/** An arrival's page (pure): "/meet/town/new/teo", "/meet/text/again", "/meet/out". */
+export function meetArrivalPath(a: MeetArrival, who: string | null): string {
+  return `/meet/${a.door}${"state" in a ? `/${a.state}` : ""}${who ? `/${who}` : ""}`;
+}
 
 type State = {
   /** Waiting to be written: "day\tsource\tpath" → landings. */
@@ -54,21 +74,39 @@ export function landingPath(path: string): string {
 
 const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
 
+/** Adds one to a (source, page) pair's count for the day; `capped`: held to the day's cap (the front door's aren't). */
+function add(source: string, path: string, now: number, capped: boolean): void {
+  const day = utcDay(now);
+  if (state.day !== day) {
+    state.day = day;
+    state.seen = new Set();
+  }
+  let pair = `${source.slice(0, 60)}\t${path}`;
+  if (capped && !state.seen.has(pair)) {
+    if (state.seen.size >= LANDING_KEYS_PER_DAY) pair = `${OVERFLOW}\t${OVERFLOW}`;
+    state.seen.add(pair);
+  }
+  const key = `${day}\t${pair}`;
+  state.pending.set(key, (state.pending.get(key) ?? 0) + 1);
+}
+
 /** Adds one landing to this process's counts. Never throws: counting must not break a request. */
 export function countLanding(landing: Landing, now = Date.now()): void {
   try {
-    const day = utcDay(now);
-    if (state.day !== day) {
-      state.day = day;
-      state.seen = new Set();
-    }
-    let pair = `${landing.source.slice(0, 60)}\t${landingPath(landing.path)}`;
-    if (!state.seen.has(pair)) {
-      if (state.seen.size >= LANDING_KEYS_PER_DAY) pair = `${OVERFLOW}\t${OVERFLOW}`;
-      state.seen.add(pair);
-    }
-    const key = `${day}\t${pair}`;
-    state.pending.set(key, (state.pending.get(key) ?? 0) + 1);
+    add(landing.source, landingPath(landing.path), now, true);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Adds one /meet front-door arrival (lib/meet-door.ts): the channel as the source, the page from meetArrivalPath. Not
+ * held to the day's cap (its pages are a fixed few, so a busy day of odd links can't push them into the (more) row);
+ * any other page isn't counted. Never throws.
+ */
+export function countMeetArrival(source: string, path: string, now = Date.now()): void {
+  try {
+    if (MEET_ARRIVAL.test(path)) add(source, path, now, false);
   } catch {
     /* ignore */
   }
@@ -81,8 +119,9 @@ export function landingsDue(now = Date.now()): boolean {
 
 /**
  * Writes what this process counted, in one statement. A pair new to the day is kept only while the day has fewer than
- * LANDING_KEYS_PER_DAY rows (other processes write to it too); past that its landings go to the day's (more) row. A
- * failed write puts the counts back for the next one.
+ * LANDING_KEYS_PER_DAY rows (other processes write to it too); past that its landings go to the day's (more) row. The
+ * front door's arrival rows are neither held to the cap nor counted toward it. A failed write puts the counts back for
+ * the next one.
  */
 export async function flushLandings(db: Db, now = Date.now()): Promise<void> {
   if (state.flushing) return state.flushing;
@@ -108,11 +147,11 @@ export async function flushLandings(db: Db, now = Date.now()): Promise<void> {
            select * from unnest($1::text[], $2::text[], $3::text[], $4::int[]) as b(day, source, path, n)
          ), placed as (
            select b.day,
-                  case when b.source = $5 or exists (select 1 from landing_counts c where c.day = b.day and c.source = b.source and c.path = b.path)
-                         or (select count(*) from landing_counts c where c.day = b.day) < $6
+                  case when b.source = $5 or b.path ~ $7 or exists (select 1 from landing_counts c where c.day = b.day and c.source = b.source and c.path = b.path)
+                         or (select count(*) from landing_counts c where c.day = b.day and c.path !~ $7) < $6
                        then b.source else $5 end as source,
-                  case when b.source = $5 or exists (select 1 from landing_counts c where c.day = b.day and c.source = b.source and c.path = b.path)
-                         or (select count(*) from landing_counts c where c.day = b.day) < $6
+                  case when b.source = $5 or b.path ~ $7 or exists (select 1 from landing_counts c where c.day = b.day and c.source = b.source and c.path = b.path)
+                         or (select count(*) from landing_counts c where c.day = b.day and c.path !~ $7) < $6
                        then b.path else $5 end as path,
                   b.n
              from batch b
@@ -120,7 +159,7 @@ export async function flushLandings(db: Db, now = Date.now()): Promise<void> {
          insert into landing_counts as l (day, source, path, n)
          select day, source, path, sum(n)::int from placed group by day, source, path
          on conflict (day, source, path) do update set n = l.n + excluded.n`,
-        [days, sources, paths, counts, OVERFLOW, LANDING_KEYS_PER_DAY],
+        [days, sources, paths, counts, OVERFLOW, LANDING_KEYS_PER_DAY, MEET_ARRIVAL_PATTERN],
       );
     } catch (err) {
       for (const [key, n] of batch) state.pending.set(key, (state.pending.get(key) ?? 0) + n);

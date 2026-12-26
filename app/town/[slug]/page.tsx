@@ -33,7 +33,7 @@ const DOORS = [
   { href: "/create", label: msg("Create") },
 ] as const;
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string | string[]; find?: string | string[] }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string | string[]; find?: string | string[]; story?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -134,5 +134,7 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
   );
   // No wrapper of the page's own: the town is a layer over the whole window, and it brings its own heading (the
   // neighbourhood's name, in its top bar) and the line that says everyone here is an AI character.
-  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={mine} signedIn={Boolean(auth?.authenticated)} find={find} help={CRISIS_RESOURCES} about={about} />;
+  // ?story=1: the day's story sent them to find this person (TownStreet's quest link, TownChat's way back); a clip's
+  // /meet/<who> sends them with ?find= alone.
+  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={mine} signedIn={Boolean(auth?.authenticated)} find={find} findFromStory={sp.story === "1"} help={CRISIS_RESOURCES} about={about} />;
 }

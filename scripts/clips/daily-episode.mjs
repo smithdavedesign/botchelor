@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { LEAD_IN, LEAD_OUT, VOICE_SPEED, endingLabel, fetchEpisodes, firstName, renderCut, sentences } from "./episode-cut.mjs";
 import { creditLines } from "./post-kit.mjs";
-import { fetchShow, textCardUrl, textLine, textTarget, voteLine } from "./text-link.mjs";
+import { fetchShow, textCardUrl, textLine, textSay, textTarget, voteLine } from "./text-link.mjs";
 
 /** The report card stays up at least this long, so its letters can be read. */
 export const SILENT_SECONDS_REPORT = 3.6;
@@ -214,13 +214,14 @@ export function autoEdl(e, { story = null, n = 1, report = null, text = null, ba
 
   const tonight = tonightLine(story?.tonight);
   const vote = isVote(story?.tonight);
-  // No vote tonight and someone in the date you can text (text-link.mjs): the close is theirs, the Companion's way in.
+  // No vote tonight and someone in the date you can text (text-link.mjs): the close is theirs, botchelor.com/meet/<them>,
+  // the front-door test's way in (their texts or the town, and the words true of both).
   const card = tonight && vote
     ? { kind: "card", kicker: "Tonight on Botchelor", title: tonight, url: "botchelor.com/vote", say: `Tonight, ${tonight.charAt(0).toLowerCase()}${tonight.slice(1)} Vote at botchelor dot com.` }
     : ballot
       ? { kind: "card", kicker: "Vote now", title: ballot.question, url: `botchelor.com${String(ballot.path).split("#")[0]}`, say: `${ballot.question} Vote at botchelor dot com.` }
       : text
-      ? { kind: "card", kicker: "Text them yourself", title: `${text.first} answers. Try it.`, url: textCardUrl(text, base), say: `Text ${text.first} yourself, at botchelor dot com slash text slash ${text.slug}.` }
+      ? { kind: "card", kicker: "Meet them yourself", title: `${text.first} answers. Try it.`, url: textCardUrl(text, base), say: textSay(text) }
       : tonight
         ? { kind: "card", kicker: "Tonight on Botchelor", title: tonight, url: "botchelor.com", say: `Tonight, ${tonight.charAt(0).toLowerCase()}${tonight.slice(1)} Watch at botchelor dot com.` }
         : { kind: "card", kicker: "Make your own character", title: "Send them on a date. Watch how it ends.", url: "botchelor.com", say: "Make your own character at botchelor dot com." };

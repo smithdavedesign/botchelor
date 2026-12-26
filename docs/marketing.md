@@ -99,7 +99,8 @@ again on arrival.
 | Directories (Uneed, DevHunt, Peerlist, Chub) | `utm_source=<site name>` |
 | TikTok, YouTube, Instagram, Hacker News, Product Hunt | the referring site (no tag survives in-app browsers) |
 | Reddit answers | nothing: they carry no link |
-| The daily short's "Text Teo" link | `botchelor.com/text/<name>` redirects with `utm_source=clip` (or the caption's `?s=<channel>`), `utm_medium=video`, `utm_campaign=season-<start day>`, `utm_content=<name>` |
+| The daily short's "Meet Teo" link (since 2026-12-19) | `botchelor.com/meet/<name>` deals the front-door test's door and redirects with `utm_source=clip` (or the caption's `?s=<channel>`), `utm_medium=video`, `utm_campaign=season-<start day>`, `utm_content=meet-town` or `meet-text`; every visit is also counted before consent by door and channel (`landing_counts`, docs/analytics.md) |
+| `botchelor.com/text/<name>` (older clips and captions, unchanged) | the same tags with `utm_content=<name>` |
 
 ### The daily short ends on someone you can text (2026-12-08)
 
@@ -108,15 +109,21 @@ you can text right away:
 
 - **The pick** (`scripts/clips/daily-clip.mjs` `pickClip`): on a month with a lead (December 2026: Teo), the lead's
   dates always come first, from anywhere in the feed's 30, so the short is the season's drama.
-- **The close**: the cliffhanger's question card reads `Text Teo: botchelor.com/text/teo` under "Call it in the
-  comments"; the full cut's last card is "Text them yourself" unless tonight is a vote. The caption carries
-  `Text Teo yourself, right now: botchelor.com/text/teo?s=tiktok`.
+- **The close** (since 2026-12-19, the front-door test): the cliffhanger's question card reads
+  `Meet Teo: botchelor.com/meet/teo` under "Call it in the comments"; the full cut's last card is "Meet them yourself"
+  (the host says "Meet Teo yourself, at botchelor dot com slash meet slash teo") unless tonight is a vote. The caption
+  carries `Meet Teo yourself: botchelor.com/meet/teo?s=tiktok`. "Meet", not "Text": half the visitors walk up to him
+  in the town instead.
 - **Who**: the lead when `GET /api/story` says a stranger may text them (`lead.textable`: `COMPANION_OPEN` and the
   Companion's own rules), else a house character in the date, else nobody and the clip ends as before
   (`scripts/clips/text-link.mjs`).
 - **The address** (`app/text/[who]/route.ts`, `lib/clip-text.ts`): a house character by first name, or any public
   character by id, lands on their page, where Text is the first action. Private characters never resolve; a name nobody
   has goes to the cast. A short address, because TikTok and Reels captions aren't links: people type what's on screen.
+  `botchelor.com/meet/<name>` (`app/meet/[who]/route.ts`, `lib/meet-door.ts`) takes the same names: a new visitor is
+  dealt, half and half and for 60 days, that page or the walkable town on the street where the character is, walking
+  straight up to them (docs/PRDs/walkable-heartsease.md). Someone who can't be texted or found in town goes where
+  `/text/<name>` goes.
 - Nothing about a season's ending is said: the card and the caption name only who to text.
 - **Any format** (2026-12-08, Dave: "scalable with a different type of show"): `GET /api/story` `show`
   (`lib/clip-text.ts` `clipShow`) says who the month is about (a lead season's lead; any other format's house cast),
