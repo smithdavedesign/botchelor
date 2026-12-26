@@ -181,12 +181,19 @@ jobs:
   # webhook, a cancel. Companion is the paid product, so it runs on every PR, not only weekly (2026-12-04 tech debt
   # review: about 300 PRs merge a week, many autonomously, and a broken checkout could have stayed live for days). Its
   # own build with a stub model, no keys, nothing paid. After Dark's suite stays weekly in browser-suites.yml.
-  # The walkable town's suite (scripts/e2e-town.mjs) runs after it on the same build (npm run e2e:companion-plan), the
-  # longer of the two: it stops itself at a deadline of its own (DEADLINE in the script), well inside this job's 35
-  # minutes (it took 9 to 13 of them on most runs up to 2026-12-24, and 15 to over 18 on 2026-12-26), and says which steps it never ran. On CI it keeps no screenshots of steps that pass.
-  e2e-companion-plan:
+  # The walkable town's suite (scripts/e2e-town.mjs) is the longer of the two, and runs in two halves at once (PART), the
+  # first after the Companion Plan's on the same build. Some of GitHub's machines draw the town at half the speed of the
+  # others: all of it at once takes about 15 minutes on most and over 30 on those (2026-12-26). Each half stops itself at
+  # a deadline of its own (DEADLINE in the script), well inside this job's 35 minutes, and says which steps it never ran.
+  # On CI it keeps no screenshots of steps that pass.
+  e2e-companion-plan-part:
+    name: e2e-companion-plan (${{ matrix.part }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -202,18 +209,31 @@ jobs:
           path: .next/cache
           key: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      - run: npm run e2e:companion-plan
+      - run: ${{ matrix.part == 1 && 'npm run e2e:companion-plan' || 'node scripts/e2e-town.mjs' }}
+        env:
+          PART: ${{ matrix.part }}
       # What a failed step of the town's suite left: for each page it had open, a picture (failed-<step>-<page>.png), and
       # the screenshots of the steps before it when SHOTS is set. Not its database.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-town
+          name: e2e-town-${{ matrix.part }}
           path: |
             .data/e2e-town
             !.data/e2e-town/db
           if-no-files-found: ignore
           retention-days: 7
+
+  # The two halves above as one check, under the name merges wait for. It always runs: a skipped check counts as passing.
+  e2e-companion-plan:
+    needs: e2e-companion-plan-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.e2e-companion-plan-part.result }}
 
   # A red main reaches someone: DigitalOcean deploys every push to main whatever CI says, so two green PRs that break each
   # other would otherwise ship with no signal. Runs only when a job above failed on a push to main (skipped on PRs, which
