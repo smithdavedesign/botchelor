@@ -133,10 +133,10 @@ const ONLY = process.env.STEPS ? new RegExp(process.env.STEPS, "i") : null;
 /** SLOW_FRAMES=<ms>: every page of the run draws a frame only that often (slowFrames, below), as a slow runner's does. */
 const SLOW_FRAMES = Math.max(0, Number(process.env.SLOW_FRAMES) || 0);
 /**
- * The run's own deadline, counted from its first step. CI gives the whole job 25 minutes, and in them it also installs,
+ * The run's own deadline, counted from its first step. CI gives the whole job 30 minutes, and in them it also installs,
  * builds and runs the Companion Plan's suite; a job it stops says nothing of which step it was on.
  */
-const DEADLINE = (Number(process.env.DEADLINE) || 18) * 60_000;
+const DEADLINE = (Number(process.env.DEADLINE) || 22) * 60_000;
 /** The longest a step may take: the walk across the whole town takes about a minute here. */
 const STEP_LIMIT = 3 * 60_000;
 /** On GitHub's runners (they set CI): no screenshot of a step that passes unless SHOTS asks, and a browser with no WebGL is a failure. */
@@ -1391,13 +1391,15 @@ async function main() {
         [LAPTOP.viewport, "met", true],
       ]) {
         const desk = await visitor({ screen: { viewport } });
-        let chosen = null;
+        let castIds = [];
         const town = await afternoon(desk, (view) => {
-          // Of the cast you can talk to, the one furthest from the map's west edge, where the camera has you in the middle.
-          const cast = view.figures.filter((f) => f.slug === "neon-mile" && f.kind === "cast" && f.talk && !f.inside).sort((a, b) => b.x - a.x)[0];
-          chosen = cast.id;
+          // Of the cast you can talk to, the three furthest from the map's west edge, where the camera has you in the
+          // middle: where each stands moves with the hour, and one may stand where no tile beside them can be reached
+          // (Boaz by the bowling alley's door, with its walls either side), so the first of them you can walk up to.
+          const cast = view.figures.filter((f) => f.slug === "neon-mile" && f.kind === "cast" && f.talk && !f.inside).sort((a, b) => b.x - a.x).slice(0, 3);
+          castIds = cast.map((f) => f.id);
           // A line of eleven or so, and a name and a doing so short that the card is narrow: it still stands in the middle.
-          Object.assign(cast, { bubble: `${LONG_LINE} Ask anyone on the Mile, they will tell you the same, and then they will tell you it was me.`, doing: "out", short: "Al", name: "Al", figure: cast.figure ?? "/icon.svg" });
+          for (const f of cast) Object.assign(f, { bubble: `${LONG_LINE} Ask anyone on the Mile, they will tell you the same, and then they will tell you it was me.`, doing: "out", short: "Al", name: "Al", figure: f.figure ?? "/icon.svg" });
           // Without the day's notice: on a day with one (the fireworks of New Year's Day) its card lies over the right of
           // these words in a small laptop's window, which the page has yet to keep apart. Put it back when it does.
           return { ...view, event: null };
@@ -1405,13 +1407,28 @@ async function main() {
         const p = await desk.newPage();
         await street(p, "neon-mile", "");
         await p.locator('[data-town][data-phase="afternoon"]').waitFor({ timeout: 30_000 });
-        assert(!town.failed && chosen, `the afternoon's town was changed on its way to the page (${town.failed})`);
-        const them = await standing(p, chosen);
-        // Below them, a row nearer the foot of the window than they are, or else beside them.
-        for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [2, 0], [-2, 0]]) {
-          await besideThem(p, them.x + dx * TILE, them.y + dy * TILE, `${dx} tiles east and ${dy} south of ${chosen}`);
-          if ((await p.locator(`button[data-figure="${chosen}"].is-near`).count()) > 0) break;
+        assert(!town.failed && castIds.length > 0, `the afternoon's town was changed on its way to the page (${town.failed})`);
+        let chosen = null;
+        for (const id of castIds) {
+          const them = await standing(p, id);
+          // Below them, a row nearer the foot of the window than they are, or else beside them.
+          for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [2, 0], [-2, 0]]) {
+            await walkThere(p, them.x + dx * TILE, them.y + dy * TILE);
+            // A tile that is a door opens its place: shut it and try the next tile.
+            const place = p.locator("dialog[open]:not(.town-panel)");
+            if ((await place.count()) > 0) {
+              await p.keyboard.press("Escape");
+              await place.first().waitFor({ state: "detached", timeout: 5_000 });
+              continue;
+            }
+            if ((await p.locator(`button[data-figure="${id}"].is-near`).count()) > 0) {
+              chosen = id;
+              break;
+            }
+          }
+          if (chosen) break;
         }
+        assert(chosen, `at ${viewport.width}x${viewport.height} none of ${castIds.join(", ")} could be walked up to`);
         await p.locator(".town-met-card").waitFor({ timeout: 5_000 });
         if (what === "metFigure") await p.locator(".town-met-figure").waitFor({ timeout: 5_000 });
         await atRest(p);

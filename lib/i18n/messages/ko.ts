@@ -6237,7 +6237,12 @@ const catalog: Catalog = {
     "This week's last dates decide who gets it.": "누가 받을지는 이번 주 마지막 데이트가 결정합니다.",
     "Last date with {name} still to come": "{name}와의 마지막 데이트가 아직 남아 있어요",
     "1 last date with {name} this week": "이번 주 {name}와의 마지막 데이트 1번",
-    "{n} last dates with {name} this week": "이번 주 {name}와의 마지막 데이트 {n}번"
+    "{n} last dates with {name} this week": "이번 주 {name}와의 마지막 데이트 {n}번",
+    "Botchelor is on air, with another show on or coming up. Below them are the ones that could come next: tell us which you'd watch, enter a character in, or produce.": "Botchelor가 방송 중이고, 다른 쇼도 방송 중이거나 곧 시작합니다. 그 아래는 다음에 나올 수 있는 쇼들입니다. 어떤 쇼를 보고 싶은지, 어디에 캐릭터를 내보내고 싶은지, 무엇을 제작하고 싶은지 알려 주세요.",
+    "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "햇살 아래 한 달: 해변, 옥상, 캠핑장, 그리고 매주 끝에 커플 재편성.",
+    "Previously: {a} and {b} went on a date.": "지난 이야기: {a}와(과) {b}가 데이트했습니다.",
+    "Tonight: the Recoupling. Everyone chooses again.": "오늘 밤: 커플 재편성. 모두 다시 선택합니다.",
+    "Tonight: another pair, another date.": "오늘 밤: 새로운 짝, 새로운 데이트."
   }
 };
 

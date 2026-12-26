@@ -60,10 +60,10 @@ it("makes a second show one date a day, its own, off Botchelor's lobby and its m
   const run = (await showRun(t.db, "bot-island", now))!;
   const first = HOUSE_CHARACTERS.find((c) => c.id === e[0].a)!.name.split(" ")[0];
   const told = await showStory(t.db, run, new Date(Date.now() + 5000));
-  expect(told.previously).toContain(first);
-  expect(told.tonight).toBe("Tonight: another pair, another date.");
+  expect(Object.values(told.previously ?? {})).toContain(first);
+  expect(told.tonight).toBe("date");
   const lastNight = new Date(Date.parse(run.season.ends_at) - DAY);
-  expect((await showStory(t.db, run, lastNight)).tonight).toContain("Recoupling");
+  expect((await showStory(t.db, run, lastNight)).tonight).toBe("recoupling");
 
   // The next pair is one that hasn't dated.
   const next = (await pairDue(t.db, (await showRun(t.db, "bot-island", now))!, now))!;

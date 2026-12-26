@@ -8,7 +8,7 @@ import { portraitPathSql } from "./portrait-sql";
 import { seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatSlug } from "./season-format";
 import { SHOW_ID } from "./show-id";
 import { showRun } from "./show-run";
-import { showStory } from "./show-story";
+import { showStory, type ShowStory } from "./show-story";
 
 type Env = Record<string, string | undefined>;
 export type ShowFace = { id: string; name: string; hue: number | null; portrait: string | null };
@@ -22,7 +22,7 @@ export type ShowRow = {
   cast: ShowFace[];
   /** Its latest date's room, once it has one. */
   room: string | null;
-  story: { previously: string | null; tonight: string } | null;
+  story: ShowStory | null;
 };
 
 const isSlug = (s: string | null): s is SeasonFormatSlug => s !== null && (SEASON_FORMAT_SLUGS as readonly string[]).includes(s);

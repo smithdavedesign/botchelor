@@ -10,8 +10,10 @@
  *    month. Ties go to the format listed first (classic first), so it never depends on timing.
  *  - An admin's pick on /admin/season (a season_formats row) always wins over the ballot.
  *  - Votes can only be cast for the season after the one running, so a ballot is frozen the moment its season starts.
+ *  - A format another show is running over that season is off the ballot (formatsTakenIn): Bot Island's January.
  *  - $0: a table and a count, no model call.
  */
+import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 import type { Db } from "./db";
 import { notifyAll } from "./notifications";
 import { SEASON_FORMATS, SEASON_FORMAT_SLUGS, seasonFormat, type SeasonFormatSlug } from "./season-format";
@@ -26,13 +28,26 @@ export const ballotSeasonId = (now: Date): string => seasonIdOf(nextSeasonStart(
 
 const isSlug = (s: string): s is SeasonFormatSlug => (SEASON_FORMAT_SLUGS as readonly string[]).includes(s);
 
-/** A season's ballot, as counts by format. */
-export async function seasonBallotTally(db: Db, seasonId: string): Promise<Map<SeasonFormatSlug, number>> {
+/**
+ * The formats another show runs over a Botchelor season, which its ballot leaves off: with Bot Island on, an island
+ * January beside the island show would put two "Bot Island"s on the site (the launch check, 2026-12-19). Pure.
+ */
+export function formatsTakenIn(seasonId: string, env: Record<string, string | undefined> = process.env): SeasonFormatSlug[] {
+  if (!botIslandOn(env)) return [];
+  const { start, end } = seasonWindow(new Date(`${seasonId}T00:00:00.000Z`));
+
+  return start < BOT_ISLAND.ends && BOT_ISLAND.starts < end ? [BOT_ISLAND.format] : [];
+}
+
+/** A season's ballot, as counts by format; votes for a format another show has taken (formatsTakenIn) don't count. */
+export async function seasonBallotTally(db: Db, seasonId: string, env: Record<string, string | undefined> = process.env): Promise<Map<SeasonFormatSlug, number>> {
   const { rows } = await db.query<{ pick: string; n: number }>(
     `select pick, count(*)::int as n from season_format_votes where season_id = $1 group by pick`,
     [seasonId],
   );
-  return new Map(rows.filter((r) => isSlug(r.pick)).map((r) => [r.pick as SeasonFormatSlug, r.n]));
+  const taken = formatsTakenIn(seasonId, env);
+
+  return new Map(rows.flatMap((r) => (isSlug(r.pick) && !taken.includes(r.pick) ? [[r.pick, r.n] as const] : [])));
 }
 
 /** The ballot's winner: most votes, ties to the format listed first; null under SEASON_VOTE_MIN votes in all. */
@@ -57,9 +72,10 @@ export async function decidedFormat(db: Db, seasonId: string): Promise<SeasonFor
 }
 
 /** One viewer's vote for next season's format (a second vote changes it). Refused once the season's format is set. */
-export async function voteSeasonFormat(db: Db, userId: string, pick: string, now: Date = new Date()): Promise<SeasonVoteResult> {
-  if (!isSlug(pick)) return { ok: false, status: 400, error: "not_on_the_ballot", message: "That isn't one of next season's formats." };
+export async function voteSeasonFormat(db: Db, userId: string, pick: string, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<SeasonVoteResult> {
   const seasonId = ballotSeasonId(now);
+
+  if (!isSlug(pick) || formatsTakenIn(seasonId, env).includes(pick)) return { ok: false, status: 400, error: "not_on_the_ballot", message: "That isn't one of next season's formats." };
   const decided = await decidedFormat(db, seasonId);
   if (decided) return { ok: false, status: 409, error: "already_set", message: `${seasonLabel(seasonId)} is set: ${seasonFormat(decided).title}. The vote opens again for the season after.` };
   await db.query(
@@ -89,23 +105,24 @@ export type SeasonBallot = {
 };
 
 /** The ballot as one viewer sees it. Counts are sent only once they've voted, so the first voters don't follow the crowd. */
-export async function seasonBallot(db: Db, viewerId: string | null, current: SeasonFormatSlug, now: Date = new Date()): Promise<SeasonBallot> {
+export async function seasonBallot(db: Db, viewerId: string | null, current: SeasonFormatSlug, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<SeasonBallot> {
   const seasonId = ballotSeasonId(now);
+  const taken = formatsTakenIn(seasonId, env);
   const [tally, decided, mine] = await Promise.all([
-    seasonBallotTally(db, seasonId),
+    seasonBallotTally(db, seasonId, env),
     decidedFormat(db, seasonId).catch(() => null),
     viewerId
       ? db.query<{ pick: string }>(`select pick from season_format_votes where season_id = $1 and user_id = $2`, [seasonId, viewerId]).then((r) => r.rows[0]?.pick ?? null)
       : Promise.resolve(null),
   ]);
-  const myPick = mine && isSlug(mine) ? mine : null;
+  const myPick = mine && isSlug(mine) && !taken.includes(mine) ? mine : null;
   const total = [...tally.values()].reduce((s, n) => s + n, 0);
   return {
     season_id: seasonId,
     season_label: seasonLabel(seasonId),
     closes_at: nextSeasonStart(now).toISOString(),
     current,
-    choices: SEASON_FORMATS.map((f) => ({ slug: f.slug, title: f.title, pitch: f.pitch, emoji: f.emoji, votes: myPick ? (tally.get(f.slug) ?? 0) : 0 })),
+    choices: SEASON_FORMATS.filter((f) => !taken.includes(f.slug)).map((f) => ({ slug: f.slug, title: f.title, pitch: f.pitch, emoji: f.emoji, votes: myPick ? (tally.get(f.slug) ?? 0) : 0 })),
     total: myPick ? total : 0,
     my_pick: myPick,
     leading: myPick ? ballotWinner(tally) : null,
