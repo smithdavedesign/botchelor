@@ -21,6 +21,7 @@
  * template).
  */
 import type { FormatId } from "./formats";
+import { msg } from "./i18n/translate";
 import type { ProducerId } from "./rules";
 import { daysUntil, seasonWindow } from "./season-window";
 import type { VenueId } from "./venues";
@@ -172,7 +173,7 @@ export const SEASON_FORMATS: readonly SeasonFormatDef[] = [
   {
     slug: "island",
     title: "Bot Island",
-    pitch: "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.",
+    pitch: msg("A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week."),
     emoji: "🏝️",
     // The public name: David picked "Bot Island" on 2026-11-09, knowing docs/ideas.md F's note that it sits close to
     // ITV's Love Island. The title, label and announce line carry it; nothing else keys on them.

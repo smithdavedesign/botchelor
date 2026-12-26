@@ -4,6 +4,7 @@
  * open to dates or have aired publicly, and every public, aired episode that hasn't been hidden after
  * reports. Private, unlisted, unaired and hidden things are never listed.
  */
+import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 import type { Metadata, MetadataRoute } from "next";
 import { ALTERNATIVES, alternativePath } from "./alternatives";
 import { CAI_GUIDE_PATH, caiGuideOn } from "./cai-guide";
@@ -153,7 +154,9 @@ export function staticSitemap(base: string = siteUrl(), now: Date = new Date()):
   // SHOW_IDEAS=0 /shows, STEP_IN_OPEN=0 /step-in (each 404s for people then).
   const off = new Set<string>([...(modelLeagueOn() ? [] : [LEAGUE_PATH]), ...(showIdeasOn() ? [] : ["/shows"]), ...(stepInOpen() ? [] : ["/step-in"]), ...FOLDED_PATHS, ...(companionOpen() ? [] : ["/companion"])]);
   // /feed.xml is announced in every page's head and in robots.txt, not listed here as a page (2026-11-22 audit).
-  const paths = [...PUBLIC_PATHS, ...landingPaths()].filter((path) => !off.has(path));
+  // A second show's page while its switch is on (BOT_ISLAND=1: /shows/bot-island; off, it 404s).
+  const shows = botIslandOn() ? [`/shows/${BOT_ISLAND.id}`] : [];
+  const paths = [...PUBLIC_PATHS, ...landingPaths(), ...shows].filter((path) => !off.has(path));
   return paths.flatMap((path): MetadataRoute.Sitemap => {
     // A landing rewritten on a known day says so (lib/landing-changes.ts); every other page says nothing rather than guess.
     const lastModified = landingLastModified(path, now);

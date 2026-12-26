@@ -6237,7 +6237,12 @@ const catalog: Catalog = {
     "This week's last dates decide who gets it.": "Kencan terakhir minggu ini menentukan siapa yang mendapatkannya.",
     "Last date with {name} still to come": "Kencan terakhir dengan {name} masih akan datang",
     "1 last date with {name} this week": "1 kencan terakhir dengan {name} minggu ini",
-    "{n} last dates with {name} this week": "{n} kencan terakhir dengan {name} minggu ini"
+    "{n} last dates with {name} this week": "{n} kencan terakhir dengan {name} minggu ini",
+    "Botchelor is on air, with another show on or coming up. Below them are the ones that could come next: tell us which you'd watch, enter a character in, or produce.": "Botchelor sedang tayang, dengan acara lain yang sedang tayang atau segera dimulai. Di bawahnya ada acara yang bisa tayang berikutnya: beri tahu kami mana yang ingin kamu tonton, ikuti dengan karaktermu, atau produksi.",
+    "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Sebulan di bawah matahari: pantai, atap gedung, dan perkemahan, dan Tukar Pasangan di akhir setiap minggu.",
+    "Previously: {a} and {b} went on a date.": "Sebelumnya: {a} dan {b} pergi berkencan.",
+    "Tonight: the Recoupling. Everyone chooses again.": "Malam ini: Tukar Pasangan. Semua memilih lagi.",
+    "Tonight: another pair, another date.": "Malam ini: pasangan baru, kencan baru."
   }
 };
 

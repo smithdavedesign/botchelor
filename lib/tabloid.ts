@@ -14,6 +14,7 @@
  *
  * Headlines are in-world words in English, like the leaked cast chat (lib/cast-chat.ts); the page around them is translated.
  */
+import { bombshellCanJoin } from "./bot-island";
 import { BOT_ISLAND } from "./bot-island-config";
 import { bibleFor } from "./character-bible";
 import { datePhotoPath } from "./companion-shared";
@@ -136,7 +137,8 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
   const leader = (await topRatedCharacters(db, titleCat.id as RatingCategory, 1))[0] ?? null;
   const leadName = lead ? (house.find((c) => c.id === lead)?.name ?? (await db.query<{ name: string }>(`select name from characters where id = $1`, [lead])).rows[0]?.name ?? null) : null;
   const b = BOT_ISLAND.bombshell;
-  const crossoverWeek = b && now.getTime() >= b.joins.getTime() - 7 * DAY_MS && now < b.joins;
+  // The week before she walks in, and only if she still can (the switch on, open, on no other show then).
+  const crossoverWeek = b && now.getTime() >= b.joins.getTime() - 7 * DAY_MS && now < b.joins && (await bombshellCanJoin(db).catch(soft("tabloid: crossover", false)));
   return {
     day,
     lead: lead && leadName ? { id: lead, name: shortName(leadName) } : null,
