@@ -46,6 +46,13 @@ export const BOT_ISLAND = {
     { id: "cf7159b6-92f0-47dd-bfed-5217718d54c3", name: "Zalia Gearwrench", side: "women" },
     { id: "feb17550-5821-436b-961d-78c0f2520a4e", name: "Marcel Fontaine", side: "men" },
     { id: "32877111-ff70-40d1-8786-6aef7868ebe7", name: "Mack Blaze", side: "men" },
+    // 2026-12-26: five of the twelve above were closed to dates (each in a relationship), which left the men a place
+    // short; these five were open, house-run and on no cast that day, so every place fills with room to spare.
+    { id: "64f31053-5f7a-4596-965e-25e5baf6370c", name: "Armand Valois", side: "men" },
+    { id: "c77c32ea-87b1-4f0e-89e6-3fb945d99b23", name: "Solomon Cascade", side: "men" },
+    { id: "cd1a43f0-ee06-4fc1-8822-5e59f119c519", name: "Valerian Moss", side: "men" },
+    { id: "19a3b881-226f-4005-a1d0-ed99c09f0f05", name: "Lorca Marlowe", side: "women" },
+    { id: "ae05f993-52c0-40bd-a9a6-59a6c315b4db", name: "Vexille", side: "women" },
   ] as readonly IslandPick[],
 } as const;
 

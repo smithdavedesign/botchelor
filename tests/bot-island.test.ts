@@ -54,6 +54,7 @@ it("is off unless BOT_ISLAND=1, and off it writes nothing and spends nothing", a
 it("on, opens Sunday 3 to Saturday 30 January, casts the eight once, and holds $0.25 a day", async () => {
   await seedCast(t.db);
   const first = await ensureBotIsland(t.db, DEC, ON);
+
   expect(first).toEqual({ state: "ready", season: "bot-island-s1", cast: BOT_ISLAND.cast.map((p) => p.id) });
   expect(await ensureBotIsland(t.db, DEC, ON)).toEqual(first);
   const { rows } = await t.db.query<{ starts_at: Date; ends_at: Date; format: string }>(`select starts_at, ends_at, format from show_seasons where id = 'bot-island-s1'`);
@@ -72,6 +73,33 @@ it("on, opens Sunday 3 to Saturday 30 January, casts the eight once, and holds $
   expect(await secondShows(t.db, DEC, ON)).toEqual([]);
   expect((await showRows(t.db, DEC, ON)).map((r) => [r.id, r.state, r.cast.length])).toEqual([["bot-island", "next", 8]]);
   expect((await secondShows(t.db, JAN(4), ON)).map((r) => r.show.id)).toEqual(["bot-island"]);
+});
+
+it("fills all eight places when some of the eight are closed to dates, as five were on 26 December", async () => {
+  await seedCast(t.db);
+  const close = async (names: string[]) => {
+    const ids = [...BOT_ISLAND.cast, ...BOT_ISLAND.reserves].flatMap((p) => (names.includes(p.name) ? [p.id] : []));
+
+    expect(ids).toHaveLength(names.length);
+    // Not the house's own and not dating: the copies of a house character are otherwise always castable.
+    await t.db.query(`update characters set is_house = false, owner_id = 'island-test-owner', open_to_dates = false where id = any($1::text[])`, [ids]);
+  };
+
+  await close(["Genevieve Tiercel", "Brig Ransom", "Callan Skye", "Carson Vallis", "Mack Blaze"]);
+  const name = (id: string) => [...BOT_ISLAND.cast, ...BOT_ISLAND.reserves].find((p) => p.id === id)?.name;
+  const first = await ensureBotIsland(t.db, DEC, ON);
+
+  expect(first.state === "ready" && first.cast.map(name)).toEqual(["Greta Harlow", "Sigrid Croft", "Zalia Gearwrench", "Marlo Sable", "Marcel Fontaine", "Felix DeVere", "Armand Valois", "Dax Veer"]);
+});
+
+it("still fills eight with two more closed on each side before the switch goes on", async () => {
+  await seedCast(t.db);
+  await t.db.query(`update characters set is_house = false, owner_id = 'island-test-owner', open_to_dates = false where name = any($1::text[])`, [
+    ["Genevieve Tiercel", "Brig Ransom", "Callan Skye", "Carson Vallis", "Mack Blaze", "Greta Harlow", "Sigrid Croft", "Felix DeVere", "Marcel Fontaine"],
+  ]);
+  const set = await ensureBotIsland(t.db, DEC, ON);
+  expect(set.state).toBe("ready");
+  expect(set.state === "ready" && set.cast).toHaveLength(8);
 });
 
 it("turned off again, it stops running and leaves the site", async () => {
