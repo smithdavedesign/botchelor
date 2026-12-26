@@ -1409,7 +1409,15 @@ async function main() {
         const them = await standing(p, chosen);
         // Below them, a row nearer the foot of the window than they are, or else beside them.
         for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [2, 0], [-2, 0]]) {
-          await besideThem(p, them.x + dx * TILE, them.y + dy * TILE, `${dx} tiles east and ${dy} south of ${chosen}`);
+          await walkThere(p, them.x + dx * TILE, them.y + dy * TILE);
+          // Whoever is furthest east may stand by a door (the bowling alley's, a tile under Boaz): a tap there opens
+          // the place, so shut it and try the next tile.
+          const place = p.locator("dialog[open]:not(.town-panel)");
+          if ((await place.count()) > 0) {
+            await p.keyboard.press("Escape");
+            await place.first().waitFor({ state: "detached", timeout: 5_000 });
+            continue;
+          }
           if ((await p.locator(`button[data-figure="${chosen}"].is-near`).count()) > 0) break;
         }
         await p.locator(".town-met-card").waitFor({ timeout: 5_000 });
