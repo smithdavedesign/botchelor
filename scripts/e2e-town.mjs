@@ -74,7 +74,7 @@
  * message gets their reply" needs "walking up to one of the cast opens the chat" run before it, and "coming back finds
  * the same conversation" needs both. SLOW_FRAMES=<ms> has every page draw a frame only that often, as a slow machine's
  * does: what the steps bound is what the page does in its own frames, never how fast the machine is.
- * DEADLINE=<minutes> (18 if not set) is the run's own limit, from its first step: CI gives the job 25 minutes for the
+ * DEADLINE=<minutes> (26 if not set) is the run's own limit, from its first step: CI gives the job 35 minutes for the
  * install, the build and both suites, and a job it stops says nothing of where it was. Past it the step under way is
  * stopped and no other starts, each failing by name; a step stuck for three minutes is stopped and fails by name, and
  * the run goes on. Each step's line ends with how long it took, so a CI log shows which come near those three minutes.
@@ -133,10 +133,10 @@ const ONLY = process.env.STEPS ? new RegExp(process.env.STEPS, "i") : null;
 /** SLOW_FRAMES=<ms>: every page of the run draws a frame only that often (slowFrames, below), as a slow runner's does. */
 const SLOW_FRAMES = Math.max(0, Number(process.env.SLOW_FRAMES) || 0);
 /**
- * The run's own deadline, counted from its first step. CI gives the whole job 25 minutes, and in them it also installs,
+ * The run's own deadline, counted from its first step. CI gives the whole job 35 minutes, and in them it also installs,
  * builds and runs the Companion Plan's suite; a job it stops says nothing of which step it was on.
  */
-const DEADLINE = (Number(process.env.DEADLINE) || 18) * 60_000;
+const DEADLINE = (Number(process.env.DEADLINE) || 26) * 60_000;
 /** The longest a step may take: the walk across the whole town takes about a minute here. */
 const STEP_LIMIT = 3 * 60_000;
 /** On GitHub's runners (they set CI): no screenshot of a step that passes unless SHOTS asks, and a browser with no WebGL is a failure. */
@@ -1187,6 +1187,8 @@ async function main() {
      * a roof opens the place under it, and fails the step at once by the place's name (the chat beside a wide map stays).
      */
     const besideThem = async (p, x, y, what) => {
+      // The tap reads where the ground is on the screen, then lands there: a camera still gliding puts a roof under it.
+      await atRest(p);
       await walkThere(p, x, y);
       const opened = await p.locator("dialog[open]:not(.town-panel)").evaluateAll((els) => els.map((el) => el.querySelector("h2")?.textContent ?? el.className));
       assert(opened.length === 0, `the tap ${what} (${Math.round(x)}, ${Math.round(y)}) opened ${opened.join(", ")}`);
