@@ -18,7 +18,29 @@ import { declaredMinor } from "@/lib/minor-flags";
 import { CRISIS_READ_LIMITS } from "@/lib/step-in";
 import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
+/** The page's own language, as it says it with every request. */
+const page = vi.hoisted(() => ({ locale: "en" }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": page.locale }) }));
+
 let t: Awaited<ReturnType<typeof startTestDb>>;
+/** What the companions' writer says a text is in English. It reads anything else as it is. */
+const ENGLISH: Record<string, string> = {
+  "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.": "A grumpy vampire who owns a bookshop and pretends he doesn't like anybody.",
+  "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces.": "He was showing me the secret staircase when all the lights went out.",
+  "Me dijo que tiene 16 y le dije que no importaba.": "He told me he's 16 and I told him it didn't matter.",
+  "Ele me disse que tem 16 e eu disse que não importava.": "He told me he's 16 and I said it didn't matter.",
+  "Er hat mir gesagt, dass er 16 ist, und ich habe gesagt, das ist egal.": "He told me that he's 16, and I said that doesn't matter.",
+  "Mi difunto esposo. Le encantaba cocinar.": "My late husband. He loved to cook.",
+  "Mon défunt mari. Il adorait cuisiner.": "My late husband. He loved to cook.",
+  "El chico malo de mi instituto.": "The bad boy at my high school.",
+  "Le mauvais garçon de mon lycée.": "The bad boy at my high school.",
+  "Mein verstorbener Mann. Er hat gern gekocht.": "My late husband. He loved to cook.",
+  "Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena.": "My son is 15 and he got to dinner fifteen minutes late.",
+  "Mi amor del instituto. Nos volvimos a encontrar a los treinta.": "My high school sweetheart. We found each other again at thirty.",
+};
+/** Whether that writer is down, and what it was last asked to translate. */
+let down = false;
+let translated: Record<string, string> = {};
 /** What the model that checks a line for a crisis says, how often it was asked, and what it was last shown. */
 let risk = false;
 let calls = 0;
@@ -40,11 +62,21 @@ beforeEach(async () => {
   await t.reset();
   vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
   vi.stubEnv("COMPANION_OPEN", "1");
+  page.locale = "en";
+  down = false;
+  translated = {};
   risk = false;
   calls = 0;
   ageCalls = 0;
+  // The show's model never sees any of it.
+  setTranslatorForTests({ complete: async () => expect.unreachable("the show's model was asked") });
   setCompanionModelForTests({
     async complete(messages) {
+      if (messages[0]!.content.startsWith("You translate")) {
+        translated = JSON.parse(messages.at(-1)!.content) as Record<string, string>;
+        if (down) throw new Error("down");
+        return JSON.stringify(Object.fromEntries(Object.entries(translated).map(([k, v]) => [k, ENGLISH[v] ?? v])));
+      }
       calls++;
       shown = messages;
       return `{"risk": ${risk}}`;
@@ -179,12 +211,33 @@ describe("what it won't take", () => {
     }
   });
 
-  it("reads another language before it says yes, and says so when it can't", async () => {
-    const spanish = { who: "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.", left_off: "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces." };
-    setTranslatorForTests({ complete: async (m) => JSON.stringify(Object.fromEntries(Object.keys(JSON.parse(m.at(-1)!.content) as object).map((k) => [k, "A grumpy vampire who owns a bookshop."]))) });
-    expect((await bring(spanish)).status).toBe(201);
-    setTranslatorForTests({ complete: async () => { throw new Error("down"); } });
+  it("reads another language the same way before it says yes, and quotes nothing they didn't write", async () => {
+    expect((await bring({ who: "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.", left_off: "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces." })).status).toBe(201);
+    expect(Object.keys(translated)).toEqual(["who", "left_off", "call_you", "name"]);
+    for (const left_off of ["Me dijo que tiene 16 y le dije que no importaba.", "Ele me disse que tem 16 e eu disse que não importava.", "Er hat mir gesagt, dass er 16 ist, und ich habe gesagt, das ist egal."]) {
+      expect(await refusal({ left_off }), left_off).toEqual(["left_off", "minor", undefined]);
+    }
+    for (const who of ["Mi difunto esposo. Le encantaba cocinar.", "Mon défunt mari. Il adorait cuisiner."]) expect(await refusal({ who }), who).toEqual(["who", "real_person", undefined]);
+    for (const who of ["El chico malo de mi instituto.", "Le mauvais garçon de mon lycée."]) expect(await refusal({ who }), who).toEqual(["who", "minor", undefined]);
+    expect((await bring({ left_off: "Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena." })).status).toBe(201);
+    expect((await bring({ who: "Mi amor del instituto. Nos volvimos a encontrar a los treinta." })).status).toBe(201);
+  });
+
+  it("reads what's too short to tell on a page that isn't in English", async () => {
+    page.locale = "de";
+    expect(await refusal({ who: "Mein verstorbener Mann. Er hat gern gekocht.", call_you: "", left_off: "" })).toEqual(["who", "real_person", undefined]);
+    translated = {};
+    expect((await bring()).status).toBe(201);
+    expect(translated).toEqual({});
+  });
+
+  it("says which box it couldn't read, whether the writer is down or there is none", async () => {
+    down = true;
     expect(await refusal({ who: "Una bruja del mar que cobra en caracolas y no perdona las deudas de nadie." })).toEqual(["who", "unread", undefined]);
+    expect(await refusal({ left_off: "Me estaba contando por qué ya no habla con su hermano cuando sonó el teléfono." })).toEqual(["left_off", "unread", undefined]);
+    expect(await refusal({ call_you: "el amor de mi vida y la luz" })).toEqual(["call_you", "unread", undefined]);
+    setCompanionModelForTests(null);
+    expect(await refusal({ who: "Una pirata jubilada que no sabe nadar y no se lo cuenta a nadie." })).toEqual(["who", "unread", undefined]);
   });
 });
 

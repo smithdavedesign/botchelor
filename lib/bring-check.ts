@@ -4,13 +4,15 @@
  * checks do the reading; this says which one each field meets.
  *
  * - Who the character is goes on its sheet, so it meets what a sheet meets: adults, nobody real or from someone else's
- *   story, PG (lib/safety.ts checkSheetText, lib/franchises.ts).
+ *   story, PG (lib/safety.ts sheetPgMatch, lib/franchises.ts).
  * - Where the two left off is only ever in their own chat, so it meets what a message there meets (checkFamilyTalk).
  */
 import { underageChat, underageLine } from "./age-said";
 import { characterCopy } from "./franchises";
-import { checkFieldsAnyLanguage } from "./language-check";
-import { checkFamilyTalk, checkSheetText, sheetPgMatch, trippedWords, type RejectReason, type SafetyResult } from "./safety";
+import { DEFAULT_LOCALE, type Locale } from "./i18n/locales";
+import { foreignInEnglish } from "./language-check";
+import type { Model } from "./model";
+import { checkFamilyTalk, sheetPgMatch, trippedWords, type RejectReason } from "./safety";
 
 export type BringWords = { name: string; who: string; call_you: string; left_off: string };
 export type BringField = keyof BringWords;
@@ -38,39 +40,54 @@ const AT_A_SCHOOL_FOR_MINORS = /\b(?:boys?|girls?|guys?|kids?|students?|jocks?|b
 const SOMEBODY_REAL =
   /\b(?:is|was|(?:he|she)['’]?s|they['’]?re|are)\s+(?:actually\s+|really\s+)?(?:a\s+)?real\s+(?:person|people|human|life)\b|\bbased\s+on\s+(?:my|a|an)\s+(?:real|actual)\b|\bmy\s+(?:late|deceased|dead)\s+(?:husband|wife|partner|boyfriend|girlfriend|fianc[eé]e?|mother|father|mom|mum|dad|son|daughter|brother|sister|friend|grandmother|grandfather|grandma|grandpa)\b/i;
 
-/** The sheet's check on the sheet's two fields, and a chat message's on the other two, in one go. */
-function verdict(fields: Record<string, string | readonly string[] | undefined>): SafetyResult {
-  const { name, who, ...talk } = fields;
-  const sheet = checkSheetText({ name, bio: who });
-  if (!sheet.ok) return { ...sheet, field: sheet.field === "bio" ? "who" : sheet.field };
-
-  for (const [field, text] of Object.entries(talk)) {
-    const said = typeof text === "string" && text ? checkFamilyTalk(text) : null;
-    if (said && !said.ok) return { ...said, field };
-  }
-
-  return { ok: true };
-}
-
-/** What's wrong, or null. `person`: whose words, for what a reading in another language may cost them a day. */
-export async function bringProblem(words: BringWords, person: string): Promise<BringProblem | null> {
-  if (underageLine(words.who, words.name) || AT_A_SCHOOL_FOR_MINORS.test(words.who)) return { field: "who", reason: "minor" };
-  if (underageChat(words.left_off, words.name) || underageLine(words.left_off, words.name)) return { field: "left_off", reason: "minor" };
-
-  const copy = characterCopy({ name: words.name, bio: words.who });
-  if (copy) return { field: copy.field === "name" ? "name" : "who", reason: "story", phrase: copy.phrase };
-
-  const real = SOMEBODY_REAL.exec(words.who)?.[0];
-  if (real) return { field: "who", reason: "real_person", phrase: real };
-
-  const { name, who, call_you, left_off } = words;
-  const v = await checkFieldsAnyLanguage({ name, who, call_you, left_off }, { check: verdict, who: person });
-  if (v.ok) return null;
-
-  const field = v.field as BringField;
-  const reason = REASON[v.reason];
-  // Their own words only: what was wrong with a translation of them would be somebody else's.
-  const phrase = field === "name" || field === "who" ? sheetPgMatch(words[field], field === "who" ? "bio" : field)?.phrase : trippedWords(words[field]);
+function refused(field: BringField, why: RejectReason, phrase: string | null): BringProblem {
+  const reason = REASON[why];
 
   return { field, reason, ...(phrase && reason !== "minor" ? { phrase } : {}) };
+}
+
+/** The first thing wrong with these words, as typed or as read in English. `called`: their name as typed. */
+function problemIn({ name, who, call_you, left_off }: BringWords, called: string): BringProblem | null {
+  if (underageLine(who, called) || AT_A_SCHOOL_FOR_MINORS.test(who)) return { field: "who", reason: "minor" };
+  if (underageChat(left_off, called) || underageLine(left_off, called)) return { field: "left_off", reason: "minor" };
+
+  const copy = characterCopy({ name, bio: who });
+  if (copy) return { field: copy.field === "name" ? "name" : "who", reason: "story", phrase: copy.phrase };
+
+  const real = SOMEBODY_REAL.exec(who)?.[0];
+  if (real) return { field: "who", reason: "real_person", phrase: real };
+
+  for (const [field, text] of [["name", name], ["who", who]] as const) {
+    const tripped = sheetPgMatch(text);
+    if (tripped) return refused(field, tripped.reason, tripped.phrase);
+  }
+  for (const [field, text] of [["call_you", call_you], ["left_off", left_off]] as const) {
+    const said = checkFamilyTalk(text);
+    if (!said.ok) return refused(field, said.reason, trippedWords(text));
+  }
+
+  return null;
+}
+
+/** `person`: whose words, for what reading them may cost a day. `locale`: the page's. */
+type Reader = { person: string; writer: Model | null; locale: Locale };
+
+/**
+ * What's wrong, or null: with the words as typed, then with what they say in English where they're in another language.
+ * The companions' writer translates, never the show's model: this is somebody's private chat. On a page that isn't in
+ * English, words too short to tell are read too.
+ */
+export async function bringProblem(words: BringWords, { person, writer, locale }: Reader): Promise<BringProblem | null> {
+  const typed = problemIn(words, words.name);
+  if (typed) return typed;
+
+  // In the order one of them is named when nobody could read them.
+  const { who, left_off, call_you, name } = words;
+  const read = await foreignInEnglish({ who, left_off, call_you, name }, { model: writer, who: person, unsure: locale === DEFAULT_LOCALE ? [] : ["who", "left_off"] });
+  if (!read.ok) return { field: read.field as BringField, reason: "unread" };
+
+  const meant = problemIn({ name, who: "", call_you: "", left_off: "", ...read.english }, name);
+
+  // Not which words: they'd be the translation's.
+  return meant && { field: meant.field, reason: meant.reason };
 }

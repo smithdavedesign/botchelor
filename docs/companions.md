@@ -163,6 +163,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
 - **Brought from another app** (2026-12-28, `lib/bring.ts`, `lib/brought.ts`, `lib/brought-hello.ts`;
   [flows.md](flows.md), "Picking up where you two left off"): a chat with a character its person described on
   `/import`'s short form. `companion_threads.brought` says where from, when, and how the first text got written.
+  `lib/bring-check.ts` reads what they typed, and once more in English when it's in another language: the companions'
+  writer translates, never the show's model, and when it can't, nothing is saved and the form says which box.
   Where the two left off is kept as up to four facts of kind `left_off`, in the person's own words, and what the
   character calls them as one of kind `name`: pinned, marked as theirs, theirs to edit or delete on the memory page.
   The prompt is told that's all it knows of the time before, so it asks rather than makes something up, and what the

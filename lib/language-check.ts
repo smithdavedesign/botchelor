@@ -147,10 +147,10 @@ export function setTranslatorForTests(model: Model | null): void {
 
 /**
  * Each text that needs it, in English: one model call for all of them. Null when the model couldn't (an error, a reply
- * without every key, or one that isn't faithful to its text) or the translation budget is spent (takeTranslation), so the
- * caller refuses rather than letting an unread text through.
+ * without every key, or one that isn't faithful to its text), there's nobody to ask (`model` null) or the translation
+ * budget is spent (takeTranslation), so the caller refuses rather than letting an unread text through.
  */
-export async function inEnglish(texts: Record<string, string>, model?: Model, who?: string): Promise<Record<string, string> | null> {
+export async function inEnglish(texts: Record<string, string>, model?: Model | null, who?: string): Promise<Record<string, string> | null> {
   const out: Record<string, string> = {};
   const todo: Record<string, string> = {};
   for (const [k, v] of Object.entries(texts)) {
@@ -159,7 +159,7 @@ export async function inEnglish(texts: Record<string, string>, model?: Model, wh
     else todo[k] = v;
   }
   if (Object.keys(todo).length === 0) return out;
-  if (!(await takeTranslation(who))) return null;
+  if (model === null || !(await takeTranslation(who))) return null;
   try {
     const raw = await (model ?? modelForTests ?? getModel()).complete(
       [
@@ -183,33 +183,52 @@ export async function inEnglish(texts: Record<string, string>, model?: Model, wh
   }
 }
 
+type Reading = {
+  /** Who translates: the show's model when it isn't said, and nobody when it's null. */
+  model?: Model | null;
+  /** Whose text: their own translation budget (takeTranslation). */
+  who?: string;
+  /** Fields to read as well when nobody can tell their language: what's typed on a page that isn't in English. */
+  unsure?: readonly string[];
+};
+type Unread = Extract<SafetyResult, { ok: false }>;
+
+/**
+ * The fields that aren't in English, in English (a list's items as "field.i"): nothing when all of it is. A refusal,
+ * `unread`, when the translation couldn't be made; it names the first that isn't English, in the order they're given.
+ */
+export async function foreignInEnglish(fields: Fields, { model, who, unsure = [] }: Reading = {}): Promise<{ ok: true; english: Record<string, string> } | Unread> {
+  const entries = Object.entries(fields).flatMap(([field, value]) => {
+    const list = value === undefined ? [] : typeof value === "string" ? [value] : value;
+    return list.map((text, i) => [typeof value === "string" ? field : `${field}.${i}`, text] as const);
+  });
+  // When the whole of it isn't English, every field is read: a one-word trait in Spanish is plain ASCII and too short to
+  // name on its own.
+  const worded = (text: string) => /\p{L}{2}/u.test(text);
+  const unnamed = (text: string) => worded(text) && detectLanguage(text) === null;
+  const whole = entries.some(([key, text]) => unsure.includes(key) && unnamed(text)) || needsTranslation(entries.map(([, text]) => text).join("\n"));
+  const texts = Object.fromEntries(entries.filter(([, text]) => needsTranslation(text) || (whole && worded(text))));
+  const keys = Object.keys(texts);
+  if (keys.length === 0) return { ok: true, english: {} };
+
+  const english = await inEnglish(texts, model, who);
+  if (english) return { ok: true, english };
+
+  const first = keys.find((key) => needsTranslation(texts[key])) ?? keys.find((key) => unnamed(texts[key])) ?? keys[0];
+  return { ok: false, reason: "unread", field: first.split(".")[0], language: languageName(detectLanguage(texts[first])) ?? undefined };
+}
+
 /**
  * lib/safety.ts checkFields, for text in any language: the filter on the words as written, then, for any text that
  * isn't English, on its English translation. A refusal names the field as written. `unread` when the translation
  * couldn't be made (try again).
  */
-export async function checkFieldsAnyLanguage(
-  fields: Fields,
-  opts: { model?: Model; check?: (fields: Fields) => SafetyResult; /** Whose text: their own translation budget (takeTranslation). */ who?: string } = {},
-): Promise<SafetyResult> {
+export async function checkFieldsAnyLanguage(fields: Fields, opts: Reading & { check?: (fields: Fields) => SafetyResult } = {}): Promise<SafetyResult> {
   const check = opts.check ?? checkFields;
   const first = check(fields);
   if (!first.ok) return first;
-  // Each text that needs reading, keyed "field" or "field.i" for a list's items. When the whole of it isn't English, every
-  // field is read: a one-word trait in Spanish is plain ASCII and too short to name on its own.
-  const entries = Object.entries(fields).flatMap(([field, value]) => {
-    const list = value === undefined ? [] : typeof value === "string" ? [value] : value;
-    return list.map((text, i) => [typeof value === "string" ? field : `${field}.${i}`, text] as const);
-  });
-  const whole = needsTranslation(entries.map(([, text]) => text).join("\n"));
-  const texts: Record<string, string> = {};
-  for (const [key, text] of entries) if (text && (needsTranslation(text) || (whole && /\p{L}{2}/u.test(text)))) texts[key] = text;
-  if (Object.keys(texts).length === 0) return first;
-  const english = await inEnglish(texts, opts.model, opts.who);
-  if (!english) {
-    const field = Object.keys(texts)[0].split(".")[0];
-    return { ok: false, reason: "unread", field, language: languageName(detectLanguage(texts[Object.keys(texts)[0]])) ?? undefined };
-  }
-  const second = check(english);
+  const read = await foreignInEnglish(fields, opts);
+  if (!read.ok) return read;
+  const second = check(read.english);
   return second.ok ? second : { ...second, field: second.field.split(".")[0] };
 }

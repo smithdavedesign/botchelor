@@ -11,7 +11,7 @@ import { companionThreadHref } from "@/lib/companion-shared";
 import { CRISIS_RESOURCES, crisisCheck, crisisField, crisisIntent, type CrisisResources } from "@/lib/crisis";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, readJson, session, type Session } from "@/lib/http";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { cleanName, pronounsFrom } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { recordLanguage } from "@/lib/language-seen";
@@ -142,7 +142,9 @@ export const POST = handle(async (req: Request) => {
   if (!mayAsk) return stopped(429, "limited");
 
   // A box can lose those words and a name can't, so it's asked for again.
-  const problem: BringProblem | null = crisisIntent(name) ? { field: "name", reason: "other" } : await bringProblem({ name, who, call_you, left_off }, sess.userId);
+  const problem: BringProblem | null = crisisIntent(name)
+    ? { field: "name", reason: "other" }
+    : await bringProblem({ name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale: await getMetaLocale() });
   if (problem?.field === "who" && problem.reason === "minor" && (await writerSaysMinor(readers, who))) return close();
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
