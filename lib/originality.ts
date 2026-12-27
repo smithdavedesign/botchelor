@@ -372,11 +372,13 @@ const sharedTraits = (a: SheetDraft, b: SheetDraft): string[] => {
  * same counted detail ("eleven brass gauges"); an age and pronouns given as fields are never a tell.
  */
 const PROFILE_TWIN_SIGNALS = 3;
+
 const sheetText = readOnce((x): string => {
   const e = (x.extras ?? {}) as Record<string, unknown>;
   const prompts = Array.isArray(e.prompts) ? (e.prompts as { answer?: unknown }[]).map((p) => (typeof p?.answer === "string" ? p.answer : "")) : [];
   return [x.bio, x.want, x.voice, typeof e.occupation === "string" ? e.occupation : "", typeof e.quirk === "string" ? e.quirk : "", ...prompts].filter(Boolean).join(" ");
 });
+
 const plainText = readOnce((x) => norm(sheetText(x)));
 const voiceOpener = (x: SheetDraft): string => /^\W*([a-z]{4,})/i.exec(x.voice ?? "")?.[1]?.toLowerCase() ?? "";
 const yearsIn = readOnce((x): Set<string> => new Set(sheetText(x).match(/\b(?:1[89]\d\d|20[0-4]\d)\b/g) ?? []));
@@ -414,6 +416,7 @@ const pieces = (texts: readonly unknown[]): string[][] =>
     .flatMap((s) => spelledOut(s).split(/[.!?;:,()"“”\n]+/))
     .map((s) => (s.match(/[a-z']+/g) ?? []).map((w) => w.replace(/'s$/, "")))
     .filter((w) => w.length >= 3);
+
 /** Each sheet's pieces and three-word phrases. */
 const sheetPhrases = readOnce((x): { segments: string[][]; grams: Set<string> } => {
   const e = (x.extras ?? {}) as Record<string, unknown>;
@@ -455,6 +458,7 @@ function longestRun(mine: readonly string[][], theirs: readonly string[][]): str
 }
 /** #2603: two wants that open with the same words, this many (two of them their own), are a strong tell, worth two. */
 export const STRONG_WANT_WORDS = 4;
+
 /** A want's opening words, to its first punctuation, without a "Wants:" label in front. */
 const wantOpening = readOnce((x): string[] => {
   const [first, second] = pieces([x.want]);
@@ -490,11 +494,13 @@ function sharedPhrase(a: SheetDraft, b: SheetDraft): { phrase: string; strong: b
 }
 /** #2554: the same "at nineteen" (or "at 19") event: an age something happened at, in words or digits. */
 const AGE_WORDS = "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty";
+
 const ageEvents = readOnce((x): Set<string> => {
   const words: Record<string, string> = Object.fromEntries(AGE_WORDS.split(" ").map((w, i) => [w, String([13, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60][i])]));
   const found = sheetText(x).toLowerCase().match(new RegExp(`\\bat (?:age )?(?:${AGE_WORDS.split(" ").join("|")}|1[3-9]|[2-6]\\d)\\b`, "g")) ?? [];
   return new Set(found.map((m) => { const n = m.split(" ").pop()!; return words[n] ?? n; }));
 });
+
 // #2671's comment: a frame ("people who …") is no one's own, so "people who say …" and "people who shake …" aren't alike.
 const dealbreakerWords = readOnce((x) => new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && !FRAME_WORDS.has(w) && w.length >= 3).map(hookStem)));
 /**
@@ -542,6 +548,7 @@ const NOT_A_THING = new Set(
     "across through around under over between into onto after before about along behind beside beyond near past since until upon within without toward towards throughout among against " +
     "county counties country coast city cities village villages region europe world").split(" "),
 );
+
 const mendedThings = readOnce((x): Map<string, string> => {
   const e = (x.extras ?? {}) as Record<string, unknown>;
   const hobbies = Array.isArray(e.hobbies) ? (e.hobbies as unknown[]) : [];
@@ -566,6 +573,7 @@ function sameCraft(a: SheetDraft, b: SheetDraft): string | null {
 const COUNT_WORDS = new Set(
   "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred dozen".split(" "),
 );
+
 /** A sheet's counted details: each count, the words of its own that follow it (up to three, stemmed), and as written. */
 const countedDetails = readOnce((x) => {
   const out: { count: string; words: string[]; stems: Set<string> }[] = [];
@@ -616,6 +624,7 @@ function sameTemperamentWant(a: SheetDraft, b: SheetDraft): string[] | null {
   const all = new Set([...x, ...y]).size;
   return shared >= WANT_TWIN_WORDS && all && shared / all >= WANT_TWIN_SHARE ? traits.slice(0, 3) : null;
 }
+
 /** #2725: the same odd number ("212"): three digits or more, not a year (yearsIn reads those), in both sheets. */
 const oddNumbersIn = readOnce((x): Set<string> =>
   new Set((sheetText(x).match(/\b\d{3,}\b/g) ?? []).filter((n) => !/^(?:1[89]\d\d|20[0-4]\d)$/.test(n) && !/^(?:100|1000|000)$/.test(n))));
@@ -813,6 +822,7 @@ function hookAsWritten(sheet: SheetDraft, sentenceIndex: number, terms: string[]
   const words = sentence.split(/\s+/);
   const termOf = (w: string) => [...hookWords(w).keys()][0];
   const at = words.map((w, i) => (terms.includes(termOf(w) ?? "") ? i : -1)).filter((i) => i >= 0);
+
   if (at.length && at[at.length - 1] - at[0] < 15) return words.slice(at[0], at[at.length - 1] + 1).join(" ").replace(/(?<![,–—-])[,–—-]+$/, "");
   const written = hookWords(sentence);
   return terms.map((t) => written.get(t) ?? t).join(", ");

@@ -1916,7 +1916,9 @@ export async function setScene(
   const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
   if (place !== null && !isScenePlace(place)) return fail(400, "invalid_place", "Pick one of the show's places.");
-  if (place !== null && typeof opening === "string" && !/^\s*[0-2]?\s*$/.test(opening)) {
+
+  // Trimmed first: with \s* on both sides of the number, 60 KB of blank lines took 11 s (2026-12-27).
+  if (place !== null && typeof opening === "string" && !/^[0-2]?$/.test(opening.trim())) {
     const { crisis } = await lineInCrisis(opening, "companion", await modelFor(db));
     if (crisis) return pauseForCrisis(db, t.id, "companion", now);
   }

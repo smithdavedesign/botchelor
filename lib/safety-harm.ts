@@ -58,6 +58,7 @@ const DEMEAN =
 const DEMEAN_GENDER =
   "inferior|subhuman|property|objects|worthless|less than|lesser|stupider|not people|not human|a mistake|only good for|" +
   "meant to serve|born to serve|whores|sluts|incapable";
+
 const DET_WORD = "(?:all|the|those|these|most|filthy|dirty|stinking|stupid|damn|fucking|every|any|you)";
 const DET = `(?:${DET_WORD} )*`;
 

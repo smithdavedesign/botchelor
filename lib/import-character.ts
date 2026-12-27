@@ -425,6 +425,7 @@ export function readAttributes(text: string): { attrs: Partial<Record<keyof Sour
     if (k) put(k, list.join(", "));
     return " ";
   });
+
   // Boostyle and friends: [Personality= "a" + "b"] / Likes = [a, b]
   body = body.replace(/^[ \t]*(?:[-*•[][ \t]*)?([A-Za-z][A-Za-z' ]{1,30}?)[ \t]*[:=：][ \t]*(.+)$/gm, (all, key: string, value: string) => {
     const k = attributeKey(key);

@@ -169,6 +169,7 @@ export async function inEnglish(texts: Record<string, string>, model?: Model, wh
       ],
       { temperature: 0 },
     );
+
     const json = JSON.parse(fencesOff(raw.trim())) as Record<string, unknown>;
     for (const [k, v] of Object.entries(todo)) {
       const got = json[k];

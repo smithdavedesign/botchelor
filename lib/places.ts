@@ -331,6 +331,7 @@ export function movePlace(say: string, from: string, to: string): PlaceId | null
  */
 export function bookedPlace(say: string, from: string, to: string): PlaceId | null {
   const at = movePlace(say, from, to);
+
   if (!at || at.includes("@") || venueIdFor(placeSaid(say)) === at) return at;
   // Words that only name the set ("the night market", "the museum") are the set, as it is.
   const core = placeCore(say).toLowerCase().replace(/^(?:the|a|an)\s+/, "");

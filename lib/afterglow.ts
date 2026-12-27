@@ -173,6 +173,7 @@ function objectIn(raw: string): unknown {
   } catch {
     /* not bare JSON: look inside it */
   }
+
   const start = body.indexOf("{");
   const end = body.lastIndexOf("}");
   if (start < 0 || end <= start) return undefined;
