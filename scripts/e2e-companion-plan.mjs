@@ -221,14 +221,16 @@ async function main() {
         await p.getByRole("button", { name: "Have them text me" }).click();
         await p.waitForURL((u) => /^\/companion\/[^/]+$/.test(u.pathname), { timeout: 30_000 });
         await p.locator(".companion-thread .chat-note", { hasText: "Orsolya is an AI character, not a real person." }).waitFor({ timeout: 10_000 });
-        const texts = p.locator(".companion-thread .chat-row-a .chat-bubble", { hasText: "Tell me more, I'm listening." });
-        await texts.first().waitFor({ timeout: 20_000 });
-        assert((await texts.count()) === 1, "one first text");
+        // The companions' writer has no key in this run, so the first text is the written one: their own last words.
+        const texts = p.locator(".companion-thread .chat-row-a .chat-bubble");
+        await texts.nth(1).waitFor({ timeout: 20_000 });
+        const said = await texts.allInnerTexts();
+        assert(said.length === 2 && said[0].includes("I said she owed me a croissant.") && said[1].includes("What happened next?"), `the first text: ${JSON.stringify(said)}`);
         await shot(p, "import-first-text-phone");
         const box = p.getByRole("textbox", { name: "Your message" });
         await box.fill("You still owe me that croissant.");
         await box.press("Enter");
-        await texts.nth(1).waitFor({ timeout: 20_000 });
+        await texts.filter({ hasText: "Tell me more, I'm listening." }).waitFor({ timeout: 20_000 });
         // Nobody else's: no page, and on no list.
         const anybody = await adultContext();
         const list = await anybody.request.get(`${base}/characters?tab=people&q=Orsolya`);

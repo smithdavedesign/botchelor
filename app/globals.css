@@ -2497,8 +2497,9 @@ button.swatch.chosen {
   flex-wrap: wrap;
   margin-top: 1.1rem;
 }
-/* a.button carries a top margin of its own; side by side with a ghost button it sat 1rem lower. */
-.cta-row > a.button {
+/* a.button and <button> carry a top margin of their own; side by side with a ghost button they sat 1rem lower. */
+.cta-row > a.button,
+.cta-row:has(> .button-ghost) > button {
   margin-top: 0;
 }
 

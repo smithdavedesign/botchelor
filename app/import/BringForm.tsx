@@ -22,8 +22,8 @@ const TIMEOUT_MS = 40_000;
 const BOXES = ["name", "age", "who", "left_off", "call_you"] as const;
 type Box = (typeof BOXES)[number];
 type Words = Record<Box, string>;
-/** Why nothing was saved, in the visitor's language (lib/bring-words.ts); `field` when it's about one box. */
-type No = { error: string; message: string; field?: Box; reason?: string };
+/** Why nothing was saved, in the visitor's language (lib/bring-words.ts); `field` when it's about one box, `early` when it's known before they've written anything. */
+type No = { error: string; message: string; field?: Box; reason?: string; early?: true };
 
 const BLANK: Words = { name: "", age: "", who: "", left_off: "", call_you: "" };
 
@@ -108,7 +108,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     const said = await fetch(BRING).then((r) => (r.ok ? (r.json() as Promise<{ stop: No | null }>) : null), () => null);
     if (!said) return;
     looked.current = "answered";
-    if (said.stop) setNo(said.stop);
+    if (said.stop) setNo({ ...said.stop, early: true });
   }
 
   async function send(e: FormEvent<HTMLFormElement>) {
@@ -169,6 +169,11 @@ export default function BringForm({ from = null }: { from?: string | null }) {
         {no.message}
       </p>
     );
+  const whyNot = no && !no.field && (
+    <p className="error" role="alert">
+      {no.message} {(no.error === "replies" || no.error === "characters") && <Link href={signinHere()}>{t("Make a free account")}</Link>}
+    </p>
+  );
 
   return (
     <form
@@ -186,6 +191,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       onFocusCapture={() => void look()}
     >
       {help && <CrisisNotice resources={help} onClose={() => setHelp(null)} />}
+      {no?.early && whyNot}
       {handed && (
         <p className="muted small" role="status">
           {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })}
@@ -220,14 +226,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
         <input type="checkbox" name="adult" required />
         <span>{t("I'm 18 or older. They're my own character: a fictional adult, not a real person.")}</span>
       </label>
-      {no && !no.field && (
-        <p className="error" role="alert">
-          {no.message}{" "}
-          {(no.error === "replies" || no.error === "characters") && (
-            <Link href={signinHere()}>{t("Make a free account")}</Link>
-          )}
-        </p>
-      )}
+      {!no?.early && whyNot}
       <p className="cta-row">
         <button type="submit" aria-disabled={busy} data-track="bring-send">
           {busy ? t("Opening your chat…") : button}
