@@ -277,6 +277,29 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 - **"Turned on texts"** (`push_opted`): visitors with a `push_subscribed` event, after "Heard from their character".
 - Kept 400 days (`lib/retention.ts`); deleting an account deletes its rows and its browsers' rows.
 
+## The short form on /import: did it work? (2026-12-28)
+
+What it's for is somebody coming back to a character they brought, so that's what it's judged by, not how many are made:
+**of the first 100 visitors to open /import with it live, at least 8 write to a character they brought and write to it
+again 12 hours to 14 days after their first message.** From `companion_threads.brought` and `companion_messages`, so it
+needs no event and counts nobody twice:
+
+```sql
+with first as (
+  select t.id, t.user_id, min(m.created_at) as at
+    from companion_threads t join companion_messages m on m.thread_id = t.id and m.role = 'user'
+   where t.brought is not null group by t.id, t.user_id)
+select count(distinct user_id) as wrote,
+       count(distinct user_id) filter (where exists (
+         select 1 from companion_messages m where m.thread_id = first.id and m.role = 'user'
+            and m.created_at between first.at + interval '12 hours' and first.at + interval '14 days')) as came_back
+  from first;
+```
+
+On the way there: `import_opened` (from=cai and the rest) → `bring_sent` → a first message. `bring_refused` says which box
+and why, and `bring_first_text` whether the first text was the model's or the written one, and how long it took. A brought
+thread's `brought` says where they came from (`cai`, `file`, `other`) and how its first text got written (`said`).
+
 ## Sections: seen → clicked (2026-12-06)
 
 Dave asked "Do we track content and component engagement?". Clicks always carried their `area`, but nothing said how many

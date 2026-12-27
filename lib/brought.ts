@@ -35,6 +35,19 @@ export const LEFT_OFF_MAX = LEFT_OFF_FACTS * LEFT_OFF_FACT_MAX;
 /** A sentence's end, in the scripts the site is read in, with any closing quote. */
 const SENTENCE_END = /[.!?…]["”’')\]]*(?=\s|$)|[。！？][」』）]*/g;
 
+/** A text's sentences, as typed. */
+export function sentences(text: string): string[] {
+  const flat = text.replace(/\s+/g, " ").trim();
+  let from = 0;
+  const ended = [...flat.matchAll(SENTENCE_END)].map((m) => {
+    const sentence = flat.slice(from, m.index + m[0].length).trim();
+    from = m.index + m[0].length;
+    return sentence;
+  });
+
+  return [...ended, flat.slice(from).trim()].filter(Boolean);
+}
+
 /** Their words in pieces a fact can hold, as typed: cut where a sentence ends, else at a space. */
 export function leftOffFacts(text: string): string[] {
   const out: string[] = [];

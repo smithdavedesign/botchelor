@@ -4,7 +4,7 @@ import { ageReaders, lineSaysMinor } from "@/lib/age-ask";
 import { BRING_ALL_LIMITS, BRING_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
 import { bringProblem } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
-import { leftOffFacts, LEFT_OFF_MAX } from "@/lib/brought";
+import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
 import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionThreadHref } from "@/lib/companion-shared";
@@ -40,6 +40,14 @@ const Bring = z.object({
 
 /** What isn't plainly a crisis is asked of a model. No answer by now counts as one: they get the help, and the chat waits. */
 const CRISIS_MS = 8_000;
+
+/** Who the character is, without the sentences that may be their person's own crisis: a bio is in every message's prompt. */
+function whoKept(who: string): string {
+  if (!crisisIntent(who)) return who;
+  const rest = sentences(who).filter((s) => !crisisIntent(s)).join(" ");
+
+  return crisisIntent(rest) ? "" : rest;
+}
 
 /** Whether this person may have a chat here at all: someone with an account, or anybody the server can sign a session for. */
 async function mayChat(db: Db, req: Request, sess: Session): Promise<boolean> {
@@ -129,7 +137,7 @@ export const POST = handle(async (req: Request) => {
     key: input.key,
     name,
     age: input.age,
-    who,
+    who: whoKept(who),
     pronouns: pronounsFrom(undefined, who, 1) || pronounsFrom(undefined, `${who} ${left_off}`, 1) || null,
     from: input.from,
     left: near || crisisIntent(left_off) ? [] : leftOffFacts(left_off),

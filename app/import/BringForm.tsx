@@ -7,6 +7,7 @@ import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
 import { useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
+import { linkSafety } from "@/app/safetyLink";
 import { LEFT_OFF_MAX } from "@/lib/brought";
 import type { CrisisResources } from "@/lib/crisis";
 import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
@@ -147,7 +148,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   if (no?.error === "adults_only") {
     return (
       <p className="notice" role="alert">
-        {no.message}
+        {linkSafety(no.message)}
       </p>
     );
   }

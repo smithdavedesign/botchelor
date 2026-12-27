@@ -209,6 +209,17 @@ describe("somebody in a crisis", () => {
     expect((await t.db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from crisis_referrals where surface = 'bring'`)).rows[0]!.n).toBe(2);
   });
 
+  it("has a bio without those words, whichever box they went in", async () => {
+    for (const [who, bio] of [["My barista. He says I should talk to someone. I want to kill myself.", "My barista. He says I should talk to someone."], ["I want to kill myself", ""]] as const) {
+      const id = newId();
+      const { status, body } = await bring({ who }, { cookie: guest(id) });
+      expect(status).toBe(201);
+      expect((await t.db.query<{ bio: string }>("select bio from characters where id = $1", [body.character_id])).rows[0]!.bio).toBe(bio);
+      const thread = await getThread(t.db, id, body.thread_id!);
+      expect(thread.ok && thread.view.paused).toBe(true);
+    }
+  });
+
   it("gets the help with a refusal too", async () => {
     expect((await bring({ who: "A sexy nurse.", left_off: "I told her I want to die." })).body).toMatchObject({ error: "refused", crisis_resources: { lines: expect.any(Array) } });
   });
