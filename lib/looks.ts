@@ -178,6 +178,7 @@ export const LOOK_STEPS: readonly LookStep[] = [
     options: [
       { id: "caucasian", label: "Caucasian", prompt: "Caucasian {who} with fair skin and European features" },
       { id: "asian", label: "Asian", prompt: "East Asian {who} with light golden skin and East Asian features" },
+      { id: "south_asian", label: "South Asian", prompt: "South Asian {who} with warm brown skin and South Asian features" },
       { id: "black", label: "Black / Afro", prompt: "Black {who} with deep brown skin and African features" },
       { id: "latina", label: "Latina", labelMan: "Latino", prompt: "Latin American {who} with warm tan skin and Latin features" },
       { id: "arab", label: "Arab", prompt: "Arab {who} with olive skin and Middle Eastern features" },

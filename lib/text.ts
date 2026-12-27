@@ -3,6 +3,17 @@
 /** The text with every character a regular expression reads specially escaped, so a pattern matches it literally. */
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Writing that puts no space between its words: Japanese and Chinese, and Korean, whose particles join the word before. */
+export const SIGN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
+
+/** How often a text says these words, whole ("Al", not "also"), in any case. */
+export function timesSaid(text: string, words: string): number {
+  if (!words) return 0;
+  const said = escapeRegExp(words);
+
+  return text.match(new RegExp(SIGN.test(words) ? said : `(?<![\\p{L}\\p{N}])${said}(?![\\p{L}\\p{N}])`, "giu"))?.length ?? 0;
+}
+
 const GAP = "\n[…]\n";
 
 /**

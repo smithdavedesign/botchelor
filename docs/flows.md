@@ -398,14 +398,16 @@ fields. The first screen for someone making their **first** character is now one
   - The draft, the sentence and the face are kept in the browser with the form's own draft, so a reload lands back here.
   - The dating profile is still written from the sheet at Create (`lib/profile-fill.ts`), and the save
     (`POST /api/characters`) judges the character exactly as it judges a typed one.
-- **Failure is ordinary.** The model is down, slow (12 s) or answers something unreadable; a limit is hit; the words are
+- **Failure is ordinary.** The model is down, slow (12 s) or twice answers something unreadable; a limit is hit; the words are
   refused: the usual form opens with what they typed in the bio (and the name) and one sentence saying why. A draft
   that comes back short opens the form with what came in and the list still to add. A typed name someone already has
   is asked about on the screen they appear on, with the free ones to pick. Another take that fails leaves the one they
   have, and says so. **Fill it in myself** and **Use a sample character** are under the
   button, and the form has "describe them in a sentence" to come back.
 - **Limits and cost.** One call is about 330 tokens in and at most 700 out: $0 on the free tier, under 0.2¢ at
-  gemini-3.5-flash-lite's list price. Capped with `lib/limits.ts`, guests included: 5 an hour and 10 a day per visitor
+  gemini-3.5-flash-lite's list price. It asks for the least thinking (`minimal`): on 2026-12-27 the thinking at `low` took
+  most of those 700 tokens in 4 drafts of 12, and the character came cut off. Thinking now has its own room in every call
+  (`THINKING_ROOM`, `lib/model.ts`). Capped with `lib/limits.ts`, guests included: 5 an hour and 10 a day per visitor
   (the session), 40 an hour and 120 a day per address, 60 an hour and 300 a day across everyone (about 60¢ a day at
   list price, and the live show keeps its quota). A face is $0: 6 an hour and 12 a day per visitor, 48 and 96 per
   address, 20 and 40 across everyone (about half the day's free pictures, and each one is a Hive check).

@@ -17,11 +17,14 @@
  */
 import { artStyleInWords } from "./art-style";
 import { NAME_MAX } from "./field-limits";
+import { isNotEnglish } from "./language";
 import { personLikeName } from "./names";
 import { importFromFields, readyToDate, statedAge, stillMissing, SOURCE_KEYS, type ImportedDraft, type SourceFields } from "./import-character";
 import { DRAWN_MAX_AGE, hasWorkOutfit, LOOK_STEPS, optionsFor, type Gender, type Looks } from "./looks";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, isPastPg, type RejectReason } from "./safety";
+import { timesSaid } from "./text";
 import type { ExpressFailure } from "./express-text";
+import type { ChatMessage } from "./model";
 
 // The box's own half (its limits, examples, failure lines and events) is lib/express-text.ts, which the browser loads
 // without this file's checks (2026-11-22 audit); it's all here too, for the route and the tests.
@@ -63,22 +66,94 @@ export const EXPRESS_PROMPT =
   "these string keys: name (a first name and a surname that fit them and sound invented, a name a person could have even for " +
   "a robot, a creature or a god, never a number, code or label like Unit 9; if the text names them, that name), " +
   "age (a number, 18 or over: the text's own age when it gives one, otherwise an adult age that fits; never under 18), " +
-  "gender (woman, man or nonbinary, only when the text says or clearly implies it, otherwise an empty string), " +
-  "ethnicity (caucasian, black, latina, arab, or asian for East Asian, when the text says it or their name clearly carries it, " +
-  "never from their job or how they behave; otherwise an empty string), " +
+  "gender (woman, man or nonbinary), " +
+  "ethnicity (how their family looks: caucasian, black, latina, arab, south asian, or asian for East Asian; an empty string when none of them fits), " +
   "description (their bio: one or two sentences in the third person, keeping the text's own details, at most 300 characters), " +
   "personality (exactly three one-word traits, comma-separated), " +
   "wants (what they want from a date: one short phrase without commas, at most 100 characters), " +
   "dislikes (their dealbreaker on a date: one short phrase without commas, at most 100 characters), " +
   "occupation (their job when the text says or implies one, otherwise an empty string), " +
   "likes (two or three things they do for fun, comma-separated, only from the text, otherwise an empty string), " +
-  "appearance (how they look, only when the text says, otherwise an empty string). " +
+  "appearance (how they look, in English, only when the text says, otherwise an empty string). " +
+  "Write everything else they are in the language the text is written in; gender and ethnicity stay one of the words above. " +
   "Keep every fact the text gives. Where it gives none, invent small, specific details that fit this one person. " +
   "Every character is an adult. Nothing sexual, no real people, no brand names, no famous characters.";
 
 /** Added for "Another take": the same words at the same temperature came back as nearly the same person. */
 export const EXPRESS_AGAIN =
   "The person has seen one take on this already. Make somebody clearly different who fits the same words: another name, another temperament, other details.";
+
+/* ------------------------------------------------------------------------------------------------------------ *
+ * Casting: who they are where the words don't say
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/** What the words themselves say about who somebody is; a key is missing where they say nothing. */
+export type Said = { name?: string; gender?: Gender | "nonbinary"; family?: string };
+
+/** The first ask: only what's in the words, copied out, so the server can check that it is (saidFromReply). */
+const SAID_PROMPT =
+  "Someone described a character in the text. Reply with ONLY a JSON object with these string keys about what the text itself says: " +
+  "name (the name it gives them, copied from the text), " +
+  "gender_word (its own word that shows they're a woman, a man or neither, copied from the text: she, his, waitress, count, Bäckerin, camarero, or the word nonbinary), " +
+  "gender (woman, man or nonbinary: what that word, or that name, shows), " +
+  "origin (its own words for where they or their family are from or live, or for their ethnicity, copied from the text), " +
+  "family (one English word for a nationality or a people: the one that origin belongs to; with no origin, the one that name is most common in; " +
+  "with neither, and a text that isn't in English, the people whose language it is). " +
+  "Each is an empty string when the text has no such word. A job, a hobby or a way of behaving never shows a gender or an origin.";
+
+export const saidMessages = (text: string, name = ""): ChatMessage[] => [
+  { role: "system", content: SAID_PROMPT },
+  { role: "user", content: name ? `${text}\n\nTheir name: ${name}` : text },
+];
+
+/** The first ask's answer, kept only where it quotes the words (`name`: the one typed beside them). Null: unreadable. */
+export function saidFromReply(raw: string, text: string, name = ""): Said | null {
+  const reply = objectFrom(raw);
+  if (!reply) return null;
+  const field = (k: string) => (typeof reply[k] === "string" ? reply[k].trim() : "");
+  const quoted = (k: string) => timesSaid(`${text}\n${name}`, field(k)) > 0;
+  const gender = (["woman", "man", "nonbinary"] as const).find((g) => g === field("gender").toLowerCase());
+  const family = field("family");
+  return {
+    ...(quoted("name") ? { name: field("name").slice(0, NAME_MAX) } : {}),
+    ...(gender && (quoted("gender_word") || quoted("name")) ? { gender } : {}),
+    ...(/^[\p{L}' -]{3,30}$/u.test(family) && (quoted("origin") || quoted("name") || isNotEnglish(text)) ? { family } : {}),
+  };
+}
+
+/** Where a family is from, and the look tile that goes with it. */
+const FAMILIES: readonly (readonly [family: string, ethnicity: string])[] = [
+  ["Nigerian", "black"], ["Ghanaian", "black"], ["Ethiopian", "black"], ["Jamaican", "black"],
+  ["Korean", "asian"], ["Japanese", "asian"], ["Chinese", "asian"], ["Taiwanese", "asian"],
+  ["Indian", "south_asian"], ["Pakistani", "south_asian"], ["Sri Lankan", "south_asian"], ["Bangladeshi", "south_asian"],
+  ["Mexican", "latina"], ["Colombian", "latina"], ["Peruvian", "latina"], ["Brazilian", "latina"],
+  ["Lebanese", "arab"], ["Egyptian", "arab"], ["Moroccan", "arab"], ["Jordanian", "arab"],
+  ["Irish", "caucasian"], ["Polish", "caucasian"], ["Italian", "caucasian"], ["Swedish", "caucasian"],
+  ["Greek", "caucasian"], ["Scottish", "caucasian"], ["Dutch", "caucasian"], ["Ukrainian", "caucasian"],
+];
+
+/** Who the second ask drafts. `ethnicity`: their look's, when the family is one of ours; else the model says it. */
+export type Cast = { who: Gender | "nonbinary"; family: string; ethnicity?: string; name?: string };
+
+/**
+ * What the words say, and for the rest a pick that's blind to them. Left to itself the model made both rappers Black, both
+ * karate teachers Japanese, the cleaners women and nearly everybody else a white Arthur Pendelton (2026-12-27: 36
+ * sentences on the live model). `at`: 0 to 1, as Math.random() gives it.
+ */
+export function castFor(at: number, said: Said): Cast {
+  const i = Math.floor(at * FAMILIES.length * 2);
+  const [family, ethnicity] = FAMILIES[i >> 1];
+  return { who: said.gender ?? (i % 2 ? "man" : "woman"), name: said.name, ...(said.family ? { family: said.family } : { family, ethnicity }) };
+}
+
+/** The second ask: the draft. With no cast (the first came back unreadable) the model decides who they are. */
+export function expressMessages(text: string, cast: Cast | null, again = false): ChatMessage[] {
+  const casting = " Under the text is the casting: their gender, family and name follow it. Say where their family is from nowhere else, unless the text does.";
+  return [
+    { role: "system", content: `${EXPRESS_PROMPT}${cast ? casting : ""}${again ? ` ${EXPRESS_AGAIN}` : ""}` },
+    { role: "user", content: cast ? `${text}\n\nCasting: ${cast.who}. Family: ${cast.family}. Name: ${cast.name ?? `${cast.family} too, a first name and a surname`}.` : text },
+  ];
+}
 
 const refusalOf = (reason: RejectReason): ExpressFailure => (reason === "minor" ? "minor" : reason === "real_person" ? "real_person" : "unsafe");
 
@@ -121,21 +196,27 @@ export function adultAge(text: string, modelAge: string | undefined): { age: num
   return { age: 24 + (hashOf(text.trim().toLowerCase()) % 16), invented: true };
 }
 
-/** A drafted character: the reader's fields, and the ethnicity the model gave them with their name, for their first look. */
+/** The one JSON object a reply holds, or null. Asked for an object, the model now and then sends a list of one. */
+function objectFrom(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    const one: unknown = Array.isArray(parsed) ? parsed[0] : parsed;
+    return one && typeof one === "object" ? (one as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A drafted character: the reader's fields, and the ethnicity that goes with their family, for their first look. */
 export type DraftReading = SourceFields & { ethnicity?: string };
 
 /** The model's answer as labelled fields: only the keys it was asked for, strings and numbers, each cut short. */
 export function fieldsFromReply(raw: string): DraftReading | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const reply = objectFrom(raw);
+  if (!reply) return null;
   const fields: DraftReading = {};
   for (const k of [...SOURCE_KEYS, "ethnicity"] as const) {
-    const v = (parsed as Record<string, unknown>)[k];
+    const v = reply[k];
     const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
     if (s) fields[k] = s.slice(0, 600);
   }
@@ -153,10 +234,11 @@ function read(words: string, table: readonly [RegExp, string][]): string | undef
   return table.find(([re]) => re.test(words))?.[1];
 }
 
-/** The model's word for an ethnicity as a tile's id. One the tiles don't have ("South Asian") is nobody's: it stays open. */
+/** An ethnicity, as the model or FAMILIES words it, as a tile's id. One the tiles don't have stays open. */
 const ETHNICITY: readonly [RegExp, string][] = [
   [/^(?:caucasian|white|european)$/, "caucasian"],
   [/^(?:east[- ])?asian$/, "asian"],
+  [/^(?:south[-_ ]asian|indian)\b/, "south_asian"],
   [/^(?:black|african)\b/, "black"],
   [/^(?:latin[aox]|hispanic)\b/, "latina"],
   [/^(?:arab|middle[- ]eastern)\b/, "arab"],
@@ -233,8 +315,8 @@ export const SILVER_FROM = 55;
  * where they don't (so two characters don't get the same face). Dressed for their job when the builder has an outfit
  * for it (lib/looks.ts WORK_OUTFITS). Needs to know woman or man, the only two the picture tiles have; with neither
  * (they/them, or the words don't say) there is no suggestion and the step shows "Not picked yet", as before.
- * Their ethnicity is the one the model gave them along with their name; without one it stays open, and the picture's
- * words name none (lib/looks.ts looksPortraitPrompt). Every id is one LooksInput accepts.
+ * Their ethnicity goes with the family they were cast in (castFor); one the tiles don't have stays open, and the
+ * picture's words name none (lib/looks.ts looksPortraitPrompt). Every id is one LooksInput accepts.
  * From SILVER_FROM their hair is silver unless the words give it a colour (2026-11-22 audit: a 64-year-old was given
  * golden blonde hair). `take`: another take on the same words gets another look where the words leave it open.
  */

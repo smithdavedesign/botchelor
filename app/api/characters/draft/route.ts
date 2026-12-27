@@ -2,25 +2,29 @@ import { z } from "zod";
 import { track } from "@/lib/analytics";
 import { getDb, type Db } from "@/lib/db";
 import {
+  castFor,
   draftFromReading,
   expressCreateOn,
   expressFailureLine,
-  EXPRESS_AGAIN,
-  EXPRESS_PROMPT,
+  expressMessages,
   EXPRESS_TEXT_MAX,
   EXPRESS_TEXT_MIN,
   EXPRESS_TIMEOUT_MS,
   fieldsFromReply,
+  saidFromReply,
+  saidMessages,
   screenExpressText,
+  type DraftReading,
   type ExpressFailure,
 } from "@/lib/express-create";
 import { NAME_MAX } from "@/lib/field-limits";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { readyToDate, stillMissing } from "@/lib/import-character";
 import { EXPRESS_DRAFT_ALL_LIMITS, EXPRESS_DRAFT_IP_LIMITS, EXPRESS_DRAFT_LIMITS, overLimit, visitorKey } from "@/lib/limits";
-import { getModel } from "@/lib/model";
+import { getModel, type ChatMessage } from "@/lib/model";
 import { suggestFreeNames } from "@/lib/free-names";
 import { nameCheck, namesInUse } from "@/lib/name-check";
+import { soft } from "@/lib/soft";
 
 const Body = z.object({
   text: z.string().trim().min(EXPRESS_TEXT_MIN, "Describe them in a sentence or two first.").max(EXPRESS_TEXT_MAX, `At most ${EXPRESS_TEXT_MAX} characters.`),
@@ -29,26 +33,35 @@ const Body = z.object({
   take: z.number().int().min(1).max(99).optional(),
 });
 
-/** The model's answer, or "timeout" after EXPRESS_TIMEOUT_MS: its own timeout and retries can run to a minute. */
-async function ask(text: string, again: boolean): Promise<string | "timeout" | null> {
+/**
+ * One answer from the show's FREE model (allowPaid false), as /import's reader: never the frontier model, whatever
+ * FRONTIER_DEFAULT says. The least thinking there is: the draft's prompt set "low" off thinking for 1 to 2 s one time in three.
+ */
+const ask = (messages: ChatMessage[], temperature: number, maxTokens: number) => getModel("minimal", false).complete(messages, { temperature, maxTokens });
+
+/**
+ * The words read twice: what they say about who this is, then the whole character, cast blind wherever they say nothing
+ * (lib/express-create.ts castFor). Null when nothing readable came: a draft nobody can read is asked for once more.
+ */
+async function readWords(text: string, name: string, again: boolean): Promise<DraftReading | null> {
+  const said = saidFromReply(await ask(saidMessages(text, name), 0, 200), text, name);
+  const cast = said && castFor(Math.random(), said);
+  for (let tries = 0; tries < 2; tries++) {
+    const reading = fieldsFromReply(await ask(expressMessages(text, cast, again), 0.8, 700));
+    if (reading) return cast ? { ...reading, gender: cast.who, ethnicity: cast.ethnicity ?? reading.ethnicity } : reading;
+  }
+  return null;
+}
+
+/** readWords, or "timeout" after EXPRESS_TIMEOUT_MS: the model's own timeout and retries can run to a minute. */
+async function readInTime(...words: Parameters<typeof readWords>): Promise<DraftReading | "timeout" | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"timeout">((done) => {
     timer = setTimeout(() => done("timeout"), EXPRESS_TIMEOUT_MS);
   });
   try {
-    // The show's FREE model only (allowPaid false), as /import's reader: never the frontier model, whatever FRONTIER_DEFAULT says.
-    const call = getModel("low", false).complete(
-      [
-        { role: "system", content: again ? `${EXPRESS_PROMPT} ${EXPRESS_AGAIN}` : EXPRESS_PROMPT },
-        { role: "user", content: text },
-      ],
-      { temperature: 0.8, maxTokens: 700 },
-    );
-    // A call that fails after we stopped waiting must not become an unhandled rejection.
-    call.catch(() => {});
-    return await Promise.race([call, late]);
-  } catch {
-    return null;
+    // One that fails after we stopped waiting is caught here too, so it's never an unhandled rejection.
+    return await Promise.race([readWords(...words).catch(soft("one-sentence draft", null)), late]);
   } finally {
     clearTimeout(timer);
   }
@@ -102,9 +115,8 @@ export const POST = handle(async (req: Request) => {
     (await overLimit(db, "express_draft_all", "all", EXPRESS_DRAFT_ALL_LIMITS));
   if (limited) return refuse(429, "limited");
 
-  const raw = await ask(text, take > 0);
-  if (raw === "timeout") return refuse(503, "timeout");
-  const reading = raw === null ? null : fieldsFromReply(raw);
+  const reading = await readInTime(text, name, take > 0);
+  if (reading === "timeout") return refuse(503, "timeout");
   if (!reading) return refuse(503, "model");
 
   const drafted = draftFromReading(reading, text, name, take);
