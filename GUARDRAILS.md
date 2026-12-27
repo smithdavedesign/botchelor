@@ -9,6 +9,7 @@ came from (PR, build log or incident).
 
 | Date | What kept happening | Check that catches it now | Came from |
 | --- | --- | --- | --- |
+| 2026-12-27 | Any two branches that added translations conflicted: each put its strings on the same last lines of the seven catalogs | `tests/i18n-file.test.ts`: the catalogs are as `scripts/i18n-missing.ts` writes them, a new string beside its nearest in the alphabet, and two branches that add strings merge clean | seven conflicts in every merge of the week |
 | 2026-12-27 | Components that go by address (`/watch`) missed the same page at its language's address (`/de/watch`): no menu marked it as current, the season's strip was missing there | `tests/page-path.test.ts`: only the components it lists, each with why, may read Next's `usePathname`; the rest use `app/usePagePath.ts` | a browser walk of the German /import |
 | 2026-12-27 | A browser component took a constant from a module that reaches Node's `crypto`, so its page carried a 450 KB stand-in for it (/import for a month, and the After Dark settings) | `tests/client-weight.test.ts`: no client component's imports reach one of Node's own modules | The browser walk before the export reader's pull request |
 | 2026-12-20 | Generic AI output: `@ts-ignore` instead of a fix, stock marketing copy, comments that restate the code, colours typed inline instead of the tokens | `typescript/ban-ts-comment` and `craft/no-stock-copy` at `error`; `craft/no-narrating-comment` and `craft/no-raw-colour` at `warn` (`tools/oxlint/craft`) | AI factory upgrade spec, second round |

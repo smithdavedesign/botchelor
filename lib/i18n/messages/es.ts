@@ -3200,7 +3200,7 @@ const catalog: Catalog = {
     "{name}! You're coming tonight, aren't you?": "¡{name}! Vienes esta noche, ¿verdad?",
     "Morning, {name}.": "Buenos días, {name}.",
     "Afternoon, {name}.": "Buenas tardes, {name}.",
-    "Evening, {name}.": "Buenas noches, {name}."
+    "Evening, {name}.": "Buenas noches, {name}.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",
@@ -6366,8 +6366,8 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Sí, si el personaje es tuyo: abre su página de edición y copia la Definition (hasta 32.000 caracteres) junto con su Name, Tagline, Description y Greeting. El centro de ayuda de Character.AI dice “{fields}” (el Tagline y la Description se ven siempre; la Definition, solo si su creador quiere). Un personaje que hizo otra persona puede no mostrar su Definition.",
     "Can I move my Character.AI character to another app?": "¿Puedo llevar mi personaje de Character.AI a otra app?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Sí. Lo que copiaste es texto plano y puedes pegarlo en cualquier app que importe personajes. En Botchelor, pégalo en {path} y el creador se abre con tu personaje ya relleno.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Pega un chat en la segunda casilla y recordará lo que importaba en él."
-  }
+    "Paste a chat in the second box and they remember what mattered in it.": "Pega un chat en la segunda casilla y recordará lo que importaba en él.",
+  },
 };
 
 export default catalog;

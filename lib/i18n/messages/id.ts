@@ -3200,7 +3200,7 @@ const catalog: Catalog = {
     "{name}! You're coming tonight, aren't you?": "{name}! Kamu datang malam ini, kan?",
     "Morning, {name}.": "Pagi, {name}.",
     "Afternoon, {name}.": "Siang, {name}.",
-    "Evening, {name}.": "Malam, {name}."
+    "Evening, {name}.": "Malam, {name}.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6366,8 +6366,8 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Bisa, kalau karakter itu buatanmu: buka halaman editnya dan salin Definition (sampai 32.000 karakter) bersama Name, Tagline, Description, dan Greeting-nya. Pusat bantuan Character.AI menyebut “{fields}” (Tagline dan Description terlihat oleh semua orang; Definition hanya kalau pembuatnya mau). Karakter buatan orang lain mungkin tidak menampilkan Definition-nya.",
     "Can I move my Character.AI character to another app?": "Bisakah aku memindahkan karakter Character.AI-ku ke aplikasi lain?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Bisa. Yang kamu salin adalah teks biasa, dan bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di Botchelor, tempel di {path} dan pembuat karakter terbuka dengan karaktermu sudah terisi.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya."
-  }
+    "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya.",
+  },
 };
 
 export default catalog;
