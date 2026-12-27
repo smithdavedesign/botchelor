@@ -78,10 +78,10 @@ type Candidate = { id: string; name: string; owner_id: string; dates: number };
 /**
  * Whose turn it is: owned characters (a real person's, never the house's; one made over MCP only when its owner has an
  * account), public or at least open to dates (a private one that may be asked out by name may be taken out too, on an
- * unlisted date; never one off the show, lib/brought.ts), with a portrait, with at least one date already (the first is the person's own), none being filmed,
- * not taken (one partner), and no life date in LIFE_GAP_DAYS, nor a Sunday rose in that time (lib/casting.ts: a rose is
- * a show-paid second date with the lead, which is that week's outing). Longest since their last life date first. Our own
- * identities (lib/our-traffic.ts) are left out by the caller.
+ * unlisted date; never one off the show, lib/brought.ts), with a portrait, with at least one date already (the first is
+ * the person's own), none being filmed, not taken (one partner), and no life date in LIFE_GAP_DAYS, nor a Sunday rose in
+ * that time (lib/casting.ts: a rose is a show-paid second date with the lead, which is that week's outing). Longest since
+ * their last life date first. Our own identities (lib/our-traffic.ts) are left out by the caller.
  */
 async function candidates(db: Db, now: Date, limit: number): Promise<Candidate[]> {
   const { rows } = await db.query<Candidate>(
@@ -194,7 +194,8 @@ export async function weeklyLifeDates(db: Db, now = new Date(), limit = LIFE_RUN
 /**
  * One life date: the booking route as the owner (the legacy identity cookie, like the mixer run and scheduled dates), the
  * first date's format (lib/first-date.ts: the speed date unless FIRST_DATE_FORMAT says otherwise). The request is marked
- * show-paid, which the route reads as house-paid: no free date is reserved. The episode is then marked `met_via = 'life'` (the route chose "chosen", a by-name pick, for it).
+ * show-paid, which the route reads as house-paid: no free date is reserved. The episode is then marked `met_via = 'life'`
+ * (the route chose "chosen", a by-name pick, for it).
  */
 async function bookLifeDate(db: Db, c: Candidate, partnerId: string, env: Record<string, string | undefined>): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const req = markShowPaidRequest(

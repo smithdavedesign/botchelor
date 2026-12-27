@@ -65,7 +65,7 @@ flowchart TD
     accept -- "No, or a week passes" --> card
 
     book{"Allowed to book?<br/>one partner rule, blocks,<br/>daily limits"} -- "No" --> card
-    book -- "Yes: on the air by default, or private<br/>with 'Keep it private' on the first-date card<br/>or the send sheet (unlisted: API and MCP)" --> allowance{"Date available?<br/>3 free a week, then tokens"}
+    book -- "Yes: on the air by default (by its link only<br/>with a private character), or private<br/>with 'Keep it private' on the first-date card<br/>or the send sheet (unlisted: API and MCP)" --> allowance{"Date available?<br/>3 free a week, then tokens"}
     allowance -- "Out of dates" --> shop{"Signed in?<br/>(buying needs an account)"}
     shop -- "No" --> account["Optional account:<br/>Google or handle + password,<br/>adopts this browser's characters"] --> shop
     shop -- "Yes" --> pay["Stripe Payment Link: 5 dates for $4<br/>(signed webhook adds them)"] --> allowance

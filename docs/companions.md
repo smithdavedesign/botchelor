@@ -312,7 +312,8 @@ text about it is the reason to come back.
 - **The house takes your character out once a week** (`weeklyLifeDates`, the daily job's people part, step
   `life_dates`). Whose turn: an owned character (a real person's, never the house's; one made over MCP only when its
   owner has an account; never our own identities, `lib/our-traffic.ts loadOurIds`), public or at least open to dates (a
-  private character that may be asked out by name is taken out too, on an unlisted date), with an approved portrait,
+  private character that may be asked out by name is taken out too, on an unlisted date; one brought from another app
+  only once it's on the show), with an approved portrait,
   with at least one date already (the first date is the person's own), none
   being filmed, not taken (one partner, `lib/partners.ts takenSql`), and no life date in the last 6 days
   (`LIFE_GAP_DAYS`). Longest since the last life date first. The partner is one of this season's free house cast it

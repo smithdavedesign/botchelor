@@ -412,8 +412,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     mode = "own";
     mine = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and owner_id = $2 and not is_house`, [input.character_id, userId])).rows[0] ?? null;
     if (!mine) return fail(404, "not_your_character", "Pick one of your own characters, or come as yourself.");
-    const held = await unfinished(mine);
-    if (held) return fail(409, held.error, held.message, { next: [{ href: held.href, label: held.link, track: "step-in-finish" }] });
+    refuseIf(await unfinished(mine));
     if (await areUnmatched(db, mine.id, cast.id)) return fail(409, "unmatched", `${shortName(mine.name)} and ${shortName(cast.name)} unmatched, so they don't date.`);
     const busy = await ownDateInProgress(db, mine.id, cast.id);
     if (busy) return fail(409, "date_in_progress", `${shortName(mine.name)} and ${shortName(cast.name)} already have a date being made. Try again once it's done.`);

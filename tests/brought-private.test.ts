@@ -98,10 +98,10 @@ const bring = () =>
     left: [`We were in the ${WORD} tower.`], about: [],
   });
 
-async function dated(character: string, cookie: string, extra: object = {}): Promise<string> {
+async function dated(character: string, cookie: string): Promise<string> {
   scriptOutcome({ ending: "second_date" });
   scriptedModel([episodeJson()]);
-  const { id } = await (await api.createEpisode({ character_id: character, partner_id: HOUSE_PARTNER_ID, ...extra }, cookie)).json();
+  const { id } = await (await api.createEpisode({ character_id: character, partner_id: HOUSE_PARTNER_ID }, cookie)).json();
   expect((await api.reveal(id, cookie)).status).toBe(200);
 
   return id;
@@ -357,8 +357,9 @@ describe("a character that's off the show", () => {
     const counts = await counted();
 
     expect((await bring()).characterId).toBe(its);
-    expect((await api.editCharacter(its, { traits: ["patient", "dry", "nocturnal"], want: `Someone who hears the ${WORD} bells`, dealbreaker: "Alarm clocks" }, owner)).status).toBe(200);
-    await dated(its, owner, { visibility: "unlisted" });
+    const sheet = { traits: ["patient", "dry", "nocturnal"], want: `Someone who hears the ${WORD} bells`, dealbreaker: "Alarm clocks", open_to_dates: true };
+    expect((await api.editCharacter(its, sheet, owner)).status).toBe(200);
+    await dated(its, owner);
     const withWren = randomUUID();
     await t.db.query(
       `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending, status, visibility, revealed_at, setup)

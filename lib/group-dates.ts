@@ -155,6 +155,8 @@ export async function openInvite(db: Db, userId: string, nightId: string, now: D
 export async function acceptDouble(db: Db, userId: string, nightId: string, now: Date = new Date()): Promise<GroupNight | null> {
   const open = await openInvite(db, userId, nightId, now);
   if (!open) return null;
+  const mine = (await loadDaters(db, [open.couple_b.character_id])).get(open.couple_b.character_id);
+  if (mine) refuseIf(await cantMeet(mine));
   const { rows } = await db.query(`update group_nights set status = 'booked', decided_at = $2 where id = $1 and status = 'invited' returning *`, [
     nightId,
     now.toISOString(),
