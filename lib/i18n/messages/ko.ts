@@ -3201,7 +3201,17 @@ const catalog: Catalog = {
     "Morning, {name}.": "좋은 아침, {name}.",
     "Afternoon, {name}.": "안녕, {name}.",
     "Evening, {name}.": "좋은 저녁, {name}.",
-    "Go in": "들어가기"
+    "Go in": "들어가기",
+    "Boat on the left": "왼쪽에 배",
+    "Boat in the middle": "가운데에 배",
+    "Boat on the right": "오른쪽에 배",
+    "Home safe": "무사히 귀항",
+    "On the rocks": "암초에 걸림",
+    "Boats home: {n}": "귀항한 배: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "화살표 키로 불빛을 돌리거나 한쪽을 탭하세요.",
+    "Press Space to start, or tap the screen.": "스페이스 키를 누르거나 화면을 탭해 시작하세요.",
+    "Best on this browser: {n}": "이 브라우저 최고 기록: {n}",
+    "Keep the Light": "불빛을 지켜라"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",

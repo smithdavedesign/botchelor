@@ -3201,7 +3201,17 @@ const catalog: Catalog = {
     "Morning, {name}.": "おはよう、{name}。",
     "Afternoon, {name}.": "こんにちは、{name}。",
     "Evening, {name}.": "こんばんは、{name}。",
-    "Go in": "入る"
+    "Go in": "入る",
+    "Boat on the left": "左に船",
+    "Boat in the middle": "真ん中に船",
+    "Boat on the right": "右に船",
+    "Home safe": "無事に帰港",
+    "On the rocks": "岩に座礁",
+    "Boats home: {n}": "帰港した船: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "矢印キーで光を動かすか、左右どちらかをタップ。",
+    "Press Space to start, or tap the screen.": "スペースキーかタップでスタート。",
+    "Best on this browser: {n}": "このブラウザでの最高: {n}",
+    "Keep the Light": "灯りを守れ"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",

@@ -20,6 +20,7 @@ import type { Look } from "@/lib/town-sprite";
 import { HALF_BODY, TILE, UNDER_FEET, centreOf, districtAt, letterScale, padLift, padPoints, padPress, tileOf, viewScale, type Front, type Over, type PadHold } from "@/lib/town-walk";
 import { createGame, type GameHandle, type GameWorld, type Reach, type Speech } from "./TownGame";
 import type { Board, Picture, WorldSceneHandle, YouLook } from "./TownWorldScene";
+import Cabinet from "./Cabinet";
 import TownChat from "./TownChat";
 import TownLooks, { TownPerson } from "./TownLooks";
 import TownPanel from "./TownPanel";
@@ -36,6 +37,8 @@ const HI_KEY = "bz_town_hi";
 const AT_KEY = "bz_town_at";
 /** A room's mat as a door (TownGame's doors): standing on it, the action button takes you back out onto the street. */
 const ROOM_OUT = "room:out";
+/** The floor in front of a room's lit cabinet, as a door: standing there, the action button plays it. */
+const ROOM_CABINET = "room:cabinet";
 
 /**
  * A screen with room beside the map: the chat stands there instead of over it. Room is height too: a phone on its side
@@ -116,6 +119,7 @@ type Open =
   | { kind: "place"; place: WorldPlaceView }
   | { kind: "paper" }
   | { kind: "you" }
+  | { kind: "cabinet" }
   | null;
 
 /** A plain standing figure in one colour: you, the locals, and anyone without a picture, when the map can't be drawn. Decorative. */
@@ -234,7 +238,9 @@ const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>
   map: v.map,
   people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside, stroll: f.stroll })),
   mood: { phase: v.phase, weather: v.weather },
-  doors: v.room ? [{ key: ROOM_OUT, tx: v.room.mat.tx, ty: v.room.mat.ty, front: null }] : v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
+  doors: v.room
+    ? [{ key: ROOM_OUT, tx: v.room.mat.tx, ty: v.room.mat.ty, front: null }, ...(v.room.cabinet ? [{ key: ROOM_CABINET, tx: v.room.cabinet.front.tx, ty: v.room.cabinet.front.ty, front: null }] : [])]
+    : v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
   greeter: greeterOf(v),
   sight: arrived ? sightOf(v, pictures) : null,
 });
@@ -884,19 +890,22 @@ export default function TownStreet({
   const reachPlace = reach?.kind === "door" ? (view.places.find((p) => p.key === reach.key) ?? null) : null;
   /** Standing on a room's mat: the way back out. */
   const reachOut = reach?.kind === "door" && reach.key === ROOM_OUT && view.room ? view.room : null;
+  /** In front of the arcade's lit cabinet: the action button plays Keep the Light. */
+  const reachCabinet = reach?.kind === "door" && reach.key === ROOM_CABINET && view.room?.cabinet ? view.room.cabinet : null;
   /** At the door of a place you can walk into (lib/town-rooms.ts): the action button takes you in. */
   const reachRoom = reachPlace && reachPlace.kind === "venue" ? roomOfVenue(reachPlace.id) : null;
   const chat = open?.kind === "chat" ? open : null;
   // With the chat beside the map the map is still live, so there is still something to do where you stand. Nobody is
   // offered "Talk to" the one they are already talking to.
   const beside = chat !== null && chat.beside;
-  const canAct = (reachFigure !== null || reachPlace !== null || reachOut !== null) && (!open || beside) && !(chat !== null && reachFigure?.id === chat.figure.id);
+  const canAct = (reachFigure !== null || reachPlace !== null || reachOut !== null || reachCabinet !== null) && (!open || beside) && !(chat !== null && reachFigure?.id === chat.figure.id);
   // What the action key does where you stand.
   act.current = () => {
     if (!canAct) return;
 
     if (reachFigure) meet(reachFigure);
     else if (reachOut) window.location.assign(`/town/${view.slug}?at=${reachOut.venue}`);
+    else if (reachCabinet) setOpen({ kind: "cabinet" });
     else if (reachPlace && reachRoom) {
       queueEvent("town_room_enter", { room: reachRoom });
       window.location.assign(`/town/${reachPlace.slug}/in/${reachRoom}`);
@@ -1369,13 +1378,15 @@ export default function TownStreet({
         : t("Listen to {name}", { name: reachFigure.short })
       : reachOut
         ? t("Leave")
+        : reachCabinet
+          ? t("Play")
         : reachRoom
           ? t("Go in")
           : reachPlace!.kind === "newsstand"
             ? t("Read the paper")
             : doorWords(reachPlace!);
   // Under "Go in", the words on the place's sign: which door it is.
-  const actJoke = !canAct || reachFigure || !reachPlace || reachPlace.kind === "newsstand" ? null : reachRoom ? signText(reachPlace) : doorJoke(reachPlace);
+  const actJoke = canAct && reachCabinet && !reachFigure ? t("Keep the Light") : !canAct || reachFigure || !reachPlace || reachPlace.kind === "newsstand" ? null : reachRoom ? signText(reachPlace) : doorJoke(reachPlace);
   /** Those words in this window: a word wider than the button's corner beside a phone's pad gives it a row of its own (town.css). */
   const actKey = actWords === null ? null : `${width}:${letter}:${actWords}`;
   const actLong = actKey !== null && longFor === actKey;
@@ -1852,6 +1863,11 @@ export default function TownStreet({
         </div>
       </Sheet>
 
+      <Sheet open={open?.kind === "cabinet"} onClose={() => setOpen(null)} title={t("Keep the Light")}>
+        <div ref={dress} className="town-sheet town-cabinet-sheet">
+          <Cabinet />
+        </div>
+      </Sheet>
       <Sheet open={placeOpen !== null} onClose={() => setOpen(null)} title={placeOpen ? (placeOpen.kind === "house" ? t("The house") : placeOpen.kind === "villa" ? t("The villa") : placeOpen.name) : ""}>
         {placeOpen && (
           <div ref={dress} className="town-sheet town-place-sheet">

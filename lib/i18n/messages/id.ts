@@ -3201,7 +3201,17 @@ const catalog: Catalog = {
     "Morning, {name}.": "Pagi, {name}.",
     "Afternoon, {name}.": "Siang, {name}.",
     "Evening, {name}.": "Malam, {name}.",
-    "Go in": "Masuk"
+    "Go in": "Masuk",
+    "Boat on the left": "Perahu di kiri",
+    "Boat in the middle": "Perahu di tengah",
+    "Boat on the right": "Perahu di kanan",
+    "Home safe": "Pulang dengan selamat",
+    "On the rocks": "Menabrak karang",
+    "Boats home: {n}": "Perahu pulang: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "Gerakkan sorot lampu dengan tombol panah, atau ketuk salah satu sisi.",
+    "Press Space to start, or tap the screen.": "Tekan Spasi untuk mulai, atau ketuk layar.",
+    "Best on this browser: {n}": "Terbaik di browser ini: {n}",
+    "Keep the Light": "Jaga Cahayanya"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",

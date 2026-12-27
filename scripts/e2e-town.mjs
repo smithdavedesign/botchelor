@@ -3083,6 +3083,33 @@ async function main() {
       await there.close();
     });
 
+    await step("in the arcade the lit cabinet plays Keep the Light: walk up to it, Play, Space starts it, the arrows swing the beam, and Esc puts it away", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      await street(p, "neon-mile/in/arcade");
+      await drawn(p);
+      await p.getByTestId("town-world").focus();
+      const main = p.locator("[data-testid=town-act] .town-act-main");
+      // The cabinet stands straight up from the mat you come in on.
+      await p.keyboard.down("ArrowUp");
+      for (let i = 0; i < 60 && (await main.allInnerTexts()).join() !== "Play"; i++) await p.waitForTimeout(100);
+      await p.keyboard.up("ArrowUp");
+      assert((await main.innerText()).trim() === "Play", "in front of the lit cabinet the button says Play");
+      await p.getByTestId("town-act").click();
+      const cabinet = p.getByTestId("town-cabinet");
+      await cabinet.waitFor({ timeout: 10_000 });
+      assert((await cabinet.getAttribute("data-phase")) === "ready", "it waits to be started");
+      await p.keyboard.press("Space");
+      for (let i = 0; i < 12; i++) {
+        await p.waitForTimeout(250);
+        await p.keyboard.press(i % 2 ? "ArrowLeft" : "ArrowRight");
+      }
+      assert((await cabinet.getAttribute("data-phase")) === "playing", "Space starts a game, and it is still going three seconds in");
+      await p.keyboard.press("Escape");
+      await p.locator("dialog[open]").waitFor({ state: "detached", timeout: 5_000 });
+      await there.close();
+    });
+
     await step("no page of the run threw a script error, and the site's policy refused nothing on any of them", async () => {
       assert(pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
       assert(cspBlocked.length === 0, `the policy refused: ${cspBlocked.slice(0, 3).join(" | ")}`);

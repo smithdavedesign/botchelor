@@ -3201,7 +3201,17 @@ const catalog: Catalog = {
     "Morning, {name}.": "Buenos días, {name}.",
     "Afternoon, {name}.": "Buenas tardes, {name}.",
     "Evening, {name}.": "Buenas noches, {name}.",
-    "Go in": "Entrar"
+    "Go in": "Entrar",
+    "Boat on the left": "Barco a la izquierda",
+    "Boat in the middle": "Barco en el centro",
+    "Boat on the right": "Barco a la derecha",
+    "Home safe": "A salvo en casa",
+    "On the rocks": "Contra las rocas",
+    "Boats home: {n}": "Barcos a salvo: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "Mueve el haz con las flechas, o toca a un lado o al otro.",
+    "Press Space to start, or tap the screen.": "Pulsa Espacio para empezar, o toca la pantalla.",
+    "Best on this browser: {n}": "Mejor en este navegador: {n}",
+    "Keep the Light": "Que no se apague la luz"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",

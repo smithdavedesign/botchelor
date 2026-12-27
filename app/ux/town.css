@@ -810,6 +810,13 @@ html:has(.town-full) {
  * site draws in there (its buttons, its quiet text) is in the town's colours too. What a screen reader hears, focus and
  * Escape are the Sheet's own, as anywhere.
  */
+/* Keep the Light (app/town/Cabinet.tsx): its 160 by 120 screen as large as the sheet allows, every pixel square. */
+.town-cabinet { display: grid; gap: 0.5rem; justify-items: center; text-align: center; }
+.town-cabinet-screen { width: min(100%, 480px); aspect-ratio: 4 / 3; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; border: 3px solid var(--town-ink, currentColor); }
+.town-cabinet-score { display: flex; gap: 1rem; justify-content: space-between; width: min(100%, 480px); margin: 0; }
+.town-cabinet-rocks { letter-spacing: 0.15em; }
+.town-cabinet-say { margin: 0; }
+
 :is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) {
   --card: var(--town-board);
   --ink: var(--town-ink);
