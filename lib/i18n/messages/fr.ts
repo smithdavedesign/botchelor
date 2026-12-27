@@ -3203,6 +3203,16 @@ const catalog: Catalog = {
     "Afternoon, {name}.": "Bon après-midi, {name}.",
     "Evening, {name}.": "Bonsoir, {name}.",
     "Go in": "Entrer",
+    "Boat on the left": "Bateau à gauche",
+    "Boat in the middle": "Bateau au milieu",
+    "Boat on the right": "Bateau à droite",
+    "Home safe": "Rentré sain et sauf",
+    "On the rocks": "Sur les rochers",
+    "Boats home: {n}": "Bateaux rentrés : {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "Tournez le faisceau avec les flèches, ou touchez un côté.",
+    "Press Space to start, or tap the screen.": "Appuyez sur Espace pour commencer, ou touchez l'écran.",
+    "Best on this browser: {n}": "Meilleur score sur ce navigateur : {n}",
+    "Keep the Light": "Gardez la lumière",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Vous nous avez dit avoir moins de 18 ans, et Botchelor est réservé aux adultes : vos discussions et vos rendez-vous ici sont donc fermés. Ce message n'a pas été conservé. Quelqu'un chez nous regarde chacun de ces cas : si nous vous avons mal compris, tout se rouvre. Si vous avez besoin de parler à quelqu'un, les lignes d'écoute indiquées sur /safety sont gratuites et ouvertes à tous."
   },
   "server": {

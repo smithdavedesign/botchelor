@@ -3203,6 +3203,16 @@ const catalog: Catalog = {
     "Afternoon, {name}.": "안녕, {name}.",
     "Evening, {name}.": "좋은 저녁, {name}.",
     "Go in": "들어가기",
+    "Boat on the left": "왼쪽에 배",
+    "Boat in the middle": "가운데에 배",
+    "Boat on the right": "오른쪽에 배",
+    "Home safe": "무사히 귀항",
+    "On the rocks": "암초에 걸림",
+    "Boats home: {n}": "귀항한 배: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "화살표 키로 불빛을 돌리거나 한쪽을 탭하세요.",
+    "Press Space to start, or tap the screen.": "스페이스 키를 누르거나 화면을 탭해 시작하세요.",
+    "Best on this browser: {n}": "이 브라우저 최고 기록: {n}",
+    "Keep the Light": "불빛을 지켜라",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18세 미만이라고 말해 주셨는데, Botchelor는 성인만을 위한 곳이라 여기 채팅과 데이트를 모두 닫았어요. 그 메시지는 저장하지 않았어요. 이런 경우는 저희가 하나하나 직접 확인해요. 저희가 잘못 이해한 거라면 모두 다시 열려요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요."
   },
   "server": {

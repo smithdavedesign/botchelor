@@ -3203,6 +3203,16 @@ const catalog: Catalog = {
     "Afternoon, {name}.": "Siang, {name}.",
     "Evening, {name}.": "Malam, {name}.",
     "Go in": "Masuk",
+    "Boat on the left": "Perahu di kiri",
+    "Boat in the middle": "Perahu di tengah",
+    "Boat on the right": "Perahu di kanan",
+    "Home safe": "Pulang dengan selamat",
+    "On the rocks": "Menabrak karang",
+    "Boats home: {n}": "Perahu pulang: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "Gerakkan sorot lampu dengan tombol panah, atau ketuk salah satu sisi.",
+    "Press Space to start, or tap the screen.": "Tekan Spasi untuk mulai, atau ketuk layar.",
+    "Best on this browser: {n}": "Terbaik di browser ini: {n}",
+    "Keep the Light": "Jaga Cahayanya",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja."
   },
   "server": {
