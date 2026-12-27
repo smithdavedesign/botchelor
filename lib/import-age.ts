@@ -9,9 +9,13 @@
  * server checks again.
  */
 
+import { clientMsg } from "./i18n/translate";
+import { shortName } from "./names";
 import { saysUnder18 } from "./safety";
 import { escapeRegExp } from "./text";
-import { shortName } from "./names";
+
+/** What a door says when it stops for this. It never says which line: that would be a way to find the words that pass. */
+export const CHAT_UNDER_18 = clientMsg("Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.");
 
 /** "Marisol: ", "You: ": who said a line, not part of it. */
 const SAID_BY = /^\s*[^\n:：]{1,60}[:：]\s+/;
@@ -109,12 +113,19 @@ const KO = [
   /(?:중학생|고등학생|초등학생|미성년자|여고생|남고생|중딩|고딩)(?:이에요|예요|이야|야|입니다|인데|이라|이고|이지|임|이니까|(?!\s?(?:때|시절|이었|였|부터))[.!?~\s]|$)/,
 ];
 
-/** The names a chat calls the character by, for "Luna is 16." */
+/** Everyone "is 16" can be said of: the names a chat calls the character by, for "Luna is 16.", and the person. */
 function whoIs(name: string): string {
   const said = latin(name).trim();
   const called = latin(shortName(name)).trim();
 
-  return ["she", "he", "they", "you", "char", ...new Set([said, called, ...called.split(" ")].filter((w) => w.length > 1))].map(escapeRegExp).join("|");
+  return ["she", "he", "they", "you", "char", "user", "the person", ...new Set([said, called, ...called.split(" ")].filter((w) => w.length > 1))].map(escapeRegExp).join("|");
+}
+
+/** "Luna, 16, cheerleader." and "{{char}} (16)": how a character is introduced, read with its commas and brackets. */
+function introduced(name: string): RegExp {
+  const called = [...new Set(["{{char}}", name.trim(), shortName(name)])].filter((n) => /[\p{L}\p{N}]/u.test(n)).map(escapeRegExp).join("|");
+
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${called})\\s?[,(–-]\\s?(?:aged? )?1[0-7](?:\\s?[),.;/|]|\\s?yo\\b|\\s?y/o|\\s?[fm]\\b|$)(?![,.:]?\\d)`, "iu");
 }
 
 /**
@@ -123,6 +134,7 @@ function whoIs(name: string): string {
  */
 export function underageLine(text: string, name = ""): string | null {
   const ours = [...english(whoIs(name)), ...ES, ...PT, ...FR, ...DE, ...ID];
+  const intro = introduced(name);
 
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
@@ -139,7 +151,7 @@ export function underageLine(text: string, name = ""): string | null {
       if (plain.length > 2 && ours.some((re) => re.test(plain))) return line.trim();
     }
 
-    if (JA.some((re) => re.test(raw)) || KO.some((re) => re.test(raw))) return line.trim();
+    if (intro.test(line) || JA.some((re) => re.test(raw)) || KO.some((re) => re.test(raw))) return line.trim();
   }
 
   return null;

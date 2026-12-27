@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "Das ist lang, deshalb werden der Anfang und der neueste Teil gelesen: {read} von {total} Zeichen.",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Dieser Browser lässt keine Figur von einer Seite zur nächsten mitkommen (ein privates Fenster?). Speichere den Chat als Text und füg ihn dann ein.",
     "terms": "Bedingungen",
     "privacy notice": "Datenschutzhinweis",
     "content policy": "Inhaltsrichtlinie",
@@ -3178,7 +3180,8 @@ const catalog: Catalog = {
     "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Dein Browser hat deine Antwort nicht gespeichert. Erlaube Cookies für diese Seite und versuch es noch mal.",
     "Before you text {name}: are you 18 or older?": "Bevor du {name} schreibst: Bist du 18 oder älter?",
     "Yes, I'm 18 or older": "Ja, ich bin 18 oder älter",
-    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Damit ging sie nicht auf. Versuch es mit der E-Mail deines Character.AI-Kontos. Mit Apple angemeldet und deine E-Mail verborgen? Dann versuch die Adresse, die Apple für dich angelegt hat; sie endet auf privaterelay.appleid.com."
+    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Damit ging sie nicht auf. Versuch es mit der E-Mail deines Character.AI-Kontos. Mit Apple angemeldet und deine E-Mail verborgen? Dann versuch die Adresse, die Apple für dich angelegt hat; sie endet auf privaterelay.appleid.com.",
+    "The next page didn't load. Check your connection, then try again.": "Die nächste Seite wurde nicht geladen. Prüf deine Verbindung und versuch es noch mal."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -6299,7 +6302,6 @@ const catalog: Catalog = {
     "Don't want to wait? {link} from what you remember of them.": "Du willst nicht warten? {link}, mit dem, was du noch weißt.",
     "How to save your characters and chats by hand": "So sicherst du deine Figuren und Chats von Hand",
     "Free OC tools": "Kostenlose OC-Tools",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Dieser Browser lässt keine Figur von einer Seite zur nächsten mitkommen (ein privates Fenster?). Speichere den Chat als Text und füg ihn dann ein.",
     "Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats. Nothing is uploaded.": "Du verlässt Character.AI? Der Datenexport ist eine passwortgeschützte ZIP-Datei. Das hier öffnet sie in deinem Browser: Chats lesen, durchsuchen und sichern. Nichts wird hochgeladen.",
     "Is Character.AI shutting down?": "Wird Character.AI eingestellt?",
     "paste them here": "hier einfügen",

@@ -3,6 +3,17 @@
 /** The text with every character a regular expression reads specially escaped, so a pattern matches it literally. */
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const GAP = "\n[…]\n";
+
+/** A long text's start and its most recent part (a third and two thirds), with a gap marked between. */
+export function startAndEnd(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const room = Math.max(0, max - GAP.length);
+  const head = Math.floor(room / 3);
+
+  return `${text.slice(0, head)}${GAP}${text.slice(text.length - (room - head))}`;
+}
+
 /**
  * #2689 (the 2026-12-04-1119 run: a line aired as "TOMATOE&apos;S", the agent having escaped an apostrophe by hand in
  * shell-built JSON): the common HTML entities an agent's own words may carry, decoded once ("&amp;amp;" stays "&amp;").

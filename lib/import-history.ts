@@ -23,10 +23,13 @@
  * "0": the box is gone and the page says what it said before).
  */
 import { MAX_FACTS, type CharacterFact } from "./extras";
+import { clientMsg, type T } from "./i18n/translate";
+import { CHAT_UNDER_18, underageLine } from "./import-age";
 import { bookText, cutTo, readSource, type ImportedDraft, type ImportResult } from "./import-character";
 import type { ImportEvent } from "./import-events";
 import { VOICE_MAX } from "./rules";
 import { checkFamilyTalk, sheetPgIssue, type RejectReason } from "./safety";
+import { startAndEnd } from "./text";
 
 /** IMPORT_MEMORIES: on unless it is "0" (then /import has no history box, both routes answer 404, and the copy is today's). */
 export function importMemoriesOn(env: Record<string, string | undefined> = process.env): boolean {
@@ -182,22 +185,13 @@ export type HistorySource = {
   trimmed: boolean;
 };
 
-const GAP = "\n[…]\n";
-
-/** A long text's start and its most recent part (a third and two thirds), with a gap marked between. */
-function headAndTail(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const room = Math.max(0, max - GAP.length);
-  const head = Math.floor(room / 3);
-  return `${text.slice(0, head)}${GAP}${text.slice(text.length - (room - head))}`;
-}
-
 /**
  * The text sent to the reader: the card's own history first (when the person left that on), each part under a plain
  * heading, then what they pasted. Cut to HISTORY_READ_MAX: the card's share to HISTORY_CARD_MAX, the paste to its start
- * and its most recent part, since a long chat's latest stretch says how things stand now.
+ * and its most recent part, since a long chat's latest stretch says how things stand now. `leftOut` is how much of the
+ * chat was already left out of the paste (lib/cai-export.ts chatHandoff), so the page counts from the whole of it.
  */
-export function historySource(paste: string, card: CardHistory | null): HistorySource {
+export function historySource(paste: string, card: CardHistory | null, leftOut = 0): HistorySource {
   const cardParts = card
     ? [
         card.scenario && `[Scenario, from the character's card]\n${card.scenario}`,
@@ -207,20 +201,23 @@ export function historySource(paste: string, card: CardHistory | null): HistoryS
     : [];
   const cardText = cardParts.join("\n\n");
   const pasted = pasteText(paste);
-  const total = cardText.length + pasted.length;
-  const cardCut = headAndTail(cardText, pasted ? HISTORY_CARD_MAX : HISTORY_READ_MAX);
+  const total = cardText.length + pasted.length + leftOut;
+  const cardCut = startAndEnd(cardText, pasted ? HISTORY_CARD_MAX : HISTORY_READ_MAX);
   const heading = pasted && cardCut ? "\n\n[Pasted by the person]\n" : "";
-  const pasteCut = headAndTail(pasted, Math.max(0, HISTORY_READ_MAX - cardCut.length - heading.length));
+  const pasteCut = startAndEnd(pasted, Math.max(0, HISTORY_READ_MAX - cardCut.length - heading.length));
   const text = `${cardCut}${heading}${pasteCut}`.slice(0, HISTORY_READ_MAX);
   const read = Math.min(total, cardCut.length + pasteCut.length);
   return { text, read, total, trimmed: total > read };
 }
 
+const LONG = clientMsg("It's long, so the start and the most recent part are read: {read} of its {total} characters.");
+
 /** The line under the box when a paste was too long to read whole. */
-export function trimNote(s: Pick<HistorySource, "read" | "total" | "trimmed">): string | null {
+export function trimNote(s: Pick<HistorySource, "read" | "total" | "trimmed">, t: T, locale: string): string | null {
   if (!s.trimmed) return null;
-  const n = (v: number) => v.toLocaleString("en-US");
-  return `That was long: ${n(s.read)} of its ${n(s.total)} characters were read (the start and the most recent part).`;
+  const n = (v: number) => v.toLocaleString(locale);
+
+  return t(LONG, { read: n(s.read), total: n(s.total) });
 }
 
 /* ------------------------------------------------------------------------------------------------------------ *
@@ -276,13 +273,15 @@ const WHY: Record<RejectReason, string> = {
  * Whether a line may be kept, by the check of the place it goes to: null, or what to tell the person. A character or
  * voice line meets the sheet's filter (lib/safety.ts sheetPgIssue: PG, fictional adults, no real people), as every
  * imported field does; an "us" line meets the companion memory's (checkFamilyTalk: the same, except that naming a child
- * in someone's family is allowed when nothing about it is romantic). The memory write adds the crisis check
- * (lib/import-history-server.ts), and the character's save and the memory editor judge everything again.
+ * in someone's family is allowed when nothing about it is romantic). Neither may say that the person or the character
+ * (`name`) is under 18. The memory write adds the crisis check (lib/import-history-server.ts), and the character's save
+ * and the memory editor judge everything again.
  */
-export function screenHistoryItem(kind: HistoryKind, raw: string): string | null {
+export function screenHistoryItem(kind: HistoryKind, raw: string, name = ""): string | null {
   const text = raw.replace(/\s+/g, " ").trim();
   if (text.length < HISTORY_ITEM_MIN) return "Say it in a few words, or leave it out.";
   if (text.length > HISTORY_ITEM_MAX) return `Keep it to one sentence, under ${HISTORY_ITEM_MAX} characters.`;
+  if (underageLine(text, name)) return WHY.minor;
   if (kind === "us") {
     const verdict = checkFamilyTalk(text);
     return verdict.ok ? null : WHY[verdict.reason];
@@ -353,7 +352,7 @@ export function listFromReply(raw: string): unknown[] | null {
   return salvaged.length ? salvaged : null;
 }
 
-export function itemsFromReply(raw: string): { items: HistoryItem[]; dropped: number } | null {
+export function itemsFromReply(raw: string, name = ""): { items: HistoryItem[]; dropped: number } | null {
   const list = listFromReply(raw);
   if (!list) return null;
   const items: HistoryItem[] = [];
@@ -369,7 +368,7 @@ export function itemsFromReply(raw: string): { items: HistoryItem[]; dropped: nu
     if (!kind || !text) continue;
     if (text.length > HISTORY_ITEM_MAX) text = firstSentence(text);
     const key = text.toLowerCase();
-    if (!text || screenHistoryItem(kind, text) || (kind === "voice" && items.some((i) => i.kind === "voice"))) {
+    if (!text || screenHistoryItem(kind, text, name) || (kind === "voice" && items.some((i) => i.kind === "voice"))) {
       dropped++;
       continue;
     }
@@ -400,7 +399,7 @@ export type KeptHistory = {
  */
 export function applyHistory(draft: ImportedDraft, kept: readonly HistoryItem[]): KeptHistory {
   const out: ImportedDraft = structuredClone(draft);
-  const ok = kept.map((i) => ({ ...i, text: i.text.replace(/\s+/g, " ").trim() })).filter((i) => !screenHistoryItem(i.kind, i.text));
+  const ok = kept.map((i) => ({ ...i, text: i.text.replace(/\s+/g, " ").trim() })).filter((i) => !screenHistoryItem(i.kind, i.text, draft.sheet.name));
   const facts: CharacterFact[] = [...(out.extras.facts ?? [])];
   let character = 0;
   for (const i of ok) {
@@ -426,13 +425,15 @@ export function withHistory<R extends Extract<ImportResult, { ok: true }>>(resul
  * Why it didn't happen, and the events
  * ------------------------------------------------------------------------------------------------------------ */
 
-export const HISTORY_FAILURES = ["off", "limited", "model", "timeout", "network", "empty"] as const;
+export const HISTORY_FAILURES = ["off", "minor", "limited", "model", "timeout", "network", "empty"] as const;
 export type HistoryFailure = (typeof HISTORY_FAILURES)[number];
 export const isHistoryFailure = (r: unknown): r is HistoryFailure => typeof r === "string" && (HISTORY_FAILURES as readonly string[]).includes(r);
 
-/** The one sentence the page says; the character itself came in either way, and the builder is one press off. */
+/** The one sentence the page says; the character itself came in either way, and the builder is one press off. Not for "minor": that stops the import. */
 export function historyFailureLine(reason: HistoryFailure): string {
   switch (reason) {
+    case "minor":
+      return CHAT_UNDER_18;
     case "limited":
       return "That's a lot of histories read from here for one day, so this one wasn't. Your character is ready as it is.";
     case "timeout":

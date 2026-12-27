@@ -18,6 +18,7 @@
  */
 
 import { shortName } from "./names";
+import { escapeRegExp, startAndEnd } from "./text";
 
 export type WhoSaid = "them" | "you";
 
@@ -31,6 +32,8 @@ export type ExportChat = {
   lines: ExportLine[];
   /** The index in `characters` of who it was with; null when the export has no record of them. */
   character: number | null;
+  /** The one whose greeting opened it, whatever it's called since: two characters can share a name. */
+  greeted: number | null;
   /** What to call them until the person says: the character's name, or a guess from the lines, or "". */
   name: string;
   /** The file itself said who wrote each line (older exports, other apps' files): nothing was worked out. */
@@ -219,23 +222,35 @@ function messageOf(o: Obj): Raw | null {
   };
 }
 
+const CHARACTERS_FILE = /(?:^|\/)characters?\.json$/i;
+
 /** A character they made; null when the record isn't one. */
-function characterOf(o: Obj): ExportCharacter | null {
+function characterOf(o: Obj, file: string): ExportCharacter | null {
   const name = firstStr(o.name, o.participant__name, o.character_name).trim();
 
   if (!name) return null;
-  const greeting = firstStr(o.greeting, o.first_message, o.intro).trim();
-  const definition = firstStr(o.definition, o.long_description).trim();
+  const c = {
+    name,
+    title: firstStr(o.title, o.tagline).trim(),
+    description: firstStr(o.description, o.short_description).trim(),
+    greeting: firstStr(o.greeting, o.first_message, o.intro).trim(),
+    definition: firstStr(o.definition, o.long_description).trim(),
+  };
 
-  // user.json has a name too, and a persona can: a character has a greeting or a definition.
-  if (!greeting && !definition) return null;
+  // user.json has a name too, and a persona can: a character has a greeting or a definition. In the characters' own
+  // file one that was never finished has only a title or a line about them, and it's still theirs.
+  const isOne = c.greeting || c.definition || (CHARACTERS_FILE.test(file) && (c.title || c.description));
 
-  return { name, title: firstStr(o.title, o.tagline).trim(), description: firstStr(o.description, o.short_description).trim(), greeting, definition };
+  return isOne ? c : null;
 }
 
 /* ------------------------------------------------------------------------------------------------------------ *
  * Who it was with
  * ------------------------------------------------------------------------------------------------------------ */
+
+/** Japanese, Chinese and Korean are written with few spaces or none: each sign is compared as a word of its own. */
+const SIGN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
+const SIGNS = new RegExp(SIGN, "gu");
 
 /** A greeting's words for comparing: no markup, and no {{user}} or {{char}} to trip on. */
 function words(text: string): string[] {
@@ -243,6 +258,7 @@ function words(text: string): string[] {
     .toLowerCase()
     .replace(/\{\{[^}]*\}\}|<\s*(?:user|bot)\s*>/g, " ")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(SIGNS, " $& ")
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 80);
@@ -257,7 +273,8 @@ function alike(a: string[], b: string[]): number {
   let hit = 0;
 
   for (const w of short) {
-    const next = long.slice(at, at + 5).indexOf(w);
+    // As far as the person's own name can reach, where the greeting has only {{user}}.
+    const next = long.slice(at, at + (SIGN.test(w) ? 8 : 5)).indexOf(w);
 
     if (next >= 0) {
       hit++;
@@ -269,21 +286,46 @@ function alike(a: string[], b: string[]): number {
   return (hit / short.length) * Math.min(1, short.length / Math.min(8, Math.max(1, long.length)));
 }
 
-/** The word a story calls them by: "Oriel" for "Captain Oriel Vane". */
-const calledBy = (name: string): string => shortName(name).split(" ").at(-1) ?? "";
+/** The word a story calls them by: "Oriel" for "Captain Oriel Vane", "Luna" for "☾ Luna ☾"; "" when no word in it is one. */
+const calledBy = (name: string): string =>
+  shortName(
+    name
+      .split(/\s+/)
+      .filter((w) => /[\p{L}\p{N}]/u.test(w))
+      .join(" "),
+  )
+    .split(" ")
+    .at(-1) ?? "";
 
-/** A person's first line this short ("hi", "hey, how are you?") is no greeting of a character's, however alike. */
-const GREETING_LEAST = 8;
+/** The words of a hello that opens anybody's chat ("Hey, how are you?", "Hola, ¿en qué puedo ayudarte?"), in the languages the site is in. */
+const HELLO = new Set(
+  "hi hey heya hiya hello yo sup there how are you u r doing today going is it s what whats up can may i help assist with good morning afternoon evening day nice to meet see again welcome back my love dear darling babe baby honey friend stranger oh um well im m a the your hola buenas buenos dias días tardes noches como cómo estas estás esta está que qué tal hoy en puedo ayudarte ayudar te oi olá ola bom boa dia tarde noite tudo bem vai você voce posso ajudar salut coucou bonjour bonsoir ça ca va comment vas allez vous tu puis je t vous aider hallo guten tag morgen abend wie geht gehts es dir ihnen kann ich helfen heute halo hai apa kabar selamat pagi siang sore malam ada yang bisa aku saya bantu".split(" "),
+);
 
-/** Finds the character whose greeting opens a chat, by its index among them; null when none does. */
+/** Whether an opening is enough to know somebody by: a line of its own, however short ("Tulips or trouble?"), and not only a hello. */
+function telling(opening: readonly string[]): boolean {
+  if (opening.some((w) => SIGN.test(w))) return opening.length >= 17;
+
+  return opening.length >= 8 || opening.filter((w) => !HELLO.has(w)).length >= 2;
+}
+
+/** How often a text says this name, as a word of its own ("Al", not "also"). */
+function timesNamed(text: string, name: string): number {
+  if (!name) return 0;
+  const said = escapeRegExp(name);
+
+  return text.match(new RegExp(SIGN.test(name) ? said : `(?<![\\p{L}\\p{N}])${said}(?![\\p{L}\\p{N}])`, "giu"))?.length ?? 0;
+}
+
+/** Finds the character whose greeting opens a chat, by its index among them; null when none does. A mere hello counts only where the chat also says the name. */
 function greetingMatcher(characters: readonly ExportCharacter[]): (lines: readonly Pick<ExportLine, "text">[]) => number | null {
   // Once for all the chats: an account can have thousands of them.
-  const known = characters.map((c) => ({ greeting: words(c.greeting), called: calledBy(c.name).toLowerCase() }));
+  const known = characters.map((c) => ({ greeting: words(c.greeting), called: calledBy(c.name) }));
 
   return (lines) => {
     // The second line counts too: two lines sent in one second can come out of the file the other way round.
-    const opening = lines.slice(0, 2).map((l) => words(l.text)).filter((w, i) => i === 0 || w.length >= GREETING_LEAST);
-    const all = lines.slice(0, 60).map((l) => l.text).join("\n").toLowerCase();
+    const opening = lines.slice(0, 2).map((l) => words(l.text)).filter((w, i) => i === 0 || telling(w));
+    const all = lines.slice(0, 60).map((l) => l.text).join("\n");
     let best: { i: number; score: number; named: number } | null = null;
 
     for (const [i, { greeting, called }] of known.entries()) {
@@ -294,7 +336,9 @@ function greetingMatcher(characters: readonly ExportCharacter[]): (lines: readon
       if (score < 0.75) continue;
 
       // Two characters with one greeting (a copy of a character is a character too): the one the chat talks about.
-      const named = called ? all.split(called).length - 1 : 0;
+      const named = timesNamed(all, called);
+
+      if (!named && !telling(greeting)) continue;
 
       if (!best || score > best.score + 0.05 || (score > best.score - 0.05 && named > best.named)) best = { i, score, named };
     }
@@ -304,26 +348,43 @@ function greetingMatcher(characters: readonly ExportCharacter[]): (lines: readon
 }
 
 const NOT_NAMES = new Set(
-  "He She They It I You We The A An His Her Their My Your Our As But And Then With When While After Before For From In On At If So Or Not No Yes Oh Well Hey Hi Hello What Why How Who Where This That There Here Now Just Maybe Okay Ok Suddenly Finally Slowly Quietly Softly Still Once Both One Every Each Some All Later Meanwhile".split(" "),
+  "He She They It I You We The A An His Her Their My Your Our As But And Then With When While After Before For From In On At If So Or Not No Yes Oh Well Hey Hi Hello What Why How Who Where This That There Here Now Just Maybe Okay Ok Suddenly Finally Slowly Quietly Softly Still Once Both One Every Each Some All Later Meanwhile Everything Everyone Everybody Something Someone Somebody Nothing Nobody Anyone Today Tonight Tomorrow Yesterday Sometimes People Time Life Love Mom Mum Dad Rain Music Silence Another Neither Nor Yet Also Even Only".split(" "),
 );
 
-/** What the lines call the character when nothing else says: the name that keeps doing things ("Marisol looks up"). */
+/** What a character does in a story told in English: said of a person, hardly ever of "Everything" or "Tonight". */
+const DOES =
+  "smiles|smirks|grins|laughs|chuckles|giggles|nods|shrugs|sighs|looks|glances|stares|watches|gazes|blinks|winks|leans|turns|tilts|steps|walks|runs|sits|stands|kneels|rises|raises|lifts|lowers|reaches|takes|holds|grabs|pulls|pushes|puts|places|sets|wraps|crosses|folds|shakes|rolls|bites|pauses|hesitates|freezes|frowns|blushes|swallows|breathes|exhales|inhales|whispers|murmurs|mutters|says|asks|answers|replies|calls|adds|speaks|opens|closes|moves|follows|touches|brushes|taps|pats|hugs|waves|points|settles|stretches|yawns|smiled|smirked|grinned|laughed|chuckled|giggled|nodded|shrugged|sighed|looked|glanced|stared|watched|gazed|blinked|winked|leaned|leant|turned|tilted|stepped|walked|sat|stood|knelt|rose|raised|lifted|lowered|reached|took|held|grabbed|pulled|pushed|placed|wrapped|crossed|folded|shook|rolled|bit|paused|hesitated|froze|frowned|blushed|swallowed|breathed|exhaled|inhaled|whispered|murmured|muttered|said|asked|answered|replied|called|added|spoke|opened|closed|moved|followed|touched|brushed|tapped|patted|hugged|waved|pointed|settled|stretched|yawned";
+
+/** Who an *action* opens with, in any language: "*Marisol sonríe*". */
+const OPENS_AN_ACTION = /(?<![^\s"“(])\*+([\p{Lu}][\p{L}'’-]{1,19})\s+\p{Ll}/gu;
+/** Who does something at the start of a sentence, in English: "Marisol looks up". */
+const DOES_SOMETHING = new RegExp(`(?:^|[.!?"”…]\\s*|\\n)([\\p{Lu}][\\p{L}'’-]{1,19})\\s+(?:${DOES})\\b`, "gu");
+
+/**
+ * What the lines call the character when nothing else says: the name that keeps doing things. A name keeps its capital
+ * wherever it stands, so a word the character's lines also write small ("everything", "je", "buenas") is never taken for
+ * one. "" when nothing is sure enough: a blank asks the person who it was, a wrong name goes in front of every line.
+ */
 function guessName(lines: readonly ExportLine[]): string {
-  const seen = new Map<string, number>();
+  const theirs = lines.filter((l) => l.who === "them").map((l) => l.text);
+  const small = new Set(theirs.flatMap((text) => text.match(/(?<!\p{L})\p{Ll}[\p{L}'’-]*/gu) ?? []));
 
-  for (const l of lines) {
-    if (l.who !== "them") continue;
+  for (const does of [OPENS_AN_ACTION, DOES_SOMETHING]) {
+    const seen = new Map<string, number>();
 
-    for (const m of l.text.matchAll(/(?:^|[.!?*"”…]\s*|\n)([\p{Lu}][\p{L}'’-]{1,19})\s+\p{Ll}+(?:s|ed)\b/gu)) {
-      const name = m[1].replace(/['’]s$/, "");
+    for (const text of theirs)
+      for (const m of text.matchAll(does)) {
+        const name = m[1].replace(/['’]s$/, "");
 
-      if (!NOT_NAMES.has(name)) seen.set(name, (seen.get(name) ?? 0) + 1);
-    }
+        if (!NOT_NAMES.has(name) && !small.has(name.toLowerCase())) seen.set(name, (seen.get(name) ?? 0) + 1);
+      }
+
+    const top = [...seen].sort((a, b) => b[1] - a[1])[0];
+
+    if (top && top[1] >= 2) return top[0];
   }
 
-  const top = [...seen].sort((a, b) => b[1] - a[1])[0];
-
-  return top && top[1] >= 2 ? top[0] : "";
+  return "";
 }
 
 /* ------------------------------------------------------------------------------------------------------------ *
@@ -480,6 +541,17 @@ export function whoSaid(lines: readonly { text: string; at: number }[], name = "
 /** Where a line with no time sorts: after every line that has one. */
 const NEVER = 1e16;
 
+/** An opening *action* and all this long is a greeting somebody wrote, more likely than a line from a chat that lost its start. */
+const WHOLE_GREETING = 12;
+
+/** Whether a chat opens with a whole greeting that isn't this character's. */
+function opensAsAnother(lines: readonly ExportLine[], c: ExportCharacter): boolean {
+  const greeting = words(c.greeting);
+  const opening = words(lines[0].text);
+
+  return lines[0].who === "them" && /^\s*[*_]/.test(lines[0].text) && opening.length >= WHOLE_GREETING && telling(greeting) && alike(greeting, opening) < 0.4;
+}
+
 /** Collects an export's records, file by file, and puts the chats together at the end. */
 export function exportReader(): { file(name: string): { push(text: string): void; end(): void }; done(): CaiExport | null } {
   const characters = new Map<string, ExportCharacter>();
@@ -519,13 +591,10 @@ export function exportReader(): { file(name: string): { push(text: string): void
       return;
     }
 
-    const c = characterOf(v);
+    const c = characterOf(v, file);
 
-    if (c) {
-      const key = `${c.name.toLowerCase()}|${c.greeting.slice(0, 80)}`;
-
-      if (!characters.has(key)) characters.set(key, c);
-    }
+    // The same record twice is one character; two that share a name and a greeting (a copy, rewritten) are two.
+    if (c) characters.set(JSON.stringify(c), c);
 
     // An older export nests a chat's messages under the chat ("histories": [{ external_id, msgs: […] }]).
     const own = chatId(v) || ([v.msgs, v.messages, v.turns].some(Array.isArray) ? id(v.external_id) : "");
@@ -538,23 +607,26 @@ export function exportReader(): { file(name: string): { push(text: string): void
     done() {
       if (!raws.size && !characters.size) return null;
       const made = [...characters.values()];
-      const greeted = greetingMatcher(made);
+      const greetedBy = greetingMatcher(made);
       const chats: ExportChat[] = [];
 
       for (const [id, list] of raws) {
         // The file isn't in time order. A line with no time goes last, in the file's order: nothing says where it was.
         const sorted = [...list].sort((a, b) => (a.at || NEVER) - (b.at || NEVER));
-        const opener = greeted(sorted);
+        const opener = greetedBy(sorted);
         const known = opener === null ? "" : made[opener].name;
         const told = sorted.every((m) => m.who !== null);
         const sides = told ? [] : whoSaid(sorted, known);
         const lines = sorted.map((m, i) => ({ text: m.text, at: m.at, who: m.who ?? sides[i] }));
-        const called = known || guessName(lines);
-        // A long chat can have lost its greeting: then the character of theirs that goes by the name the lines use, if one does.
-        const named = opener === null && called ? made.flatMap((c, i) => (calledBy(c.name) === called ? [i] : [])) : [];
-        const character = named.length === 1 ? named[0] : opener;
+        // The person's own "hello" is no greeting of a character's: then nothing says who it was but the lines.
+        const greeted = opener !== null && lines[0].who === "you" && !telling(words(made[opener].greeting)) ? null : opener;
+        const called = greeted === null ? guessName(lines) : known;
+        // A long chat can have lost its greeting: then the character of theirs that goes by the name the lines use, if only
+        // one does. Not when it opens as somebody's greeting does, but not theirs: that's another character by that name.
+        const named = greeted === null && called ? made.flatMap((c, i) => (calledBy(c.name) === called ? [i] : [])) : [];
+        const character = named.length === 1 && !opensAsAnother(lines, made[named[0]]) ? named[0] : greeted;
 
-        chats.push({ id, lines, character, name: character === null ? called : made[character].name, told });
+        chats.push({ id, lines, character, greeted, name: character === null ? called : made[character].name, told });
       }
 
       // The one they talked in last first: it's the one they came for.
@@ -581,11 +653,16 @@ export function readExport(files: readonly { name: string; text: string }[]): Ca
   return reader.done();
 }
 
-/** The same chat as being with `name`: one of the characters they made when that's who it names, else somebody the file has no record of. */
+/**
+ * The same chat as being with `name`: one of the characters they made when that's who it names, else somebody the file has
+ * no record of. When two of theirs share it, the one whose greeting opened the chat; with nothing to tell them apart, neither.
+ */
 export function renamed(chat: ExportChat, name: string, characters: readonly ExportCharacter[]): ExportChat {
-  const i = characters.findIndex((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+  const is = (c: ExportCharacter) => c.name.toLowerCase() === name.trim().toLowerCase();
+  const named = characters.flatMap((c, i) => (is(c) ? [i] : []));
+  const greeted = chat.greeted !== null && named.includes(chat.greeted) ? chat.greeted : null;
 
-  return { ...chat, name, character: i < 0 ? null : i };
+  return { ...chat, name, character: greeted ?? (named.length === 1 ? named[0] : null) };
 }
 
 /** The same chat with the two sides the other way round, for when they were worked out wrong. */
@@ -656,24 +733,24 @@ export function characterText(c: ExportCharacter): string {
     .join("\n");
 }
 
-/**
- * The most of a chat that /import is handed, its end: as much as its box holds (lib/import-character.ts IMPORT_TEXT_MAX).
- * What its reader reads of that is lib/import-history.ts historySource's to choose, and the page says when it isn't all.
- */
+/** The most of a chat that /import is handed: as much as its box holds (lib/import-character.ts IMPORT_TEXT_MAX). */
 const HANDOFF_MAX = 200_000;
 
-/** What one page leaves for /import (IMPORT_HANDOFF_KEY): who they are, as labelled fields, and what was said. */
-export type ImportHandoff = { text: string; history: string };
+/**
+ * What one page leaves for /import (IMPORT_HANDOFF_KEY): who they are, as labelled fields, and what was said. `leftOut` is
+ * how many characters from the middle of a very long chat `history` goes without.
+ */
+export type ImportHandoff = { text: string; history: string; leftOut?: number };
 
 /**
  * A chat for /import: the character's own record when the person made them, else only their name. How they said hello in
  * this chat is not handed on as their greeting: the builder puts a greeting on the character's public page, and that line
- * was written to one person. It still goes along inside the chat, which stays between the two of them.
+ * was written to one person. It still goes along inside the chat, which stays between the two of them. A chat longer than
+ * the box is cut the way its reader cuts it (lib/import-history.ts historySource): how it began, and how things stand now.
  */
 export function chatHandoff(chat: ExportChat, character: ExportCharacter | null): ImportHandoff {
   const said = chatText(chat, { them: chat.name, you: "You" });
-  const over = said.length - HANDOFF_MAX;
-  const line = over > 0 ? said.indexOf("\n", over) : -1;
+  const history = startAndEnd(said, HANDOFF_MAX);
 
-  return { text: character ? characterText(character) : `Name: ${chat.name}`, history: over > 0 ? said.slice(line < 0 ? over : line + 1) : said };
+  return { text: character ? characterText(character) : `Name: ${chat.name}`, history, leftOut: said.length - history.length };
 }

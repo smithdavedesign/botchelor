@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "Teksnya panjang, jadi yang dibaca bagian awal dan bagian terbarunya: {read} dari {total} karakter.",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Browser ini tidak mengizinkan karakter dioper dari satu halaman ke halaman berikutnya (jendela pribadi?). Simpan chatnya sebagai teks, lalu tempelkan.",
     "terms": "ketentuan",
     "privacy notice": "pemberitahuan privasi",
     "content policy": "kebijakan konten",
@@ -3178,7 +3180,8 @@ const catalog: Catalog = {
     "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Browser kamu tidak menyimpan jawabanmu. Izinkan cookie untuk situs ini, lalu coba lagi.",
     "Before you text {name}: are you 18 or older?": "Sebelum mengirim pesan ke {name}: apakah kamu berusia 18 tahun ke atas?",
     "Yes, I'm 18 or older": "Ya, saya berusia 18 tahun ke atas",
-    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Belum terbuka. Coba email yang dipakai akun Character.AI-mu. Masuk dengan Apple dan menyembunyikan emailmu? Coba alamat yang dibuat Apple untukmu, yang berakhiran privaterelay.appleid.com."
+    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Belum terbuka. Coba email yang dipakai akun Character.AI-mu. Masuk dengan Apple dan menyembunyikan emailmu? Coba alamat yang dibuat Apple untukmu, yang berakhiran privaterelay.appleid.com.",
+    "The next page didn't load. Check your connection, then try again.": "Halaman berikutnya gagal dimuat. Cek koneksimu, lalu coba lagi."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6299,7 +6302,6 @@ const catalog: Catalog = {
     "Don't want to wait? {link} from what you remember of them.": "Tidak mau menunggu? {link} berdasarkan apa yang kamu ingat.",
     "How to save your characters and chats by hand": "Cara menyimpan karakter dan chatmu secara manual",
     "Free OC tools": "Alat OC gratis",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Browser ini tidak mengizinkan karakter dioper dari satu halaman ke halaman berikutnya (jendela pribadi?). Simpan chatnya sebagai teks, lalu tempelkan.",
     "Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats. Nothing is uploaded.": "Pindah dari Character.AI? Ekspor datanya berupa ZIP yang dikunci kata sandi. Alat ini membukanya di browsermu: baca, cari, dan simpan chatmu. Tidak ada yang diunggah.",
     "Is Character.AI shutting down?": "Apakah Character.AI akan tutup?",
     "paste them here": "menempelkannya di sini",

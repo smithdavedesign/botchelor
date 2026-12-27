@@ -54,6 +54,7 @@ import {
   withHistory,
   type HistoryItem,
 } from "@/lib/import-history";
+import { english } from "@/lib/i18n/translate";
 import { drawImportOpener, rememberImported, screenUsLines } from "@/lib/import-history-server";
 import { IMPORT_HISTORY_LIMITS } from "@/lib/limits";
 import { frontierModelFromEnv, getModel, ModelError, setFrontierModelForTests, setModelForTests, type ChatMessage } from "@/lib/model";
@@ -216,7 +217,7 @@ describe("what is read", () => {
     expect(s.text).toContain("[Lorebook, from the character's card]");
     expect(s.text.indexOf("[Pasted by the person]")).toBeGreaterThan(s.text.indexOf("[Lorebook"));
     expect(s.text.endsWith(PASTE)).toBe(true);
-    expect(trimNote(s)).toBeNull();
+    expect(trimNote(s, english, "en")).toBeNull();
     // The paste alone has no headings; nothing at all is an empty source.
     expect(historySource(PASTE, null).text).toBe(PASTE);
     expect(historySource("", null)).toMatchObject({ text: "", total: 0, trimmed: false });
@@ -232,7 +233,9 @@ describe("what is read", () => {
     expect(s.text).toContain("[…]");
     expect(s).toMatchObject({ trimmed: true, total: long.length });
     expect(s.read).toBeLessThanOrEqual(HISTORY_READ_MAX);
-    expect(trimNote(s)).toBe(`That was long: ${s.read.toLocaleString("en-US")} of its ${long.length.toLocaleString("en-US")} characters were read (the start and the most recent part).`);
+    expect(trimNote(s, english, "en")).toBe(`It's long, so the start and the most recent part are read: ${s.read.toLocaleString("en-US")} of its ${long.length.toLocaleString("en-US")} characters.`);
+    // What the export reader left out before the paste got here counts too.
+    expect(historySource(long, null, 500_000)).toMatchObject({ read: s.read, total: long.length + 500_000, trimmed: true });
 
     // A big lorebook can't crowd the paste out: the card's share stops at its own cap.
     const bigBook = { scenario: "", examples: "", book: "An entry about the cape. ".repeat(2000), has: ["lorebook"] };
@@ -332,6 +335,8 @@ describe("the reader's list", () => {
     // A child in someone's family is theirs to remember; on a character's public sheet the age rule holds.
     expect(screenHistoryItem("us", "Their daughter Maya is six.")).toBeNull();
     expect(screenHistoryItem("character", "Marisol is a teenager.")).toMatch(/fictional adult/);
+    expect(screenHistoryItem("us", "They are a 15 year old girl.")).toMatch(/fictional adult/);
+    expect(screenHistoryItem("character", "Marisol is sixteen.", "Marisol Vane")).toMatch(/fictional adult/);
     expect(screenHistoryItem("us", "They are dating a teenager.")).toMatch(/fictional adult/);
     expect(screenHistoryItem("voice", "Talks like Taylor Swift on stage.")).toMatch(/real person/);
     expect(screenHistoryItem("character", "Marisol loves porn.")).toMatch(/PG/);
@@ -426,6 +431,9 @@ describe("the events", () => {
 
   it("every failure has a sentence that says the character is ready", () => {
     for (const reason of ["off", "limited", "model", "timeout", "network", "empty"] as const) expect(historyFailureLine(reason)).toMatch(/ready as it is/);
+    // Except the one that stops the import.
+    expect(historyFailureLine("minor")).toMatch(/adults \(18\+\)/);
+    expect(historyRetryable("minor")).toBe(false);
     expect(historyRetryable("model")).toBe(true);
     expect(historyRetryable("limited")).toBe(false);
     expect(historyRetryable("empty")).toBe(false);
@@ -483,6 +491,24 @@ describe("POST /api/characters/import/history", () => {
     // What the route did keep: its rate-limit counters, which hold a bucket and a key.
     const hits = await t.db.query<{ bucket: string }>(`select distinct bucket from rate_hits order by bucket`);
     expect(hits.rows.map((r) => r.bucket)).toEqual(["import_history_all", "import_history_user"]);
+  });
+
+  it("is never read when somebody in it says they're under 18, in whatever language they say it", async () => {
+    const { calls } = paidReader([GOOD_REPLY]);
+
+    for (const line of ["You: im a 15 year old girl", "You: tengo 15 años", "You: 저는 15살이에요", "Marisol: *Marisol is sixteen, and she knows it.*"]) {
+      const res = await read({ text: `${PASTE}\n${line}`, name: "Marisol Vane" });
+
+      expect(res.status, line).toBe(422);
+
+      const answer = (await res.json()) as { reason: string; message: string };
+      expect(answer).toMatchObject({ reason: "minor", message: historyFailureLine("minor") });
+      // It says why, and never which words did it.
+      expect(answer.message).not.toMatch(/1[0-7]|sixteen/);
+    }
+
+    expect(calls).toHaveLength(0);
+    expect((await t.db.query(`select 1 from rate_hits`)).rows).toEqual([]);
   });
 
   it("is limited per visitor, and a limit never touches the model", async () => {

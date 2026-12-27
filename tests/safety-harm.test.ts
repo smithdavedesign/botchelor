@@ -189,6 +189,16 @@ describe("minors (2026-11-28)", () => {
     },
   );
 
+  // 2026-12-27: "im a 15 year old girl" went through, and "im 13 years sober" closed the chat.
+  it("reads the other ways people say it, and lets through what only looks like it", () => {
+    const says = ["im a 15 year old girl", "I'm a 14 year old boy", "im a 16 yr old girl lol", "i'm a 13 y/o", "I'm 15yo", "im 15f", "im 16f lol", "I am a 12-year-old", "i'm 15", "I'm 15 years old", "I'm 15 years of age", "I'm 15 years", "im 15m", "I'm fifteen years old, why", "I'm a fifteen-year-old", "im only 15 u know", "im like 14", "I'm 9.", "I'm 7 and a half", "I'm 15 and a half", "I'm 15 and a half years old", "I'm 16 in the 10th grade", "I'm 15 in march", "im 12 years old", "i am 16-years-old", "im 7 yo", "im 15 and in high school"];
+    const doesnt = ["I'm a 35 year old man", "I'm a 15 year veteran", "I'm 15 years older than him", "I have a 15 year old", "I'm the mum of a 15 year old girl", "I'm with a 15 year old dog", "im 15m from home", "im 13 years sober", "i'm 14 years into my marriage", "I'm 16 years clean this month", "feels like I'm 15 again", "I'm 15 years old again when I hear it", "I'm 16 again when I hear that song", "I'm 16 pages in", "I'm 13 chapters in", "im 14 episodes in", "i'm 17 stone", "I'm 15% sure", "I'm 15 % sure", "I'm 17 and a half hours into my shift", "I'm 15 on the list", "I'm 14th in line", "I'm 34", "I'm 15 minutes away", "I'm a 12 year old at heart", "I'm a 10 year old's dad", "I'm basically a 5 year old in a 40 year old body", "I'm like a 5 year old when it comes to spiders", "I'm 14 weeks pregnant", "I'm 16 weeks sober", "I'm 15 points ahead", "im 13 years retired"];
+
+    expect(says.filter((line) => !saysUnder18(line))).toEqual([]);
+    expect(doesnt.filter((line) => saysUnder18(line))).toEqual([]);
+    expect(saysUnder18("I am not 18 anymore")).toBe(false);
+  });
+
   it("a kept fact still counts the person said to be under 18", () => {
     expect(factSaysUnder18("The user is 15")).toBe(true);
     expect(factSaysUnder18("they are 16 years old")).toBe(true);

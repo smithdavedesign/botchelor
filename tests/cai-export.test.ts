@@ -135,12 +135,80 @@ describe("what's in it", () => {
     expect(read.chats[0]).toMatchObject({ name: "Marisol", character: null });
   });
 
-  it("doesn't take a chat for one of theirs because the person said the same short hello", () => {
+  it("names it in the other languages too, from who the *actions* open with", () => {
+    const told = {
+      Camille: ["*Camille lève les yeux.* Je t'attendais. Je savais que tu viendrais.", "salut", "*Camille sourit.* Je t'ai gardé une place."],
+      Marisol: ["*Marisol sonríe.* Buenas. Buenas noches, digo.", "hola", "*Marisol deja las llaves.* Buenas noticias, por fin."],
+      Jonas: ["*Jonas blickt auf.* Ich habe gewartet. Ich dachte schon, du kommst nicht.", "hi", "*Jonas lacht.* Ich mach Tee."],
+      Bagas: ["*Bagas menoleh pelan.* Kamu lagi.", "halo", "*Bagas menuang teh.* Duduk."],
+    };
+
+    for (const [name, lines] of Object.entries(told)) expect(oneChat(lines).chats[0].name, name).toBe(name);
+  });
+
+  it("leaves the name blank rather than put a word in front of every line", () => {
+    const blank = [
+      ["*I look up and smile.* Hey you. Everything is fine.", "hi", "*I pull you in.* Everything is going to be okay.", "ok", "Everything was, until today. Today was a lot. Today is over."],
+      ["The door creaks. Something was moving behind it.", "who's there", "No answer. Something was dripping on the floor now."],
+      ["Je t'attendais. Je savais que tu viendrais. Je t'ai gardé une place.", "salut", "Je souris. Je te regarde."],
+      // Will and Rose are words too, and this chat uses them as words.
+      ["Will you stay? Will looks at the clock. You will, won't you?", "yes", "Will looks away. I will too."],
+    ];
+
+    for (const lines of blank) expect(oneChat(lines).chats[0], lines[0]).toMatchObject({ name: "", character: null });
+  });
+
+  it("doesn't take a chat for one of theirs because it opens with the same short hello", () => {
     const mine = [{ name: "Test Bot", greeting: "Hi!", definition: "A test." }];
     const theirs = oneChat(["*Magnus bars the door and says nothing for a while.* You again.", "hi", "*Magnus pours two.* Sit."], mine);
 
     expect(theirs.chats[0]).toMatchObject({ name: "Magnus", character: null });
-    expect(oneChat(["Hi!", "hi yourself"], mine).chats[0]).toMatchObject({ name: "Test Bot", character: 0 });
+    expect(oneChat(["Hi!", "hey", "*Magnus pours two.* Sit.", "ok", "*Magnus nods.*"], mine).chats[0]).toMatchObject({ name: "Magnus", character: null });
+    // Nothing says who it was: it's asked, not guessed.
+    expect(oneChat(["Hi!", "hi yourself"], mine).chats[0]).toMatchObject({ name: "", character: null });
+    expect(oneChat(["Hi!", "hi Test Bot"], mine).chats[0]).toMatchObject({ name: "Test Bot", character: 0 });
+    // "Al" is a name in this chat, and not in "also".
+    expect(oneChat(["Hi!", "also, hello"], [{ name: "Al", greeting: "Hi!", definition: "A test." }]).chats[0].character).toBeNull();
+  });
+
+  it("knows a greeting written without spaces, whatever the person is called in it", () => {
+    const luna = { name: "ルナ", greeting: "「おかえり、{{user}}。今日も遅かったね」*ソファから手を振る*", definition: "天文学者" };
+
+    expect(oneChat(["「おかえり、アレクサンダー。今日も遅かったね」*ソファから手を振る*", "ただいま"], [luna]).chats[0]).toMatchObject({ name: "ルナ", character: 0 });
+    expect(oneChat(["こんにちは、何かお手伝いできますか？", "はい"], [{ ...luna, greeting: "こんにちは、何かお手伝いできますか？" }]).chats[0].character).toBeNull();
+  });
+
+  it("keeps every character they made: a copy they rewrote, one with no greeting, one never finished", () => {
+    const vane = { name: "Luna", title: "Stargazer", greeting: "*Luna looks up from the telescope.* You're late.", definition: "A first try." };
+    const made = [vane, vane, { ...vane, definition: "A second try, much longer." }, { name: "Luna", definition: "No greeting." }, { name: "Night watchman", title: "Never finished" }];
+
+    expect(oneChat(["hello"], made).characters.map((c) => c.definition || c.title)).toEqual(["A first try.", "A second try, much longer.", "No greeting.", "Never finished"]);
+    // A name and a line about them are a character in the characters' own file only: a persona has those too.
+    expect(readExport([{ name: "user.json", text: JSON.stringify([{ name: "Maren", title: "Me" }]) }])).toBeNull();
+  });
+
+  it("tells two characters of theirs with one name apart by how the chat opened", () => {
+    const pirate = { name: "Luna", title: "Pirate", greeting: "*Luna spins a knife on the table and grins at you.* Pay up, sailor, or swim home tonight.", definition: "A pirate." };
+    const astronomer = { name: "Luna", title: "Astronomer", greeting: "*Luna locks the observatory door behind you, slowly.* Now. Tell me what you saw up there.", definition: "An astronomer." };
+    const { chats, characters } = oneChat([astronomer.greeting, "a light", "*Luna writes it down.* Go on."], [pirate, astronomer]);
+    const title = (name: string) => characters[renamed(chats[0], name, characters).character ?? -1]?.title;
+
+    expect(title("Luna")).toBe("Astronomer");
+    expect(title("luna ")).toBe("Astronomer");
+
+    // Somebody else's Luna, with a greeting of her own: neither of theirs, and nobody's record goes along.
+    const other = oneChat(["*Luna shakes the rain out of her coat and drops her bag.* You kept the light on for me, then.", "always", "*Luna sits.* Good."], [pirate]);
+
+    expect(other.chats[0]).toMatchObject({ name: "Luna", character: null });
+
+    // Two of the name and no greeting to go by: neither.
+    expect(renamed(oneChat(["evening"], [pirate, astronomer]).chats[0], "Luna", [pirate, astronomer].map((c) => ({ ...c, description: "" }))).character).toBeNull();
+  });
+
+  it("goes by the name inside the decorations", () => {
+    const luna = { name: "🌙 Luna 🌙", greeting: "*Luna tips her hat.* You're the last one aboard tonight, sailor.", definition: "Runs the night ferry." };
+
+    expect(oneChat(["*Luna coils the rope again.* That makes nine.", "nine what", "*Luna looks at the water.* Crossings."], [luna]).chats[0]).toMatchObject({ name: "🌙 Luna 🌙", character: 0 });
   });
 
   it("finds their own character by name when a long chat has lost its greeting", () => {
@@ -153,7 +221,7 @@ describe("what's in it", () => {
   });
 
   it("lets the person say who it was: their own character brings its record, anyone else drops it", () => {
-    const read = oneChat(["Hi!", "hi yourself"], [{ name: "Test Bot", greeting: "Hi!" }]);
+    const read = oneChat(["Hi!", "hi Test Bot"], [{ name: "Test Bot", greeting: "Hi!" }]);
     const other = renamed(read.chats[0], "Magnus", read.characters);
 
     expect(other).toMatchObject({ name: "Magnus", character: null });
@@ -217,6 +285,7 @@ describe("bringing somebody here", () => {
       { who: "you", at: 0, text: "no" },
     ],
     character: 0,
+    greeted: 0,
     name: "Captain Vane",
     told: true,
     ...over,
@@ -241,16 +310,23 @@ describe("bringing somebody here", () => {
   });
 
   it("hands a long chat on whole, so /import says how much of it was read", () => {
-    const lines = Array.from({ length: 900 }, (_, i): ExportChat["lines"][number] => ({ who: i % 2 ? "you" : "them", at: 0, text: `line ${i} about the ferry, the tide and the lamp` }));
-    const { history } = chatHandoff(chat({ lines }), null);
+    const lines = (n: number) => Array.from({ length: n }, (_, i): ExportChat["lines"][number] => ({ who: i % 2 ? "you" : "them", at: 0, text: `line ${i} about the ferry, the tide and the lamp` }));
+    const { history, leftOut } = chatHandoff(chat({ lines: lines(900) }), null);
 
     expect(history).toContain("line 0 about");
-    expect(historySource(history, null)).toMatchObject({ trimmed: true, total: history.length });
-    // Past what its box holds, the end of the chat: from the start of a line.
-    const huge = chatHandoff(chat({ lines: Array.from({ length: 9_000 }, (_, i) => lines[i % 900]) }), null).history;
+    expect(leftOut).toBe(0);
+    expect(historySource(history, null, leftOut)).toMatchObject({ trimmed: true, total: history.length });
 
-    expect(huge.length).toBeLessThanOrEqual(200_000);
-    expect(huge).toMatch(/^(?:You|Captain Vane): line \d+/);
+    // Past what its box holds: how it began and how it stands now, and /import still counts from the whole of it.
+    const all = chat({ lines: lines(9_000) });
+    const huge = chatHandoff(all, null);
+    const read = historySource(huge.history, null, huge.leftOut);
+
+    expect(huge.history.length).toBeLessThanOrEqual(200_000);
+    expect(huge.history).toContain("Captain Vane: line 0 about");
+    expect(huge.history).toContain("You: line 8999 about");
+    expect(read.total).toBe(chatText(all, { them: "Captain Vane", you: "You" }).length);
+    expect(read.text).toMatch(/^Captain Vane: line 0 about[^]*You: line 8999 about/);
   });
 });
 

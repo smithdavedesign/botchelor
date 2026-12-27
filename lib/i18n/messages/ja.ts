@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "長いので、最初の部分といちばん新しい部分を読みます（全{total}文字のうち{read}文字）。",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "このブラウザでは、次のページにキャラクターを渡せません（プライベートウィンドウですか？）。チャットをテキストで保存してから、貼り付けてください。",
     "terms": "利用規約",
     "privacy notice": "プライバシー通知",
     "content policy": "コンテンツポリシー",
@@ -3178,7 +3180,8 @@ const catalog: Catalog = {
     "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "ブラウザに回答が保存されませんでした。このサイトのCookieを許可して、もう一度お試しください。",
     "Before you text {name}: are you 18 or older?": "{name}にメッセージする前に：18歳以上ですか？",
     "Yes, I'm 18 or older": "はい、18歳以上です",
-    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "そのパスワードでは開きませんでした。Character.AIのアカウントで使っているメールアドレスを試してください。Appleでサインインしてメールを非公開にした場合は、Appleが作った、privaterelay.appleid.comで終わるアドレスを試してください。"
+    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "そのパスワードでは開きませんでした。Character.AIのアカウントで使っているメールアドレスを試してください。Appleでサインインしてメールを非公開にした場合は、Appleが作った、privaterelay.appleid.comで終わるアドレスを試してください。",
+    "The next page didn't load. Check your connection, then try again.": "次のページを読み込めませんでした。接続を確認して、もう一度お試しください。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6299,7 +6302,6 @@ const catalog: Catalog = {
     "Don't want to wait? {link} from what you remember of them.": "待ちたくないときは、覚えていることをもとに{link}こともできます。",
     "How to save your characters and chats by hand": "キャラクターとチャットを手作業で保存する方法",
     "Free OC tools": "無料のOCツール",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "このブラウザでは、次のページにキャラクターを渡せません（プライベートウィンドウですか？）。チャットをテキストで保存してから、貼り付けてください。",
     "Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats. Nothing is uploaded.": "Character.AIから移る？ データエクスポートはパスワード付きZIPです。このツールならブラウザで開いて、チャットを読んだり、検索したり、保存したりできます。アップロードはされません。",
     "Is Character.AI shutting down?": "Character.AIはサービス終了ですか？",
     "paste them here": "ここに貼り付ける",

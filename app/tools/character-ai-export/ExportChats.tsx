@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { queueEvent } from "@/app/engagement";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { saveFile } from "@/app/saveFile";
@@ -33,7 +34,7 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
   const t = useT();
   const locale = useLocale();
   const { chats, characters } = read;
-  const { bring, error } = useBring();
+  const { bring, busy, error } = useBring();
   const [asked, setAsked] = useState("");
   const [shown, setShown] = useState(CHATS_SHOWN);
   const [open, setOpen] = useState<{ id: string; line: number | null } | null>(null);
@@ -41,6 +42,7 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
   const found = useMemo(() => searchChats(chats, slow), [chats, slow]);
   const month = useMemo(() => new Intl.DateTimeFormat(locale, { month: "short", year: "numeric" }), [locale]);
   const title = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   // Back from a chat, the list is where it was: on the chat just read.
   const last = useRef<string | null>(null);
   const chat = open && chats.find((c) => c.id === open.id);
@@ -80,6 +82,12 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
   const n = (v: number) => v.toLocaleString(locale);
   const messages = chats.reduce((sum, c) => sum + c.lines.length, 0);
   const made = characters.length === 1 ? t("The character you made") : t("The {n} characters you made", { n: n(characters.length) });
+
+  /** The next chats, on the first of them: the button goes when there are no more, and the keyboard's place would go with it. */
+  function more() {
+    flushSync(() => setShown(shown + CHATS_SHOWN));
+    list.current?.children[shown]?.querySelector("button")?.focus();
+  }
 
   /** When a chat was, as months: "Mar 2026", or "Sep 2024 – Mar 2026". */
   function when(c: ExportChat): string {
@@ -129,7 +137,7 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
           <p className="muted small export-found" role="status">
             {!asTyped(slow) ? "" : found.length === 0 ? t("No chat has those words.") : found.length === 1 ? t("One chat has those words.") : t("{n} chats have those words.", { n: n(found.length) })}
           </p>
-          <ul className="export-list">
+          <ul className="export-list" ref={list}>
             {found.slice(0, shown).map(({ chat: c, line }) => (
               <li key={c.id}>
                 <button type="button" id={`export-chat-${c.id}`} className="export-item" onClick={() => openChat(c.id, line)}>
@@ -149,7 +157,7 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
       )}
       {found.length > shown && (
         <p>
-          <button type="button" className="secondary" onClick={() => setShown(shown + CHATS_SHOWN)}>
+          <button type="button" className="secondary" onClick={more}>
             {t("Show more chats")}
           </button>
         </p>
@@ -168,7 +176,7 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
                     {characterText(c)}
                   </p>
                 </details>
-                <button type="button" className="link-button" onClick={() => bring({ text: characterText(c), history: "" }, { made: true, messages: 0 })}>
+                <button type="button" className="link-button" disabled={busy} onClick={() => bring(null, c)}>
                   {t("Bring {name} here", { name: c.name })}
                 </button>
               </li>

@@ -7,7 +7,7 @@ import { fillNodes } from "@/app/fillNodes";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { saveFile } from "@/app/saveFile";
 import { withActions } from "@/app/withActions";
-import { chatHandoff, chatText, renamed, swapSides, type ExportCharacter, type ExportChat } from "@/lib/cai-export";
+import { chatText, renamed, swapSides, type ExportCharacter, type ExportChat } from "@/lib/cai-export";
 import { useBring } from "./useBring";
 
 /** How many lines are on the page at once to begin with, and how many more each press adds. */
@@ -23,7 +23,7 @@ const LEAD = 10;
 export default function ExportChatView({ chat, characters, line, onChange, onBack }: { chat: ExportChat; characters: readonly ExportCharacter[]; line: number | null; onChange: (chat: ExportChat) => void; onBack: () => void }) {
   const t = useT();
   const locale = useLocale();
-  const { bring, error, setError } = useBring();
+  const { bring, busy, error, setError } = useBring();
   const total = chat.lines.length;
   const [from, setFrom] = useState(line === null ? 0 : Math.max(0, line - LEAD));
   const [to, setTo] = useState(Math.min(total, from + LINES));
@@ -47,20 +47,32 @@ export default function ExportChatView({ chat, characters, line, onChange, onBac
   }
 
   function bringThem() {
-    if (named) return bring(chatHandoff({ ...chat, name: named }, character), { made: character !== null, messages: total });
+    if (named) return bring({ ...chat, name: named }, character);
 
     setError(t("Type their name first."));
     nameBox.current?.focus();
   }
 
+  /** The line at this place in the chat, once it's on the page: a button that has nothing left to show goes, and focus with it. */
+  const focusLine = (at: number, shownFrom: number) => thread.current?.querySelectorAll("li")[at - shownFrom]?.focus({ preventScroll: true });
+
   /** More lines above the one being read, which stays where it is on the screen. */
   function earlier() {
     const first = thread.current?.firstElementChild;
     const was = first?.getBoundingClientRect().top ?? 0;
+    const start = Math.max(0, from - LINES);
 
-    flushSync(() => setFrom(Math.max(0, from - LINES)));
+    flushSync(() => setFrom(start));
 
     if (first) window.scrollBy(0, first.getBoundingClientRect().top - was);
+
+    focusLine(from - 1, start);
+  }
+
+  /** More lines below, on the first of them. */
+  function later() {
+    flushSync(() => setTo(Math.min(total, to + LINES)));
+    focusLine(to, from);
   }
 
   /** The chat's first line or its last, with the page on it. */
@@ -95,7 +107,7 @@ export default function ExportChatView({ chat, characters, line, onChange, onBac
       <label htmlFor="export-name">{t("Who was this with?")}</label>
       <input id="export-name" ref={nameBox} value={chat.name} maxLength={60} autoComplete="off" onChange={(e) => (onChange(renamed(chat, e.target.value, characters)), setError(null))} />
       <p className="cta-row">
-        <button type="button" onClick={bringThem}>
+        <button type="button" disabled={busy} onClick={bringThem}>
           {named ? t("Bring {name} here", { name: named }) : t("Bring them here")}
         </button>
         <button type="button" className="secondary" onClick={save}>
@@ -157,7 +169,7 @@ export default function ExportChatView({ chat, characters, line, onChange, onBac
       </ol>
       {to < total && (
         <p className="cta-row">
-          <button type="button" className="secondary" onClick={() => setTo(Math.min(total, to + LINES))}>
+          <button type="button" className="secondary" onClick={later}>
             {t("Later messages")}
           </button>
           {toLast}

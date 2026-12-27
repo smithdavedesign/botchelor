@@ -23,6 +23,7 @@ import { MAX_HOBBIES, SAMPLE_LINE_MAX, TEXT_DETAILS, type CharacterExtras } from
 import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
+import { underageLine } from "./import-age";
 import { checkFields, sheetPgIssue, CHARACTER_REJECTION_MESSAGES } from "./safety";
 
 // Its addresses and the key the draft is left under are lib/import-paths.ts, so the builder loads them without this file's
@@ -677,6 +678,9 @@ export function importFromFields(format: ImportFormat, fields: SourceFields, sou
   if (filled.filter((f) => f !== "pronouns").length === 0) return { ok: false, reason: "unreadable", message: "We couldn't find a character in that. Paste its name, description and greeting, or the card's JSON." };
   const screened = screenDraft(draft, sourceText);
   if (!screened.ok) return screened;
+  // Each field on its own as well: in a card's JSON a line break is the letters "\\n", stuck to the word after it.
+  const said: (string | undefined)[] = [sourceText, ...Object.values(fields)];
+  if (said.some((text) => text && underageLine(text, draft.sheet.name))) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
   return {
     ok: true,
     format,
@@ -696,7 +700,7 @@ export function importCharacter(raw: string): ImportResult | { ok: "free_text"; 
   if (read.format === "free_text") {
     // Refused before any model reads it.
     const whole = checkFields({ source: read.freeText ?? "" });
-    if (!whole.ok && whole.reason === "minor") return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
+    if ((!whole.ok && whole.reason === "minor") || underageLine(read.freeText ?? "")) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
     return { ok: "free_text", text: (read.freeText ?? "").slice(0, IMPORT_FREE_TEXT_MAX) };
   }
   return importFromFields(read.format, read.fields, raw);

@@ -11,5 +11,6 @@ export function saveFile(name: string, blob: Blob): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // An iPhone asks first and reads the file only after the answer.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

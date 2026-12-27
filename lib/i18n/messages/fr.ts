@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "C'est long : le début et la partie la plus récente sont lus, soit {read} caractères sur {total}.",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Ce navigateur empêche de passer un personnage d'une page à l'autre (une fenêtre privée ?). Enregistrez la discussion en texte, puis collez-la.",
     "terms": "conditions",
     "privacy notice": "avis de confidentialité",
     "content policy": "politique de contenu",
@@ -3178,7 +3180,8 @@ const catalog: Catalog = {
     "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Votre navigateur n'a pas gardé votre réponse. Autorisez les cookies pour ce site, puis réessayez.",
     "Before you text {name}: are you 18 or older?": "Avant d'écrire à {name} : avez-vous 18 ans ou plus ?",
     "Yes, I'm 18 or older": "Oui, j'ai 18 ans ou plus",
-    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Ça ne l'a pas ouvert. Essayez l'e-mail de votre compte Character.AI. Connexion avec Apple et e-mail masqué ? Essayez l'adresse qu'Apple a créée pour vous, qui finit par privaterelay.appleid.com."
+    "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Ça ne l'a pas ouvert. Essayez l'e-mail de votre compte Character.AI. Connexion avec Apple et e-mail masqué ? Essayez l'adresse qu'Apple a créée pour vous, qui finit par privaterelay.appleid.com.",
+    "The next page didn't load. Check your connection, then try again.": "La page suivante ne s'est pas chargée. Vérifiez votre connexion, puis réessayez."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -6299,7 +6302,6 @@ const catalog: Catalog = {
     "Don't want to wait? {link} from what you remember of them.": "Vous ne voulez pas attendre ? {link} à partir de vos souvenirs.",
     "How to save your characters and chats by hand": "Comment sauvegarder vos personnages et vos discussions à la main",
     "Free OC tools": "Outils gratuits pour OC",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Ce navigateur empêche de passer un personnage d'une page à l'autre (une fenêtre privée ?). Enregistrez la discussion en texte, puis collez-la.",
     "Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats. Nothing is uploaded.": "Vous quittez Character.AI ? Son export de données est un ZIP protégé par mot de passe. Cet outil l'ouvre dans votre navigateur : lisez vos discussions, cherchez dedans, enregistrez-les. Rien n'est envoyé.",
     "Is Character.AI shutting down?": "Character.AI va-t-il fermer ?",
     "paste them here": "les coller ici",
