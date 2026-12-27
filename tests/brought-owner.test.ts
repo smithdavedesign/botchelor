@@ -218,6 +218,7 @@ describe("wherever its sheet is read", () => {
       expect(words, what).not.toMatch(BLANK);
       expect(words, what).not.toMatch(/"(traits|want|dealbreaker)"/);
     }
+
     expect(portraitPrompt(sitter)).toContain("Quillon Thistlewood (he/him), an adult around 41. ");
   });
 

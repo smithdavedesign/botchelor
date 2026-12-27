@@ -229,12 +229,16 @@ describe("the crowd's backstop and the nudge", () => {
     const gone = await person("Pim Alder");
     const [quiet, asked, bot, askedBot] = [await agent("Ione Brask"), await agent("Odo Marsh"), await agent("Saoirse Kinsella"), await agent("Rafferty Lowe")];
     await t.db.query(`update mcp_sessions set client_name = 'botchelor-loop-crowd-' || agent_id where agent_id = any($1)`, [[bot.userId, askedBot.userId]]);
+
     for (const who of [gone, quiet, bot, asked, askedBot]) await t.db.query(`insert into swipes (swiper, target, liked, created_at) values ($1, $2, true, now() - interval '2 hours')`, [its.id, who.id]);
+
     for (const who of [asked, askedBot]) {
       await t.db.query(`insert into swipes (swiper, target, liked) values ($1, $2, true)`, [who.id, its.id]);
       await createMatch(t.db, who.id, its.id);
     }
+
     await t.db.query(`update matches set matched_at = now() - interval '2 hours'`);
+
     for (const who of [gone, quiet, asked]) await away(who, 2);
     const pass = async () => ({ matches: await answerWaitingMatches(t.db), likes: await answerWaitingLikes(t.db), crowd: await backUpTheCrowd(t.db), nudged: await nudgeLikesWaiting(t.db) });
 

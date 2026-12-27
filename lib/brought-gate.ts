@@ -65,7 +65,7 @@ export async function keptToOwner(c: Shown): Promise<OwnRefusal | null> {
   const t = await getMetaT();
   const name = shortName(c.name);
 
-  return { error: "off_show", message: t("Only you can see {name}. Put them on the show first.", { name }), href: `/characters/${c.id}`, link: t("{name}'s page", { name }) };
+  return { error: "off_show", message: t("Only you can see {name}. Put them on the show first.", { name }), href: `/characters/${c.id}#manage`, link: t("{name}'s page", { name }) };
 }
 
 /** Why it can't meet anybody else's character yet (a swipe, a match, a night with other people), or null. */

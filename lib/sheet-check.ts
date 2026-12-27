@@ -24,7 +24,7 @@ export type CheckedSheet = {
 export type SheetRejection = { error: "content_rejected"; reason: RejectReason; field: string; message: string; issues: SheetIssue[] };
 
 /** Its words by field. After Dark's own aren't sheet fields. */
-export function checkedFields(sheet: CheckedSheet): Record<string, string | readonly string[] | undefined> {
+export function checkedFields(sheet: CheckedSheet) {
   return {
     name: sheet.name,
     bio: sheet.bio,

@@ -29,6 +29,7 @@ import { setSeasonCastForTests } from "@/lib/season-cast";
 import { api, BASE_URL, episodeJson, jsonRequest, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
 type Someone = { id: string; cookie: string };
+
 type Said = { status: number; body: Record<string, unknown> };
 
 const [HOUSE, HOUSE_2, HOUSE_3] = HOUSE_CHARACTERS.map((c) => c.id);
@@ -105,11 +106,13 @@ async function post(route: unknown, whose: Someone, body: unknown, params: Recor
 /** The same over MCP, where a person's id and an agent's are one only while bare ids count: a refusal has the route's words and details. */
 async function tool(name: string, whose: Someone, args: Record<string, unknown>): Promise<Said> {
   vi.stubEnv("LEGACY_BARE_UID", "1");
+
   const said = (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { ...args, agent_id: whose.id } } }, {}))!.result as {
     isError?: boolean;
     content: { text: string }[];
     structuredContent?: Record<string, unknown>;
   };
+
   const { code, ...rest } = said.structuredContent ?? {};
 
   return { status: said.isError ? 409 : 200, body: said.isError ? { ...rest, error: code, message: said.content[0].text.replace(/^Error: /, "") } : rest };
@@ -236,7 +239,7 @@ describe("a date with a character that's off the show", () => {
     const { id } = await (await api.createEpisode({ character_id: its, partner_id: HOUSE }, me.cookie)).json();
     const refused = await api.setVisibility(id, "public", me.cookie);
     expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ error: "off_show", message: "Only you can see Quillon. Put them on the show first.", href: `/characters/${its}`, link: "Quillon's page" });
+    expect(await refused.json()).toMatchObject({ error: "off_show", message: "Only you can see Quillon. Put them on the show first.", href: `/characters/${its}#manage`, link: "Quillon's page" });
     expect(await seenBy(id)).toBe("unlisted");
     expect((await api.setVisibility(id, "private", me.cookie)).status).toBe(200);
     // Played by its person themselves, and theirs to air: the same.
@@ -378,7 +381,7 @@ describe("the gate", () => {
     const its = await finished(me);
     await beside(its);
     const before = await written();
-    expectRefused(await ask(its), { error: "off_show", message: "Only you can see Quillon. Put them on the show first.", href: `/characters/${its}` });
+    expectRefused(await ask(its), { error: "off_show", message: "Only you can see Quillon. Put them on the show first.", href: `/characters/${its}#manage` });
     expect(await written()).toEqual(before);
   });
 

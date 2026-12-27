@@ -402,8 +402,13 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const loadedP = isOwner && !c.house ? loadCharacter(db, id) : Promise.resolve(null);
   const playsP = loadedP.then((l) => l?.signals ?? null);
   // Their audition tapes (lib/audition-tape-read.ts): the owner's panel, from the character loaded above (one more round
-  // trip beside the rest), and for anyone who may see the character its newest tape.
-  const tapePanelP = loadedP.then((l) => (l && viewerId ? tapeStateFor(db, viewerId, l).catch(soft("character page: tape panel", null)) : null));
+  // trip beside the rest), and for anyone who may see the character its newest tape. A tape is filmed to audition with:
+  // off the show (lib/brought.ts) there's a panel only for one that's already filmed.
+  const tapePanelP = loadedP.then(async (l) => {
+    const panel = l && viewerId ? await tapeStateFor(db, viewerId, l).catch(soft("character page: tape panel", null)) : null;
+
+    return panel && (!c.off_show || panel.making || panel.tapes.length > 0) ? panel : null;
+  });
   const tapeNowP = c.private && !isOwner ? Promise.resolve(null) : newestTape(db, id).catch(soft("character page: tape", null));
   // Owner only: what it's been told to forget.
   const forgottenP = isOwner && !c.house ? loadForgets(db, id).then((f) => describeForgets(db, id, f)) : Promise.resolve(null);
@@ -577,8 +582,6 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     : c.off_show
       ? { href: `/create?character=${c.id}`, label: t("Send on a date now") }
       : { href: `/swipe?character=${c.id}`, label: t("Swipe for {name}", { name: shortName(c.name) }) };
-  // A tape is filmed to audition with; one that's already filmed stays its owner's to watch.
-  const tapes = tapePanel && (!c.off_show || tapePanel.making || tapePanel.tapes.length > 0) ? tapePanel : null;
   // "Right now" (lib/character-now.ts): shaped from what was read above for everyone, nothing of its own. Null when
   // there is nothing to say, and then nothing is rendered. The newest aired date is the date record's first page's.
   const now =
@@ -794,8 +797,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
       {/* Their audition tape (lib/audition-tape.ts): the owner films, watches and downloads it; anyone else who may see
           the character sees the newest one. Nothing loads until it's played. */}
-      {tapes ? (
-        <TapePanel id={c.id} initial={tapes} poster={tapePoster(c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null)} />
+      {tapePanel ? (
+        <TapePanel id={c.id} initial={tapePanel} poster={tapePoster(c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null)} />
       ) : tapeNow ? (
         <section className="card tape-public" id="tape" aria-labelledby="tape-public-head">
           <p className="kicker">{t("Audition tape")}</p>
@@ -1092,12 +1095,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               it opens Manage at the tape (PageTabs opens the fold a link points into), and it goes while Manage is
               open (app/ux/seasons.css). Nothing shows when filming is off and there's no take to watch. Found on
               production on 2026-11-30: the owner's card couldn't be seen without opening Manage. */}
-          {tapes && (tapes.making || tapes.tapes.length > 0 || !tapesOff(tapes.admin)) ? (
+          {tapePanel && (tapePanel.making || tapePanel.tapes.length > 0 || !tapesOff(tapePanel.admin)) ? (
             <p className="casting-invite-nudge tape-nudge">
               <a href="#tape" data-track="tape-nudge">
-                🎬 {tapes.making || tapes.tapes.length > 0 ? t("{name}'s audition tape", { name: shortName(c.name) }) : t("Put {name} on camera", { name: shortName(c.name) })} →
+                🎬 {tapePanel.making || tapePanel.tapes.length > 0 ? t("{name}'s audition tape", { name: shortName(c.name) }) : t("Put {name} on camera", { name: shortName(c.name) })} →
               </a>
-              {!tapes.making && tapes.tapes.length === 0 && tapes.free ? <span className="muted small"> {t("Your first one is free.")}</span> : null}
+              {!tapePanel.making && tapePanel.tapes.length === 0 && tapePanel.free ? <span className="muted small"> {t("Your first one is free.")}</span> : null}
             </p>
           ) : null}
         </section>

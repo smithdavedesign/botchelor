@@ -14,10 +14,11 @@ export const POST = handle(async (req: Request) => {
   const admin = await adultViewer(db, req);
   if (!admin) return json({ error: "not_found" }, 404);
   const input = parseBody(Input, await readJson(req), "invalid_request");
+  // Whose it is first: a word about its name would say that somebody else's is there (lib/brought.ts).
+  if (input.on && !(await mayFlip(db, admin, input.character_id))) return notYours();
   // Named after someone else's story (lib/franchises.ts): originals only.
   const copy = input.on ? await franchiseOut(db, input.character_id) : null;
   if (copy) return json({ error: "franchise", message: copy }, 409);
-  if (input.on && !(await mayFlip(db, admin, input.character_id))) return notYours();
   // Too young in their profile or portrait (lib/adult/switch-check.ts): they stay out, and the person is told why.
   const age = input.on ? await switchAgeCheck(db, admin, input.character_id) : null;
   if (age && age.state !== "passed") return json({ error: age.state, message: age.message }, 409);

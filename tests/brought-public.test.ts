@@ -194,6 +194,7 @@ describe("the day it goes on", () => {
     setModerationFetchForTests(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ clothing: "CLOTHED", age: "ADULTS" }) } }] }));
 
     const count = async (from: string, id: string) => (await t.db.query(`select 1 from ${from} = $1`, [id])).rows.length;
+
     const given = async (id: string) => ({
       tags: (await count("character_tags where character_id", id)) > 0,
       scored: (await saved(id)).originality_score !== null,

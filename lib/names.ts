@@ -44,7 +44,9 @@ export function pairNames(a: string | null | undefined, b: string | null | undef
 /** Up to three names or things in a sentence: "Nell", "Nell and Sable", "Nell, Sable and Otto". */
 export function andWords(parts: readonly string[], t: T): string {
   const [a = "", b, c] = parts;
+
   if (b === undefined) return a;
+
   return c === undefined ? t(clientMsg("{a} and {b}"), { a, b }) : t(clientMsg("{a}, {b} and {c}"), { a, b, c });
 }
 
