@@ -27,10 +27,11 @@ export type ThreadBrought = {
 
 /** The kind of a companion fact that says where the two left off: the person's own words, never drawn by the model. */
 export const LEFT_OFF_KIND = "left_off";
-/** Where they left off is kept as this many facts at most, each this long: what the drawer shows and the prompt reads. */
-export const LEFT_OFF_FACTS = 4;
+/** Where they left off is kept as this many facts at most, each this long: what the memory page shows and lets them edit. */
+export const LEFT_OFF_FACTS = 6;
 export const LEFT_OFF_FACT_MAX = 160;
-export const LEFT_OFF_MAX = LEFT_OFF_FACTS * LEFT_OFF_FACT_MAX;
+/** What the box takes. Two pieces fewer than are kept would hold it, so each can end where a sentence or a word does. */
+export const LEFT_OFF_MAX = 640;
 
 /** A sentence's end, in the scripts the site is read in, with any closing quote. */
 const SENTENCE_END = /[.!?…]["”’')\]]*(?=\s|$)|[。！？][」』）]*/g;
@@ -48,7 +49,13 @@ export function sentences(text: string): string[] {
   return [...ended, flat.slice(from).trim()].filter(Boolean);
 }
 
-/** Their words in pieces a fact can hold, as typed: cut where a sentence ends, else at a space. */
+/** The last place by `at` that cuts no letter in two: an emoji is one, however many characters it takes. */
+const betweenLetters = (text: string, at: number): number => new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text).containing(at)?.index || at;
+
+/**
+ * Their words in pieces a fact can hold, as typed: cut where a sentence ends, else at a space, else between two letters.
+ * Nothing the box takes is left out, so a piece is only cut short while the rest still fits.
+ */
 export function leftOffFacts(text: string): string[] {
   const out: string[] = [];
   let rest = text.replace(/\s+/g, " ").trim();
@@ -59,10 +66,8 @@ export function leftOffFacts(text: string): string[] {
     }
     const room = rest.slice(0, LEFT_OFF_FACT_MAX);
     const end = [...room.matchAll(SENTENCE_END)].at(-1);
-    const sentence = end ? end.index + end[0].length : 0;
-    const space = room.lastIndexOf(" ");
-    const least = LEFT_OFF_FACT_MAX / 3;
-    const cut = sentence >= least ? sentence : space >= least ? space : LEFT_OFF_FACT_MAX;
+    const least = Math.max(LEFT_OFF_FACT_MAX / 3, rest.length - (LEFT_OFF_FACTS - out.length - 1) * LEFT_OFF_FACT_MAX);
+    const cut = [end ? end.index + end[0].length : 0, room.lastIndexOf(" ")].find((at) => at >= least) ?? betweenLetters(rest, LEFT_OFF_FACT_MAX);
     out.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
   }

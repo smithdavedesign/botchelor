@@ -10,7 +10,7 @@ import { exportAccount } from "@/lib/account";
 import { ADULT_COOKIE } from "@/lib/age";
 import { portraitTargets } from "@/lib/agent-portraits";
 import { broughtBefore, saveBrought, type Bringing } from "@/lib/bring";
-import { broughtCue, HELLO_CLAIM_MS, helloOf, LEFT_OFF_FACT_MAX, LEFT_OFF_KIND, leftOffFacts, unsaidOf, writtenHello, type ThreadBrought } from "@/lib/brought";
+import { broughtCue, HELLO_CLAIM_MS, helloOf, LEFT_OFF_FACT_MAX, LEFT_OFF_KIND, LEFT_OFF_MAX, leftOffFacts, unsaidOf, writtenHello, type ThreadBrought } from "@/lib/brought";
 import { sayHello } from "@/lib/brought-hello";
 import { getThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { editFacts, factsForPrompt, leftOff, listFacts } from "@/lib/companion-memory";
@@ -150,11 +150,10 @@ describe("saving one", () => {
 });
 
 describe("their words in pieces", () => {
-  it("cuts where a sentence ends, else at a space, and keeps what fits", () => {
-    const long = `${"We walked the whole wall and you told me about the storm. ".repeat(12)}The end.`;
-    const pieces = leftOffFacts(long);
-    expect(pieces).toHaveLength(4);
-    for (const p of pieces) {
+  it("cuts where a sentence ends, else at a space", () => {
+    const pieces = leftOffFacts(`${"We walked the whole wall and you told me about the storm. ".repeat(10)}The end.`);
+    expect(pieces.at(-1)).toMatch(/The end\.$/);
+    for (const p of pieces.slice(0, -1)) {
       expect(p.length).toBeLessThanOrEqual(LEFT_OFF_FACT_MAX);
       expect(p).toMatch(/storm\.$/);
     }
@@ -163,11 +162,29 @@ describe("their words in pieces", () => {
     expect(leftOffFacts("僕は鍵をなくした。君は笑った。".repeat(20)).every((p) => p.endsWith("。") && p.length <= LEFT_OFF_FACT_MAX)).toBe(true);
     expect(leftOffFacts("x".repeat(400)).map((p) => p.length)).toEqual([160, 160, 80]);
   });
+
+  it("keeps every word the box takes, wherever its sentences end", () => {
+    // The worst for it: each sentence just too long for a second to fit beside it, or a space just past the third.
+    for (const unit of [`${"a".repeat(84)}. `, `${"a".repeat(54)} ${"b".repeat(110)}. `, `${"word ".repeat(19)}end. `, `${"a".repeat(53)}. ${"b".repeat(120)}. `]) {
+      const text = unit.repeat(20).slice(0, LEFT_OFF_MAX).trim();
+      const pieces = leftOffFacts(text);
+      expect(pieces.join(" ").replaceAll(" ", ""), unit).toBe(text.replaceAll(" ", ""));
+      expect(Math.max(...pieces.map((p) => p.length)), unit).toBeLessThanOrEqual(LEFT_OFF_FACT_MAX);
+    }
+  });
+
+  it("never cuts an emoji in two", () => {
+    for (const emoji of ["🖤", "👨‍👩‍👧", "🇯🇵"]) {
+      const pieces = leftOffFacts(`${"あ".repeat(LEFT_OFF_FACT_MAX - 1)}${emoji}${"い".repeat(30)}`);
+      expect(pieces).toEqual(["あ".repeat(LEFT_OFF_FACT_MAX - 1), `${emoji}${"い".repeat(30)}`]);
+    }
+  });
 });
 
 describe("the first text", () => {
   it("is the character's, drawn once, and then it's an ordinary chat", async () => {
-    const b = bringing();
+    // Kept in pieces, and read as what they wrote.
+    const b = bringing({ left: WORDS.split(/(?<=\.) /) });
     const { threadId } = await saveBrought(t.db, b);
     expect(await view(b.userId, threadId)).toMatchObject({ hello: "due", brought: true });
 
@@ -182,7 +199,7 @@ describe("the first text", () => {
 
     const system = asked[0]![0]!.content;
     const cue = asked[0]!.at(-1)!.content;
-    for (const piece of leftOffFacts(WORDS)) expect(system).toContain(`- ${piece}`);
+    expect(system).toContain(`\n${WORDS}\n`);
     expect(cue).toBe(broughtCue(leftOffFacts(WORDS)));
     expect(system).toContain("They go by Sam.");
     // Nothing about the show it hasn't been on, nothing it was never told, and nobody it's meeting for the first time.

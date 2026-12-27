@@ -218,7 +218,8 @@ const broughtBlock = (name: string, left: readonly string[]): string[] =>
   left.length
     ? [
         `Where the two of you left off, as they wrote it ("I", "me" and "my" are the person texting you; ${name}, "he", "she" or "they" is you unless they say otherwise). It's where things stand now, so carry on from it and never recite it:`,
-        ...left.map((l) => `- ${l}`),
+        // It was one text before it was kept in pieces.
+        left.join(" "),
       ]
     : ["They didn't write down where the two of you left off, so don't guess at it: when it matters, ask."];
 

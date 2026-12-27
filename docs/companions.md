@@ -165,8 +165,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
   `/import`'s short form. `companion_threads.brought` says where from, when, and how the first text got written.
   `lib/bring-check.ts` reads what they typed, and once more in English when it's in another language: the companions'
   writer translates, never the show's model, and when it can't, nothing is saved and the form says which box.
-  Where the two left off is kept as up to four facts of kind `left_off`, in the person's own words, and what the
-  character calls them as one of kind `name`: pinned, marked as theirs, theirs to edit or delete on the memory page.
+  Where the two left off is kept whole, as up to six facts of kind `left_off` in the person's own words (the prompt has
+  them as one paragraph), and what the character calls them as one of kind `name`: pinned, marked as theirs, theirs to
+  edit or delete on the memory page.
   The prompt is told that's all it knows of the time before, so it asks rather than makes something up, and what the
   person never filled in (traits, a want, a dealbreaker) is left out of the sheet instead of guessed. **The character
   texts first**, once: the chat page asks for it, one page draws it (`companion_threads.hello_at` is the claim), it's
