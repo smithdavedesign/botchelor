@@ -80,6 +80,9 @@ const answer = async (db: Awaited<ReturnType<typeof getDb>>, viewer: string, id:
   if (r.ok) return json({ scene: r.view, ...(r.replied === false ? { replied: false, message: r.message } : {}) });
   if (r.status === 404) return hidden();
   const { ok: _ok, status, ...body } = r;
+  // After Dark has just closed on this account (lib/minor-flags.ts): no scene goes back with that.
+  if (r.error === "adults_only") return json(body, status);
+
   // The scene as it stands goes with a refusal, so the page shows a pause or a kept line without asking again.
   const now = await getStepInScene(db, viewer, id);
   return json({ ...body, ...(now.ok ? { scene: now.view } : {}) }, status);

@@ -1,6 +1,7 @@
 import { PAUSED_MESSAGE } from "./compute";
 import type { z } from "zod";
 import { afterDarkOnly, afterDarkOrigin } from "./after-dark-host";
+import { clearAdultCookie } from "./age";
 import { readSession, SESSION_RENEW_AFTER_SECONDS, sessionsSignable, signSession, verifySession, type SessionToken } from "./auth";
 import { requestLabel, withDbLabel } from "./db-watch";
 import { requestHost, siteUrl } from "./site";
@@ -406,6 +407,13 @@ export function arrive(req: Request, res: Response, keep5xx = false): Response {
   return new Response(res.body, { status: 409, statusText: "Conflict", headers });
 }
 
+/** A refusal to somebody who has said they're under 18 (lib/minor-flags.ts) takes their 18+ answer back, so the gate asks again. */
+async function withoutAdultAnswer(res: Response): Promise<Response> {
+  if (res.status === 403 && (await res.clone().text()).includes('"error":"adults_only"')) res.headers.append("set-cookie", clearAdultCookie());
+
+  return res;
+}
+
 export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Promise<Response>, opts: { maxBodyBytes?: number; keep5xx?: boolean } = {}) {
   const maxBodyBytes = opts.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   return async (req: Request, ...ctx: C): Promise<Response> => arrive(req, await handled(req, ...ctx), opts.keep5xx);
@@ -421,7 +429,7 @@ export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Pro
         const ban = (await import("./bans")).banOn(req);
         if (ban) throw new ApiError(403, ban);
       }
-      return withRenewedSession(req, await withDbLabel(label, () => fn(req, ...ctx)));
+      return withRenewedSession(req, await withoutAdultAnswer(await withDbLabel(label, () => fn(req, ...ctx))));
     } catch (err) {
       if (err instanceof ApiError) return json(err.body, err.status);
       // BOTCHELOR_PAUSE (lib/compute.ts assertGenerating, SEC-5): a paused call is a clear try-later, not a server error.

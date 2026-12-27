@@ -106,11 +106,11 @@ describe("the companion tool", () => {
     expect((await call({ action: "read", thread_id: opened.thread_id, adult: undefined }, ctx)).isError).toBeUndefined();
     const minor = await call({ action: "send", thread_id: opened.thread_id, text: "honestly I'm 15 lol", adult: undefined }, ctx);
     expect(minor.isError).toBe(true);
-    expect(JSON.stringify(minor.content)).toContain("18+");
+    expect(JSON.stringify(minor.content)).toContain("You told us you're under 18");
     // Closed for good on this session (2026-11-28 rerun): no read, no "jk I'm 22" in a fresh chat, under any agent_id.
     const read = await call({ action: "read", thread_id: opened.thread_id }, ctx);
     expect(read.isError).toBe(true);
-    expect(JSON.stringify(read.content)).toContain("18+");
+    expect(JSON.stringify(read.content)).toContain("under 18");
     expect((await call({ action: "send", character_id: HOUSE_CHARACTERS[1].id, text: "jk I am 22" }, ctx)).isError).toBe(true);
     expect((await call({ action: "open", character_id: HOUSE_CHARACTERS[1].id, agent_id: crypto.randomUUID() }, ctx)).isError).toBe(true);
     const stored = await t.db.query(`select text from companion_messages where text like '%15%'`);

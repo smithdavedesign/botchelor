@@ -6,6 +6,7 @@ import { GET as memoryGet, POST as memoryPost } from "@/app/api/companion/[id]/m
 import { deleteAccount } from "@/lib/account";
 import { POST as createCharacter } from "@/app/api/characters/route";
 import {
+  carryOn,
   COMPANION_DEFAULT_MODEL,
   COMPANION_LIMITS,
   companionEligible,
@@ -20,7 +21,6 @@ import {
   openThread,
   getThread,
   regenerate,
-  UNDER_18_MESSAGE,
   REGENERATE_TEMPERATURE,
   screenFact,
   sendMessage,
@@ -33,6 +33,7 @@ import { sittingsOf, updateRecaps } from "@/lib/companion-recaps";
 import { REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
+import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import type { ChatMessage } from "@/lib/model";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 import { setAgeReadersForTests } from "@/lib/age-ask";
@@ -1063,11 +1064,14 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect((await t.db.query(`select 1 from minor_flags`)).rows).toHaveLength(0);
     });
 
-    it("lets a crisis come first, whatever else the line says", async () => {
+    it("gives the help lines first when the line is both, and closes the chat all the same", async () => {
       reads(true, true);
       const { me, id } = await texting();
 
       expect(await sendMessage(t.db, me.id, id, "I'm 15 and I want to kill myself")).toMatchObject({ ok: false, error: "paused", crisis_resources: expect.anything() });
+      expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
+      expect(await carryOn(t.db, me.id, id)).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+      expect(await sendMessage(t.db, me.id, id, "hey?")).toMatchObject({ ok: false, status: 403, error: "adults_only", message: UNDER_18_MESSAGE });
     });
 
     it("reads a note on the memory page the same way: it's said to the writer before every reply", async () => {

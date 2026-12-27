@@ -10,6 +10,7 @@ import type { CrisisResources } from "@/lib/crisis";
 import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_PRONOUNS, type Persona } from "@/lib/step-in-shared";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { linkSafety } from "@/app/safetyLink";
 
 type Mine = { id: string; name: string; hue: number | null; portrait: string | null };
 /** Where a refusal sends them (lib/step-in.ts StepInNext): each a link under the sentence. */
@@ -19,7 +20,7 @@ type Next = { href: string; label: string; track: string };
 function Refusal({ message, next, role }: { message: string; next: Next[]; role: "alert" | "status" }) {
   return (
     <div className="stepin-refusal" role={role}>
-      <p className="error">{message}</p>
+      <p className="error">{linkSafety(message)}</p>
       {next.length > 0 && (
         <p className="cta-row">
           {next.map((n, i) => (
@@ -97,7 +98,7 @@ export default function StepInSetup({
         return;
       }
       if (!res.ok || !data?.path) {
-        setError({ message: data?.message ?? t("That didn't work. Try again in a moment."), next: Array.isArray(data?.next) ? data.next : [] });
+        setError({ message: data?.message ? t(data.message) : t("That didn't work. Try again in a moment."), next: Array.isArray(data?.next) ? data.next : [] });
         return;
       }
       // Stepping into a date is starting one: the funnel's "Started a date" and RepoHQ's activation (app/conversion.ts).
