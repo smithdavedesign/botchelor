@@ -55,9 +55,10 @@ export type RenewingCharge = {
 };
 
 /**
- * Flags kept from one address (lib/call-address.ts): a few a day is a person, or a few people on one network. Past it the
- * chat still closes (it's paused), but the id isn't queued and nobody is alerted: identities cost nothing to make,
- * and a script saying "I'm 15" from a fresh one on every call filled the queue and the house's alert email.
+ * Flags queued from one address (lib/call-address.ts): a few a day is a person, or a few people on one network. Past it
+ * the id is closed the same, but it isn't queued and nobody is alerted: identities cost nothing to make, and a script
+ * saying "I'm 15" from a fresh one on every call filled the queue and the house's alert email. /admin/reports lists those
+ * folded, since a person misread on a busy network may be one of them.
  */
 export const MINOR_FLAGS_PER_ADDRESS = { perHour: 3, perDay: 3 };
 /**
@@ -68,7 +69,7 @@ export const MINOR_FLAG_EMAILS = { perHour: 1, perDay: 8 };
 
 /**
  * SQL that's true for an id that has said it's under 18 and hasn't been cleared, for a query that already reads the
- * person: `id` is where the query keeps it. The threads count too: past MINOR_FLAGS_PER_ADDRESS nobody is queued.
+ * person: `id` is where the query keeps it. The threads count too: the one it was said in is marked before the flag is.
  */
 export const saidUnder18Sql = (id: string): string =>
   `(exists (select 1 from minor_flags said where said.user_id = ${id}) or exists (select 1 from companion_threads said where said.user_id = ${id} and said.minor_declared_at is not null))`;
@@ -94,8 +95,8 @@ async function isFlaggedMinor(db: Db, userId: string): Promise<boolean> {
 
 /**
  * The id goes in the queue and the house is told (a repeat changes nothing); nothing is deleted until an admin confirms.
- * Past MINOR_FLAGS_PER_ADDRESS from the request's address the id isn't queued and no one is told; past MINOR_FLAG_EMAILS
- * the alert goes to the webhook only. Returns whether this was a new flag.
+ * Past MINOR_FLAGS_PER_ADDRESS from the request's address the flag isn't queued and no one is told; past MINOR_FLAG_EMAILS
+ * the alert goes to the webhook only. Returns whether this was a new flag in the queue.
  */
 export async function flagMinor(
   db: Db,
@@ -105,30 +106,36 @@ export async function flagMinor(
   address: string | null = currentAddress(),
 ): Promise<boolean> {
   if (await isFlaggedMinor(db, userId)) return false;
-  if (address && (await overLimit(db, "minor_flag_address", address, MINOR_FLAGS_PER_ADDRESS, now))) return false;
+  const queued = !address || !(await overLimit(db, "minor_flag_address", address, MINOR_FLAGS_PER_ADDRESS, now));
   const added = (
-    await db.query(`insert into minor_flags (user_id, surface, declared_at) values ($1, $2, $3) on conflict (user_id) do nothing returning user_id`, [
+    await db.query(`insert into minor_flags (user_id, surface, declared_at, queued) values ($1, $2, $3, $4) on conflict (user_id) do nothing returning user_id`, [
       userId,
       surface,
       now.toISOString(),
+      queued,
     ])
   ).rows.length;
-  if (added) {
-    const email = !(await overLimit(db, "minor_flag_email", "all", MINOR_FLAG_EMAILS, now).catch(soft("minor_flag_email_limit", false)));
-    await alertMinorFlag(db, surface, email).catch(soft("minor_flag_alert"));
-  }
-  return added > 0;
+  if (!added || !queued) return false;
+  const email = !(await overLimit(db, "minor_flag_email", "all", MINOR_FLAG_EMAILS, now).catch(soft("minor_flag_email_limit", false)));
+  await alertMinorFlag(db, surface, email).catch(soft("minor_flag_alert"));
+  return true;
 }
 
-/** The queue, newest first (a flood of old ones can't hide a new one), and how many are waiting in all. */
-export async function listMinorFlags(db: Db): Promise<{ flags: MinorFlag[]; total: number }> {
+export type MinorFlagList = { flags: MinorFlag[]; total: number };
+
+/**
+ * The queue, newest first (a flood of old ones can't hide a new one), and how many are waiting in all. `queued` false:
+ * the ones past MINOR_FLAGS_PER_ADDRESS.
+ */
+export async function listMinorFlags(db: Db, queued = true): Promise<MinorFlagList> {
   const { rows } = await db.query<{ user_id: string; surface: MinorFlagSurface; declared_at: Date | string; account: boolean; characters: number }>(
     `select f.user_id, f.surface, f.declared_at,
             exists (select 1 from accounts a where a.user_id = f.user_id) as account,
             (select count(*)::int from characters c where c.owner_id = f.user_id) as characters
-       from minor_flags f order by f.declared_at desc limit 200`,
+       from minor_flags f where f.queued = $1 order by f.declared_at desc limit 200`,
+    [queued],
   );
-  const total = rows.length < 200 ? rows.length : Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? rows.length);
+  const total = rows.length < 200 ? rows.length : Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags where queued = $1`, [queued])).rows[0]?.n ?? rows.length);
   const charges = await renewingCharges(db, rows.map((r) => r.user_id));
   const flags = rows.map((r) => ({ ...r, said_in: SAID_IN[r.surface], declared_at: new Date(r.declared_at).toISOString(), renewing: charges.get(r.user_id) ?? [] }));
   return { flags, total };
@@ -200,7 +207,7 @@ async function alertMinorFlag(db: Db, surface: MinorFlagSurface, email: boolean,
   const { reportRecipients, postHouseAlert } = await import("./content-reports");
   const { sendAccountEmail } = await import("./email");
   const { siteUrl } = await import("./site");
-  const waiting = Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? 1);
+  const waiting = Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags where queued`)).rows[0]?.n ?? 1);
   const where = SAID_IN[surface];
   const subject = "[Under 18] Someone said they're under 18";
   const queue = waiting > 1 ? ` ${waiting} flags are waiting in all.` : "";

@@ -15,7 +15,7 @@ import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { cleanName, pronounsFrom } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { recordLanguage } from "@/lib/language-seen";
-import { atLimit, countHit, overPersonLimit } from "@/lib/limits";
+import { atLimit, countHit, overPersonLimit, visitorKey } from "@/lib/limits";
 import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
 import { countCrisis, lineInCrisis, maybeCrisis } from "@/lib/step-in";
 import { companionGuest } from "../../companion/access";
@@ -134,7 +134,7 @@ export const POST = handle(async (req: Request) => {
   const mayAsk = (await overPersonLimit(db, "bring_try", sess.userId, req.headers, BRING_TRY_LIMITS)) === null;
   const readers = mayAsk ? () => ageReaders(db) : noAgeReaders;
   const close = async () => {
-    await closeForMinor(db, sess.userId, "bring");
+    await closeForMinor(db, sess.userId, "bring", new Date(), visitorKey(req.headers));
     return stopped(403, "adults_only");
   };
   const [said, called] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), listen(mayAsk)]);

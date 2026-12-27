@@ -52,8 +52,10 @@ it. An urgent email subject starts `[48 hours]`.
   (Stripe, its `sub_…` id) or an After Dark subscription (CCBill, Segpay or Verotel) keeps charging an account that no
   longer exists. Cancel it with the processor and refund what the minor paid (David), then confirm; the panel asks
   whether that's done, and `POST /api/admin/minor-flags` answers 409 `plan_renews` until it's told
-  (`plans_cancelled: true`). The queue lists the newest flags first, with how many wait in all; one address raises at
-  most three flags a day, and the house's email alert goes once an hour at most (the rest reach the webhook).
+  (`plans_cancelled: true`). The queue lists the newest flags first, with how many wait in all, and the house's
+  email alert goes once an hour at most (the rest reach the webhook). Past three a day from one address nobody is told:
+  those ids are closed the same and wait folded under the queue, with the same two buttons. Most are a script, but a
+  person misread on a school's or an office's network is in there too, and only Clear opens it again for them.
 
 ## 2. Take it down
 

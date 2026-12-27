@@ -5954,9 +5954,8 @@ create table if not exists landing_counts (
   n integer not null default 0,
   primary key (day, source, path)
 );
--- Someone who said they're under 18 in a companion chat, on the site or over MCP (lib/minor-flags.ts): their
--- conversations are deleted when they say it, and the id waits here for an admin (/admin/reports) to confirm (the
--- account and all its data are deleted) or clear the flag. While a row is here every companion chat of theirs is closed.
+-- Someone who said they're under 18 (lib/minor-flags.ts): the id waits here for an admin (/admin/reports) to confirm (the
+-- account and all its data are deleted) or clear the flag. While a row is here everything for adults is closed to them.
 create table if not exists minor_flags (
   user_id text primary key,
   surface text not null,
@@ -5966,6 +5965,9 @@ create table if not exists minor_flags (
 insert into minor_flags (user_id, surface, declared_at)
   select user_id, 'companion', min(minor_declared_at) from companion_threads where minor_declared_at is not null group by user_id
   on conflict (user_id) do nothing;
+-- False past a few a day from one address (lib/minor-flags.ts MINOR_FLAGS_PER_ADDRESS): the id is closed all the same, and
+-- /admin/reports lists it folded.
+alter table minor_flags add column if not exists queued boolean not null default true;
 -- A payment record is kept after an account is deleted, as tax rules ask, with nothing in it that points at the person
 -- (lib/account.ts): its user_id is cleared.
 alter table orders alter column user_id drop not null;

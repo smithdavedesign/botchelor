@@ -14,7 +14,7 @@ import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companio
 import { SESSION_COOKIE } from "@/lib/http";
 import { setTranslatorForTests } from "@/lib/language-check";
 import { countHit, SHARED_NETWORK_FACTOR, visitorKey } from "@/lib/limits";
-import { declaredMinor } from "@/lib/minor-flags";
+import { declaredMinor, listMinorFlags, MINOR_FLAGS_PER_ADDRESS } from "@/lib/minor-flags";
 import { CRISIS_READ_LIMITS } from "@/lib/step-in";
 import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
@@ -325,6 +325,13 @@ describe("somebody under 18", () => {
     ageReadersSay(false);
     expect((await bring({ call_you: "Captain 7" })).status).toBe(201);
     expect(ageCalls).toBe(1);
+  });
+
+  it("stays stopped however many say it from one address, and only the first few wait for an admin", async () => {
+    const ids = Array.from({ length: MINOR_FLAGS_PER_ADDRESS.perDay + 2 }, newId);
+    for (const id of ids) expect((await bring({ left_off: "I told him I'm 15." }, { cookie: guest(id), ip: "203.0.113.20" })).status).toBe(403);
+    for (const id of ids) expect((await bring({}, { cookie: guest(id) })).body.error).toBe("adults_only");
+    expect([(await listMinorFlags(t.db)).total, (await listMinorFlags(t.db, false)).total]).toEqual([MINOR_FLAGS_PER_ADDRESS.perDay, 2]);
   });
 
   it("closes the chats they already have", async () => {

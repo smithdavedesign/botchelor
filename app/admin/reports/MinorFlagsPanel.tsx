@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { MinorFlag } from "@/lib/minor-flags";
+import type { MinorFlag, MinorFlagList } from "@/lib/minor-flags";
 import { okJson } from "@/lib/ok-json";
 
 /**
  * People who said they're under 18 in a companion chat, on a date they stepped into or in After Dark
  * (lib/minor-flags.ts): all of those are closed to them, and kept.
  * Confirm deletes the account and all its data; Clear lifts the flag. A plan that still renews is cancelled and refunded
- * first (the route answers 409 until the admin says it is). Newest first, with how many wait in all. For a signed-in
- * admin account (lib/admin-auth.ts).
+ * first (the route answers 409 until the admin says it is). Newest first, with how many wait in all, and those past a few
+ * a day from one address folded under them. For a signed-in admin account (lib/admin-auth.ts).
  */
 export default function MinorFlagsPanel() {
-  const [flags, setFlags] = useState<MinorFlag[] | null>(null);
-  const [total, setTotal] = useState(0);
+  const [queue, setQueue] = useState<MinorFlagList | null>(null);
+  const [folded, setFolded] = useState<MinorFlagList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -22,8 +22,8 @@ export default function MinorFlagsPanel() {
     try {
       const body = await fetch("/api/admin/minor-flags").then(okJson);
       if (body) {
-        setFlags(body.flags);
-        setTotal(body.total ?? body.flags.length);
+        setQueue(body);
+        setFolded(body.folded);
       } else setError("Not authorized.");
     } catch {
       setError("Network error.");
@@ -57,6 +57,27 @@ export default function MinorFlagsPanel() {
     }
   }
 
+  const card = (f: MinorFlag) => (
+    <article key={f.user_id} className="card">
+      <p>
+        <strong>{f.account ? "An account" : f.surface === "mcp_companion" ? "An agent" : "A visitor without an account"}</strong> · in {f.said_in} ·{" "}
+        {new Date(f.declared_at).toLocaleString()} · {f.characters} character{f.characters === 1 ? "" : "s"}
+      </p>
+      <p className="small muted">
+        <code>{f.user_id}</code>
+      </p>
+      {f.renewing.length > 0 && <p className="error small">{renewingLine(f)} Cancel it and refund what was paid first.</p>}
+      <div className="consent-actions">
+        <button type="button" className="small" disabled={busy === f.user_id} onClick={() => decide(f, "confirm")}>
+          Confirm and delete
+        </button>
+        <button type="button" className="secondary small" disabled={busy === f.user_id} onClick={() => decide(f, "clear")}>
+          Clear the flag
+        </button>
+      </div>
+    </article>
+  );
+
   return (
     <section className="card" data-minor-flags>
       <h2>Said they&apos;re under 18</h2>
@@ -68,34 +89,29 @@ export default function MinorFlagsPanel() {
         Refresh
       </button>
       {error && <p className="error">{error}</p>}
-      {flags && flags.length === 0 && <p>Nothing waiting. 🎉</p>}
-      {flags && total > flags.length && (
-        <p className="small muted">
-          The newest {flags.length} of {total} waiting.
-        </p>
+      {queue && queue.total === 0 && <p>Nothing waiting. 🎉</p>}
+      {queue && <Newest of={queue} />}
+      {queue?.flags.map(card)}
+      {folded && folded.total > 0 && (
+        <details className="ux-fold">
+          <summary>{folded.total} more from addresses that had already sent a few that day</summary>
+          <p className="small muted">Usually a script, now and then a person on a busy network who was misread. They&apos;re closed the same, and nobody was told.</p>
+          <Newest of={folded} />
+          {folded.flags.map(card)}
+        </details>
       )}
-      {flags?.map((f) => (
-        <article key={f.user_id} className="card">
-          <p>
-            <strong>{f.account ? "An account" : f.surface === "mcp_companion" ? "An agent" : "A visitor without an account"}</strong> ·{" "}
-            in {f.said_in} · {new Date(f.declared_at).toLocaleString()} · {f.characters} character
-            {f.characters === 1 ? "" : "s"}
-          </p>
-          <p className="small muted">
-            <code>{f.user_id}</code>
-          </p>
-          {f.renewing.length > 0 && <p className="error small">{renewingLine(f)} Cancel it and refund what was paid first.</p>}
-          <div className="consent-actions">
-            <button type="button" className="small" disabled={busy === f.user_id} onClick={() => decide(f, "confirm")}>
-              Confirm and delete
-            </button>
-            <button type="button" className="secondary small" disabled={busy === f.user_id} onClick={() => decide(f, "clear")}>
-              Clear the flag
-            </button>
-          </div>
-        </article>
-      ))}
     </section>
+  );
+}
+
+/** "The newest 200 of 340 waiting.", once the list is cut. */
+function Newest({ of: { flags, total } }: { of: MinorFlagList }) {
+  if (total <= flags.length) return null;
+
+  return (
+    <p className="small muted">
+      The newest {flags.length} of {total} waiting.
+    </p>
   );
 }
 
