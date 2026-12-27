@@ -3202,6 +3202,17 @@ const catalog: Catalog = {
     "Morning, {name}.": "Buenos días, {name}.",
     "Afternoon, {name}.": "Buenas tardes, {name}.",
     "Evening, {name}.": "Buenas noches, {name}.",
+    "Go in": "Entrar",
+    "Boat on the left": "Barco a la izquierda",
+    "Boat in the middle": "Barco en el centro",
+    "Boat on the right": "Barco a la derecha",
+    "Home safe": "A salvo en casa",
+    "On the rocks": "Contra las rocas",
+    "Boats home: {n}": "Barcos a salvo: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "Mueve el haz con las flechas, o toca a un lado o al otro.",
+    "Press Space to start, or tap the screen.": "Pulsa Espacio para empezar, o toca la pantalla.",
+    "Best on this browser: {n}": "Mejor en este navegador: {n}",
+    "Keep the Light": "Que no se apague la luz",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera."
   },
   "server": {
@@ -6368,7 +6379,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Sí, si el personaje es tuyo: abre su página de edición y copia la Definition (hasta 32.000 caracteres) junto con su Name, Tagline, Description y Greeting. El centro de ayuda de Character.AI dice “{fields}” (el Tagline y la Description se ven siempre; la Definition, solo si su creador quiere). Un personaje que hizo otra persona puede no mostrar su Definition.",
     "Can I move my Character.AI character to another app?": "¿Puedo llevar mi personaje de Character.AI a otra app?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Sí. Lo que copiaste es texto plano y puedes pegarlo en cualquier app que importe personajes. En Botchelor, pégalo en {path} y el creador se abre con tu personaje ya relleno.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Pega un chat en la segunda casilla y recordará lo que importaba en él."
+    "Paste a chat in the second box and they remember what mattered in it.": "Pega un chat en la segunda casilla y recordará lo que importaba en él.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "Dentro, en Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Volver a {street}",
+    "In here right now": "Aquí dentro ahora",
+    "Nobody from the cast is in here right now. Try another hour.": "Ahora no hay nadie del reparto aquí dentro. Prueba a otra hora."
   }
 };
 

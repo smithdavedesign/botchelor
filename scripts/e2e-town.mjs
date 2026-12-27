@@ -3055,6 +3055,61 @@ async function main() {
       }
     });
 
+    await step("the arcade on Neon Mile is a room you walk into: Go in from its sheet, its own ground and the people the hour puts there, the mat says Leave, and Leave brings you back out on its doorstep", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      const grounds = [];
+      p.on("request", (r) => /\/town\/art\/(ground|room-arcade)-/.test(r.url()) && grounds.push(new URL(r.url()).pathname));
+      await street(p, "neon-mile");
+      await drawn(p);
+      await choose(p.locator('button[data-place="retro_arcade"]'));
+      const goIn = p.locator("dialog[open] .town-place-sheet a.button", { hasText: "Go in" });
+      await goIn.waitFor({ timeout: 60_000 });
+      assert((await goIn.getAttribute("href")) === "/town/neon-mile/in/arcade", `the arcade's sheet leads in (${await goIn.getAttribute("href")})`);
+      await goIn.click();
+      await p.waitForURL(/\/town\/neon-mile\/in\/arcade$/, { timeout: 30_000 });
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+      await drawn(p);
+      assert(grounds.some((g) => g.includes("/room-arcade-")), `the room is drawn on its own ground (${grounds.join(", ")})`);
+      const act = p.getByTestId("town-act");
+      await act.waitFor({ timeout: 10_000 });
+      assert((await act.locator(".town-act-main").innerText()).trim() === "Leave", "you come in on the mat, and its button says Leave");
+      await act.click();
+      await p.waitForURL(/\/town\/neon-mile\?at=retro_arcade$/, { timeout: 30_000 });
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+      const back = p.getByTestId("town-act");
+      await back.waitFor({ timeout: 10_000 });
+      assert((await back.locator(".town-act-main").innerText()).trim() === "Go in", "back out on the arcade's doorstep, where the button goes in again");
+      await there.close();
+    });
+
+    await step("in the arcade the lit cabinet plays Keep the Light: walk up to it, Play, Space starts it, the arrows swing the beam, and Esc puts it away", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      await street(p, "neon-mile/in/arcade");
+      await drawn(p);
+      await p.getByTestId("town-world").focus();
+      const main = p.locator("[data-testid=town-act] .town-act-main");
+      // The cabinet stands straight up from the mat you come in on.
+      await p.keyboard.down("ArrowUp");
+      for (let i = 0; i < 60 && (await main.allInnerTexts()).join() !== "Play"; i++) await p.waitForTimeout(100);
+      await p.keyboard.up("ArrowUp");
+      assert((await main.innerText()).trim() === "Play", "in front of the lit cabinet the button says Play");
+      await p.getByTestId("town-act").click();
+      const cabinet = p.getByTestId("town-cabinet");
+      await cabinet.waitFor({ timeout: 10_000 });
+      assert((await cabinet.getAttribute("data-phase")) === "ready", "it waits to be started");
+      await p.keyboard.press("Space");
+      for (let i = 0; i < 12; i++) {
+        await p.waitForTimeout(250);
+        await p.keyboard.press(i % 2 ? "ArrowLeft" : "ArrowRight");
+      }
+      assert((await cabinet.getAttribute("data-phase")) === "playing", "Space starts a game, and it is still going three seconds in");
+      await p.keyboard.press("Escape");
+      await p.locator("dialog[open]").waitFor({ state: "detached", timeout: 5_000 });
+      await there.close();
+    });
+
     await step("no page of the run threw a script error, and the site's policy refused nothing on any of them", async () => {
       assert(pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
       assert(cspBlocked.length === 0, `the policy refused: ${cspBlocked.slice(0, 3).join(" | ")}`);

@@ -3202,6 +3202,17 @@ const catalog: Catalog = {
     "Morning, {name}.": "Pagi, {name}.",
     "Afternoon, {name}.": "Siang, {name}.",
     "Evening, {name}.": "Malam, {name}.",
+    "Go in": "Masuk",
+    "Boat on the left": "Perahu di kiri",
+    "Boat in the middle": "Perahu di tengah",
+    "Boat on the right": "Perahu di kanan",
+    "Home safe": "Pulang dengan selamat",
+    "On the rocks": "Menabrak karang",
+    "Boats home: {n}": "Perahu pulang: {n}",
+    "Swing the beam with the arrow keys, or tap either side.": "Gerakkan sorot lampu dengan tombol panah, atau ketuk salah satu sisi.",
+    "Press Space to start, or tap the screen.": "Tekan Spasi untuk mulai, atau ketuk layar.",
+    "Best on this browser: {n}": "Terbaik di browser ini: {n}",
+    "Keep the Light": "Jaga Cahayanya",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja."
   },
   "server": {
@@ -6368,7 +6379,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Bisa, kalau karakter itu buatanmu: buka halaman editnya dan salin Definition (sampai 32.000 karakter) bersama Name, Tagline, Description, dan Greeting-nya. Pusat bantuan Character.AI menyebut “{fields}” (Tagline dan Description terlihat oleh semua orang; Definition hanya kalau pembuatnya mau). Karakter buatan orang lain mungkin tidak menampilkan Definition-nya.",
     "Can I move my Character.AI character to another app?": "Bisakah aku memindahkan karakter Character.AI-ku ke aplikasi lain?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Bisa. Yang kamu salin adalah teks biasa, dan bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di Botchelor, tempel di {path} dan pembuat karakter terbuka dengan karaktermu sudah terisi.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya."
+    "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "Di dalam, di Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Kembali ke {street}",
+    "In here right now": "Di sini sekarang",
+    "Nobody from the cast is in here right now. Try another hour.": "Tidak ada pemeran di sini sekarang. Coba di jam lain."
   }
 };
 
