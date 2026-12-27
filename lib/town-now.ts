@@ -27,6 +27,7 @@ import { soft } from "./soft";
 import { unfollowWatch } from "./swoon";
 import { ENDING_WORDS, latestTabloidIssue, type StoryAction } from "./tabloid";
 import { lookFor, type LookSource } from "./town-looks";
+import type { TownRoomView } from "./town-rooms";
 import type { Look } from "./town-sprite";
 import { TOWN_SPOTS } from "./town";
 import {
@@ -541,6 +542,8 @@ export type TownWorldView = Omit<TownView, "places" | "figures" | "exits" | "wid
    * it instead of their own (English) line until your first step. Null when nobody greets you.
    */
   hello?: string | null;
+  /** Inside one of the rooms you walk into (lib/town-room.ts): the map is the room's, and Leave takes you back out. */
+  room?: TownRoomView;
 };
 
 /**

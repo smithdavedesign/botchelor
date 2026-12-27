@@ -3202,6 +3202,7 @@ const catalog: Catalog = {
     "Morning, {name}.": "おはよう、{name}。",
     "Afternoon, {name}.": "こんにちは、{name}。",
     "Evening, {name}.": "こんばんは、{name}。",
+    "Go in": "入る",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
   },
   "server": {
@@ -6368,7 +6369,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "はい、自分で作ったキャラクターならできます。編集ページを開き、Definition（最大32,000文字）を、Name、Tagline、Description、Greetingと一緒にコピーしてください。Character.AIのヘルプセンターには「{fields}」（TaglineとDescriptionは誰にでも見え、Definitionは作者が公開した場合だけ見える）とあります。ほかの人が作ったキャラクターでは、Definitionが見えないことがあります。",
     "Can I move my Character.AI character to another app?": "Character.AIのキャラクターを別のアプリに移せますか？",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}に貼り付けると、キャラクターが入力された状態で作成画面が開きます。",
-    "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。"
+    "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "店の中、Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "{street}に戻る",
+    "In here right now": "いまここにいる人",
+    "Nobody from the cast is in here right now. Try another hour.": "いまここにはキャストが誰もいません。別の時間にどうぞ。"
   }
 };
 

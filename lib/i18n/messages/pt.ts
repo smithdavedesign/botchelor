@@ -3202,6 +3202,7 @@ const catalog: Catalog = {
     "Morning, {name}.": "Bom dia, {name}.",
     "Afternoon, {name}.": "Boa tarde, {name}.",
     "Evening, {name}.": "Boa noite, {name}.",
+    "Go in": "Entrar",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Você nos disse que tem menos de 18 anos, e o Botchelor é para adultos, então seus chats e encontros aqui foram encerrados. Essa mensagem não foi guardada. Alguém daqui olha cada um desses casos: se entendemos errado, tudo abre de novo. Se você precisa conversar com alguém, as linhas de ajuda em /safety são gratuitas e abertas a todos."
   },
   "server": {
@@ -6368,7 +6369,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Sim, se o personagem for seu: abra a página de edição e copie a Definition (até 32.000 caracteres) junto com Name, Tagline, Description e Greeting. A central de ajuda do Character.AI diz “{fields}” (o Tagline e a Description aparecem para todos; a Definition, só se o criador quiser). Um personagem feito por outra pessoa pode não mostrar a Definition.",
     "Can I move my Character.AI character to another app?": "Posso levar meu personagem do Character.AI para outro app?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Sim. O que você copiou é texto simples, e dá para colar em qualquer app que importe personagens. No Botchelor, cole em {path} e o criador abre com seu personagem já preenchido.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Cole um chat na segunda caixa e ele vai lembrar do que importava nele."
+    "Paste a chat in the second box and they remember what mattered in it.": "Cole um chat na segunda caixa e ele vai lembrar do que importava nele.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "Lá dentro, em Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Voltar para {street}",
+    "In here right now": "Aqui dentro agora",
+    "Nobody from the cast is in here right now. Try another hour.": "Ninguém do elenco está aqui dentro agora. Tente outra hora."
   }
 };
 

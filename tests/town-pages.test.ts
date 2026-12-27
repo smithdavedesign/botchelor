@@ -787,7 +787,8 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
 
   // On a laptop the town was as big as on a phone: thirteen tiles down a 1440 by 900 window, a third of a street.
   it("measures a laptop's window as one, with a mouse or a trackpad and no touch screen", () => {
-    expect(code()).toMatch(/setK\(viewScale\(host\.clientWidth, host\.clientHeight, density, window\.matchMedia\(FINE\)\.matches && !window\.matchMedia\(TOUCH\)\.matches\)\)/);
+    // In a room, with the room's size too (lib/town-walk.ts viewScale's fit).
+    expect(code()).toMatch(/setK\(viewScale\(host\.clientWidth, host\.clientHeight, density, window\.matchMedia\(FINE\)\.matches && !window\.matchMedia\(TOUCH\)\.matches, fit\.current\)\)/);
     expect(code()).toContain('const FINE = "(pointer: fine)";');
     expect(code()).toContain('const TOUCH = "(any-pointer: coarse)";');
   });
@@ -816,11 +817,15 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
   // A plan member's locals greet the character they walk as by name (lib/town-news.ts nextHi): the page hands the street
   // a yes or a no, read from the plan, and nothing else about the account.
   it("tells the street only whether you are on the plan, and greets by your character's name, never the account's", () => {
-    const page = read("app/town/[slug]/page.tsx");
-    expect(page).toContain('member = await planState(db, auth.userId, "companion", now).then((p) => p.active, soft("town: plan", false));');
-    expect(page).toMatch(/if \(auth\?\.authenticated && mine\.length\) member = /);
-    expect(page).toContain("member={member}");
-    expect(page).not.toMatch(/email|handle/);
+    // A street's page and a room's ask app/town/visitor.ts, which reads the plan only for someone with characters to walk as.
+    const visitor = read("app/town/visitor.ts");
+    expect(visitor).toContain('mine.length ? await planState(db, auth.userId, "companion", now).then((p) => p.active, soft("town: plan", false)) : false');
+    expect(visitor).not.toMatch(/email|handle/);
+    for (const path of ["app/town/[slug]/page.tsx", "app/town/[slug]/in/[room]/page.tsx"]) {
+      const page = read(path);
+      expect(page, path).toContain("member={visitor.member}");
+      expect(page, path).not.toMatch(/email|handle/);
+    }
     expect(code()).toContain("f.id === hi?.id && hi.live && me ? hiLine(shortName(me.name))");
     expect(code()).toContain("nextHi(hi, { member, walkingAs: me !== null && me !== undefined, reach: reachFigure, greetedBefore })");
   });

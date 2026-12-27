@@ -3202,6 +3202,7 @@ const catalog: Catalog = {
     "Morning, {name}.": "Morgen, {name}.",
     "Afternoon, {name}.": "Tag, {name}.",
     "Evening, {name}.": "Abend, {name}.",
+    "Go in": "Reingehen",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Du hast uns gesagt, dass du unter 18 bist, und Botchelor ist für Erwachsene. Deshalb sind deine Chats und Dates hier geschlossen. Diese Nachricht wurde nicht gespeichert. Jemand von uns schaut sich jeden dieser Fälle an: Haben wir dich falsch verstanden, geht alles wieder auf. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da."
   },
   "server": {
@@ -6368,7 +6369,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Ja, bei einer Figur, die du selbst erstellt hast: Öffne die Bearbeitungsseite und kopier die Definition (bis zu 32.000 Zeichen) zusammen mit Name, Tagline, Description und Greeting. Das Hilfecenter von Character.AI sagt „{fields}“ (Tagline und Description sieht jeder; die Definition nur, wenn der Ersteller das will). Eine Figur von jemand anderem zeigt ihre Definition eventuell nicht.",
     "Can I move my Character.AI character to another app?": "Kann ich meine Character.AI-Figur in eine andere App mitnehmen?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Ja. Was du kopiert hast, ist reiner Text, und du kannst ihn in jede App einfügen, die Figuren importiert. Bei Botchelor fügst du ihn auf {path} ein, und der Editor öffnet sich mit deiner Figur schon ausgefüllt.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Füg einen Chat ins zweite Feld ein, und sie erinnert sich an das, was darin wichtig war."
+    "Paste a chat in the second box and they remember what mattered in it.": "Füg einen Chat ins zweite Feld ein, und sie erinnert sich an das, was darin wichtig war.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "Drinnen, an der Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Zurück auf {street}",
+    "In here right now": "Gerade hier drin",
+    "Nobody from the cast is in here right now. Try another hour.": "Gerade ist niemand aus der Besetzung hier drin. Versuch es zu einer anderen Stunde."
   }
 };
 

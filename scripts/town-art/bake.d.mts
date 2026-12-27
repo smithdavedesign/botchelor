@@ -1,4 +1,5 @@
 /** Types for scripts/town-art/bake.mjs, which stays plain JS like the art it bakes (docs/town-art.md). */
+import type { Room } from "../../lib/town-rooms";
 import type { World } from "../../lib/town-world";
 import type { TownSprite } from "./art.mjs";
 import type { Pix } from "./pix.mjs";
@@ -10,9 +11,9 @@ export type TownSign = [x: number, y: number, w: number, h: number, ink: string]
 /** One baked file: its name (which carries the first ten letters of the hash), its size, and the hash of its pixels. */
 export type TownArtImage = { file: string; w: number; h: number; hash: string };
 /** What lib/town-art.json holds: everything the game needs to find a picture, write on it and light the ground by it. */
-export type TownArtManifest = { tile: number; ground: TownArtImage; atlas: TownArtImage; frames: Record<string, TownFrame>; signs: Record<string, TownSign>; spills: Record<string, string> };
+export type TownArtManifest = { tile: number; ground: TownArtImage; atlas: TownArtImage; frames: Record<string, TownFrame>; signs: Record<string, TownSign>; spills: Record<string, string>; rooms?: Record<string, TownArtImage> };
 /** The two functions the bake reads from the art (scripts/town-art/art.mjs). */
-export type TownArt = { drawGround(world: World): Pix; drawSprites(world: World): TownSprite[] };
+export type TownArt = { drawGround(world: World): Pix; drawSprites(world: World): TownSprite[]; drawRoomGround?(room: Room): Pix };
 
 /** One ground tile's side, in art pixels. */
 export const TILE: 16;
@@ -23,4 +24,4 @@ export function encodePng(w: number, h: number, rgba: Uint8Array | Uint8ClampedA
 /** Throws, saying what to fix, when a sprite breaks the contract. */
 export function checkSprite(sprite: TownSprite): void;
 /** Bake the art for a world: the manifest, and the PNG files by name. Pure: it writes nothing. */
-export function bake(world: World, art?: TownArt): { manifest: TownArtManifest; files: Record<string, Buffer> };
+export function bake(world: World, art?: TownArt, rooms?: readonly Room[]): { manifest: TownArtManifest; files: Record<string, Buffer> };
