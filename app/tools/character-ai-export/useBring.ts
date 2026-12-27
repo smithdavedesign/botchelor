@@ -10,7 +10,7 @@ import { IMPORT_CAI_PATH, IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 /**
  * On to /import with somebody from the export: a chat, a character of theirs, or both. It's left in this tab only and read
  * once there. `error` says why it couldn't be; `busy` while the whole chat is checked, since /import may see only its
- * beginning and its end.
+ * beginning and its end. A button is `aria-disabled` meanwhile, not disabled: that would drop the keyboard's place on it.
  */
 export function useBring() {
   const t = useT();
@@ -19,16 +19,18 @@ export function useBring() {
   const [busy, start] = useTransition();
 
   function bring(chat: ExportChat | null, character: ExportCharacter | null) {
-    start(async () => {
-      setError(null);
+    if (busy) return;
 
+    // Before the wait, which would hold it back: pressed again after a refusal, the old reason goes at once.
+    setError(null);
+    start(async () => {
       if (chat) {
         // Loaded only now: somebody who only reads their chats never needs the show's word lists.
         const check = await import("@/lib/import-age").catch(() => null);
 
         if (!check) return setError(t("The next page didn't load. Check your connection, then try again."));
 
-        if (check.underageLine(chat.lines.map((l) => l.text).join("\n"), chat.name)) return setError(t(check.CHAT_UNDER_18));
+        if (check.underageChat(chat.lines.map((l) => l.text).join("\n"), chat.name)) return setError(t(check.CHAT_UNDER_18));
       }
 
       try {

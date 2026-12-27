@@ -23,7 +23,7 @@ import { MAX_HOBBIES, SAMPLE_LINE_MAX, TEXT_DETAILS, type CharacterExtras } from
 import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
-import { underageLine } from "./import-age";
+import { underageChat, underageLine } from "./import-age";
 import { checkFields, sheetPgIssue, CHARACTER_REJECTION_MESSAGES } from "./safety";
 
 // Its addresses and the key the draft is left under are lib/import-paths.ts, so the builder loads them without this file's
@@ -679,9 +679,12 @@ export function importFromFields(format: ImportFormat, fields: SourceFields, sou
   if (filled.filter((f) => f !== "pronouns").length === 0) return { ok: false, reason: "unreadable", message: "We couldn't find a character in that. Paste its name, description and greeting, or the card's JSON." };
   const screened = screenDraft(draft, sourceText);
   if (!screened.ok) return screened;
-  // Each field on its own as well: in a card's JSON a line break is the letters "\\n", stuck to the word after it.
-  const said: (string | undefined)[] = [sourceText, ...Object.values(fields)];
-  if (said.some((text) => text && underageLine(text, draft.sheet.name))) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
+  // Each field on its own: in a card's JSON a line break is the letters "\\n", stuck to the word after it. Its example
+  // dialogue and its lorebook are read as a chat is, since other people are in them.
+  const { examples, book, ...about } = fields;
+  const { name } = draft.sheet;
+  const young = Object.values(about).some((text) => text && underageLine(text, name)) || [sourceText, examples, book].some((text) => text && underageChat(text, name));
+  if (young) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
   return {
     ok: true,
     format,

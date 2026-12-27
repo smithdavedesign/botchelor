@@ -176,9 +176,9 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
       <section className="card">
         <h2>Original characters, fictional adults</h2>
         <p>
-          Bring characters you made yourself. Every character on Botchelor is a fictional adult: anything that suggests
-          someone is under 18 stops the import, as does a real person&apos;s name. The show is PG, so a line that
-          isn&apos;t is left out, and the builder says which.
+          Bring characters you made yourself. Every character on Botchelor is a fictional adult: a character under 18
+          stops the import, and so does a chat where either of you is, or a real person&apos;s name. The show is PG, so a
+          line that isn&apos;t is left out, and the builder says which.
         </p>
         <p className="muted small">
           Moving from a chat app? <Link href="/alternatives/character-ai">What Botchelor is, for someone moving their characters</Link>.

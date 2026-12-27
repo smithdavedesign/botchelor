@@ -441,13 +441,17 @@ as a short list the person edits, never as a transcript:
   people: `sheetPgIssue`), an `us` line the companion memory's (`checkFamilyTalk`, plus no words of a crisis or anything
   near one), and one that ran long keeps its first sentence or is dropped. The page says how many were left out, as a
   number. The save and the memory write check everything again.
-- **The paste is never kept.** It is sent once to the show's free model in the request and goes nowhere else on our
+- **The paste is never kept.** It is sent once to the show's paid model in the request and goes nowhere else on our
   side: no table, no log line (a JSON error's own message is never passed on, since V8 quotes the text), no analytics
   prop, no browser storage. The page says so in one line, and `tests/import-history.test.ts` searches every table for
   it. One exception, on the person's own device: a chat brought from the export reader waits in the tab's
   `sessionStorage` (`IMPORT_HANDOFF_KEY`) until /import opens and takes it out.
-- **Nobody under 18.** Before a history is sent, any line of it that says so of either side (`saysUnder18`) stops the
-  import.
+- **Nobody under 18.** Two looks, and either one stops the import. Before a history is sent, the page reads all of it
+  for a line that says plainly, in any of the site's eight languages, that the person or the character is under 18
+  (`underageChat`, `lib/import-age.ts`; the route looks again). The reader then answers whether either of them is
+  (`under_18`, `readerSaysMinor`), for what only the lines around it can tell ("*She's sixteen now*"). Somebody else's
+  age ("my son is 12") stops nothing. What describes a character, a card's fields and each kept line, is held to more:
+  no age under 18 there at all (`underageLine`). `tests/fixtures/ages-in-chats.json` holds the lines both are measured on.
 - **Failure is ordinary.** The reader is down, slow (20 s) or unreadable, a limit is hit, or nothing worth keeping was
   found: the checklist's place shows one sentence and **Open the builder** (and **Try once more** when that could help).
   The identity import is never stopped by its history.

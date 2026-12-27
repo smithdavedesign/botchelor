@@ -176,7 +176,7 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
                     {characterText(c)}
                   </p>
                 </details>
-                <button type="button" className="link-button" disabled={busy} onClick={() => bring(null, c)}>
+                <button type="button" className="link-button" aria-disabled={busy} onClick={() => bring(null, c)}>
                   {t("Bring {name} here", { name: c.name })}
                 </button>
               </li>

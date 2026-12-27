@@ -5,13 +5,20 @@ export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]
 
 const GAP = "\n[…]\n";
 
-/** A long text's start and its most recent part (a third and two thirds), with a gap marked between. */
+/**
+ * A long text's start and its most recent part (a third and two thirds), with a gap marked between. Cut between lines
+ * where a line ends near enough, so half a sentence can't say something else ("I'm 15 | minutes away"), and never through
+ * an emoji.
+ */
 export function startAndEnd(text: string, max: number): string {
   if (text.length <= max) return text;
   const room = Math.max(0, max - GAP.length);
   const head = Math.floor(room / 3);
+  const start = text.slice(0, head).replace(/[\uD800-\uDBFF]$/, "");
+  const end = text.slice(text.length - (room - head)).replace(/^[\uDC00-\uDFFF]/, "");
+  const [last, first] = [start.lastIndexOf("\n"), end.indexOf("\n")];
 
-  return `${text.slice(0, head)}${GAP}${text.slice(text.length - (room - head))}`;
+  return `${last > head / 2 ? start.slice(0, last) : start}${GAP}${first >= 0 && first < end.length / 2 ? end.slice(first + 1) : end}`;
 }
 
 /**
