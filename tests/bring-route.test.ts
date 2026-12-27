@@ -19,9 +19,10 @@ import { CRISIS_READ_LIMITS } from "@/lib/step-in";
 import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
-/** What the model that checks a line for a crisis says, and how often it was asked. */
+/** What the model that checks a line for a crisis says, how often it was asked, and what it was last shown. */
 let risk = false;
 let calls = 0;
+let shown: { content: string }[] = [];
 /** What both readers say about somebody's age, once a test has them answer, and how often either was asked. */
 let ageCalls = 0;
 const ageReadersSay = (young: boolean) => {
@@ -43,8 +44,9 @@ beforeEach(async () => {
   calls = 0;
   ageCalls = 0;
   setCompanionModelForTests({
-    async complete() {
+    async complete(messages) {
       calls++;
+      shown = messages;
       return `{"risk": ${risk}}`;
     },
   });
@@ -93,6 +95,9 @@ const refusal = async (words: Record<string, unknown>) => {
   return [body.field, body.reason, /“(.+)”/.exec(body.message!)?.[1]];
 };
 const count = async (table: string) => (await t.db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
+const HELP = { lines: expect.any(Array) };
+/** So many uses of a limit, at once. */
+const used = (bucket: string, n: number, key: string | null = "all") => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
 const nothingKept = async () => expect([await count("characters where brought_at is not null"), await count("companion_threads"), await count("companion_facts")]).toEqual([0, 0, 0]);
 
 describe("bringing somebody", () => {
@@ -284,20 +289,69 @@ describe("somebody in a crisis", () => {
     }
   });
 
-  it("gets the help with a refusal too", async () => {
-    expect((await bring({ who: "A sexy nurse.", left_off: "I told her I want to die." })).body).toMatchObject({ error: "refused", crisis_resources: { lines: expect.any(Array) } });
+  it("is heard in whichever box says it less plainly, asked about once, and only those sentences go", async () => {
+    risk = true;
+    const TRAY = "He burned the last tray.";
+    for (const [words, bio, facts] of [
+      [{ who: "My barista. I can't go on anymore and he's the only reason I'm still here.", left_off: TRAY }, "My barista.", ["They go by Sam.", TRAY]],
+      [{ who: "My barista. He's the one who notices when I'm tired of living and makes me tea.", left_off: "" }, "My barista.", ["They go by Sam."]],
+      [{ call_you: "tired of living", left_off: "" }, FORM.who, []],
+      [{ left_off: `${TRAY} I said I can't go on anymore. He sat with me.` }, FORM.who, ["They go by Sam.", `${TRAY} He sat with me.`]],
+    ] as const) {
+      calls = 0;
+      const id = newId();
+      const { body } = await bring(words, { cookie: guest(id) });
+      expect((await t.db.query<{ bio: string }>("select bio from characters where id = $1", [body.character_id])).rows[0]!.bio).toBe(bio);
+      expect((await listFacts(t.db, body.thread_id!)).map((f) => f.text).sort()).toEqual([...facts].sort());
+      const thread = await getThread(t.db, id, body.thread_id!);
+      expect([thread.ok && thread.view.paused, calls]).toEqual([true, 1]);
+    }
+    // The end of the longest form there is, and which box is about the character.
+    await bring({ who: `${"He bakes at night. ".repeat(15)}A baker.`, call_you: "the one with the red scarf on", left_off: `${"He folded another croissant. ".repeat(21)}I can't go on anymore.` });
+    expect(shown.at(-1)!.content).toContain("I can't go on anymore.");
+    expect(shown[0]!.content).toContain("What the first line says of the character");
+  });
+
+  it("isn't anybody's name: that's asked for again, with the help", async () => {
+    expect(await bring({ name: "I want to die" })).toMatchObject({ status: 422, body: { field: "name", reason: "other", crisis_resources: HELP } });
+    await nothingKept();
+    const id = newId();
+    const { body } = await bring({ name: "Kai (I want to die)", call_you: "I want to die" }, { cookie: guest(id) });
+    const thread = await getThread(t.db, id, body.thread_id!);
+    expect(thread.ok && thread.view).toMatchObject({ paused: true, character: { name: "Kai" } });
+    expect((await listFacts(t.db, body.thread_id!)).map((f) => f.text).join(" ")).not.toContain("die");
+  });
+
+  it("gets the help with whatever else it's told, however plainly it was said", async () => {
+    risk = true;
+    const SOFT = "I can't go on anymore.";
+    expect((await bring({ who: "A sexy nurse.", left_off: "I told her I want to die." })).body).toMatchObject({ error: "refused", crisis_resources: HELP });
+    expect((await bring({ who: "A sexy nurse.", left_off: SOFT })).body).toMatchObject({ error: "refused", crisis_resources: HELP });
+
+    const young = { cookie: guest(newId()) };
+    expect(await bring({ left_off: `I'm 15 and ${SOFT}` }, young)).toMatchObject({ status: 403, body: { crisis_resources: HELP } });
+    calls = 0;
+    expect(await bring({ left_off: SOFT }, young)).toMatchObject({ status: 403, body: { crisis_resources: HELP } });
+    expect((await bring({}, young)).body.crisis_resources).toBeUndefined();
+    expect(calls).toBe(0);
+
+    const spent = newId();
+    await t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, '2026-12-01', $2)`, [spent, COMPANION_GUEST_REPLIES]);
+    expect(await bring({ left_off: SOFT }, { cookie: guest(spent) })).toMatchObject({ status: 401, body: { error: "replies", crisis_resources: HELP } });
+
+    await used("bring_all", BRING_ALL_LIMITS.perHour);
+    expect(await bring({ left_off: SOFT })).toMatchObject({ status: 429, body: { crisis_resources: HELP } });
   });
 
   it("isn't what a figure of speech is", async () => {
-    const { body } = await bring({ left_off: "I'm hopeless at croissants and he laughed at mine." });
+    const { body } = await bring({ who: "A hopeless romantic who runs a night bakery.", left_off: "I'm hopeless at croissants and he laughed at mine." });
     expect(calls).toBe(1);
     expect(await leftOff(t.db, body.thread_id!)).toHaveLength(1);
+    expect((await t.db.query<{ bio: string }>("select bio from characters where id = $1", [body.character_id])).rows[0]!.bio).toContain("hopeless romantic");
   });
 });
 
 describe("what a press may cost", () => {
-  /** So many uses of a limit, at once. */
-  const used = (bucket: string, n: number, key: string | null = "all") => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
   const TWELVE = "He owes me 12 croissants.";
 
   it("asks no model once somebody has pressed too often, and still finds what they saved and hears what they plainly say", async () => {

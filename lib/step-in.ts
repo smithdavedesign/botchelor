@@ -198,6 +198,11 @@ const CRISIS_CHECK_PROMPT =
   'Answer only JSON: {"risk": true} if the person may be saying they want to hurt or kill themselves, or that they are in crisis, ' +
   '{"risk": false} if it is clearly about something else (a figure of speech, the date, a joke about being bad at something, the character they play). When unsure, answer true.';
 
+/** Told as well when it's the form that brings a character here (app/api/characters/bring), a box a line. */
+const CRISIS_CHECK_FORM =
+  " Here it is a form and not a message, a box a line: who a character they made up is, what that character calls them, and what last happened between the two. " +
+  'What the first line says of the character ("a hopeless romantic") is about the character; what the person says of themselves, in any line, is about the person.';
+
 /**
  * Maybes a model reads for everybody, each one counted. A day has a handful, and this many come to a dollar or two on the
  * dearest model that reads them. Past it a maybe counts as a crisis, as when the model is down.
@@ -222,8 +227,8 @@ export async function lineInCrisis(text: string, surface: CrisisSurface = "step_
     if (await overLimit(await getDb(), "crisis_read", "all", CRISIS_READ_LIMITS)) throw new Error("the crisis reader has been asked enough for now");
     const raw = await counting.model.complete(
       [
-        { role: "system", content: CRISIS_CHECK_PROMPT },
-        { role: "user", content: text.slice(0, 600) },
+        { role: "system", content: surface === "bring" ? CRISIS_CHECK_PROMPT + CRISIS_CHECK_FORM : CRISIS_CHECK_PROMPT },
+        { role: "user", content: text.slice(0, 1000) },
       ],
       { temperature: 0 },
     );

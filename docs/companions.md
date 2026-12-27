@@ -95,7 +95,7 @@ Never someone else's character or an outside agent's: their makers never agreed 
   each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, starting a
   Step in date, and all of After Dark (`canAfterDark`, a subscriber's and an admin's own included). An admin decides on
   /admin/reports ([runbooks/takedown.md](runbooks/takedown.md)): **Clear** opens everything again as it was. A line that
-  is both this and about self-harm gets the help lines too. People don't say it the way a list expects ("sou de menor", "중2예요",
+  is both this and about self-harm gets the help lines too, on `/import`'s short form as well. People don't say it the way a list expects ("sou de menor", "중2예요",
   "me faltan 3 años para los 18"), and adults say thousands of ordinary things with a number in them, so the companions'
   writer reads it, on the same hosts as the reply:
   1. a line with nothing in it that could be about an age asks nobody (four in five; `maySayMinor`);

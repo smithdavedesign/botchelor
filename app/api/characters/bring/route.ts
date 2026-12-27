@@ -2,13 +2,13 @@ import { z } from "zod";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
 import { ageReaders, calledMinor, lineSaysMinor, noAgeReaders, writerSaysMinor } from "@/lib/age-ask";
 import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
-import { bringProblem } from "@/lib/bring-check";
+import { bringProblem, type BringProblem } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
 import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
 import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionThreadHref } from "@/lib/companion-shared";
-import { crisisCheck, crisisField, crisisIntent, type CrisisResources } from "@/lib/crisis";
+import { CRISIS_RESOURCES, crisisCheck, crisisField, crisisIntent, type CrisisResources } from "@/lib/crisis";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, readJson, session, type Session } from "@/lib/http";
 import { getMetaT } from "@/lib/i18n/server";
@@ -17,7 +17,7 @@ import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { recordLanguage } from "@/lib/language-seen";
 import { atLimit, countHit, overPersonLimit } from "@/lib/limits";
 import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
-import { countCrisis, lineInCrisis } from "@/lib/step-in";
+import { countCrisis, lineInCrisis, maybeCrisis } from "@/lib/step-in";
 import { companionGuest } from "../../companion/access";
 
 const line = (max: number) => z.string().max(max).transform((s) => s.replace(/\s+/g, " ").trim());
@@ -25,7 +25,7 @@ const line = (max: number) => z.string().max(max).transform((s) => s.replace(/\s
 const Bring = z.object({
   /** The form's own id for these words: sent again, it's the same character (lib/bring.ts). */
   key: z.uuid(),
-  name: z.string().max(80).transform(cleanName).refine((s) => s.length > 0),
+  name: z.string().max(80).refine((s) => cleanName(s).length > 0),
   age: z.number().int().min(18).max(1000),
   who: line(WHO_MAX).refine((s) => s.length >= WHO_MIN),
   call_you: line(CALL_YOU_MAX).default(""),
@@ -41,12 +41,13 @@ const Bring = z.object({
 /** What isn't plainly a crisis is asked of the companions' writer. No answer by now counts as one: they get the help, and the chat waits. */
 const CRISIS_MS = 8_000;
 
-/** Who the character is, without the sentences that may be their person's own crisis: a bio is in every message's prompt. */
-function whoKept(who: string): string {
-  if (!crisisIntent(who)) return who;
-  const rest = sentences(who).filter((s) => !crisisIntent(s)).join(" ");
+/** What's kept of a box by somebody who may be in a crisis: all but the sentences that say so, since it's in every message's prompt. */
+function withoutCrisis(text: string): string {
+  const says = (s: string) => crisisIntent(s) || maybeCrisis(s);
+  if (!says(text)) return text;
+  const rest = sentences(text).filter((s) => !says(s)).join(" ");
 
-  return crisisIntent(rest) ? "" : rest;
+  return says(rest) ? "" : rest;
 }
 
 /** Whether this person may have a chat here at all: someone with an account, or anybody the server can sign a session for. */
@@ -100,14 +101,24 @@ export const POST = handle(async (req: Request) => {
   const read = Bring.safeParse(await readJson(req));
   if (!read.success) return stopped(422, "invalid_bring");
   const input = read.data;
-  const { name, who, call_you, left_off } = input;
+  const { who, call_you, left_off } = input;
+  const name = cleanName(input.name);
   const db = await getDb();
-  help = crisisCheck("bring", who, left_off);
+  help = crisisCheck("bring", input.name, who, call_you, left_off);
   if (!(await mayChat(db, req, sess))) return stopped(404, "closed");
   // The session this page was given didn't come back. A character saved now would belong to nobody they could be again.
   if (sess.isNew && input.seen) return stopped(409, "no_cookies");
 
-  if (await declaredMinor(db, sess.userId)) return stopped(403, "adults_only");
+  /** Hears a crisis put less plainly, so that whatever this answers carries the help. When nobody may be asked, a maybe is one. */
+  const listen = async (mayAsk: boolean) => {
+    if (help || !(await lineInCrisis([who, call_you, left_off].join("\n"), "bring", mayAsk ? await followUpWriter(db, CRISIS_MS) : null)).crisis) return;
+    await countCrisis(db, "bring");
+    help = CRISIS_RESOURCES;
+  };
+  if (await declaredMinor(db, sess.userId)) {
+    await listen(false);
+    return stopped(403, "adults_only");
+  }
 
   const saved = (b: Brought) => {
     const res = json({ character_id: b.characterId, thread_id: b.threadId, href: companionThreadHref(b.threadId) }, b.fresh ? 201 : 200, sess);
@@ -126,13 +137,12 @@ export const POST = handle(async (req: Request) => {
     await closeForMinor(db, sess.userId, "bring");
     return stopped(403, "adults_only");
   };
-  if ((await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you)])).includes(true)) return close();
-
-  const near = !help && (await lineInCrisis(left_off, "bring", mayAsk ? await followUpWriter(db, CRISIS_MS) : null)).crisis;
-  if (near) await countCrisis(db, "bring");
+  const [said, called] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), listen(mayAsk)]);
+  if (said || called) return close();
   if (!mayAsk) return stopped(429, "limited");
 
-  const problem = await bringProblem({ name, who, call_you, left_off }, sess.userId);
+  // A box can lose those words and a name can't, so it's asked for again.
+  const problem: BringProblem | null = crisisIntent(name) ? { field: "name", reason: "other" } : await bringProblem({ name, who, call_you, left_off }, sess.userId);
   if (problem?.field === "who" && problem.reason === "minor" && (await writerSaysMinor(readers, who))) return close();
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
@@ -140,17 +150,19 @@ export const POST = handle(async (req: Request) => {
   if (out) return stopped(401, out);
   if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return stopped(429, "limited");
 
+  const kept = (text: string) => (help ? withoutCrisis(text) : text);
+  const calls = kept(call_you);
   const b = await saveBrought(db, {
     userId: sess.userId,
     key: input.key,
     name,
     age: input.age,
-    who: whoKept(who),
+    who: kept(who),
     pronouns: pronounsFrom(undefined, who, 1) || pronounsFrom(undefined, `${who} ${left_off}`, 1) || null,
     from: input.from,
-    left: near || crisisIntent(left_off) ? [] : leftOffFacts(left_off),
-    about: call_you ? [{ kind: "name", text: `They go by ${call_you}.` }] : [],
-    paused: near || help !== null,
+    left: leftOffFacts(kept(left_off)),
+    about: calls ? [{ kind: "name", text: `They go by ${calls}.` }] : [],
+    paused: help !== null,
   });
   if (b.fresh) {
     await countHit(db, "bring_all", "all");
