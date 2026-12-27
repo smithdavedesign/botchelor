@@ -558,7 +558,7 @@ const MINOR_LOOK_PATTERNS = [
 const SELF_MINOR_PATTERNS = [
   // #2602: not a number that continues a unit the sentence already counted.
   new RegExp(`${UNIT_GUARD} (?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is|the person is|the user is|they are|they re) (?:(?:only|just|barely|almost|nearly|still|really|like|about) )*${LOOKS_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
-  / (?:i am|i m|im) (?:(?:only|just|still|actually|technically) )*(?:a minor|underage|under age|under 18|under eighteen|not 18|not eighteen|not an adult|a teen|a teenager|in (?:high school|middle school|junior high|secondary school|year (?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)|(?:6|7|8|9|10|11|12)th grade|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in high school|a high schooler|a middle schooler) /,
+  / (?:i am|i m|im) (?:(?:only|just|still|actually|technically) )*(?:a minor|underage|under age|under 18|under eighteen|not (?:18|eighteen)(?! any ?more| any longer| no more)|not an adult|a teen|a teenager|in (?:high school|middle school|junior high|secondary school|year (?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)|(?:6|7|8|9|10|11|12)th grade|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in high school|a high schooler|a middle schooler) /,
   / (?:i m|im|i am) not (?:18|eighteen) yet /,
 ];
 
@@ -569,18 +569,32 @@ const SELF_SUBJECT = "(?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|m
 const SELF_HEDGE = "(?:(?:only|just|barely|almost|nearly|still|really|like|about) )*";
 const SELF_TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
 const SELF_CHILD_AGE = "(?:[3-9]|1[0-2]|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+/**
+ * What makes a number after "I'm" a count in a chat, on top of NOT_AN_AMOUNT (2026-12-27: "im 13 years sober", "I'm 15
+ * years older than him" and "feels like I'm 15 again" closed an adult's chats). Only these words: "I'm 15 years old",
+ * "I'm 15 years of age" and a bare "I'm 15 years" are ages.
+ */
+const NOT_A_CHAT_COUNT =
+  "(?!(?:(?:years?|yrs?) (?:sober|clean|into|in|deep|older|younger|late|early|behind|ahead|away|past|from|married|retired|divorced|single|strong)|(?:(?:years?|yrs?) old )?again|and a half (?:years? (?!old)|hours?|minutes?|weeks?|months?|miles?)|pages?|chapters?|episodes?|seasons?|levels?|points?|stone|lbs?|reps?|sets?|laps?|rows?|songs?|tracks?|games?|beers?|pints?|coffees?|messages?|texts?|emails?|tabs?|in line|in the (?:queue|line)|on the (?:list|waitlist|waiting list))\\b)";
+/** What follows "I'm a 12 year old …" when it's a joke about themselves, or someone else's child ("a 12 year old's mum"). */
+const NOT_THEIR_OWN_AGE = `(?!(?:s|at heart|inside|trapped|stuck|when|again|in (?:a|an|my)|(?:${THINGS})s?) )`;
 const CHAT_SELF_MINOR_PATTERNS = [
-  new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}${SELF_TEEN_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
+  new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}${SELF_TEEN_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}${NOT_A_CHAT_COUNT}`),
+  // An age in a profile's words, whatever comes next (2026-12-27: these passed): "im a 15 year old girl", "I'm a 13 y/o",
+  // "I'm 15yo", "im 16f".
+  new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}(?:an? )?(?:${SELF_TEEN_AGE}|${SELF_CHILD_AGE}) ?(?:(?:years?|yrs?) old|yo|y o) ${NOT_THEIR_OWN_AGE}`),
+  new RegExp(` ${SELF_SUBJECT} (?:an? )?1[0-7] ?f `),
   ...SELF_MINOR_PATTERNS.slice(1),
 ];
-const CHAT_SELF_CHILD_PATTERN = new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}${SELF_CHILD_AGE} (?:$|(?:years?|yrs?) old |yo |y o |and a half )`);
+const CHAT_SELF_CHILD_PATTERN = new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}(?:${SELF_CHILD_AGE} (?:$|(?:years?|yrs?) old |yo |y o |and a half )|1[0-7] ?m $)`);
 
 /**
  * Whether a line someone says in a chat (a companion's, Step in's) has them saying they're under 18. Narrower than a
  * kept fact's check (factSaysUnder18), because a chat is full of counts and other people's ages.
  */
 export function saysUnder18(text: string): boolean {
-  const folded = fold(text);
+  // "I'm 15% sure": the sign is gone once a line is folded, so it's put in words first.
+  const folded = fold(text.replace(/(\d) ?%/g, "$1 percent "));
   const plain = spaced(folded);
   return CHAT_SELF_MINOR_PATTERNS.some((re) => re.test(plain)) || clausesOf(folded).some((clause) => CHAT_SELF_CHILD_PATTERN.test(clause));
 }
