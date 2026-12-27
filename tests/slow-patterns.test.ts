@@ -1,6 +1,6 @@
 // Each app is one Node process, so a check that takes the square of a run of one letter holds up every visitor, not only
-// the one who sent it (2026-12-27: one anonymous 62 KB POST could stop the show for 5 to 50 s). Here the longest text a
-// route reads goes through the real checks and the real MCP route, one repeated thing at a time.
+// the one who sent it (2026-12-27: one anonymous message of 5 to 62 KB could stop the show for 5 to 67 s). Here the
+// longest text a route reads goes through the real checks and the real MCP route, one repeated thing at a time.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as postBeacon } from "@/app/api/e/route";
 import { POST as postMcp } from "@/app/api/mcp/route";
@@ -19,7 +19,7 @@ import { setLookAlikeGateForTests } from "@/lib/originality";
 import * as safety from "@/lib/safety";
 import { BASE_URL, startTestDb, validCharacter } from "./helpers";
 
-/** Six times what the slowest of these takes. The patterns they replaced took 2 to 50 s. */
+/** Six times what the slowest of these takes. With the patterns they replaced it was 1.4 to 31 s. */
 const LIMIT_MS = 1_000;
 
 // A slow pattern should fail by name, with its time, and not as a test that timed out.
