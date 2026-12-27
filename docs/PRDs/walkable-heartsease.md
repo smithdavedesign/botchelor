@@ -66,7 +66,8 @@ follows best practices").** The first build was a street seen from the side that
   you nobody sets out. It happens over the picture only, never with less motion asked for, and with no request or model.
 - **Show nights** (`lib/town-night.ts`, roadmap step 6, 2026-12-27). A running show's weekly night, a rose ceremony
   (`lib/ceremony.ts`) or a recoupling (`lib/recoupling.ts`: Bot Island's Saturdays at the villa, a classic month's last
-  night), read from the rows those already write, on the server's clock (one instant for everybody, whatever their own
+  night), read from the rows those already write (a ceremony with no row yet, like the finale, which has no vote, from the
+  ceremony calendar), on the server's clock (one instant for everybody, whatever their own
   hour). From the day its vote opens (three days before) the town talks about it and a notice says when, with the ballot
   while one is open on the site; from three hours before until an hour after, every local who is out, from every street,
   stands at the house's gate or the villa (`gather`; a night with nowhere known yet moves nobody), the crowd packed so

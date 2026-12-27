@@ -12,6 +12,8 @@ import { ceremonyResult, ceremonyRunsAt } from "./ceremony";
 import type { Db } from "./db";
 import { shortName } from "./names";
 import { nightRunsAt, recouplingBoard } from "./recoupling";
+import { nextCeremonySunday } from "./season-format";
+import { seasonFormatNow } from "./season-format-store";
 import { showRun } from "./show-run";
 import { soft } from "./soft";
 import { HOUSE_SPOT, VILLA_SPOT } from "./town-map";
@@ -79,16 +81,24 @@ export function nearerNight(nights: readonly (TownNight | null)[], now: Date): T
   return live.sort((x, y) => rank(x) - rank(y) || Math.abs(Date.parse(x.at) - now.getTime()) - Math.abs(Date.parse(y.at) - now.getTime()))[0] ?? null;
 }
 
-/** The latest ceremony whose vote is open or that ran in the last day, with how it went once held. */
+/**
+ * The latest ceremony that's coming within SOON_DAYS or ran in the last day, with how it went once held. Its row is
+ * written when its vote opens, or only when it's held when it has no vote (the finale, or two suitors left), so with no
+ * row the calendar says whether one is coming.
+ */
 async function ceremonyNight(db: Db, now: Date, env: Record<string, string | undefined>): Promise<TownNight | null> {
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const until = day(now.getTime() + SOON_DAYS * DAY_MS);
 
-  const row = (
+  const stored = (
     await db.query<{ held_on: string; held: boolean }>(
       `select held_on, (held_at is not null) as held from ceremonies where held_on >= $1 and held_on <= $2 order by held_on desc limit 1`,
-      [day(now.getTime() - DAY_MS), day(now.getTime() + SOON_DAYS * DAY_MS)],
+      [day(now.getTime() - DAY_MS), until],
     )
   ).rows[0];
+  const def = stored ? null : await seasonFormatNow(db, now);
+  const coming = def?.lead ? nextCeremonySunday(def, now) : null;
+  const row = stored ?? (coming && coming <= until ? { held_on: coming, held: false } : null);
 
   if (!row) return null;
   const result = row.held ? await ceremonyResult(db, row.held_on) : null;
@@ -107,7 +117,8 @@ async function ceremonyNight(db: Db, now: Date, env: Record<string, string | und
     at: ceremonyRunsAt(row.held_on, env).toISOString(),
     slug: "the-heights",
     place: HOUSE_SPOT,
-    vote_href: row.held ? null : "/watch#vote-now",
+    // A vote only when its row holds one: a ceremony known from the calendar alone has none.
+    vote_href: stored && !row.held ? "/watch#vote-now" : null,
     result: how,
   };
 }
