@@ -575,10 +575,12 @@ export async function handleCreateCharacter(args: Record<string, unknown>, sessi
       };
     }
   }
+
   const body = { ...pick(args, [...SHEET_KEYS, "open_to_dates", "open_audience", "while_away"]), attest: args.attest === true, keep_name: true }; // the name was checked above (keep_name is the agent's call)
+
   // #1154 (option 2, 2026-11-01): a sheet that reads a lot like someone else's character on the show isn't saved unless
   // the agent insists, as keep_name works for a taken name. The check is check_only's, against the show as it is now.
-  if (args.keep_look_alike !== true && lookAlikeGateOn() && !tooBigForRoute(body)) {
+  if (args.keep_look_alike !== true && lookAlikeGateOn() && !tooBigForRoute(JSON.stringify(body))) {
     // A check that fails lets the save through, as before: the save's own look-alike warning still runs.
     const refused = await lookAlikeRefusal(db, args, resolveIdentity(args, session, false)?.id ?? null, { wanted, keepName: args.keep_name === true, nameTaken: Boolean(twin), freeNames }).catch(() => null);
     if (refused) return refused;
@@ -1069,7 +1071,7 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
     const saved = { name: c.name, bio: c.bio, traits: c.persona.traits, want: c.persona.want, dealbreaker: c.dealbreaker, voice: c.voice, extras: c.extras };
     const given = (["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"] as const).filter((k) => args[k] !== undefined && args[k] !== null);
 
-    if (tooBigForRoute(pick(args, given))) return { error: BODY_TOO_BIG };
+    if (tooBigForRoute(JSON.stringify(pick(args, given)))) return { error: BODY_TOO_BIG };
 
     const sheet = {
       ...saved,

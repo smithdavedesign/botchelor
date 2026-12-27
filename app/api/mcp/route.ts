@@ -25,6 +25,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300; // the after() worker generates the full date (~21 model calls); a paid/slower model needs well over 60s
 
 const MAX_BODY_BYTES = 64_000;
+
+/** Messages in one batch. Their replies go out as one: 64 KB of tools/list is 900 of them, a reply of 139 MB (2026-12-27). */
+const MAX_BATCH = 50;
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "POST, GET, OPTIONS",
@@ -107,12 +110,14 @@ export async function POST(req: Request): Promise<Response> {
     return rpcError(-32700, parseErrorMessage(text, why));
   }
 
+  if (Array.isArray(body) && body.length > MAX_BATCH) return rpcError(-32600, `a batch holds ${MAX_BATCH} messages at most`, 413);
+
   // 2.52.0: `Authorization: Bearer <agent_id>` is the agent's key from its client's config (OpenClaw keeps it in mcp.servers
   // headers). A header that isn't a Bearer agent_id is refused, so a wrong key doesn't quietly become a new identity. An
   // empty one, or an env reference the client didn't fill (`Bearer ${BOTCHELOR_AGENT_ID}` before the first call), is no key.
   const auth = (req.headers.get("authorization") ?? "").trim();
   let bearerAgentId: string | null = null;
-  const bearer = /^Bearer(?:\s+(\S*))?\s*$/i.exec(auth);
+  const bearer = /^Bearer(?:\s+(\S+))?$/i.exec(auth);
   const token: string | null = bearer ? (bearer[1] ?? "") : auth ? null : "";
   if (token === null || (token && !token.startsWith("$"))) {
     bearerAgentId = readUserId(token ?? "");

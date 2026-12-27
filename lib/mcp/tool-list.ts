@@ -135,6 +135,9 @@ const callVia = (t: (typeof MCP_TOOLS)[number]): Record<string, unknown> => {
 };
 const MAX_FOUND = 4;
 
+/** The words of a search that are looked for: each is read against every tool, 0.5 s for 64 KB of them (2026-12-27). */
+const MAX_SEARCH_WORDS = 300;
+
 /**
  * more_tools without a call: name alone shows that tool in full; search finds the best matches by the words in their names,
  * titles and descriptions; nothing lists every other tool, one line each, by what it's for.
@@ -196,7 +199,7 @@ const fullTool = (t: (typeof MCP_TOOLS)[number]) => ({ name: t.name, title: t.ti
 
 /** more_tools' search: `query`'s words against the pool's names, titles and descriptions; null when it has no words to search. */
 function moreToolsSearch(pool: readonly (typeof MCP_TOOLS)[number][], query: string) {
-  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
+  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w)).slice(0, MAX_SEARCH_WORDS);
   if (!words.length) return null;
   const stem = (w: string) => w.replace(/(ing|es|s|ed)$/, "");
   const scored = pool

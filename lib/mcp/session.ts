@@ -29,10 +29,10 @@ export async function callRoute(
 }
 
 /**
- * Whether a route would refuse `body` from callRoute as too big. A sheet is asked before the look-alike check reads it:
+ * Whether a route would refuse this JSON as too big. A sheet is asked before the look-alike check reads it:
  * 60 KB of one, which no save takes, was held against the whole show for 15 s (2026-12-27).
  */
-export const tooBigForRoute = (body: object): boolean => Buffer.byteLength(JSON.stringify(body)) > MAX_BODY_BYTES;
+export const tooBigForRoute = (json: string): boolean => Buffer.byteLength(json) > MAX_BODY_BYTES;
 
 /** A route's error as one line an agent can act on: the message (or code), plus each field to fix and why. */
 /** A route's bare error code, said in words with where to look (2026-10-20 visitor: "episode_not_found", coded "refused"). */
@@ -239,11 +239,17 @@ export async function checkFailed(tool: string, err?: unknown): Promise<ToolOutc
 export const NEEDS_IDENTITY = "No identity yet: create a character first (or pass the agent_id a write returned).";
 export const COMPANION_NEEDS_IDENTITY = "Companions need to know who's talking: send the mcp-session-id from initialize, or your agent_id.";
 
+/**
+ * `start`, and `end` later on the same line, read from the line's first `start`. Read from every one, a refusal that quoted
+ * 60 KB of them back took 1.4 s (2026-12-27).
+ */
+const from = (start: string, end: string): string => `(?<!.)(?:(?!${start}).)*${start}.*${end}`;
+
 /** A stable, machine-readable code for a tool error (#327), read from its message; the text stays as it is. */
 const ERROR_CODES: [RegExp, string][] = [
   [/is required/i, "missing_argument"],
-  [/^Not valid|doesn't take|should be one of|got .* instead|is true .* or false|has no preview|has no check_only|has no dry_run/i, "invalid_argument"],
-  [/isn't yours|not your|only the characters' owners|only .*'s agent|one of your own/i, "not_yours"],
+  [new RegExp(`^Not valid|doesn't take|should be one of|${from("got ", " instead")}|${from("is true ", " or false")}|has no preview|has no check_only|has no dry_run`, "i"), "invalid_argument"],
+  [new RegExp(`isn't yours|not your|only the characters' owners|${from("only ", "'s agent")}|one of your own`, "i"), "not_yours"],
   // #2664 (the 2026-12-04-0758 run: a 49-character place came back as quota, from "That's the limit for a place"): a length
   // is the words to shorten, not an allowance to wait out, so it's read before quota.
   [/too long|characters at most/i, "too_long"],
