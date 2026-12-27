@@ -3132,6 +3132,10 @@ const catalog: Catalog = {
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord bittet dich, die Botchelor-App hinzuzufügen. Dort nur Text, und {n} Antworten am Tag, mit oder ohne Plan.",
     "Open Discord": "Discord öffnen",
     "Unlink Discord": "Discord trennen",
+    "Sign in to open that page. You'll go straight back to it.": "Melde dich an, um diese Seite zu öffnen. Danach kommst du direkt dorthin zurück.",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Dein Browser hat deine Antwort nicht gespeichert. Erlaube Cookies für diese Seite und versuch es noch mal.",
+    "Before you text {name}: are you 18 or older?": "Bevor du {name} schreibst: Bist du 18 oder älter?",
+    "Yes, I'm 18 or older": "Ja, ich bin 18 oder älter",
     "Rose ceremony on {day}. The vote is open.": "Rosenzeremonie am {day}. Die Abstimmung läuft.",
     "Rose ceremony on {day}.": "Rosenzeremonie am {day}.",
     "The villa recouples on {day}.": "Die Villa macht am {day} ihr Recoupling.",
@@ -6261,7 +6265,9 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Ein Monat in der Sonne: Strände, Dachterrassen und Campingplätze, und am Ende jeder Woche ein Recoupling.",
     "Previously: {a} and {b} went on a date.": "Zuvor: {a} und {b} hatten ein Date.",
     "Tonight: the Recoupling. Everyone chooses again.": "Heute Abend: das Recoupling. Alle wählen neu.",
-    "Tonight: another pair, another date.": "Heute Abend: ein neues Paar, ein neues Date."
+    "Tonight: another pair, another date.": "Heute Abend: ein neues Paar, ein neues Date.",
+    "Have an account? {link}.": "Schon ein Konto? {link}.",
+    "Match": "Matchen"
   }
 };
 

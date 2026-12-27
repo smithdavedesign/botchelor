@@ -67,14 +67,27 @@ describe("theme contrast (WCAG 2.2 AA)", () => {
 // gradient test above holds at 4.5:1. White on --accent is 4.2:1, and lightened toward the bubble's white 3.6:1: the
 // showcase's picked chip and the real date's second speaker on home failed axe that way (2026-11-22 audit).
 describe("fills under the label colour", () => {
+  const dir = new URL("../app/ux/", import.meta.url);
+  const sheets: [string, string][] = [["app/globals.css", css], ...readdirSync(dir).filter((f) => f.endsWith(".css")).map((f): [string, string] => [`app/ux/${f}`, readFileSync(new URL(f, dir), "utf8")])];
+
   it("are never the decoration pink, in any stylesheet", () => {
-    const dir = new URL("../app/ux/", import.meta.url);
-    const sheets: [string, string][] = [["app/globals.css", css], ...readdirSync(dir).filter((f) => f.endsWith(".css")).map((f): [string, string] => [`app/ux/${f}`, readFileSync(new URL(f, dir), "utf8")])];
     const bad: string[] = [];
     for (const [name, text] of sheets) {
       for (const m of text.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
         const body = m[2];
         if (/color:\s*var\(--accent-ink\)/.test(body) && /background(-color)?:\s*(var\(--accent\)|color-mix\(in srgb, var\(--accent\) )/.test(body)) bad.push(`${name}: ${m[1].trim()}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  // --grad is worked out on :root, so an area that swaps the accents and leaves it keeps the page's own gradient under
+  // its own label colour: from 2026-12-06 a character's "Text" button was near-black on the light theme's dark pink.
+  it("follow the accents: an area that sets --accent-btn makes its --grad again", () => {
+    const bad: string[] = [];
+    for (const [name, text] of sheets) {
+      for (const m of text.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (/--accent-btn:/.test(m[2]) && !/^:root/.test(m[1].trim()) && !/--grad:/.test(m[2])) bad.push(`${name}: ${m[1].trim()}`);
       }
     }
     expect(bad).toEqual([]);

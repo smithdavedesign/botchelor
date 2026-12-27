@@ -12603,6 +12603,8 @@ a.phone-head-btn {
   --accent-btn: #ff5e8c;
   --accent-2: #a98bff;
   --accent-ink: #130a16;
+  /* Made again from this area's accents: on :root it is already worked out, in the page's own theme. */
+  --grad: linear-gradient(120deg, var(--accent-btn), var(--accent-2));
   --line: #34223f;
   --field: #7a5f93;
   --soft: #2a1730;

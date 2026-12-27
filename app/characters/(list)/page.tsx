@@ -24,7 +24,7 @@ import { companionOpen } from "@/lib/companion-shared";
 import { castListItems, DIRECTORY_QUERY_MAX, DIRECTORY_SEARCH_LIMIT, directoryEntries, mostDatedCharacters, listTab, offSeasonHouse, ownCharacterIds, parseDirectoryQuery, privateAmong, searchDirectory, tabCounts, type DirectoryEntry } from "@/lib/directory";
 import { authFromCookieStore } from "@/lib/http";
 import { stepInAccessFromCookies } from "@/lib/step-in-access";
-import { actionsFor, type CardActions, cardVerbLabel, type TextAccess, textVerb, type VerbViewer, viewerCharacter } from "@/lib/character-verb";
+import { type CardActions, cardActions, cardVerbLabel, textVerb, verbFacts, type VerbViewer, viewerCharacter } from "@/lib/character-verb";
 import { rememberedCharacter } from "@/lib/current-character";
 import { shortName } from "@/lib/names";
 import { listCast, listMyProposals, listRelationshipEdges } from "@/lib/mechanics";
@@ -133,7 +133,7 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
   const verb = actions?.verb;
   // Text (lib/character-verb.ts): read with the verb where the card has its facts (your own character included); a
   // card without them (off-season house, next season's candidates) goes by what anyone may text.
-  const text = actions ? actions.text : textVerb(talk ? "open" : "closed", { id: e.id, name: e.name, textable: e.companion });
+  const text = actions ? actions.text : textVerb(talk ? "open" : "closed", { id: e.id, name: e.name, textable: e.companion }, t);
   return (
     <Tilt as="li" className="card tap-card dir-card" max={5}>
       {/* The name below says who it is: the face is decorative, and the card's link covers it. */}
@@ -221,12 +221,12 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
           <div className="dir-actions">
             {verb && (
               <Link className="button secondary dir-verb" href={verb.href} prefetch={false} aria-label={verb.label} title={verb.label} data-track={verb.track} data-track-from="card" data-track-verb={verb.kind}>
-                {cardVerbLabel(verb)}
+                {cardVerbLabel(verb, t)}
               </Link>
             )}
             {/* Text, the paid product, is the card's lead: a soft fill, not the page's loud gradient (2026-12-06 designer's-eye
                 audit, item 3), so a grid of cards still reads as one ask each, not fifteen shouting. */}
-            {text && <TalkButton characterId={text.characterId} name={e.name} label={text.label} className="button secondary button-lead" track={text.track} />}
+            {text && <TalkButton characterId={text.characterId} name={shortName(e.name)} label={text.label} className="button secondary button-lead" track={text.track} />}
           </div>
         )}
       </div>
@@ -393,15 +393,17 @@ export default async function CharactersPage({ searchParams }: Props) {
  */
 type Viewer = VerbViewer & { userId: string | null; stepInEntry: boolean };
 
-/** Each card's verb and Text for this viewer. Signed out with no character, it's the same for everyone: the shared copy. Never fails a page. */
-const cardVerbs = async (viewer: Viewer, ids: string[]): Promise<Map<string, CardActions>> => {
+/**
+ * Each card's verb and Text for this viewer. Signed out with no character, what they rest on is the same for everyone:
+ * the shared copy, which holds the facts and no labels, so nobody gets another visitor's language. Never fails a page.
+ */
+const cardVerbs = async (viewer: Viewer, ids: string[], t: T): Promise<Map<string, CardActions>> => {
   const db = await getDb();
-  // Text on every card once texting is open (lib/companion-shared.ts): the button itself says when an account comes first.
-  const text: TextAccess = companionOpen() ? "open" : "closed";
-  const load = async () => [...(await actionsFor(db, { ...viewer, text }, ids))];
-  const rows = await (viewer.userId ? load() : shared(`characters:verbs:${viewer.stepIn ? 1 : 0}:${text}:${ids.join(",")}`, load)).catch(() => null);
+  const load = async () => [...(await verbFacts(db, viewer.userId, viewer.mine?.id ?? null, ids))];
   // A failed read: no verbs, and Text by what anyone may text (Entry's own fallback), so an empty map isn't "nothing".
-  return rows ? new Map(rows) : new Map();
+  const facts = await (viewer.userId ? load() : shared(`characters:verb-facts:${ids.join(",")}`, load)).catch(soft("characters:verbs", []));
+  // Text on every card once texting is open (lib/companion-shared.ts): the button itself says when an account comes first.
+  return cardActions({ ...viewer, text: companionOpen() ? "open" : "closed" }, facts, t);
 };
 
 /**
@@ -470,7 +472,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
     everyones,
     viewerId ? listMyProposals(db, viewerId) : Promise.resolve([]),
     castDatePrize(db, viewerId).catch(() => null),
-    cardVerbs(viewer, season.map((e) => e.id)),
+    cardVerbs(viewer, season.map((e) => e.id), t),
     teaserFor("cast"),
     cardFlair(season.map((e) => e.id)),
   ]);
@@ -677,7 +679,7 @@ async function madeByTab({ tab, page, privateCount, viewer, insider }: { tab: "p
   const group: OriginGroup = tab === "people" ? "person" : tab === "originals" ? "cast" : "agent";
   const [list, teaser] = await Promise.all([forViewer(viewer.userId, `characters:${tab}:${page}`, () => listTab(db, tab, page)), teaserFor(group)]);
   const publicIds = list.entries.filter((e) => !e.private).map((e) => e.id);
-  const [verbs, flair] = await Promise.all([cardVerbs(viewer, publicIds), cardFlair(publicIds)]);
+  const [verbs, flair] = await Promise.all([cardVerbs(viewer, publicIds, t), cardFlair(publicIds)]);
   const what = tab === "people" ? "characters made by people" : tab === "originals" ? "the show's original characters" : "characters made by AI agents";
   // How many people's characters, said here and not on the tab; to a stranger only from CROWD_MIN up (the empty-room
   // rule, lib/crowd-threshold.ts: "2 characters" is a sign saying nobody's here).
@@ -774,7 +776,7 @@ async function searchResults(q: string, find: Find, viewer: Viewer) {
   const talk = companionOpen();
   const t = await getT();
   const { entries, more } = await searchDirectory(await getDb(), q, DIRECTORY_SEARCH_LIMIT, find);
-  const [verbs, flair] = await Promise.all([cardVerbs(viewer, entries.map((e) => e.id)), cardFlair(entries.filter((e) => !e.private).map((e) => e.id))]);
+  const [verbs, flair] = await Promise.all([cardVerbs(viewer, entries.map((e) => e.id), t), cardFlair(entries.filter((e) => !e.private).map((e) => e.id))]);
   const n = entries.length;
   // What was asked, in words: “dry” · Grump · Single.
   const asked = [q && `“${q}”`, find.type && tagById(find.type)?.label, find.status && STATUSES.find((s) => s.id === find.status)?.label, find.style && ART_STYLE_LABEL[find.style]]

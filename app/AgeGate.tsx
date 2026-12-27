@@ -3,8 +3,9 @@
 import { useRef, type FormEvent } from "react";
 import { useOverlay } from "./useOverlay";
 import Avatar from "./Avatar";
-import { ADULT_COOKIE, ADULT_COOKIE_MAX_AGE, safeFrom } from "@/lib/age";
+import { safeFrom } from "@/lib/age";
 import { useT } from "@/app/I18nProvider";
+import { rememberAdult } from "@/app/rememberAdult";
 import { fillNodes } from "@/app/fillNodes";
 
 /** One of the pair on the card: enough to draw their face. */
@@ -49,9 +50,7 @@ export default function AgeGate({
 
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const secure = window.location.protocol === "https:" ? "; Secure" : "";
-    // The same name and life as the server's (lib/age.ts adultCookie); a script can't set HttpOnly, which is the one difference.
-    document.cookie = `${ADULT_COOKIE}=1; Path=/; Max-Age=${ADULT_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+    rememberAdult();
     window.location.assign(dest);
   }
 

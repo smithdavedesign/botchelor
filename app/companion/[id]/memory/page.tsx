@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { getThread } from "@/lib/companion";
@@ -13,6 +12,8 @@ import LedgerMemory from "./LedgerMemory";
 import { firstNameOf } from "@/lib/filmed-as";
 import HeldImport from "./HeldImport";
 import { getMetaT } from "@/lib/i18n/server";
+import { companionMemoryHref } from "@/lib/companion-shared";
+import { noThread } from "../noThread";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getMetaT();
@@ -24,10 +25,10 @@ export default async function CompanionMemoryPage({ params }: { params: Promise<
   const { id } = await params;
   const store = await cookies();
   const db = await getDb();
-  const access = await companionAccessFromCookies(db, authFromCookieStore(store), store);
-  if (!access) notFound();
-  const r = await getThread(db, access.userId, id);
-  if (!r.ok) notFound();
+  const auth = authFromCookieStore(store);
+  const access = await companionAccessFromCookies(db, auth, store);
+  const r = access && (await getThread(db, access.userId, id));
+  if (!access || !r?.ok) noThread(auth, companionMemoryHref(id));
   return (
     <>
       {/* Lines an import kept for this character and couldn't write yet (lib/import-history.ts): only your own character's. */}
