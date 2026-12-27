@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (jar.cookies.has(name) ? { name, value: jar.cookies.get(name)! } : undefined) }),
   headers: async () => new Headers(),
 }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push() {}, replace() {}, refresh() {} }) }));
 import { renderToStaticMarkup } from "react-dom/server";
 import AfterDarkLayout from "@/app/after-dark/layout";
 import { DELETE as sceneDelete, GET as sceneGet, POST as scenePost } from "@/app/api/admin/after-dark/step-in/[id]/route";
@@ -19,6 +20,7 @@ import { POST as invitePost } from "@/app/api/after-dark/invite/route";
 import { POST as verifyPost } from "@/app/api/after-dark/verify/route";
 import { POST as dateMove } from "@/app/api/step-in/[id]/route";
 import { POST as dateStart } from "@/app/api/step-in/route";
+import StepInPage from "@/app/step-in/page";
 import { claimAdmin } from "@/lib/admins";
 import { canAfterDark } from "@/lib/adult/entitlement";
 import { setAdultModelForTests } from "@/lib/adult/mode";
@@ -222,6 +224,18 @@ describe("one flag, every door", () => {
     // The chat's own page says why it's closed: no "carry on" and no help lines nobody asked for.
     expect(await getThread(t.db, me.id, thread)).toMatchObject({ ok: true, view: { paused: true, adults_only: UNDER_18_MESSAGE } });
     expect(await answered(await dateStart(send("/api/step-in", { with: WHO.id, persona }, me.cookie)))).toEqual({ status: 403, body: TOLD });
+  });
+
+  it("the page that starts a date says so before there's a form to fill in", async () => {
+    const me = await member();
+    const page = async () => renderToStaticMarkup(await StepInPage({ searchParams: Promise.resolve({ with: WHO.id }) }));
+    expect(await page()).toContain('data-track="step-in-start"');
+
+    await sendStepInLine(t.db, me.id, await scene(me.id), YOUNG);
+    const closed = await page();
+    expect(closed).toContain("so your chats and dates here are closed");
+    expect(closed).toContain('<a href="/safety">/safety</a>');
+    expect(closed).not.toContain('data-track="step-in-start"');
   });
 
   it("said to a companion, it closes After Dark, and their other chats say why too", async () => {

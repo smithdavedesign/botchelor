@@ -8,6 +8,7 @@ import { ADULT_COOKIE } from "@/lib/age";
 import { portraitPathSql } from "@/lib/assets";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
+import { declaredMinor, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { shortName } from "@/lib/names";
 import { seasonCastIds } from "@/lib/season-cast";
 import { episodeAllowance } from "@/lib/allowance";
@@ -160,7 +161,7 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
   }
 
   const guest = access.kind === "guest";
-  const [mine, persona, open] = await Promise.all([
+  const [mine, persona, open, under18] = await Promise.all([
     userId
       ? db.query<{ id: string; name: string; hue: number | null; portrait: string | null }>(
           `select c.id, c.name, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait from characters c where c.owner_id = $1 and not c.is_house order by c.created_at desc limit 20`,
@@ -169,6 +170,7 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
       : Promise.resolve({ rows: [] }),
     userId ? savedPersona(db, userId) : Promise.resolve(null),
     userId ? openStepInFor(db, userId) : Promise.resolve(null),
+    userId ? declaredMinor(db, userId) : Promise.resolve(false),
   ]);
 
   // What it costs, said before they start; and when they can't, why and what to do instead (never a dead button).
@@ -201,6 +203,9 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
           };
     }
   }
+
+  // Said before the form, not after it's filled in: startStepIn refuses them all the same.
+  if (under18) blocked = { message: t(UNDER_18_MESSAGE), next: [] };
 
   return (
     <article className="stepin-setup">
