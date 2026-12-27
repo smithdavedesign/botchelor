@@ -638,7 +638,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
     ...(guess && !partner ? { did_you_mean: guess } : {}),
     // #2906 (engine v7): whether each side meets the other's want, read exactly as the booking will. A met want is the
     // biggest lift an ending gets; a shared theme (not the thing itself) counts half. Public wants only, never a dealbreaker.
-    ...(owned && mine && partner && !hidden ? { want_fit: wantFit(mine, partner) } : {}),
+    ...(owned && mine?.want && partner?.want && !hidden ? { want_fit: wantFit(mine, partner) } : {}),
     ...(fit
       ? {
           chemistry_on_record: {

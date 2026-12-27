@@ -519,16 +519,17 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   ]);
   const stripPictures = await stripP;
   const datePhotoWall = await datePhotosP;
-  const week = thisWeek(c.id, c.this_week);
+  const week = thisWeek(c.id, c.this_week, new Date(), c.brought);
   // The People tab: for their owner always (to add to it), for anyone else when there's someone in it.
   const peopleTab = Boolean(
     peopleView && (peopleView.character.editable || peopleView.people.length > 0 || peopleView.ties.some((t) => t.layer !== "communication") || peopleView.places.length > 0),
   );
   // Its creator, credited (the casting invite's promise, lib/casting-invites.ts): their creator page, when they have one.
   const credit = away?.credit_handle && away.credit_name ? { handle: away.credit_handle, name: away.credit_name } : null;
+  const auditioning = Boolean(auditionNow && (auditionNow.on_cast || auditionNow.status === "open" || auditionNow.status === "approved"));
   // The open invite's one line: a character of theirs made on the site that isn't auditioning or on the cast yet.
   const inviteLine =
-    castingInvite && inviteNow?.state === "open" && auditionNow && !auditionNow.on_cast && auditionNow.status !== "open" && auditionNow.status !== "approved"
+    castingInvite && inviteNow?.state === "open" && auditionNow && !auditioning && !c.off_show
       ? { href: invitePath(castingInvite), month: seasonMonth(auditionNow.season_id) }
       : null;
   const origin = origins.get(id) ?? originOf({ house: c.house, agent: dating?.made_by === "agent" });
@@ -567,6 +568,17 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // Their world (/graph/world/[id], SOCIAL_LENSES): everyone they're tied to, drawn round them. A private character's
   // world says nothing more than this page, so it isn't linked; a deleted account's or a persona has none (a 404).
   const worldLink = !c.private && c.owner_id !== DELETED_OWNER && !(c.owner_id ?? "").startsWith(PERSONA_OWNER_PREFIX) && socialLensesOn();
+  // In other people's decks. Off the show (lib/brought.ts) it's in nobody's, open to dates or not.
+  const inDecks = !c.house && !c.off_show && Boolean(dating?.open_to_dates);
+  // What its owner does next: finish the profile, then swipe; off the show, where nobody could swipe back, a date.
+  const finishHref = `/characters/${c.id}/edit`;
+  const nextStep = !(c.off_show ? !c.unsaid.length : profileComplete(c.extras))
+    ? { href: finishHref, label: t("Finish {name}'s profile", { name: shortName(c.name) }) }
+    : c.off_show
+      ? { href: `/create?character=${c.id}`, label: t("Send on a date now") }
+      : { href: `/swipe?character=${c.id}`, label: t("Swipe for {name}", { name: shortName(c.name) }) };
+  // A tape is filmed to audition with; one that's already filmed stays its owner's to watch.
+  const tapes = tapePanel && (!c.off_show || tapePanel.making || tapePanel.tapes.length > 0) ? tapePanel : null;
   // "Right now" (lib/character-now.ts): shaped from what was read above for everyone, nothing of its own. Null when
   // there is nothing to say, and then nothing is rendered. The newest aired date is the date record's first page's.
   const now =
@@ -687,11 +699,11 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     ...((follow?.followers ?? 0) > 0 ? [{ key: "followers", n: follow!.followers, label: follow!.followers === 1 ? t("follower") : t("followers") }] : []),
     ...(reviews.count > 0 && reviews.average !== null ? [{ key: "reviews", n: `${reviews.average.toFixed(1)} ★`, label: reviews.count === 1 ? t("from 1 review") : t("from {n} reviews", { n: reviews.count }) }] : []),
   ];
-  if (!stats.length) stats.push({ key: "new", n: null, label: c.private ? t("Off the show") : t("First date still to come") });
+  if (!stats.length) stats.push({ key: "new", n: null, label: c.off_show ? t("Only you can see them") : c.private ? t("Off the show") : t("First date still to come") });
   // The owner's tools, and the studios an admin opens on the house cast: under one Manage fold on an owner's page (B11).
   const ownerTools = (
     <>
-      {ratings.is_owner && !c.house && (
+      {ratings.is_owner && !c.house && !c.off_show && (
         // The owner's next steps (2026-10-31 UX audit: three filled buttons went to side actions, and the way to swipe was
         // a green text link); the one filled button, swipe or finish the profile, is in the Manage row above. The swipe
         // deck (lib/swipes.ts) takes a complete dating profile; open to dates puts them in other people's decks.
@@ -732,7 +744,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           )}
         </section>
       )}
-      {ratings.is_owner && !c.house && !partnerStyle?.taken && <MixerJoin characterId={c.id} first={shortName(c.name)} />}
+      {ratings.is_owner && !c.house && !c.off_show && !partnerStyle?.taken && <MixerJoin characterId={c.id} first={shortName(c.name)} />}
       {ratings.is_owner && !c.house && !c.private && !partnerStyle?.taken && <ShareDateLink characterId={c.id} first={shortName(c.name)} />}
       {pgStudio && (
         <section className="card character-studio">
@@ -764,7 +776,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
       {/* Adopted while its agent is away (lib/away.ts): said to everyone, so nobody takes the show's answers for its agent's. */}
       {away?.adopted && <p className="muted small character-adopted">🎭 {adoptedLine(shortName(c.name), c.pronouns)}</p>}
-      {ratings.is_owner && !c.house && <OwnerControls id={c.id} name={c.name} private={c.private} openToDates={dating?.open_to_dates ?? false} companionOpen={companionOpen() ? (away?.companion_open ?? false) : undefined} audience={dating?.open_to} clip={clip ?? undefined} talk={talk ?? undefined} partners={partnerStyle ?? undefined} whileAway={away ? { mode: whileAwayOf(away), adopted: away.adopted } : undefined} />}
+      {ratings.is_owner && !c.house && <OwnerControls id={c.id} name={c.name} private={c.private} brought={c.brought} openToDates={dating?.open_to_dates ?? false} companionOpen={companionOpen() ? (away?.companion_open ?? false) : undefined} audience={dating?.open_to} clip={clip ?? undefined} talk={talk ?? undefined} partners={partnerStyle ?? undefined} whileAway={away ? { mode: whileAwayOf(away), adopted: away.adopted } : undefined} />}
       {inviteLine && (
         <p className="casting-invite-nudge">
           <Link href={inviteLine.href} data-track="casting-invite-nudge">
@@ -773,7 +785,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         </p>
       )}
       {/* Its owner only (lib/show-ideas.ts): "I'd enter a character" is the answer the list most wants, so ask where one is. */}
-      {ratings.is_owner && !c.house && showIdeasOn() && (
+      {ratings.is_owner && !c.house && !c.off_show && showIdeasOn() && (
         <p className="casting-invite-nudge">
           <Link href="/shows" data-track="shows" data-track-where="character">
             📺 {t("Which new shows would you enter {name} in?", { name: shortName(c.name) })} →
@@ -782,8 +794,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
       {/* Their audition tape (lib/audition-tape.ts): the owner films, watches and downloads it; anyone else who may see
           the character sees the newest one. Nothing loads until it's played. */}
-      {tapePanel ? (
-        <TapePanel id={c.id} initial={tapePanel} poster={tapePoster(c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null)} />
+      {tapes ? (
+        <TapePanel id={c.id} initial={tapes} poster={tapePoster(c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null)} />
       ) : tapeNow ? (
         <section className="card tape-public" id="tape" aria-labelledby="tape-public-head">
           <p className="kicker">{t("Audition tape")}</p>
@@ -796,8 +808,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           </div>
         </section>
       ) : null}
-      {auditionNow && <AuditionPanel id={c.id} name={shortName(c.name)} audition={auditionNow} />}
-      {plays && (
+      {auditionNow && (auditioning || !c.off_show) && <AuditionPanel id={c.id} name={shortName(c.name)} audition={auditionNow} />}
+      {plays && !c.unsaid.length && (
         <p className="muted small owner-temperament">
           🔒{" "}
           {fillNodes(t("How {name} plays on a date: {how}. Only you see this; tune it on the {link}.", { name: shortName(c.name) }), {
@@ -903,12 +915,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
                 <Icon name="rose" /> {b.label}
               </span>
             ))}
-            {!c.house && dating?.open_to_dates && <span className="badge badge-open"><Icon name="mail" /> {t("Open to dates")}</span>}
+            {inDecks && <span className="badge badge-open"><Icon name="mail" /> {t("Open to dates")}</span>}
             {partnerStyle?.taken && partnerStyle.partners[0] && <span className="badge">
                 <Icon name="heart" /> {t("With")} <CharacterName character={partnerStyle.partners[0]} label={shortName(partnerStyle.partners[0].name)} size={18} />
               </span>}
             {/* Only while they're dating: beside "Not taking dates" it said two things at once. */}
-            {partnerStyle && !partnerStyle.taken && (c.house ? dating?.can_ask_out : dating?.open_to_dates) && partnerStyle.effective === "open" && (partnerStyle.choice === "open" || partnerStyle.decided) && (
+            {partnerStyle && !partnerStyle.taken && (c.house ? dating?.can_ask_out : inDecks) && partnerStyle.effective === "open" && (partnerStyle.choice === "open" || partnerStyle.decided) && (
               <span className="badge"><Icon name="users" /> {t("Open to more than one")}</span>
             )}
           </div>
@@ -982,10 +994,10 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               text: text ? (text.signIn ?? "#character-actions") : null,
               studio: pgStudio,
               looks: stripPictures.length > 0,
-              swipe: ratings.is_owner && !c.house && Boolean(dating?.open_to_dates),
+              swipe: ratings.is_owner && inDecks,
               date: cta.kind === "send" || cta.kind === "make",
               gallery: !c.private,
-              map: relationships.length > 0,
+              map: relationships.length > 0 && !c.off_show,
               advice: c.house && adviceChairOf(c.id) !== null,
               wrapped: !c.private && record.dates > 0 ? wrappedYear() : null,
               pod: c.house && inPodPool(c.id) && (await hostsPod(db, c.id).catch(soft("character: pod door", false))),
@@ -1063,16 +1075,10 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             {t("Manage {name}", { name: shortName(c.name) })}
           </h2>
           <p className="cta-row owner-manage-row">
-            {profileComplete(c.extras) ? (
-              <Link className="button" href={`/swipe?character=${c.id}`}>
-                {t("Swipe for {name}", { name: shortName(c.name) })}
-              </Link>
-            ) : (
-              <Link className="button" href={`/characters/${c.id}/edit`}>
-                {t("Finish {name}'s profile", { name: shortName(c.name) })}
-              </Link>
-            )}
-            <Link className="button secondary" href={`/characters/${c.id}/edit`}>
+            <Link className="button" href={nextStep.href}>
+              {nextStep.label}
+            </Link>
+            <Link className="button secondary" href={finishHref}>
               {t("Edit")}
             </Link>
           </p>
@@ -1086,12 +1092,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               it opens Manage at the tape (PageTabs opens the fold a link points into), and it goes while Manage is
               open (app/ux/seasons.css). Nothing shows when filming is off and there's no take to watch. Found on
               production on 2026-11-30: the owner's card couldn't be seen without opening Manage. */}
-          {tapePanel && (tapePanel.making || tapePanel.tapes.length > 0 || !tapesOff(tapePanel.admin)) ? (
+          {tapes && (tapes.making || tapes.tapes.length > 0 || !tapesOff(tapes.admin)) ? (
             <p className="casting-invite-nudge tape-nudge">
               <a href="#tape" data-track="tape-nudge">
-                🎬 {tapePanel.making || tapePanel.tapes.length > 0 ? t("{name}'s audition tape", { name: shortName(c.name) }) : t("Put {name} on camera", { name: shortName(c.name) })} →
+                🎬 {tapes.making || tapes.tapes.length > 0 ? t("{name}'s audition tape", { name: shortName(c.name) }) : t("Put {name} on camera", { name: shortName(c.name) })} →
               </a>
-              {!tapePanel.making && tapePanel.tapes.length === 0 && tapePanel.free ? <span className="muted small"> {t("Your first one is free.")}</span> : null}
+              {!tapes.making && tapes.tapes.length === 0 && tapes.free ? <span className="muted small"> {t("Your first one is free.")}</span> : null}
             </p>
           ) : null}
         </section>
@@ -1178,16 +1184,25 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             <strong>{t("Looks:")}</strong> {wholeSentences(c.appearance, APPEARANCE_MAX)}
           </p>
         )}
-        <ul className="chips">
-          {c.traits.map((trait) => (
-            <li className="chip" key={trait}>
-              {trait}
-            </li>
-          ))}
-        </ul>
-        <p>
-          <strong>{t("Wants:")}</strong> {wholeSentences(c.want, WANT_MAX)}
-        </p>
+        {c.traits.length > 0 && (
+          <ul className="chips">
+            {c.traits.map((trait) => (
+              <li className="chip" key={trait}>
+                {trait}
+              </li>
+            ))}
+          </ul>
+        )}
+        {c.want && (
+          <p>
+            <strong>{t("Wants:")}</strong> {wholeSentences(c.want, WANT_MAX)}
+          </p>
+        )}
+        {ratings.is_owner && c.unsaid.length > 0 && (
+          <p>
+            <Link href={finishHref}>{t("Finish {name}'s profile to send them on dates", { name: shortName(c.name) })}</Link>
+          </p>
+        )}
         {c.voice && (
           <p className="muted">
             <strong>{own.subj === "he" ? t("How he talks:") : own.subj === "she" ? t("How she talks:") : t("How they talk:")}</strong> {wholeSentences(c.voice, VOICE_MAX)}
@@ -1441,7 +1456,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         )}
         {(relationships.length > 0 || worldLink) && (
           <p className="small">
-            {relationships.length > 0 && <Link href={`/graph?focus=${encodeURIComponent(c.id)}`}>✨ {t("See {name} in the Constellation", { name: shortName(c.name) })}</Link>}
+            {relationships.length > 0 && !c.off_show && <Link href={`/graph?focus=${encodeURIComponent(c.id)}`}>✨ {t("See {name} in the Constellation", { name: shortName(c.name) })}</Link>}
             {relationships.length > 0 && worldLink && " · "}
             {worldLink && <Link href={`/graph/world/${encodeURIComponent(c.id)}`}>🪐 {t("See {name}'s world", { name: shortName(c.name) })}</Link>}
           </p>

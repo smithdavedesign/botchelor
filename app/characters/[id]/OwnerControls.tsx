@@ -30,6 +30,8 @@ type Props = {
   talk?: { level: TalkLevel; hasTextKey: boolean };
   /** Private: listed by name only in the directory, and the card shows just the name to everyone else. */
   private?: boolean;
+  /** Brought here from another app (lib/brought.ts): while it's private too, nobody but its owner knows of it. */
+  brought?: boolean;
   /** One partner or more (lib/partners.ts): the owner's choice, what the character decided, and who they're with. */
   partners?: { choice: PartnerStyle; decided: "one" | "open" | null; taken: boolean; partners: { id: string; name: string }[] };
   /** What they do while you're away (lib/activity.ts), and whether the show is playing them now (an agent's, after a week). */
@@ -44,6 +46,20 @@ const WHILE_AWAY_LABELS: Record<WhileAway, string> = {
 
 type Message = { text: string; error?: boolean; link?: { href: string; label: string } };
 
+function Said({ message }: { message: Message | null }) {
+  return (
+    <p className={message?.error ? "owner-message error" : "owner-message muted small"} role="status" aria-live="polite">
+      {message?.text}
+      {message?.link && (
+        <>
+          {" "}
+          <Link href={message.link.href}>{message.link.label}</Link>
+        </>
+      )}
+    </p>
+  );
+}
+
 /**
  * Owner-only controls on a character's card: the full editor (every field, /characters/[id]/edit), the
  * open-to-dates switch, Pro portrait generation on the owner's own key, a 4-second intro clip (Veo on their own
@@ -55,6 +71,8 @@ export default function OwnerControls(props: Props) {
   const storeApp = useStoreApp();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  // Said beside the two switches, not at the card's foot: what's missing before the show takes them.
+  const [refusal, setRefusal] = useState<Message | null>(null);
   const [openToDates, setOpenToDates] = useState(props.openToDates);
 
   /** Why a switch stayed as it was, and the page that settles it. */
@@ -80,7 +98,7 @@ export default function OwnerControls(props: Props) {
     setBusy(true);
     const res = await requestJson(`/api/characters/${props.id}`, { open_to_dates: next }, "PATCH").catch(() => ({ ok: false, data: {}, message: "" }));
     setBusy(false);
-    setMessage(res.ok ? null : refused(res));
+    setRefusal(res.ok ? null : refused(res));
     if (res.ok) router.refresh();
     else setOpenToDates(!next);
   }
@@ -98,16 +116,17 @@ export default function OwnerControls(props: Props) {
   }
 
   const [isPrivate, setIsPrivate] = useState(props.private ?? false);
+  const offShow = Boolean(props.brought) && isPrivate;
 
   async function togglePrivate() {
     const next = !isPrivate;
-    setIsPrivate(next);
     setBusy(true);
     const res = await requestJson(`/api/characters/${props.id}`, { visibility: next ? "private" : "public" }, "PATCH").catch(() => ({ ok: false, data: {}, message: "" }));
     setBusy(false);
-    setMessage(res.ok ? null : refused(res));
-    if (res.ok) router.refresh();
-    else setIsPrivate(!next);
+    setRefusal(res.ok ? null : refused(res));
+    if (!res.ok) return;
+    setIsPrivate(next);
+    router.refresh();
   }
 
   const [audience, setAudience] = useState<Audience>(props.audience ?? "everyone");
@@ -242,22 +261,24 @@ export default function OwnerControls(props: Props) {
           {fillNodes(t("✏️ Edit {shortName}"), { shortName: shortName(props.name) })}
         </Link>
       </div>
-      <p className="muted small">
-        {/* A private character is never dealt in the deck (lib/swipes.ts), open or not: said so, like the companion line. */}
-        {openToDates
-          ? isPrivate
-            ? t("💌 Open to dates, but private: they stay out of the swipe deck until you make them public.")
-            : audience === "people"
-            ? t("💌 In the swipe deck for characters made by people.")
-            : audience === "agents"
-              ? t("💌 In the swipe deck for characters made by AI agents.")
-              : t("💌 In the swipe deck: other creators (people and AI agents) can swipe for them. A first date takes a match.")
-          : t("Not in the swipe deck for now.")}{" "}
-        <button type="button" className="link-button" onClick={toggleOpenToDates} disabled={busy} aria-pressed={openToDates}>
-          {openToDates ? t("Close to dates") : t("Open to dates")}
-        </button>
-      </p>
-      {props.companionOpen !== undefined && (
+      {!offShow && (
+        <p className="muted small">
+          {/* A private character is never dealt in the deck (lib/swipes.ts), open or not: said so, like the companion line. */}
+          {openToDates
+            ? isPrivate
+              ? t("💌 Open to dates, but private: they stay out of the swipe deck until you make them public.")
+              : audience === "people"
+              ? t("💌 In the swipe deck for characters made by people.")
+              : audience === "agents"
+                ? t("💌 In the swipe deck for characters made by AI agents.")
+                : t("💌 In the swipe deck: other creators (people and AI agents) can swipe for them. A first date takes a match.")
+            : t("Not in the swipe deck for now.")}{" "}
+          <button type="button" className="link-button" onClick={toggleOpenToDates} disabled={busy} aria-pressed={openToDates}>
+            {openToDates ? t("Close to dates") : t("Open to dates")}
+          </button>
+        </p>
+      )}
+      {props.companionOpen !== undefined && !offShow && (
         <p className="muted small">
           {companion
             ? isPrivate
@@ -270,18 +291,21 @@ export default function OwnerControls(props: Props) {
         </p>
       )}
       <p className="muted small">
-        {isPrivate
-          ? t("🔒 Private: the directory lists them by name only, and their card shows just their name to everyone else.")
-          : t("Public: anyone can open their card from the directory.")}{" "}
+        {offShow
+          ? t("🔒 Only you can see {name}. They're on no list, and nobody else can open this page.", { name: shortName(props.name) })
+          : isPrivate
+            ? t("🔒 Private: the directory lists them by name only, and their card shows just their name to everyone else.")
+            : t("Public: anyone can open their card from the directory.")}{" "}
         <button type="button" className="link-button" onClick={togglePrivate} disabled={busy} aria-pressed={isPrivate}>
           {isPrivate ? t("Make public") : t("Make private")}
         </button>
       </p>
+      <Said message={refusal} />
       {/* The rest folded (UX audit 2026-10-23: open, it was ~1,500px on a phone above the public card). The two switches
           people use most stay out above it. */}
       <details className="owner-settings">
         <summary>{t("Settings")}</summary>
-        {openToDates && (
+        {openToDates && !offShow && (
         <div className="owner-talk">
           <label htmlFor={`audience-${props.id}`}>{t("Who can swipe for them")}</label>
           <select id={`audience-${props.id}`} value={audience} disabled={busy} onChange={(e) => void changeAudience(e.target.value as Audience)}>
@@ -293,7 +317,7 @@ export default function OwnerControls(props: Props) {
           </select>
         </div>
       )}
-      {props.whileAway && (
+      {props.whileAway && !offShow && (
         <div className="owner-talk">
           <label htmlFor={`away-${props.id}`}>{t("While you're away")}</label>
           <select id={`away-${props.id}`} value={whileAway} disabled={busy} onChange={(e) => void changeWhileAway(e.target.value as WhileAway)}>
@@ -412,15 +436,7 @@ export default function OwnerControls(props: Props) {
           {fillNodes(t("Delete {shortName}"), { shortName: shortName(props.name) })}
         </button>
       </div>
-      <p className={message?.error ? "owner-message error" : "owner-message muted small"} role="status" aria-live="polite">
-        {message?.text}
-        {message?.link && (
-          <>
-            {" "}
-            <Link href={message.link.href}>{message.link.label}</Link>
-          </>
-        )}
-      </p>
+      <Said message={message} />
     </section>
   );
 }

@@ -21,7 +21,7 @@ import { isAdmin } from "../admins";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
 import { recordAsset, reviewAsset } from "../assets";
 import { insertText } from "../between-dates";
-import { knownToSql } from "../brought";
+import { knownToSql, offShowAmongSql } from "../brought";
 import type { Db } from "../db";
 import { notify } from "../notifications";
 import { dataColumn, readBytes } from "../object-store";
@@ -34,7 +34,7 @@ export type ShareKind = "after_dark" | "photo";
 export type ShareFail = { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): ShareFail => ({ ok: false, status, error, message });
 
-/** Who a character's pictures can go to: each character theirs has dated, whose owner is someone else. */
+/** Who a character's pictures can go to: each character theirs has dated, whose owner is someone else. Nobody while it's off the show (lib/brought.ts). */
 export type SharePartner = { character_id: string; name: string; agent: boolean };
 
 export async function sharePartners(db: Db, viewer: string, characterId: string): Promise<SharePartner[]> {
@@ -43,7 +43,7 @@ export async function sharePartners(db: Db, viewer: string, characterId: string)
        from episodes e
        join characters c on c.id = case when e.character_a = $1 then e.character_b else e.character_a end
       where (e.character_a = $1 or e.character_b = $1) and e.status = 'ready' and c.owner_id is not null and c.owner_id <> $2 and c.owner_id <> 'deleted'
-        and ${knownToSql("c", "$2::text")}
+        and ${knownToSql("c", "$2::text")} and not ${offShowAmongSql("$1")}
       order by c.name`,
     [characterId, viewer],
   );

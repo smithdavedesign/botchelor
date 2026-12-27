@@ -97,6 +97,8 @@ async function pairOf(db: Db, viewer: string | null, episodeId: string): Promise
     const access = pgAccessFor(viewer, settings.studio.pg, admin, mine);
     if (!access.ok) continue;
     if (!partner) break;
+    // The photo lands in both owners' texts, so neither may be one the other's owner can't know of (lib/brought.ts).
+    if ((access.character.offShow || partner.offShow) && !partner.house && partner.ownerId !== viewer) break;
     return { ok: true, pair: { episode: ep, mine: access.character, partner }, config: access.config, admin: access.admin };
   }
   return fail(404, "not_found", "Date photos are for the people whose characters were on the date.");

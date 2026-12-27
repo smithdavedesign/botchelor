@@ -10,7 +10,7 @@
  */
 import { knownToSql } from "./brought";
 import type { Db } from "./db";
-import type { CharacterRef } from "./game";
+import type { CharacterRef, MyCharacter } from "./game";
 import { english, type T } from "./i18n/translate";
 import { newsByCharacter } from "./inbox";
 import { endingLabel, type Ending } from "./rules";
@@ -99,7 +99,7 @@ async function companionNews(db: Db, userId: string, ids: readonly string[], now
 
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
-export async function sinceYouWereHere(db: Db, userId: string, mine: readonly CharacterRef[], now = new Date(), t: T = english): Promise<SinceRow[]> {
+export async function sinceYouWereHere(db: Db, userId: string, mine: readonly MyCharacter[], now = new Date(), t: T = english): Promise<SinceRow[]> {
   if (!mine.length) return [];
   const ids = mine.map((c) => c.id);
   const [news, latest, own] = await Promise.all([newsByCharacter(db, userId, ids), latestDates(db, userId, ids), companionNews(db, userId, ids, now).catch(() => ({ texted: new Map<string, CompanionNews>(), waiting: new Map<string, CompanionNews>() }))]);
@@ -120,6 +120,8 @@ export async function sinceYouWereHere(db: Db, userId: string, mine: readonly Ch
       return { character, news, action: t("Reply"), href: `/companion/${encodeURIComponent(waiting.thread_id)}`, at: new Date(waiting.at).toISOString() };
     }
     const d = latest.get(character.id);
+    if (!d && character.unfinished)
+      return { character, news: t("No dates yet"), action: t("Finish {name}'s profile", { name: first }), href: `/characters/${encodeURIComponent(character.id)}/edit`, at: null };
     if (!d) return { character, news: t("No dates yet"), action: t("Send on a date"), href: another, at: null };
     const at = new Date(d.created_at).toISOString();
     const episode = `/episodes/${encodeURIComponent(d.episode_id)}`;

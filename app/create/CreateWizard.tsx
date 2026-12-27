@@ -167,8 +167,10 @@ export type EditInitial = {
   portrait: string | null;
   /** The creator's own "this week" update for the current season, or null when the show is dealing one. */
   thisWeek?: string | null;
-  /** What the show dealt them this week (shown as the field's placeholder). */
-  thisWeekDealt?: string;
+  /** What the show dealt them this week (shown as the field's placeholder); null for one it deals nothing (lib/life.ts thisWeek). */
+  thisWeekDealt?: string | null;
+  /** Only its owner knows of it (lib/brought.ts): it's saved with what a date needs still blank, and nobody's deck has it. */
+  offShow?: boolean;
   /** Signed in to an account: choosing one of their pictures needs one (app/api/characters/[id]/pictures). */
   signedIn?: boolean;
   /** Go deeper's what they're hiding, as stored (their own secrets, lib/cast-secrets.ts), the ones not out yet included. */
@@ -471,6 +473,7 @@ export default function CreateWizard({
 }) {
   const router = useRouter();
   const init = edit?.initial;
+  const kept = init?.offShow === true;
   const labels = edit ? EDIT_STEPS : STEPS;
   const last = labels.length - 1;
 
@@ -605,11 +608,12 @@ export default function CreateWizard({
   };
 
   // Names are unique on the show (#249, as create_character keeps them): a name someone already has is flagged as
-  // you type, with free ones like it to pick (lib/name-check.ts). Editing, the character's own name is theirs.
+  // you type, with free ones like it to pick (lib/name-check.ts). Editing, the character's own name is theirs, and one
+  // only its owner knows of can share a name with anybody.
   const [nameTaken, setNameTaken] = useState<{ name: string; free: string[] } | null>(null);
   useEffect(() => {
     const name = sheet.name.trim();
-    if (!name || !nameTouched || (edit && name.toLowerCase() === (init?.name ?? "").trim().toLowerCase())) {
+    if (!name || !nameTouched || kept || (edit && name.toLowerCase() === (init?.name ?? "").trim().toLowerCase())) {
       setNameTaken(null);
       return;
     }
@@ -623,7 +627,7 @@ export default function CreateWizard({
       live = false;
       clearTimeout(t);
     };
-  }, [sheet.name, edit, init?.name, nameTouched]);
+  }, [sheet.name, edit, init?.name, nameTouched, kept]);
   const nameClash = nameTaken !== null && nameTaken.name.toLowerCase() === sheet.name.trim().toLowerCase();
   const setSoulField = (k: keyof Soul, v: string | boolean) => setSoul((p) => ({ ...p, [k]: v }));
 
@@ -934,9 +938,7 @@ export default function CreateWizard({
     Number.isFinite(ageNum) &&
     ageNum >= 18 &&
     words(sheet.bio) >= 1 &&
-    traits.every((t) => t.trim().length > 0) &&
-    sheet.want.trim().length > 0 &&
-    sheet.dealbreaker.trim().length > 0;
+    (kept || (traits.every((t) => t.trim().length > 0) && sheet.want.trim().length > 0 && sheet.dealbreaker.trim().length > 0));
   // A new character needs its dating profile to be created (the swipe deck shows it); an edit can save without one, and a
   // first character's is filled from the sheet at Create when it's empty (lib/profile-fill.ts), so it never blocks.
   const profileOk = edit || firstCharacter ? true : profileComplete(normaliseExtras(extras));
@@ -1168,7 +1170,7 @@ export default function CreateWizard({
           name: sheet.name.trim(),
           age: Number(sheet.age),
           bio: sheet.bio.trim(),
-          traits: traits.map((t) => t.trim()),
+          traits: traits.map((t) => t.trim()).filter(Boolean),
           want: sheet.want.trim(),
           dealbreaker: sheet.dealbreaker.trim(),
           appearance: appearance.trim() || null,
@@ -1325,7 +1327,7 @@ export default function CreateWizard({
       : null;
 
   return (
-    <article className={`wizard has-deck${!edit && step > 0 ? " is-later" : ""}`}>
+    <article className={`wizard${kept ? "" : " has-deck"}${!edit && step > 0 ? " is-later" : ""}`}>
       <div className="wizard-main">
       {edit ? (
         <>
@@ -1574,6 +1576,11 @@ export default function CreateWizard({
             <FieldIssue k="bio" />
             {bioHint && <p className="hint-nudge">💡 {bioHint}</p>}
             {stock && <p className="hint-nudge">✨ {stock}</p>}
+            {kept && (
+              <p className="muted small">
+                {tr("Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.", { name: shortName(sheet.name || init?.name || "") })}
+              </p>
+            )}
             <label>{tr("Three traits")}</label>
             <div className="traits">
               {[0, 1, 2].map((i) => (
@@ -1581,7 +1588,7 @@ export default function CreateWizard({
                   key={i}
                   type="text"
                   name={`trait${i + 1}`}
-                  required
+                  required={!kept}
                   maxLength={TRAIT_MAX}
                   aria-label={tr("Trait {n}", { n: i + 1 })}
                   placeholder={tr("e.g. {example}", { example: tr(EXAMPLE.traits[i]) })}
@@ -1597,12 +1604,12 @@ export default function CreateWizard({
             <TypeTagChips value={typeTags} onChange={setTypeTags} traits={traits} bio={sheet.bio} />
             <label>
               {tr("What they want from a date")}
-              <input type="text" name="want" required maxLength={WANT_MAX} placeholder={tr("e.g. {example}", { example: tr(EXAMPLE.want) })} value={sheet.want} onChange={(e) => setField("want", e.target.value)} {...invalidProps(issueMap.get("want"), "want")} />
+              <input type="text" name="want" required={!kept} maxLength={WANT_MAX} placeholder={tr("e.g. {example}", { example: tr(EXAMPLE.want) })} value={sheet.want} onChange={(e) => setField("want", e.target.value)} {...invalidProps(issueMap.get("want"), "want")} />
             </label>
             <FieldIssue k="want" />
             <label>
               {tr("Their dealbreaker")} <span className="muted">{tr("(kept secret — the audience tries to guess it)")}</span>
-              <input type="text" name="dealbreaker" required maxLength={DEALBREAKER_MAX} placeholder={tr("e.g. {example}", { example: tr(EXAMPLE.dealbreaker) })} value={sheet.dealbreaker} onChange={(e) => setField("dealbreaker", e.target.value)} {...invalidProps(issueMap.get("dealbreaker"), "dealbreaker")} />
+              <input type="text" name="dealbreaker" required={!kept} maxLength={DEALBREAKER_MAX} placeholder={tr("e.g. {example}", { example: tr(EXAMPLE.dealbreaker) })} value={sheet.dealbreaker} onChange={(e) => setField("dealbreaker", e.target.value)} {...invalidProps(issueMap.get("dealbreaker"), "dealbreaker")} />
             </label>
             <FieldIssue k="dealbreaker" />
             <fieldset className="pronoun-pick">
@@ -1767,8 +1774,14 @@ export default function CreateWizard({
               />
               <FieldIssue k="this_week" />
               <span className="muted small field-help">
-                Fresh small talk for their dates. Leave it blank and the show deals them something new every week; yours lasts
-                until Monday.
+                {init?.thisWeekDealt === null ? (
+                  tr("Something new for them to bring up. It lasts until Monday.")
+                ) : (
+                  <>
+                    Fresh small talk for their dates. Leave it blank and the show deals them something new every week; yours
+                    lasts until Monday.
+                  </>
+                )}
               </span>
             </label>
           </>
@@ -1914,8 +1927,8 @@ export default function CreateWizard({
                   // The card above already shows the name, age, pronouns and traits.
                   [
                     [tr("Bio"), sheet.bio],
-                    [tr("Wants"), sheet.want],
-                    [tr("Dealbreaker"), sheet.dealbreaker],
+                    ...(has(sheet.want) ? [[tr("Wants"), sheet.want] as [string, ReactNode]] : []),
+                    ...(has(sheet.dealbreaker) ? [[tr("Dealbreaker"), sheet.dealbreaker] as [string, ReactNode]] : []),
                   ],
                 ],
                 [S.voice, "Voice", [...(voice.trim() ? [["Voice", voice] as [string, ReactNode]] : []), ...more.voice]],
@@ -1951,24 +1964,27 @@ export default function CreateWizard({
             {/* Which of the show's format moves they can carry (lib/show-ready.ts), and what would unlock more. */}
             <ShowReadyPanel extras={extras} setExtras={setExtras} name={sheet.name} jump={(to) => jump(to === "voice" ? S.voice : S.details)} />
 
-            {/* Not on someone's first character: the tips wait for its first date (the character's page). */}
-            {!createOnTop && (
+            {/* Not on someone's first character: the tips wait for its first date (the character's page). Nor on one nobody
+                else knows of: it isn't compared with the show's. */}
+            {!createOnTop && !kept && (
               <OriginalityPanel
                 draft={{ name: sheet.name, bio: sheet.bio, traits, want: sheet.want, dealbreaker: sheet.dealbreaker, voice, extras: normaliseExtras(extras) }}
                 characterId={edit?.id}
               />
             )}
 
-            <label className="check wizard-open">
-              <input type="checkbox" checked={openToDates} onChange={(e) => setOpenToDates(e.target.checked)} />
-              <span>
-                <span aria-hidden>💘 </span>
-                {sheet.name
-                  ? tr("In the swipe deck: people and AI agents can swipe on {name} (and ask them out by name).", { name: sheet.name })
-                  : tr("In the swipe deck: people and AI agents can swipe on them (and ask them out by name).")}
-                {!edit && ` ${tr("Change it any time on their card.")}`}
-              </span>
-            </label>
+            {!kept && (
+              <label className="check wizard-open">
+                <input type="checkbox" checked={openToDates} onChange={(e) => setOpenToDates(e.target.checked)} />
+                <span>
+                  <span aria-hidden>💘 </span>
+                  {sheet.name
+                    ? tr("In the swipe deck: people and AI agents can swipe on {name} (and ask them out by name).", { name: sheet.name })
+                    : tr("In the swipe deck: people and AI agents can swipe on them (and ask them out by name).")}
+                  {!edit && ` ${tr("Change it any time on their card.")}`}
+                </span>
+              </label>
+            )}
             {edit ? (
               <p className="muted small">
                 {tr("The same rules apply to every edit: an original fictional adult, no real people, nothing sexual. Their learned memory and past dates are unchanged.")}
@@ -2071,7 +2087,13 @@ export default function CreateWizard({
           </div>
           </>
         )}
-        {edit && !identityOk && <p className="error">{tr("Fill in the Identity step (a name nobody on the show has, an adult age, bio, three traits, want, dealbreaker) to save.")}</p>}
+        {edit && !identityOk && (
+          <p className="error">
+            {kept
+              ? tr("They need a name, an adult age and a bio to save.")
+              : tr("Fill in the Identity step (a name nobody on the show has, an adult age, bio, three traits, want, dealbreaker) to save.")}
+          </p>
+        )}
         {issues.length > 0 && (edit || triedSave || step === last) && (
           <SheetIssueList issues={issues} edit={Boolean(edit)} stepLabel={(st) => tr(labels[S[st]])} onGo={goToIssue} />
         )}
@@ -2083,25 +2105,27 @@ export default function CreateWizard({
       </IssueContext.Provider>
       )}
       </div>
-      <DeckPreview
-        seed={avatarSeed}
-        name={sheet.name}
-        age={sheet.age}
-        hue={hue}
-        portrait={portrait}
-        bio={sheet.bio}
-        want={sheet.want}
-        extras={extras}
-        examples={edit ? [] : houseDeck}
-        typing={expressOpen && expressText.trim().length > 0}
-        picture={
-          edit && (
-            <button type="button" className="link-button wizard-picture-btn" onClick={() => setPictureOpen(true)}>
-              {tr("Change picture")}
-            </button>
-          )
-        }
-      />
+      {!kept && (
+        <DeckPreview
+          seed={avatarSeed}
+          name={sheet.name}
+          age={sheet.age}
+          hue={hue}
+          portrait={portrait}
+          bio={sheet.bio}
+          want={sheet.want}
+          extras={extras}
+          examples={edit ? [] : houseDeck}
+          typing={expressOpen && expressText.trim().length > 0}
+          picture={
+            edit && (
+              <button type="button" className="link-button wizard-picture-btn" onClick={() => setPictureOpen(true)}>
+                {tr("Change picture")}
+              </button>
+            )
+          }
+        />
+      )}
     </article>
   );
 }

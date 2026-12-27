@@ -23,7 +23,7 @@
  */
 import { POST as postEpisode } from "@/app/api/episodes/route";
 import { track } from "./analytics";
-import { offShowSql } from "./brought";
+import { knownToSql, offShowSql } from "./brought";
 import { markShowPaidRequest } from "./cast-date-request";
 import { lessonsSince } from "./character-lessons";
 import { runningChemistry } from "./chemistry-shifts";
@@ -321,11 +321,12 @@ export type CharacterWeek = {
 /**
  * The week for each of one person's characters (the last WEEK_DAYS days), from what already happened: no model call
  * (the lessons were written by the daily job and are only read here).
- * Characters with nothing this week come back with `events: 0`, so a caller can skip them.
+ * Characters with nothing this week come back with `events: 0`, so a caller can skip them. One that's off the show
+ * (lib/brought.ts) has no week on it, and is in nobody else's.
  */
 export async function weekOf(db: Db, userId: string, now = new Date()): Promise<CharacterWeek[]> {
   const since = new Date(now.getTime() - WEEK_DAYS * DAY_MS).toISOString();
-  const mine = (await db.query<{ id: string; name: string }>(`select id, name from characters where owner_id = $1 and not is_house order by created_at`, [userId])).rows;
+  const mine = (await db.query<{ id: string; name: string }>(`select c.id, c.name from characters c where c.owner_id = $1 and not c.is_house and not ${offShowSql("c")} order by c.created_at`, [userId])).rows;
   if (!mine.length) return [];
   const ids = mine.map((c) => c.id);
   const [dates, texts, couple, nexts] = await Promise.all([
@@ -336,9 +337,9 @@ export async function weekOf(db: Db, userId: string, now = new Date()): Promise<
          join episodes e on c.id in (e.character_a, e.character_b)
          join characters p on p.id = case when e.character_a = c.id then e.character_b else e.character_a end
         where e.status = 'ready' and e.created_at > $2::timestamptz and e.created_at <= $4::timestamptz
-          and coalesce((e.setup->>'after_dark')::boolean, false) = false
+          and coalesce((e.setup->>'after_dark')::boolean, false) = false and ${knownToSql("p", "$5")}
         order by e.created_at, e.id`,
-      [ids, since, LIFE_MET_VIA, now.toISOString()],
+      [ids, since, LIFE_MET_VIA, now.toISOString(), userId],
     ),
     // One text is one event, however many bubbles it came in (every bubble of a text carries its tag, lib/companion.ts).
     db.query<{ character_id: string; n: number }>(
@@ -355,22 +356,23 @@ export async function weekOf(db: Db, userId: string, now = new Date()): Promise<
          from unnest($1::text[]) as c(id)
          join couple_texts x on c.id in (x.character_lo, x.character_hi)
          join characters p on p.id = case when x.character_lo = c.id then x.character_hi else x.character_lo end
-        where x.created_at > $2::timestamptz and x.created_at <= $3::timestamptz
+        where x.created_at > $2::timestamptz and x.created_at <= $3::timestamptz and ${knownToSql("p", "$4")}
         group by c.id, p.id, p.name
         order by c.id, p.name`,
-      [ids, since, now.toISOString()],
+      [ids, since, now.toISOString(), userId],
     ),
     db.query<{ character_id: string; kind: "filming" | "scheduled"; partner: string | null; episode_id: string | null; at: Date | string }>(
       `select c.id as character_id, 'filming' as kind, p.name as partner, e.id as episode_id, e.created_at as at
          from unnest($1::text[]) as c(id)
          join episodes e on c.id in (e.character_a, e.character_b) and e.status = 'generating'
          join characters p on p.id = case when e.character_a = c.id then e.character_b else e.character_a end
+        where ${knownToSql("p", "$3")}
        union all
        select s.character_id, 'scheduled', p.name, null, s.run_at
          from scheduled_dates s left join characters p on p.id = s.partner_id
-        where s.character_id = any($1::text[]) and s.ran_at is null and s.run_at > $2::timestamptz
+        where s.character_id = any($1::text[]) and s.ran_at is null and s.run_at > $2::timestamptz and (p.id is null or ${knownToSql("p", "$3")})
        order by at`,
-      [ids, now.toISOString()],
+      [ids, now.toISOString(), userId],
     ),
   ]);
   // The meter's move this week, per pair that dated this week: the running chemistry (lib/chemistry-shifts.ts) over every
@@ -474,7 +476,7 @@ export async function sendCharacterWeeks(db: Db, now = new Date(), opts: { force
     `select distinct c.owner_id from characters c
       where not c.is_house and c.owner_id is not null and c.owner_id <> $1
         -- A step-in "you" (lib/step-in-shared.ts PERSONA_OWNER_PREFIX) is a person on one date, not a character with a week.
-        and c.owner_id not like 'you:%'
+        and c.owner_id not like 'you:%' and not ${offShowSql("c")}
         and (exists (select 1 from episodes e where c.id in (e.character_a, e.character_b) and e.status = 'ready' and e.created_at > $2::timestamptz)
           or exists (select 1 from companion_threads t join companion_messages m on m.thread_id = t.id
                       where t.character_id = c.id and t.user_id = c.owner_id and m.role = 'character' and m.created_at > $2::timestamptz)

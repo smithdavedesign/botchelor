@@ -1116,8 +1116,8 @@ export async function handleMyCharacters(args: Record<string, unknown>, session:
   const saved = new Map(
     (profiles.length
       ? (
-          await db.query<{ id: string; dealbreaker: string; partner_style: PartnerStyle | null; partner_style_decided: DecidedStyle | null; talk: string | null; visibility: string | null; open_audience: string; this_week: StoredThisWeek | null; extras: CharacterExtras | null; hot_takes: StoredHotTakes | null }>(
-            `select id, dealbreaker, partner_style, partner_style_decided, talk, visibility, open_audience, this_week, extras, hot_takes from characters where id = any($1) and owner_id = $2`,
+          await db.query<{ id: string; dealbreaker: string; partner_style: PartnerStyle | null; partner_style_decided: DecidedStyle | null; talk: string | null; visibility: string | null; open_audience: string; this_week: StoredThisWeek | null; brought_at: unknown; extras: CharacterExtras | null; hot_takes: StoredHotTakes | null }>(
+            `select id, dealbreaker, partner_style, partner_style_decided, talk, visibility, open_audience, this_week, brought_at, extras, hot_takes from characters where id = any($1) and owner_id = $2`,
             [profiles.map((p) => p.id), who.id],
           )
         ).rows
@@ -1148,7 +1148,7 @@ export async function handleMyCharacters(args: Record<string, unknown>, session:
         open_audience: s?.open_audience ?? p.open_to,
         talk: s?.talk ?? "standard",
         visibility: s?.visibility ?? "public",
-        this_week: thisWeek(p.id, s?.this_week),
+        this_week: thisWeek(p.id, s?.this_week, new Date(), s?.brought_at),
         this_week_by: isOwnUpdate(s?.this_week) ? "you" : "the show",
         ...(dealt ? { show_hot_takes: dealt } : {}),
         temperament: soul?.signals ?? null,

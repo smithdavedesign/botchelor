@@ -34,7 +34,8 @@ import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotAgent } from "../../house-bots";
 import { siteUrl } from "../../site";
 import { POST as postCharacter } from "@/app/api/characters/route";
 import { PATCH as patchCharacter } from "@/app/api/characters/[id]/route";
-import { botchelorSheetOf, cardToCreateArgs, charaCardV2 } from "../../chara-card";
+import { offShow, unsaidOf } from "../../brought";
+import { botchelorSheetOf, cardToCreateArgs, charaCardV2, writtenSheet } from "../../chara-card";
 import { IMPORT_TEXT_MAX, importCharacter } from "../../import-character";
 import { POST as postOriginality } from "@/app/api/characters/originality/route";
 import { DELETE as deleteForget, POST as postForget } from "@/app/api/characters/[id]/memory/forget/route";
@@ -846,8 +847,8 @@ export async function handleExportCharacter(args: Record<string, unknown>, sessi
   const id = String(args.character_id ?? "");
   if (!(await ownsCharacter(db, id, who.id))) return { error: "That character isn't yours (or doesn't exist). See my_status for your characters." };
   const c = (
-    await db.query<{ name: string; age: number; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string | null; pronouns: string | null; voice: string | null; extras: CharacterExtras | null; open_to_dates: boolean; partner_style: PartnerStyle | null; hot_takes: StoredHotTakes | null }>(
-      `select name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, extras, open_to_dates, partner_style, hot_takes from characters where id = $1`,
+    await db.query<{ name: string; age: number; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string | null; pronouns: string | null; voice: string | null; extras: CharacterExtras | null; open_to_dates: boolean; partner_style: PartnerStyle | null; hot_takes: StoredHotTakes | null; visibility: string; brought_at: Date | null }>(
+      `select name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, extras, open_to_dates, partner_style, hot_takes, visibility, brought_at from characters where id = $1`,
       [id],
     )
   ).rows[0];
@@ -855,17 +856,9 @@ export async function handleExportCharacter(args: Record<string, unknown>, sessi
   const dealt = dealtHotTakes(c.extras, c.hot_takes);
   const soul = await loadSoul(db, id);
   const soulOut = soul ? Object.fromEntries(Object.entries(soul).filter(([k, v]) => k !== "signals" && v !== null && v !== "" && v !== false)) : null;
+  const unsaid = unsaidOf(c);
   const character = {
-    name: c.name,
-    age: c.age,
-    bio: c.bio,
-    traits: c.traits,
-    want: c.want,
-    dealbreaker: c.dealbreaker,
-    ...(c.appearance ? { appearance: c.appearance } : {}),
-    ...(c.pronouns ? { pronouns: c.pronouns } : {}),
-    ...(c.voice ? { voice: c.voice } : {}),
-    ...(c.extras && Object.keys(c.extras).length ? { extras: c.extras } : {}),
+    ...writtenSheet(c),
     ...(soulOut && Object.keys(soulOut).length ? { soul: soulOut } : {}),
     open_to_dates: c.open_to_dates,
     // #727: the owner's choice when they made one (what a decide one settled on is the show's, and not create_character's to take).
@@ -874,14 +867,16 @@ export async function handleExportCharacter(args: Record<string, unknown>, sessi
     attest: true,
   };
   // 2.52.0: a SillyTavern card as well, Botchelor's own sheet inside it (extensions.botchelor) so import_card reads it back whole.
-  const card = args.format === "chara_card_v2" ? charaCardV2(c, `${base ?? siteUrl()}/characters/${id}`) : undefined;
+  const card = args.format === "chara_card_v2" ? charaCardV2({ ...c, offShow: offShow(c) }, `${base ?? siteUrl()}/characters/${id}`) : undefined;
   return {
     data: {
       character_id: id,
       character,
       ...(card ? { card, card_note: "A SillyTavern chara_card_v2 card: save it as .json and SillyTavern imports it." } : {}),
       ...(dealt ? { show_hot_takes: dealt } : {}),
-      note: "create_character takes this as it is (add keep_name: true while this one still exists).",
+      note: unsaid.length
+        ? `create_character needs what this one doesn't have yet: ${unsaid.join(", ")}.`
+        : "create_character takes this as it is (add keep_name: true while this one still exists).",
     },
     identity: who,
   };
@@ -1114,7 +1109,7 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
           role: "user",
           content: {
             type: "text",
-            text: `Rewrite this bio with a more specific hook. The traits (${subject.traits.join(", ")}) stay. Return the new bio only.\n\nCurrent bio: ${subject.bio}`,
+            text: `Rewrite this bio with a more specific hook.${subject.traits.length ? ` The traits (${subject.traits.join(", ")}) stay.` : ""} Return the new bio only.\n\nCurrent bio: ${subject.bio}`,
           },
         }],
         maxTokens: 200,

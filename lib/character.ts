@@ -386,7 +386,7 @@ export function characterPublicView(c: Character): Record<string, unknown> {
     name: c.name,
     age: c.age,
     bio: c.bio,
-    traits: c.persona.traits,
+    ...(c.persona.traits.length ? { traits: c.persona.traits } : {}),
     ...(c.look.appearance ? { appearance: c.look.appearance } : {}),
     ...(c.pronouns ? { pronouns: c.pronouns } : {}),
     // Public details only: Go deeper's private two (baggage, what wins them over) stay with the character (publicExtras).

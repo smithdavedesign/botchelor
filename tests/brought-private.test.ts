@@ -76,6 +76,9 @@ const NAME = "Quillon Thistlewood";
 /** A word nothing else here has: in its sheet and in where they left off. */
 const WORD = "brindlewick";
 
+/** Its portrait's own id, in every address that shows it. */
+const FACE = "its-face";
+
 /** A dating profile, so a swipe gets as far as who it's for. */
 const PROFILE = { hobbies: ["Hiking", "Old maps"], prompts: [{ id: "simple_pleasures", answer: "A window seat and nowhere to be." }, { id: "geek_out", answer: "Old maps." }] };
 const ownerId = randomUUID();
@@ -375,7 +378,7 @@ describe("a character that's off the show", () => {
       [withWren, its, beside.wren],
     );
     await refreshEpisodePair(t.db, withWren);
-    await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status) values ('its-face', $1, 'portrait', 'generated', 'm', 'data:image/png;base64,AAAA', 'approved')`, [its]);
+    await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating) values ($1, $2, 'portrait', 'generated', 'm', 'data:image/png;base64,AAAA', 'approved', 'pg')`, [FACE, its]);
 
     expect(changes(before, await everywhere())).toEqual([]);
     const requests = [...before].filter(([asked]) => /^somebody else: [A-Z]+ /.test(asked));
@@ -429,7 +432,7 @@ describe("a character that's off the show", () => {
     const after = await everywhere();
     const told = [...after].filter(([asked]) => !THEIRS.test(asked)).flatMap(([asked, said]) => {
       // An answer may say back what it was asked: what it adds to that is what counts.
-      const word = [NAME, "Quillon", its, WORD].find((w) => !asked.includes(w) && times(said, w) > times(before.get(asked) ?? "", w));
+      const word = [NAME, "Quillon", its, WORD, FACE].find((w) => !asked.includes(w) && times(said, w) > times(before.get(asked) ?? "", w));
 
       return word ? [`${asked}\n  …${said.slice(Math.max(0, said.indexOf(word) - 100), said.indexOf(word) + 100)}`] : [];
     });

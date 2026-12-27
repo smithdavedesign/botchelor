@@ -1217,16 +1217,22 @@ export function dealbreakerPointsRowsSql(points: `$${number}`, from: `$${number}
 /** How many of the creator's characters the builder offers to send on another date. */
 export const MY_CHARACTERS_SHOWN = 20;
 
+/** `unfinished`: brought here from another app without all a date is played from (lib/brought.ts unsaidOf). */
+export type MyCharacter = CharacterRef & { private?: boolean; unfinished?: true };
+
 /** The user's own characters, newest first, so the builder can send one on another date (M4). */
-export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARACTERS_SHOWN): Promise<(CharacterRef & { private: boolean })[]> {
-  const { rows } = await db.query<CharacterRef & { private: boolean }>(
-    `select c.id, c.name, false as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.visibility = 'private' as private from characters c
+export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARACTERS_SHOWN): Promise<(MyCharacter & { private: boolean })[]> {
+  const { rows } = await db.query<CharacterRef & { private: boolean; brought: boolean; traits: string[]; want: string; dealbreaker: string }>(
+    `select c.id, c.name, false as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.visibility = 'private' as private,
+            c.brought_at is not null as brought, c.traits, c.want, c.dealbreaker
+       from characters c
       where c.owner_id = $1 and not c.is_house
       order by c.created_at desc, c.id
       limit $2`,
     [userId, limit],
   );
-  return rows;
+
+  return rows.map(({ brought, traits, want, dealbreaker, ...c }) => ({ ...c, ...(brought && unsaidOf({ traits, want, dealbreaker }).length ? { unfinished: true as const } : {}) }));
 }
 
 /**
@@ -1253,6 +1259,8 @@ export type PublicCharacter = {
   made_by_agent: boolean;
   /** Its owner made it private: everyone else sees only its name (characters.visibility). */
   private: boolean;
+  /** Brought here from another app (lib/brought.ts): the show deals it no news of its own. */
+  brought: boolean;
   /** Private, and brought here from another app: nobody but its owner is ever handed it (lib/brought.ts). */
   off_show: boolean;
   /** What it still lacks for a date (lib/brought.ts unsaidOf). */
@@ -1292,7 +1300,7 @@ export async function getPublicCharacter(db: Db, id: string, viewer: string | nu
   >(
     `select c.id, c.name, c.age, c.bio, c.traits, c.appearance, c.want, c.dealbreaker, c.is_house as house, c.avatar_hue as hue, c.pronouns, c.voice,
             coalesce(c.extras, '{}'::jsonb) as extras, c.this_week, c.created_via = 'mcp' as made_by_agent,
-            c.visibility = 'private' as private, ${offShowSql("c")} as off_show, c.owner_id,
+            c.visibility = 'private' as private, c.brought_at is not null as brought, ${offShowSql("c")} as off_show, c.owner_id,
             (${approvedPortraitSelect("c.id")}) as portrait_asset_id,
             clip.id as clip_asset_id, coalesce(left(clip.url, 16) like 'data:video/mp4;%', false) as clip_is_video
        from characters c
