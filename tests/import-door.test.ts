@@ -1,6 +1,7 @@
 // The Character.AI rescue front door (2026-11-14): the home hero's "Bring your character" line for a visitor with no
 // character, /import?from=cai with its three steps, the events the page sends, the landing's words, and how search
 // engines hear of both pages (sitemap priority, IndexNow once).
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const jar = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -159,6 +160,12 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     expect(plain).not.toContain("import-cai-steps");
     expect(cai).toContain("import-cai-steps");
     for (const fold of [plain, cai]) expect(fold).not.toContain('id="import-text"');
+  });
+
+  it("gives their name and their age a row each where the text is twice its size, and not on the smallest phones", () => {
+    const narrow = /@media \(max-width: ([\d.]+)em\) \{\s*\.bring-who \{\s*display: contents;/.exec(readFileSync("app/ux/create.css", "utf8"));
+    expect(Number(narrow?.[1]) * 32).toBeGreaterThan(390);
+    expect(Number(narrow?.[1]) * 16).toBeLessThan(320);
   });
 
   it("sends nothing by itself, pressed before its script runs: what somebody wrote never lands in an address", async () => {

@@ -589,6 +589,15 @@
 .bring-form .pronoun-pick {
   margin-top: var(--space-2);
 }
+/* Where text at twice its size leaves the name no room beside the age, each has a row like the boxes under them. */
+@media (max-width: 19em) {
+  .bring-who {
+    display: contents;
+  }
+  .bring-form .bring-who label {
+    margin-top: var(--space-2);
+  }
+}
 .bring-count {
   display: block;
   text-align: right;
