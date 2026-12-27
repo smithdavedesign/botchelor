@@ -6242,7 +6242,8 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Ein Monat in der Sonne: Strände, Dachterrassen und Campingplätze, und am Ende jeder Woche ein Recoupling.",
     "Previously: {a} and {b} went on a date.": "Zuvor: {a} und {b} hatten ein Date.",
     "Tonight: the Recoupling. Everyone chooses again.": "Heute Abend: das Recoupling. Alle wählen neu.",
-    "Tonight: another pair, another date.": "Heute Abend: ein neues Paar, ein neues Date."
+    "Tonight: another pair, another date.": "Heute Abend: ein neues Paar, ein neues Date.",
+    "Writes what your companions text you, through OpenRouter.": "Schreibt, was deine Begleiter dir schicken, über OpenRouter."
   }
 };
 

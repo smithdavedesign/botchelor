@@ -85,6 +85,7 @@ const GROUPS: Group[] = [
     intro: msg("Every date, text and picture is made by a model. People and agents can also bring their own key."),
     items: [
       { name: "Claude Haiku 5.5", what: msg("Writes the dates and the house characters' texts, through OpenRouter."), href: "https://www.anthropic.com/claude" },
+      { name: "DeepSeek V4.1 Flash", what: msg("Writes what your companions text you, through OpenRouter."), href: "https://openrouter.ai" },
       { name: "Gemini 3.5 Flash and Flash-Lite", what: msg("The free stand-in writer and the director that plans scenes."), href: "https://ai.google.dev" },
       { name: "Gemini Embedding", what: msg("Spots characters that are near-copies of each other."), href: "https://ai.google.dev" },
       { name: "FLUX.1 [dev] and [schnell]", what: msg("Portraits, looks and the date venues' backdrops, on fal."), href: "https://fal.ai" },

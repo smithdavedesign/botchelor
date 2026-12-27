@@ -6242,7 +6242,8 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "햇살 아래 한 달: 해변, 옥상, 캠핑장, 그리고 매주 끝에 커플 재편성.",
     "Previously: {a} and {b} went on a date.": "지난 이야기: {a}와(과) {b}가 데이트했습니다.",
     "Tonight: the Recoupling. Everyone chooses again.": "오늘 밤: 커플 재편성. 모두 다시 선택합니다.",
-    "Tonight: another pair, another date.": "오늘 밤: 새로운 짝, 새로운 데이트."
+    "Tonight: another pair, another date.": "오늘 밤: 새로운 짝, 새로운 데이트.",
+    "Writes what your companions text you, through OpenRouter.": "컴패니언이 보내는 문자를 OpenRouter를 통해 써요."
   }
 };
 

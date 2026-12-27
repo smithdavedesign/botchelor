@@ -6242,7 +6242,8 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Sebulan di bawah matahari: pantai, atap gedung, dan perkemahan, dan Tukar Pasangan di akhir setiap minggu.",
     "Previously: {a} and {b} went on a date.": "Sebelumnya: {a} dan {b} pergi berkencan.",
     "Tonight: the Recoupling. Everyone chooses again.": "Malam ini: Tukar Pasangan. Semua memilih lagi.",
-    "Tonight: another pair, another date.": "Malam ini: pasangan baru, kencan baru."
+    "Tonight: another pair, another date.": "Malam ini: pasangan baru, kencan baru.",
+    "Writes what your companions text you, through OpenRouter.": "Menulis pesan yang dikirim para pendampingmu, lewat OpenRouter."
   }
 };
 

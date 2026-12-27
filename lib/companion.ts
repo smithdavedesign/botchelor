@@ -155,8 +155,12 @@ export const NOTICE_EVERY_HOURS = 3;
 
 /* ------------------------------------------------ the model ------------------------------------------------ */
 
-/** The companions' writer: DeepSeek on OpenRouter (about $0.001 a message), never the show's free quota. */
-export const COMPANION_DEFAULT_MODEL = "deepseek/deepseek-chat-v3.1:nitro";
+/**
+ * The companions' writer: DeepSeek V4.1 Flash on OpenRouter (about $0.0004 a message), never the show's free quota. On
+ * the same people and judge it beat V3.1, the writer before it, on every score and in a third of the time
+ * (docs/companion-quality.md, 2026-12-27).
+ */
+export const COMPANION_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 /**
  * OpenRouter with the saved key (After Dark's, on the reviewed hosts that don't keep prompts), falling back to the show's
