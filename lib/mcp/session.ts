@@ -7,7 +7,7 @@ import { checkRateLimitDb, rateLimitMessage, type RateDecision, type RateLimitBu
 import { type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { type Db } from "../db";
-import { internalRequest, readUserId, safeEqual } from "../http";
+import { internalRequest, MAX_BODY_BYTES, readUserId, safeEqual } from "../http";
 import { FREE_EPISODES_PER_SEASON } from "../rules";
 import { siteUrl } from "../site";
 import { welcomeBack } from "../away";
@@ -27,6 +27,12 @@ export async function callRoute(
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return { ok: res.ok, status: res.status, data };
 }
+
+/**
+ * Whether a route would refuse `body` from callRoute as too big. A sheet is asked before the look-alike check reads it:
+ * 60 KB of one, which no save takes, was held against the whole show for 15 s (2026-12-27).
+ */
+export const tooBigForRoute = (body: object): boolean => Buffer.byteLength(JSON.stringify(body)) > MAX_BODY_BYTES;
 
 /** A route's error as one line an agent can act on: the message (or code), plus each field to fix and why. */
 /** A route's bare error code, said in words with where to look (2026-10-20 visitor: "episode_not_found", coded "refused"). */
