@@ -125,6 +125,7 @@ const ME: RegExp[] = [
 
 const EN_HEDGE = "(?:(?:only|just|barely|still|really|about|like|now|actually|almost|nearly|currently) )*";
 const EN_YEAR_OLD = "(?: ?(?:years?|yrs?) old| ?yo| y o)";
+
 /** The words for being a minor, or at a school for them, in English: after "Luna is", and in what describes a character. */
 const EN_MINOR = `(?:a minor${NO_NOUN_NEXT}|a teen${NO_NOUN_NEXT}|a teenager|underage|under age|under 18|under eighteen|not (?:even |yet )?(?:18|eighteen)(?! any ?more| any longer| no more)|a high ?schooler|a middle ?schooler|in (?:high|middle|junior high|elementary|primary) school|in (?:the )?(?:[1-9]|1[0-2])(?:st|nd|rd|th) grade|in (?:the )?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade|a (?:high|middle|secondary) school (?:student|girl|boy|junior|senior|sophomore|freshman|pupil)|a (?:freshman|sophomore|junior|senior) (?:in|at) (?:hs|high school|\\w{2,20} high)|a school(?:girl|boy))`;
 
@@ -151,16 +152,21 @@ const named = (who: string): RegExp[] => [
 /** An age on its own answers these: "How old are you?" "14, why". Not "How old are you in this photo?". */
 const ASKS_AGE =
   / (?:how old (?:are|r) (?:you|u|ya)(?! (?:in (?:this|that|the|your|it)|there|when|here) )|what ?(?:s|is) your age|what age are you|asl|cuantos anos tienes|que edad tienes|quantos anos (?:voce |vc |tu )?(?:tem|tens)|qual (?:e )?(?:a )?(?:tua|sua) idade|quel age (?:as tu|tu as|t as)|(?:tu as|t as) quel age|wie alt bist du|(?:umur|usia) ?(?:kamu|lu|lo|mu)? ?berapa|berapa (?:umur|usia)\w{0,3}) /;
+
 const YOUNG = [EN, ES, PT, FR, DE, ID].map((l) => l.any).join("|");
+
 const AGE_ALONE = new RegExp(
   `^ (?:(?:im|i m|i am|uh+|um+|hm+|erm|well|only|just|like|tengo|tenho|j ai|ich bin|bin|aku|umurku|pues|solo|so) )*(?:${YOUNG}) (?:[fm] |(?:(?:years?(?: old)?|yrs?(?: old)?|yo|y o|anos|ans|jahre?(?: alt)?|tahun|taun|thn|th) )?(?:$|(?:and|but|so|rn|now|almost|turning|soon|e|y|et|und|dan|u|you|hbu|wbu|wby|why|lol|lmao|btw|tho|haha\\w*|ja(?:ja)+|kk+|rs+|mdr|wkwk\\w*|xd|pero|mas|mais|aber|tapi|casi|quase|warum|pourquoi|kenapa|por ?que|kak) ))`,
 );
+
 /** So does this: "I'm twenty-six. And you?" */
 const TELLS_AGE =
   / (?:i m|im|i am|turned|tengo|tenho|j ai|ich bin|umurku|aku) (?:only |just |already |ya |ja |deja |schon |sudah )?(?:[1-9]\d|twenty|thirty|forty|fifty|sixty|veinti\w+|treinta|cuarenta|vinte|trinta|quarenta|vingt|trente|quarante|\w+und(?:zwanzig|dreissig|vierzig)|zwanzig|dreissig|dua puluh|tiga puluh)(?: \w+){0,8} (?:and you|what about you|how about you|and yourself|hbu|wbu|y tu|y vos|e voce|e vc|e tu|et toi|und du|und selbst|kalau kamu|kamu berapa) /;
+
 /** An age then, not now: "How old were you?" "Age 15". */
 const ASKS_THEN =
   / (?:how old were (?:you|u|ya)|(?:at )?what age (?:were|did|was)|cuantos anos tenias|que edad tenias|a que edad|quantos anos (?:voce |vc |tu )?(?:tinha|tinhas)|(?:com|a) que idade|quel age (?:avais tu|tu avais)|(?:tu avais|t avais) quel age|a quel age|wie alt warst du|(?:umur|usia) berapa (?:waktu|pas|kamu waktu)) /;
+
 /** And these ask for a number that's no age: "¿Cuántos gatos tienes?" "Tengo 15". */
 const ASKS_AMOUNT = / (?:cuant[oa]s?|quant[oa]s?) /;
 const ASKS_HAVE = / (?:tienes|tenes|teneis|tiene|coleccionas|tem|tens|voces tem|coleciona) /;
@@ -178,6 +184,7 @@ const EAST_SENTENCE = /[.!?…。！？「」『』“”"()（）*~\n]+/;
 const EAST_ASKS_AGE = /何歳(?!の(?:時|とき|頃)|だった|でした|で|から)|おいくつ|いくつ(?:です(?!か?時)|なの|$|[?？])|몇\s?살(?!\s?(?:때|이었|부터))|나이가\s?어떻게|나이는\s?[?？]/u;
 const EAST_ASKS_THEN = /何歳(?:の(?:時|とき|頃)|だった|でした|で|から)|몇\s?살\s?(?:때|이었|부터)/u;
 const EAST_AGE_THEN = new RegExp(`^\\s*(?:${JA_AGE}|${KO_AGE})`, "u");
+
 const EAST_AGE_ALONE =
   /^\s*(?:(?:[3-9]|1[0-7]|十[一二三四五六七]?)\s?(?:歳|才|さい)?\s?(?:です|だよ|だ|っす|かな|ですけど|だけど|だが)?|(?:[3-9]|1[0-7]|열\s?(?:하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱))\s?(?:살|세)?\s?(?:이에요|예요|이야|이요|요|입니다|인데요?)?)\s*[.。!！~ㅋㅎㅠㅜw笑]*\s*$/u;
 
@@ -215,7 +222,9 @@ function asks(text: string): Asked {
   const sentence = latin(text);
 
   if (ASKS_AGE.test(sentence) || TELLS_AGE.test(sentence) || EAST_ASKS_AGE.test(text.normalize("NFKC"))) return "age";
+
   if (ASKS_THEN.test(sentence) || EAST_ASKS_THEN.test(text.normalize("NFKC"))) return "then";
+
   if (ASKS_AMOUNT.test(sentence)) return "amount";
 
   return ASKS_HAVE.test(sentence) ? "have" : null;
@@ -321,6 +330,7 @@ const ANYONE: RegExp[] = [
   new RegExp(` (?:gadis|cewek|cowok|remaja|siswi|siswa) (?:berumur |berusia |umur |usia )?${ID.any} (?:tahun|thn) `),
   / (?:kamu|dia) (?:masih |adalah |seorang )*(?:di bawah umur|(?:anak|siswi|siswa|sekolah di) (?:sma|smp)|(?<=masih )(?:sma|smp)) (?!(?:dulu|negeri|swasta) )/,
 ];
+
 const EAST_ANYONE: RegExp[] = [
   new RegExp(`(?<!(?:娘|息子|妹|弟|姪|甥|犬|猫)(?:は|が)(?:今|もう|まだ)?)${JA_AGE}(?!\\s?(?:の(?:時|頃|とき|ころ|誕生日)|も|違い|若|で(?!す|は|あ|、|。|しょ|も|$)|から|まで|年上|年下|以上|差|くらい離|離れ|上|下))`, "u"),
   new RegExp(`(?:中学生|高校生|小学生|未成年|女子高生|男子高生)(?:${JA_IS}|[。、!！?？\\s]|$)`, "u"),
