@@ -1,14 +1,18 @@
 import type { ReactNode } from "react";
 
-/** A line's *actions* as stage directions, the words as said. */
+/** A line's *actions* as stage directions, its **stressed** words in bold, and the rest as said. */
 export function withActions(text: string, className?: string): ReactNode[] {
-  return text.split(/(\*[^*]+\*)/g).map((part, i) =>
-    part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
-      <em key={i} className={className}>
-        {part.slice(1, -1)}
-      </em>
+  return text.split(/(\*{1,3}[^*]+\*{1,3})/g).map((part, i) => {
+    const [, marks, words] = /^(\*{1,3})([^*]+)\1$/.exec(part) ?? [];
+
+    if (!marks) return part;
+
+    return marks === "**" ? (
+      <strong key={i}>{words}</strong>
     ) : (
-      part
-    ),
-  );
+      <em key={i} className={className}>
+        {words}
+      </em>
+    );
+  });
 }

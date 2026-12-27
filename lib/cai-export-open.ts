@@ -1,11 +1,11 @@
 /**
  * A Character.AI export, from the file a person picked to its chats (lib/cai-export.ts), without leaving the device: the
- * ZIP as it was emailed, locked or not (lib/zip-open.ts), or one of the .json files out of it.
+ * ZIP as it was downloaded, locked or not (lib/zip-open.ts), or one of the .json files out of it.
  */
 import { exportReader, type CaiExport } from "./cai-export";
 import { intoText, isZip, readZipJson, ZIP_UNPACKED_MAX, ZipError, type ZipProblem } from "./zip-open";
 
-/** "empty": it opened, and there was no chat or character in it. */
+/** "empty": it is an export's kind of file, and there was no chat or character in it. */
 export type ExportProblem = ZipProblem | "empty";
 
 export async function openExport(
@@ -23,6 +23,10 @@ export async function openExport(
         await readZipJson(file, p || undefined, reader.file, progress);
       } else {
         if (file.size > ZIP_UNPACKED_MAX) return { problem: "too_big" };
+
+        // A photo, a download that stopped at nothing, the web page behind a link that ran out: no export at all.
+        if (!/^\s*[[{]/.test(await file.slice(0, 1024).text())) return { problem: "unreadable" };
+
         let done = 0;
         await file.stream().pipeTo(intoText(reader.file(file.name ?? "export.json"), (n) => progress((done += n) / Math.max(1, file.size))));
       }

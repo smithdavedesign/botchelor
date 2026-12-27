@@ -18,11 +18,11 @@ export function caiExportFaq(t: T = english): { q: string; a: string }[] {
     },
     {
       q: t("What's inside it?"),
-      a: t("From what people have found in theirs: the characters they made, with their greetings and definitions, and the text of their chats. It doesn't say which character a chat was with, or who wrote each line, so this page works both out and you can put right what it got wrong. There are no pictures in it, and a long chat can be missing some of its messages."),
+      a: t("From what people have found in theirs: the characters they made, with their greetings and definitions, and the text of their chats. It doesn't say which character a chat was with, or who wrote each line, so this page works out what it can, and you can put right the rest. There are no pictures in it, and a long chat can be missing some of its messages."),
     },
     {
       q: t("Is my file uploaded anywhere?"),
-      a: t("No. Your browser reads it, on your device. We count that a file was opened and how many chats were in it, never a word of them. If you choose to keep talking to someone here, the next page shows you what comes along before anything is sent."),
+      a: t("No. Your browser reads it, on your device. We count things like a file being opened and how many chats and messages it had, never a word of them. If you choose to bring someone here, the next page shows you what comes along before anything is sent."),
     },
     {
       q: t("My download link has expired. What now?"),

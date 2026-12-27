@@ -9,8 +9,8 @@
  * What the export leaves out is worked out here:
  *  - who said a line (no message says): from the order, the time between lines and how each side writes (whoSaid);
  *  - which character a chat was with (no chat says): a chat opens with its character's greeting, and character.json has
- *    the greetings (matchCharacter). A chat with someone else's character has no record; its name is guessed from how
- *    the lines narrate it (guessName) and the person corrects it;
+ *    the greetings (greetingMatcher). A chat with someone else's character has no record; its name is guessed from how
+ *    the lines narrate it (guessName), and the person can put either right;
  *  - the order (the file isn't in time order).
  *
  * Pure: no network, no storage. The ZIP itself is opened by lib/zip-open.ts. Used by the export viewer and by "bring them
@@ -36,20 +36,36 @@ export type ExportChat = {
 export type CaiExport = { characters: ExportCharacter[]; chats: ExportChat[] };
 
 type Obj = Record<string, unknown>;
-type Raw = { chat: string; text: string; at: number; who: WhoSaid | null };
+/** `draw`: the file's own id for this version of the turn, "" when it gives none. */
+type Raw = { chat: string; text: string; at: number; who: WhoSaid | null; draw: string };
 
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const firstStr = (...vs: unknown[]): string => vs.map(str).find((v) => v.trim()) ?? "";
 
-/** "2026-03-14 21:07:33.120442+00:00", an ISO time, or a number of seconds or milliseconds; 0 for anything else. */
+/** "2026-03-14 21:07:33.120442+00:00", an ISO time, or a number of seconds, milliseconds or finer; 0 for anything else. */
 export function exportTime(v: unknown): number {
-  if (typeof v === "number" && Number.isFinite(v) && v > 0) return v < 1e11 ? Math.round(v * 1000) : Math.round(v);
+  if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+    let ms = v < 1e11 ? v * 1000 : v;
+
+    while (ms > 1e14) ms /= 1000;
+
+    return Math.round(ms);
+  }
+
   const s = str(v).trim();
+
   if (!s) return 0;
-  // Safari reads neither the space nor six decimals: make it the ISO form every browser reads.
-  const iso = s.replace(" ", "T").replace(/(\.\d{3})\d+/, "$1");
-  const t = Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : `${iso}Z`);
+
+  // Safari reads neither the space, nor six decimals, nor a bare "+00": make it the ISO form every browser reads.
+  const iso = s
+    .replace(/\s*UTC$/i, "Z")
+    .replace(/\s+(?=[+-]\d\d)/, "")
+    .replace(" ", "T")
+    .replace(/(\.\d{3})\d+/, "$1")
+    .replace(/(T.*[+-]\d\d)$/, "$1:00");
+  const t = Date.parse(!iso.includes("T") || /(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : `${iso}Z`);
+
   return Number.isFinite(t) ? t : 0;
 }
 
@@ -59,8 +75,17 @@ export function exportTime(v: unknown): number {
 
 /**
  * The records of a JSON array as its text arrives, so message.json (tens of megabytes for someone who talked daily) is
- * never held whole as text and as objects at once. A file whose top level isn't an array is kept and parsed at the end.
+ * never held whole as text and as objects at once. A file whose top level isn't an array is kept and parsed at the end:
+ * as one value, else as one record a line.
  */
+const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 export function jsonRecords(onRecord: (v: unknown) => void): { push(text: string): void; end(): void } {
   let mode: "start" | "array" | "whole" | "done" = "start";
   let buf = "";
@@ -70,14 +95,12 @@ export function jsonRecords(onRecord: (v: unknown) => void): { push(text: string
   let quoted = false;
   let escaped = false;
   const emit = (end: number) => {
-    const text = buf.slice(from, end).trim();
+    // One cut off or damaged is left out: the others still count.
+    const v = parsed(buf.slice(from, end));
+
     from = -1;
-    if (!text) return;
-    try {
-      onRecord(JSON.parse(text));
-    } catch {
-      /* a record cut off or damaged: the others still count */
-    }
+
+    if (v !== undefined) onRecord(v);
   };
   return {
     push(text) {
@@ -125,11 +148,9 @@ export function jsonRecords(onRecord: (v: unknown) => void): { push(text: string
     },
     end() {
       if (mode === "whole") {
-        try {
-          onRecord(JSON.parse(buf.trim()));
-        } catch {
-          /* not JSON: nothing to read */
-        }
+        const whole = parsed(buf);
+
+        for (const v of whole === undefined ? buf.split("\n").map(parsed) : [whole]) if (v !== undefined) onRecord(v);
       }
       buf = "";
     },
@@ -153,6 +174,9 @@ function standing(o: Obj): Obj | null {
   return all.find((c) => id(c.candidate_id) && id(c.candidate_id) === id(o.primary_candidate_id)) ?? all[0] ?? null;
 }
 
+/** A turn that was only a picture: kept as one, so the turns after it stay on their own side. */
+const PICTURE = "🖼️";
+
 /** A message in any shape the exports have used; null when the record isn't one. */
 function messageOf(o: Obj): Raw | null {
   const cand = standing(o);
@@ -160,7 +184,8 @@ function messageOf(o: Obj): Raw | null {
   const author = isObj(o.author) ? o.author : null;
   const chat = chatId(o) || (isObj(o.turn_key) ? chatId(o.turn_key) : "");
   const said = Boolean(chat || src || author || "src__is_human" in o || "is_human" in o);
-  const text = firstStr(o.raw_content, cand?.raw_content) || (said ? firstStr(o.text, o.content) : "");
+  const picture = firstStr(o.tti_image_rel_path, cand?.tti_image_rel_path, o.image_rel_path) ? PICTURE : "";
+  const text = firstStr(o.raw_content, cand?.raw_content) || (said ? firstStr(o.text, o.content) || picture : "");
   if (!text.trim()) return null;
   const human = [o.is_human, o.src__is_human, src?.is_human, author?.is_human].find((v) => typeof v === "boolean");
   return {
@@ -168,6 +193,7 @@ function messageOf(o: Obj): Raw | null {
     text: text.replace(/\r/g, "").trim(),
     at: exportTime(o.create_time ?? cand?.create_time ?? o.created ?? o.created_at ?? o.timestamp),
     who: human === undefined ? null : human ? "you" : "them",
+    draw: id(o.candidate_id) || id(cand?.candidate_id),
   };
 }
 
@@ -197,17 +223,18 @@ function words(text: string): string[] {
     .slice(0, 80);
 }
 
-/** How alike two openings are, 0 to 1: the share of the shorter one's words found in order in the other. */
+/** How alike two openings are, 0 to 1: the share of the shorter one's words found in order, close together, in the other. */
 function alike(a: string[], b: string[]): number {
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   if (!short.length) return 0;
   let at = 0;
   let hit = 0;
   for (const w of short) {
-    const next = long.indexOf(w, at);
-    if (next >= 0 && next - at <= 4) {
+    const next = long.slice(at, at + 5).indexOf(w);
+
+    if (next >= 0) {
       hit++;
-      at = next + 1;
+      at += next + 1;
     }
   }
   // Two words in common are no match for a greeting of forty.
@@ -217,21 +244,35 @@ function alike(a: string[], b: string[]): number {
 /** The word a story calls them by: "Oriel" for "Captain Oriel Vane". */
 const calledBy = (name: string): string => shortName(name).split(" ").at(-1) ?? "";
 
-/** The character whose greeting opens this chat, by its index; null when none does. */
-export function matchCharacter(lines: readonly Pick<ExportLine, "text">[], characters: readonly ExportCharacter[]): number | null {
-  const opening = lines.slice(0, 2).map((l) => words(l.text));
-  const all = lines.slice(0, 60).map((l) => l.text).join("\n").toLowerCase();
-  let best: { i: number; score: number; named: number } | null = null;
-  for (const [i, c] of characters.entries()) {
-    const greeting = words(c.greeting);
-    if (!greeting.length) continue;
-    const score = Math.max(...opening.map((o) => alike(greeting, o)), 0);
-    if (score < 0.75) continue;
-    // Two characters with one greeting (a copy of a character is a character too): the one the chat talks about.
-    const named = all.split(calledBy(c.name).toLowerCase()).length - 1;
-    if (!best || score > best.score + 0.05 || (score > best.score - 0.05 && named > best.named)) best = { i, score, named };
-  }
-  return best?.i ?? null;
+/** A person's first line this short ("hi", "hey, how are you?") is no greeting of a character's, however alike. */
+const GREETING_LEAST = 8;
+
+/** Finds the character whose greeting opens a chat, by its index among them; null when none does. */
+function greetingMatcher(characters: readonly ExportCharacter[]): (lines: readonly Pick<ExportLine, "text">[]) => number | null {
+  // Once for all the chats: an account can have thousands of them.
+  const known = characters.map((c) => ({ greeting: words(c.greeting), called: calledBy(c.name).toLowerCase() }));
+
+  return (lines) => {
+    // The second line counts too: two lines sent in one second can come out of the file the other way round.
+    const opening = lines.slice(0, 2).map((l) => words(l.text)).filter((w, i) => i === 0 || w.length >= GREETING_LEAST);
+    const all = lines.slice(0, 60).map((l) => l.text).join("\n").toLowerCase();
+    let best: { i: number; score: number; named: number } | null = null;
+
+    for (const [i, { greeting, called }] of known.entries()) {
+      if (!greeting.length) continue;
+
+      const score = Math.max(...opening.map((o) => alike(greeting, o)), 0);
+
+      if (score < 0.75) continue;
+
+      // Two characters with one greeting (a copy of a character is a character too): the one the chat talks about.
+      const named = called ? all.split(called).length - 1 : 0;
+
+      if (!best || score > best.score + 0.05 || (score > best.score - 0.05 && named > best.named)) best = { i, score, named };
+    }
+
+    return best?.i ?? null;
+  };
 }
 
 const NOT_NAMES = new Set(
@@ -239,7 +280,7 @@ const NOT_NAMES = new Set(
 );
 
 /** What the lines call the character when nothing else says: the name that keeps doing things ("Marisol looks up"). */
-export function guessName(lines: readonly ExportLine[]): string {
+function guessName(lines: readonly ExportLine[]): string {
   const seen = new Map<string, number>();
   for (const l of lines) {
     if (l.who !== "them") continue;
@@ -380,10 +421,15 @@ export function whoSaid(lines: readonly { text: string; at: number }[], name = "
  * The whole export
  * ------------------------------------------------------------------------------------------------------------ */
 
+/** Where a line with no time sorts: after every line that has one. */
+const NEVER = 1e16;
+
 /** Collects an export's records, file by file, and puts the chats together at the end. */
 export function exportReader(): { file(name: string): { push(text: string): void; end(): void }; done(): CaiExport | null } {
   const characters = new Map<string, ExportCharacter>();
   const raws = new Map<string, Raw[]>();
+  // A ZIP can hold a file twice: a turn read before isn't another turn.
+  const seen = new Set<string>();
   const visit = (v: unknown, file: string, chat: string, depth: number): void => {
     if (depth > 8) return;
     if (Array.isArray(v)) {
@@ -394,6 +440,16 @@ export function exportReader(): { file(name: string): { push(text: string): void
     const m = messageOf(v);
     if (m) {
       const key = m.chat || chat || file;
+
+      // Only what couldn't be two turns alike: a time or a real id, not a version counted 0, 1, 2.
+      if (m.at || m.draw.length > 8) {
+        const same = `${key}|${m.at}|${m.draw}|${m.text}`;
+
+        if (seen.has(same)) return;
+
+        seen.add(same);
+      }
+
       const list = raws.get(key);
       if (list) list.push(m);
       else raws.set(key, [m]);
@@ -413,16 +469,22 @@ export function exportReader(): { file(name: string): { push(text: string): void
     done() {
       if (!raws.size && !characters.size) return null;
       const made = [...characters.values()];
+      const greeted = greetingMatcher(made);
       const chats: ExportChat[] = [];
       for (const [id, list] of raws) {
-        // The file isn't in time order. Lines with no time keep their place among themselves (the sort is stable).
-        const sorted = list.every((m) => m.at) ? [...list].sort((a, b) => a.at - b.at) : list;
-        const character = matchCharacter(sorted, made);
+        // The file isn't in time order. A line with no time goes last, in the file's order: nothing says where it was.
+        const sorted = [...list].sort((a, b) => (a.at || NEVER) - (b.at || NEVER));
+        const opener = greeted(sorted);
+        const known = opener === null ? "" : made[opener].name;
         const told = sorted.every((m) => m.who !== null);
-        const known = character === null ? "" : made[character].name;
-        const sides = told ? sorted.map((m) => m.who as WhoSaid) : whoSaid(sorted, known);
-        const lines = sorted.map((m, i) => ({ text: m.text, at: m.at, who: sides[i] }));
-        chats.push({ id, lines, character, name: known || guessName(lines), told });
+        const sides = told ? [] : whoSaid(sorted, known);
+        const lines = sorted.map((m, i) => ({ text: m.text, at: m.at, who: m.who ?? sides[i] }));
+        const called = known || guessName(lines);
+        // A long chat can have lost its greeting: then the character of theirs that goes by the name the lines use, if one does.
+        const named = opener === null && called ? made.flatMap((c, i) => (calledBy(c.name) === called ? [i] : [])) : [];
+        const character = named.length === 1 ? named[0] : opener;
+
+        chats.push({ id, lines, character, name: character === null ? called : made[character].name, told });
       }
       // The one they talked in last first: it's the one they came for.
       chats.sort((a, b) => lastAt(b) - lastAt(a) || b.lines.length - a.lines.length);
@@ -431,7 +493,7 @@ export function exportReader(): { file(name: string): { push(text: string): void
   };
 }
 
-export const lastAt = (c: ExportChat): number => c.lines[c.lines.length - 1]?.at ?? 0;
+export const lastAt = (c: ExportChat): number => c.lines.findLast((l) => l.at)?.at ?? 0;
 export const firstAt = (c: ExportChat): number => c.lines[0]?.at ?? 0;
 
 /** An export's files, already text (a .json on its own, or a test's). */
@@ -452,28 +514,44 @@ export function swapSides(chat: ExportChat): ExportChat {
 
 export type ChatFound = { chat: ExportChat; /** The first line that has the words; null when only the name does. */ line: number | null };
 
+/** A line as the page shows it: the marks around *actions* gone, one space at a time. */
+export const plainText = (text: string): string => text.replace(/[*_]/g, "").replace(/\s+/g, " ").trim();
+/** The same as somebody would type it from memory, for comparing: small letters and straight quotes. */
+export const asTyped = (text: string): string => plainText(text).replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '"').toLowerCase();
+
 /** The chats with these words in them, or in who they were with; every chat when nothing is asked. */
 export function searchChats(chats: readonly ExportChat[], asked: string): ChatFound[] {
-  const q = asked.trim().toLowerCase();
+  const q = asTyped(asked);
+
   if (!q) return chats.map((chat) => ({ chat, line: null }));
+
   return chats.flatMap((chat) => {
-    const line = chat.lines.findIndex((l) => l.text.toLowerCase().includes(q));
-    return line >= 0 || chat.name.toLowerCase().includes(q) ? [{ chat, line: line >= 0 ? line : null }] : [];
+    const line = chat.lines.findIndex((l) => asTyped(l.text).includes(q));
+
+    return line >= 0 || asTyped(chat.name).includes(q) ? [{ chat, line: line >= 0 ? line : null }] : [];
   });
 }
 
-/** A chat as plain text, one line a message, the way a person would keep it. */
-export function chatText(chat: ExportChat, name: string, you = "You"): string {
-  const day = (at: number) => (at ? new Date(at).toISOString().slice(0, 10) : "");
+/** The day a line was written, where the person is: "2026-03-14". */
+function dayOf(at: number): string {
+  if (!at) return "";
+
+  const d = new Date(at);
+
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+}
+
+/** A chat as plain text, one line a message, the way a person would keep it: `labels` is what each side is called. */
+export function chatText(chat: ExportChat, labels: Record<WhoSaid, string>): string {
   let last = "";
   const out: string[] = [];
   for (const l of chat.lines) {
-    const d = day(l.at);
+    const d = dayOf(l.at);
     if (d && d !== last) {
       out.push(`${out.length ? "\n" : ""}— ${d} —`);
       last = d;
     }
-    out.push(`${l.who === "them" ? name || "Them" : you}: ${l.text}`);
+    out.push(`${labels[l.who]}: ${l.text}`);
   }
   return out.join("\n");
 }
@@ -492,15 +570,23 @@ export function characterText(c: ExportCharacter): string {
     .join("\n");
 }
 
-/** The end of a chat that /import is handed: as much as its reader reads (lib/import-history.ts HISTORY_READ_MAX). */
-const HANDOFF_MAX = 19_000;
+/**
+ * The most of a chat that /import is handed, its end: as much as its box holds (lib/import-character.ts IMPORT_TEXT_MAX).
+ * What its reader reads of that is lib/import-history.ts historySource's to choose, and the page says when it isn't all.
+ */
+const HANDOFF_MAX = 200_000;
 /** What one page leaves for /import (IMPORT_HANDOFF_KEY): who they are, as labelled fields, and what was said. */
 export type ImportHandoff = { text: string; history: string };
 
-/** A chat for /import: the character's own record when the person made them, else the name and how they said hello. */
+/**
+ * A chat for /import: the character's own record when the person made them, else only their name. How they said hello in
+ * this chat is not handed on as their greeting: the builder puts a greeting on the character's public page, and that line
+ * was written to one person. It still goes along inside the chat, which stays between the two of them.
+ */
 export function chatHandoff(chat: ExportChat, character: ExportCharacter | null): ImportHandoff {
-  const hello = chat.lines.find((l) => l.who === "them")?.text ?? "";
-  const said = chatText(chat, chat.name);
-  const end = said.length > HANDOFF_MAX ? said.slice(said.indexOf("\n", said.length - HANDOFF_MAX) + 1) : said;
-  return { text: character ? characterText(character) : `Name: ${chat.name}${hello ? `\nGreeting: ${hello}` : ""}`, history: end };
+  const said = chatText(chat, { them: chat.name, you: "You" });
+  const over = said.length - HANDOFF_MAX;
+  const line = over > 0 ? said.indexOf("\n", over) : -1;
+
+  return { text: character ? characterText(character) : `Name: ${chat.name}`, history: over > 0 ? said.slice(line < 0 ? over : line + 1) : said };
 }

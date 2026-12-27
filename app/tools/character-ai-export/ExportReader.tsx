@@ -1,62 +1,109 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { queueEvent } from "@/app/engagement";
 import { useT } from "@/app/I18nProvider";
 import type { CaiExport } from "@/lib/cai-export";
 import { openExport, type ExportProblem } from "@/lib/cai-export-open";
+import { loadZipReader } from "@/lib/zip-open";
 import ExportChats from "./ExportChats";
 
 type Stage = { at: "pick" } | { at: "locked"; file: File } | { at: "reading"; share: number } | { at: "open"; read: CaiExport };
+type Problem = Exclude<ExportProblem, "locked">;
+
+/** The export that's open, as the person has put it right, for as long as the tab is: coming back from /import finds it. */
+let kept: CaiExport | null = null;
 
 /**
  * Opens a Character.AI data export on the device it's on (lib/cai-export-open.ts): pick the file, give its password if
  * it's locked, and the chats are there. Neither the file, the password nor a word of a chat is ever sent; what's counted
- * is that one opened, how many chats it had, or why it didn't open.
+ * is that one opened (how many chats, messages and characters it had) or why it didn't, and each save and bring.
  */
 export default function ExportReader() {
   const t = useT();
-  const [stage, setStage] = useState<Stage>({ at: "pick" });
-  const [problem, setProblem] = useState<ExportProblem | null>(null);
+  const [stage, setStage] = useState<Stage>(() => (kept ? { at: "open", read: kept } : { at: "pick" }));
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [password, setPassword] = useState("");
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
+  // Asked for early, so somebody who goes offline before picking the file can still open it; a pick asks again.
+  useEffect(() => {
+    void Promise.allSettled([loadZipReader()]);
+  }, []);
+
+  function show(read: CaiExport | null) {
+    kept = read;
+    setStage(read ? { at: "open", read } : { at: "pick" });
+  }
+
   async function open(file: File | undefined, key = "") {
     if (!file) return;
+
     setProblem(null);
     setStage({ at: "reading", share: 0 });
+
     const got = await openExport(file, key, (share) => setStage({ at: "reading", share }));
+
     if ("read" in got) {
       const { chats, characters } = got.read;
+
       queueEvent("export_opened", { chats: chats.length, messages: chats.reduce((n, c) => n + c.lines.length, 0), characters: characters.length, matched: chats.filter((c) => c.character !== null).length, locked: key !== "" });
       setPassword("");
-      setStage({ at: "open", read: got.read });
+      show(got.read);
+
       return;
     }
+
     // The first look at a locked file is only how the page learns it's locked.
     if (got.problem !== "locked") {
-      queueEvent("export_failed", { problem: got.problem });
+      queueEvent("export_failed", { reason: got.problem });
       setProblem(got.problem);
     }
+
     setStage(got.problem === "locked" || got.problem === "wrong_password" ? { at: "locked", file } : { at: "pick" });
   }
 
-  function drop(e: DragEvent) {
-    e.preventDefault();
-    setOver(false);
-    void open(e.dataTransfer.files[0]);
-  }
+  // Anywhere on the page will do: a file let go beside the box would otherwise open in the browser, over the page.
+  const dropped = useEffectEvent((file: File | undefined) => void open(file));
+  const picking = stage.at === "pick";
 
-  const why: Record<ExportProblem, string> = {
-    locked: "",
+  useEffect(() => {
+    if (!picking) return;
+
+    const drag = (e: DragEvent) => {
+      e.preventDefault();
+      setOver(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setOver(false);
+    };
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      dropped(e.dataTransfer?.files[0]);
+    };
+
+    window.addEventListener("dragover", drag);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+
+    return () => {
+      window.removeEventListener("dragover", drag);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [picking]);
+
+  const why: Record<Problem, string> = {
     wrong_password: t("That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Then it's the address ending in privaterelay.appleid.com."),
-    unreadable: t("This page can't read that file. Pick the ZIP from Character.AI's email, just as it came."),
-    too_big: t("That file is too big for a browser. Unzip it on a computer and pick message.json by itself."),
+    unreadable: t("This page can't read that file. Pick the ZIP you downloaded from the link in Character.AI's email. If that's the one, download it again: it may not have finished."),
+    too_big: t("That file is too big for a browser to open."),
     empty: t("It opened, but there's no chat or character in it that this page can read."),
+    not_loaded: t("The part of this page that opens the ZIP didn't load. Check your connection, then pick the file again."),
   };
 
-  if (stage.at === "open") return <ExportChats read={stage.read} onClose={() => setStage({ at: "pick" })} />;
+  if (stage.at === "open") return <ExportChats read={stage.read} onChange={show} onClose={() => show(null)} />;
 
   if (stage.at === "reading") {
     return (
@@ -81,7 +128,7 @@ export default function ExportReader() {
           id="export-password"
           type="text"
           inputMode="email"
-          autoComplete="off"
+          autoComplete="email"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -112,12 +159,12 @@ export default function ExportReader() {
   }
 
   return (
-    <div className={over ? "export-drop is-over" : "export-drop"} onDragOver={(e) => (e.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)} onDrop={drop}>
+    <div className={over ? "export-drop is-over" : "export-drop"}>
       <button type="button" onClick={() => picker.current?.click()}>
         {t("Choose your export")}
       </button>
       <input ref={picker} type="file" accept=".zip,.json,application/zip,application/json" onChange={(e) => void open(e.target.files?.[0])} />
-      <p className="muted small">{t("The ZIP from Character.AI's email, just as it came, or a .json from inside it.")}</p>
+      <p className="muted small">{t("The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.")}</p>
       {problem && (
         <p className="import-error" role="alert">
           {why[problem]}

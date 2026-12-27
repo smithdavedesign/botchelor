@@ -189,7 +189,8 @@ function sectionKey(label: string): keyof SourceFields | null {
   return SECTION_LABELS.find(([re]) => re.test(l))?.[1] ?? null;
 }
 
-const LABEL_LINE = /^\s*(?:#{1,6}\s*)?\**\s*([A-Za-z][A-Za-z' _]{1,40}?)\s*\**\s*[:：]\s*\**\s*(.*)$/;
+/** After the colon only a bold label's own closing marks go: a greeting that opens with an *action* keeps its first one. */
+const LABEL_LINE = /^\s*(?:#{1,6}\s*)?\**\s*([A-Za-z][A-Za-z' _]{1,40}?)\s*\**\s*[:：]\**\s*(?:\*+\s+)?(.*)$/;
 
 /** Pasted text with the creator page's labels ("Name: …", "Greeting: …"); null when it has none. */
 function fromLabelled(text: string): SourceFields | null {

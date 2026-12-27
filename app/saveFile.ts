@@ -2,8 +2,11 @@
 export function saveFile(name: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
+
   a.href = url;
   a.download = name;
+  // The page's own link to its own file: not a click to count (app/engagement.ts).
+  a.dataset.private = "";
   // On the page for the click: some browsers ignore a click on a link that isn't.
   document.body.appendChild(a);
   a.click();
