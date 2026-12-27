@@ -188,6 +188,9 @@ the container. Ways to cut the restarts themselves, each David's call because it
   Save-Data: the poster with a play button. `0` puts the clip back under the sentence box, below the fold, as it was on
   2026-11-21. From 861px wide the screen is the same either way.
 - **`IMPORT_HISTORY_MODEL`** (the show's app, not a secret; unset in production): a pasted history is read by the paid model (`FRONTIER_LLM_*`) and by nothing when there is none; `free` puts the reading on the free model, for a local setup without a paid key. Never set it to `free` in production: a history is a private chat log.
+- **`IMPORT_DOOR`** (the show's app, not a secret; on unless `0`): the short form `/import` opens on, "Pick up where you
+  two left off" (`lib/bring.ts`, [flows.md](flows.md)). `0` makes the page the paste box it was, and
+  `POST /api/characters/bring` answers 404. Characters already brought keep their chats.
 - **`IMPORT_MEMORIES`** (the show's app, not a secret; on unless `0`): "Bring their history" on `/import`
   (`lib/import-history.ts`, [flows.md](flows.md), "Bringing a character from another app"). `0` removes the second box,
   `POST /api/characters/import/history` and `POST /api/characters/:id/import-history` answer 404, and the import pages

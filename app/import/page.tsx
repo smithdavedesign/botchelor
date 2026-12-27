@@ -179,7 +179,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
           <h2>{t("What happens then")}</h2>
           <ul className="import-how-list">
             <li>
-              <strong>{t("They text you first.")}</strong> {t("About where you two left off, the way they talk. All they know of it is what you wrote, so tell them the rest as you go.")}
+              <strong>{t("They text you first.")}</strong> {t("About where you two left off, in character. All they know of it is what you wrote, so tell them the rest as you go.")}
             </li>
             <li>
               <strong>{t("They're yours alone.")}</strong> {t("They have no page and are on no list until you put them on the show.")}

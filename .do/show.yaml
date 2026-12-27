@@ -305,6 +305,11 @@ services:
       # - key: EXPRESS_CREATE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The short form /import opens on, "Pick up where you two left off" (lib/bring.ts; docs/flows.md): on by default.
+      # Uncomment with "0" to make the page the paste box it was without a deploy of code.
+      # - key: IMPORT_DOOR
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # "Bring their history" on /import (lib/import-history.ts; docs/flows.md): on by default. Uncomment with "0" to
       # take the second box and its two routes away without a deploy of code.
       # - key: IMPORT_MEMORIES

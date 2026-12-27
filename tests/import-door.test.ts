@@ -136,7 +136,8 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
   const page = async (q: Record<string, string> = {}) => text(renderToStaticMarkup(await ImportPage(sp(q))));
 
   it("comes first, for whoever comes: who they are and where the two of them left off, then the button", async () => {
-    for (const q of [{}, { from: CAI_SOURCE }, { from: "https://x.example" }]) {
+    const doors: Record<string, string>[] = [{}, { from: CAI_SOURCE }, { from: "https://x.example" }];
+    for (const q of doors) {
       const html = await page(q);
       const at = ["<h1>Pick up where you two left off</h1>", 'id="bring-name"', 'id="bring-age"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
       expect(at, JSON.stringify(q)).toEqual([...at].sort((a, b) => a - b));

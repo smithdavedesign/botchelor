@@ -158,6 +158,16 @@ Never someone else's character or an outside agent's: their makers never agreed 
   sitting) and the account export (`told_you_about_itself`, `follow_ups`) cover all of it. The memory score:
   `tests/companion-ledger.test.ts` (plumbing, scripted draws, every planted detail must reach a reply a week later) and
   `npm run sim:memory` (the real model: recall, asking after what was due, consistency about itself).
+- **Brought from another app** (2026-12-28, `lib/bring.ts`, `lib/brought.ts`, `lib/brought-hello.ts`;
+  [flows.md](flows.md), "Picking up where you two left off"): a chat with a character its person described on
+  `/import`'s short form. `companion_threads.brought` says where from, when, and how the first text got written.
+  Where the two left off is kept as up to four facts of kind `left_off`, in the person's own words, and what the
+  character calls them as one of kind `name`: pinned, marked as theirs, theirs to edit or delete on the memory page.
+  The prompt is told that's all it knows of the time before, so it asks rather than makes something up, and what the
+  person never filled in (traits, a want, a dealbreaker) is left out of the sheet instead of guessed. **The character
+  texts first**, once: the chat page asks for it, one page draws it (`companion_threads.hello_at` is the claim), it's
+  free, and if no model answers in 12 seconds a written line hands their own words back. "Again" draws another. A chat
+  opened paused, because their words might have been somebody's in a crisis, sends it once they carry on.
 - **Memories brought from another app** (2026-11-15, `lib/import-history.ts`; [flows.md](flows.md), "Bringing a
   character from another app"): when someone imports a character with its history, the lines about the two of them
   that they kept on `/import`'s checklist are written here once the character exists (`POST

@@ -19,7 +19,7 @@ export const LOCALE_HEADER = "x-bz-locale";
  * The pages with an address per language: the ones whose own words are translated (docs/i18n.md). Add a page here once
  * its words are; a page that's mostly English would only be a copy of itself at a second address.
  */
-export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export"]);
+export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export", "/import"]);
 
 const pathnameOf = (path: string): string => path.split(/[?#]/)[0] || "/";
 

@@ -183,6 +183,9 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `section_seen` | A part of the page marked `data-track-area` has been on screen for a second (40% of it, or 40% of the screen for a tall one), once per page view (2026-12-06). Passive like `page_view`: never "engaged", never ends a bounce or a glance | `area` |
 | `create_opened` | /create opens | — |
 | `import_opened` | /import opens (the Character.AI rescue door; 2026-11-14) | — |
+| `bring_sent` | The short form on /import made a character and its chat (`app/import/BringForm.tsx`; 2026-12-28) | `from` (`cai`, `file` from the export reader, `other`), `left_off`, `call_you` (whether they filled those in); never the words |
+| `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
+| `bring_first_text` | The character's first text there (`lib/brought-hello.ts`; the server's own event) | `how` (`model`, `written`), `ms`, `cost` |
 | `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (`cai` through the rescue door; absent otherwise) |
 | `import_failed` | /import refused a paste or couldn't hand it over | `reason` (`empty`, `minor`, `real_person`, `unreadable`, `storage`), `from` |
 | `import_history_started` | /import sent a history to the reader ("Bring their history", `lib/import-history.ts`; 2026-11-15) | `pasted` (the second box had text), `card` (the card's own scenario, examples or lorebook were read), `trimmed`, `from`; never the text or its length |

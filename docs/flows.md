@@ -405,9 +405,47 @@ fields. The first screen for someone making their **first** character is now one
 What the draft leaves empty, the character asks about later, in its own thread: see
 [companions.md](companions.md), "The character asks you the rest".
 
+## Picking up where you two left off: the short form on /import (2026-12-28)
+
+Somebody who leaves another app misses a character, and until this form the only way on was a paste, a checklist, the
+whole builder and a date. `/import` now opens on five short boxes and a tick, and ends in a chat the character starts:
+
+```mermaid
+flowchart TD
+    form["/import: their name, age, who they are,<br/>where you two left off, what they call you"] -- "Have them text me" --> route{"POST /api/characters/bring<br/>(lib/bring-check.ts, no model writes anything)"}
+    route -- "their words don't fit: which box, why" --> form
+    route -- "out of free replies or characters" --> account["Make a free account:<br/>the words wait in the tab"] --> form
+    route -- "they say they're under 18" --> closed["Everything for adults closes"]
+    route -- "maybe in a crisis" --> help["The character is kept, those words aren't,<br/>and the chat opens paused on the help"]
+    route -- "saved in one statement" --> chat["/companion/:id: the character texts first<br/>(lib/brought-hello.ts)"]
+```
+
+- **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. The button makes one character
+  however often it's pressed (the form's own id is part of the character's). What was typed stays in the boxes on every
+  refusal, and in the tab's `sessionStorage` (`bz_bring`) while they make an account.
+- **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
+  own record, and the last thing each of them said (`lastExchange`).
+- **What's made** (`lib/bring.ts` `saveBrought`): a private character that is off the show (`characters.brought_at`;
+  below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread
+  ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits, what they want, a
+  dealbreaker) stays empty: it's asked for on the way to a date, never made up.
+- **The first text** is asked for by the chat page and costs nobody a reply. One draw, about a second; a second when the
+  first can't be used; after 12 seconds a written line that hands their own words back. If they write first, that's
+  answered instead.
+- **Who gets it.** Anyone who may chat without an account; the pages for somebody who needs a whole character (`/create`
+  and a casting invite link `/import?from=builder` and `?from=casting`) open on the paste box, as before.
+- **The paste box** is folded under the form, and its script loads when it's opened.
+- **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone. Without an
+  account it also needs a free reply and a free chat left.
+- **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404. It's off by itself
+  where guests can't chat (`COMPANION_OPEN` unset or `COMPANION_GUEST_REPLIES=0`).
+- **Events:** `bring_sent`, `bring_refused`, `bring_first_text`, and `character_created` with `brought`
+  ([analytics.md](analytics.md)); what's compared is how many write to the character again the next day.
+- Tests: `tests/bring-route.test.ts`, `tests/brought.test.ts`, `tests/import-door.test.ts`.
+
 ## Bringing a character from another app: who they are, and what you built (2026-11-15)
 
-`/import` (`app/import`, `lib/import-character.ts`; `/import?from=cai` is the Character.AI door) reads a pasted creator
+The paste box on `/import` (`app/import`, `lib/import-character.ts`; `/import?from=cai` is the Character.AI door) reads a pasted creator
 page or a SillyTavern/TavernAI card in the browser and opens the builder filled in. Until 2026-11-15 it brought the
 identity only and said so. **Bring their history** (`lib/import-history.ts`, switch `IMPORT_MEMORIES`) brings the rest,
 as a short list the person edits, never as a transcript:
