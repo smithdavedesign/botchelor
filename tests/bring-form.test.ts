@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import I18nProvider from "@/app/I18nProvider";
 import BringForm from "@/app/import/BringForm";
 import HandedOver from "@/app/import/Handed";
+import { stopWords } from "@/lib/bring-words";
 import { LEFT_OFF_MAX } from "@/lib/brought";
 import { characterText, type ExportCharacter } from "@/lib/cai-export";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import type { Locale } from "@/lib/i18n/locales";
+import { english } from "@/lib/i18n/translate";
 import { IMPORT_HANDOFF_KEY, WHO_MAX } from "@/lib/import-paths";
 import { aBrowser, inUse } from "./in-use";
 
@@ -169,6 +171,12 @@ it("says how much is in a long box near its end, and for an export's words at on
   const full = open();
   await full.until(() => expect(full.named("name").value).toBe("Captain Oriel"));
   expect(full.text()).toContain(`${full.named("who").value.length}/${WHO_MAX}`);
+});
+
+it("tells somebody who can't bring another only what's true of every limit: whose it was, and until when, isn't known", () => {
+  expect(stopWords(english, "limited")).toBe("We can't take another character right now. Try again later: what you wrote stays on this page.");
+  // Three of the cast fill a guest's places too.
+  expect(stopWords(english, "characters")).toMatch(/^That's as many characters as you can talk with without an account\./);
 });
 
 describe("when their words may be somebody's in a crisis", () => {
