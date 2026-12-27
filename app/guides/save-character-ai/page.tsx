@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CAI_GUIDE_PATH, caiGuideOn } from "@/lib/cai-guide";
+import { caiGuideOn } from "@/lib/cai-guide";
+import { CAI_GUIDE_PATH } from "@/lib/import-paths";
 import { importMemoriesOn } from "@/lib/import-history";
 import { pageMetadata } from "@/lib/seo";
 import CaiGuide from "./CaiGuide";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 
 /**
  * The sale box hides itself from its `until` day (lib/cai-guide.ts CAI_GUIDE_SALE_UNTIL). The page renders per request
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * UNGATED_PREFIXES "/guides/"). CAI_GUIDE=0 makes it a 404.
  */
 export default async function SaveCharacterAiGuidePage() {
-  const t = await getMetaT();
   if (!caiGuideOn()) notFound();
-  return <CaiGuide t={t} history={importMemoriesOn()} />;
+  const [t, locale] = await Promise.all([getMetaT(), getMetaLocale()]);
+  return <CaiGuide t={t} locale={locale} history={importMemoriesOn()} />;
 }

@@ -5,8 +5,8 @@
  * (tests/town-news.test.ts). Browser-safe.
  */
 
-/** A line of the day's news: today's story's headline, the rose ceremony, the town's event. */
-export type News = "story" | "ceremony" | "event";
+/** A line of the day's news: today's story's headline, a show night (lib/town-night.ts), the town's event. */
+export type News = "story" | "night" | "event";
 
 /**
  * Folds a line of news away (`fold`) after `wait` ms, unless it is in use (`held`: focus is in it, a keyboard's or a
@@ -16,16 +16,19 @@ export type News = "story" | "ceremony" | "event";
  */
 export function foldLater(fold: () => void, held: () => boolean, wait: number): () => void {
   let timer: ReturnType<typeof setTimeout>;
+
   const later = () => {
     if (held()) timer = setTimeout(later, wait);
     else fold();
   };
+
   timer = setTimeout(later, wait);
+
   return () => clearTimeout(timer);
 }
 
 /** The notices About lists at its top, whole: opening it reads them, folded into its dot yet or not. */
-export const listedInAbout = (v: { ceremony: boolean; event: unknown }): News[] => [...(v.ceremony ? (["ceremony"] as const) : []), ...(v.event ? (["event"] as const) : [])];
+export const listedInAbout = (v: { night: unknown; event: unknown }): News[] => [...(v.night ? (["night"] as const) : []), ...(v.event ? (["event"] as const) : [])];
 
 /**
  * Whether About's button wears a dot on a phone: a notice has folded into it, and has been neither put away by hand
@@ -33,3 +36,21 @@ export const listedInAbout = (v: { ceremony: boolean; event: unknown }): News[] 
  */
 export const aboutDot = (o: { narrow: boolean; folded: readonly News[]; closed: readonly string[]; read: readonly News[] }): boolean =>
   o.narrow && o.folded.some((n) => n !== "story" && !o.closed.includes(n) && !o.read.includes(n));
+
+/** The local who greeted a plan member by name this visit (TownStreet), and whether the member is still beside them. */
+export type Hi = { id: string; live: boolean } | null;
+
+/**
+ * Who greets a plan member by name, and when it stops: the first local they walk up to on a visit, walking as one of
+ * their own characters, while they stay beside them; then nobody again that visit (`greetedBefore`: the tab already has
+ * been, sessionStorage). Returns `hi` itself when nothing changes.
+ */
+export function nextHi(hi: Hi, o: { member: boolean; walkingAs: boolean; reach: { id: string; kind: string } | null; greetedBefore: boolean }): Hi {
+  if (hi?.live && o.reach?.id !== hi.id) return { id: hi.id, live: false };
+
+  if (hi || !o.member || !o.walkingAs || o.reach?.kind !== "local") return hi;
+
+  if (o.greetedBefore) return { id: "", live: false };
+
+  return { id: o.reach.id, live: true };
+}

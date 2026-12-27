@@ -104,7 +104,7 @@ describe("the header's meter", () => {
 describe("a disabled filled button", () => {
   it("swaps the gradient for a solid that keeps its label legible, and leaves picked ones alone", () => {
     const sheet = css("app/globals.css");
-    expect(rule(sheet, 'button:disabled:not(.chosen, [aria-pressed="true"])')).toContain("--grad: var(--ink);");
+    expect(rule(sheet, 'button:is(:disabled, [aria-disabled="true"]):not(.chosen, [aria-pressed="true"])')).toContain("--grad: var(--ink);");
   });
 });
 

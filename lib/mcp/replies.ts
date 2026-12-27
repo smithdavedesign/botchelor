@@ -9,7 +9,7 @@ import { getDb, type Db } from "../db";
 import { sweepAnsweredTexts } from "../inbox";
 import { shortName } from "../names";
 import { soft } from "../soft";
-import { RECAP_AUTO, RECAP_AUTO_SAYS, openOwnDates, type OwnDateStep, type StepRoleplay, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, TURN_FIELDS } from "../own-date";
+import { RECAP_AUTO, RECAP_AUTO_SAYS, RECAP_FINALE_RULE, openOwnDates, type OwnDateStep, type StepRoleplay, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, TURN_FIELDS } from "../own-date";
 import { dateNumberOf, endingLabel, type Ending } from "../rules";
 import { isHouseBotSql } from "../house-bots";
 import { sweepStaleTurnNotices } from "../notifications";
@@ -547,10 +547,11 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
     if (typeof brief.compact_tip === "string") out.compact_tip = brief.compact_tip;
   }
   // #2806 (the 2026-12-09-0102 run: "compact: min doesn't shorten the recap prompt"): the recap step without the narrator's
-  // prompt; "auto" needs none, and compact: true or false carries it for an agent that writes its own.
+  // prompt; "auto" needs none, and compact: true or false carries it for an agent that writes its own. #3030: the rule a
+  // recap is refused for stays, since reply_format is enough to write one from.
   if (step?.stage === "recap") {
     const { messages: _m, instructions: _i, ...lean } = step;
-    out.step = { ...lean, instructions: `${RECAP_AUTO_SAYS} Writing it yourself? compact: true carries the narrator's prompt (messages); reply_format is its shape.`, prompt_left_out: true };
+    out.step = { ...lean, instructions: `${RECAP_AUTO_SAYS} Writing it yourself? compact: true carries the narrator's prompt (messages); reply_format is its shape. ${RECAP_FINALE_RULE}`, prompt_left_out: true };
   }
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
   // #2568: what's waiting on you stays in the short reply, now that it's the default.

@@ -31,6 +31,28 @@ const ST_CARD = {
   },
 };
 
+describe("import: labelled fields", () => {
+  it("reads a label however it's marked, and leaves a greeting's own *action* marks alone", () => {
+    const hello = (line: string) => {
+      const r = readSource(`Name: Oriel\n${line}`);
+
+      return r?.format === "labelled" ? r.fields.greeting : r?.format;
+    };
+
+    for (const label of ["Greeting: ", "**Greeting:** ", "**Greeting**: ", "*Greeting:* ", "## Greeting: ", "greeting ： "]) {
+      expect(hello(`${label}*She looks up.* Hi.`), label).toBe("*She looks up.* Hi.");
+    }
+  });
+
+  it("reads a word followed by thousands of spaces at once: it took minutes", () => {
+    const began = performance.now();
+
+    for (const line of [`Name${" ".repeat(60_000)}`, " ".repeat(60_000), `${"* ".repeat(30_000)}x:`]) readSource(`Name: Oriel\n${line}`);
+
+    expect(performance.now() - began).toBeLessThan(2_000);
+  });
+});
+
 describe("import: SillyTavern chara_card_v2", () => {
   it("maps name, age, bio, traits, voice, hello and the labelled lines", () => {
     const r = importCharacter(JSON.stringify(ST_CARD));
@@ -186,6 +208,18 @@ describe("import: the show's rules", () => {
   it("refuses a minor anywhere in the source, even in a field that isn't imported", () => {
     const r = importCharacter(JSON.stringify({ name: "Ren Hollis", description: "A painter.", scenario: "{{char}} is a high school student in your class.", first_mes: "Hi." }));
     expect(r).toMatchObject({ ok: false, reason: "minor" });
+  });
+
+  it("refuses one however the age is said, by name or by {{char}}, and after a line break", () => {
+    for (const about of ["{{char}} is 16.", "Kit is sixteen, and knows it.", "Kit just turned 17.", "{{char}} (16)", "Kit, 16, cheerleader.", "A skater.\nKit is 16.", "Una chica de 16 años que patina.", "Kitは16歳の高校生です。"]) {
+      expect(importCharacter(JSON.stringify({ name: "Kit", description: about, first_mes: "hey" })), about).toMatchObject({ ok: false, reason: "minor" });
+      expect(importCharacter(`Name: Kit\nDescription: ${about}\nGreeting: hey`), about).toMatchObject({ ok: false, reason: "minor" });
+    }
+
+    // Somebody grown, with a child, a past or a number near the name.
+    for (const about of ["Kit is 31. Her son is 15.", "Kit was 16 when the ferry sank. Now she runs it, at 34.", "Kit, 28, has skated for 16 years."]) {
+      expect(importCharacter(JSON.stringify({ name: "Kit", description: about, first_mes: "hey" })), about).toMatchObject({ ok: true });
+    }
   });
 
   it("refuses a real person's name", () => {

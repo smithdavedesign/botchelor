@@ -7,7 +7,8 @@
 import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 import type { Metadata, MetadataRoute } from "next";
 import { ALTERNATIVES, alternativePath } from "./alternatives";
-import { CAI_GUIDE_PATH, caiGuideOn } from "./cai-guide";
+import { caiGuideOn } from "./cai-guide";
+import { CAI_EXPORT_TOOL_PATH, CAI_GUIDE_PATH } from "./import-paths";
 import { OC_NAME_STYLES, ocNamesHref } from "./oc-names";
 import { PLACE_STYLES, placeNamesHref } from "./place-names";
 import { TROPE_MOODS, tropesHref } from "./relationship-tropes";
@@ -136,7 +137,7 @@ export function pageMetadata({
 /** The policy pages: they change when the rules do, not daily. */
 const POLICY_PATHS: ReadonlySet<string> = new Set(["/terms", "/privacy", "/content-policy", "/report", "/cancel", "/2257", "/safety", "/security", "/accessibility"]);
 // /import and the Character.AI landing are the rescue door (2026-11-14): as findable as the agents page.
-const PRIORITY: Record<string, number> = { "/": 1, "/companion": 0.8, "/create": 0.9, "/watch": 0.9, "/agents": 0.8, "/import": 0.8, "/alternatives/character-ai": 0.8, [CAI_GUIDE_PATH]: 0.8, "/characters": 0.7 };
+const PRIORITY: Record<string, number> = { "/": 1, "/companion": 0.8, "/create": 0.9, "/watch": 0.9, "/agents": 0.8, "/import": 0.8, "/alternatives/character-ai": 0.8, [CAI_GUIDE_PATH]: 0.8, [CAI_EXPORT_TOOL_PATH]: 0.8, "/characters": 0.7 };
 
 /**
  * The search landings beside PUBLIC_PATHS: the other /alternatives pages, the OC and place name generators' style pages and

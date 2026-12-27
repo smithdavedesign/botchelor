@@ -371,6 +371,9 @@ export const TOOL_ALIASES: Record<string, Record<string, string>> = {
     line: "story", text: "story", message: "story", description: "story", how: "story", how_they_met: "story", note: "story",
     notes: "story", backstory: "story", history: "story", details: "story", summary: "story",
   },
+  // #3032 (the 2026-12-27-0610 run: "propose_match {a, b}: character_a is required"): the two as the couple tools take them
+  // (COUPLE_ALIASES), under this tool's own names.
+  propose_match: { a: "character_a", b: "character_b" },
 };
 
 /**

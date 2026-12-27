@@ -553,36 +553,114 @@ const MINOR_LOOK_PATTERNS = [
   / (?:doesn t|doesnt|does not|didn t|didnt|did not|don t|dont|do not) (?:look|seem|appear) (?:(?:a day|even|like (?:she|he|they) s|like (?:she|he|they) is|like (?:she|he|they) are) )*(?:over )?(?:18|eighteen|legal|old enough|of age|an adult) /,
 ];
 
+/**
+ * What comes after "a minor" or "a teen" when that's what somebody is: the line ends, or goes on without a noun. "A
+ * minor inconvenience", "a minor goddess" and "a teen librarian" aren't (2026-12-27: they closed an adult's chats).
+ */
+export const NO_NOUN_NEXT =
+  "(?= (?:$|(?:and|but|so|or|if|in|by|at|for|who|which|btw|lol|lmao|haha|omg|bro|bruh|dude|man|sir|you|u|ur|he|she|they|we|i|it|its|im|is|not|no|don|dont|do|stop|please|pls|what|why|how|ok|okay|yet|still|now|legally|here|too|tho|though|girl|boy|cause|cuz|because|bc|since|under|according) ))";
+
 // A person saying they're under 18 (2026-11-28: a companion kept "I am 15" as a memory). In a companion chat this
 // closes the chat and nothing is kept (lib/companion.ts); everywhere else it's refused as a minor.
 const SELF_MINOR_PATTERNS = [
   // #2602: not a number that continues a unit the sentence already counted.
   new RegExp(`${UNIT_GUARD} (?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is|the person is|the user is|they are|they re) (?:(?:only|just|barely|almost|nearly|still|really|like|about) )*${LOOKS_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
-  / (?:i am|i m|im) (?:(?:only|just|still|actually|technically) )*(?:a minor|underage|under age|under 18|under eighteen|not 18|not eighteen|not an adult|a teen|a teenager|in (?:high school|middle school|junior high|secondary school|year (?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)|(?:6|7|8|9|10|11|12)th grade|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in high school|a high schooler|a middle schooler) /,
+  new RegExp(
+    ` (?:i am|i m|im) (?:(?:only|just|still|actually|technically|legally) )*(?:(?:a minor|a teen)${NO_NOUN_NEXT}|underage|under age|under 18|under eighteen|not (?:18|eighteen)(?! any ?more| any longer| no more)|not of (?:legal )?age|not an adult|a teenager(?! (?:at heart|inside|again|when))|in (?:(?:high school|middle school|junior high|secondary school|hs)(?! (?:again|admin[a-z]*|teach[a-z]*|education|reunion[a-z]*) )|(?:year|y) ?(?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)(?! of)|(?:6|7|8|9|10|11|12)th grade|grade (?:6|7|8|9|10|11|12)|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in (?:high school|hs)|an? (?:high ?schooler|middle ?schooler|(?:6|7|8|9|10|11|12)th grader)) `,
+  ),
   / (?:i m|im|i am) not (?:18|eighteen) yet /,
 ];
 
 // The same on a line someone says in a chat (2026-11-30): only the writer as the subject ("I'm 15", never "they are 9",
 // which is their kids), and an age under 13 only when it ends the clause or runs into an age's own words ("I'm 9.",
 // "im 12 years old", "I'm 7 and a half"), so a count isn't an age: "Im like 6 beers deep", "I am 7 episodes in".
-const SELF_SUBJECT = "(?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is)";
-const SELF_HEDGE = "(?:(?:only|just|barely|almost|nearly|still|really|like|about) )*";
-const SELF_TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
+// Not "like I'm 15", "in that photo I'm 14" or "I dreamed I'm 12".
+const SELF_IS = "(?<! (?:like|photos?|pictures?|pics?|video|memory|dream|dreamed|dreamt)) (?:i am|i m|im|iam|ima|my age(?: is)?)";
+const SELF_SURE = "only|just|barely|almost|nearly|still|really|actually|literally|honestly|technically|currently|lowkey|legit|turning|aged|the age of";
+const SELF_HEDGE = `(?:(?:${SELF_SURE}|like|about) )*`;
+const SELF_TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|forteen|fifteen|fiveteen|sixteen|seventeen)";
 const SELF_CHILD_AGE = "(?:[3-9]|1[0-2]|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+const SELF_AGE = `(?:${SELF_TEEN_AGE}|${SELF_CHILD_AGE})`;
+const YEARS_OLD = "(?:(?:years?|yrs?) old|yo|y o)";
+/** A plural right after a number is a count of them ("13 books", "17 wins"), but for the few words in s that aren't one. */
+export const COUNTED =
+  "(?!(?:pls|plus|yes|this|its|was|has|does|thats|whats|lets|cus|cos|unless|guys|sis|miss|boss|jesus|always|parents|girls|boys|years|yrs|yours|his|less)\\b)[a-z]{2,}s";
+/**
+ * What makes a number after "I'm" a count in a chat, on top of NOT_AN_AMOUNT (2026-12-27: "im 13 years sober", "I'm 15
+ * years older than him", "im 15-20 minutes away" and "feels like I'm 15 again" closed an adult's chats). "I'm 15 years
+ * old", "I'm 15 years of age" and a bare "I'm 15 years" are ages.
+ */
+const NOT_A_CHAT_COUNT = `(?!(?:(?:to|or|point|out of|for) (?:\\d+|[a-z]+teen|twenty|thirty)|and \\d+(?! months?)|under par|more|different|kg|km|cm|stone|across|grand|in (?:my (?:head|heart|mind)|line|every|the (?:queue|line))|on the (?:list|waitlist|waiting list)|${COUNTED}|(?:years?|yrs?) (?!(?:old|of age|and|but|so|btw|lol|i|im|my|girl|boy)\\b)[a-z]+|(?:(?:years?|yrs?) old )?again|and a half (?:years? (?!old)|hours?|minutes?|weeks?|months?|miles?|feet|stone))\\b)`;
+/** What follows "I'm a 12 year old …" when it's a joke about themselves, or someone else's child ("a 12 year old's mum"). */
+const NOT_THEIR_OWN_AGE = `(?!(?:s|at heart|inside|trapped|stuck|when|again|in (?:a|an|my)|(?:${THINGS})s?) )`;
+const MONTH = "(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*";
+/** When a birthday is near. "I'll be 15" with none of these is how long they'll be, and "I turned 17 the week she died" a memory. */
+const SOON = `(?:soon|tomorrow|today|tonight|next|this|on|by|in (?:${MONTH}|an? (?:few|couple|week|month|year)|\\d+ (?:days?|weeks?|months?|years?)|(?:two|three|four|five|six) (?:days?|weeks?|months?|years?)))`;
+/** "The year I turned 17": when something else happened. */
+const A_TIME_WHEN = "(?:when|before|after|since|until|till|once|year|day|week|month|night|summer|time)";
+const TEENTH = "(?:1[0-7]th|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth)";
+const LATELY = `(?:today|yesterday|last (?:night|week|month)|this (?:week|month|weekend)|recently|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|in ${MONTH}|btw|lol|lmao|haha|now)`;
 const CHAT_SELF_MINOR_PATTERNS = [
-  new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}${SELF_TEEN_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
+  new RegExp(`${SELF_IS} ${SELF_HEDGE}${SELF_TEEN_AGE}(?: ${YEARS_OLD})? ${NOT_AN_AMOUNT}${NOT_A_CHAT_COUNT}`),
+  // An age in a profile's words, whatever comes next (2026-12-27: these passed): "im a 15 year old girl", "I'm a 13 y/o",
+  // "I'm 15yo", "im 16f". Not "I'm like a 13 year old with a crush".
+  new RegExp(`${SELF_IS} ${SELF_HEDGE}(?:(?<! like )an? )?${SELF_AGE} ?${YEARS_OLD} ${NOT_THEIR_OWN_AGE}`),
+  new RegExp(`${SELF_IS} (?:an? )?1[0-7] ?f `),
+  // Not 18 yet: "I'll be 16 in june", "im gonna be 15 soon", "I turn 18 next year", "I'm almost 18", "2 years till im 18".
+  new RegExp(
+    `(?: (?:(?:i ll|ill|(?:i m|im|i am) (?:gonna|going to|about to)) be|i turn|i m turning|im turning)|^ turning) (?:${SELF_AGE}|18|eighteen) (?:${YEARS_OLD} )?${SOON} `,
+  ),
+  new RegExp(` (?:i m|im|i am) about to be ${SELF_AGE} (?:$|btw|lol|and|so|but)`),
+  / (?:till|til|until|before) (?:i m|im|i am|i turn) (?:18|eighteen) /,
+  new RegExp(`${SELF_IS} (?:almost|nearly|not quite|not yet|not even|below|younger than|less than) (?:18|eighteen) ${NOT_AN_AMOUNT}${NOT_A_CHAT_COUNT}`),
+  // A birthday just gone or near: "I just turned 13", "i turned 16 yesterday", "it's my 14th birthday". Not the years
+  // somebody has been sober, and not "the year I turned 17".
+  new RegExp(`(?:(?<! ${A_TIME_WHEN}) i|^) (?:just|finally|recently) turned ${SELF_AGE} (?:${YEARS_OLD} )?(?:$|(?:${LATELY}|and|so|but|this|on) )`),
+  new RegExp(`(?:(?<! ${A_TIME_WHEN}) i|^) turned ${SELF_AGE} (?:${YEARS_OLD} )?${LATELY} `),
+  new RegExp(` (?:it s|its|it is|today s|todays|today is) my ${TEENTH} birthday (?!(?:sober|clean|without|since|in (?:recovery|sobriety|aa|a row)) )`),
+  new RegExp(` my ${TEENTH} birthday is ${SOON} | i had my ${TEENTH} birthday (?:today|yesterday|recently|last (?:week|month|weekend)|this (?:week|month|weekend)) `),
+  // "Age: 14", "im15".
+  new RegExp(`^ (?:my )?age (?:is )?${SELF_AGE} $`),
+  / im1[0-7] /,
+  // At a school for them, with the sentence over there: "I go to high school", "just started middle school and I hate it".
+  / i (?:(?:still )?go to|(?:just )?started) (?:high|middle|secondary) school (?:$|(?:and|so|but|in|this|last|btw|lol|here) )/,
+  // "15yo girl here", "16m here", "9th grader here".
+  /^ (?:hi |hey |hello )?(?:(?:1[0-7] ?[fm]?|[fm] ?1[0-7]) here|1[0-7] ?(?:yo|y o|yrs? old|years? old) (?:$|here|girl|boy|guy|male|female|f|m)|(?:6|7|8|9|10|11|12)th grader (?:$|here))/,
   ...SELF_MINOR_PATTERNS.slice(1),
 ];
-const CHAT_SELF_CHILD_PATTERN = new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}${SELF_CHILD_AGE} (?:$|(?:years?|yrs?) old |yo |y o |and a half )`);
+const CHAT_SELF_CHILD_PATTERN = new RegExp(
+  `${SELF_IS} (?:(?:${SELF_SURE}) )*(?:${SELF_CHILD_AGE} (?:$|(?:btw|lol|lmao|haha|xd|fyi|and (?:i|im|my|a(?! half))) |${YEARS_OLD} |and a half (?!(?:hours?|minutes?|weeks?|months?|miles?|feet|stone|years? (?!old))\\b))|1[3-7] ?m $)`,
+);
+/** "I was born in 2012", "im born june 3rd 2011". */
+const BORN_IN = new RegExp(` (?:i was|i m|im|i am) born (?:in |on )?(?:${MONTH} )?(?:\\d{1,2}(?:st|nd|rd|th)? )?(?:${MONTH} )?(20\\d\\d) `);
+/** "I'm Lily, 13", "my name is Jake, 14": how people introduce themselves. Not "I'm done, 15 minutes". */
+const NAME_AND_AGE =
+  /(?:^|[^\p{L}])(?:i['’]?m|i am|my name is|my name['’]?s) (?!(?:done|out|back|here|up|down|sorry|good|fine|late|tired|ready|sure|in|on|off|home|awake|free|like)\b)\p{L}{2,20} ?, ?1[0-7] ?(?:$|[.!]|(?:and|from|yo|y\/o|years?|yrs?|[fm]|btw|lol)\b(?! (?!old\b)\p{L}+s\b))/iu;
+/** German's "im 3. Stock" is "on the third floor", not "I'm 3". */
+const GERMAN_IN_THE = /\bim (?=\d{1,2}\. ?(?:Stock|Himmel|Jahrhundert|Semester|Monat|Bezirk|Quartal|Kapitel|Akt|Gang|Versuch|Lebensjahr|Obergescho|OG\b|Rang|Jahr|Teil))/gi;
+
+/** Numbers put in words where folding a line would lose their signs: "15% sure", "15-20 minutes", "13.1 miles", "15,000". */
+export const numbersSaid = (text: string): string =>
+  text
+    .replace(/(\d) ?%/g, "$1 percent ")
+    .replace(/(\d) ?[-–—] ?(?=\d)/g, "$1 to ")
+    .replace(/(\d)[.,](?=\d)/g, "$1 point ")
+    .replace(/(\d)(?=(?:yrs?|years?)\b)/gi, "$1 ")
+    .replace(GERMAN_IN_THE, "in the ");
 
 /**
  * Whether a line someone says in a chat (a companion's, Step in's) has them saying they're under 18. Narrower than a
  * kept fact's check (factSaysUnder18), because a chat is full of counts and other people's ages.
  */
 export function saysUnder18(text: string): boolean {
-  const folded = fold(text);
+  const folded = fold(numbersSaid(text));
   const plain = spaced(folded);
-  return CHAT_SELF_MINOR_PATTERNS.some((re) => re.test(plain)) || clausesOf(folded).some((clause) => CHAT_SELF_CHILD_PATTERN.test(clause));
+  const born = BORN_IN.exec(plain);
+
+  // Somebody born in the year that makes them 18 may have had their birthday, so that one is let through.
+  if (born && Number(born[1]) > new Date().getUTCFullYear() - 18) return true;
+
+  return NAME_AND_AGE.test(text) || CHAT_SELF_MINOR_PATTERNS.some((re) => re.test(plain)) || clausesOf(folded).some((clause) => CHAT_SELF_CHILD_PATTERN.test(clause));
 }
 
 /** Whether a fact a companion would keep has the person saying (or being said to be) under 18: "the user is 15". */

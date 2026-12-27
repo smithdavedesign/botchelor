@@ -5,6 +5,9 @@ import { OC_NAME_STYLE_INFO, OC_NAME_STYLES, OC_NAMES_PATH, ocNamesHref } from "
 import { OC_QUESTION_THEMES, OC_QUESTIONS_PATH } from "@/lib/oc-questions";
 import { PLACE_NAMES_PATH, PLACE_STYLE_INFO, PLACE_STYLES, placeNamesHref } from "@/lib/place-names";
 import { TROPE_MOOD_INFO, TROPE_MOODS, TROPES_PATH, tropesHref } from "@/lib/relationship-tropes";
+import { CAI_TRADEMARK } from "@/lib/cai-guide";
+import { getMetaT } from "@/lib/i18n/server";
+import { CAI_EXPORT_TOOL_PATH } from "@/lib/import-paths";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { RANDOM_OC_GENRE_INFO, RANDOM_OC_GENRES, randomOcHref } from "@/lib/random-oc";
 import { FREE_TOOLS, RANDOM_OC_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH } from "@/lib/tools";
@@ -93,7 +96,8 @@ function Extras({ path }: { path: string }) {
  * the page every footer links, so each tool is a link away from every page on the site. Each tool's card leads to its
  * own landings (the name styles, the question themes). It ends one click from /create.
  */
-export default function ToolsPage() {
+export default async function ToolsPage() {
+  const t = await getMetaT();
   return (
     <>
       <section className="card tools-hub">
@@ -110,17 +114,26 @@ export default function ToolsPage() {
         </p>
       </section>
 
-      {FREE_TOOLS.map((t) => (
-        <section key={t.path} className="card tools-item rise-in" aria-labelledby={`tool-${t.path.split("/").pop()}`}>
+      {FREE_TOOLS.map((tool) => (
+        <section key={tool.path} className="card tools-item rise-in" aria-labelledby={`tool-${tool.path.split("/").pop()}`}>
           {/* What the tool makes, from its own output (app/tools/ToolPreview.tsx). */}
-          <ToolPreview path={t.path} />
-          <h2 id={`tool-${t.path.split("/").pop()}`}>
-            <Link href={t.path}>{t.name}</Link>
+          <ToolPreview path={tool.path} />
+          <h2 id={`tool-${tool.path.split("/").pop()}`}>
+            <Link href={tool.path}>{tool.name}</Link>
           </h2>
-          <p>{t.blurb}</p>
-          <Extras path={t.path} />
+          <p>{tool.blurb}</p>
+          <Extras path={tool.path} />
         </section>
       ))}
+
+      {/* Not one of the eight: it reads a person's own file, so there's no result to share and no link for one. */}
+      <section className="card tools-item" aria-labelledby="tool-character-ai-export">
+        <h2 id="tool-character-ai-export">
+          <Link href={CAI_EXPORT_TOOL_PATH}>{t("Open your Character.AI export")}</Link>
+        </h2>
+        <p>{t("Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats. Nothing is uploaded.")}</p>
+        <p className="muted small">{t(CAI_TRADEMARK)}</p>
+      </section>
 
       <section className="card tools-cta">
         <h2>Then send them on a date</h2>

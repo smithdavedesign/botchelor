@@ -14,6 +14,7 @@ import { authFromCookieStore, signedIdentityFromCookieStore } from "@/lib/http";
 import { companionAllowed, listCompanions } from "@/lib/companion";
 import { companionAllowance, companionFreePerDay, type CompanionAllowance } from "@/lib/companion-plan";
 import { COMPANION_GUEST_THREADS, COMPANION_TRIAL_DAYS, companionGuestReplies, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
+import { shortName } from "@/lib/names";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import { companionPreview, type CompanionPreview } from "@/lib/companion-preview";
 import { sharedStale } from "@/lib/shared-cache";
@@ -136,7 +137,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     // first of the cast, and the same button in thumb reach once it's scrolled away (2026-11-22: the first Talk was two
     // screens down on a phone). Once there's a conversation, it heads the list instead.
     const first = threads.length === 0 && left > 0 ? (preview ?? cast[0] ?? null) : null;
-    const talkFirst = first ? t("Talk to {name}", { name: first.name.split(/\s+/)[0] }) : "";
+    const talkFirst = first ? t("Talk to {name}", { name: shortName(first.name) }) : "";
     return (
       <article className="companion-page page-wide">
         <CharactersTabs current="companions" companions />
@@ -144,7 +145,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
         <Hero t={t} preview={threads.length === 0 ? preview : null} lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}>
             {first && (
               <div id="companion-cta">
-                <TalkButton characterId={first.id} name={first.name} label={talkFirst} className="button" track="companion-hero" />
+                <TalkButton characterId={first.id} name={shortName(first.name)} label={talkFirst} className="button" track="companion-hero" />
               </div>
             )}
             <p className="companion-plan-line small">
@@ -174,7 +175,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
         <PlanBand t={t} lang={HTML_LANG[locale]} />
         {first && (
           <PhoneActionBar watch="companion-cta" away={threads.length === 0 && Boolean(preview)}>
-            <TalkButton characterId={first.id} name={first.name} label={talkFirst} className="button" track="companion-hero" />
+            <TalkButton characterId={first.id} name={shortName(first.name)} label={talkFirst} className="button" track="companion-hero" />
           </PhoneActionBar>
         )}
         {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}

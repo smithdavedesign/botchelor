@@ -133,7 +133,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         </p>
       )}
       {claim && <ClaimCard {...claim} />}
-      <AccountPanel next={next} emailConfirmed={emailConfirmed} persona={personaOn} />
+      <AccountPanel next={next} signIn={params.signin === "1"} emailConfirmed={emailConfirmed} persona={personaOn} />
       {auth?.authenticated && (moneyOn("tips") || moneyOn("marketplace")) && (
         <p data-earnings-link>
           <Link href="/earnings">{t("Your earnings")}</Link>

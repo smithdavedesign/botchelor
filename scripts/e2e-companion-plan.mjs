@@ -4,6 +4,7 @@
  * lib/paid-plans.ts; docs/companions.md) in a real browser, against the production build with a local stub for the model:
  *
  *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account → a
+ *   first visitor's tap on Text asks their age right there and opens the conversation → a
  *   signed-in person opens a companion and talks; the free replies left show under the box → when they're gone the box gives way to the plan →
  *   the plan page says the price and the renewal, Subscribe waits for both boxes and goes to the Payment Link with a
  *   random checkout id → Stripe's signed webhook starts the plan: no limit, the plan page and the account page say so →
@@ -25,6 +26,9 @@ const LINK = "https://buy.stripe.com/e2e_companion_plan";
 const PORTAL = "https://billing.stripe.com/p/login/e2e";
 const SECRET = ["whsec", "e2eplan".repeat(5)].join("_");
 const FREE = 3;
+const PASSWORD = "a-long-e2e-password-1";
+/** An ordinary phone's: known bots (a headless browser among them) skip the 18+ question on purpose (lib/bots.ts). */
+const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
 const results = [];
 
 /** Where a page was and what it said, for a failed step's report (the run is on GitHub, where nobody sees the browser). */
@@ -135,6 +139,7 @@ async function main() {
   let me = null;
   let page = null;
   let threadPath = "";
+  const handle = `planner${Date.now() % 1e6}`;
   let checkoutId = null;
   const composer = () => page.getByRole("textbox", { name: "Your message" });
   const send = async (text) => {
@@ -170,9 +175,35 @@ async function main() {
       }
     });
 
+    // The cast's page opens without the 18+ question (proxy.ts), so a first visitor's tap on Text is where it's asked
+    // (app/companion/TalkButton.tsx, 2026-12-27: it used to end there, in red, with nothing to press).
+    await step("a first visitor taps Text, says they're 18 or older right there, and is in the conversation", async () => {
+      const ctx = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }));
+      try {
+        const p = await ctx.newPage();
+        await p.goto(`${base}/characters`);
+        const text = p.getByRole("button", { name: /^Text / }).first();
+        await text.click();
+        const yes = p.getByRole("button", { name: "Yes, I'm 18 or older" });
+        await yes.waitFor({ timeout: 10_000 });
+        await p.getByText(/^Before you text .+: are you 18 or older\?$/).waitFor();
+        assert(await yes.evaluate((el) => el === document.activeElement), "the answer should have the keyboard");
+        assert((await p.locator(".error").count()) === 0, "the question isn't an error");
+        assert(!(await ctx.cookies()).some((c) => c.name === "bz_adult"), "nobody has answered yet");
+        const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert(wide <= 1, `the question pushes the page sideways by ${wide}px`);
+        await shot(p, "companion-text-age-phone");
+        await yes.click();
+        await p.waitForURL((u) => /^\/companion\/[^/]+$/.test(u.pathname), { timeout: 20_000 });
+        await p.getByRole("textbox", { name: "Your message" }).waitFor({ timeout: 10_000 });
+      } finally {
+        await ctx.close();
+      }
+    });
+
     await step(`talks: ${FREE} free replies, counted under the box, then the plan instead of the box`, async () => {
       me = await adultContext();
-      const reg = await me.request.post(`${base}/api/auth/register`, { data: { handle: `planner${Date.now() % 1e6}`, password: "a-long-e2e-password-1", attest: true } });
+      const reg = await me.request.post(`${base}/api/auth/register`, { data: { handle, password: PASSWORD, attest: true } });
       assert(reg.ok(), `register: HTTP ${reg.status()}`);
       page = await me.newPage();
       await page.goto(`${base}/companion`);
@@ -202,6 +233,25 @@ async function main() {
       await page.locator(".companion-out", { hasText: `That's today's ${FREE} free replies.` }).waitFor({ timeout: 10_000 });
       assert((await composer().count()) === 0, "the box gives way once they're gone");
       await shot(page, "companion-out-desktop");
+    });
+
+    await step("their conversation's link, opened in a browser that isn't signed in, goes to Sign in and straight back", async () => {
+      const ctx = await adultContext({ viewport: { width: 390, height: 844 } });
+      try {
+        const p = await ctx.newPage();
+        await p.goto(`${base}${threadPath}?utm_source=email&utm_medium=digest`);
+        assert(new URL(p.url()).pathname === "/account", `expected the sign-in page, got ${p.url()}`);
+        await p.getByText("Sign in to open that page. You'll go straight back to it.").waitFor({ timeout: 10_000 });
+        assert((await p.getByRole("tab", { name: "Sign in" }).getAttribute("aria-selected")) === "true", "the card should open on Sign in");
+        await shot(p, "companion-link-signed-out-phone");
+        await p.getByLabel("Handle").fill(handle);
+        await p.getByLabel("Password").fill(PASSWORD);
+        await p.locator("#auth-panel").getByRole("button", { name: "Sign in" }).click();
+        await p.waitForURL((u) => u.pathname === threadPath, { timeout: 20_000 });
+        await p.getByText("Tell me more, I'm listening.").first().waitFor({ timeout: 10_000 });
+      } finally {
+        await ctx.close();
+      }
     });
 
     await step("the plan page says the price and the renewal; Subscribe waits for both boxes and carries a random checkout id", async () => {

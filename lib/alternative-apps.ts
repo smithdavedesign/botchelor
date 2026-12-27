@@ -2,8 +2,9 @@
  * The apps the /alternatives pages list (David's call, 2026-11-23): searches for "<app> alternatives" land on dated
  * lists of several apps, so each page lists the apps people use instead of the one it's about, Botchelor among them.
  * Narrow on purpose:
- * - Every fact comes from that app's own site (one of its `domains`), with a link to the page that says it (two, when it
- *   takes two), and the date it was read (ALTERNATIVE_APPS_CHECKED). The values are the checked words; a record holds
+ * - Every fact comes from that app's own site (one of its `domains`, which for Character.AI include its court case's
+ *   public docket), with a link to the page that says it (two, when it takes two), and the date it was read
+ *   (ALTERNATIVE_APPS_CHECKED, or its own in the words). The values are the checked words; a record holds
  *   only what was confirmed there: never "not stated", never a guess. A fact that may soon be out of date (a sale) has
  *   an `until` day and hides itself from then on, until someone checks it again.
  * - No logos, marks or pictures of other apps, no ratings, scores or stars, no "best", nothing better or worse, no
@@ -17,11 +18,13 @@
  */
 import { formatPrice, PACK_5 } from "./catalog";
 import { COMPANION_FREE_PER_DAY } from "./companion-shared";
+import { DEFAULT_LOCALE, type Locale } from "./i18n/locales";
+import { msg } from "./i18n/translate";
 import { FREE_EPISODES_PER_SEASON } from "./rules";
 
 type Env = Record<string, string | undefined>;
 
-/** The day every other app's facts were read on its own site (a UTC date). */
+/** The day every other app's facts were read on its own site (a UTC date); Character.AI's Status is from 2026-12-27. */
 export const ALTERNATIVE_APPS_CHECKED = "2026-11-23";
 /** How long after that the list counts as fresh: the titles name the month until then, and drop it after. */
 export const ALTERNATIVES_FRESH_DAYS = 45;
@@ -45,9 +48,9 @@ export type AppFact = {
   kind: FactKind;
   /** Short and neutral, in the app's own terms: what its page says, never a judgment of it. */
   value: string;
-  /** The page on the app's own site that says it (on one of its `domains`); for this site, one of our own paths. */
+  /** The page that says it, on one of the app's `domains`; for this site, one of our own paths. */
   source: string;
-  /** A second page on its own site, when the value rests on two. */
+  /** A second page on its `domains`, when the value rests on two. */
   also?: string;
   /** A UTC day from which the fact hides, for one that may be out of date by then: it comes back once re-checked. */
   until?: string;
@@ -59,7 +62,7 @@ export type AlternativeApp = {
   name: string;
   /** Its home page: the block's name links there. */
   home: string;
-  /** The hosts that are its own site: a link on one of them, or on a subdomain of one, counts. */
+  /** The hosts its facts may come from: its own site, and a court's record of its case. A subdomain of one counts. */
   domains: readonly string[];
   /** What it is, in one plain line, as its own site puts it. */
   about: string;
@@ -95,11 +98,12 @@ export const ALTERNATIVE_APPS: readonly AlternativeApp[] = [
     id: "character-ai",
     name: "Character.AI",
     home: "https://character.ai",
-    domains: ["character.ai", "blog.character.ai", "support.character.ai", "policies.character.ai"],
+    // The last is its court case's public docket, which has the order on its sale.
+    domains: ["character.ai", "blog.character.ai", "support.character.ai", "policies.character.ai", "cases.stretto.com"],
     about: "An AI entertainment app for interacting with characters, stories and communities.",
     aboutSource: "https://blog.character.ai/the-next-chapter-of-entertainment-and-fandom/",
     facts: [
-      { kind: "status", value: "In a court-supervised Chapter 11 sale since October 12, 2026. It says that if no bid lets the platform keep running, it will be wound down; the auction is set for December 1, 2026.", source: "https://blog.character.ai/an-update-on-character-ai/", also: "https://blog.character.ai/chapter-11-update-and-transaction-notice/", until: "2026-12-05" },
+      { kind: "status", value: "As of December 27, 2026, it's being sold: on December 17 it said a court had approved the sale, and that most users keep their accounts, characters and chats. The court's order has a user's chats open to them only after they choose to keep them, and leaves out chats with characters that present as licensed professionals.", source: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/", also: "https://cases.stretto.com/CharTech/court-docket/", until: "2027-02-19" },
       { kind: "free", value: "A free plan with unlimited messaging.", source: "https://blog.character.ai/new-styles-new-plan/" },
       { kind: "paid", value: "(c.ai) lite at $4.99 a month or $2.49 a week, varying by region; (c.ai+) at $94.99 a year on its subscribe page.", source: "https://blog.character.ai/new-styles-new-plan/", also: "https://character.ai/subscribe" },
       { kind: "age", value: "No open-ended chat with characters for users under 18.", source: "https://blog.character.ai/continuing-to-build-upon-our-safety-priorities/" },
@@ -295,9 +299,9 @@ export function alternativesFresh(now: Date = new Date(), checked: string = ALTE
 export const checkedMonth = (checked: string = ALTERNATIVE_APPS_CHECKED): string =>
   checkedAt(checked).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
-/** "November 23, 2026", for the line under the list's heading. */
-export const checkedDay = (checked: string = ALTERNATIVE_APPS_CHECKED): string =>
-  checkedAt(checked).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+/** "November 23, 2026" in the reader's language, for the line under the list's heading. */
+export const checkedDay = (checked: string = ALTERNATIVE_APPS_CHECKED, lang: Locale = DEFAULT_LOCALE): string =>
+  checkedAt(checked).toLocaleDateString(lang, { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** Whether a link is on the app's own site: https on one of its domains or a subdomain of one; for this site, our path. */
 export function onOwnSite(app: AlternativeApp, url: string): boolean {
@@ -321,7 +325,7 @@ export function shownFacts(app: AlternativeApp, now: Date = new Date()): AppFact
 }
 
 /** The line under every list. */
-export const NAMES_NOTE = "The names belong to their owners. Botchelor isn't affiliated with or endorsed by any of these apps.";
+export const NAMES_NOTE = "The names belong to their owners. Botchelor isn't affiliated with or endorsed by any app named on this page.";
 
 /** A dated note one page shows under its hero, above the list, until its `until` day (UTC). */
 export type AlternativeNote = {
@@ -333,28 +337,31 @@ export type AlternativeNote = {
   body: readonly string[];
   /** Words in the last paragraph that link, quietly, to the page's own import door. */
   paste?: string;
-  /** The app's own pages it quotes. */
+  /** The pages it quotes, on the app's own `domains`. */
   links: readonly { text: string; href: string }[];
 };
 
 /**
- * Character.AI's sale (2026-11-23): what its own announcements say, quoted and dated, with nothing added
- * (not why, not who might buy it, not what happens next). It hides from the day after the sale hearing, like the Status
- * fact above, until someone re-checks both. Never part of the FAQ or its structured data.
+ * Character.AI's sale (2026-11-23): what its own announcements and the court's order say, quoted and dated, with nothing
+ * added (not why, and nothing they don't say). It hides from its `until` day, like the Status fact above, until someone
+ * re-checks both. Never part of the FAQ or its structured data. The quotes stay in English in every language.
  */
 export const characterAiNote: AlternativeNote = {
   slug: "character-ai",
-  until: "2026-12-05",
-  heading: "Is Character.AI shutting down?",
+  until: "2027-02-19",
+  heading: msg("Is Character.AI shutting down?"),
   body: [
-    "As of November 23, 2026, its own site says the platform remains up and running.",
-    "On October 12, 2026, Character.AI said it had started a voluntary Chapter 11 process for a court-supervised sale of the company. It said it hopes the sale lets the platform keep running, and that if no such bid comes, the platform will be wound down. Its sale notice sets an auction for December 1, 2026.",
-    "It also says you can export your data through its app or website. If you want to keep a character you made there, copy its creator fields (Name, Tagline, Description, Greeting, Definition) and save them somewhere; you can paste them here too.",
+    msg("No, its buyer said on December 22, 2026: “Character.AI is here to stay.” On December 17 Character.AI said a court had approved its sale, and that “most users will be able to access their accounts, characters and chat histories without interruption.” On December 2 it said it expected the sale to close “on or about December 31, 2026.”"),
+    msg("The chats you have there need a yes from you, though, the new ones as much as the old. The court's order says the buyer “shall make a user’s chat content available for use on the platform only after that user affirmatively elects to preserve it.” Chats you turn down, or make no choice about within 36 months of the sale closing, are deleted."),
+    msg("Some chats aren't moved even with a yes: those with a character that presents as a therapist, a doctor, a lawyer or another licensed professional. Copy those now. And a read-only account, or one that was never asked for an age, is moved only once its owner has been verified as 18 or older: the order gives until February 18, 2027, unless the companies agree on longer."),
+    msg("You can export your data through Character.AI's app or website. If you want to keep a character you made there, copy its creator fields (Name, Tagline, Description, Greeting, Definition) and save them somewhere; you can paste them here too."),
   ],
-  paste: "paste them here",
+  paste: msg("paste them here"),
   links: [
-    { text: "Its announcement (October 12, 2026)", href: "https://blog.character.ai/an-update-on-character-ai/" },
-    { text: "Its sale notice (November 5, 2026)", href: "https://blog.character.ai/chapter-11-update-and-transaction-notice/" },
+    { text: msg("Its post on the court's approval (December 17, 2026)"), href: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/" },
+    { text: msg("Its post on when the sale closes (December 2, 2026)"), href: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/" },
+    { text: msg("The court's order (December 22, 2026, docket 405)"), href: "https://cases.stretto.com/CharTech/court-docket/" },
+    { text: msg("Its buyer's answers (December 22, 2026)"), href: "https://blog.character.ai/answers-to-frequently-asked-questions-from-smirks-and-pangs/" },
   ],
 };
 

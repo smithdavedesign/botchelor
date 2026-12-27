@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Icon from "@/app/Icon";
 import StoryButton from "@/app/StoryButton";
 import TrimmedVideo from "@/app/after-dark/TrimmedVideo";
+import { withActions } from "@/app/withActions";
 import type { ReaderAsset, ReaderMedia } from "@/lib/adult/reader-media";
 import { byFiling, groupNights, nightNumbers } from "@/lib/adult/nights";
 import type { AdultNight, SceneLine } from "@/lib/adult/scenes";
@@ -144,7 +145,7 @@ export default function Reader({
                     </p>
                   ) : (
                     <p className="ad-reader-line">
-                      <strong>{first(l.who)}</strong> {withActions(l.text)}
+                      <strong>{first(l.who)}</strong> {withActions(l.text, "ad-reader-action")}
                     </p>
                   )}
                 </LineWithMedia>
@@ -218,17 +219,4 @@ function Shots({ items }: { items: readonly ReaderAsset[] }) {
 function spokenOf(text: string): string {
   const said = splitLine(text).dialogue.replace(/^["“]+|["”]+$/g, "");
   return said;
-}
-
-/** A line's *actions* as stage directions, the words as said. */
-function withActions(text: string): ReactNode[] {
-  return text.split(/(\*[^*]+\*)/g).map((part, i) =>
-    part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
-      <em key={i} className="ad-reader-action">
-        {part.slice(1, -1)}
-      </em>
-    ) : (
-      part
-    ),
-  );
 }

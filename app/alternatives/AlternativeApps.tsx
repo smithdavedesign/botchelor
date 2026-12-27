@@ -2,6 +2,7 @@ import Link from "next/link";
 import { alternativePath, type Alternative } from "@/lib/alternatives";
 import { ALTERNATIVE_APPS_CHECKED, checkedDay, FACT_LABELS, NAMES_NOTE, pageForApp, shownFacts, type AlternativeApp, type AppFact } from "@/lib/alternative-apps";
 import { fillNodes } from "@/app/fillNodes";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
 
 /**
@@ -32,12 +33,12 @@ function Source({ app, href, what, second = false, t = english }: { app: Alterna
  * at every width; each app's facts use the press page's list, one column on a phone. Its links are quiet: the page's
  * one loud button stays "Bring your character". `now` decides which dated facts still show (lib/alternative-apps.ts).
  */
-export default function AlternativeApps({ alt, apps, now = new Date(), t = english }: { alt: Alternative; apps: readonly AlternativeApp[]; now?: Date; t?: T }) {
+export default function AlternativeApps({ alt, apps, now = new Date(), t = english, locale = DEFAULT_LOCALE }: { alt: Alternative; apps: readonly AlternativeApp[]; now?: Date; t?: T; locale?: Locale }) {
   return (
     <section className="card alt-apps" aria-labelledby="alt-apps-title">
       <h2 id="alt-apps-title">{t("{length} apps people use instead of {name}", { length: apps.length, name: alt.name })}</h2>
       <p className="muted small">
-        {fillNodes(t("In alphabetical order. Every fact is from the app's own site, checked on {time}, with a link to where it says so. Prices and rules change, so check there before you pay."), { time: <time dateTime={ALTERNATIVE_APPS_CHECKED}>{checkedDay()}</time> })}
+        {fillNodes(t("In alphabetical order. Each fact links to the page it's from, the app's own or a court's record, and was checked on {time} unless it gives its own date. Prices and rules change, so check there before you pay."), { time: <time dateTime={ALTERNATIVE_APPS_CHECKED}>{checkedDay(ALTERNATIVE_APPS_CHECKED, locale)}</time> })}
       </p>
       <ul className="alt-apps-list">
         {apps.map((app) => {

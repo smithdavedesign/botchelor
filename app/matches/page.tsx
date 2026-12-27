@@ -9,7 +9,8 @@ import When from "@/app/When";
 import Avatar from "@/app/Avatar";
 import { getDb } from "@/lib/db";
 import { listMyDatingProfiles } from "@/lib/dating";
-import { userIdFromCookieStore } from "@/lib/http";
+import SignInHere from "@/app/SignInHere";
+import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { charactersWithThreads, listThreads, type Thread } from "@/lib/inbox";
 import { shortName } from "@/lib/names";
 import { takenWith } from "@/lib/partners";
@@ -94,6 +95,11 @@ export default async function MatchesPage({ searchParams }: Props) {
           <Link className="button" href="/create?next=%2Fmatches">
             {t("Make a character")}
           </Link>
+          {!authFromCookieStore(store)?.authenticated && (
+            <p className="muted small">
+              <SignInHere t={t} path="/matches" />
+            </p>
+          )}
           <CastPreview line={t("Who'd be texting you: this season's cast, and every character you match with.")} />
         </section>
       </article>

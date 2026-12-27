@@ -1574,8 +1574,10 @@ a.button:focus-visible {
   outline-offset: 2px;
 }
 
-/* A disabled button here almost always means "busy" (a request in flight), hence the wait cursor. */
-button:disabled {
+/* A disabled button here almost always means "busy" (a request in flight), hence the wait cursor. `aria-disabled` is the
+   same for one that must keep the keyboard's place while it works. */
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: wait;
   box-shadow: none;
@@ -1584,7 +1586,7 @@ button:disabled {
    them in" were white on pale pink, the gradient faded to 55%): the gradient's place takes the ink, a solid that keeps
    the label legible under the same fade (about 4:1 in either theme). Only what the gradient paints changes: an outline
    or text button keeps its look, and a picked one (a chosen poll option, a pressed tile) keeps its gradient. */
-button:disabled:not(.chosen, [aria-pressed="true"]) {
+button:is(:disabled, [aria-disabled="true"]):not(.chosen, [aria-pressed="true"]) {
   --grad: var(--ink);
 }
 
@@ -5511,8 +5513,8 @@ button.linklike:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-button.link-button:disabled,
-button.linklike:disabled {
+button.link-button:is(:disabled, [aria-disabled="true"]),
+button.linklike:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.55;
   text-decoration: none;
 }
@@ -12603,6 +12605,8 @@ a.phone-head-btn {
   --accent-btn: #ff5e8c;
   --accent-2: #a98bff;
   --accent-ink: #130a16;
+  /* Made again from this area's accents: on :root it is already worked out, in the page's own theme. */
+  --grad: linear-gradient(120deg, var(--accent-btn), var(--accent-2));
   --line: #34223f;
   --field: #7a5f93;
   --soft: #2a1730;

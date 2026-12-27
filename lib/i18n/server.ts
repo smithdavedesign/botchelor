@@ -64,16 +64,22 @@ export function clientMessages(locale: Locale): Messages {
   return catalogFor(locale)?.client ?? {};
 }
 
-/**
- * A translator that is English outside a request: for a page's metadata (its title and description), and for pages that
- * tests render directly or a build reads, where there is no cookie or header to read. Next's own signals still pass
- * through.
- */
-export async function getMetaT(): Promise<T> {
+/** What `read` finds in the request, or `fallback` where there is none. Next's own signals still pass through. */
+async function orOutside<V>(read: () => Promise<V>, fallback: V): Promise<V> {
   try {
-    return await getT();
+    return await read();
   } catch (e) {
     unstable_rethrow(e);
-    return english;
+
+    return fallback;
   }
 }
+
+/**
+ * A translator that is English outside a request: for a page's metadata (its title and description), and for pages that
+ * tests render directly or a build reads, where there is no cookie or header to read.
+ */
+export const getMetaT = (): Promise<T> => orOutside(getT, english);
+
+/** The language getMetaT's translator is in, for a date or a number beside its words. */
+export const getMetaLocale = (): Promise<Locale> => orOutside(getLocale, DEFAULT_LOCALE);
