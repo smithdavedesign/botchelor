@@ -8,6 +8,7 @@ import SetHero from "@/app/SetHero";
 import ShowClip from "@/app/ShowClip";
 import { ALTERNATIVE_APPS, appsItemList, listedApps, noteFor, type AlternativeApp } from "@/lib/alternative-apps";
 import { ALTERNATIVES, alternativeFaq, alternativePath, alternativeWords, type Alternative } from "@/lib/alternatives";
+import { bringOn } from "@/lib/bring";
 import { caiGuideOn } from "@/lib/cai-guide";
 import { CAI_GUIDE_PATH, IMPORT_PATH } from "@/lib/import-paths";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
@@ -39,6 +40,8 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
   const note = noteFor(alt.slug, now);
   const importHref = alt.importHref ?? IMPORT_PATH;
   const { heading } = alternativeWords(alt, { apps });
+  // /import opens on the short form: who they are, where the two left off, and the character texts first.
+  const short = bringOn();
   return (
     <>
       <JsonLd
@@ -62,16 +65,22 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
         set="booth"
         kicker={t("Moving your characters?")}
         title={heading}
-        lede={<>{fillNodes(t("{lede} Paste them in, and they get a life here: dates on a show, and one-to-one talks."), { lede: alt.lede })}</>}
+        lede={
+          <>
+            {short
+              ? fillNodes(t("{lede} Say who they are and where you two left off, and they text you first."), { lede: alt.lede })
+              : fillNodes(t("{lede} Paste them in, and they get a life here: dates on a show, and one-to-one talks."), { lede: alt.lede })}
+          </>
+        }
         media={<ShowClip t={t} track="alternative-clip" />}
       >
-        {alt.now && <p>{alt.now}</p>}
+        {!short && alt.now && <p>{alt.now}</p>}
         <p>
           <Link className="button" href={importHref} data-track="alternative-import">
             {t("Bring your character")}
           </Link>
         </p>
-        <p className="muted small">{t("Free to start. Nothing is saved until you press Create.")}</p>
+        <p className="muted small">{short ? t("Free to start. Nothing is saved until you press the button.") : t("Free to start. Nothing is saved until you press Create.")}</p>
       </SetHero>
       {/* Right under the hero, before the ribbon: the dated note, if this page has one, then what people searching
           "<app> alternatives" came for. */}
@@ -96,6 +105,11 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
 
       <section className="card">
         <h2>{t("How bringing them over works")}</h2>
+        {short && (
+          <p>
+            {fillNodes(t("The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:"), { link: <Link href={importHref}>{t("Bring your character")}</Link> })}
+          </p>
+        )}
         <ol className="import-how-list">
           <li>{t("Copy what you wrote: the creator fields with their labels, a character card's JSON, or its PNG.")}</li>
           <li>

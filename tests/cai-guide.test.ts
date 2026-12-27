@@ -159,7 +159,7 @@ describe("the guide", () => {
       const html = render(BEFORE, history);
       const faq = jsonLd(html).find((d) => d["@type"] === "FAQPage") as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
       const shown = [...html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map((m) => ({ q: m[1], a: m[2] }));
-      expect(shown).toEqual(caiGuideFaq(history));
+      expect(shown).toEqual(caiGuideFaq({ history, short: false }));
       expect(faq.mainEntity.map((e) => ({ q: e.name, a: e.acceptedAnswer.text }))).toEqual(shown);
       expect(shown.map((s) => s.q)).toEqual([
         "How do I export my Character.AI data?",

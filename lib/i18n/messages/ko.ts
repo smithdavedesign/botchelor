@@ -6452,7 +6452,13 @@ const catalog: Catalog = {
     "“{words}” is from somebody else's story. Here they need a name and a life you made up.": "“{words}”은(는) 다른 사람의 이야기에 나와요. 여기서는 직접 지은 이름과 삶이 필요해요.",
     "“{words}” reads as a real person. Only made-up characters can come.": "“{words}”은(는) 실존 인물로 읽혀요. 지어낸 캐릭터만 올 수 있어요.",
     "“{words}” is too much for a PG show. Put it another way.": "“{words}”은(는) 전체 관람가 쇼에는 지나쳐요. 다르게 표현해 주세요.",
-    "We can't keep this the way it's written. Put it another way.": "이대로는 저장할 수 없어요. 다르게 표현해 주세요."
+    "We can't keep this the way it's written. Put it another way.": "이대로는 저장할 수 없어요. 다르게 표현해 주세요.",
+    "{lede} Say who they are and where you two left off, and they text you first.": "{lede} 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 캐릭터가 먼저 메시지를 보내요.",
+    "Free to start. Nothing is saved until you press the button.": "무료로 시작해요. 버튼을 누르기 전에는 아무것도 저장되지 않아요.",
+    "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "가장 짧은 방법: {link}에서 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 비공개 채팅에서 캐릭터가 먼저 메시지를 보내요. 쓴 내용을 모두 가져오려면:",
+    "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "복사한 건 일반 텍스트라 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. 여기서는 {link}에서 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 캐릭터가 먼저 메시지를 보내요.",
+    "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "다른 앱에서 캐릭터를 데려올 때 그 캐릭터와 두 사람에 대해 쓴 내용도 똑같이 검사해요. 검사에 걸리면 캐릭터는 저장되지만 그 글은 저장되지 않고, 대화는 위기 지원 정보와 함께 멈춘 채 열려요.",
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "네. 복사한 건 일반 텍스트라, 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. Botchelor에서는 {path}에서 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 캐릭터가 먼저 메시지를 보내요. 거기에 캐릭터 전체를 붙여 넣어도 되고, 그러면 내용이 채워진 채 빌더가 열려요."
   }
 };
 

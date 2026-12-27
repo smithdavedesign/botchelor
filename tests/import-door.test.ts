@@ -14,11 +14,14 @@ vi.mock("next/navigation", async (original) => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { POST as beacon } from "@/app/api/e/route";
 import AlternativePage from "@/app/alternatives/AlternativePage";
+import CaiGuide from "@/app/guides/save-character-ai/CaiGuide";
 import ImportPage, { generateMetadata } from "@/app/import/page";
+import SafetyPage from "@/app/safety/page";
+import { llmsText } from "@/lib/agents";
 import { alternativeBySlug } from "@/lib/alternatives";
 import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { loadEngagement, resetBudgetsForTests } from "@/lib/engagement";
@@ -186,6 +189,28 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     expect((await generateMetadata(sp())).description).toContain("they text you first");
     vi.stubEnv("IMPORT_DOOR", "0");
     expect((await generateMetadata(sp())).description).toContain("builder");
+  });
+
+  it("is what the pages that lead here say, for as long as it's there, and no more than it does", async () => {
+    const show = (el: ReactElement) => text(renderToStaticMarkup(el)).replace(/<[^>]+>/g, " ");
+    const pages = async () => ({
+      "Character.AI": show(createElement(AlternativePage, { alt: alternativeBySlug("character-ai")! })),
+      Replika: show(createElement(AlternativePage, { alt: alternativeBySlug("replika")! })),
+      guide: show(createElement(CaiGuide, { history: true })),
+      "llms.txt": llmsText(BASE_URL),
+    });
+    const on = await pages();
+    for (const [name, words] of Object.entries(on)) expect(words, name).toMatch(/where you two left off(?: at \/import\?from=cai)?, and they text you first/);
+    for (const name of ["Character.AI", "Replika"] as const) {
+      expect(on[name]).toContain("Nothing is saved until you press the button.");
+      expect(on[name]).toContain("Or skip the copying");
+      expect(on[name]).not.toMatch(/press Create|speed date|short first date/);
+    }
+    expect(show(await SafetyPage())).toContain("your conversation with them opens paused, with the crisis resources");
+
+    vi.stubEnv("IMPORT_DOOR", "0");
+    for (const [name, words] of Object.entries(await pages())) expect(words, name).not.toMatch(/text you first|left off/);
+    expect(show(await SafetyPage())).not.toContain("from another app");
   });
 });
 

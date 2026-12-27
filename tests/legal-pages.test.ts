@@ -166,7 +166,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (27 December)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (28 December)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -231,9 +231,11 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 27 December 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 27 December 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(27 December\): when someone says they're under 18 in a companion chat, on a date they step into or in After Dark/);
+  it("is dated 28 December 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 28 December 2026\./);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(28 December\): you can bring a character here from another app by saying who they are and where you two left off/);
+    expect(strip(render(PrivacyPage))).toMatch(/what you type on the short form there\. Who\s+they are becomes a private character of yours: it has no page and is on no list until you put it on the show/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(27 December\): when someone says they're under 18 in a companion chat, on a date they step into or in After Dark/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(21 December\): you can let a companion text you to ask how a plan you mentioned went/);
     expect(strip(render(PrivacyPage))).toMatch(/And if you link Discord to a companion/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(11 December\): if you ask for a guest spot on the show/);

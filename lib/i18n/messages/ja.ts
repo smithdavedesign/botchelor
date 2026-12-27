@@ -6452,7 +6452,13 @@ const catalog: Catalog = {
     "“{words}” is from somebody else's story. Here they need a name and a life you made up.": "「{words}」はほかの人の物語のものです。ここでは、あなたが考えた名前と人生が必要です。",
     "“{words}” reads as a real person. Only made-up characters can come.": "「{words}」は実在の人物のように読めます。連れてこられるのは架空のキャラクターだけです。",
     "“{words}” is too much for a PG show. Put it another way.": "「{words}」は全年齢向けの番組には強すぎます。別の言い方にしてください。",
-    "We can't keep this the way it's written. Put it another way.": "このままの書き方では保存できません。別の言い方にしてください。"
+    "We can't keep this the way it's written. Put it another way.": "このままの書き方では保存できません。別の言い方にしてください。",
+    "{lede} Say who they are and where you two left off, and they text you first.": "{lede} どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。",
+    "Free to start. Nothing is saved until you press the button.": "無料で始められます。ボタンを押すまで何も保存されません。",
+    "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "いちばん短い方法：{link}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、非公開のチャットで相手から先にメッセージが届きます。書いたものをすべて持ってくるには：",
+    "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "コピーしたのはただのテキストなので、キャラクターを取り込める任意のアプリに貼り付けられます。ここでは{link}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。",
+    "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "ほかのアプリからキャラクターを連れてくるときに、そのキャラクターやふたりについて書いた内容も、同じように確認します。一致した場合、キャラクターは保存されますがその文章は保存されず、会話は相談窓口を表示して一時停止した状態で開きます。",
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。そこにキャラクター全体を貼り付けることもでき、入力済みの状態で作成画面が開きます。"
   }
 };
 

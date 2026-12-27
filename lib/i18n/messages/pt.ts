@@ -6452,7 +6452,13 @@ const catalog: Catalog = {
     "“{words}” is from somebody else's story. Here they need a name and a life you made up.": "“{words}” é da história de outra pessoa. Aqui o personagem precisa de um nome e uma vida inventados por você.",
     "“{words}” reads as a real person. Only made-up characters can come.": "“{words}” parece uma pessoa real. Só personagens inventados podem vir.",
     "“{words}” is too much for a PG show. Put it another way.": "“{words}” é demais para um programa para todos os públicos. Diga de outro jeito.",
-    "We can't keep this the way it's written. Put it another way.": "Não podemos guardar isto do jeito que está escrito. Diga de outro jeito."
+    "We can't keep this the way it's written. Put it another way.": "Não podemos guardar isto do jeito que está escrito. Diga de outro jeito.",
+    "{lede} Say who they are and where you two left off, and they text you first.": "{lede} Diga quem é o personagem e onde vocês dois pararam, e ele escreve primeiro.",
+    "Free to start. Nothing is saved until you press the button.": "Começar é grátis. Nada é salvo até você tocar no botão.",
+    "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "O caminho curto: em {link}, diga quem é o personagem e onde vocês dois pararam, e ele escreve primeiro, numa conversa privada. Para trazer tudo o que você escreveu:",
+    "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "O que você copiou é texto simples: dá para colar em qualquer app que importe personagens. Aqui, {link} pergunta quem é o personagem e onde vocês dois pararam, e ele escreve primeiro.",
+    "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "Quando você traz um personagem de outro app, o que você escreve sobre ele e sobre vocês dois é verificado do mesmo jeito. Se uma verificação coincidir, o personagem é guardado, mas essas palavras não, e sua conversa com ele abre em pausa, com os recursos de crise.",
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Sim. O que você copiou é texto simples, e dá para colar em qualquer app que importe personagens. No Botchelor, diga quem é o personagem e onde vocês dois pararam em {path}, e ele escreve primeiro. Lá também dá para colar o personagem inteiro, e o criador abre com tudo preenchido."
   }
 };
 
