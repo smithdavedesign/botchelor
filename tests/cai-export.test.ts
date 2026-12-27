@@ -2,8 +2,11 @@
  * The Character.AI export reader (lib/cai-export.ts, lib/zip-open.ts): the locked ZIP opens on the device, the chats come
  * out whole and in order, each belongs to the right character, and who said what is worked out where the file doesn't say.
  */
-import { describe, expect, it } from "vitest";
-import { characterText, chatText, exportTime, jsonRecords, readExport, exportReader, swapSides, whoSaid, type WhoSaid } from "@/lib/cai-export";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { characterText, chatHandoff, chatText, exportTime, jsonRecords, readExport, exportReader, renamed, searchChats, swapSides, whoSaid, type ExportChat, type WhoSaid } from "@/lib/cai-export";
+import { openExport } from "@/lib/cai-export-open";
+import { importCharacter } from "@/lib/import-character";
+import { historySource } from "@/lib/import-history";
 import { isZip, readZipJson, ZipError } from "@/lib/zip-open";
 import { AES128_ZIP, AES256_ZIP, PLAIN_ZIP, ZIPCRYPTO_ZIP } from "./fixtures/cai-export-zips";
 
@@ -15,6 +18,14 @@ async function open(b64: string, password?: string) {
   await readZipJson(file(b64), password, reader.file);
   return reader.done();
 }
+afterEach(() => vi.unstubAllEnvs());
+
+/** An export with one chat in it, a line every twenty seconds. */
+const oneChat = (lines: string[], characters: object[] = []) =>
+  readExport([
+    { name: "character.json", text: JSON.stringify(characters) },
+    { name: "message.json", text: JSON.stringify(lines.map((raw_content, i) => ({ chat_id: "x", raw_content, create_time: new Date(Date.UTC(2026, 5, 1) + i * 20_000).toISOString() }))) },
+  ])!;
 const problem = (p: Promise<unknown>) => p.then(() => "opened", (e) => (e instanceof ZipError ? e.problem : `other: ${e}`));
 
 describe("the locked ZIP", () => {
@@ -42,6 +53,40 @@ describe("the locked ZIP", () => {
   });
 });
 
+describe("the file a person picks", () => {
+  const opened = async (b64: string, password?: string) => {
+    const got = await openExport(file(b64), password);
+
+    return "read" in got ? got.read.chats.length : got.problem;
+  };
+
+  it("opens with the address as a phone types it: a capital first letter, a space after", async () => {
+    expect(await opened(AES256_ZIP, "Maren@example.com ")).toBe(2);
+    expect(await opened(ZIPCRYPTO_ZIP, " maren@example.com")).toBe(2);
+  });
+
+  it("asks for the password, then says when it's the wrong one", async () => {
+    expect(await opened(AES256_ZIP)).toBe("locked");
+    expect(await opened(AES256_ZIP, "someone@example.com")).toBe("wrong_password");
+  });
+
+  it("says so when the file is no export: a photo, an empty download, a web page saved as the ZIP", async () => {
+    for (const bytes of [Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]), Buffer.from(""), Buffer.from("<!doctype html><title>Link expired</title>")]) {
+      expect(await openExport(new Blob([bytes]))).toEqual({ problem: "unreadable" });
+    }
+
+    expect(await openExport(new Blob(['{"username":"maren"}']))).toEqual({ problem: "empty" });
+  });
+
+  it("calls a damaged file damaged, and not a wrong password", async () => {
+    const zip = Buffer.from(AES256_ZIP, "base64");
+
+    // Past the name and the lock's own bytes, in the packed chats.
+    zip[zip.indexOf("message.json") + 120] ^= 0xff;
+    expect(await opened(zip.toString("base64"), PASSWORD)).toBe("unreadable");
+  });
+});
+
 describe("what's in it", () => {
   it("puts each chat in order, with its character, and says who spoke", async () => {
     const read = (await open(ZIPCRYPTO_ZIP, PASSWORD))!;
@@ -56,13 +101,21 @@ describe("what's in it", () => {
 
   it("writes a chat out as text a person can keep", async () => {
     const oriel = (await open(PLAIN_ZIP))!.chats[1];
-    expect(chatText(oriel, "Oriel", "Maren").split("\n")).toEqual([
+    expect(chatText(oriel, { them: "Oriel", you: "Maren" }).split("\n")).toEqual([
       "— 2026-03-14 —",
       "Oriel: *Oriel looks up from the lamp, one glove off.* You're late, Maren. The kettle isn't.",
       "Maren: sorry, the ferry. i brought oranges",
       "Oriel: *Oriel pours, not looking at you.* Then you can hold the ladder.",
     ]);
     expect(swapSides(oriel).lines.map((l) => l.who)).toEqual(["you", "them", "you"]);
+  });
+
+  it("dates a saved chat by the day where the person is, as the page does", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+
+    const late = readExport([{ name: "message.json", text: '[{"chat_id":"x","raw_content":"Goodnight.","create_time":"2026-10-03 03:30:00+00:00"}]' }])!;
+
+    expect(chatText(late.chats[0], { them: "Oriel", you: "Maren" })).toBe("— 2026-10-02 —\nOriel: Goodnight.");
   });
 
   it("gives a character's record to the importer as labelled fields", async () => {
@@ -76,6 +129,59 @@ describe("what's in it", () => {
     const lines = ["*Marisol looks up from the bar.* You again.", "me again", "*Marisol pours two.* Sit.", "ok", "*Marisol waits.* Well?"];
     const read = readExport([{ name: "message.json", text: JSON.stringify(lines.map((raw_content, i) => ({ chat_id: "x", raw_content, create_time: at(i * 20) }))) }])!;
     expect(read.chats[0]).toMatchObject({ name: "Marisol", character: null });
+  });
+
+  it("doesn't take a chat for one of theirs because the person said the same short hello", () => {
+    const mine = [{ name: "Test Bot", greeting: "Hi!", definition: "A test." }];
+    const theirs = oneChat(["*Magnus bars the door and says nothing for a while.* You again.", "hi", "*Magnus pours two.* Sit."], mine);
+
+    expect(theirs.chats[0]).toMatchObject({ name: "Magnus", character: null });
+    expect(oneChat(["Hi!", "hi yourself"], mine).chats[0]).toMatchObject({ name: "Test Bot", character: 0 });
+  });
+
+  it("finds their own character by name when a long chat has lost its greeting", () => {
+    const vane = { name: "Captain Vane", greeting: "*Vane tips his cap.* You're the last one aboard.", definition: "Runs the night ferry." };
+    const chat = ["*Vane coils the rope again.* That makes nine.", "nine what", "*Vane looks at the water.* Crossings."];
+
+    expect(oneChat(chat, [vane]).chats[0]).toMatchObject({ name: "Captain Vane", character: 0 });
+    // Two of theirs go by it: neither is taken.
+    expect(oneChat(chat, [vane, { ...vane, name: "Old Vane", greeting: "Evening." }]).chats[0]).toMatchObject({ name: "Vane", character: null });
+  });
+
+  it("lets the person say who it was: their own character brings its record, anyone else drops it", () => {
+    const read = oneChat(["Hi!", "hi yourself"], [{ name: "Test Bot", greeting: "Hi!" }]);
+    const other = renamed(read.chats[0], "Magnus", read.characters);
+
+    expect(other).toMatchObject({ name: "Magnus", character: null });
+    expect(renamed(other, "test bot ", read.characters)).toMatchObject({ name: "test bot ", character: 0 });
+  });
+
+  it("keeps a chat in order when one line has no time, and a turn the ZIP holds twice once", () => {
+    const at = (m: number) => `2026-03-14 21:0${m}:00+00:00`;
+    const rows = [
+      { chat_id: "x", raw_content: "three", create_time: at(3) },
+      { chat_id: "x", raw_content: "no time", create_time: null },
+      { chat_id: "x", raw_content: "one", create_time: at(1) },
+      { chat_id: "x", raw_content: "two", create_time: at(2) },
+    ];
+    const text = JSON.stringify(rows);
+    const read = readExport([{ name: "message.json", text: JSON.stringify(rows) }, { name: "copy/message.json", text }])!;
+
+    expect(read.chats[0].lines.map((l) => l.text).slice(0, 4)).toEqual(["one", "two", "three", "no time"]);
+    expect(read.chats[0].lines.filter((l) => l.at)).toHaveLength(3);
+  });
+
+  it("finds a chat by its words as somebody would type them, or by who it was with", () => {
+    const { chats } = oneChat(["*Marisol looks up.* You’re early.", "am I", "*Marisol waits.* I kept\n\nyour seat."]);
+    const lines = (asked: string) => searchChats(chats, asked).map((f) => f.line);
+
+    expect(lines("you're EARLY")).toEqual([0]);
+    expect(lines("looks up. You’re")).toEqual([0]); // across the end of an *action*
+    expect(lines("kept your  seat")).toEqual([2]);
+    expect(lines("marisol waits")).toEqual([2]);
+    expect(lines("nothing like it")).toEqual([]);
+    expect(lines(" ")).toEqual([null]);
+    expect(searchChats([{ ...chats[0], name: "The Barkeep" }], "barkeep").map((f) => f.line)).toEqual([null]);
   });
 
   it("reads the older shapes, where the file does say who spoke", () => {
@@ -92,6 +198,52 @@ describe("what's in it", () => {
     expect(readExport([{ name: "a.json", text: '{"username":"maren","first_name":"Maren"}' }])).toBeNull();
     expect(readExport([{ name: "a.json", text: "not json at all" }])).toBeNull();
     expect(readExport([{ name: "a.json", text: "" }])).toBeNull();
+  });
+});
+
+describe("bringing somebody here", () => {
+  const vane = { name: "Captain Vane", title: "", description: "Runs the night ferry.", greeting: "*Vane tips his cap.* You're the last one aboard, {{user}}. *He nods at the bench.* Sit.", definition: "" };
+  const chat = (over: Partial<ExportChat> = {}): ExportChat => ({
+    id: "x",
+    lines: [
+      { who: "them", at: 0, text: "*Vane pulls the blanket up.* You haven't slept since the hearing, Maren." },
+      { who: "you", at: 0, text: "no" },
+    ],
+    character: 0,
+    name: "Captain Vane",
+    told: true,
+    ...over,
+  });
+
+  it("keeps how a character of theirs says hello, actions and all", () => {
+    const read = importCharacter(chatHandoff(chat(), vane).text);
+
+    if (read.ok !== true) throw new Error("not read");
+
+    expect(read.draft.extras.lines?.hello).toBe("You're the last one aboard, you. Sit.");
+  });
+
+  it("never makes a private chat's first line somebody's public hello", () => {
+    const { text, history } = chatHandoff(chat({ character: null }), null);
+    const read = importCharacter(text);
+
+    expect(text).toBe("Name: Captain Vane");
+    expect(read.ok === true && read.draft.extras.lines?.hello).toBeFalsy();
+    // It still goes along inside the chat, which stays between the two of them.
+    expect(history).toContain("Captain Vane: *Vane pulls the blanket up.*");
+  });
+
+  it("hands a long chat on whole, so /import says how much of it was read", () => {
+    const lines = Array.from({ length: 900 }, (_, i): ExportChat["lines"][number] => ({ who: i % 2 ? "you" : "them", at: 0, text: `line ${i} about the ferry, the tide and the lamp` }));
+    const { history } = chatHandoff(chat({ lines }), null);
+
+    expect(history).toContain("line 0 about");
+    expect(historySource(history, null)).toMatchObject({ trimmed: true, total: history.length });
+    // Past what its box holds, the end of the chat: from the start of a line.
+    const huge = chatHandoff(chat({ lines: Array.from({ length: 9_000 }, (_, i) => lines[i % 900]) }), null).history;
+
+    expect(huge.length).toBeLessThanOrEqual(200_000);
+    expect(huge).toMatch(/^(?:You|Captain Vane): line \d+/);
   });
 });
 
@@ -114,10 +266,25 @@ describe("a big file, a piece at a time", () => {
     r.end();
     expect(got).toEqual([{ a: 1 }, { b: 2 }]);
   });
+  it("reads one record a line, and one object with everything in it", () => {
+    const read = (text: string) => {
+      const got: unknown[] = [];
+      const r = jsonRecords((v) => got.push(v));
+
+      r.push(text);
+      r.end();
+
+      return got;
+    };
+
+    expect(read('{"a":1}\n{"b":2}\n')).toEqual([{ a: 1 }, { b: 2 }]);
+    expect(read('{"messages":\n[1,2]}')).toEqual([{ messages: [1, 2] }]);
+  });
   it("reads the export's times, which Safari's own parser refuses", () => {
     expect(exportTime("2026-03-14 21:07:33.120442+00:00")).toBe(Date.UTC(2026, 2, 14, 21, 7, 33, 120));
     expect(exportTime("2026-03-14T21:07:33Z")).toBe(Date.UTC(2026, 2, 14, 21, 7, 33));
-    expect(exportTime(1773522453)).toBe(1773522453000);
+    for (const same of ["2026-03-14 21:07:33 UTC", "2026-03-14 21:07:33+00", "2026-03-14 21:07:33 +00:00", "2026-03-14 21:07:33"]) expect(exportTime(same), same).toBe(Date.UTC(2026, 2, 14, 21, 7, 33));
+    for (const n of [1773522453, 1773522453e3, 1773522453e6, 1773522453e9]) expect(exportTime(n), String(n)).toBe(1773522453000);
     expect(exportTime("yesterday")).toBe(0);
   });
 });

@@ -189,8 +189,23 @@ function sectionKey(label: string): keyof SourceFields | null {
   return SECTION_LABELS.find(([re]) => re.test(l))?.[1] ?? null;
 }
 
-/** After the colon only a bold label's own closing marks go: a greeting that opens with an *action* keeps its first one. */
-const LABEL_LINE = /^\s*(?:#{1,6}\s*)?\**\s*([A-Za-z][A-Za-z' _]{1,40}?)\s*\**\s*[:：]\**\s*(?:\*+\s+)?(.*)$/;
+/** The longest a label gets, its heading and bold marks counted. */
+const LABEL_MAX = 60;
+
+/**
+ * A line's label and the text after it ("**Greeting:** *waves*"); null when it has none. Cut at the colon rather than
+ * matched whole: one pattern for the lot took minutes on a word followed by thousands of spaces (2026-12-27).
+ */
+function labelled(line: string): { label: string; rest: string } | null {
+  const colon = line.search(/[:：]/);
+  const head = line.slice(0, Math.max(0, colon)).trim();
+  const label = head.length <= LABEL_MAX ? head.replace(/^[#*\s]+|[*\s]+$/g, "") : "";
+
+  if (!/^[A-Za-z][A-Za-z' _]{1,40}$/.test(label)) return null;
+
+  // Only a bold label's own closing marks go: a greeting that opens with an *action* keeps its first one.
+  return { label, rest: line.slice(colon + 1).replace(/^\**\s*(?:\*+\s+)?/, "") };
+}
 
 /** Pasted text with the creator page's labels ("Name: …", "Greeting: …"); null when it has none. */
 function fromLabelled(text: string): SourceFields | null {
@@ -198,15 +213,17 @@ function fromLabelled(text: string): SourceFields | null {
   let current: keyof SourceFields | null = null;
   let labels = 0;
   for (const line of text.split(/\r?\n/)) {
-    const m = LABEL_LINE.exec(line);
-    const key = m ? sectionKey(m[1]) : null;
+    const at = labelled(line);
+    const key = at && sectionKey(at.label);
+
     // A section's label with its text after the colon…
-    if (m && key) {
+    if (at && key) {
       current = key;
       labels++;
-      (fields[key] ??= []).push(m[2]);
+      (fields[key] ??= []).push(at.rest);
       continue;
     }
+
     // …or alone on its line above it, as copying a creator page's form gives ("Greeting", then the greeting).
     const bare = line.trim().length <= 30 ? sectionKey(line.replace(/[:：]\s*$/, "")) : null;
     if (bare) {
@@ -243,8 +260,10 @@ export function readSource(raw: string): ReadSource | null {
       /* not JSON after all: read it as text */
     }
   }
-  const labelled = fromLabelled(text);
-  if (labelled) return { format: "labelled", fields: labelled, freeText: null };
+  const fields = fromLabelled(text);
+
+  if (fields) return { format: "labelled", fields, freeText: null };
+
   return { format: "free_text", fields: {}, freeText: text };
 }
 
@@ -503,7 +522,7 @@ export function mapSource(fields: SourceFields): { draft: ImportedDraft; filled:
     const text = clean(fields.personality, name);
     if (!text) return attrs.personality ?? "";
     const r = readAttributes(text);
-    return r.attrs.personality ?? text.split(/\r?\n/).filter((l) => !LABEL_LINE.test(l) && !/\("/.test(l)).join("\n");
+    return r.attrs.personality ?? text.split(/\r?\n/).filter((l) => !labelled(l) && !/\("/.test(l)).join("\n");
   })();
 
   // The bio: the tagline and a short description when the app has them (Character.AI), else the description's prose.

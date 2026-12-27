@@ -31,6 +31,28 @@ const ST_CARD = {
   },
 };
 
+describe("import: labelled fields", () => {
+  it("reads a label however it's marked, and leaves a greeting's own *action* marks alone", () => {
+    const hello = (line: string) => {
+      const r = readSource(`Name: Oriel\n${line}`);
+
+      return r?.format === "labelled" ? r.fields.greeting : r?.format;
+    };
+
+    for (const label of ["Greeting: ", "**Greeting:** ", "**Greeting**: ", "*Greeting:* ", "## Greeting: ", "greeting ： "]) {
+      expect(hello(`${label}*She looks up.* Hi.`), label).toBe("*She looks up.* Hi.");
+    }
+  });
+
+  it("reads a word followed by thousands of spaces at once: it took minutes", () => {
+    const began = performance.now();
+
+    for (const line of [`Name${" ".repeat(60_000)}`, " ".repeat(60_000), `${"* ".repeat(30_000)}x:`]) readSource(`Name: Oriel\n${line}`);
+
+    expect(performance.now() - began).toBeLessThan(2_000);
+  });
+});
+
 describe("import: SillyTavern chara_card_v2", () => {
   it("maps name, age, bio, traits, voice, hello and the labelled lines", () => {
     const r = importCharacter(JSON.stringify(ST_CARD));
