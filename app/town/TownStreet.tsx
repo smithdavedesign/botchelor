@@ -38,10 +38,13 @@ const HI_KEY = "bz_town_hi";
 
 /** Where you last stood, kept on this device only, so coming back to a neighbourhood puts you where you were. */
 const AT_KEY = "bz_town_at";
+
 /** A room's mat as a door (TownGame's doors): standing on it, the action button takes you back out onto the street. */
 const ROOM_OUT = "room:out";
+
 /** The floor in front of a room's lit cabinet, as a door: standing there, the action button plays it. */
 const ROOM_CABINET = "room:cabinet";
+
 /** The floor in front of the coin telescope on the Heights, as a door: standing there, the action button looks through it. */
 const THING_TELESCOPE = "thing:telescope";
 
@@ -252,7 +255,11 @@ const sightOf = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>):
  * up at; `arrived`, whether you came in by the street's way in, not back where you last stood: only then does the first
  * camera look up at what the street is about.
  */
-const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>> = {}, arrived = false): GameWorld => ({
+/**
+ * The town as the loop has it. `scope`: The Last Token is on its telescope step, so the floor in front of the telescope
+ * is a door to stand on; any other time it is road like the rest, with no doorstep camera (TownGame doorCamera) on it.
+ */
+const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>> = {}, arrived = false, scope = false): GameWorld => ({
   map: v.map,
   people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside, stroll: f.stroll })),
   mood: { phase: v.phase, weather: v.weather },
@@ -260,7 +267,7 @@ const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>
     ? [{ key: ROOM_OUT, tx: v.room.mat.tx, ty: v.room.mat.ty, front: null }, ...(v.room.cabinet ? [{ key: ROOM_CABINET, tx: v.room.cabinet.front.tx, ty: v.room.cabinet.front.ty, front: null }] : [])]
     : [
         ...v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
-        ...v.map.decor.filter((d) => d.kind === TELESCOPE).map((d) => ({ key: THING_TELESCOPE, tx: d.tx, ty: d.ty + d.h, front: null })),
+        ...(scope ? v.map.decor.filter((d) => d.kind === TELESCOPE).map((d) => ({ key: THING_TELESCOPE, tx: d.tx, ty: d.ty + d.h, front: null })) : []),
       ],
   greeter: greeterOf(v),
   sight: arrived ? sightOf(v, pictures) : null,
@@ -378,6 +385,10 @@ export default function TownStreet({
   /** The Last Token's step as somebody just said it, over their head while you stand by them. */
   const [tokenSaid, setTokenSaid] = useState<{ id: string; line: string } | null>(null);
   const reached = useRef<string | null>(null);
+  /** Whether The Last Token is on its telescope step, for the loop's doors (gameWorld). */
+  const scope = tokenNext(token)?.who === TELESCOPE;
+  const scopeNow = useRef(scope);
+  scopeNow.current = scope;
   /** Whether the town is at the visitor's own hour by now, or as near as it will get. */
   const [settled, setSettled] = useState(false);
   const [line, setLine] = useState(0);
@@ -693,7 +704,7 @@ export default function TownStreet({
     const g = createGame({
       stage: scroller,
       you: me,
-      world: gameWorld(viewNow.current, picturesNow.current, arrivedNow.current),
+      world: gameWorld(viewNow.current, picturesNow.current, arrivedNow.current, scopeNow.current),
       // The scale the page's elements have right now: the loop and the map's box always agree.
       scale: kNow.current,
       start,
@@ -774,7 +785,7 @@ export default function TownStreet({
         setBoards(handle.boards());
         // The buildings' pictures, for the camera to look up at: the street's best one as you arrive, a front on its doorstep.
         picturesNow.current = handle.fronts();
-        game.current?.setWorld(gameWorld(viewNow.current, picturesNow.current, arrivedNow.current));
+        game.current?.setWorld(gameWorld(viewNow.current, picturesNow.current, arrivedNow.current, scopeNow.current));
         game.current?.setDrawer(handle);
       } catch (e) {
         if (process.env.NODE_ENV !== "production") console.warn("[town] the picture didn't start", e);
@@ -862,7 +873,7 @@ export default function TownStreet({
     scene.current?.setLook(myLook);
   }, [myLook]);
   useEffect(() => {
-    game.current?.setWorld(gameWorld(view, picturesNow.current, arrivedNow.current));
+    game.current?.setWorld(gameWorld(view, picturesNow.current, arrivedNow.current, scopeNow.current));
 
     if (!scene.current) return;
     scene.current.setView(view);
@@ -902,6 +913,11 @@ export default function TownStreet({
 
     setHi(next);
   }, [hi, member, me, reachFigure]);
+
+  // The telescope's floor becomes a door to stand on, or stops being one, as The Last Token reaches its step or leaves it.
+  useEffect(() => {
+    game.current?.setWorld(gameWorld(viewNow.current, picturesNow.current, arrivedNow.current, scope));
+  }, [scope]);
 
   // Walking up to someone, once each time: they go in your journal with the first thing they said, and say The Last
   // Token's next step when it's theirs to say.
@@ -957,7 +973,7 @@ export default function TownStreet({
   /** At the door of a place you can walk into (lib/town-rooms.ts): the action button takes you in. */
   const reachRoom = reachPlace && reachPlace.kind === "venue" ? roomOfVenue(reachPlace.id) : null;
   /** In front of the coin telescope on the Heights, on The Last Token's step for it: the only time it is offered. */
-  const reachTelescope = reach?.kind === "door" && reach.key === THING_TELESCOPE && !view.room && tokenNext(token)?.who === TELESCOPE;
+  const reachTelescope = reach?.kind === "door" && reach.key === THING_TELESCOPE && !view.room && scope;
   const chat = open?.kind === "chat" ? open : null;
   // With the chat beside the map the map is still live, so there is still something to do where you stand. Nobody is
   // offered "Talk to" the one they are already talking to.
@@ -990,7 +1006,7 @@ export default function TownStreet({
 
   /** Whoever says The Last Token's next step, where you are, and the telescope when it's the telescope's: a token over them. */
   const tokenFor = tokenSpeaker(token, view.figures.map((f) => f.id), view.room?.id ?? null);
-  const telescope = !view.room && tokenNext(token)?.who === TELESCOPE ? (view.map.decor.find((d) => d.kind === TELESCOPE) ?? null) : null;
+  const telescope = !view.room && scope ? (view.map.decor.find((d) => d.kind === TELESCOPE) ?? null) : null;
   const quest = view.quest;
   const questFigure = quest ? view.figures.find((f) => f.id === quest.character_id && f.talk) : null;
   const questTalked = quest ? talked.includes(quest.character_id) : false;
@@ -1467,6 +1483,7 @@ export default function TownStreet({
           : reachPlace!.kind === "newsstand"
             ? t("Read the paper")
             : doorWords(reachPlace!);
+
   // Under "Go in", the words on the place's sign: which door it is.
   const actJoke = canAct && reachCabinet && !reachFigure ? t("Keep the Light") : !canAct || reachFigure || !reachPlace || reachPlace.kind === "newsstand" ? null : reachRoom ? signText(reachPlace) : doorJoke(reachPlace);
   /** Those words in this window: a word wider than the button's corner beside a phone's pad gives it a row of its own (town.css). */
