@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
-import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { appEnv, build, FFMPEG, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 import { randomBytes } from "node:crypto";
 
 const DATA_DIR = join(ROOT, ".data", "e2e-studio");
@@ -52,7 +52,7 @@ function placeholders() {
   const dir = join(DATA_DIR, "media");
   mkdirSync(dir, { recursive: true });
   const run = (args) => {
-    const r = spawnSync("ffmpeg", ["-v", "error", "-y", ...args], { stdio: ["ignore", "ignore", "inherit"] });
+    const r = spawnSync(FFMPEG, ["-v", "error", "-y", ...args], { stdio: ["ignore", "ignore", "inherit"] });
     if (r.status !== 0) throw new Error(`ffmpeg ${args.join(" ")} failed`);
   };
   const cast = join(ROOT, "public", "cast", `${HER}-v3.webp`);

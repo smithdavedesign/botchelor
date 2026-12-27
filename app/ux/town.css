@@ -843,10 +843,16 @@ html:has(.town-full) {
 
 .town-chat { display: grid; gap: var(--space-2); }
 .town-chat p { margin: 0; }
-.town-chat-log { display: grid; gap: var(--space-2); max-height: 38vh; overflow-y: auto; padding: var(--space-1) 0; }
-.town-chat-line { justify-self: start; max-width: 88%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--soft); overflow-wrap: anywhere; }
-.town-chat-line.is-you { justify-self: end; background: var(--paper-2); }
-.town-chat-system { text-align: center; }
+/* Who you are talking to: their face beside what they are doing. */
+.town-chat-who { display: flex; align-items: center; gap: var(--space-3); }
+.town-chat-who .avatar { box-shadow: var(--shadow-sm); }
+/* The conversation on a paper of its own, the site's chat rows on it (app/globals.css .chat-row, .chat-bubble): their
+   words white with their face beside the last of each run, yours in the site's colour on the other side. */
+.town-chat-log { display: grid; gap: var(--space-1); align-content: start; max-height: 38vh; overflow-y: auto; padding: var(--space-2) var(--space-3) var(--space-3); border-radius: var(--radius); background: var(--paper-2); }
+.town-chat .chat-row-a .chat-bubble { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
+.town-chat .chat-row .avatar { align-self: flex-end; }
+.town-chat-gap { flex: 0 0 32px; }
+.town-chat-system { justify-self: center; margin: var(--space-1) 0; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--card); color: var(--muted); font-size: var(--text-xs); text-align: center; }
 .town-chat-ideas { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .town-chat-ideas .chip { min-height: var(--space-6); white-space: normal; text-align: left; }
 @media (pointer: coarse) {
@@ -855,6 +861,9 @@ html:has(.town-full) {
 .town-chat-form { display: flex; gap: var(--space-2); }
 .town-chat-form input { flex: 1; min-width: 0; }
 .town-chat-form :is(input, .button) { margin: 0; }
+/* Where to go from here (the whole thread, a date, a title), as chips under the box. */
+.town-chat-more { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.town-chat-more .chip { padding: var(--space-1) var(--space-3); text-decoration: none; }
 .town-sheet-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
 .town-local-line { font-family: var(--font-display), serif; font-size: var(--text-lg); margin: var(--space-2) 0; }
 .town-paper ul, .town-here, .town-who { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-2); }

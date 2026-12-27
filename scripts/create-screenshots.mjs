@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
-import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { appEnv, build, FFMPEG, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 import { randomBytes } from "node:crypto";
 
 const OUT_DIR = join(ROOT, "docs", "screenshots");
@@ -45,7 +45,7 @@ function placeholders() {
   const looks = ["", ",colorbalance=rs=0.22:gs=0.08:bs=-0.18", ",eq=brightness=0.06:contrast=0.9", ",colorbalance=bs=0.2:rs=-0.05"];
   return looks.map((f, i) => {
     const out = join(dir, `pg-${i}.png`);
-    const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", join(ROOT, "public", "cast", `${HER}-v3.webp`), "-vf", `scale=384:512${f}`, "-frames:v", "1", out], { stdio: ["ignore", "ignore", "inherit"] });
+    const r = spawnSync(FFMPEG, ["-v", "error", "-y", "-i", join(ROOT, "public", "cast", `${HER}-v3.webp`), "-vf", `scale=384:512${f}`, "-frames:v", "1", out], { stdio: ["ignore", "ignore", "inherit"] });
     if (r.status !== 0) throw new Error("ffmpeg failed");
     return readFileSync(out);
   });
