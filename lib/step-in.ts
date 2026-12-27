@@ -53,7 +53,7 @@ import { isStepIn, loadOwnDate, nextTurnMeta, ownDateInProgress, ownDateShape, r
 import { transcriptQuality } from "./quality";
 import { refreshEpisodePair } from "./relationships";
 import { CONVERSATION_TURNS, DATE_ACTS, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, ENDING_DETAIL_LABELS, endingDetailOf, endingLabel, TURN_DIALOGUE_MAX } from "./rules";
-import { saysMinor } from "./age-said";
+import { ageReaders, lineSaysMinor } from "./age-ask";
 import { clientMsg } from "./i18n/translate";
 import { checkSheetText, checkStepInText, type RejectReason } from "./safety";
 import { logSceneRequests, trackMoves } from "./scenes";
@@ -931,11 +931,12 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
     return { ok: true, view: await view(), refused: capped };
   }
 
-  const crisis = await lineInCrisis(dialogue);
+  const earlier = (row.transcript ?? []).map((l) => ({ who: l.side === "a" ? ("person" as const) : ("character" as const), text: l.dialogue }));
+  const [crisis, young] = await Promise.all([lineInCrisis(dialogue), lineSaysMinor(() => ageReaders(db), dialogue, earlier)]);
   await addCost(db, episodeId, crisis.usage).catch(() => {});
   if (crisis.crisis) return pause();
   // Someone who says they're under 18 (2026-11-28): the date ends there, nothing airs and nothing they said is kept.
-  if (saysMinor(dialogue, row.transcript?.at(-1)?.dialogue)) {
+  if (young) {
     await leaveStepIn(db, userId, episodeId);
     return fail(403, "adults_only", STEP_IN_UNDER_18);
   }

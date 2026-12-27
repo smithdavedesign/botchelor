@@ -76,7 +76,7 @@ import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
-import { hasYoungNumber, saysMinor } from "./age-said";
+import { ageReaders, lineSaysMinor, type Said } from "./age-ask";
 import { clientMsg } from "./i18n/translate";
 import { checkFamilyTalk } from "./safety";
 
@@ -1382,20 +1382,27 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
  * direction for a reply, a line of the scene's sheet), which answers nothing.
  */
 async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message"): Promise<CompanionFail | null> {
-  const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
-  if (crisis) return pauseForCrisis(db, t.id, surface, now);
-  // Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept,
-  // and an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
-  if (saysMinor(text, as !== "note" && hasYoungNumber(text) ? await saidBefore(db, t.id, as === "rewrite") : "")) {
-    await db.query(`update companion_threads set paused_at = $2, minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
-    await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [t.user_id, now.toISOString()]);
-    await flagMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
-    return fail(403, "adults_only", UNDER_18_MESSAGE);
-  }
-  if (await declaredMinor(db, t.user_id)) return fail(403, "adults_only", UNDER_18_MESSAGE);
+  const answers = as === "note" ? Promise.resolve([]) : saidLately(db, t.id, as === "rewrite");
+  const [refused, declared] = await Promise.all([answers.then((earlier) => screenPerson(db, t, text, now, surface, earlier)), declaredMinor(db, t.user_id)]);
+  if (refused) return refused;
+  if (declared) return fail(403, "adults_only", UNDER_18_MESSAGE);
   const safe = checkFamilyTalk(text);
   if (!safe.ok) return fail(422, "refused", PG_REDIRECT[safe.reason]);
   return null;
+}
+
+/** What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18. */
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, earlier: readonly Said[] = []): Promise<CompanionFail | null> {
+  const [{ crisis }, young] = await Promise.all([lineInCrisis(text, surface, await modelFor(db)), lineSaysMinor(() => ageReaders(db), text, earlier, now)]);
+  if (crisis) return pauseForCrisis(db, t.id, surface, now);
+  if (!young) return null;
+  // Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept,
+  // and an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
+  await db.query(`update companion_threads set paused_at = $2, minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
+  await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [t.user_id, now.toISOString()]);
+  await flagMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
+
+  return fail(403, "adults_only", UNDER_18_MESSAGE);
 }
 
 /** The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. */
@@ -1406,14 +1413,13 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
 }
 
 /**
- * The same check on a fact the person writes on the memory page (it goes in every prompt, so it gets what a message
- * gets): a crisis pauses the thread with the resources, and nothing is kept. Null when it may go on to editFacts.
+ * The same reading of a fact the person writes on the memory page (it goes in every prompt): a crisis pauses the thread
+ * with the resources, "I'm 15" closes it, and nothing is kept. Null when it may go on to editFacts.
  */
 export async function screenFact(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion", now: Date = new Date()): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
-  return crisis ? pauseForCrisis(db, t.id, surface, now) : null;
+  return screenPerson(db, t, text, now, surface);
 }
 
 /**
@@ -1727,15 +1733,12 @@ async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
   return rows.reverse();
 }
 
-/** What the character said last before the person's next message, or before the one they're rewriting. */
-async function saidBefore(db: Db, threadId: string, rewriting: boolean): Promise<string> {
+/** What was said before the person's next message, or before the one they're rewriting, since a scene last began or ended. */
+async function saidLately(db: Db, threadId: string, rewriting: boolean): Promise<Said[]> {
   const rows = await lastRows(db, threadId);
   const until = rewriting ? rows.slice(0, rows.findLastIndex((m) => m.role === "user")) : rows;
 
-  return until
-    .slice(until.findLastIndex((m) => m.role !== "character") + 1)
-    .map((m) => m.text)
-    .join("\n");
+  return until.slice(until.findLastIndex((m) => m.role === "system") + 1).map((m) => ({ who: m.role === "user" ? "person" : "character", text: m.text }));
 }
 
 /** The thread's newest reply (newestReply: one draw), and what comes before it. The reply a regenerate replaces. */
