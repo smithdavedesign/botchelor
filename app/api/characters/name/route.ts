@@ -16,5 +16,5 @@ export const GET = handle(async (req) => {
   if (!name) return json({ error: "invalid_request", message: "Give a name." }, 400, sess);
   const except = params.get("except")?.trim().slice(0, 64) || null;
   const { twin, freeNames } = await nameCheck(await getDb(), name, except);
-  return json({ name, taken: twin !== null, free_names: twin ? await freeNames() : [] }, 200, sess);
+  return json({ name, taken: twin !== null, free_names: twin ? await freeNames({ keepFirst: true }) : [] }, 200, sess);
 });

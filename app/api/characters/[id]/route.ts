@@ -236,7 +236,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   if (typeof input.name === "string" && !keepName) {
     const { twin, freeNames } = await nameCheck(db, input.name, id);
     if (twin) {
-      const free = await freeNames();
+      const free = await freeNames({ keepFirst: true, pronouns: input.pronouns });
       return json(
         { error: "name_taken", message: `There's already a ${twin.name} on the show. Pick another name${free.length ? ` (free right now: ${free.join(", ")})` : ""}, or pass keep_name: true.`, free_names: free },
         409,

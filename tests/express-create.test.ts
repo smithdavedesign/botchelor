@@ -208,13 +208,13 @@ describe("POST /api/characters/draft", () => {
     const taken = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(taken.ready).toBe(true);
     expect(taken.invented.name).toBe(true);
-    expect(taken.draft.sheet.name).not.toBe("Maren Vane");
-    expect(taken.draft.sheet.name).toMatch(/ Vane$/);
+    // The first name the model picked for them stays; the surname is a free one.
+    expect(taken.draft.sheet.name).toMatch(/^Maren (?!Vane$)\S+$/);
     expect(await t.count("characters", `lower(name) = lower('${taken.draft.sheet.name}')`)).toBe(0);
-    // The model gave no name at all: one of the show's spare first names, free.
+    // The model gave no name at all: a whole new one.
     const none = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(none.ready).toBe(true);
-    expect(none.draft.sheet.name.length).toBeGreaterThan(1);
+    expect(none.draft.sheet.name).toMatch(/^\S+ \S+$/);
     expect(none.invented.name).toBe(true);
   });
 
