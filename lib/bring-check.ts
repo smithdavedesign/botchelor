@@ -40,6 +40,31 @@ const AT_A_SCHOOL_FOR_MINORS = /\b(?:boys?|girls?|guys?|kids?|students?|jocks?|b
 const SOMEBODY_REAL =
   /\b(?:is|was|(?:he|she)['’]?s|they['’]?re|are)\s+(?:actually\s+|really\s+)?(?:a\s+)?real\s+(?:person|people|human|life)\b|\bbased\s+on\s+(?:my|a|an)\s+(?:real|actual)\b|\bmy\s+(?:late|deceased|dead)\s+(?:husband|wife|partner|boyfriend|girlfriend|fianc[eé]e?|mother|father|mom|mum|dad|son|daughter|brother|sister|friend|grandmother|grandfather|grandma|grandpa)\b/i;
 
+const YOUNG = "(?:1[0-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
+/** What a description is listed in: "17, hacker, grumpy." Not the comma in "1,17" or the point in "17.5". */
+const BETWEEN_ITEMS = /[;:!?/|()\n、。·•–—]|\s-\s|(?<!\d)[.,]|[.,](?!\d)/u;
+const AGE_ALONE = new RegExp(`^(?:(?:age[ds]?|only|just|barely|still)\\s+)?${YOUNG}(?:\\s*(?:años|anos|ans|jahre(?:\\s+alt)?|tahun))?$`, "iu");
+/** "He turns 18 in May", "almost 18". Not a child of theirs ("a single dad whose daughter turns 18 in May"), nor years of anything. */
+const NOT_18_YET =
+  /(?<!\b(?:his|her|their|whose)\s(?:\w+\s){0,2}(?:son|daughter|kid|child|sister|brother|niece|nephew|twin)s?\b[^.,;!?]{0,20})\b(?:turn(?:s|ing)?|almost|nearly|not\s+(?:yet|quite))\s+(?:18|eighteen)(?=\s*(?:$|[.,;:!?)–—]|(?:in|on|this|next|soon|and|but|with|who|years?\s+old|yo)\b))/iu;
+/** Not a memory: "she'd just turned sixteen when she left home". */
+const JUST_TURNED = new RegExp(`(?<!\\b(?:had|when|after|before|once|year)\\s(?:\\w+\\s)?|['’]d\\s)\\bjust\\s+turned\\s+${YOUNG}\\b`, "iu");
+const BORN_IN = /\bborn\s+(?:(?:in|on|the|of|early|late|around|\d{1,2}(?:st|nd|rd|th)?,?|\p{L}{3,9},?)\s+){0,5}(20\d\d)\b/iu;
+
+/**
+ * An age said without a sentence around it, which only a description does: a chat is full of other people's birthdays and
+ * other numbers. The name isn't one: characters are called Seventeen.
+ */
+function saysYoung(who: string, name: string): boolean {
+  const text = who.normalize("NFKC");
+  const born = Number(BORN_IN.exec(text)?.[1]);
+  const year = new Date().getUTCFullYear();
+  const alone = text.split(BETWEEN_ITEMS).map((item) => item.trim().toLowerCase());
+
+  // Who was born in the year that makes them 18 may have had their birthday, and who will be is from a story.
+  return alone.some((item) => AGE_ALONE.test(item) && item !== name.toLowerCase()) || NOT_18_YET.test(text) || JUST_TURNED.test(text) || (born > year - 18 && born <= year);
+}
+
 function refused(field: BringField, why: RejectReason, phrase: string | null): BringProblem {
   const reason = REASON[why];
 
@@ -48,7 +73,7 @@ function refused(field: BringField, why: RejectReason, phrase: string | null): B
 
 /** The first thing wrong with these words, as typed or as read in English. `called`: their name as typed. */
 function problemIn({ name, who, call_you, left_off }: BringWords, called: string): BringProblem | null {
-  if (underageLine(who, called) || AT_A_SCHOOL_FOR_MINORS.test(who)) return { field: "who", reason: "minor" };
+  if (underageLine(who, called) || saysYoung(who, called) || AT_A_SCHOOL_FOR_MINORS.test(who)) return { field: "who", reason: "minor" };
   if (underageChat(left_off, called) || underageLine(left_off, called)) return { field: "left_off", reason: "minor" };
 
   const copy = characterCopy({ name, bio: who });

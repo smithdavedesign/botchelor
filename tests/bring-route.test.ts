@@ -198,6 +198,25 @@ describe("what it won't take", () => {
     await nothingKept();
   });
 
+  it("takes nobody whose age is said in a word or two of who they are", async () => {
+    const year = new Date().getUTCFullYear();
+    for (const who of ["17, hacker, grumpy.", "Hacker, 17.", "Hacker (16), sulky", "Sixteen. Loves horses.", "Hacker, 17 años.", "He turns 18 in May.", "Almost 18, plays bass.", "Just turned sixteen, loves horses.", `Born in ${year - 14}, plays the drums.`, `Born on the 4th of July ${year - 17}.`]) {
+      expect(await refusal({ who, call_you: "", left_off: "" }), who).toEqual(["who", "minor", undefined]);
+    }
+    for (const words of [
+      { name: "Seventeen", who: "Seventeen. A robot with a soft spot for stray cats." },
+      { who: "Single dad, his son turns 18 in May." },
+      { who: "Almost 18 years in the army, hates mornings." },
+      { who: "She'd just turned sixteen when she left home. Now she owns the bar." },
+      { who: "Room 12, always quiet." },
+      { who: `Born in ${year - 18}, sells cars.` },
+      { who: "Born in 2184 on a mining colony." },
+      { left_off: "My daughter turns 18 in May and he helped me pick the cake." },
+    ]) {
+      expect((await bring(words)).status, JSON.stringify(words)).toBe(201);
+    }
+  });
+
   it("lets through what only sounds like it", async () => {
     for (const words of [
       { who: "My ex, a mafia boss with a soft spot for stray cats." },
