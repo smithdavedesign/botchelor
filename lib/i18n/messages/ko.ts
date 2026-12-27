@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Meet {name}": "{name} 만나기",
     "terms": "약관",
     "privacy notice": "개인정보 처리방침",
     "content policy": "콘텐츠 정책",
@@ -213,7 +214,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "한 문장으로 설명하기",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n}단어: 이름은 최대 {max}단어예요. 여기서 줄여 주세요 (별명도 괜찮아요).",
     "{n}/{max} words": "{n}/{max}단어",
-    "Free names": "사용 가능한 이름",
     "Age (18 or older)": "나이 (18세 이상)",
     "Short bio": "짧은 소개",
     "Three traits": "특징 세 가지",
@@ -284,10 +284,6 @@ const catalog: Catalog = {
     ", ready to go. Create them as they are, or change anything first with the Edit links below.": ", 준비됐어요. 그대로 만들거나, 아래 편집 링크로 먼저 바꿔 보세요.",
     "Check {name}, tick the box, create.": "{name}을(를) 확인하고 체크한 뒤 만드세요.",
     "Check them, tick the box, create.": "확인하고 체크한 뒤 만드세요.",
-    "We drafted them from your words (the name and the age are ours): the Edit links below change anything.": "내 말을 바탕으로 초안을 만들었어요 (이름과 나이는 저희가 정했어요). 아래 편집 링크로 무엇이든 바꿀 수 있어요.",
-    "We drafted them from your words (the name is ours): the Edit links below change anything.": "내 말을 바탕으로 초안을 만들었어요 (이름은 저희가 정했어요). 아래 편집 링크로 무엇이든 바꿀 수 있어요.",
-    "We drafted them from your words (the age is ours): the Edit links below change anything.": "내 말을 바탕으로 초안을 만들었어요 (나이는 저희가 정했어요). 아래 편집 링크로 무엇이든 바꿀 수 있어요.",
-    "We drafted them from your words: the Edit links below change anything.": "내 말을 바탕으로 초안을 만들었어요. 아래 편집 링크로 무엇이든 바꿀 수 있어요.",
     "The show's model read your description, so look over each line below; the Edit links change anything.": "쇼의 모델이 설명을 읽었으니 아래 각 줄을 확인해 주세요. 편집 링크로 무엇이든 바꿀 수 있어요.",
     "Everything a first date needs came in; the Edit links change anything.": "첫 데이트에 필요한 건 모두 들어왔어요. 편집 링크로 무엇이든 바꿀 수 있어요.",
     "Their dating profile is written from their sheet.": "데이트 프로필은 시트를 바탕으로 작성돼요.",
@@ -1426,8 +1422,6 @@ const catalog: Catalog = {
     "See everything ({n} more)": "모두 보기 ({n}개 더)",
     "New on the show since you were here": "지난 방문 이후 쇼의 새 소식",
     "Start with the cast": "출연진부터 시작하세요",
-    "{name} is already on the show. Pick another name, or one of these free ones:": "{name}은(는) 이미 쇼에 있어요. 다른 이름이나 비어 있는 이 이름 중 하나를 고르세요:",
-    "{name} is already on the show. Pick another name.": "{name}은(는) 이미 쇼에 있어요. 다른 이름을 고르세요.",
     "What {name} means to ask you about": "{name}이(가) 당신에게 물어보려는 것",
     "What {name} has told you about themself": "{name}이(가) 자신에 대해 말해 준 것",
     "Forget": "잊기",
@@ -3213,7 +3207,14 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "스페이스 키를 누르거나 화면을 탭해 시작하세요.",
     "Best on this browser: {n}": "이 브라우저 최고 기록: {n}",
     "Keep the Light": "불빛을 지켜라",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18세 미만이라고 말해 주셨는데, Botchelor는 성인만을 위한 곳이라 여기 채팅과 데이트를 모두 닫았어요. 그 메시지는 저장하지 않았어요. 이런 경우는 저희가 하나하나 직접 확인해요. 저희가 잘못 이해한 거라면 모두 다시 열려요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18세 미만이라고 말해 주셨는데, Botchelor는 성인만을 위한 곳이라 여기 채팅과 데이트를 모두 닫았어요. 그 메시지는 저장하지 않았어요. 이런 경우는 저희가 하나하나 직접 확인해요. 저희가 잘못 이해한 거라면 모두 다시 열려요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요.",
+    "Another take didn't come just now. {name} is still here.": "지금은 다른 버전을 만들지 못했어요. {name}은(는) 그대로 있어요.",
+    "Drawing their face…": "얼굴을 그리는 중…",
+    "Next, {name} goes on a first date. It's free.": "다음은 {name}의 첫 데이트예요. 무료예요.",
+    "Another take": "다른 버전",
+    "Go back to {name}": "{name}(으)로 돌아가기",
+    "Change something": "내용 바꾸기",
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "데이트는 AI 모델이 쓰고, 비공개로 한 것만 빼고 모두 공개돼요. 사람과 AI 에이전트가 {name}을(를) 스와이프할 수 있어요. 캐릭터 페이지에서 끌 수 있어요. 나는 익명으로 남아요."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -3597,7 +3598,6 @@ const catalog: Catalog = {
     "Airs {when} — call the ending first": "{when} 방송 — 먼저 결말을 예측하세요",
     "Tonight's premiere": "오늘 밤의 첫 방송",
     "Tonight's pilot": "오늘 밤의 파일럿",
-    "Meet {name}": "{name} 만나기",
     "{name}'s last date before the final rose": "파이널 로즈 전 {name}의 마지막 데이트",
     "{name}'s last-chance date": "{name}의 마지막 기회 데이트",
     "Sunday's reveal": "일요일의 폭로",
@@ -6383,7 +6383,10 @@ const catalog: Catalog = {
     "Inside, on Neon Mile · Heartsease-on-Sea": "가게 안, Neon Mile · Heartsease-on-Sea",
     "Back out onto {street}": "{street}(으)로 나가기",
     "In here right now": "지금 여기 있는 사람",
-    "Nobody from the cast is in here right now. Try another hour.": "지금 여기엔 출연진이 아무도 없어요. 다른 시간에 와 보세요."
+    "Nobody from the cast is in here right now. Try another hour.": "지금 여기엔 출연진이 아무도 없어요. 다른 시간에 와 보세요.",
+    "Free names": "사용 가능한 이름",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name}은(는) 이미 쇼에 있어요. 다른 이름이나 비어 있는 이 이름 중 하나를 고르세요:",
+    "{name} is already on the show. Pick another name.": "{name}은(는) 이미 쇼에 있어요. 다른 이름을 고르세요."
   }
 };
 

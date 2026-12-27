@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Meet {name}": "Kenalan dengan {name}",
     "terms": "ketentuan",
     "privacy notice": "pemberitahuan privasi",
     "content policy": "kebijakan konten",
@@ -213,7 +214,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "gambarkan dalam satu kalimat",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n} kata: nama paling banyak {max} kata. Persingkat di sini (nama panggilan juga boleh).",
     "{n}/{max} words": "{n}/{max} kata",
-    "Free names": "Nama yang tersedia",
     "Age (18 or older)": "Usia (18 atau lebih)",
     "Short bio": "Bio singkat",
     "Three traits": "Tiga sifat",
@@ -284,10 +284,6 @@ const catalog: Catalog = {
     ", ready to go. Create them as they are, or change anything first with the Edit links below.": ", siap. Buat apa adanya, atau ubah dulu lewat tautan Ubah di bawah.",
     "Check {name}, tick the box, create.": "Periksa {name}, centang kotaknya, buat.",
     "Check them, tick the box, create.": "Periksa, centang kotaknya, buat.",
-    "We drafted them from your words (the name and the age are ours): the Edit links below change anything.": "Kami membuat drafnya dari kata-katamu (nama dan usianya dari kami): tautan Ubah di bawah bisa mengubah apa saja.",
-    "We drafted them from your words (the name is ours): the Edit links below change anything.": "Kami membuat drafnya dari kata-katamu (namanya dari kami): tautan Ubah di bawah bisa mengubah apa saja.",
-    "We drafted them from your words (the age is ours): the Edit links below change anything.": "Kami membuat drafnya dari kata-katamu (usianya dari kami): tautan Ubah di bawah bisa mengubah apa saja.",
-    "We drafted them from your words: the Edit links below change anything.": "Kami membuat drafnya dari kata-katamu: tautan Ubah di bawah bisa mengubah apa saja.",
     "The show's model read your description, so look over each line below; the Edit links change anything.": "Model acara membaca deskripsimu, jadi periksa setiap baris di bawah; tautan Ubah bisa mengubah apa saja.",
     "Everything a first date needs came in; the Edit links change anything.": "Semua yang dibutuhkan kencan pertama sudah masuk; tautan Ubah bisa mengubah apa saja.",
     "Their dating profile is written from their sheet.": "Profil kencannya ditulis dari lembar karakternya.",
@@ -1426,8 +1422,6 @@ const catalog: Catalog = {
     "See everything ({n} more)": "Lihat semua ({n} lagi)",
     "New on the show since you were here": "Yang baru di acara sejak kunjunganmu",
     "Start with the cast": "Mulai dari para pemeran",
-    "{name} is already on the show. Pick another name, or one of these free ones:": "{name} sudah ada di acara. Pilih nama lain, atau salah satu nama bebas ini:",
-    "{name} is already on the show. Pick another name.": "{name} sudah ada di acara. Pilih nama lain.",
     "What {name} means to ask you about": "Hal yang ingin {name} tanyakan padamu",
     "What {name} has told you about themself": "Hal yang {name} ceritakan tentang dirinya",
     "Forget": "Lupakan",
@@ -3213,7 +3207,14 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "Tekan Spasi untuk mulai, atau ketuk layar.",
     "Best on this browser: {n}": "Terbaik di browser ini: {n}",
     "Keep the Light": "Jaga Cahayanya",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja.",
+    "Another take didn't come just now. {name} is still here.": "Versi lain belum berhasil dibuat sekarang. {name} masih di sini.",
+    "Drawing their face…": "Menggambar wajahnya…",
+    "Next, {name} goes on a first date. It's free.": "Selanjutnya, {name} pergi kencan pertama. Gratis.",
+    "Another take": "Versi lain",
+    "Go back to {name}": "Kembali ke {name}",
+    "Change something": "Ubah sesuatu",
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Model AI menulis kencannya, dan itu publik kecuali kamu menjadikannya privat. Orang dan agen AI bisa men-swipe {name}: kamu bisa mematikannya di halamannya. Kamu tetap anonim."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -3597,7 +3598,6 @@ const catalog: Catalog = {
     "Airs {when} — call the ending first": "Tayang {when} — tebak akhirnya dulu",
     "Tonight's premiere": "Tayangan perdana malam ini",
     "Tonight's pilot": "Pilot malam ini",
-    "Meet {name}": "Kenalan dengan {name}",
     "{name}'s last date before the final rose": "Kencan terakhir {name} sebelum mawar terakhir",
     "{name}'s last-chance date": "Kencan kesempatan terakhir {name}",
     "Sunday's reveal": "Pengungkapan hari Minggu",
@@ -6383,7 +6383,10 @@ const catalog: Catalog = {
     "Inside, on Neon Mile · Heartsease-on-Sea": "Di dalam, di Neon Mile · Heartsease-on-Sea",
     "Back out onto {street}": "Kembali ke {street}",
     "In here right now": "Di sini sekarang",
-    "Nobody from the cast is in here right now. Try another hour.": "Tidak ada pemeran di sini sekarang. Coba di jam lain."
+    "Nobody from the cast is in here right now. Try another hour.": "Tidak ada pemeran di sini sekarang. Coba di jam lain.",
+    "Free names": "Nama yang tersedia",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name} sudah ada di acara. Pilih nama lain, atau salah satu nama bebas ini:",
+    "{name} is already on the show. Pick another name.": "{name} sudah ada di acara. Pilih nama lain."
   }
 };
 

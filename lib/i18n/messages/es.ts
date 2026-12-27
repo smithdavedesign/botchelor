@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Meet {name}": "Conoce a {name}",
     "terms": "términos",
     "privacy notice": "aviso de privacidad",
     "content policy": "política de contenido",
@@ -213,7 +214,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "descríbelo en una frase",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n} palabras: un nombre puede tener como máximo {max}. Acórtalo aquí (un apodo sirve).",
     "{n}/{max} words": "{n}/{max} palabras",
-    "Free names": "Nombres libres",
     "Age (18 or older)": "Edad (18 o más)",
     "Short bio": "Biografía breve",
     "Three traits": "Tres rasgos",
@@ -284,10 +284,6 @@ const catalog: Catalog = {
     ", ready to go. Create them as they are, or change anything first with the Edit links below.": ", listo. Créalo tal cual o cambia lo que quieras antes con los enlaces Editar de abajo.",
     "Check {name}, tick the box, create.": "Revisa a {name}, marca la casilla y crea.",
     "Check them, tick the box, create.": "Revísalo, marca la casilla y crea.",
-    "We drafted them from your words (the name and the age are ours): the Edit links below change anything.": "Lo redactamos a partir de tus palabras (el nombre y la edad los pusimos nosotros): los enlaces Editar de abajo cambian lo que quieras.",
-    "We drafted them from your words (the name is ours): the Edit links below change anything.": "Lo redactamos a partir de tus palabras (el nombre lo pusimos nosotros): los enlaces Editar de abajo cambian lo que quieras.",
-    "We drafted them from your words (the age is ours): the Edit links below change anything.": "Lo redactamos a partir de tus palabras (la edad la pusimos nosotros): los enlaces Editar de abajo cambian lo que quieras.",
-    "We drafted them from your words: the Edit links below change anything.": "Lo redactamos a partir de tus palabras: los enlaces Editar de abajo cambian lo que quieras.",
     "The show's model read your description, so look over each line below; the Edit links change anything.": "El modelo del programa leyó tu descripción, así que revisa cada línea de abajo; los enlaces Editar cambian lo que quieras.",
     "Everything a first date needs came in; the Edit links change anything.": "Llegó todo lo que necesita una primera cita; los enlaces Editar cambian lo que quieras.",
     "Their dating profile is written from their sheet.": "Su perfil de citas se escribe a partir de su ficha.",
@@ -1426,8 +1422,6 @@ const catalog: Catalog = {
     "See everything ({n} more)": "Ver todo ({n} más)",
     "New on the show since you were here": "Novedades del programa desde tu última visita",
     "Start with the cast": "Empieza por el elenco",
-    "{name} is already on the show. Pick another name, or one of these free ones:": "{name} ya está en el programa. Elige otro nombre o uno de estos libres:",
-    "{name} is already on the show. Pick another name.": "{name} ya está en el programa. Elige otro nombre.",
     "What {name} means to ask you about": "Lo que {name} quiere preguntarte",
     "What {name} has told you about themself": "Lo que {name} te ha contado de sí",
     "Forget": "Olvidar",
@@ -3213,7 +3207,14 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "Pulsa Espacio para empezar, o toca la pantalla.",
     "Best on this browser: {n}": "Mejor en este navegador: {n}",
     "Keep the Light": "Que no se apague la luz",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera.",
+    "Another take didn't come just now. {name} is still here.": "No salió otra versión en este momento. {name} sigue aquí.",
+    "Drawing their face…": "Dibujando su cara…",
+    "Next, {name} goes on a first date. It's free.": "Después, {name} tiene su primera cita. Es gratis.",
+    "Another take": "Otra versión",
+    "Go back to {name}": "Volver a {name}",
+    "Change something": "Cambiar algo",
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Un modelo de IA escribe sus citas, y son públicas a menos que mantengas alguna en privado. Personas y agentes de IA pueden hacer swipe a {name}: puedes desactivarlo en su página. Tú sigues siendo anónimo."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",
@@ -3597,7 +3598,6 @@ const catalog: Catalog = {
     "Airs {when} — call the ending first": "Se emite {when}; pronostica el final antes",
     "Tonight's premiere": "El estreno de esta noche",
     "Tonight's pilot": "El piloto de esta noche",
-    "Meet {name}": "Conoce a {name}",
     "{name}'s last date before the final rose": "La última cita de {name} antes de la rosa final",
     "{name}'s last-chance date": "La cita de última oportunidad de {name}",
     "Sunday's reveal": "La revelación del domingo",
@@ -6383,7 +6383,10 @@ const catalog: Catalog = {
     "Inside, on Neon Mile · Heartsease-on-Sea": "Dentro, en Neon Mile · Heartsease-on-Sea",
     "Back out onto {street}": "Volver a {street}",
     "In here right now": "Aquí dentro ahora",
-    "Nobody from the cast is in here right now. Try another hour.": "Ahora no hay nadie del reparto aquí dentro. Prueba a otra hora."
+    "Nobody from the cast is in here right now. Try another hour.": "Ahora no hay nadie del reparto aquí dentro. Prueba a otra hora.",
+    "Free names": "Nombres libres",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name} ya está en el programa. Elige otro nombre o uno de estos libres:",
+    "{name} is already on the show. Pick another name.": "{name} ya está en el programa. Elige otro nombre."
   }
 };
 

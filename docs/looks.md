@@ -67,6 +67,8 @@ Once looks are picked, creating the character draws its **portrait** from them i
 - In the editor, the owner can draw it again with "Draw a portrait from their looks".
 - **Caps:** 3 per character, and `LOOKS_PORTRAITS_PER_DAY` across the site (default 150, about $2 a day at most).
 - `POST /api/characters/:id/looks-portrait` (owner only).
+- A character drafted from one sentence has theirs drawn before it's saved, free pictures only (2026-12-27,
+  `lib/draft-face.ts`; [flows.md](flows.md), "Making a character"). The save takes it when the look is still the same.
 - The BYOK OpenAI portrait still works alongside it.
 
 ## Next: tiles that follow your picks (planned, not built)

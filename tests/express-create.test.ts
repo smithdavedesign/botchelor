@@ -14,6 +14,7 @@ import {
   expressFailedEvent,
   expressFailureLine,
   expressStartedEvent,
+  EXPRESS_AGAIN,
   EXPRESS_EXAMPLES,
   EXPRESS_PROMPT,
   EXPRESS_TEXT_MAX,
@@ -325,6 +326,19 @@ describe("POST /api/characters/draft", () => {
     expect(paid).not.toHaveBeenCalled();
   });
 
+  it("another take on the same words asks for somebody else, and gives them another look", async () => {
+    const { calls } = scriptedModel([READING, READING, READING]);
+    const one = (await (await draft({ text: SENTENCE })).json()) as Reply;
+    const two = (await (await draft({ text: SENTENCE, take: 1 })).json()) as Reply;
+    const three = (await (await draft({ text: SENTENCE, take: 2 })).json()) as Reply;
+    const asked = calls.map((messages) => String(messages[0].content));
+    expect(asked.map((words) => words.includes(EXPRESS_AGAIN))).toEqual([false, true, true]);
+    expect(new Set([one, two, three].map((d) => JSON.stringify(d.draft.extras.looks))).size).toBe(3);
+    // What the words settle stays: she's a woman, dressed for nothing the builder has an outfit for.
+    for (const d of [one, two, three]) expect(d.draft.extras.looks!.gender).toBe("woman");
+    expect((await draft({ text: SENTENCE, take: 100 })).status).toBe(422);
+  });
+
   it("takes a sentence or two, not a card", async () => {
     scriptedModel([]);
     expect((await draft({ text: "hi" })).status).toBe(422);
@@ -376,9 +390,9 @@ describe("the builder's first screen", () => {
     const button = /<button type="submit"[^>]*>Type a sentence to make them<\/button>/.exec(html)?.[0] ?? "";
     expect(button).toContain('disabled=""');
     expect(button).toContain('data-track="express-meet"');
-    // Once there's a sentence the same button is "Make them", and drafting, "Drafting them…".
+    // Once there's a sentence the same button is "Make them"; pressed, the stage they appear on takes the box's place.
     const wizard = readFileSync(join(__dirname, "..", "app/create/CreateWizard.tsx"), "utf8");
-    expect(wizard).toContain('{expressBusy ? tr("Drafting them…") : expressText.trim().length < EXPRESS_TEXT_MIN ? tr("Type a sentence to make them") : tr("Make them")}');
+    expect(wizard).toContain('{expressText.trim().length < EXPRESS_TEXT_MIN ? tr("Type a sentence to make them") : tr("Make them")}');
     // No line under it: on a phone the bar is stuck to the bottom of the screen, and taller it covers the examples.
     expect(html).not.toContain("express-note");
     expect(html).toContain('<p class="muted wizard-intro">An original fictional adult, from a sentence. It&#x27;s free, and you can change anything after.</p>');

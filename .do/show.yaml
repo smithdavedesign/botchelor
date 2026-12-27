@@ -305,6 +305,11 @@ services:
       # - key: EXPRESS_CREATE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # A drafted character's face, drawn free while the person reads about them (lib/draft-face.ts; docs/flows.md): on by
+      # default. Uncomment with "0" and a face is drawn only after the save.
+      # - key: DRAFT_FACE
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # "Bring their history" on /import (lib/import-history.ts; docs/flows.md): on by default. Uncomment with "0" to
       # take the second box and its two routes away without a deploy of code.
       # - key: IMPORT_MEMORIES

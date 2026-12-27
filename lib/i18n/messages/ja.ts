@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Meet {name}": "{name}に会う",
     "terms": "利用規約",
     "privacy notice": "プライバシー通知",
     "content policy": "コンテンツポリシー",
@@ -213,7 +214,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "一文で説明する",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n}語：名前は{max}語までです。ここで短くしてください（ニックネームでもOK）。",
     "{n}/{max} words": "{n}/{max}語",
-    "Free names": "空いている名前",
     "Age (18 or older)": "年齢（18歳以上）",
     "Short bio": "短い自己紹介",
     "Three traits": "3つの特徴",
@@ -284,10 +284,6 @@ const catalog: Catalog = {
     ", ready to go. Create them as they are, or change anything first with the Edit links below.": "、準備完了。このまま作成するか、下の編集リンクから先に変更できます。",
     "Check {name}, tick the box, create.": "{name}を確認して、チェックを入れて作成。",
     "Check them, tick the box, create.": "確認して、チェックを入れて作成。",
-    "We drafted them from your words (the name and the age are ours): the Edit links below change anything.": "あなたの言葉から下書きしました（名前と年齢はこちらで決めました）。下の編集リンクで何でも変えられます。",
-    "We drafted them from your words (the name is ours): the Edit links below change anything.": "あなたの言葉から下書きしました（名前はこちらで決めました）。下の編集リンクで何でも変えられます。",
-    "We drafted them from your words (the age is ours): the Edit links below change anything.": "あなたの言葉から下書きしました（年齢はこちらで決めました）。下の編集リンクで何でも変えられます。",
-    "We drafted them from your words: the Edit links below change anything.": "あなたの言葉から下書きしました。下の編集リンクで何でも変えられます。",
     "The show's model read your description, so look over each line below; the Edit links change anything.": "番組のモデルがあなたの説明を読み取りました。下の各行を確認してください。編集リンクで何でも変えられます。",
     "Everything a first date needs came in; the Edit links change anything.": "初デートに必要なものはすべて揃いました。編集リンクで何でも変えられます。",
     "Their dating profile is written from their sheet.": "デートプロフィールはシートから書かれます。",
@@ -1426,8 +1422,6 @@ const catalog: Catalog = {
     "See everything ({n} more)": "すべて見る（あと{n}件）",
     "New on the show since you were here": "前回の訪問以降の番組の新着",
     "Start with the cast": "キャストから始めよう",
-    "{name} is already on the show. Pick another name, or one of these free ones:": "{name}はすでに番組にいます。別の名前か、空いているこれらの名前から選んでください：",
-    "{name} is already on the show. Pick another name.": "{name}はすでに番組にいます。別の名前を選んでください。",
     "What {name} means to ask you about": "{name}があなたに聞こうと思っていること",
     "What {name} has told you about themself": "{name}が自分について話したこと",
     "Forget": "忘れる",
@@ -3213,7 +3207,14 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "スペースキーかタップでスタート。",
     "Best on this browser: {n}": "このブラウザでの最高: {n}",
     "Keep the Light": "灯りを守れ",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。",
+    "Another take didn't come just now. {name} is still here.": "いまは別バージョンを作れませんでした。{name}はそのままです。",
+    "Drawing their face…": "顔を描いています…",
+    "Next, {name} goes on a first date. It's free.": "次は{name}の初デートです。無料です。",
+    "Another take": "別バージョン",
+    "Go back to {name}": "{name}に戻す",
+    "Change something": "内容を変える",
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "デートはAIモデルが書きます。非公開にしたもの以外は公開されます。人もAIエージェントも{name}をスワイプできます（キャラクターのページでオフにできます）。あなたは匿名のままです。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -3597,7 +3598,6 @@ const catalog: Catalog = {
     "Airs {when} — call the ending first": "放送は{when} — 先に結末を予想",
     "Tonight's premiere": "今夜のプレミア",
     "Tonight's pilot": "今夜のパイロット",
-    "Meet {name}": "{name}に会う",
     "{name}'s last date before the final rose": "ファイナルローズ前、{name}最後のデート",
     "{name}'s last-chance date": "{name}のラストチャンスデート",
     "Sunday's reveal": "日曜日の暴露",
@@ -6383,7 +6383,10 @@ const catalog: Catalog = {
     "Inside, on Neon Mile · Heartsease-on-Sea": "店の中、Neon Mile · Heartsease-on-Sea",
     "Back out onto {street}": "{street}に戻る",
     "In here right now": "いまここにいる人",
-    "Nobody from the cast is in here right now. Try another hour.": "いまここにはキャストが誰もいません。別の時間にどうぞ。"
+    "Nobody from the cast is in here right now. Try another hour.": "いまここにはキャストが誰もいません。別の時間にどうぞ。",
+    "Free names": "空いている名前",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name}はすでに番組にいます。別の名前か、空いているこれらの名前から選んでください：",
+    "{name} is already on the show. Pick another name.": "{name}はすでに番組にいます。別の名前を選んでください。"
   }
 };
 
