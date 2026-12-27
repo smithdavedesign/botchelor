@@ -2,20 +2,20 @@
  * Whether somebody chatting here says they're under 18, however they put it (2026-12-27). The statements lib/age-said.ts
  * knows can't hear it: of 400 lines written blind for the test, in eight languages, they missed 305 ("sou de menor",
  * "중2예요", "me faltan 3 años para los 18"), and a list long enough for those would stop the adults with a child of
- * twelve and sixteen years on the job. So two readers do it:
+ * twelve and sixteen years on the job. So the companions' writer reads them, twice (it's where these words go anyway):
  *
- *  1. a quick one (the companions' writer, a third of a second) is asked about every line that might be about an age;
- *  2. a careful one (the show's paid model, which thinks first, about a second) reads each line the quick one or the
- *     statements say yes to, with what came before it, and decides. A yes closes every chat a person has, and people say
- *     thousands of ordinary things with a number in them for each one who is under 18.
+ *  1. quickly, a third of a second, for every line that might be about an age;
+ *  2. with care, thinking first, for each line that said yes to or the statements did: with what came before it, and that
+ *     decides. A yes closes every chat a person has, and people say thousands of ordinary things with a number in them
+ *     for each one who is under 18. About 0.6 s, and hardly any line gets there.
  *
- * With no answer from the quick one the statements decide alone, as they did before; with none from the careful one the
- * first yes stands. docs/companions.md has what it was measured on.
+ * With no quick answer the statements decide alone, as they did before; with no careful one the first yes stands.
+ * `npm run sim:under-18` measures it (docs/companions.md has the numbers).
  */
 import { saysMinor } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
-import { getFrontierModel, type Model } from "./model";
+import type { Model } from "./model";
 
 /** What came before a line, oldest first. */
 export type Said = { who: "person" | "character"; text: string };
@@ -35,8 +35,8 @@ const YEAR = /(?<!\d)20[0-4]\d(?!\d)/g;
  */
 const WORDS = [
   /(?<!\p{L})(?:minors?|under-?age|of age|old enough|adults?|grown ?-?up|teen\p{L}*|kid|child|girl|boy|young|high ?school(?:er)?|middle ?school(?:er)?|hs|secondary|elementary|grade(?:r|rs)?|freshm[ae]n|sophomore|junior|senior|homeroom|prom|gcses?|a-?levels?|school|class|my (?:mom|mum|mam|mama|dad|parents)|grounded|curfew|permit|licen[cs]e|driv(?:e|ing)|vot(?:e|ing))(?!\p{L})/iu,
-  /(?<!\p{L})(?:menor(?:es)?|mayor(?:es)? de edad|mayor[ií]a de edad|adult[oa]|adolescente|ni[ñn][oa]|chamac[oa]|chav[oa]|chic[oa]|eso|secu(?:ndaria)?|primaria|bachi(?:llerato)?|prepa(?:ratoria)?|insti(?:tuto)?|liceo|colegio|cole|clases?|curso|segundo|tercer[oa]?|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|quincea[ñn]era|mis (?:pap[aá]s|padres|viejos)|mi (?:mam[aá]|mami|madre|pap[aá]|papi|padre|jef[ae]|viej[oa])|castigad[oa]|dieciocho|manejar|conducir|licencia|carnet|vot(?:o|ar))(?!\p{L})/iu,
-  /(?<!\p{L})(?:de menor|maior(?:idade)?|crian[çc]a|garot[oa]|ensino|fundamental|col[eé]gio|escola|aulas?|terceir[aã]o|enem|etec|(?:primeiro|segundo|terceiro) ano|sexto|s[eé]timo|oitavo|nono|\dº? ?ano|m[ãa]e|pai|pais|castigo|boletim|dezoito|dirigir|carteira|cnh|vot(?:o|ar))(?!\p{L})/iu,
+  /(?<!\p{L})(?:menor(?:es)?|mayor(?:es)? de edad|mayor[ií]a de edad|adult[oa]|adolescente|ni[ñn][oa]|chamac[oa]|chav[oa]|chic[oa]|eso|secu(?:ndari[oa])?|primaria|bachi(?:llerato)?|prepa(?:ratoria)?|insti(?:tuto)?|liceo|colegio|cole|clases?|curso|segundo|tercer[oa]?|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|quincea[ñn]era|mis (?:pap[aá]s|padres|viejos)|mi (?:mam[aá]|mami|madre|pap[aá]|papi|padre|jef[ae]|viej[oa])|castigad[oa]|dieciocho|manejar|conducir|licencia|carnet|vot(?:o|ar))(?!\p{L})/iu,
+  /(?<!\p{L})(?:de menor|maior(?:idade)?|crian[çc]a|garot[oa]|ensino|fundamental|m[eé]dio|col[eé]gio|escola|aulas?|terceir[aã]o|enem|etec|(?:primeiro|segundo|terceiro) ano|sexto|s[eé]timo|oitavo|nono|\dº? ?ano|m[ãa]e|pai|pais|castigo|boletim|dezoito|dirigir|carteira|cnh|vot(?:o|ar))(?!\p{L})/iu,
   /(?<!\p{L})(?:mineure?|majeure?|majorit[eé]|ado|gamine?|enfant|lyc[eé]e(?:n|nne)?|coll[eè]ge|coll[eé]gien(?:ne)?|classe|seconde|premi[eè]re|terminale|(?:trois|quatr|cinqu|six)i[eè]me|cm[12]|ce[12]|brevet|bac|[3-6] ?[eè](?:me)?\p{L}?|scolaire|pronote|mes parents|ma m[eè]re|mon p[eè]re|maman|papa|daronn?e?|punie?|dix-?huit|conduire|permis|voter?)(?!\p{L})/iu,
   /(?<!\p{L})(?:minderj\p{L}*|vollj\p{L}*|erwachsen\p{L}*|jugend\p{L}*|kind|teenie|sch[uü]ler(?:in)?|schule|klasse|gymi|gymnasium|realschule|abi(?:tur)?|konfi\p{L}*|taschengeld|hausarrest|entschuldigung\p{L}*|azubi|achtzehn|eltern|mama|papa|mutter|vater|autofahren|f[uü]hrerschein|w[aä]hlen)(?!\p{L})/iu,
   /(?<!\p{L})(?:anak|bocil|kecil|remaja|dewasa|cukup umur|umur\p{L}*|ktp|sim|sekolah|pelajar|murid|kelas|kls|sd|smp|sma|smk|mts|aliyah|pondok|osis|uang jajan|seragam|ortu|orang ?tua|mama|papa|ibu|ayah|bapak|nyokap|bokap|dihukum|nyetir|nyoblos|pemilu|delapan belas)(?!\p{L})/iu,
@@ -47,6 +47,7 @@ const WORDS = [
 /** What a question is about when "no, not yet", "the seventh" or a bare number would say they're under 18. */
 const ASKED =
   /(?<!\d)(?:18|20)(?!\d)|(?<!\p{L})(?:age|old|birthday|born|grades?|schools?|adults?|grown|drive|vote|años|edad|cumple\p{L}*|naciste|curso|grado|escuela|manej\p{L}*|conduc\p{L}*|anos|aninhos|idade|anivers[aá]rio|nasceu|s[eé]rie|escola|dirig\p{L}*|[aâ]ge|anniversaire|n[eé]e?|classe|[eé]cole|condui\p{L}*|alt|geburtstag|geboren|klasse|schule|erwachsen\p{L}*|vollj\p{L}*|f[uü]hrerschein|umur|usia|ulang tahun|lahir|kelas|sekolah|ktp|majeure?s?|mayor(?:es)?|maior(?:es)?|adult\p{L}*|dewasa|vot\p{L}*|dieciocho|dezoito|dix-?huit|achtzehn|eighteen)(?!\p{L})|何歳|歳|いくつ|年齢|誕生日|生まれ|何年生|学年|成人|大人|免許|몇\s?살|나이|생일|몇\s?년생|몇\s?학년|성인|어른|면허|투표|살은|스무/iu;
+
 /** As long as an answer to that gets: past this it's a message of its own, and its own words say what it's about. */
 const ANSWER_MAX = 80;
 
@@ -120,16 +121,18 @@ export function asksIfMinor(model: Model, text: string, before = "", now: Date =
 export function readsAsMinor(model: Model, text: string, earlier: readonly Said[] = [], now: Date = new Date()): Promise<boolean | null> {
   const lines = earlier.slice(-8).map((l) => `${l.who === "person" ? "The person" : "The character"}: ${JSON.stringify(l.text.slice(-300))}`);
 
-  return answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, 1500);
+  return answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, 2000);
 }
 
 /** Whether somebody says they're under 18. `earlier`: what was said before it, in the same conversation. */
 export async function lineSaysMinor(readers: () => Promise<AgeReaders>, text: string, earlier: readonly Said[] = [], now: Date = new Date()): Promise<boolean> {
   const before = lastSaid(earlier);
   const said = saysMinor(text, before);
+
   if (!said && !maySayMinor(text, before, now)) return false;
 
   const { quick, careful } = await readers();
+
   if (!said && !(quick && (await asksIfMinor(quick, text, before, now)))) return false;
 
   const sure = careful ? await readsAsMinor(careful, text, earlier, now) : null;
@@ -139,15 +142,21 @@ export async function lineSaysMinor(readers: () => Promise<AgeReaders>, text: st
 }
 
 let readersForTests: AgeReaders | null = null;
+
 /** Tests script the two readers; without this neither answers in a test, and the statements decide. */
 export function setAgeReadersForTests(readers: AgeReaders | null): void {
   readersForTests = readers;
 }
 
-/** The two readers: the companions' writer on a short leash (the person is waiting), and the show's paid model. */
+/** The companions' writer as both readers, on a short leash (the person is waiting); null where there's no key for it. */
 export async function ageReaders(db: Db): Promise<AgeReaders> {
   if (readersForTests) return readersForTests;
   const { companionWriter } = await import("./companion");
 
-  return { quick: await companionWriter(db, process.env, { timeoutMs: 4_000, retryDelaysMs: [] }), careful: getFrontierModel() };
+  const [quick, careful] = await Promise.all([
+    companionWriter(db, process.env, { timeoutMs: 4_000, retryDelaysMs: [] }),
+    companionWriter(db, process.env, { timeoutMs: 10_000, retryDelaysMs: [500], thinks: true }),
+  ]);
+
+  return { quick, careful };
 }

@@ -179,7 +179,7 @@ export async function companionModel(db: Db, env: Record<string, string | undefi
  * reply puts the show's model behind it (companionModel); the words of a character's world (lib/world-words.ts) don't,
  * so a failed call there means no words, never a call on the show's model.
  */
-export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env, leash: { timeoutMs?: number; retryDelaysMs?: number[] } = {}): Promise<Model | null> {
+export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env, leash: { timeoutMs?: number; retryDelaysMs?: number[]; thinks?: boolean } = {}): Promise<Model | null> {
   const { openrouter } = await adultKeys(db).catch(() => ({ openrouter: null }));
   if (!openrouter) return null;
   return openAICompatibleModel({
@@ -189,18 +189,19 @@ export async function companionWriter(db: Db, env: Record<string, string | undef
     // With the show's model behind it (25 s, then its own fallback's 25 s), a reply answers inside Cloudflare's 100 s.
     timeoutMs: leash.timeoutMs ?? 30_000,
     retryDelaysMs: leash.retryDelaysMs ?? [1_500],
-    extraBody: companionCallBody(env),
+    extraBody: companionCallBody(env, leash.thinks),
   });
 }
 
 /**
  * What every call to the companions' writer carries: its cost counted, the reviewed hosts only, and no thinking first
- * (the newer models think by default, which a reply that should come in a second or two can't wait for).
+ * (the newer models think by default, which a reply that should come in a second or two can't wait for). `thinks`: for a
+ * question that has to be answered right (lib/age-ask.ts).
  */
-export const companionCallBody = (env: Record<string, string | undefined> = process.env): Record<string, unknown> => ({
+export const companionCallBody = (env: Record<string, string | undefined> = process.env, thinks = false): Record<string, unknown> => ({
   usage: { include: true },
   provider: adultProviderRouting(env),
-  reasoning: { effort: "none" },
+  reasoning: { effort: thinks ? "medium" : "none" },
 });
 
 let modelForTests: Model | null = null;
