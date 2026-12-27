@@ -244,7 +244,9 @@ describe("CAI_GUIDE", () => {
     expect(landingPaths()).toContain(CAI_GUIDE_PATH);
     const entry = staticSitemap("https://botchelor.com", new Date("2026-11-25T00:00:00Z")).find((e) => e.url === `https://botchelor.com${CAI_GUIDE_PATH}`);
     expect(entry?.lastModified).toBe("2026-11-23");
-    expect(staticSitemap("https://botchelor.com", new Date("2026-12-29T00:00:00Z")).find((e) => e.url === entry?.url)?.lastModified).toBe("2026-12-27");
+    const seenOn = (now: string) => staticSitemap("https://botchelor.com", new Date(now)).find((e) => e.url === entry?.url)?.lastModified;
+    expect(seenOn("2026-12-27T20:00:00Z")).toBe("2026-12-27"); // what Character.AI has said about its sale
+    expect(seenOn("2026-12-29T00:00:00Z")).toBe("2026-12-28"); // and the short form it sends people to
     expect(entry?.priority).toBe(0.8);
     expect(LANDING_CHANGES.some((c) => c.path === CAI_GUIDE_PATH)).toBe(true);
     expect(llmsText("https://botchelor.com")).toContain(CAI_GUIDE_PATH);
