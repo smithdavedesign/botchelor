@@ -217,7 +217,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
   isn't there.
 - **Privacy:** in the terms (`#companions`) and the privacy notice (what's stored, how long, processors). Never used
   for training. Deleting the account deletes every thread; a person can delete a thread, or one message of it
-  ("Deleting one message", below), and their account export carries their threads and call records.
+  ("Deleting one message", below), and their account export carries their threads and call records. Deleting a character
+  of theirs deletes their own thread with it, also when its name stays on the dates it has been on.
 - **Safety:** [safety-protocol.md](safety-protocol.md), published at `/safety#companions` once open.
 - **Reports** (`lib/companion-reports.ts`): a reported reply waits on `/admin/reports` with the four messages before
   it, nothing more of the conversation, for "Fine" or "A real miss" (`report_reviewed_at`, `report_decision`); the
