@@ -218,11 +218,12 @@ type Asked = "age" | "then" | "amount" | "have" | null;
 
 /** What this asks for that a number alone would answer. */
 function asks(text: string): Asked {
+  const raw = normalized(text, "NFKC");
   const sentence = latin(text);
 
-  if (ASKS_AGE.test(sentence) || TELLS_AGE.test(sentence) || EAST_ASKS_AGE.test(text.normalize("NFKC"))) return "age";
+  if (ASKS_AGE.test(sentence) || TELLS_AGE.test(sentence) || EAST_ASKS_AGE.test(raw)) return "age";
 
-  if (ASKS_THEN.test(sentence) || EAST_ASKS_THEN.test(text.normalize("NFKC"))) return "then";
+  if (ASKS_THEN.test(sentence) || EAST_ASKS_THEN.test(raw)) return "then";
 
   if (ASKS_AMOUNT.test(sentence)) return "amount";
 
@@ -233,10 +234,10 @@ const AGE_THEN = new RegExp(`^\\s*(?:(?:i was|at|age|aged|about|maybe|around|lik
 
 /** What's left of an answer to "How old were you?" after the age in it: "15. I'm 34 now". */
 function withoutAgeThen(answer: string): string {
-  const plain = answer.normalize("NFKD").replace(/\p{M}/gu, "");
+  const plain = normalized(answer, "NFKD").replace(/\p{M}/gu, "");
   const age = AGE_THEN.exec(plain);
 
-  return age ? plain.slice(age[0].length) : answer.normalize("NFKC").replace(EAST_AGE_THEN, "");
+  return age ? plain.slice(age[0].length) : normalized(answer, "NFKC").replace(EAST_AGE_THEN, "");
 }
 
 /** Whether "tengo 15" is an age here: not after "¿Cuántos gatos tienes?", nor "¿Tienes gatos?" unless they say no first. */

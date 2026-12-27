@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as postBeacon } from "@/app/api/e/route";
 import { POST as postMcp } from "@/app/api/mcp/route";
 import { settleSheet, type SheetRead } from "@/lib/adult/step-in-tracker-read";
+import { maySayMinor } from "@/lib/age-ask";
+import { saysMinor } from "@/lib/age-said";
 import { setCompanionModelForTests } from "@/lib/companion";
 import { crisisIntent } from "@/lib/crisis";
 import { draftFromReading } from "@/lib/express-create";
@@ -88,6 +90,8 @@ const READERS = {
   "detectLanguage": detectLanguage,
   "importCharacter, pasted text": importCharacter,
   "importCharacter, a card": (text) => importCharacter(card({ description: text })),
+  "maySayMinor": maySayMinor,
+  "saysMinor, after a question": (text) => saysMinor(text, "How old were you?"),
 } satisfies Record<string, (text: string) => void>;
 
 describe("a run of one thing, as long as a route reads", () => {
