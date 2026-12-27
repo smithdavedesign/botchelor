@@ -20,6 +20,7 @@
 import { track } from "./analytics";
 import type { Db } from "./db";
 import { ApiError, CROSS_SITE_REFUSED, crossSiteBrowserRequest, json, MAX_BODY_BYTES, readBodyText } from "./http";
+import { clientMsg } from "./i18n/translate";
 
 export type CrisisLine = { region: string; how: string; href: string };
 export type CrisisResources = {
@@ -29,13 +30,13 @@ export type CrisisResources = {
   protocol: string;
 };
 
+/** In English, as the API and MCP send it. The pages say it in the visitor's language (app/CrisisNotice.tsx, app/safety/page.tsx). */
 export const CRISIS_RESOURCES: CrisisResources = {
-  message:
-    "It sounds like you might be going through something hard. You're talking with AI characters, not a person, and they can't help with this, but people can, for free, any time:",
+  message: clientMsg("It sounds like you might be going through something hard. You're talking with AI characters, not a person, and they can't help with this, but people can, for free, any time:"),
   lines: [
-    { region: "US", how: "Call or text 988 (988 Suicide & Crisis Lifeline)", href: "https://988lifeline.org" },
-    { region: "UK & Ireland", how: "Call Samaritans on 116 123", href: "https://www.samaritans.org" },
-    { region: "Anywhere else", how: "Find a free helpline in your country at findahelpline.com", href: "https://findahelpline.com" },
+    { region: clientMsg("US"), how: clientMsg("Call or text 988 (988 Suicide & Crisis Lifeline)"), href: "https://988lifeline.org" },
+    { region: clientMsg("UK & Ireland"), how: clientMsg("Call Samaritans on 116 123"), href: "https://www.samaritans.org" },
+    { region: clientMsg("Anywhere else"), how: clientMsg("Find a free helpline in your country at findahelpline.com"), href: "https://findahelpline.com" },
   ],
   protocol: "/safety",
 };

@@ -40,8 +40,8 @@ export default async function SafetyPage() {
           {CRISIS_RESOURCES.lines.map((l) => (
             <li key={l.region}>
               <a className="button-ghost" href={l.href} target="_blank" rel="noopener noreferrer">
-                <strong>{l.region}</strong>
-                <span className="small">{l.how}</span>
+                <strong>{t(l.region)}</strong>
+                <span className="small">{t(l.how)}</span>
               </a>
             </li>
           ))}
