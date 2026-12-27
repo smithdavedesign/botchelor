@@ -25,6 +25,7 @@ import type { Model } from "@/lib/model";
 import { assembleCharacter, type Character } from "@/lib/character";
 import { buildDate, type CharacterForDate, type DateRequest } from "@/lib/simulation";
 import { DEFAULT_FORMAT, FORMATS, format, formatContextOf, formatNote, type FormatId } from "@/lib/formats";
+import { HOUSE_CHARACTERS } from "@/lib/house";
 import { CONVERSATION_TURNS } from "@/lib/rules";
 
 const sheetA: CharacterSheet = { name: "Mira", age: 27, bio: "a cartographer", traits: ["curious", "warm"], want: "a map reader", dealbreaker: "hates surprises", house: false };
@@ -158,7 +159,9 @@ describe("formats — a named cast from real data", () => {
       expect(built.setup.chaperone).toBeUndefined();
       expect(formatNote("meet_the_parents", formatContextOf(built))).toContain("HOMETOWNS: Paco");
     } finally {
-      setSeasonCastForTests(null);
+      // Back to the whole house, as tests/helpers.ts pins it: null is the real month's rotation, and the tests below
+      // date Rafe, who isn't in every month's cast.
+      setSeasonCastForTests(HOUSE_CHARACTERS.map((c) => c.id));
     }
   });
 
