@@ -40,7 +40,10 @@ vi.mock("next/og", async () => {
   };
 });
 
-vi.mock("@/lib/sets", async (original) => ({ ...((await original()) as object), inBackground: () => {} }));
+/** What a request leaves for after its answer. */
+const later = vi.hoisted(() => [] as (() => Promise<unknown>)[]);
+
+vi.mock("@/lib/sets", async (original) => ({ ...((await original()) as object), inBackground: (work: () => Promise<unknown>) => void later.push(work) }));
 
 import { NextRequest } from "next/server";
 import { prerenderToNodeStream } from "react-dom/static";
@@ -72,6 +75,9 @@ const NAME = "Quillon Thistlewood";
 
 /** A word nothing else here has: in its sheet and in where they left off. */
 const WORD = "brindlewick";
+
+/** A dating profile, so a swipe gets as far as who it's for. */
+const PROFILE = { hobbies: ["Hiking", "Old maps"], prompts: [{ id: "simple_pleasures", answer: "A window seat and nowhere to be." }, { id: "geek_out", answer: "Old maps." }] };
 const ownerId = randomUUID();
 const owner = signedInCookie(ownerId);
 const otherId = randomUUID();
@@ -98,10 +104,10 @@ const bring = () =>
     left: [`We were in the ${WORD} tower.`], about: [],
   });
 
-async function dated(character: string, cookie: string): Promise<string> {
+async function dated(character: string, cookie: string, partner = HOUSE_PARTNER_ID): Promise<string> {
   scriptOutcome({ ending: "second_date" });
   scriptedModel([episodeJson()]);
-  const { id } = await (await api.createEpisode({ character_id: character, partner_id: HOUSE_PARTNER_ID }, cookie)).json();
+  const { id } = await (await api.createEpisode({ character_id: character, partner_id: partner }, cookie)).json();
   expect((await api.reveal(id, cookie)).status).toBe(200);
 
   return id;
@@ -117,9 +123,7 @@ beforeAll(async () => {
   t = await startTestDb();
   vi.useFakeTimers({ now: new Date(), toFake: ["Date"] });
 
-  // With a dating profile, so a swipe of theirs gets as far as who it's for.
-  const extras = { hobbies: ["Hiking", "Old maps"], prompts: [{ id: "simple_pleasures", answer: "A window seat and nowhere to be." }, { id: "geek_out", answer: "Old maps." }] };
-  const made = async (name: string, cookie: string) => (await (await api.createCharacter(validCharacter({ name, extras, open_to_dates: true }), cookie)).json()).id as string;
+  const made = async (name: string, cookie: string) => (await (await api.createCharacter(validCharacter({ name, extras: PROFILE, open_to_dates: true }), cookie)).json()).id as string;
   ada = await made("Ada Lumen", other);
   const wren = await made("Wren Halloway", owner);
   await asks("tools/call", { name: "create_character", arguments: { ...validCharacter({ name: "Pim Oakley" }), attest: true, open_to_dates: true, agent_id: agentId } });
@@ -233,6 +237,7 @@ function addressesOf(file: string): Address[] {
 
   return [
     ...(namesOf(file).length ? [its, ...Object.values(beside)].map((id) => ({ params: at(id) })) : [{}]),
+    ...(namesOf(file).includes("b") ? [ada, beside.wren].map((a) => ({ params: { ...at(a), b: its } })) : []),
     ...queries.map((query) => ({ params: at(HOUSE_PARTNER_ID), query })),
     ...linkedTo.get(file)!.values(),
   ];
@@ -338,6 +343,9 @@ const SHOWN_TO_AGENTS = (): [tool: string, args: Record<string, unknown>][] => [
   ["get_character", { character_id: its }],
 ];
 
+/** What stays somebody else's when it's gone again: the dates they had, what they were told at the time, and the copy of both they can take away. */
+const THEIRS = /^(somebody else: app\/(api\/me\/(episodes|export)|api\/notifications|notifications)\/(route|page)\.tsx? |an agent: tools\/call \{"name":"export_me")/;
+
 describe("a character that's off the show", () => {
   let before = new Map<string, string>();
 
@@ -357,7 +365,7 @@ describe("a character that's off the show", () => {
     const counts = await counted();
 
     expect((await bring()).characterId).toBe(its);
-    const sheet = { traits: ["patient", "dry", "nocturnal"], want: `Someone who hears the ${WORD} bells`, dealbreaker: "Alarm clocks", open_to_dates: true };
+    const sheet = { traits: ["patient", "dry", "nocturnal"], want: `Someone who hears the ${WORD} bells`, dealbreaker: "Alarm clocks", extras: PROFILE, open_to_dates: true };
     expect((await api.editCharacter(its, sheet, owner)).status).toBe(200);
     await dated(its, owner);
     const withWren = randomUUID();
@@ -394,4 +402,38 @@ describe("a character that's off the show", () => {
 
     for (const [name, args] of SHOWN_TO_AGENTS()) expect(await asks("tools/call", { name, arguments: { ...args, agent_id: agentId } }), name).toContain(NAME);
   });
+
+  it("is nowhere again once its person takes it back, whatever others did with it meanwhile", async () => {
+    const did = async (route: string, params: Record<string, string>, body: unknown, cookie = other) =>
+      expect(await answer(`app/api/${route}/route.ts`, { params, method: "POST", body }, cookie), route).toMatch(/^20[01] /);
+
+    const pimDid = async (name: string, args: Record<string, unknown>) =>
+      expect(await asks("tools/call", { name, arguments: { character_id: pim, agent_id: agentId, ...args } }), name).not.toContain('"isError":true');
+
+    await did("swipes", {}, { character_id: ada, target_id: its, like: true });
+    await pimDid("update_character", { extras: PROFILE });
+    await pimDid("swipe", { target_id: its, like: true });
+
+    for (const them of [ada, pim]) await did("swipes", {}, { character_id: its, target_id: them, like: true }, owner);
+    await dated(ada, other, its);
+    await pimDid("send_text", { to: its, text: "Was that the tower bell?" });
+    await did("letters", {}, { from_character: ada, to_character: its, body: "The pier is quiet without you." });
+    await did("characters/[id]/follow", { id: its }, {});
+    await did("characters/[id]/ratings", { id: its }, { category: "likable" });
+    later.length = 0;
+    expect(await api.editCharacter(its, { visibility: "private" }, owner)).toMatchObject({ status: 200 });
+
+    for (const work of later) await work();
+
+    const times = (said: string, words: string) => said.split(words).length - 1;
+    const after = await everywhere();
+    const told = [...after].filter(([asked]) => !THEIRS.test(asked)).flatMap(([asked, said]) => {
+      // An answer may say back what it was asked: what it adds to that is what counts.
+      const word = [NAME, "Quillon", its, WORD].find((w) => !asked.includes(w) && times(said, w) > times(before.get(asked) ?? "", w));
+
+      return word ? [`${asked}\n  …${said.slice(Math.max(0, said.indexOf(word) - 100), said.indexOf(word) + 100)}`] : [];
+    });
+
+    expect(told).toEqual([]);
+  }, 240_000);
 });

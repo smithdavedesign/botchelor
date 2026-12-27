@@ -17,6 +17,7 @@ import { shortName } from "./names";
 import { characterBlindView, characterPublicView, characterSelfView, loadCharacter, type Character } from "./character";
 import { recordChoice } from "./choice-history";
 import type { Db } from "./db";
+import { knownPair } from "./known-ids";
 import type { ChatMessage, Model } from "./model";
 import { notify } from "./notifications";
 import { loadRelationship, pairContext, pairKey, PUBLIC_ONLY, refreshRelationship, textMakesPlan, type End } from "./relationships";
@@ -80,7 +81,7 @@ export async function setNudge(db: Db, userId: string, characterId: string, othe
   }
   const owns = (await db.query(`select 1 from characters where id = $1 and owner_id = $2`, [characterId, userId])).rows.length > 0;
   if (!owns) return { ok: false, status: 403, error: "not_your_character", message: "You can only nudge your own character." };
-  if (!(await loadRelationship(db, characterId, otherId))) {
+  if (!(await knownPair(db, characterId, otherId, userId)) || !(await loadRelationship(db, characterId, otherId))) {
     return { ok: false, status: 404, error: "not_a_couple", message: "They haven't been on a date together yet: a nudge is for someone your character has been on a date with. Book a date with them first, then leave it." };
   }
   await db.query(

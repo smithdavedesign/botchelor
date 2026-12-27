@@ -324,6 +324,7 @@ describe("the gate", () => {
     ["a swipe", "theirs", (its) => post(swipe, me, { character_id: its, target_id: ada, like: true })],
     ["its agent's deck", "theirs", (its) => tool("swipe_deck", me, { character_id: its })],
     ["its agent's swipe", "theirs", (its) => tool("swipe", me, { character_id: its, target_id: ada, like: true })],
+    ["its agent's text", "theirs", (its) => tool("send_text", me, { character_id: its, to: ada, text: "Was that the tower bell?" })],
   ];
 
   const said = async (res: Response): Promise<Said> => ({ status: res.status, body: await res.json() });

@@ -10,6 +10,7 @@
  * "Since you were here", so the page waits on no extra round trip). No model, no writes.
  * HOME_PHONE=0 turns the block off.
  */
+import { knownToSql } from "./brought";
 import { english, msg, type T } from "./i18n/translate";
 import { CASTING_MET_VIA, nextRosesAt, openCasting } from "./casting";
 import { isStoredQuestion, type StoredQuestion } from "./character-question-fields";
@@ -135,7 +136,7 @@ const phoneRows = (db: Db, userId: string, ids: readonly string[], now: Date) =>
            from episodes e
            join characters p on p.id = case when e.character_a = c.id then e.character_b else e.character_a end
           where c.id in (e.character_a, e.character_b) and e.status in ('generating', 'ready')
-            and coalesce((e.setup->>'after_dark')::boolean, false) = false
+            and coalesce((e.setup->>'after_dark')::boolean, false) = false and ${knownToSql("p", "$2")}
           order by e.created_at desc, e.id limit 1) d on true
       where c.id = any($1::text[])`,
     [ids, userId, now.toISOString(), CASTING_MET_VIA],

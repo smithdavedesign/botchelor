@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "../../I18nProvider";
 import { useStoreApp } from "@/app/StoreApp";
 import { clientMsg } from "@/lib/i18n/translate";
-import { requestJson } from "../../request";
+import { refusedBy, requestJson, type ApiResult } from "../../request";
 import { TALK, TALK_LEVELS, type TalkLevel } from "@/lib/talk";
 import { PARTNER_STYLE_LABELS, PARTNER_STYLES, type PartnerStyle } from "@/lib/partners-shared";
 import { AUDIENCE_LABELS, AUDIENCES, type Audience } from "@/lib/audience";
@@ -57,13 +57,31 @@ export default function OwnerControls(props: Props) {
   const [message, setMessage] = useState<Message | null>(null);
   const [openToDates, setOpenToDates] = useState(props.openToDates);
 
+  /** Why a switch stayed as it was, and the page that settles it. */
+  function refused(res: Pick<ApiResult, "data" | "message">): Message {
+    const edit = { href: `/characters/${props.id}/edit`, label: t("Edit {name}", { name: shortName(props.name) }) };
+
+    if (res.data.error === "name_taken") {
+      const free = Array.isArray(res.data.free_names) ? res.data.free_names.join(", ") : "";
+
+      const text = free
+        ? `${t("{name} is already on the show. Pick another name, or one of these free ones:", { name: props.name })} ${free}`
+        : t("{name} is already on the show. Pick another name.", { name: props.name });
+
+      return { text, error: true, link: edit };
+    }
+
+    return res.data.error === "content_rejected" ? { text: res.message, error: true, link: edit } : { ...refusedBy(res.data, t), error: true };
+  }
+
   async function toggleOpenToDates() {
     const next = !openToDates;
     setOpenToDates(next);
     setBusy(true);
-    const { ok } = await requestJson(`/api/characters/${props.id}`, { open_to_dates: next }, "PATCH").catch(() => ({ ok: false }));
+    const res = await requestJson(`/api/characters/${props.id}`, { open_to_dates: next }, "PATCH").catch(() => ({ ok: false, data: {}, message: "" }));
     setBusy(false);
-    if (ok) router.refresh();
+    setMessage(res.ok ? null : refused(res));
+    if (res.ok) router.refresh();
     else setOpenToDates(!next);
   }
 
@@ -85,9 +103,10 @@ export default function OwnerControls(props: Props) {
     const next = !isPrivate;
     setIsPrivate(next);
     setBusy(true);
-    const { ok } = await requestJson(`/api/characters/${props.id}`, { visibility: next ? "private" : "public" }, "PATCH").catch(() => ({ ok: false }));
+    const res = await requestJson(`/api/characters/${props.id}`, { visibility: next ? "private" : "public" }, "PATCH").catch(() => ({ ok: false, data: {}, message: "" }));
     setBusy(false);
-    if (ok) router.refresh();
+    setMessage(res.ok ? null : refused(res));
+    if (res.ok) router.refresh();
     else setIsPrivate(!next);
   }
 
