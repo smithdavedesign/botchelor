@@ -7,8 +7,8 @@
 import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 import type { Metadata, MetadataRoute } from "next";
 import { ALTERNATIVES, alternativePath } from "./alternatives";
-import { CAI_GUIDE_PATH, caiGuideOn } from "./cai-guide";
-import { CAI_EXPORT_TOOL_PATH } from "./import-paths";
+import { caiGuideOn } from "./cai-guide";
+import { CAI_EXPORT_TOOL_PATH, CAI_GUIDE_PATH } from "./import-paths";
 import { OC_NAME_STYLES, ocNamesHref } from "./oc-names";
 import { PLACE_STYLES, placeNamesHref } from "./place-names";
 import { TROPE_MOODS, tropesHref } from "./relationship-tropes";

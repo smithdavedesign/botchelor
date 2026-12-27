@@ -18,8 +18,6 @@ import { IMPORT_CAI_PATH } from "./import-paths";
 
 type Env = Record<string, string | undefined>;
 
-export const CAI_GUIDE_PATH = "/guides/save-character-ai";
-
 /** CAI_GUIDE=0 turns the guide and the links to it off. On by default. */
 export const caiGuideOn = (env: Env = process.env): boolean => env.CAI_GUIDE?.trim() !== "0";
 

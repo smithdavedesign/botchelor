@@ -5,7 +5,6 @@ import {
   CAI_EXPORT_APP,
   CAI_EXPORT_WEB,
   CAI_GUIDE_CHECKED,
-  CAI_GUIDE_PATH,
   CAI_QUOTES,
   CAI_SALE_CHECKED,
   CAI_SOURCES,
@@ -15,7 +14,7 @@ import {
   caiSaleShown,
 } from "@/lib/cai-guide";
 import { checkedDay, listedApps } from "@/lib/alternative-apps";
-import { CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-paths";
+import { CAI_EXPORT_TOOL_PATH, CAI_GUIDE_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-paths";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { fillNodes } from "@/app/fillNodes";

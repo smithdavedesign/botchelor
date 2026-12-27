@@ -22,8 +22,8 @@ import GuidePage, { generateMetadata } from "@/app/guides/save-character-ai/page
 import ImportPage from "@/app/import/page";
 import { alternativeBySlug } from "@/lib/alternatives";
 import { llmsText } from "@/lib/agents";
-import { CAI_GUIDE_PATH, CAI_HOSTS, CAI_QUOTES, CAI_SOURCES, CAI_TRADEMARK, caiGuideFaq, caiGuideOn } from "@/lib/cai-guide";
-import { CAI_SOURCE, IMPORT_CAI_PATH } from "@/lib/import-character";
+import { CAI_HOSTS, CAI_QUOTES, CAI_SOURCES, CAI_TRADEMARK, caiGuideFaq, caiGuideOn } from "@/lib/cai-guide";
+import { CAI_GUIDE_PATH, CAI_SOURCE, IMPORT_CAI_PATH } from "@/lib/import-paths";
 import { tFor } from "@/lib/i18n/server";
 import { LANDING_CHANGES } from "@/lib/landing-changes";
 import { landingPaths, staticSitemap } from "@/lib/seo";

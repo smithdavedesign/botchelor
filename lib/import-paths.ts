@@ -18,3 +18,5 @@ export const IMPORT_STORAGE_KEY = "botchelor:import:v1";
 export const IMPORT_HANDOFF_KEY = "bz_import_handoff";
 /** Opens a Character.AI data export in the browser (app/tools/character-ai-export). */
 export const CAI_EXPORT_TOOL_PATH = "/tools/character-ai-export";
+/** "How to save your Character.AI characters and chats" (app/guides/save-character-ai; its facts are lib/cai-guide.ts). */
+export const CAI_GUIDE_PATH = "/guides/save-character-ai";

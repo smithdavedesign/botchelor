@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
-import { CAI_GUIDE_PATH } from "@/lib/cai-guide";
+import { CAI_GUIDE_PATH } from "@/lib/import-paths";
 
 /**
  * /import's quiet line to the Character.AI guide (lib/cai-guide.ts): under the three steps for a visitor who came in by

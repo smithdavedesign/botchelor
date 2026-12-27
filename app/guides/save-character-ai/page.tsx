@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CAI_GUIDE_PATH, caiGuideOn } from "@/lib/cai-guide";
+import { caiGuideOn } from "@/lib/cai-guide";
+import { CAI_GUIDE_PATH } from "@/lib/import-paths";
 import { importMemoriesOn } from "@/lib/import-history";
 import { pageMetadata } from "@/lib/seo";
 import CaiGuide from "./CaiGuide";
