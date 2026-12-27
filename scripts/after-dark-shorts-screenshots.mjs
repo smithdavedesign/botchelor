@@ -23,7 +23,7 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
-import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { appEnv, build, FFMPEG, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 import { randomBytes } from "node:crypto";
 
 const OUT_DIR = join(ROOT, "docs", "screenshots");
@@ -110,7 +110,7 @@ function placeholders(a, b) {
   const clip = join(dir, "clip.mp4");
   const cast = (id) => join(ROOT, "public", "cast", `${id}-v3.webp`);
   const run = (args) => {
-    const r = spawnSync("ffmpeg", ["-v", "error", "-y", ...args], { stdio: ["ignore", "ignore", "inherit"] });
+    const r = spawnSync(FFMPEG, ["-v", "error", "-y", ...args], { stdio: ["ignore", "ignore", "inherit"] });
     if (r.status !== 0) throw new Error(`ffmpeg ${args.join(" ")} failed`);
   };
   run(["-i", cast(a), "-i", cast(b), "-filter_complex", "[0:v]scale=384:512[l];[1:v]scale=384:512[r];[l][r]hstack=inputs=2", "-frames:v", "1", still]);
