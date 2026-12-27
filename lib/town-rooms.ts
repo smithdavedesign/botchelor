@@ -40,7 +40,7 @@ const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Recor
     plan: [
       "WWWWWWWWWWWWW", //
       "WWWWWWWWWWWWW",
-      "WkkkkiHikkkkW",
+      "WkkkkiHijjjjW",
       "WiiiiiiiiiiiW",
       "WiiiiiiiiiiiW",
       "WTTiiiiiiiCiW",
@@ -48,7 +48,7 @@ const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Recor
       "WiiiiiMiiiiiW",
       "WWWWWWDWWWWWW",
     ],
-    key: { k: "cabinet.dark", H: "cabinet", T: "counter", C: "changer", D: "doorway" },
+    key: { k: "in.cabinets", j: "in.cabinets.1", H: "in.cabinet", T: "in.prizes", C: "in.changer", D: "doorway" },
     spots: [
       [2, 6],
       [10, 4],
@@ -70,7 +70,7 @@ const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Recor
       "WiiiiMiiiiW",
       "WWWWWDWWWWW",
     ],
-    key: { S: "soupwindow", K: "counter", q: "stool", b: "booth", J: "jukebox", D: "doorway" },
+    key: { S: "in.hatch", K: "in.counter", q: "in.stool", b: "in.booth", J: "in.jukebox", D: "doorway" },
     spots: [
       [7, 2],
       [7, 5],

@@ -18,7 +18,7 @@ function carpet(s, x0, y0, w, h, look) {
   s.rect(x0, y0, w, h, K[look.base]);
   for (let y = y0 + 1; y < y0 + h - 1; y += 4) {
     for (let x = x0 + 1; x < x0 + w - 1; x += 4) {
-      if (chance(x, y, 11) > 0.26) continue;
+      if (chance(x, y, 11) > 0.15) continue;
       const k = K[look.fleck[pick(x, y, look.fleck.length, 12)]];
       const dx = pick(x, y, 2, 13);
       const dy = pick(x, y, 2, 14);
@@ -42,7 +42,8 @@ function checker(s, x0, y0, w, h, look) {
 }
 
 /** The back wall, two rows tall: a dark band at the top, the wall, a trim line, a skirting board, and what hangs on it. */
-function backWall(s, w, look, id) {
+function backWall(s, look, room) {
+  const w = room.cols * T;
   s.rect(0, 0, w, 2 * T, K[look.wall]);
   s.rect(0, 0, w, 3, K.ink);
   s.rect(0, 3, w, 2, K[look.wallDark]);
@@ -50,13 +51,16 @@ function backWall(s, w, look, id) {
   s.rect(0, 2 * T - 5, w, 4, K.s1);
   s.rect(0, 2 * T - 1, w, 1, K.ink);
   if (look.hang === "posters") {
-    // Framed posters, a tile and a half apart, each in its own two colours: a heart, a joystick, a star.
+    // Framed posters, each in its own two colours, only where nothing stands against the wall to hide them.
     const inks = [
       ["pink", "pinkP"],
       ["sea2", "sea4"],
       ["honey", "yellow"],
     ];
-    for (let x = T + 4, n = 0; x + 12 < w - T; x += 3 * T, n++) {
+    const clear = [];
+    for (let tx = 1; tx < room.cols - 1; tx++) if (room.grid[2][tx] === "i") clear.push(tx);
+    for (const [n, tx] of clear.entries()) {
+      const x = tx * T + 2;
       const [a, b] = inks[n % inks.length];
       s.rect(x - 1, 8, 14, 17, K.ink);
       s.rect(x, 9, 12, 15, K[b]);
@@ -75,7 +79,6 @@ function backWall(s, w, look, id) {
     s.put(cx, 7, K.ink);
     s.put(cx + 1, 8, K.ink);
   }
-  void id;
 }
 
 /** The top of a wall seen from above: a thick dark band with a lighter lip on the side facing the room. */
@@ -96,7 +99,7 @@ export function drawRoomGround(room) {
   else checker(s, 0, 2 * T, w, h - 2 * T, look);
   // The back wall's shadow on the floor under it: three rows a step darker.
   for (let y = 2 * T; y < 2 * T + 3; y++) for (let x = 0; x < w; x++) s.darken(x, y);
-  backWall(s, w, look, room.id);
+  backWall(s, look, room);
   wallTop(s, 0, 2 * T, T / 2, h - 2 * T, "right");
   wallTop(s, w - T / 2, 2 * T, T / 2, h - 2 * T, "left");
   wallTop(s, 0, h - T / 2, w, T / 2, "up");

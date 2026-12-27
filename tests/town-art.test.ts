@@ -5,9 +5,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { TownPhase } from "@/lib/town-map";
 import { isLamp } from "@/lib/town-light";
 import { hslHex, worldLight } from "@/lib/town-scene-plan";
+import { ROOM_IDS, buildRoom } from "@/lib/town-rooms";
 import { ANIMATED, thingsOn } from "@/lib/town-things";
 import { buildWorld, type World } from "@/lib/town-world";
-import { drawGround, drawSprites, type TownSprite } from "../scripts/town-art/art.mjs";
+import { drawGround, drawRoomGround, drawSprites, type TownSprite } from "../scripts/town-art/art.mjs";
 import { packAtlas } from "../scripts/town-art/atlas.mjs";
 import { bake, encodePng, pixelHash } from "../scripts/town-art/bake.mjs";
 import { faults } from "../scripts/town-art/closeup.mjs";
@@ -25,7 +26,8 @@ import { Pix, decodePNG, icos, isin, rgba, wave } from "../scripts/town-art/pix.
 // `npm run gate` runs this file when a path or a folder written in it changes, so everything that shapes the pictures is
 // named here, and a test below fails when something is missing: the art, scripts/town-art/**, and the map's own sources,
 // lib/town-walk.ts, lib/town-map.ts, lib/town-scene-plan.ts, lib/social/world.ts; and lib/town-light.ts, which says what
-// a lamp is to the ground's painters and lights the previews.
+// a lamp is to the ground's painters and lights the previews; and lib/town-rooms.ts, the rooms you walk into, whose
+// grounds are baked beside the town's.
 const ART_DIR = "public/town/art";
 const MANIFEST = "lib/town-art.json";
 const SAMPLE = "scripts/town-art/world.sample.json";
@@ -41,7 +43,11 @@ const things = thingsOn(map, map.buildings);
 const world = { ...map, things };
 // Kept, so the tests can look for these very pictures in the atlas.
 const sprites = drawSprites(world);
-const { manifest, files } = bake(world, { drawGround, drawSprites: () => sprites });
+/** The rooms you walk into: each has a ground of its own, and what stands in it is on the atlas. */
+const rooms = ROOM_IDS.map(buildRoom);
+const { manifest, files } = bake(world, { drawGround, drawSprites: () => sprites, drawRoomGround }, rooms);
+/** Every file the manifest names: the town's ground, the atlas and each room's ground. */
+const images = [manifest.ground, manifest.atlas, ...Object.values(manifest.rooms ?? {})];
 
 /** A PNG's pixels as RGBA, whatever wrote it. Pixels are what is compared, never a PNG's bytes: encoders differ between machines. */
 async function pixels(png: Buffer): Promise<{ w: number; h: number; rgba: Buffer }> {
@@ -61,7 +67,7 @@ beforeAll(async () => {
   if (process.env.TOWN_ART !== "1") return;
   mkdirSync(ART_DIR, { recursive: true });
   for (const f of readdirSync(ART_DIR)) if (f.endsWith(".png") && !(f in files)) rmSync(join(ART_DIR, f));
-  for (const image of [manifest.ground, manifest.atlas]) {
+  for (const image of images) {
     const path = join(ART_DIR, image.file);
     // A file already there with these very pixels stays as it is: another machine packs the same picture into other
     // bytes, and writing it again would only change the history, not the art.
@@ -85,6 +91,8 @@ const MARKS = [
 const FOOTPRINTS = new Map(things.map(({ name, w, h }) => [name, { w, h }]));
 for (const [first, frames] of Object.entries(ANIMATED)) for (const name of frames) FOOTPRINTS.set(name, FOOTPRINTS.get(first)!);
 for (const [name, on] of [...FOOTPRINTS]) if (isLamp(name)) FOOTPRINTS.set(`${name}.lit`, on);
+// What stands in the rooms, on the floor their plans give it. The doorway is painted into a room's ground.
+for (const room of rooms) for (const { kind, w, h } of room.decor) if (kind !== "doorway") FOOTPRINTS.set(kind, { w, h });
 const BUILDINGS = [...FOOTPRINTS.keys()].filter((name) => name.startsWith("b."));
 
 describe("the town's baked art", () => {
@@ -94,9 +102,11 @@ describe("the town's baked art", () => {
     for (const path of [MANIFEST, SAMPLE, ART_DIR]) expect(existsSync(path), `${path}: ${STALE}`).toBe(true);
     expect(JSON.parse(readFileSync(MANIFEST, "utf8")), STALE).toEqual(manifest);
     // The two files the manifest names, and no other picture beside them.
-    expect(readdirSync(ART_DIR).filter((f) => f.endsWith(".png")).sort(), STALE).toEqual([manifest.atlas.file, manifest.ground.file].sort());
-    for (const image of [manifest.ground, manifest.atlas]) {
-      expect(image.file).toBe(`${image === manifest.ground ? "ground" : "atlas"}-${image.hash.slice(0, 10)}.png`);
+    expect(readdirSync(ART_DIR).filter((f) => f.endsWith(".png")).sort(), STALE).toEqual(images.map((image) => image.file).sort());
+    expect(Object.keys(manifest.rooms ?? {})).toEqual(ROOM_IDS);
+    for (const image of images) {
+      const kind = image === manifest.ground ? "ground" : image === manifest.atlas ? "atlas" : `room-${ROOM_IDS.find((id) => manifest.rooms?.[id] === image)}`;
+      expect(image.file).toBe(`${kind}-${image.hash.slice(0, 10)}.png`);
       const { w, h, rgba } = await committed(image);
       expect([w, h]).toEqual([image.w, image.h]);
       expect(pixelHash(w, h, rgba), `${image.file} is not the picture its name says: ${STALE}`).toBe(image.hash);
@@ -104,7 +114,7 @@ describe("the town's baked art", () => {
   });
 
   it("bakes the same every time: no clock, no dice, nothing left over from the last run", () => {
-    const again = bake(world);
+    const again = bake(world, undefined, rooms);
     expect(again.manifest).toEqual(manifest);
     for (const [name, png] of Object.entries(files)) expect(again.files[name]?.equals(png), name).toBe(true);
   });
@@ -209,6 +219,22 @@ describe("the town's baked art", () => {
     expect(shadeOf("tree.0")![0]).toBeGreaterThan(shadeOf("tree.street.0")![0]);
     expect(shadeOf("tree.street.0")![0]).toBeGreaterThan(shadeOf("fern")![0]);
     expect(["tree.old", "pine.wind", "palm.2", "cypress"].every(isTree) && !["bush.0", "hedge.m", "fern", "lamp"].some(isTree)).toBe(true);
+  });
+
+  it("bakes each room's ground at its plan's size, solid all over, and stands its furniture on the floor", async () => {
+    for (const room of rooms) {
+      const image = manifest.rooms![room.id];
+      expect([image.w, image.h]).toEqual([room.cols * 16, room.rows * 16]);
+      const { rgba } = await committed(image);
+      for (let i = 3; i < rgba.length; i += 4) expect(rgba[i], `${room.id} has a hole in its ground`).toBe(255);
+      // Everything in the room has its picture, on the tiles its plan makes solid.
+      for (const d of room.decor.filter((one) => one.kind !== "doorway")) {
+        expect(manifest.frames[d.kind], d.kind).toBeDefined();
+        for (let ty = d.ty; ty < d.ty + d.h; ty++) for (let tx = d.tx; tx < d.tx + d.w; tx++) expect(room.grid[ty][tx], `${d.kind} at ${tx},${ty}`).toBe("d");
+      }
+    }
+    const wrong = { ...rooms[0], cols: rooms[0].cols + 1 };
+    expect(() => bake(world, { drawGround, drawSprites: () => [], drawRoomGround: () => drawRoomGround(rooms[0]) }, [wrong])).toThrow(/room arcade's ground must be/);
   });
 
   it("draws the ground a tile at a time: the sea left empty for the water, every other tile solid all over", async () => {

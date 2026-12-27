@@ -43,11 +43,11 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
 
   it("draws a run of one letter as one thing of that size, and only the arcade has the lit cabinet", () => {
     const arcade = buildRoom("arcade");
-    expect(arcade.decor.filter((d) => d.kind === "counter")).toEqual([{ kind: "counter", tx: 1, ty: 5, w: 2, h: 1 }]);
-    expect(arcade.decor.filter((d) => d.kind === "cabinet.dark")).toHaveLength(2);
+    expect(arcade.decor.filter((d) => d.kind === "in.prizes")).toEqual([{ kind: "in.prizes", tx: 1, ty: 5, w: 2, h: 1 }]);
+    expect(arcade.decor.filter((d) => d.kind.startsWith("in.cabinets")).map((d) => [d.kind, d.tx, d.w])).toEqual([["in.cabinets", 1, 4], ["in.cabinets.1", 8, 4]]);
     expect(arcade.cabinet).toEqual({ tx: 6, ty: 2, front: { tx: 6, ty: 3 } });
     const diner = buildRoom("diner");
-    expect(diner.decor.filter((d) => d.kind === "booth").map((d) => [d.w, d.h])).toEqual([
+    expect(diner.decor.filter((d) => d.kind === "in.booth").map((d) => [d.w, d.h])).toEqual([
       [2, 2],
       [2, 2],
     ]);
