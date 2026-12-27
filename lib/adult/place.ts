@@ -11,6 +11,7 @@
 import { isAdmin } from "../admins";
 import type { Db } from "../db";
 import { json } from "../http";
+import { declaredMinor, UNDER_18_MESSAGE } from "../minor-flags";
 import { adminAccess, afterDarkAccess, mediaAllowed, verifyOpens, withAgePass, type Access, type AfterDarkMode, type Place } from "../jurisdiction";
 import { requestPlace } from "../place";
 import { inStoreApp } from "../store-app";
@@ -27,10 +28,18 @@ export const accessFor = (where: Place, everywhere: boolean, agePass = false): A
   everywhere ? adminAccess(where) : withAgePass(afterDarkAccess(where), agePass);
 
 /** accessFor for a signed-in person: their age pass is read only where one would open more (lib/jurisdiction.ts VERIFY_OPENS). */
-export async function accessForUser(db: Db, userId: string | null, where: Place, everywhere: boolean): Promise<Access> {
+async function openTo(db: Db, userId: string | null, where: Place, everywhere: boolean): Promise<Access> {
   if (everywhere) return adminAccess(where);
   const pass = Boolean(userId) && verifyOpens(where) && (await hasAgePass(db, userId!));
   return accessFor(where, false, pass);
+}
+
+/** Closed to somebody who has said they're under 18 (lib/minor-flags.ts), wherever they are and whatever they hold. */
+const closedToMinor = (where: Place): Access => ({ mode: "blocked", place: where, reason: UNDER_18_MESSAGE });
+
+/** What After Dark may be for this person here, before they're in: what subscribing, a taste, tokens and an invite ask. */
+export async function accessForUser(db: Db, userId: string, where: Place, everywhere: boolean): Promise<Access> {
+  return (await declaredMinor(db, userId)) ? closedToMinor(where) : openTo(db, userId, where, everywhere);
 }
 
 /** After Dark in the Google Play app (lib/store-app.ts): not offered to anyone, an admin included. */
@@ -54,11 +63,11 @@ export async function rememberAccess(db: Db, userId: string, access: Access, now
     });
 }
 
-/** The viewer's access from this request's place, remembered for background work. */
+/** The access of a viewer who's in (canAfterDark) from this request's place, remembered for background work. */
 export async function viewerAccess(db: Db, userId: string, admin: boolean, headers: Headers): Promise<Access> {
   // Never remembered: the app closes it for this visit, not for the person (their background work goes by the place).
   if (inStoreApp(headers)) return notInApp(requestPlace(headers));
-  const access = await accessForUser(db, userId, requestPlace(headers), admin);
+  const access = await openTo(db, userId, requestPlace(headers), admin);
   await rememberAccess(db, userId, access);
   return access;
 }
@@ -68,6 +77,7 @@ export async function viewerAccess(db: Db, userId: string, admin: boolean, heade
  * place, and not on a free taste (lib/adult/taste.ts: a taste is the scenes only).
  */
 export async function mediaAllowedFor(db: Db, userId: string): Promise<boolean> {
+  if (await declaredMinor(db, userId)) return false;
   if (await isAdmin(db, userId)) return true;
   if (await isReviewer(db, userId)) return true;
   if (await isTasting(db, userId)) return false;
@@ -133,7 +143,8 @@ export async function accessHere(db: Db, auth: { userId: string; authenticated: 
   const admin = entitled.ok && entitled.why === "admin";
   const userId = auth?.authenticated ? auth.userId : null;
   const from = headers ?? (await pageHeaders());
-  const access = inStoreApp(from) ? notInApp(requestPlace(from)) : await accessForUser(db, userId, requestPlace(from), openEverywhere(entitled));
+  const where = requestPlace(from);
+  const access = inStoreApp(from) ? notInApp(where) : entitled.why === "under_18" ? closedToMinor(where) : await openTo(db, userId, where, openEverywhere(entitled));
   return { ...access, entitled, admin, userId };
 }
 

@@ -97,7 +97,7 @@ export default function StepInSetup({
         return;
       }
       if (!res.ok || !data?.path) {
-        setError({ message: data?.message ?? t("That didn't work. Try again in a moment."), next: Array.isArray(data?.next) ? data.next : [] });
+        setError({ message: data?.message ? t(data.message) : t("That didn't work. Try again in a moment."), next: Array.isArray(data?.next) ? data.next : [] });
         return;
       }
       // Stepping into a date is starting one: the funnel's "Started a date" and RepoHQ's activation (app/conversion.ts).

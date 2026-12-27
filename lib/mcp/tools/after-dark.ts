@@ -4,7 +4,7 @@
  */
 import { type Db } from "../../db";
 import { runCompanionTool } from "../../companion-mcp";
-import { UNDER_18_MESSAGE } from "../../companion";
+import { UNDER_18_MESSAGE } from "../../minor-flags";
 import { runLifeTool } from "../../life-mcp";
 import { AFTER_DARK_ABOUT, AFTER_DARK_REQUEST_DAYS, type AfterDarkStatus } from "../../after-dark-public";
 import { notify } from "../../notifications";

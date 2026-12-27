@@ -6,9 +6,9 @@ import { GET as flagsGet, POST as flagsPost } from "@/app/api/admin/minor-flags/
 import { deleteFailure } from "@/app/account/DeleteAccount";
 import { deleteAccount, deleteCharacter, unlinkEndedPlans } from "@/lib/account";
 import { ADULT_PERSON_COLUMNS } from "@/lib/adult/person-columns";
-import { declaredMinor, getThread, openThread, sendMessage, setCompanionModelForTests, UNDER_18_MESSAGE } from "@/lib/companion";
+import { getThread, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { clearMinorFlag, confirmMinorFlag, flagMinor, listMinorFlags } from "@/lib/minor-flags";
+import { clearMinorFlag, confirmMinorFlag, declaredMinor, flagMinor, listMinorFlags, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { PERSON_COLUMNS, type PersonColumn } from "@/lib/person-columns";
 import { DELETED_OWNER } from "@/lib/rules";
 import { RENEWAL_GRACE_MS } from "@/lib/stripe";

@@ -20,7 +20,6 @@ import {
   openThread,
   getThread,
   regenerate,
-  UNDER_18_MESSAGE,
   REGENERATE_TEMPERATURE,
   screenFact,
   sendMessage,
@@ -33,6 +32,7 @@ import { sittingsOf, updateRecaps } from "@/lib/companion-recaps";
 import { REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
+import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import type { ChatMessage } from "@/lib/model";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 import { setAgeReadersForTests } from "@/lib/age-ask";
