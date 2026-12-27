@@ -287,7 +287,7 @@ function localOnNight(night: TownNight, state: NightState, i: number): string | 
   if (state === "soon") {
     if (key === "ceremony") return `Ceremony's on ${day}. I've a vote and I'm not afraid to use it.`;
 
-    return key === "villa" ? `The villa recouples on ${day}. I've opinions.` : `The recoupling's on ${day}. I've opinions and a vote.`;
+    return `${key === "villa" ? "The villa recouples" : "The recoupling's"} on ${day}. I've opinions and a vote.`;
   }
 
   return night.result ? `Did you see? ${resultLine(night.result)}` : `Long night ${WHERE[key] || "last night"}. I'm still not over it.`;

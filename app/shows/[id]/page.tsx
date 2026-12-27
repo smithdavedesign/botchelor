@@ -1,19 +1,24 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/app/Avatar";
 import CastChat from "@/app/CastChat";
 import JsonLd from "@/app/JsonLd";
 import ShowTabs from "@/app/ShowTabs";
+import RecouplingCard from "@/app/watch/RecouplingCard";
 import { showSwitchedOn } from "@/lib/bot-island-config";
 import { latestShowChat } from "@/lib/cast-chat";
 import { getDb } from "@/lib/db";
+import { userIdFromCookieStore } from "@/lib/http";
 import { getT } from "@/lib/i18n/server";
+import { recouplingBoard } from "@/lib/recoupling";
 import { seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatSlug } from "@/lib/season-format";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shared } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
 import { showDay, showLastDay, showRows } from "@/lib/show-rows";
+import { liveShowRun } from "@/lib/show-run";
 import { storyLines } from "@/lib/show-story";
 import { getShow, showSeasons } from "@/lib/show-seasons";
 
@@ -52,11 +57,16 @@ export default async function ShowPage({ params }: Props) {
   if (!show) notFound();
   const db = await getDb();
   const t = await getT();
-  const [seasons, rows, chat] = await Promise.all([
+  const viewerId = userIdFromCookieStore(await cookies());
+  const [seasons, rows, chat, recoupling] = await Promise.all([
     shared(`show:${show.id}:seasons`, () => showSeasons(db, show.id, { numbered: true })).catch(() => []),
     shared("watch:show-rows", () => showRows(db)).catch(() => []),
     // The cast's own group chat about what aired on this show (lib/cast-chat.ts), when a recent one was written.
     shared(`show:${show.id}:chat`, () => latestShowChat(db, show.id)).catch(soft("show page: cast chat", null)),
+    // Its recoupling night, when its format has them: the countdown, this viewer's vote, and the last night's room.
+    liveShowRun(db, show.id)
+      .then((run) => (run ? recouplingBoard(db, viewerId, new Date(), run) : null))
+      .catch(soft("show page: recoupling", null)),
   ]);
   const row = rows.find((r) => r.id === show.id) ?? null;
   const now = Date.now();
@@ -104,6 +114,8 @@ export default async function ShowPage({ params }: Props) {
           </p>
         </section>
       )}
+
+      {recoupling && <RecouplingCard board={recoupling} now={now} show={show.id} />}
 
       {row && row.cast.length > 0 && (
         <section aria-labelledby="show-cast">
