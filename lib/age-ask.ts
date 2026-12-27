@@ -15,6 +15,7 @@
 import { saysMinor } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
+import { overLimit } from "./limits";
 import type { Model } from "./model";
 
 /** What came before a line, oldest first. */
@@ -148,9 +149,24 @@ export function setAgeReadersForTests(readers: AgeReaders | null): void {
   readersForTests = readers;
 }
 
+/**
+ * Questions to the readers from everybody, each one counted. A day has a few hundred, and this many come to under a
+ * dollar. Past it neither answers, and the statements decide.
+ */
+export const AGE_READ_LIMITS = { perHour: 3_000, perDay: 20_000 };
+
+/** The same reader, each question counted first. */
+const counted = (db: Db, model: Model | null): Model | null =>
+  model && {
+    async complete(messages, options) {
+      if (await overLimit(db, "age_read", "all", AGE_READ_LIMITS)) throw new Error("the under-18 readers have been asked enough for now");
+
+      return model.complete(messages, options);
+    },
+  };
+
 /** The companions' writer as both readers, on a short leash (the person is waiting); null where there's no key for it. */
-export async function ageReaders(db: Db): Promise<AgeReaders> {
-  if (readersForTests) return readersForTests;
+async function writerAsReaders(db: Db): Promise<AgeReaders> {
   const { companionWriter } = await import("./companion");
 
   const [quick, careful] = await Promise.all([
@@ -160,3 +176,13 @@ export async function ageReaders(db: Db): Promise<AgeReaders> {
 
   return { quick, careful };
 }
+
+/** The two readers, inside AGE_READ_LIMITS. */
+export async function ageReaders(db: Db): Promise<AgeReaders> {
+  const { quick, careful } = readersForTests ?? (await writerAsReaders(db));
+
+  return { quick: counted(db, quick), careful: counted(db, careful) };
+}
+
+/** Nobody to ask: the statements decide alone. */
+export const noAgeReaders = async (): Promise<AgeReaders> => ({ quick: null, careful: null });

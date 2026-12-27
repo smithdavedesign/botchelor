@@ -105,7 +105,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
      son?".
 
   With no quick answer the statements decide alone; with no careful one the yes stands. Each second reading logs
-  `under_18_read` (what flagged it and the answer, never the words or who).
+  `under_18_read` (what flagged it and the answer, never the words or who). Everybody's questions together stop at 3,000
+  an hour and 20,000 a day (`AGE_READ_LIMITS`, under a dollar), and then the statements decide alone; the self-harm
+  check's stop at 1,000 and 5,000 (`CRISIS_READ_LIMITS`), and then a maybe counts as a crisis.
   **Measured on 2026-12-27** (`npm run sim:under-18`, about $0.15; run it again before the writer or either prompt
   changes): on lines written blind that nothing had been tuned on, it heard 259 of 264 from somebody under 18 in eight
   languages (the statements alone heard 75, and the English-only list before them 12), and closed no adult's chat over

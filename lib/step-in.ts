@@ -34,7 +34,7 @@ import { bestLine, buildTurnMessages, ConversationError, simulateConversation, t
 import { leanedOn } from "./companion-prompt";
 import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources, type CrisisSurface } from "./crisis";
 import { recordSlips, type SecretSlip } from "./cast-secrets";
-import type { Db } from "./db";
+import { getDb, type Db } from "./db";
 import { decideTraced } from "./engine";
 import { endingDetail as detailOf, walkOutSide } from "./ending-detail";
 import { format as showFormat, formatContextOf, type FormatId } from "./formats";
@@ -199,18 +199,27 @@ const CRISIS_CHECK_PROMPT =
   '{"risk": false} if it is clearly about something else (a figure of speech, the date, a joke about being bad at something, the character they play). When unsure, answer true.';
 
 /**
- * The self-harm check on a person's line: the crisis list (lib/crisis.ts), then the maybes on a cheap model call (fails
- * closed). True means pause the date and show the resources. Counts one anonymous event either way it trips (no words, no id).
+ * Maybes a model reads for everybody, each one counted. A day has a handful, and this many come to a dollar or two on the
+ * dearest model that reads them. Past it a maybe counts as a crisis, as when the model is down.
  */
-export async function lineInCrisis(text: string, surface: CrisisSurface = "step_in_line", model: Model = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
-  if (crisisIntent(text)) {
+export const CRISIS_READ_LIMITS = { perHour: 1_000, perDay: 5_000 };
+
+/**
+ * The self-harm check on a person's line: the crisis list (lib/crisis.ts), then the maybes on a cheap model call (fails
+ * closed; with nobody to ask, null, a maybe is a yes). True means pause the date and show the resources. Counts one
+ * anonymous event either way it trips (no words, no id).
+ */
+export async function lineInCrisis(text: string, surface: CrisisSurface = "step_in_line", model: Model | null = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
+  const maybe = maybeCrisis(text);
+  if (crisisIntent(text) || (maybe && !model)) {
     track("crisis_notice_shown", { surface });
     return { crisis: true, usage: null };
   }
-  if (!maybeCrisis(text)) return { crisis: false, usage: null };
+  if (!maybe || !model) return { crisis: false, usage: null };
   const counting = countingModel(model);
   let risk = true;
   try {
+    if (await overLimit(await getDb(), "crisis_read", "all", CRISIS_READ_LIMITS)) throw new Error("the crisis reader has been asked enough for now");
     const raw = await counting.model.complete(
       [
         { role: "system", content: CRISIS_CHECK_PROMPT },

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
-import { ageReaders, lineSaysMinor } from "@/lib/age-ask";
-import { BRING_ALL_LIMITS, BRING_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
+import { ageReaders, lineSaysMinor, noAgeReaders } from "@/lib/age-ask";
+import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
 import { bringProblem } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
 import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
@@ -38,7 +38,7 @@ const Bring = z.object({
   from: z.enum(["cai", "file", "other"]).default("other"),
 });
 
-/** What isn't plainly a crisis is asked of a model. No answer by now counts as one: they get the help, and the chat waits. */
+/** What isn't plainly a crisis is asked of the companions' writer. No answer by now counts as one: they get the help, and the chat waits. */
 const CRISIS_MS = 8_000;
 
 /** Who the character is, without the sentences that may be their person's own crisis: a bio is in every message's prompt. */
@@ -108,10 +108,6 @@ export const POST = handle(async (req: Request) => {
   if (sess.isNew && input.seen) return stopped(409, "no_cookies");
 
   if (await declaredMinor(db, sess.userId)) return stopped(403, "adults_only");
-  if (await lineSaysMinor(() => ageReaders(db), left_off)) {
-    await closeForMinor(db, sess.userId, "bring");
-    return stopped(403, "adults_only");
-  }
 
   const saved = (b: Brought) => {
     const res = json({ character_id: b.characterId, thread_id: b.threadId, href: companionThreadHref(b.threadId) }, b.fresh ? 201 : 200, sess);
@@ -122,15 +118,24 @@ export const POST = handle(async (req: Request) => {
   const before = await broughtBefore(db, sess.userId, input.key);
   if (before) return saved(before);
 
+  // From here a press can cost model calls, so it's counted first. Past the count nobody is asked: the plain statements
+  // and the lists decide, and nothing is saved.
+  const mayAsk = (await overPersonLimit(db, "bring_try", sess.userId, req.headers, BRING_TRY_LIMITS)) === null;
+  if (await lineSaysMinor(mayAsk ? () => ageReaders(db) : noAgeReaders, left_off)) {
+    await closeForMinor(db, sess.userId, "bring");
+    return stopped(403, "adults_only");
+  }
+
+  const near = !help && (await lineInCrisis(left_off, "bring", mayAsk ? await followUpWriter(db, CRISIS_MS) : null)).crisis;
+  if (near) await countCrisis(db, "bring");
+  if (!mayAsk) return stopped(429, "limited");
+
   const problem = await bringProblem({ name, who, call_you, left_off }, sess.userId);
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
   const out = await ranOut(db, sess);
   if (out) return stopped(401, out);
   if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return stopped(429, "limited");
-
-  const near = !help && left_off !== "" && (await lineInCrisis(left_off, "bring", (await followUpWriter(db, CRISIS_MS)) ?? undefined)).crisis;
-  if (near) await countCrisis(db, "bring");
 
   const b = await saveBrought(db, {
     userId: sess.userId,

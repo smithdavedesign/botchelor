@@ -9,7 +9,7 @@ import { setModelForTests, type ChatMessage } from "@/lib/model";
 import { refreshEpisodePair } from "@/lib/relationships";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { DISCLOSURE_EVERY, lineInCrisis, maybeCrisis, PG_REDIRECT, STEP_IN_MAX_PER_DAY, stepInOpen } from "@/lib/step-in";
+import { CRISIS_READ_LIMITS, DISCLOSURE_EVERY, lineInCrisis, maybeCrisis, PG_REDIRECT, STEP_IN_MAX_PER_DAY, stepInOpen } from "@/lib/step-in";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { api, BASE_URL, episodeJson, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
@@ -364,6 +364,12 @@ describe("the self-harm protocol", () => {
     const n = calls.length;
     expect((await lineInCrisis("thinking about suicide")).crisis).toBe(true);
     expect((await lineInCrisis("I'd kill for a coffee")).crisis).toBe(false);
+    // With nobody to ask, or once everybody's lines have used up the day's readings, a maybe counts as one.
+    risk = "false";
+    expect((await lineInCrisis("I'm hopeless at karaoke", "companion", null)).crisis).toBe(true);
+    await t.db.query(`insert into rate_hits (bucket, key, at) select 'crisis_read', 'all', now() from generate_series(1, $1::int)`, [CRISIS_READ_LIMITS.perHour]);
+    expect((await lineInCrisis("I'm hopeless at karaoke")).crisis).toBe(true);
+    expect((await lineInCrisis("I love karaoke")).crisis).toBe(false);
     expect(calls.length).toBe(n);
   });
 

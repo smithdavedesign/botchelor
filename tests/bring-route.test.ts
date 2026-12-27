@@ -4,22 +4,30 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/characters/bring/route";
 import { ADULT_COOKIE } from "@/lib/age";
+import { AGE_READ_LIMITS, setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
-import { BRING_ALL_LIMITS, BRING_LIMITS } from "@/lib/bring";
+import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS } from "@/lib/bring";
 import { leftOffFacts, type ThreadBrought } from "@/lib/brought";
 import { getThread, setCompanionModelForTests } from "@/lib/companion";
 import { leftOff, listFacts } from "@/lib/companion-memory";
 import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
 import { SESSION_COOKIE } from "@/lib/http";
 import { setTranslatorForTests } from "@/lib/language-check";
-import { countHit } from "@/lib/limits";
+import { countHit, SHARED_NETWORK_FACTOR, visitorKey } from "@/lib/limits";
 import { declaredMinor } from "@/lib/minor-flags";
+import { CRISIS_READ_LIMITS } from "@/lib/step-in";
 import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
-/** What the model that checks a line for a crisis says, and how often anybody asked a model anything. */
+/** What the model that checks a line for a crisis says, and how often it was asked. */
 let risk = false;
 let calls = 0;
+/** What both readers say about somebody's age, once a test has them answer, and how often either was asked. */
+let ageCalls = 0;
+const ageReadersSay = (young: boolean) => {
+  const says = { complete: async () => (ageCalls++, `{"under_18": ${young}}`) };
+  setAgeReadersForTests({ quick: says, careful: says });
+};
 
 beforeAll(async () => {
   t = await startTestDb();
@@ -33,6 +41,7 @@ beforeEach(async () => {
   vi.stubEnv("COMPANION_OPEN", "1");
   risk = false;
   calls = 0;
+  ageCalls = 0;
   setCompanionModelForTests({
     async complete() {
       calls++;
@@ -41,6 +50,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  setAgeReadersForTests(null);
   setCompanionModelForTests(null);
   setTranslatorForTests(null);
   vi.unstubAllEnvs();
@@ -228,6 +238,56 @@ describe("somebody in a crisis", () => {
     const { body } = await bring({ left_off: "I'm hopeless at croissants and he laughed at mine." });
     expect(calls).toBe(1);
     expect(await leftOff(t.db, body.thread_id!)).toHaveLength(1);
+  });
+});
+
+describe("what a press may cost", () => {
+  /** So many uses of a limit, at once. */
+  const used = (bucket: string, n: number, key: string | null = "all") => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
+  const TWELVE = "He owes me 12 croissants.";
+
+  it("asks no model once somebody has pressed too often, and still finds what they saved and hears what they plainly say", async () => {
+    ageReadersSay(false);
+    const cookie = guest(newId());
+    const key = newId();
+    expect((await bring({ key }, { cookie })).status).toBe(201);
+    for (let i = 1; i < BRING_TRY_LIMITS.perHour; i++) expect((await bring({ name: "Draco Malfoy", left_off: TWELVE }, { cookie })).status).toBe(422);
+    expect(ageCalls).toBe(BRING_TRY_LIMITS.perHour - 1);
+
+    expect(await bring({ left_off: `${TWELVE} I'm hopeless at them.` }, { cookie })).toMatchObject({ status: 429, body: { error: "limited" } });
+    expect((await bring({ key }, { cookie })).status).toBe(200);
+    expect((await bring({ left_off: "I told him I'm 15." }, { cookie })).body.error).toBe("adults_only");
+    expect([ageCalls, calls]).toEqual([BRING_TRY_LIMITS.perHour - 1, 0]);
+    // Only what was saved counts toward everybody's.
+    expect(await count("rate_hits where bucket = 'bring_all'")).toBe(1);
+  });
+
+  it("holds one address to a few people's worth, whatever cookies it sends", async () => {
+    ageReadersSay(false);
+    const ip = "203.0.113.9";
+    await used("bring_try", BRING_TRY_LIMITS.perHour * SHARED_NETWORK_FACTOR, visitorKey(new Headers({ "x-forwarded-for": ip })));
+    expect((await bring({ left_off: TWELVE }, { ip })).body.error).toBe("limited");
+    expect(ageCalls).toBe(0);
+    expect((await bring({ left_off: TWELVE }, { ip: "198.51.100.9" })).status).toBe(201);
+    expect(ageCalls).toBe(1);
+  });
+
+  it("has a budget across everybody, past which the statements decide and a maybe is a crisis", async () => {
+    ageReadersSay(true);
+    const pupil = { left_off: "My mum signed my report card and he walked me to homeroom." };
+    expect((await bring(pupil)).body.error).toBe("adults_only");
+    expect(ageCalls).toBe(2);
+    await used("age_read", AGE_READ_LIMITS.perHour);
+    expect((await bring(pupil)).status).toBe(201);
+    expect((await bring({ left_off: "I told him I'm 15." })).body.error).toBe("adults_only");
+    expect(ageCalls).toBe(2);
+
+    await used("crisis_read", CRISIS_READ_LIMITS.perHour);
+    const id = newId();
+    const { body } = await bring({ left_off: "I'm hopeless at croissants and he laughed at mine." }, { cookie: guest(id) });
+    const thread = await getThread(t.db, id, body.thread_id!);
+    expect(thread.ok && thread.view.paused).toBe(true);
+    expect(calls).toBe(0);
   });
 });
 
