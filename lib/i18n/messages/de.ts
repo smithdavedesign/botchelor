@@ -3181,6 +3181,7 @@ const catalog: Catalog = {
     "Yes, I'm 18 or older": "Ja, ich bin 18 oder älter",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Damit ging sie nicht auf. Versuch es mit der E-Mail deines Character.AI-Kontos. Mit Apple angemeldet und deine E-Mail verborgen? Dann versuch die Adresse, die Apple für dich angelegt hat; sie endet auf privaterelay.appleid.com.",
     "The next page didn't load. Check your connection, then try again.": "Die nächste Seite wurde nicht geladen. Prüf deine Verbindung und versuch es noch mal.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor ist für Erwachsene (18+), deshalb können wir diese Frage nicht annehmen.",
     "Rose ceremony on {day}. The vote is open.": "Rosenzeremonie am {day}. Die Abstimmung läuft.",
     "Rose ceremony on {day}.": "Rosenzeremonie am {day}.",
     "The villa recouples on {day}.": "Die Villa macht am {day} ihr Recoupling.",
@@ -3211,7 +3212,8 @@ const catalog: Catalog = {
     "Swing the beam with the arrow keys, or tap either side.": "Schwenk den Lichtstrahl mit den Pfeiltasten oder tipp auf eine Seite.",
     "Press Space to start, or tap the screen.": "Drück die Leertaste zum Starten oder tipp auf den Bildschirm.",
     "Best on this browser: {n}": "Bestwert in diesem Browser: {n}",
-    "Keep the Light": "Halt das Licht an"
+    "Keep the Light": "Halt das Licht an",
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Du hast uns gesagt, dass du unter 18 bist, und Botchelor ist für Erwachsene. Deshalb sind deine Chats und Dates hier geschlossen. Diese Nachricht wurde nicht gespeichert. Jemand von uns schaut sich jeden dieser Fälle an: Haben wir dich falsch verstanden, geht alles wieder auf. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",

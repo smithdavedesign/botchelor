@@ -16,26 +16,33 @@
  *
  * A taste (provider 'taste', lib/adult/taste.ts) is a free, self-started 48 hours of scenes only, once per person: no
  * pictures, video or voiced lines (lib/adult/place.ts), and a small step cap (lib/adult/usage.ts).
+ *
+ * Somebody who has said they're under 18, here or on the show, is out whatever they've paid for, an admin too, until an
+ * admin has looked (lib/minor-flags.ts).
  */
 import { isAdmin } from "../admins";
 import type { Db } from "../db";
+import { saidUnder18Sql } from "../minor-flags";
 import { RENEWAL_GRACE_MS } from "../stripe";
 
 export type Entitlement =
   | { ok: true; why: "admin" | "subscribed" | "reviewer" | "beta" | "taste" }
-  | { ok: false; why: "signed_out" | "needs_subscription" | "needs_age_check" };
+  | { ok: false; why: "signed_out" | "under_18" | "needs_subscription" | "needs_age_check" };
 
 export async function canAfterDark(db: Db, auth: { userId: string; authenticated: boolean } | null, now: Date = new Date()): Promise<Entitlement> {
   if (!auth?.authenticated) return { ok: false, why: "signed_out" };
-  if (await isAdmin(db, auth.userId)) return { ok: true, why: "admin" };
+  const admin = await isAdmin(db, auth.userId);
   const e = (
-    await db.query<{ subscription_status: string; period_end: string | Date | null; age_verified_at: string | Date | null; provider: string | null }>(
-      `select subscription_status, period_end, age_verified_at, provider from adult_entitlements where user_id = $1`,
+    await db.query<{ under_18: boolean; subscription_status: string | null; period_end: string | Date | null; age_verified_at: string | Date | null; provider: string | null }>(
+      `select ${saidUnder18Sql("me.id")} as under_18, subscription_status, period_end, age_verified_at, provider
+         from (select $1::text as id) me left join adult_entitlements e on e.user_id = me.id`,
       [auth.userId],
     )
   ).rows[0];
-  if (!e || !paidUp(e, now)) return { ok: false, why: "needs_subscription" };
-  if (!e?.age_verified_at) return { ok: false, why: "needs_age_check" };
+  if (e.under_18) return { ok: false, why: "under_18" };
+  if (admin) return { ok: true, why: "admin" };
+  if (!e.subscription_status || !paidUp({ ...e, subscription_status: e.subscription_status }, now)) return { ok: false, why: "needs_subscription" };
+  if (!e.age_verified_at) return { ok: false, why: "needs_age_check" };
   return { ok: true, why: e.provider === REVIEWER_PROVIDER ? "reviewer" : e.provider === BETA_PROVIDER ? "beta" : e.provider === TASTE_PROVIDER ? "taste" : "subscribed" };
 }
 
