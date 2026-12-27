@@ -290,6 +290,7 @@ export function placeProposal(text: string, from: string, to: string): { place: 
  * were read again from every dot, 2 s each time a place is tidied (2026-12-27).
  */
 export const placeSaid = (say: string): string => say.trim().replace(/\s+/g, " ").replace(/(?<![.!?])[.!?]+$/, "");
+
 /** The same without the "to" or "at" it was said with: what a place kept in somebody's own words is called. */
 export const labelFrom = (say: string): string => placeSaid(say).replace(/^(?:to|at|into|over to)\s+/i, "");
 

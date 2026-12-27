@@ -60,6 +60,7 @@ const DEMEAN_GENDER =
   "meant to serve|born to serve|whores|sluts|incapable";
 const DET_WORD = "(?:all|the|those|these|most|filthy|dirty|stinking|stupid|damn|fucking|every|any|you)";
 const DET = `(?:${DET_WORD} )*`;
+
 /** Where a row of those words begins. A pattern free to start at any of them took the square of the row (2026-12-27). */
 const FIRST_DET = `(?<! ${DET_WORD}) `;
 const ARE = "(?:are|r|is|were) (?:(?:all|just|nothing but|basically|a bunch of|such|so|literally|naturally|born) )*";

@@ -146,6 +146,7 @@ const MINOR_AGE_PATTERNS = [
 const COLLEGE_WORD = new RegExp(`\\b(?:${COLLEGE})\\b`);
 const SCHOOL_YEAR = new RegExp(` ${TEACHES}(?:freshman|freshmen|sophomores?) (?!(?:${NOT_A_SCHOOL_YEAR})\\b)`);
 const MINOR_AGE_OR_YEAR_PATTERNS = [...MINOR_AGE_PATTERNS, SCHOOL_YEAR];
+
 /** The patterns for an age under 18 that hold for this text (spaced). */
 const minorAges = (plain: string): readonly RegExp[] => (COLLEGE_WORD.test(plain) ? MINOR_AGE_PATTERNS : MINOR_AGE_OR_YEAR_PATTERNS);
 
@@ -525,7 +526,9 @@ export function checkFamilyTalk(text: string): SafetyResult {
   for (const term of FAMILY_TERMS) plain = plain.split(` ${term} `).join(" kid ");
   const asKid = (patterns: readonly RegExp[]) => patterns.reduce((said, re) => said.replace(new RegExp(re.source, "g"), " kid "), plain);
   plain = asKid(MINOR_AGE_PATTERNS);
+
   if (!COLLEGE_WORD.test(plain)) plain = asKid([SCHOOL_YEAR]);
+
   plain = asKid([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS]);
   return checkShowText({ dialogue: plain }).ok ? { ok: true } : first;
 }

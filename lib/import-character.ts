@@ -357,6 +357,7 @@ export function cutTo(text: string, max: number): string {
  */
 const ROUND = /\([^)]*(\)|$)/g;
 const SQUARE = /\[[^\]]*(\]|$)/g;
+
 /** What to put for one of those: a space, or the same words when it never closes. */
 const ifClosed = (aside: string, closing: string): string => (closing ? " " : aside);
 
@@ -525,6 +526,7 @@ function cleanName(raw: string | undefined): string {
   if (!raw) return "";
   const line = raw.split(/\r?\n/)[0];
   const [round, square] = [line.lastIndexOf(")"), line.lastIndexOf("]")];
+
   const n = line
     // A bracket that never closes is a space first, as every other sign is below.
     .replace(/[([]/g, (open: string, at: number) => (at < (open === "(" ? round : square) ? open : " "))

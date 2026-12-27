@@ -1372,7 +1372,9 @@ export function dropForeignActions(text: string): string {
 function unfence(raw: string): string {
   const t = raw.trim();
   const inside = unfenced(t);
+
   if (inside !== t) return inside;
+
   if (t.startsWith("{") || t.startsWith("[")) return raw;
   const from = t.indexOf("{");
   const to = t.lastIndexOf("}");
