@@ -11,6 +11,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }),
   headers: async () => new Headers(),
 }));
+
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
@@ -38,17 +39,21 @@ import { TILE, letterScale, viewScale } from "@/lib/town-walk";
 import { startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
+
 beforeAll(async () => {
   t = await startTestDb();
 });
+
 afterAll(async () => {
   await t.close();
 });
+
 beforeEach(async () => {
   await t.reset();
   clearSharedCache({ hard: true });
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -59,16 +64,21 @@ const render = async (el: Promise<ReactElement> | ReactElement) => renderToStati
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&[#\w]+;/g, " ").replace(/\s+/g, " ");
 const street = (slug: string, sp: Record<string, string> = {}) => TownStreetPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve(sp) });
 const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
+
 /** Every rule of a stylesheet, inside a media query or not, as its selector and what it declares. */
 const rulesOf = (css: string): { selector: string; body: string }[] => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
+
 /** What a rule's body sets a property to, or "" where it sets none. */
 const valueOf = (body: string, prop: string): string => body.match(new RegExp(`(?:^|[;\\s])${prop}: ([^;]+);`))?.[1] ?? "";
+
 /** The media query a piece of the town's stylesheet stands in, or "" for none (each of its blocks ends on a line of its own). */
 const mediaOf = (css: string, piece: string): string => {
   const at = css.indexOf(piece);
   const open = css.lastIndexOf("@media ", at);
+
   return at >= 0 && open >= 0 && css.indexOf("\n}", open) > at ? css.slice(open + "@media ".length, css.indexOf(" {", open)) : "";
 };
+
 /**
  * How much a selector weighs where two rules set the same thing (CSS Selectors 4), as one number: ids, then classes,
  * attributes and pseudo-classes, then elements. :is() and :not() weigh what their heaviest argument does, :where()
@@ -76,10 +86,13 @@ const mediaOf = (css: string, piece: string): string => {
  */
 const specificity = (selector: string): number => {
   const inner = selector.match(/:(is|not|where)\(([^()]*)\)/);
+
   if (inner) return (inner[1] === "where" ? 0 : Math.max(...inner[2].split(",").map(specificity))) + specificity(selector.replace(inner[0], ""));
   const count = (pattern: RegExp) => selector.match(pattern)?.length ?? 0;
+
   return count(/#[\w-]+/g) * 1e6 + count(/\.[\w-]+|\[[^\]]*\]|(?<!:):[\w-]+/g) * 1e3 + count(/(?:^|[\s>+~])[a-z][\w-]*|::[\w-]+/g);
 };
+
 /**
  * A length of the stylesheet worked out for one window, in CSS pixels: a var() is its value in `vars` (worked out in
  * turn) or else its fallback, a percentage is of `width` (the frame's, which is the window's), a rem is `rem` pixels.
@@ -90,25 +103,31 @@ const lengthOf = (value: string, vars: Record<string, string>, width: number, re
     .replace(/(\d*\.?\d+)(px|rem|%)/g, (_, n: string, unit: string) => String(Number(n) * (unit === "rem" ? rem : unit === "%" ? width / 100 : 1)))
     .replace(/\b(min|max)\(/g, "Math.$1(")
     .replace(/\bcalc\(/g, "(");
+
   return new Function(`return ${sum};`)() as number;
 };
+
 /** The page's script without its comments, whose words would pass for its code. */
 const code = () =>
   read("app/town/TownStreet.tsx")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
+
 /** A piece of it: from `start`, which ends on an opening bracket, to the bracket that closes that one. */
 const piece = (start: string): string => {
   const src = code();
   const at = src.indexOf(start);
   expect(at, `the script has ${start}`).toBeGreaterThanOrEqual(0);
   let depth = 0;
+
   for (let i = at + start.length - 1; i < src.length; i++) {
     if ("([{".includes(src[i])) depth++;
     else if (")]}".includes(src[i]) && --depth === 0) return src.slice(at, i + 1);
   }
+
   throw new Error(`${start} never closes`);
 };
+
 /** An element as the script writes it, from its opening tag (`open`, the start of it) to the tag that closes it. */
 const element = (open: string): string => {
   const src = code();
@@ -118,31 +137,39 @@ const element = (open: string): string => {
   const tags = new RegExp(`<${name}[\\s>]|</${name}>`, "g");
   tags.lastIndex = at;
   let depth = 0;
+
   for (let tag = tags.exec(src); tag; tag = tags.exec(src)) {
     depth += tag[0].startsWith("</") ? -1 : 1;
+
     if (depth === 0) return src.slice(at, tag.index + tag[0].length);
   }
+
   throw new Error(`${open} never closes`);
 };
+
 /** What an element holds between braces at its own level: the script's expressions in it, each without its braces. */
 const said = (jsx: string): string[] => {
   const parts: string[] = [];
   let depth = 0;
   let from = 0;
+
   for (let i = jsx.indexOf(">") + 1; i < jsx.length; i++) {
     if (jsx[i] === "{" && depth++ === 0) from = i + 1;
     else if (jsx[i] === "}" && --depth === 0) parts.push(jsx.slice(from, i).trim());
   }
+
   return parts;
 };
 
 describe("the town's front page", () => {
   it("lists the six streets, each a link, with one button onto the first", async () => {
     const html = await render(TownPage());
+
     for (const [i, n] of NEIGHBOURHOODS.entries()) {
       expect(html).toContain(`href="/town/${TOWN_SLUGS[i]}"`);
       expect(text(html)).toContain(n.name);
     }
+
     expect(html).toContain(`href="/town/${TOWN_FIRST_SLUG}"`);
     expect(text(html)).toContain("Everyone you meet in town is an AI character.");
   });
@@ -192,8 +219,11 @@ describe("a street's page", () => {
     expect(sheet).not.toMatch(/\sopen(=|\s|>)/);
     const about = html.slice(html.indexOf(sheet), html.indexOf("</dialog>"));
     expect(text(about)).toContain("Out on Neon Mile right now");
+
     for (const slug of TOWN_SLUGS.filter((s) => s !== "neon-mile")) expect(about).toContain(`href="/town/${slug}"`);
+
     for (const door of ["/watch", "/companion", "/characters", "/create", "/town"]) expect(about).toContain(`href="${door}"`);
+
     // And where to find help, at its end: people talk to companions here, and the footer that says it on every other page
     // is out of sight (docs/safety-protocol.md).
     for (const { href } of CRISIS_LINKS) expect(about.indexOf(`href="${href}"`), href).toBeGreaterThan(about.indexOf('class="town-other town-doors"'));
@@ -245,6 +275,7 @@ describe("a street's page", () => {
     expect(html).toContain('<div class="town-met" role="status">');
     const list = rulesOf(read("app/ux/town.css")).filter((r) => /\.town-who(?![\w-])/.test(r.selector));
     expect(list.length).toBeGreaterThan(0);
+
     for (const r of list) expect(r.body, r.selector).not.toMatch(/position|pointer-events|transform|z-index|\bleft|\bbottom/);
   });
 
@@ -279,6 +310,7 @@ describe("a street's page", () => {
     const files = readdirSync(join(__dirname, "..", "app/town/fonts")).filter((f) => f.endsWith(".woff2")).sort();
     expect(files).toEqual(["pixelify-sans-latin-ext-wght-normal.woff2", "pixelify-sans-latin-wght-normal.woff2"]);
     const layout = read("app/town/[slug]/layout.tsx");
+
     // One call a line; its options hold braces of their own (a declaration for the @font-face).
     const loaded = [...layout.matchAll(/localFont\((\{.*\})\);$/gm)].map(([, options]) => ({
       file: options.match(/src: "\.\.\/fonts\/([^"]+)"/)?.[1] ?? "",
@@ -286,6 +318,7 @@ describe("a street's page", () => {
       ahead: !/preload: false/.test(options),
       range: options.match(/prop: "unicode-range", value: "([^"]+)"/)?.[1] ?? "",
     }));
+
     expect(loaded.map((f) => f.file).sort()).toEqual(files);
     const [ext, latin] = [...loaded].sort((a, b) => a.file.localeCompare(b.file));
     // Fetched with the page, and only for a letter the first one lacks.
@@ -295,7 +328,9 @@ describe("a street's page", () => {
     expect(latin.range).toBe("");
     const spans = ext.range.split(", ").map((span) => span.replace("U+", "").split("-").map((hex) => parseInt(hex, 16)));
     const has = (c: string) => spans.some(([from, to = from]) => c.codePointAt(0)! >= from && c.codePointAt(0)! <= to);
+
     for (const c of "ŁłŞşČčĞğŐőȚțŴẞẀˇ˝₤†") expect(has(c), c).toBe(true);
+
     for (const c of ["カ", "新", "가", "→", "😀"]) expect(has(c), c).toBe(false);
     // Both names are on the element the street is drawn in, and the stylesheet asks for the first, then the second, then the site's.
     expect(layout.match(/\.variable\}/g)).toHaveLength(2);
@@ -309,11 +344,14 @@ describe("a street's page", () => {
     const css = read("app/ux/town.css");
     const lettered = rulesOf(css).filter((r) => /font-family:\s*var\(--town-font\)/.test(r.body));
     expect(lettered).toHaveLength(1);
+
     for (const r of lettered) {
       expect(r.body, r.selector).toContain("font-kerning: none;");
       expect(r.body, r.selector).toContain("letter-spacing: 0.047em;");
+
       for (const kind of [".town-where", ".town .town-act", ".town-met-words strong", ".town-sign", ".town-marker", ".town-name", ".town-bubble"]) expect(r.selector).toContain(kind);
     }
+
     expect(css).toContain("--town-nudge: calc(0.28 * var(--town-letter));");
     // Each kind of words is moved by it: seven uses, one a kind (a sign's letters have a size of their own).
     expect(css.match(/var\(--town-nudge\)/g)?.length).toBeGreaterThanOrEqual(9);
@@ -348,6 +386,7 @@ describe("a street's page", () => {
     /** The body of the rule that sets `has` for `selector`, alone or one of a list. */
     const body = (selector: string, has: string) => rules.find((r) => r.selector.split(/,(?![^(]*\))/).some((s) => s.trim() === selector) && r.body.includes(has))?.body ?? "";
     const story = body(".has-story-low", "--town-story:");
+
     const vars = (panel: number, low: boolean, letter: number): Record<string, string> => ({
       "--space-3": read("app/globals.css").match(/--space-3: ([^;]+);/)?.[1] ?? "NaN",
       "--town-letter": `${letter}px`,
@@ -357,29 +396,38 @@ describe("a street's page", () => {
       "--town-story-mid": low ? valueOf(story, "--town-story-mid") : "0px",
       "--town-mid": valueOf(body(".town-frame", "--town-mid:"), "--town-mid"),
     });
+
     // The widest word the button says, in the font's own pixels (lib/town-signs.ts): "Go into" or "Go onto" a place as
     // its sign has it, "Talk to" or "Listen to" a local, "Read the paper", in every language. A line breaks at a space and
     // beside a Japanese or Korean letter. German "Schwanenboote", 95 of them. (A venue's own name under the sign's words
     // is in the site's letters, smaller.)
     const words = new Set<string>();
+
     for (const [, say] of [["en", (s: string) => s] as const, ...Object.entries(CATALOGS).map(([l, c]) => [l, (s: string) => c.client[s] ?? s] as const)]) {
       const places = [...Object.keys(TOWN_SIGNS).filter((id) => id !== "newsstand").map((id) => say(TOWN_SIGNS[id])), say("The house"), say("The villa")];
       const labels = [...places.flatMap((place) => [say("Go into {place}"), say("Go onto {place}")].map((s) => s.replace("{place}", place))), say("Read the paper"), ...TOWN_LOCALS.flatMap(({ name }) => [say("Talk to {name}"), say("Listen to {name}")].map((s) => s.replace("{name}", name)))];
+
       for (const label of labels) for (const word of [...label].map((c) => (c > "⺀" ? ` ${c} ` : c)).join("").split(" ")) words.add(word);
     }
+
     const longest = Math.max(...[...words].map(signWidth));
     expect(longest).toBeGreaterThanOrEqual(signWidth("Schwanenboote"));
+
     /** The four sides of a padding: its parts, split where no bracket is open. */
     const sides = (value: string): string[] => {
       const parts = [""];
       let open = 0;
+
       for (const c of value) {
         open += c === "(" ? 1 : c === ")" ? -1 : 0;
+
         if (c === " " && open === 0) parts.push("");
         else parts[parts.length - 1] += c;
       }
+
       return parts;
     };
+
     // The card and the button are one box (.town-meet), the card over the button: placed by the box, never by
     // themselves, so neither lies over the other (a button of three lines once painted over the card's foot).
     const act = body(".town .town-act", "--town-act-frame:");
@@ -388,6 +436,7 @@ describe("a street's page", () => {
     // high on a phone with the empty half of the button under it.
     expect(valueOf(act, "display")).toBe("grid");
     expect(valueOf(act, "align-content")).toBe("center");
+
     for (const r of rules.filter((r) => r.selector === ".town-met" || r.selector === ".town .town-act")) expect(r.body, r.selector).not.toMatch(/position:|transform:|(^|[\s;])(left|right|bottom):/);
     const meet = element('<div className={`town-meet${actLong ? " is-long" : ""}`}>');
     expect(meet.indexOf('<div className="town-met" role="status">')).toBeGreaterThan(0);
@@ -398,12 +447,14 @@ describe("a street's page", () => {
     // it be, never narrower than its own padding.
     const middle = body(".town-meet", "--town-at: translateX(-50%);");
     const [, padRight, , padLeft] = sides(valueOf(act, "padding"));
+
     for (const [width, panel, low, rem] of [[900, 0, true, 16], [1024, 0, true, 16], [1280, 0, true, 16], [1280, 400, true, 16], [1440, 400, true, 16], [900, 0, true, 24], [1000, 0, true, 24], [1200, 400, true, 20], [1240, 400, true, 20], [1200, 400, true, 24], [1240, 400, true, 24], [1440, 0, false, 16], [1000, 400, false, 16], [1440, 0, false, 24]] as const) {
       const letter = letterScale(viewScale(width, 700, 1), 1);
       const at = (value: string) => lengthOf(value, vars(panel, low, letter), width, rem);
       const mid = at("var(--town-mid)");
       const wide = Math.max(at(`calc(${padLeft} + ${padRight})`), at(valueOf(middle, "max-width")));
       const where = `${width} wide, a panel of ${panel}, the story ${low ? "open" : "shut"}, text ${rem}px`;
+
       // Where the widest card fits beside the story, the middle is where it always was: the map's own, or the story's reserve.
       if (width - panel >= at("calc(var(--town-story) + 3 * var(--space-3) + 25rem)")) expect(mid, where).toBe(at("max(calc((100% - var(--town-inset-right)) / 2), var(--town-story-mid))"));
       expect(mid - wide / 2, where).toBeGreaterThanOrEqual(at("calc(var(--town-story) + var(--space-3))"));
@@ -411,6 +462,7 @@ describe("a street's page", () => {
       // A word longer than a line starts where the line does, after the padding on the left: the longest stays on the button.
       expect(wide - at(padLeft), where).toBeGreaterThanOrEqual(longest * letter);
     }
+
     // On a touch screen, in the right-hand corner: the pad is in the left one, three rows and columns of 48px. Held
     // upright under 560px across, the box is the window's foot in two columns, the pad's (with the gap beside it) and the
     // button's. [the window's width, its height, the screen's pixels to a CSS one, the panel beside the map]
@@ -420,6 +472,7 @@ describe("a street's page", () => {
     // Its column holds the gap beside the pad: one more of the box's own put "Go into Flat-pack maze" on two lines at 390px.
     expect(valueOf(upright, "column-gap")).toBe("0");
     const [padColumn] = sides(valueOf(upright, "grid-template-columns"));
+
     for (const [width, height, dpr, panel] of [[320, 640, 2, 0], [360, 740, 2, 0], [390, 844, 3, 0], [844, 390, 3, 0], [1024, 1366, 2, 400], [1080, 810, 2, 400], [1366, 1024, 2, 400]] as const) {
       const letter = letterScale(viewScale(width, height, dpr), dpr);
       const at = (value: string) => lengthOf(value.replace(/env\([^)]*\)/g, "0px"), vars(panel, false, letter), width, 16);
@@ -428,9 +481,11 @@ describe("a street's page", () => {
       const room = width - right - left;
       const where = `${width} wide, a panel of ${panel}`;
       expect(left, where).toBeGreaterThanOrEqual(at("calc(var(--space-3) + 144px + var(--space-3))"));
+
       // Not beside the pad in the narrowest window: there a word too long for the button gives it the row over the pad.
       if (width >= 360) expect(room - at(padLeft), where).toBeGreaterThanOrEqual(longest * letter);
       else expect(width - right - at(valueOf(upright, "left")) - at(padLeft), where).toBeGreaterThanOrEqual(longest * letter);
+
       // At a phone's 390px every door's words in English are one line: "Go into Mystery dinner", "Go onto the pier".
       if (width === 390) {
         for (const id of Object.keys(TOWN_SIGNS).filter((i) => i !== "newsstand")) {
@@ -439,6 +494,7 @@ describe("a street's page", () => {
         }
       }
     }
+
     expect(css).toMatch(/\.town-meet\.is-long \{ grid-template-rows: auto auto 144px; \}/);
     expect(css).toMatch(/\.town-meet\.is-long \.town-act \{ grid-column: 1 \/ -1; grid-row: 2; \}/);
     // A word wider than the button there is found as it is laid out, and gives the button that row.
@@ -454,11 +510,13 @@ describe("a street's page", () => {
     expect(lift).toBe(specificity("button:hover:not(:disabled)"));
     const resets = rules.filter((r) => r.selector.startsWith(":is("));
     expect(resets.length).toBeGreaterThan(0);
+
     for (const r of resets) expect(r.selector).not.toContain(".town-pad button");
     const rule = (selector: string) => rules.findIndex((r) => r.selector === selector);
     const pad = rules[rule(".town-pad button")].body;
     expect(pad).toContain("box-shadow: var(--town-bevel), var(--town-line);");
     expect(pad).toContain("transition: none;");
+
     // A letter's pixel of ground round each of its 48px buttons, and still 44px to press where a letter's pixel is
     // larger: 1.33px on a phone, 2.5px on a tablet 1024px across at two device pixels to one.
     for (const letter of [4 / 3, 1.5, 2, 2.5, 7 / 3]) expect(48 - 2 * lengthOf(valueOf(pad, "margin"), { "--town-letter": `${letter}px` }, 390, 16), `a letter of ${letter}px`).toBeGreaterThanOrEqual(44);
@@ -632,6 +690,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
   it("tells the loop where the speaker stands, and what stands across the map's foot, for it to test where it puts you", () => {
     const atFoot = code().match(/const AT_FOOT = "([^"]+)";/)?.[1].split(", ") ?? [];
     expect(atFoot).toEqual(expect.arrayContaining([".town-tips", ".town-hint", ".town-news", ".town-met-card", ".town-met-figure", ".town-act", ".town-pad button"]));
+
     // Each by a class the page really gives it.
     for (const selector of atFoot) expect(code(), selector).toMatch(new RegExp(`className="(?:[\\w-]+ )*${selector.split(" ")[0].slice(1)}"`));
     // Each as it is laid out now, from the view's west side and up from the foot of what the pad leaves: the boxes
@@ -767,6 +826,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     const parts = said(line);
     expect(parts.some((part) => part.includes(ceremony!))).toBe(true);
     expect(parts.some((part) => /view\.event\.name[\s\S]*view\.event\.line/.test(part))).toBe(true);
+
     // Only from your first step, while whoever greets you has the screen before it; and kept as said when one is closed
     // by hand, which would otherwise have the other said again.
     for (const part of parts) expect(part).toMatch(/^moved && /);
@@ -791,6 +851,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     // Lifted, slid off or cancelled, a finger takes out only what it held.
     const [, lift] = code().match(/const (\w+) = \(e: PointerEvent<HTMLButtonElement>\) => padTo\(padLift\(padHeld\.current, e\.pointerId\)\);/) ?? [];
     expect(lift).toBeTruthy();
+
     for (const end of ["onPointerUp", "onPointerLeave", "onPointerCancel"]) expect(pad).toContain(`${end}: ${lift},`);
     // The pad points where the newest finger still down does: nothing stops you outright.
     expect(piece("const padTo = (held: readonly PadHold[]) => {")).toMatch(/= padPoints\(held\);\s*game\.current\?\.setPad\(dx, dy\);/);
@@ -912,6 +973,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
   it("dresses every one of the town's sheets as the town", () => {
     const sheets = [...code().matchAll(/<Sheet [^\n]*>\n(\s*\{[^\n]*\n)?\s*(<[^\n]*)/g)].map(([, , inside]) => inside);
     expect(sheets).toHaveLength(4);
+
     for (const inside of sheets) expect(inside).toMatch(/^<div ref=\{dress\} className="town-sheet( [\w-]+)?">$/);
     // The page's size of the town's letters goes with it, and the letters themselves: the street's layout names their
     // family on the town alone (app/town/[slug]/layout.tsx), and in a sheet the title, the headings and your characters'
@@ -933,9 +995,11 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     const later = rules.filter((r) => r.selector === ".town" && /--town-(hint-bottom|inset-bottom|room-west)\s*:/.test(r.body));
     expect(later.length).toBeGreaterThanOrEqual(4);
     const dress = rules.find((r) => r.selector === ":is(.town-about-sheet, .sheet-dialog:has(.town-sheet))")?.body ?? "";
+
     for (const said of ["--card: var(--town-board);", "--ink: var(--town-ink);", "--accent: var(--town-glow);", "border-radius: 0;", "background: var(--town-board);", "box-shadow: var(--town-frame);"]) expect(dress).toContain(said);
     // Titles and names in the town's letters.
     const lettered = rules.find((r) => /font-family:\s*var\(--town-font\)/.test(r.body))?.selector ?? "";
+
     for (const kind of [":is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) :is(.sheet-head h2, .kicker)", ".town-about h3", ".town-who a", ".town-looks-mine .town-look span"]) expect(lettered).toContain(kind);
     // The Sheet itself is the site's, unchanged: what a screen reader hears, focus and Escape are its own.
     expect(read("app/Sheet.tsx")).not.toContain("town");
@@ -952,14 +1016,17 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     const button = element("<button ref={actButton}");
     expect(button).toContain('<span className="town-act-main">{actWords}</span>');
     expect(button).toContain('{actJoke && <span className="town-act-more">{actJoke}</span>}');
+
     // What the button says at the pier, the house, the villa and the café (lib/town-signs.ts doorLabel), from the sign as
     // the board has it: an article written small mid-sentence; German says the place first, a capital where it stands;
     // Portuguese folds "em" into the article ("Entrar na casa"): it said "Entrar em A casa" and "Ir até O píer".
     const doors = (lang: "en" | keyof typeof CATALOGS) => {
       const say = lang === "en" ? en : translator(CATALOGS[lang].client);
       const at = (id: string, sign: string) => doorLabel(lang, say, { id, sign: say(sign) });
+
       return [at("pier_at_night", TOWN_SIGNS.pier_at_night), at(HOUSE_SPOT, "The house"), at(VILLA_SPOT, "The villa"), at("corner_cafe", TOWN_SIGNS.corner_cafe)];
     };
+
     expect(doors("en")).toEqual(["Go onto the pier", "Go into the house", "Go into the villa", "Go into Café"]);
     expect(doors("pt")).toEqual(["Ir até o píer", "Entrar na casa", "Entrar na villa", "Entrar em Café"]);
     expect(doors("es")).toEqual(["Entrar en el muelle", "Entrar en la casa", "Entrar en la villa", "Entrar en Café"]);
@@ -968,6 +1035,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(doors("id")).toEqual(["Pergi ke Dermaga", "Masuk ke Rumahnya", "Masuk ke Vila", "Masuk ke Kafe"]);
     expect(doors("ja")).toEqual(["桟橋へ行く", "ハウスに入る", "ヴィラに入る", "カフェに入る"]);
     expect(doors("ko")).toEqual(["부두에 가기", "하우스에 들어가기", "빌라에 들어가기", "카페에 들어가기"]);
+
     for (const [lang, c] of Object.entries(CATALOGS)) expect((c.client as Record<string, string>)["Go onto {place}"], lang).toContain("{place}");
     // A word too long for its line breaks where its language allows, with a hyphen, never past the button's edge.
     expect(valueOf(rulesOf(read("app/ux/town.css")).find((r) => r.selector === ".town .town-act")?.body ?? "", "hyphens")).toBe("auto");
@@ -982,6 +1050,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(css).toContain("\n.town-hint-touch { display: none; }");
     expect(mediaOf(css, "  .town-hint-keys { display: none; }")).toBe("(pointer: coarse)");
     expect(mediaOf(css, "  .town-hint-touch { display: inline; }")).toBe("(pointer: coarse)");
+
     for (const [lang, c] of Object.entries(CATALOGS)) expect((c.client as Record<string, string>)["Tap where you want to go, or use the pad. Walk up to someone to talk."], lang).toBeTruthy();
   });
 
@@ -1011,6 +1080,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
   // the action button) left focus on nothing: the next Tab started from the top of the page.
   it("gives the bar's button for what was put away the focus it had, never nothing", () => {
     const seen = piece("const seen = (e: FocusEvent) => {");
+
     for (const box of ['el.closest(".town-quest")', 'el?.closest<HTMLElement>(".town-news")', 'el.closest(".town-notices")']) expect(seen).toContain(box);
     const rescue = code().match(/useLayoutEffect\(\(\) => \{\s*const was = lastFocus\.current;[\s\S]*?\n {2}\}\);/)?.[0] ?? "";
     expect(rescue).toContain("if (was.el.isConnected && was.el.getClientRects().length > 0) return;");
@@ -1024,5 +1094,15 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(of).toContain("t(view.hello)");
     expect(of).toContain("f.bubble === view.hello || (!moved && locale !== DEFAULT_LOCALE)");
     expect(element('<span className="town-bubble"')).toContain("{bubbleOf(f)}");
+  });
+  it("moves a person's button with them on a stroll, over the picture only, lays the names out again after each, and hands the loop the ways, the hour and the sky", () => {
+    const css = read("app/ux/town.css");
+    const moved = rulesOf(css).filter((r) => r.selector === ".has-scene .town-figure" && valueOf(r.body, "translate"));
+
+    expect(moved.map((r) => valueOf(r.body, "translate"))).toEqual(["calc(var(--town-dx, 0) * var(--town-k) * 1px) calc(var(--town-dy, 0) * var(--town-k) * 1px)"]);
+    expect(rulesOf(css).filter((r) => /\.town-figure/.test(r.selector) && !r.selector.startsWith(".has-scene") && /(^|[;\s])translate:/.test(r.body))).toEqual([]);
+    expect(piece("const lay = () => {")).toContain("scroller.dataset.strolls");
+    expect(code()).toContain("stroll: f.stroll");
+    expect(code()).toContain("mood: { phase: v.phase, weather: v.weather }");
   });
 });

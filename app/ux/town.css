@@ -1040,6 +1040,9 @@ html:has(.town-full) {
 @media (pointer: coarse) {
   .has-scene .town-figure { width: max(44px, 18 * var(--town-art)); --town-half: max(22px, 9 * var(--town-art)); }
 }
+/* Somebody strolling a tile from where they stand (lib/town-stroll.ts): the loop gives their button how far, in the
+   map's own pixels, and the button goes with them, name and all. Over the picture only: on the plain map nobody strolls. */
+.has-scene .town-figure { translate: calc(var(--town-dx, 0) * var(--town-k) * 1px) calc(var(--town-dy, 0) * var(--town-k) * 1px); }
 .has-scene .town-name {
   top: calc(100% + var(--town-letter));
   transform: translateX(calc(-50% + var(--town-nudge)));

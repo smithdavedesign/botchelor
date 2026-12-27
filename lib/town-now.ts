@@ -1,6 +1,7 @@
 /**
  * Who is where in Heartsease right now (docs/PRDs/walkable-heartsease.md): the walkable town's one read. Not a
- * simulation: nobody moves between visits, and no model is called. `townFacts` reads what the site already writes (the
+ * simulation: nobody moves between visits (in a visitor's browser people step a tile from where they stand and back, on
+ * the tiles `stroll` gives them: lib/town-stroll.ts), and no model is called. `townFacts` reads what the site already writes (the
  * town's jobs, the season's cast, tonight's dates, today's tabloid, Swoon's unfollows, the house's scene, who else has
  * taken a place in town), and `townNow` lays one street out from them: pure, the same facts give the same street.
  *
@@ -46,16 +47,19 @@ import {
   type TownPhase,
   type TownWeather,
 } from "./town-map";
-import { TILE, WALKABLE, tileAt, tileKey, type Tile } from "./town-walk";
+import { TILE, WALKABLE, tileAt, tileKey, type Facing, type Tile } from "./town-walk";
 import { buildWorld, inSight, keptClear, tooClose, type World } from "./town-world";
 import { venueBackdropCss, venueName } from "./venues";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
+
 /** How long after it airs a date still counts as tonight's. */
 export const TONIGHT_HOURS = 12;
+
 /** How far back a place remembers its dates. */
 export const PLACE_MEMORY_DAYS = 30;
+
 /** The most people from outside the cast shown at one place, and on one street. */
 export const RESIDENTS_PER_PLACE = 2;
 export const RESIDENTS_PER_STREET = 8;
@@ -180,15 +184,19 @@ export const standOf = (place: string): Neighbourhood | null => (place.startsWit
 /** A venue's name as a sign: "A late-night diner", without what follows a comma or sits in brackets. */
 export const signOf = (venue: string): string => {
   const s = venueName(venue).replace(/\s*\(.*?\)/g, "").split(",")[0].trim();
+
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
 /** The same, read mid-sentence: "the late-night diner". */
 export const placePhrase = (venue: string): string => {
   if (venue === HOUSE_SPOT) return "the gate of the show's house";
+
   if (venue === VILLA_SPOT) return "the villa";
+
   if (standOf(venue)) return "the newsstand";
   const s = signOf(venue);
+
   return /^(A|An)\s/.test(s) ? `the ${s.replace(/^(A|An)\s/, "")}` : s.charAt(0).toLowerCase() + s.slice(1);
 };
 
@@ -196,17 +204,23 @@ export const placePhrase = (venue: string): string => {
 export function whereIs(f: TownFacts, id: string, phase: TownPhase): { place: string; slug: string; doing: string; inside: boolean; date: TownDate | null } | null {
   const night = phase === "evening" || phase === "late";
   const date = night ? (f.dates.find((d) => (d.a.id === id || d.b.id === id) && neighbourhoodOfVenue(d.venue)) ?? null) : null;
+
   if (date) {
     const other = date.a.id === id ? date.b : date.a;
+
     return { place: date.venue, slug: townSlug(neighbourhoodOfVenue(date.venue)!), doing: `is at ${placePhrase(date.venue)} with ${shortName(other.name)}`, inside: false, date };
   }
+
   if (f.villa?.some((v) => v.id === id)) return { place: VILLA_SPOT, slug: "the-front", doing: "is in the villa this month", inside: true, date: null };
+
   // The season's lead lives up at the house. Everyone else on the season keeps their day job (a classic month casts the
   // whole town, and a town with everybody indoors is no town), and is at the house when they'd otherwise be off.
   if (f.lead === id) return { place: HOUSE_SPOT, slug: "the-heights", doing: "is this season's lead, up at the house", inside: true, date: null };
   const hour = townHourOf(id, phase, isRaining(f.weather));
   const n = hour ? neighbourhoodOfVenue(hour.venue) : null;
+
   if (hour && n) return { place: hour.venue, slug: townSlug(n), doing: hour.line, inside: false, date: null };
+
   return f.onSeason.includes(id) ? { place: HOUSE_SPOT, slug: "the-heights", doing: "is in the house this season", inside: true, date: null } : null;
 }
 
@@ -216,13 +230,16 @@ export function whereIs(f: TownFacts, id: string, phase: TownPhase): { place: st
  */
 export function isAt(f: TownFacts, id: string, place: string, phase: TownPhase): boolean {
   const stand = standOf(place);
+
   return stand ? townWorld(f, townSlug(stand), phase)!.figures.some((g) => g.id === id && g.place === place) : whereIs(f, id, phase)?.place === place;
 }
 
 const safe = (line: string | null | undefined): string | null => (line && !ENDING_WORDS.test(line) ? line : null);
+
 /** A line cut to a bubble: its first sentence, and the second too when the first is only a few words. */
 const firstSentence = (s: string): string => {
   const parts = s.split(/(?<=[.!?])\s+/);
+
   return parts[0].length < 40 && parts[1] ? `${parts[0]} ${parts[1]}` : (parts[0] ?? s);
 };
 
@@ -237,6 +254,7 @@ const OFFSETS = [-48, 52, -104, 108, -150, 154] as const;
  */
 export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView | null {
   const street = streetOf(slug, { villa: !!f.villa });
+
   if (!street) return null;
   const today = f.now.slice(0, 10);
   const ceremony = f.ceremony_on === today && (phase === "evening" || phase === "late");
@@ -246,22 +264,28 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
   const apartOf = (id: string) => f.apart.find((u) => u.from === id || u.to === id) ?? null;
 
   type Draft = Omit<TownFigure, "x" | "greets"> & { edge?: -1 | 1 };
+
   const drafts: Draft[] = [];
 
   // The cast: at their date tonight, in the house or the villa, or at their hours.
   const everyone = new Map(byId);
+
   for (const d of f.dates) for (const side of [d.a, d.b]) if (!everyone.has(side.id)) everyone.set(side.id, side);
+
   for (const c of everyone.values()) {
     const w = whereIs(f, c.id, phase);
     const house = !!TOWN_SPOTS[c.id] || f.onSeason.includes(c.id);
+
     // Someone on a date tonight who has no life in town of their own stands at the venue for the evening and nowhere else.
     if (!w || w.slug !== slug || !placeIds.has(w.place)) continue;
+
     if (!house && !w.date && !f.villa?.some((v) => v.id === c.id)) continue;
     const story = storyOf(c.id);
     const headline = safe(story?.headline);
     const apart = apartOf(c.id);
     const race = f.race.find((r) => r.id === c.id) ?? null;
     const other = w.date ? (w.date.a.id === c.id ? w.date.b : w.date.a) : null;
+
     const bubble =
       (headline && clipLine(headline, SAID_LETTERS)) ??
       (other ? `Tonight: ${shortName(c.name)} and ${shortName(other.name)}. No, we're not telling you how it goes.` : null) ??
@@ -271,6 +295,7 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
       (ceremony ? "Ceremony night up at the house. The whole town is pretending not to watch." : null) ??
       (TOWN_OPENERS[c.id] && !w.inside && TOWN_SPOTS[c.id]?.venue === w.place ? firstSentence(TOWN_OPENERS[c.id]) : null) ??
       (f.event && f.event.slug === slug ? firstSentence(f.event.line) : null);
+
     const apartName = apart ? (apart.from === c.id ? apart.to_name : apart.from_name) : null;
     drafts.push({
       id: c.id,
@@ -295,9 +320,12 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
   // People from outside the cast who took a place on this street: a few a place, a few a street.
   const perPlace = new Map<string, number>();
   let residents = 0;
+
   for (const r of f.residents) {
-    if (!placeIds.has(r.venue) || drafts.some((d) => d.id === r.id) || residents >= RESIDENTS_PER_STREET) continue;
+    // Somebody with a date tonight stands at the date, on whichever street it is (the cast loop above, whereIs): not here as well.
+    if (!placeIds.has(r.venue) || drafts.some((d) => d.id === r.id) || whereIs(f, r.id, phase)?.date || residents >= RESIDENTS_PER_STREET) continue;
     const n = perPlace.get(r.venue) ?? 0;
+
     if (n >= RESIDENTS_PER_PLACE) continue;
     perPlace.set(r.venue, n + 1);
     residents += 1;
@@ -324,8 +352,11 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
   // The locals, where their day puts them; on a ceremony night the ones on the hill gather at the gate.
   for (const l of TOWN_LOCALS) {
     let place = l.where[phase];
+
     if (!place) continue;
+
     if (ceremony && slug === "the-heights" && placeIds.has(place)) place = HOUSE_SPOT;
+
     if (!placeIds.has(place)) continue;
     drafts.push({
       id: l.id,
@@ -345,6 +376,7 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
       lines: l.lines.map((line) => {
         const who = line.about ? byId.get(line.about) : null;
         const w = line.about ? whereIs(f, line.about, phase) : null;
+
         return { text: line.text, about: who ? who.id : null, about_name: who ? shortName(who.name) : null, about_slug: who && w ? w.slug : null };
       }),
       apart_from: null,
@@ -356,6 +388,7 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
   for (const u of f.apart) {
     const a = drafts.find((d) => d.id === u.from);
     const b = drafts.find((d) => d.id === u.to);
+
     if (a && b && a.place === b.place) {
       a.edge = -1;
       b.edge = 1;
@@ -363,25 +396,33 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
   }
 
   const figures: TownFigure[] = [];
+
   for (const p of street.places) {
     const here = drafts.filter((d) => d.place === p.id).sort((a, b) => (a.kind === b.kind ? a.id.localeCompare(b.id) : a.kind === "cast" ? -1 : b.kind === "cast" ? 1 : a.kind.localeCompare(b.kind)));
     let k = 0;
+
     for (const d of here) {
       const { edge, ...rest } = d;
       const dx = edge ? edge * 112 : OFFSETS[Math.min(k++, OFFSETS.length - 1)];
       figures.push({ ...rest, x: p.x + dx, greets: false });
     }
   }
+
   // Who a newcomer meets first: the nearest of the cast you can talk to, out on the street.
   const greeter = figures.filter((g) => g.kind === "cast" && g.talk && !g.inside).sort((a, b) => Math.abs(a.x - street.start) - Math.abs(b.x - street.start))[0] ?? figures.filter((g) => g.talk).sort((a, b) => Math.abs(a.x - street.start) - Math.abs(b.x - street.start))[0];
+
   if (greeter) greeter.greets = true;
 
   const season = f.onSeason.length > 0;
+
   const places: TownPlaceView[] = street.places.map((p) => {
     if (p.kind === "newsstand") return { id: p.id, kind: p.kind, x: p.x, name: "Pier Pressure", backdrop: null, css: null, history: null, date: null, href: null };
+
     if (p.kind === "house") return { id: p.id, kind: p.kind, x: p.x, name: "The house", backdrop: "/cast/house-terrace-v1.webp", css: null, history: null, date: null, href: season ? null : "/house" };
+
     if (p.kind === "villa") return { id: p.id, kind: p.kind, x: p.x, name: "The villa", backdrop: null, css: null, history: null, date: null, href: `/shows/${BOT_ISLAND.id}` };
     const date = f.dates.find((d) => d.venue === p.id) ?? null;
+
     return {
       id: p.id,
       kind: p.kind,
@@ -397,9 +438,11 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
 
   // The day's thread: the first story about someone you can walk up to today, wherever they are.
   let quest: TownQuest | null = null;
+
   for (const s of f.stories) {
     if (!safe(s.headline)) continue;
     const who = s.character_ids.map((id) => ({ id, face: byId.get(id), w: whereIs(f, id, phase) })).find((x) => x.face && x.w);
+
     if (who) {
       quest = { headline: s.headline, character_id: who.id, name: shortName(who.face!.name), slug: who.w!.slug, action: s.action };
       break;
@@ -427,11 +470,14 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
 
 /** A place on the walkable map: the street's own view of it, and where its building stands (lib/town-world.ts). */
 export type WorldPlaceView = TownPlaceView & { key: string; slug: string; tx: number; ty: number; w: number; h: number; door: Tile };
+
 /**
  * Someone on the walkable map: the street's own view of them, and the tile they stand on. `x`, `y` are its centre in
- * pixels; `place` is the key of the place they are at.
+ * pixels; `place` is the key of the place they are at. `stroll`: the tiles beside theirs they may step to and back, by
+ * the way each lies, and the way they look standing there (giveWays; lib/town-stroll.ts walks them). None: they stand.
  */
-export type WorldFigure = TownFigure & { slug: string; tx: number; ty: number; y: number };
+export type WorldFigure = TownFigure & { slug: string; tx: number; ty: number; y: number; stroll?: { way: Facing; gaze?: Facing }[] };
+
 export type TownWorldView = Omit<TownView, "places" | "figures" | "exits" | "width" | "start" | "event"> & {
   event: { name: string; line: string; slug: string } | null;
   map: Pick<World, "cols" | "rows" | "grid" | "decor" | "districts">;
@@ -470,12 +516,14 @@ const SIDE_BY_SIDE = Math.hypot(1, 2);
 function twoOf(spots: readonly Tile[], way: 1 | -1): [Tile, Tile] | null {
   const pairs = spots.flatMap((a, i) => spots.slice(i + 1).map((b) => [a, b] as [Tile, Tile]));
   const apart = ([a, b]: [Tile, Tile]) => way * Math.hypot(a.tx - b.tx, a.ty - b.ty);
+
   return pairs.sort((p, q) => apart(p) - apart(q))[0] ?? null;
 }
 
 /** Whether a walk straight from one tile to another, a step at a time toward it, finds open ground all the way: nothing stands between them. */
 function joined(world: World, from: Tile, to: Tile): boolean {
   let at = [from];
+
   for (let steps = Math.abs(to.tx - from.tx) + Math.abs(to.ty - from.ty); steps > 0; steps--)
     at = at.flatMap((t) =>
       [
@@ -486,6 +534,7 @@ function joined(world: World, from: Tile, to: Tile): boolean {
         .map(([dx, dy]) => ({ tx: t.tx + dx, ty: t.ty + dy }))
         .filter((next) => WALKABLE.includes(tileAt(world, next.tx, next.ty))),
     );
+
   return at.some((t) => t.tx === to.tx && t.ty === to.ty);
 }
 
@@ -493,15 +542,19 @@ function joined(world: World, from: Tile, to: Tile): boolean {
 function nearestOpen(world: World, from: Tile, fits: (t: Tile) => boolean): Tile | null {
   const seen = new Set([tileKey(from.tx, from.ty)]);
   const queue = [from];
+
   for (const at of queue) {
     if (fits(at)) return at;
+
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
       const next = { tx: at.tx + dx, ty: at.ty + dy };
+
       if (seen.has(tileKey(next.tx, next.ty)) || !WALKABLE.includes(tileAt(world, next.tx, next.ty))) continue;
       seen.add(tileKey(next.tx, next.ty));
       queue.push(next);
     }
   }
+
   return null;
 }
 
@@ -511,6 +564,7 @@ function nearestOpen(world: World, from: Tile, fits: (t: Tile) => boolean): Tile
  */
 export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWorldView | null {
   const first = townNow(f, home, phase);
+
   if (!first) return null;
   const world = buildWorld({ villa: !!f.villa });
   const spawn = world.districts.find((d) => d.slug === home)!.spawn;
@@ -525,12 +579,16 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
    * arrive; and round a newsstand's places, which whoever steps over to greet you takes once everybody else is stood.
    */
   const needed = new Set<number>();
+
   for (const b of world.buildings) {
     for (const o of [...b.spots, ...b.inside, ...keptClear(b)]) needed.add(tileKey(o.tx, o.ty));
+
     for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 2; dy++) needed.add(tileKey(b.door.tx + dx, b.door.ty + dy));
+
     if (b.kind === "newsstand")
       for (const o of b.spots) for (let dx = -1; dx <= 1; dx++) for (let dy = -2; dy <= 2; dy++) if (tooClose(o, { tx: o.tx + dx, ty: o.ty + dy })) needed.add(tileKey(o.tx + dx, o.ty + dy));
   }
+
   for (const { spawn: s } of world.districts) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) needed.add(tileKey(s.tx + dx, s.ty + dy));
   const spare = (s: Tile) => free(s) && !needed.has(tileKey(s.tx, s.ty));
   /** Clear of anybody already stood, as the places themselves are spaced (tooClose): a figure is wider than its tile. */
@@ -541,17 +599,22 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
    * theirs, so that nobody stands a tile from a place somebody takes after them.
    */
   const later: (() => void)[] = [];
+
   for (const d of world.districts) {
     const v = d.slug === home ? first : townNow(f, d.slug, phase)!;
+
     for (const p of v.places) {
       const b = world.buildings.find((x) => x.slug === d.slug && x.id === p.id);
+
       if (!b) continue;
       places.push({ ...p, key: b.key, slug: d.slug, tx: b.tx, ty: b.ty, w: b.w, h: b.h, door: b.door, x: (b.tx + b.w / 2) * TILE });
       const waiting = new Set(v.figures.filter((g) => g.place === p.id));
+
       const put = (g: TownFigure, s: Tile) => {
         waiting.delete(g);
         figures.push({ ...g, greets: false, slug: d.slug, ...onTile(s) });
       };
+
       /** Behind the gate when they're inside and the place has a yard; otherwise outside. */
       const ground = (g: TownFigure) => (g.inside && b.inside.length ? b.inside : b.spots);
       const from = (g: TownFigure) => (ground(g) === b.inside ? b.inside[0] : b.door);
@@ -564,33 +627,43 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
       const ours = (s: Tile) => !world.districts.some((o) => o.slug !== d.slug && s.tx >= o.x0 && s.tx <= o.x1 && s.ty >= o.y0 && s.ty <= o.y1);
       const roomyInSight = (s: Tile) => roomy(s) && inSight(world, s);
       const out = [(s: Tile) => near(s) && roomyInSight(s), (s: Tile) => ours(s) && roomyInSight(s), roomyInSight, roomy];
+
       const alone = (g: TownFigure) => {
         const spot = [...out, spare].reduce<Tile | null>((found, fits) => found ?? nearestOpen(world, from(g), fits), null);
+
         if (spot) put(g, spot);
       };
+
       // A couple who find no two places side by side: together on the nearest ground with room for both, looked for in the
       // same order as for somebody on their own, either of them on one of the door's own places still free, and nothing
       // standing between the two (BESIDE, joined); else each on their own.
       const together = (a: TownFigure, c: TownFigure) => {
         const own = (s: Tile) => ground(a).some((o) => o.tx === s.tx && o.ty === s.ty) && free(s) && clear(s);
+
         for (const fits of out) {
           const ok = (s: Tile) => own(s) || fits(s);
           const beside = (s: Tile) => BESIDE.map(([dx, dy]) => ({ tx: s.tx + dx, ty: s.ty + dy })).find((o) => joined(world, s, o) && ok(o));
           const one = nearestOpen(world, from(a), (s) => ok(s) && !!beside(s));
+
           if (!one) continue;
           const other = beside(one)!;
           put(a, one);
           put(c, other);
+
           return;
         }
+
         alone(a);
         alone(c);
       };
+
       // Two on a date choose first, and stand side by side; then two who are keeping apart, as far apart as it goes.
       for (const [one, other, way] of [...dates.map((t) => [t.a.id, t.b.id, 1] as const), ...f.apart.map((u) => [u.from, u.to, -1] as const)]) {
         const [a, c] = [...waiting].filter((g) => g.id === one || g.id === other);
+
         if (!a || !c || ground(a) !== ground(c)) continue;
         const two = twoOf(ground(a).filter(free), way);
+
         if (two && (way === -1 || Math.hypot(two[0].tx - two[1].tx, two[0].ty - two[1].ty) <= SIDE_BY_SIDE)) [a, c].forEach((g, i) => put(g, two[i]));
         else if (way === 1) {
           waiting.delete(a);
@@ -598,14 +671,17 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
           later.push(() => together(a, c));
         }
       }
+
       // Everybody else in the order the street gave, on a place of their own while there is one.
       for (const g of waiting) {
         const own = ground(g).find(free);
+
         if (own) put(g, own);
         else later.push(() => alone(g));
       }
     }
   }
+
   for (const go of later) go();
   // Who a newcomer meets first: the nearest of the cast or the locals who is on the screen you arrive on (clear of the
   // hint along its bottom), before others if they have something of their own to say, and one of the cast if they are
@@ -616,6 +692,7 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
   const inView = (g: WorldFigure) => Math.abs(g.tx - spawn.tx) <= 5 && g.ty >= spawn.ty - 5 && g.ty <= spawn.ty + 3;
   const canGreet = (g: WorldFigure) => !g.inside && (g.kind === "cast" ? g.talk : g.kind === "local");
   let greeter: WorldFigure | undefined = figures.filter((g) => canGreet(g) && inView(g)).sort((a, b) => near(a) - near(b))[0];
+
   if (!greeter) {
     // Nobody is on that screen, so somebody has stepped over to the newsstand, and is at the newsstand in all they say
     // and all that is said of them. Somebody who is out in this neighbourhood; else whoever is nearest, a screen away at
@@ -626,6 +703,7 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     const could = figures.filter((g) => canGreet(g) && !dates.some((d) => d.a.id === g.id || d.b.id === g.id)).sort((a, b) => near(a) - near(b));
     const easy = could.filter((g) => !g.apart_from);
     greeter = spot && (easy.find((g) => g.slug === home) ?? easy.find((g) => Math.hypot(g.tx - spawn.tx, g.ty - spawn.ty) <= 24) ?? could[0]);
+
     if (spot && greeter) {
       // What they say there is their own: what they had to say already if it is about them or the night (the paper, a
       // rival, the ceremony), else their line for the newsstand (lib/town-map.ts TOWN_STEPOVERS), and only failing both a
@@ -645,11 +723,16 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
       });
     }
   }
+
   const hello = greeter ? HELLOS[phase][greeter.id.length % HELLOS[phase].length] : null;
+
   if (greeter) {
     greeter.greets = true;
     greeter.bubble ??= hello;
   }
+
+  giveWays(world, needed, figures, dates, phase === "evening" || phase === "late");
+
   return {
     slug: home,
     name: first.name,
@@ -669,11 +752,66 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
   };
 }
 
+/** The four tiles beside where somebody stands, by the way each lies. */
+const STROLL_WAYS: readonly (readonly [Facing, number, number])[] = [
+  ["up", 0, -1],
+  ["down", 0, 1],
+  ["left", -1, 0],
+  ["right", 1, 0],
+];
+
+/**
+ * The way somebody stood on a tile looks when there is something there to look at: up at a place's front or a thing (a
+ * stall, the fountain) whose foot is the row above them, which turns their back to you; after dark, at a lamp beside or
+ * above them. None: the street in front, as everybody else.
+ */
+function gazeAt(world: World, s: Tile, night: boolean): Facing | undefined {
+  const above = (r: { tx: number; ty: number; w: number; h: number }) => r.ty + r.h === s.ty && s.tx >= r.tx && s.tx < r.tx + r.w;
+
+  if (world.buildings.some(above) || world.decor.some(above)) return "up";
+
+  if (!night) return undefined;
+
+  return STROLL_WAYS.find(([way, dx, dy]) => way !== "down" && tileAt(world, s.tx + dx, s.ty + dy) === "L")?.[0];
+}
+
+/**
+ * The tiles beside their own each person may stroll to and back (the page walks them: lib/town-stroll.ts): ground the
+ * town could have stood somebody on (open, needed by no place, door or way in, in sight), too close (tooClose) to nobody
+ * else's place or tiles, given in the town's own order, so nobody strolling ever meets anybody; and what each looks at
+ * there (gazeAt). None for anyone inside, whoever greets you, tonight's two on a date (by their ids alone: whatever
+ * became of the date is never read) or anyone listed twice. Only where people stand decides it.
+ */
+function giveWays(world: World, needed: ReadonlySet<number>, figures: WorldFigure[], dates: readonly TownDate[], night: boolean): void {
+  const dating = new Set(dates.flatMap((d) => [d.a.id, d.b.id]));
+  const count = new Map<string, number>();
+
+  for (const g of figures) count.set(g.id, (count.get(g.id) ?? 0) + 1);
+  const given: Tile[] = [];
+
+  for (const g of figures) {
+    if (g.inside || g.greets || dating.has(g.id) || (count.get(g.id) ?? 0) > 1) continue;
+    const beside = STROLL_WAYS.map(([way, dx, dy]) => ({ way, tx: g.tx + dx, ty: g.ty + dy }));
+    const open = (s: Tile) => WALKABLE.includes(tileAt(world, s.tx, s.ty)) && !needed.has(tileKey(s.tx, s.ty)) && inSight(world, s);
+    const clear = (s: Tile) => figures.every((o) => o === g || !tooClose(o, s)) && given.every((o) => !tooClose(o, s));
+    const mine = beside.filter((s) => open(s) && clear(s));
+    given.push(...mine);
+
+    if (mine.length === 0) continue;
+    g.stroll = mine.map((s) => {
+      const gaze = gazeAt(world, s, night);
+
+      return gaze ? { way: s.way, gaze } : { way: s.way };
+    });
+  }
+}
+
 /** Who is out on each street at a phase: the town's front page (/town) and what an agent's `town` call returns. */
 export function townOverview(f: TownFacts, phase: TownPhase): { slug: string; name: string; description: string; people: { id: string; name: string; doing: string; place: string; talk: boolean }[]; event: boolean }[] {
   return NEIGHBOURHOODS.map((n) => {
     const slug = townSlug(n);
     const v = townNow(f, slug, phase)!;
+
     return {
       slug,
       name: n.name,
@@ -691,12 +829,15 @@ export function townOverview(f: TownFacts, phase: TownPhase): { slug: string; na
 export function townOpener(f: TownFacts, characterId: string, place: string): string[] {
   const hour = TOWN_SPOTS[characterId];
   const lines: string[] = [];
+
   if (place === HOUSE_SPOT) lines.push("You can't come in, we're mid-season and there are cameras in the hedge. Talk to me through the gate. Quickly.");
   else if (standOf(place)) lines.push(TOWN_STEPOVERS[characterId] ?? "I only came over for the paper. Then you turned up looking new, so I'm the welcome committee now. Hello.");
   else if (hour && hour.venue === place && TOWN_OPENERS[characterId]) lines.push(TOWN_OPENERS[characterId]);
   else lines.push(`Oh, hello. You found me at ${placePhrase(place)}. Not many people do.`);
   const story = f.stories.find((s) => s.character_ids.includes(characterId) && safe(s.headline));
+
   if (story) lines.push(`And before you ask: yes, I've seen the paper. "${story.headline}". They left the best part out.`);
+
   return lines;
 }
 
@@ -706,9 +847,11 @@ export function townOpener(f: TownFacts, characterId: string, place: string): st
  */
 export function townHereLine(f: TownFacts, characterId: string, place: string, phase: TownPhase): string | null {
   const n = place === HOUSE_SPOT ? neighbourhoodOfSlug("the-heights") : (standOf(place) ?? neighbourhoodOfVenue(place));
+
   if (!n) return null;
   const v = townNow(f, townSlug(n), phase);
   const others = (v?.figures ?? []).filter((g) => g.kind === "cast" && g.id !== characterId && !g.inside).slice(0, 3).map((g) => `${g.short} (${g.doing.replace(/^is /, "")})`);
+
   return (
     `Right now this person has walked up to you in person at ${placePhrase(place)}, in ${n.name}, Heartsease-on-Sea. Talk as someone standing there with them, here and now, not as someone texting.` +
     (others.length ? ` Also on the street: ${others.join("; ")}. If it fits, send them to go and ask one of them something.` : "")
@@ -726,7 +869,9 @@ const face = (r: LookSource & { name: string; portrait: string | null; hue: numb
 export const lookSql = (alias: string, as = ""): string =>
   `${alias}.pronouns as ${as}pronouns, ${alias}.appearance as ${as}appearance, ${alias}.look as ${as}physical, ${alias}.bio as ${as}bio, ${alias}.age as ${as}age, ${alias}.extras->>'kind' as ${as}kind, ` +
   `case when jsonb_typeof(${alias}.extras->'looks') = 'object' then (${alias}.extras->'looks') - 'after_dark' end as ${as}looks`;
+
 export type LookRow = Required<Pick<LookSource, "pronouns" | "appearance" | "physical" | "bio" | "age" | "kind" | "looks">>;
+
 /** A character as the town reads them: who they are, their picture, and what their figure is drawn from. */
 type FaceRow = { id: string; name: string; portrait: string | null; hue: number | null } & LookRow;
 
@@ -734,6 +879,7 @@ type FaceRow = { id: string; name: string; portrait: string | null; hue: number 
 export async function townFacts(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<TownFacts> {
   const nowIso = now.toISOString();
   const islandOn = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends;
+
   const [castRows, villaRows, dateRows, historyRows, issue, follows, season, residentRows, scene] = await Promise.all([
     db
       .query<FaceRow & { locked: boolean }>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, (c.premium_sku is not null) as locked, ${lookSql("c")} from characters c where c.is_house and c.visibility = 'public' order by c.id`)
@@ -804,29 +950,38 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
       .catch(soft("town: residents", [])),
     latestHouseScene(db, now).catch(soft("town: house scene", null)),
   ]);
+
   const cast = castRows.filter((c) => TOWN_SPOTS[c.id] || isOnSeasonCast(c.id, now)).map((c) => ({ ...face(c), ...(c.locked ? { locked: true } : {}) }));
   const onSeason = cast.filter((c) => isOnSeasonCast(c.id, now)).map((c) => c.id);
   // One whose sheet can't be read (gone private, or the read failed) keeps their name and their place, drawn from their id.
   const named = new Map([...BOT_ISLAND.cast, ...BOT_ISLAND.reserves, ...(BOT_ISLAND.bombshell ? [BOT_ISLAND.bombshell] : [])].map((p) => [p.id, p.name]));
+
   const villa: Face[] | null = villaRows.length
     ? villaRows.map((r) => (r.shown ? face(r) : { id: r.id, name: named.get(r.id) ?? "An islander", portrait: characterPortrait(r.id), hue: null }))
     : null;
+
   const history: TownFacts["history"] = {};
+
   for (const r of historyRows) {
     if (!r.venue) continue;
     const h = (history[r.venue] ??= { count: 0, recent: [] });
     h.count += 1;
+
     if (h.recent.length < 3) h.recent.push({ episode_id: r.id, names: `${shortName(r.a_name)} and ${shortName(r.b_name)}` });
   }
+
   const seen = new Set<string>();
   const residents: TownResident[] = [];
+
   for (const r of residentRows) {
     // One spot a character: where they work before where they're a regular.
     if (seen.has(r.id) || !neighbourhoodOfVenue(r.venue)) continue;
     seen.add(r.id);
     residents.push({ ...face(r), venue: r.venue, role: r.role as TownResident["role"], companion: r.companion });
   }
+
   const inRace = season?.cast.filter((c) => c.state === "in") ?? [];
+
   return {
     now: nowIso,
     cast,
@@ -852,6 +1007,7 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
     apart: follows.filter((u) => u.state === "unfollowed").map((u) => ({ from: u.from, to: u.to, from_name: u.from_name, to_name: u.to_name })),
     race: inRace.map((c) => {
       const rival = c.rival_id ? inRace.find((r) => r.character_id === c.rival_id) : null;
+
       return { id: c.character_id, rival: rival?.character_id ?? null, rival_name: rival ? shortName(rival.name) : null, in_danger: c.in_danger };
     }),
     ceremony_on: season?.held_on ?? null,

@@ -205,7 +205,8 @@ const sightOf = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>):
  */
 const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>> = {}, arrived = false): GameWorld => ({
   map: v.map,
-  people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside })),
+  people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside, stroll: f.stroll })),
+  mood: { phase: v.phase, weather: v.weather },
   doors: v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
   greeter: greeterOf(v),
   sight: arrived ? sightOf(v, pictures) : null,
@@ -918,8 +919,9 @@ export default function TownStreet({
   }, [speaker, speakerX, speakerY, k, letter, drawn, past, inset, met, canAct, moved, view, boards, story, hush, narrow]);
   // The names under people's feet, laid out after the people (lib/town-signs.ts layNames): over the head of their owner,
   // or faded out, where they would lie on somebody standing nearer, on a nearer person's name, or under what lies over
-  // the map (GLASS); shown only while their owner's feet are on the screen. Looked at each frame the camera,
-  // you or what lies over the map has moved, and written as `data-name` on each person's button (app/ux/town.css).
+  // the map (GLASS); shown only while their owner's feet are on the screen. Looked at each frame the camera, you, what
+  // lies over the map, or the end of somebody's stroll (`data-strolls`, app/town/TownGame.ts) has moved, and written as
+  // `data-name` on each person's button (app/ux/town.css).
   useEffect(() => {
     const world = ground.current;
     if (!world || !drawn) return;
@@ -935,7 +937,7 @@ export default function TownStreet({
       const glass = glassEls.map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
       const words = [...world.querySelectorAll<HTMLElement>(".town-bubble")].map((el) => el.getBoundingClientRect());
       const hung = world.querySelector(".town-says[data-under]") !== null;
-      const now = `${scroller.scrollLeft},${scroller.scrollTop},${me.left},${me.top},${hung},${[...glass, ...words].map((b) => `${b.left},${b.top},${b.right},${b.bottom}`).join(";")}`;
+      const now = `${scroller.scrollLeft},${scroller.scrollTop},${me.left},${me.top},${hung},${[...glass, ...words].map((b) => `${b.left},${b.top},${b.right},${b.bottom}`).join(";")},${scroller.dataset.strolls ?? ""}`;
       if (now === seen) return;
       seen = now;
       const art = (TILE / 16) * k;
