@@ -102,10 +102,10 @@ function WhatToPaste({ t, history }: { t: T; history: boolean }) {
           <li>
             <strong>{t("Their history, in the second box:")}</strong>{" "}
             {fillNodes(
-              t("a chat log, a lorebook, a scenario, example dialogue. The show's paid model reads it once into at most {n} short lines, and you tick and reword what stays: what's true of them, what happened between the two of you (they know it as your {companion}), and how they talk.", {
+              t("a chat log, a lorebook, a scenario, example dialogue (a card's own {fields} are read with it). The show's paid model reads it once into at most {n} short lines, and you tick and reword what stays: what's true of them, what happened between the two of you (they know it as your {companion}), and how they talk.", {
                 n: HISTORY_ITEMS_MAX,
               }),
-              { companion: <Link href="/companion">{t("Companion")}</Link> },
+              { companion: <Link href="/companion">{t("Companion")}</Link>, fields: <code>scenario, mes_example, character_book</code> },
             )}
           </li>
         )}

@@ -95,7 +95,7 @@ describe("/import?from=cai", () => {
     expect(steps).toMatch(/<code>Greeting:<\/code>/);
     expect(steps).toMatch(/<code>Definition:<\/code>/);
     expect(cai).toContain("Then a speed date with the cast, right away.");
-    expect(cai).toContain("Botchelor isn't connected to Character.AI.");
+    expect(cai).toContain("Botchelor isn't connected to Character.AI: you bring what you wrote");
     // Nominative only, and nothing about the other company's affairs. The only such words are the trademark line's, saying the opposite.
     expect(cai).toContain(CAI_TRADEMARK);
     expect(cai.replace(CAI_TRADEMARK, "")).not.toMatch(/official|partner|affiliated|endorsed|bankrupt|chapter 11|shut(?:ting)? down/i);
@@ -128,6 +128,63 @@ describe("/import?from=cai", () => {
     expect(meta.title).toBe("Bring your Character.AI character to Botchelor");
     expect(meta.alternates?.canonical).toBe(IMPORT_PATH);
     expect((await generateMetadata(sp())).title).toBe("Bring your character from another app · Botchelor");
+  });
+});
+
+describe("the short form (lib/bring.ts), where somebody without an account can chat", () => {
+  beforeEach(() => vi.stubEnv("COMPANION_OPEN", "1"));
+  const page = async (q: Record<string, string> = {}) => text(renderToStaticMarkup(await ImportPage(sp(q))));
+
+  it("comes first, for whoever comes: who they are and where the two of them left off, then the button", async () => {
+    for (const q of [{}, { from: CAI_SOURCE }, { from: "https://x.example" }]) {
+      const html = await page(q);
+      const at = ["<h1>Pick up where you two left off</h1>", 'id="bring-name"', 'id="bring-age"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
+      expect(at, JSON.stringify(q)).toEqual([...at].sort((a, b) => a - b));
+      expect(at[0]).toBeGreaterThan(-1);
+      expect(html).toContain("no account for your first 5 replies");
+      expect(html.includes("Leaving Character.AI?")).toBe(q.from === CAI_SOURCE);
+    }
+    vi.stubEnv("COMPANION_GUEST_REPLIES", "3");
+    expect(await page()).toContain("no account for your first 3 replies");
+  });
+
+  it("folds the paste box under it, with the steps for somebody from Character.AI, and loads it only when it's opened", async () => {
+    const [plain, cai] = [await page(), await page({ from: CAI_SOURCE })].map((html) => html.slice(html.indexOf("<details"), html.indexOf("</details>")));
+    expect(plain).toContain("Paste a card, a description or a whole chat instead");
+    expect(plain).toMatch(/first_mes/);
+    expect(plain).not.toContain("import-cai-steps");
+    expect(cai).toContain("import-cai-steps");
+    for (const fold of [plain, cai]) expect(fold).not.toContain('id="import-text"');
+  });
+
+  it("isn't for somebody who came for the builder, and is gone with the switch or with chats closed to guests", async () => {
+    for (const q of [{ from: "builder" }, { from: "casting" }]) expect(await page(q)).toContain('id="import-text"');
+    vi.stubEnv("IMPORT_DOOR", "0");
+    expect(await page()).toContain('id="import-text"');
+    vi.stubEnv("IMPORT_DOOR", "");
+    vi.stubEnv("COMPANION_GUEST_REPLIES", "0");
+    const html = await page({ from: CAI_SOURCE });
+    expect(html).toContain('id="import-text"');
+    expect(html).not.toContain("bring-name");
+  });
+
+  it("promises what happens and no more: an AI plays them, it knows what they write, and whose page this isn't", async () => {
+    const html = await page({ from: CAI_SOURCE });
+    expect(html).toContain("An AI plays them");
+    expect(html).toContain("All they know of it is what you wrote");
+    expect(html).toContain("Botchelor isn't connected to Character.AI");
+    expect(html).toContain(CAI_TRADEMARK);
+    const said = html.replace(CAI_TRADEMARK, "").replace(/<[^>]+>/g, " ");
+    expect(said).not.toMatch(/they(?:'ll)? remember|the same character|exactly where|rescue|transfer|official|partner|affiliated|endorsed|bankrupt|chapter 11|shut(?:ting)? down/i);
+  });
+
+  it("says so in a search result", async () => {
+    const cai = await generateMetadata(sp({ from: CAI_SOURCE }));
+    expect(cai.title).toBe("Bring your Character.AI character to Botchelor");
+    expect(cai.description).toContain("they text you first");
+    expect((await generateMetadata(sp())).description).toContain("they text you first");
+    vi.stubEnv("IMPORT_DOOR", "0");
+    expect((await generateMetadata(sp())).description).toContain("builder");
   });
 });
 

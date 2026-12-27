@@ -814,8 +814,8 @@ describe("the pages", () => {
       expect(html).toContain('<textarea id="import-history"');
       expect(html).toContain("Bring their history");
       expect(html).toContain("Your paste is sent once to the show's AI model to be read; we never store or log it, and only the lines you keep are saved.");
-      expect(html).toContain("Raw transcripts aren't kept");
-      expect(html).toMatch(/<code>scenario<\/code>.*<code>mes_example<\/code>.*<code>character_book<\/code>/s);
+      expect(html).toContain("What you paste is sent once to the show's AI model to be read. We never store or log it, and only the lines you keep are saved");
+      expect(html).toContain("<code>scenario, mes_example, character_book</code>");
       expect(html).not.toContain("stay behind");
       // What they type there is never read by the engagement beacon.
       expect(html).toMatch(/<div class="import-history" data-private="true">/);
