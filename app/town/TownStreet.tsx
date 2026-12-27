@@ -381,6 +381,8 @@ export default function TownStreet({
   /** The buildings' pictures (TownWorldScene's fronts), once the picture is up; and whether you came in by the street's way in. */
   const picturesNow = useRef<Readonly<Record<string, Picture>>>({});
   const arrivedNow = useRef(false);
+  /** In a room, its size: the map zooms in until it fills the window (lib/town-walk.ts viewScale). */
+  const fit = useRef(initial.room ? roomSize(initial.room.id) : undefined);
   /** The fingers on the phone's pad and what each holds, the newest press last (lib/town-walk.ts). */
   const padHeld = useRef<readonly PadHold[]>([]);
   const openNow = useRef<Open>(null);
@@ -445,7 +447,7 @@ export default function TownStreet({
 
     const measure = () => {
       const density = window.devicePixelRatio || 1;
-      setK(viewScale(host.clientWidth, host.clientHeight, density, window.matchMedia(FINE).matches && !window.matchMedia(TOUCH).matches, initial.room ? roomSize(initial.room.id) : undefined));
+      setK(viewScale(host.clientWidth, host.clientHeight, density, window.matchMedia(FINE).matches && !window.matchMedia(TOUCH).matches, fit.current));
       setDpr(density);
       setWidth(host.clientWidth);
       // What the stylesheet gives the map's box past the map itself: it changes with the window, as this does.
