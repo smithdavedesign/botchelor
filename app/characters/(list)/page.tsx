@@ -226,7 +226,7 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
             )}
             {/* Text, the paid product, is the card's lead: a soft fill, not the page's loud gradient (2026-12-06 designer's-eye
                 audit, item 3), so a grid of cards still reads as one ask each, not fifteen shouting. */}
-            {text && <TalkButton characterId={text.characterId} name={e.name} label={text.label} className="button secondary button-lead" track={text.track} />}
+            {text && <TalkButton characterId={text.characterId} name={shortName(e.name)} label={text.label} className="button secondary button-lead" track={text.track} />}
           </div>
         )}
       </div>
