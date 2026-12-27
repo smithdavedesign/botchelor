@@ -592,7 +592,11 @@
 .bring-form button[type="submit"] {
   margin: 0;
 }
-/* Closed for somebody under 18: the notice is all that's left of the page. */
+/* Clear of the bar at the top when the focus brings it into view. */
+.bring-help {
+  scroll-margin-top: 7rem;
+}
+/* Closed for somebody under 18: the notice, and any help above it, is all that's left of the page. */
 .bring-closed ~ *,
 .import-tool:has(.bring-closed) ~ * {
   display: none;

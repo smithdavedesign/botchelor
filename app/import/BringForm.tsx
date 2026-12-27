@@ -50,6 +50,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const [no, setNo] = useState<No | null>(null);
   const [help, setHelp] = useState<CrisisResources | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const helpBox = useRef<HTMLDivElement>(null);
   const sent = useRef<Sent | null>(null);
   const looked = useRef<"no" | "asked" | "answered">("no");
   const button = t("Have them text me");
@@ -87,10 +88,18 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     };
   }, [handed]);
 
+  // They're at the button, and both are above it: the help comes first, then the box to change, once the help is closed.
   useEffect(() => {
     const box = no?.field && form.current?.elements.namedItem(no.field);
-    if (box instanceof HTMLElement) box.focus();
-  }, [no]);
+    const first = help ? helpBox.current : box;
+    if (first instanceof HTMLElement) first.focus();
+  }, [no, help]);
+
+  function refuse(why: No) {
+    // Closed for somebody under 18, nothing they wrote stays here either.
+    if (why.error === "adults_only") keep(null);
+    setNo(why);
+  }
 
   /** As they start: whether they can finish at all, and the session the character will be theirs by. */
   async function look() {
@@ -99,7 +108,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     const said = await fetch(BRING).then((r) => (r.ok ? (r.json() as Promise<{ stop: No | null }>) : null), () => null);
     if (!said) return;
     looked.current = "answered";
-    if (said.stop) setNo({ ...said.stop, early: true });
+    if (said.stop) refuse({ ...said.stop, early: true });
   }
 
   async function send(e: FormEvent<HTMLFormElement>) {
@@ -132,26 +141,34 @@ export default function BringForm({ from = null }: { from?: string | null }) {
 
     const why = r?.data as Partial<No> | undefined;
     const crisis = crisisFrom(r?.data);
-    if (why?.error === "adults_only") keep(null);
     setBusy(false);
     setHelp(crisis);
-    setNo({ error: why?.error ?? "network", message: why?.message, field: why?.field, reason: why?.reason });
+    refuse({ error: why?.error ?? "network", message: why?.message, field: why?.field, reason: why?.reason });
     // Never what somebody in a crisis or under 18 came up against.
     if (!crisis && why?.error !== "adults_only" && why?.reason !== "minor") queueEvent("bring_refused", { from: door, reason: why?.reason ?? why?.error ?? "network", field: why?.field ?? null });
   }
 
   /** The server's own words for it, or the form's where the server has given none. */
-  const said = (n: No) =>
+  const sayWhy = (n: No) =>
     n.message ??
     (n.reason === "minor"
       ? t("This reads as somebody under 18. Every character here is an adult, so we can't bring them in.")
       : t("That didn't go through. Check your connection, then press the button again: nothing gets made twice."));
 
+  const helped = help && (
+    <div className="bring-help" tabIndex={-1} ref={helpBox}>
+      <CrisisNotice resources={help} onClose={() => setHelp(null)} />
+    </div>
+  );
+
   if (no?.error === "adults_only") {
     return (
-      <p className="notice bring-closed" role="alert">
-        {linkSafety(said(no))}
-      </p>
+      <>
+        {helped}
+        <p className="notice bring-closed" role="alert">
+          {linkSafety(sayWhy(no))}
+        </p>
+      </>
     );
   }
 
@@ -165,12 +182,12 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const why = (name: Box) =>
     no?.field === name && (
       <p className="error" role="alert" id="bring-why">
-        {said(no)}
+        {sayWhy(no)}
       </p>
     );
   const whyNot = no && !no.field && (
     <p className="error" role="alert">
-      {said(no)} {(no.error === "replies" || no.error === "characters") && <Link href={signinHere()}>{t("Make a free account")}</Link>}
+      {sayWhy(no)} {(no.error === "replies" || no.error === "characters") && <Link href={signinHere()}>{t("Make a free account")}</Link>}
     </p>
   );
 
@@ -188,7 +205,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       onChange={(e) => keep({ words: wordsIn(e.currentTarget), sent: sent.current })}
       onFocusCapture={() => void look()}
     >
-      {help && <CrisisNotice resources={help} onClose={() => setHelp(null)} />}
+      {helped}
       {no?.early && whyNot}
       {filled && (
         <p className="muted small" role="status">

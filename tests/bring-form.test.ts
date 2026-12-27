@@ -6,6 +6,7 @@ import I18nProvider from "@/app/I18nProvider";
 import BringForm from "@/app/import/BringForm";
 import HandedOver from "@/app/import/Handed";
 import { characterText, type ExportCharacter } from "@/lib/cai-export";
+import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import type { Locale } from "@/lib/i18n/locales";
 import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
@@ -123,4 +124,44 @@ describe("what it keeps in the tab", () => {
     expect(posts()[2].body.key).not.toBe(posts()[0].body.key);
     expect(browser.tab.size).toBe(0);
   });
+});
+
+describe("when their words may be somebody's in a crisis", () => {
+  const send = async (status: number, body: Record<string, unknown>) => {
+    answer = { status, body: { ...body, crisis_resources: CRISIS_RESOURCES } };
+    const page = open();
+    page.type(WORDS);
+    page.tick();
+    page.press();
+    await page.until(() => expect(page.text()).toContain(body.message));
+
+    return page;
+  };
+
+  it("takes them to the help before a refused box, and to the box once they close it", async () => {
+    const page = await send(422, { error: "refused", field: "left_off", reason: "personal", message: "Leave out phone numbers." });
+    expect(page.focused()?.text).toContain("988");
+
+    page.fire(page.find((el) => el.tag === "button" && el.text === "Close")!, "onClick");
+    expect(page.text()).not.toContain("988");
+    expect(page.focused()?.props.name).toBe("left_off");
+  });
+
+  it("keeps the help above the notice when the page closes for somebody under 18: what comes after it is hidden", async () => {
+    const page = await send(403, { error: "adults_only", message: "This is for adults." });
+    expect(page.text()).toMatch(/988.*This is for adults\./);
+    expect(page.focused()?.text).toContain("988");
+    expect(page.find((el) => el.tag === "form")).toBeNull();
+    expect(browser.tab.size).toBe(0);
+  });
+});
+
+it("closes at the first touch for somebody who has said they're under 18, and keeps nothing of an export", async () => {
+  stop = { error: "adults_only", message: "This is for adults." };
+  fromExport();
+  const page = open();
+  await page.until(() => expect(browser.tab.has("bz_bring")).toBe(true));
+  page.fire(page.find((el) => el.tag === "form")!, "onFocusCapture");
+  await page.until(() => expect(page.text()).toBe("This is for adults."));
+  expect(browser.tab.size).toBe(0);
 });
