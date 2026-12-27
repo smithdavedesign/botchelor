@@ -356,7 +356,7 @@ describe.each([["with the villa", true], ["without the villa", false]] as const)
             paper_day: null,
             apart: [],
             race: [],
-            ceremony_on: null,
+            night: null,
             residents: [0, 1].map((i) => ({ ...face(`res-${venue}-${i}`, `Res ${i}`), venue, role: "regular" as const, companion: true })),
             overheard: null,
             weather: "clear",

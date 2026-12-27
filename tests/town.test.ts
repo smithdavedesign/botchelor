@@ -78,7 +78,7 @@ const facts = (over: Partial<TownFacts> = {}): TownFacts => ({
   paper_day: null,
   apart: [],
   race: [],
-  ceremony_on: null,
+  night: null,
   residents: [],
   overheard: null,
   weather: "clear",
@@ -375,14 +375,15 @@ describe("who is where, by rule", () => {
     expect(greeters[0]).toMatchObject({ id: "house-wally", kind: "cast", talk: true });
   });
 
-  it("on a ceremony night the town watches the house, and the hill's locals wait at the gate", () => {
-    const f = facts({ ceremony_on: "2026-11-10", onSeason: ["house-teo"], lead: "house-teo" });
-    const night = townNow(f, "the-heights", "evening")!;
-    expect(night.ceremony).toBe(true);
-    expect(night.figures.find((g) => g.id === "local-bex")!.place).toBe(HOUSE_SPOT);
-    expect(night.figures.find((g) => g.id === "house-teo")!.bubble).toMatch(/Ceremony tonight/);
-    expect(townNow(f, "the-heights", "afternoon")!.ceremony).toBe(false);
-    expect(townNow(f, "neon-mile", "evening")!.ceremony).toBe(true);
+  it("while the town gathers for a ceremony, by the server's clock, the house's cast say so and every street knows", () => {
+    const night = { kind: "ceremony" as const, show: "botchelor" as const, at: new Date(NOW.getTime() + 3_600_000).toISOString(), slug: "the-heights", place: HOUSE_SPOT, vote_href: null, result: null };
+    const f = facts({ night, onSeason: ["house-teo"], lead: "house-teo" });
+    // The visitor's own clock says afternoon: the night is at one instant for everybody.
+    const heights = townNow(f, "the-heights", "afternoon")!;
+    expect(heights.night).toMatchObject({ state: "gathering", kind: "ceremony", slug: "the-heights" });
+    expect(heights.figures.find((g) => g.id === "house-teo")!.bubble).toMatch(/Ceremony tonight/);
+    expect(townNow(f, "neon-mile", "evening")!.night?.state).toBe("gathering");
+    expect(townNow(facts({ onSeason: ["house-teo"], lead: "house-teo" }), "the-heights", "evening")!.night).toBeNull();
   });
 
   it("opens the villa on the Front only while that show runs", () => {
@@ -420,7 +421,7 @@ describe("who is where, by rule", () => {
       stories: [{ headline: "SPOTTED: Teo and Nell", character_ids: ["house-teo"], action: { kind: "watch", href: "/episodes/ep-1" } }],
       apart: [{ from: "house-orin", to: "house-wally", from_name: "Orin Test", to_name: "Wally Test" }],
       race: [{ id: "house-nell", rival: "house-sable", rival_name: "Sable", in_danger: true }],
-      ceremony_on: "2026-11-10",
+      night: { kind: "ceremony", show: "botchelor", at: new Date(NOW.getTime() + 3_600_000).toISOString(), slug: "the-heights", place: HOUSE_SPOT, vote_href: null, result: null },
     });
 
     for (const slug of TOWN_SLUGS) {

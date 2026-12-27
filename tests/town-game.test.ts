@@ -557,7 +557,7 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
       paper_day: null,
       apart: [],
       race: [],
-      ceremony_on: null,
+      night: null,
       residents: [],
       overheard: null,
       weather: "clear",

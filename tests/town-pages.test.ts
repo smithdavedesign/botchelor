@@ -813,18 +813,29 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
 
   // A screen reader heard none of the day's notices: they are out of the page until the first step and again whenever
   // somebody speaks (app/ux/town.css), and nothing said them as they came. The line that says them is always there.
+  // A plan member's locals greet the character they walk as by name (lib/town-news.ts nextHi): the page hands the street
+  // a yes or a no, read from the plan, and nothing else about the account.
+  it("tells the street only whether you are on the plan, and greets by your character's name, never the account's", () => {
+    const page = read("app/town/[slug]/page.tsx");
+    expect(page).toContain('member = await planState(db, auth.userId, "companion", now).then((p) => p.active, soft("town: plan", false));');
+    expect(page).toMatch(/if \(auth\?\.authenticated && mine\.length\) member = /);
+    expect(page).toContain("member={member}");
+    expect(page).not.toMatch(/email|handle/);
+    expect(code()).toContain("f.id === hi?.id && hi.live && me ? hiLine(shortName(me.name))");
+    expect(code()).toContain("nextHi(hi, { member, walkingAs: me !== null && me !== undefined, reach: reachFigure, greetedBefore })");
+  });
+
   it("says the day's notices once you have taken a step, in the notices' own words, and leaves them said", () => {
     const line = element('<p className="sr-only" role="status">');
     const notices = element('<div className="town-notices"');
     // Not in the notices' box, which has no voice of its own: it would speak again each time it came back.
     expect(notices.slice(0, notices.indexOf(">") + 1)).toBe('<div className="town-notices">');
     expect(code().indexOf(line)).toBeGreaterThan(code().indexOf(notices) + notices.length - 1);
-    // The ceremony's words and the event's name and line, as the notices have them.
-    const ceremony = notices.match(/t\("Rose ceremony tonight\.[^"]*"\)/)?.[0];
-    expect(ceremony).toBeTruthy();
+    // A show night's words (nightText, lib/town-night.ts) and the event's name and line, as the notices have them.
+    expect(notices).toContain("{nightText}");
     expect(notices).toMatch(/view\.event\.name[\s\S]*view\.event\.line/);
     const parts = said(line);
-    expect(parts.some((part) => part.includes(ceremony!))).toBe(true);
+    expect(parts.some((part) => part.includes("nightText"))).toBe(true);
     expect(parts.some((part) => /view\.event\.name[\s\S]*view\.event\.line/.test(part))).toBe(true);
 
     // Only from your first step, while whoever greets you has the screen before it; and kept as said when one is closed
@@ -884,7 +895,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     // Only after your first step, with nothing in reach (the card of who you met and the button take the foot), nothing
     // open over the map and the story shut; the story's headline first, then each notice not yet folded or closed.
     expect(code()).toContain("const newsUp = narrow && moved && news !== null && !canAct && !storyOpen && open === null;");
-    expect(code()).toMatch(/const news: News \| null = \(\[quest && story === null \? "story" : null, showCeremony \? "ceremony" : null, showEvent \? "event" : null\] as const\)\.find\(\(n\): n is News => n !== null && !folded\.includes\(n\)\)/);
+    expect(code()).toMatch(/const news: News \| null = \(\[quest && story === null \? "story" : null, showNight \? "night" : null, showEvent \? "event" : null\] as const\)\.find\(\(n\): n is News => n !== null && !folded\.includes\(n\)\)/);
     expect(element('<div className="town-news"')).toContain('className="town-news-line"');
     expect(code()).toMatch(/\{newsUp && news !== null && \(\s*<div className="town-news"/);
     // Folded by itself, unless it is open to be read whole, and never while focus is in it (lib/town-news.ts foldLater,
@@ -960,7 +971,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(about.indexOf('id="town-streets"')).toBeLessThan(about.indexOf('id="town-who"'));
     const news = element('<section className="town-about-news"');
     expect(news).toContain('t("Today in town")');
-    expect(news).toContain('t("Rose ceremony tonight. The town is watching the house.")');
+    expect(news).toContain("{nightText} {nightMore}");
     expect(news).toMatch(/view\.event\.name[\s\S]*view\.event\.line/);
     const dialog = element('<dialog\n        ref={aboutSheet}');
     expect(dialog.indexOf('<section className="town-about-news"')).toBeLessThan(dialog.indexOf("{about}"));
