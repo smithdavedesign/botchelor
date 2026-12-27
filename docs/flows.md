@@ -435,8 +435,9 @@ flowchart TD
 - **The first text** is asked for by the chat page and costs nobody a reply. One draw, about a second; a second when the
   first can't be used; after 12 seconds a written line that hands their own words back. If they write first, that's
   answered instead.
-- **Who gets it.** Anyone who may chat without an account; the pages for somebody who needs a whole character (`/create`
-  and a casting invite link `/import?from=builder` and `?from=casting`) open on the paste box, as before.
+- **Who gets it.** Anyone who may chat without an account. Where a page sends somebody for a whole character, they get
+  the paste box as before: `/create` (`/import?from=builder`), a casting invite (`?from=casting`) and wherever
+  `/alternatives` says to paste them (`?from=switching`).
 - **The paste box** is folded under the form, and its script loads when it's opened.
 - **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone. Without an
   account it also needs a free reply and a free chat left.

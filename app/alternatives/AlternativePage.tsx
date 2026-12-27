@@ -10,7 +10,7 @@ import { ALTERNATIVE_APPS, appsItemList, listedApps, noteFor, type AlternativeAp
 import { ALTERNATIVES, alternativeFaq, alternativePath, alternativeWords, type Alternative } from "@/lib/alternatives";
 import { bringOn } from "@/lib/bring";
 import { caiGuideOn } from "@/lib/cai-guide";
-import { CAI_GUIDE_PATH, IMPORT_PATH } from "@/lib/import-paths";
+import { CAI_GUIDE_PATH, IMPORT_PATH, IMPORT_SWITCHING_PATH } from "@/lib/import-paths";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -42,6 +42,9 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
   const { heading } = alternativeWords(alt, { apps });
   // /import opens on the short form: who they are, where the two left off, and the character texts first.
   const short = bringOn();
+  // Where this page says to paste them, the paste box is open.
+  const pasteHref = short ? IMPORT_SWITCHING_PATH : IMPORT_PATH;
+
   return (
     <>
       <JsonLd
@@ -80,11 +83,11 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
             {t("Bring your character")}
           </Link>
         </p>
-        <p className="muted small">{short ? t("Free to start. Nothing is saved until you press the button.") : t("Free to start. Nothing is saved until you press Create.")}</p>
+        <p className="muted small">{short ? t("Free to start. Nothing is saved until you press “{button}” there.", { button: t("Have them text me") }) : t("Free to start. Nothing is saved until you press Create.")}</p>
       </SetHero>
       {/* Right under the hero, before the ribbon: the dated note, if this page has one, then what people searching
           "<app> alternatives" came for. */}
-      {note && <AlternativeNote t={t} note={note} importHref={importHref} guideHref={caiGuideOn() ? CAI_GUIDE_PATH : undefined} />}
+      {note && <AlternativeNote t={t} note={note} importHref={short ? pasteHref : importHref} guideHref={caiGuideOn() ? CAI_GUIDE_PATH : undefined} />}
       {list && <AlternativeApps t={t} locale={locale} alt={alt} apps={list} now={now} />}
       <FaceRibbon t={t} title={t("Who your character could meet")} />
 
@@ -113,7 +116,7 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
         <ol className="import-how-list">
           <li>{t("Copy what you wrote: the creator fields with their labels, a character card's JSON, or its PNG.")}</li>
           <li>
-            {fillNodes(t("Paste it on {link}. Labelled fields and cards are read in your browser; plain text without labels is read once by the show's free model."), { link: <Link href={IMPORT_PATH}>{t("Bring your character")}</Link> })}
+            {fillNodes(t("Paste it on {link}. Labelled fields and cards are read in your browser; plain text without labels is read once by the show's free model."), { link: <Link href={pasteHref}>{t("Bring your character")}</Link> })}
           </li>
           <li>
             {t("The builder opens with their name, bio, traits, voice and hello filled in. Add what a date needs (what they want, a dealbreaker, a short dating profile) and create them.")}
@@ -145,7 +148,7 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
       <section className="card chem-cta">
         <h2>{t("Bring one character, see what happens")}</h2>
         <p>{t("Paste them in, fill in the gaps, and send them on their first date.")}</p>
-        <Link className="button" href={IMPORT_PATH}>
+        <Link className="button" href={pasteHref}>
           {t("Bring your character")}
         </Link>
         {/* The switching pages link each other, so a crawler that finds one finds them all (Search Console 2026-11-15). */}

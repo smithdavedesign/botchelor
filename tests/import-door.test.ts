@@ -23,7 +23,7 @@ import CaiGuide from "@/app/guides/save-character-ai/CaiGuide";
 import ImportPage, { generateMetadata } from "@/app/import/page";
 import SafetyPage from "@/app/safety/page";
 import { llmsText } from "@/lib/agents";
-import { alternativeBySlug } from "@/lib/alternatives";
+import { alternativeBySlug, alternativeFaq, ALTERNATIVES } from "@/lib/alternatives";
 import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { loadEngagement, resetBudgetsForTests } from "@/lib/engagement";
 import { CAI_SOURCE, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-character";
@@ -179,7 +179,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
   });
 
   it("isn't for somebody who came for the builder, and is gone with the switch or with chats closed to guests", async () => {
-    for (const q of [{ from: "builder" }, { from: "casting" }]) expect(await page(q)).toContain('id="import-text"');
+    for (const q of [{ from: "builder" }, { from: "casting" }, { from: "switching" }]) expect(await page(q)).toContain('id="import-text"');
     vi.stubEnv("IMPORT_DOOR", "0");
     expect(await page()).toContain('id="import-text"');
     vi.stubEnv("IMPORT_DOOR", "");
@@ -219,7 +219,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     const on = await pages();
     for (const [name, words] of Object.entries(on)) expect(words, name).toMatch(/where you two left off(?: at \/import\?from=cai)?, and they text you first/);
     for (const name of ["Character.AI", "Replika"] as const) {
-      expect(on[name]).toContain("Nothing is saved until you press the button.");
+      expect(on[name]).toContain("Nothing is saved until you press “Have them text me” there.");
       expect(on[name]).toContain("Or skip the copying");
       expect(on[name]).not.toMatch(/press Create|speed date|short first date/);
     }
@@ -228,6 +228,31 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     vi.stubEnv("IMPORT_DOOR", "0");
     for (const [name, words] of Object.entries(await pages())) expect(words, name).not.toMatch(/text you first|left off/);
     expect(show(await SafetyPage())).not.toContain("from another app");
+  });
+
+  it("isn't where a page for people switching apps sends somebody to paste: that's the open paste box", () => {
+    const links = (slug: string) => {
+      const html = renderToStaticMarkup(createElement(AlternativePage, { alt: alternativeBySlug(slug)!, now: new Date("2026-12-28"), apps: [] }));
+
+      return [...html.matchAll(/href="(\/import[^"]*)"/g)].map((m) => m[1]);
+    };
+
+    // The hero, the dated note's "paste them here", the short way, "Paste it on", and the last button under "Paste them in".
+    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, "/import?from=switching", IMPORT_CAI_PATH, "/import?from=switching", "/import?from=switching"]);
+    expect(links("replika")).toEqual([IMPORT_PATH, IMPORT_PATH, "/import?from=switching", "/import?from=switching"]);
+    vi.stubEnv("IMPORT_DOOR", "0");
+    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, IMPORT_CAI_PATH, IMPORT_PATH, IMPORT_PATH]);
+  });
+
+  it("has a big second box of its own, so whoever has a whole chat is told the paste box's by its label", async () => {
+    expect((await page({ from: "switching" })).replace(/<[^>]+>/g, "")).toContain("Bring their history");
+    const answers = ALTERNATIVES.flatMap((a) => alternativeFaq(a).map((f) => f.a));
+    expect(answers.filter((a) => a.includes("“Bring their history” on the import page"))).toHaveLength(ALTERNATIVES.length + 3);
+    expect(answers.join(" ")).not.toContain("second box");
+
+    const guide = text(renderToStaticMarkup(createElement(CaiGuide, { history: true })));
+    expect(guide).toContain("open “Paste a card, a description or a whole chat instead” there");
+    expect(guide).not.toContain("second box");
   });
 });
 

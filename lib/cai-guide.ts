@@ -86,12 +86,15 @@ export const caiClosingShown = (now: Date = new Date()): boolean => beforeUntil(
 /**
  * The FAQ, word for word in the page and in its FAQPage structured data. Nothing dated: it stays true. `history` is
  * importMemoriesOn() (lib/import-history.ts): the chat box is mentioned only while /import has it. `short` is bringOn()
- * (lib/bring.ts): whether /import opens on the short form.
+ * (lib/bring.ts): whether /import opens on the short form, with the chat box folded under it.
  */
 export function caiGuideFaq({ history, short }: { history: boolean; short: boolean }, t: T = english): { q: string; a: string }[] {
   const move = short
     ? t("Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.", { path: IMPORT_CAI_PATH })
     : t("Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.", { path: IMPORT_CAI_PATH });
+  const chat = short
+    ? t("A whole chat can come too, as up to eight short lines you pick: open “{fold}” there.", { fold: t("Paste a card, a description or a whole chat instead") })
+    : t("Paste a chat in the second box and they remember what mattered in it.");
 
   return [
     {
@@ -108,7 +111,7 @@ export function caiGuideFaq({ history, short }: { history: boolean; short: boole
     },
     {
       q: t("Can I move my Character.AI character to another app?"),
-      a: history ? `${move} ${t("Paste a chat in the second box and they remember what mattered in it.")}` : move,
+      a: history ? `${move} ${chat}` : move,
     },
   ];
 }
