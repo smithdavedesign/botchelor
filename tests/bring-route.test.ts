@@ -130,6 +130,12 @@ const count = async (table: string) => (await t.db.query<{ n: number }>(`select 
 const HELP = { lines: expect.any(Array) };
 /** So many uses of a limit, at once. */
 const used = (bucket: string, n: number, key: string | null = "all") => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
+/** What a character brought in these words is called. */
+const pronounsKept = async (words: Record<string, unknown>) => {
+  const { status, body } = await bring(words);
+  expect(status, JSON.stringify([words, body])).toBe(201);
+  return (await t.db.query<{ pronouns: string | null }>(`select pronouns from characters where id = $1`, [body.character_id])).rows[0]!.pronouns;
+};
 const nothingKept = async () => expect([await count("characters where brought_at is not null"), await count("companion_threads"), await count("companion_facts")]).toEqual([0, 0, 0]);
 
 describe("bringing somebody", () => {
@@ -150,6 +156,30 @@ describe("bringing somebody", () => {
     expect(thread.ok && thread.view).toMatchObject({ hello: "due", paused: false });
     // Nobody waits on a model to have their words kept.
     expect(calls).toBe(0);
+  });
+
+  it("calls them what their person picked, whatever the words say", async () => {
+    for (const pronouns of ["she/her", "he/him", "they/them"]) expect(await pronounsKept({ pronouns })).toBe(pronouns);
+    expect((await bring({ pronouns: "whatever" })).status).toBe(422);
+  });
+
+  it("guesses only from a he or a she that's about them, and leaves it empty when it can't tell", async () => {
+    for (const [who, left_off, kept] of [
+      ["She keeps the last lighthouse on the coast.", "He asked us both about the key. He never got it.", "she/her"],
+      ["A grumpy baker who works nights.", "He burned the last tray. He blamed the oven.", "he/him"],
+      // Somebody else's.
+      ["Retired hitman, lives next door.", "My sister found the gun. She wants to call the police.", null],
+      ["My bodyguard. Ex-army, never smiles.", "I told Dmitri about my mum and how she left.", null],
+      ["Vampire who turned her two hundred years ago.", "", null],
+      ["Knight sworn to protect her.", "", null],
+      ["He is my rival. She is his boss.", "He laughed. He left.", null],
+    ] as const)
+      expect(await pronounsKept({ who, left_off }), who).toBe(kept);
+  });
+
+  it("doesn't take the Spanish for \"I have\" for a he", async () => {
+    page.locale = "es";
+    for (const who of ["Mi vecino, panadero y gruñón.", "Panadera."]) expect(await pronounsKept({ name: "Olmo", who, call_you: "", left_off: "He vuelto. He llorado. He cenado." })).toBeNull();
   });
 
   it("needs no more than a name, an age and who they are", async () => {

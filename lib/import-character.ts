@@ -473,8 +473,7 @@ export function statedAge(attr: string | undefined, prose: string): number | nul
   return fromProse > 0 ? fromProse : null;
 }
 
-/** `least`: how often the prose must use one set, with none of the other, to be taken at its word. */
-export function pronounsFrom(gender: string | undefined, prose: string, least = 3): string {
+function pronounsFrom(gender: string | undefined, prose: string): string {
   const g = (gender ?? "").toLowerCase();
   if (/they\s*\/\s*them|non[- ]?binary|\benby\b|agender/.test(g)) return "they/them";
   if (/she\s*\/\s*her|\b(?:female|woman|girl|feminine|f)\b/.test(g)) return "she/her";
@@ -483,8 +482,8 @@ export function pronounsFrom(gender: string | undefined, prose: string, least = 
   // No label: only when the prose is clear about it (one set of pronouns, used a few times).
   const she = (prose.match(/\b(?:she|her|hers|herself)\b/gi) ?? []).length;
   const he = (prose.match(/\b(?:he|him|his|himself)\b/gi) ?? []).length;
-  if (she >= least && he === 0) return "she/her";
-  if (he >= least && she === 0) return "he/him";
+  if (she >= 3 && he === 0) return "she/her";
+  if (he >= 3 && she === 0) return "he/him";
   return "";
 }
 

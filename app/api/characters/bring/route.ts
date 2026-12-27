@@ -12,8 +12,9 @@ import { CRISIS_RESOURCES, crisisCheck, crisisField, crisisIntent, type CrisisRe
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, readJson, session, type Session } from "@/lib/http";
 import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
-import { cleanName, pronounsFrom } from "@/lib/import-character";
+import { cleanName } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
+import { detectLanguage } from "@/lib/language";
 import { recordLanguage } from "@/lib/language-seen";
 import { atLimit, countHit, overPersonLimit, visitorKey } from "@/lib/limits";
 import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
@@ -28,6 +29,7 @@ const Bring = z.object({
   name: z.string().max(80).refine((s) => cleanName(s).length > 0),
   age: z.number().int().min(18).max(1000),
   who: line(WHO_MAX).refine((s) => s.length >= WHO_MIN),
+  pronouns: z.enum(["she/her", "he/him", "they/them"]).optional(),
   call_you: line(CALL_YOU_MAX).default(""),
   left_off: line(LEFT_OFF_MAX).default(""),
   /** One tick says both: they're the person's own fictional adult, and the person is 18 or older. */
@@ -48,6 +50,22 @@ function withoutCrisis(text: string): string {
   const rest = sentences(text).filter((s) => !says(s)).join(" ");
 
   return says(rest) ? "" : rest;
+}
+
+/**
+ * Their pronouns when nobody picked any: a "he" or a "she" in who they are, or else two in where the two left off, with
+ * none of the other. "Her", "him" and "his" are as often somebody else ("sworn to protect her"). Only in English, going
+ * by the rest of the words: in Spanish "he" is "I have". What's too short to tell is in the page's language.
+ */
+function guessedPronouns(who: string, leftOff: string, locale: string): "she/her" | "he/him" | null {
+  const HE_SHE = /\bs?he\b/gi;
+  if ((detectLanguage(`${who} ${leftOff}`.replace(HE_SHE, "")) ?? locale) !== "en") return null;
+  const said = (text: string) => text.toLowerCase().match(HE_SHE) ?? [];
+  const inWho = said(who);
+  const words = inWho.length ? inWho : said(leftOff);
+  if (words.length < (inWho.length ? 1 : 2) || new Set(words).size > 1) return null;
+
+  return words[0] === "she" ? "she/her" : "he/him";
 }
 
 /** Whether this person may have a chat here at all: someone with an account, or anybody the server can sign a session for. */
@@ -141,10 +159,11 @@ export const POST = handle(async (req: Request) => {
   if (said || called) return close();
   if (!mayAsk) return stopped(429, "limited");
 
+  const locale = await getMetaLocale();
   // A box can lose those words and a name can't, so it's asked for again.
   const problem: BringProblem | null = crisisIntent(name)
     ? { field: "name", reason: "other" }
-    : await bringProblem({ name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale: await getMetaLocale() });
+    : await bringProblem({ name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
   if (problem?.field === "who" && problem.reason === "minor" && (await writerSaysMinor(readers, who))) return close();
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
@@ -160,7 +179,7 @@ export const POST = handle(async (req: Request) => {
     name,
     age: input.age,
     who: kept(who),
-    pronouns: pronounsFrom(undefined, who, 1) || pronounsFrom(undefined, `${who} ${left_off}`, 1) || null,
+    pronouns: input.pronouns ?? guessedPronouns(who, left_off, locale),
     from: input.from,
     left: leftOffFacts(kept(left_off)),
     about: calls ? [{ kind: "name", text: `They go by ${calls}.` }] : [],
