@@ -44,6 +44,7 @@ let page: Box & { hidden?: boolean };
 let next: ((now: number) => void) | null = null;
 let now = 0;
 let game: GameHandle | null = null;
+
 beforeAll(() => {
   page = new Box();
   vi.stubGlobal("document", page);
@@ -52,16 +53,20 @@ beforeAll(() => {
   vi.stubGlobal("requestAnimationFrame", (f: (now: number) => void) => ((next = f), 1));
   vi.stubGlobal("cancelAnimationFrame", () => (next = null));
 });
+
 afterEach(() => {
   game?.destroy();
   page.hidden = false;
 });
+
 afterAll(() => vi.unstubAllGlobals());
 
 const frame = () => next?.((now += 1000 / 60));
+
 const run = (seconds: number) => {
   for (let i = 0; i < seconds * 60; i++) frame();
 };
+
 /** An open field with the named people on it, and the one of them who greets you as you arrive, if a test names one. */
 const field = (people: Record<string, Tile>, greeter?: string): GameWorld => ({
   map: { cols: SIZE, rows: SIZE, grid: Array.from({ length: SIZE }, () => "g".repeat(SIZE)), districts: [{ x0: 0, y0: 0, x1: SIZE, y1: SIZE, spawn: { tx: 20, ty: 20 } }] },
@@ -69,32 +74,44 @@ const field = (people: Record<string, Tile>, greeter?: string): GameWorld => ({
   doors: [],
   greeter: greeter ? { id: greeter, ...centreOf(people[greeter]) } : null,
 });
+
 type Options = Parameters<typeof createGame>[0];
+
 /** You on the field, and whatever else of the loop's options or of the map's box a test sets for itself. */
 const start = (people: Record<string, Tile> = {}, from: Tile = { tx: 20, ty: 20 }, more: Partial<Pick<Options, "calm" | "insets" | "west" | "onReach">> & { past?: Box["past"]; greeter?: string } = {}) => {
   const { past, greeter, ...options } = more;
   const stage = new Box();
+
   if (past) stage.past = past;
   const nothing = () => {};
+
   game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field(people, greeter), scale: 1, start: centreOf(from), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing, ...options });
+
   return { stage, game, at: () => tileOf(game!.state().x, game!.state().y) };
 };
+
 /** Which way somebody on the map looks this frame. */
 const facing = (id: string): Facing => game!.state().people.find((p) => p.id === id)!.facing;
+
 /** Every glance somebody took over a while: when it began, how long it lasted and which way it went, sampled each frame. */
 const glancesOver = (ids: readonly string[], seconds: number) => {
   const seen = new Map(ids.map((id) => [id, [] as { from: number; to: number; way: Facing[] }[]]));
+
   for (let i = 0; i < seconds * 60; i++) {
     frame();
+
     for (const id of ids) {
       const list = seen.get(id)!;
       const now = facing(id);
       const last = list.at(-1);
+
       if (now === "down") continue;
+
       if (last && last.to === i - 1) Object.assign(last, { to: i, way: [...last.way, now] });
       else list.push({ from: i, to: i, way: [now] });
     }
   }
+
   return seen;
 };
 
@@ -103,11 +120,13 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     const { stage, game } = start();
     run(1);
     const from = stage.scrollLeft;
+
     for (let i = 0; i < 60; i++) {
       stage.scrollLeft += 1;
       stage.dispatchEvent(new Event("scroll"));
       frame();
     }
+
     expect(stage.scrollLeft - from).toBe(60);
     run(1);
     expect(stage.scrollLeft - from, "a second after letting go").toBe(60);
@@ -275,22 +294,26 @@ describe("the town's loop (app/town/TownGame.ts)", () => {
     let most = 0;
     let heard = 0;
     game.setPad(1, 0);
+
     for (let i = 0; i < 2 * 60; i++) {
       if (near !== told) {
         told = near;
         game.setSpeech(near ? { ...them, above: 400 } : null);
       }
+
       if (near) heard++;
       const was = stage.scrollTop;
       frame();
       most = Math.max(most, Math.abs(stage.scrollTop - was));
     }
+
     expect(heard, "frames in reach of them on the way past").toBeGreaterThan(20);
     expect(near).toBe(false);
     // The camera is set, not eased: made as they came into reach, the room was one cut of 139 mid-step, and another back.
     expect(most).toBeLessThanOrEqual(4);
     // Stopping beside them is where the one cut belongs.
     game.setPad(-1, 0);
+
     for (let i = 0; i < 2 * 60 && !near; i++) frame();
     expect(near).toBe(true);
     game.setPad(0, 0);
@@ -471,10 +494,13 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
     const at = (dx: number, dy: number) => {
       const them = centreOf({ tx: 20, ty: 16 });
       const nothing = () => {};
+
       game?.destroy();
       game = createGame({ stage: new Box() as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world: field({ them: { tx: 20, ty: 16 } }), scale: 1, start: { x: them.x + dx, y: them.y + dy }, calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+
       return facing("them");
     };
+
     // Down and a hair more to the side, three tiles off: still to the front, where they looked.
     expect(at(2 * TILE + 4, 2 * TILE)).toBe("down");
     // Clearly to the side: to you.
@@ -518,6 +544,7 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
   it("faces tonight's two on a date toward each other at their venue, and leaves the rest there looking about", () => {
     // A quiet evening in town, but for a date at the diner: the town stands the two side by side, and others at the door.
     const face = (id: string) => ({ id, name: `${id.replace("house-", "")} Test`, portrait: null, hue: 200 });
+
     const facts: TownFacts = {
       now: "2026-11-10T19:30:00Z",
       cast: Object.keys(TOWN_SPOTS).map(face),
@@ -536,6 +563,7 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
       weather: "clear",
       event: null,
     };
+
     const view = townWorld(facts, "the-front", "evening")!;
     const there = view.figures.filter((f) => f.place === "late_night_diner");
     const [teo, kaz] = ["house-teo", "house-kaz"].map((id) => there.find((f) => f.id === id)!);
@@ -543,9 +571,11 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
     expect(there.length, "and not alone at the diner").toBeGreaterThan(2);
     const world: GameWorld = { map: view.map, people: view.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside })), doors: [] };
     const nothing = () => {};
+
     game = createGame({ stage: new Box() as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world, scale: 1, start: centreOf(view.spawn), calm: false, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
     run(0.2);
     expect([facing(teo.id), facing(kaz.id)]).toEqual(teo.tx < kaz.tx ? ["right", "left"] : ["left", "right"]);
+
     for (const f of there.filter((g) => g !== teo && g !== kaz)) expect(facing(f.id), f.id).toBe("down");
   });
 
@@ -554,26 +584,31 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
     start({ lou: { tx: 10, ty: 10 }, ned: { tx: 14, ty: 12 }, mo: { tx: 30, ty: 30 } }, { tx: 38, ty: 38 });
     const seen = glancesOver(["lou", "ned", "mo"], 60);
     const frames = 1 / 60;
+
     for (const [id, list] of seen) {
       expect(list.length, `${id}: glances in a minute`).toBeGreaterThanOrEqual(6);
       expect(list.length, `${id}: glances in a minute`).toBeLessThanOrEqual(12);
       expect(list[0].from / 60, `${id}: the first, a moment after they are in the town`).toBeGreaterThanOrEqual(2 - frames);
       expect(list[0].from / 60).toBeLessThanOrEqual(9 + frames);
+
       for (const [i, g] of list.entries()) {
         // One way, to the side, the whole glance.
         expect(new Set(g.way).size, `${id}'s glance ${i}`).toBe(1);
         expect(["left", "right"]).toContain(g.way[0]);
+
         // The last may still be going when the minute ends.
         if (i < list.length - 1 || g.to < 60 * 60 - 1) {
           expect((g.to - g.from + 1) / 60, `${id}'s glance ${i}: how long`).toBeGreaterThanOrEqual(1.5 - frames);
           expect((g.to - g.from + 1) / 60, `${id}'s glance ${i}: how long`).toBeLessThanOrEqual(2.5 + frames);
         }
+
         if (i > 0) {
           expect((g.from - list[i - 1].from) / 60, `${id}'s glance ${i}: since the last began`).toBeGreaterThanOrEqual(5 - frames);
           expect((g.from - list[i - 1].from) / 60, `${id}'s glance ${i}: since the last began`).toBeLessThanOrEqual(9 + frames);
         }
       }
     }
+
     // Mostly to the nearest person; with nobody near, up and down the street, both ways.
     const ways = (id: string, way: Facing) => seen.get(id)!.filter((g) => g.way[0] === way).length;
     expect(ways("lou", "right")).toBeGreaterThan(ways("lou", "left"));
@@ -587,10 +622,12 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
   it("with less motion asked for, keeps today's still facing: whoever is in reach looks at you, everybody else to the front", () => {
     start({ talker: { tx: 21, ty: 20 }, near: { tx: 20, ty: 17 }, side1: { tx: 10, ty: 10 }, side2: { tx: 12, ty: 10 }, lone: { tx: 30, ty: 30 } }, { tx: 20, ty: 20 }, { calm: true });
     const looked = new Set<string>();
+
     for (let i = 0; i < 20 * 60; i++) {
       frame();
       looked.add(["talker", "near", "side1", "side2", "lone"].map(facing).join(" "));
     }
+
     expect([...looked]).toEqual(["left down down down down"]);
   });
 
@@ -602,21 +639,26 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
         const named = `${Object.keys(people).join(" and ")}${calm ? ", less motion asked for" : ""}`;
         start(people, { tx: 20, ty: 20 }, { calm, greeter: "wally" });
         const before = new Set<Facing>();
+
         for (let i = 0; i < 30 * 60; i++) {
           frame();
           before.add(facing("wally"));
         }
+
         // Seven tiles off, a row up: to the left, where you stand.
         expect([...before], `${named}: before your first step`).toEqual(["left"]);
         game!.setPad(-1, 0);
         run(0.3);
         game!.setPad(0, 0);
         const after = new Set<Facing>();
+
         for (let i = 0; i < 10 * 60; i++) {
           frame();
           after.add(facing("wally"));
         }
+
         const alone = !("ned" in people);
+
         // Beside somebody, to them; on his own, to the front with a glance to one side; with less motion asked for, to the front.
         if (calm) expect([...after], `${named}: after`).toEqual(["down"]);
         else if (!alone) expect([...after], `${named}: after`).toEqual(["right"]);
@@ -624,6 +666,7 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
           expect(after.has("down"), `${named}: after`).toBe(true);
           expect(after.has("left") || after.has("right"), `${named}: a glance after`).toBe(true);
         }
+
         game!.destroy();
       }
   });
@@ -655,25 +698,32 @@ describe("people strolling in the town's loop", () => {
   const ALL = [{ way: "up" as const }, { way: "down" as const }, { way: "left" as const }, { way: "right" as const }];
   const FOLK: Record<string, Tile> = { ann: { tx: 4, ty: 4 }, bea: { tx: 34, ty: 4 }, cal: { tx: 4, ty: 34 }, dot: { tx: 34, ty: 34 }, eve: { tx: 33, ty: 20 } };
   const homes = Object.fromEntries(Object.entries(FOLK).map(([id, t]) => [id, centreOf(t)]));
+
   /** The field with everybody given every way (or none), you at 20,20, the picture on unless a test says not. */
   const strollStart = (opts: { ways?: boolean; drawer?: boolean; calm?: boolean; draw?: () => void } = {}) => {
     const { ways = true, drawer = true, calm = false } = opts;
     const world = field(FOLK);
+
     if (ways) world.people = world.people.map((p) => ({ ...p, stroll: ALL }));
     world.mood = { phase: "afternoon", weather: "clear" };
     const figures = Object.keys(FOLK).map((id) => new Figure(id));
     const stage = Object.assign(new Box(), { querySelectorAll: () => figures });
     const nothing = () => {};
+
     game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world, scale: 1, start: centreOf({ tx: 20, ty: 20 }), calm, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+
     if (drawer) game.setDrawer({ draw: opts.draw ?? nothing });
+
     return { stage, game, figures, world };
   };
+
   /** A first step: a moment's walk south, then standing. */
   const firstStep = (g: GameHandle) => {
     g.setPad(0, 1);
     run(0.3);
     g.setPad(0, 0);
   };
+
   const outOf = (g: GameHandle) => g.state().people.filter((p) => p.x !== homes[p.id].x || p.y !== homes[p.id].y).length;
 
   it("lets nobody stroll before your first step, without a picture, or with less motion asked for", () => {
@@ -683,11 +733,14 @@ describe("people strolling in the town's loop", () => {
       ["with less motion asked for", { calm: true }, true],
     ] as const) {
       const { stage, game, figures } = strollStart(opts);
+
       if (step) firstStep(game);
+
       for (let i = 0; i < 20 * 60; i++) {
         frame();
         expect(outOf(game), name).toBe(0);
       }
+
       expect(figures.every((f) => f.dx === 0 && f.dy === 0 && !("walking" in f.dataset)), name).toBe(true);
       expect((stage.dataset as Record<string, string>).strolls, name).toBeUndefined();
       game.destroy();
@@ -701,14 +754,17 @@ describe("people strolling in the town's loop", () => {
       let ended = 0;
       let walking = 0;
       let standingOut = 0;
+
       for (let i = 0; i < (30 * 1000) / ms; i++) {
         next?.((now += ms));
         const people = game.state().people;
+
         for (const f of figures) {
           const p = people.find((q) => q.id === f.dataset.figure)!;
           const h = homes[p.id];
           expect(f.dx).toBeCloseTo(Math.round((p.x - h.x) * 10) / 10, 5);
           expect(f.dy).toBeCloseTo(Math.round((p.y - h.y) * 10) / 10, 5);
+
           if ("walking" in f.dataset) walking++;
           // Standing (no data-walking): where they stand, or exactly a tile out along one axis.
           else if (f.dx || f.dy) {
@@ -717,8 +773,10 @@ describe("people strolling in the town's loop", () => {
             standingOut++;
           }
         }
+
         ended = Number((stage.dataset as Record<string, string>).strolls ?? 0);
       }
+
       expect(ended).toBeGreaterThan(5);
       expect(walking).toBeGreaterThan(0);
       expect(standingOut).toBeGreaterThan(0);
@@ -731,6 +789,7 @@ describe("people strolling in the town's loop", () => {
       now = 0;
       const { stage, game } = strollStart({ ways });
       const seen: string[] = [];
+
       const each = (s: number) => {
         for (let i = 0; i < s * 60; i++) {
           frame();
@@ -738,6 +797,7 @@ describe("people strolling in the town's loop", () => {
           seen.push(`${st.x},${st.y},${st.facing},${st.camX},${st.camY},${st.reach},${st.goal?.x},${st.scale},${stage.scrollLeft},${stage.scrollTop}`);
         }
       };
+
       game.setPad(1, 0);
       each(1.5);
       game.setPad(0, 0);
@@ -747,8 +807,10 @@ describe("people strolling in the town's loop", () => {
       each(4);
       each(20);
       game.destroy();
+
       return seen;
     };
+
     const a = script(true);
     const b = script(false);
     const at = a.findIndex((x, i) => x !== b[i]);
@@ -761,14 +823,17 @@ describe("people strolling in the town's loop", () => {
     run(6);
     game.walkUpTo("eve");
     let closest = Infinity;
+
     for (let i = 0; i < 10 * 60; i++) {
       frame();
       const st = game.state();
       const eve = st.people.find((p) => p.id === "eve")!;
       const d = Math.hypot(st.x - homes.eve.x, st.y - homes.eve.y) / TILE;
       closest = Math.min(closest, d);
+
       if (d <= 3.2) expect([eve.x, eve.y]).toEqual([homes.eve.x, homes.eve.y]);
     }
+
     expect(closest).toBeLessThan(2.4);
     expect(game.state().reach).toBe("eve");
   });
@@ -778,34 +843,43 @@ describe("people strolling in the town's loop", () => {
     firstStep(game);
     const was = new Map<string, number>();
     let checked = 0;
+
     for (let i = 0; i < 30 * 60; i++) {
       frame();
+
       for (const f of figures) {
         const id = f.dataset.figure;
         const p = game.state().people.find((q) => q.id === id)!;
         const off = f.dx + f.dy;
+
         if ("walking" in f.dataset && was.has(id) && off !== was.get(id)) {
           // Walking out along +x or +y, or back along -x or -y, they face the way they move.
           const moving = f.dx !== 0 ? (off > was.get(id)! ? "right" : "left") : off > was.get(id)! ? "down" : "up";
           expect(p.facing, id).toBe(moving);
           checked++;
         }
+
         was.set(id, off);
       }
     }
+
     expect(checked).toBeGreaterThan(10);
   });
 
   it("brings everybody home when the picture goes, and clears their buttons", () => {
     for (const how of ["setDrawer(null)", "a draw() that throws"] as const) {
       let broken = false;
+
       const { game, figures } = strollStart({
         draw: () => {
           if (broken) throw new Error("context lost");
         },
       });
+
       firstStep(game);
+
       while (outOf(game) === 0) frame();
+
       if (how === "setDrawer(null)") game.setDrawer(null);
       else broken = true;
       run(0.1);
@@ -818,6 +892,7 @@ describe("people strolling in the town's loop", () => {
   it("keeps a stroller where they were across a new view of the same hour, clears the button of one who no longer strolls, and writes to the button React put up instead of the old one", () => {
     const { game, figures, world } = strollStart();
     firstStep(game);
+
     while (!figures.every((f) => f.dx || f.dy || f.dataset.figure !== "ann") ) frame();
     const ann = figures[0];
     const at = [ann.dx, ann.dy];
@@ -827,6 +902,7 @@ describe("people strolling in the town's loop", () => {
     frame();
     expect(Math.abs(ann.dx - at[0]) + Math.abs(ann.dy - at[1])).toBeLessThan(TILE);
     expect([bea.dx, bea.dy]).toEqual([0, 0]);
+
     // React put up a new button for ann: the old one is cleared and the new one written.
     if (ann.dx || ann.dy) {
       ann.isConnected = false;
