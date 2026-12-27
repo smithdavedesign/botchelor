@@ -3181,6 +3181,7 @@ const catalog: Catalog = {
     "Yes, I'm 18 or older": "Sim, tenho 18 anos ou mais",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Não abriu com isso. Tente o e-mail da sua conta do Character.AI. Entrou com a Apple e ocultou o seu? Tente o endereço que a Apple criou para você, que termina em privaterelay.appleid.com.",
     "The next page didn't load. Check your connection, then try again.": "A próxima página não carregou. Confira sua conexão e tente de novo.",
+    "Botchelor is for adults (18+), so we can't take this one.": "O Botchelor é para adultos (18+), então não podemos aceitar esta pergunta.",
     "Rose ceremony on {day}. The vote is open.": "Cerimônia da rosa: {day}. A votação está aberta.",
     "Rose ceremony on {day}.": "Cerimônia da rosa: {day}.",
     "The villa recouples on {day}.": "Troca de casais na villa: {day}.",
@@ -3201,7 +3202,8 @@ const catalog: Catalog = {
     "Morning, {name}.": "Bom dia, {name}.",
     "Afternoon, {name}.": "Boa tarde, {name}.",
     "Evening, {name}.": "Boa noite, {name}.",
-    "Go in": "Entrar"
+    "Go in": "Entrar",
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Você nos disse que tem menos de 18 anos, e o Botchelor é para adultos, então seus chats e encontros aqui foram encerrados. Essa mensagem não foi guardada. Alguém daqui olha cada um desses casos: se entendemos errado, tudo abre de novo. Se você precisa conversar com alguém, as linhas de ajuda em /safety são gratuitas e abertas a todos."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",

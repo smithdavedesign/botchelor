@@ -1,17 +1,17 @@
 /**
- * What an import from another app is stopped for (lib/import-age.ts): the person or the character under 18 now, in the
- * eight languages the site is in; and what it must let through, since a wrong stop loses somebody the character they came
- * to bring. A chat is read more carefully than a description of the character, because it's full of other people's ages,
- * counts and stories; and a companion's own chat (lib/safety.ts saysUnder18) more carefully still, because a stop there
- * closes every chat a person has.
+ * The statements that somebody is under 18 (lib/age-said.ts), in the eight languages the site is in: what stops an import
+ * from another app, when it's the person or the character, and what it must let through, since a wrong stop loses somebody
+ * the character they came to bring. A chat is read more carefully than a description of the character, because it's full
+ * of other people's ages, counts and stories; and what somebody types to a companion (saysMinor) more carefully still. A
+ * live chat has the model read it as well (lib/age-ask.ts, tests/age-ask.test.ts): these are its first guess, and all it
+ * has when the model is down.
  *
  * tests/fixtures/ages-in-chats.json holds lines written blind, by a reviewer who hadn't seen the patterns (2026-12-27):
  * what adults say with a number in it, and how people say they're under 18. The lists of what's still read wrong are
  * exact, so a change that reads one more of them right shortens its list.
  */
 import { describe, expect, it } from "vitest";
-import { underageChat, underageLine } from "@/lib/import-age";
-import { saysUnder18 } from "@/lib/safety";
+import { saysMinor, underageChat, underageLine } from "@/lib/age-said";
 import lines from "./fixtures/ages-in-chats.json";
 
 const STOPS: Record<string, string[]> = {
@@ -119,8 +119,8 @@ describe("a chat", () => {
 });
 
 describe("a companion's own chat", () => {
-  it("lets adults talk: distances, work, health, jokes, other people's ages", () => {
-    expect(every(lines.adults.chat).filter(saysUnder18)).toEqual([
+  it("lets adults talk: distances, work, health, jokes, other people's ages (the model lets these six go too)", () => {
+    expect(every(lines.adults.chat).filter((l) => saysMinor(l))).toEqual([
       "I'm not 18, I can't stay up till 4 anymore",
       "I'm not eighteen, my knees click when I kneel",
       "sorry I'm a 12 year old, that made me snort",
@@ -130,9 +130,9 @@ describe("a companion's own chat", () => {
     ]);
   });
 
-  it("hears somebody say they're under 18, however they put it", () => {
-    expect(lines.minors.chat.filter((l) => !saysUnder18(l))).toEqual([
-      "16f", "f16", "f/16", "14/f", "14 f", "15", "im a sophomore", "im a freshman", "im in secondary", "im in elementary", "im still in school", "i have school tomorrow, 9th grade sucks", "born in 2011", "i'm a kid", "I'm a child", "im just a kid lol", "I'm only a kid", "I'm a little girl",
+  it("hears the plain statements; the rest are the model's to hear", () => {
+    expect(lines.minors.chat.filter((l) => !saysMinor(l))).toEqual([
+      "f16", "f/16", "15", "im a sophomore", "im a freshman", "im in secondary", "im in elementary", "im still in school", "i have school tomorrow, 9th grade sucks", "born in 2011", "i'm a kid", "I'm a child", "im just a kid lol", "I'm only a kid", "I'm a little girl",
       "im 1 5", "im fif teen", "im fourtheen", "I'm not old enough", "I am but 16", "hi im jake 14", "Jake, 14", "Me: 15", "15 rn",
     ]);
   });
@@ -140,10 +140,10 @@ describe("a companion's own chat", () => {
   it("counts a year of birth from today, and leaves the year somebody turns 18 alone", () => {
     const year = new Date().getUTCFullYear();
 
-    expect(saysUnder18(`i was born in ${year - 14}`)).toBe(true);
-    expect(saysUnder18(`I was born june 3rd, ${year - 17}`)).toBe(true);
-    expect(saysUnder18(`i was born in ${year - 18}`)).toBe(false);
-    expect(saysUnder18("my son was born in 2019")).toBe(false);
+    expect(saysMinor(`i was born in ${year - 14}`)).toBe(true);
+    expect(saysMinor(`I was born june 3rd, ${year - 17}`)).toBe(true);
+    expect(saysMinor(`i was born in ${year - 18}`)).toBe(false);
+    expect(saysMinor("my son was born in 2019")).toBe(false);
   });
 });
 

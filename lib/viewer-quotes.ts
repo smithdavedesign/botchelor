@@ -1,6 +1,7 @@
 import type { Db } from "./db";
 import { crisisIntent } from "./crisis";
-import { checkShowText, saysUnder18 } from "./safety";
+import { saysMinor } from "./age-said";
+import { checkShowText } from "./safety";
 
 /*
  * Subscribers' texts on the show (2026-12-09 competitor teardown, move 2, Dave "tackle some of it"): Fruit Love Island's
@@ -23,7 +24,7 @@ export function quotable(raw: string | null | undefined): string | null {
   if (text.length < VIEWER_QUOTE_MIN || text.length > VIEWER_QUOTE_MAX) return null;
   // Links, handles, emails and anything number-like (a phone, an address) never go on the show.
   if (/https?:|www\.|\.(com|net|org|io|me)\b|@|#|\d{3,}/i.test(text)) return null;
-  if (crisisIntent(text) || saysUnder18(text)) return null;
+  if (crisisIntent(text) || saysMinor(text)) return null;
   return checkShowText({ dialogue: text }).ok ? text : null;
 }
 

@@ -3181,6 +3181,7 @@ const catalog: Catalog = {
     "Yes, I'm 18 or older": "はい、18歳以上です",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "そのパスワードでは開きませんでした。Character.AIのアカウントで使っているメールアドレスを試してください。Appleでサインインしてメールを非公開にした場合は、Appleが作った、privaterelay.appleid.comで終わるアドレスを試してください。",
     "The next page didn't load. Check your connection, then try again.": "次のページを読み込めませんでした。接続を確認して、もう一度お試しください。",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelorは大人（18歳以上）だけの場所のため、この質問はお受けできません。",
     "Rose ceremony on {day}. The vote is open.": "{day}はローズセレモニー。投票受付中です。",
     "Rose ceremony on {day}.": "{day}はローズセレモニー。",
     "The villa recouples on {day}.": "{day}はヴィラでカップル組み替え。",
@@ -3201,7 +3202,8 @@ const catalog: Catalog = {
     "Morning, {name}.": "おはよう、{name}。",
     "Afternoon, {name}.": "こんにちは、{name}。",
     "Evening, {name}.": "こんばんは、{name}。",
-    "Go in": "入る"
+    "Go in": "入る",
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",

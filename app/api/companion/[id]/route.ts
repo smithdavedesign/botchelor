@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { clearAdultCookie } from "@/lib/age";
 import { ensureFaceKit } from "@/lib/face-kit";
 import { handle, json, parseBody, passOn, readJson, session } from "@/lib/http";
 import { requestAddress } from "@/lib/call-address";
@@ -158,15 +157,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
  * before it's drawn (lib/companion-plan.ts), and given back when none came (a scene's opener included).
  */
 // The address is held for the move (lib/call-address.ts): an under-18 flag it raises counts per address (lib/minor-flags.ts).
-export const POST = handle(async (req: Request, ctx: Ctx) => forgetAdultOnMinor(await requestAddress.run(visitorKey(req.headers), () => post(req, ctx))));
-
-/** A chat closed because the person said they're under 18 takes back the 18+ answer too (2026-11-28 rerun). */
-async function forgetAdultOnMinor(res: Response): Promise<Response> {
-  if (res.status !== 403) return res;
-  const body = (await res.clone().json().catch(() => null)) as { error?: string } | null;
-  if (body?.error === "adults_only") res.headers.append("set-cookie", clearAdultCookie());
-  return res;
-}
+export const POST = handle((req: Request, ctx: Ctx) => requestAddress.run(visitorKey(req.headers), () => post(req, ctx)));
 
 const post = async (req: Request, ctx: Ctx): Promise<Response> => {
   const { id } = await ctx.params;

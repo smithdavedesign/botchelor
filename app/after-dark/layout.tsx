@@ -45,9 +45,10 @@ export default async function AfterDarkLayout({ children }: { children: ReactNod
   // not-found read as a broken link).
   // Where an age check would open it (lib/adult/age-check.ts, off until Didit is set up), the notice offers one, also to
   // a signed-in person who isn't in yet but could start a taste, ask for an invite or subscribe once it opens.
-  const verify = here.mode === "open" ? null : await ageCheckOffer(await getDb(), here);
+  const closed = here.entitled.why === "under_18";
+  const verify = here.mode === "open" || closed ? null : await ageCheckOffer(await getDb(), here);
   if (here.mode === "blocked") {
-    return <Unavailable reason={here.reason} verify={verify} />;
+    return <Unavailable reason={here.reason} verify={verify} closed={closed} />;
   }
   // A free taste (lib/adult/taste.ts) says what's left of it on every page, and where to carry on.
   const taste = here.entitled.ok && here.entitled.why === "taste" && here.userId ? await tasteLeft(await getDb(), here.userId) : null;
