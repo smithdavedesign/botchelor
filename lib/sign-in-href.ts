@@ -5,6 +5,8 @@
  */
 export function signInHref(path: string, query: Record<string, string | string[] | undefined> = {}): string {
   const q = new URLSearchParams({ next: path, signin: "1" });
+
   for (const [k, v] of Object.entries(query)) if (k.startsWith("utm_") && typeof v === "string") q.set(k, v);
+
   return `/account?${q}`;
 }

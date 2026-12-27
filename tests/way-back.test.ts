@@ -8,10 +8,12 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const jar = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
+
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
   cookies: async () => ({ get: (name: string) => (jar.cookies.has(name) ? { name, value: jar.cookies.get(name)! } : undefined), has: (name: string) => jar.cookies.has(name), getAll: () => [] }),
 }));
+
 // The pages' redirects and not-founds stay Next's own; only the router needs an app around it.
 vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/" }));
 
@@ -29,22 +31,29 @@ import { signInHref } from "@/lib/sign-in-href";
 import { HOUSE_PARTNER_ID, startTestDb } from "./helpers";
 
 const NOT_FOUND = /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/;
+
 /** A page as the server streams it, its text-node markers dropped so words can be matched across them. */
 const render = async (page: ReactNode): Promise<string> => (await new Response((await prerender(page)).prelude).text()).replace(/<!-- -->/g, "");
+
 /** Where a page sent the reader (Next's redirect is a throw whose digest carries the address), or what else it threw. */
 const sentTo = async (page: Promise<unknown>): Promise<string> => {
   const err = await page.then(() => null, (e: unknown) => e as Error & { digest?: string });
+
   return err?.digest?.startsWith("NEXT_REDIRECT;") ? err.digest.split(";")[2] : String(err?.digest ?? err);
 };
+
 const at = (id: string, query: Record<string, string> = {}) => ({ params: Promise.resolve({ id }), searchParams: Promise.resolve(query) });
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
+
 beforeAll(async () => {
   t = await startTestDb();
 });
+
 afterAll(async () => {
   await t.close();
 });
+
 beforeEach(async () => {
   await t.reset();
   jar.cookies.clear();
@@ -58,7 +67,9 @@ const account = async (): Promise<string> => (await registerAccount(t.db, crypto
 async function signedInWithThread(): Promise<{ userId: string; thread: string }> {
   const userId = await account();
   const r = await openThread(t.db, userId, HOUSE_PARTNER_ID, new Date(), { opener: false });
+
   if (!r.ok) throw new Error(`no thread: ${r.error}`);
+
   return { userId, thread: r.thread_id };
 }
 

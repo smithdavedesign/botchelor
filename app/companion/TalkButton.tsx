@@ -49,23 +49,30 @@ export default function TalkButton({
   async function talk(saidYes = false) {
     setBusy(true);
     setStop(null);
+
     try {
       const { ok, data, message } = await requestJson("/api/companion", { character_id: characterId });
+
       if (ok && typeof data.thread_id === "string") {
         const thread = `/companion/${data.thread_id}`;
+
         // A whole page load after the answer: everything around this button was drawn for someone who hadn't given it.
         if (saidYes) window.location.assign(thread);
         else router.push(thread);
+
         return;
       }
+
       if (data.error === "age_gate" && !saidYes) setStop({ kind: "age" });
       else if (data.error === "age_gate") setStop({ kind: "error", message: t("Your browser didn't keep your answer. Allow cookies for this site, then try again.") });
       else setStop({ kind: data.error === "sign_in" || data.error === "guest_used_up" ? "sign_in" : "error", message });
     } catch {
       setStop({ kind: "error", message: t("Network error. Try again.") });
     }
+
     setBusy(false);
   }
+
   return (
     <>
       <button type="button" className={className} onClick={() => void talk()} disabled={busy} data-track={track}>

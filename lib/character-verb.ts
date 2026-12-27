@@ -33,6 +33,7 @@ import { agreedMatchSql } from "./swipes";
 import { unmatchedSql } from "./unmatch";
 
 export type VerbKind = "send" | "match" | "step_in" | "make";
+
 /** `track`: the link's data-track name (the engagement log's click names). */
 export type Verb = { kind: VerbKind; label: string; href: string; track: string };
 
@@ -63,11 +64,13 @@ export type VerbFacts = {
  * "sign_in" (open to everyone, an account first) or "closed" (lib/companion-access.ts, lib/companion-shared.ts).
  */
 export type TextAccess = "open" | "sign_in" | "closed";
+
 /**
  * The Text action. It's a button, not a link: the thread is opened (or made) by POST /api/companion with
  * `characterId`. `signIn` is where "sign_in" sends them instead, coming back to the character.
  */
 export type TextVerb = { kind: "text"; label: string; characterId: string; track: "verb-text"; signIn: string | null };
+
 /** A card's actions: the one primary verb and Text, either of which may be missing. */
 export type CardActions = { verb: Verb | null; text: TextVerb | null };
 
@@ -75,6 +78,7 @@ export type CardActions = { verb: Verb | null; text: TextVerb | null };
 export function textVerb(access: TextAccess, f: Pick<VerbFacts, "id" | "name" | "textable">, t: T = english): TextVerb | null {
   // `textable` already keeps a private character to its owner.
   if (access === "closed" || !f.textable) return null;
+
   return {
     kind: "text",
     label: t("Text {shortName}", { shortName: shortName(f.name) }),
@@ -96,6 +100,7 @@ export function cardVerbLabel(verb: Pick<Verb, "kind">, t: T = english): string 
 /** Where a card's "send" lands: the character's page, its confirm sheet open with this sender picked. */
 export const sendHref = (themId: string, mineId: string): string => `/characters/${encodeURIComponent(themId)}?send=${encodeURIComponent(mineId)}#date`;
 export const stepInHref = (themId: string): string => `/step-in?with=${encodeURIComponent(themId)}`;
+
 /** The builder, coming back to this character: with one of the cast, the new character's first date is with them (?meet=). */
 export const makeHref = (themId: string, onCast: boolean): string =>
   `/create?${onCast ? `meet=${encodeURIComponent(themId)}&` : ""}next=${encodeURIComponent(`/characters/${themId}`)}`;
@@ -105,16 +110,21 @@ export function characterVerb(viewer: VerbViewer, f: Omit<VerbFacts, "textable">
   if (f.own || f.private) return null;
   const them = shortName(f.name);
   const stepIn: Verb | null = viewer.stepIn && f.steppable ? { kind: "step_in", label: t("Step into a date with {name}", { name: them }), href: stepInHref(f.id), track: "step-in" } : null;
+
   if (viewer.mine) {
     const me = shortName(viewer.mine.name);
+
     // Theirs can't go (it's with someone), or this one isn't taking dates: the date isn't offered. A cast member can
     // still be met in person.
     if (!f.dateable || f.mineTaken) return stepIn;
+
     return f.ready
       ? { kind: "send", label: t("Send {name} on a date with {partner}", { name: me, partner: them }), href: sendHref(f.id, viewer.mine.id), track: "verb-send" }
       : { kind: "match", label: t("Match {name} with {partner}", { name: me, partner: them }), href: `/swipe?character=${encodeURIComponent(viewer.mine.id)}`, track: "verb-match" };
   }
+
   if (stepIn) return stepIn;
+
   return f.dateable ? { kind: "make", label: t("Make a character to date {first}", { first: them }), href: makeHref(f.id, f.steppable), track: "verb-make" } : null;
 }
 
@@ -126,10 +136,12 @@ export function characterVerb(viewer: VerbViewer, f: Omit<VerbFacts, "textable">
  */
 export async function viewerCharacter(db: Db, viewerId: string | null, preferred: string | null = null): Promise<{ id: string; name: string } | null> {
   if (!viewerId) return null;
+
   const { rows } = await db.query<{ id: string; name: string }>(
     `select c.id, c.name from characters c where c.owner_id = $1 and not c.is_house order by (c.id = $2) desc, c.created_at desc, c.id limit 1`,
     [viewerId, preferred ?? ""],
   );
+
   return rows[0] ?? null;
 }
 
@@ -142,10 +154,13 @@ export async function viewerCharacter(db: Db, viewerId: string | null, preferred
  */
 export async function verbFacts(db: Db, viewerId: string | null, mineId: string | null, ids: string[], now: Date = new Date()): Promise<Map<string, VerbFacts>> {
   const out = new Map<string, VerbFacts>();
+
   if (!ids.length) return out;
   const cast = seasonCastIds(now);
   const fans = seasonFanCastIds(now);
+
   type Row = { id: string; name: string; own: boolean; private: boolean; dateable: boolean; ready: boolean; mine_taken: boolean; house_cast: boolean; textable: boolean };
+
   const { rows } = await db.query<Row>(
     `select c.id, c.name,
             (c.owner_id is not distinct from $2::text and $2::text is not null) as own,
@@ -167,9 +182,11 @@ export async function verbFacts(db: Db, viewerId: string | null, mineId: string 
       where c.id = any($1::text[])`,
     [ids, viewerId, mineId, cast, fans, swipeGateOn(), DELETED_OWNER],
   );
+
   for (const r of rows) {
     out.set(r.id, { id: r.id, name: r.name, own: r.own, private: r.private, dateable: r.dateable, ready: r.ready, mineTaken: r.mine_taken, steppable: r.house_cast, textable: r.textable });
   }
+
   return out;
 }
 
@@ -180,9 +197,12 @@ export async function verbFacts(db: Db, viewerId: string | null, mineId: string 
  */
 export function cardActions(viewer: VerbViewer & { text: TextAccess }, facts: Iterable<[string, VerbFacts]>, t: T = english): Map<string, CardActions> {
   const out = new Map<string, CardActions>();
+
   for (const [id, f] of facts) {
     const actions = { verb: characterVerb(viewer, f, t), text: textVerb(viewer.text, f, t) };
+
     if (actions.verb || actions.text) out.set(id, actions);
   }
+
   return out;
 }
