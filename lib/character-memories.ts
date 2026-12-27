@@ -33,6 +33,7 @@
  * rows stay but leave recall. Forgetting a row also removes any chapter folded from it, so a forget is total.
  */
 import { randomUUID } from "node:crypto";
+import { LEFT_OFF_KIND } from "./brought";
 import type { Db } from "./db";
 import type { Model } from "./model";
 import { cosine, embed, embedModel } from "./originality-concept";
@@ -347,17 +348,18 @@ export const SHOW_FACTS_IN_STEP_IN = 6;
  * What a character knows about the viewer from their SFW companion thread with it, for Step in (David, 2026-11-26: "we
  * don't need an opt in for this. The character should remember this"): the facts on that thread's memory page, the
  * ones they pinned or edited first, then the lasting kinds, newest first. One way only: nothing from After Dark ever
- * comes back to the show this way. Held to the show's check again as it's read. Best-effort: [] on any failure.
+ * comes back to the show this way. Where the two left off in another app (lib/brought.ts) stays in its thread: it's
+ * their story, not something about them. Held to the show's check again as it's read. Best-effort: [] on any failure.
  */
 export async function showFactsForStepIn(db: Db, viewer: string, characterId: string, env: Env = process.env): Promise<string[]> {
   if (!episodesOn(env)) return [];
   const { rows } = await db
     .query<{ text: string }>(
       `select f.text from companion_facts f join companion_threads t on t.id = f.thread_id
-        where t.user_id = $1 and t.character_id = $2
+        where t.user_id = $1 and t.character_id = $2 and f.kind <> $4
         order by f.pinned desc, f.edited_by_user desc, (f.kind in ('name', 'people', 'work', 'boundaries', 'events')) desc, coalesce(f.importance, 3) desc, f.created_at desc
         limit $3`,
-      [viewer, characterId, SHOW_FACTS_IN_STEP_IN],
+      [viewer, characterId, SHOW_FACTS_IN_STEP_IN, LEFT_OFF_KIND],
     )
     .catch(() => ({ rows: [] as { text: string }[] }));
   return rows.map((r) => r.text).filter((t) => checkShowText({ text: t }).ok);

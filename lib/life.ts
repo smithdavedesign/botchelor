@@ -134,12 +134,13 @@ export function dealtEvent(characterId: string, season: string): string {
 
 /**
  * What's new in a character's life this week, or null for "nothing this week". The creator's own update wins
- * during the season it was written for; after that (or with none) the show deals one.
+ * during the season it was written for; after that (or with none) the show deals one. Never to a character somebody
+ * brought here from another app (`brought`, lib/brought.ts): the show makes nothing up about who that is.
  */
-export function thisWeek(characterId: string, stored: StoredThisWeek | null | undefined, now: Date = new Date()): string | null {
+export function thisWeek(characterId: string, stored: StoredThisWeek | null | undefined, now: Date = new Date(), brought: unknown = null): string | null {
   const season = seasonIdAt(now);
   if (stored && stored.season === season) return stored.text.trim() || null;
-  return dealtEvent(characterId, season);
+  return brought ? null : dealtEvent(characterId, season);
 }
 
 /** Whether the creator wrote this week's update themselves (vs the show dealing one). */

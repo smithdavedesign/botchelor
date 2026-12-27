@@ -467,6 +467,13 @@ export type CompanionThreadView = {
   /** Your own character with a finished date behind it: who the next-time note is for (absent otherwise). */
   next_time?: CompanionNextTime | null;
   /**
+   * You brought them here from another app (lib/brought.ts) and they text first: "due" when it's this page's to ask for
+   * ({action: "hello"}), "drawing" while another page of yours is. Absent once anything has been said.
+   */
+  hello?: "due" | "drawing";
+  /** You brought them here from another app and they haven't been on a date yet: no level between you two, no week on the show. */
+  brought?: true;
+  /**
    * In a scene, for someone without the Narrated style: today's taste of it (lib/narrated-taste.ts), the told replies
    * left and how many a day. Absent when they have the style, outside a scene, or with no taste.
    */

@@ -3,6 +3,7 @@
  * what the character is asked for so it texts first. Pure: the save is app/api/characters/bring/route.ts, the first
  * text lib/brought-hello.ts, and the wording of every later reply lib/companion-prompt.ts (PromptBrought).
  */
+import type { T } from "./i18n/translate";
 
 /** The parts of a sheet the table needs and the person didn't write: ours, so no prompt carries them as the character's. */
 export type FilledField = "age" | "traits" | "want" | "dealbreaker";
@@ -18,6 +19,8 @@ export type ThreadBrought = {
   said?: { at: string; how: "model" | "written"; ms: number };
 };
 
+/** The kind of a companion fact that says where the two left off: the person's own words, never drawn by the model. */
+export const LEFT_OFF_KIND = "left_off";
 /** Where they left off is kept as this many facts at most, each this long: what the drawer shows and the prompt reads. */
 export const LEFT_OFF_FACTS = 4;
 export const LEFT_OFF_FACT_MAX = 160;
@@ -66,4 +69,24 @@ export function broughtCue(left: readonly string[]): string {
     "Write in the language their words are in.",
     'Answer only JSON: {"side":"one line to yourself: what you did last time, what they did","messages":["your text"]}.)',
   ].join(" ");
+}
+
+/** How long one page has to get the first text written before another may ask for it. */
+export const HELLO_CLAIM_MS = 45_000;
+
+/**
+ * Where a thread's first text stands, for its page: "due" (the page asks for it), "drawing" (another page is), or null
+ * when there's none to come: it has been said, somebody has spoken, or the thread is paused.
+ */
+export function helloOf(t: { brought?: ThreadBrought | null; hello_at?: string | Date | null; paused_at?: unknown }, spoken: boolean, now: Date): "due" | "drawing" | null {
+  if (!t.brought || t.brought.said || spoken || t.paused_at) return null;
+
+  return t.hello_at && now.getTime() - new Date(t.hello_at).getTime() < HELLO_CLAIM_MS ? "drawing" : "due";
+}
+
+/** The first text when no model answered in time: written, so it claims nothing. The last of their words, and what came next asked for. */
+export function writtenHello(left: readonly string[], t: T): string[] {
+  const words = left.at(-1);
+
+  return words ? [t("So this is where we were: “{words}”", { words }), t("What happened next?")] : [t("So. Where were we?")];
 }

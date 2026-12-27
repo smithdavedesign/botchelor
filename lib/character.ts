@@ -18,6 +18,7 @@
  */
 import { bibleFor, DIAL_RULE, dialLines, dialsOf } from "./character-bible";
 import type { StoryState } from "./story-state";
+import type { CharacterBrought } from "./brought";
 import type { Db } from "./db";
 import { deriveSoulSignals, NEUTRAL_SIGNALS, type CharacterSheet, type DateSignals, type SoulSignals } from "./engine";
 import { loadSoul, soulText, type StoredSoul } from "./souls";
@@ -64,6 +65,8 @@ export type Character = {
   extras: CharacterExtras;
   /** What's new in their life this week (lib/life.ts), or null. Public; dialogue flavour only. */
   thisWeek: string | null;
+  /** Its person brought it here from another app (lib/brought.ts), and which of its fields we filled in. */
+  brought?: CharacterBrought;
   /**
    * Their life record (lib/life-record.ts): `self` is all of it, for their own prompts; `public` leaves private entries
    * out, for anyone else's. Empty when they have none. Dialogue flavour only.
@@ -243,9 +246,9 @@ export async function loadCharacter(db: Db, id: string): Promise<Character | nul
     id: string; owner_id: string | null; name: string; age: number; bio: string;
     traits: string[]; want: string; dealbreaker: string; is_house: boolean;
     appearance: string | null; avatar_hue: number | null; pronouns: string | null; voice: string | null;
-    extras: CharacterExtras | null; this_week: StoredThisWeek | null; look: string | null;
+    extras: CharacterExtras | null; this_week: StoredThisWeek | null; look: string | null; brought: CharacterBrought | null;
   }>(
-    `select id, owner_id, name, age, bio, traits, want, dealbreaker, is_house, appearance, avatar_hue, pronouns, voice, extras, this_week, look
+    `select id, owner_id, name, age, bio, traits, want, dealbreaker, is_house, appearance, avatar_hue, pronouns, voice, extras, this_week, look, brought
        from characters where id = $1`,
     [id],
   );
@@ -264,9 +267,10 @@ export async function loadCharacter(db: Db, id: string): Promise<Character | nul
   };
   const c = assembleCharacter({
     id: r.id, sheet, ownerId: r.owner_id, hue: r.avatar_hue, soul, memory, record: history.record, extras: r.extras,
-    thisWeek: thisWeek(r.id, r.this_week),
+    thisWeek: thisWeek(r.id, r.this_week, new Date(), r.brought),
     physical: r.look,
   });
+  if (r.brought) c.brought = r.brought;
   if (Object.keys(life.self).length || life.goals?.length || life.growth?.length) c.life = life;
   return c;
 }

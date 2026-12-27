@@ -14,7 +14,7 @@
  */
 import { bibleFor } from "./character-bible";
 import type { Character } from "./character";
-import type { PromptLastDate } from "./companion-prompt";
+import type { PromptBrought, PromptLastDate } from "./companion-prompt";
 import { ALL_HOUSE_CHARACTERS } from "./house";
 import { firstNameOf } from "./social/person-names";
 import { escapeRegExp } from "./text";
@@ -192,13 +192,16 @@ export function replyGuard(reply: string, ctx: GuardContext): { hit: GuardHit; n
 /**
  * What a companion reply in this thread is checked against: its canon, who it really dated, the show's cast it could
  * invent a date with, and whose endings this thread must keep (a stranger's thread: every date of a house character, and
- * a person's character's dates with one; nothing in its maker's thread).
+ * a person's character's dates with one; nothing in its maker's thread). A character brought here from another app
+ * (`brought`) has a past the show wasn't in, so "our night on the roof with the captain" is theirs: no name is the
+ * cast's before its first date here, and after it none that their own words use.
  */
-export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLastDate | null, asked: string, sentHomeBy: string | null = null): GuardContext {
+export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLastDate | null, asked: string, sentHomeBy: string | null = null, brought: PromptBrought | null = null): GuardContext {
   const people = c.memory?.people ?? [];
   const dated = [...people.map((p) => p.name), ...(lastDate ? [lastDate.partner] : [])];
   const self = first(c.name).toLowerCase();
-  const cast = ALL_HOUSE_CHARACTERS.map((h) => h.name).filter((n) => first(n).toLowerCase() !== self);
+  const past = brought?.left.join(" ") ?? "";
+  const cast = brought && !brought.settled ? [] : ALL_HOUSE_CHARACTERS.map((h) => h.name).filter((n) => first(n).toLowerCase() !== self && !named(past, first(n)));
   const guarded = yours
     ? []
     : [

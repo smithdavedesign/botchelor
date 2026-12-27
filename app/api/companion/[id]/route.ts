@@ -33,6 +33,7 @@ import {
   swipeReply,
   type CompanionSend,
 } from "@/lib/companion";
+import { sayHello } from "@/lib/brought-hello";
 import type { VenueId } from "@/lib/venues";
 import { companionAllowance, giveBackReply, takeReply } from "@/lib/companion-plan";
 import { extrasState } from "@/lib/companion-extras";
@@ -49,7 +50,7 @@ import { POST as bookOvernight } from "@/app/api/overnight/route";
 import { COMPANION_OFFER_KINDS, type CompanionOfferKind } from "@/lib/companion-shared";
 import { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { PRACTICE_LANG_CODES, PRACTICE_LEVELS } from "@/lib/companion-practice";
-import { getLocale } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines, pickSomeoneNew } from "@/lib/companion-offers";
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
@@ -71,6 +72,9 @@ const Action = z.discriminatedUnion("action", [
     action: z.literal("regenerate"),
     direction: z.object({ preset: z.enum(REDRAW_PRESET_IDS).optional(), text: z.string().max(REDRAW_TEXT_MAX).optional() }).strict().optional(),
   }),
+  // The first text of a character they brought from another app (lib/brought-hello.ts), asked for by its chat page while
+  // the view says `hello`. `today`: the day where they are (YYYY-MM-DD). Free.
+  z.object({ action: z.literal("hello"), today: z.string().max(10).optional() }),
   // The newest reply's other draws (lib/companion.ts swipeReply): the one before or after the one showing. Free.
   z.object({ action: z.literal("swipe"), to: z.enum(["prev", "next"]) }),
   // The character carries on without the person saying anything (continueReply): a reply, counted like one.
@@ -151,8 +155,8 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 });
 
 /**
- * One move in a thread: say something (send), draw the last reply again (regenerate), flip to another of its draws
- * (swipe), have them carry on (continue), rewrite your last message (edit),
+ * One move in a thread: say something (send), have a character they brought here text first (hello), draw the last reply
+ * again (regenerate), flip to another of its draws (swipe), have them carry on (continue), rewrite your last message (edit),
  * set how much the character says (length), play a scene somewhere or go back to texting (scene), carry on after the
  * crisis resources (carry_on), report a reply (report), or record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
  * before it's drawn (lib/companion-plan.ts), and given back when none came (a scene's opener included).
@@ -248,6 +252,9 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       break;
     case "regenerate":
       r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });
+      break;
+    case "hello":
+      r = await sayHello(db, sess.userId, id, { today: input.today, t: await getT() });
       break;
     case "swipe":
       r = await swipeReply(db, sess.userId, id, input.to);

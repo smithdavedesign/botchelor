@@ -204,6 +204,9 @@ export type PromptBrought = { left: readonly string[]; settled: boolean };
 export const BROUGHT_NO_RECORD_RULE =
   "You and the person texting you go back further than what's written here. When they bring up something from before that isn't here, never say it didn't happen, never say the two of you haven't met, and never make up how it went: say in your own voice that this one didn't come with you, and get them to tell you.";
 
+/** What a prompt leaves out until a brought character's first date here: the show isn't its life yet, and "strangers" is wrong of the two. */
+const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [], bond: null } as const;
+
 const broughtIdentity = (name: string, setting: string): string =>
   `You are ${name}, an adult, and the person texting you has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
 
@@ -583,7 +586,7 @@ export function namesAnotherDate(reply: string, partner: string, dated: readonly
  * then the conversation. The person's words are only ever user turns, never part of the system prompt, apart from the
  * facts drawn from them, which are quoted as data.
  */
-export function companionMessages(args: {
+export function companionMessages(given: {
   character: Character;
   turns: readonly PromptTurn[];
   /** The Companion Plan's longer memory (DEEP_TURNS): twice the turns kept in the prompt. */
@@ -735,13 +738,14 @@ export function companionMessages(args: {
   /** They brought this character here from another app (lib/brought.ts). Null, or left out, in every other thread. */
   brought?: PromptBrought | null;
 }): ChatMessage[] {
+  const brought = given.brought ?? null;
+  const justBrought = brought !== null && !brought.settled;
+  const args = justBrought ? { ...given, ...NOT_ITS_LIFE_YET } : given;
   const { character: c, length, now = new Date(), scene = null } = args;
   const persona = args.persona?.name ? args.persona : null;
   const told = args.storyMode === true && scene !== null;
   const call = args.call === true && !scene;
   const yours = args.yours === true;
-  const brought = args.brought ?? null;
-  const justBrought = brought !== null && !brought.settled;
   const lastDate = args.lastDate ?? null;
   const nudge = yours && lastDate ? (args.activeNudge?.trim() || null) : null;
   const photos = (args.photos ?? []).filter(Boolean);
@@ -764,7 +768,9 @@ export function companionMessages(args: {
   const first = c.name.trim().split(/\s+/)[0] || c.name;
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
-  const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
+  // Less the fields we filled in for one brought from another app: they aren't what its person said it is.
+  const ours: readonly string[] = c.brought?.filled ?? [];
+  const self = Object.fromEntries(Object.entries(characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c)).filter(([field]) => !ours.includes(field)));
   const life = showLife(c, { yours });
   // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time.
   const lately = repliesOf(args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS)));
