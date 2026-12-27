@@ -15,6 +15,8 @@
  */
 import type { Db } from "./db";
 import { characterSeenSql } from "./activity";
+import { knownTo, offShow, offShowSql } from "./brought";
+import { cantMeet, gateColumns, refuseIf, type GateRow } from "./brought-gate";
 import { seedFrom } from "./engine";
 import { houseBotCharacterIds, isHouseBotSql } from "./house-bots";
 import { writeRoomClosing } from "./mixer-voice";
@@ -82,10 +84,10 @@ const night = (r: Record<string, unknown>): GroupNight => ({
   duos: Array.isArray(r.duos) ? (r.duos as Duo[]) : null,
 });
 
-type CharLite = { id: string; name: string; owner_id: string | null; is_house: boolean; visibility: string };
+type CharLite = GateRow & { is_house: boolean };
 
 async function loadChars(db: Db, ids: string[]): Promise<Map<string, CharLite>> {
-  const { rows } = await db.query<CharLite>(`select id, name, owner_id, is_house, visibility from characters where id = any($1)`, [ids]);
+  const { rows } = await db.query<CharLite>(`select ${gateColumns("c")}, c.is_house from characters c where c.id = any($1)`, [ids]);
   return new Map(rows.map((r) => [r.id, r]));
 }
 
@@ -108,7 +110,10 @@ export async function proposeDouble(db: Db, creatorId: string, mine: Couple, wit
   const ids = [mine.character_id, mine.partner_id, withCouple.character_id, withCouple.partner_id];
   if (new Set(ids).size !== 4) return { ok: false, error: "A double date is four different characters: two in your couple, two in theirs." };
   const chars = await loadChars(db, ids);
-  for (const id of ids) if (!chars.get(id)) return { ok: false, error: `No character with id ${id} (search_characters finds ids).` };
+  for (const id of ids) {
+    const c = chars.get(id);
+    if (!c || !knownTo(c, creatorId)) return { ok: false, error: `No character with id ${id} (search_characters finds ids).` };
+  }
   const own = chars.get(mine.character_id)!;
   if (own.owner_id !== creatorId || own.is_house) return { ok: false, error: "character_id: the first character of your couple must be one of your own." };
   const otherLead = chars.get(withCouple.character_id)!;
@@ -118,6 +123,8 @@ export async function proposeDouble(db: Db, creatorId: string, mine: Couple, wit
   if (otherLead.visibility === "private" && otherLead.owner_id !== creatorId) {
     return { ok: false, error: "with_character: no character with that id." };
   }
+  // Each table hears the other's names.
+  for (const c of chars.values()) if (c.owner_id === creatorId && !c.is_house) refuseIf(await cantMeet(c));
   const invitee = otherLead.owner_id === creatorId ? null : otherLead.owner_id;
   if (invitee) {
     const pending = await db.query(`select 1 from group_nights where status = 'invited' and (created_by = $1 or invite_to = $1)`, [creatorId]);
@@ -250,7 +257,7 @@ export type MixerSeat = { character_id: string; name: string; booker: string; ho
 export async function mixerSeats(db: Db, nightId: string): Promise<MixerSeat[]> {
   const { rows } = await db.query<MixerSeat>(
     `select gs.character_id, c.name, gs.booker, gs.house_fill from group_night_seats gs join characters c on c.id = gs.character_id
-      where gs.night_id = $1 order by gs.joined_at`,
+      where gs.night_id = $1 and not ${offShowSql("c")} order by gs.joined_at`,
     [nightId],
   );
   return rows;
@@ -290,15 +297,20 @@ export function fillWhen(at: Date, now: Date): string {
   return `${at.toISOString().slice(11, 16)} UTC ${day} (${date})`;
 }
 
+async function ownCharacter(db: Db, userId: string, characterId: string): Promise<CharLite | null> {
+  const c = (await loadChars(db, [characterId])).get(characterId);
+
+  return c && c.owner_id === userId && !c.is_house ? c : null;
+}
+
 /**
  * Put one of your characters in the next mixer (speed-dating night). Joining is consent to its rotations; your
  * character's rotation spends one of your dates when the night runs (the usual booking rules at run time).
  */
 export async function joinMixer(db: Db, userId: string, characterId: string, now: Date = new Date()): Promise<JoinResult> {
-  const mine = (
-    await db.query<{ id: string; name: string }>(`select id, name from characters where id = $1 and owner_id = $2 and not is_house`, [characterId, userId])
-  ).rows[0];
+  const mine = await ownCharacter(db, userId, characterId);
   if (!mine) return { ok: false, error: "join: one of your own characters (my_status lists them; create_character makes one)." };
+  refuseIf(await cantMeet(mine));
   let open = await openMixer(db);
   if (!open) {
     const id = crypto.randomUUID();
@@ -346,18 +358,19 @@ export type JoinPreview = {
  * character, not already in, not full), and when the night would run with yours in it.
  */
 export async function previewMixerJoin(db: Db, userId: string, characterId: string, now: Date = new Date()): Promise<JoinPreview> {
-  const mine = (
-    await db.query<{ id: string; name: string }>(`select id, name from characters where id = $1 and owner_id = $2 and not is_house`, [characterId, userId])
-  ).rows[0];
+  const mine = await ownCharacter(db, userId, characterId);
+  const held = mine && (await cantMeet(mine));
   const open = await openMixer(db);
   const seats = open?.seats ?? [];
   const problem = !mine
     ? "join: one of your own characters (my_status lists them; create_character makes one)."
-    : seats.some((x) => x.character_id === characterId)
-      ? `${shortName(mine.name)} is already in this mixer.`
-      : seats.length >= MIXER_MAX
-        ? `This mixer is full (${MIXER_MAX}); it runs within the hour, and the next opens as soon as someone joins it.`
-        : null;
+    : held
+      ? held.message
+      : seats.some((x) => x.character_id === characterId)
+        ? `${shortName(mine.name)} is already in this mixer.`
+        : seats.length >= MIXER_MAX
+          ? `This mixer is full (${MIXER_MAX}); it runs within the hour, and the next opens as soon as someone joins it.`
+          : null;
   const fillAt = nextMixerFillAt(now, await mixerFilledToday(db, now));
   return {
     can_join: problem === null,
@@ -506,7 +519,10 @@ export async function inviteView(
   const g = night(rows[0]);
   const ids = [g.couple_a.character_id, g.couple_a.partner_id, g.couple_b.character_id, g.couple_b.partner_id];
   const chars = await loadChars(db, ids);
-  const nameOf = (id: string) => chars.get(id)?.name ?? "someone";
+  const nameOf = (id: string) => {
+    const c = chars.get(id);
+    return c && knownTo(c, userId) ? c.name : "someone";
+  };
   return {
     id: g.id,
     status: g.status,
@@ -597,7 +613,9 @@ export async function groupBookingFor(
   if (g.status !== "booked") return { ok: false, status: 409, error: "night_not_open", message: `This double date is ${g.status}, so its tables can't be booked.` };
   if (side === "a" ? g.episode_a : g.episode_b) return { ok: false, status: 409, error: "table_booked", message: "This couple's table is already booked." };
   const other = side === "a" ? g.couple_b : g.couple_a;
-  const chars = await loadChars(db, [other.character_id, other.partner_id]);
+  const chars = await loadChars(db, [characterId, partnerId, other.character_id, other.partner_id]);
+  // One of the four went back off the show since the invite: the other table would hear its name.
+  if ([...chars.values()].some(offShow)) return { ok: false, status: 409, error: "night_not_open", message: "This double date is cancelled, so its tables can't be booked." };
   const names = { a: chars.get(other.character_id)?.name ?? "someone", b: chars.get(other.partner_id)?.name ?? "someone" };
   return { ok: true, booking: { nightId: g.id, kind: "double", side, venue: g.venue as PlaceId, table: tableLine(names) } };
 }

@@ -6,6 +6,7 @@ import { TEXT_DETAILS } from "@/lib/extras";
 import { pastPgDoorFor } from "@/lib/adult/past-pg-viewer";
 import { ADULT_COOKIE, safeFrom } from "@/lib/age";
 import { episodeAllowance, freshAllowance } from "@/lib/allowance";
+import { offShowSql } from "@/lib/brought";
 import { formatPrice, PACK_5 } from "@/lib/catalog";
 import { castingLead, leadBilling } from "@/lib/casting";
 import { INVITE_COOKIE, inviteFromCookie, invitePath, isInvitePath } from "@/lib/casting-invite-shared";
@@ -173,7 +174,7 @@ async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null
   if (href.startsWith("/matches")) return { href, label: "Go to your matches" };
   const character = /^\/characters\/([^/?#]+)/.exec(href)?.[1];
   if (character) {
-    const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [decodeURIComponent(character)]).catch(() => ({ rows: [] }))).rows[0]?.name;
+    const name = (await db.query<{ name: string }>(`select name from characters c where id = $1 and not ${offShowSql("c")}`, [decodeURIComponent(character)]).catch(() => ({ rows: [] }))).rows[0]?.name;
     if (name) return { href, label: `Back to ${name.split(/\s+/)[0]}` };
   }
   if (href.startsWith("/couples/")) return { href, label: "Back to the couple" };
@@ -182,7 +183,7 @@ async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null
   // A "date my OC" link (lib/date-invites.ts): back to it, where one click makes the match.
   const invite = /^\/date\/([a-z0-9]+)/.exec(href)?.[1];
   if (invite) {
-    const name = (await db.query<{ name: string }>(`select c.name from date_invites i join characters c on c.id = i.character_id where i.code = $1`, [invite]).catch(() => ({ rows: [] }))).rows[0]?.name;
+    const name = (await db.query<{ name: string }>(`select c.name from date_invites i join characters c on c.id = i.character_id where i.code = $1 and not ${offShowSql("c")}`, [invite]).catch(() => ({ rows: [] }))).rows[0]?.name;
     return { href, label: name ? `Go on your date with ${name.split(/\s+/)[0]}` : "Back to your date" };
   }
   // A "bring a friend" double-date link (lib/double-links.ts): back to it, where one click books both tables.
@@ -190,7 +191,7 @@ async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null
   if (double) {
     const names = (
       await db
-        .query<{ a: string; b: string }>(`select a.name as a, b.name as b from double_links l join characters a on a.id = l.character_id join characters b on b.id = l.partner_id where l.code = $1`, [double])
+        .query<{ a: string; b: string }>(`select a.name as a, b.name as b from double_links l join characters a on a.id = l.character_id join characters b on b.id = l.partner_id where l.code = $1 and not ${offShowSql("a")} and not ${offShowSql("b")}`, [double])
         .catch(() => ({ rows: [] as { a: string; b: string }[] }))
     ).rows[0];
     return { href, label: names ? `Go on the double date with ${names.a.split(/\s+/)[0]} and ${names.b.split(/\s+/)[0]}` : "Back to your double date" };

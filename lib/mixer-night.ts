@@ -6,6 +6,7 @@
  * because it reads lib/game.ts (the booking route imports group-dates, and game is a much bigger import).
  */
 import { portraitPathSql } from "./assets";
+import { knownToSql } from "./brought";
 import type { Turn } from "./conversation";
 import type { Db } from "./db";
 import { getEpisodeView, type CharacterRef } from "./game";
@@ -47,7 +48,7 @@ export type MixerNightView = {
   tables: MixerTable[];
 };
 
-type SeatRow = { id: string; name: string; is_house: boolean; hue: number | null; portrait: string | null; agent: boolean; private: boolean };
+type SeatRow = { id: string; name: string; is_house: boolean; hue: number | null; portrait: string | null; agent: boolean; private: boolean; known: boolean };
 
 export async function mixerNightView(db: Db, nightId: string, viewerId: string | null): Promise<MixerNightView | null> {
   const g = (await db.query<{ id: string; venue: string; theme: string | null; status: GroupNight["status"]; rotations: Rotation[] | null; room_opening: string | null; room_closing: string | null; duos: Duo[] | null }>(
@@ -55,15 +56,18 @@ export async function mixerNightView(db: Db, nightId: string, viewerId: string |
     [nightId],
   )).rows[0];
   if (!g) return null;
-  const seatRows = (
+  const everySeat = (
     await db.query<SeatRow>(
       `select c.id, c.name, c.is_house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.created_via = 'mcp' as agent,
-              (c.visibility = 'private' and c.owner_id is distinct from $2::text) as private
+              (c.visibility = 'private' and c.owner_id is distinct from $2::text) as private, ${knownToSql("c", "$2::text")} as known
          from group_night_seats gs join characters c on c.id = gs.character_id
         where gs.night_id = $1 order by gs.joined_at`,
       [nightId, viewerId],
     )
   ).rows;
+  // One that went back off the show since: "Someone" at its tables, and the room's words come from everyone else's names.
+  const seatRows = everySeat.filter((s) => s.known);
+  const written = seatRows.length === everySeat.length ? g : { room_opening: null, room_closing: null };
   const bots = await houseBotCharacterIds(db, seatRows.map((s) => s.id)).catch(() => new Set<string>());
   const seats: MixerSeatView[] = seatRows.map((s) => ({
     id: s.id,
@@ -81,7 +85,7 @@ export async function mixerNightView(db: Db, nightId: string, viewerId: string |
   const rotations = g.rotations ?? [];
   const rounds = rotations.length ? Math.max(...rotations.map((_, i) => rotationRound(rotations, i))) + 1 : 0;
   const ref = (id: string): CharacterRef => {
-    const { house_run: _hr, ...c } = byId.get(id) ?? { id, name: "Someone", house: false, hue: null, portrait: null, house_run: false };
+    const { house_run: _hr, ...c } = byId.get(id) ?? { id: "", name: "Someone", house: false, hue: null, portrait: null, private: true, house_run: false };
     return c;
   };
 
@@ -93,7 +97,7 @@ export async function mixerNightView(db: Db, nightId: string, viewerId: string |
       tables.push({ ...base, characters: [ref(r.a), ref(r.b)], state: "failed", turns: [], ending_label: null });
       continue;
     }
-    const view = await getEpisodeView(db, r.episode_id, viewerId).catch(() => null);
+    const view = byId.has(r.a) && byId.has(r.b) ? await getEpisodeView(db, r.episode_id, viewerId).catch(() => null) : null;
     if (!view) {
       tables.push({ ...base, characters: [ref(r.a), ref(r.b)], state: "private", turns: [], ending_label: null });
       continue;
@@ -125,10 +129,10 @@ export async function mixerNightView(db: Db, nightId: string, viewerId: string |
         .filter((r) => ep.get(r.episode_id!)?.public)
         .map((r) => ({ a: r.a, b: r.b, ending: ep.get(r.episode_id!)!.ending }));
       // The words written once when the last table aired (lib/mixer-voice.ts), else the template from the same facts.
-      closing = g.room_closing ?? roomClosing(g.venue, endings, names, seatIds);
+      closing = written.room_closing ?? roomClosing(g.venue, endings, names, seatIds);
     }
   }
-  return { id: g.id, venue: g.venue, theme: g.theme ?? null, status: g.status, rounds, seats, opening: g.room_opening ?? roomOpening(g.id, g.venue, seats.map((s) => s.name), duoNamesOf(g.duos, names)), closing, tables };
+  return { id: g.id, venue: g.venue, theme: g.theme ?? null, status: g.status, rounds, seats, opening: written.room_opening ?? roomOpening(g.id, g.venue, seats.map((s) => s.name), duoNamesOf(g.duos, names)), closing, tables };
 }
 
 /** The mixer night an episode was one table of (the episode page's link back to the whole room), with its round. */

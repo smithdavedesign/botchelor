@@ -28,6 +28,7 @@
  * is sent a notice (the rows stay, so turning it back on loses nothing). Texts a follow had switched on stay on the
  * thread's own switch (Settings, "Let {name} text you first"), which is where a person turns them off meanwhile.
  */
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { notifyAll } from "./notifications";
 import { DELETED_OWNER } from "./rules";
@@ -72,7 +73,7 @@ const OFF = fail(404, "off", "Not found.");
 export async function followCharacter(db: Db, who: FollowWho, characterId: string, opts: { now?: Date; env?: Env } = {}): Promise<FollowDone | FollowFail> {
   const env = opts.env ?? process.env;
   if (!characterFollowOn(env)) return OFF;
-  const c = (await db.query<{ owner_id: string | null; visibility: string }>(`select owner_id, visibility from characters where id = $1`, [characterId])).rows[0];
+  const c = (await db.query<{ owner_id: string | null; visibility: string }>(`select owner_id, visibility from characters c where id = $1 and ${knownToSql("c", "$2::text")}`, [characterId, who.userId])).rows[0];
   if (!c || c.owner_id === DELETED_OWNER) return fail(404, "not_found", "That character isn't here.");
   if (c.owner_id === who.userId) return fail(409, "own", "They're yours: you already hear everything that happens to them.");
   if (c.visibility !== "public") return fail(404, "private", "Their creator keeps this character private.");

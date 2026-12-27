@@ -1,6 +1,7 @@
 import { sessionsSignable } from "@/lib/auth";
 import { languageName } from "@/lib/language";
 import { PG_FIELD_LABELS } from "@/lib/pg-public";
+import { knownToSql } from "@/lib/brought";
 import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
 import { getT, getMetaT } from "@/lib/i18n/server";
@@ -273,19 +274,19 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               `select c.id, c.name, c.avatar_hue as hue, c.is_house as house, ${portraitPathSql("c")} as portrait,
                       (c.visibility = 'private' and c.owner_id is distinct from $2::text) as private,
                       c.owner_id is distinct from '${DELETED_OWNER}' as listed
-                 from characters c where c.id = any($1)`,
+                 from characters c where c.id = any($1) and ${knownToSql("c", "$2::text")}`,
               [others, viewerId],
             )
           ).rows.map((r) => [r.id, r])
         : [],
     );
     return edges
-      .map((rel) => ({ rel, view: viewRelationship(rel, { userId: viewerId, owner: isOwner }) }))
-      .filter((x) => x.view !== null)
-      .map(({ rel, view }) => {
+      .flatMap((rel) => {
         const otherId = rel.lo === id ? rel.hi : rel.lo;
-        const other = faces.get(otherId) ?? { id: otherId, name: "Someone", hue: null, house: false, portrait: null, private: true, listed: false };
-        return { otherId, other, path: `/couples/${rel.lo}/${rel.hi}`, view: view! };
+        const other = faces.get(otherId);
+        const view = viewRelationship(rel, { userId: viewerId, owner: isOwner });
+        // No face: a character that's off the show, whose page and couple page don't exist for this viewer (lib/brought.ts).
+        return other && view ? [{ otherId, other, path: `/couples/${rel.lo}/${rel.hi}`, view }] : [];
       })
       // Everyone but its owner never sees a private character here (its owner's choice), nor a deleted account's: their
       // couple pages stay, the card just doesn't list them (2026-11-21).
@@ -309,7 +310,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         }))
       : Promise.resolve(null);
   // One partner or more (lib/partners.ts): public as a badge, the setting for the owner.
-  const partnerStyleP = c.house ? Promise.resolve(null) : partnerStyleOf(db, id);
+  const partnerStyleP = c.house ? Promise.resolve(null) : partnerStyleOf(db, id, viewerId);
   // What it left a Botchelor season with (lib/ceremony.ts: suitor, runner-up, final rose) and a walk-on's newest rose
   // (lib/casting.ts). Started with the rest; nothing for the house cast.
   const castingBadgesP = c.house ? Promise.resolve([]) : castingBadgesOf(db, id).catch(() => []);

@@ -709,7 +709,7 @@ async function checkOwnDate(
     // #514: the rule, and the field that changes it (a is the asker's; b is the other agent's). 2.7.0: and who they're with.
     const takenSide = taken.rows[0]?.a ? a : taken.rows[0]?.b ? b : null;
     if (takenSide) {
-      const partner = (await currentPartners(db, takenSide.id).catch(() => []))[0]?.name ?? null;
+      const partner = (await currentPartners(db, takenSide.id, userId).catch(() => []))[0]?.name ?? null;
       return err(409, "taken", `${takenMessage(shortName(takenSide.name), { mine: takenSide === a, partner })} A two-agent date keeps the one-partner rule, as go_on_date does.`);
     }
     const invited = (

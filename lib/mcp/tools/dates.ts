@@ -563,7 +563,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
   const takenBy = async (id: string, except: string | null): Promise<string | null> => {
     await settleCharacter(db, id).catch(() => {});
     const taken = (await db.query<{ taken: boolean }>(`select ${takenSql("c", "$2")} as taken from characters c where c.id = $1`, [id, except])).rows[0]?.taken;
-    return taken ? ((await currentPartners(db, id))[0]?.name ?? "someone") : null;
+    return taken ? ((await currentPartners(db, id, userId))[0]?.name ?? "someone") : null;
   };
   const mineTakenBy = owned && mine ? await takenBy(mine.id, args.blind === true ? null : partnerId) : null;
   const partnerTakenBy = partner && !partner.house ? await takenBy(partner.id, characterId) : null;

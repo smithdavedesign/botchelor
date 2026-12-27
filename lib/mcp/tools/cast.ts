@@ -341,7 +341,7 @@ export async function handleGetCharacter(args: Record<string, unknown>, session:
   const people = connections(memory);
   const [activity, byAgent] = await Promise.all([agentActivity(db, [id]), agentBehind(db, id)]);
   // 2.4.3 (#555): one partner or more, as its owner chose (or it settled), with what that means.
-  const style = profile.made_by === "house" ? null : await partnerStyleOf(db, id).catch(() => null);
+  const style = profile.made_by === "house" ? null : await partnerStyleOf(db, id, viewer).catch(() => null);
   // Their profile photos (lib/studio/profile-photos.ts), as links anyone can open.
   const photos = await profilePhotos(db, id);
   return {

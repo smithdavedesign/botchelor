@@ -4,6 +4,7 @@
  */
 import { POINTS_NOTE } from "../constants";
 import { ARC_PICKS, DEALBREAKER_PICK_NUMBERS } from "../tool-defs";
+import { knownToSql } from "../../brought";
 import { type Db } from "../../db";
 import { TIPPED_NO_POINTS, tippedEpisodes } from "../../tipped";
 import { getDealbreakerQuiz } from "../../mechanics";
@@ -235,7 +236,10 @@ export async function handleGetRelationships(args: Record<string, unknown>, sess
   const edges = withId ? [await loadRelationship(db, id, withId)].filter((r): r is Relationship => r !== null) : await relationshipsOf(db, id);
   const others = edges.map((r) => (r.lo === id ? r.hi : r.lo));
   const charRows = (
-    await db.query<{ id: string; name: string; owner_id: string | null; visibility: string }>(`select id, name, owner_id, visibility from characters where id = any($1)`, [[...new Set([...ids, ...others])]])
+    await db.query<{ id: string; name: string; owner_id: string | null; visibility: string }>(
+      `select id, name, owner_id, visibility from characters c where id = any($1) and ${knownToSql("c", "$2")}`,
+      [[...new Set([...ids, ...others])], who.id],
+    )
   ).rows;
   const names = new Map(charRows.map((r) => [r.id, r.name]));
   const mineIds = new Set(charRows.filter((r) => r.owner_id === who.id).map((r) => r.id));
@@ -250,6 +254,7 @@ export async function handleGetRelationships(args: Record<string, unknown>, sess
   // the other side's character_id no longer drops to the public layer. Per edge, so the same pair reads the same both ways.
   const ownsEdge = (rel: Relationship) => mineIds.has(rel.lo) || mineIds.has(rel.hi);
   const views = edges
+    .filter((rel) => names.has(rel.lo === id ? rel.hi : rel.lo))
     .filter((rel) => ownsEdge(rel) || !unseen.has(rel.lo === id ? rel.hi : rel.lo))
     .map((rel) => ({ rel, owner: ownsEdge(rel), view: viewRelationship(rel, { userId: who.id, owner: ownsEdge(rel) }) }));
   // 2.9.0: when each unaired date airs, for the stage note below.

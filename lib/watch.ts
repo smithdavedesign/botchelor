@@ -15,6 +15,8 @@
  */
 import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { isInsider, showCrowd } from "./crowd-threshold";
+import { offShowDateSql } from "./brought";
+import { dateKeptToOwner, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
 import { dateNumberSql } from "./date-number";
 import { decideTraced, seedFrom } from "./engine";
@@ -752,7 +754,7 @@ export async function listLobby(db: Db, now: Date = new Date(), limit = 24): Pro
        join episodes e on e.id = w.episode_id
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
-      where (select count(*) from reports r where r.episode_id = e.id) < $2
+      where (select count(*) from reports r where r.episode_id = e.id) < $2 and not ${offShowDateSql("e")}
         -- An always-on room is only worth opening if its date plays line by line; one whose conversation
         -- couldn't be produced stays reachable by link but isn't offered (the daily job backfills it).
         and (w.kind <> 'template' or jsonb_array_length(e.transcript) > 0)
@@ -809,8 +811,8 @@ export async function listLobby(db: Db, now: Date = new Date(), limit = 24): Pro
 export async function countRecentPrivateDates(db: Db, now: Date = new Date()): Promise<number> {
   const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const { rows } = await db.query<{ n: number }>(
-    `select count(*)::int as n from episodes
-      where visibility = 'private' and created_at >= $1 and creator_id <> $2`,
+    `select count(*)::int as n from episodes e
+      where e.visibility = 'private' and e.created_at >= $1 and e.creator_id <> $2 and not ${offShowDateSql("e")}`,
     [since, SYSTEM_CREATOR_ID],
   );
   return rows[0]?.n ?? 0;
@@ -856,6 +858,7 @@ export async function createPremiereParty(
       message: "This date is private. Make it public or unlisted before hosting a watch party.",
     };
   }
+  refuseIf(await dateKeptToOwner(db, episodeId, userId));
   const existing = (await db.query<{ id: string }>(`select id from watch_parties where episode_id = $1`, [episodeId]))
     .rows[0];
   if (existing) return { ok: true, id: existing.id, room_path: `/watch/${existing.id}` };

@@ -21,6 +21,7 @@ import { isAdmin } from "../admins";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
 import { recordAsset, reviewAsset } from "../assets";
 import { insertText } from "../between-dates";
+import { knownToSql } from "../brought";
 import type { Db } from "../db";
 import { notify } from "../notifications";
 import { dataColumn, readBytes } from "../object-store";
@@ -42,6 +43,7 @@ export async function sharePartners(db: Db, viewer: string, characterId: string)
        from episodes e
        join characters c on c.id = case when e.character_a = $1 then e.character_b else e.character_a end
       where (e.character_a = $1 or e.character_b = $1) and e.status = 'ready' and c.owner_id is not null and c.owner_id <> $2 and c.owner_id <> 'deleted'
+        and ${knownToSql("c", "$2::text")}
       order by c.name`,
     [characterId, viewer],
   );

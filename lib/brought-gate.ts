@@ -1,0 +1,78 @@
+/**
+ * What a character can't do until its person has done their part, for every path that books, swipes, writes to other
+ * people's characters or shows one to everyone. One brought here (lib/brought.ts) arrives with half a sheet and off the
+ * show; nobody else's ever meets either. Each answer is the same shape: a sentence in the reader's language, and the
+ * page that settles it.
+ */
+import { offShow, offShowSql, unsaidOf, type Unsaid } from "./brought";
+import type { Db } from "./db";
+import { ApiError } from "./http";
+import { getMetaT } from "./i18n/server";
+import { andWords, shortName } from "./names";
+
+export type BroughtRefusal = { error: "unfinished" | "off_show"; message: string; href?: string; missing?: Unsaid[] };
+
+type Named = { id: string; name: string };
+type Sheet = Named & Parameters<typeof unsaidOf>[0];
+type Shown = Named & Parameters<typeof offShow>[0];
+export type GateRow = Sheet & Shown & { owner_id: string | null };
+
+/** SQL: what the checks below read, of the character in `alias`. */
+export const gateColumns = (alias: string): string =>
+  ["id", "name", "owner_id", "traits", "want", "dealbreaker", "brought_at", "visibility"].map((column) => `${alias}.${column}`).join(", ");
+
+/** Answers 409 with the refusal, from a route or from a library an agent's tool calls (lib/mcp/dispatcher.ts). */
+export function refuseIf(refusal: BroughtRefusal | null): void {
+  if (refusal) throw new ApiError(409, refusal);
+}
+
+/** A date is played from its traits, its want and its dealbreaker: which are still missing, or null when none is. */
+export async function unfinished(c: Sheet): Promise<BroughtRefusal | null> {
+  const missing = unsaidOf(c);
+  if (!missing.length) return null;
+  const t = await getMetaT();
+  const words: Record<Unsaid, string> = { traits: t("three traits"), want: t("something they want"), dealbreaker: t("a dealbreaker") };
+
+  return {
+    error: "unfinished",
+    message: t("Give {name} {things} first.", { name: shortName(c.name), things: andWords(missing.map((m) => words[m]), t) }),
+    href: `/characters/${c.id}/edit`,
+    missing,
+  };
+}
+
+/** Off the show, it meets the house cast and its owner's own characters, and nothing of it is public: anybody else would have to see it. */
+export async function keptToOwner(c: Shown): Promise<BroughtRefusal | null> {
+  if (!offShow(c)) return null;
+  const t = await getMetaT();
+
+  return { error: "off_show", message: t("Only you can see {name}. Put them on the show first.", { name: shortName(c.name) }), href: `/characters/${c.id}` };
+}
+
+/** Why it can't meet anybody else's character yet (a swipe, a match, a night with other people), or null. */
+export const cantMeet = async (mine: GateRow): Promise<BroughtRefusal | null> => (await unfinished(mine)) ?? keptToOwner(mine);
+
+/** Why `mine` can't go on a date with `them` yet, or null: the house cast, another of the same person's, or somebody else's. */
+export async function cantDate(mine: GateRow, them: GateRow & { is_house: boolean }): Promise<BroughtRefusal | null> {
+  if (them.is_house) return unfinished(mine);
+
+  return them.owner_id === mine.owner_id ? ((await unfinished(mine)) ?? unfinished(them)) : cantMeet(mine);
+}
+
+/**
+ * Why a date can't be shown to everyone: one of its two is off the show. Somebody else's isn't named: it was on the show
+ * when they dated, and has left it since.
+ */
+export async function dateKeptToOwner(db: Db, episodeId: string, viewer: string): Promise<BroughtRefusal | null> {
+  const c = (
+    await db.query<Shown & { owner_id: string | null }>(
+      `select c.id, c.name, c.owner_id, c.brought_at, c.visibility from episodes e join characters c on c.id in (e.character_a, e.character_b)
+        where e.id = $1 and ${offShowSql("c")} order by (c.owner_id = $2) desc limit 1`,
+      [episodeId, viewer],
+    )
+  ).rows[0];
+  if (!c || c.owner_id === viewer) return c ? keptToOwner(c) : null;
+  const t = await getMetaT();
+
+  return { error: "off_show", message: t("One of the two isn't on the show any more, so this date can't be shown to everyone.") };
+}

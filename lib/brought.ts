@@ -27,8 +27,15 @@ export const offShow = (c: { brought_at?: unknown; visibility?: string | null })
 /** SQL: the character in `alias` is off the show. */
 export const offShowSql = (alias: string): string => `(${alias}.brought_at is not null and ${alias}.visibility = 'private')`;
 
+/** Whether `viewerId` may know the character is there: anyone, unless it's off the show; then its owner alone. */
+export const knownTo = (c: { brought_at?: unknown; visibility?: string | null; owner_id?: string | null }, viewerId: string | null): boolean =>
+  !offShow(c) || (viewerId !== null && c.owner_id === viewerId);
+
 /** SQL: whether `viewer` (a text expression, null for nobody) may know the character in `alias` is there. */
 export const knownToSql = (alias: string, viewer: string): string => `(not ${offShowSql(alias)} or ${alias}.owner_id is not distinct from ${viewer})`;
+
+/** SQL: one of the two on the episode in `e` is off the show. Its date is the people's on it, and in no list or count. */
+export const offShowDateSql = (e: string): string => `exists (select 1 from characters kept where kept.id in (${e}.character_a, ${e}.character_b) and ${offShowSql("kept")})`;
 
 /** companion_threads.brought: where it came from, and how the first text got written. Never any of their words. */
 export type ThreadBrought = {

@@ -11,6 +11,7 @@
  *
  * The closing is only written once every table aired publicly, and the page still hides it until then.
  */
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { trimTo } from "./conversation";
 import { needsTranslation } from "./language-check";
@@ -81,7 +82,7 @@ type NightRow = {
 
 async function seatsOf(db: Db, nightId: string): Promise<{ ids: string[]; names: Map<string, string> }> {
   const { rows } = await db.query<{ id: string; name: string }>(
-    `select c.id, c.name from group_night_seats gs join characters c on c.id = gs.character_id where gs.night_id = $1 order by gs.joined_at`,
+    `select c.id, c.name from group_night_seats gs join characters c on c.id = gs.character_id where gs.night_id = $1 and not ${offShowSql("c")} order by gs.joined_at`,
     [nightId],
   );
   return { ids: rows.map((r) => r.id), names: new Map(rows.map((r) => [r.id, r.name])) };

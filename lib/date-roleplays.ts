@@ -18,6 +18,8 @@
  * after ROLEPLAY_AGREED_DAYS. Blocks always win. The roleplay is framing: the engine decides how the date ends, as ever.
  */
 import { randomUUID } from "node:crypto";
+import { knownTo } from "./brought";
+import { cantDate, gateColumns, refuseIf, type GateRow } from "./brought-gate";
 import type { Db } from "./db";
 import { isHouseBotAgent } from "./house-bots";
 import { pairNames, shortName } from "./names";
@@ -50,7 +52,7 @@ export const ROLEPLAY_AGREED_DAYS = 30;
 /** A proposal and its counters: after this many rounds the last one can only be agreed to or declined. */
 export const ROLEPLAY_ROUNDS = 6;
 
-type Char = { id: string; name: string; owner_id: string | null; is_house: boolean; open_to_dates: boolean };
+type Char = GateRow & { is_house: boolean; open_to_dates: boolean };
 type Row = {
   id: string;
   character_lo: string;
@@ -72,7 +74,7 @@ const iso = (d: Date | string | null) => (d === null ? null : new Date(d).toISOS
 const DAY = 86_400_000;
 
 async function chars(db: Db, ids: string[]): Promise<Map<string, Char>> {
-  const { rows } = await db.query<Char>(`select id, name, owner_id, is_house, open_to_dates from characters where id = any($1)`, [ids]);
+  const { rows } = await db.query<Char>(`select ${gateColumns("c")}, c.is_house, c.open_to_dates from characters c where c.id = any($1)`, [ids]);
   return new Map(rows.map((r) => [r.id, r]));
 }
 
@@ -193,7 +195,7 @@ async function viewOf(db: Db, row: Row, viewerId: string | null, cast: Map<strin
 export async function pairRoleplay(db: Db, viewerId: string | null, x: string, y: string): Promise<RoleplayView | null> {
   if (!viewerId) return null;
   const cast = await chars(db, [x, y]);
-  if (![...cast.values()].some((c) => c.owner_id === viewerId && !c.is_house)) return null;
+  if (![...cast.values()].some((c) => c.owner_id === viewerId && !c.is_house) || ![...cast.values()].every((c) => knownTo(c, viewerId))) return null;
   const row = await liveRow(db, x, y);
   return row ? viewOf(db, row, viewerId, cast) : null;
 }
@@ -288,7 +290,8 @@ export async function proposeRoleplay(
   const mine = cast.get(input.character_id);
   const them = cast.get(input.with);
   if (!mine || mine.owner_id !== userId || mine.is_house) return refuse(404, "character_not_found", "Pick one of your own characters.");
-  if (!them || them.id === mine.id) return refuse(404, "partner_not_found", "That character isn't here any more.");
+  if (!them || them.id === mine.id || !knownTo(them, userId)) return refuse(404, "partner_not_found", "That character isn't here any more.");
+  refuseIf(await cantDate(mine, them));
   // A pair that unmatched (lib/unmatch.ts) has no next date to play one on, a house character's included.
   if (await areUnmatched(db, mine.id, them.id)) return refuse(409, "unmatched", unmatchedMessage(...pairNames(mine.name, them.name)));
   const auto = await agreesAtOnce(db, userId, them);
@@ -385,7 +388,9 @@ export async function answerRoleplay(
   const mine = cast.get(input.character_id);
   const them = cast.get(input.with);
   if (!mine || mine.owner_id !== userId || mine.is_house) return refuse(404, "character_not_found", "Pick one of your own characters.");
-  if (!them) return refuse(404, "partner_not_found", "That character isn't here any more.");
+  if (!them || !knownTo(them, userId)) return refuse(404, "partner_not_found", "That character isn't here any more.");
+  // Every answer tells the other owner, by name.
+  refuseIf(await cantDate(mine, them));
   const answer = (ROLEPLAY_ANSWERS as readonly string[]).includes(input.answer) ? (input.answer as RoleplayAnswer) : null;
   if (!answer) return refuse(422, "invalid_answer", `answer is one of ${ROLEPLAY_ANSWERS.join(", ")}.`);
   const live = await liveRow(db, mine.id, them.id);
