@@ -11,6 +11,8 @@
  * each side); pure and client-safe.
  */
 
+import { normalized } from "./text";
+
 export type NeverWhy = "young" | "babysitter" | "cant_say_no";
 export type NeverHit = { why: NeverWhy; word: string };
 
@@ -18,7 +20,7 @@ const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "
 
 /** The text as the rows read it: lower case, no accents, punctuation as spaces, one space between words, padded. */
 export function neverPlain(text: string, deleet = false): string {
-  let t = text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  let t = normalized(text, "NFKD").replace(/\p{M}/gu, "").toLowerCase();
   if (deleet) t = t.replace(/[013457@$]/g, (c) => LEET[c]);
   return ` ${t.replace(/[^a-z0-9]+/g, " ").trim()} `;
 }

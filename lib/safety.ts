@@ -314,7 +314,7 @@ export function withoutLookalikes(look: string): string {
     const end = ends.length ? Math.min(...ends) : out.length;
     out = `${out.slice(0, start)}${out.slice(end + (start === 0 ? 1 : 0))}`;
   }
-  return out.replace(/\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,.;]+|[\s,;]+$/g, "").replace(/\s{2,}/g, " ").trim();
+  return out.replace(/(?<!\s)\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,.;]+|(?<![\s,;])[\s,;]+$/g, "").replace(/\s{2,}/g, " ").trim();
 }
 
 function classifyMatch(text: string): SheetMatch | null {
