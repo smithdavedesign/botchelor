@@ -16,6 +16,7 @@ import { ensureShowSeasons, fileDates } from "@/lib/show-seasons";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormatForTests } from "@/lib/season-format-store";
+import { townNight } from "@/lib/town-night";
 import { episodeJson, jsonRequest, scriptedModel, scriptOutcome, startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -234,6 +235,37 @@ describe("a second show's night (lib/show-run.ts)", () => {
   });
   afterEach(async () => {
     for (const q of [`delete from show_spend`, `delete from season_casts`, `delete from show_seasons where show_id <> 'botchelor'`, `delete from shows where id <> 'botchelor'`]) await t.db.query(q);
+  });
+
+  it("takes its vote through /api/recoupling with show, apart from Botchelor's, and the town links to it", async () => {
+    await ensureShowSeasons(t.db, NOV(8));
+    await openShowSeason(t.db, { show: "bot-island", title: "Bot Island", format: "island", starts: NOV(16, 0), ends: new Date(Date.UTC(2026, 11, 1)) }, NOV(16));
+    const [w, x, y, z] = HOUSE_CHARACTERS.slice(4, 8).map((c) => c.id);
+    await t.db.query(`update characters set visibility = 'public' where id = any($1)`, [[w, x, y, z]]);
+    await castShowSeason(t.db, "bot-island-s1", [w, x, y, z].map((id) => ({ id, part: "new" as const })));
+    await airedDate("is-1", w, x, 18);
+    await airedDate("is-2", y, z, 19);
+    await runDueShowRecouplings(t.db, NOV(28));
+    const island = [w, x].sort().join("|");
+
+    vi.useFakeTimers({ now: NOV(28), toFake: ["Date"] });
+    try {
+      const voted = await recouplingPost(jsonRequest("/api/recoupling", { pick: island, show: "bot-island" }));
+      expect(voted.status).toBe(201);
+      const cookie = (voted.headers.get("set-cookie") ?? "").split(";")[0];
+      const get = (q: string) => recouplingGet(new Request(`http://localhost:3000/api/recoupling${q}`, { headers: { cookie } }));
+      expect(await (await get("?show=bot-island")).json()).toMatchObject({ my_pick: island, total: 1 });
+      // The island's pick isn't on Botchelor's ballot, and a show that isn't running has no night.
+      expect((await recouplingPost(jsonRequest("/api/recoupling", { pick: island }))).status).toBe(404);
+      expect((await get("?show=no-such-show")).status).toBe(404);
+      // The town's notice sends a voter to the island's own page.
+      expect(await townNight(t.db, NOV(28), { BOT_ISLAND: "1" })).toMatchObject({ show: "bot-island", vote_href: "/shows/bot-island#recoupling" });
+      vi.stubEnv("BOT_ISLAND", "0");
+      expect((await get("?show=bot-island")).status).toBe(404);
+      expect((await recouplingPost(jsonRequest("/api/recoupling", { pick: island, show: "bot-island" }))).status).toBe(404);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("runs on its own season's days with its own cast, votes and money, apart from Botchelor's", async () => {
