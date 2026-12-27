@@ -4,8 +4,6 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
-    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "É longo, então são lidos o começo e a parte mais recente: {read} dos {total} caracteres.",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Este navegador não deixa passar um personagem de uma página para a outra (é uma janela anônima?). Salve o chat como texto e depois cole.",
     "terms": "termos",
     "privacy notice": "aviso de privacidade",
     "content policy": "política de conteúdo",
@@ -3134,6 +3132,8 @@ const catalog: Catalog = {
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "O Discord pede para você adicionar o app do Botchelor. Lá é só texto, e são {n} respostas por dia com ou sem o plano.",
     "Open Discord": "Abrir o Discord",
     "Unlink Discord": "Desvincular o Discord",
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "É longo, então são lidos o começo e a parte mais recente: {read} dos {total} caracteres.",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Este navegador não deixa passar um personagem de uma página para a outra (é uma janela anônima?). Salve o chat como texto e depois cole.",
     "Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.": "Alguém neste chat diz que tem menos de 18 anos, então o chat não pode vir para cá. O Botchelor é para adultos (18+), tanto pessoas quanto personagens.",
     "From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.": "Da sua exportação. Leia tudo e toque em “{button}” no final. Nada foi enviado ainda.",
     "Them": "Personagem",
@@ -6304,6 +6304,7 @@ const catalog: Catalog = {
     "Previously: {a} and {b} went on a date.": "Anteriormente: {a} e {b} saíram num encontro.",
     "Tonight: the Recoupling. Everyone chooses again.": "Hoje à noite: a Troca de Casais. Todos escolhem de novo.",
     "Tonight: another pair, another date.": "Hoje à noite: outro par, outro encontro.",
+    "Writes what your companions text you, through OpenRouter.": "Escreve o que seus companheiros mandam para você, pelo OpenRouter.",
     "Open your Character.AI export": "Abra sua exportação do Character.AI",
     "Got the file? {open}: read, search and save your chats. Nothing is uploaded.": "Já tem o arquivo? {open}: leia, pesquise e salve seus chats. Nada é enviado.",
     "Open your export in your browser": "Abra sua exportação no navegador",

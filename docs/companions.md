@@ -42,9 +42,11 @@ Never someone else's character or an outside agent's: their makers never agreed 
   the notice last went in, `paused_at` while the crisis resources are up), `companion_messages` (user, character or
   system; a regenerated reply keeps its earlier draw with `replaced_by`; `reported` + `reported_at`),
   `companion_facts` (kind, text, pinned, `edited_by_user`, uses).
-- **The model** (`companionModel`): DeepSeek V3.1 on OpenRouter (`COMPANION_MODEL`, default
-  `deepseek/deepseek-chat-v3.1:nitro`, about $0.001 a message) with After Dark's saved key, on the same reviewed
-  hosts (CoreWeave, DeepInfra), falling back to the show's model when it's down. Never the free Gemini quota on purpose.
+- **The model** (`companionModel`): DeepSeek V4.1 Flash on OpenRouter since 2026-12-27 (`COMPANION_MODEL`, default
+  `deepseek/deepseek-v4.1-flash-1214`, about $0.0004 a message; DeepSeek V3.1 before, [measured side by
+  side](companion-quality.md#2026-12-27-a-new-writer-deepseek-v41-flash)) with After Dark's saved key, on the same reviewed
+  hosts (CoreWeave, DeepInfra; both serve it), never thinking first (`companionCallBody`), falling back to the show's
+  model when it's down. Never the free Gemini quota on purpose.
 - **The prompt** (`lib/companion-prompt.ts`): purpose first ("they came to talk with you, not an assistant: make them
   feel known"), then texting style and the reply length, PG, honesty about being AI, the self view (sheet, voice kit,
   soul, this week), the show life (arc, chapters, the people it dated, all from the aired record), up to 8 facts, the

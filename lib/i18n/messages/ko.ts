@@ -4,8 +4,6 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
-    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "길어서 처음 부분과 가장 최근 부분만 읽어요. 전체 {total}자 중 {read}자예요.",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "이 브라우저에서는 한 페이지에서 다음 페이지로 캐릭터를 넘길 수 없어요(시크릿 창인가요?). 채팅을 텍스트로 저장한 뒤 붙여 넣으세요.",
     "terms": "약관",
     "privacy notice": "개인정보 처리방침",
     "content policy": "콘텐츠 정책",
@@ -3134,6 +3132,8 @@ const catalog: Catalog = {
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord에서 Botchelor 앱을 추가하라고 물어봐요. 거기서는 글자만 되고, 답장은 플랜이 있든 없든 하루 {n}개예요.",
     "Open Discord": "Discord 열기",
     "Unlink Discord": "Discord 연결 해제",
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "길어서 처음 부분과 가장 최근 부분만 읽어요. 전체 {total}자 중 {read}자예요.",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "이 브라우저에서는 한 페이지에서 다음 페이지로 캐릭터를 넘길 수 없어요(시크릿 창인가요?). 채팅을 텍스트로 저장한 뒤 붙여 넣으세요.",
     "Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.": "이 채팅에 18세 미만이라고 말하는 사람이 있어서 데려올 수 없어요. Botchelor는 사람도 캐릭터도 성인(18세 이상)만을 위한 곳이에요.",
     "From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.": "내보내기 파일에서 가져왔어요. 읽어 보고 맨 끝에서 “{button}” 버튼을 누르세요. 아직 아무것도 전송되지 않았어요.",
     "Them": "상대",
@@ -6304,6 +6304,7 @@ const catalog: Catalog = {
     "Previously: {a} and {b} went on a date.": "지난 이야기: {a}와(과) {b}가 데이트했습니다.",
     "Tonight: the Recoupling. Everyone chooses again.": "오늘 밤: 커플 재편성. 모두 다시 선택합니다.",
     "Tonight: another pair, another date.": "오늘 밤: 새로운 짝, 새로운 데이트.",
+    "Writes what your companions text you, through OpenRouter.": "컴패니언이 보내는 문자를 OpenRouter를 통해 써요.",
     "Open your Character.AI export": "Character.AI 내보내기 파일 열기",
     "Got the file? {open}: read, search and save your chats. Nothing is uploaded.": "파일을 받았나요? {open}: 채팅을 읽고, 검색하고, 저장하세요. 아무것도 업로드되지 않아요.",
     "Open your export in your browser": "브라우저에서 내보내기 파일 열기",
