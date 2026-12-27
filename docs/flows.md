@@ -425,7 +425,8 @@ flowchart TD
   an account. The same words make one character however often they're sent: the form's own id is part of the character's,
   and is kept with the words it went with.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
-  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed.
+  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. A
+  record that says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
 - **What's made** (`lib/bring.ts` `saveBrought`): a private character that is off the show (`characters.brought_at`;
   below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread
   ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits, what they want, a

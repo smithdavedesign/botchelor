@@ -9,17 +9,31 @@ import { useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
 import { linkSafety } from "@/app/safetyLink";
 import { LEFT_OFF_MAX } from "@/lib/brought";
+import type { ImportHandoff } from "@/lib/cai-export";
 import type { CrisisResources } from "@/lib/crisis";
 import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { useHanded } from "./Handed";
-import { BLANK, keep, kept, toSend, wordsIn, type Box, type Sent } from "./kept";
+import { BLANK, keep, kept, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
 
 const BRING = "/api/characters/bring";
 /** Past the server's own waits on a model. */
 const TIMEOUT_MS = 40_000;
 
-/** Why nothing was saved, in the visitor's language (lib/bring-words.ts); `field` when it's about one box, `early` when it's known before they've written anything. */
-type No = { error: string; message: string; field?: Box; reason?: string; early?: true };
+/** Why nothing was saved: `message` in the server's words (lib/bring-words.ts), `field` when it's about one box, `early` when it's known before they've written anything. */
+type No = { error: string; message?: string; field?: Box; reason?: string; early?: true };
+
+/** The boxes as a character from an export fills them, or null when anything in it says they're under 18. */
+async function wordsFrom(handed: ImportHandoff): Promise<Words | null> {
+  // The reader, and the show's word lists with it, only for somebody who comes with a file's worth.
+  const reader = await import("@/lib/import-character").catch(() => null);
+  const card = reader?.importCharacter(handed.text);
+  if (card?.ok === false && card.reason === "minor") return null;
+
+  const read = reader?.readSource(handed.text);
+  const sheet = reader && read ? reader.mapSource(read.fields).draft.sheet : null;
+
+  return { ...BLANK, name: sheet?.name ?? "", age: sheet?.age ?? "", who: reader?.cutTo(sheet?.bio ?? "", WHO_MAX) ?? "", left_off: handed.leftOff ?? "" };
+}
 
 /**
  * "Pick up where you two left off" (lib/bring.ts): who their character is and where the two of them were, in four short
@@ -30,6 +44,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const t = useT();
   const handed = useHanded();
   const [start, setStart] = useState(BLANK);
+  /** The boxes hold a character from an export. */
+  const [filled, setFilled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [no, setNo] = useState<No | null>(null);
   const [help, setHelp] = useState<CrisisResources | null>(null);
@@ -56,17 +72,15 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   useEffect(() => {
     if (!handed) return;
     let gone = false;
-    void (async () => {
-      // The reader, and the show's word lists with it, only for somebody who comes with a file's worth.
-      const reader = await import("@/lib/import-character").catch(() => null);
-      const read = reader?.readSource(handed.text);
-      const sheet = reader && read ? reader.mapSource(read.fields).draft.sheet : null;
-      const words = { ...BLANK, name: sheet?.name ?? "", age: sheet?.age ?? "", who: reader?.cutTo(sheet?.bio ?? "", WHO_MAX) ?? "", left_off: handed.leftOff ?? "" };
+    void wordsFrom(handed).then((words) => {
       if (gone) return;
+      if (!words) return setNo({ error: "refused", reason: "minor", early: true });
+
       // Before they've touched a box: the export reader's own copy went as it was read.
       keep({ words, sent: sent.current });
       setStart(words);
-    })();
+      setFilled(true);
+    });
 
     return () => {
       gone = true;
@@ -92,7 +106,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     e.preventDefault();
     if (busy) return;
     const words = wordsIn(e.currentTarget);
-    const door = handed ? "file" : from === CAI_SOURCE ? "cai" : "other";
+    const door = filled ? "file" : from === CAI_SOURCE ? "cai" : "other";
     sent.current = toSend(words, sent.current);
     keep({ words, sent: sent.current });
     setBusy(true);
@@ -121,15 +135,22 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     if (why?.error === "adults_only") keep(null);
     setBusy(false);
     setHelp(crisis);
-    setNo({ error: why?.error ?? "network", message: r?.message ?? t("That didn't go through. Check your connection, then press the button again: nothing gets made twice."), field: why?.field, reason: why?.reason });
+    setNo({ error: why?.error ?? "network", message: why?.message, field: why?.field, reason: why?.reason });
     // Never what somebody in a crisis or under 18 came up against.
     if (!crisis && why?.error !== "adults_only" && why?.reason !== "minor") queueEvent("bring_refused", { from: door, reason: why?.reason ?? why?.error ?? "network", field: why?.field ?? null });
   }
 
+  /** The server's own words for it, or the form's where the server has given none. */
+  const said = (n: No) =>
+    n.message ??
+    (n.reason === "minor"
+      ? t("This reads as somebody under 18. Every character here is an adult, so we can't bring them in.")
+      : t("That didn't go through. Check your connection, then press the button again: nothing gets made twice."));
+
   if (no?.error === "adults_only") {
     return (
       <p className="notice bring-closed" role="alert">
-        {linkSafety(no.message)}
+        {linkSafety(said(no))}
       </p>
     );
   }
@@ -144,12 +165,12 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const why = (name: Box) =>
     no?.field === name && (
       <p className="error" role="alert" id="bring-why">
-        {no.message}
+        {said(no)}
       </p>
     );
   const whyNot = no && !no.field && (
     <p className="error" role="alert">
-      {no.message} {(no.error === "replies" || no.error === "characters") && <Link href={signinHere()}>{t("Make a free account")}</Link>}
+      {said(no)} {(no.error === "replies" || no.error === "characters") && <Link href={signinHere()}>{t("Make a free account")}</Link>}
     </p>
   );
 
@@ -169,7 +190,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     >
       {help && <CrisisNotice resources={help} onClose={() => setHelp(null)} />}
       {no?.early && whyNot}
-      {handed && (
+      {filled && (
         <p className="muted small" role="status">
           {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })}
         </p>

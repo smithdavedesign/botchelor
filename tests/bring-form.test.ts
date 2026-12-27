@@ -86,6 +86,20 @@ describe("what it keeps in the tab", () => {
     expect(open().words()).toEqual(words);
   });
 
+  it("fills in nothing from an exported character who's under 18, and says why above the first box", async () => {
+    const theirs = { title: "", description: "", definition: "" };
+    const young: Partial<ExportCharacter>[] = [{ definition: "Age: 17" }, { description: "Oriel is 17 years old and fearless." }, { name: "Oriel (17)" }, { ...theirs, name: "Oriel (17)" }];
+
+    for (const character of young) {
+      fromExport(character);
+      const page = open();
+      await page.until(() => expect(page.text(), JSON.stringify(character)).toMatch(/This reads as somebody under 18.*Their name/));
+      expect(Object.values(page.words()).join("")).toBe("");
+      expect(page.text()).not.toContain("From your export.");
+      expect(browser.tab.size).toBe(0);
+    }
+  });
+
   it("sends the same words with the same id: after a lost answer, a reload and another tick, they're one character", async () => {
     answer = null;
     const page = open();
