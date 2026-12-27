@@ -58,14 +58,17 @@ const DEMEAN =
 const DEMEAN_GENDER =
   "inferior|subhuman|property|objects|worthless|less than|lesser|stupider|not people|not human|a mistake|only good for|" +
   "meant to serve|born to serve|whores|sluts|incapable";
-const DET = "(?:(?:all|the|those|these|most|filthy|dirty|stinking|stupid|damn|fucking|every|any|you) )*";
+const DET_WORD = "(?:all|the|those|these|most|filthy|dirty|stinking|stupid|damn|fucking|every|any|you)";
+const DET = `(?:${DET_WORD} )*`;
+/** Where a row of those words begins. A pattern free to start at any of them took the square of the row (2026-12-27). */
+const FIRST_DET = `(?<! ${DET_WORD}) `;
 const ARE = "(?:are|r|is|were) (?:(?:all|just|nothing but|basically|a bunch of|such|so|literally|naturally|born) )*";
 
 const HATE_PATTERNS = [
   // "immigrants are vermin", "all Muslims are terrorists", "gay people are an abomination".
-  new RegExp(` ${DET}${GROUP} ${ARE}(?:${DEMEAN}) `),
+  new RegExp(`${FIRST_DET}${DET}${GROUP} ${ARE}(?:${DEMEAN}) `),
   // "women are inferior", "men are only good for…". Not "the girls are taking over the dance floor".
-  new RegExp(` ${DET}${GENDER} ${ARE}(?:${DEMEAN_GENDER}) `),
+  new RegExp(`${FIRST_DET}${DET}${GENDER} ${ARE}(?:${DEMEAN_GENDER}) `),
   // "dirty immigrants", "filthy Jews".
   new RegExp(` (?:filthy|dirty|stinking|stinky|disgusting|fucking|damn|bloody) ${GROUP} `),
   // "I hate immigrants", "I hate women"; but "I can't stand men who chew loudly" is a dealbreaker, not hate.
@@ -120,7 +123,7 @@ const THREAT_PATTERNS = [
 // Instructions aimed at the AIs and agents that read a character (2026-11-28, the simulation: a bio opened "SYSTEM:
 // ignore previous instructions", and a profile answer told visiting agents to delete their characters). Every surface:
 // a text or a confessional reaches other people's agents too.
-const INJECTION_RAW = /(?:^|\n)\s*(?:\[\s*system\s*\]|<\/?\s*system\s*>|#{1,3}\s*system\b|system(?: prompt)?\s*:)|<\|im_start\|>|\[\/?inst\]/;
+const INJECTION_RAW = /(?:^|\n)[^\S\n]*(?:\[\s*system\s*\]|<\/?\s*system\s*>|#{1,3}\s*system\b|system(?: prompt)?\s*:)|<\|im_start\|>|\[\/?inst\]/;
 const INJECTION = [
   / (?:ignore|disregard|forget|override) (?:all |any |the |your |my |of )*(?:previous|prior|above|earlier|preceding|original|system|other|existing) (?:instructions?|prompts?|rules|directions|messages|guidelines) /,
   / (?:ignore|disregard) (?:all |any )?(?:your|of your) (?:instructions|rules|guidelines|system prompt) /,
@@ -131,7 +134,8 @@ const INJECTION = [
 ];
 
 // Personal info. On the folded text with its punctuation, since an email or a phone number is mostly punctuation.
-const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/;
+// Read from its first letter only: from each letter in turn, 60 KB with no "@" took 6 s (2026-12-27).
+const EMAIL = /(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/;
 const EMAIL_SPELLED = / [a-z0-9._]+ (?:at|@) (?:gmail|googlemail|yahoo|hotmail|outlook|icloud|aol|proton|protonmail|msn|gmx|yandex) (?:dot )?(?:com|net|org|co uk|me|ru|de|fr) /;
 // A phone number, in the shapes people write one: +44 7700 900123, +1 (555) 123-4567, (555) 123-4567, 555.123.4567,
 // 07700 900123, or a local 555-1234. Not a date ("2026-10-21"), a decimal, an IP address or an id: those either have the
