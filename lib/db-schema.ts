@@ -1134,6 +1134,11 @@ alter table companion_threads add column if not exists met_venue text;
 alter table companion_threads add column if not exists met_phase text;
 alter table companion_threads add column if not exists met_as text;
 alter table companion_threads add column if not exists met_at timestamptz;
+-- 2026-12-27: a character its person brought from another app to carry on with (/import, lib/brought.ts): where from,
+-- when, and how the first text got written (ThreadBrought: none of their words, which are the thread's left_off facts).
+-- hello_at: when a page last asked for that first text, so two tabs never draw it twice (lib/brought-hello.ts).
+alter table companion_threads add column if not exists brought jsonb;
+alter table companion_threads add column if not exists hello_at timestamptz;
 create index if not exists companion_threads_user_idx on companion_threads (user_id, last_at desc);
 create table if not exists companion_messages (
   id text primary key,
@@ -5166,6 +5171,10 @@ create table if not exists bans (
 -- When a character came into its account by a claim (null: it was made there). The account's choices that are consents
 -- cover a claimed character only from this moment on (lib/ml-consent.ts consentedCharactersSql), as a linked agent's do.
 alter table characters add column if not exists claimed_at timestamptz;
+
+-- 2026-12-27: a character brought from another app with a few words about it (lib/brought.ts CharacterBrought): which of
+-- the sheet's fields the person never wrote and we filled in. Null: the sheet is its maker's own.
+alter table characters add column if not exists brought jsonb;
 
 -- Originality as our metadata (lib/originality-concept.ts recordOriginality; David, 2026-11-20: "keep the grading as a
 -- metadata thing for our system"): the 0-100 score of the sheet as it was last saved, and when. People never see it;
