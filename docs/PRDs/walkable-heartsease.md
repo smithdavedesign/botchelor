@@ -68,7 +68,7 @@ follows best practices").** The first build was a street seen from the side that
   (`lib/ceremony.ts`) or a recoupling (`lib/recoupling.ts`: Bot Island's Saturdays at the villa, a classic month's last
   night), read from the rows those already write, on the server's clock (one instant for everybody, whatever their own
   hour). From the day its vote opens (three days before) the town talks about it and a notice says when, with the ballot
-  while one is open on the site; from three hours before until an hour after, every local who is out, from every street,
+  while one is open (Botchelor's on /watch, Bot Island's on its own page); from three hours before until an hour after, every local who is out, from every street,
   stands at the house's gate or the villa (`gather`; a night with nowhere known yet moves nobody), the crowd packed so
   nobody in it strolls; for 18 hours after, the town talks about how it went. The cast, people's own characters and two on
   a date stay where they are. `tests/town-night.test.ts`.

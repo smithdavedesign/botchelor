@@ -63,7 +63,8 @@ clearing it on old dates would erase that history.
 
 Step 2 so far: a second show's season has its own dates, cast and daily ceiling (lib/show-run.ts; `SHOW_DAY_USD`, nothing
 until it's set), with the two limits above. The hourly job runs its recoupling nights (lib/recoupling.ts) and a date a day
-(lib/show-dates.ts), and lib/show-story.ts tells its story. Not built: ceremonies for a second show with a lead (Bot Island
+(lib/show-dates.ts), and lib/show-story.ts tells its story. Its audience votes on its own page (`/shows/<id>#recoupling`,
+through `/api/recoupling` with `show`; 2026-12-27), on a ballot kept apart from Botchelor's. Not built: ceremonies for a second show with a lead (Bot Island
 has none).
 
 Step 3: the seasons index is `/shows/botchelor` and each season `/shows/botchelor/<month-year>`, with its weeks, Tell All
