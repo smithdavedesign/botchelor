@@ -36,7 +36,7 @@ import {
   type KeptHistory,
 } from "@/lib/import-history";
 import type { ImportHandoff } from "@/lib/cai-export";
-import { CHAT_UNDER_18, underageChat } from "@/lib/import-age";
+import { CHAT_UNDER_18, underageChat } from "@/lib/age-said";
 import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";

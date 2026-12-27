@@ -3181,7 +3181,10 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "Antes de escribirle a {name}: ¿tienes 18 años o más?",
     "Yes, I'm 18 or older": "Sí, tengo 18 años o más",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Con eso no se ha abierto. Prueba con el correo de tu cuenta de Character.AI. ¿Entraste con Apple y ocultaste el tuyo? Prueba la dirección que Apple creó para ti, que termina en privaterelay.appleid.com.",
-    "The next page didn't load. Check your connection, then try again.": "La página siguiente no cargó. Revisa tu conexión e inténtalo otra vez."
+    "The next page didn't load. Check your connection, then try again.": "La página siguiente no cargó. Revisa tu conexión e inténtalo otra vez.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor es para adultos (18+), así que no podemos aceptar esta pregunta.",
+    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor es para adultos (18+), así que este chat queda cerrado y no se ha guardado nada de lo que has dicho aquí. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera.",
+    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor es para adultos (18+), así que esta cita ha terminado y no se ha guardado nada de lo que has dicho. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",

@@ -3181,7 +3181,10 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "Bevor du {name} schreibst: Bist du 18 oder älter?",
     "Yes, I'm 18 or older": "Ja, ich bin 18 oder älter",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Damit ging sie nicht auf. Versuch es mit der E-Mail deines Character.AI-Kontos. Mit Apple angemeldet und deine E-Mail verborgen? Dann versuch die Adresse, die Apple für dich angelegt hat; sie endet auf privaterelay.appleid.com.",
-    "The next page didn't load. Check your connection, then try again.": "Die nächste Seite wurde nicht geladen. Prüf deine Verbindung und versuch es noch mal."
+    "The next page didn't load. Check your connection, then try again.": "Die nächste Seite wurde nicht geladen. Prüf deine Verbindung und versuch es noch mal.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor ist für Erwachsene (18+), deshalb können wir diese Frage nicht annehmen.",
+    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor ist für Erwachsene (18+), deshalb ist dieser Chat geschlossen, und nichts, was du hier gesagt hast, wurde gespeichert. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da.",
+    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor ist für Erwachsene (18+), deshalb ist dieses Date beendet, und nichts, was du gesagt hast, wurde gespeichert. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",

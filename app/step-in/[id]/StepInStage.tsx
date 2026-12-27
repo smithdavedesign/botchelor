@@ -52,7 +52,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
       }
       setView(data.view);
     }
-    if (!res.ok) setNote(data?.message ?? t("That didn't work. Try again in a moment."));
+    if (!res.ok) setNote(data?.message ? t(data.message) : t("That didn't work. Try again in a moment."));
     return data;
   }, [view.id, view.state, t]);
 

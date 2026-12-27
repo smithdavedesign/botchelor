@@ -3181,7 +3181,10 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "{name}にメッセージする前に：18歳以上ですか？",
     "Yes, I'm 18 or older": "はい、18歳以上です",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "そのパスワードでは開きませんでした。Character.AIのアカウントで使っているメールアドレスを試してください。Appleでサインインしてメールを非公開にした場合は、Appleが作った、privaterelay.appleid.comで終わるアドレスを試してください。",
-    "The next page didn't load. Check your connection, then try again.": "次のページを読み込めませんでした。接続を確認して、もう一度お試しください。"
+    "The next page didn't load. Check your connection, then try again.": "次のページを読み込めませんでした。接続を確認して、もう一度お試しください。",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelorは大人（18歳以上）だけの場所のため、この質問はお受けできません。",
+    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelorは大人（18歳以上）だけの場所のため、このチャットは終了しました。ここで話したことは何も保存されていません。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。",
+    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelorは大人（18歳以上）だけの場所のため、このデートは終了しました。話したことは何も保存されていません。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",

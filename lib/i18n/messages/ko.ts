@@ -3181,7 +3181,10 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "{name}에게 문자하기 전에: 18세 이상인가요?",
     "Yes, I'm 18 or older": "네, 18세 이상이에요",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "그걸로는 열리지 않았어요. Character.AI 계정에서 쓰는 이메일을 넣어 보세요. Apple로 로그인하면서 이메일을 숨겼나요? 그렇다면 Apple이 만들어 준, privaterelay.appleid.com으로 끝나는 주소를 넣어 보세요.",
-    "The next page didn't load. Check your connection, then try again.": "다음 페이지를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요."
+    "The next page didn't load. Check your connection, then try again.": "다음 페이지를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor는 성인(18세 이상)만을 위한 곳이라 이 질문은 받을 수 없어요.",
+    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor는 성인(18세 이상)만을 위한 곳이라 이 채팅은 종료됐고, 여기서 한 말은 하나도 저장되지 않았어요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요.",
+    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor는 성인(18세 이상)만을 위한 곳이라 이 데이트는 끝났고, 한 말은 하나도 저장되지 않았어요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",

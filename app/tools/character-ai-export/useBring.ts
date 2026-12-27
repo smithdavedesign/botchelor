@@ -26,7 +26,7 @@ export function useBring() {
     start(async () => {
       if (chat) {
         // Loaded only now: somebody who only reads their chats never needs the show's word lists.
-        const check = await import("@/lib/import-age").catch(() => null);
+        const check = await import("@/lib/age-said").catch(() => null);
 
         if (!check) return setError(t("The next page didn't load. Check your connection, then try again."));
 
