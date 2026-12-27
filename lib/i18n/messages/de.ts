@@ -3201,6 +3201,8 @@ const catalog: Catalog = {
     "Morning, {name}.": "Morgen, {name}.",
     "Afternoon, {name}.": "Tag, {name}.",
     "Evening, {name}.": "Abend, {name}.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor ist für Erwachsene (18+), deshalb können wir diese Frage nicht annehmen.",
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Du hast uns gesagt, dass du unter 18 bist, und Botchelor ist für Erwachsene. Deshalb sind deine Chats und Dates hier geschlossen. Diese Nachricht wurde nicht gespeichert. Jemand von uns schaut sich jeden dieser Fälle an: Haben wir dich falsch verstanden, geht alles wieder auf. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",

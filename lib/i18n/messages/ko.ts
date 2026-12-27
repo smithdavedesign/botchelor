@@ -3201,6 +3201,8 @@ const catalog: Catalog = {
     "Morning, {name}.": "좋은 아침, {name}.",
     "Afternoon, {name}.": "안녕, {name}.",
     "Evening, {name}.": "좋은 저녁, {name}.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor는 성인(18세 이상)만을 위한 곳이라 이 질문은 받을 수 없어요.",
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18세 미만이라고 말해 주셨는데, Botchelor는 성인만을 위한 곳이라 여기 채팅과 데이트를 모두 닫았어요. 그 메시지는 저장하지 않았어요. 이런 경우는 저희가 하나하나 직접 확인해요. 저희가 잘못 이해한 거라면 모두 다시 열려요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",

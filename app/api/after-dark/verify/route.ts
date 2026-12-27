@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 import { authFromRequest, handle, isMcpCall, json } from "@/lib/http";
 import { afterDarkAccess, verifyOpens } from "@/lib/jurisdiction";
 import { overLimit, visitorKey } from "@/lib/limits";
+import { declaredMinor, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { requestPlace } from "@/lib/place";
 import { requestBase } from "@/lib/site";
 
@@ -28,6 +29,8 @@ export const POST = handle(async (req: Request) => {
   const auth = authFromRequest(req);
   if (!auth?.authenticated) return json({ error: "needs_sign_in", message: "Sign in to your account to verify your age." }, 401);
   const db = await getDb();
+  if (await declaredMinor(db, auth.userId)) return json({ error: "adults_only", message: UNDER_18_MESSAGE }, 403);
+
   const where = requestPlace(req.headers);
   const access = afterDarkAccess(where);
   if (access.mode === "open" || !verifyOpens(where) || (await isAdmin(db, auth.userId))) {

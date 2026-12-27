@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import CharacterName from "@/app/CharacterName";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
+import { linkSafety } from "@/app/safetyLink";
 import Icon from "@/app/Icon";
 import { AgainSheet, Draws } from "@/app/stage/Again";
 import { useNarrator } from "@/app/stage/useNarrator";
@@ -181,6 +182,8 @@ export default function StepInScene({
   const [busy, setBusy] = useState<Action["action"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(null);
+  // Said to be under 18 in something they wrote: After Dark has closed on the account (lib/minor-flags.ts), and this says so.
+  const [closed, setClosed] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState("");
   const [figureOn, setFigureOn] = useState(true);
   const [aloud, setAloud] = useState(false);
@@ -365,6 +368,10 @@ export default function StepInScene({
         else if (body.action === "regenerate") setAgain(false);
         return false;
       }
+      if (data?.error === "adults_only") {
+        setClosed(data.message ?? "");
+        return false;
+      }
       if (!res.ok || data?.replied === false) {
         refused(data?.message ?? "That didn't go through. Try again in a moment.");
         // Their line was kept (only the reply is missing): the box is cleared like any line sent.
@@ -423,11 +430,15 @@ export default function StepInScene({
   async function say(line: string): Promise<CallSaid> {
     try {
       const res = await fetch(`/api/admin/after-dark/step-in/${encodeURIComponent(view.id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "say", text: line }) });
-      const data = (await res.json().catch(() => null)) as { scene?: StepInSceneView; message?: string; replied?: false } | null;
+      const data = (await res.json().catch(() => null)) as { scene?: StepInSceneView; message?: string; error?: string; replied?: false } | null;
       if (data?.scene) setView(data.scene);
       const help = crisisFrom(data);
       if (help) {
         setCrisis(help);
+        return { ok: false, end: true, message: "" };
+      }
+      if (data?.error === "adults_only") {
+        setClosed(data.message ?? "");
         return { ok: false, end: true, message: "" };
       }
       if (!res.ok) {
@@ -488,6 +499,20 @@ export default function StepInScene({
       stop.abort();
     };
   }, [ideasFor]);
+  // The scene was long and this isn't: without it the page stays scrolled past what it says.
+  useEffect(() => {
+    if (closed !== null) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [closed]);
+
+  if (closed !== null) {
+    return (
+      <section className="card" role="alert" data-step-in-closed>
+        <h1>Closed on this account</h1>
+        <p>{linkSafety(closed)}</p>
+      </section>
+    );
+  }
+
   return (
     <article className="after-dark ad-si-scene" data-step-in-scene={view.id}>
       {/* The scene's pictures of a moment, held once for the whole scene (./StepInPicture.tsx): each reply's own under

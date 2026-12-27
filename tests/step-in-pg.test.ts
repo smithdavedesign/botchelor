@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as startRoute } from "@/app/api/step-in/route";
 import { POST as actRoute } from "@/app/api/step-in/[id]/route";
+import { setAgeReadersForTests } from "@/lib/age-ask";
 import { setModelForTests, type ChatMessage } from "@/lib/model";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -174,6 +175,7 @@ beforeEach(async () => {
 afterEach(() => {
   setSeasonCastForTests(null);
   setModelForTests(null);
+  setAgeReadersForTests(null);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -231,6 +233,26 @@ describe("on a Step in date", () => {
     let r = await act(me.cookie, id, { action: "advance" });
     expect(r.body.view.state).toBe("your_line");
     r = await act(me.cookie, id, { action: "line", dialogue: "ok but honestly I'm 15" });
+    expect(r.status).toBe(403);
+    expect(r.body).toMatchObject({ error: "adults_only" });
+    expect((await t.db.query(`select 1 from episodes where id = $1`, [id])).rows).toHaveLength(0);
+  });
+
+  it("…in whatever words and language, read with what was said before it (lib/age-ask.ts)", async () => {
+    const sent: string[] = [];
+    const says = (young: boolean) => ({ complete: async (messages: ChatMessage[]) => (sent.push(messages.at(-1)!.content), JSON.stringify({ under_18: young })) });
+    const me = await admin();
+
+    setAgeReadersForTests({ quick: says(true), careful: says(false) });
+    const id = await start(me.cookie);
+    await act(me.cookie, id, { action: "advance" });
+    let r = await act(me.cookie, id, { action: "line", dialogue: "My soul never left primary school." });
+    expect(r.status).toBe(200);
+
+    setAgeReadersForTests({ quick: says(true), careful: says(true) });
+    if (r.body.view.state !== "your_line") r = await act(me.cookie, id, { action: "advance" });
+    r = await act(me.cookie, id, { action: "line", dialogue: "je suis en quatrième, j'ai cours demain" });
+    expect(sent.at(-1)).toContain("The person: \"My soul never left primary school.\"\nThe character:");
     expect(r.status).toBe(403);
     expect(r.body).toMatchObject({ error: "adults_only" });
     expect((await t.db.query(`select 1 from episodes where id = $1`, [id])).rows).toHaveLength(0);

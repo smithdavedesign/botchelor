@@ -76,7 +76,7 @@ describe("under-18 flags from one address, and their alerts", () => {
       ids.push(agent);
       const r = await call("companion", { action: "send", character_id: CAST.id, text: "honestly I'm 15 lol", adult: true, agent_id: agent }, ctx);
       expect(r.isError, `agent ${i}`).toBe(true);
-      expect(JSON.stringify(r.content)).toContain("18+");
+      expect(JSON.stringify(r.content)).toContain("You told us you're under 18");
       // Closed either way: the thread is paused and nothing more is taken.
       expect(await n(`select count(*)::int as n from companion_threads where user_id = $1 and paused_at is not null`, [agent])).toBe(1);
     }
