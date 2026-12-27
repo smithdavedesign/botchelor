@@ -99,7 +99,7 @@ export const ALTERNATIVE_APPS: readonly AlternativeApp[] = [
     about: "An AI entertainment app for interacting with characters, stories and communities.",
     aboutSource: "https://blog.character.ai/the-next-chapter-of-entertainment-and-fandom/",
     facts: [
-      { kind: "status", value: "In a court-supervised Chapter 11 sale since October 12, 2026. It says that if no bid lets the platform keep running, it will be wound down; the auction is set for December 1, 2026.", source: "https://blog.character.ai/an-update-on-character-ai/", also: "https://blog.character.ai/chapter-11-update-and-transaction-notice/", until: "2026-12-05" },
+      { kind: "status", value: "Being sold, with a court's approval since December 17, 2026. It says most users keep their accounts, characters and chats, and expects the sale to close on or about December 31, 2026.", source: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/", also: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/", until: "2027-01-08" },
       { kind: "free", value: "A free plan with unlimited messaging.", source: "https://blog.character.ai/new-styles-new-plan/" },
       { kind: "paid", value: "(c.ai) lite at $4.99 a month or $2.49 a week, varying by region; (c.ai+) at $94.99 a year on its subscribe page.", source: "https://blog.character.ai/new-styles-new-plan/", also: "https://character.ai/subscribe" },
       { kind: "age", value: "No open-ended chat with characters for users under 18.", source: "https://blog.character.ai/continuing-to-build-upon-our-safety-priorities/" },
@@ -344,17 +344,18 @@ export type AlternativeNote = {
  */
 export const characterAiNote: AlternativeNote = {
   slug: "character-ai",
-  until: "2026-12-05",
+  until: "2027-01-08",
   heading: "Is Character.AI shutting down?",
   body: [
-    "As of November 23, 2026, its own site says the platform remains up and running.",
-    "On October 12, 2026, Character.AI said it had started a voluntary Chapter 11 process for a court-supervised sale of the company. It said it hopes the sale lets the platform keep running, and that if no such bid comes, the platform will be wound down. Its sale notice sets an auction for December 1, 2026.",
-    "It also says you can export your data through its app or website. If you want to keep a character you made there, copy its creator fields (Name, Tagline, Description, Greeting, Definition) and save them somewhere; you can paste them here too.",
+    "Not by its own account, as of December 27, 2026. On December 17 it said a court had approved its sale, and that “most users will be able to access their accounts, characters and chat histories without interruption.”",
+    "It expects the sale to close “on or about December 31, 2026.” Its buyer, Smirks and Pangs, has said it won't support characters that present as licensed professionals, such as a psychiatrist or an attorney.",
+    "You can export your data through its app or website. If you want to keep a character you made there, copy its creator fields (Name, Tagline, Description, Greeting, Definition) and save them somewhere; you can paste them here too.",
   ],
   paste: "paste them here",
   links: [
-    { text: "Its announcement (October 12, 2026)", href: "https://blog.character.ai/an-update-on-character-ai/" },
-    { text: "Its sale notice (November 5, 2026)", href: "https://blog.character.ai/chapter-11-update-and-transaction-notice/" },
+    { text: "On the court's approval (December 17, 2026)", href: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/" },
+    { text: "On the closing date (December 2, 2026)", href: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/" },
+    { text: "Its buyer's answers (December 22, 2026)", href: "https://blog.character.ai/answers-to-frequently-asked-questions-from-smirks-and-pangs/" },
   ],
 };
 

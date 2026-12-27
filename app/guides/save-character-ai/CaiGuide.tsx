@@ -7,12 +7,13 @@ import {
   CAI_GUIDE_CHECKED_DAY,
   CAI_GUIDE_PATH,
   CAI_QUOTES,
+  CAI_SALE_CHECKED_DAY,
   CAI_SOURCES,
   caiGuideFaq,
   caiSaleShown,
 } from "@/lib/cai-guide";
 import { listedApps } from "@/lib/alternative-apps";
-import { CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-paths";
+import { CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-paths";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { fillNodes } from "@/app/fillNodes";
@@ -95,6 +96,9 @@ export default function CaiGuide({ now = new Date(), history, t = english }: { n
               time: <Quote words={CAI_QUOTES.exportTime} href={CAI_SOURCES.export} source="How do I download my data" />,
               link: <Quote words={CAI_QUOTES.exportLink} href={CAI_SOURCES.export} source="the same page" />,
             })}
+            <p>
+              {fillNodes(t("Got the file? {open}: read, search and save your chats. Nothing is uploaded."), { open: <Link href={CAI_EXPORT_TOOL_PATH}>{t("Open your export in your browser")}</Link> })}
+            </p>
             <p className="muted small">
               {fillNodes(t("Its privacy policy also covers a request {quote}: send it through its {link} or by email to the privacy address its policy gives."), { quote: <Quote words={CAI_QUOTES.privacyRequest} href={CAI_SOURCES.privacy} source="Privacy Policy" />, link: <a href={CAI_SOURCES.privacyRequest} rel="nofollow noopener" target="_blank">
                 {t("request form")}
@@ -128,28 +132,20 @@ export default function CaiGuide({ now = new Date(), history, t = english }: { n
       {sale && (
         <section className="card alt-note" aria-labelledby="cai-sale-title">
           <h2 id="cai-sale-title">{t("What Character.AI has said")}</h2>
-          <p className="muted small">{fillNodes(t("Checked on {n}, in its own words."), { n: CAI_GUIDE_CHECKED_DAY })}</p>
+          <p className="muted small">{fillNodes(t("Checked on {n}, in its own words."), { n: CAI_SALE_CHECKED_DAY })}</p>
           <ul className="import-how-list">
             <li>
-              {fillNodes(t("On October 12, 2026: {quote}"), { quote: <Quote words={CAI_QUOTES.upAndRunning} href={CAI_SOURCES.update} source="An update on Character.ai" /> })}
+              {fillNodes(t("On December 17, 2026, after a court approved its sale: {quote}"), { quote: <Quote words={CAI_QUOTES.accountsKept} href={CAI_SOURCES.approval} source={t("its post of December 17")} /> })}
             </li>
             <li>
-              {fillNodes(t("On a sale of the company, the same post: {quote}"), { quote: <Quote words={CAI_QUOTES.woundDown} href={CAI_SOURCES.update} source="the same post" /> })}
+              {fillNodes(t("On when the sale closes: {quote}"), { quote: <Quote words={CAI_QUOTES.closing} href={CAI_SOURCES.closing} source={t("its post of December 2")} /> })}
             </li>
             <li>
-              {fillNodes(t("On your information: {quote}"), { quote: <Quote words={CAI_QUOTES.privacyUnchanged} href={CAI_SOURCES.update} source="the same post" /> })}
-            </li>
-            <li>
-              {fillNodes(t("On paid plans: {quote}"), { quote: <Quote words={CAI_QUOTES.subscriptions} href={CAI_SOURCES.update} source="the same post" /> })}
-            </li>
-            <li>
-              {fillNodes(t("Its sale notice of November 5, 2026 sets bids due November 24 at 12:00 ET, an auction on December 1 at 10:00 ET, and a sale hearing on December 3–4 at 9:30 ET ({link})."), { link: <a href={CAI_SOURCES.saleNotice} rel="nofollow noopener" target="_blank">
-                {t("Chapter 11 update and transaction notice")}
-              </a> })}
+              {fillNodes(t("On the characters its buyer won't keep: “{gone}” Which ones: {which}"), { gone: CAI_QUOTES.licensedGone, which: <Quote words={CAI_QUOTES.licensed} href={CAI_SOURCES.buyer} source={t("the buyer's answers, December 22")} /> })}
             </li>
           </ul>
-          <p className="muted small">
-            {t("It gives no date by which you need to act. An export takes 3–4 weeks by its own page, and the auction is December 1, so request yours now.")}
+          <p>
+            {t("So by its own account most people lose nothing. If you want a copy of your own either way, ask for it now: an export takes 3–4 weeks by its own page.")}
           </p>
         </section>
       )}

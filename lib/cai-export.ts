@@ -17,6 +17,8 @@
  * here"; nothing in this file ever sends a line anywhere.
  */
 
+import { shortName } from "./names";
+
 export type WhoSaid = "them" | "you";
 export type ExportLine = { text: string; /** Milliseconds; 0 when the file doesn't say. */ at: number; who: WhoSaid };
 /** A character the account made, as character.json holds it. */
@@ -212,6 +214,9 @@ function alike(a: string[], b: string[]): number {
   return (hit / short.length) * Math.min(1, short.length / Math.min(8, Math.max(1, long.length)));
 }
 
+/** The word a story calls them by: "Oriel" for "Captain Oriel Vane". */
+const calledBy = (name: string): string => shortName(name).split(" ").at(-1) ?? "";
+
 /** The character whose greeting opens this chat, by its index; null when none does. */
 export function matchCharacter(lines: readonly Pick<ExportLine, "text">[], characters: readonly ExportCharacter[]): number | null {
   const opening = lines.slice(0, 2).map((l) => words(l.text));
@@ -223,7 +228,7 @@ export function matchCharacter(lines: readonly Pick<ExportLine, "text">[], chara
     const score = Math.max(...opening.map((o) => alike(greeting, o)), 0);
     if (score < 0.75) continue;
     // Two characters with one greeting (a copy of a character is a character too): the one the chat talks about.
-    const named = all.split(c.name.toLowerCase().split(/\s+/)[0]).length - 1;
+    const named = all.split(calledBy(c.name).toLowerCase()).length - 1;
     if (!best || score > best.score + 0.05 || (score > best.score - 0.05 && named > best.named)) best = { i, score, named };
   }
   return best?.i ?? null;
@@ -348,8 +353,8 @@ const ROUNDS = 6;
  */
 export function whoSaid(lines: readonly { text: string; at: number }[], name = ""): WhoSaid[] {
   if (!lines.length) return [];
-  const first = name.trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{N}]/gu, ".");
-  const narrated = first ? new RegExp(`(?:^|[.!?*]\\s*)${first}\\s+\\p{Ll}+(?:s|ed)\\b`, "u") : null;
+  const called = calledBy(name).replace(/[^\p{L}\p{N}]/gu, ".");
+  const narrated = called ? new RegExp(`(?:^|[.!?*]\\s*)${called}\\s+\\p{Ll}+(?:s|ed)\\b`, "u") : null;
   const gaps = lines.map((l, i) => (i && l.at && lines[i - 1].at ? (l.at - lines[i - 1].at) / 1000 : null));
   const start = lines.map((l): [number, number] => [wrote("them", l.text, narrated), wrote("you", l.text, narrated)]);
   let sides = likeliest(gaps, start, step);
@@ -445,6 +450,18 @@ export function swapSides(chat: ExportChat): ExportChat {
   return { ...chat, lines: chat.lines.map((l) => ({ ...l, who: l.who === "them" ? "you" : "them" })) };
 }
 
+export type ChatFound = { chat: ExportChat; /** The first line that has the words; null when only the name does. */ line: number | null };
+
+/** The chats with these words in them, or in who they were with; every chat when nothing is asked. */
+export function searchChats(chats: readonly ExportChat[], asked: string): ChatFound[] {
+  const q = asked.trim().toLowerCase();
+  if (!q) return chats.map((chat) => ({ chat, line: null }));
+  return chats.flatMap((chat) => {
+    const line = chat.lines.findIndex((l) => l.text.toLowerCase().includes(q));
+    return line >= 0 || chat.name.toLowerCase().includes(q) ? [{ chat, line: line >= 0 ? line : null }] : [];
+  });
+}
+
 /** A chat as plain text, one line a message, the way a person would keep it. */
 export function chatText(chat: ExportChat, name: string, you = "You"): string {
   const day = (at: number) => (at ? new Date(at).toISOString().slice(0, 10) : "");
@@ -473,4 +490,17 @@ export function characterText(c: ExportCharacter): string {
     .filter(([, v]) => v)
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n");
+}
+
+/** The end of a chat that /import is handed: as much as its reader reads (lib/import-history.ts HISTORY_READ_MAX). */
+const HANDOFF_MAX = 19_000;
+/** What one page leaves for /import (IMPORT_HANDOFF_KEY): who they are, as labelled fields, and what was said. */
+export type ImportHandoff = { text: string; history: string };
+
+/** A chat for /import: the character's own record when the person made them, else the name and how they said hello. */
+export function chatHandoff(chat: ExportChat, character: ExportCharacter | null): ImportHandoff {
+  const hello = chat.lines.find((l) => l.who === "them")?.text ?? "";
+  const said = chatText(chat, chat.name);
+  const end = said.length > HANDOFF_MAX ? said.slice(said.indexOf("\n", said.length - HANDOFF_MAX) + 1) : said;
+  return { text: character ? characterText(character) : `Name: ${chat.name}${hello ? `\nGreeting: ${hello}` : ""}`, history: end };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { saveFile } from "@/app/saveFile";
 import { safeFrom } from "@/lib/age";
 import type { PeopleSummary, TrendDay, UserFeedbackRow } from "@/lib/user-feedback";
 import { CATEGORY_LABELS, FEEDBACK_CATEGORIES, FEEDBACK_NOTE_MAX, FEEDBACK_STATUSES, type FeedbackCategory, type FeedbackStatus } from "@/lib/user-feedback-shared";
@@ -183,14 +184,7 @@ export default function PeopleFeedback() {
       setError("The export didn't work.");
       return;
     }
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "botchelor-feedback.csv";
-    document.body.append(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    saveFile(/filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "botchelor-feedback.csv", await res.blob());
   }
 
   const s = data?.summary;

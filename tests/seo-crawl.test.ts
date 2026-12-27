@@ -95,8 +95,8 @@ describe("the free tools hub (/tools, lib/tools.ts)", () => {
     }
   });
 
-  it("links every tool, the name styles, the question themes and /create, with the list as structured data", () => {
-    const raw = renderToStaticMarkup(createElement(ToolsPage));
+  it("links every tool, the name styles, the question themes and /create, with the list as structured data", async () => {
+    const raw = renderToStaticMarkup(await ToolsPage());
     const html = text(raw);
     expect(html).toContain("<h1>Free tools for original characters</h1>");
     for (const t of FREE_TOOLS) expect(html).toContain(`<a href="${t.path}">${t.name}</a>`);
@@ -104,6 +104,8 @@ describe("the free tools hub (/tools, lib/tools.ts)", () => {
     for (const theme of OC_QUESTION_THEMES) expect(html).toContain(`href="${OC_QUESTIONS_PATH}#${theme.id}"`);
     expect(html).toContain('href="/ship/juniper/dex"');
     expect(html).toContain('href="/create"');
+    // The export reader too, though not as one of the generators: it has no result to share (app/tools/character-ai-export).
+    expect(html).toContain('<a href="/tools/character-ai-export">Open your Character.AI export</a>');
     const ld = JSON.parse(raw.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]) as Record<string, unknown>[];
     const list = ld.find((d) => d["@type"] === "ItemList") as { itemListElement: { url: string }[] };
     expect(list.itemListElement.map((i) => new URL(i.url).pathname)).toEqual(FREE_TOOLS.map((t) => t.path));

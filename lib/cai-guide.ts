@@ -4,10 +4,10 @@
  * stuff" with Character.AI's own words, each quoted exactly beside the page that says it, and then brings the character
  * over (/import?from=cai).
  *
- * Every fact here was read on Character.AI's own pages on CAI_GUIDE_CHECKED. Nothing else goes on the page: not what the
- * export holds (it doesn't say), not who might buy the company or what happens next, no third-party reporting, and no
- * browser extension by name. The sale box (CAI_GUIDE_SALE) hides itself from CAI_GUIDE_SALE_UNTIL; the steps stay true
- * after that and stay up.
+ * Every fact here was read on Character.AI's own pages, the steps on CAI_GUIDE_CHECKED and the sale box on
+ * CAI_SALE_CHECKED_DAY. Nothing else goes on the page: not what the export holds (it doesn't say; the reader it links,
+ * app/tools/character-ai-export, does), no third-party reporting, and no browser extension by name. The sale box hides
+ * itself from CAI_GUIDE_SALE_UNTIL; the steps stay true after that and stay up.
  *
  * CAI_GUIDE=0 takes the page away (it 404s and leaves the sitemap) and the two links to it (the /alternatives/character-ai
  * note and /import?from=cai). On by default.
@@ -22,10 +22,12 @@ export const CAI_GUIDE_PATH = "/guides/save-character-ai";
 /** CAI_GUIDE=0 turns the guide and the links to it off. On by default. */
 export const caiGuideOn = (env: Env = process.env): boolean => env.CAI_GUIDE?.trim() !== "0";
 
-/** The day every fact below was read on Character.AI's own pages. */
+/** The day the steps and the FAQ were read on Character.AI's own pages. */
 export const CAI_GUIDE_CHECKED = "2026-11-23";
 /** "November 23, 2026". */
 export const CAI_GUIDE_CHECKED_DAY = "November 23, 2026";
+/** The day the sale box's quotes were read on its blog. */
+export const CAI_SALE_CHECKED_DAY = "December 27, 2026";
 
 /** Character.AI's own pages the guide quotes. Every external link on the page is one of these. */
 export const CAI_SOURCES = {
@@ -35,8 +37,9 @@ export const CAI_SOURCES = {
   chats: "https://support.character.ai/hc/en-us/articles/15063858453659",
   privacy: "https://character.ai/privacy",
   privacyRequest: "https://support.character.ai/hc/en-us/requests/new",
-  update: "https://blog.character.ai/an-update-on-character-ai/",
-  saleNotice: "https://blog.character.ai/chapter-11-update-and-transaction-notice/",
+  approval: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/",
+  closing: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/",
+  buyer: "https://blog.character.ai/answers-to-frequently-asked-questions-from-smirks-and-pangs/",
 } as const;
 
 /** The hosts those links may be on. */
@@ -50,10 +53,11 @@ export const CAI_QUOTES = {
   fieldsVisible: "Tagline and Description are visible to users; the Character Definition is optionally visible.",
   definitionSpecs: "Specs: 0–32,000 characters",
   chatsPrivate: "Creators can never see the conversations that you have with their Characters.",
-  upAndRunning: "The Character.ai platform remains up and running, and you can continue to access all services at this time.",
-  woundDown: "If such a bid is unavailable, however, the platform will be wound down.",
-  privacyUnchanged: "Your information continues to be protected under our Privacy Policy, and our data privacy and security practices are unchanged.",
-  subscriptions: "your subscriptions remain active… we intend to notify subscribers in advance.",
+  accountsKept: "most users will be able to access their accounts, characters and chat histories without interruption.",
+  closing: "the Company anticipates closing the transactions on or about December 31, 2026.",
+  // Its buyer's words, on its blog.
+  licensedGone: "Characters that fall under the new licensed professional policy will not be supported on the platform.",
+  licensed: "Characters presenting as licensed professionals, such as a physician, psychiatrist, attorney or CPA, are the focus.",
 } as const;
 
 /** Where to find Export Data, in Character.AI's own menu names. */
@@ -61,7 +65,7 @@ export const CAI_EXPORT_WEB = ["Profile", "Profile Settings", "Account", "Manage
 export const CAI_EXPORT_APP = ["Profile", "Settings icon", "Legal & Privacy", "Export Data"] as const;
 
 /** The sale box shows until the start of this day (UTC), then hides itself: the route revalidates hourly, so no deploy. */
-export const CAI_GUIDE_SALE_UNTIL = "2026-12-06";
+export const CAI_GUIDE_SALE_UNTIL = "2027-01-08";
 
 export const caiSaleShown = (now: Date = new Date()): boolean => beforeUntil(CAI_GUIDE_SALE_UNTIL, now);
 

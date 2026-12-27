@@ -43,10 +43,10 @@ const visible = (html: string) =>
     .replace(/\s+/g, " ");
 const jsonLd = (html: string) => JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]) as Record<string, unknown>[];
 
-const BEFORE = new Date("2026-11-30T12:00:00Z");
-const AFTER = new Date("2026-12-06T12:00:00Z");
+const BEFORE = new Date("2026-12-27T12:00:00Z");
+const AFTER = new Date("2027-01-08T12:00:00Z");
 
-/** Character.AI's words as they were read on 2026-11-23, copied from its pages: the module's quotes must be these. */
+/** Character.AI's words as they were read on 2026-11-23 (the sale's, on 2026-12-27), copied from its pages: the module's quotes must be these. */
 const FACTS: Record<keyof typeof CAI_QUOTES, string> = {
   exportTime: "exports can take 3-4 weeks to process",
   exportLink: "The link will be valid for 7 days from the time the email is sent",
@@ -54,10 +54,10 @@ const FACTS: Record<keyof typeof CAI_QUOTES, string> = {
   fieldsVisible: "Tagline and Description are visible to users; the Character Definition is optionally visible.",
   definitionSpecs: "Specs: 0–32,000 characters",
   chatsPrivate: "Creators can never see the conversations that you have with their Characters.",
-  upAndRunning: "The Character.ai platform remains up and running, and you can continue to access all services at this time.",
-  woundDown: "If such a bid is unavailable, however, the platform will be wound down.",
-  privacyUnchanged: "Your information continues to be protected under our Privacy Policy, and our data privacy and security practices are unchanged.",
-  subscriptions: "your subscriptions remain active… we intend to notify subscribers in advance.",
+  accountsKept: "most users will be able to access their accounts, characters and chat histories without interruption.",
+  closing: "the Company anticipates closing the transactions on or about December 31, 2026.",
+  licensedGone: "Characters that fall under the new licensed professional policy will not be supported on the platform.",
+  licensed: "Characters presenting as licensed professionals, such as a physician, psychiatrist, attorney or CPA, are the focus.",
 };
 
 describe("the guide", () => {
@@ -100,16 +100,18 @@ describe("the guide", () => {
     expect([...html.matchAll(/<img [^>]*src="([^"]+)"/g)].map((m) => m[1]).every((src) => src.startsWith("/"))).toBe(true);
   });
 
-  it("shows the sale box on 2026-11-30 and hides it from 2026-12-06; the steps stay", () => {
+  it("shows the sale box on 2026-12-27, dated apart from the steps, and hides it from 2027-01-08; the steps stay", () => {
     const before = render(BEFORE);
     expect(before).toContain("What Character.AI has said");
-    expect(before).toContain(CAI_SOURCES.saleNotice);
-    expect(visible(before)).toContain("bids due November 24 at 12:00 ET, an auction on December 1 at 10:00 ET, and a sale hearing on December 3–4 at 9:30 ET");
+    expect(visible(before)).toContain("Checked on December 27, 2026, in its own words.");
+    expect(visible(before)).toContain("Checked against Character.AI's own pages on November 23, 2026.");
+    expect(visible(before)).toContain("by its own account most people lose nothing");
     const after = render(AFTER);
     expect(after).not.toContain("What Character.AI has said");
-    expect(after).not.toContain(FACTS.woundDown);
-    expect(after).not.toContain(CAI_SOURCES.saleNotice);
-    expect(after).not.toContain("auction");
+    for (const words of [FACTS.accountsKept, FACTS.closing, FACTS.licensedGone, CAI_SOURCES.approval, CAI_SOURCES.closing, CAI_SOURCES.buyer]) {
+      expect(before, words).toContain(words);
+      expect(after, words).not.toContain(words);
+    }
     expect(after).toContain("Request your data export today.");
     expect(visible(after)).toContain(FACTS.exportTime);
   });
@@ -130,6 +132,13 @@ describe("the guide", () => {
       // Nothing in the FAQ is dated: it stays after the sale box goes.
       expect(faq.mainEntity.map((e) => e.acceptedAnswer.text).join(" ")).not.toMatch(/auction|December|wound/);
     }
+  });
+
+  it("sends whoever has the file to the reader that opens it, and still says Character.AI doesn't say what it holds", () => {
+    const html = render(AFTER);
+    expect(html).toContain('<a href="/tools/character-ai-export">Open your export in your browser</a>');
+    expect(visible(html)).toContain("Nothing is uploaded.");
+    expect(visible(html)).toContain("Character.AI doesn't say what the export holds");
   });
 
   it("speaks of the second box only while /import has it", () => {
@@ -197,6 +206,7 @@ describe("CAI_GUIDE", () => {
     expect(landingPaths()).toContain(CAI_GUIDE_PATH);
     const entry = staticSitemap("https://botchelor.com", new Date("2026-11-25T00:00:00Z")).find((e) => e.url === `https://botchelor.com${CAI_GUIDE_PATH}`);
     expect(entry?.lastModified).toBe("2026-11-23");
+    expect(staticSitemap("https://botchelor.com", new Date("2026-12-29T00:00:00Z")).find((e) => e.url === entry?.url)?.lastModified).toBe("2026-12-27");
     expect(entry?.priority).toBe(0.8);
     expect(LANDING_CHANGES.some((c) => c.path === CAI_GUIDE_PATH)).toBe(true);
     expect(llmsText("https://botchelor.com")).toContain(CAI_GUIDE_PATH);

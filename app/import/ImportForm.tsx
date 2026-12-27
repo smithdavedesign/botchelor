@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { queueEvent } from "@/app/engagement";
 import { holdUs } from "./held-history";
 import HistoryReview, { type HistoryRow } from "./HistoryReview";
@@ -34,6 +34,8 @@ import {
   type HistoryItem,
   type KeptHistory,
 } from "@/lib/import-history";
+import type { ImportHandoff } from "@/lib/cai-export";
+import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -89,6 +91,18 @@ async function readHistory(text: string, name: string): Promise<{ items: History
   }
 }
 
+/** What the export reader left for this page (app/tools/character-ai-export), taken out of the tab's storage as it's read. */
+function takeHandoff(): ImportHandoff | null {
+  try {
+    const raw = sessionStorage.getItem(IMPORT_HANDOFF_KEY);
+    sessionStorage.removeItem(IMPORT_HANDOFF_KEY);
+    const left = raw ? (JSON.parse(raw) as Partial<ImportHandoff>) : null;
+    return left && typeof left.text === "string" && typeof left.history === "string" ? { text: left.text, history: left.history } : null;
+  } catch {
+    return null;
+  }
+}
+
 const listWords = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 type Imported = Extract<ImportResult, { ok: true }>;
@@ -110,8 +124,19 @@ export default function ImportForm({ from = null, history = false }: { from?: st
   // The card's own scenario, example dialogue and lorebook are read with the paste unless the person unticks it.
   const [useCard, setUseCard] = useState(true);
   const [review, setReview] = useState<Review | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const card = useMemo(() => (history ? cardHistory(text) : null), [history, text]);
   const pending = useMemo(() => (history ? historySource(historyText, useCard ? card : null) : null), [history, historyText, useCard, card]);
+
+  useEffect(() => {
+    const left = takeHandoff();
+    if (!left) return;
+    setText(left.text.slice(0, IMPORT_TEXT_MAX));
+    if (history) setHistoryText(left.history.slice(0, IMPORT_TEXT_MAX));
+    setFileNote(t("From your export. Read it over, then bring them in: nothing has been sent yet."));
+    form.current?.scrollIntoView({ block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
+  }, []);
 
   /** A refusal, said on the page and counted (import_failed) so the funnel shows where pastes stop. */
   function refuse(message: string, reason: ImportFailure) {
@@ -276,6 +301,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
 
   return (
     <form
+      ref={form}
       className="import-form"
       onSubmit={(e) => {
         e.preventDefault();

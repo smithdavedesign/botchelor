@@ -1,0 +1,12 @@
+/** Saves something the page made as a file on this device: no request, nothing sent anywhere. */
+export function saveFile(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  // On the page for the click: some browsers ignore a click on a link that isn't.
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
