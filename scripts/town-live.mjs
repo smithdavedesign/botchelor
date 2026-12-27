@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Live proof of the walkable town (docs/PRDs/walkable-heartsease.md): the header's Town door, the town filling the
- * window, a walk with the keys and with the pad, and walking up to someone, on a desktop and on a phone; then the pixel
- * art at two more hours (the Front in the morning on a desktop, Old Town late on a phone) and Your figure's picker,
- * against the live site, into docs/screenshots/.
+ * window, a walk with the keys and with the pad, and, after that walk, somebody strolling a tile from where they stand,
+ * and walking up to someone, on a desktop and on a phone; then the pixel art at two more hours (the Front in the
+ * morning on a desktop, Old Town late on a phone) and Your figure's picker, against the live site, into
+ * docs/screenshots/.
  *
  *   node scripts/town-live.mjs [prefix]      # LIVE_BASE=https://botchelor.com, OUT_DIR=docs/screenshots by default
  *
@@ -87,6 +88,28 @@ for (const [name, view] of Object.entries(VIEWS)) {
   await page.waitForTimeout(400);
   const after = await state(page);
   check(after.x !== before.x || after.y !== before.y, `${name}: walking moves you (${before.x},${before.y} to ${after.x},${after.y})`);
+  // From that walk on, people further off stroll a tile from where they stand and back (lib/town-stroll.ts): somebody
+  // standing a tile out in the window, taken.
+  const strolled = await page
+    .waitForFunction(
+      () => {
+        for (const el of document.querySelectorAll("button.town-figure")) {
+          const dx = Number(el.style.getPropertyValue("--town-dx") || 0);
+          const dy = Number(el.style.getPropertyValue("--town-dy") || 0);
+          const r = el.getBoundingClientRect();
+          if ((dx || dy) && !("walking" in el.dataset) && r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight) return { id: el.dataset.figure, dx, dy };
+        }
+        return null;
+      },
+      null,
+      { timeout: 45_000 },
+    )
+    .then(
+      (h) => h.jsonValue(),
+      () => null,
+    );
+  check(strolled !== null && (strolled.dx === 0 || strolled.dy === 0) && Math.abs(strolled.dx + strolled.dy) === 48, `${name}: somebody strolls a tile from where they stand (${JSON.stringify(strolled)})`);
+  if (strolled) await page.screenshot({ path: join(OUT, `${PREFIX}-stroll-${name}.png`) });
   // Press the ground a step from the nearest of the cast: you walk there, and the button offers to talk.
   await page.evaluate(() => {
     const me = document.querySelector('[data-testid="town-you"]');
