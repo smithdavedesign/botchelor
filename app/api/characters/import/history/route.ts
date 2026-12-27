@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { NAME_MAX } from "@/lib/field-limits";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { underageLine } from "@/lib/import-age";
 import {
   historyFailureLine,
   historyPrompt,
@@ -92,15 +93,18 @@ async function ask(name: string, text: string): Promise<string | "timeout" | nul
  * prop (the page's events carry counts). The page has already cut it to HISTORY_READ_MAX. Nothing is saved by this route
  * at all: the person edits the list, and what they keep rides the character's own save and the memory write.
  *
- * Every refusal carries `reason` and the sentence the page shows; none of them stops the import itself. 404 when
- * IMPORT_MEMORIES=0, 429 past the caps (lib/limits.ts: per visitor, per address, across everyone), 503 when the model is
- * down, slow or unreadable, 200 with no items when it found nothing to keep.
+ * Every refusal carries `reason` and the sentence the page shows. 422 when anyone in it says they're under 18, which
+ * stops the import. None of the others does: 404 when IMPORT_MEMORIES=0, 429 past the caps (lib/limits.ts: per visitor,
+ * per address, across everyone), 503 when the model is down, slow or unreadable, 200 with no items when it found nothing
+ * to keep.
  */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
   const refuse = (status: number, reason: HistoryFailure) => json({ error: reason, reason, message: historyFailureLine(reason) }, status, sess);
   if (!importMemoriesOn()) return refuse(404, "off");
   const { text, name = "" } = parseBody(Body, await readHistoryBody(req), "invalid_history");
+  // The page checks the whole chat before it sends any of it; this is for whatever else calls. No model reads it.
+  if (underageLine(text, name)) return refuse(422, "minor");
 
   const db = await getDb();
   const visitor = visitorKey(req.headers);
@@ -112,7 +116,7 @@ export const POST = handle(async (req: Request) => {
 
   const raw = await ask(name, text);
   if (raw === "timeout") return refuse(503, "timeout");
-  const read = raw === null ? null : itemsFromReply(raw);
+  const read = raw === null ? null : itemsFromReply(raw, name);
   if (raw !== null && !read) logFailure("unreadable", { chars: raw.length });
   if (!read) return refuse(503, "model");
   return json({ items: read.items, dropped: read.dropped }, 200, sess);

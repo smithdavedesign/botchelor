@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { queueEvent } from "@/app/engagement";
 import { holdUs } from "./held-history";
 import HistoryReview, { type HistoryRow } from "./HistoryReview";
@@ -27,6 +27,7 @@ import {
   HISTORY_CLIENT_TIMEOUT_MS,
   HISTORY_MIN,
   isHistoryFailure,
+  pasteText,
   screenHistoryItem,
   trimNote,
   withHistory,
@@ -34,7 +35,10 @@ import {
   type HistoryItem,
   type KeptHistory,
 } from "@/lib/import-history";
-import { useT } from "@/app/I18nProvider";
+import type { ImportHandoff } from "@/lib/cai-export";
+import { CHAT_UNDER_18, underageLine } from "@/lib/import-age";
+import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
 /** A small card to try it with (an original sample, written for this page). */
@@ -70,7 +74,7 @@ async function readFreeText(text: string): Promise<{ fields: SourceFields } | { 
 
 /**
  * Reads a history with the show's paid model (app/api/characters/import/history): the lines, or why there are none. The
- * text goes in the request body and nowhere else: not into an address, a log or this browser's storage.
+ * text goes in the request body and nowhere else: not into an address or a log.
  */
 async function readHistory(text: string, name: string): Promise<{ items: HistoryItem[]; dropped: number } | { failed: HistoryFailure }> {
   try {
@@ -89,6 +93,18 @@ async function readHistory(text: string, name: string): Promise<{ items: History
   }
 }
 
+/** What the export reader left for this page (app/tools/character-ai-export), taken out of the tab's storage as it's read. */
+function takeHandoff(): ImportHandoff | null {
+  try {
+    const raw = sessionStorage.getItem(IMPORT_HANDOFF_KEY);
+    sessionStorage.removeItem(IMPORT_HANDOFF_KEY);
+    const left = raw ? (JSON.parse(raw) as Partial<ImportHandoff>) : null;
+    return left && typeof left.text === "string" && typeof left.history === "string" ? { text: left.text, history: left.history, leftOut: Number(left.leftOut) || 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
 const listWords = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 type Imported = Extract<ImportResult, { ok: true }>;
@@ -101,17 +117,34 @@ type Review = { result: Imported; readBy: ReadBy; rows: HistoryRow[]; dropped: n
  */
 export default function ImportForm({ from = null, history = false }: { from?: string | null; history?: boolean }) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
+  // Somebody from the export reader is in the boxes: the page says so first, and nothing offers to write over them.
+  const [handed, setHanded] = useState<ImportHandoff | null>(null);
   const [historyText, setHistoryText] = useState("");
   // The card's own scenario, example dialogue and lorebook are read with the paste unless the person unticks it.
   const [useCard, setUseCard] = useState(true);
   const [review, setReview] = useState<Review | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const card = useMemo(() => (history ? cardHistory(text) : null), [history, text]);
-  const pending = useMemo(() => (history ? historySource(historyText, useCard ? card : null) : null), [history, historyText, useCard, card]);
+  // What the export reader had to leave out counts as long as its chat is in the box as it came.
+  const leftOut = handed && historyText === handed.history ? (handed.leftOut ?? 0) : 0;
+  const pending = useMemo(() => (history ? historySource(historyText, useCard ? card : null, leftOut) : null), [history, historyText, useCard, card, leftOut]);
+  const long = pending && trimNote(pending, t, locale);
+
+  useEffect(() => {
+    const left = takeHandoff();
+    if (!left) return;
+    setText(left.text.slice(0, IMPORT_TEXT_MAX));
+    if (history) setHistoryText(left.history.slice(0, IMPORT_TEXT_MAX));
+    setHanded(left);
+    form.current?.scrollIntoView({ block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
+  }, []);
 
   /** A refusal, said on the page and counted (import_failed) so the funnel shows where pastes stop. */
   function refuse(message: string, reason: ImportFailure) {
@@ -179,16 +212,26 @@ export default function ImportForm({ from = null, history = false }: { from?: st
   async function openReview(result: Imported, readBy: ReadBy): Promise<boolean> {
     const name = result.draft.sheet.name;
     const fromCard = useCard ? cardHistory(text, name) : null;
-    const source = historySource(historyText, fromCard);
+    const source = historySource(historyText, fromCard, leftOut);
     // Nothing pasted and a card with a line or two of its own: not worth a reading or a second screen.
     if (!historyText.trim() && source.total < HISTORY_CARD_MIN) return false;
     if (source.total < HISTORY_MIN) {
       setError(t("That's too short to be a history. Paste more of it, or clear the box."));
       return true;
     }
+    // Before any of it is sent, and all of it, not only the parts that would be: the page promises that anyone under 18
+    // stops the import, and a chat can say so of either side anywhere in it.
+    if ([pasteText(historyText), fromCard?.scenario, fromCard?.examples, fromCard?.book].some((said) => said && underageLine(said, name))) {
+      refuse(t(CHAT_UNDER_18), "minor");
+      return true;
+    }
     const started = historyStartedEvent({ pasted: historyText.trim().length > 0, card: (fromCard?.has.length ?? 0) > 0, trimmed: source.trimmed }, from);
     queueEvent(started.name, started.props);
     const read = await readHistory(source.text, name);
+    if ("failed" in read && read.failed === "minor") {
+      refuse(t(CHAT_UNDER_18), "minor");
+      return true;
+    }
     if ("failed" in read) {
       const failed = historyFailedEvent(read.failed, from);
       queueEvent(failed.name, failed.props);
@@ -197,7 +240,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     }
     // A voice line is kept by default only when the card gave no voice: replacing one is the person's call.
     const rows = read.items.map((i) => ({ ...i, original: i.text, keep: i.kind !== "voice" || !result.draft.voice, error: null }));
-    setReview({ result, readBy, rows, dropped: read.dropped, note: trimNote(source), failure: null });
+    setReview({ result, readBy, rows, dropped: read.dropped, note: trimNote(source, t, locale), failure: null });
     return true;
   }
 
@@ -224,7 +267,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     if (!review) return;
     setError(null);
     const offered = review.rows.length;
-    const rows = review.rows.map((r) => ({ ...r, error: !skip && r.keep ? screenHistoryItem(r.kind, r.text) : null }));
+    const rows = review.rows.map((r) => ({ ...r, error: !skip && r.keep ? screenHistoryItem(r.kind, r.text, review.result.draft.sheet.name) : null }));
     if (rows.some((r) => r.error)) {
       setReview({ ...review, rows });
       return;
@@ -276,12 +319,18 @@ export default function ImportForm({ from = null, history = false }: { from?: st
 
   return (
     <form
+      ref={form}
       className="import-form"
       onSubmit={(e) => {
         e.preventDefault();
         void bringIn();
       }}
     >
+      {handed && (
+        <p className="muted small" role="status">
+          {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button: t("Bring them in") })}
+        </p>
+      )}
       <label htmlFor="import-text">{t("Your character")}</label>
       <textarea
         id="import-text"
@@ -297,9 +346,11 @@ export default function ImportForm({ from = null, history = false }: { from?: st
           {t("Open a card file (.json or .png)")}
           <input type="file" accept=".json,.png,.txt,application/json,image/png,text/plain" onChange={(e) => void readFile(e.target.files?.[0])} />
         </label>
-        <button type="button" className="link-button" onClick={() => setText(EXAMPLE)}>
-          {t("Try an example card")}
-        </button>
+        {!handed && (
+          <button type="button" className="link-button" onClick={() => setText(EXAMPLE)}>
+            {t("Try an example card")}
+          </button>
+        )}
       </div>
       {fileNote && <p className="muted small">{fileNote}</p>}
       {history && (
@@ -326,7 +377,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
               <span>{fillNodes(t("Read this card's own {listWords} too"), { listWords: listWords(card.has) })}</span>
             </label>
           )}
-          {pending && trimNote(pending) && <p className="muted small">{trimNote(pending)}</p>}
+          {long && <p className="muted small">{long}</p>}
         </div>
       )}
       {error && (

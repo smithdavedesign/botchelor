@@ -130,6 +130,7 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/tools/oc-name-generator",
         "/tools/place-name-generator",
         "/tools/oc-questions",
+        "/tools/character-ai-export",
         "/quiz",
         "/pawchelor",
         "/language-practice",

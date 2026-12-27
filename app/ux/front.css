@@ -724,6 +724,10 @@ body:has(.home-open--arc) .season-strip {
   color: var(--on-photo);
   border-color: color-mix(in srgb, var(--on-photo) 60%, transparent);
 }
+/* Above globals.css's button.button-ghost:hover (its light --soft hid the white label once the button was tapped). */
+.home-open-text button.button-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-photo) 14%, transparent);
+}
 .home-open-lede {
   font-size: var(--text-md);
   color: color-mix(in srgb, var(--on-photo) 90%, transparent);

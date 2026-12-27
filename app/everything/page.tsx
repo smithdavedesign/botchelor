@@ -104,6 +104,7 @@ export default async function EverythingPage() {
             <li><Link href="/tools/place-name-generator">{t("Place name generator")}</Link></li>
             <li><Link href="/tools/relationship-trope-generator">{t("Relationship trope generator")}</Link></li>
             <li><Link href="/tools/oc-questions">{t("Questions to ask your OC")}</Link></li>
+            <li><Link href="/tools/character-ai-export">{t("Open your Character.AI export")}</Link></li>
             <li><Link href="/quiz">{t("What's your type? quiz")}</Link></li>
             <li><Link href="/pawchelor">{t("Pawchelor: a playdate for your pet")}</Link></li>
             <li><Link href="/language-practice">{t("Practise a language with a companion")}</Link></li>

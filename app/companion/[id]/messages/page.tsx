@@ -6,9 +6,10 @@ import { authFromCookieStore } from "@/lib/http";
 import { getThread } from "@/lib/companion";
 import { companionAccessFromCookies } from "@/lib/companion-access";
 import { deletableMessages } from "@/lib/companion-message-delete";
-import { companionMessageDelete } from "@/lib/companion-shared";
+import { companionMessageDelete, companionThreadHref } from "@/lib/companion-shared";
 import DeleteMessages from "./DeleteMessages";
 import { getMetaT } from "@/lib/i18n/server";
+import { noThread } from "../noThread";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getMetaT();
@@ -24,9 +25,11 @@ export default async function CompanionMessagesPage({ params }: { params: Promis
   if (!companionMessageDelete()) notFound();
   const store = await cookies();
   const db = await getDb();
-  const access = await companionAccessFromCookies(db, authFromCookieStore(store), store);
-  if (!access) notFound();
+  const auth = authFromCookieStore(store);
+  const access = await companionAccessFromCookies(db, auth, store);
+  const here = `${companionThreadHref(id)}/messages`;
+  if (!access) noThread(auth, here);
   const [r, messages] = await Promise.all([getThread(db, access.userId, id), deletableMessages(db, access.userId, id)]);
-  if (!r.ok || !messages) notFound();
+  if (!r.ok || !messages) noThread(auth, here);
   return <DeleteMessages threadId={id} character={r.view.character} initial={messages} />;
 }

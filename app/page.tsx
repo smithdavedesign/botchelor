@@ -36,8 +36,8 @@ import { userIdFromCookieStore } from "@/lib/http";
 import { ownedSkus } from "@/lib/payments";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { cleanRef } from "@/lib/waitlist";
-import { CAI_GUIDE_PATH, caiGuideOn } from "@/lib/cai-guide";
-import { IMPORT_CAI_PATH } from "@/lib/import-character";
+import { caiGuideOn } from "@/lib/cai-guide";
+import { CAI_GUIDE_PATH, IMPORT_CAI_PATH } from "@/lib/import-paths";
 import { ALTERNATIVES, alternativePath } from "@/lib/alternatives";
 import { FREE_TOOLS } from "@/lib/tools";
 import DateExcerpt from "./DateExcerpt";
@@ -368,7 +368,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           text={
             incoming ? (
               <IncomingText id={incoming.id} name={incoming.name} hue={incoming.hue} portrait={incoming.portrait} lines={incoming.lines.slice(0, 2)} className="is-home">
-                <TalkButton characterId={incoming.id} name={incoming.name.split(/\s+/)[0]} label={t("Text back")} className="button-ghost small" track="home-text-back" />
+                <TalkButton characterId={incoming.id} name={shortName(incoming.name)} label={t("Text back")} className="button-ghost small" track="home-text-back" />
               </IncomingText>
             ) : null
           }

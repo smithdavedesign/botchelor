@@ -608,6 +608,20 @@
 .incoming-text-reply .error a {
   color: var(--pass-scene);
 }
+/* What a Text button's tap ran into, under it with its way on (app/companion/TalkButton.tsx): the 18+ question and its
+   yes, the free account, or plain trouble. A line of its own wherever the button sits, in that place's own colours. */
+.talk-note {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  text-align: start;
+}
+.talk-note button {
+  margin: 0;
+}
 /* The way to answer is there from the start, quiet until the lines are in. */
 .incoming-text-reply.is-waiting {
   opacity: 0.55;
@@ -625,6 +639,11 @@
 .incoming-text.is-home .button-ghost {
   border-color: color-mix(in srgb, var(--pass-ink) 45%, transparent);
   color: var(--pass-ink);
+}
+/* Above globals.css's button.button-ghost:hover: its light --soft hid the white label, and a phone keeps the hover on
+   the button just tapped. */
+.incoming-text.is-home button.button-ghost:hover:not(:disabled) {
+  background: var(--pass-glass-edge);
 }
 /* On paper (a character's hello, their profile): a card, their bubble as a thread's. */
 .incoming-text.is-light {

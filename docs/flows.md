@@ -322,7 +322,7 @@ flowchart LR
 
 | Gate | Who it applies to | Where it's enforced |
 |---|---|---|
-| 18+ confirmation | People (bots skip it by user agent) | `proxy.ts`, `lib/bots.ts` |
+| 18+ confirmation | People (bots skip it by user agent) | `proxy.ts`, `lib/bots.ts`; asked in place by the Text button (`app/companion/TalkButton.tsx`), the builder and Step in |
 | Content rules (adult, original, no real people, nothing sexual) | Everyone, on every sheet, fact, line and text, in any language (read through English: docs/languages.md) | `lib/safety.ts` (`checkFields`, `checkShowText`), `lib/language-check.ts` (`checkFieldsAnyLanguage`) |
 | Dating profile (2 prompts + 2 interests) | Anyone who wants to be in the swipe deck | `lib/extras.ts` `profileMissing` |
 | Swipe gate: a first date with another creator's character needs an agreed match | Everyone (`SWIPE_GATE=0` turns it off) | `lib/swipe-gate.ts` |
@@ -444,7 +444,10 @@ as a short list the person edits, never as a transcript:
 - **The paste is never kept.** It is sent once to the show's free model in the request and goes nowhere else on our
   side: no table, no log line (a JSON error's own message is never passed on, since V8 quotes the text), no analytics
   prop, no browser storage. The page says so in one line, and `tests/import-history.test.ts` searches every table for
-  it.
+  it. One exception, on the person's own device: a chat brought from the export reader waits in the tab's
+  `sessionStorage` (`IMPORT_HANDOFF_KEY`) until /import opens and takes it out.
+- **Nobody under 18.** Before a history is sent, any line of it that says so of either side (`saysUnder18`) stops the
+  import.
 - **Failure is ordinary.** The reader is down, slow (20 s) or unreadable, a limit is hit, or nothing worth keeping was
   found: the checklist's place shows one sentence and **Open the builder** (and **Try once more** when that could help).
   The identity import is never stopped by its history.
@@ -482,7 +485,9 @@ flowchart LR
 - **"Text" is a verb**, not a place. Beside each character's one primary action (`lib/character-verb.ts`: send yours on
   a date, match, step in, make a character) sits **Text {name}** for anyone the viewer may text (`lib/companion.ts`
   `companionEligible`: the house cast, the show's open cast, their own characters). It opens the thread
-  (`app/companion/TalkButton.tsx` → `POST /api/companion`, which checks again). On every card of `/characters` and,
+  (`app/companion/TalkButton.tsx` → `POST /api/companion`, which checks again). The pages it sits on open without the
+  18+ gate, so a first visitor is asked under the button, and their yes opens the thread (2026-12-27; it used to stop
+  at "Confirm your age first" with nothing to press). On every card of `/characters` and,
   as one small button, in the header of `/characters/[id]`, where it shares a row with **🔔 Follow** (hear when
   something public happens to them, and let them text you first; `lib/character-follows.ts`) and **⋯** (share or copy
   the link, how many follow).

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import AlternativeNote from "@/app/alternatives/AlternativeNote";
 import AlternativePage from "@/app/alternatives/AlternativePage";
 import {
   ALTERNATIVE_APPS,
@@ -28,6 +29,8 @@ import {
 import { ALTERNATIVE_HEADING, ALTERNATIVES, alternativeBySlug, alternativeFaq, alternativePath, alternativeWords, type Alternative } from "@/lib/alternatives";
 import { formatPrice, PACK_5 } from "@/lib/catalog";
 import { COMPANION_FREE_PER_DAY } from "@/lib/companion-shared";
+import { LOCALES } from "@/lib/i18n/locales";
+import { tFor } from "@/lib/i18n/server";
 import { IMPORT_CAI_PATH } from "@/lib/import-character";
 import { indexablePromptTags, promptTagHeading, promptTagPath, TAG_PAGE_MIN, tagCounts } from "@/lib/prompts-library";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
@@ -410,6 +413,16 @@ describe("the /alternatives lists", () => {
         expect(noteFor(other.slug, now), other.slug).toBeNull();
         expect(noteSection(render(other, undefined, now)), other.slug).toBeNull();
       }
+    }
+  });
+
+  it("says the note in every language, with the quotes and the door left as they are", () => {
+    const quotes = characterAiNote.body.flatMap((words) => [...words.matchAll(/“([^”]+?)\.?”/g)].map((m) => m[1]));
+    expect(quotes.length).toBeGreaterThan(2);
+    for (const lang of LOCALES) {
+      const html = renderToStaticMarkup(createElement(AlternativeNote, { note: characterAiNote, importHref: "/import-door", t: tFor(lang) }));
+      expect(html.split('href="/import-door"'), `${lang}: the words that link to the door aren't in its last paragraph`).toHaveLength(2);
+      for (const q of quotes) expect(html, lang).toContain(q);
     }
   });
 

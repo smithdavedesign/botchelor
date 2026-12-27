@@ -165,7 +165,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
   someone" ([flows.md](flows.md), "Navigation"; `NAV_CHAT=0` restores the Companions links). A signed-out visitor sees
   the cast and the price and signs in first (or tries a few replies as a guest).
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
-  else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits).
+  else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits). A thread's
+  own page opened signed out (a text's link in an email, in another browser) goes to sign in and straight back
+  (`app/companion/[id]/noThread.ts`, 2026-12-27); signed in as someone else, it isn't there.
 - **Privacy:** in the terms (`#companions`) and the privacy notice (what's stored, how long, processors). Never used
   for training. Deleting the account deletes every thread; a person can delete a thread, or one message of it
   ("Deleting one message", below), and their account export carries their threads and call records.
