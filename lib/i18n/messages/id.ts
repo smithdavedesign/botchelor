@@ -3132,7 +3132,11 @@ const catalog: Catalog = {
     "Get {name}'s texts on Discord": "Terima pesan {name} di Discord",
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord memintamu menambahkan aplikasi Botchelor. Di sana hanya teks, dan {n} balasan sehari, dengan atau tanpa paket.",
     "Open Discord": "Buka Discord",
-    "Unlink Discord": "Putuskan Discord"
+    "Unlink Discord": "Putuskan Discord",
+    "Sign in to open that page. You'll go straight back to it.": "Masuk untuk membuka halaman itu. Setelah itu kamu langsung kembali ke sana.",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Browser kamu tidak menyimpan jawabanmu. Izinkan cookie untuk situs ini, lalu coba lagi.",
+    "Before you text {name}: are you 18 or older?": "Sebelum mengirim pesan ke {name}: apakah kamu berusia 18 tahun ke atas?",
+    "Yes, I'm 18 or older": "Ya, saya berusia 18 tahun ke atas"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6242,7 +6246,8 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Sebulan di bawah matahari: pantai, atap gedung, dan perkemahan, dan Tukar Pasangan di akhir setiap minggu.",
     "Previously: {a} and {b} went on a date.": "Sebelumnya: {a} dan {b} pergi berkencan.",
     "Tonight: the Recoupling. Everyone chooses again.": "Malam ini: Tukar Pasangan. Semua memilih lagi.",
-    "Tonight: another pair, another date.": "Malam ini: pasangan baru, kencan baru."
+    "Tonight: another pair, another date.": "Malam ini: pasangan baru, kencan baru.",
+    "Have an account? {link}.": "Sudah punya akun? {link}."
   }
 };
 

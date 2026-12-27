@@ -19,6 +19,7 @@ import { KIND_IDS, KINDS, kindLabel, type KindId } from "./kinds";
 import { shownStage, stageOf, stageSteps, stagesV2On } from "./relationship-stages";
 import { healRelationships, tieStrength, type Stage, STAGE_LABELS } from "./relationships";
 import { DELETED_OWNER, REPORT_HIDE_THRESHOLD, type DramaAnswer, type DramaQuestion, type Ending } from "./rules";
+import { listedSql } from "./social/read";
 
 export type GraphNode = {
   id: string;
@@ -426,17 +427,20 @@ export function publicPairFacts(rows: readonly PublicDateRow[]): Map<string, Pai
  */
 export async function skyCounts(db: Db): Promise<{ characters: number; couples: number }> {
   const { rows } = await db.query<{ characters: number; couples: number }>(
-    `select (select count(*)::int from characters c where c.owner_id is distinct from $1) as characters,
+    `select (select count(*)::int from characters c where ${listedSql("c")}) as characters,
             (select count(*)::int from relationships r
-               join characters ca on ca.id = r.character_a and ca.owner_id is distinct from $1
-               join characters cb on cb.id = r.character_b and cb.owner_id is distinct from $1
+               join characters ca on ca.id = r.character_a and ${listedSql("ca")}
+               join characters cb on cb.id = r.character_b and ${listedSql("cb")}
               where r.public_dates > 0) as couples`,
-    [DELETED_OWNER],
   );
   return rows[0] ?? { characters: 0, couples: 0 };
 }
 
-/** The whole public constellation in one read (the page caches it: lib/graph-cache.ts). */
+/**
+ * The whole public constellation in one read (the page caches it: lib/graph-cache.ts). Who's in it is the directory's
+ * rule (lib/social/read.ts listedSql): never a person's own "you" from Step in, whose name is one they typed for
+ * themselves (it showed here with a lock beside it until 2026-12-27).
+ */
 export async function constellation(db: Db, now = new Date()): Promise<GraphData> {
   await healRelationships(db);
   const [nodeRows, edgeRows, dateRows] = await Promise.all([
@@ -444,20 +448,18 @@ export async function constellation(db: Db, now = new Date()): Promise<GraphData
       `select c.id, c.name, c.avatar_hue as hue, ${originSql("c")} as origin, ${portraitPathSql("c")} as portrait,
               c.visibility = 'private' as private, 0 as degree, c.extras->>'kind' as kind, c.extras->>'kind_label' as kind_label
          from characters c
-        where c.owner_id is distinct from $1
+        where ${listedSql("c")}
         order by c.created_at, c.id`,
-      [DELETED_OWNER],
     ),
     // The public layer's columns only: the stored detail (history, facts, jokes, plans) is never read here.
     db.query<EdgeRow>(
       `select r.character_a as a_id, r.character_b as b_id, r.public_dates as dates,
               r.public_second_dates as second_dates, r.public_stage, r.public_shown_stage, r.public_last_at as last_at
          from relationships r
-         join characters ca on ca.id = r.character_a and ca.owner_id is distinct from $1
-         join characters cb on cb.id = r.character_b and cb.owner_id is distinct from $1
+         join characters ca on ca.id = r.character_a and ${listedSql("ca")}
+         join characters cb on cb.id = r.character_b and ${listedSql("cb")}
         where r.public_dates > 0
         order by r.public_last_at desc nulls last`,
-      [DELETED_OWNER],
     ),
     // The aired public dates themselves (the same dates the public layer counts), oldest first: when each pair's first
     // one aired and how it came about (one JSON path of the setup), and the drama answers (who got turned down, who

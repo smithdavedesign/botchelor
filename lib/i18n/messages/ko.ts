@@ -3132,7 +3132,11 @@ const catalog: Catalog = {
     "Get {name}'s texts on Discord": "{name}의 메시지를 Discord로 받기",
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord에서 Botchelor 앱을 추가하라고 물어봐요. 거기서는 글자만 되고, 답장은 플랜이 있든 없든 하루 {n}개예요.",
     "Open Discord": "Discord 열기",
-    "Unlink Discord": "Discord 연결 해제"
+    "Unlink Discord": "Discord 연결 해제",
+    "Sign in to open that page. You'll go straight back to it.": "그 페이지를 열려면 로그인하세요. 로그인하면 바로 그 페이지로 돌아가요.",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "브라우저에 답변이 저장되지 않았어요. 이 사이트의 쿠키를 허용한 뒤 다시 시도해 주세요.",
+    "Before you text {name}: are you 18 or older?": "{name}에게 문자하기 전에: 18세 이상인가요?",
+    "Yes, I'm 18 or older": "네, 18세 이상이에요"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6242,7 +6246,8 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "햇살 아래 한 달: 해변, 옥상, 캠핑장, 그리고 매주 끝에 커플 재편성.",
     "Previously: {a} and {b} went on a date.": "지난 이야기: {a}와(과) {b}가 데이트했습니다.",
     "Tonight: the Recoupling. Everyone chooses again.": "오늘 밤: 커플 재편성. 모두 다시 선택합니다.",
-    "Tonight: another pair, another date.": "오늘 밤: 새로운 짝, 새로운 데이트."
+    "Tonight: another pair, another date.": "오늘 밤: 새로운 짝, 새로운 데이트.",
+    "Have an account? {link}.": "계정이 있나요? {link}"
   }
 };
 

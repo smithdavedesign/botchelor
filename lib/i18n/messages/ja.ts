@@ -3132,7 +3132,11 @@ const catalog: Catalog = {
     "Get {name}'s texts on Discord": "{name}のメッセージをDiscordで受け取る",
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "DiscordでBotchelorアプリの追加を求められます。Discordでは文字のみで、返信はプランの有無にかかわらず1日{n}回です。",
     "Open Discord": "Discordを開く",
-    "Unlink Discord": "Discordの連携を解除"
+    "Unlink Discord": "Discordの連携を解除",
+    "Sign in to open that page. You'll go straight back to it.": "そのページを開くにはログインしてください。ログイン後、すぐにそのページへ戻ります。",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "ブラウザに回答が保存されませんでした。このサイトのCookieを許可して、もう一度お試しください。",
+    "Before you text {name}: are you 18 or older?": "{name}にメッセージする前に：18歳以上ですか？",
+    "Yes, I'm 18 or older": "はい、18歳以上です"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6242,7 +6246,8 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "太陽の下での一か月。ビーチ、屋上、キャンプ場、そして毎週末にカップル組み替え。",
     "Previously: {a} and {b} went on a date.": "前回：{a} と {b} がデートしました。",
     "Tonight: the Recoupling. Everyone chooses again.": "今夜：カップル組み替え。全員が選び直します。",
-    "Tonight: another pair, another date.": "今夜：新しいペアで、新しいデート。"
+    "Tonight: another pair, another date.": "今夜：新しいペアで、新しいデート。",
+    "Have an account? {link}.": "アカウントをお持ちですか？{link}"
   }
 };
 

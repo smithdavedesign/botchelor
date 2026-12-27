@@ -3132,7 +3132,11 @@ const catalog: Catalog = {
     "Get {name}'s texts on Discord": "Recibe los mensajes de {name} en Discord",
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord te pide añadir la app de Botchelor. Allí solo texto, y {n} respuestas al día con o sin el plan.",
     "Open Discord": "Abrir Discord",
-    "Unlink Discord": "Desvincular Discord"
+    "Unlink Discord": "Desvincular Discord",
+    "Sign in to open that page. You'll go straight back to it.": "Inicia sesión para abrir esa página. Volverás directo a ella.",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Tu navegador no guardó tu respuesta. Permite las cookies de este sitio y vuelve a intentarlo.",
+    "Before you text {name}: are you 18 or older?": "Antes de escribirle a {name}: ¿tienes 18 años o más?",
+    "Yes, I'm 18 or older": "Sí, tengo 18 años o más"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",
@@ -6242,7 +6246,8 @@ const catalog: Catalog = {
     "A month in the sun: beaches, rooftops and campsites, and a recoupling at the end of every week.": "Un mes al sol: playas, azoteas y campings, y una Recombinación al final de cada semana.",
     "Previously: {a} and {b} went on a date.": "Anteriormente: {a} y {b} tuvieron una cita.",
     "Tonight: the Recoupling. Everyone chooses again.": "Esta noche: la Recombinación. Todos vuelven a elegir.",
-    "Tonight: another pair, another date.": "Esta noche: otra pareja, otra cita."
+    "Tonight: another pair, another date.": "Esta noche: otra pareja, otra cita.",
+    "Have an account? {link}.": "¿Tienes una cuenta? {link}."
   }
 };
 

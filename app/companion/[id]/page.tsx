@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { notFound } from "next/navigation";
 import { lockedDoors } from "@/lib/adult/locked-picture";
 import { ADULT_COOKIE } from "@/lib/age";
 import { getDb } from "@/lib/db";
@@ -28,6 +27,7 @@ import type { CharacterExtras } from "@/lib/extras";
 import { thisWeek, type StoredThisWeek } from "@/lib/life";
 import CompanionChat, { type CompanionAbout } from "./CompanionChat";
 import { getMetaT } from "@/lib/i18n/server";
+import { noThread } from "./noThread";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getMetaT();
@@ -51,16 +51,15 @@ async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId
 }
 
 /** Your thread with a companion (lib/companion.ts), live. */
-export default async function CompanionThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ preview?: string | string[]; discord?: string | string[] }> }) {
+export default async function CompanionThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
   const store = await cookies();
   const db = await getDb();
   // Signed in, or a guest trying a companion before making an account (lib/companion-access.ts).
   const signedIn = authFromCookieStore(store);
   const access = await companionAccessFromCookies(db, signedIn, store);
-  if (!access) notFound();
-  const r = await getThread(db, access.userId, id);
-  if (!r.ok) notFound();
+  const r = access && (await getThread(db, access.userId, id));
+  if (!access || !r?.ok) noThread(signedIn, companionThreadHref(id), await searchParams);
   // The locked pictures in this thread (lib/locked-picture.ts), by the date each is about.
   const lockedDates = r.view.messages.flatMap((m) => (m.locked ? [{ episodeId: m.locked.episode }] : []));
   const [allowance, extras, admin, faceKit, doors] = await Promise.all([

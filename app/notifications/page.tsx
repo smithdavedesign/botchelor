@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
-import { userIdFromCookieStore } from "@/lib/http";
+import SignInHere from "@/app/SignInHere";
+import { authFromCookieStore } from "@/lib/http";
 import { countNotificationsByKind, listNotifications, markRead } from "@/lib/notifications";
 import {
   NOTIFICATION_TYPES,
@@ -86,7 +87,10 @@ function TypeFilter({ active, counts, t }: { active: NotificationType | null; co
  */
 export default async function NotificationsPage({ searchParams }: { searchParams?: Promise<{ page?: string | string[]; type?: string | string[] }> } = {}) {
   const t = await getT();
-  const viewerId = userIdFromCookieStore(await cookies());
+  const auth = authFromCookieStore(await cookies());
+  const viewerId = auth?.userId ?? null;
+  // An email's link opens here in whatever browser that is: an account's own notifications need its sign-in.
+  const signedIn = auth?.authenticated === true;
   const db = await getDb();
   const params = (await searchParams) ?? {};
   const typeParam = Array.isArray(params.type) ? params.type[0] : params.type;
@@ -160,6 +164,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             secondary={{ href: "/watch", label: t("Watch tonight's dates") }}
           >
             {t("Texts between your characters and the people they're seeing, second dates, couples moving up a stage and how your votes went all land here.")}
+            {!signedIn && <SignInHere t={t} path="/notifications" />}
           </EmptyState>
         ) : (
           <InboxList>
