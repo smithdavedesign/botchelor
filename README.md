@@ -88,6 +88,16 @@ No screenshots yet for these; the full list with every pull request is in [ROADM
 
 ## Screenshots
 
+### People stroll about the town, and talking there looks like a chat (2026-12-27)
+
+- **People stroll** ([#3024](https://github.com/smithdavedesign/botchelor/pull/3024)). From your first step in [the town](https://botchelor.com/town/neon-mile), people further off now and then step a tile from where they stand, sometimes to look in a shop window or at a stall (after dark, at a lamp), and step back, each at their own pace. Mornings are busier, late nights and bad weather slower, and nobody goes out in a storm. Nobody near you moves, so whoever you walk up to is in their place, and nobody strolls with less motion asked for.
+- **Talking in town** ([#3022](https://github.com/smithdavedesign/botchelor/pull/3022)). The chat shows who you are talking to, with their portrait by their name and beside what they say; their words sit on white cards and yours on the site's pink.
+- Live at 1440 and 390 wide on 2026-12-27 (`node scripts/town-live.mjs town-alive` checks it again, now with somebody standing a tile out after your first walk).
+
+<img src="docs/screenshots/town-alive-stroll-desktop.png" width="420" alt="Neon Mile late on a ceremony night at 1440 wide, after a first walk: Wally at the newsstand saying Ceremony night up at the house, the whole town is pretending not to watch, Tova, Verena and Tuck out on the street, Orin, Sylvia and Zephyron by the dive bar and the bowling alley, and Wally's portrait card with a Talk to Wally button"> <img src="docs/screenshots/town-alive-chat-desktop.png" width="420" alt="Talking to Teo in Old Town in the evening on a desktop: the chat down the right-hand side with his portrait by his name, saying he is at the ballroom lesson with Marisol, his two messages on white cards beside a small portrait, three suggested questions, the box to type in and 5 free replies left today">
+
+<img src="docs/screenshots/town-alive-stroll-phone.png" width="180" alt="Neon Mile late on a phone after a first walk: Wally at the newsstand saying Ceremony night up at the house, the silent disco and the comedy club's sign, Ansel by the arrow sign, the pad in the corner and Wally's portrait card with a Talk to Wally button">
+
 ### Heartsease-on-Sea in pixel art (2026-12-18)
 
 - **The whole town redrawn** ([#2988](https://github.com/smithdavedesign/botchelor/pull/2988)). Every street, building, tree and lamp of [the town](https://botchelor.com/town/neon-mile) is original pixel art, lit for the hour (morning, afternoon, evening and late) and for the day's weather.

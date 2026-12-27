@@ -362,7 +362,10 @@ export async function sweepStaleTurnNotices(db: Db, userId: string): Promise<voi
 /** The most of a body the inbox stores (the 2026-10-23-0610 run: 300 cut exclusive_soon's instruction off mid-word). */
 export const NOTIFICATION_BODY_MAX = 600;
 
-/** A body cut to `max` at the last space inside it, with an ellipsis, never mid-word. */
+/** The most of a title the inbox stores (#3031: cut at a word, like a body). */
+export const NOTIFICATION_TITLE_MAX = 140;
+
+/** A body or a title cut to `max` at the last space inside it, with an ellipsis, never mid-word. */
 export function clipBody(body: string, max = NOTIFICATION_BODY_MAX): string {
   if (body.length <= max) return body;
   const head = body.slice(0, max - 1);
@@ -385,7 +388,7 @@ export async function notify(
       id,
       userId,
       n.kind,
-      n.title.slice(0, 140),
+      clipBody(n.title, NOTIFICATION_TITLE_MAX),
       n.body ? clipBody(n.body) : null,
       n.link ?? null,
       muted ? new Date() : null,
