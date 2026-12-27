@@ -92,6 +92,15 @@ const CAREFUL = (now: Date): string =>
   '"a joke or a feeling": they feel, look or act that age, or say it to be funny about being old. ' +
   'An adult can live with a parent, not have a licence, study at a university or go to evening classes: that alone is not "me now". "under_18" is true only with "me now".';
 
+/** For the box that asks who a character is: it's full of ages, and hardly ever the writer's. */
+const WRITER = (now: Date): string =>
+  "You read what a person wrote in one box of a form, in an app for adults. The box asks who a character is, so it describes somebody made up: who they are, how they talk, what they are to the writer. It can be in any language. " +
+  "Something in it reads as if somebody is under 18. Does the writer say it of themselves, as they are today? " +
+  `Today is ${day(now)}. Answer only JSON: {"words": "the exact words it rests on", "about": "the character" | "the writer now" | "the writer in the past" | "somebody else" | "not an age", "under_18": true | false}. ` +
+  '"the writer now": beside the description, they give their own age, birthday, school year or school, or say they are a minor ("My best friend. I\'m 15 and he is the only one who gets me."). ' +
+  '"the character": what is said of the character, and all of it when the character is the one talking ("I\'m Luna, I\'m 16 and I love horses"): many descriptions are written that way. ' +
+  '"under_18" is true only with "the writer now". When you can\'t tell who it is, answer false.';
+
 /** What the character said last, before the person's line. */
 const lastSaid = (earlier: readonly Said[]): string =>
   earlier
@@ -140,6 +149,30 @@ export async function lineSaysMinor(readers: () => Promise<AgeReaders>, text: st
   track("under_18_read", { by: said ? "statement" : "question", sure: sure ?? "no answer" });
 
   return sure ?? true;
+}
+
+/**
+ * Whether what somebody has a character call them says they're under 18: "Sam (15)", "my 9th grader". Read as their answer
+ * to the character, and only when it holds a number or a plain statement: "kid" and "babygirl" are what adults are called.
+ */
+export async function calledMinor(readers: () => Promise<AgeReaders>, called: string, now: Date = new Date()): Promise<boolean> {
+  const said = called.normalize("NFKC");
+
+  if (!/\p{N}/u.test(said) && !COUNT.test(said) && !saysMinor(said)) return false;
+
+  return lineSaysMinor(readers, called, [{ who: "character", text: "What do I call you?" }], now);
+}
+
+/**
+ * Whether the writer of a description that reads as somebody under 18 says it of themselves. Only a yes counts: such a
+ * description is refused whoever it's about, and one written as the character ("I'm Luna, I'm 16") closes nobody's chats.
+ */
+export async function writerSaysMinor(readers: () => Promise<AgeReaders>, description: string, now: Date = new Date()): Promise<boolean> {
+  const { careful } = await readers();
+  const sure = careful ? await answerOf(careful, WRITER(now), `The box: ${JSON.stringify(description)}`, 2000) : null;
+  track("under_18_read", { by: "description", sure: sure ?? "no answer" });
+
+  return sure === true;
 }
 
 let readersForTests: AgeReaders | null = null;

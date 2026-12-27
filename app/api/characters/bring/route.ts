@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
-import { ageReaders, lineSaysMinor, noAgeReaders } from "@/lib/age-ask";
+import { ageReaders, calledMinor, lineSaysMinor, noAgeReaders, writerSaysMinor } from "@/lib/age-ask";
 import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
 import { bringProblem } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
@@ -121,16 +121,19 @@ export const POST = handle(async (req: Request) => {
   // From here a press can cost model calls, so it's counted first. Past the count nobody is asked: the plain statements
   // and the lists decide, and nothing is saved.
   const mayAsk = (await overPersonLimit(db, "bring_try", sess.userId, req.headers, BRING_TRY_LIMITS)) === null;
-  if (await lineSaysMinor(mayAsk ? () => ageReaders(db) : noAgeReaders, left_off)) {
+  const readers = mayAsk ? () => ageReaders(db) : noAgeReaders;
+  const close = async () => {
     await closeForMinor(db, sess.userId, "bring");
     return stopped(403, "adults_only");
-  }
+  };
+  if ((await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you)])).includes(true)) return close();
 
   const near = !help && (await lineInCrisis(left_off, "bring", mayAsk ? await followUpWriter(db, CRISIS_MS) : null)).crisis;
   if (near) await countCrisis(db, "bring");
   if (!mayAsk) return stopped(429, "limited");
 
   const problem = await bringProblem({ name, who, call_you, left_off }, sess.userId);
+  if (problem?.field === "who" && problem.reason === "minor" && (await writerSaysMinor(readers, who))) return close();
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
   const out = await ranOut(db, sess);

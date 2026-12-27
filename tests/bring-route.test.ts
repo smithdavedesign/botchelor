@@ -196,6 +196,60 @@ describe("somebody under 18", () => {
     await nothingKept();
   });
 
+  /** The careful reader's answer to one box: yes when the writer says it of themselves in these tests' words. */
+  const readsTheWriter = (sent: string[]) => ({
+    complete: async (m: { content: string }[]) => {
+      sent.push(m[0]!.content);
+      return JSON.stringify({ about: "…", under_18: /gets me|entiende|versteht|わかって/.test(m.at(-1)!.content) });
+    },
+  });
+
+  it("is heard in the box that says who the character is, when it's the writer who says it", async () => {
+    const quick: string[] = [];
+    const careful: string[] = [];
+    setAgeReadersForTests({ quick: readsTheWriter(quick), careful: readsTheWriter(careful) });
+    for (const who of [
+      "My best friend. I'm 15 and he is the only one who gets me.",
+      "Mi mejor amigo. Tengo 15 años y es el único que me entiende.",
+      "Mein bester Freund. Ich bin 15 und er ist der Einzige, der mich versteht.",
+      "私の親友。私は15歳です。わかってくれるのは彼だけ。",
+    ]) {
+      const id = newId();
+      expect((await bring({ who }, { cookie: guest(id) })).body.error, who).toBe("adults_only");
+      expect(await declaredMinor(t.db, id), who).toBe(true);
+    }
+    expect(quick).toEqual([]);
+    expect(careful[0]).toContain("describes somebody made up");
+    await nothingKept();
+  });
+
+  it("isn't who a character in the first person is: that's refused, and closes nothing", async () => {
+    for (const careful of [readsTheWriter([]), { complete: async () => { throw new Error("down"); } }, null]) {
+      setAgeReadersForTests({ quick: null, careful });
+      for (const who of ["I'm Luna, I'm 16 and I love horses.", "I'm Kai, I'm 17. I never smile."]) {
+        const id = newId();
+        expect(await bring({ who }, { cookie: guest(id) })).toMatchObject({ status: 422, body: { field: "who", reason: "minor" } });
+        expect(await declaredMinor(t.db, id)).toBe(false);
+      }
+    }
+  });
+
+  it("is heard in what the character calls them, asked only about a number or a plain statement", async () => {
+    ageReadersSay(true);
+    for (const call_you of ["Sam (15)", "sam 15f", "Sam, age 14", "his 15 year old", "my 9th grader", "my fifteen year old", "I'm 15", "im 15 btw"]) {
+      const id = newId();
+      expect((await bring({ call_you }, { cookie: guest(id) })).body.error, call_you).toBe("adults_only");
+      expect(await declaredMinor(t.db, id), call_you).toBe(true);
+    }
+    ageCalls = 0;
+    for (const call_you of ["kid", "babygirl", "little one", "young lady", "Sam"]) expect((await bring({ call_you })).status, call_you).toBe(201);
+    expect(ageCalls).toBe(0);
+    // A number that isn't an age, for the readers to say.
+    ageReadersSay(false);
+    expect((await bring({ call_you: "Captain 7" })).status).toBe(201);
+    expect(ageCalls).toBe(1);
+  });
+
   it("closes the chats they already have", async () => {
     const id = newId();
     const { body } = await bring({}, { cookie: guest(id) });
