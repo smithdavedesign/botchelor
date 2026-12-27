@@ -182,9 +182,19 @@ export async function companionWriter(db: Db, env: Record<string, string | undef
     // With the show's model behind it (25 s, then its own fallback's 25 s), a reply answers inside Cloudflare's 100 s.
     timeoutMs: leash.timeoutMs ?? 30_000,
     retryDelaysMs: leash.retryDelaysMs ?? [1_500],
-    extraBody: { usage: { include: true }, provider: adultProviderRouting(env) },
+    extraBody: companionCallBody(env),
   });
 }
+
+/**
+ * What every call to the companions' writer carries: its cost counted, the reviewed hosts only, and no thinking first
+ * (the newer models think by default, which a reply that should come in a second or two can't wait for).
+ */
+export const companionCallBody = (env: Record<string, string | undefined> = process.env): Record<string, unknown> => ({
+  usage: { include: true },
+  provider: adultProviderRouting(env),
+  reasoning: { effort: "none" },
+});
 
 let modelForTests: Model | null = null;
 /** Tests script the companion's model (lib/model.ts setModelForTests covers the fallback). */

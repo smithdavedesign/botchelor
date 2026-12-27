@@ -24,10 +24,10 @@ import { join } from "node:path";
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
 
 import { startTestDb } from "../tests/helpers";
-import { COMPANION_DEFAULT_MODEL, companionFollowUp, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
+import { COMPANION_DEFAULT_MODEL, companionCallBody, companionFollowUp, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { openAICompatibleModel, type Model } from "@/lib/model";
-import { adultProviderRouting, OPENROUTER_BASE_URL } from "@/lib/adult/mode";
+import { OPENROUTER_BASE_URL } from "@/lib/adult/mode";
 
 const KEY = process.env.SIM_OPENROUTER_KEY?.trim() ?? "";
 const BUDGET = Number(process.env.SIM_BUDGET ?? 1);
@@ -132,7 +132,7 @@ it("companion memory score", async () => {
     console.info("[sim:memory] SIM_OPENROUTER_KEY isn't set: nothing to score.");
     return;
   }
-  const model = openAICompatibleModel({ baseUrl: OPENROUTER_BASE_URL, apiKey: KEY, model: COMPANION_MODEL, timeoutMs: 90_000, extraBody: { usage: { include: true }, provider: adultProviderRouting(process.env) } });
+  const model = openAICompatibleModel({ baseUrl: OPENROUTER_BASE_URL, apiKey: KEY, model: COMPANION_MODEL, timeoutMs: 90_000, extraBody: companionCallBody() });
   setCompanionModelForTests(metered(model));
   mkdirSync(OUT, { recursive: true });
   const results: { person: string; what: string; kind: string; ok: boolean; said: string }[] = [];
