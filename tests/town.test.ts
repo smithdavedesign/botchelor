@@ -732,6 +732,10 @@ describe("read from the database", () => {
       expect(v).toMatchObject({ slug: "neon-mile", name: "Neon Mile", phase: "morning" });
       expect(v.figures.map((g: { id: string }) => g.id)).toContain("house-wally");
       expect((await getStreet(new Request(`${BASE_URL}/api/town/atlantis`), ctx("atlantis"))).status).toBe(404);
+      // ?room=: one of the street's rooms (lib/town-room.ts); a room that isn't that street's is the street.
+      const room = await (await getStreet(new Request(`${BASE_URL}/api/town/neon-mile?phase=evening&room=diner`), ctx("neon-mile"))).json();
+      expect(room).toMatchObject({ slug: "neon-mile", phase: "evening", room: { id: "diner", venue: "late_night_diner" }, places: [] });
+      expect((await (await getStreet(new Request(`${BASE_URL}/api/town/old-town?room=diner`), ctx("old-town"))).json()).room).toBeUndefined();
       vi.stubEnv("TOWN", "0");
       expect((await getStreet(new Request(`${BASE_URL}/api/town/neon-mile`), ctx("neon-mile"))).status).toBe(404);
     } finally {

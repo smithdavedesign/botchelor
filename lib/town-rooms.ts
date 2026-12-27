@@ -86,11 +86,20 @@ const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Recor
 export const ROOM_IDS = Object.keys(PLANS) as RoomId[];
 
 /**
+ * What the page needs of the room it is drawing (lib/town-room.ts townRoom): which room, the venue it is the inside of
+ * and its name, the mat that takes you back out, and the cabinet.
+ */
+export type TownRoomView = { id: RoomId; venue: string; name: string; mat: Tile; cabinet: Room["cabinet"] };
+
+/**
  * The map a room stands in the middle of, in tiles: wider and taller than any window shows (lib/town-walk.ts
  * viewScale shows at most about 36 tiles across, on a very wide screen, and 29 down, on a tall phone), so the camera
  * follows you around a room as it does along a street, and what lies past the walls is the dark.
  */
 export const ROOM_FIELD = { cols: 40, rows: 32 } as const;
+
+/** A room's own size in tiles, its walls included: the page zooms in until it fills the window (lib/town-walk.ts viewScale). */
+export const roomSize = (id: RoomId): { cols: number; rows: number } => ({ cols: PLANS[id].plan[0].length, rows: PLANS[id].plan.length });
 
 /** The room a venue opens onto, if it has one. */
 export const roomOfVenue = (venue: string): RoomId | null => ROOM_IDS.find((id) => PLANS[id].venue === venue) ?? null;

@@ -3200,7 +3200,8 @@ const catalog: Catalog = {
     "{name}! You're coming tonight, aren't you?": "{name}! 오늘 밤 올 거지?",
     "Morning, {name}.": "좋은 아침, {name}.",
     "Afternoon, {name}.": "안녕, {name}.",
-    "Evening, {name}.": "좋은 저녁, {name}."
+    "Evening, {name}.": "좋은 저녁, {name}.",
+    "Go in": "들어가기"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6366,7 +6367,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "네, 내가 만든 캐릭터라면요. 편집 페이지를 열고 Definition(최대 32,000자)을 Name, Tagline, Description, Greeting과 함께 복사하세요. Character.AI 도움말 센터에는 “{fields}”(Tagline과 Description은 모두에게 보이고, Definition은 만든 사람이 원할 때만 보인다)라고 나와 있어요. 다른 사람이 만든 캐릭터는 Definition이 안 보일 수 있어요.",
     "Can I move my Character.AI character to another app?": "Character.AI 캐릭터를 다른 앱으로 옮길 수 있나요?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "네. 복사한 건 일반 텍스트라, 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. Botchelor에서는 {path}에 붙여 넣으면 캐릭터가 채워진 채 빌더가 열려요.",
-    "Paste a chat in the second box and they remember what mattered in it.": "두 번째 칸에 채팅을 붙여 넣으면 거기서 중요했던 것을 기억해요."
+    "Paste a chat in the second box and they remember what mattered in it.": "두 번째 칸에 채팅을 붙여 넣으면 거기서 중요했던 것을 기억해요.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "가게 안, Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "{street}(으)로 나가기",
+    "In here right now": "지금 여기 있는 사람",
+    "Nobody from the cast is in here right now. Try another hour.": "지금 여기엔 출연진이 아무도 없어요. 다른 시간에 와 보세요."
   }
 };
 

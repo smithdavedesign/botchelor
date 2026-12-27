@@ -5,18 +5,15 @@ import { notFound } from "next/navigation";
 import { CrisisResources } from "@/app/Notices";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { getDb } from "@/lib/db";
-import { authFromCookieStore } from "@/lib/http";
 import { getMetaT, getT, urlLocale } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
-import { planState } from "@/lib/paid-plans";
-import { portraitPathSql } from "@/lib/portrait-sql";
 import { pageMetadata } from "@/lib/seo";
 import { soft } from "@/lib/soft";
 import { isTownPhase, neighbourhoodOfSlug, townOn, TOWN_SLUGS } from "@/lib/town-map";
-import { lookFor } from "@/lib/town-looks";
-import { lookSql, sharedTownFacts, townWorld, type LookRow, type TownWorldView } from "@/lib/town-now";
+import { sharedTownFacts, townWorld, type TownWorldView } from "@/lib/town-now";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import TownStreet, { type TownMe } from "../TownStreet";
+import { townVisitor } from "../visitor";
 
 // Dynamic since its words follow the visitor's language (docs/i18n.md); the street's facts are shared for a minute.
 export const dynamic = "force-dynamic";
@@ -34,7 +31,7 @@ const DOORS = [
   { href: "/create", label: msg("Create") },
 ] as const;
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string | string[]; find?: string | string[]; story?: string | string[] }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string | string[]; find?: string | string[]; story?: string | string[]; at?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -49,18 +46,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: `/town/${slug}`,
     lang: await urlLocale(),
   });
-}
-
-/** A signed-in person's own public characters: who they can walk the town as (the PRD's step 4). */
-async function myCharacters(userId: string): Promise<TownMe[]> {
-  const db = await getDb();
-
-  const { rows } = await db.query<Omit<TownMe, "look"> & LookRow>(
-    `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, ${lookSql("c")} from characters c where c.owner_id = $1 and c.visibility = 'public' order by c.created_at desc limit 6`,
-    [userId],
-  );
-
-  return rows.map((c) => ({ id: c.id, name: c.name, portrait: c.portrait, hue: c.hue, look: lookFor(c) }));
 }
 
 /**
@@ -84,25 +69,22 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
   const find = typeof sp.find === "string" ? sp.find.slice(0, 64) : null;
   const now = new Date();
   let view: TownWorldView | null = null;
-  let mine: TownMe[] = [];
-  let member = false;
-  const auth = authFromCookieStore(await cookies());
+  let visitor: { signedIn: boolean; mine: TownMe[]; member: boolean } = { signedIn: false, mine: [], member: false };
 
   try {
     const db = await getDb();
     const facts = await sharedTownFacts(db, now);
     view = townWorld(facts, slug, isTownPhase(asked) ? asked : "evening");
-
-    if (auth?.authenticated) mine = await myCharacters(auth.userId).catch(soft("town: my characters", [] as TownMe[]));
-
-    // On the companion plan, the town's locals greet the character you walk as by name (TownStreet): only a yes or no
-    // leaves the server, never anything about the account.
-    if (auth?.authenticated && mine.length) member = await planState(db, auth.userId, "companion", now).then((p) => p.active, soft("town: plan", false));
+    visitor = await townVisitor(await cookies(), now);
   } catch (e) {
     soft("town: street")(e);
   }
 
   if (!view) notFound();
+  // ?at=<place>: back out of a room you walked into (app/town/[slug]/in/[room]), on its doorstep, not at the newsstand.
+  const back = typeof sp.at === "string" ? view.places.find((p) => p.slug === slug && p.id === sp.at) : undefined;
+
+  if (back) view = { ...view, spawn: back.door };
   const t = await getT();
   const out = view.figures.filter((f) => f.kind !== "local" && f.slug === slug);
 
@@ -154,5 +136,5 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
   // neighbourhood's name, in its top bar) and the line that says everyone here is an AI character.
   // ?story=1: the day's story sent them to find this person (TownStreet's quest link, TownChat's way back); a clip's
   // /meet/<who> sends them with ?find= alone.
-  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={mine} member={member} signedIn={Boolean(auth?.authenticated)} find={find} findFromStory={sp.story === "1"} help={CRISIS_RESOURCES} about={about} />;
+  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={visitor.mine} member={visitor.member} signedIn={visitor.signedIn} find={find} findFromStory={sp.story === "1"} back={back !== undefined} help={CRISIS_RESOURCES} about={about} />;
 }

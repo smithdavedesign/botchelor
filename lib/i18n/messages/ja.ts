@@ -3200,7 +3200,8 @@ const catalog: Catalog = {
     "{name}! You're coming tonight, aren't you?": "{name}！今夜は来るんでしょ？",
     "Morning, {name}.": "おはよう、{name}。",
     "Afternoon, {name}.": "こんにちは、{name}。",
-    "Evening, {name}.": "こんばんは、{name}。"
+    "Evening, {name}.": "こんばんは、{name}。",
+    "Go in": "入る"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6366,7 +6367,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "はい、自分で作ったキャラクターならできます。編集ページを開き、Definition（最大32,000文字）を、Name、Tagline、Description、Greetingと一緒にコピーしてください。Character.AIのヘルプセンターには「{fields}」（TaglineとDescriptionは誰にでも見え、Definitionは作者が公開した場合だけ見える）とあります。ほかの人が作ったキャラクターでは、Definitionが見えないことがあります。",
     "Can I move my Character.AI character to another app?": "Character.AIのキャラクターを別のアプリに移せますか？",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}に貼り付けると、キャラクターが入力された状態で作成画面が開きます。",
-    "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。"
+    "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "店の中、Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "{street}に戻る",
+    "In here right now": "いまここにいる人",
+    "Nobody from the cast is in here right now. Try another hour.": "いまここにはキャストが誰もいません。別の時間にどうぞ。"
   }
 };
 

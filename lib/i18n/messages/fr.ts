@@ -3200,7 +3200,8 @@ const catalog: Catalog = {
     "{name}! You're coming tonight, aren't you?": "{name} ! Tu viens ce soir, hein ?",
     "Morning, {name}.": "Bonjour, {name}.",
     "Afternoon, {name}.": "Bon après-midi, {name}.",
-    "Evening, {name}.": "Bonsoir, {name}."
+    "Evening, {name}.": "Bonsoir, {name}.",
+    "Go in": "Entrer"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -6366,7 +6367,11 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Oui, si c'est vous qui l'avez créé : ouvrez sa page de modification et copiez la Definition (jusqu'à 32 000 caractères) avec ses champs Name, Tagline, Description et Greeting. Le centre d'aide de Character.AI dit « {fields} » (Tagline et Description sont visibles de tous ; la Definition seulement si son créateur le veut). Un personnage créé par quelqu'un d'autre peut ne pas afficher sa Definition.",
     "Can I move my Character.AI character to another app?": "Puis-je déplacer mon personnage Character.AI vers une autre appli ?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Oui. Ce que vous avez copié est du texte brut, et vous pouvez le coller dans n'importe quelle appli qui importe des personnages. Sur Botchelor, collez-le sur {path} et l'éditeur s'ouvre avec votre personnage déjà rempli.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Collez une discussion dans la deuxième case et il se souviendra de ce qui comptait."
+    "Paste a chat in the second box and they remember what mattered in it.": "Collez une discussion dans la deuxième case et il se souviendra de ce qui comptait.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "À l'intérieur, sur Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Ressortir sur {street}",
+    "In here right now": "Ici en ce moment",
+    "Nobody from the cast is in here right now. Try another hour.": "Personne de la distribution n'est ici en ce moment. Revenez à une autre heure."
   }
 };
 

@@ -15,6 +15,7 @@ import type { TownWorldView, WorldFigure, WorldPlaceView } from "@/lib/town-now"
 import { aboutDot, foldLater, listedInAbout, nextHi, type Hi, type News } from "@/lib/town-news";
 import { okJson } from "@/lib/ok-json";
 import { TOWN_SIGNS, doorLabel, layNames, placeWords, signLetter, wordsBetween, type ScreenBox } from "@/lib/town-signs";
+import { roomOfVenue, roomSize } from "@/lib/town-rooms";
 import type { Look } from "@/lib/town-sprite";
 import { HALF_BODY, TILE, UNDER_FEET, centreOf, districtAt, letterScale, padLift, padPoints, padPress, tileOf, viewScale, type Front, type Over, type PadHold } from "@/lib/town-walk";
 import { createGame, type GameHandle, type GameWorld, type Reach, type Speech } from "./TownGame";
@@ -33,6 +34,8 @@ const HI_KEY = "bz_town_hi";
 
 /** Where you last stood, kept on this device only, so coming back to a neighbourhood puts you where you were. */
 const AT_KEY = "bz_town_at";
+/** A room's mat as a door (TownGame's doors): standing on it, the action button takes you back out onto the street. */
+const ROOM_OUT = "room:out";
 
 /**
  * A screen with room beside the map: the chat stands there instead of over it. Room is height too: a phone on its side
@@ -231,7 +234,7 @@ const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>
   map: v.map,
   people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside, stroll: f.stroll })),
   mood: { phase: v.phase, weather: v.weather },
-  doors: v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
+  doors: v.room ? [{ key: ROOM_OUT, tx: v.room.mat.tx, ty: v.room.mat.ty, front: null }] : v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
   greeter: greeterOf(v),
   sight: arrived ? sightOf(v, pictures) : null,
 });
@@ -268,6 +271,7 @@ export default function TownStreet({
   signedIn,
   find,
   findFromStory = false,
+  back = false,
   help,
   about,
 }: {
@@ -279,6 +283,8 @@ export default function TownStreet({
   signedIn: boolean;
   find: string | null;
   findFromStory?: boolean;
+  /** Back out of a room onto its doorstep (the page's ?at=): you start there, not where you last stood. */
+  back?: boolean;
   help: CrisisResources;
   about: ReactNode;
 }) {
@@ -413,7 +419,7 @@ export default function TownStreet({
     let gone = false;
     void (async () => {
       try {
-        const v = (await okJson(await fetch(`/api/town/${slug}?phase=${local}`))) as TownWorldView | null;
+        const v = (await okJson(await fetch(`/api/town/${slug}?phase=${local}${initial.room ? `&room=${initial.room.id}` : ""}`))) as TownWorldView | null;
 
         if (!gone && v && Array.isArray(v.figures)) setLaidOut(v);
       } catch {
@@ -439,7 +445,7 @@ export default function TownStreet({
 
     const measure = () => {
       const density = window.devicePixelRatio || 1;
-      setK(viewScale(host.clientWidth, host.clientHeight, density, window.matchMedia(FINE).matches && !window.matchMedia(TOUCH).matches));
+      setK(viewScale(host.clientWidth, host.clientHeight, density, window.matchMedia(FINE).matches && !window.matchMedia(TOUCH).matches, initial.room ? roomSize(initial.room.id) : undefined));
       setDpr(density);
       setWidth(host.clientWidth);
       // What the stylesheet gives the map's box past the map itself: it changes with the window, as this does.
@@ -631,7 +637,9 @@ export default function TownStreet({
     arrivedNow.current = true;
 
     try {
-      const saved = find ? null : (JSON.parse(localStorage.getItem(AT_KEY) ?? "null") as { x?: unknown; y?: unknown; slug?: unknown; map?: unknown } | null);
+      // In a room you start on its mat, and back out of one on its doorstep: only a street you come back to by itself
+      // puts you where you last stood.
+      const saved = find || back || initial.room ? null : (JSON.parse(localStorage.getItem(AT_KEY) ?? "null") as { x?: unknown; y?: unknown; slug?: unknown; map?: unknown } | null);
 
       if (saved && saved.map === mapSize(initial) && saved.slug === initial.slug && typeof saved.x === "number" && typeof saved.y === "number") {
         start = { x: saved.x, y: saved.y };
@@ -660,6 +668,8 @@ export default function TownStreet({
       onStop: (x, y) => {
         const here = districtAt(viewNow.current.map.districts, tileOf(x, y)).slug;
         setDistrict(here);
+
+        if (viewNow.current.room) return;
 
         try {
           localStorage.setItem(AT_KEY, JSON.stringify({ x: Math.round(x), y: Math.round(y), slug: here, map: mapSize(viewNow.current) }));
@@ -870,17 +880,25 @@ export default function TownStreet({
   };
 
   const reachPlace = reach?.kind === "door" ? (view.places.find((p) => p.key === reach.key) ?? null) : null;
+  /** Standing on a room's mat: the way back out. */
+  const reachOut = reach?.kind === "door" && reach.key === ROOM_OUT && view.room ? view.room : null;
+  /** At the door of a place you can walk into (lib/town-rooms.ts): the action button takes you in. */
+  const reachRoom = reachPlace && reachPlace.kind === "venue" ? roomOfVenue(reachPlace.id) : null;
   const chat = open?.kind === "chat" ? open : null;
   // With the chat beside the map the map is still live, so there is still something to do where you stand. Nobody is
   // offered "Talk to" the one they are already talking to.
   const beside = chat !== null && chat.beside;
-  const canAct = (reachFigure !== null || reachPlace !== null) && (!open || beside) && !(chat !== null && reachFigure?.id === chat.figure.id);
+  const canAct = (reachFigure !== null || reachPlace !== null || reachOut !== null) && (!open || beside) && !(chat !== null && reachFigure?.id === chat.figure.id);
   // What the action key does where you stand.
   act.current = () => {
     if (!canAct) return;
 
     if (reachFigure) meet(reachFigure);
-    else if (reachPlace) enter(reachPlace);
+    else if (reachOut) window.location.assign(`/town/${view.slug}?at=${reachOut.venue}`);
+    else if (reachPlace && reachRoom) {
+      queueEvent("town_room_enter", { room: reachRoom });
+      window.location.assign(`/town/${reachPlace.slug}/in/${reachRoom}`);
+    } else if (reachPlace) enter(reachPlace);
   };
 
   const quest = view.quest;
@@ -1341,8 +1359,21 @@ export default function TownStreet({
   };
 
   /** What the action button says: its words, and at a venue's door the venue's own name under them. */
-  const actWords = !canAct ? null : reachFigure ? (reachFigure.talk ? t("Talk to {name}", { name: reachFigure.short }) : t("Listen to {name}", { name: reachFigure.short })) : reachPlace!.kind === "newsstand" ? t("Read the paper") : doorWords(reachPlace!);
-  const actJoke = canAct && !reachFigure && reachPlace && reachPlace.kind !== "newsstand" ? doorJoke(reachPlace) : null;
+  const actWords = !canAct
+    ? null
+    : reachFigure
+      ? reachFigure.talk
+        ? t("Talk to {name}", { name: reachFigure.short })
+        : t("Listen to {name}", { name: reachFigure.short })
+      : reachOut
+        ? t("Leave")
+        : reachRoom
+          ? t("Go in")
+          : reachPlace!.kind === "newsstand"
+            ? t("Read the paper")
+            : doorWords(reachPlace!);
+  // Under "Go in", the words on the place's sign: which door it is.
+  const actJoke = !canAct || reachFigure || !reachPlace || reachPlace.kind === "newsstand" ? null : reachRoom ? signText(reachPlace) : doorJoke(reachPlace);
   /** Those words in this window: a word wider than the button's corner beside a phone's pad gives it a row of its own (town.css). */
   const actKey = actWords === null ? null : `${width}:${letter}:${actWords}`;
   const actLong = actKey !== null && longFor === actKey;
@@ -1841,6 +1872,13 @@ export default function TownStreet({
               </>
             )}
             {placeOpen.kind === "villa" && <p>{t("Bot Island's villa. The islanders are in there this month.")}</p>}
+            {placeOpen.kind === "venue" && roomOfVenue(placeOpen.id) && (
+              <p className="town-sheet-actions">
+                <a className="button" href={`/town/${placeOpen.slug}/in/${roomOfVenue(placeOpen.id)}`} onClick={() => queueEvent("town_room_enter", { room: roomOfVenue(placeOpen.id) })}>
+                  {t("Go in")}
+                </a>
+              </p>
+            )}
             {placeOpen.date && (
               <p className="town-sheet-actions">
                 <Link className="button" href={`/episodes/${placeOpen.date.episode_id}`} data-track="town-date-watch">

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { TOWN_SPOTS } from "@/lib/town";
+import { townRoom } from "@/lib/town-room";
+import { townWorld, type TownFacts } from "@/lib/town-now";
 import { ROOM_FIELD, ROOM_FLOOR, ROOM_IDS, buildRoom, roomOfVenue } from "@/lib/town-rooms";
-import { WALKABLE, findPath, tileAt, tileKey } from "@/lib/town-walk";
+import { WALKABLE, findPath, tileAt, tileKey, viewScale } from "@/lib/town-walk";
 
 const walkable = (c: string) => WALKABLE.includes(c);
 const reachable = (room: ReturnType<typeof buildRoom>) => {
@@ -77,5 +80,61 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
     // Outside the room's own walls there is nothing to walk on.
     for (let y = 0; y < room.rows; y++)
       for (let x = 0; x < room.cols; x++) if (x < tx || x >= tx + cols || y < ty || y >= ty + rows) expect(room.grid[y][x]).toBe("W");
+  });
+
+  it("zooms in on a room until it nearly fills a desk's window, and never draws a phone's smaller", () => {
+    const fit = { cols: 13, rows: 9 };
+    // 1440 by 900 shows the street three device pixels to an art pixel; the arcade, four.
+    expect(viewScale(1440, 900, 1, true) * 3).toBe(3);
+    expect(viewScale(1440, 900, 1, true, fit) * 3).toBe(4);
+    expect(viewScale(390, 844, 3, false, fit)).toBe(viewScale(390, 844, 3, false));
+  });
+});
+
+/** A quiet evening: every cast member at their hours, nothing else going on (as tests/town.test.ts's). */
+const facts = (): TownFacts => ({
+  now: "2026-11-10T19:30:00.000Z",
+  cast: Object.keys(TOWN_SPOTS).map((id) => ({ id, name: `${id.replace("house-", "")} Test`, portrait: null, hue: 200 })),
+  onSeason: [],
+  lead: null,
+  villa: null,
+  dates: [],
+  history: {},
+  stories: [],
+  paper_day: null,
+  apart: [],
+  race: [],
+  night: null,
+  residents: [],
+  overheard: null,
+  weather: "clear",
+  event: null,
+});
+
+describe("a room's view (lib/town-room.ts)", () => {
+  it.each(ROOM_IDS)("%s: has whoever the street has at its venue, on its spots, and you on the mat", (id) => {
+    for (const phase of ["morning", "afternoon", "evening", "late"] as const) {
+      const room = buildRoom(id);
+      const v = townRoom(facts(), id, phase)!;
+      const street = townWorld(facts(), "neon-mile", phase)!;
+      expect(v.room).toMatchObject({ id, venue: room.venue, mat: room.mat });
+      expect([v.map.cols, v.map.rows, v.places, v.spawn, v.event]).toEqual([ROOM_FIELD.cols, ROOM_FIELD.rows, [], room.mat, null]);
+      expect(v.map.decor.some((d) => d.kind === "doorway")).toBe(false);
+      const here = street.figures.filter((g) => g.slug === "neon-mile" && g.place === room.venue).map((g) => g.id);
+      expect(v.figures.map((g) => g.id)).toEqual(here);
+      for (const g of v.figures) {
+        expect(WALKABLE).toContain(tileAt(v.map, g.tx, g.ty));
+        expect([g.tx, g.ty]).not.toEqual([room.mat.tx, room.mat.ty]);
+        expect(g.stroll).toBeUndefined();
+        expect([g.x, g.y]).toEqual([(g.tx + 0.5) * 48, (g.ty + 0.5) * 48]);
+      }
+      // One of them says hello, the nearest the door.
+      expect(v.figures.filter((g) => g.greets).length).toBe(v.figures.length ? 1 : 0);
+    }
+  });
+
+  it("finds the arcade's regular in it at some hour", () => {
+    const seen = (["morning", "afternoon", "evening", "late"] as const).flatMap((p) => townRoom(facts(), "arcade", p)!.figures.map((g) => g.id));
+    expect(seen.length).toBeGreaterThan(0);
   });
 });
