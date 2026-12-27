@@ -60,7 +60,8 @@ export default function MinorFlagsPanel() {
     <section className="card" data-minor-flags>
       <h2>Said they&apos;re under 18</h2>
       <p className="muted small">
-        Someone said they&apos;re under 18 in a companion chat. Their companion chats were paused when they said it and stay closed; nothing is deleted yet.
+        Someone said they&apos;re under 18 in a companion chat, or as they brought a character here from another app. Their companion chats were paused when they
+        said it and stay closed; nothing is deleted yet.
         Confirm deletes the account (or agent) and all its data, as the privacy notice promises; Clear lifts the flag if it was wrong.
       </p>
       <button type="button" className="secondary small" onClick={load}>

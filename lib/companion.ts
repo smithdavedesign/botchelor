@@ -93,7 +93,7 @@ import { companionStory } from "./story-state";
 import { companionStoryOf, sceneKey } from "./companion-story";
 import { showSheetFor } from "./companion-sheet";
 import { companionTrackerOn } from "./companion-reader";
-import { flagMinor, isFlaggedMinor } from "./minor-flags";
+import { flagMinor, isFlaggedMinor, type MinorFlagSurface } from "./minor-flags";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
 import { venue, venueName, type VenueId } from "./venues";
 import { storedWorldWords } from "./world-words";
@@ -136,21 +136,21 @@ export const COMPANION_GUEST_OPEN_IP_LIMITS = { perHour: 8 * 4, perDay: 20 * 4 }
 
 /**
  * A guest opening a conversation with this character: whether it's a new one (`fresh`), and why they can't (`block`, the
- * message to show) or null when they can. Going back to one they already have is always fine; a new one needs replies
- * left and room under COMPANION_GUEST_THREADS.
+ * message to show, and `out`, what they've run out of) or null when they can. Going back to one they already have is
+ * always fine; a new one needs replies left and room under COMPANION_GUEST_THREADS.
  */
-export async function guestOpening(db: Db, userId: string, characterId: string, left: number): Promise<{ fresh: boolean; block: string | null }> {
+export async function guestOpening(db: Db, userId: string, characterId: string, left: number): Promise<{ fresh: boolean; block: string | null; out: "replies" | "characters" | null }> {
   const { rows } = await db.query<{ mine: boolean; n: number }>(
     `select coalesce(bool_or(character_id = $2), false) as mine, count(*)::int as n from companion_threads where user_id = $1`,
     [userId, characterId],
   );
   const r = rows[0] ?? { mine: false, n: 0 };
-  if (r.mine) return { fresh: false, block: null };
-  if (left <= 0) return { fresh: true, block: "That's the free replies without an account. A free account keeps the conversation going, with anyone." };
+  if (r.mine) return { fresh: false, block: null, out: null };
+  if (left <= 0) return { fresh: true, block: "That's the free replies without an account. A free account keeps the conversation going, with anyone.", out: "replies" };
   if (r.n >= COMPANION_GUEST_THREADS) {
-    return { fresh: true, block: `Without an account you can talk with ${COMPANION_GUEST_THREADS} characters. A free account opens everyone.` };
+    return { fresh: true, block: `Without an account you can talk with ${COMPANION_GUEST_THREADS} characters. A free account opens everyone.`, out: "characters" };
   }
-  return { fresh: true, block: null };
+  return { fresh: true, block: null, out: null };
 }
 /** A new session: back after this long, the AI notice goes in again. */
 export const NOTICE_IDLE_MINUTES = 30;
@@ -1404,18 +1404,24 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
 async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message"): Promise<CompanionFail | null> {
   const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
   if (crisis) return pauseForCrisis(db, t.id, surface, now);
-  // Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept,
-  // and an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
   if (saysMinor(text, as !== "note" && hasYoungNumber(text) ? await saidBefore(db, t.id, as === "rewrite") : "")) {
-    await db.query(`update companion_threads set paused_at = $2, minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
-    await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [t.user_id, now.toISOString()]);
-    await flagMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
+    await db.query(`update companion_threads set minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
+    await saidUnder18(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
     return fail(403, "adults_only", UNDER_18_MESSAGE);
   }
   if (await declaredMinor(db, t.user_id)) return fail(403, "adults_only", UNDER_18_MESSAGE);
   const safe = checkFamilyTalk(text);
   if (!safe.ok) return fail(422, "refused", PG_REDIRECT[safe.reason]);
   return null;
+}
+
+/**
+ * Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept, and
+ * an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
+ */
+export async function saidUnder18(db: Db, userId: string, surface: MinorFlagSurface, now: Date = new Date()): Promise<void> {
+  await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [userId, now.toISOString()]);
+  await flagMinor(db, userId, surface, now);
 }
 
 /** The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. */

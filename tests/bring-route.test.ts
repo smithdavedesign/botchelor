@@ -1,0 +1,280 @@
+// The short form on /import (app/api/characters/bring): somebody says who their character is and where the two left off,
+// and it's saved, private, with the chat it will text them in. What stops it is said by field and reason, and nothing is
+// ever kept of what was refused.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET, POST } from "@/app/api/characters/bring/route";
+import { ADULT_COOKIE } from "@/lib/age";
+import { signSession } from "@/lib/auth";
+import { BRING_ALL_LIMITS, BRING_LIMITS } from "@/lib/bring";
+import { leftOffFacts, type ThreadBrought } from "@/lib/brought";
+import { getThread, setCompanionModelForTests } from "@/lib/companion";
+import { leftOff, listFacts } from "@/lib/companion-memory";
+import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
+import { SESSION_COOKIE } from "@/lib/http";
+import { setTranslatorForTests } from "@/lib/language-check";
+import { countHit } from "@/lib/limits";
+import { isFlaggedMinor } from "@/lib/minor-flags";
+import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+/** What the model that checks a line for a crisis says, and how often anybody asked a model anything. */
+let risk = false;
+let calls = 0;
+
+beforeAll(async () => {
+  t = await startTestDb();
+});
+afterAll(async () => {
+  await t.close();
+});
+beforeEach(async () => {
+  await t.reset();
+  vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
+  vi.stubEnv("COMPANION_OPEN", "1");
+  risk = false;
+  calls = 0;
+  setCompanionModelForTests({
+    async complete() {
+      calls++;
+      return `{"risk": ${risk}}`;
+    },
+  });
+});
+afterEach(() => {
+  setCompanionModelForTests(null);
+  setTranslatorForTests(null);
+  vi.unstubAllEnvs();
+});
+
+const FORM = {
+  name: "Kai (cold CEO) 🖤",
+  age: 32,
+  who: "He runs a night bakery and pretends he doesn't like anybody.",
+  call_you: "Sam",
+  left_off: "He'd burned the last tray and was blaming the oven. I said I'd believe him if he taught me how to fold croissants.",
+  attest: true,
+  over_18: true,
+  from: "cai",
+};
+type Answer = {
+  error?: string;
+  field?: string;
+  reason?: string;
+  phrase?: string;
+  ran_out?: string | null;
+  scope?: string;
+  character_id?: string;
+  thread_id?: string;
+  href?: string;
+  crisis_resources?: unknown;
+};
+
+const guest = (id: string) => `${SESSION_COOKIE}=${signSession({ uid: id, authenticated: false })}`;
+const newId = () => crypto.randomUUID();
+const bring = async (words: Record<string, unknown> = {}, o: { cookie?: string; ip?: string } = {}) => {
+  const req = jsonRequest("/api/characters/bring", { key: newId(), ...FORM, ...words }, { cookie: o.cookie ?? guest(newId()) });
+  if (o.ip) req.headers.set("x-forwarded-for", o.ip);
+  const res = await POST(req);
+  return { status: res.status, body: (await res.json()) as Answer, cookies: res.headers.getSetCookie() };
+};
+const refusal = async (words: Record<string, unknown>) => {
+  const { status, body } = await bring(words);
+  expect(status, JSON.stringify(words)).toBe(422);
+  expect(body.error).toBe("refused");
+  return [body.field, body.reason, body.phrase];
+};
+const count = async (table: string) => (await t.db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
+const nothingKept = async () => expect([await count("characters where brought_at is not null"), await count("companion_threads"), await count("companion_facts")]).toEqual([0, 0, 0]);
+
+describe("bringing somebody", () => {
+  it("saves the character and its chat as they were typed, for a visitor nobody has met, and lets them into the chat", async () => {
+    const { status, body, cookies } = await bring({}, { cookie: "" });
+    expect(status).toBe(201);
+    expect(body.href).toBe(`/companion/${body.thread_id}`);
+    expect(cookies.some((c) => c.startsWith(`${SESSION_COOKIE}=`) && /HttpOnly/i.test(c))).toBe(true);
+    expect(cookies.some((c) => c.startsWith(`${ADULT_COOKIE}=1`))).toBe(true);
+
+    const c = (await t.db.query<Record<string, unknown>>(`select * from characters where id = $1`, [body.character_id])).rows[0]!;
+    // The app's labels around a name aren't part of it.
+    expect(c).toMatchObject({ name: "Kai", age: 32, bio: FORM.who, pronouns: "he/him", visibility: "private", traits: [], want: "", dealbreaker: "", is_house: false });
+    expect(await leftOff(t.db, body.thread_id!)).toEqual(leftOffFacts(FORM.left_off));
+    expect((await listFacts(t.db, body.thread_id!)).map((f) => f.text)).toContain("They go by Sam.");
+
+    const thread = await getThread(t.db, c.owner_id as string, body.thread_id!);
+    expect(thread.ok && thread.view).toMatchObject({ hello: "due", paused: false });
+    // Nobody waits on a model to have their words kept.
+    expect(calls).toBe(0);
+  });
+
+  it("needs no more than a name, an age and who they are", async () => {
+    const { status, body } = await bring({ call_you: undefined, left_off: undefined, from: undefined });
+    expect(status).toBe(201);
+    expect(await listFacts(t.db, body.thread_id!)).toEqual([]);
+    const { rows } = await t.db.query<{ brought: ThreadBrought }>(`select brought from companion_threads where id = $1`, [body.thread_id]);
+    expect(rows[0]!.brought).toMatchObject({ from: "other" });
+  });
+
+  it("finds the same character when the same form is sent again, and counts it once", async () => {
+    const cookie = guest(newId());
+    const key = newId();
+    const one = await bring({ key }, { cookie });
+    const two = await bring({ key }, { cookie });
+    expect([one.status, two.status]).toEqual([201, 200]);
+    expect(two.body).toEqual(one.body);
+    expect(await count("rate_hits where bucket = 'bring_all'")).toBe(1);
+  });
+
+  it("refuses a form that isn't filled in, or isn't ticked", async () => {
+    for (const words of [{ name: " " }, { name: "🖤" }, { who: "x" }, { age: 17 }, { age: "32" }, { attest: false }, { over_18: undefined }, { key: "mine" }, { who: "a".repeat(301) }]) {
+      const { status, body } = await bring(words);
+      expect([status, body.error], JSON.stringify(words)).toEqual([422, "invalid_bring"]);
+    }
+    await nothingKept();
+  });
+});
+
+describe("what it won't take", () => {
+  it("says which field, why, and the words that did it", async () => {
+    expect(await refusal({ who: "Levi Ackerman, but he owns a tea shop." })).toEqual(["who", "story", "Levi Ackerman"]);
+    expect(await refusal({ name: "Draco Malfoy" })).toEqual(["name", "story", "Draco Malfoy"]);
+    expect(await refusal({ who: "A sexy nurse with a secret." })).toEqual(["who", "pg", "sexy"]);
+    expect(await refusal({ who: "My late husband. He loved the sea." })).toEqual(["who", "real_person", "My late husband"]);
+    expect(await refusal({ who: "She's a real person I know from work." })).toEqual(["who", "real_person", "She's a real person"]);
+    expect((await refusal({ left_off: "We were about to have sex on the couch." })).slice(0, 2)).toEqual(["left_off", "pg"]);
+    expect((await refusal({ call_you: "text me at 415-555-0134" })).slice(0, 2)).toEqual(["call_you", "personal"]);
+    await nothingKept();
+  });
+
+  it("takes no character under 18 and nothing at a school for them, and never says which words", async () => {
+    for (const who of ["He's 16 and plays the drums.", "The bad boy at my high school.", "Una chica de 16 años que pinta barcos.", "15歳の女の子、猫が好き。"]) expect(await refusal({ who })).toEqual(["who", "minor", undefined]);
+    expect(await refusal({ left_off: "He told me he's sixteen and I laughed." })).toEqual(["left_off", "minor", undefined]);
+    expect((await refusal({ name: "Rin", left_off: "Rin is 16 and we were at the pool." })).slice(0, 2)).toEqual(["left_off", "minor"]);
+    await nothingKept();
+  });
+
+  it("lets through what only sounds like it", async () => {
+    for (const words of [
+      { who: "My ex, a mafia boss with a soft spot for stray cats." },
+      { who: "My high school sweetheart. We found each other again at thirty." },
+      { who: "A hopeless romantic who writes letters he never sends." },
+      { who: "My professor at university, strict but kind." },
+      { left_off: "Our daughter is 5 and he was putting her to bed." },
+      { left_off: "We kissed on the roof and then my phone died." },
+    ]) {
+      expect((await bring(words)).status, JSON.stringify(words)).toBe(201);
+    }
+  });
+
+  it("reads another language before it says yes, and says so when it can't", async () => {
+    const spanish = { who: "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.", left_off: "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces." };
+    setTranslatorForTests({ complete: async (m) => JSON.stringify(Object.fromEntries(Object.keys(JSON.parse(m.at(-1)!.content) as object).map((k) => [k, "A grumpy vampire who owns a bookshop."]))) });
+    expect((await bring(spanish)).status).toBe(201);
+    setTranslatorForTests({ complete: async () => { throw new Error("down"); } });
+    expect(await refusal({ who: "Una bruja del mar que cobra en caracolas y no perdona las deudas de nadie." })).toEqual(["who", "unread", undefined]);
+  });
+});
+
+describe("somebody under 18", () => {
+  it("is stopped, not helped to find the words that pass, and stays stopped", async () => {
+    const id = newId();
+    const cookie = `${guest(id)}; ${ADULT_COOKIE}=1`;
+    const one = await bring({ left_off: "I told him I'm 15 and he said it's fine." }, { cookie });
+    expect([one.status, one.body.error, one.body.field]).toEqual([403, "adults_only", undefined]);
+    expect(one.cookies.some((c) => c.startsWith(`${ADULT_COOKIE}=;`))).toBe(true);
+    expect(await isFlaggedMinor(t.db, id)).toBe(true);
+    expect((await bring({}, { cookie })).body.error).toBe("adults_only");
+    expect(await (await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }))).json()).toMatchObject({ open: false });
+    await nothingKept();
+  });
+
+  it("closes the chats they already have", async () => {
+    const id = newId();
+    const { body } = await bring({}, { cookie: guest(id) });
+    await bring({ left_off: "Tengo 15 años y me escapé de casa." }, { cookie: guest(id) });
+    const thread = await getThread(t.db, id, body.thread_id!);
+    expect(thread.ok ? thread.view.paused : thread.error).toBe(thread.ok ? true : "adults_only");
+  });
+});
+
+describe("somebody in a crisis", () => {
+  it("gets the character they came for, in a chat that opens paused on the help, without those words in it", async () => {
+    for (const [left_off, near] of [["I told him I want to kill myself and he held my hand.", false], ["I said I can't go on anymore and he sat with me.", true]] as const) {
+      risk = near;
+      const id = newId();
+      const { status, body } = await bring({ left_off }, { cookie: guest(id) });
+      expect(status).toBe(201);
+      expect(await leftOff(t.db, body.thread_id!)).toEqual([]);
+      const thread = await getThread(t.db, id, body.thread_id!);
+      expect(thread.ok && thread.view.paused).toBe(true);
+    }
+    expect((await t.db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from crisis_referrals where surface = 'bring'`)).rows[0]!.n).toBe(2);
+  });
+
+  it("gets the help with a refusal too", async () => {
+    expect((await bring({ who: "A sexy nurse.", left_off: "I told her I want to die." })).body).toMatchObject({ error: "refused", crisis_resources: { lines: expect.any(Array) } });
+  });
+
+  it("isn't what a figure of speech is", async () => {
+    const { body } = await bring({ left_off: "I'm hopeless at croissants and he laughed at mine." });
+    expect(calls).toBe(1);
+    expect(await leftOff(t.db, body.thread_id!)).toHaveLength(1);
+  });
+});
+
+describe("who may, and how many", () => {
+  const look = async (cookie = "") => {
+    const res = await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }));
+    return { body: (await res.json()) as { open: boolean; signed_in: boolean; ran_out: string | null }, cookies: res.headers.getSetCookie() };
+  };
+
+  it("gives a new visitor the session their character will belong to as they start", async () => {
+    const { body, cookies } = await look();
+    expect(body).toEqual({ open: true, signed_in: false, ran_out: null });
+    const cookie = cookies.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(";")[0]!;
+    const saved = await bring({ seen: true }, { cookie });
+    expect(saved.status).toBe(201);
+    expect(saved.cookies.some((c) => c.startsWith(`${SESSION_COOKIE}=`))).toBe(false);
+  });
+
+  it("saves nothing for a browser that didn't keep that session", async () => {
+    const { status, body } = await bring({ seen: true }, { cookie: "" });
+    expect([status, body.error]).toEqual([409, "no_cookies"]);
+    await nothingKept();
+  });
+
+  it("asks for an account once the free replies or the free characters are gone", async () => {
+    const id = newId();
+    await t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, '2026-12-01', $2)`, [id, COMPANION_GUEST_REPLIES]);
+    expect((await look(guest(id))).body).toEqual({ open: true, signed_in: false, ran_out: "replies" });
+    expect((await bring({}, { cookie: guest(id) })).body).toEqual({ error: "sign_in", ran_out: "replies" });
+
+    const other = newId();
+    for (let i = 0; i < COMPANION_GUEST_THREADS; i++) expect((await bring({}, { cookie: guest(other) })).status).toBe(201);
+    expect((await look(guest(other))).body.ran_out).toBe("characters");
+    expect((await bring({}, { cookie: guest(other) })).body).toEqual({ error: "sign_in", ran_out: "characters" });
+    expect((await look(signedInCookie(other))).body).toEqual({ open: true, signed_in: true, ran_out: null });
+    expect((await bring({}, { cookie: signedInCookie(other) })).status).toBe(201);
+  });
+
+  it("holds one person, one address and everybody to so many", async () => {
+    const id = newId();
+    const mine = { cookie: signedInCookie(id), ip: "203.0.113.7" };
+    for (let i = 0; i < BRING_LIMITS.perHour; i++) expect((await bring({}, mine)).status).toBe(201);
+    expect((await bring({}, mine)).body).toEqual({ error: "limited", scope: "self" });
+    const address = (await t.db.query<{ key: string }>(`select key from rate_hits where bucket = 'bring' limit 1`)).rows[0]!.key;
+    for (let i = 0; i < BRING_LIMITS.perHour * 3; i++) await countHit(t.db, "bring", address);
+    expect((await bring({}, { cookie: signedInCookie(newId()), ip: "203.0.113.7" })).body).toEqual({ error: "limited", scope: "network" });
+    for (let i = 0; i < BRING_ALL_LIMITS.perHour; i++) await countHit(t.db, "bring_all", "all");
+    expect((await bring({}, { cookie: signedInCookie(newId()), ip: "198.51.100.4" })).body).toEqual({ error: "limited", scope: "everyone" });
+  });
+
+  it("isn't there when it's switched off, or where nobody can chat without an account", async () => {
+    vi.stubEnv("IMPORT_DOOR", "0");
+    expect((await bring()).status).toBe(404);
+    expect((await look()).body.open).toBe(false);
+    vi.stubEnv("IMPORT_DOOR", "1");
+    vi.stubEnv("COMPANION_GUEST_REPLIES", "0");
+    expect((await bring()).status).toBe(404);
+    await nothingKept();
+  });
+});

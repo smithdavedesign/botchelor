@@ -12,7 +12,13 @@ import type { Db } from "./db";
 import { overLimit } from "./limits";
 import { soft } from "./soft";
 
-export type MinorFlagSurface = "companion" | "mcp_companion";
+/** Where they said it. `bring`: on the form that brings a character from another app (app/api/characters/bring). */
+export type MinorFlagSurface = "companion" | "mcp_companion" | "bring";
+const WHERE: Record<MinorFlagSurface, string> = {
+  companion: "a companion chat",
+  mcp_companion: "an agent's companion chat",
+  bring: "the form that brings a character from another app",
+};
 
 export type MinorFlag = {
   user_id: string;
@@ -163,7 +169,7 @@ async function alertMinorFlag(db: Db, surface: MinorFlagSurface, email: boolean,
   const { sendAccountEmail } = await import("./email");
   const { siteUrl } = await import("./site");
   const waiting = Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? 1);
-  const where = surface === "mcp_companion" ? "an agent's companion chat" : "a companion chat";
+  const where = WHERE[surface];
   const subject = "[Under 18] Someone said they're under 18";
   const queue = waiting > 1 ? ` ${waiting} flags are waiting in all.` : "";
   const lines = [

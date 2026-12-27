@@ -502,7 +502,7 @@ function firstExampleLine(examples: string, name: string): string {
 }
 
 /** A name fit for the builder: no "(from Some Show)" or emoji, five words at most. */
-function cleanName(raw: string | undefined): string {
+export function cleanName(raw: string | undefined): string {
   if (!raw) return "";
   const n = raw
     .split(/\r?\n/)[0]

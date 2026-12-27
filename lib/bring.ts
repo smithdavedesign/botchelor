@@ -9,8 +9,19 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { LEFT_OFF_KIND, type ThreadBrought } from "./brought";
-import { companionNotice } from "./companion-shared";
+import { companionGuestsOpen, companionNotice } from "./companion-shared";
 import type { Db } from "./db";
+
+/**
+ * The short form on /import. IMPORT_DOOR=0 takes it away and /import is the paste box it was. It ends in a chat, so it's
+ * off wherever somebody without an account can't have one.
+ */
+export const bringOn = (env: Record<string, string | undefined> = process.env): boolean => env.IMPORT_DOOR?.trim() !== "0" && companionGuestsOpen(env);
+
+/** Characters brought by one person, and through one address up to SHARED_NETWORK_FACTOR times that (lib/limits.ts). */
+export const BRING_LIMITS = { perHour: 6, perDay: 15 };
+/** And by everybody. Each costs one short text on the companions' writer, well under a cent. */
+export const BRING_ALL_LIMITS = { perHour: 120, perDay: 600 };
 
 export type Bringing = {
   userId: string;
@@ -26,6 +37,8 @@ export type Bringing = {
   left: readonly string[];
   /** What the character should know about them, already screened: what it calls them, the lines they kept from a chat. */
   about: readonly { kind: "name" | "other"; text: string }[];
+  /** The chat opens paused, on the help for somebody in a crisis: it goes on when they say so. */
+  paused?: boolean;
 };
 
 /** `fresh` is false when it had been saved already. */
@@ -67,8 +80,8 @@ export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): 
        on conflict (id) do update set id = excluded.id where characters.owner_id = excluded.owner_id
        returning id
      ), chat as (
-       insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought)
-       select $8, $2, them.id, $7, $7, $7, $9::jsonb from them
+       insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at)
+       select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13 from them
        on conflict (user_id, character_id) do nothing
        returning id
      ), notice as (
@@ -82,7 +95,7 @@ export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): 
      select id from chat`,
     [
       characterId, b.userId, b.name, b.age, b.who, b.pronouns, now.toISOString(),
-      threadId, JSON.stringify(brought), randomUUID(), companionNotice(b.name), JSON.stringify(facts),
+      threadId, JSON.stringify(brought), randomUUID(), companionNotice(b.name), JSON.stringify(facts), b.paused ? now.toISOString() : null,
     ],
   );
   if (rows.length) return { characterId, threadId, fresh: true };

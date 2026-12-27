@@ -16,6 +16,10 @@ export const IMPORT_CAI_PATH = `${IMPORT_PATH}?from=${CAI_SOURCE}`;
 export const IMPORT_STORAGE_KEY = "botchelor:import:v1";
 /** Where the export reader (/tools/character-ai-export) leaves a character for /import: this tab only, read once, then removed. */
 export const IMPORT_HANDOFF_KEY = "bz_import_handoff";
+/** The short form there (app/import/BringForm.tsx): how much of who they are, and of what they call the person, it takes. */
+export const WHO_MIN = 3;
+export const WHO_MAX = 300;
+export const CALL_YOU_MAX = 30;
 /** Opens a Character.AI data export in the browser (app/tools/character-ai-export). */
 export const CAI_EXPORT_TOOL_PATH = "/tools/character-ai-export";
 /** "How to save your Character.AI characters and chats" (app/guides/save-character-ai; its facts are lib/cai-guide.ts). */
