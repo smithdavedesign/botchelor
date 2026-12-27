@@ -181,6 +181,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       // Filled in for them, the boxes start over with those words.
       key={JSON.stringify(start)}
       className="guest-form bring-form"
+      // Pressed before this script runs, the form sends nothing: what they wrote never lands in an address.
+      method="dialog"
       // The words are kept here (keep), so the browser needn't put half of them back by itself.
       autoComplete="off"
       onSubmit={(e) => void send(e)}

@@ -161,6 +161,16 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     for (const fold of [plain, cai]) expect(fold).not.toContain('id="import-text"');
   });
 
+  it("sends nothing by itself, pressed before its script runs: what somebody wrote never lands in an address", async () => {
+    for (const [q, box] of [[{}, 'name="left_off"'], [{ from: "builder" }, 'name="text"']] as const) {
+      const html = await page(q);
+      expect(html).toContain(box);
+      const forms = html.match(/<form [^>]*>/g) ?? [];
+      expect(forms).toHaveLength(1);
+      expect(forms[0]).toContain('method="dialog"');
+    }
+  });
+
   it("isn't for somebody who came for the builder, and is gone with the switch or with chats closed to guests", async () => {
     for (const q of [{ from: "builder" }, { from: "casting" }]) expect(await page(q)).toContain('id="import-text"');
     vi.stubEnv("IMPORT_DOOR", "0");
