@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ROOM_FLOOR, ROOM_IDS, buildRoom, roomOfVenue } from "@/lib/town-rooms";
-import { findPath, tileAt, tileKey } from "@/lib/town-walk";
+import { ROOM_FIELD, ROOM_FLOOR, ROOM_IDS, buildRoom, roomOfVenue } from "@/lib/town-rooms";
+import { WALKABLE, findPath, tileAt, tileKey } from "@/lib/town-walk";
 
-// The rooms' floor is walked like the street's ground once lib/town-walk.ts counts it; until then this test walks it.
-const walkable = (c: string) => c === ROOM_FLOOR;
+const walkable = (c: string) => WALKABLE.includes(c);
 const reachable = (room: ReturnType<typeof buildRoom>) => {
   const seen = new Set<number>([tileKey(room.mat.tx, room.mat.ty)]);
   const queue = [room.mat];
@@ -43,9 +42,11 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
 
   it("draws a run of one letter as one thing of that size, and only the arcade has the lit cabinet", () => {
     const arcade = buildRoom("arcade");
-    expect(arcade.decor.filter((d) => d.kind === "in.prizes")).toEqual([{ kind: "in.prizes", tx: 1, ty: 5, w: 2, h: 1 }]);
-    expect(arcade.decor.filter((d) => d.kind.startsWith("in.cabinets")).map((d) => [d.kind, d.tx, d.w])).toEqual([["in.cabinets", 1, 4], ["in.cabinets.1", 8, 4]]);
-    expect(arcade.cabinet).toEqual({ tx: 6, ty: 2, front: { tx: 6, ty: 3 } });
+    // Where things stand in the plan, before the room is moved to the middle of its field.
+    const { tx: ox, ty: oy } = arcade.inner;
+    expect(arcade.decor.filter((d) => d.kind === "in.prizes")).toEqual([{ kind: "in.prizes", tx: ox + 1, ty: oy + 5, w: 2, h: 1 }]);
+    expect(arcade.decor.filter((d) => d.kind.startsWith("in.cabinets")).map((d) => [d.kind, d.tx - ox, d.w])).toEqual([["in.cabinets", 1, 4], ["in.cabinets.1", 8, 4]]);
+    expect(arcade.cabinet).toEqual({ tx: ox + 6, ty: oy + 2, front: { tx: ox + 6, ty: oy + 3 } });
     const diner = buildRoom("diner");
     expect(diner.decor.filter((d) => d.kind === "in.booth").map((d) => [d.w, d.h])).toEqual([
       [2, 2],
@@ -60,10 +61,21 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
     expect(roomOfVenue("karaoke_booth")).toBeNull();
   });
 
-  it("is walked by the street's own pathfinding once the floor counts as ground", () => {
-    // A check on the shape findPath needs, with the floor read as cobbles so today's WALKABLE takes it.
+  it("is walked by the street's own pathfinding", () => {
     const room = buildRoom("arcade");
-    const asStreet = { ...room, grid: room.grid.map((r) => r.replaceAll(ROOM_FLOOR, "c")) };
-    expect(findPath(asStreet, new Set(), room.mat, room.cabinet!.front)?.at(-1)).toEqual(room.cabinet!.front);
+    expect(findPath(room, new Set(), room.mat, room.cabinet!.front)?.at(-1)).toEqual(room.cabinet!.front);
+  });
+
+  it.each(ROOM_IDS)("%s: stands in the middle of a field bigger than any window, dark all round", (id) => {
+    const room = buildRoom(id);
+    expect([room.cols, room.rows]).toEqual([ROOM_FIELD.cols, ROOM_FIELD.rows]);
+    expect(room.grid).toHaveLength(room.rows);
+    for (const row of room.grid) expect(row).toHaveLength(room.cols);
+    const { tx, ty, cols, rows } = room.inner;
+    expect(Math.abs(tx - (room.cols - tx - cols))).toBeLessThanOrEqual(1);
+    expect(Math.abs(ty - (room.rows - ty - rows))).toBeLessThanOrEqual(1);
+    // Outside the room's own walls there is nothing to walk on.
+    for (let y = 0; y < room.rows; y++)
+      for (let x = 0; x < room.cols; x++) if (x < tx || x >= tx + cols || y < ty || y >= ty + rows) expect(room.grid[y][x]).toBe("W");
   });
 });

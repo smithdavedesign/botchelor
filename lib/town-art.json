@@ -2871,16 +2871,16 @@
   },
   "rooms": {
     "arcade": {
-      "file": "room-arcade-89f46b14d7.png",
-      "w": 208,
-      "h": 144,
-      "hash": "89f46b14d799204371babc20ec143673e163076dc7507291dd487d65f776ec8e"
+      "file": "room-arcade-ea301340d6.png",
+      "w": 640,
+      "h": 512,
+      "hash": "ea301340d6f0c5e091c89eaedfd338338cee5151b62a606d4a3eb53f1c308f68"
     },
     "diner": {
-      "file": "room-diner-4e48173db2.png",
-      "w": 176,
-      "h": 144,
-      "hash": "4e48173db20fb535933f2479c711e367e5dc6e6cbbd54e19656e15691b20382b"
+      "file": "room-diner-ee4caa7446.png",
+      "w": 640,
+      "h": 512,
+      "hash": "ee4caa74463c38379406a50960ad4fa42330c1a0f826dbf6361d3e92d337d460"
     }
   }
 }

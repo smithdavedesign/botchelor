@@ -4,6 +4,8 @@
  * wall is the two rows across the top; the side and front walls show only their tops. All of it is this show's own.
  */
 import { K, Sheet, chance, pick } from "./ground/paint.mjs";
+import { P } from "./palette.mjs";
+import { Pix } from "./pix.mjs";
 
 const T = 16;
 
@@ -89,7 +91,8 @@ function wallTop(s, x, y, w, h, lip) {
   if (lip === "up") s.rect(x, y, w, 2, K.plum3);
 }
 
-export function drawRoomGround(room) {
+/** The room alone, its walls included, with everything measured from its own top-left tile. */
+function paint(room) {
   const look = LOOK[room.id];
   const w = room.cols * T;
   const h = room.rows * T;
@@ -115,4 +118,23 @@ export function drawRoomGround(room) {
   s.rect(m.tx * T + 1, m.ty * T + 3, T - 2, T - 5, K.berry);
   for (let x = m.tx * T + 3; x < m.tx * T + T - 3; x += 3) s.rect(x, m.ty * T + 5, 1, T - 9, K.honey);
   return s.toPix();
+}
+
+/**
+ * A room's whole ground: the room in the middle of its field (lib/town-rooms.ts ROOM_FIELD), and the dark all round it,
+ * which is what a window wider than the room shows past its walls.
+ */
+export function drawRoomGround(room) {
+  const { tx, ty, cols, rows } = room.inner;
+  const own = {
+    id: room.id,
+    cols,
+    rows,
+    grid: room.grid.slice(ty, ty + rows).map((r) => r.slice(tx, tx + cols)),
+    decor: room.decor.map((d) => ({ ...d, tx: d.tx - tx, ty: d.ty - ty })),
+    mat: { tx: room.mat.tx - tx, ty: room.mat.ty - ty },
+  };
+  const out = new Pix(room.cols * T, room.rows * T, P.ink);
+  out.blit(paint(own), tx * T, ty * T);
+  return out;
 }

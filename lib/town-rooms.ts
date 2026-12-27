@@ -17,6 +17,8 @@ export const ROOM_WALL = "W";
 export type RoomId = "arcade" | "diner";
 export type Room = WorldMap & {
   id: RoomId;
+  /** The room itself, its walls included, inside the map: the rest of the map is the dark outside. */
+  inner: { tx: number; ty: number; cols: number; rows: number };
   /** The venue it is the inside of (lib/social/world.ts) and the street it's on. */
   venue: string;
   slug: string;
@@ -83,6 +85,13 @@ const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Recor
 
 export const ROOM_IDS = Object.keys(PLANS) as RoomId[];
 
+/**
+ * The map a room stands in the middle of, in tiles: wider and taller than any window shows (lib/town-walk.ts
+ * viewScale shows at most about 36 tiles across, on a very wide screen, and 29 down, on a tall phone), so the camera
+ * follows you around a room as it does along a street, and what lies past the walls is the dark.
+ */
+export const ROOM_FIELD = { cols: 40, rows: 32 } as const;
+
 /** The room a venue opens onto, if it has one. */
 export const roomOfVenue = (venue: string): RoomId | null => ROOM_IDS.find((id) => PLANS[id].venue === venue) ?? null;
 
@@ -110,12 +119,19 @@ export function buildRoom(id: RoomId): Room {
   const cols = plan[0].length;
   if (plan.some((r) => r.length !== cols)) throw new Error(`town rooms: ${id}'s plan isn't square`);
 
-  // Every thing is solid ("d"), the mat is floor, and the floor and walls are themselves.
-  const grid = plan.map((r) => [...r].map((c) => (c === ROOM_WALL ? ROOM_WALL : c === ROOM_FLOOR || c === "M" ? ROOM_FLOOR : "d")).join(""));
-  const decor: WorldDecor[] = Object.entries(key).flatMap(([letter, kind]) => boxes(plan, letter).map((b) => ({ kind, ...b })));
+  // The room in the middle of its field, everything in it moved over by as much.
+  const ox = Math.floor((ROOM_FIELD.cols - cols) / 2);
+  const oy = Math.floor((ROOM_FIELD.rows - rows) / 2);
+  // Every thing is solid ("d"), the mat is floor, the floor and walls are themselves, and the outside is wall.
+  const inside = plan.map((r) => [...r].map((c) => (c === ROOM_WALL ? ROOM_WALL : c === ROOM_FLOOR || c === "M" ? ROOM_FLOOR : "d")).join(""));
+  const grid = Array.from({ length: ROOM_FIELD.rows }, (_, ty) => {
+    const row = inside[ty - oy];
+    return row ? ROOM_WALL.repeat(ox) + row + ROOM_WALL.repeat(ROOM_FIELD.cols - ox - cols) : ROOM_WALL.repeat(ROOM_FIELD.cols);
+  });
+  const decor: WorldDecor[] = Object.entries(key).flatMap(([letter, kind]) => boxes(plan, letter).map((b) => ({ kind, ...b, tx: b.tx + ox, ty: b.ty + oy })));
   const find = (letter: string): Tile | null => {
     const ty = plan.findIndex((r) => r.includes(letter));
-    return ty < 0 ? null : { tx: plan[ty].indexOf(letter), ty };
+    return ty < 0 ? null : { tx: plan[ty].indexOf(letter) + ox, ty: ty + oy };
   };
   const mat = find("M")!;
   const lit = find("H");
@@ -124,12 +140,13 @@ export function buildRoom(id: RoomId): Room {
     id,
     venue,
     slug: "neon-mile",
-    cols,
-    rows,
+    inner: { tx: ox, ty: oy, cols, rows },
+    cols: ROOM_FIELD.cols,
+    rows: ROOM_FIELD.rows,
     grid,
     decor,
     mat,
     cabinet: lit ? { ...lit, front: { tx: lit.tx, ty: lit.ty + 1 } } : null,
-    spots: spots.map(([tx, ty]) => ({ tx, ty })),
+    spots: spots.map(([tx, ty]) => ({ tx: tx + ox, ty: ty + oy })),
   };
 }

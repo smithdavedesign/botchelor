@@ -36,10 +36,11 @@ export const HALF_BODY = (9 * TILE) / 16;
 export const UNDER_FEET = TILE / 4;
 
 /**
- * The ground, a letter a tile. Walkable: g grass, f flowers, r road, c cobbles, p paving, s sand, w boardwalk.
- * Solid: ~ sea, l lake, t tree, h fence, G gate, B building, L lamp, d anything else that stands there (lib/town-world.ts decor).
+ * The ground, a letter a tile. Walkable: g grass, f flowers, r road, c cobbles, p paving, s sand, w boardwalk, i a
+ * room's floor (lib/town-rooms.ts). Solid: ~ sea, l lake, t tree, h fence, G gate, B building, L lamp, W a room's wall,
+ * d anything else that stands there (lib/town-world.ts decor).
  */
-export const WALKABLE = "gfrcpsw";
+export const WALKABLE = "gfrcpswi";
 
 export type WorldMap = { cols: number; rows: number; grid: string[] };
 export type Tile = { tx: number; ty: number };
