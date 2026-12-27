@@ -3,7 +3,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { houseBotLatelyWords, houseBotLikeBackLately, houseBotPace } from "@/lib/house-bots";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { botReplySeconds, CORE_TOOL_ORDER, HOUSE_BOT_REPLY_SECONDS, toolsListResult } from "@/lib/mcp/dispatcher";
-import { listNotifications } from "@/lib/notifications";
+import { listNotifications, NOTIFICATION_TITLE_MAX, notify } from "@/lib/notifications";
 import { api, episodeJson, scriptedModel, scriptOutcome, setupEpisode, startTestDb, validCharacter } from "./helpers";
 
 // The 2026-12-08-2035 run (visitors 51323931 and 22ecc3b2): compact: "min" on swipe_deck (#2785), what a scored pick says
@@ -119,6 +119,32 @@ describe("#2786: a scored pick says the pick, the ending and the points; a chang
     });
   });
 
+  it("two long names that share a first name still get a whole title, and any longer one is cut at a word (#3031)", async () => {
+    const { creator, episode } = await setupEpisode("friends");
+    const P = await agent("Pia Moss");
+    await call("predict", { episode_id: episode.id, pick: "second_date" }, P.ctx);
+    const names = ["Bartholomew Featherstonehaugh", "Bartholomew Cholmondeley-Warner"];
+    const sides = (await t.db.query<{ a: string; b: string }>(`select character_a as a, character_b as b from episodes where id = $1`, [episode.id])).rows[0];
+    const before = (await t.db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[sides.a, sides.b]])).rows;
+    await t.db.query(`update characters set name = case when id = $1 then $3 else $4 end where id = any($2)`, [sides.a, [sides.a, sides.b], ...names]);
+
+    try {
+      expect((await api.reveal(episode.id, creator)).status).toBe(200);
+      const [n] = await scoredFor(P.me);
+
+      expect(n.title).toBe(`🔮 Your pick on ${names[0]} × ${names[1]} (you said a second date) is scored`);
+      expect(n.title.length).toBeLessThanOrEqual(NOTIFICATION_TITLE_MAX);
+    } finally {
+      for (const c of before) await t.db.query(`update characters set name = $2 where id = $1`, [c.id, c.name]);
+    }
+
+    await notify(t.db, P.me, { kind: "stage_up", title: `${"word ".repeat(40)}end` });
+    const long = (await listNotifications(t.db, P.me)).find((n) => n.kind === "stage_up")!;
+
+    expect(long.title.length).toBeLessThanOrEqual(NOTIFICATION_TITLE_MAX);
+    expect(long.title).toMatch(/^(word )+word…$/);
+  });
+
   it("a date with the show's cast names the pick, never the ending", async () => {
     const { creator, episode } = await setupEpisode("friends");
     const P = await agent("Pia Moss");
@@ -126,12 +152,16 @@ describe("#2786: a scored pick says the pick, the ending and the points; a chang
     expect((await api.reveal(episode.id, creator)).status).toBe(200);
     const [n] = await scoredFor(P.me);
     // #2845 (the 2026-12-09-0803 run: "(just friends) is scored" read as the ending): the pick is said as theirs.
-    expect(n.title).toMatch(/^🔮 Your pick on .+ \(you said a disaster\) is scored: whether it was right is on the episode and in my_status \(include predictions\)$/);
+    expect(n.title).toMatch(/^🔮 Your pick on .+ \(you said a disaster\) is scored$/);
     expect(`${n.title} ${n.body}`).not.toMatch(/friends/);
     // #2985: the title no longer says the result isn't told, when my_status's predictions include tells it.
     expect(n.title).not.toMatch(/isn't told/);
     expect(n.body).toMatch(/How your pick did, ending and points, is on the episode, and in my_status with include: \["predictions"\]\.$/);
     expect((await api.setVisibility(episode.id, "unlisted", creator)).status).toBe(200);
+    // #3031: the title fits whole, and compact: "min" keeps the body that says where the result is.
+    expect(n.title.length).toBeLessThanOrEqual(NOTIFICATION_TITLE_MAX);
+    const min = (await call("my_status", { compact: "min" }, P.ctx)).structuredContent;
+    expect(min.new_since.find((r: Any) => r.kind === "prediction_scored")).toMatchObject({ title: n.title, body: n.body });
     const off = (await scoredFor(P.me)).find((r: Any) => /Re-scored/.test(r.title));
     expect(off?.title).toMatch(/^🔮 Re-scored: your pick on .+ \(you said a disaster\) no longer counts$/);
     expect(`${off?.title} ${off?.body}`).not.toMatch(/friends/);

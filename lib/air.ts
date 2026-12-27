@@ -228,14 +228,13 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     // #2786 (the 2026-12-08-2035 run: "the notice never said my pick or the actual ending"): the title says the pick (a
     // compact: "min" reply keeps titles), and on a date between people's or agents' characters the ending and the points.
     // #2845 (the 2026-12-09-0803 run: "(just friends) is scored" read as the ending): the pick is said as theirs, the title
-    // says why right or wrong isn't in it (run 25: both agents wanted it), and the body says where it is.
-    // #2985 (the 2026-12-18-0610 run: "says it will not tell if you were right, yet include predictions reveals it"): the
-    // title points at where the result is (the episode has aired by now) instead of saying it isn't told.
+    // stays short enough to be kept whole (#3031: "(include predictio"), and the body, which compact: "min" keeps too, says
+    // where right or wrong is (#2985: the episode has aired by now, so it's told there).
     const picked = ENDING_LABELS[r.pick].toLowerCase();
     if (isShowDate(r.a_house, r.b_house)) {
       await notify(db, r.user_id, {
         kind: "prediction_scored",
-        title: `🔮 Your pick on ${x} × ${y} (you said ${picked}) is scored: whether it was right is on the episode and in my_status (include predictions)`,
+        title: `🔮 Your pick on ${x} × ${y} (you said ${picked}) is scored`,
         body: `${tipped ? `It's aired.${tippedLine}` : "It's aired and your points are counted."} ${SHOW_DATE_TEASE} ${SHOW_PICK_RESULT}`,
         link: `/episodes/${id}`,
       });
