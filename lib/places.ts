@@ -286,12 +286,20 @@ export function placeProposal(text: string, from: string, to: string): { place: 
 }
 
 /**
+ * A place as somebody said it, on one line and without the full stop. The lookbehind: 60,000 dots with a letter after them
+ * were read again from every dot, 2 s each time a place is tidied (2026-12-27).
+ */
+export const placeSaid = (say: string): string => say.trim().replace(/\s+/g, " ").replace(/(?<![.!?])[.!?]+$/, "");
+/** The same without the "to" or "at" it was said with: what a place kept in somebody's own words is called. */
+export const labelFrom = (say: string): string => placeSaid(say).replace(/^(?:to|at|into|over to)\s+/i, "");
+
+/**
  * Where a character on a date proposes moving to, from its own few words ("move": "my place", "the night market",
  * "somewhere quieter"): one of their homes, a library venue, or else the placeholder with their words for a name. Null
  * when the words can't name a place on the show (too long, a link, not PG, or filtered).
  */
 export function movePlace(say: string, from: string, to: string): PlaceId | null {
-  const text = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "");
+  const text = placeSaid(say);
   if (!text || text.length > 80) return null;
   if (/^(?:mine|my (?:place|flat|apartment|house|home))$/i.test(text)) return `home@${shortName(from)}'s place`;
   if (/^(?:yours|your (?:place|flat|apartment|house|home))$/i.test(text)) return `home@${shortName(to)}'s place`;
@@ -322,7 +330,7 @@ export function movePlace(say: string, from: string, to: string): PlaceId | null
  */
 export function bookedPlace(say: string, from: string, to: string): PlaceId | null {
   const at = movePlace(say, from, to);
-  if (!at || at.includes("@") || venueIdFor(say.trim().replace(/[.!?]+$/, "")) === at) return at;
+  if (!at || at.includes("@") || venueIdFor(placeSaid(say)) === at) return at;
   // Words that only name the set ("the night market", "the museum") are the set, as it is.
   const core = placeCore(say).toLowerCase().replace(/^(?:the|a|an)\s+/, "");
   if (core && venueName(at).toLowerCase().includes(core)) return at;
@@ -332,7 +340,7 @@ export function bookedPlace(say: string, from: string, to: string): PlaceId | nu
 
 /** A place's own words as a place of their own ("elsewhere@…"), or null when they can't name one on the show. */
 export function keptPlace(say: string): PlaceId | null {
-  const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
+  const label = labelFrom(say);
   if (!label || label.length > PLACE_LABEL_MAX || notWords(label) || notAVenue(label) || !checkShowText({ label }).ok) return null;
   return `elsewhere@${label}`;
 }
@@ -414,7 +422,7 @@ export function placeMappedNote(say: string, to: PlaceId, who = "Your words"): s
  * 47-character place looked like a content refusal). It names the limit, never the content rules themselves.
  */
 export function placeRefusedWhy(say: string): string {
-  const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
+  const label = labelFrom(say);
   // #2558 (the 2026-12-03-1935 run: a 56-character place passed, a 54-character one didn't, read as inconsistent): the limit
   // is on words kept as they are; words the show reads as one of its own sets (stockPlace) aren't kept, so they can run longer.
   if (label.length > PLACE_LABEL_MAX) return `It's too long: ${PLACE_LABEL_MAX} characters at most, and yours is ${label.length}. A place in your own words is kept to that length (a longer one passes only when it reads as one of the show's own sets, which then replaces your words). Name the place; the details can come up on the date.`;
