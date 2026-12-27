@@ -17,7 +17,7 @@
  * here"; nothing in this file ever sends a line anywhere.
  */
 
-import { shortName } from "./names";
+import { fold, shortName } from "./names";
 import { escapeRegExp, startAndEnd } from "./text";
 
 export type WhoSaid = "them" | "you";
@@ -297,6 +297,13 @@ const calledBy = (name: string): string =>
     .split(" ")
     .at(-1) ?? "";
 
+/** Whether a character goes by this: the whole name or a word of it, however it's typed ("gojo" for "Satoru Gojo", "zoe" for "🌙 Zoë 🌙"). */
+function goesBy(name: string, called: string): boolean {
+  const asked = fold(called).trim();
+
+  return asked !== "" && [fold(name).trim(), fold(shortName(name)), ...(fold(name).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [])].includes(asked);
+}
+
 /** The words of a hello that opens anybody's chat ("Hey, how are you?", "Hola, ¿en qué puedo ayudarte?"), in the languages the site is in. */
 const HELLO = new Set(
   "hi hey heya hiya hello yo sup there how are you u r doing today going is it s what whats up can may i help assist with good morning afternoon evening day nice to meet see again welcome back my love dear darling babe baby honey friend stranger oh um well im m a the your hola buenas buenos dias días tardes noches como cómo estas estás esta está que qué tal hoy en puedo ayudarte ayudar te oi olá ola bom boa dia tarde noite tudo bem vai você voce posso ajudar salut coucou bonjour bonsoir ça ca va comment vas allez vous tu puis je t vous aider hallo guten tag morgen abend wie geht gehts es dir ihnen kann ich helfen heute halo hai apa kabar selamat pagi siang sore malam ada yang bisa aku saya bantu".split(" "),
@@ -347,44 +354,85 @@ function greetingMatcher(characters: readonly ExportCharacter[]): (lines: readon
   };
 }
 
+/** What opens a sentence or an *action* and is nobody's name. */
 const NOT_NAMES = new Set(
-  "He She They It I You We The A An His Her Their My Your Our As But And Then With When While After Before For From In On At If So Or Not No Yes Oh Well Hey Hi Hello What Why How Who Where This That There Here Now Just Maybe Okay Ok Suddenly Finally Slowly Quietly Softly Still Once Both One Every Each Some All Later Meanwhile Everything Everyone Everybody Something Someone Somebody Nothing Nobody Anyone Today Tonight Tomorrow Yesterday Sometimes People Time Life Love Mom Mum Dad Rain Music Silence Another Neither Nor Yet Also Even Only".split(" "),
+  "He She They It You We The A An His Her Their My Your Our As But And Then With When While After Before For From In On At If So Or Not No Yes Oh Well Hey Hi Hello What Why How Who Where This That There Here Now Just Maybe Okay Ok Suddenly Finally Slowly Quietly Softly Gently Carefully Eventually Immediately Without Still Once Both One Every Each Some All Later Meanwhile Everything Everyone Everybody Something Someone Somebody Nothing Nobody Anyone Today Tonight Tomorrow Yesterday Sometimes People Time Life Love Mom Mum Dad Rain Snow Wind Thunder Lightning Smoke Steam Light Sunlight Moonlight Darkness Footsteps Laughter Music Silence Another Neither Nor Yet Also Even Only".split(" "),
 );
+
+/** The same in the site's other languages. Some are names in English ("Ella", "Dan"), and then an English verb follows. */
+const NOT_NAMES_ELSEWHERE = new Set(
+  [
+    "Él Ella Ello Ellos Ellas Se Te Me Le Les Lo La Los Las El Un Una Su Sus Mi Mis Tu Tus Con Sin Cuando Mientras Luego Entonces Después Pero Lentamente Despacio Suavemente Silencio",
+    "Ele Ela Eles Elas Os As Um Uma Seu Sua Seus Suas Você Com Sem Quando Enquanto Depois Então Mas Devagar Silêncio",
+    "Il Elle Ils Elles On Une Son Sa Ses Mon Ma Mes Ton Ta Tes Avec Sans Quand Pendant Puis Ensuite Alors Mais Et Soudain Lentement Doucement",
+    "Er Sie Es Der Die Das Den Dem Ein Eine Sein Seine Ihr Ihre Wir Du Mein Meine Dein Deine Mit Ohne Als Wenn Während Dann Und Aber Langsam Plötzlich Leise Stille",
+    "Dia Ia Mereka Kamu Kau Dan Dengan Tanpa Saat Ketika Sambil Lalu Kemudian Setelah Tapi Perlahan Tiba-tiba",
+  ]
+    .join(" ")
+    .split(" "),
+);
+
+/** "I": who tells it, not who it's told of. */
+const SELF = new Set("I Je Yo Eu Ich Aku Saya Gue".split(" "));
 
 /** What a character does in a story told in English: said of a person, hardly ever of "Everything" or "Tonight". */
 const DOES =
   "smiles|smirks|grins|laughs|chuckles|giggles|nods|shrugs|sighs|looks|glances|stares|watches|gazes|blinks|winks|leans|turns|tilts|steps|walks|runs|sits|stands|kneels|rises|raises|lifts|lowers|reaches|takes|holds|grabs|pulls|pushes|puts|places|sets|wraps|crosses|folds|shakes|rolls|bites|pauses|hesitates|freezes|frowns|blushes|swallows|breathes|exhales|inhales|whispers|murmurs|mutters|says|asks|answers|replies|calls|adds|speaks|opens|closes|moves|follows|touches|brushes|taps|pats|hugs|waves|points|settles|stretches|yawns|smiled|smirked|grinned|laughed|chuckled|giggled|nodded|shrugged|sighed|looked|glanced|stared|watched|gazed|blinked|winked|leaned|leant|turned|tilted|stepped|walked|sat|stood|knelt|rose|raised|lifted|lowered|reached|took|held|grabbed|pulled|pushed|placed|wrapped|crossed|folded|shook|rolled|bit|paused|hesitated|froze|frowned|blushed|swallowed|breathed|exhaled|inhaled|whispered|murmured|muttered|said|asked|answered|replied|called|added|spoke|opened|closed|moved|followed|touched|brushed|tapped|patted|hugged|waved|pointed|settled|stretched|yawned";
+const DOING = new Set(DOES.split("|"));
+/** The same after "I": "smile", "watch". */
+const DO = [...DOING].filter((w) => w.endsWith("s")).map((w) => w.replace(/(?<=ch|sh|ss)es$|s$/, "")).join("|");
+
+/** "Smiles", "Leaning": an *action* that leaves out who does it. */
+function isDoing(word: string): boolean {
+  const w = word.toLowerCase();
+  const stem = w.endsWith("ing") ? w.slice(0, -3) : "";
+
+  // "Rose" is somebody.
+  return w !== "rose" && (DOING.has(w) || (stem !== "" && [`${stem}s`, `${stem}es`, `${stem.slice(0, -1)}s`].some((does) => DOING.has(does))));
+}
 
 /** Who an *action* opens with, in any language: "*Marisol sonríe*". */
-const OPENS_AN_ACTION = /(?<![^\s"“(])\*+([\p{Lu}][\p{L}'’-]{1,19})\s+\p{Ll}/gu;
-/** Who does something at the start of a sentence, in English: "Marisol looks up". */
-const DOES_SOMETHING = new RegExp(`(?:^|[.!?"”…]\\s*|\\n)([\\p{Lu}][\\p{L}'’-]{1,19})\\s+(?:${DOES})\\b`, "gu");
+const OPENS_AN_ACTION = /(?<![^\s"“(])\*+(\p{Lu}[\p{L}'’-]{0,19})\s+(\p{Ll}[\p{L}'’-]*)/gu;
+/** Who does something at the start of a sentence, in English: "Marisol looks up", "I look up". */
+const DOES_SOMETHING = new RegExp(`(?:^|[.!?"”…]\\s*|\\n)(?:(\\p{Lu}[\\p{L}'’-]{1,19})\\s+(${DOES})|(I)\\s+(?:${DO}|${DOES}))\\b`, "gu");
+
+/** How often each word does something in these texts: names, "I", and what's done where nobody is named ("Smiles"). */
+function doers(texts: readonly string[], ways = [OPENS_AN_ACTION, DOES_SOMETHING]): Map<string, number> {
+  const seen = new Map<string, number>();
+
+  for (const text of texts)
+    for (const [, first, next, i] of ways.flatMap((does) => [...text.matchAll(does)])) {
+      const word = i ?? (/^J['’]/.test(first) ? "Je" : first.replace(/['’](?:s|m|ll|d|ve)$/, ""));
+      const who = SELF.has(word) ? "I" : word;
+
+      if (who !== "I" && (who.length < 2 || NOT_NAMES.has(who) || (NOT_NAMES_ELSEWHERE.has(who) && !DOING.has(next)))) continue;
+
+      seen.set(who, (seen.get(who) ?? 0) + 1);
+    }
+
+  return seen;
+}
 
 /**
- * What the lines call the character when nothing else says: the name that keeps doing things. A name keeps its capital
- * wherever it stands, so a word the character's lines also write small ("everything", "je", "buenas") is never taken for
- * one. "" when nothing is sure enough: a blank asks the person who it was, a wrong name goes in front of every line.
+ * What the lines call the character when nothing else says: the one who keeps doing things in them. "" when nothing is
+ * sure enough, since a blank asks the person who it was and a wrong name goes in front of every line: when nobody does
+ * most of it (a group), when "I" opens more of the *actions* (the name is then a brother's), when a long chat hardly says
+ * it, when the character's lines write the word small as often as not ("everything"), or when it's who the person plays.
  */
 function guessName(lines: readonly ExportLine[]): string {
-  const theirs = lines.filter((l) => l.who === "them").map((l) => l.text);
-  const small = new Set(theirs.flatMap((text) => text.match(/(?<!\p{L})\p{Ll}[\p{L}'’-]*/gu) ?? []));
+  const by = (who: WhoSaid) => lines.filter((l) => l.who === who).map((l) => l.text);
+  const [theirs, mine] = [by("them"), by("you")];
+  const small = new Map<string, number>();
 
-  for (const does of [OPENS_AN_ACTION, DOES_SOMETHING]) {
-    const seen = new Map<string, number>();
+  for (const text of theirs) for (const [word] of text.matchAll(/(?<!\p{L})\p{Ll}[\p{L}'’-]*/gu)) small.set(word, (small.get(word) ?? 0) + 1);
 
-    for (const text of theirs)
-      for (const m of text.matchAll(does)) {
-        const name = m[1].replace(/['’]s$/, "");
+  const [acts, played] = [doers(theirs, [OPENS_AN_ACTION]), doers(mine)];
+  const told = [...doers(theirs)].filter(([word, n]) => word === "I" || (played.get(word) ?? 0) * 3 < n);
+  const all = told.reduce((sum, [, n]) => sum + n, 0);
+  const [name, times] = told.filter(([word]) => word !== "I" && !isDoing(word)).sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+  const most = times >= 2 && times * 2 > all && times * 20 >= theirs.length && (acts.get(name) ?? 0) >= (acts.get("I") ?? 0);
 
-        if (!NOT_NAMES.has(name) && !small.has(name.toLowerCase())) seen.set(name, (seen.get(name) ?? 0) + 1);
-      }
-
-    const top = [...seen].sort((a, b) => b[1] - a[1])[0];
-
-    if (top && top[1] >= 2) return top[0];
-  }
-
-  return "";
+  return most && (small.get(name.toLowerCase()) ?? 0) * 3 <= times ? name : "";
 }
 
 /* ------------------------------------------------------------------------------------------------------------ *
@@ -541,7 +589,7 @@ export function whoSaid(lines: readonly { text: string; at: number }[], name = "
 /** Where a line with no time sorts: after every line that has one. */
 const NEVER = 1e16;
 
-/** An opening *action* and all this long is a greeting somebody wrote, more likely than a line from a chat that lost its start. */
+/** An opening line this long (in words) is a greeting somebody wrote, more likely than a line from a chat that lost its start. */
 const WHOLE_GREETING = 12;
 
 /** Whether a chat opens with a whole greeting that isn't this character's. */
@@ -549,7 +597,7 @@ function opensAsAnother(lines: readonly ExportLine[], c: ExportCharacter): boole
   const greeting = words(c.greeting);
   const opening = words(lines[0].text);
 
-  return lines[0].who === "them" && /^\s*[*_]/.test(lines[0].text) && opening.length >= WHOLE_GREETING && telling(greeting) && alike(greeting, opening) < 0.4;
+  return lines[0].who === "them" && opening.length >= WHOLE_GREETING && alike(greeting, opening) < 0.4;
 }
 
 /** Collects an export's records, file by file, and puts the chats together at the end. */
@@ -623,7 +671,7 @@ export function exportReader(): { file(name: string): { push(text: string): void
         const called = greeted === null ? guessName(lines) : known;
         // A long chat can have lost its greeting: then the character of theirs that goes by the name the lines use, if only
         // one does. Not when it opens as somebody's greeting does, but not theirs: that's another character by that name.
-        const named = greeted === null && called ? made.flatMap((c, i) => (calledBy(c.name) === called ? [i] : [])) : [];
+        const named = greeted === null && called ? made.flatMap((c, i) => (goesBy(c.name, called) ? [i] : [])) : [];
         const character = named.length === 1 && !opensAsAnother(lines, made[named[0]]) ? named[0] : greeted;
 
         chats.push({ id, lines, character, greeted, name: character === null ? called : made[character].name, told });
@@ -654,20 +702,25 @@ export function readExport(files: readonly { name: string; text: string }[]): Ca
 }
 
 /**
- * The same chat as being with `name`: one of the characters they made when that's who it names, else somebody the file has
- * no record of. When two of theirs share it, the one whose greeting opened the chat; with nothing to tell them apart, neither.
+ * The same chat as being with `name`: one of the characters they made when that's who it names (in full, or by a word of
+ * it), else somebody the file has no record of. When two of theirs share it, the one whose greeting opened the chat; with
+ * nothing to tell them apart, neither.
  */
 export function renamed(chat: ExportChat, name: string, characters: readonly ExportCharacter[]): ExportChat {
-  const is = (c: ExportCharacter) => c.name.toLowerCase() === name.trim().toLowerCase();
-  const named = characters.flatMap((c, i) => (is(c) ? [i] : []));
+  const those = (is: (c: ExportCharacter) => boolean) => characters.flatMap((c, i) => (is(c) ? [i] : []));
+  const full = those((c) => fold(c.name).trim() === fold(name).trim());
+  const named = full.length ? full : those((c) => goesBy(c.name, name));
   const greeted = chat.greeted !== null && named.includes(chat.greeted) ? chat.greeted : null;
 
   return { ...chat, name, character: greeted ?? (named.length === 1 ? named[0] : null) };
 }
 
-/** The same chat with the two sides the other way round, for when they were worked out wrong. */
+/** The same chat with the two sides the other way round, for when they were worked out wrong: a name guessed from the wrong side's lines is guessed again. */
 export function swapSides(chat: ExportChat): ExportChat {
-  return { ...chat, lines: chat.lines.map((l) => ({ ...l, who: l.who === "them" ? "you" : "them" })) };
+  const lines = chat.lines.map((l): ExportLine => ({ ...l, who: l.who === "them" ? "you" : "them" }));
+  const guessed = chat.character === null && chat.name === guessName(chat.lines);
+
+  return { ...chat, lines, name: guessed ? guessName(lines) : chat.name };
 }
 
 export type ChatFound = { chat: ExportChat; /** The first line that has the words; null when only the name does. */ line: number | null };

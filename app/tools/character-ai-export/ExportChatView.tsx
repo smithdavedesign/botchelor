@@ -58,7 +58,8 @@ export default function ExportChatView({ chat, characters, line, onChange, onBac
 
   /** More lines above the one being read, which stays where it is on the screen. */
   function earlier() {
-    const first = thread.current?.firstElementChild;
+    // The line itself: the day above it goes once the line before it is there.
+    const first = thread.current?.querySelector("li .chat-row");
     const was = first?.getBoundingClientRect().top ?? 0;
     const start = Math.max(0, from - LINES);
 
@@ -107,7 +108,7 @@ export default function ExportChatView({ chat, characters, line, onChange, onBac
       <label htmlFor="export-name">{t("Who was this with?")}</label>
       <input id="export-name" ref={nameBox} value={chat.name} maxLength={60} autoComplete="off" onChange={(e) => (onChange(renamed(chat, e.target.value, characters)), setError(null))} />
       <p className="cta-row">
-        <button type="button" disabled={busy} onClick={bringThem}>
+        <button type="button" aria-disabled={busy} onClick={bringThem}>
           {named ? t("Bring {name} here", { name: named }) : t("Bring them here")}
         </button>
         <button type="button" className="secondary" onClick={save}>

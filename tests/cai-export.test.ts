@@ -158,6 +158,46 @@ describe("what's in it", () => {
     for (const lines of blank) expect(oneChat(lines).chats[0], lines[0]).toMatchObject({ name: "", character: null });
   });
 
+  it("takes nobody's name from an *action* that says only what's done, or who does it in another language", () => {
+    const blank = [
+      ["*Smiles at you* Hey there, stranger.", "hi", "*Smiles and leans in* You're cute when you're nervous.", "am not", "*Laughs* You so are."],
+      ["*Leaning against the doorframe, arms crossed* You're late.", "traffic", "*Leaning closer* Liar."],
+      ["*Él sonríe desde la barra.* Llegas tarde.", "perdón", "*Él sirve dos copas.* Siéntate."],
+      ["*Ella levanta la vista.* Otra vez tú.", "sí", "*Ella sonríe.* Siéntate."],
+      ["*Ele sorri do balcão.* Você demorou.", "desculpa", "*Ele serve dois copos.* Senta."],
+      ["*Je souris.* Tu es en retard.", "désolée", "*Je pose deux verres.* Assieds-toi.", "merci", "*J'attends.* Alors ?"],
+      ["*Er lächelt.* Du bist spät.", "sorry", "*Er stellt zwei Gläser hin.* Setz dich."],
+      ["*Dia tersenyum.* Kamu telat.", "maaf", "*Dia menuang teh.* Duduk."],
+      ["Thunder rolls over the bay. You shouldn't have come.", "but i did", "Thunder rolls again, closer. Then stay."],
+    ];
+
+    for (const lines of blank) expect(oneChat(lines).chats[0].name, lines[0]).toBe("");
+
+    // The same words are somebody's name where English follows them, and so are "Rose" and "Starling".
+    for (const name of ["Ella", "Dan", "Rose", "Starling"]) expect(oneChat([`*${name} smiles.* You're late.`, "traffic", `*${name} nods.* Sit.`]).chats[0].name).toBe(name);
+  });
+
+  it("takes nobody's name when no one does most of it: a group, or a brother in the room of somebody who says I", () => {
+    expect(oneChat(["*Gojo grins.* Yo! *Geto sighs.* Ignore him.", "hi both", "*Geto pours tea.* Sit. *Gojo steals it.* Mine."]).chats[0].name).toBe("");
+    expect(oneChat(["*I look at the door as it opens. Marcus walks in.* Great.", "who's that", "*I sigh. Marcus sits down between us.* My brother.", "hi marcus", '*Marcus grins and steals a fry.* "So you\'re the one."']).chats[0].name).toBe("");
+
+    const long = Array.from({ length: 200 }, (_, i) => (i % 2 ? "haha" : i === 60 || i === 140 ? "The door opens. Marcus walks in with rain in his hair." : "You always say that. Come here and say it again."));
+
+    expect(oneChat(long).chats[0].name).toBe("");
+  });
+
+  it("knows who the person plays, and never calls the character that", () => {
+    const lines = ["*Damien leans on the bar.* Elena. *Elena looks away first, she always does.*", "*Elena rolls her eyes* you wish", "*Damien laughs, low.* I do. *Elena feels her cheeks warm.*", "*Elena sits* one drink", "*Elena takes the glass and Damien watches her hands.* One drink."];
+
+    expect(oneChat(lines).chats[0].name).toBe("Damien");
+  });
+
+  it("keeps a name that's a word as well, when the chat hardly uses the word", () => {
+    const long = (name: string, word: string) => [...Array.from({ length: 60 }, (_, i) => (i % 2 ? `ok ${i}` : `*${name} leans on the rail.* Then tell me about it.`)), "go on", `*${name} flicks ${word} off the sleeve.* There.`];
+
+    for (const [name, word] of [["Ash", "ash"], ["Rose", "a rose petal"], ["Will", "it away, I will never learn, dust"]]) expect(oneChat(long(name, word)).chats[0].name).toBe(name);
+  });
+
   it("doesn't take a chat for one of theirs because it opens with the same short hello", () => {
     const mine = [{ name: "Test Bot", greeting: "Hi!", definition: "A test." }];
     const theirs = oneChat(["*Magnus bars the door and says nothing for a while.* You again.", "hi", "*Magnus pours two.* Sit."], mine);
@@ -201,6 +241,13 @@ describe("what's in it", () => {
 
     expect(other.chats[0]).toMatchObject({ name: "Luna", character: null });
 
+    // However she opens it, and whatever theirs opens with.
+    const speech = '"You\'re late again." *Luna taps her watch and raises an eyebrow, unimpressed.* "Sit down before I change my mind about you."';
+    const prose = "Luna shakes the rain out of her coat and drops her bag by the door. She has been gone for three days.";
+
+    for (const opening of [speech, prose])
+      for (const greeting of [pirate.greeting, "Hi!", ""]) expect(oneChat([opening, "sorry", "*Luna sits.* Talk."], [{ ...pirate, greeting }]).chats[0], `${opening} / ${greeting}`).toMatchObject({ name: "Luna", character: null });
+
     // Two of the name and no greeting to go by: neither.
     expect(renamed(oneChat(["evening"], [pirate, astronomer]).chats[0], "Luna", [pirate, astronomer].map((c) => ({ ...c, description: "" }))).character).toBeNull();
   });
@@ -226,6 +273,33 @@ describe("what's in it", () => {
 
     expect(other).toMatchObject({ name: "Magnus", character: null });
     expect(renamed(other, "test bot ", read.characters)).toMatchObject({ name: "test bot ", character: 0 });
+  });
+
+  it("knows theirs by a word of the name, however it's typed", () => {
+    const theirs = (name: string) => ({ name, greeting: "*Somebody waves from the pier.* Over here, slowpoke, the boat won't wait.", definition: "A test." });
+
+    for (const [full, typed] of [["🌙 Luna 🌙", "luna"], ["Luna Reyes", "Luna"], ["Satoru Gojo", "gojo"], ["Zoë", "Zoe"]]) {
+      const read = oneChat(["evening"], [theirs(full)]);
+
+      expect(renamed(read.chats[0], typed, read.characters).character, `${typed} for ${full}`).toBe(0);
+    }
+
+    // The whole name wins over a word of another's, and a word two of them share picks neither.
+    const two = oneChat(["evening"], [theirs("Luna Reyes"), theirs("Luna")]);
+    expect(renamed(two.chats[0], "Luna", two.characters).character).toBe(1);
+    const reyes = oneChat(["evening"], [theirs("Luna Reyes"), theirs("Marco Reyes")]);
+    expect(renamed(reyes.chats[0], "Reyes", reyes.characters).character).toBeNull();
+    // A chat told by the surname brings its record too.
+    expect(oneChat(["*Gojo grins and pushes up his blindfold.* Yo.", "hi", "*Gojo laughs.* Miss me?"], [theirs("Satoru Gojo")]).chats[0]).toMatchObject({ name: "Satoru Gojo", character: 0 });
+  });
+
+  it("guesses the name again when the sides are swapped, and leaves one the person typed", () => {
+    const [chat] = oneChat(["*Elena rolls her eyes and sits down.* you wish", "*Damien laughs, low.* I do.", "*Elena takes the glass.* one drink", "*Damien pours.* One drink.", "*Elena smiles.* ok two", "*Damien watches her hands.* Three, then."]).chats;
+
+    expect(chat.name).toBe("Elena");
+    expect(swapSides(chat).name).toBe("Damien");
+    expect(swapSides(swapSides(chat)).name).toBe("Elena");
+    expect(swapSides(renamed(chat, "D.", [])).name).toBe("D.");
   });
 
   it("keeps a chat in order when one line has no time, and a turn the ZIP holds twice once", () => {
