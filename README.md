@@ -88,6 +88,14 @@ No screenshots yet for these; the full list with every pull request is in [ROADM
 
 ## Screenshots
 
+### On a show night the town goes up to watch (2026-12-27)
+
+- **Show nights in the town** ([#3028](https://github.com/smithdavedesign/botchelor/pull/3028)). On a rose ceremony night the town's news says so, with a link to watch, and by evening the locals have gathered at the house's gate on [the Heights](https://botchelor.com/town/the-heights) to talk about who's going home. On a recoupling night they gather at the villa. Once the vote is open the news links to it, and the next day it says who stayed.
+- **Bot Island's vote** ([#3037](https://github.com/smithdavedesign/botchelor/pull/3037)) is on [its show page](https://botchelor.com/shows/bot-island#recoupling), and the town links there. A finale with no vote is still on the town's calendar ([#3039](https://github.com/smithdavedesign/botchelor/pull/3039)).
+- Live at 1440 and 390 wide on the evening of the season's finale, 2026-12-27.
+
+<img src="docs/screenshots/town-night-gathering-desktop.png" width="420" alt="The Heights at 1440 wide on the night of the rose ceremony: Teo at the house's gate, the locals gathered on the square below it, Bex saying Ceremony night, somebody's going home, and the news in the corner saying Rose ceremony tonight, the whole town has gone up to the house, Watch it"> <img src="docs/screenshots/town-night-gathering-phone.png" width="180" alt="The Heights on a phone on the night of the rose ceremony: Teo at the gate, Bex saying Ceremony night, somebody's going home, Old Sal and Tuck beside the square, and the pad in the corner">
+
 ### People stroll about the town, and talking there looks like a chat (2026-12-27)
 
 - **People stroll** ([#3024](https://github.com/smithdavedesign/botchelor/pull/3024)). From your first step in [the town](https://botchelor.com/town/neon-mile), people further off now and then step a tile from where they stand, sometimes to look in a shop window or at a stall (after dark, at a lamp), and step back, each at their own pace. Mornings are busier, late nights and bad weather slower, and nobody goes out in a storm. Nobody near you moves, so whoever you walk up to is in their place, and nobody strolls with less motion asked for.

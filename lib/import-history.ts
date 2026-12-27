@@ -24,7 +24,7 @@
  */
 import { MAX_FACTS, type CharacterFact } from "./extras";
 import { clientMsg, type T } from "./i18n/translate";
-import { CHAT_UNDER_18, underageLine } from "./import-age";
+import { CHAT_UNDER_18, underageLine } from "./age-said";
 import { bookText, cutTo, readSource, type ImportedDraft, type ImportResult } from "./import-character";
 import type { ImportEvent } from "./import-events";
 import { VOICE_MAX } from "./rules";

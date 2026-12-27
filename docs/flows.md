@@ -448,7 +448,7 @@ as a short list the person edits, never as a transcript:
   `sessionStorage` (`IMPORT_HANDOFF_KEY`) until /import opens and takes it out.
 - **Nobody under 18.** Two looks, and either one stops the import. Before a history is sent, the page reads all of it
   for a line that says plainly, in any of the site's eight languages, that the person or the character is under 18
-  (`underageChat`, `lib/import-age.ts`; the route looks again). The reader then answers whether either of them is
+  (`underageChat`, `lib/age-said.ts`; the route looks again). The reader then answers whether either of them is
   (`under_18`, `readerSaysMinor`), for what only the lines around it can tell ("*She's sixteen now*"). Somebody else's
   age ("my son is 12") stops nothing. What describes a character, a card's fields and each kept line, is held to more:
   no age under 18 there at all (`underageLine`). `tests/fixtures/ages-in-chats.json` holds the lines both are measured on.

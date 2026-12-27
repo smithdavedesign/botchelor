@@ -11,6 +11,7 @@ import { characterPortrait } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
 import { requestJson } from "@/app/request";
+import { linkSafety } from "@/app/safetyLink";
 import Scene from "@/app/Scene";
 import CrisisPause from "@/app/stage/CrisisPause";
 import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from "@/app/RoleplayPicker";
@@ -1597,7 +1598,7 @@ export default function CompanionChat({
 
       {view.adults_only && (
         <div className="companion-pause" role="status">
-          <p>{view.adults_only}</p>
+          <p>{linkSafety(t(view.adults_only))}</p>
         </div>
       )}
 

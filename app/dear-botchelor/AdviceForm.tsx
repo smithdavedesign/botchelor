@@ -36,7 +36,7 @@ export default function AdviceForm({ max, min, askFor }: { max: number; min: num
         setState("done");
         return;
       } else {
-        setError(issueWords(data) ?? message);
+        setError(issueWords(data) ?? t(message));
       }
     } catch {
       setError(t("Network error. Try again."));

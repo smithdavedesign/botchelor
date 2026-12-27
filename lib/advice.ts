@@ -17,10 +17,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "./db";
 import { HOUSE_CHARACTERS, type HouseCharacter } from "./house";
+import { clientMsg } from "./i18n/translate";
 import { needsTranslation } from "./language-check";
 import { getModel, type Model } from "./model";
 import { shortName } from "./names";
-import { checkSheetText, checkShowText, saysUnder18 } from "./safety";
+import { saysMinor } from "./age-said";
+import { checkSheetText, checkShowText } from "./safety";
 import { unfenced } from "./text";
 import { slugify } from "./social/places";
 
@@ -78,7 +80,7 @@ export function checkAdviceQuestion(raw: string): AdviceCheck {
   const question = raw.replace(/\s+/g, " ").trim();
   if (question.length < ADVICE_QUESTION_MIN) return { ok: false, message: `Tell us a little more: at least ${ADVICE_QUESTION_MIN} characters.` };
   if (question.length > ADVICE_QUESTION_MAX) return { ok: false, message: `Keep it to ${ADVICE_QUESTION_MAX} characters.` };
-  if (saysUnder18(question)) return { ok: false, message: "Botchelor is for adults (18+), so we can't take this one." };
+  if (saysMinor(question)) return { ok: false, message: clientMsg("Botchelor is for adults (18+), so we can't take this one.") };
   if (CONTACT.test(question)) return { ok: false, message: "Leave out links, email addresses and phone numbers." };
   if (!checkSheetText({ question }).ok || !checkShowText({ question }).ok) {
     return { ok: false, message: "We can't take that one as written. Keep it PG, and leave out anything that identifies a real person." };
