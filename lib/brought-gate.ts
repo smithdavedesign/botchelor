@@ -10,7 +10,8 @@ import { ApiError } from "./http";
 import { getMetaT } from "./i18n/server";
 import { andWords, shortName } from "./names";
 
-export type BroughtRefusal = { error: "unfinished" | "off_show"; message: string; href?: string; missing?: Unsaid[] };
+/** `href` is the page that settles it, when the reader's own character is what's in the way, and `link` its words. */
+export type BroughtRefusal = { error: "unfinished" | "off_show"; message: string; href?: string; link?: string; missing?: Unsaid[] };
 
 type Named = { id: string; name: string };
 type Sheet = Named & Parameters<typeof unsaidOf>[0];
@@ -31,12 +32,14 @@ export async function unfinished(c: Sheet): Promise<BroughtRefusal | null> {
   const missing = unsaidOf(c);
   if (!missing.length) return null;
   const t = await getMetaT();
+  const name = shortName(c.name);
   const words: Record<Unsaid, string> = { traits: t("three traits"), want: t("something they want"), dealbreaker: t("a dealbreaker") };
 
   return {
     error: "unfinished",
-    message: t("Give {name} {things} first.", { name: shortName(c.name), things: andWords(missing.map((m) => words[m]), t) }),
+    message: t("Give {name} {things} first.", { name, things: andWords(missing.map((m) => words[m]), t) }),
     href: `/characters/${c.id}/edit`,
+    link: t("Finish {name}'s profile", { name }),
     missing,
   };
 }
@@ -45,8 +48,9 @@ export async function unfinished(c: Sheet): Promise<BroughtRefusal | null> {
 export async function keptToOwner(c: Shown): Promise<BroughtRefusal | null> {
   if (!offShow(c)) return null;
   const t = await getMetaT();
+  const name = shortName(c.name);
 
-  return { error: "off_show", message: t("Only you can see {name}. Put them on the show first.", { name: shortName(c.name) }), href: `/characters/${c.id}` };
+  return { error: "off_show", message: t("Only you can see {name}. Put them on the show first.", { name }), href: `/characters/${c.id}`, link: t("{name}'s page", { name }) };
 }
 
 /** Why it can't meet anybody else's character yet (a swipe, a match, a night with other people), or null. */

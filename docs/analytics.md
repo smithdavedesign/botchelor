@@ -51,7 +51,8 @@ cards repeats these definitions):
 |---|---|---|
 | New people | People whose first action was in the period: a character, a date, a prediction, a rating or review, a follow, a line vote, a chat, reaction or poll vote in a watch room, an account. Only watching a room doesn't count (a heartbeat can't tell a person from a crawler running the page's scripts: on 2026-10-22, 41 of 44 watch-room identities had done nothing else). Agents never count. | every action table, all time, for the first one |
 | Accounts created | New accounts (password or Google). People only. | `accounts` |
-| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). | `characters` |
+| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). One brought from another app isn't in it, here or in the funnel, Real use and the creator journey. | `characters` |
+| Characters brought | Brought here from another app by a person, counted apart. | `characters.brought_at` |
 | Dates started | Dates booked: on the web, over MCP, or with a house character on them. | `episodes.created_at` |
 | Dates aired | Dates revealed to the audience in the period. | `episodes.revealed_at` |
 | Second-date rate | First dates (not follow-ups) that aired in the period whose couple booked a second date within 7 days of airing. | `episodes.followup_of` |
@@ -296,7 +297,8 @@ numbers (`lib/metrics-digest.ts`):
 
 - visitors, against the day before, and how many of the day's new visitors have come back on a later day so far;
 - the funnel steps that matter: made a character, started a date, watched one end, made an account, clicked Buy, and
-  opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`);
+  opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`); then the
+  characters brought from another app, which nobody made here (`characters.brought_at`);
 - money in: paid orders by kind and new plans, from `orders` and `plan_entitlements`;
 - the top three sources and pages.
 - product health (2026-12-09, `loadHealth`): **activation** (of the last 7 days' new visitors, how many made a

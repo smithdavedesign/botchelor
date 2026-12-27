@@ -179,8 +179,9 @@ export type NextDate = {
         message: string;
         /** One of the viewer's own is with someone else: whose page changes it. */
         taken?: { id: string; partner: { id: string; name: string } | null };
-        /** The page that settles it: theirs isn't finished, or isn't on the show (lib/brought-gate.ts). */
+        /** The page that settles it, and its words: theirs isn't finished, or isn't on the show (lib/brought-gate.ts). */
         href?: string;
+        link?: string;
       };
 };
 
@@ -208,7 +209,7 @@ export async function nextDate(
   const base = { mine: { id: mine.id, name: mine.name }, them: { id: them.id, name: them.name, house: them.is_house }, last_episode_id: lastEpisodeId, plan, plan_place: planPlace };
 
   const held = await cantDate(mine, them);
-  if (held) return { ...base, option: { kind: "unavailable", message: held.message, href: held.href } };
+  if (held) return { ...base, option: { kind: "unavailable", message: held.message, href: held.href, link: held.link } };
   // Theirs to book is with someone else and wants only them (lib/partners.ts): no date with this one until it cools
   // off, or until its owner opens it to more than one. Said first: any date here would be refused.
   if (await takenElsewhere(db, mine.id, them.id)) {

@@ -7,7 +7,7 @@ import { tipLine } from "./choices";
 import { innerForViewer, type SeeAgain, type StoredInner } from "./inner-life";
 import type { CharacterSheet, DateHistory, EngineVersion, SideOutcome, SoulSignals, VariableArc } from "./engine";
 import { approvedPortraitSelect, portraitPathSql } from "./portrait-sql";
-import { knownToSql } from "./brought";
+import { knownToSql, offShowSql, unsaidOf, type Unsaid } from "./brought";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
 import { isHouseBotSql } from "./house-bots";
@@ -1253,6 +1253,10 @@ export type PublicCharacter = {
   made_by_agent: boolean;
   /** Its owner made it private: everyone else sees only its name (characters.visibility). */
   private: boolean;
+  /** Private, and brought here from another app: nobody but its owner is ever handed it (lib/brought.ts). */
+  off_show: boolean;
+  /** What it still lacks for a date (lib/brought.ts unsaidOf). */
+  unsaid: Unsaid[];
   /** Who owns it (server-only use: the private check), null for a house character. */
   owner_id: string | null;
   /** A BYOK intro clip, or null. A Veo clip plays from /api/assets/<id>/video; an old Sora one is only a still. */
@@ -1279,7 +1283,7 @@ export async function getPublicCharacter(db: Db, id: string, viewer: string | nu
   // three round trips in a row were most of a character page's first wait (2026-11-04 performance audit). Whether the
   // clip is a video comes from its url's first 16 characters, so the stored video isn't read (lib/assets.ts).
   const { rows } = await db.query<
-    Omit<PublicCharacter, "portrait_asset_id" | "clip_asset_id" | "clip_is_video" | "pg_flags"> & {
+    Omit<PublicCharacter, "portrait_asset_id" | "clip_asset_id" | "clip_is_video" | "pg_flags" | "unsaid"> & {
       dealbreaker: string;
       portrait_asset_id: string | null;
       clip_asset_id: string | null;
@@ -1288,7 +1292,7 @@ export async function getPublicCharacter(db: Db, id: string, viewer: string | nu
   >(
     `select c.id, c.name, c.age, c.bio, c.traits, c.appearance, c.want, c.dealbreaker, c.is_house as house, c.avatar_hue as hue, c.pronouns, c.voice,
             coalesce(c.extras, '{}'::jsonb) as extras, c.this_week, c.created_via = 'mcp' as made_by_agent,
-            c.visibility = 'private' as private, c.owner_id,
+            c.visibility = 'private' as private, ${offShowSql("c")} as off_show, c.owner_id,
             (${approvedPortraitSelect("c.id")}) as portrait_asset_id,
             clip.id as clip_asset_id, coalesce(left(clip.url, 16) like 'data:video/mp4;%', false) as clip_is_video
        from characters c
@@ -1301,11 +1305,11 @@ export async function getPublicCharacter(db: Db, id: string, viewer: string | nu
     [id, viewer],
   );
   if (!rows[0]) return null;
-  // The dealbreaker is read only for the PG check: it stays the quiz's secret.
+  // The dealbreaker is read only for the PG check and for whether there is one: it stays the quiz's secret.
   const { dealbreaker: _quiz, portrait_asset_id, clip_asset_id, clip_is_video, ...row } = rows[0];
   const pg_flags = pgFlags(rows[0]);
   const shown = pgPublic(row);
-  return { ...shown, extras: publicExtras(shown.extras), portrait_asset_id, clip_asset_id, clip_is_video, pg_flags };
+  return { ...shown, extras: publicExtras(shown.extras), portrait_asset_id, clip_asset_id, clip_is_video, pg_flags, unsaid: unsaidOf(rows[0]) };
 }
 
 /** date_number: which date it was for the couple (absent on a first date), so its ending reads right. */

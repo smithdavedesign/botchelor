@@ -1352,7 +1352,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           {/* The originality tips, once they've been on a date (David, 2026-11-20): never while someone makes their first
               character, and no score anywhere (that's ours, characters.originality_score). Nothing when there's
               nothing to change. */}
-          {isOwner && !c.house && record.dates > 0 && (
+          {isOwner && !c.house && !c.off_show && record.dates > 0 && (
             <OriginalityPanel
               draft={{ name: c.name, bio: c.bio, traits: c.traits, want: c.want, voice: c.voice, extras: shownExtras }}
               characterId={c.id}
