@@ -25,7 +25,7 @@ type No = { error: string; message?: string; field?: Box; reason?: string; early
 
 /** The boxes as a character from an export fills them, or null when anything in it says they're under 18. */
 async function wordsFrom(handed: ImportHandoff): Promise<Words | null> {
-  // The reader, and the show's word lists with it, only for somebody who comes with a file's worth.
+  // The form itself needs none of the reader. It's on the page already, with the paste box (./PasteInstead.tsx).
   const reader = await import("@/lib/import-character").catch(() => null);
   const card = reader?.importCharacter(handed.text);
   if (card?.ok === false && card.reason === "minor") return null;

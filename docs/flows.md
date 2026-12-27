@@ -438,9 +438,11 @@ flowchart TD
 - **Who gets it.** Anyone who may chat without an account. Where a page sends somebody for a whole character, they get
   the paste box as before: `/create` (`/import?from=builder`), a casting invite (`?from=casting`) and wherever
   `/alternatives` says to paste them (`?from=switching`).
-- **The paste box** is folded under the form, and its script loads when it's opened.
+- **The paste box** is folded under the form and drawn when it's opened. Its script (the reader and the show's word
+  lists, most of what's the page's own) loads with the page all the same, since the page can also be just the box.
 - **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone. Without an
-  account it also needs a free reply and a free chat left.
+  account it also needs a free reply and a free chat left. A press of the button is counted before any model reads what's
+  in the boxes: 30 an hour and 100 a day per person.
 - **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404. It's off by itself
   where guests can't chat (`COMPANION_OPEN` unset or `COMPANION_GUEST_REPLIES=0`).
 - **Events:** `bring_sent`, `bring_refused`, `bring_first_text`, and `character_created` with `brought`

@@ -153,7 +153,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     expect(await page()).toContain("no account for your first 3 replies");
   });
 
-  it("folds the paste box under it, with the steps for somebody from Character.AI, and loads it only when it's opened", async () => {
+  it("folds the paste box under it, with the steps for somebody from Character.AI, and draws it only when it's opened", async () => {
     const [plain, cai] = [await page(), await page({ from: CAI_SOURCE })].map((html) => html.slice(html.indexOf("<details"), html.indexOf("</details>")));
     expect(plain).toContain("Paste a card, a description or a whole chat instead");
     expect(plain).toMatch(/first_mes/);
