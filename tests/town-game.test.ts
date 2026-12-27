@@ -628,3 +628,214 @@ describe("who faces whom (app/town/TownGame.ts)", () => {
       }
   });
 });
+
+// People stroll (lib/town-stroll.ts walked by the loop): a person's button on the page, with the custom properties the
+// loop writes on it, and a stage that can find the buttons, as the page's own does.
+class Figure {
+  isConnected = true;
+  dataset: Record<string, string>;
+  private props = new Map<string, string>();
+  style = {
+    setProperty: (k: string, v: string) => void this.props.set(k, v),
+    removeProperty: (k: string) => void this.props.delete(k),
+    getPropertyValue: (k: string) => this.props.get(k) ?? "",
+  };
+  constructor(id: string) {
+    this.dataset = { figure: id };
+  }
+  get dx() {
+    return Number(this.style.getPropertyValue("--town-dx") || 0);
+  }
+  get dy() {
+    return Number(this.style.getPropertyValue("--town-dy") || 0);
+  }
+}
+
+describe("people strolling in the town's loop", () => {
+  const ALL = [{ way: "up" as const }, { way: "down" as const }, { way: "left" as const }, { way: "right" as const }];
+  const FOLK: Record<string, Tile> = { ann: { tx: 4, ty: 4 }, bea: { tx: 34, ty: 4 }, cal: { tx: 4, ty: 34 }, dot: { tx: 34, ty: 34 }, eve: { tx: 33, ty: 20 } };
+  const homes = Object.fromEntries(Object.entries(FOLK).map(([id, t]) => [id, centreOf(t)]));
+  /** The field with everybody given every way (or none), you at 20,20, the picture on unless a test says not. */
+  const strollStart = (opts: { ways?: boolean; drawer?: boolean; calm?: boolean; draw?: () => void } = {}) => {
+    const { ways = true, drawer = true, calm = false } = opts;
+    const world = field(FOLK);
+    if (ways) world.people = world.people.map((p) => ({ ...p, stroll: ALL }));
+    world.mood = { phase: "afternoon", weather: "clear" };
+    const figures = Object.keys(FOLK).map((id) => new Figure(id));
+    const stage = Object.assign(new Box(), { querySelectorAll: () => figures });
+    const nothing = () => {};
+    game = createGame({ stage: stage as unknown as HTMLElement, you: new Box() as unknown as HTMLElement, world, scale: 1, start: centreOf({ tx: 20, ty: 20 }), calm, onReach: nothing, onAction: nothing, onStop: nothing, onFirstMove: nothing, onLost: nothing });
+    if (drawer) game.setDrawer({ draw: opts.draw ?? nothing });
+    return { stage, game, figures, world };
+  };
+  /** A first step: a moment's walk south, then standing. */
+  const firstStep = (g: GameHandle) => {
+    g.setPad(0, 1);
+    run(0.3);
+    g.setPad(0, 0);
+  };
+  const outOf = (g: GameHandle) => g.state().people.filter((p) => p.x !== homes[p.id].x || p.y !== homes[p.id].y).length;
+
+  it("lets nobody stroll before your first step, without a picture, or with less motion asked for", () => {
+    for (const [name, opts, step] of [
+      ["before your first step", {}, false],
+      ["without a picture", { drawer: false }, true],
+      ["with less motion asked for", { calm: true }, true],
+    ] as const) {
+      const { stage, game, figures } = strollStart(opts);
+      if (step) firstStep(game);
+      for (let i = 0; i < 20 * 60; i++) {
+        frame();
+        expect(outOf(game), name).toBe(0);
+      }
+      expect(figures.every((f) => f.dx === 0 && f.dy === 0 && !("walking" in f.dataset)), name).toBe(true);
+      expect((stage.dataset as Record<string, string>).strolls, name).toBeUndefined();
+      game.destroy();
+    }
+  });
+
+  for (const [name, ms] of [["a step a frame", 1000 / 60], ["frames of fifteen steps", 250]] as const) {
+    it(`walks people a tile out and back once you have walked, and their buttons go with them (${name})`, () => {
+      const { stage, game, figures } = strollStart();
+      firstStep(game);
+      let ended = 0;
+      let walking = 0;
+      let standingOut = 0;
+      for (let i = 0; i < (30 * 1000) / ms; i++) {
+        next?.((now += ms));
+        const people = game.state().people;
+        for (const f of figures) {
+          const p = people.find((q) => q.id === f.dataset.figure)!;
+          const h = homes[p.id];
+          expect(f.dx).toBeCloseTo(Math.round((p.x - h.x) * 10) / 10, 5);
+          expect(f.dy).toBeCloseTo(Math.round((p.y - h.y) * 10) / 10, 5);
+          if ("walking" in f.dataset) walking++;
+          // Standing (no data-walking): where they stand, or exactly a tile out along one axis.
+          else if (f.dx || f.dy) {
+            expect(f.dx === 0 || f.dy === 0).toBe(true);
+            expect(Math.abs(f.dx + f.dy)).toBe(TILE);
+            standingOut++;
+          }
+        }
+        ended = Number((stage.dataset as Record<string, string>).strolls ?? 0);
+      }
+      expect(ended).toBeGreaterThan(5);
+      expect(walking).toBeGreaterThan(0);
+      expect(standingOut).toBeGreaterThan(0);
+    });
+  }
+
+  it("walks you, moves the camera and says who is in reach exactly as with nobody strolling", () => {
+    const script = (ways: boolean) => {
+      // The same clock for both runs: frame times taken off a later clock differ in their last bits.
+      now = 0;
+      const { stage, game } = strollStart({ ways });
+      const seen: string[] = [];
+      const each = (s: number) => {
+        for (let i = 0; i < s * 60; i++) {
+          frame();
+          const st = game.state();
+          seen.push(`${st.x},${st.y},${st.facing},${st.camX},${st.camY},${st.reach},${st.goal?.x},${st.scale},${stage.scrollLeft},${stage.scrollTop}`);
+        }
+      };
+      game.setPad(1, 0);
+      each(1.5);
+      game.setPad(0, 0);
+      game.walkTo(centreOf({ tx: 30, ty: 30 }).x, centreOf({ tx: 30, ty: 30 }).y);
+      each(4);
+      game.walkUpTo("dot");
+      each(4);
+      each(20);
+      game.destroy();
+      return seen;
+    };
+    const a = script(true);
+    const b = script(false);
+    const at = a.findIndex((x, i) => x !== b[i]);
+    expect(at === -1 ? null : `frame ${at}: ${a[at]} vs ${b[at]}`).toBeNull();
+  });
+
+  it("has whoever you walk up to back in their place before you are near, and you stop beside their place", () => {
+    const { game } = strollStart();
+    firstStep(game);
+    run(6);
+    game.walkUpTo("eve");
+    let closest = Infinity;
+    for (let i = 0; i < 10 * 60; i++) {
+      frame();
+      const st = game.state();
+      const eve = st.people.find((p) => p.id === "eve")!;
+      const d = Math.hypot(st.x - homes.eve.x, st.y - homes.eve.y) / TILE;
+      closest = Math.min(closest, d);
+      if (d <= 3.2) expect([eve.x, eve.y]).toEqual([homes.eve.x, homes.eve.y]);
+    }
+    expect(closest).toBeLessThan(2.4);
+    expect(game.state().reach).toBe("eve");
+  });
+
+  it("turns a stroller the way they go while they walk, and nobody beside an empty place keeps facing it", () => {
+    const { game, figures } = strollStart();
+    firstStep(game);
+    const was = new Map<string, number>();
+    let checked = 0;
+    for (let i = 0; i < 30 * 60; i++) {
+      frame();
+      for (const f of figures) {
+        const id = f.dataset.figure;
+        const p = game.state().people.find((q) => q.id === id)!;
+        const off = f.dx + f.dy;
+        if ("walking" in f.dataset && was.has(id) && off !== was.get(id)) {
+          // Walking out along +x or +y, or back along -x or -y, they face the way they move.
+          const moving = f.dx !== 0 ? (off > was.get(id)! ? "right" : "left") : off > was.get(id)! ? "down" : "up";
+          expect(p.facing, id).toBe(moving);
+          checked++;
+        }
+        was.set(id, off);
+      }
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it("brings everybody home when the picture goes, and clears their buttons", () => {
+    for (const how of ["setDrawer(null)", "a draw() that throws"] as const) {
+      let broken = false;
+      const { game, figures } = strollStart({
+        draw: () => {
+          if (broken) throw new Error("context lost");
+        },
+      });
+      firstStep(game);
+      while (outOf(game) === 0) frame();
+      if (how === "setDrawer(null)") game.setDrawer(null);
+      else broken = true;
+      run(0.1);
+      expect(outOf(game), how).toBe(0);
+      expect(figures.every((f) => f.dx === 0 && f.dy === 0 && !("walking" in f.dataset)), how).toBe(true);
+      game.destroy();
+    }
+  });
+
+  it("keeps a stroller where they were across a new view of the same hour, clears the button of one who no longer strolls, and writes to the button React put up instead of the old one", () => {
+    const { game, figures, world } = strollStart();
+    firstStep(game);
+    while (!figures.every((f) => f.dx || f.dy || f.dataset.figure !== "ann") ) frame();
+    const ann = figures[0];
+    const at = [ann.dx, ann.dy];
+    // A new view: the same people and ways, except that bea strolls no more.
+    game.setWorld({ ...world, people: world.people.map((p) => (p.id === "bea" ? { ...p, stroll: undefined } : p)) });
+    const bea = figures[1];
+    frame();
+    expect(Math.abs(ann.dx - at[0]) + Math.abs(ann.dy - at[1])).toBeLessThan(TILE);
+    expect([bea.dx, bea.dy]).toEqual([0, 0]);
+    // React put up a new button for ann: the old one is cleared and the new one written.
+    if (ann.dx || ann.dy) {
+      ann.isConnected = false;
+      const fresh = new Figure("ann");
+      figures[0] = fresh;
+      frame();
+      frame();
+      expect([ann.dx, ann.dy]).toEqual([0, 0]);
+      expect(fresh.dx || fresh.dy || game.state().people.find((p) => p.id === "ann")!.x === homes.ann.x).toBeTruthy();
+    }
+  });
+});

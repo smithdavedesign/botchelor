@@ -43,8 +43,8 @@ import { dueTownOpener, isTownPlace, townMeetLines, townMeetingFor } from "@/lib
 import { meetArm, meetArmOf, meetCookie, meetLanding } from "@/lib/town-meet-split";
 import { VISITOR_LOOKS } from "@/lib/town-sprite";
 import art from "@/lib/town-art.json";
-import { TILE, WALKABLE, firstCamera, tileAt, viewScale, type Tile, type WorldMap } from "@/lib/town-walk";
-import { tooClose } from "@/lib/town-world";
+import { TILE, WALKABLE, firstCamera, tileAt, tileKey, viewScale, type Tile, type WorldMap } from "@/lib/town-walk";
+import { buildWorld, inSight, keptClear, tooClose } from "@/lib/town-world";
 import { HELLOS, RESIDENTS_PER_PLACE, isAt, lookSql, placePhrase, signOf, townFacts, townHereLine, townNow, townOpener, townOverview, townWorld, whereIs, type TownFacts, type TownWorldView, type WorldPlaceView } from "@/lib/town-now";
 import { DATE_VENUES } from "@/lib/venues";
 import { BASE_URL, TEST_SESSION_SECRET, signedInCookie, startTestDb } from "./helpers";
@@ -1098,5 +1098,134 @@ describe("the whole town on one map (townWorld)", () => {
     const house = w.places.find((p) => p.id === HOUSE_SPOT)!;
     expect(teo.inside).toBe(true);
     expect(teo.ty).toBeLessThan(house.door.ty - 1);
+  });
+});
+
+// People stroll (lib/town-now.ts giveWays; lib/town-stroll.ts walks them): the tiles beside their own each person may step
+// to and back, and what they look at there. Quiet, full, and full with a date tonight, on every street at every hour.
+describe("the ways people may stroll (giveWays)", () => {
+  const STEP = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+  const TONIGHT = { episode_id: "ep-1", venue: "dive_bar", aired: false, a: { ...face("house-teo", "Teo Test"), house: true }, b: { ...face("house-nell", "Nell Test"), house: true } };
+  const crowd = (over: Partial<TownFacts> = {}) =>
+    facts({
+      residents: NEIGHBOURHOODS.flatMap((n) => n.venues.flatMap((venue) => [1, 2].map((i) => ({ ...face(`oc-${venue}-${i}`, `Res ${venue} ${i}`), venue, role: "regular" as const, companion: false })))),
+      villa: BOT_ISLAND.cast.map((c) => face(c.id, c.name)),
+      ...over,
+    });
+  const towns: [string, TownFacts][] = [
+    ["quiet", facts()],
+    ["full", crowd()],
+    ["full, with a date tonight", crowd({ dates: [TONIGHT] })],
+  ];
+  const views = () => towns.flatMap(([name, f]) => TOWN_SLUGS.flatMap((slug) => TOWN_PHASES.map((phase) => ({ name: `${name}, ${slug}, ${phase}`, f, phase, w: townWorld(f, slug, phase)! }))));
+  const tilesOf = (g: TownWorldView["figures"][number]) => (g.stroll ?? []).map((s) => ({ tx: g.tx + STEP[s.way][0], ty: g.ty + STEP[s.way][1], ...s }));
+
+  it("gives most people outside a tile or more beside their own to stroll to and back, on ground the town could stand somebody on", () => {
+    for (const { name, f, w } of views()) {
+      const world = buildWorld({ villa: !!f.villa });
+      const needed = new Set<number>();
+
+      for (const b of world.buildings) {
+        for (const o of [...b.spots, ...b.inside, ...keptClear(b)]) needed.add(tileKey(o.tx, o.ty));
+        for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 2; dy++) needed.add(tileKey(b.door.tx + dx, b.door.ty + dy));
+      }
+
+      for (const { spawn: s } of world.districts) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) needed.add(tileKey(s.tx + dx, s.ty + dy));
+      for (const g of w.figures)
+        for (const s of tilesOf(g)) {
+          expect(WALKABLE.includes(tileAt(world, s.tx, s.ty)), `${name}: ${g.id} ${s.way}`).toBe(true);
+          expect(inSight(world, s), `${name}: ${g.id} ${s.way} in sight`).toBe(true);
+          expect(needed.has(tileKey(s.tx, s.ty)), `${name}: ${g.id} ${s.way} is ground a place needs`).toBe(false);
+        }
+
+      if (name.startsWith("quiet")) {
+        const outside = w.figures.filter((g) => !g.inside && !g.greets);
+
+        expect(outside.filter((g) => g.stroll?.length).length * 2, name).toBeGreaterThanOrEqual(outside.length);
+      }
+    }
+  });
+
+  it("never gives two people tiles that touch", () => {
+    for (const { name, w } of views()) {
+      const where = w.figures.map((g) => ({ id: g.id, at: [{ tx: g.tx, ty: g.ty }, ...tilesOf(g)] }));
+
+      for (const a of where)
+        for (const b of where) {
+          if (a === b) continue;
+          for (const p of a.at) for (const q of b.at) expect(tooClose(p, q), `${name}: ${a.id} and ${b.id}`).toBe(false);
+        }
+    }
+  });
+
+  it("gives no ways to anyone inside, whoever greets you, tonight's two on a date, or anyone listed twice", () => {
+    for (const { name, w } of views()) {
+      const twice = new Set(w.figures.filter((g, i) => w.figures.findIndex((o) => o.id === g.id) !== i).map((g) => g.id));
+
+      for (const g of w.figures) {
+        const none = g.inside || g.greets || twice.has(g.id) || ((name.includes("date") && (w.phase === "evening" || w.phase === "late")) && (g.id === "house-teo" || g.id === "house-nell"));
+
+        if (none) expect(g.stroll, `${name}: ${g.id}`).toBeUndefined();
+      }
+    }
+  });
+
+  it("has somebody standing out look up at a place's front or a thing right above them, and after dark at a lamp beside or above them", () => {
+    let windows = 0;
+    let lamps = 0;
+
+    for (const { name, f, w } of views()) {
+      const world = buildWorld({ villa: !!f.villa });
+      const night = w.phase === "evening" || w.phase === "late";
+
+      for (const g of w.figures)
+        for (const s of tilesOf(g)) {
+          if (!s.gaze) continue;
+          expect(s.gaze, name).not.toBe("down");
+          const under = [...world.buildings, ...world.decor].some((r) => r.ty + r.h === s.ty && s.tx >= r.tx && s.tx < r.tx + r.w);
+
+          if (under) {
+            expect(s.gaze, `${name}: ${g.id} under a front`).toBe("up");
+            windows++;
+          } else {
+            expect(night, `${name}: ${g.id} looks at a lamp by day`).toBe(true);
+            expect(tileAt(world, s.tx + STEP[s.gaze][0], s.ty + STEP[s.gaze][1]), `${name}: ${g.id} looks ${s.gaze} at a lamp`).toBe("L");
+            lamps++;
+          }
+        }
+    }
+
+    expect(windows).toBeGreaterThan(20);
+    expect(lamps).toBeGreaterThan(0);
+  });
+
+  it("says nothing about how a date ended", () => {
+    const told = (date: typeof TONIGHT) => TOWN_SLUGS.flatMap((slug) => TOWN_PHASES.map((phase) => JSON.stringify(townWorld(crowd({ dates: [date] }), slug, phase)!.figures.map((g) => [g.id, g.stroll ?? null])))).join("\n");
+    const before = told(TONIGHT);
+
+    expect(told({ ...TONIGHT, aired: true })).toBe(before);
+    expect(told({ ...TONIGHT, episode_id: "ep-2" })).toBe(before);
+  });
+
+  it("stands somebody on a date tonight at the date and nowhere else, a resident too", () => {
+    const jazz = { ...face("oc-jazz", "Jazz Test"), venue: "jazz_bar", role: "regular" as const, companion: false };
+    const date = { ...TONIGHT, a: { ...face("oc-jazz", "Jazz Test"), house: false } };
+    const f = facts({ residents: [jazz], dates: [date] });
+
+    for (const phase of TOWN_PHASES)
+      // Each street's view is the whole town (one walk): in any of them, once.
+      for (const slug of TOWN_SLUGS) {
+        const seen = townWorld(f, slug, phase)!.figures.filter((g) => g.id === "oc-jazz").map((g) => g.place);
+
+        expect(seen, `${slug}, ${phase}`).toEqual([phase === "evening" || phase === "late" ? "dive_bar" : "jazz_bar"]);
+      }
+
+    for (const [name, g] of towns)
+      for (const slug of TOWN_SLUGS)
+        for (const phase of TOWN_PHASES) {
+          const all = townWorld(g, slug, phase)!.figures.map((x) => x.id);
+
+          expect(new Set(all).size, `${name}, ${slug}, ${phase}: each person once`).toBe(all.length);
+        }
   });
 });

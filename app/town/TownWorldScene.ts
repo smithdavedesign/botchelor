@@ -145,6 +145,11 @@ type Person = {
   blinks: () => number;
   x: number;
   y: number;
+  /** Where they stand: the speech mark goes by it, not by where a stroll has taken them. */
+  hx: number;
+  hy: number;
+  /** Moved while out of sight: put where they are as they come into view. */
+  stale: boolean;
   facing: Facing;
   moving: boolean;
   /** How far they have walked, for which picture of the walk to show. */
@@ -400,6 +405,9 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       blinks: seeded(`blink:${id}`),
       x: NaN,
       y: NaN,
+      hx: x,
+      hy: y,
+      stale: false,
       facing: "down",
       moving: false,
       walked: 0,
@@ -411,14 +419,19 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     move(p, x, y);
     return p;
   }
-  /** Put someone where the loop says they are. */
-  function move(p: Person, x: number, y: number) {
+  /**
+   * Put someone where the loop says they are. Out of sight only where they are is kept: Pixi counts a sprite moved off the
+   * screen as a change, and the whole picture would be drawn every frame somebody strolled out of sight.
+   */
+  function move(p: Person, x: number, y: number, seen = true) {
     const far = Math.hypot(x - p.x, y - p.y);
-    if (far === 0) return;
+    if (far === 0 && !(seen && p.stale)) return;
     // Further than anyone walks in a frame is a new place, not a step.
     if (far < ART_TILE) p.walked += far;
     p.x = x;
     p.y = y;
+    p.stale = !seen;
+    if (!seen) return;
     p.node.position.set(x, y);
     p.shadow.position.set(x, y);
     const z = Math.round(y);
@@ -717,8 +730,10 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     for (const p of s.people) {
       const who = people.get(p.id);
       if (!who) continue;
-      move(who, p.x / A, p.y / A);
-      const seen = who.x > x0 - SPRITE_W && who.x < x1 + SPRITE_W && who.y > y0 - 8 && who.y < y1 + SPRITE_H;
+      const x = p.x / A;
+      const y = p.y / A;
+      const seen = x > x0 - SPRITE_W && x < x1 + SPRITE_W && y > y0 - 8 && y < y1 + SPRITE_H;
+      move(who, x, y, seen);
       if (who.poses) who.node.visible = seen;
       who.shadow.visible = seen;
       if (seen) pose(who, p.facing, p.moving, s.clock);
@@ -757,9 +772,11 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       showFrame(youMark, `ui.you.${calm ? 0 : Math.floor(s.clock / 0.5) % 2}`);
     }
     for (const m of marked) {
-      m.s.position.set(m.who.x, m.who.y);
-      // Its top is 58 above their feet, so it is in view a while before they are.
-      m.s.visible = m.who.x > x0 - SPRITE_W && m.who.x < x1 + SPRITE_W && m.who.y > y0 && m.who.y < y1 + 60;
+      // Its top is 58 above their feet, so it is in view a while before they are. Placed only while it shows: somebody
+      // with a mark may stroll out of sight.
+      const shown = m.who.x > x0 - SPRITE_W && m.who.x < x1 + SPRITE_W && m.who.y > y0 && m.who.y < y1 + 60;
+      if (shown) m.s.position.set(m.who.x, m.who.y);
+      m.s.visible = shown;
     }
     // The nearest person with something to say, until you are close enough to read it: then the page shows the words,
     // as it does from the start for the one who greets you.
@@ -768,7 +785,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       let best: Person | null = null;
       let near = HAIL;
       for (const p of people.values()) {
-        const d = Math.hypot(p.x - you.x, p.y - you.y);
+        // By where they stand, so it never flickers as somebody strolls across HAIL; drawn where they are now.
+        const d = Math.hypot(p.hx - you.x, p.hy - you.y);
         if (p.says && d < near && p.id !== speaking) {
           near = d;
           best = p;

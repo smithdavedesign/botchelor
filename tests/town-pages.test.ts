@@ -1025,4 +1025,14 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     expect(of).toContain("f.bubble === view.hello || (!moved && locale !== DEFAULT_LOCALE)");
     expect(element('<span className="town-bubble"')).toContain("{bubbleOf(f)}");
   });
+  it("moves a person's button with them on a stroll, over the picture only, lays the names out again after each, and hands the loop the ways, the hour and the sky", () => {
+    const css = read("app/ux/town.css");
+    const moved = rulesOf(css).filter((r) => r.selector === ".has-scene .town-figure" && valueOf(r.body, "translate"));
+
+    expect(moved.map((r) => valueOf(r.body, "translate"))).toEqual(["calc(var(--town-dx, 0) * var(--town-k) * 1px) calc(var(--town-dy, 0) * var(--town-k) * 1px)"]);
+    expect(rulesOf(css).filter((r) => /\.town-figure/.test(r.selector) && !r.selector.startsWith(".has-scene") && /(^|[;\s])translate:/.test(r.body))).toEqual([]);
+    expect(piece("const lay = () => {")).toContain("scroller.dataset.strolls");
+    expect(code()).toContain("stroll: f.stroll");
+    expect(code()).toContain("mood: { phase: v.phase, weather: v.weather }");
+  });
 });

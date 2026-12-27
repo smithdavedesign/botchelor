@@ -626,4 +626,52 @@ describe("how people stand and walk in the picture (app/town/TownWorldScene.ts)"
       expect(frames).toBe(8);
     }
   });
+  // People stroll (lib/town-stroll.ts): somebody a tile from where they stand, drawn where the loop says.
+  it("costs no frame for somebody strolling out of sight, and shows them where they are as they come into view", async () => {
+    const { draw, screen, world, heads } = await town();
+    const far = at(10, 32);
+    const cora = (x: number) => [{ id: "cora", x, y: far.y, facing: "down", moving: false }];
+    draw({ people: cora(far.x) } as Partial<GameState>);
+    for (let i = 0; i < 5; i++) draw();
+    const still = screen.drawn;
+    for (let i = 1; i <= 60; i++) draw({ people: cora(far.x + i * 0.5) } as Partial<GameState>);
+    expect(screen.drawn).toBe(still);
+    // The camera comes to her: her figure and her mark are where she is now, not where she was last seen.
+    const now = { x: far.x + 30, y: far.y };
+    draw({ camX: now.x - 300, camY: now.y - 260 });
+    expect(figureAt(world, now)).toBeDefined();
+    const pin = heads.children[0].children[0];
+    expect(pin.visible).toBe(true);
+    expect([pin.x, pin.y]).toEqual([now.x / 3, now.y / 3]);
+  });
+
+  it("walks somebody strolling in view with the walking pictures, where the loop says", async () => {
+    const { draw, world } = await town("afternoon", false);
+    const home = at(54, 32);
+    const cols = new Set<number>();
+    for (let i = 1; i <= 30; i++) {
+      const where = { x: home.x + i * 1.5, y: home.y };
+      // The camera on her: ten steps to your right she is just out of the window, where nothing of her is touched.
+      draw({ camX: home.x - 300, camY: home.y - 260, people: [{ id: "cora", ...where, facing: "right", moving: true }] } as Partial<GameState>);
+      const s = figureAt(world, where);
+      expect(s, `frame ${i}`).toBeDefined();
+      cols.add(cell(s).col);
+    }
+    expect([...cols].every((c) => c >= 2 && c <= 5)).toBe(true);
+  });
+
+  it("puts the speech mark on whoever's place is nearest, not on whoever strolled nearest", async () => {
+    const speaker = (tiles: number) => ({ id: "cora", look: VISITOR_LOOKS[1].look, bubble: "Evening.", marker: null, greets: false, x: HERE.x + tiles * TILE, y: HERE.y });
+    // Standing 6.5 tiles away, strolled to 5.5: no mark, as by where she stands she is out of hail.
+    const out = await town("afternoon", true, "clear", [speaker(6.5)]);
+    out.draw({ moved: true, people: [{ id: "cora", x: HERE.x + 5.5 * TILE, y: HERE.y, facing: "down", moving: false }] } as Partial<GameState>);
+    expect(out.heads.children[1].visible).toBe(false);
+    // Standing 5 tiles away: the mark, drawn where she is now.
+    const near = await town("afternoon", true, "clear", [speaker(5)]);
+    const now = { x: HERE.x + 5.6 * TILE, y: HERE.y };
+    near.draw({ moved: true, people: [{ id: "cora", ...now, facing: "down", moving: false }] } as Partial<GameState>);
+    const mark = near.heads.children[1];
+    expect(mark.visible).toBe(true);
+    expect([mark.x, mark.y]).toEqual([now.x / 3, now.y / 3]);
+  });
 });
