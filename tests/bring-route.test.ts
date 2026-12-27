@@ -58,11 +58,9 @@ const FORM = {
 };
 type Answer = {
   error?: string;
+  message?: string;
   field?: string;
   reason?: string;
-  phrase?: string;
-  ran_out?: string | null;
-  scope?: string;
   character_id?: string;
   thread_id?: string;
   href?: string;
@@ -81,7 +79,8 @@ const refusal = async (words: Record<string, unknown>) => {
   const { status, body } = await bring(words);
   expect(status, JSON.stringify(words)).toBe(422);
   expect(body.error).toBe("refused");
-  return [body.field, body.reason, body.phrase];
+  // What it quotes of theirs, and nothing else of the sentence.
+  return [body.field, body.reason, /“(.+)”/.exec(body.message!)?.[1]];
 };
 const count = async (table: string) => (await t.db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
 const nothingKept = async () => expect([await count("characters where brought_at is not null"), await count("companion_threads"), await count("companion_facts")]).toEqual([0, 0, 0]);
@@ -127,7 +126,7 @@ describe("bringing somebody", () => {
   it("refuses a form that isn't filled in, or isn't ticked", async () => {
     for (const words of [{ name: " " }, { name: "🖤" }, { who: "x" }, { age: 17 }, { age: "32" }, { attest: false }, { over_18: undefined }, { key: "mine" }, { who: "a".repeat(301) }]) {
       const { status, body } = await bring(words);
-      expect([status, body.error], JSON.stringify(words)).toEqual([422, "invalid_bring"]);
+      expect([status, body.error, body.message], JSON.stringify(words)).toEqual([422, "invalid_bring", expect.stringMatching(/18 or more/)]);
     }
     await nothingKept();
   });
@@ -183,7 +182,7 @@ describe("somebody under 18", () => {
     expect(one.cookies.some((c) => c.startsWith(`${ADULT_COOKIE}=;`))).toBe(true);
     expect(await isFlaggedMinor(t.db, id)).toBe(true);
     expect((await bring({}, { cookie })).body.error).toBe("adults_only");
-    expect(await (await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }))).json()).toMatchObject({ open: false });
+    expect(await (await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }))).json()).toMatchObject({ stop: { error: "adults_only" } });
     await nothingKept();
   });
 
@@ -224,12 +223,12 @@ describe("somebody in a crisis", () => {
 describe("who may, and how many", () => {
   const look = async (cookie = "") => {
     const res = await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }));
-    return { body: (await res.json()) as { open: boolean; signed_in: boolean; ran_out: string | null }, cookies: res.headers.getSetCookie() };
+    return { stop: ((await res.json()) as { stop: { error: string; message: string } | null }).stop, cookies: res.headers.getSetCookie() };
   };
 
   it("gives a new visitor the session their character will belong to as they start", async () => {
-    const { body, cookies } = await look();
-    expect(body).toEqual({ open: true, signed_in: false, ran_out: null });
+    const { stop, cookies } = await look();
+    expect(stop).toBeNull();
     const cookie = cookies.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(";")[0]!;
     const saved = await bring({ seen: true }, { cookie });
     expect(saved.status).toBe(201);
@@ -245,14 +244,16 @@ describe("who may, and how many", () => {
   it("asks for an account once the free replies or the free characters are gone", async () => {
     const id = newId();
     await t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, '2026-12-01', $2)`, [id, COMPANION_GUEST_REPLIES]);
-    expect((await look(guest(id))).body).toEqual({ open: true, signed_in: false, ran_out: "replies" });
-    expect((await bring({}, { cookie: guest(id) })).body).toEqual({ error: "sign_in", ran_out: "replies" });
+    const { stop } = await look(guest(id));
+    expect(stop).toEqual({ error: "replies", message: expect.stringMatching(/free account/) });
+    // Said the same way before they write and after they press.
+    expect(await bring({}, { cookie: guest(id) })).toMatchObject({ status: 401, body: stop });
 
     const other = newId();
     for (let i = 0; i < COMPANION_GUEST_THREADS; i++) expect((await bring({}, { cookie: guest(other) })).status).toBe(201);
-    expect((await look(guest(other))).body.ran_out).toBe("characters");
-    expect((await bring({}, { cookie: guest(other) })).body).toEqual({ error: "sign_in", ran_out: "characters" });
-    expect((await look(signedInCookie(other))).body).toEqual({ open: true, signed_in: true, ran_out: null });
+    expect((await look(guest(other))).stop?.error).toBe("characters");
+    expect((await bring({}, { cookie: guest(other) })).body.error).toBe("characters");
+    expect((await look(signedInCookie(other))).stop).toBeNull();
     expect((await bring({}, { cookie: signedInCookie(other) })).status).toBe(201);
   });
 
@@ -260,18 +261,19 @@ describe("who may, and how many", () => {
     const id = newId();
     const mine = { cookie: signedInCookie(id), ip: "203.0.113.7" };
     for (let i = 0; i < BRING_LIMITS.perHour; i++) expect((await bring({}, mine)).status).toBe(201);
-    expect((await bring({}, mine)).body).toEqual({ error: "limited", scope: "self" });
+    expect(await bring({}, mine)).toMatchObject({ status: 429, body: { error: "limited" } });
     const address = (await t.db.query<{ key: string }>(`select key from rate_hits where bucket = 'bring' limit 1`)).rows[0]!.key;
     for (let i = 0; i < BRING_LIMITS.perHour * 3; i++) await countHit(t.db, "bring", address);
-    expect((await bring({}, { cookie: signedInCookie(newId()), ip: "203.0.113.7" })).body).toEqual({ error: "limited", scope: "network" });
+    expect((await bring({}, { cookie: signedInCookie(newId()), ip: "203.0.113.7" })).status).toBe(429);
+    expect((await bring({}, { cookie: signedInCookie(newId()), ip: "198.51.100.4" })).status).toBe(201);
     for (let i = 0; i < BRING_ALL_LIMITS.perHour; i++) await countHit(t.db, "bring_all", "all");
-    expect((await bring({}, { cookie: signedInCookie(newId()), ip: "198.51.100.4" })).body).toEqual({ error: "limited", scope: "everyone" });
+    expect((await bring({}, { cookie: signedInCookie(newId()), ip: "198.51.100.4" })).status).toBe(429);
   });
 
   it("isn't there when it's switched off, or where nobody can chat without an account", async () => {
     vi.stubEnv("IMPORT_DOOR", "0");
     expect((await bring()).status).toBe(404);
-    expect((await look()).body.open).toBe(false);
+    expect((await look()).stop?.error).toBe("closed");
     vi.stubEnv("IMPORT_DOOR", "1");
     vi.stubEnv("COMPANION_GUEST_REPLIES", "0");
     expect((await bring()).status).toBe(404);

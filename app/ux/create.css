@@ -571,6 +571,27 @@
     font-size: var(--text-base);
   }
 }
+/* The short form (app/import/BringForm.tsx): their name and age on one row, and boxes two lines tall that grow with what's
+   written, so a small phone has the whole of it in about a screen. */
+.bring-who {
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr) 5.5rem;
+  grid-auto-flow: column;
+  column-gap: var(--space-3);
+}
+.bring-form textarea {
+  min-height: 4.25rem;
+  field-sizing: content;
+}
+.bring-form :is(p, .check, .bring-who label) {
+  margin: 0;
+}
+.bring-form > .check {
+  margin-block: var(--space-2);
+}
+.bring-form button[type="submit"] {
+  margin: 0;
+}
 .import-actions {
   display: flex;
   flex-wrap: wrap;

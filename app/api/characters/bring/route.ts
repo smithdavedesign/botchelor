@@ -3,13 +3,15 @@ import { adultCookie, clearAdultCookie, hasAdultCookie } from "@/lib/age";
 import { saysMinor } from "@/lib/age-said";
 import { BRING_ALL_LIMITS, BRING_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
 import { bringProblem } from "@/lib/bring-check";
+import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
 import { leftOffFacts, LEFT_OFF_MAX } from "@/lib/brought";
-import { companionAllowed, declaredMinor, followUpWriter, guestOpening, saidUnder18, UNDER_18_MESSAGE } from "@/lib/companion";
+import { companionAllowed, declaredMinor, followUpWriter, guestOpening, saidUnder18 } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionThreadHref } from "@/lib/companion-shared";
-import { crisisCheck, crisisField, crisisIntent } from "@/lib/crisis";
+import { crisisCheck, crisisField, crisisIntent, type CrisisResources } from "@/lib/crisis";
 import { getDb, type Db } from "@/lib/db";
-import { handle, json, parseBody, readJson, session, type Session } from "@/lib/http";
+import { handle, json, readJson, session, type Session } from "@/lib/http";
+import { getMetaT } from "@/lib/i18n/server";
 import { cleanName, pronounsFrom } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { recordLanguage } from "@/lib/language-seen";
@@ -52,16 +54,18 @@ async function ranOut(db: Db, sess: Session): Promise<"replies" | "characters" |
 }
 
 /**
- * Asked as somebody starts on the form: whether they can finish it, before they write anything. It also gives a new
- * visitor the signed session their character will belong to, so a second press or an answer that got lost on the way
+ * Asked as somebody starts on the form: `stop`, why they couldn't finish it whatever they write, or null. It also gives a
+ * new visitor the signed session their character will belong to, so a second press or an answer that got lost on the way
  * finds the character that was saved.
  */
 export const GET = handle(async (req: Request) => {
   const sess = session(req);
   const db = await getDb();
-  const open = bringOn() && (await mayChat(db, req, sess)) && !(await declaredMinor(db, sess.userId));
+  const t = await getMetaT();
+  const open = bringOn() && (await mayChat(db, req, sess));
+  const stop: BringStop | null = !open ? "closed" : (await declaredMinor(db, sess.userId)) ? "adults_only" : await ranOut(db, sess);
 
-  return json({ open, signed_in: sess.authenticated, ran_out: open ? await ranOut(db, sess) : null }, 200, sess);
+  return json({ stop: stop && { error: stop, message: stopWords(t, stop) } }, 200, sess);
 });
 
 /**
@@ -70,26 +74,32 @@ export const GET = handle(async (req: Request) => {
  * (lib/brought-hello.ts).
  *
  * 201 (200 when this form had saved it already) `{ character_id, thread_id, href }`. Otherwise `error` says why nothing
- * was: `refused` (with `field`, `reason` and the words, lib/bring-check.ts), `adults_only`, `sign_in` (`ran_out`),
- * `limited` (`scope`) or `no_cookies`.
+ * was, and `message` says it to them in their language: `refused` is about their words (`field`, `reason`:
+ * lib/bring-check.ts), and the rest are lib/bring-words.ts BringStop.
  *
  * Words that may be somebody's in a crisis are never kept. The character is, and its chat opens paused, on the help
  * (app/companion/[id]/page.tsx); a refusal carries it as `crisis_resources`.
  */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
-  if (!bringOn()) return json({ error: "not_found", message: "Not found." }, 404, sess);
-  const input = parseBody(Bring, await readJson(req), "invalid_bring");
+  const t = await getMetaT();
+  let help: CrisisResources | null = null;
+  const no = (status: number, body: { error: string; message: string } & Record<string, unknown>) => json({ ...body, ...crisisField(help) }, status, sess);
+  const stopped = (status: number, stop: BringStop) => no(status, { error: stop, message: stopWords(t, stop) });
+
+  if (!bringOn()) return stopped(404, "closed");
+  const read = Bring.safeParse(await readJson(req));
+  if (!read.success) return stopped(422, "invalid_bring");
+  const input = read.data;
   const { name, who, call_you, left_off } = input;
   const db = await getDb();
-  const help = crisisCheck("bring", who, left_off);
-  const no = (status: number, body: Record<string, unknown>) => json({ ...body, ...crisisField(help) }, status, sess);
-  if (!(await mayChat(db, req, sess))) return no(401, { error: "sign_in", ran_out: null });
+  help = crisisCheck("bring", who, left_off);
+  if (!(await mayChat(db, req, sess))) return stopped(404, "closed");
   // The session this page was given didn't come back. A character saved now would belong to nobody they could be again.
-  if (sess.isNew && input.seen) return no(409, { error: "no_cookies" });
+  if (sess.isNew && input.seen) return stopped(409, "no_cookies");
 
   const adultsOnly = () => {
-    const res = no(403, { error: "adults_only", message: UNDER_18_MESSAGE });
+    const res = stopped(403, "adults_only");
     res.headers.append("set-cookie", clearAdultCookie());
     return res;
   };
@@ -109,12 +119,11 @@ export const POST = handle(async (req: Request) => {
   if (before) return saved(before);
 
   const problem = await bringProblem({ name, who, call_you, left_off }, sess.userId);
-  if (problem) return no(422, { error: "refused", ...problem });
+  if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
   const out = await ranOut(db, sess);
-  if (out) return no(401, { error: "sign_in", ran_out: out });
-  const over = (await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? ((await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS)) ? "everyone" : null);
-  if (over) return no(429, { error: "limited", scope: over });
+  if (out) return stopped(401, out);
+  if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return stopped(429, "limited");
 
   const near = !help && left_off !== "" && (await lineInCrisis(left_off, "bring", (await followUpWriter(db, CRISIS_MS)) ?? undefined)).crisis;
   if (near) await countCrisis(db, "bring");

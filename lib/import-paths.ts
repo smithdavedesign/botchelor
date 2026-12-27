@@ -12,6 +12,13 @@ export const CHARACTER_AI_ALTERNATIVE_PATH = "/alternatives/character-ai";
  */
 export const CAI_SOURCE = "cai";
 export const IMPORT_CAI_PATH = `${IMPORT_PATH}?from=${CAI_SOURCE}`;
+/**
+ * The two doors for somebody who needs a whole character, made in the builder: whoever is already there (/create), and
+ * whoever has an invite to the show's casting. They get the paste box, never the short form, which ends in a chat.
+ */
+export const IMPORT_BUILDER_PATH = `${IMPORT_PATH}?from=builder`;
+export const IMPORT_CASTING_PATH = `${IMPORT_PATH}?from=casting`;
+export const BUILDER_SOURCES: ReadonlySet<string | null> = new Set(["builder", "casting"]);
 /** Where /import leaves the draft for /create?imported=1 (this browser only; read once, then removed). */
 export const IMPORT_STORAGE_KEY = "botchelor:import:v1";
 /** Where the export reader (/tools/character-ai-export) leaves a character for /import: this tab only, read once, then removed. */

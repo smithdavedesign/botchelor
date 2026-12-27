@@ -92,7 +92,7 @@ import { useNewFace } from "@/app/useNewFace";
 import { APPEARANCE_MAX, DEALBREAKER_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 import { THIS_WEEK_MAX } from "@/lib/life";
 import type { ImportedDraft } from "@/lib/import-character";
-import { IMPORT_PATH, IMPORT_STORAGE_KEY } from "@/lib/import-paths";
+import { IMPORT_BUILDER_PATH, IMPORT_STORAGE_KEY } from "@/lib/import-paths";
 import { sendHeldUs, type ImportMemoryNote } from "@/app/import/held-history";
 import ImportMemory from "@/app/import/ImportMemory";
 import { stampDateStarted } from "@/lib/engagement-keys";
@@ -1472,7 +1472,7 @@ export default function CreateWizard({
                 {tr("Use a sample character")}
               </button>
               {" · "}
-              <Link href={IMPORT_PATH}>{tr("Import one from another app")}</Link>
+              <Link href={IMPORT_BUILDER_PATH}>{tr("Import one from another app")}</Link>
             </p>
           </div>
         </form>
@@ -1510,7 +1510,7 @@ export default function CreateWizard({
                 {!imported && !startPair && (
                   <>
                     {" "}
-                    {tr("or")} <Link href={IMPORT_PATH}>{tr("bring one from another app")}</Link>
+                    {tr("or")} <Link href={IMPORT_BUILDER_PATH}>{tr("bring one from another app")}</Link>
                   </>
                 )}
                 {expressOffered && !expressNote && (
