@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { signinHere, trackConversion } from "@/app/conversion";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
@@ -33,6 +33,21 @@ async function wordsFrom(handed: ImportHandoff): Promise<Words | null> {
   const sheet = reader && read ? reader.mapSource(read.fields).draft.sheet : null;
 
   return { ...BLANK, name: sheet?.name ?? "", age: sheet?.age ?? "", who: reader?.cutTo(sheet?.bio ?? "", WHO_MAX) ?? "", left_off: handed.leftOff ?? "" };
+}
+
+/** A box for a few lines. The browser cuts a longer paste without a word, so near its end it says how much is in it. */
+function Lines({ id, maxLength, ...box }: ComponentProps<"textarea"> & { id: string; maxLength: number }) {
+  const [length, setLength] = useState(String(box.defaultValue ?? "").length);
+  const count = `${id}-count`;
+
+  return (
+    <div>
+      <textarea {...box} id={id} rows={2} required maxLength={maxLength} aria-describedby={[box["aria-describedby"], count].filter(Boolean).join(" ")} onChange={(e) => setLength(e.target.value.length)} />
+      <span className="muted small bring-count" id={count} aria-live="polite">
+        {length >= maxLength - 60 && `${length}/${maxLength}`}
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -220,16 +235,10 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       </div>
       {why("name")}
       <label htmlFor="bring-who">{t("Who are they?")}</label>
-      <textarea {...box("who")} rows={2} required minLength={WHO_MIN} maxLength={WHO_MAX} placeholder={t("Runs a night bakery. Pretends not to like anybody.")} />
+      <Lines {...box("who")} minLength={WHO_MIN} maxLength={WHO_MAX} placeholder={t("Runs a night bakery. Pretends not to like anybody.")} />
       {why("who")}
       <label htmlFor="bring-left_off">{t("Where did you two leave off?")}</label>
-      <textarea
-        {...box("left_off", "bring-hint")}
-        rows={2}
-        required
-        maxLength={LEFT_OFF_MAX}
-        placeholder={t("He burned the last tray and blamed the oven. I said he owed me a croissant.")}
-      />
+      <Lines {...box("left_off", "bring-hint")} maxLength={LEFT_OFF_MAX} placeholder={t("He burned the last tray and blamed the oven. I said he owed me a croissant.")} />
       <p className="muted small" id="bring-hint">
         {t("One thing that happened is plenty. What you write here is all they'll know.")}
       </p>

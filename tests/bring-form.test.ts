@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import I18nProvider from "@/app/I18nProvider";
 import BringForm from "@/app/import/BringForm";
 import HandedOver from "@/app/import/Handed";
+import { LEFT_OFF_MAX } from "@/lib/brought";
 import { characterText, type ExportCharacter } from "@/lib/cai-export";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import type { Locale } from "@/lib/i18n/locales";
-import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
+import { IMPORT_HANDOFF_KEY, WHO_MAX } from "@/lib/import-paths";
 import { aBrowser, inUse } from "./in-use";
 
 const WORDS = { name: "Kai", age: "32", who: "Runs a night bakery.", left_off: "He burned the last tray.", call_you: "Sam" };
@@ -21,7 +22,6 @@ type Asked = { method: string; headers: Headers; body: Record<string, unknown> }
 let browser: ReturnType<typeof aBrowser>;
 let asked: Asked[];
 /** What the server says to the button; null for an answer that never comes. */
-
 let answer: { status: number; body: unknown } | null;
 let stop: unknown;
 const posts = () => asked.filter((a) => a.method === "POST");
@@ -49,24 +49,21 @@ afterEach(() => vi.unstubAllGlobals());
 function open({ from = null, locale = "en" }: { from?: string | null; locale?: Locale } = {}) {
   const messages = locale === "en" ? {} : CATALOGS[locale].client;
   const page = inUse(createElement(I18nProvider, { locale, messages, children: createElement(HandedOver, { children: createElement(BringForm, { from }) }) }));
-  const form = () => page.find((el) => el.tag === "form")!;
-  const heard = () => page.fire(form(), "onChange");
 
   return {
     ...page,
     type(words: Partial<typeof WORDS>) {
-      page.fire(form(), "onFocusCapture");
-
       for (const [name, value] of Object.entries(words)) {
+        page.fire(page.named(name), "onFocusCapture");
         page.named(name).value = value;
-        heard();
+        page.fire(page.named(name), "onChange");
       }
     },
     tick() {
       page.named("adult").checked = true;
-      heard();
+      page.fire(page.named("adult"), "onChange");
     },
-    press: () => page.fire(form(), "onSubmit"),
+    press: () => page.fire(page.find((el) => el.tag === "form")!, "onSubmit"),
     words: () => Object.fromEntries(Object.keys(WORDS).map((name) => [name, page.named(name).value])),
   };
 }
@@ -126,6 +123,20 @@ describe("what it keeps in the tab", () => {
   });
 });
 
+it("says how much is in a long box near its end, and for an export's words at once: a longer paste is cut there", async () => {
+  const page = open();
+  page.type({ who: "a".repeat(WHO_MAX - 61), left_off: "b".repeat(LEFT_OFF_MAX) });
+  expect(page.text()).not.toContain(`/${WHO_MAX}`);
+  expect(page.text()).toContain(`${LEFT_OFF_MAX}/${LEFT_OFF_MAX}`);
+  page.type({ who: "a".repeat(WHO_MAX - 60) });
+  expect(page.text()).toContain(`${WHO_MAX - 60}/${WHO_MAX}`);
+
+  fromExport({ description: "He keeps a lamp lit for whoever is late" + ", and one for whoever is later".repeat(12) });
+  const full = open();
+  await full.until(() => expect(full.named("name").value).toBe("Captain Oriel"));
+  expect(full.text()).toContain(`${full.named("who").value.length}/${WHO_MAX}`);
+});
+
 describe("when their words may be somebody's in a crisis", () => {
   const send = async (status: number, body: Record<string, unknown>) => {
     answer = { status, body: { ...body, crisis_resources: CRISIS_RESOURCES } };
@@ -161,7 +172,7 @@ it("closes at the first touch for somebody who has said they're under 18, and ke
   fromExport();
   const page = open();
   await page.until(() => expect(browser.tab.has("bz_bring")).toBe(true));
-  page.fire(page.find((el) => el.tag === "form")!, "onFocusCapture");
+  page.fire(page.named("name"), "onFocusCapture");
   await page.until(() => expect(page.text()).toBe("This is for adults."));
   expect(browser.tab.size).toBe(0);
 });

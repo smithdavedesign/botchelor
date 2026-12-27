@@ -19,6 +19,7 @@ const TICKED = new Set(["checkbox", "radio"]);
 /** An element on the page. A box keeps what's typed in it until it's another box (a new `key`), as in a browser. */
 export class El {
   kids: (El | string)[] = [];
+  parent: El | null = null;
   value: string;
   checked: boolean;
   readonly elements = { namedItem: (name: string): El | null => this.all.find((el) => el.props.name === name) ?? null };
@@ -180,6 +181,8 @@ export function inUse(ui: React.ReactNode) {
     el.props = props;
     el.kids = build(children, here);
 
+    for (const kid of el.kids) if (kid instanceof El) kid.parent = el;
+
     if (props.ref) (props.ref as { current: unknown }).current = el;
 
     return [el];
@@ -214,9 +217,9 @@ export function inUse(ui: React.ReactNode) {
     focused: () => page.focused,
     find: (by: (el: El) => boolean) => root.all.find(by) ?? null,
     named: (name: string) => root.elements.namedItem(name)!,
-    /** Has an element hear of something, as its handler would. */
-    fire(el: El, handler: string, event: Props = {}) {
-      (el.props[handler] as ((e: Props) => void) | undefined)?.({ preventDefault() {}, currentTarget: el, ...event });
+    /** Something happens to an element: it hears of it, then everything around it. */
+    fire(el: El, handler: string) {
+      for (let at: El | null = el; at; at = at.parent) (at.props[handler] as ((e: Props) => void) | undefined)?.({ preventDefault() {}, currentTarget: at, target: el });
       draw();
     },
     /** For what the component waits on: an answer, a file. */

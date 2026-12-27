@@ -586,6 +586,11 @@
 .bring-form :is(p, .check, .bring-who label) {
   margin: 0;
 }
+.bring-count {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .bring-form > .check {
   margin-block: var(--space-2);
 }
