@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
-import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { appEnv, build, FFMPEG, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 import { randomBytes } from "node:crypto";
 
 const OUT_DIR = join(ROOT, "docs", "screenshots");
@@ -74,7 +74,7 @@ function stillOf(a, b) {
   const cast = (id) => join(ROOT, "public", "cast", `${id}-v3.webp`);
   // A 9:16 two-shot: the two portraits side by side on a dark band, centred on a portrait canvas, so it fills a shot tile.
   const filter = "[0:v]scale=288:384[l];[1:v]scale=288:384[r];[l][r]hstack=inputs=2[both];[both]pad=576:1024:0:320:color=0x140a1c[out]";
-  const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", cast(a), "-i", cast(b), "-filter_complex", filter, "-map", "[out]", "-frames:v", "1", still], { stdio: ["ignore", "ignore", "inherit"] });
+  const r = spawnSync(FFMPEG, ["-v", "error", "-y", "-i", cast(a), "-i", cast(b), "-filter_complex", filter, "-map", "[out]", "-frames:v", "1", still], { stdio: ["ignore", "ignore", "inherit"] });
   if (r.status !== 0) throw new Error("ffmpeg failed");
   return readFileSync(still);
 }

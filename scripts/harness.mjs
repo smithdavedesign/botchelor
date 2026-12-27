@@ -15,8 +15,15 @@ import { createServer } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ffmpegStatic from "ffmpeg-static";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/**
+ * The ffmpeg the browser suites and the screenshot scripts make their stand-in pictures and clips with: the app's own
+ * (lib/media-tools/ffmpeg.ts), so none of them needs one installed. GitHub's machines have none (2026-12-21: both
+ * After Dark suites stopped at their first picture).
+ */
+export const FFMPEG = process.env.FFMPEG_PATH || ffmpegStatic || "ffmpeg";
 const NEXT_BIN = join(ROOT, "node_modules", "next", "dist", "bin", "next");
 
 // ---------------------------------------------------------------------------------------------------
