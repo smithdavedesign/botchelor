@@ -20,6 +20,7 @@ import { characterPortrait, stagePicture, venueBackdrop } from "./portraits";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { isOnSeasonCast, leadAndSuitors } from "./season-cast";
 import { seasonStorylines } from "./season-storyline";
+import { nightState, resultLine, townNight, type NightState, type TownNight } from "./town-night";
 import { sharedStale } from "./shared-cache";
 import { NEIGHBOURHOODS, neighbourhoodOfVenue, type Neighbourhood } from "./social/world";
 import { soft } from "./soft";
@@ -99,8 +100,8 @@ export type TownFacts = {
   apart: { from: string; to: string; from_name: string; to_name: string }[];
   /** This week's race on a lead month: who is up against whom, and who is in danger. */
   race: { id: string; rival: string | null; rival_name: string | null; in_danger: boolean }[];
-  /** The next ceremony's Sunday (YYYY-MM-DD), when the season has one. */
-  ceremony_on: string | null;
+  /** A show's weekly night the town is thinking about: a ceremony or a recoupling (lib/town-night.ts). */
+  night: TownNight | null;
   residents: TownResident[];
   /** The house's latest scene, heard from the gate: two lines of it, and where to read the rest. */
   overheard: { href: string; lines: { name: string; text: string }[] } | null;
@@ -159,6 +160,9 @@ export type TownPlaceView = {
 /** The day's story thread (the PRD's "quests, lightly"): the paper, then the person it's about, then one thing to do. */
 export type TownQuest = { headline: string; character_id: string; name: string; slug: string; action: StoryAction };
 
+/** A show night as a street shows it. */
+export type TownNightView = Pick<TownNight, "kind" | "show" | "at" | "slug" | "vote_href" | "result"> & { state: NightState };
+
 export type TownView = {
   slug: string;
   name: string;
@@ -166,8 +170,8 @@ export type TownView = {
   phase: TownPhase;
   weather: TownWeather;
   event: { name: string; line: string; here: boolean; slug: string } | null;
-  /** A rose ceremony tonight: the town is watching the house. */
-  ceremony: boolean;
+  /** A show night: its vote open, the town gathering for it, or the morning after (lib/town-night.ts). */
+  night: TownNightView | null;
   width: number;
   start: number;
   places: TownPlaceView[];
@@ -246,6 +250,49 @@ const firstSentence = (s: string): string => {
 /** The most letters of a headline somebody says aloud: a quote in the paper can be four times as long, and is whole there. */
 const SAID_LETTERS = 90;
 
+/** Which lines a show night takes: the house's ceremony, the villa's recoupling, or a recoupling somewhere not yet known. */
+type NightKey = "ceremony" | "villa" | "recoupling";
+
+const nightKey = (n: TownNight): NightKey => (n.kind === "ceremony" ? "ceremony" : n.place ? "villa" : "recoupling");
+const WHERE: Record<NightKey, string> = { ceremony: "up at the house", villa: "down at the villa", recoupling: "" };
+
+/** What the cast say while the town gathers, when they've nothing of their own to say. */
+const CAST_GATHERING: Record<NightKey, string> = {
+  ceremony: "Ceremony night up at the house. The whole town is pretending not to watch.",
+  villa: "Recoupling night at the villa. The whole town is pretending not to watch.",
+  recoupling: "Recoupling night. Everyone's pretending not to care who ends up with who.",
+};
+
+/** What the locals say while the town gathers, one after another round the crowd. */
+const LOCALS_GATHERING: Record<NightKey, readonly string[]> = {
+  ceremony: ["Ceremony night. Somebody's going home.", "I brought a flask and a folding chair. I've done this before.", "If they drag the last name out again I'm climbing the fence."],
+  villa: ["Recoupling night. Somebody's sleeping on the daybed.", "I've a list of who should swap. It's laminated.", "You can hear the villa arguing from the end of the pier."],
+  recoupling: ["Recoupling night. Nobody's admitting they care.", "I've a list of who should swap. It's laminated.", "Somebody's going home with somebody new tonight."],
+};
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/**
+ * A local's first line on a show night: while it gathers, the night's own (every local); while the vote is open and the
+ * morning after, every other local brings it up and the rest keep to their own line (null).
+ */
+function localOnNight(night: TownNight, state: NightState, i: number): string | null {
+  const key = nightKey(night);
+
+  if (state === "gathering") return LOCALS_GATHERING[key][i % LOCALS_GATHERING[key].length];
+
+  if (i % 2 === 1) return null;
+  const day = DAYS[new Date(night.at).getUTCDay()];
+
+  if (state === "soon") {
+    if (key === "ceremony") return `Ceremony's on ${day}. I've a vote and I'm not afraid to use it.`;
+
+    return key === "villa" ? `The villa recouples on ${day}. I've opinions.` : `The recoupling's on ${day}. I've opinions and a vote.`;
+  }
+
+  return night.result ? `Did you see? ${resultLine(night.result)}` : `Long night ${WHERE[key] || "last night"}. I'm still not over it.`;
+}
+
 /** Offsets from a place's centre for the first, second, third... figure there: close in, then wider, alternating sides. */
 const OFFSETS = [-48, 52, -104, 108, -150, 154] as const;
 
@@ -256,8 +303,10 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
   const street = streetOf(slug, { villa: !!f.villa });
 
   if (!street) return null;
-  const today = f.now.slice(0, 10);
-  const ceremony = f.ceremony_on === today && (phase === "evening" || phase === "late");
+  const state = nightState(f.night, new Date(f.now));
+  const night = state && f.night ? f.night : null;
+  /** Where the whole town has gone tonight, when it's gathering somewhere it can stand. */
+  const gather = state === "gathering" ? (night?.place ?? null) : null;
   const placeIds = new Set(street.places.map((p) => p.id));
   const byId = new Map<string, Face>([...f.cast, ...(f.villa ?? [])].map((c) => [c.id, c]));
   const storyOf = (id: string) => f.stories.find((s) => s.character_ids.includes(id)) ?? null;
@@ -289,10 +338,11 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
     const bubble =
       (headline && clipLine(headline, SAID_LETTERS)) ??
       (other ? `Tonight: ${shortName(c.name)} and ${shortName(other.name)}. No, we're not telling you how it goes.` : null) ??
-      (ceremony && w.inside ? "Ceremony tonight. Nobody up here is eating." : null) ??
+      (state === "gathering" && night?.kind === "ceremony" && w.inside ? "Ceremony tonight. Nobody up here is eating." : null) ??
       (race?.rival_name ? `Everyone says it's me against ${race.rival_name} this week.` : null) ??
       (apart ? `Yes, I saw who unfollowed who. Ask me.` : null) ??
-      (ceremony ? "Ceremony night up at the house. The whole town is pretending not to watch." : null) ??
+      (state === "gathering" && night ? CAST_GATHERING[nightKey(night)] : null) ??
+      (state === "after" && night?.result ? `Did you hear? ${resultLine(night.result)}` : null) ??
       (TOWN_OPENERS[c.id] && !w.inside && TOWN_SPOTS[c.id]?.venue === w.place ? firstSentence(TOWN_OPENERS[c.id]) : null) ??
       (f.event && f.event.slug === slug ? firstSentence(f.event.line) : null);
 
@@ -349,13 +399,13 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
     });
   }
 
-  // The locals, where their day puts them; on a ceremony night the ones on the hill gather at the gate.
-  for (const l of TOWN_LOCALS) {
+  // The locals, where their day puts them; on a show night everyone who is out turns out for it, from every street.
+  for (const [i, l] of TOWN_LOCALS.entries()) {
     let place = l.where[phase];
 
     if (!place) continue;
 
-    if (ceremony && slug === "the-heights" && placeIds.has(place)) place = HOUSE_SPOT;
+    if (gather) place = gather;
 
     if (!placeIds.has(place)) continue;
     drafts.push({
@@ -369,7 +419,7 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
       look: lookFor({ id: l.id, hue: l.hue }),
       place,
       doing: l.role,
-      bubble: ceremony ? "Ceremony night. Somebody's going home." : firstSentence(l.lines[0].text),
+      bubble: (night && state ? localOnNight(night, state, i) : null) ?? firstSentence(l.lines[0].text),
       marker: null,
       talk: false,
       inside: false,
@@ -456,7 +506,7 @@ export function townNow(f: TownFacts, slug: string, phase: TownPhase): TownView 
     phase,
     weather: f.weather,
     event: f.event ? { name: f.event.name, line: f.event.line, here: f.event.slug === slug, slug: f.event.slug } : null,
-    ceremony,
+    night: night && state ? { kind: night.kind, show: night.show, at: night.at, slug: night.slug, vote_href: night.vote_href, result: night.result, state } : null,
     width: street.width,
     start: street.start,
     places,
@@ -706,7 +756,7 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
 
     if (spot && greeter) {
       // What they say there is their own: what they had to say already if it is about them or the night (the paper, a
-      // rival, the ceremony), else their line for the newsstand (lib/town-map.ts TOWN_STEPOVERS), and only failing both a
+      // rival, the show night), else their line for the newsstand (lib/town-map.ts TOWN_STEPOVERS), and only failing both a
       // hello anyone could say. Never a line about the lane, the stall or the machine they have walked away from, which a
       // local's first line is too.
       const g = greeter;
@@ -731,7 +781,8 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     greeter.bubble ??= hello;
   }
 
-  giveWays(world, needed, figures, dates, phase === "evening" || phase === "late");
+  // Nobody in a crowd gathered for a show night strolls: it's packed.
+  giveWays(world, needed, figures, dates, phase === "evening" || phase === "late", first.night?.state === "gathering" ? (f.night?.place ?? null) : null);
 
   return {
     slug: home,
@@ -740,7 +791,7 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
     phase,
     weather: f.weather,
     event: first.event ? { name: first.event.name, line: first.event.line, slug: first.event.slug } : null,
-    ceremony: first.ceremony,
+    night: first.night,
     map: { cols: world.cols, rows: world.rows, grid: world.grid, decor: world.decor, districts: world.districts },
     places,
     figures,
@@ -780,9 +831,9 @@ function gazeAt(world: World, s: Tile, night: boolean): Facing | undefined {
  * town could have stood somebody on (open, needed by no place, door or way in, in sight), too close (tooClose) to nobody
  * else's place or tiles, given in the town's own order, so nobody strolling ever meets anybody; and what each looks at
  * there (gazeAt). None for anyone inside, whoever greets you, tonight's two on a date (by their ids alone: whatever
- * became of the date is never read) or anyone listed twice. Only where people stand decides it.
+ * became of the date is never read), anyone listed twice, or anyone in a crowd packed at `packed` (a show night's gathering). Only where people stand decides it.
  */
-function giveWays(world: World, needed: ReadonlySet<number>, figures: WorldFigure[], dates: readonly TownDate[], night: boolean): void {
+function giveWays(world: World, needed: ReadonlySet<number>, figures: WorldFigure[], dates: readonly TownDate[], night: boolean, packed: string | null = null): void {
   const dating = new Set(dates.flatMap((d) => [d.a.id, d.b.id]));
   const count = new Map<string, number>();
 
@@ -790,7 +841,7 @@ function giveWays(world: World, needed: ReadonlySet<number>, figures: WorldFigur
   const given: Tile[] = [];
 
   for (const g of figures) {
-    if (g.inside || g.greets || dating.has(g.id) || (count.get(g.id) ?? 0) > 1) continue;
+    if (g.inside || g.greets || g.place === packed || dating.has(g.id) || (count.get(g.id) ?? 0) > 1) continue;
     const beside = STROLL_WAYS.map(([way, dx, dy]) => ({ way, tx: g.tx + dx, ty: g.ty + dy }));
     const open = (s: Tile) => WALKABLE.includes(tileAt(world, s.tx, s.ty)) && !needed.has(tileKey(s.tx, s.ty)) && inSight(world, s);
     const clear = (s: Tile) => figures.every((o) => o === g || !tooClose(o, s)) && given.every((o) => !tooClose(o, s));
@@ -880,7 +931,7 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
   const nowIso = now.toISOString();
   const islandOn = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends;
 
-  const [castRows, villaRows, dateRows, historyRows, issue, follows, season, residentRows, scene] = await Promise.all([
+  const [castRows, villaRows, dateRows, historyRows, issue, follows, season, residentRows, scene, night] = await Promise.all([
     db
       .query<FaceRow & { locked: boolean }>(`select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, (c.premium_sku is not null) as locked, ${lookSql("c")} from characters c where c.is_house and c.visibility = 'public' order by c.id`)
       .then((r) => r.rows)
@@ -949,6 +1000,7 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
       .then((r) => r.rows)
       .catch(soft("town: residents", [])),
     latestHouseScene(db, now).catch(soft("town: house scene", null)),
+    townNight(db, now, env),
   ]);
 
   const cast = castRows.filter((c) => TOWN_SPOTS[c.id] || isOnSeasonCast(c.id, now)).map((c) => ({ ...face(c), ...(c.locked ? { locked: true } : {}) }));
@@ -1010,7 +1062,7 @@ export async function townFacts(db: Db, now: Date = new Date(), env: Record<stri
 
       return { id: c.character_id, rival: rival?.character_id ?? null, rival_name: rival ? shortName(rival.name) : null, in_danger: c.in_danger };
     }),
-    ceremony_on: season?.held_on ?? null,
+    night,
     residents,
     overheard: scene && scene.lines.length ? { href: `/house?scene=${encodeURIComponent(scene.id)}#scene-${scene.id}`, lines: scene.lines.slice(0, 2).map((l) => ({ name: shortName(l.name), text: l.text })) } : null,
     weather: townWeather(now),

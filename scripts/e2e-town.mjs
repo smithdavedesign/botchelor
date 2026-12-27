@@ -2656,15 +2656,17 @@ async function main() {
 
     await step("on a phone the day's news waits for your first step, then comes one line at a time over the pad, each folding into a dot on the bar's button for it; it steps aside for whoever speaks, and a Polish or Turkish name stays in the town's own letters", async () => {
       const fresh = await visitor({ screen: PHONE_IN_BROWSER });
-      // A day with an event and a ceremony, and somebody with a name the font's first file can't spell.
+      // A day with an event and a show night the town is gathering for (lib/town-night.ts), and somebody with a name the
+      // font's first file can't spell.
       let renamed = "";
-      const ceremony = "Rose ceremony tonight. The town is watching the house.";
+      const ceremony = "Rose ceremony tonight. The whole town has gone up to the house.";
+      const night = { kind: "ceremony", show: "botchelor", at: new Date().toISOString(), slug: "the-heights", vote_href: null, result: null, state: "gathering" };
       const event = { name: "Lights-on on Neon Mile", line: "Every sign on the Mile is switched on at once tonight. One always blows. People bet on which.", slug: "neon-mile" };
       const town = await afternoon(fresh, (view) => {
         const them = view.figures.find((f) => f.slug === "neon-mile" && f.bubble && !f.greets && !f.inside) ?? view.figures.find((f) => f.slug === "neon-mile" && f.bubble && !f.inside);
         renamed = them.id;
         them.short = "Łukasz Şeyma";
-        return { ...view, ceremony: true, event };
+        return { ...view, night, event };
       });
       // Which of the town's letters are fetched: the second file only for a name that needs it.
       const fetched = [];
@@ -2729,12 +2731,12 @@ async function main() {
       const held = [await news.getAttribute("data-news"), await p.evaluate(() => document.activeElement?.classList.contains("town-news-line"))];
       assert(held[0] === "story" && held[1], `the line waits while it has the keys (9s on: ${held[0]}, the keys still on it: ${held[1]})`);
       await p.locator(".town-stage").focus();
-      // Left alone it folds away into a dot on the story's button, and the ceremony is next. Tapped at once, a notice
-      // opens to be read whole: the ceremony folds into the event NEWS_FOR (8s) on, sooner than the looks at the dot
+      // Left alone it folds away into a dot on the story's button, and the night is next. Tapped at once, a notice
+      // opens to be read whole: the night folds into the event NEWS_FOR (8s) on, sooner than the looks at the dot
       // below take on a slow runner, so taking them first tapped the event (CI, 2026-12-26).
-      await p.locator('.town-news[data-news="ceremony"]').waitFor({ timeout: 15_000 });
+      await p.locator('.town-news[data-news="night"]').waitFor({ timeout: 15_000 });
       await news.locator(".town-news-line").click();
-      await p.locator('.town-news[data-news="ceremony"][data-whole] .town-news-more').waitFor({ timeout: 5_000 });
+      await p.locator('.town-news[data-news="night"][data-whole] .town-news-more').waitFor({ timeout: 5_000 });
       assert((await bar(p, "Today's story").locator(".town-dot").count()) === 1, "the story folded into a dot on its button");
       // The dot is only a colour: with forced colours it keeps one of its own, not the button's under it.
       const dotLook = (el) => ({ adjust: getComputedStyle(el).forcedColorAdjust, colour: getComputedStyle(el).backgroundColor, button: getComputedStyle(el.closest("button")).backgroundColor, bar: getComputedStyle(document.querySelector(".town-hud-right")).backgroundColor });
@@ -2744,6 +2746,7 @@ async function main() {
       // Read whole, it has its way there and its ×. Put away by hand, it goes, and what was said aloud stays as it was:
       // nothing is said twice.
       assert((await news.getByRole("link", { name: "Watch it" }).getAttribute("href")) === "/watch", "the ceremony leads to where it is watched");
+      assert((await news.getByRole("button", { name: "Go there" }).count()) === 1, "and, from another street, to where the town has gone");
       await news.getByRole("button", { name: "Dismiss", exact: true }).click();
       await p.locator('.town-news[data-news="event"]').waitFor({ timeout: 5_000 });
       assert((await aloud.textContent()) === told, `putting a notice away says nothing new ("${await aloud.textContent()}")`);
@@ -2807,16 +2810,21 @@ async function main() {
 
     await step("on a phone the day's notices read in About before your first step still come up as news, once, and leave no dot on About: only the story's, which About doesn't have", async () => {
       const fresh = await visitor({ screen: PHONE_IN_BROWSER });
-      const town = await afternoon(fresh, (view) => ({ ...view, ceremony: true, event: { name: "Lights-on on Neon Mile", line: "Every sign on the Mile is switched on at once tonight.", slug: "neon-mile" } }));
+      // A ceremony whose vote is open: its notice leads to the ballot.
+      const night = { kind: "ceremony", show: "botchelor", at: new Date(Date.now() + 2 * 86_400_000).toISOString(), slug: "the-heights", vote_href: "/watch#vote-now", result: null, state: "soon" };
+      const town = await afternoon(fresh, (view) => ({ ...view, night, event: { name: "Lights-on on Neon Mile", line: "Every sign on the Mile is switched on at once tonight.", slug: "neon-mile" } }));
       const p = await fresh.newPage();
       await street(p, "neon-mile", "");
       await p.locator('[data-town][data-phase="afternoon"]').waitFor({ timeout: 30_000 });
       assert(!town.failed, `the afternoon's town was changed on its way to the page (${town.failed})`);
       await drawn(p);
-      // About first, before any step: it has the ceremony and the event whole.
+      // About first, before any step: it has the night and the event whole, the night with its ballot.
       await bar(p, "About").click();
       const sheet = p.locator("dialog.town-about-sheet[open]");
       await sheet.locator(".town-about-news").waitFor({ timeout: 5_000 });
+      const aboutNews = sheet.locator(".town-about-news");
+      assert(/Rose ceremony on \w+day\. The vote is open\./.test(await aboutNews.innerText()), `About says when the ceremony is and that its vote is open ("${await aboutNews.innerText()}")`);
+      assert((await aboutNews.getByRole("link", { name: "Vote" }).getAttribute("href")) === "/watch#vote-now", "the night's notice leads to its ballot while that's open");
       await p.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached", timeout: 5_000 });
       await p.locator(".town-stage").focus();
@@ -2828,7 +2836,7 @@ async function main() {
         await hold(p, key, 700);
       }
       await news.waitFor({ timeout: 5_000 });
-      // The story, the ceremony and the event, eight seconds each, each folding by itself.
+      // The story, the night and the event, eight seconds each, each folding by itself.
       await news.waitFor({ state: "detached", timeout: 40_000 });
       assert((await bar(p, "About").locator(".town-dot").count()) === 0, "what was read in About folds into no dot on it");
       assert((await bar(p, "Today's story").locator(".town-dot").count()) === 1, "the story, which About doesn't have, folds into its own button's dot");
