@@ -6,11 +6,13 @@ import { GET as memoryGet, POST as memoryPost } from "@/app/api/companion/[id]/m
 import { deleteAccount } from "@/lib/account";
 import { POST as createCharacter } from "@/app/api/characters/route";
 import {
+  COMPANION_DEFAULT_MODEL,
   COMPANION_LIMITS,
   companionEligible,
   companionFollowUp,
   companionNotice,
   companionOpen,
+  companionWriter,
   listCompanions,
   noticeDue,
   openOurAgentCast,
@@ -22,6 +24,7 @@ import {
   sendMessage,
   setCompanionModelForTests,
 } from "@/lib/companion";
+import { saveAdultSettings } from "@/lib/adult/settings";
 import { embedFacts, FACTS_EVERY, FACTS_IN_PROMPT, FACTS_PER_THREAD, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary, SUMMARY_EVERY } from "@/lib/companion-memory";
 import { gapWords, replyBubbles, SHOW_REDRAW_ASKS, SITTING_RULE, sittingMark } from "@/lib/companion-prompt";
 import { sittingsOf, updateRecaps } from "@/lib/companion-recaps";
@@ -249,6 +252,36 @@ describe("who can talk with a companion", () => {
       expect(by(HOUSE_CHARACTERS[3].id).on_show).toBe(false);
     } finally {
       setSeasonCastForTests(null);
+    }
+  });
+});
+
+describe("the companions' writer", () => {
+  it("is asked on the reviewed hosts only, and never to think first (a text can't wait for it)", async () => {
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      sent.push({ url: String(url), body: JSON.parse(String(init.body)) });
+
+      return Response.json({ choices: [{ message: { content: "{}" } }] });
+    });
+    setCompanionModelForTests(null);
+
+    try {
+      // No saved key, no writer: the show's model answers instead.
+      expect(await companionWriter(t.db, {})).toBeNull();
+      await saveAdultSettings(t.db, { openrouter_key: "sk-or-test-0000" });
+      await (await companionWriter(t.db, {}))!.complete([{ role: "user", content: "x" }]);
+      await (await companionWriter(t.db, { COMPANION_MODEL: "another/writer" }))!.complete([{ role: "user", content: "x" }]);
+      expect(sent.map((s) => s.url)).toEqual(Array(2).fill("https://openrouter.ai/api/v1/chat/completions"));
+      expect(sent.map((s) => s.body.model)).toEqual([COMPANION_DEFAULT_MODEL, "another/writer"]);
+
+      for (const { body } of sent) {
+        expect(body.provider).toEqual({ only: ["coreweave", "deepinfra"], sort: "throughput" });
+        expect(body.reasoning).toEqual({ effort: "none" });
+      }
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

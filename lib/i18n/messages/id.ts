@@ -4,8 +4,6 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
-    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "Teksnya panjang, jadi yang dibaca bagian awal dan bagian terbarunya: {read} dari {total} karakter.",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Browser ini tidak mengizinkan karakter dioper dari satu halaman ke halaman berikutnya (jendela pribadi?). Simpan chatnya sebagai teks, lalu tempelkan.",
     "terms": "ketentuan",
     "privacy notice": "pemberitahuan privasi",
     "content policy": "kebijakan konten",
@@ -3134,6 +3132,8 @@ const catalog: Catalog = {
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord memintamu menambahkan aplikasi Botchelor. Di sana hanya teks, dan {n} balasan sehari, dengan atau tanpa paket.",
     "Open Discord": "Buka Discord",
     "Unlink Discord": "Putuskan Discord",
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "Teksnya panjang, jadi yang dibaca bagian awal dan bagian terbarunya: {read} dari {total} karakter.",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Browser ini tidak mengizinkan karakter dioper dari satu halaman ke halaman berikutnya (jendela pribadi?). Simpan chatnya sebagai teks, lalu tempelkan.",
     "Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.": "Ada yang bilang umurnya di bawah 18 tahun di chat ini, jadi chat ini tidak bisa dibawa. Botchelor untuk orang dewasa (18+), baik orang maupun karakter.",
     "From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.": "Dari hasil ekspormu. Baca dulu semuanya, lalu tekan “{button}” di bagian akhir. Belum ada yang dikirim.",
     "Them": "Karakter",
@@ -6301,6 +6301,7 @@ const catalog: Catalog = {
     "Previously: {a} and {b} went on a date.": "Sebelumnya: {a} dan {b} pergi berkencan.",
     "Tonight: the Recoupling. Everyone chooses again.": "Malam ini: Tukar Pasangan. Semua memilih lagi.",
     "Tonight: another pair, another date.": "Malam ini: pasangan baru, kencan baru.",
+    "Writes what your companions text you, through OpenRouter.": "Menulis pesan yang dikirim para pendampingmu, lewat OpenRouter.",
     "Open your Character.AI export": "Buka hasil ekspor Character.AI-mu",
     "Got the file? {open}: read, search and save your chats. Nothing is uploaded.": "Sudah dapat filenya? {open}: baca, cari, dan simpan chatmu. Tidak ada yang diunggah.",
     "Open your export in your browser": "Buka hasil ekspormu di browser",

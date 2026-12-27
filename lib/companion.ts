@@ -155,8 +155,12 @@ export const NOTICE_EVERY_HOURS = 3;
 
 /* ------------------------------------------------ the model ------------------------------------------------ */
 
-/** The companions' writer: DeepSeek on OpenRouter (about $0.001 a message), never the show's free quota. */
-export const COMPANION_DEFAULT_MODEL = "deepseek/deepseek-chat-v3.1:nitro";
+/**
+ * The companions' writer: DeepSeek V4.1 Flash on OpenRouter (about $0.0004 a message), never the show's free quota. On
+ * the same people and judge it beat V3.1, the writer before it, on every score and in a third of the time
+ * (docs/companion-quality.md, 2026-12-27).
+ */
+export const COMPANION_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 /**
  * OpenRouter with the saved key (After Dark's, on the reviewed hosts that don't keep prompts), falling back to the show's
@@ -182,9 +186,19 @@ export async function companionWriter(db: Db, env: Record<string, string | undef
     // With the show's model behind it (25 s, then its own fallback's 25 s), a reply answers inside Cloudflare's 100 s.
     timeoutMs: leash.timeoutMs ?? 30_000,
     retryDelaysMs: leash.retryDelaysMs ?? [1_500],
-    extraBody: { usage: { include: true }, provider: adultProviderRouting(env) },
+    extraBody: companionCallBody(env),
   });
 }
+
+/**
+ * What every call to the companions' writer carries: its cost counted, the reviewed hosts only, and no thinking first
+ * (the newer models think by default, which a reply that should come in a second or two can't wait for).
+ */
+export const companionCallBody = (env: Record<string, string | undefined> = process.env): Record<string, unknown> => ({
+  usage: { include: true },
+  provider: adultProviderRouting(env),
+  reasoning: { effort: "none" },
+});
 
 let modelForTests: Model | null = null;
 /** Tests script the companion's model (lib/model.ts setModelForTests covers the fallback). */
