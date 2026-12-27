@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cardJsonFromPng,
+  cleanName,
   cutTo,
   freeTextFallback,
   importCharacter,
@@ -196,6 +197,26 @@ Wants: someone who'll split the last croissant
     expect(r.draft.traits).toEqual(["curious", "scatterbrained", "warm"]);
     expect(r.draft.extras.lines?.hello).toBe("You're standing on my basil.");
     expect(r.missing).toContain("an adult age (18 or over)");
+  });
+});
+
+describe("import: a name", () => {
+  it("is kept as it's spelled: a phone's apostrophe, an accent typed as its own character, a script that needs its marks", () => {
+    for (const [typed, kept] of [
+      ["D’Angelo", "D'Angelo"],
+      ["O‘Shea Black", "O'Shea Black"],
+      ["Zarʼryth", "Zar'ryth"],
+      ["Zoe\u0308", "Zoë"],
+      ["प्रिया", "प्रिया"],
+      ["ณัฐ", "ณัฐ"],
+    ])
+      expect(cleanName(typed), typed).toBe(kept);
+  });
+
+  it("keeps nothing of an emoji, not even the part nobody can see", () => {
+    expect(cleanName("Kai ❤\uFE0F")).toBe("Kai");
+    expect(cleanName("Kai❤\uFE0F Reyes")).toBe("Kai Reyes");
+    for (const none of ["❤\uFE0F", "\uFE0F", "👩\u200D❤\uFE0F\u200D👨"]) expect(cleanName(none)).toBe("");
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calledNames, shortName } from "@/lib/names";
+import { calledNames, ownLabel, shortName } from "@/lib/names";
 import { mentions } from "@/lib/text";
 
 describe("shortName", () => {
@@ -34,6 +34,19 @@ describe("calledNames", () => {
     // Never "The" or "Captain" by themselves: half of what anybody says has a "the" in it.
     expect(calledNames("The Duke")).toEqual(["The Duke", "Duke"]);
     expect(calledNames("")).toEqual([]);
+  });
+});
+
+describe("ownLabel", () => {
+  const without = (line: string, name: string) => line.replace(ownLabel(name), "");
+
+  it("takes off any name of theirs in front of a colon, a title or an initial too", () => {
+    for (const [label, name] of [["Don Draper", "Don Draper"], ["Don", "Don Draper"], ["King", "King Aldric"], ["Aldric", "King Aldric"], ["duke ", "Duke Ellison"], ["J", "J. Wren"], ["J.", "J. Wren"], ["The Duke", "The Duke"]])
+      expect(without(`${label}: Evening.`, name), label).toBe("Evening.");
+  });
+
+  it("leaves what they say alone", () => {
+    for (const line of ["Don't.", "Don leans on the bar.", "The floorboards creak: listen.", "King of what?", "Peggy: he said that?"]) for (const name of ["Don Draper", "The Duke", "King Aldric"]) expect(without(line, name)).toBe(line);
   });
 });
 

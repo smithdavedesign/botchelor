@@ -41,6 +41,17 @@ export function calledNames(name: string): string[] {
 }
 
 /**
+ * Their own name in front of a line, as a model labels it ("Don Draper: Evening."): anything they may be called, or the
+ * name's first word ("Don:", "J:"), which isn't a name by itself and before a colon can't be anything else.
+ */
+export function ownLabel(name: string): RegExp {
+  const first = name.trim().split(/\s+/)[0];
+  const labels = [...calledNames(name), first, first.replace(/\.$/, "")].filter(Boolean);
+
+  return new RegExp(`^\\s*(?:${labels.map(escapeRegExp).join("|")})\\s*:\\s*`, "i");
+}
+
+/**
  * Two characters' short names for one sentence ("Mira and Otto"), falling back to their full names when the short
  * ones are the same (#502: "Marguerite and Marguerite haven't matched yet" named nobody).
  */

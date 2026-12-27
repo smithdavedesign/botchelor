@@ -506,8 +506,13 @@ export function cleanName(raw: string | undefined): string {
   if (!raw) return "";
   const n = raw
     .split(/\r?\n/)[0]
+    .normalize("NFC")
+    // A phone types D’Angelo.
+    .replace(/[‘’ʼ]/g, "'")
     .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-    .replace(/[^\p{L}\p{N}' .-]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}' .-]/gu, " ")
+    // A mark on no letter is what's left of an emoji, and nobody can see it.
+    .replace(/(^|[^\p{L}\p{M}])\p{M}+/gu, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
   return n.split(" ").slice(0, MAX_NAME_WORDS).join(" ").slice(0, NAME_MAX).trim();

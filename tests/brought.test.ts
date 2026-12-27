@@ -282,6 +282,24 @@ describe("the first text", () => {
     expect(system).toContain("You and the person texting you go back further than what's written here");
   });
 
+  it("comes before a line they sent while it was being drawn and that was still being read when it came", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    const at = Date.now();
+    const times = [at, at + 9_000];
+    await hello(b.userId, threadId, { clock: () => new Date(times.shift()!) });
+    await sendMessage(t.db, b.userId, threadId, "I told him it was yours.", new Date(at + 4_000));
+    expect(said(await view(b.userId, threadId)).map(([, text]) => text)).toEqual([
+      companionNotice("Marisol Vane"),
+      "So the harbourmaster took it.",
+      "What did you tell him?",
+      "I told him it was yours.",
+      "Then we're both in trouble.",
+    ]);
+    // How long it took is still the real time.
+    expect(await threadBrought(threadId)).toMatchObject({ said: { at: new Date(at + 9_000).toISOString(), ms: 9_000 } });
+  });
+
   it("is asked for again when the page that was drawing it went away", async () => {
     const at = new Date("2026-12-28T20:00:00Z");
     const later = (ms: number) => new Date(at.getTime() + ms);

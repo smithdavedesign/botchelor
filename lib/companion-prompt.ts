@@ -11,7 +11,7 @@ import { contentWords, EVERYDAY_WORDS } from "./quality";
 import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { dateLabel, endingLabel, type Ending } from "./rules";
-import { calledNames, shortName } from "./names";
+import { calledNames, ownLabel, shortName } from "./names";
 import { escapeRegExp, mentions } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
@@ -1110,12 +1110,12 @@ export function jsonOf(raw: string): unknown {
  * name, quotes around the whole line and *actions* taken off. Empty when nothing is left (an empty or odd JSON answer).
  */
 export function replyBubbles(raw: string, name: string): string[] {
-  const named = new RegExp(`^(?:${calledNames(name).map(escapeRegExp).join("|")})\\s*:\\s*`, "i");
+  const label = ownLabel(name);
   const bubbles = replyParts(raw)
     .map((b) =>
       b
         .trim()
-        .replace(named, "")
+        .replace(label, "")
         .replace(/\*[^*\n]{1,120}\*/g, " ")
         .replace(/\s+/g, " ")
         .trim()

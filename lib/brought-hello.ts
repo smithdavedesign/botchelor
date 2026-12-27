@@ -39,11 +39,14 @@ async function claim(db: Db, threadId: string, now: Date): Promise<boolean> {
 
 type Kept = { lines: readonly string[]; said: NonNullable<ThreadBrought["said"]>; model: string | null; cost: number | null };
 
-/** Puts the text in the thread as one reply (so "Again" draws another), unless they spoke while it was being drawn. */
-async function keep(db: Db, threadId: string, o: Kept, now: Date): Promise<boolean> {
+/**
+ * Puts the text in the thread as one reply (so "Again" draws another), unless they spoke while it was being drawn. It
+ * goes where it was `asked` for: a line of theirs that's still being read, sent since, comes after it.
+ */
+async function keep(db: Db, threadId: string, o: Kept, asked: Date): Promise<boolean> {
   const draw = randomUUID();
-  // A millisecond apart, so they always sort in the order said.
-  const at = (i: number) => new Date(now.getTime() + i).toISOString();
+  // After the notice, and a millisecond apart, so they always sort in the order said.
+  const at = (i: number) => new Date(asked.getTime() + 1 + i).toISOString();
   const texts = o.lines.map((text, i) => ({ id: i ? randomUUID() : draw, text, at: at(i), model: i ? null : o.model, cost: i ? null : o.cost }));
   const { rows } = await db.query(
     `with still as (
@@ -89,7 +92,7 @@ export async function sayHello(db: Db, userId: string, threadId: string, o: { t:
     // Their words were checked at the door; handed back, they're checked as what the character says.
     const lines = drawn?.lines ?? writtenLines(writtenHello(left, o.t)) ?? writtenHello([], o.t);
 
-    if (await keep(db, threadId, { lines, said, model: drawn?.model ?? null, cost: drawn?.cost ?? null }, now)) track("bring_first_text", { how: said.how, ms: said.ms, cost: drawn?.cost ?? undefined });
+    if (await keep(db, threadId, { lines, said, model: drawn?.model ?? null, cost: drawn?.cost ?? null }, asked)) track("bring_first_text", { how: said.how, ms: said.ms, cost: drawn?.cost ?? undefined });
   }
 
   return getThread(db, userId, threadId);

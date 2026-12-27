@@ -9,8 +9,7 @@
  *    do (send a turn, stop their voice, drop the reply in flight) out.
  *  - minutesDue: how many of a call's minutes have started; LIVE_CONNECT_MS: how long one may take to connect.
  */
-import { calledNames } from "./names";
-import { escapeRegExp } from "./text";
+import { ownLabel } from "./names";
 
 
 /** A first piece this long may end at a comma: the sooner the first words are said, the sooner the call feels live. */
@@ -141,7 +140,7 @@ export function withoutStageDirections(text: string): string {
  */
 export function spokenClause(text: string, name: string, first = true): string {
   let s = text.replace(/\r/g, "").replace(/\n+/g, " ");
-  if (first) s = s.replace(new RegExp(`^\\s*(?:${calledNames(name).map(escapeRegExp).join("|")})\\s*:\\s*`, "i"), "");
+  if (first) s = s.replace(ownLabel(name), "");
   s = withoutStageDirections(s)
     .replace(/[*_#`~]/g, " ")
     .replace(/\p{Extended_Pictographic}️?/gu, " ")

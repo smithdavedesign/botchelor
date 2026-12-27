@@ -456,6 +456,7 @@ describe("a reply as messages", () => {
   it("splits on blank lines and tidies each one", () => {
     expect(replyBubbles('Nell Okafor: "Hey you."\n\n*smiles* So, the plan?', "Nell Okafor")).toEqual(["Hey you.", "So, the plan?"]);
     expect(replyBubbles("Nell: hi", "Nell Okafor")).toEqual(["hi"]);
+    expect(replyBubbles("Don: Evening.\n\nDon: Sit.", "Don Draper")).toEqual(["Evening.", "Sit."]);
     expect(replyBubbles("line one\nstill line one", "X")).toEqual(["line one still line one"]);
   });
 

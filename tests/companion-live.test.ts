@@ -86,6 +86,7 @@ describe("cutting a streamed reply into pieces", () => {
 
   it("makes a piece sayable: no name in front, no *action*, no emoji or quotes", () => {
     expect(spokenClause('Nell: "Ha! *grins* That\'s great 😄"', "Nell Okafor")).toBe("Ha! That's great");
+    expect(spokenClause("King: You're late.", "King Aldric")).toBe("You're late.");
     expect(spokenClause("*waves*", "Nell Okafor")).toBe("");
     expect(spokenClause("Nell: not a name in a later piece", "Nell Okafor", false)).toBe("Nell: not a name in a later piece");
   });
