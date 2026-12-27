@@ -7,6 +7,7 @@ import { tipLine } from "./choices";
 import { innerForViewer, type SeeAgain, type StoredInner } from "./inner-life";
 import type { CharacterSheet, DateHistory, EngineVersion, SideOutcome, SoulSignals, VariableArc } from "./engine";
 import { approvedPortraitSelect, portraitPathSql } from "./portrait-sql";
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
 import { isHouseBotSql } from "./house-bots";
@@ -1269,8 +1270,11 @@ export type PublicCharacter = {
   pg_flags: PgField[];
 };
 
-/** A character's public persona. Its private facts are stripped (lib/extras.ts publicExtras): the owner's page reads them itself. */
-export async function getPublicCharacter(db: Db, id: string): Promise<PublicCharacter | null> {
+/**
+ * A character's public persona. Its private facts are stripped (lib/extras.ts publicExtras): the owner's page reads them
+ * itself. Null for an unknown id, and for one off the show (lib/brought.ts) unless `viewer` owns it.
+ */
+export async function getPublicCharacter(db: Db, id: string, viewer: string | null = null): Promise<PublicCharacter | null> {
   // One statement, its approved portrait and clip included (approvedPortraitId, approvedClipId, approvedClipIsVideo):
   // three round trips in a row were most of a character page's first wait (2026-11-04 performance audit). Whether the
   // clip is a video comes from its url's first 16 characters, so the stored video isn't read (lib/assets.ts).
@@ -1293,8 +1297,8 @@ export async function getPublicCharacter(db: Db, id: string): Promise<PublicChar
           where a.character_id = c.id and a.kind = 'clip' and a.review_status = 'approved' and a.url is not null and a.content_rating = 'pg'
           order by a.created_at desc limit 1
        ) clip on true
-      where c.id = $1`,
-    [id],
+      where c.id = $1 and ${knownToSql("c", "$2::text")}`,
+    [id, viewer],
   );
   if (!rows[0]) return null;
   // The dealbreaker is read only for the PG check: it stays the quiz's secret.

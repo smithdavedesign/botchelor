@@ -17,6 +17,19 @@ export function unsaidOf(c: { traits?: readonly string[] | null; want?: string |
   ];
 }
 
+/**
+ * Off the show: one somebody brought here and hasn't put on the show. To anyone but its owner it doesn't exist: no name,
+ * id, age, picture or count, in any list, page, tool or background job. Not the rule for any other private character,
+ * which is listed by name (lib/directory.ts).
+ */
+export const offShow = (c: { brought_at?: unknown; visibility?: string | null }): boolean => Boolean(c.brought_at) && c.visibility === "private";
+
+/** SQL: the character in `alias` is off the show. */
+export const offShowSql = (alias: string): string => `(${alias}.brought_at is not null and ${alias}.visibility = 'private')`;
+
+/** SQL: whether `viewer` (a text expression, null for nobody) may know the character in `alias` is there. */
+export const knownToSql = (alias: string, viewer: string): string => `(not ${offShowSql(alias)} or ${alias}.owner_id is not distinct from ${viewer})`;
+
 /** companion_threads.brought: where it came from, and how the first text got written. Never any of their words. */
 export type ThreadBrought = {
   v: 1;

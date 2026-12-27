@@ -171,7 +171,7 @@ export const POST = handle(async (req) => {
     return json({ checked: true, saved: false, content_ok: true, content_note: "Passes the show's content rules (fictional adults, no real people, nothing sexual)." }, 200, sess);
   }
   if (input.name && input.keep_name !== true) {
-    const { twin, freeNames } = await nameCheck(db, input.name);
+    const { twin, freeNames } = await nameCheck(db, input.name, { asker: sess.userId });
     if (twin) {
       const free = await freeNames();
       return json(

@@ -6,6 +6,7 @@ import { WAIT_MAX_SECONDS, editDistance } from "./index";
 import { SHEET_PROPS } from "./constants";
 import { MY_STATUS_INCLUDES } from "./tool-defs";
 import { type Db } from "../db";
+import { offShowSql } from "../brought";
 import { TURN_FIELDS, foldTurnFields } from "../own-date";
 import { extrasJsonSchema } from "../extras";
 import { ROLEPLAY_ANSWERS } from "../roleplays";
@@ -476,6 +477,26 @@ export async function idHint(db: Db, args: Record<string, unknown>, error: strin
     parts.push(`${k} takes ${ID_KINDS[want]}; "${value}" is ${what}.`);
   }
   return parts.length ? { text: parts.join(" "), expected, got } : null;
+}
+
+const UUID_SHAPED = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const idsIn = (v: unknown): string[] => (typeof v === "string" ? (UUID_SHAPED.test(v.trim()) ? [v.trim()] : []) : v && typeof v === "object" ? Object.values(v).flatMap(idsIn) : []);
+
+/**
+ * A character off the show (lib/brought.ts) is an id of nothing to anyone but its owner, whichever argument it comes in.
+ * Asked once for every tool, before it (or a note about its arguments) can look one up and say its name. Null when the
+ * call names none.
+ */
+export async function unknownHere(db: Db, args: Record<string, unknown>, caller: () => Promise<string | null>): Promise<{ error: string; code: string } | null> {
+  const named = Object.entries(args).flatMap(([arg, v]) => (arg === "agent_id" ? [] : idsIn(v).map((id) => ({ arg, id }))));
+  if (!named.length) return null;
+  const { rows } = await db.query<{ id: string; owner_id: string | null }>(`select id, owner_id from characters c where id = any($1) and ${offShowSql("c")}`, [named.map((n) => n.id)]);
+  if (!rows.length) return null;
+  const me = await caller();
+  const theirs = new Set(rows.filter((r) => r.owner_id !== me).map((r) => r.id));
+  const hit = named.find((n) => theirs.has(n.id));
+
+  return hit ? { error: `No character with ${hit.arg} ${hit.id}: search_characters or my_status give valid ids.`, code: "not_found" } : null;
 }
 
 /** The names agents give a date's id (2.8.0): read as episode_id wherever a tool takes one. */

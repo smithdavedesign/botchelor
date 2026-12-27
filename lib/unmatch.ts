@@ -10,6 +10,7 @@
  *
  * No imports from lib/swipes.ts (whose match paths check it), so every gate can import it.
  */
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { pairNames } from "./names";
 import { pairKey } from "./relationships";
@@ -35,7 +36,7 @@ export const unmatchedMessage = (x: string, y: string) => `${x} and ${y} unmatch
 export async function unmatch(db: Db, userId: string, characterId: string, withId: string): Promise<UnmatchResult> {
   const mine = (await db.query<{ id: string; name: string }>(`select id, name from characters where id::text = $1 and owner_id = $2 and not is_house`, [characterId, userId])).rows[0];
   if (!mine) return refuse(404, "not_your_character", "Unmatch one of your own characters.");
-  const them = (await db.query<{ id: string; name: string; owner_id: string | null }>(`select id, name, owner_id from characters where id::text = $1`, [withId])).rows[0];
+  const them = (await db.query<{ id: string; name: string; owner_id: string | null }>(`select id, name, owner_id from characters c where id::text = $1 and ${knownToSql("c", "$2::text")}`, [withId, userId])).rows[0];
   if (!them || them.id === mine.id) return refuse(404, "not_found", "No character has that id.");
   const [lo, hi] = pairKey(mine.id, them.id);
   const [x, y] = pairNames(mine.name, them.name);
@@ -73,7 +74,8 @@ export async function unmatchedFor(db: Db, viewerId: string | null, x: string, y
   if (!viewerId) return null;
   const [lo, hi] = pairKey(x, y);
   if (!(await areUnmatched(db, lo, hi))) return null;
-  const cs = (await db.query<{ id: string; name: string; owner_id: string | null }>(`select id, name, owner_id from characters where id = any($1)`, [[lo, hi]])).rows;
+  const cs = (await db.query<{ id: string; name: string; owner_id: string | null }>(`select id, name, owner_id from characters c where id = any($1) and ${knownToSql("c", "$2::text")}`, [[lo, hi], viewerId])).rows;
+  if (cs.length < 2) return null;
   const mine = cs.filter((c) => c.owner_id === viewerId).map((c) => c.id);
   if (!mine.length) return null;
   const self = as && mine.includes(as) ? as : mine[0];

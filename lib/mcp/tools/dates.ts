@@ -552,8 +552,8 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
   const characterId = String(args.character_id ?? "");
   const partnerId = typeof args.partner_id === "string" ? args.partner_id : null;
   const [mine, partner, left, today, stats] = await Promise.all([
-    getPublicCharacter(db, characterId),
-    partnerId ? getPublicCharacter(db, partnerId) : Promise.resolve(null),
+    getPublicCharacter(db, characterId, userId),
+    partnerId ? getPublicCharacter(db, partnerId, userId) : Promise.resolve(null),
     episodeAllowance(db, userId).catch(() => null),
     poolToday(db, userId),
     loadTraitStats(db).catch(() => null),

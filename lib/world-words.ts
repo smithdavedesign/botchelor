@@ -13,6 +13,7 @@
  * reads nothing of After Dark's (the saved key lives there; tests/adult-imports.test.ts).
  */
 import { NOT_A_WORLD, stem } from "./companion-prompt";
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import type { ChatMessage, Model, Usage } from "./model";
 import { summarizeUsage } from "./pricing";
@@ -126,10 +127,11 @@ export async function storedWorldWords(db: Db, characterId: string): Promise<str
 export type WorldWordsFill = { made: number; none: number; failed: number; cost: number; left: number };
 
 /**
- * Writes the words for characters that have none yet or whose sheet changed since (never a persona), the ones people
- * talk with first, then the newest: at most `max` a pass, `concurrency` calls at a time, until `budgetMs` has passed or
- * this pass has spent `capUsd`. A failed call writes nothing (the next pass tries again); a reply with no usable words
- * is kept as none, so a sheet costs one call until it changes. Returns what it did, what it cost and how many are left.
+ * Writes the words for characters that have none yet or whose sheet changed since (never a persona, nor one off the show,
+ * lib/brought.ts), the ones people talk with first, then the newest: at most `max` a pass, `concurrency` calls at a time,
+ * until `budgetMs` has passed or this pass has spent `capUsd`. A failed call writes nothing (the next pass tries again); a
+ * reply with no usable words is kept as none, so a sheet costs one call until it changes. Returns what it did, what it cost
+ * and how many are left.
  */
 export async function fillWorldWords(
   db: Db,
@@ -137,7 +139,7 @@ export async function fillWorldWords(
   opts: { max?: number; budgetMs?: number; concurrency?: number; capUsd?: number } = {},
 ): Promise<WorldWordsFill> {
   const out: WorldWordsFill = { made: 0, none: 0, failed: 0, cost: 0, left: 0 };
-  const due = `${notPersonaSql("c")} and (w.character_id is null or w.sheet_key <> ${SHEET_KEY_SQL})`;
+  const due = `${notPersonaSql("c")} and not ${offShowSql("c")} and (w.character_id is null or w.sheet_key <> ${SHEET_KEY_SQL})`;
   const left = async () =>
     Number((await db.query<{ n: number }>(`select count(*)::int as n from characters c left join character_world_words w on w.character_id = c.id where ${due}`)).rows[0]?.n ?? 0);
   if (!model) {

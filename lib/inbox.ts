@@ -356,8 +356,8 @@ export async function loadThread(db: Db, viewerId: string | null, a: string, b: 
   const mine = owners.filter((o) => o.owner_id === viewerId).map((o) => o.id);
   if (!mine.length) return null;
   const [ca, cb, match, rel, items, key] = await Promise.all([
-    getPublicCharacter(db, lo),
-    getPublicCharacter(db, hi),
+    getPublicCharacter(db, lo, viewerId),
+    getPublicCharacter(db, hi, viewerId),
     matchView(db, lo, hi),
     loadRelationship(db, lo, hi),
     // With each date's photo and the gifts: this is the phone's first page (lib/text-chain.ts keepsakes).

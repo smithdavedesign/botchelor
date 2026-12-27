@@ -234,7 +234,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const keepName = input.keep_name === true;
   delete input.keep_name;
   if (typeof input.name === "string" && !keepName) {
-    const { twin, freeNames } = await nameCheck(db, input.name, id);
+    const { twin, freeNames } = await nameCheck(db, input.name, { asker: sess.userId, exceptId: id });
     if (twin) {
       const free = await freeNames();
       return json(

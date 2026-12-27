@@ -164,7 +164,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownCharacterOnce(id));
-  const c = await getPublicCharacter(await getDb(), id);
+  const c = await getPublicCharacter(await getDb(), id, userIdFromCookieStore(await cookies()));
   if (!c) return { title: t("Character not found · Botchelor"), robots: { index: false, follow: false } };
   if (c.private) return { title: t("{name} · Botchelor", { name: c.name }), robots: { index: false, follow: false } };
   // Indexed once they've aired a date or are on this season's cast (lib/seo.ts indexableCharacterSql); followed always.
@@ -199,7 +199,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const followP = characterFollowOn() ? characterFollowState(db, id, viewerId).catch(() => null) : Promise.resolve(null);
   // The confessional booth (lib/booth.ts): what they've said to camera, only lines already public. Beside the first read too.
   const boothP = boothLines(db, id).catch(() => []);
-  const c = await getPublicCharacter(db, id);
+  const c = await getPublicCharacter(db, id, viewerId);
   if (!c) notFound();
   // The roleplay picker's ✨ Yours is the Create library, accounts only.
   const signedIn = authFromCookieStore(cookieStore)?.authenticated === true;
@@ -231,7 +231,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     getCharacterDatesPage(db, id, viewerId, parsePage(sp.dates)),
     getCharacterRatings(db, id, viewerId),
     loadCharacterMemory(db, id),
-    getDatingProfile(db, id),
+    getDatingProfile(db, id, viewerId),
     reviewSummary(db, id, viewerId),
     // This season's cast's (lib/cast-secrets.ts), else what its creator says it's hiding (Go deeper). A failed read leaves it off.
     castSecrets(db, id)

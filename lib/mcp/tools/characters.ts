@@ -483,7 +483,7 @@ export async function handleCreateCharacter(args: Record<string, unknown>, sessi
   // #249: an exact name another character has is refused before anything is saved, unless the agent insists.
   const wanted = typeof args.name === "string" ? args.name.trim() : "";
   // #477: free names to retry with in one call: the same surname, another first name, none taken on the show.
-  const { twin, freeNames } = await nameCheck(db, wanted);
+  const { twin, freeNames } = await nameCheck(db, wanted, { asker: resolveIdentity(args, session, false)?.id });
   // #449: the guide's example character is a shape to copy, not a character; the deck filled with Odile Ferrants.
   const example = isExampleCharacter(args.name, args.bio);
   // 2.4.3 (#555): one partner or more, chosen up front. 2.12.0 (David, 2026-10-23): left out, it's open (it was decide);
@@ -1081,7 +1081,7 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
     if (given.length) checkedWith = [...given];
     // A new name is checked as create checks one: taken by another character, it says so (and what's free).
     if (given.includes("name") && typeof args.name === "string") {
-      const { twin, freeNames } = await nameCheck(db, args.name, id);
+      const { twin, freeNames } = await nameCheck(db, args.name, { asker: who.id, exceptId: id });
       if (twin) nameTaken = { id: twin.id, name: twin.name, free_names: await freeNames(), note: "That name is taken: pick another (free_names are open), or rename with keep_name: true." };
     }
     subject = { name: sheet.name, bio: sheet.bio, traits: sheet.traits, want: sheet.want };

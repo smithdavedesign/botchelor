@@ -198,7 +198,7 @@ export async function claimTemplate(db: Db, buyerUser: string, orderId: string, 
   if (!p) return fail("not_found", "No such purchase of yours.");
   if (p.status !== "paid") return fail("not_paid", p.status === "refunded" ? "That purchase was refunded." : "That purchase hasn't been paid yet.");
   if (p.claimed_at) return fail("claimed", "You've already made your copy from this one.");
-  const { twin } = await nameCheck(db, name);
+  const { twin } = await nameCheck(db, name, { asker: buyerUser });
   if (twin) return fail("name_taken", `There's already a ${twin.name} on the show. Pick another name.`);
   const taken = await db.query(`update market_purchases set claimed_at = now() where order_id = $1 and claimed_at is null returning order_id`, [orderId]);
   if (!taken.rows.length) return fail("claimed", "You've already made your copy from this one.");

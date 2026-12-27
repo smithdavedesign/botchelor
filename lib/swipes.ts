@@ -16,6 +16,7 @@ import { AFTERGLOW_TEXT_MAX, parseAfterglowLine } from "./afterglow";
 import { answersItself, AWAY_PENALTY, characterSeenSql, HOUSE_RUN_SAYS_YES, nobodyAnswers, replyHint, type Replies, type ReplyHint } from "./activity";
 import { audienceAllows } from "./audience";
 import { buildTextMessages, dayOf, insertText, SHOW_THREAD_CHARS, threadFor } from "./between-dates";
+import { knownToSql } from "./brought";
 import { loadCharacter, type Character } from "./character";
 import { getDatingProfile, PUBLIC_COLUMNS, rankFor, toProfile, type DatingProfile, type MadeBy, type ProfileRow } from "./dating";
 import type { Db } from "./db";
@@ -486,7 +487,7 @@ export async function swipe(db: Db, userId: string, characterId: string, targetI
   if (!targetId || targetId === mine.id) return refuse(422, "invalid_target", "Swipe on someone else: target_id is a character in your deck.");
   const target = (await deckPool(db, userId, mine, { only: targetId, includeSwiped: true }))[0];
   if (!target) {
-    const exists = (await db.query(`select 1 from characters where id::text = $1`, [targetId])).rows.length > 0;
+    const exists = (await db.query(`select 1 from characters c where id::text = $1 and ${knownToSql("c", "$2::text")}`, [targetId, userId])).rows.length > 0;
     if (!exists) return refuse(404, "not_found", "No character has that id: swipe_deck lists the ids you can swipe on.");
     return refuse(404, "not_in_deck", await notInDeckWhy(db, userId, mine, targetId));
   }
@@ -566,7 +567,7 @@ export async function previewSwipe(db: Db, userId: string, characterId: string, 
   if (!targetId || targetId === mine.id) return refuse(422, "invalid_target", "Swipe on someone else: target_id is a character in your deck.");
   const target = (await deckPool(db, userId, mine, { only: targetId, includeSwiped: true }))[0];
   if (!target) {
-    const exists = (await db.query(`select 1 from characters where id::text = $1`, [targetId])).rows.length > 0;
+    const exists = (await db.query(`select 1 from characters c where id::text = $1 and ${knownToSql("c", "$2::text")}`, [targetId, userId])).rows.length > 0;
     if (!exists) return refuse(404, "not_found", "No character has that id: swipe_deck lists the ids you can swipe on.");
     return refuse(404, "not_in_deck", await notInDeckWhy(db, userId, mine, targetId));
   }
@@ -598,7 +599,7 @@ export type UndoResult = { ok: true; undone: { target: { id: string; name: strin
 export async function undoLike(db: Db, userId: string, characterId: string, targetId: string): Promise<UndoResult> {
   const mine = (await db.query<{ id: string; name: string }>(`select id, name from characters where id = $1 and owner_id = $2 and not is_house`, [characterId, userId])).rows[0];
   if (!mine) return refuse(404, "not_your_character", "Undo a like for one of your own characters.");
-  const them = (await db.query<{ id: string; name: string }>(`select id, name from characters where id::text = $1`, [targetId])).rows[0];
+  const them = (await db.query<{ id: string; name: string }>(`select id, name from characters c where id::text = $1 and ${knownToSql("c", "$2::text")}`, [targetId, userId])).rows[0];
   if (!them) return refuse(404, "not_found", "No character has that id.");
   const row = (
     await db.query<{ liked: boolean; at: string | Date; minutes: number }>(
@@ -1119,10 +1120,10 @@ export async function myMatches(db: Db, userId: string, characterId: string): Pr
                       and ((e.character_a = m.character_lo and e.character_b = m.character_hi) or (e.character_a = m.character_hi and e.character_b = m.character_lo))) as dated
        from matches m
        join characters c on c.id = case when m.character_lo = $1 then m.character_hi else m.character_lo end
-      where $1 in (m.character_lo, m.character_hi)
+      where $1 in (m.character_lo, m.character_hi) and ${knownToSql("c", "$2::text")}
       order by m.matched_at desc
       limit 100`,
-    [characterId],
+    [characterId, userId],
   );
   return rows.map((r) => {
     const p = toProfile(r);

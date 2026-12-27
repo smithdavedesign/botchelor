@@ -50,7 +50,7 @@ import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { airDueDates } from "../air";
 import { decodeEntitiesDeep } from "../text";
-import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs } from "./args";
+import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs, unknownHere } from "./args";
 import { PUBLIC_MCP_TOOLS, CORE_TOOL_ORDER, TOOL_NAMES } from "./catalog";
 import { otherAgentsOn, quickstart, readResource, logSlowCall } from "./guide";
 import { headsUpKey, liveTwoAgentHeadsUp, headsUpNotices } from "./heads-up";
@@ -675,6 +675,8 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const normalised = normaliseArgs(name, given);
       let args = normalised.args;
       const aliased = normalised.aliased;
+      const stranger = await unknownHere(await getDb(), args, async () => resolveIdentity(args, await loadSession(await getDb(), ctx), false)?.id ?? null);
+      if (stranger) return isNotification ? null : refuse(stranger);
       // #223: an own-date tool without episode_id, from an agent with exactly one date in progress, means that one.
       if (OWN_DATE_TOOLS.has(name) && !args.episode_id) {
         const filled = await onlyOpenOwnDate(ctx, args).catch(() => null);

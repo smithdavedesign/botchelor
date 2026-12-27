@@ -46,7 +46,8 @@ export default async function DoubleLinkPage({ params }: Props) {
   const link = await loadDoubleLink(db, code);
   // A code that was never made is a real 404 (2026-11-22 audit); one that's off still says so, below.
   if (!link) notFound();
-  const [a, b] = await Promise.all([getPublicCharacter(db, link.character_id), getPublicCharacter(db, link.partner_id)]);
+  const viewerId = userIdFromCookieStore(await cookies());
+  const [a, b] = await Promise.all([getPublicCharacter(db, link.character_id, viewerId), getPublicCharacter(db, link.partner_id, viewerId)]);
   if (!a || !b || link.status === "closed" || link.status === "expired") {
     return (
       <div className="page-narrow date-link">
@@ -61,7 +62,6 @@ export default async function DoubleLinkPage({ params }: Props) {
       </div>
     );
   }
-  const viewerId = userIdFromCookieStore(await cookies());
   const own = viewerId === link.created_by;
   const [first, second] = [shortName(a.name), shortName(b.name)];
   const head = (
