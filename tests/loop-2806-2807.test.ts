@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { isAutoRecap } from "@/lib/own-date";
+import { isAutoRecap, RECAP_FINALE_RULE } from "@/lib/own-date";
 import { setSwipeGateForTests } from "@/lib/swipe-gate";
 import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
@@ -35,7 +35,7 @@ async function connect(client = "loop-2806-test"): Promise<McpContext> {
 const line = (i: number, extra: Record<string, unknown> = {}) => ({ dialogue: `Line ${i}: tell me something true about the tide, and something false, number ${i}.`, action: "", emotion: "warm", interest_signal: 0.6, ...extra });
 
 /** A date between one agent's own two characters, played to its recap step. */
-async function atRecap() {
+async function atRecap(compact?: "min") {
   const ctx = await connect();
   const a = (await call("create_character", validCharacter({ name: "Ada Lumen", keep_name: true }), ctx)).structuredContent.character.id as string;
   const b = (await call("create_character", validCharacter({ name: "Bo Quill", keep_name: true }), ctx)).structuredContent.character.id as string;
@@ -43,7 +43,7 @@ async function atRecap() {
   const started = (await call("start_own_date", { character_id: a, partner_id: b, format: "speed_date" }, ctx)).structuredContent;
   const id = started.episode_id as string;
   let r: Any = { step: started.step };
-  for (let i = 1; r.step.stage === "turn"; i++) r = (await call("submit_own_date_step", { episode_id: id, output: line(i, { see_again: true }) }, ctx)).structuredContent;
+  for (let i = 1; r.step?.stage !== "recap" && i <= 12; i++) r = (await call("submit_own_date_step", { episode_id: id, output: line(i, { see_again: true }), compact }, ctx)).structuredContent;
   expect(r.step.stage).toBe("recap");
   return { ctx, id, recap: r };
 }
@@ -96,6 +96,29 @@ describe("#2806: the recap of your own two characters' date has a short way", ()
     expect(r.stage).toBe("recap");
     expect(JSON.stringify(r)).toMatch(/The show's model couldn't write the recap just now: send \\"auto\\" again in a moment, or hand in your own/);
     expect((await t.db.query<Any>(`select status from episodes where id = $1`, [id])).rows[0].status).toBe("generating");
+  });
+});
+
+describe("#3030: the short recap step says the rule a recap is refused for, and the refusal quotes the words", () => {
+  it('compact: "min" carries the no-day, no-time rule, on the step the last line brings too', async () => {
+    const { ctx, id, recap } = await atRecap("min");
+
+    expect(recap.step.prompt_left_out).toBe(true);
+    expect(recap.step.instructions).toContain(RECAP_FINALE_RULE);
+    const min = (await call("get_own_date_step", { episode_id: id, compact: "min" }, ctx)).structuredContent;
+    expect(min.step.instructions).toContain(RECAP_FINALE_RULE);
+  });
+
+  it("a day or a time in best_line or the finale is quoted back", async () => {
+    const { ctx, id } = await atRecap();
+    const send = async (over: Parameters<typeof validEpisodeDraft>[0]) => (await call("submit_own_date_step", { episode_id: id, output: validEpisodeDraft(over) }, ctx)).structuredContent;
+
+    const line = await send({ best_line: "I only bake on a Sunday, and only for the gulls." });
+    expect(line).toMatchObject({ accepted: false, stage: "recap" });
+    expect(line.message).toMatch(/best_line is a line about scheduling \("Sunday" is a day or a time\)/);
+    const finale = await send({ finale: "They agree to look for the lost map together at seven." });
+    expect(finale.message).toMatch(/The finale puts a day of the week or a clock time \("at seven"\) on a plan/);
+    expect(await send({})).toMatchObject({ accepted: true, stage: "done" });
   });
 });
 

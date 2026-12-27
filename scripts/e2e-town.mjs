@@ -39,7 +39,9 @@
  *   someone → /meet deals one of the two front doors and keeps it → a visitor who hasn't answered the 18+ question can
  *   walk but is asked before talking, and the way back keeps the hour → a wide screen works with the keyboard alone,
  *   and there the chat stands beside the map, which stays live with you and the one you're talking to in what is left
- *   of it (on a doorstep, as the town's own places say, three quarters of the way down), until Escape closes it → a
+ *   of it (on a doorstep, as the town's own places say, three quarters of the way down), until Escape closes it → from
+ *   your first step people further off stroll a tile from where they stand and back, along the ways the town gave them,
+ *   nobody near you is ever out, and whoever you walk up to is back in their place → a
  *   window made smaller, then zoomed, keeps the picture and the buttons in one place → a graphics card taken away and
  *   given back within a second leaves the picture drawn afresh, and one gone for good gives the plain map back → the
  *   way out leads home, and the header's Town door leads back, from the phone's menu and the wide screen's row → with
@@ -1504,6 +1506,9 @@ async function main() {
       assert(seen.some(([, moving, says]) => moving === "1" && says), `they spoke as you walked past them (${seen.length} frames)`);
       const jumps = seen.slice(1).flatMap(([top, moving], i) => (moving === "1" && seen[i][1] === "1" && Math.abs(top - seen[i][0]) > 4 ? [`${seen[i][0]}→${top}`] : []));
       assert(jumps.length === 0, `the picture moves no more than the walk does while you walk past (the camera jumped ${jumps.join(", ")})`);
+      // Nor does anybody stroll with less motion asked for (lib/town-stroll.ts): the walk above was your first step.
+      const strolled = await p.evaluate(() => [document.querySelector(".town-stage")?.dataset.strolls ?? null, [...document.querySelectorAll("button.town-figure")].filter((el) => el.style.getPropertyValue("--town-dx") || el.style.getPropertyValue("--town-dy")).length]);
+      assert(strolled[0] === null && strolled[1] === 0, `with less motion asked for nobody strolls (${strolled.join(", ")})`);
     });
 
     await step("on a short phone held upright (320x453), what is said is read whole, inside the map and under nothing, the first-run hint keeps off the pad and you, and the card of who you meet stands beside the pad over the button, over neither of you", async () => {
@@ -1772,7 +1777,7 @@ async function main() {
       const id = (await made.json()).id;
       const town = await afternoon(mine, (view) => {
         const at = view.figures.find((f) => f.slug === "neon-mile" && !f.greets && !f.bubble && !f.inside);
-        return { ...view, figures: [...view.figures, { ...at, id, kind: "resident", name: "Odile Marsh", short: "Odile", greets: false, bubble: null, lines: undefined, talk: false, marker: null }] };
+        return { ...view, figures: [...view.figures, { ...at, id, kind: "resident", name: "Odile Marsh", short: "Odile", greets: false, bubble: null, lines: undefined, talk: false, marker: null, stroll: undefined }] };
       });
       const p = await mine.newPage();
       await street(p, "neon-mile", "");
@@ -2249,6 +2254,93 @@ async function main() {
       assert(edge > 1 ? Math.abs(back - width / 2) < 8 : back > width / 2 - 8, `you are in the middle of the whole window again, or as near as the map's edge lets you (${back} of ${width}, the edge ${edge}px away)`);
     });
 
+    await step("from your first step people further off stroll a tile from where they stand and back, along the ways the town gave them; nobody near you is ever out, and whoever you walk up to is back in their place", async () => {
+      const desk = await visitor({ screen: WIDE });
+      // The afternoon's town, as the page asks for it at two o'clock, on a clear day: the weather is the calendar's, and in
+      // a storm nobody strolls (lib/town-stroll.ts SKIES). The ways the town gave each person are read on the way past.
+      let ways = null;
+      const town = await afternoon(desk, (view) => {
+        ways = new Map(view.figures.map((f) => [f.id, (f.stroll ?? []).map((w) => w.way)]));
+        return { ...view, weather: "clear" };
+      });
+      const p = await desk.newPage();
+      await street(p, "neon-mile", "");
+      await p.locator('[data-town][data-phase="afternoon"].town-weather-clear').waitFor({ timeout: 30_000 });
+      assert(!town.failed && ways, `the afternoon's town was changed on its way to the page (${town.failed})`);
+      const strollers = [...ways.values()].filter((w) => w.length).length;
+      assert(strollers >= 5, `the town gives people ways to stroll (${strollers} of ${ways.size})`);
+      await drawn(p);
+      // Who is out, by how far, and where the page has drawn their button: a translate of the offset times the scale.
+      const outNow = () =>
+        p.evaluate(() => {
+          const k = Number(document.querySelector("[data-town]").style.getPropertyValue("--town-k"));
+          return [...document.querySelectorAll("button.town-figure")].flatMap((el) => {
+            const dx = Number(el.style.getPropertyValue("--town-dx") || 0);
+            const dy = Number(el.style.getPropertyValue("--town-dy") || 0);
+            const [tx = 0, ty = 0] = (getComputedStyle(el).translate.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+            return dx || dy ? [{ id: el.dataset.figure, dx, dy, walking: "walking" in el.dataset, moved: Math.abs(tx - dx * k) <= 0.5 && Math.abs(ty - dy * k) <= 0.5 }] : [];
+          });
+        });
+      await pageTime(p, 3_000);
+      const before = await outNow();
+      assert(before.length === 0 && (await p.locator(".town-stage[data-strolls]").count()) === 0, `nobody strolls before your first step (${JSON.stringify(before.slice(0, 3))})`);
+      // Every frame from here: nobody within 3 tiles of you is out, and nobody within 5 goes further out.
+      await p.evaluate((tile) => {
+        window.__near = [];
+        const was = new Map();
+        const look = () => {
+          const w = document.querySelector(".town-world").getBoundingClientRect();
+          const m = document.querySelector('[data-testid="town-you"]').getBoundingClientRect();
+          const k = Number(document.querySelector("[data-town]").style.getPropertyValue("--town-k"));
+          const [x, y] = [(m.left - w.left) / k, (m.top - w.top) / k];
+          for (const el of document.querySelectorAll("button.town-figure")) {
+            const out = Math.abs(Number(el.style.getPropertyValue("--town-dx") || 0)) + Math.abs(Number(el.style.getPropertyValue("--town-dy") || 0));
+            const d = Math.hypot(Number(el.dataset.x) - x, Number(el.dataset.y) - y) / tile;
+            if (d <= 3 && out > 0) window.__near.push(`${el.dataset.figure} ${out}px out ${d.toFixed(1)} tiles from you`);
+            if (d <= 5 && out > (was.get(el) ?? 0)) window.__near.push(`${el.dataset.figure} went further out ${d.toFixed(1)} tiles from you`);
+            was.set(el, out);
+          }
+          if (!window.__stop) requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }, TILE);
+      assert((await strides(p)) > 20, "a first step");
+      await p.waitForFunction(() => Number(document.querySelector(".town-stage")?.dataset.strolls) >= 1, null, { timeout: 60_000 });
+      const out = await outNow();
+      assert(out.length > 0, "somebody is out on a stroll");
+      for (const o of out) {
+        const way = o.dx > 0 ? "right" : o.dx < 0 ? "left" : o.dy > 0 ? "down" : "up";
+        const far = Math.abs(o.dx) + Math.abs(o.dy);
+        assert((o.dx === 0 || o.dy === 0) && far <= TILE + 0.1 && (ways.get(o.id) ?? []).includes(way) && (o.walking || Math.abs(far - TILE) < 0.1), `${o.id} strolls a tile at most, along a way the town gave them (${JSON.stringify(o)}, ways ${ways.get(o.id)})`);
+        assert(o.moved, `${o.id}'s button goes with them (${JSON.stringify(o)})`);
+      }
+      await shot(p, "town-stroll-desktop");
+      // Up to the nearest of the cast standing out on a stroll, chosen as a keyboard or a screen reader would.
+      const id = await (
+        await p.waitForFunction(
+          () => {
+            const me = document.querySelector('[data-testid="town-you"]');
+            const [mx, my] = [Number(me.dataset.x), Number(me.dataset.y)];
+            const away = [...document.querySelectorAll('button.town-figure[data-street="neon-mile"][aria-label^="Talk to "]')].filter((el) => !("walking" in el.dataset) && (el.style.getPropertyValue("--town-dx") || el.style.getPropertyValue("--town-dy")));
+            away.sort((a, b) => Math.hypot(a.dataset.x - mx, a.dataset.y - my) - Math.hypot(b.dataset.x - mx, b.dataset.y - my));
+            return away[0]?.dataset.figure ?? null;
+          },
+          null,
+          { timeout: 60_000 },
+        )
+      ).jsonValue();
+      await choose(p.locator(`button[data-figure="${id}"]`));
+      await p.locator("dialog.town-panel[open]").waitFor({ timeout: 45_000 });
+      const them = await p.locator(`button[data-figure="${id}"]`).evaluate((el) => ({ x: Number(el.dataset.x), y: Number(el.dataset.y), out: el.style.getPropertyValue("--town-dx") + el.style.getPropertyValue("--town-dy") }));
+      const gap = Math.hypot((await youX(p)) - them.x, (await youY(p)) - them.y);
+      assert(them.out === "" && gap > 0.8 * TILE && gap < 2.4 * TILE, `${id} is back in their place and you beside it (${Math.round(gap)}px, out "${them.out}")`);
+      const near = await p.evaluate(() => {
+        window.__stop = true;
+        return window.__near;
+      });
+      assert(near.length === 0, `nobody near you was ever out (${near.slice(0, 3).join("; ")})`);
+    });
+
     await step("a window made smaller and then zoomed keeps the picture, the buttons and you in one place", async () => {
       const desk = await visitor({ screen: WIDE });
       const p = await desk.newPage();
@@ -2564,15 +2656,17 @@ async function main() {
 
     await step("on a phone the day's news waits for your first step, then comes one line at a time over the pad, each folding into a dot on the bar's button for it; it steps aside for whoever speaks, and a Polish or Turkish name stays in the town's own letters", async () => {
       const fresh = await visitor({ screen: PHONE_IN_BROWSER });
-      // A day with an event and a ceremony, and somebody with a name the font's first file can't spell.
+      // A day with an event and a show night the town is gathering for (lib/town-night.ts), and somebody with a name the
+      // font's first file can't spell.
       let renamed = "";
-      const ceremony = "Rose ceremony tonight. The town is watching the house.";
+      const ceremony = "Rose ceremony tonight. The whole town has gone up to the house.";
+      const night = { kind: "ceremony", show: "botchelor", at: new Date().toISOString(), slug: "the-heights", vote_href: null, result: null, state: "gathering" };
       const event = { name: "Lights-on on Neon Mile", line: "Every sign on the Mile is switched on at once tonight. One always blows. People bet on which.", slug: "neon-mile" };
       const town = await afternoon(fresh, (view) => {
         const them = view.figures.find((f) => f.slug === "neon-mile" && f.bubble && !f.greets && !f.inside) ?? view.figures.find((f) => f.slug === "neon-mile" && f.bubble && !f.inside);
         renamed = them.id;
         them.short = "Łukasz Şeyma";
-        return { ...view, ceremony: true, event };
+        return { ...view, night, event };
       });
       // Which of the town's letters are fetched: the second file only for a name that needs it.
       const fetched = [];
@@ -2637,12 +2731,12 @@ async function main() {
       const held = [await news.getAttribute("data-news"), await p.evaluate(() => document.activeElement?.classList.contains("town-news-line"))];
       assert(held[0] === "story" && held[1], `the line waits while it has the keys (9s on: ${held[0]}, the keys still on it: ${held[1]})`);
       await p.locator(".town-stage").focus();
-      // Left alone it folds away into a dot on the story's button, and the ceremony is next. Tapped at once, a notice
-      // opens to be read whole: the ceremony folds into the event NEWS_FOR (8s) on, sooner than the looks at the dot
+      // Left alone it folds away into a dot on the story's button, and the night is next. Tapped at once, a notice
+      // opens to be read whole: the night folds into the event NEWS_FOR (8s) on, sooner than the looks at the dot
       // below take on a slow runner, so taking them first tapped the event (CI, 2026-12-26).
-      await p.locator('.town-news[data-news="ceremony"]').waitFor({ timeout: 15_000 });
+      await p.locator('.town-news[data-news="night"]').waitFor({ timeout: 15_000 });
       await news.locator(".town-news-line").click();
-      await p.locator('.town-news[data-news="ceremony"][data-whole] .town-news-more').waitFor({ timeout: 5_000 });
+      await p.locator('.town-news[data-news="night"][data-whole] .town-news-more').waitFor({ timeout: 5_000 });
       assert((await bar(p, "Today's story").locator(".town-dot").count()) === 1, "the story folded into a dot on its button");
       // The dot is only a colour: with forced colours it keeps one of its own, not the button's under it.
       const dotLook = (el) => ({ adjust: getComputedStyle(el).forcedColorAdjust, colour: getComputedStyle(el).backgroundColor, button: getComputedStyle(el.closest("button")).backgroundColor, bar: getComputedStyle(document.querySelector(".town-hud-right")).backgroundColor });
@@ -2652,6 +2746,7 @@ async function main() {
       // Read whole, it has its way there and its ×. Put away by hand, it goes, and what was said aloud stays as it was:
       // nothing is said twice.
       assert((await news.getByRole("link", { name: "Watch it" }).getAttribute("href")) === "/watch", "the ceremony leads to where it is watched");
+      assert((await news.getByRole("button", { name: "Go there" }).count()) === 1, "and, from another street, to where the town has gone");
       await news.getByRole("button", { name: "Dismiss", exact: true }).click();
       await p.locator('.town-news[data-news="event"]').waitFor({ timeout: 5_000 });
       assert((await aloud.textContent()) === told, `putting a notice away says nothing new ("${await aloud.textContent()}")`);
@@ -2715,16 +2810,21 @@ async function main() {
 
     await step("on a phone the day's notices read in About before your first step still come up as news, once, and leave no dot on About: only the story's, which About doesn't have", async () => {
       const fresh = await visitor({ screen: PHONE_IN_BROWSER });
-      const town = await afternoon(fresh, (view) => ({ ...view, ceremony: true, event: { name: "Lights-on on Neon Mile", line: "Every sign on the Mile is switched on at once tonight.", slug: "neon-mile" } }));
+      // A ceremony whose vote is open: its notice leads to the ballot.
+      const night = { kind: "ceremony", show: "botchelor", at: new Date(Date.now() + 2 * 86_400_000).toISOString(), slug: "the-heights", vote_href: "/watch#vote-now", result: null, state: "soon" };
+      const town = await afternoon(fresh, (view) => ({ ...view, night, event: { name: "Lights-on on Neon Mile", line: "Every sign on the Mile is switched on at once tonight.", slug: "neon-mile" } }));
       const p = await fresh.newPage();
       await street(p, "neon-mile", "");
       await p.locator('[data-town][data-phase="afternoon"]').waitFor({ timeout: 30_000 });
       assert(!town.failed, `the afternoon's town was changed on its way to the page (${town.failed})`);
       await drawn(p);
-      // About first, before any step: it has the ceremony and the event whole.
+      // About first, before any step: it has the night and the event whole, the night with its ballot.
       await bar(p, "About").click();
       const sheet = p.locator("dialog.town-about-sheet[open]");
       await sheet.locator(".town-about-news").waitFor({ timeout: 5_000 });
+      const aboutNews = sheet.locator(".town-about-news");
+      assert(/Rose ceremony on \w+day\. The vote is open\./.test(await aboutNews.innerText()), `About says when the ceremony is and that its vote is open ("${await aboutNews.innerText()}")`);
+      assert((await aboutNews.getByRole("link", { name: "Vote" }).getAttribute("href")) === "/watch#vote-now", "the night's notice leads to its ballot while that's open");
       await p.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached", timeout: 5_000 });
       await p.locator(".town-stage").focus();
@@ -2736,7 +2836,7 @@ async function main() {
         await hold(p, key, 700);
       }
       await news.waitFor({ timeout: 5_000 });
-      // The story, the ceremony and the event, eight seconds each, each folding by itself.
+      // The story, the night and the event, eight seconds each, each folding by itself.
       await news.waitFor({ state: "detached", timeout: 40_000 });
       assert((await bar(p, "About").locator(".town-dot").count()) === 0, "what was read in About folds into no dot on it");
       assert((await bar(p, "Today's story").locator(".town-dot").count()) === 1, "the story, which About doesn't have, folds into its own button's dot");
