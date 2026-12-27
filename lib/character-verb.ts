@@ -23,6 +23,7 @@
 import { audienceAllowsSql } from "./audience";
 import { companionEligibleSql } from "./companion-shared";
 import type { Db } from "./db";
+import { english, type T } from "./i18n/translate";
 import { shortName } from "./names";
 import { DELETED_OWNER } from "./rules";
 import { takenSql } from "./partners";
@@ -71,12 +72,12 @@ export type TextVerb = { kind: "text"; label: string; characterId: string; track
 export type CardActions = { verb: Verb | null; text: TextVerb | null };
 
 /** The Text action for this viewer on this character, or null: texting is closed to them, or this one can't be texted. */
-export function textVerb(access: TextAccess, f: Pick<VerbFacts, "id" | "name" | "textable">): TextVerb | null {
+export function textVerb(access: TextAccess, f: Pick<VerbFacts, "id" | "name" | "textable">, t: T = english): TextVerb | null {
   // `textable` already keeps a private character to its owner.
   if (access === "closed" || !f.textable) return null;
   return {
     kind: "text",
-    label: `Text ${shortName(f.name)}`,
+    label: t("Text {shortName}", { shortName: shortName(f.name) }),
     characterId: f.id,
     track: "verb-text",
     signIn: access === "sign_in" ? `/account?next=${encodeURIComponent(`/characters/${f.id}`)}` : null,
@@ -88,8 +89,8 @@ export function textVerb(access: TextAccess, f: Pick<VerbFacts, "id" | "name" | 
  * lines in a ~170px card, sixteen times on the cast tab. A card says one short word; its aria-label keeps the full
  * sentence, and the character's own page still says it in full.
  */
-export function cardVerbLabel(verb: Pick<Verb, "kind">): string {
-  return verb.kind === "match" ? "Match" : "Date";
+export function cardVerbLabel(verb: Pick<Verb, "kind">, t: T = english): string {
+  return verb.kind === "match" ? t("Match") : t("Date");
 }
 
 /** Where a card's "send" lands: the character's page, its confirm sheet open with this sender picked. */
@@ -100,21 +101,21 @@ export const makeHref = (themId: string, onCast: boolean): string =>
   `/create?${onCast ? `meet=${encodeURIComponent(themId)}&` : ""}next=${encodeURIComponent(`/characters/${themId}`)}`;
 
 /** The one primary action for this viewer on this character, or null when there's none to offer. */
-export function characterVerb(viewer: VerbViewer, f: Omit<VerbFacts, "textable">): Verb | null {
+export function characterVerb(viewer: VerbViewer, f: Omit<VerbFacts, "textable">, t: T = english): Verb | null {
   if (f.own || f.private) return null;
   const them = shortName(f.name);
-  const stepIn: Verb | null = viewer.stepIn && f.steppable ? { kind: "step_in", label: `Step into a date with ${them}`, href: stepInHref(f.id), track: "step-in" } : null;
+  const stepIn: Verb | null = viewer.stepIn && f.steppable ? { kind: "step_in", label: t("Step into a date with {name}", { name: them }), href: stepInHref(f.id), track: "step-in" } : null;
   if (viewer.mine) {
     const me = shortName(viewer.mine.name);
     // Theirs can't go (it's with someone), or this one isn't taking dates: the date isn't offered. A cast member can
     // still be met in person.
     if (!f.dateable || f.mineTaken) return stepIn;
     return f.ready
-      ? { kind: "send", label: `Send ${me} on a date with ${them}`, href: sendHref(f.id, viewer.mine.id), track: "verb-send" }
-      : { kind: "match", label: `Match ${me} with ${them}`, href: `/swipe?character=${encodeURIComponent(viewer.mine.id)}`, track: "verb-match" };
+      ? { kind: "send", label: t("Send {name} on a date with {partner}", { name: me, partner: them }), href: sendHref(f.id, viewer.mine.id), track: "verb-send" }
+      : { kind: "match", label: t("Match {name} with {partner}", { name: me, partner: them }), href: `/swipe?character=${encodeURIComponent(viewer.mine.id)}`, track: "verb-match" };
   }
   if (stepIn) return stepIn;
-  return f.dateable ? { kind: "make", label: `Make a character to date ${them}`, href: makeHref(f.id, f.steppable), track: "verb-make" } : null;
+  return f.dateable ? { kind: "make", label: t("Make a character to date {first}", { first: them }), href: makeHref(f.id, f.steppable), track: "verb-make" } : null;
 }
 
 /**
@@ -172,26 +173,15 @@ export async function verbFacts(db: Db, viewerId: string | null, mineId: string 
   return out;
 }
 
-/** Each card's verb, by character id (those with none aren't in the map). */
-export async function verbsFor(db: Db, viewer: VerbViewer & { userId: string | null }, ids: string[], now: Date = new Date()): Promise<Map<string, Verb>> {
-  const facts = await verbFacts(db, viewer.userId, viewer.mine?.id ?? null, ids, now);
-  const out = new Map<string, Verb>();
-  for (const [id, f] of facts) {
-    const verb = characterVerb(viewer, f);
-    if (verb) out.set(id, verb);
-  }
-  return out;
-}
-
 /**
- * Each card's two actions, by character id, from the one read verbFacts makes (those with neither aren't in the map).
- * `text`: whether this viewer can text at all.
+ * Each card's two actions, by character id, from what verbFacts read (those with neither aren't in the map). `text`:
+ * whether this viewer can text at all. Apart from the read, so a page can share the facts between visitors and still
+ * label the buttons in each one's own language.
  */
-export async function actionsFor(db: Db, viewer: VerbViewer & { userId: string | null; text: TextAccess }, ids: string[], now: Date = new Date()): Promise<Map<string, CardActions>> {
-  const facts = await verbFacts(db, viewer.userId, viewer.mine?.id ?? null, ids, now);
+export function cardActions(viewer: VerbViewer & { text: TextAccess }, facts: Iterable<[string, VerbFacts]>, t: T = english): Map<string, CardActions> {
   const out = new Map<string, CardActions>();
   for (const [id, f] of facts) {
-    const actions = { verb: characterVerb(viewer, f), text: textVerb(viewer.text, f) };
+    const actions = { verb: characterVerb(viewer, f, t), text: textVerb(viewer.text, f, t) };
     if (actions.verb || actions.text) out.set(id, actions);
   }
   return out;

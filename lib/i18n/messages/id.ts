@@ -6247,7 +6247,8 @@ const catalog: Catalog = {
     "Previously: {a} and {b} went on a date.": "Sebelumnya: {a} dan {b} pergi berkencan.",
     "Tonight: the Recoupling. Everyone chooses again.": "Malam ini: Tukar Pasangan. Semua memilih lagi.",
     "Tonight: another pair, another date.": "Malam ini: pasangan baru, kencan baru.",
-    "Have an account? {link}.": "Sudah punya akun? {link}."
+    "Have an account? {link}.": "Sudah punya akun? {link}.",
+    "Match": "Match"
   }
 };
 

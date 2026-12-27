@@ -6247,7 +6247,8 @@ const catalog: Catalog = {
     "Previously: {a} and {b} went on a date.": "Anteriormente: {a} y {b} tuvieron una cita.",
     "Tonight: the Recoupling. Everyone chooses again.": "Esta noche: la Recombinación. Todos vuelven a elegir.",
     "Tonight: another pair, another date.": "Esta noche: otra pareja, otra cita.",
-    "Have an account? {link}.": "¿Tienes una cuenta? {link}."
+    "Have an account? {link}.": "¿Tienes una cuenta? {link}.",
+    "Match": "Haz match"
   }
 };
 
