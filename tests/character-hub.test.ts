@@ -54,7 +54,7 @@ describe("the Companions door's tabs", () => {
 
   it("the guest wall is a notice, and its account link comes back to Text them", () => {
     const talk = readFileSync("app/companion/TalkButton.tsx", "utf8");
-    expect(talk).toContain('signIn ? "notice small" : "error small"');
+    expect(talk).toContain('stop.kind === "sign_in" ? "notice" : "error"');
     expect(talk).toContain("?text=1");
     expect(readFileSync("app/account/AccountPanel.tsx", "utf8")).toContain("\\?text=1$");
   });

@@ -88,7 +88,19 @@ export function accountJumps({ characters, password, persona }: { characters: nu
   ];
 }
 
-export default function AccountPanel({ next = null, emailConfirmed = null, persona = false }: { next?: string | null; emailConfirmed?: "confirmed" | "invalid" | null; /** "Who you are in scenes" is on the page (app/account/PersonaCard.tsx): a jump link to it. */ persona?: boolean }) {
+export default function AccountPanel({
+  next = null,
+  signIn = false,
+  emailConfirmed = null,
+  persona = false,
+}: {
+  next?: string | null;
+  /** Sent here by a page only its owner can open (lib/sign-in-href.ts): they have an account, so the card opens on Sign in. */
+  signIn?: boolean;
+  emailConfirmed?: "confirmed" | "invalid" | null;
+  /** "Who you are in scenes" is on the page (app/account/PersonaCard.tsx): a jump link to it. */
+  persona?: boolean;
+}) {
   const router = useRouter();
   const t = useT();
   // Sent here by a companion conversation (its guest wall or a voice note's "with a free account"), to come back to it.
@@ -97,7 +109,7 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
   const [me, setMe] = useState<Me | null>(null);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [connections, setConnections] = useState<ConnectionLine[]>([]);
-  const [mode, setModeState] = useState<"login" | "register">("register");
+  const [mode, setModeState] = useState<"login" | "register">(signIn ? "login" : "register");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // "Forgot your password?" in place of the sign-in form (lib/account-recovery.ts).
@@ -246,7 +258,8 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
         {next === "/shop" && (
           <p className="notice">{t("Sign in or create an account to buy. Your characters and dates come with you, and you'll go straight back to the shop.")}</p>
         )}
-        {fromCompanion && (
+        {signIn && next && mode === "login" && <p className="notice">{t("Sign in to open that page. You'll go straight back to it.")}</p>}
+        {fromCompanion && !(signIn && mode === "login") && (
           // From a companion's "Keep talking" (2026-12-08 checkout walk): the general "Optional. Anonymous play already
           // works" line answered a question nobody coming from a conversation was asking.
           <p className="notice">

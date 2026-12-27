@@ -15,10 +15,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import CharacterPage from "@/app/characters/[id]/page";
 import CharactersPage from "@/app/characters/(list)/page";
 import { signSession } from "@/lib/auth";
-import { actionsFor, cardVerbLabel, characterVerb, makeHref, sendHref, stepInHref, textVerb, verbFacts, verbsFor, viewerCharacter, type VerbFacts } from "@/lib/character-verb";
+import { cardActions, cardVerbLabel, characterVerb, makeHref, sendHref, stepInHref, textVerb, verbFacts, viewerCharacter, type VerbFacts } from "@/lib/character-verb";
 import { companionEligible } from "@/lib/companion";
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
+import { LOCALES } from "@/lib/i18n/locales";
+import { tFor } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 import { setSeasonCastForTests } from "@/lib/season-cast";
+import { setSharedCacheForTests } from "@/lib/shared-cache";
 import { setSwipeGateForTests } from "@/lib/swipe-gate";
 import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
 
@@ -142,14 +146,57 @@ describe("Text, the second action (textVerb)", () => {
     const stranger = await verbFacts(t.db, null, null, ids);
     expect(ids.filter((id) => stranger.get(id)?.textable)).toEqual([CAST.id, OFF.id, opened.id]);
     // Both actions from the one read: your own character has Text and no date verb.
-    const actions = await actionsFor(t.db, { userId: me.userId, mine: { id: me.id, name: me.name }, stepIn: true, text: "open" }, ids);
+    const actions = cardActions({ mine: { id: me.id, name: me.name }, stepIn: true, text: "open" }, f);
     expect(actions.get(me.id)).toEqual({ verb: null, text: expect.objectContaining({ label: "Text Ira" }) });
     expect(actions.get(CAST.id)).toMatchObject({ verb: { kind: "send" }, text: { label: `Text ${first(CAST.name)}` } });
     expect(actions.get(theirs.id)).toMatchObject({ verb: { kind: "send" }, text: null });
     expect(actions.has(hidden.id)).toBe(false);
-    const closed = await actionsFor(t.db, { userId: me.userId, mine: { id: me.id, name: me.name }, stepIn: true, text: "closed" }, ids);
+    const closed = cardActions({ mine: { id: me.id, name: me.name }, stepIn: true, text: "closed" }, f);
     expect(closed.has(me.id)).toBe(false);
     expect(closed.get(CAST.id)).toMatchObject({ verb: { kind: "send" }, text: null });
+  });
+});
+
+describe("in the reader's language (2026-12-27: the cards' buttons were English on every other language's page)", () => {
+  const nell: VerbFacts = { id: "house-nell", name: "Nell Ashby", own: false, private: false, dateable: true, ready: true, mineTaken: false, steppable: true, textable: true };
+  const mine = { id: "c1", name: "Ira Fenn" };
+
+  it("every label comes from the catalog of the page's own language", () => {
+    const de = tFor("de");
+    expect(characterVerb({ mine, stepIn: true }, nell, de)?.label).toBe("Ira auf ein Date mit Nell schicken");
+    expect(characterVerb({ mine, stepIn: true }, { ...nell, ready: false }, de)?.label).toBe("Ira mit Nell matchen");
+    expect(characterVerb({ mine: null, stepIn: true }, nell, de)?.label).toBe("Tritt in ein Date mit Nell ein");
+    expect(characterVerb({ mine: null, stepIn: false }, nell, de)?.label).toBe("Bau eine Figur für ein Date mit Nell");
+    expect(textVerb("open", nell, de)?.label).toBe("Nell schreiben");
+    // Every kind of verb, in every language: none falls back to the English.
+    for (const locale of LOCALES.filter((l) => l !== "en")) {
+      const t = tFor(locale);
+      const all = (t?: T) => [
+        characterVerb({ mine, stepIn: true }, nell, t)?.label,
+        characterVerb({ mine, stepIn: true }, { ...nell, ready: false }, t)?.label,
+        characterVerb({ mine: null, stepIn: true }, nell, t)?.label,
+        characterVerb({ mine: null, stepIn: false }, nell, t)?.label,
+        textVerb("open", nell, t)?.label,
+      ];
+      const [here, there] = [all(t), all()];
+      here.forEach((label, i) => expect(label, `${locale}: ${there[i]}`).not.toBe(there[i]));
+    }
+  });
+
+  it("two visitors share one read of the facts, and each card's buttons are in its own reader's language", async () => {
+    setSharedCacheForTests(true);
+    try {
+      const name = first(CAST.name);
+      const english = cardOf(await hub(null), CAST.id);
+      const german = cardOf(await hub("bz_lang=de"), CAST.id);
+      const again = cardOf(await hub(null), CAST.id);
+      expect(english).toContain(`>Text ${name}<`);
+      expect(german).toContain(`>${name} schreiben<`);
+      expect(german).not.toContain(`Text ${name}`);
+      expect(again).toBe(english);
+    } finally {
+      setSharedCacheForTests(null);
+    }
   });
 });
 
@@ -196,13 +243,14 @@ describe("what the booking would take, read ahead (verbFacts)", () => {
     setSwipeGateForTests(true);
     const me = await made("Ira Fenn");
     const open = await made("Wren Kestrel", { open_to_dates: true });
-    const verbs = await verbsFor(t.db, { userId: me.userId, mine: { id: me.id, name: me.name }, stepIn: true }, [open.id, CAST.id]);
-    expect(verbs.get(open.id)).toMatchObject({ kind: "match", label: "Match Ira with Wren", href: `/swipe?character=${me.id}` });
-    expect(verbs.get(CAST.id)).toMatchObject({ kind: "send", label: `Send Ira on a date with ${first(CAST.name)}` });
+    const actions = async (ids: string[]) => cardActions({ mine: { id: me.id, name: me.name }, stepIn: true, text: "closed" }, await verbFacts(t.db, me.userId, me.id, ids));
+    const verbs = await actions([open.id, CAST.id]);
+    expect(verbs.get(open.id)?.verb).toMatchObject({ kind: "match", label: "Match Ira with Wren", href: `/swipe?character=${me.id}` });
+    expect(verbs.get(CAST.id)?.verb).toMatchObject({ kind: "send", label: `Send Ira on a date with ${first(CAST.name)}` });
     // A match where both said yes books straight away.
     const [lo, hi] = [me.id, open.id].sort();
     await t.db.query(`insert into matches (character_lo, character_hi, yes_lo, yes_hi) values ($1, $2, true, true)`, [lo, hi]);
-    expect((await verbsFor(t.db, { userId: me.userId, mine: { id: me.id, name: me.name }, stepIn: true }, [open.id])).get(open.id)).toMatchObject({ kind: "send" });
+    expect((await actions([open.id])).get(open.id)?.verb).toMatchObject({ kind: "send" });
   });
 
   it("a pair that unmatched, and owners who blocked each other, aren't offered a date", async () => {

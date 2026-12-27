@@ -386,6 +386,8 @@ body:has(.set-hero) {
   --accent-btn: #ff5e8c;
   --accent-2: #b9a0ff;
   --accent-ink: #130a16;
+  /* Made again from this area's accents: on :root it is already worked out, in the page's own theme. */
+  --grad: linear-gradient(120deg, var(--accent-btn), var(--accent-2));
   --line: #3d2849;
   --field: #8d71a6;
   --focus: #ff5e8c;

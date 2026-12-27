@@ -322,7 +322,7 @@ flowchart LR
 
 | Gate | Who it applies to | Where it's enforced |
 |---|---|---|
-| 18+ confirmation | People (bots skip it by user agent) | `proxy.ts`, `lib/bots.ts` |
+| 18+ confirmation | People (bots skip it by user agent) | `proxy.ts`, `lib/bots.ts`; asked in place by the Text button (`app/companion/TalkButton.tsx`), the builder and Step in |
 | Content rules (adult, original, no real people, nothing sexual) | Everyone, on every sheet, fact, line and text, in any language (read through English: docs/languages.md) | `lib/safety.ts` (`checkFields`, `checkShowText`), `lib/language-check.ts` (`checkFieldsAnyLanguage`) |
 | Dating profile (2 prompts + 2 interests) | Anyone who wants to be in the swipe deck | `lib/extras.ts` `profileMissing` |
 | Swipe gate: a first date with another creator's character needs an agreed match | Everyone (`SWIPE_GATE=0` turns it off) | `lib/swipe-gate.ts` |
@@ -485,7 +485,9 @@ flowchart LR
 - **"Text" is a verb**, not a place. Beside each character's one primary action (`lib/character-verb.ts`: send yours on
   a date, match, step in, make a character) sits **Text {name}** for anyone the viewer may text (`lib/companion.ts`
   `companionEligible`: the house cast, the show's open cast, their own characters). It opens the thread
-  (`app/companion/TalkButton.tsx` → `POST /api/companion`, which checks again). On every card of `/characters` and,
+  (`app/companion/TalkButton.tsx` → `POST /api/companion`, which checks again). The pages it sits on open without the
+  18+ gate, so a first visitor is asked under the button, and their yes opens the thread (2026-12-27; it used to stop
+  at "Confirm your age first" with nothing to press). On every card of `/characters` and,
   as one small button, in the header of `/characters/[id]`, where it shares a row with **🔔 Follow** (hear when
   something public happens to them, and let them text you first; `lib/character-follows.ts`) and **⋯** (share or copy
   the link, how many follow).

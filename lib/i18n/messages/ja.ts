@@ -3174,7 +3174,11 @@ const catalog: Catalog = {
     "Open it": "開く",
     "Pick another file": "別のファイルを選ぶ",
     "Choose your export": "エクスポートを選ぶ",
-    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "Character.AIからダウンロードしたZIPをそのまま、または中の.jsonを選んでください。"
+    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "Character.AIからダウンロードしたZIPをそのまま、または中の.jsonを選んでください。",
+    "Sign in to open that page. You'll go straight back to it.": "そのページを開くにはログインしてください。ログイン後、すぐにそのページへ戻ります。",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "ブラウザに回答が保存されませんでした。このサイトのCookieを許可して、もう一度お試しください。",
+    "Before you text {name}: are you 18 or older?": "{name}にメッセージする前に：18歳以上ですか？",
+    "Yes, I'm 18 or older": "はい、18歳以上です"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6325,7 +6329,9 @@ const catalog: Catalog = {
     "Is my file uploaded anywhere?": "ファイルはどこかにアップロードされますか？",
     "No. Your browser reads it, on your device. We count things like a file being opened and how many chats and messages it had, never a word of them. If you choose to bring someone here, the next page shows you what comes along before anything is sent.": "いいえ。あなたの端末の中で、ブラウザが読みます。ファイルが開かれたことや、チャットとメッセージの数は数えますが、中身は一言も記録しません。誰かをここに連れてくる場合も、何かを送る前に、持ってくる内容が次のページに表示されます。",
     "My download link has expired. What now?": "ダウンロードリンクの期限が切れました。どうすれば？",
-    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "もう一度エクスポートを請求してください。Character.AIのヘルプページには「{link}」、また「{time}」とあるので、早めに請求し、届いた日にダウンロードしましょう。"
+    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "もう一度エクスポートを請求してください。Character.AIのヘルプページには「{link}」、また「{time}」とあるので、早めに請求し、届いた日にダウンロードしましょう。",
+    "Have an account? {link}.": "アカウントをお持ちですか？{link}",
+    "Match": "マッチする"
   }
 };
 

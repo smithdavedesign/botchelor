@@ -3174,7 +3174,11 @@ const catalog: Catalog = {
     "Open it": "열기",
     "Pick another file": "다른 파일 고르기",
     "Choose your export": "내보내기 파일 고르기",
-    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "Character.AI에서 내려받은 ZIP 그대로, 또는 그 안의 .json 파일."
+    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "Character.AI에서 내려받은 ZIP 그대로, 또는 그 안의 .json 파일.",
+    "Sign in to open that page. You'll go straight back to it.": "그 페이지를 열려면 로그인하세요. 로그인하면 바로 그 페이지로 돌아가요.",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "브라우저에 답변이 저장되지 않았어요. 이 사이트의 쿠키를 허용한 뒤 다시 시도해 주세요.",
+    "Before you text {name}: are you 18 or older?": "{name}에게 문자하기 전에: 18세 이상인가요?",
+    "Yes, I'm 18 or older": "네, 18세 이상이에요"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6325,7 +6329,9 @@ const catalog: Catalog = {
     "Is my file uploaded anywhere?": "제 파일이 어딘가에 업로드되나요?",
     "No. Your browser reads it, on your device. We count things like a file being opened and how many chats and messages it had, never a word of them. If you choose to bring someone here, the next page shows you what comes along before anything is sent.": "아니요. 브라우저가 내 기기에서 읽어요. 파일이 열렸다는 것과 채팅과 메시지가 몇 개였는지는 세지만, 내용은 한 글자도 보지 않아요. 누군가를 여기로 데려오기로 하면, 무엇이든 보내기 전에 다음 페이지에서 함께 올 내용을 보여 줘요.",
     "My download link has expired. What now?": "다운로드 링크가 만료됐어요. 이제 어떻게 하나요?",
-    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "내보내기를 다시 요청하세요. Character.AI 도움말 페이지에는 “{link}”, 그리고 “{time}”(이)라고 나와 있으니, 일찍 요청하고 도착한 날 바로 내려받으세요."
+    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "내보내기를 다시 요청하세요. Character.AI 도움말 페이지에는 “{link}”, 그리고 “{time}”(이)라고 나와 있으니, 일찍 요청하고 도착한 날 바로 내려받으세요.",
+    "Have an account? {link}.": "계정이 있나요? {link}",
+    "Match": "매치하기"
   }
 };
 

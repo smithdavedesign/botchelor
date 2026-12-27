@@ -3174,7 +3174,11 @@ const catalog: Catalog = {
     "Open it": "Öffnen",
     "Pick another file": "Andere Datei wählen",
     "Choose your export": "Wähl deinen Export",
-    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "Die ZIP-Datei, die du von Character.AI heruntergeladen hast, so wie sie kam, oder eine .json daraus."
+    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "Die ZIP-Datei, die du von Character.AI heruntergeladen hast, so wie sie kam, oder eine .json daraus.",
+    "Sign in to open that page. You'll go straight back to it.": "Melde dich an, um diese Seite zu öffnen. Danach kommst du direkt dorthin zurück.",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Dein Browser hat deine Antwort nicht gespeichert. Erlaube Cookies für diese Seite und versuch es noch mal.",
+    "Before you text {name}: are you 18 or older?": "Bevor du {name} schreibst: Bist du 18 oder älter?",
+    "Yes, I'm 18 or older": "Ja, ich bin 18 oder älter"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -6325,7 +6329,9 @@ const catalog: Catalog = {
     "Is my file uploaded anywhere?": "Wird meine Datei irgendwo hochgeladen?",
     "No. Your browser reads it, on your device. We count things like a file being opened and how many chats and messages it had, never a word of them. If you choose to bring someone here, the next page shows you what comes along before anything is sent.": "Nein. Dein Browser liest sie, auf deinem Gerät. Wir zählen Dinge wie das Öffnen einer Datei und wie viele Chats und Nachrichten sie hatte, nie ein Wort daraus. Wenn du jemanden hierherbringst, zeigt dir die nächste Seite, was mitkommt, bevor etwas gesendet wird.",
     "My download link has expired. What now?": "Mein Download-Link ist abgelaufen. Was jetzt?",
-    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "Fordere einen neuen Export an. Die Hilfeseite von Character.AI sagt „{link}“ und auch „{time}“, also fordere ihn früh an und lad ihn an dem Tag herunter, an dem er kommt."
+    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "Fordere einen neuen Export an. Die Hilfeseite von Character.AI sagt „{link}“ und auch „{time}“, also fordere ihn früh an und lad ihn an dem Tag herunter, an dem er kommt.",
+    "Have an account? {link}.": "Schon ein Konto? {link}.",
+    "Match": "Matchen"
   }
 };
 

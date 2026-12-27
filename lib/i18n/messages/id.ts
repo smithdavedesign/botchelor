@@ -3174,7 +3174,11 @@ const catalog: Catalog = {
     "Open it": "Buka",
     "Pick another file": "Pilih file lain",
     "Choose your export": "Pilih hasil ekspormu",
-    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "ZIP yang kamu unduh dari Character.AI, apa adanya, atau file .json di dalamnya."
+    "The ZIP you downloaded from Character.AI, just as it came, or a .json from inside it.": "ZIP yang kamu unduh dari Character.AI, apa adanya, atau file .json di dalamnya.",
+    "Sign in to open that page. You'll go straight back to it.": "Masuk untuk membuka halaman itu. Setelah itu kamu langsung kembali ke sana.",
+    "Your browser didn't keep your answer. Allow cookies for this site, then try again.": "Browser kamu tidak menyimpan jawabanmu. Izinkan cookie untuk situs ini, lalu coba lagi.",
+    "Before you text {name}: are you 18 or older?": "Sebelum mengirim pesan ke {name}: apakah kamu berusia 18 tahun ke atas?",
+    "Yes, I'm 18 or older": "Ya, saya berusia 18 tahun ke atas"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6325,7 +6329,9 @@ const catalog: Catalog = {
     "Is my file uploaded anywhere?": "Apakah fileku diunggah ke suatu tempat?",
     "No. Your browser reads it, on your device. We count things like a file being opened and how many chats and messages it had, never a word of them. If you choose to bring someone here, the next page shows you what comes along before anything is sent.": "Tidak. Browsermu yang membacanya, di perangkatmu. Kami menghitung hal-hal seperti file yang dibuka serta jumlah chat dan pesannya, tidak pernah satu kata pun dari isinya. Kalau kamu memilih membawa seseorang ke sini, halaman berikutnya menunjukkan apa yang ikut sebelum ada yang dikirim.",
     "My download link has expired. What now?": "Tautan unduhanku sudah kedaluwarsa. Sekarang bagaimana?",
-    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "Minta ekspor baru. Halaman bantuan Character.AI menyebut “{link}”, dan juga “{time}”, jadi minta lebih awal dan unduh di hari filenya datang."
+    "Ask for a new export. Character.AI's help page says “{link}”, and that “{time}”, so ask early and download it the day it comes.": "Minta ekspor baru. Halaman bantuan Character.AI menyebut “{link}”, dan juga “{time}”, jadi minta lebih awal dan unduh di hari filenya datang.",
+    "Have an account? {link}.": "Sudah punya akun? {link}.",
+    "Match": "Match"
   }
 };
 
