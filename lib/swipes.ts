@@ -17,6 +17,7 @@ import { answersItself, AWAY_PENALTY, characterSeenSql, HOUSE_RUN_SAYS_YES, nobo
 import { audienceAllows } from "./audience";
 import { buildTextMessages, dayOf, insertText, SHOW_THREAD_CHARS, threadFor } from "./between-dates";
 import { knownToSql } from "./brought";
+import { cantMeet, type GateRow } from "./brought-gate";
 import { loadCharacter, type Character } from "./character";
 import { getDatingProfile, PUBLIC_COLUMNS, rankFor, toProfile, type DatingProfile, type MadeBy, type ProfileRow } from "./dating";
 import type { Db } from "./db";
@@ -101,7 +102,8 @@ export type DeckCard = {
   reads_like_yours?: string | null;
 };
 
-type Refusal = { ok: false; status: number; error: string; message: string; missing?: string[] };
+/** `href`, `link`: the page that settles it, and its words (lib/brought-gate.ts). */
+export type Refusal = { ok: false; status: number; error: string; message: string; missing?: string[]; href?: string; link?: string };
 const refuse = (status: number, error: string, message: string, missing?: string[]): Refusal => ({ ok: false, status, error, message, ...(missing ? { missing } : {}) });
 
 /** `scores`: each card's deck score, for the impression log only (callers send `for` and `cards`, never these). */
@@ -170,20 +172,22 @@ async function replyHints(db: Db, cards: readonly DatingProfile[], botsOnTheWay:
   );
 }
 
-type Mine = ProfileRow & { taken: boolean };
+type Mine = ProfileRow & GateRow & { taken: boolean };
 
 /** One of the user's own characters (never a house one), and whether it's taken (with a partner and wanting one). */
 async function loadMine(db: Db, userId: string, characterId: string): Promise<Mine | null> {
   const { rows } = await db.query<Mine>(
-    `select ${PUBLIC_COLUMNS}, ${takenSql("c")} as taken from characters c where c.id = $1 and c.owner_id = $2 and not c.is_house`,
+    `select ${PUBLIC_COLUMNS}, c.owner_id, c.dealbreaker, c.brought_at, c.visibility, ${takenSql("c")} as taken from characters c where c.id = $1 and c.owner_id = $2 and not c.is_house`,
     [characterId, userId],
   );
   return rows[0] ?? null;
 }
 
 /** Why `mine` can't swipe right now, or null. */
-function cantSwipe(mine: Mine | null): Refusal | null {
+async function cantSwipe(mine: Mine | null): Promise<Refusal | null> {
   if (!mine) return refuse(404, "not_your_character", "Swipe for one of your own characters.");
+  const held = await cantMeet(mine);
+  if (held) return { ...refuse(409, held.error, held.message), href: held.href, link: held.link };
   // #514: the rule and the field that changes it, named.
   if (mine.taken) {
     return refuse(409, "taken", `${shortName(mine.name)} is with someone and wants one partner (a Dating couple), so they're out of the deck and closed to other dates. To reopen them, ${REOPEN_HOW}.`);
@@ -285,7 +289,7 @@ export async function deckFor(
   opts: { only?: string; theme?: DeckTheme; filters?: DeckFilters } = {},
 ): Promise<DeckResult> {
   const mine = await loadMine(db, userId, characterId);
-  const no = cantSwipe(mine);
+  const no = await cantSwipe(mine);
   if (no || !mine) return no!;
   // Curated decks: fresh narrows the pool to new faces; popular reorders by likes received lately. Same pool rules.
   const filtered = !opts.only && Boolean(opts.filters && hasDeckFilters(opts.filters));
@@ -482,7 +486,7 @@ export async function logShownCard(
  */
 export async function swipe(db: Db, userId: string, characterId: string, targetId: string, liked: boolean): Promise<SwipeResult> {
   const mine = await loadMine(db, userId, characterId);
-  const no = cantSwipe(mine);
+  const no = await cantSwipe(mine);
   if (no || !mine) return no!;
   if (!targetId || targetId === mine.id) return refuse(422, "invalid_target", "Swipe on someone else: target_id is a character in your deck.");
   const target = (await deckPool(db, userId, mine, { only: targetId, includeSwiped: true }))[0];
@@ -532,7 +536,7 @@ export async function answerLikeIfAway(db: Db, characterId: string, likerId: str
   if (!original && !answersItself({ ...c, seen: c.seen ? new Date(c.seen) : null }, now)) return undefined;
   if (await isHouseBotAgent(db, c.owner_id).catch(() => false)) return undefined; // the crowd answers its own (lib/away.ts backs it up)
   const mine = await loadMine(db, c.owner_id, characterId);
-  if (!mine || cantSwipe(mine)) return undefined;
+  if (!mine || (await cantSwipe(mine))) return undefined;
   const liker = (await deckPool(db, c.owner_id, mine, { only: likerId, includeSwiped: true }))[0];
   if (!liker) return undefined;
   const score = (await rankFor(db, c.owner_id, toProfile(mine), [toProfile(liker)]))[0]?.score ?? 0;
@@ -562,7 +566,7 @@ export type SwipePreview = {
  */
 export async function previewSwipe(db: Db, userId: string, characterId: string, targetId: string): Promise<SwipePreview | Refusal> {
   const mine = await loadMine(db, userId, characterId);
-  const no = cantSwipe(mine);
+  const no = await cantSwipe(mine);
   if (no || !mine) return no!;
   if (!targetId || targetId === mine.id) return refuse(422, "invalid_target", "Swipe on someone else: target_id is a character in your deck.");
   const target = (await deckPool(db, userId, mine, { only: targetId, includeSwiped: true }))[0];

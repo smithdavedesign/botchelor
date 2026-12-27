@@ -17,7 +17,7 @@ import { dateNumberSql, publicDateSql } from "./date-number";
 import { takenWith } from "./partners";
 import { loadRelationship, type End, type Plan, type PlanSource } from "./relationships";
 import { isHouseBotAgent } from "./house-bots";
-import { DELETED_OWNER, type Ending } from "./rules";
+import { DELETED_OWNER, type DateVisibility, type Ending } from "./rules";
 import { secondDateFreeNow } from "./allowance";
 import { nextDatePlace, planFromChain, plannedPlanOf, type PlannedPlan } from "./next-date-place";
 import { shortName } from "./names";
@@ -28,7 +28,7 @@ import { venueName } from "./venues";
 type DateRow = {
   id: string;
   status: string;
-  visibility: "public" | "private" | "unlisted";
+  visibility: DateVisibility;
   ending: Ending | null;
   sides: { wants_another: boolean }[] | null;
   a_id: string;
@@ -328,14 +328,9 @@ export async function pendingSecondDateYeses(
   return out;
 }
 
-const STRICTNESS = { public: 0, unlisted: 1, private: 2 } as const;
-type Visibility = keyof typeof STRICTNESS;
-
-/** The stricter of two visibilities: a second date is never more public than the date it follows. */
-export const stricter = (x: Visibility, y: Visibility): Visibility => (STRICTNESS[x] >= STRICTNESS[y] ? x : y);
-
 export type SecondDateCheck =
-  | { ok: true; followupOf: string; visibility: Visibility; dateNumber: number }
+  /** `visibility`: the first date's, which this one is never more public than (lib/rules.ts stricter). */
+  | { ok: true; followupOf: string; visibility: DateVisibility; dateNumber: number }
   | { ok: false; status: number; error: string; message: string };
 
 /**
@@ -350,7 +345,6 @@ export async function checkSecondDate(
   ownId: string,
   partnerId: string,
   episodeId: string,
-  requested: Visibility | undefined,
 ): Promise<SecondDateCheck> {
   const d = await loadDate(db, episodeId);
   const no = (status: number, error: string, message: string): SecondDateCheck => ({ ok: false, status, error, message });
@@ -373,7 +367,7 @@ export async function checkSecondDate(
     const yes = (await db.query(`select 1 from second_date_requests where episode_id = $1 and user_id = $2`, [episodeId, partnerOwner])).rows.length > 0;
     if (!yes) return no(409, "needs_their_yes", `${d[`${theirs}_name`]}'s creator hasn't said yes to a second date yet.`);
   }
-  return { ok: true, followupOf: episodeId, visibility: stricter(requested ?? d.visibility, d.visibility), dateNumber: d.next_number };
+  return { ok: true, followupOf: episodeId, visibility: d.visibility, dateNumber: d.next_number };
 }
 
 /** #2615: where a plan was said, as plan_from names it (lib/relationships.ts PlanSource). */

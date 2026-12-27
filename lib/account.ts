@@ -18,6 +18,7 @@ import type { ThreadBrought } from "./brought";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
+import { takeDatesOffShow } from "./date-visibility";
 import type { Db } from "./db";
 import { getPoints } from "./game";
 import { overLimit } from "./limits";
@@ -1047,7 +1048,8 @@ async function forgetCasting(db: Db, characterId: string): Promise<void> {
  * used in an episode is hard-deleted (cascading its soul, assets, relationships and proposals); one already
  * in a shared episode keeps its fictional sheet but loses its private soul and its owner link (a tombstone),
  * so the episode other viewers saw still renders. The tombstone is private (2026-11-21): its name on those dates,
- * nothing more; its card, board and sitemap entry go. Owner-checked by the caller; returns what happened.
+ * nothing more; its card, board and sitemap entry go. One brought here from another app (lib/brought.ts) is off the show
+ * from then on, and its public dates with it. Owner-checked by the caller; returns what happened.
  */
 export async function deleteCharacter(db: Db, userId: string, characterId: string): Promise<CharacterDeletion> {
   const inEpisode = async () =>
@@ -1072,6 +1074,7 @@ export async function deleteCharacter(db: Db, userId: string, characterId: strin
       "update characters set owner_id = $3, open_to_dates = false, visibility = 'private' where id = $1 and owner_id = $2 and not is_house returning id",
       [characterId, userId, DELETED_OWNER],
     );
+    if (owned) await takeDatesOffShow(db, [characterId]);
     return { deleted: false, anonymized: rows.length > 0 };
   }
   const { rows } = await db.query<{ id: string }>(
@@ -1149,6 +1152,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
     "update characters set owner_id = $2, open_to_dates = false, visibility = 'private' where owner_id = $1 and not is_house returning id",
     [userId, DELETED_OWNER],
   );
+  if (kept.length) await takeDatesOffShow(db, kept);
 
   // 4. Everything else keyed to the user id.
   // Companions (lib/companion.ts): every thread, with its messages and what the character remembered (on delete cascade).

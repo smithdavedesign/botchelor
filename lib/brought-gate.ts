@@ -10,12 +10,17 @@ import { ApiError } from "./http";
 import { getMetaT } from "./i18n/server";
 import { andWords, shortName } from "./names";
 
-/** `href` is the page that settles it, when the reader's own character is what's in the way, and `link` its words. */
-export type BroughtRefusal = { error: "unfinished" | "off_show"; message: string; href?: string; link?: string; missing?: Unsaid[] };
+export type BroughtRefusal = { error: "unfinished" | "off_show"; message: string; missing?: Unsaid[]; href?: string; link?: string };
+
+/** When the reader's own character is what's in the way: the page that settles it, and that link's words. */
+type OwnRefusal = BroughtRefusal & { href: string; link: string };
 
 type Named = { id: string; name: string };
+
 type Sheet = Named & Parameters<typeof unsaidOf>[0];
+
 type Shown = Named & Parameters<typeof offShow>[0];
+
 export type GateRow = Sheet & Shown & { owner_id: string | null };
 
 /** SQL: what the checks below read, of the character in `alias`. */
@@ -28,8 +33,9 @@ export function refuseIf(refusal: BroughtRefusal | null): void {
 }
 
 /** A date is played from its traits, its want and its dealbreaker: which are still missing, or null when none is. */
-export async function unfinished(c: Sheet): Promise<BroughtRefusal | null> {
+export async function unfinished(c: Sheet): Promise<OwnRefusal | null> {
   const missing = unsaidOf(c);
+
   if (!missing.length) return null;
   const t = await getMetaT();
   const name = shortName(c.name);
@@ -45,7 +51,7 @@ export async function unfinished(c: Sheet): Promise<BroughtRefusal | null> {
 }
 
 /** Off the show, it meets the house cast and its owner's own characters, and nothing of it is public: anybody else would have to see it. */
-export async function keptToOwner(c: Shown): Promise<BroughtRefusal | null> {
+export async function keptToOwner(c: Shown): Promise<OwnRefusal | null> {
   if (!offShow(c)) return null;
   const t = await getMetaT();
   const name = shortName(c.name);
@@ -54,10 +60,10 @@ export async function keptToOwner(c: Shown): Promise<BroughtRefusal | null> {
 }
 
 /** Why it can't meet anybody else's character yet (a swipe, a match, a night with other people), or null. */
-export const cantMeet = async (mine: GateRow): Promise<BroughtRefusal | null> => (await unfinished(mine)) ?? keptToOwner(mine);
+export const cantMeet = async (mine: GateRow): Promise<OwnRefusal | null> => (await unfinished(mine)) ?? keptToOwner(mine);
 
 /** Why `mine` can't go on a date with `them` yet, or null: the house cast, another of the same person's, or somebody else's. */
-export async function cantDate(mine: GateRow, them: GateRow & { is_house: boolean }): Promise<BroughtRefusal | null> {
+export async function cantDate(mine: GateRow, them: GateRow & { is_house: boolean }): Promise<OwnRefusal | null> {
   if (them.is_house) return unfinished(mine);
 
   return them.owner_id === mine.owner_id ? ((await unfinished(mine)) ?? unfinished(them)) : cantMeet(mine);

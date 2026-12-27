@@ -17,7 +17,7 @@ import { useWeeklyWords } from "../weekly-time";
 import OutOfDates, { outOfDatesFrom, type OutOfDatesData } from "../OutOfDates";
 import ModalSheet from "../Sheet";
 import CrisisNotice, { crisisFrom } from "../CrisisNotice";
-import { requestJson, watchLinkOf } from "../request";
+import { refusalLinkOf, requestJson } from "../request";
 import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from "../RoleplayPicker";
 import { openingField, type OpeningChoice } from "@/lib/opening-choice";
 import type { CrisisResources } from "@/lib/crisis";
@@ -420,7 +420,7 @@ export default function CreateWizard({
   tokens?: Tokens;
   offer?: string | null;
   /** `taken`: with someone and wanting only them (lib/partners.ts takenWith), so they date only that partner for now. */
-  myCharacters?: { id: string; name: string; hue?: number | null; portrait?: string | null; taken?: { id: string; name: string } | null }[];
+  myCharacters?: SendProps["character"][];
   startSample?: boolean;
   startCharacterId?: string | null;
   /** A new character with this name already in (/create?name=, from a ship name page: app/ship/[a]/[b]). */
@@ -2322,8 +2322,11 @@ function reviewExtras(extras: CharacterExtras): Record<"voice" | "look" | "profi
 /* ------------------------------- phase two: send on a date ------------------------------- */
 
 type SendProps = {
-  /** `taken`: their partner when they're with someone and want only them; then only that date is on offer. */
-  character: { id: string; name: string; hue?: number | null; portrait?: string | null; taken?: { id: string; name: string } | null };
+  /**
+   * `taken`: their partner when they're with someone and want only them; then only that date is on offer. `private`: its
+   * dates are for whoever has the link unless asked otherwise (app/AirChoice.tsx).
+   */
+  character: { id: string; name: string; hue?: number | null; portrait?: string | null; taken?: { id: string; name: string } | null; private?: boolean };
   partners: Partner[];
   openCharacters: OpenCharacter[];
   swipeGate: boolean;
@@ -2376,14 +2379,14 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
   // Every Date button asks first (2026-10-31 UX audit, B5): this sheet says who they'll meet and what it uses, holds the
   // date's settings (which used to sit under the blind date but went with any send) and has the one Send.
   const [pending, setPending] = useState<null | { partnerId: string | null; house: boolean; name: string | null }>(null);
-  // A refusal that has a date to watch (date_in_progress: the pair's date is still being filmed): its link, by the error.
-  const [watchLink, setWatchLink] = useState<string | null>(null);
+  // Where a refusal points (the pair's date still being filmed, or the page that finishes this one): its link, by the error.
+  const [errorLink, setErrorLink] = useState<{ href: string; label: string } | null>(null);
   // The out-of-dates wall (app/OutOfDates.tsx): the 429's offer (packs, the shop, the character's texts), shown in place
   // of the plain refusal in the sheet and under the first-date card.
   const [wall, setWall] = useState<OutOfDatesData | null>(null);
   const ask = (partnerId: string | null, name: string | null, house = false) => {
     setError(null);
-    setWatchLink(null);
+    setErrorLink(null);
     setOutOfTokens(false);
     setWall(null);
     setPending({ partnerId, house, name });
@@ -2433,7 +2436,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
       setOutOfTokens(data.error === "episode_limit_reached");
       // The wall (app/OutOfDates.tsx): what the 429 says is on sale and where else to go; null for any other refusal.
       setWall(outOfDatesFrom(data));
-      setWatchLink(watchLinkOf(data)?.href ?? null);
+      setErrorLink(refusalLinkOf(data, tr) ?? null);
       setError(message);
     } catch {
       setError(tr("Network error. Try again."));
@@ -2686,7 +2689,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
               : tr(", for a {format}: {n} lines. It plays as you watch.", { format: showFormat(firstFormat).label.toLowerCase(), n: firstLines })}
           </p>
           {/* Said before the date is spent: it airs, unless they keep it private (2026-11-22 audit). */}
-          <AirChoice keepPrivate={keepPrivate} onChange={setKeepPrivate} disabled={busy !== null} />
+          <AirChoice keepPrivate={keepPrivate} linkOnly={character.private} onChange={setKeepPrivate} disabled={busy !== null} />
           <button
             type="button"
             className="primary send-first-go"
@@ -2705,7 +2708,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
           {error && !pending && !wall && (
             <p className="error small" role="alert">
               {error} {outOfTokens && offer && <NotInStoreApp><Link href="/shop">{offer}</Link></NotInStoreApp>}
-              {watchLink && <Link href={watchLink}>{tr("Watch it")}</Link>}
+              {errorLink && <Link href={errorLink.href}>{errorLink.label}</Link>}
             </p>
           )}
           <p className="muted small send-first-fine">
@@ -2745,10 +2748,10 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
         busyLabel={tr("Sending…")}
         busy={busy === "episode"}
         disabled={Boolean(pending?.house && roleplay && !choiceReady(roleplay))}
-        error={error ? { text: error, shop: outOfTokens, link: watchLink ? { href: watchLink, label: tr("Watch it") } : undefined, wall, first } : null}
+        error={error ? { text: error, shop: outOfTokens, link: errorLink ?? undefined, wall, first } : null}
         onSend={() => pending && void sendOnDate(pending.partnerId, pending.house)}
       >
-        <AirChoice keepPrivate={keepPrivate} onChange={setKeepPrivate} disabled={busy === "episode"} />
+        <AirChoice keepPrivate={keepPrivate} linkOnly={character.private} onChange={setKeepPrivate} disabled={busy === "episode"} />
         <details className="ux-fold send-settings-fold">
           <summary>
             {tr("Date settings")} <span className="muted small">{tr("optional")}</span>

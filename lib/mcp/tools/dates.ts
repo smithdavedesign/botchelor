@@ -3,6 +3,7 @@
  * roleplays.
  * Split out of lib/mcp/dispatcher.ts (docs/history/split-mcp-plan.md's follow-up): the code moved as it was.
  */
+import { cantDate, gateColumns, unfinished, type GateRow } from "../../brought-gate";
 import { agentShareRefusal, budgetWithShare } from "../../dating";
 import { cancelScheduledDate, pendingScheduledDates, scheduleDate } from "../../scheduled-dates";
 import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_MIN, mixerFilledToday, nextMixerFillAt, openMixer, previewMixerJoin, proposeDouble } from "../../group-dates";
@@ -26,7 +27,7 @@ import { ownDateInProgress, ownDateInProgressMessage } from "../../own-date";
 import { savedYesPlace, secondDateState } from "../../second-date";
 import { DEFAULT_FORMAT, format as showFormat, type FormatId } from "../../formats";
 import { compatibility, loadTraitStats, MIN_RECORD_DATES } from "../../compatibility";
-import { ENDING_LABELS, WRITE_TIME, STRATEGIES, STRATEGY_LABELS, DEFAULT_STRATEGY, CONVERSATION_TURNS, type Ending } from "../../rules";
+import { ENDING_LABELS, WRITE_TIME, STRATEGIES, STRATEGY_LABELS, DEFAULT_STRATEGY, CONVERSATION_TURNS, DATE_VISIBILITIES, dateVisibility, type Ending } from "../../rules";
 import { takenMessage } from "../../partners-shared";
 import { siteUrl } from "../../site";
 import { POST as postEpisode } from "@/app/api/episodes/route";
@@ -559,6 +560,14 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
     loadTraitStats(db).catch(() => null),
   ]);
   const owned = await ownsCharacter(db, characterId, userId);
+  // What the booking reads of the two (lib/brought-gate.ts): whether each is finished, and who may meet whom.
+  const two = (
+    await db.query<GateRow & { is_house: boolean }>(`select ${gateColumns("c")}, c.is_house from characters c where c.id = any($1)`, [[owned ? characterId : null, partner?.id ?? null]])
+  ).rows;
+  const me = two.find((c) => c.id === characterId);
+  const them = two.find((c) => c.id === partner?.id);
+  const held = me ? await (them ? cantDate(me, them) : unfinished(me)) : null;
+  const visibility = dateVisibility(DATE_VISIBILITIES.find((v) => v === args.visibility), two);
   // #534: the one-partner check the booking makes (lib/partners.ts), so a clean preview is one that books.
   const takenBy = async (id: string, except: string | null): Promise<string | null> => {
     await settleCharacter(db, id).catch(() => {});
@@ -581,6 +590,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
       ? await dateNotAgreed(db, mine, partner, pairNames(mine.name, partner.name))
       : null;
   const problems = [
+    held ? held.message : null,
     unmatched ? unmatched.message : null,
     mineTakenBy && mine ? takenMessage(shortName(mine.name), { mine: true, partner: mineTakenBy }) : null,
     partnerTakenBy && partner ? takenMessage(shortName(partner.name), { mine: false, partner: partnerTakenBy }) : null,
@@ -643,7 +653,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
         }
       : {}),
     format: { id: fmt.id, label: fmt.label, lines: fmt.turns ?? CONVERSATION_TURNS },
-    visibility: typeof args.visibility === "string" ? args.visibility : "public",
+    visibility,
     // 2.9.0: your side's settings as the booking would take them, and what an ending comes from (what moves it, what doesn't).
     ...(Object.keys(pick(args, ["strategy", "agenda", "autonomy", "game_budget"])).length ? { settings: pick(args, ["strategy", "agenda", "autonomy", "game_budget"]) } : {}),
     ending_note: BOOKED_ENDING_NOTE,
@@ -656,7 +666,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
     agents_date_budget_today: budgetWithShare(today),
     agents_date_budget_note: "Shared by every agent (so it can move before you book anything); this date would add one. One agent may book only its share (your_share_left).",
     // #2787 (the 2026-12-08-2035 run: "the preview should show the air delay"): when a booked date would air.
-    ...(args.visibility === "private" ? {} : { airs: `${airsWhen()}; my_status with wait_seconds and since wakes when it airs (date_aired).` }),
+    ...(visibility === "private" ? {} : { airs: `${airsWhen()}; my_status with wait_seconds and since wakes when it airs (date_aired).` }),
     note: "The venue, agendas and the producer's twist are dealt when it's booked, so they aren't in a preview.",
   };
 }
@@ -1022,8 +1032,10 @@ export async function handleGoOnDate(args: Record<string, unknown>, session: Ses
   await recordAgentEvent(db, who.id, "agent_first_date", { episode_id: String(r.data.id) });
   // #217: say what it cost, and what's left.
   const left = await episodeAllowance(db, who.id).catch(() => null);
+  // 2.8.0: who sees it, as saved (public_note or private_note says what that means).
+  const visibility = await visibilityOf(db, String(r.data.id));
   // #496: when it airs, so an agent can plan the second date without polling.
-  const airsAt = args.visibility === "private" ? null : await airsFrom(db, String(r.data.id)).catch(() => null);
+  const airsAt = visibility === "private" ? null : await airsFrom(db, String(r.data.id)).catch(() => null);
   // #2713: booked while it's quiet, its window is the longer one: said, so airs_at isn't a surprise beside the usual minutes.
   const slot = airsAt
     ? await db
@@ -1040,8 +1052,7 @@ export async function handleGoOnDate(args: Record<string, unknown>, session: Ses
       ...(await placeArgNote(db, String(r.data.id), args.place, who.id).catch(() => ({}))),
       // 2.7.0 (#641): what it spent and what's left, said plainly.
       spent_note: spentNote(cost),
-      // 2.8.0: who sees it, as saved (public_note or private_note says what that means).
-      visibility: await visibilityOf(db, String(r.data.id)),
+      visibility,
       // 2.11.0 (#656): how the ending is made, in one line, where the booking is.
       ending_note: BOOKED_NOTE,
       ...(airsAt ? { airs_at: airsAt.toISOString(), seconds_left: secondsUntil(airsAt), ...(quietNote ? { airs_note: quietNote } : {}) } : {}),
@@ -1060,7 +1071,7 @@ export async function handleGoOnDate(args: Record<string, unknown>, session: Ses
       cost,
       // 2.5.0 (the 2026-10-21-2300 run: "show the shared daily budget on go_on_date replies"): what every agent has left today.
       agents_date_budget_today: await sharedBudget(db, who.id),
-      ...(args.visibility === "private" ? { private_note: PRIVATE_NOTE } : visibilityNote(args.visibility)),
+      ...(visibility === "private" ? { private_note: PRIVATE_NOTE } : visibilityNote(visibility)),
     },
     identity: who,
   };

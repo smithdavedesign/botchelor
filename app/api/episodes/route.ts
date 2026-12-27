@@ -1,4 +1,6 @@
 import { stretchWhenQuiet } from "@/lib/air";
+import { knownToSql, offShow, offShowSql } from "@/lib/brought";
+import { cantDate, refuseIf, unfinished } from "@/lib/brought-gate";
 import { soft } from "@/lib/soft";
 import { pairNames, shortName } from "@/lib/names";
 import { ownDateInProgress, ownDateInProgressMessage } from "@/lib/own-date";
@@ -41,8 +43,11 @@ import {
   GAME_BUDGETS,
   STRATEGIES,
   ENDINGS,
+  type DateVisibility,
   type GameBudget,
   dateLabel,
+  dateVisibility,
+  stricter,
 } from "@/lib/rules";
 import { checkFields, contentMessage } from "@/lib/safety";
 import { coupledSql, currentPartners, settleCharacter, takenSql } from "@/lib/partners";
@@ -89,8 +94,8 @@ const EpisodeInput = z
     note: z.string().trim().max(200).optional(),
     self_pick: z.enum(ENDINGS).optional(),
     format: z.enum(FORMAT_IDS).optional(),
-    // M16: who can see the date. Defaults public (the feed). 'private' is the creator's alone (tracked,
-    // never public, never scored); 'unlisted' is viewable by link only.
+    // M16: who can see the date. 'private' is the creator's alone (tracked, never public, never scored); 'unlisted' is
+    // viewable by link only. Left out, it follows the characters (lib/rules.ts dateVisibility).
     visibility: z.enum(DATE_VISIBILITIES).optional(),
     // A second date (lib/second-date.ts): the date whose morning-after plan this is. partner_id is the other
     // character in it; consent is checked there instead of "house or open to dates".
@@ -146,10 +151,12 @@ type CharacterRow = {
   portrait: string | null;
   pronouns: string | null;
   voice: string | null;
+  visibility: string;
+  brought_at: Date | string | null;
 };
 
 const CHARACTER_COLUMNS = `c.id, c.owner_id, c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.is_house, c.premium_sku, c.appearance, c.avatar_hue,
-  ${portraitPathSql("c")} as portrait, c.pronouns, c.voice`;
+  ${portraitPathSql("c")} as portrait, c.pronouns, c.voice, c.visibility, c.brought_at`;
 
 const toSheet = (c: CharacterRow): CharacterSheet => ({
   name: c.name,
@@ -178,15 +185,17 @@ const filmingWithSql = (c: string, own: string) =>
  * Blind date: a random OC from another creator, skipping any pair where either creator blocked the
  * other, any character whose creator deleted their account and any this one unmatched (lib/unmatch.ts); a random
  * free house character when there is nobody (yet). Never premium; undefined only if it unmatched every one of those.
+ * One off the show (lib/brought.ts) meets the house cast alone, and is nobody else's blind date.
  */
-async function blindMatch(db: Db, userId: string, ownId: string): Promise<CharacterRow | undefined> {
+async function blindMatch(db: Db, userId: string, own: CharacterRow): Promise<CharacterRow | undefined> {
+  const ownId = own.id;
   // Behind the swipe gate (lib/swipe-gate.ts), a blind date is one of your agreed matches, or one of this season's
   // house cast: never a stranger.
-  if (swipeGateOn()) {
+  if (swipeGateOn() && !offShow(own)) {
     const matched = (
       await db.query<CharacterRow>(
         `select ${CHARACTER_COLUMNS} from characters c
-          where not c.is_house and c.owner_id <> $1 and c.owner_id <> $3 and ${agreedMatchSql("c", "$2")} and not ${takenSql("c", "$2")}
+          where not c.is_house and c.owner_id <> $1 and c.owner_id <> $3 and not ${offShowSql("c")} and ${agreedMatchSql("c", "$2")} and not ${takenSql("c", "$2")}
             and not ${filmingWithSql("c", "$2")}
             and not exists (
               select 1 from blocks bl
@@ -197,31 +206,25 @@ async function blindMatch(db: Db, userId: string, ownId: string): Promise<Charac
       )
     ).rows[0];
     if (matched) return matched;
-    const { rows } = await db.query<CharacterRow>(
-      `select ${CHARACTER_COLUMNS} from characters c
-        where c.is_house and c.premium_sku is null and c.id = any($1) and not ${unmatchedSql("c.id", "$2::text")}
-          and not ${filmingWithSql("c", "$2::text")} order by random() limit 1`,
-      [seasonCastIds(), ownId],
-    );
-    return rows[0];
+  } else if (!offShow(own)) {
+    const other = (
+      await db.query<CharacterRow>(
+        `select ${CHARACTER_COLUMNS}
+           from characters c
+          where not c.is_house and c.owner_id <> $1 and c.owner_id <> $2 and not ${offShowSql("c")}
+            and not ${takenSql("c")} and not ${unmatchedSql("c.id", "$3::text")} and not ${filmingWithSql("c", "$3::text")}
+            and ${audienceAllowsSql("c", "(select o.created_via from characters o where o.id = $3)")}
+            and not exists (
+              select 1 from blocks bl
+               where (bl.blocker_id = $1 and bl.blocked_id = c.owner_id)
+                  or (bl.blocker_id = c.owner_id and bl.blocked_id = $1))
+          order by random()
+          limit 1`,
+        [userId, DELETED_OWNER, ownId],
+      )
+    ).rows[0];
+    if (other) return other;
   }
-  const other = (
-    await db.query<CharacterRow>(
-      `select ${CHARACTER_COLUMNS}
-         from characters c
-        where not c.is_house and c.owner_id <> $1 and c.owner_id <> $2
-          and not ${takenSql("c")} and not ${unmatchedSql("c.id", "$3::text")} and not ${filmingWithSql("c", "$3::text")}
-          and ${audienceAllowsSql("c", "(select o.created_via from characters o where o.id = $3)")}
-          and not exists (
-            select 1 from blocks bl
-             where (bl.blocker_id = $1 and bl.blocked_id = c.owner_id)
-                or (bl.blocker_id = c.owner_id and bl.blocked_id = $1))
-        order by random()
-        limit 1`,
-      [userId, DELETED_OWNER, ownId],
-    )
-  ).rows[0];
-  if (other) return other;
   // Nobody else around: one of this season's house cast (lib/season-cast.ts).
   const { rows } = await db.query<CharacterRow>(
     `select ${CHARACTER_COLUMNS} from characters c
@@ -263,6 +266,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     )
   ).rows[0];
   if (!own) return json({ error: "character_not_found" }, 404, sess);
+  refuseIf(await unfinished(own));
 
   // Connections M3: someone who chose to pause when their own key can't be used (at its cap, out of credit, revoked)
   // books no date until it can; the free model doesn't stand in for them. Dates others book with their character still
@@ -279,7 +283,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     await db.query<{ taken: boolean }>(`select ${takenSql("c", "$2")} as taken from characters c where c.id = $1`, [own.id, input.blind ? null : (input.partner_id ?? null)])
   ).rows[0]?.taken;
   if (ownTaken) {
-    const [with_] = await currentPartners(db, own.id);
+    const [with_] = await currentPartners(db, own.id, sess.userId);
     return json(
       {
         error: "taken",
@@ -303,7 +307,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
   }
 
   let partner: CharacterRow | undefined;
-  let secondDate: { followupOf: string; visibility: "public" | "private" | "unlisted"; dateNumber: number } | null = null;
+  let secondDate: SecondDate | null = null;
   // Open casting (lib/casting.ts): this blind date is a person's new character's first, and it went to the season's lead.
   let casting = false;
   if (group?.kind === "mixer") {
@@ -311,7 +315,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     partner = (
       await db.query<CharacterRow>(
         `select ${CHARACTER_COLUMNS} from characters c
-          where c.id = $1 and not ${takenSql("c", "$3")} and not ${unmatchedSql("c.id", "$3::text")}
+          where c.id = $1 and ${knownToSql("c", "$2::text")} and not ${takenSql("c", "$3")} and not ${unmatchedSql("c.id", "$3::text")}
             and not exists (select 1 from blocks bl
                              where (bl.blocker_id = $2 and bl.blocked_id = c.owner_id) or (bl.blocker_id = c.owner_id and bl.blocked_id = $2))`,
         [input.partner_id, sess.userId, own.id],
@@ -321,10 +325,10 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
   } else if (input.second_date_of) {
     // Both characters wanted it, this is the other one, and its owner has agreed (lib/second-date.ts).
     if (!input.partner_id) return json({ error: "invalid_request", message: "A second date needs partner_id." }, 400, sess);
-    const check = await checkSecondDate(db, sess.userId, own.id, input.partner_id, input.second_date_of, input.visibility);
+    const check = await checkSecondDate(db, sess.userId, own.id, input.partner_id, input.second_date_of);
     if (!check.ok) return json({ error: check.error, message: check.message }, check.status, sess);
     secondDate = { followupOf: check.followupOf, visibility: check.visibility, dateNumber: check.dateNumber };
-    partner = (await db.query<CharacterRow>(`select ${CHARACTER_COLUMNS} from characters c where c.id = $1`, [input.partner_id])).rows[0];
+    partner = (await db.query<CharacterRow>(`select ${CHARACTER_COLUMNS} from characters c where c.id = $1 and ${knownToSql("c", "$2::text")}`, [input.partner_id, sess.userId])).rows[0];
     if (!partner) return json({ error: "partner_not_available", message: "That character isn't here any more." }, 422, sess);
   } else if (isRoseRequest(req) && input.partner_id) {
     // A walk-on's Sunday rose (lib/casting.ts runWalkOnRoses): the show books its next date with the lead, and the rose
@@ -347,7 +351,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
       ).rows[0];
       casting = Boolean(partner);
     }
-    partner ??= await blindMatch(db, sess.userId, own.id);
+    partner ??= await blindMatch(db, sess.userId, own);
     if (!partner) return json({ error: "partner_not_available", message: "There's nobody left for a blind date with them right now: pick someone from the deck." }, 422, sess);
   } else {
     if (input.proposal_id && !(await acceptableProposal(db, sess.userId, input.proposal_id, own.id, input.partner_id ?? ""))) {
@@ -362,7 +366,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     partner = (
       await db.query<CharacterRow>(
         `select ${CHARACTER_COLUMNS} from characters c
-          where c.id = $1 and not ${unmatchedSql("c.id", "$4::text")}
+          where c.id = $1 and ${knownToSql("c", "$2::text")} and not ${unmatchedSql("c.id", "$4::text")}
             and ((c.is_house and (c.premium_sku is not null or c.id = any($3) or ${agreedMatchSql("c", "$4")} or ${datedSql("c", "$4")}))
                  or (((c.open_to_dates and ${audienceAllowsSql("c", "(select o.created_via from characters o where o.id = $4)")}
                        and (not $6::boolean or ${datedSql("c", "$4")} or c.id = any($7)))
@@ -421,6 +425,8 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
       );
     }
   }
+
+  refuseIf(await cantDate(own, partner));
 
   // #558, #465: one date at a time for a couple, whichever way round it was started: not while their agents are performing
   // one, nor while one booked on the show's model is still being written.
@@ -561,6 +567,8 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
 }));
 
 type EpisodeInputData = z.infer<typeof EpisodeInput>;
+/** The date this one follows (lib/second-date.ts), and who sees that one. */
+type SecondDate = { followupOf: string; visibility: DateVisibility; dateNumber: number };
 
 /**
  * Decides the outcome with the engine (instant, no model), writes the episode in a 'generating' state,
@@ -578,13 +586,15 @@ async function writeAndSave(
   partner: CharacterRow,
   input: EpisodeInputData,
   saveState: { saved: boolean },
-  secondDate: { followupOf: string; visibility: "public" | "private" | "unlisted"; dateNumber: number } | null = null,
+  secondDate: SecondDate | null = null,
   operatorReserved = false,
   group: GroupBooking | null = null,
   roleplay: DateRoleplay | null = null,
   casting = false,
 ): Promise<Response> {
   const episodeId = crypto.randomUUID();
+  const asked = dateVisibility(input.visibility, [own, partner]);
+  const visibility = secondDate ? stricter(asked, secondDate.visibility) : asked;
   const dateRequest: DateRequest = {
     autonomy: input.autonomy ?? "balanced",
     strategy: input.strategy ?? "genuine_chemistry",
@@ -608,7 +618,7 @@ async function writeAndSave(
     ...(group ? { venueOverride: group.venue, table: group.table } : {}),
     roleplay,
     // A private date never airs: its people lines may use its host's own "only you" rows (lib/social/people-lines.ts).
-    offline: (secondDate?.visibility ?? input.visibility ?? "public") === "private",
+    offline: visibility === "private",
   });
   // Which date this is for the couple (lib/rules dateLabel): the badge says "Third date", not always "Second".
   if (secondDate) built.setup.date_number = secondDate.dateNumber;
@@ -667,7 +677,7 @@ async function writeAndSave(
       JSON.stringify(built.setup),
       input.note ?? null,
       input.self_pick ?? null,
-      secondDate?.visibility ?? input.visibility ?? "public",
+      visibility,
       secondDate?.followupOf ?? null,
       trace ? JSON.stringify(trace) : null,
       operatorReserved,
@@ -701,7 +711,7 @@ async function writeAndSave(
   await useNudges(db, own.id, partner.id).catch(() => {});
   // Booked (the web's book buttons, the thread's Book date, go_on_date and plan_second_date all land here): the pair's
   // "want to go on a date. Book it" notices are done, for both owners (lib/notifications.ts).
-  await resolvePairNotices(db, own.id, partner.id, { bookedBy: sess.userId, private: (secondDate?.visibility ?? input.visibility) === "private" });
+  await resolvePairNotices(db, own.id, partner.id, { bookedBy: sess.userId, private: visibility === "private" });
   // #1776: and a second date's "say yes too" notices, which this booking answered.
   if (secondDate) await resolveSecondDateYes(db, own.id, partner.id, secondDate.followupOf, sess.userId);
 
@@ -743,7 +753,7 @@ async function writeAndSave(
       bookedBy: sess.userId,
       booker: { id: own.id, name: own.name },
       yours: { id: partner.id, name: partner.name },
-      visibility: input.visibility ?? "public",
+      visibility,
       performedBy: "show",
     });
   }

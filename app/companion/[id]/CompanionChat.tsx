@@ -11,7 +11,7 @@ import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
-import { requestJson } from "@/app/request";
+import { refusalLinkOf, requestJson } from "@/app/request";
 import Scene from "@/app/Scene";
 import CrisisPause from "@/app/stage/CrisisPause";
 import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from "@/app/RoleplayPicker";
@@ -224,6 +224,8 @@ export default function CompanionChat({
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Where that note points, when it does: a date the show wouldn't book until something's done on their page.
+  const [noteLink, setNoteLink] = useState<{ under: string; href: string; label: string } | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(initialCrisis);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
@@ -619,9 +621,14 @@ export default function CompanionChat({
     setOffering(null);
     if (r.crisis) return;
     const data = r.data ?? {};
-    if (typeof data.href === "string") setWatch(data.href);
+    if (typeof data.href === "string" && data.href.startsWith("/episodes/")) setWatch(data.href);
     if (r.ok && kind === "advice") startNote();
-    if (!r.ok && data.said !== true) setNote(typeof data.message === "string" ? data.message : t("That didn't go through. Try again in a moment."));
+    if (!r.ok && data.said !== true) {
+      const under = typeof data.message === "string" ? data.message : t("That didn't go through. Try again in a moment.");
+      const link = refusalLinkOf(data, t);
+      setNote(under);
+      setNoteLink(link ? { under, ...link } : null);
+    }
   }
 
   function startEdit() {
@@ -1792,6 +1799,12 @@ export default function CompanionChat({
       {note && (
         <p className="companion-note" role="status">
           {note}
+          {noteLink?.under === note && (
+            <>
+              {" "}
+              <Link href={noteLink.href}>{noteLink.label}</Link>
+            </>
+          )}
         </p>
       )}
       {noteCrisis && <CrisisNotice resources={noteCrisis} onClose={() => setNoteCrisis(null)} />}

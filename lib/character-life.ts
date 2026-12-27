@@ -23,6 +23,7 @@
  */
 import { POST as postEpisode } from "@/app/api/episodes/route";
 import { track } from "./analytics";
+import { offShowSql } from "./brought";
 import { markShowPaidRequest } from "./cast-date-request";
 import { lessonsSince } from "./character-lessons";
 import { runningChemistry } from "./chemistry-shifts";
@@ -72,23 +73,23 @@ export function lifeDatesPerDay(env: Record<string, string | undefined> = proces
 
 /* ------------------------------------------------ the house takes them out ------------------------------------------------ */
 
-type Candidate = { id: string; name: string; owner_id: string; visibility: string; dates: number };
+type Candidate = { id: string; name: string; owner_id: string; dates: number };
 
 /**
  * Whose turn it is: owned characters (a real person's, never the house's; one made over MCP only when its owner has an
  * account), public or at least open to dates (a private one that may be asked out by name may be taken out too, on an
- * unlisted date), with a portrait, with at least one date already (the first is the person's own), none being filmed,
+ * unlisted date; never one off the show, lib/brought.ts), with a portrait, with at least one date already (the first is the person's own), none being filmed,
  * not taken (one partner), and no life date in LIFE_GAP_DAYS, nor a Sunday rose in that time (lib/casting.ts: a rose is
  * a show-paid second date with the lead, which is that week's outing). Longest since their last life date first. Our own
  * identities (lib/our-traffic.ts) are left out by the caller.
  */
 async function candidates(db: Db, now: Date, limit: number): Promise<Candidate[]> {
   const { rows } = await db.query<Candidate>(
-    `select c.id, c.name, c.owner_id, c.visibility,
+    `select c.id, c.name, c.owner_id,
             (select count(*) from episodes e where c.id in (e.character_a, e.character_b) and e.status = 'ready')::int as dates
        from characters c
       where not c.is_house and c.owner_id is not null and c.owner_id <> $1
-        and (c.visibility = 'public' or c.open_to_dates)
+        and (c.visibility = 'public' or c.open_to_dates) and not ${offShowSql("c")}
         and (c.created_via <> 'mcp' or exists (select 1 from accounts a where a.user_id = c.owner_id))
         and exists (${approvedPortraitSelect("c.id")})
         and exists (select 1 from episodes e where c.id in (e.character_a, e.character_b) and e.status = 'ready')
@@ -192,13 +193,12 @@ export async function weeklyLifeDates(db: Db, now = new Date(), limit = LIFE_RUN
 
 /**
  * One life date: the booking route as the owner (the legacy identity cookie, like the mixer run and scheduled dates), the
- * first date's format (lib/first-date.ts: the speed date unless FIRST_DATE_FORMAT says otherwise), public when the
- * character is, unlisted for a private one. The request is marked show-paid, which the route reads as house-paid: no free date
- * is reserved. The episode is then marked `met_via = 'life'` (the route chose "chosen", a by-name pick, for it).
+ * first date's format (lib/first-date.ts: the speed date unless FIRST_DATE_FORMAT says otherwise). The request is marked
+ * show-paid, which the route reads as house-paid: no free date is reserved. The episode is then marked `met_via = 'life'` (the route chose "chosen", a by-name pick, for it).
  */
 async function bookLifeDate(db: Db, c: Candidate, partnerId: string, env: Record<string, string | undefined>): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const req = markShowPaidRequest(
-    internalRequest(c.owner_id, { body: { character_id: c.id, partner_id: partnerId, format: firstDateFormat(env), visibility: c.visibility === "public" ? "public" : "unlisted" } }),
+    internalRequest(c.owner_id, { body: { character_id: c.id, partner_id: partnerId, format: firstDateFormat(env) } }),
   );
   const res = await postEpisode(req);
   const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string };

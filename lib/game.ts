@@ -1218,9 +1218,9 @@ export function dealbreakerPointsRowsSql(points: `$${number}`, from: `$${number}
 export const MY_CHARACTERS_SHOWN = 20;
 
 /** The user's own characters, newest first, so the builder can send one on another date (M4). */
-export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARACTERS_SHOWN): Promise<CharacterRef[]> {
-  const { rows } = await db.query<CharacterRef>(
-    `select c.id, c.name, false as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait from characters c
+export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARACTERS_SHOWN): Promise<(CharacterRef & { private: boolean })[]> {
+  const { rows } = await db.query<CharacterRef & { private: boolean }>(
+    `select c.id, c.name, false as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.visibility = 'private' as private from characters c
       where c.owner_id = $1 and not c.is_house
       order by c.created_at desc, c.id
       limit $2`,

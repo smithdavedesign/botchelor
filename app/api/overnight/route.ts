@@ -74,7 +74,7 @@ export const POST = handle(async (req: Request) => {
         method: "POST",
         headers,
         // The evening place by its venue id (lib/venues.ts venueIdFor reads an id as that venue).
-        body: JSON.stringify({ character_id: offer.mine.id, partner_id: offer.them.id, second_date_of: offer.after_episode_id, visibility: "public", place: offer.venue }),
+        body: JSON.stringify({ character_id: offer.mine.id, partner_id: offer.them.id, second_date_of: offer.after_episode_id, place: offer.venue }),
       }),
     ),
   );

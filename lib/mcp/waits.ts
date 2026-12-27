@@ -289,7 +289,7 @@ export async function markMovesTold(db: Db, agentId: string, episodeIds: string[
 }
 /** What a private date means, said when one is booked (#191: two visitors only learned it at air_date). */
 export const PRIVATE_NOTE =
-  "Private: offline. Only you see it, it never airs, and it stays out of the feed, the public record and predictions; the two characters still remember it between them, but it can't have a second date until you make it public or unlisted (set_date_visibility). On the show's model it still used one of your free dates. Use visibility public (the default) for a date the audience sees.";
+  "Private: offline. Only you see it, it never airs, and it stays out of the feed, the public record and predictions; the two characters still remember it between them, but it can't have a second date until you make it public or unlisted (set_date_visibility). On the show's model it still used one of your free dates. Use visibility public for a date the audience sees.";
 
 /** The same for a date you perform yourself (#251): it costs nothing, so it never "used a free date". */
 export const OWN_PRIVATE_NOTE =

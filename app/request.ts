@@ -1,4 +1,5 @@
 /** Client-side JSON calls to the app's own API, with the error body turned into one readable line. */
+import type { T } from "@/lib/i18n/translate";
 
 type ErrorBody = {
   error?: string;
@@ -35,6 +36,15 @@ export function watchLinkOf(data: Record<string, unknown>): { href: string; labe
   return data.error === "date_in_progress" && typeof data.watch_path === "string" && data.watch_path.startsWith("/episodes/")
     ? { href: data.watch_path, label: "Watch it" }
     : undefined;
+}
+
+/** Where a refusal points, in the reader's words: the date to watch, or the page that settles it (lib/brought-gate.ts). */
+export function refusalLinkOf(data: Record<string, unknown>, t: T): { href: string; label: string } | undefined {
+  const watch = watchLinkOf(data);
+  if (watch) return { href: watch.href, label: t("Watch it") };
+  const { href, link } = data;
+
+  return typeof href === "string" && href.startsWith("/characters/") && typeof link === "string" ? { href, label: link } : undefined;
 }
 
 export type ApiResult = { ok: boolean; status: number; data: Record<string, unknown>; message: string };

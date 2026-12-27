@@ -38,7 +38,7 @@ export const POST = handle(async (req) => {
         new Request(new URL("/api/episodes", req.url), {
           method: "POST",
           headers: { "content-type": "application/json", cookie: req.headers.get("cookie") ?? "" },
-          body: JSON.stringify({ character_id: input.character_id, partner_id: input.cast_id, visibility: "public" }),
+          body: JSON.stringify({ character_id: input.character_id, partner_id: input.cast_id }),
         }),
       ),
     );
