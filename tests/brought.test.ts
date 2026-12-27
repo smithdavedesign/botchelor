@@ -1,20 +1,29 @@
 // A character somebody brings here from another app (lib/brought.ts, docs/companions.md "Brought from another app"): it's
 // saved whole or not at all, it texts first, once, however many tabs are open and whatever the writer does, and until
 // its first date here nothing in its thread treats the two as strangers or makes anything up about it.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as actRoute } from "@/app/api/companion/[id]/route";
+import CompanionChat from "@/app/companion/[id]/CompanionChat";
 import { exportAccount } from "@/lib/account";
 import { ADULT_COOKIE } from "@/lib/age";
+import { portraitTargets } from "@/lib/agent-portraits";
 import { broughtBefore, saveBrought, type Bringing } from "@/lib/bring";
 import { broughtCue, HELLO_CLAIM_MS, helloOf, LEFT_OFF_FACT_MAX, LEFT_OFF_KIND, leftOffFacts, unsaidOf, writtenHello, type ThreadBrought } from "@/lib/brought";
 import { sayHello } from "@/lib/brought-hello";
 import { getThread, sendMessage, setCompanionModelForTests, UNDER_18_MESSAGE } from "@/lib/companion";
 import { editFacts, factsForPrompt, leftOff, listFacts } from "@/lib/companion-memory";
+import type { CompanionAllowance } from "@/lib/companion-plan";
 import { companionNotice, type CompanionThreadView } from "@/lib/companion-shared";
+import { schedulePortrait } from "@/lib/default-portraits";
 import { tFor } from "@/lib/i18n/server";
 import { english } from "@/lib/i18n/translate";
 import type { ChatMessage } from "@/lib/model";
 import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+
+vi.mock("@/lib/default-portraits", async (original) => ({ ...((await original()) as object), schedulePortrait: vi.fn(async () => {}) }));
+vi.mock("next/navigation", async (original) => ({ ...((await original()) as object), useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/companion/t1" }));
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 
@@ -34,6 +43,7 @@ const says = (...messages: string[]) => JSON.stringify({ side: "last time I lost
 
 beforeEach(async () => {
   await t.reset();
+  vi.mocked(schedulePortrait).mockClear();
   vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
   vi.stubEnv("COMPANION_OPEN", "1");
   first = [() => says("So the harbourmaster took it.", "What did you tell him?")];
@@ -80,6 +90,11 @@ const hello = async (userId: string, threadId: string, o: { t?: typeof english; 
   const r = await sayHello(t.db, userId, threadId, { t: o.t ?? english, clock: o.clock });
   if (!r.ok) throw new Error(r.message);
   return r.view;
+};
+const act = async (userId: string, threadId: string, body: Record<string, unknown>) => {
+  const req = jsonRequest(`/api/companion/${threadId}`, body, { cookie: `${signedInCookie(userId)}; ${ADULT_COOKIE}=1` });
+  const res = await actRoute(req, { params: Promise.resolve({ id: threadId }) });
+  return { status: res.status, body: (await res.json()) as { view: CompanionThreadView; allowance: CompanionAllowance } };
 };
 const threadBrought = async (id: string) => (await t.db.query<{ brought: ThreadBrought | null }>(`select brought from companion_threads where id = $1`, [id])).rows[0]!.brought;
 const count = async (table: string) => (await t.db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
@@ -241,7 +256,7 @@ describe("the first text", () => {
     // And the reply knew where the two were, with the denial taken out of it.
     const system = asked.at(-1)![0]!.content;
     expect(system).toContain("I lost the brass key and you laughed at me.");
-    expect(system).toContain("You go back further than what's written here".replace("You go", "You and the person texting you go"));
+    expect(system).toContain("You and the person texting you go back further than what's written here");
   });
 
   it("is asked for again when the page that was drawing it went away", async () => {
@@ -276,12 +291,56 @@ describe("the first text", () => {
   it("comes through the chat's own route, free", async () => {
     const b = bringing();
     const { threadId } = await saveBrought(t.db, b);
-    const req = jsonRequest(`/api/companion/${threadId}`, { action: "hello", today: "2026-12-27" }, { cookie: `${signedInCookie(b.userId)}; ${ADULT_COOKIE}=1` });
-    const res = await actRoute(req, { params: Promise.resolve({ id: threadId }) });
-    const body = (await res.json()) as { view: CompanionThreadView; allowance: { per_day: number; left: number } };
-    expect(res.status).toBe(200);
+    const { status, body } = await act(b.userId, threadId, { action: "hello", today: "2026-12-27" });
+    expect(status).toBe(200);
     expect(body.view.messages.filter((m) => m.role === "character")).toHaveLength(2);
     expect(body.allowance.left).toBe(body.allowance.per_day);
+  });
+});
+
+describe("its face", () => {
+  const waiting = async (id: string) => (await portraitTargets(t.db, 1000, { all: true })).includes(id);
+
+  it("is drawn with their first line to it, once, and not before", async () => {
+    const b = bringing();
+    const { characterId, threadId } = await saveBrought(t.db, b);
+    await act(b.userId, threadId, { action: "hello" });
+    expect(schedulePortrait).not.toHaveBeenCalled();
+    expect(await waiting(characterId)).toBe(false);
+
+    await act(b.userId, threadId, { action: "send", text: "I told him it was yours." });
+    expect(vi.mocked(schedulePortrait).mock.calls.map(([, id]) => id)).toEqual([characterId]);
+    // The hourly sweep has it from here, in case that draw failed.
+    expect(await waiting(characterId)).toBe(true);
+
+    await act(b.userId, threadId, { action: "send", text: "He believed me." });
+    expect(schedulePortrait).toHaveBeenCalledTimes(1);
+  });
+
+  it("is drawn by the sweep for one nobody has written to once its sheet is finished", async () => {
+    const { characterId } = await saveBrought(t.db, bringing());
+    expect(await waiting(characterId)).toBe(false);
+    await t.db.query(`update characters set traits = '["dry","patient","stubborn"]'::jsonb where id = $1`, [characterId]);
+    expect(await waiting(characterId)).toBe(true);
+  });
+});
+
+describe("its chat page", () => {
+  const page = (v: CompanionThreadView) =>
+    renderToStaticMarkup(createElement(CompanionChat, { initial: v, initialCrisis: null, initialAllowance: { unlimited: false, left: 5, per_day: 5, resets_at: "2026-12-28T00:00:00Z", guest: true, on_sale: true, price: "" } as unknown as CompanionAllowance }));
+
+  it("opens on them typing, with nothing said about how well the two know each other", async () => {
+    const b = bringing();
+    const { characterId, threadId } = await saveBrought(t.db, b);
+    const before = await view(b.userId, threadId);
+    expect(page(before)).toContain('aria-label="Marisol is typing"');
+    const html = page(await hello(b.userId, threadId));
+    expect(html).toContain("So the harbourmaster took it.");
+    expect(html).not.toContain("is typing");
+    expect(html).not.toContain("companion-bond");
+    expect(page({ ...before, brought: undefined })).toContain("companion-bond");
+    // Theirs, and private: the chat is the way to its own page.
+    expect(html).toContain(`href="/characters/${characterId}"`);
   });
 });
 

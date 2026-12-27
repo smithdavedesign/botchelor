@@ -34,6 +34,7 @@ import {
   type CompanionSend,
 } from "@/lib/companion";
 import { sayHello } from "@/lib/brought-hello";
+import { schedulePortrait } from "@/lib/default-portraits";
 import type { VenueId } from "@/lib/venues";
 import { companionAllowance, giveBackReply, takeReply } from "@/lib/companion-plan";
 import { extrasState } from "@/lib/companion-extras";
@@ -249,6 +250,8 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
   switch (input.action) {
     case "send":
       r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true });
+      // One they brought from another app gets its face with their first line to it (the hourly sweep draws one that failed).
+      if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;
     case "regenerate":
       r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });

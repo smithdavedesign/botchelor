@@ -88,6 +88,7 @@ import {
 } from "@/lib/rules";
 import ChoosePicture from "@/app/studio/ChoosePicture";
 import CharacterName from "@/app/CharacterName";
+import { useNewFace } from "@/app/useNewFace";
 import { APPEARANCE_MAX, DEALBREAKER_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 import { THIS_WEEK_MAX } from "@/lib/life";
 import type { ImportedDraft } from "@/lib/import-character";
@@ -2351,13 +2352,6 @@ type SendProps = {
   justMade?: boolean;
 };
 
-/**
- * How often, and how many times, the first-date card asks whether the new character's face is drawn: two minutes (it was
- * 48 s; a refused first picture now goes on to a stricter and a plain one at once, lib/default-portraits.ts).
- */
-const FACE_EVERY_MS = 4000;
-const FACE_TRIES = 30;
-
 export function SendPhase({ character, partners, openCharacters, swipeGate, tokens, offer, autonomy: startAutonomy, busy, setBusy, error, setError, outOfTokens, setOutOfTokens, onSend, returnTo, buildNext, signedIn, afterDarkOpen = false, firstCharacter = false, meet = null, firstFormat = DEFAULT_FIRST_DATE_FORMAT, justMade = false }: SendProps) {
   const tr = useT();
   const [format, setFormat] = useState<FormatId>(DEFAULT_FORMAT);
@@ -2458,35 +2452,8 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
   // The card then sends a blind date in the first-date format, and the booking route seats the lead.
   const castingNow = useCasting();
   const casting = instant && castingNow && !(meet && instant.id === meet) ? castingNow : null;
-  // Their own face on the first-date card and the heading: every new character's headshot is drawn after the save
-  // (lib/default-portraits.ts; 2026-11-21: half within 13 s, most of the rest much later), so the page asks a few times
-  // (GET /api/characters/[id]/portrait) and swaps it in for the drawn avatar; after that it stops asking. Asked on the
-  // full menu too (2026-11-22 audit: "portrait is being drawn" stayed up after it had arrived).
-  const [face, setFace] = useState<string | null>(character.portrait ?? null);
-  const watchFace = !face;
-  useEffect(() => {
-    if (!watchFace) return;
-    let tries = 0;
-    let done = false;
-    const timer = setInterval(async () => {
-      if (++tries > FACE_TRIES) return clearInterval(timer);
-      try {
-        const res = await fetch(`/api/characters/${encodeURIComponent(character.id)}/portrait`, { cache: "no-store" });
-        if (!res.ok) return clearInterval(timer);
-        const data = (await res.json()) as { portrait?: unknown };
-        if (!done && typeof data.portrait === "string" && data.portrait) {
-          setFace(data.portrait);
-          clearInterval(timer);
-        }
-      } catch {
-        // A dropped request: the next try asks again.
-      }
-    }, FACE_EVERY_MS);
-    return () => {
-      done = true;
-      clearInterval(timer);
-    };
-  }, [watchFace, character.id]);
+  // Their own face on the first-date card, the heading and the full menu, swapped in for the drawn avatar when it lands.
+  const face = useNewFace(character.id, character.portrait ?? null);
   // How many lines that first date has: the format's own length (a speed date is 6), else the classic 12.
   const firstLines = showFormat(firstFormat).turns ?? CONVERSATION_TURNS;
   const closed = (id: string) => Boolean(taken) && id !== taken?.id;
