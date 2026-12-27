@@ -3203,6 +3203,7 @@ const catalog: Catalog = {
     "Evening, {name}.": "좋은 저녁, {name}.",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelor는 성인(18세 이상)만을 위한 곳이라 이 질문은 받을 수 없어요.",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18세 미만이라고 말해 주셨는데, Botchelor는 성인만을 위한 곳이라 여기 채팅과 데이트를 모두 닫았어요. 그 메시지는 저장하지 않았어요. 이런 경우는 저희가 하나하나 직접 확인해요. 저희가 잘못 이해한 거라면 모두 다시 열려요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요.",
+    "Go in": "들어가기",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6369,6 +6370,10 @@ const catalog: Catalog = {
     "Can I move my Character.AI character to another app?": "Character.AI 캐릭터를 다른 앱으로 옮길 수 있나요?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "네. 복사한 건 일반 텍스트라, 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. Botchelor에서는 {path}에 붙여 넣으면 캐릭터가 채워진 채 빌더가 열려요.",
     "Paste a chat in the second box and they remember what mattered in it.": "두 번째 칸에 채팅을 붙여 넣으면 거기서 중요했던 것을 기억해요.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "가게 안, Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "{street}(으)로 나가기",
+    "In here right now": "지금 여기 있는 사람",
+    "Nobody from the cast is in here right now. Try another hour.": "지금 여기엔 출연진이 아무도 없어요. 다른 시간에 와 보세요.",
   },
 };
 

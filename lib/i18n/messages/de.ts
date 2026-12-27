@@ -3203,6 +3203,7 @@ const catalog: Catalog = {
     "Evening, {name}.": "Abend, {name}.",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelor ist für Erwachsene (18+), deshalb können wir diese Frage nicht annehmen.",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Du hast uns gesagt, dass du unter 18 bist, und Botchelor ist für Erwachsene. Deshalb sind deine Chats und Dates hier geschlossen. Diese Nachricht wurde nicht gespeichert. Jemand von uns schaut sich jeden dieser Fälle an: Haben wir dich falsch verstanden, geht alles wieder auf. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da.",
+    "Go in": "Reingehen",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -6369,6 +6370,10 @@ const catalog: Catalog = {
     "Can I move my Character.AI character to another app?": "Kann ich meine Character.AI-Figur in eine andere App mitnehmen?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Ja. Was du kopiert hast, ist reiner Text, und du kannst ihn in jede App einfügen, die Figuren importiert. Bei Botchelor fügst du ihn auf {path} ein, und der Editor öffnet sich mit deiner Figur schon ausgefüllt.",
     "Paste a chat in the second box and they remember what mattered in it.": "Füg einen Chat ins zweite Feld ein, und sie erinnert sich an das, was darin wichtig war.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "Drinnen, an der Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Zurück auf {street}",
+    "In here right now": "Gerade hier drin",
+    "Nobody from the cast is in here right now. Try another hour.": "Gerade ist niemand aus der Besetzung hier drin. Versuch es zu einer anderen Stunde.",
   },
 };
 

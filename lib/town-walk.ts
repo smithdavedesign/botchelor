@@ -36,10 +36,11 @@ export const HALF_BODY = (9 * TILE) / 16;
 export const UNDER_FEET = TILE / 4;
 
 /**
- * The ground, a letter a tile. Walkable: g grass, f flowers, r road, c cobbles, p paving, s sand, w boardwalk.
- * Solid: ~ sea, l lake, t tree, h fence, G gate, B building, L lamp, d anything else that stands there (lib/town-world.ts decor).
+ * The ground, a letter a tile. Walkable: g grass, f flowers, r road, c cobbles, p paving, s sand, w boardwalk, i a
+ * room's floor (lib/town-rooms.ts). Solid: ~ sea, l lake, t tree, h fence, G gate, B building, L lamp, W a room's wall,
+ * d anything else that stands there (lib/town-world.ts decor).
  */
-export const WALKABLE = "gfrcpsw";
+export const WALKABLE = "gfrcpswi";
 
 export type WorldMap = { cols: number; rows: number; grid: string[] };
 export type Tile = { tx: number; ty: number };
@@ -359,17 +360,24 @@ export const LAPTOP_WIDTH = 1000;
  * LAPTOP_WIDTH wide) shows more of the town: about thirty tiles across, never fewer than thirteen down, an art pixel
  * still a whole number of the screen's (three of them from 1280 to 1680 wide, four at 1920). Phones, tablets and touch
  * screens keep the rule above.
+ *
+ * Inside a room (`fit`, its size in tiles, walls included: lib/town-rooms.ts), never smaller than the room with a tile
+ * round it and the bar's and the hint's room above and below: a room is small, and drawn as small as the street it
+ * was a speck in the dark on a desk's screen.
  */
-export function viewScale(viewW: number, viewH: number, dpr: number, fine = false): number {
+export function viewScale(viewW: number, viewH: number, dpr: number, fine = false, fit?: { cols: number; rows: number }): number {
   const density = Math.max(MIN_DENSITY, Math.min(MAX_DENSITY, dpr || 1));
+  let devicePerArt: number;
   if (fine && viewW > viewH && viewW >= LAPTOP_WIDTH) {
     // As many device pixels to an art pixel as leave twenty-six tiles and a bit across, the most that leaves thirteen down.
     const across = Math.floor((viewW * density) / (26.4 * ART_TILE));
     const down = Math.floor((viewH * density) / (13 * ART_TILE));
-    return Math.max(2, Math.min(across, down)) / density / (TILE / ART_TILE);
+    devicePerArt = Math.max(2, Math.min(across, down));
+  } else {
+    const tile = Math.max(36, Math.min(76, Math.min(viewW, viewH) / 13));
+    devicePerArt = Math.max(2, Math.round((tile / ART_TILE) * density));
   }
-  const tile = Math.max(36, Math.min(76, Math.min(viewW, viewH) / 13));
-  const devicePerArt = Math.max(2, Math.round((tile / ART_TILE) * density));
+  if (fit) devicePerArt = Math.max(devicePerArt, Math.min(Math.floor((viewW * density) / ((fit.cols + 2) * ART_TILE)), Math.floor((viewH * density) / ((fit.rows + 4) * ART_TILE))));
   return devicePerArt / density / (TILE / ART_TILE);
 }
 

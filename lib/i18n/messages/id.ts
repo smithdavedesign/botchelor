@@ -3203,6 +3203,7 @@ const catalog: Catalog = {
     "Evening, {name}.": "Malam, {name}.",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelor untuk orang dewasa (18+), jadi pertanyaan ini tidak bisa kami terima.",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja.",
+    "Go in": "Masuk",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6369,6 +6370,10 @@ const catalog: Catalog = {
     "Can I move my Character.AI character to another app?": "Bisakah aku memindahkan karakter Character.AI-ku ke aplikasi lain?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Bisa. Yang kamu salin adalah teks biasa, dan bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di Botchelor, tempel di {path} dan pembuat karakter terbuka dengan karaktermu sudah terisi.",
     "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "Di dalam, di Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Kembali ke {street}",
+    "In here right now": "Di sini sekarang",
+    "Nobody from the cast is in here right now. Try another hour.": "Tidak ada pemeran di sini sekarang. Coba di jam lain.",
   },
 };
 

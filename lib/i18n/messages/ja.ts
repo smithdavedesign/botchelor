@@ -3203,6 +3203,7 @@ const catalog: Catalog = {
     "Evening, {name}.": "こんばんは、{name}。",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelorは大人（18歳以上）だけの場所のため、この質問はお受けできません。",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。",
+    "Go in": "入る",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6369,6 +6370,10 @@ const catalog: Catalog = {
     "Can I move my Character.AI character to another app?": "Character.AIのキャラクターを別のアプリに移せますか？",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}に貼り付けると、キャラクターが入力された状態で作成画面が開きます。",
     "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "店の中、Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "{street}に戻る",
+    "In here right now": "いまここにいる人",
+    "Nobody from the cast is in here right now. Try another hour.": "いまここにはキャストが誰もいません。別の時間にどうぞ。",
   },
 };
 

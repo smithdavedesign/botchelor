@@ -3203,6 +3203,7 @@ const catalog: Catalog = {
     "Evening, {name}.": "Bonsoir, {name}.",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelor est réservé aux adultes (18+), nous ne pouvons donc pas prendre cette question.",
     "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Vous nous avez dit avoir moins de 18 ans, et Botchelor est réservé aux adultes : vos discussions et vos rendez-vous ici sont donc fermés. Ce message n'a pas été conservé. Quelqu'un chez nous regarde chacun de ces cas : si nous vous avons mal compris, tout se rouvre. Si vous avez besoin de parler à quelqu'un, les lignes d'écoute indiquées sur /safety sont gratuites et ouvertes à tous.",
+    "Go in": "Entrer",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -6369,6 +6370,10 @@ const catalog: Catalog = {
     "Can I move my Character.AI character to another app?": "Puis-je déplacer mon personnage Character.AI vers une autre appli ?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Oui. Ce que vous avez copié est du texte brut, et vous pouvez le coller dans n'importe quelle appli qui importe des personnages. Sur Botchelor, collez-le sur {path} et l'éditeur s'ouvre avec votre personnage déjà rempli.",
     "Paste a chat in the second box and they remember what mattered in it.": "Collez une discussion dans la deuxième case et il se souviendra de ce qui comptait.",
+    "Inside, on Neon Mile · Heartsease-on-Sea": "À l'intérieur, sur Neon Mile · Heartsease-on-Sea",
+    "Back out onto {street}": "Ressortir sur {street}",
+    "In here right now": "Ici en ce moment",
+    "Nobody from the cast is in here right now. Try another hour.": "Personne de la distribution n'est ici en ce moment. Revenez à une autre heure.",
   },
 };
 
