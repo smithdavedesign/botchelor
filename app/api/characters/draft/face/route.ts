@@ -19,17 +19,23 @@ const Body = z.object({
  */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
+
   if (!draftFaceOn()) return json({ error: "off" }, 404, sess);
   const input = parseBody(Body, await readJson(req), "invalid_face");
   const db = await getDb();
+
   if (await declaredMinor(db, sess.userId)) return json({ error: "adults_only", message: UNDER_18_MESSAGE }, 403, sess);
   const visitor = visitorKey(req.headers);
+
   const limited =
     (await overLimit(db, "draft_face_user", sess.userId, DRAFT_FACE_LIMITS)) ||
     (visitor !== null && (await overLimit(db, "draft_face", visitor, DRAFT_FACE_IP_LIMITS))) ||
     (await overLimit(db, "draft_face_all", "all", DRAFT_FACE_ALL_LIMITS));
+
   if (limited) return json({ error: "limited" }, 429, sess);
   const drawn = await drawDraftFace(db, { age: input.age, extras: normaliseExtras(input.extras) });
+
   if (!drawn.ok) return json({ error: drawn.error }, drawn.status, sess);
+
   return json({ face_id: drawn.asset_id, portrait_path: `/api/assets/${drawn.asset_id}` }, 200, sess);
 });

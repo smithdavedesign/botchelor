@@ -10,6 +10,7 @@ export type DraftFace = { for: string; id: string; src: string };
 /** The part of a draft its portrait is drawn from, as one line; null when nobody's picked to draw. */
 export function faceFor(age: number, extras: CharacterExtras): string | null {
   const { looks, kind, occupation } = normaliseExtras(extras);
+
   return looks?.gender && age >= 18 ? JSON.stringify({ age, extras: { looks, kind, occupation } }) : null;
 }
 

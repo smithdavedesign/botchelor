@@ -58,6 +58,7 @@ export default function Reveal(p: Props) {
 
   // Their name had to change: the box for it stays while it's being typed in, when what's there so far may be free.
   const [naming, setNaming] = useState(false);
+
   if (p.taken && !naming) setNaming(true);
 
   // Read out as they arrive.
@@ -69,11 +70,14 @@ export default function Reveal(p: Props) {
 
   const create = () => {
     if (!p.nameOk) return nameBox.current?.focus();
+
     if (!p.attest) {
       setAsked(true);
       tick.current?.focus();
+
       return;
     }
+
     p.onCreate();
   };
 

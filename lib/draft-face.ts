@@ -24,16 +24,20 @@ export const draftFaceOn = (env: Record<string, string | undefined> = process.en
 
 export async function drawDraftFace(db: Db, sheet: PortraitSheet): Promise<PortraitResult> {
   const prompt = portraitPromptOf(sheet);
+
   return prompt ? drawPortrait(db, prompt, null) : { ok: false, status: 422, error: "no_looks", message: "Pick their looks first." };
 }
 
 /** Makes a waiting face the new character's portrait; false when it was drawn from another look, or is gone or taken. */
 export async function adoptDraftFace(db: Db, characterId: string, faceId: string): Promise<boolean> {
   const prompt = portraitPromptOf((await db.query<PortraitSheet>(`select age, extras from characters where id = $1`, [characterId])).rows[0]);
+
   if (!prompt) return false;
   const { rows } = await db.query(`update character_assets set character_id = $1 where id = $2 and prompt = $3 and review_status = 'approved' and ${WAITING} returning id`, [characterId, faceId, prompt]);
+
   if (!rows.length) return false;
   await baseImageChanged(db, characterId);
+
   return true;
 }
 
