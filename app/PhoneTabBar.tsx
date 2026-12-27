@@ -1,10 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import Icon, { type IconName } from "@/app/Icon";
 import IntentLink from "@/app/IntentLink";
 import { atLink, SHOW_PAGES, type NavLink } from "@/app/Nav";
 import { useT } from "@/app/I18nProvider";
+import { usePagePath } from "@/app/usePagePath";
 import { msg } from "@/lib/i18n/translate";
 
 type Tab = NavLink & { icon: IconName };
@@ -71,7 +71,7 @@ export function tabBarShowsOn(path: string): boolean {
  * prefetched on intent only (app/IntentLink.tsx), which on a phone means never: the bar is on screen on every page.
  */
 export default function PhoneTabBar({ companions = false, chat = true, unread = 0, hasCharacter = true }: { companions?: boolean; chat?: boolean; /** Unread texts of both kinds: a dot on Companions. */ unread?: number; /** The viewer has a character: Create opens on their own Studio. */ hasCharacter?: boolean }) {
-  const pathname = usePathname() ?? "/";
+  const pathname = usePagePath();
   const tr = useT();
   if (!tabBarShowsOn(pathname)) return null;
   return (

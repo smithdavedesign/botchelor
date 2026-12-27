@@ -1,8 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import IntentLink from "@/app/IntentLink";
+import { usePagePath } from "@/app/usePagePath";
 
 /**
  * Where the season's arc runs under the header (the design system's all-screens board, 2026-11-11): the show's
@@ -22,7 +22,7 @@ export function onSpectatorPage(path: string): boolean {
  * eye-pass.css): four bands stood above Watch's content (2026-12-06 designer's-eye audit, item 14).
  */
 export default function SeasonStrip({ children, tabs = [] }: { children: ReactNode; tabs?: readonly { href: string; label: string }[] }) {
-  const path = usePathname() ?? "/";
+  const path = usePagePath();
   if (!onSpectatorPage(path)) return null;
   const here = tabs.find((t) => path === t.href || path === `${t.href}/`);
   return (

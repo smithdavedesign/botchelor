@@ -1,10 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { claimToastVisit, toastVisitFree, useToastRoom } from "./useToastRoom";
 import { INSTALL_HINT_KEY, installSteps, platformOf, shouldShowInstallHint, type InstallChoice, type Platform } from "@/lib/pwa";
 import { useT } from "@/app/I18nProvider";
+import { usePagePath } from "@/app/usePagePath";
 
 /** Chrome's install prompt (Android, desktop): kept until the person taps Install. */
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -38,7 +38,7 @@ const write = (choice: InstallChoice) => {
  */
 export default function InstallHint({ hasCharacter = false }: { hasCharacter?: boolean }) {
   const t = useT();
-  const pathname = usePathname() ?? "/";
+  const pathname = usePagePath();
   const [show, setShow] = useState<{ platform: Platform } | null>(null);
   const [how, setHow] = useState(false);
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
