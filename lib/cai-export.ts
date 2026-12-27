@@ -174,9 +174,6 @@ function standing(o: Obj): Obj | null {
   return all.find((c) => id(c.candidate_id) && id(c.candidate_id) === id(o.primary_candidate_id)) ?? all[0] ?? null;
 }
 
-/** A turn that was only a picture: kept as one, so the turns after it stay on their own side. */
-const PICTURE = "🖼️";
-
 /** A message in any shape the exports have used; null when the record isn't one. */
 function messageOf(o: Obj): Raw | null {
   const cand = standing(o);
@@ -184,8 +181,7 @@ function messageOf(o: Obj): Raw | null {
   const author = isObj(o.author) ? o.author : null;
   const chat = chatId(o) || (isObj(o.turn_key) ? chatId(o.turn_key) : "");
   const said = Boolean(chat || src || author || "src__is_human" in o || "is_human" in o);
-  const picture = firstStr(o.tti_image_rel_path, cand?.tti_image_rel_path, o.image_rel_path) ? PICTURE : "";
-  const text = firstStr(o.raw_content, cand?.raw_content) || (said ? firstStr(o.text, o.content) || picture : "");
+  const text = firstStr(o.raw_content, cand?.raw_content) || (said ? firstStr(o.text, o.content) : "");
   if (!text.trim()) return null;
   const human = [o.is_human, o.src__is_human, src?.is_human, author?.is_human].find((v) => typeof v === "boolean");
   return {
@@ -505,6 +501,13 @@ export function readExport(files: readonly { name: string; text: string }[]): Ca
     r.end();
   }
   return reader.done();
+}
+
+/** The same chat as being with `name`: one of the characters they made when that's who it names, else somebody the file has no record of. */
+export function renamed(chat: ExportChat, name: string, characters: readonly ExportCharacter[]): ExportChat {
+  const i = characters.findIndex((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+
+  return { ...chat, name, character: i < 0 ? null : i };
 }
 
 /** The same chat with the two sides the other way round, for when they were worked out wrong. */

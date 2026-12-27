@@ -7,7 +7,7 @@ import { fillNodes } from "@/app/fillNodes";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { saveFile } from "@/app/saveFile";
 import { withActions } from "@/app/withActions";
-import { chatHandoff, chatText, swapSides, type ExportCharacter, type ExportChat } from "@/lib/cai-export";
+import { chatHandoff, chatText, renamed, swapSides, type ExportCharacter, type ExportChat } from "@/lib/cai-export";
 import { useBring } from "./useBring";
 
 /** How many lines are on the page at once to begin with, and how many more each press adds. */
@@ -19,7 +19,7 @@ const LEAD = 10;
  * One chat of an export, read like a chat: whose line is whose, the days between, the *actions* as actions. The file
  * says neither who it was with nor who wrote a line, so what the page made of both can be put right here (`onChange`).
  */
-export default function ExportChatView({ chat, character, line, onChange, onBack }: { chat: ExportChat; character: ExportCharacter | null; line: number | null; onChange: (chat: ExportChat) => void; onBack: () => void }) {
+export default function ExportChatView({ chat, characters, line, onChange, onBack }: { chat: ExportChat; characters: readonly ExportCharacter[]; line: number | null; onChange: (chat: ExportChat) => void; onBack: () => void }) {
   const t = useT();
   const locale = useLocale();
   const { bring, error, setError } = useBring();
@@ -33,6 +33,7 @@ export default function ExportChatView({ chat, character, line, onChange, onBack
   const date = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "long" }), [locale]);
   const day = (at: number) => (at ? date.format(at) : "");
   const named = chat.name.trim();
+  const character = chat.character === null ? null : characters[chat.character];
 
   // A search opens on the line it found, anything else on whose chat it is.
   useEffect(() => (found.current ?? title.current)?.focus(), []);
@@ -48,12 +49,6 @@ export default function ExportChatView({ chat, character, line, onChange, onBack
     if (named) return bring(chatHandoff({ ...chat, name: named }, character), { made: character !== null, messages: total });
 
     setError(t("Type their name first."));
-    nameBox.current?.focus();
-  }
-
-  /** Matched to the wrong one of their characters: the name box comes back, empty. */
-  function notThem() {
-    flushSync(() => onChange({ ...chat, name: "", character: null }));
     nameBox.current?.focus();
   }
 
@@ -96,18 +91,8 @@ export default function ExportChatView({ chat, character, line, onChange, onBack
       <h2 ref={title} tabIndex={-1} dir="auto">
         {named || t("No name in the file")}
       </h2>
-      {character ? (
-        <p className="muted small">
-          <button type="button" className="link-button" onClick={notThem}>
-            {t("Not {name}?", { name: named })}
-          </button>
-        </p>
-      ) : (
-        <>
-          <label htmlFor="export-name">{t("Who was this with?")}</label>
-          <input id="export-name" ref={nameBox} value={chat.name} maxLength={60} autoComplete="off" onChange={(e) => (onChange({ ...chat, name: e.target.value }), setError(null))} />
-        </>
-      )}
+      <label htmlFor="export-name">{t("Who was this with?")}</label>
+      <input id="export-name" ref={nameBox} value={chat.name} maxLength={60} autoComplete="off" onChange={(e) => (onChange(renamed(chat, e.target.value, characters)), setError(null))} />
       <p className="cta-row">
         <button type="button" onClick={bringThem}>
           {named ? t("Bring {name} here", { name: named }) : t("Bring them here")}

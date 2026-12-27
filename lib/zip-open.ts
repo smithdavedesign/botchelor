@@ -19,28 +19,19 @@ export class ZipError extends Error {
 /** A tab that unpacks more than this dies on a phone; no account's text comes near it. */
 export const ZIP_UNPACKED_MAX = 400 * 1024 * 1024;
 const JSON_FILES_MAX = 5_000;
-/** The page is given a moment to draw (its "Reading… 40%") each time this much work has gone by, in milliseconds. */
-const BREATH_MS = 50;
 
 /** The part that reads ZIPs. The page asks for it as it opens, so somebody who goes offline before picking a file still can. */
 export const loadZipReader = () => import("@zip.js/zip.js/lib/zip-core-native.js");
 
 export const isZip = (bytes: Uint8Array): boolean => bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 3 || bytes[2] === 5);
 
-/** The bytes of a text file into a sink as they arrive, so none of it is held whole; `seen` hears how many came. */
-export function intoText(out: TextSink, seen: (bytes: number) => void = () => {}): WritableStream<Uint8Array> {
+/** The bytes of a text file into a sink as they arrive, so none of it is held whole. */
+export function intoText(out: TextSink): WritableStream<Uint8Array> {
   const decoder = new TextDecoder();
-  let rested = performance.now();
 
   return new WritableStream<Uint8Array>({
-    async write(chunk) {
+    write(chunk) {
       out.push(decoder.decode(chunk, { stream: true }));
-      seen(chunk.byteLength);
-
-      if (performance.now() - rested < BREATH_MS) return;
-
-      await new Promise((r) => setTimeout(r));
-      rested = performance.now();
     },
     close() {
       out.push(decoder.decode());
@@ -50,15 +41,10 @@ export function intoText(out: TextSink, seen: (bytes: number) => void = () => {}
 }
 
 /**
- * Reads every .json file of a ZIP through `sink`, one for each; `progress` hears the share unpacked, 0 to 1. Throws
- * ZipError: "locked" when it wants a password and none was given, "wrong_password" when the one given doesn't open it.
+ * Reads every .json file of a ZIP through `sink`, one for each. Throws ZipError: "locked" when it wants a password and
+ * none was given, "wrong_password" when the one given doesn't open it.
  */
-export async function readZipJson(
-  file: Blob,
-  password: string | undefined,
-  sink: (name: string) => TextSink,
-  progress: (share: number) => void = () => {},
-): Promise<number> {
+export async function readZipJson(file: Blob, password: string | undefined, sink: (name: string) => TextSink): Promise<number> {
   const { BlobReader, ZipReader, ERR_INVALID_PASSWORD } = await loadZipReader().catch(() => {
     throw new ZipError("not_loaded");
   });
@@ -69,15 +55,11 @@ export async function readZipJson(
   try {
     const entries = (await zip.getEntries()).filter((e) => !e.directory && /\.json$/i.test(e.filename) && !/(?:^|\/)(?:__MACOSX\/|\.[^/]*$)/.test(e.filename)).slice(0, JSON_FILES_MAX);
     if (!entries.length) throw new ZipError("unreadable");
-    const total = entries.reduce((n, e) => n + e.uncompressedSize, 0);
-    if (total > ZIP_UNPACKED_MAX) throw new ZipError("too_big");
+    if (entries.reduce((n, e) => n + e.uncompressedSize, 0) > ZIP_UNPACKED_MAX) throw new ZipError("too_big");
     if (entries.some((e) => e.encrypted) && !password) throw new ZipError("locked");
     oldLock = entries.some((e) => e.zipCrypto);
-    let done = 0;
     for (const e of entries) {
-      if (e.directory) continue;
-      const into = intoText(sink(e.filename), (n) => progress(Math.min(1, (done += n) / Math.max(1, total))));
-      await e.getData(into, e.encrypted ? { password } : {});
+      if (!e.directory) await e.getData(intoText(sink(e.filename)), e.encrypted ? { password } : {});
     }
     return entries.length;
   } catch (err) {

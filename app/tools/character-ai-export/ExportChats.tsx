@@ -13,9 +13,12 @@ const CHATS_SHOWN = 40;
 const SNIPPET = 140;
 const SNIPPET_LEAD = 40;
 
-/** The line with the asked words, cut so the words are in it; with nothing asked, the chat's last line, as chat apps show it. */
+/**
+ * The line with the asked words, cut so the words are in it. With nothing asked, the chat's last line, as chat apps show
+ * it; a chat with no name shows how it opened, the only clue to who it was with.
+ */
 function snippet(chat: ExportChat, line: number | null, asked: string): string {
-  const text = plainText(chat.lines[line ?? chat.lines.length - 1]?.text ?? "");
+  const text = plainText(chat.lines[line ?? (chat.name ? chat.lines.length - 1 : 0)]?.text ?? "");
   const at = line === null ? 0 : Math.max(0, asTyped(text).indexOf(asTyped(asked)) - SNIPPET_LEAD);
 
   return `${at > 0 ? "…" : ""}${text.slice(at, at + SNIPPET)}${text.length > at + SNIPPET ? "…" : ""}`;
@@ -65,7 +68,7 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
       <ExportChatView
         key={chat.id}
         chat={chat}
-        character={chat.character === null ? null : characters[chat.character]}
+        characters={characters}
         line={open.line}
         onChange={(next) => onChange({ ...read, chats: chats.map((c) => (c.id === next.id ? next : c)) })}
         onBack={() => window.history.back()}
@@ -156,13 +159,14 @@ export default function ExportChats({ read, onChange, onClose }: { read: CaiExpo
           <ul className="export-made">
             {characters.map((c, i) => (
               <li key={i}>
-                <strong dir="auto">{c.name}</strong>
-                {(c.title || c.description) && (
-                  <span className="muted" dir="auto">
-                    {" "}
-                    {c.title || c.description}
-                  </span>
-                )}{" "}
+                <details>
+                  <summary dir="auto">
+                    <strong>{c.name}</strong> <span className="muted">{c.title || c.description}</span>
+                  </summary>
+                  <p className="export-record" dir="auto">
+                    {characterText(c)}
+                  </p>
+                </details>
                 <button type="button" className="link-button" onClick={() => bring({ text: characterText(c), history: "" }, { made: true, messages: 0 })}>
                   {t("Bring {name} here", { name: c.name })}
                 </button>

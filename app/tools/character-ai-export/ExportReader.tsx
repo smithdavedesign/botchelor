@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { queueEvent } from "@/app/engagement";
 import { useT } from "@/app/I18nProvider";
 import type { CaiExport } from "@/lib/cai-export";
@@ -8,7 +9,7 @@ import { openExport, type ExportProblem } from "@/lib/cai-export-open";
 import { loadZipReader } from "@/lib/zip-open";
 import ExportChats from "./ExportChats";
 
-type Stage = { at: "pick" } | { at: "locked"; file: File } | { at: "reading"; share: number } | { at: "open"; read: CaiExport };
+type Stage = { at: "pick" } | { at: "locked"; file: File } | { at: "reading" } | { at: "open"; read: CaiExport };
 type Problem = Exclude<ExportProblem, "locked">;
 
 /** The export that's open, as the person has put it right, for as long as the tab is: coming back from /import finds it. */
@@ -26,6 +27,7 @@ export default function ExportReader() {
   const [password, setPassword] = useState("");
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const choose = useRef<HTMLButtonElement>(null);
 
   // Asked for early, so somebody who goes offline before picking the file can still open it; a pick asks again.
   useEffect(() => {
@@ -37,13 +39,22 @@ export default function ExportReader() {
     setStage(read ? { at: "open", read } : { at: "pick" });
   }
 
+  /** Back to the first step, on its button. */
+  function pickAgain() {
+    flushSync(() => {
+      setProblem(null);
+      show(null);
+    });
+    choose.current?.focus();
+  }
+
   async function open(file: File | undefined, key = "") {
     if (!file) return;
 
     setProblem(null);
-    setStage({ at: "reading", share: 0 });
+    setStage({ at: "reading" });
 
-    const got = await openExport(file, key, (share) => setStage({ at: "reading", share }));
+    const got = await openExport(file, key);
 
     if ("read" in got) {
       const { chats, characters } = got.read;
@@ -103,12 +114,12 @@ export default function ExportReader() {
     not_loaded: t("The part of this page that opens the ZIP didn't load. Check your connection, then pick the file again."),
   };
 
-  if (stage.at === "open") return <ExportChats read={stage.read} onChange={show} onClose={() => show(null)} />;
+  if (stage.at === "open") return <ExportChats read={stage.read} onChange={show} onClose={pickAgain} />;
 
   if (stage.at === "reading") {
     return (
       <p className="export-drop" role="status">
-        {t("Reading… {n}%", { n: Math.round(stage.share * 100) })}
+        {t("Reading…")}
       </p>
     );
   }
@@ -150,7 +161,7 @@ export default function ExportReader() {
           <button type="submit" disabled={!password.trim()}>
             {t("Open it")}
           </button>
-          <button type="button" className="link-button" onClick={() => (setProblem(null), setStage({ at: "pick" }))}>
+          <button type="button" className="link-button" onClick={pickAgain}>
             {t("Pick another file")}
           </button>
         </p>
@@ -160,7 +171,7 @@ export default function ExportReader() {
 
   return (
     <div className={over ? "export-drop is-over" : "export-drop"}>
-      <button type="button" onClick={() => picker.current?.click()}>
+      <button ref={choose} type="button" onClick={() => picker.current?.click()}>
         {t("Choose your export")}
       </button>
       <input ref={picker} type="file" accept=".zip,.json,application/zip,application/json" onChange={(e) => void open(e.target.files?.[0])} />

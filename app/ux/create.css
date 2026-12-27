@@ -722,12 +722,13 @@ button.export-item:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 .export-made li + li {
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
 }
-/* Thousands of lines can be on the page: one off screen isn't laid out until it's near. */
-.export-thread li {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 4rem;
+.export-record {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 .export-thread li:focus {
   outline: none;
@@ -739,10 +740,9 @@ button.export-item:hover:not(:disabled) {
 .export-thread .chat-row-a .chat-bubble {
   background: var(--soft);
 }
-/* Inside the bubble's own edge: anything outside it is cut off (content-visibility, above). */
 .export-thread .is-found {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 .export-day {
   margin: var(--space-4) 0 var(--space-2);
