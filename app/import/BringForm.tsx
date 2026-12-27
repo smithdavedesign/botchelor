@@ -12,45 +12,14 @@ import { LEFT_OFF_MAX } from "@/lib/brought";
 import type { CrisisResources } from "@/lib/crisis";
 import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { useHanded } from "./Handed";
+import { BLANK, keep, kept, toSend, wordsIn, type Box, type Sent } from "./kept";
 
 const BRING = "/api/characters/bring";
-/** What they've written so far, for a reload or a trip to make an account: this tab only, and gone once it's sent. */
-const KEPT_KEY = "bz_bring";
 /** Past the server's own waits on a model. */
 const TIMEOUT_MS = 40_000;
 
-const BOXES = ["name", "age", "who", "left_off", "call_you"] as const;
-type Box = (typeof BOXES)[number];
-type Words = Record<Box, string>;
 /** Why nothing was saved, in the visitor's language (lib/bring-words.ts); `field` when it's about one box, `early` when it's known before they've written anything. */
 type No = { error: string; message: string; field?: Box; reason?: string; early?: true };
-
-const BLANK: Words = { name: "", age: "", who: "", left_off: "", call_you: "" };
-
-function wordsIn(form: HTMLFormElement): Words {
-  const data = new FormData(form);
-
-  return Object.fromEntries(BOXES.map((b) => [b, String(data.get(b) ?? "").trim()])) as Words;
-}
-
-function kept(): Words | null {
-  try {
-    const raw = sessionStorage.getItem(KEPT_KEY);
-
-    return raw ? { ...BLANK, ...(JSON.parse(raw) as Partial<Words>) } : null;
-  } catch {
-    return null;
-  }
-}
-
-function keep(words: Words | null) {
-  try {
-    if (words) sessionStorage.setItem(KEPT_KEY, JSON.stringify(words));
-    else sessionStorage.removeItem(KEPT_KEY);
-  } catch {
-    // A private window: they'd write it again.
-  }
-}
 
 /**
  * "Pick up where you two left off" (lib/bring.ts): who their character is and where the two of them were, in four short
@@ -65,14 +34,18 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const [no, setNo] = useState<No | null>(null);
   const [help, setHelp] = useState<CrisisResources | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  /** These words' own id: pressed twice, or sent again when an answer got lost, they make one character. */
-  const id = useRef("");
+  const sent = useRef<Sent | null>(null);
   const looked = useRef<"no" | "asked" | "answered">("no");
   const button = t("Have them text me");
 
   useEffect(() => {
-    const words = kept();
-    if (words) setStart(words);
+    const was = kept();
+
+    if (was) {
+      sent.current = was.sent;
+      setStart(was.words);
+    }
+
     // Back from the chat by the browser's own button, on the page as it was left: it can be sent again.
     const shown = (e: PageTransitionEvent) => e.persisted && setBusy(false);
     addEventListener("pageshow", shown);
@@ -88,7 +61,11 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       const reader = await import("@/lib/import-character").catch(() => null);
       const read = reader?.readSource(handed.text);
       const sheet = reader && read ? reader.mapSource(read.fields).draft.sheet : null;
-      if (!gone) setStart({ ...BLANK, name: sheet?.name ?? "", age: sheet?.age ?? "", who: reader?.cutTo(sheet?.bio ?? "", WHO_MAX) ?? "", left_off: handed.leftOff ?? "" });
+      const words = { ...BLANK, name: sheet?.name ?? "", age: sheet?.age ?? "", who: reader?.cutTo(sheet?.bio ?? "", WHO_MAX) ?? "", left_off: handed.leftOff ?? "" };
+      if (gone) return;
+      // Before they've touched a box: the export reader's own copy went as it was read.
+      keep({ words, sent: sent.current });
+      setStart(words);
     })();
 
     return () => {
@@ -116,13 +93,14 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     if (busy) return;
     const words = wordsIn(e.currentTarget);
     const door = handed ? "file" : from === CAI_SOURCE ? "cai" : "other";
-    id.current ||= crypto.randomUUID();
+    sent.current = toSend(words, sent.current);
+    keep({ words, sent: sent.current });
     setBusy(true);
     setNo(null);
     setHelp(null);
     const r = await requestJson(
       BRING,
-      { ...words, key: id.current, age: Number(words.age), attest: true, over_18: true, seen: looked.current === "answered", from: door },
+      { ...words, key: sent.current.id, age: Number(words.age), attest: true, over_18: true, seen: looked.current === "answered", from: door },
       "POST",
       { timeoutMs: TIMEOUT_MS },
     ).catch(() => null);
@@ -186,10 +164,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       // The words are kept here (keep), so the browser needn't put half of them back by itself.
       autoComplete="off"
       onSubmit={(e) => void send(e)}
-      onChange={(e) => {
-        id.current = "";
-        keep(wordsIn(e.currentTarget));
-      }}
+      onChange={(e) => keep({ words: wordsIn(e.currentTarget), sent: sent.current })}
       onFocusCapture={() => void look()}
     >
       {help && <CrisisNotice resources={help} onClose={() => setHelp(null)} />}

@@ -420,11 +420,12 @@ flowchart TD
     route -- "saved in one statement" --> chat["/companion/:id: the character texts first<br/>(lib/brought-hello.ts)"]
 ```
 
-- **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. The button makes one character
-  however often it's pressed (the form's own id is part of the character's). What was typed stays in the boxes on every
-  refusal, and in the tab's `sessionStorage` (`bz_bring`) while they make an account.
+- **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. What was typed stays in the boxes
+  on every refusal, and in the tab's `sessionStorage` (`bz_bring`, `app/import/kept.ts`) for a reload or while they make
+  an account. The same words make one character however often they're sent: the form's own id is part of the character's,
+  and is kept with the words it went with.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
-  own record, and the last thing each of them said (`lastExchange`).
+  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed.
 - **What's made** (`lib/bring.ts` `saveBrought`): a private character that is off the show (`characters.brought_at`;
   below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread
   ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits, what they want, a
@@ -441,7 +442,8 @@ flowchart TD
   where guests can't chat (`COMPANION_OPEN` unset or `COMPANION_GUEST_REPLIES=0`).
 - **Events:** `bring_sent`, `bring_refused`, `bring_first_text`, and `character_created` with `brought`
   ([analytics.md](analytics.md)); what's compared is how many write to the character again the next day.
-- Tests: `tests/bring-route.test.ts`, `tests/brought.test.ts`, `tests/import-door.test.ts`.
+- Tests: `tests/bring-route.test.ts`, `tests/brought.test.ts`, `tests/import-door.test.ts`, and the form in use in
+  `tests/bring-form.test.ts`.
 
 ## Bringing a character from another app: who they are, and what you built (2026-11-15)
 
