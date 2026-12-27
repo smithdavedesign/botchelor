@@ -86,7 +86,7 @@ export async function backingBoard(db: Db, viewerId: string | null, now: Date = 
     ),
     db.query<{ character_id: string; n: number }>(`select character_id, count(*)::int as n from cast_backings where season_id = $1 group by character_id`, [season]),
     viewerId
-      ? db.query<{ character_id: string }>(`select character_id from cast_backings where season_id = $1 and user_id = $2`, [season, viewerId])
+      ? db.query<{ character_id: string }>(`select b.character_id from cast_backings b join characters c on c.id = b.character_id where b.season_id = $1 and b.user_id = $2 and ${knownToSql("c", "$2")}`, [season, viewerId])
       : Promise.resolve({ rows: [] as { character_id: string }[] }),
   ]);
   const byId = new Map(chars.rows.map((c) => [c.id, c]));
@@ -223,7 +223,7 @@ export async function backingSince(db: Db, viewerId: string, at: string, now: Da
   const pick = (
     await db.query<{ character_id: string; name: string }>(
       `select b.character_id, c.name from cast_backings b join characters c on c.id = b.character_id
-        where b.season_id = $1 and b.user_id = $2 and ${knownToSql("c", "$2")}`,
+        where b.season_id = $1 and b.user_id = $2`,
       [season, viewerId],
     )
   ).rows[0];

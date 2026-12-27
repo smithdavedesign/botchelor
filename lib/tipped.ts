@@ -1,3 +1,4 @@
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 
 /**
@@ -41,6 +42,7 @@ export async function picksZeroedBy(db: Db, fromId: string, pickerId: string | n
     `select e.id, ca.name as a, cb.name as b from predictions p join episodes e on e.id = p.episode_id
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where p.user_id = $2 and $1 in (e.character_a, e.character_b) and e.revealed_at is null and e.created_at <= $3::timestamptz
+        and ${knownToSql("ca", "$2")} and ${knownToSql("cb", "$2")}
         and not ${tippedSql("p", "e", "$3::timestamptz")}`,
     [fromId, pickerId, at],
   );

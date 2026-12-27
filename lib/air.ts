@@ -278,8 +278,7 @@ export async function notifyRescored(db: Db, id: string): Promise<number> {
             ca.name as a, cb.name as b, ca.is_house as a_house, cb.is_house as b_house
        from predictions p join episodes e on e.id = p.episode_id
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-      where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null
-        and ${knownToSql("ca", "p.user_id")} and ${knownToSql("cb", "p.user_id")}`,
+      where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null`,
     [id],
   );
   for (const r of rows) {

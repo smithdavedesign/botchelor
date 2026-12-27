@@ -404,7 +404,7 @@ async function pointsLedger(db: Db, userId: string, limit: number): Promise<Reco
         `select p.episode_id, ca.name as a, cb.name as b, p.pick, p.drama_pick, e.ending, e.drama_question, e.drama_answer, ${cursorSql("e.revealed_at")} as at, e.visibility = 'public' as is_public, ${tippedSql()} as tipped
            from predictions p join episodes e on e.id = p.episode_id
            join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-          where p.user_id = $1 and e.revealed_at is not null order by e.revealed_at desc limit $2`,
+          where p.user_id = $1 and e.revealed_at is not null and ${knownToSql("ca", "$1")} and ${knownToSql("cb", "$1")} order by e.revealed_at desc limit $2`,
         [userId, limit],
       )
       .then((q) => q.rows)
@@ -414,7 +414,7 @@ async function pointsLedger(db: Db, userId: string, limit: number): Promise<Reco
         `select g.episode_id, ca.name as a, cb.name as b, g.pick, g.pick = ca.dealbreaker as right, ${cursorSql("e.revealed_at")} as at, e.visibility = 'public' as is_public
            from dealbreaker_guesses g join episodes e on e.id = g.episode_id
            join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-          where g.user_id = $1 and e.revealed_at is not null order by e.revealed_at desc limit $2`,
+          where g.user_id = $1 and e.revealed_at is not null and ${knownToSql("ca", "$1")} and ${knownToSql("cb", "$1")} order by e.revealed_at desc limit $2`,
         [userId, limit],
       )
       .then((q) => q.rows)
@@ -697,7 +697,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
         `select p.episode_id, p.pick, e.ending, e.revealed_at is not null as revealed, ca.name as a, cb.name as b, p.drama_pick, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ${tippedSql()} as tipped
                from predictions p join episodes e on e.id = p.episode_id
                join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-              where p.user_id = $1 order by p.updated_at desc limit $2`,
+              where p.user_id = $1 and ${knownToSql("ca", "$1")} and ${knownToSql("cb", "$1")} order by p.updated_at desc limit $2`,
         // 2.5.0: include: ["predictions"] lists every pick, not the last 20.
         [who.id, include.has("predictions") ? 100 : 20],
       )

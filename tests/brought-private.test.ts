@@ -47,8 +47,13 @@ vi.mock("@/lib/sets", async (original) => ({ ...((await original()) as object), 
 
 import { NextRequest } from "next/server";
 import { prerenderToNodeStream } from "react-dom/static";
+import { GET as dailyJob } from "@/app/api/jobs/daily/route";
+import { GET as hourlyJob } from "@/app/api/jobs/lobby/route";
+import { saveAdultSettings } from "@/lib/adult/settings";
+import { sharePartners } from "@/lib/adult/shares";
 import { ADULT_COOKIE } from "@/lib/age";
 import { saveBrought } from "@/lib/bring";
+import { setCharacterLessonsForTests } from "@/lib/character-lessons";
 import { foundClub } from "@/lib/clubs";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { loadInsights, parseInsightsQuery } from "@/lib/insights";
@@ -56,8 +61,12 @@ import { handleMcpMessage, MCP_RESOURCES } from "@/lib/mcp";
 import { toolIsReadOnly } from "@/lib/mcp/args";
 import { TOOL_DEFS } from "@/lib/mcp/tool-defs";
 import { loadDigest } from "@/lib/metrics-digest";
-import { refreshEpisodePair } from "@/lib/relationships";
+import { setModelForTests } from "@/lib/model";
+import { pairKey, refreshEpisodePair } from "@/lib/relationships";
+import { seasonIdOf } from "@/lib/season-window";
 import { forgetContentSitemapForTests } from "@/lib/seo";
+import { setSocialDerivingForTests } from "@/lib/social/switch";
+import { datePhotoState } from "@/lib/studio/date-photos";
 import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
 const root = join(__dirname, "..");
@@ -79,8 +88,14 @@ const WORD = "brindlewick";
 /** Its portrait's own id, in every address that shows it. */
 const FACE = "its-face";
 
+/** Any of these gives it away, beside its id. */
+const TELLS = [NAME, "Quillon", WORD, FACE];
+
 /** A dating profile, so a swipe gets as far as who it's for. */
 const PROFILE = { hobbies: ["Hiking", "Old maps"], prompts: [{ id: "simple_pleasures", answer: "A window seat and nowhere to be." }, { id: "geek_out", answer: "Old maps." }] };
+
+/** What the form didn't ask, for one that dates. */
+const REST = { traits: ["patient", "shy", "nocturnal"], want: `Someone who hears the ${WORD} bells`, dealbreaker: "Alarm clocks", extras: PROFILE, open_to_dates: true };
 const ownerId = randomUUID();
 const owner = signedInCookie(ownerId);
 const otherId = randomUUID();
@@ -101,16 +116,21 @@ let beside: Record<string, string> = {};
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 
-const bring = () =>
+const bring = (key = "the-form") =>
   saveBrought(t.db, {
-    userId: ownerId, key: "the-form", name: NAME, age: 41, who: `He mends clocks in ${WORD}.`, pronouns: "he/him", from: "cai",
+    userId: ownerId, key, name: NAME, age: 41, who: `He mends clocks in ${WORD}.`, pronouns: "he/him", from: "cai",
     left: [`We were in the ${WORD} tower.`], about: [],
   });
 
-async function dated(character: string, cookie: string, partner = HOUSE_PARTNER_ID): Promise<string> {
+async function booked(character: string, cookie: string, partner = HOUSE_PARTNER_ID): Promise<string> {
   scriptOutcome({ ending: "second_date" });
   scriptedModel([episodeJson()]);
-  const { id } = await (await api.createEpisode({ character_id: character, partner_id: partner }, cookie)).json();
+
+  return (await (await api.createEpisode({ character_id: character, partner_id: partner }, cookie)).json()).id;
+}
+
+async function dated(character: string, cookie: string, partner = HOUSE_PARTNER_ID): Promise<string> {
+  const id = await booked(character, cookie, partner);
   expect((await api.reveal(id, cookie)).status).toBe(200);
 
   return id;
@@ -143,6 +163,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   await t?.close();
 });
 
@@ -262,7 +283,7 @@ const REQUESTS = (): [route: string, method: string, params: Record<string, stri
   ["watch-parties/templates", "POST", {}, { character_a: its, character_b: HOUSE_PARTNER_ID }],
   ...["proposal", "roleplay", "texts", "follow"].map((what): [string, string, Record<string, string>, unknown] => [`couples/[a]/[b]/${what}`, "POST", { a: ada, b: its }, { character_id: ada }]),
   ["couples/[a]/[b]/nudge", "POST", { a: ada, b: its }, { character_id: ada, note: "Be kind." }],
-  ["couples/[a]/[b]/arc", "POST", { a: HOUSE_PARTNER_ID, b: its }, { pick: "yes" }],
+  ["couples/[a]/[b]/arc", "POST", { a: ada, b: its }, { pick: "yes" }],
   ["characters/[id]", "PATCH", { id: its }, { bio: "Now he mends boats instead." }],
   ["characters/[id]", "DELETE", { id: its }, {}],
   ["characters/[id]/follow", "POST", { id: its }, {}],
@@ -275,14 +296,20 @@ const REQUESTS = (): [route: string, method: string, params: Record<string, stri
 
 const asks = async (method: string, params: Record<string, unknown>) => JSON.stringify(await handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, {}));
 
-type Tool = { name: string; inputSchema: { required?: string[]; properties?: Record<string, { type?: string }> } };
+type Tool = { name: string; inputSchema: { required?: string[]; properties?: Record<string, { type?: string; items?: { enum?: string[] } }> } };
 
 /** The arguments that take a character's id, on any tool. */
 const TAKES_ONE = /^(character_id|character_[ab]|with|with_character|with_partner|to|to_character_id|target_id|partner_id|about)$/;
 
+/** What makes a tool say all it can: its long reply, and every part it leaves out unless asked. */
+const inFull = (properties: NonNullable<Tool["inputSchema"]["properties"]>) =>
+  Object.fromEntries(
+    Object.entries(properties).flatMap(([arg, { type, items }]): [string, unknown][] => (arg === "compact" ? [[arg, false]] : type === "boolean" ? [[arg, true]] : items?.enum ? [[arg, items.enum]] : [])),
+  );
+
 /**
- * What an agent asks: every resource, every tool that only reads (bare, and with its id and its name in each argument),
- * and every other tool with its id wherever a character's goes. The three that wait answer as the ones they wait on do
+ * What an agent asks: every resource, every tool that only reads (bare, in full, and with its id and its name in each
+ * argument), and every other tool with its id wherever a character's goes. The three that wait answer as the ones they wait on do
  * (get_episode, get_own_date_step, read_texts), after a wait that a stopped clock never ends.
  */
 function calls(): [method: string, params: Record<string, unknown>][] {
@@ -291,7 +318,7 @@ function calls(): [method: string, params: Record<string, unknown>][] {
   const tools = (TOOL_DEFS as unknown as Tool[]).filter((tool) => !tool.name.startsWith("wait_for_")).flatMap(({ name, inputSchema: { required = [], properties = {} } }) => {
     const args = Object.keys(properties).filter((arg) => arg !== "agent_id" && properties[arg].type === "string");
     const base = Object.fromEntries(required.map((arg) => [arg, needed[arg] ?? HOUSE_PARTNER_ID]));
-    const extras = toolIsReadOnly(name) ? [{}, ...args.flatMap((arg) => [{ [arg]: its }, { [arg]: NAME }])] : args.filter((arg) => TAKES_ONE.test(arg)).map((arg) => ({ [arg]: its }));
+    const extras = toolIsReadOnly(name) ? [{}, inFull(properties), ...args.flatMap((arg) => [{ [arg]: its }, { [arg]: NAME }])] : args.filter((arg) => TAKES_ONE.test(arg)).map((arg) => ({ [arg]: its }));
 
     return extras.map((extra): [string, Record<string, unknown>] => ["tools/call", { name, arguments: { ...base, ...extra, agent_id: agentId } }]);
   });
@@ -368,8 +395,7 @@ describe("a character that's off the show", () => {
     const counts = await counted();
 
     expect((await bring()).characterId).toBe(its);
-    const sheet = { traits: ["patient", "dry", "nocturnal"], want: `Someone who hears the ${WORD} bells`, dealbreaker: "Alarm clocks", extras: PROFILE, open_to_dates: true };
-    expect((await api.editCharacter(its, sheet, owner)).status).toBe(200);
+    expect((await api.editCharacter(its, REST, owner)).status).toBe(200);
     await dated(its, owner);
     const withWren = randomUUID();
     await t.db.query(
@@ -418,25 +444,135 @@ describe("a character that's off the show", () => {
     await pimDid("swipe", { target_id: its, like: true });
 
     for (const them of [ada, pim]) await did("swipes", {}, { character_id: its, target_id: them, like: true }, owner);
-    await dated(ada, other, its);
+    const theirs = [await dated(ada, other, its), await booked(ada, other, its)];
     await pimDid("send_text", { to: its, text: "Was that the tower bell?" });
-    await did("letters", {}, { from_character: ada, to_character: its, body: "The pier is quiet without you." });
-    await did("characters/[id]/follow", { id: its }, {});
-    await did("characters/[id]/ratings", { id: its }, { category: "likable" });
+    const taken: string[] = [];
+
+    for (const [route, method, params, body] of REQUESTS())
+      if (method === "POST" && route !== "blocks" && /^20[01] /.test(await answer(`app/api/${route}/route.ts`, { params, method, body }, other))) taken.push(route);
+    // The rest are for one of their own, or somebody on the cast.
+    expect(taken).toEqual(["doubles", "letters", "matchmakers", "couples/[a]/[b]/follow", "couples/[a]/[b]/nudge", "characters/[id]/follow", "characters/[id]/ratings", "characters/[id]/reviews"]);
+
+    // What they have only later: a pick on each of its dates, a season it won for them and this one, and a visit two days ago.
+    for (const [sql, ...values] of [
+      [`insert into predictions (episode_id, user_id, pick) select id, $2, 'second_date' from episodes where $1 in (character_a, character_b)`, its, agentId],
+      [`insert into dealbreaker_guesses (episode_id, user_id, pick) select id, $2, 'Alarm clocks' from episodes where $1 in (character_a, character_b)`, its, agentId],
+      [`insert into cast_backings (season_id, user_id, character_id, won, settled_at) values ('2026-09', $2, $1, true, now()), ($3, $2, $1, null, null)`, its, otherId, seasonIdOf(new Date())],
+      [`insert into owner_activity (user_id, last_seen) values ($1, now() - interval '2 days') on conflict (user_id) do update set last_seen = excluded.last_seen`, otherId],
+    ])
+      await t.db.query(sql, values);
     later.length = 0;
     expect(await api.editCharacter(its, { visibility: "private" }, owner)).toMatchObject({ status: 200 });
 
     for (const work of later) await work();
 
-    const times = (said: string, words: string) => said.split(words).length - 1;
+    const times = (said: string, word: string) => said.split(word).length - 1;
     const after = await everywhere();
     const told = [...after].filter(([asked]) => !THEIRS.test(asked)).flatMap(([asked, said]) => {
       // An answer may say back what it was asked: what it adds to that is what counts.
-      const word = [NAME, "Quillon", its, WORD, FACE].find((w) => !asked.includes(w) && times(said, w) > times(before.get(asked) ?? "", w));
+      const word = [...TELLS, its].find((w) => !asked.includes(w) && times(said, w) > times(before.get(asked) ?? "", w));
 
       return word ? [`${asked}\n  …${said.slice(Math.max(0, said.indexOf(word) - 100), said.indexOf(word) + 100)}`] : [];
     });
 
     expect(told).toEqual([]);
+
+    // Nor is its picture sent to them, or one drawn of the two; with the house, its person has both faces to draw from.
+    expect(await sharePartners(t.db, ownerId, its)).toEqual([]);
+
+    for (const who of [ownerId, otherId]) expect(await datePhotoState(t.db, who, theirs[0])).toBeNull();
+    const { rows } = await t.db.query<{ id: string }>(`select id from episodes where character_a = $1 and character_b = $2`, [its, HOUSE_PARTNER_ID]);
+    expect(await datePhotoState(t.db, ownerId, rows[0].id)).toMatchObject({ mine: NAME });
   }, 240_000);
+
+  /** How many rows each table keeps about a character. */
+  const kept = async (id: string) => {
+    const { rows } = await t.db.query<{ name: string }>(
+      `select c.table_name as name from information_schema.columns c join information_schema.tables x using (table_schema, table_name)
+        where c.table_schema = 'public' and c.column_name = 'character_id' and x.table_type = 'BASE TABLE' order by 1`,
+    );
+    const counts = await Promise.all(rows.map(({ name }) => t.db.query<{ n: number }>(`select count(*)::int as n from ${name} where character_id = $1`, [id])));
+
+    return Object.fromEntries(rows.map(({ name }, i) => [name, counts[i].rows[0].n]));
+  };
+
+  it("is in nothing the jobs do: no word of it to anybody else, and none of its own to a model", async () => {
+    // One that was never on the show, finished and out on a date, so a job that looks for characters has it to find.
+    const fresh = (await bring("another form")).characterId;
+    expect((await api.editCharacter(fresh, REST, owner)).status).toBe(200);
+    await dated(fresh, owner);
+
+    for (const work of later.splice(0)) await work();
+    await t.db.query(
+      `insert into character_episodes (id, character_id, room, source, source_ref, visibility, text, importance, created_at)
+       select 'memory-' || n, $1, 'sfw', 'agent_note', 'memory-' || n, 'self', $2 || ' climbed the tower for the ' || n || 'th time.', 3, now() - interval '90 days' from generate_series(1, 64) n`,
+      [fresh, NAME],
+    );
+
+    // A Sunday evening, when the jobs do the most, a day after the other one's dates. One with Ada hasn't aired yet.
+    const sunday = new Date(Date.now() + (7 - new Date().getUTCDay()) * 86_400_000);
+    sunday.setUTCHours(17, 30);
+    vi.setSystemTime(sunday);
+    const [lo, hi] = pairKey(ada, its);
+    const saturday = new Date(sunday.getTime() - 30 * 3_600_000).toISOString();
+
+    for (const [sql, ...values] of [
+      [`update episodes set created_at = $2, revealed_at = case when revealed_at is null then null else $2::timestamptz end where $1 in (character_a, character_b)`, its, saturday],
+      [`insert into cast_backings (season_id, user_id, character_id) values ('2026-10', $2, $1)`, its, agentId],
+      [`insert into arc_predictions (user_id, character_lo, character_hi, target, pick, deadline) values ($1, $2, $3, 9, true, $4)`, agentId, lo, hi, saturday],
+      [`insert into companion_threads (id, user_id, character_id, muted_proactive) values ('adas-thread', $2, $1, false)`, ada, otherId],
+      // The other three have been picked for each other already: the matchmaker is left with it.
+      [`insert into matchmaker_picks (character_lo, character_hi, picked_at) select a.id, b.id, $2 from characters a join characters b on a.id < b.id where a.id = any($1) and b.id = any($1)`, [ada, beside.wren, pim], saturday],
+    ] as [string, ...unknown[]][])
+      await t.db.query(sql, values);
+    const rows = await kept(fresh);
+    // Nothing was worked out from its sheet when it was saved or finished: its memories, its dates in short, and its chat.
+    expect(Object.keys(rows).filter((name) => rows[name])).toEqual(["character_episodes", "character_memory", "companion_threads"]);
+
+    // Every prompt and every request that leaves the server is noted, and answered the same.
+    const sent: string[] = [];
+    const reply = JSON.stringify({ ...JSON.parse(episodeJson()), text: "Out by the water, thinking about the tide.", words: ["harbor", "mooring", "bollard", "tiller", "keel"] });
+    setModelForTests({
+      complete: async (messages) => {
+        sent.push(JSON.stringify(messages));
+
+        return reply;
+      },
+    });
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      sent.push(`${url instanceof Request ? url.url : url} ${String(init?.body)}`);
+
+      return Response.json({ embedding: { values: [1, 0] }, choices: [{ message: { content: reply } }] });
+    });
+    setCharacterLessonsForTests(true);
+    setSocialDerivingForTests(true);
+    await saveAdultSettings(t.db, { openrouter_key: ["not", "a", "key", "for", "tests"].join("-") });
+
+    for (const [name, value] of [["CRON_SECRET", "the-jobs"], ["ORIGINALITY_CONCEPT", "1"], ["EMBED_API_KEY", "not-a-key"]]) vi.stubEnv(name, value);
+
+    for (const [job, path] of [[hourlyJob, "lobby"], [dailyJob, "daily"]] as const) {
+      // Its couples still in the public record, as a recount that failed would leave them.
+      await t.db.query(`update relationships set public_dates = 2, public_stage = 'sparks', public_tie = 60, public_last_at = $2 where $1 in (character_a, character_b)`, [its, saturday]);
+      const res = await job(new Request(`${BASE_URL}/api/jobs/${path}`, { headers: { authorization: "Bearer the-jobs" } }));
+      expect(await res.json(), path).toMatchObject({ ok: true, failed_steps: [] });
+    }
+    const one = async (sql: string, ...values: unknown[]) => (await t.db.query(`${sql} limit 1`, values)).rows.length;
+    // The last of the hourly job's work goes on after its answer: the words of everybody else's world.
+    await vi.waitFor(async () => expect(await one(`select 1 from character_world_words where character_id = $1`, ada)).toBe(1), 10_000);
+
+    const tells = (said: string) => [...TELLS, its, fresh].some((word) => said.includes(word));
+    expect(sent.length).toBeGreaterThan(20);
+    expect(sent.filter(tells)).toEqual([]);
+    // Its old memories became a chapter, without a model; nothing else is kept of it that wasn't there.
+    expect(await kept(fresh)).toEqual({ ...rows, character_episodes: rows.character_episodes + 1 });
+    // The picks on it are settled, and its predictor, backer and caller aren't told; Ada's person is, that her date aired.
+    expect(await one(`select 1 from cast_backings where settled_at is null and user_id = $1 union all select 1 from arc_predictions where resolved_at is null and user_id = $1`, agentId)).toBe(0);
+    const { rows: told } = await t.db.query<{ kind: string; said: string }>(
+      `select kind, concat_ws(' ', title, body, link) as said from notifications where user_id <> $1 and created_at >= $2
+       union all select split_part(m.action, ':', 1), concat_ws(' ', m.text, m.media_url) from companion_messages m join companion_threads th on th.id = m.thread_id where th.user_id <> $1 and m.created_at >= $2
+       union all select 'text', text from couple_texts where created_at >= $2`,
+      [ownerId, sunday.toISOString()],
+    );
+    expect(new Set(told.filter(({ said }) => tells(said)).map(({ kind }) => kind))).toEqual(new Set(["date_aired", "character_texted_you", "tease"]));
+  }, 60_000);
 });
