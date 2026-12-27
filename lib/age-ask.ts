@@ -155,7 +155,7 @@ export async function ageReaders(db: Db): Promise<AgeReaders> {
 
   const [quick, careful] = await Promise.all([
     companionWriter(db, process.env, { timeoutMs: 4_000, retryDelaysMs: [] }),
-    companionWriter(db, process.env, { timeoutMs: 10_000, retryDelaysMs: [500], thinks: true }),
+    companionWriter(db, process.env, { timeoutMs: 10_000, retryDelaysMs: [], thinks: true }),
   ]);
 
   return { quick, careful };
