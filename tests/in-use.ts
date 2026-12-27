@@ -7,7 +7,11 @@
 import * as React from "react";
 import { vi } from "vitest";
 
-type Props = Record<string, unknown>;
+type Heard = "onClick" | "onChange" | "onSubmit" | "onFocusCapture";
+
+type Handler = (e: { preventDefault(): void; currentTarget: El; target: El }) => void;
+
+type Props = { [name: string]: unknown; children?: React.ReactNode; ref?: { current: El | null } } & { [handler in Heard]?: Handler };
 
 type Hook = { value?: unknown; deps?: readonly unknown[]; undo?: (() => void) | void };
 
@@ -71,8 +75,9 @@ export function aBrowser() {
   return { tab, wentTo };
 }
 
-/** Where React's renderers put the hooks a component is run with. */
+// SAFETY: where React's own renderers put the hooks a component is run with. If React moves it, every test here fails.
 const running = (React as unknown as { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown } }).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+
 const same = (a?: readonly unknown[], b?: readonly unknown[]) => a !== undefined && b !== undefined && b.every((d, i) => Object.is(d, a[i]));
 
 export function inUse(ui: React.ReactNode) {
@@ -86,6 +91,7 @@ export function inUse(ui: React.ReactNode) {
 
   /** What's at this place on the page: the same one as last time, or a new one. */
   function at<P extends Hook[] | El>(place: string, make: () => P): P {
+    // SAFETY: a place's name ends in what's there, so it's always made by the same call.
     const part = (were.get(place) as P | undefined) ?? make();
     parts.set(place, part);
 
@@ -152,15 +158,15 @@ export function inUse(ui: React.ReactNode) {
     if (!React.isValidElement<Props>(node)) return [];
 
     const { type, key, props } = node;
-    const children = props.children as React.ReactNode;
     const here = `${place}/${key ?? ""}:${typeof type === "string" ? type : typeof type === "function" ? type.name : ""}`;
 
-    if (type === React.Fragment) return build(children, here);
+    if (type === React.Fragment) return build(props.children, here);
 
     if (typeof type === "function") {
       const hooks = at<Hook[]>(here, () => []);
       const mine = due;
       due = [];
+      // SAFETY: nothing here is a class component.
       const drawn = run(hooks, () => (type as (p: Props) => React.ReactNode)(props));
       const own = due;
       due = mine;
@@ -170,20 +176,20 @@ export function inUse(ui: React.ReactNode) {
       return kids;
     }
 
-    if ((type as { $$typeof?: symbol }).$$typeof === Symbol.for("react.context")) {
+    if (Object(type).$$typeof === Symbol.for("react.context")) {
       given.set(type, props.value);
 
-      return build(children, here);
+      return build(props.children, here);
     }
 
     // What's left that isn't an element of its own is next/link: an <a>.
     const el = at(here, () => new El(typeof type === "string" ? type : "a", props, page));
     el.props = props;
-    el.kids = build(children, here);
+    el.kids = build(props.children, here);
 
     for (const kid of el.kids) if (kid instanceof El) kid.parent = el;
 
-    if (props.ref) (props.ref as { current: unknown }).current = el;
+    if (props.ref) props.ref.current = el;
 
     return [el];
   }
@@ -200,7 +206,7 @@ export function inUse(ui: React.ReactNode) {
         if (parts.has(place)) continue;
 
         if (part instanceof El) {
-          if (part.props.ref) (part.props.ref as { current: unknown }).current = null;
+          if (part.props.ref) part.props.ref.current = null;
 
           if (page.focused === part) page.focused = null;
         } else for (const h of part) h.undo?.();
@@ -213,8 +219,8 @@ export function inUse(ui: React.ReactNode) {
   draw();
 
   /** Something happens to an element: it hears of it, then everything around it. */
-  function fire(el: El, handler: string) {
-    for (let at: El | null = el; at; at = at.parent) (at.props[handler] as ((e: Props) => void) | undefined)?.({ preventDefault() {}, currentTarget: at, target: el });
+  function fire(el: El, handler: Heard) {
+    for (let at: El | null = el; at; at = at.parent) at.props[handler]?.({ preventDefault() {}, currentTarget: at, target: el });
     draw();
   }
 

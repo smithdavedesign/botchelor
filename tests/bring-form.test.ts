@@ -19,13 +19,17 @@ const WORDS = { name: "Kai", age: "32", who: "Runs a night bakery.", left_off: "
 const ORIEL: ExportCharacter = { name: "Captain Oriel", title: "Keeps the light on", description: "He used to fly.", greeting: "", definition: "Age: 34" };
 const SAVED = { character_id: "c1", thread_id: "t1", href: "/companion/t1" };
 
-type Asked = { method: string; headers: Headers; body: Record<string, unknown> };
+type Asked = { method: string; headers: Headers; body: { key?: string; pronouns?: string } };
+
+type Refusal = { error: string; message: string; field?: string; reason?: string };
 
 let browser: ReturnType<typeof aBrowser>;
 let asked: Asked[];
+
 /** What the server says to the button; null for an answer that never comes. */
 let answer: { status: number; body: unknown } | null;
-let stop: unknown;
+let stop: Refusal | null;
+
 const posts = () => asked.filter((a) => a.method === "POST");
 
 beforeEach(() => {
@@ -180,7 +184,7 @@ it("tells somebody who can't bring another only what's true of every limit: whos
 });
 
 describe("when their words may be somebody's in a crisis", () => {
-  const send = async (status: number, body: Record<string, unknown>) => {
+  const send = async (status: number, body: Refusal) => {
     answer = { status, body: { ...body, crisis_resources: CRISIS_RESOURCES } };
     const page = open();
     page.type(WORDS);

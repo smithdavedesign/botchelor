@@ -6,7 +6,8 @@ import type { Locale } from "@/lib/i18n/locales";
 import { tFor } from "@/lib/i18n/server";
 
 // The page reads the visitor's language (lib/i18n/server.ts): there's no request here to read it from.
-const visitor = vi.hoisted(() => ({ locale: "en" as Locale }));
+const visitor = vi.hoisted((): { locale: Locale } => ({ locale: "en" }));
+
 vi.mock("@/lib/i18n/server", async (original) => {
   const server = await original<typeof import("@/lib/i18n/server")>();
 
@@ -40,6 +41,7 @@ describe("the safety page", () => {
     visitor.locale = "de";
     const german = renderToStaticMarkup(await SafetyPage());
     visitor.locale = "en";
+
     for (const { region, how } of CRISIS_RESOURCES.lines) {
       expect(german).toContain(tFor("de")(how).replace("&", "&amp;"));
       expect(german).not.toContain(`<strong>${region.replace("&", "&amp;")}</strong>`);

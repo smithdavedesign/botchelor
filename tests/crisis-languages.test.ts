@@ -5,6 +5,7 @@ import CrisisNotice from "@/app/CrisisNotice";
 import I18nProvider from "@/app/I18nProvider";
 import { CRISIS_RESOURCES, crisisIntent } from "@/lib/crisis";
 import { CATALOGS } from "@/lib/i18n/catalogs";
+import { LOCALES } from "@/lib/i18n/locales";
 
 // Crisis lines in every language the site speaks (lib/i18n/locales.ts), and Russian: word lists, no model call.
 
@@ -69,15 +70,18 @@ describe("crisis lines in other languages", () => {
 
 describe("the help itself", () => {
   // As the browser says it: from its own half of the catalog, which is all it's sent.
-  it.each(Object.entries(CATALOGS))("is said in %s, with its numbers and addresses as they are", (locale, { client }) => {
+  it.each(LOCALES.filter((l) => l !== "en"))("is said in %s, with its numbers and addresses as they are", (locale) => {
+    const { client } = CATALOGS[locale];
     const { message, lines } = CRISIS_RESOURCES;
     const notice = createElement(CrisisNotice, { resources: CRISIS_RESOURCES });
-    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: locale as keyof typeof CATALOGS, messages: client, children: notice }));
+    const html = renderToStaticMarkup(createElement(I18nProvider, { locale, messages: client, children: notice }));
+
     for (const words of [message, ...lines.flatMap((l) => [l.region, l.how])]) {
       expect(client[words], words).toBeTruthy();
       expect(html).toContain(client[words].replace(/&/g, "&amp;").replace(/'/g, "&#x27;"));
       expect(client[words], words).not.toBe(words);
     }
+
     for (const kept of ["988 Suicide &amp; Crisis Lifeline", "Samaritans", "116 123", "findahelpline.com", ...lines.map((l) => `href="${l.href}"`)]) expect(html).toContain(kept);
   });
 });

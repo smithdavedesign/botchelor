@@ -92,6 +92,7 @@ export function caiGuideFaq({ history, short }: { history: boolean; short: boole
   const move = short
     ? t("Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.", { path: IMPORT_CAI_PATH })
     : t("Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.", { path: IMPORT_CAI_PATH });
+
   const chat = short
     ? t("A whole chat can come too, as up to eight short lines you pick: open “{fold}” there.", { fold: t("Paste a card, a description or a whole chat instead") })
     : t("Paste a chat in the second box and they remember what mattered in it.");

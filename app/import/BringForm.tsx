@@ -17,6 +17,7 @@ import { useHanded } from "./Handed";
 import { BLANK, keep, kept, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
 
 const BRING = "/api/characters/bring";
+
 /** Past the server's own waits on a model. */
 const TIMEOUT_MS = 40_000;
 
@@ -28,6 +29,7 @@ async function wordsFrom(handed: ImportHandoff): Promise<Words | null> {
   // The form itself needs none of the reader. It's on the page already, with the paste box (./PasteInstead.tsx).
   const reader = await import("@/lib/import-character").catch(() => null);
   const card = reader?.importCharacter(handed.text);
+
   if (card?.ok === false && card.reason === "minor") return null;
 
   const read = reader?.readSource(handed.text);
@@ -99,6 +101,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     let gone = false;
     void wordsFrom(handed).then((words) => {
       if (gone) return;
+
       if (!words) return setNo({ error: "refused", reason: "minor", early: true });
 
       // Before they've touched a box: the export reader's own copy went as it was read.
@@ -116,6 +119,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   useEffect(() => {
     const box = no?.field && form.current?.elements.namedItem(no.field);
     const first = help ? helpBox.current : box;
+
     if (first instanceof HTMLElement) first.focus();
   }, [no, help]);
 
@@ -129,14 +133,18 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   async function look() {
     if (looked.current !== "no") return;
     looked.current = "asked";
+    // SAFETY: our own route's answer (app/api/characters/bring/route.ts).
     const said = await fetch(BRING, { headers }).then((r) => (r.ok ? (r.json() as Promise<{ stop: No | null }>) : null), () => null);
+
     if (!said) return;
     looked.current = "answered";
+
     if (said.stop) refuse({ ...said.stop, early: true });
   }
 
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     if (busy) return;
     const words = wordsIn(e.currentTarget);
     const door = filled ? "file" : from === CAI_SOURCE ? "cai" : "other";
@@ -145,6 +153,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     setBusy(true);
     setNo(null);
     setHelp(null);
+
     const r = await requestJson(
       BRING,
       { ...words, key: sent.current.id, age: Number(words.age), pronouns: words.pronouns || undefined, attest: true, over_18: true, seen: looked.current === "answered", from: door },
@@ -163,11 +172,13 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       return;
     }
 
+    // SAFETY: the same route's refusal, or some other answer: any of it may be missing.
     const why = r?.data as Partial<No> | undefined;
     const crisis = crisisFrom(r?.data);
     setBusy(false);
     setHelp(crisis);
     refuse({ error: why?.error ?? "network", message: why?.message, field: why?.field, reason: why?.reason });
+
     // Never what somebody in a crisis or under 18 came up against.
     if (!crisis && why?.error !== "adults_only" && why?.reason !== "minor") queueEvent("bring_refused", { from: door, reason: why?.reason ?? why?.error ?? "network", field: why?.field ?? null });
   }
@@ -203,12 +214,14 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     "aria-invalid": no?.field === name || undefined,
     "aria-describedby": [hint, no?.field === name && "bring-why"].filter(Boolean).join(" ") || undefined,
   });
+
   const why = (name: Box) =>
     no?.field === name && (
       <p className="error" role="alert" id="bring-why">
         {sayWhy(no)}
       </p>
     );
+
   const whyNot = no && !no.field && (
     <p className="error" role="alert">
       {sayWhy(no)} {(no.error === "replies" || no.error === "characters") && <Link href={signinHere()}>{t("Make a free account")}</Link>}
