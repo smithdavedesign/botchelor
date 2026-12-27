@@ -9,6 +9,7 @@ import ExportChatView from "./ExportChatView";
 import { useBring } from "./useBring";
 
 const CHATS_SHOWN = 40;
+
 /** How much of the line that has the words is shown, and how much before them. */
 const SNIPPET = 140;
 const SNIPPET_LEAD = 40;

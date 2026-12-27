@@ -444,7 +444,10 @@ as a short list the person edits, never as a transcript:
 - **The paste is never kept.** It is sent once to the show's free model in the request and goes nowhere else on our
   side: no table, no log line (a JSON error's own message is never passed on, since V8 quotes the text), no analytics
   prop, no browser storage. The page says so in one line, and `tests/import-history.test.ts` searches every table for
-  it.
+  it. One exception, on the person's own device: a chat brought from the export reader waits in the tab's
+  `sessionStorage` (`IMPORT_HANDOFF_KEY`) until /import opens and takes it out.
+- **Nobody under 18.** Before a history is sent, any line of it that says so of either side (`saysUnder18`) stops the
+  import.
 - **Failure is ordinary.** The reader is down, slow (20 s) or unreadable, a limit is hit, or nothing worth keeping was
   found: the checklist's place shows one sentence and **Open the builder** (and **Try once more** when that could help).
   The identity import is never stopped by its history.

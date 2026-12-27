@@ -10,6 +10,7 @@ import { loadZipReader } from "@/lib/zip-open";
 import ExportChats from "./ExportChats";
 
 type Stage = { at: "pick" } | { at: "locked"; file: File } | { at: "reading" } | { at: "open"; read: CaiExport };
+
 type Problem = Exclude<ExportProblem, "locked">;
 
 /** The export that's open, as the person has put it right, for as long as the tab is: coming back from /import finds it. */
@@ -86,9 +87,11 @@ export default function ExportReader() {
       e.preventDefault();
       setOver(true);
     };
+
     const leave = (e: DragEvent) => {
       if (!e.relatedTarget) setOver(false);
     };
+
     const drop = (e: DragEvent) => {
       e.preventDefault();
       setOver(false);

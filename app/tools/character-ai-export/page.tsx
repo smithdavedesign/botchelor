@@ -14,6 +14,7 @@ import ExportReader from "./ExportReader";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { lang, t } = await urlMetaT();
+
   return pageMetadata({
     title: t("Open your Character.AI export and read your chats · Botchelor"),
     description: t("Character.AI's data export comes as a locked ZIP. Open it in your browser: read, search and save your chats. Nothing is uploaded. Free, no sign-up."),
@@ -36,6 +37,7 @@ export default async function CharacterAiExportPage() {
   const base = siteUrl();
   const path = localizedPath(await urlLocale(), CAI_EXPORT_TOOL_PATH);
   const faq = caiExportFaq(t);
+
   return (
     <>
       <section className="card ship-tool export-tool">

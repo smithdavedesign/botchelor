@@ -135,23 +135,23 @@ export default function CaiGuide({ now = new Date(), history, t = english }: { n
           <p className="muted small">{t("Character.AI is being sold. This is from the court's order and Character.AI's own pages, read on {n}.", { n: CAI_SALE_CHECKED_DAY })}</p>
           <ul className="import-how-list">
             <li>
-              {fillNodes(t("{b} The court's order says “{yes}” And: {deleted}"), {
+              {fillNodes(t("{b} Chats you turn down, or make no choice about within 36 months, are deleted. In the words of the court's order: “{yes}” And: {deleted}"), {
                 b: <strong>{t("Your old chats need a yes from you.")}</strong>,
                 yes: CAI_QUOTES.chatsNeedYes,
                 deleted: <Quote words={CAI_QUOTES.chatsDeleted} href={CAI_SOURCES.order} source={t("the court's order of December 22, docket 405")} />,
               })}
             </li>
             <li>
-              {t("An account that hasn't been used since January 1, 2023 isn't moved over at all. One that hasn't been used since November 25, 2025 opens again only after the new owner's age check, and its data is deleted if that isn't done within 36 months.")}
+              {t("By the same order, an account that hasn't been used since January 1, 2023 isn't moved over at all. One that hasn't been used since November 25, 2025 opens again only after the new owner's age check, and its data is deleted if that isn't done within 36 months.")}
             </li>
             <li>
-              {fillNodes(t("On December 17, 2026, after a court approved its sale: {quote}"), { quote: <Quote words={CAI_QUOTES.accountsKept} href={CAI_SOURCES.approval} source={t("its post of December 17")} /> })}
+              {fillNodes(t("On December 17, 2026, after a court approved its sale, it said most people keep their account: {quote}"), { quote: <Quote words={CAI_QUOTES.accountsKept} href={CAI_SOURCES.approval} source={t("its post of December 17")} /> })}
             </li>
             <li>
-              {fillNodes(t("On when the sale closes: {quote}"), { quote: <Quote words={CAI_QUOTES.closing} href={CAI_SOURCES.closing} source={t("its post of December 2")} /> })}
+              {fillNodes(t("The sale should close around the end of December: {quote}"), { quote: <Quote words={CAI_QUOTES.closing} href={CAI_SOURCES.closing} source={t("its post of December 2")} /> })}
             </li>
             <li>
-              {fillNodes(t("On the characters its buyer won't keep: “{gone}” Which ones: {which}"), { gone: CAI_QUOTES.licensedGone, which: <Quote words={CAI_QUOTES.licensed} href={CAI_SOURCES.buyer} source={t("the buyer's answers, December 22")} /> })}
+              {fillNodes(t("Characters that present as a doctor, a lawyer or another licensed professional won't stay: “{gone}” {which}"), { gone: CAI_QUOTES.licensedGone, which: <Quote words={CAI_QUOTES.licensed} href={CAI_SOURCES.buyer} source={t("the buyer's answers, December 22")} /> })}
             </li>
           </ul>
           <p>

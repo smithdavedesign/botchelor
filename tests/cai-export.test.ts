@@ -16,8 +16,10 @@ const file = (b64: string) => new Blob([Buffer.from(b64, "base64")]);
 async function open(b64: string, password?: string) {
   const reader = exportReader();
   await readZipJson(file(b64), password, reader.file);
+
   return reader.done();
 }
+
 afterEach(() => vi.unstubAllEnvs());
 
 /** An export with one chat in it, a line every twenty seconds. */
@@ -26,6 +28,7 @@ const oneChat = (lines: string[], characters: object[] = []) =>
     { name: "character.json", text: JSON.stringify(characters) },
     { name: "message.json", text: JSON.stringify(lines.map((raw_content, i) => ({ chat_id: "x", raw_content, create_time: new Date(Date.UTC(2026, 5, 1) + i * 20_000).toISOString() }))) },
   ])!;
+
 const problem = (p: Promise<unknown>) => p.then(() => "opened", (e) => (e instanceof ZipError ? e.problem : `other: ${e}`));
 
 describe("the locked ZIP", () => {
@@ -40,6 +43,7 @@ describe("the locked ZIP", () => {
       expect(await problem(open(zip, "someone@example.com"))).toBe("wrong_password");
     });
   }
+
   it("opens one with no lock, whether or not a password was typed", async () => {
     expect((await open(PLAIN_ZIP))?.chats).toHaveLength(2);
     expect((await open(PLAIN_ZIP, PASSWORD))?.chats).toHaveLength(2);
@@ -158,12 +162,14 @@ describe("what's in it", () => {
 
   it("keeps a chat in order when one line has no time, and a turn the ZIP holds twice once", () => {
     const at = (m: number) => `2026-03-14 21:0${m}:00+00:00`;
+
     const rows = [
       { chat_id: "x", raw_content: "three", create_time: at(3) },
       { chat_id: "x", raw_content: "no time", create_time: null },
       { chat_id: "x", raw_content: "one", create_time: at(1) },
       { chat_id: "x", raw_content: "two", create_time: at(2) },
     ];
+
     const text = JSON.stringify(rows);
     const read = readExport([{ name: "message.json", text: JSON.stringify(rows) }, { name: "copy/message.json", text }])!;
 
@@ -203,6 +209,7 @@ describe("what's in it", () => {
 
 describe("bringing somebody here", () => {
   const vane = { name: "Captain Vane", title: "", description: "Runs the night ferry.", greeting: "*Vane tips his cap.* You're the last one aboard, {{user}}. *He nods at the bench.* Sit.", definition: "" };
+
   const chat = (over: Partial<ExportChat> = {}): ExportChat => ({
     id: "x",
     lines: [
@@ -254,6 +261,7 @@ describe("a big file, a piece at a time", () => {
     for (let size = 1; size < 40; size++) {
       const got: unknown[] = [];
       const r = jsonRecords((v) => got.push(v));
+
       for (let i = 0; i < text.length; i += size) r.push(text.slice(i, i + size));
       r.end();
       expect(got, `pieces of ${size}`).toEqual(records);
@@ -283,7 +291,9 @@ describe("a big file, a piece at a time", () => {
   it("reads the export's times, which Safari's own parser refuses", () => {
     expect(exportTime("2026-03-14 21:07:33.120442+00:00")).toBe(Date.UTC(2026, 2, 14, 21, 7, 33, 120));
     expect(exportTime("2026-03-14T21:07:33Z")).toBe(Date.UTC(2026, 2, 14, 21, 7, 33));
+
     for (const same of ["2026-03-14 21:07:33 UTC", "2026-03-14 21:07:33+00", "2026-03-14 21:07:33 +00:00", "2026-03-14 21:07:33"]) expect(exportTime(same), same).toBe(Date.UTC(2026, 2, 14, 21, 7, 33));
+
     for (const n of [1773522453, 1773522453e3, 1773522453e6, 1773522453e9]) expect(exportTime(n), String(n)).toBe(1773522453000);
     expect(exportTime("yesterday")).toBe(0);
   });
@@ -291,11 +301,14 @@ describe("a big file, a piece at a time", () => {
 
 describe("who said it", () => {
   const T = Date.UTC(2026, 3, 1);
+
   /** [side, seconds since the line before, text] → the lines without their sides, and the sides. */
   const chat = (rows: [WhoSaid, number, string][]) => {
     let at = T;
+
     return { lines: rows.map(([, gap, text]) => ({ text, at: (at += gap * 1000) })), sides: rows.map(([who]) => who) };
   };
+
   const them = (gap: number, n: number): [WhoSaid, number, string] => ["them", gap, `*Oriel turns the lamp down a notch.* "Number ${n}, then. You were going to tell me about the ferry."`];
   const you = (gap: number, n: number): [WhoSaid, number, string] => ["you", gap, `ok number ${n}`];
   const turns = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => [you(35 + i, from + i), them(2, from + i)]).flat();

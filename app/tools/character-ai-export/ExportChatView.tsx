@@ -12,6 +12,7 @@ import { useBring } from "./useBring";
 
 /** How many lines are on the page at once to begin with, and how many more each press adds. */
 const LINES = 200;
+
 /** A search hit opens with a little of what led up to it. */
 const LEAD = 10;
 

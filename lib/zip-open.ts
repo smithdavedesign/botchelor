@@ -7,8 +7,10 @@
 
 /** "not_loaded": the part that reads ZIPs didn't arrive (no connection), which says nothing about the file. */
 export type ZipProblem = "locked" | "wrong_password" | "unreadable" | "too_big" | "not_loaded";
+
 /** Where a file's text goes: in pieces, then the end. */
 export type TextSink = { push(text: string): void; end(): void };
+
 export class ZipError extends Error {
   constructor(readonly problem: ZipProblem) {
     super(problem);
@@ -48,19 +50,26 @@ export async function readZipJson(file: Blob, password: string | undefined, sink
   const { BlobReader, ZipReader, ERR_INVALID_PASSWORD } = await loadZipReader().catch(() => {
     throw new ZipError("not_loaded");
   });
+
   // No workers: they'd load from an address the build doesn't serve, and the browser unpacks by itself (an old one in
   // script). Any folder name will do ("./maren_v/…", ".maren/…"): nothing here is written to a disk.
   const zip = new ZipReader(new BlobReader(file), { useWebWorkers: false, filenameValidation: "tolerant" });
   let oldLock = false;
+
   try {
     const entries = (await zip.getEntries()).filter((e) => !e.directory && /\.json$/i.test(e.filename) && !/(?:^|\/)(?:__MACOSX\/|\.[^/]*$)/.test(e.filename)).slice(0, JSON_FILES_MAX);
+
     if (!entries.length) throw new ZipError("unreadable");
+
     if (entries.reduce((n, e) => n + e.uncompressedSize, 0) > ZIP_UNPACKED_MAX) throw new ZipError("too_big");
+
     if (entries.some((e) => e.encrypted) && !password) throw new ZipError("locked");
     oldLock = entries.some((e) => e.zipCrypto);
+
     for (const e of entries) {
       if (!e.directory) await e.getData(intoText(sink(e.filename)), e.encrypted ? { password } : {});
     }
+
     return entries.length;
   } catch (err) {
     if (err instanceof ZipError) throw err;

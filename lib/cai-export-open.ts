@@ -12,8 +12,10 @@ export async function openExport(file: Blob & { name?: string }, password = ""):
   // The password is the account's email in small letters; a phone's keyboard likes to start one with a capital.
   const tries = [...new Set([password, password.trim(), password.trim().toLowerCase()])];
   let problem: ExportProblem = "unreadable";
+
   for (const p of tries) {
     const reader = exportReader();
+
     try {
       if (isZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()))) {
         await readZipJson(file, p || undefined, reader.file);
@@ -25,12 +27,16 @@ export async function openExport(file: Blob & { name?: string }, password = ""):
 
         await file.stream().pipeTo(intoText(reader.file(file.name ?? "export.json")));
       }
+
       const read = reader.done();
+
       return read ? { read } : { problem: "empty" };
     } catch (err) {
       problem = err instanceof ZipError ? err.problem : "unreadable";
+
       if (problem !== "wrong_password") return { problem };
     }
   }
+
   return { problem };
 }
