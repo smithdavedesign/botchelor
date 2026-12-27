@@ -28,6 +28,7 @@ import type { PlaceId } from "./venues";
 import { borrowedNote, critiqueText, planAlreadyMade, repeatsOwnText } from "./text-critic";
 import { soft } from "./soft";
 import type { Db } from "./db";
+import { unfenced } from "./text";
 
 /** One text in the morning-after thread. `side` is "a"/"b". A spoiler-free list; no act/score fields. */
 export type AfterglowLine = { side: "a" | "b"; text: string };
@@ -58,7 +59,6 @@ export const SHORT_TEXT_RULE = `One short text (under ${AFTERGLOW_TEXT_ASK} char
 
 // Length is enforced by trimming (parseAfterglowLine), not by rejecting a text that runs long.
 const LineOutput = z.object({ text: z.string().trim().min(1) });
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 const SYSTEM_PROMPT = `You are one fictional adult character the morning after a date on the show "Botchelor", texting the person you went out with. "you" in the data is who you are. Send one text, as yourself.
 
@@ -167,17 +167,17 @@ export type AfterglowReject = "not_json" | "shape" | "unsafe";
  */
 function objectIn(raw: string): unknown {
   const trimmed = raw.trim();
-  const unfenced = CODE_FENCE.exec(trimmed)?.[1] ?? trimmed;
+  const body = unfenced(trimmed);
   try {
-    return JSON.parse(unfenced);
+    return JSON.parse(body);
   } catch {
     /* not bare JSON: look inside it */
   }
-  const start = unfenced.indexOf("{");
-  const end = unfenced.lastIndexOf("}");
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
   if (start < 0 || end <= start) return undefined;
   try {
-    return JSON.parse(unfenced.slice(start, end + 1));
+    return JSON.parse(body.slice(start, end + 1));
   } catch {
     return undefined;
   }

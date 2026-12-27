@@ -21,6 +21,7 @@ import { needsTranslation } from "./language-check";
 import { getModel, type Model } from "./model";
 import { shortName } from "./names";
 import { checkSheetText, checkShowText, saysUnder18 } from "./safety";
+import { unfenced } from "./text";
 import { slugify } from "./social/places";
 
 export const ADVICE_PATH = "/dear-botchelor";
@@ -123,7 +124,6 @@ const SYSTEM =
   "PG, adults, no real people or brands, no hashtags or emoji. Don't repeat the question back, and don't invent facts about the viewer or the person they're asking about. " +
   'Reply with JSON only: {"answers": [{"who": "<id>", "text": "..."}]}';
 const Written = z.object({ answers: z.array(z.object({ who: z.string(), text: z.string() })) });
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 const clean = (s: string) => s.replace(/\s+/g, " ").trim().replace(/^["“]+|["”]+$/g, "").trim();
 /** A take that claims a qualification: the cast have opinions, never credentials. */
 const CLAIMS_QUALIFIED = /\b(?:as|i'?m|i am|speaking as)\s+(?:a|an|your)\s+(?:licensed |trained |certified |professional )?(?:therapist|counsell?or|psychologist|psychiatrist|doctor|lawyer)\b/i;
@@ -156,7 +156,7 @@ export async function answerAdvice(db: Db, id: string, o: { model?: Model; now?:
   let written: Map<string, string>;
   try {
     const raw = (await model.complete([{ role: "system", content: SYSTEM }, { role: "user", content: `The viewer wrote: "${row.question}"\n\n${cast}` }], { temperature: 0.9, maxTokens: 1200 })).trim();
-    const { answers } = Written.parse(JSON.parse(CODE_FENCE.exec(raw)?.[1] ?? raw));
+    const { answers } = Written.parse(JSON.parse(unfenced(raw)));
     written = new Map(answers.map((a) => [a.who, clean(a.text)]));
   } catch (err) {
     console.error("[advice] the answers weren't written:", err instanceof Error ? err.message : "unknown");

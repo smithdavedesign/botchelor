@@ -150,6 +150,7 @@ import { chapterBeats, clearBeats, drawNightMoment, fileBeats, recordBeats, rewi
 import { castNames, sceneCharacter, styleExamples, voiceKitLines } from "./voice";
 import { adultStyleFor, narrateStep } from "./narrate-scene";
 import type { Beat } from "../narration";
+import { unfenced } from "../text";
 import { ACTION_ONLY_MAX, ACTION_ONLY_WINDOW, actionOnlyRun, checkAsides, misattributedQuote, overusedTics, TIC_CAP, withoutQuote, withoutTics } from "./asides";
 export { SOFT_CHAPTERS } from "./stages";
 
@@ -1370,8 +1371,8 @@ export function dropForeignActions(text: string): string {
  */
 function unfence(raw: string): string {
   const t = raw.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(t)?.[1];
-  if (fenced !== undefined) return fenced;
+  const inside = unfenced(t);
+  if (inside !== t) return inside;
   if (t.startsWith("{") || t.startsWith("[")) return raw;
   const from = t.indexOf("{");
   const to = t.lastIndexOf("}");

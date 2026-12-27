@@ -32,7 +32,7 @@ import { computeFinale, type FinaleNews } from "./season-finale";
 import { isMonthlySeason, seasonNumber, seasonRef, type SeasonRef } from "./season-ref";
 import { seasonWindow } from "./season-window";
 import { venuePhrase } from "./venues";
-import { escapeRegExp } from "./text";
+import { escapeRegExp, unfenced } from "./text";
 
 /**
  * The stored recap's version. A row written by an older one is computed and frozen again on its next read (the one way
@@ -48,7 +48,6 @@ export const NARRATIVE_MAX = 900;
 export const CLAIM_STALE_MS = 5 * 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 // On in production; the shared test harness turns it off (tests script only the date's model). Tests of this file turn
 // it back on with a model of their own.
@@ -405,7 +404,7 @@ export async function writeNarrative(model: Model, d: SeasonRecapData): Promise<
   const body = raw.trim();
   let text: unknown;
   try {
-    text = (JSON.parse(CODE_FENCE.exec(body)?.[1] ?? body) as { text?: unknown }).text;
+    text = (JSON.parse(unfenced(body)) as { text?: unknown }).text;
   } catch {
     return null;
   }

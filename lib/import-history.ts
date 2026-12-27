@@ -29,7 +29,7 @@ import { bookText, cutTo, readSource, type ImportedDraft, type ImportResult } fr
 import type { ImportEvent } from "./import-events";
 import { VOICE_MAX } from "./rules";
 import { checkFamilyTalk, sheetPgIssue, type RejectReason } from "./safety";
-import { startAndEnd } from "./text";
+import { fencesOff, startAndEnd } from "./text";
 
 /** IMPORT_MEMORIES: on unless it is "0" (then /import has no history box, both routes answer 404, and the copy is today's). */
 export function importMemoriesOn(env: Record<string, string | undefined> = process.env): boolean {
@@ -320,7 +320,7 @@ function firstSentence(text: string): string {
  * can be read on its own (a cut-off list keeps what it finished). Null only when there is nothing to read.
  */
 export function listFromReply(raw: string): unknown[] | null {
-  const text = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+  const text = fencesOff(raw.trim()).trim();
   const listOf = (parsed: unknown): unknown[] | null => {
     const list = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" ? (parsed as { items?: unknown }).items : null;
     return Array.isArray(list) ? list : null;

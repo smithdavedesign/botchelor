@@ -1,4 +1,4 @@
-import { escapeRegExp } from "./text";
+import { escapeRegExp, unfenced } from "./text";
 import { z } from "zod";
 import {
   agenda,
@@ -223,15 +223,12 @@ export function buildMessages(
   ];
 }
 
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
-
 /** Model output is untrusted: it must be JSON, match the schema, fit the word cap and pass the content filter. */
 export function parseEpisode(raw: string): ParseResult {
   const trimmed = raw.trim();
-  const unfenced = CODE_FENCE.exec(trimmed)?.[1] ?? trimmed;
   let json: unknown;
   try {
-    json = JSON.parse(unfenced);
+    json = JSON.parse(unfenced(trimmed));
   } catch {
     return { ok: false, reason: "invalid_json" };
   }

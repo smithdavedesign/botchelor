@@ -22,6 +22,7 @@ import { importFromFields, readyToDate, statedAge, stillMissing, SOURCE_KEYS, ty
 import { DRAWN_MAX_AGE, hasWorkOutfit, LOOK_STEPS, optionsFor, type Gender, type Looks } from "./looks";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, isPastPg, type RejectReason } from "./safety";
 import type { ExpressFailure } from "./express-text";
+import { fencesOff } from "./text";
 
 // The box's own half (its limits, examples, failure lines and events) is lib/express-text.ts, which the browser loads
 // without this file's checks (2026-11-22 audit); it's all here too, for the route and the tests.
@@ -119,7 +120,7 @@ export function adultAge(text: string, modelAge: string | undefined): { age: num
 export function fieldsFromReply(raw: string): SourceFields | null {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    parsed = JSON.parse(fencesOff(raw.trim()));
   } catch {
     return null;
   }

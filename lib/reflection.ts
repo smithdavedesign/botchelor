@@ -26,6 +26,7 @@ import { ModelError, type ChatMessage, type Model } from "./model";
 import { agenda, endingLabel } from "./rules";
 import { checkFields } from "./safety";
 import { whereItHappened } from "./moves";
+import { unfenced } from "./text";
 import type { PlaceId } from "./venues";
 
 /** Each side's reflection about this date, or null when it couldn't be produced. Stored on episodes.reflections. */
@@ -38,7 +39,6 @@ export const REFLECTION_TEXT_MAX = 240;
 export const REFLECTION_TEMPERATURE = 0.8;
 
 const Output = z.object({ reflection: z.string().trim().min(1) });
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 const SYSTEM_PROMPT = `You are one fictional adult who just went on a blind date on the comedic dating show "Botchelor". The date is over. Alone now, you think back on it. "you" in the data is who you are.
 
@@ -122,10 +122,9 @@ export function buildReflectionMessages(
 /** Parses one reflection: must be JSON, match the schema, and pass the content filter. Else null. */
 export function parseReflection(raw: string): string | null {
   const trimmed = raw.trim();
-  const unfenced = CODE_FENCE.exec(trimmed)?.[1] ?? trimmed;
   let json: unknown;
   try {
-    json = JSON.parse(unfenced);
+    json = JSON.parse(unfenced(trimmed));
   } catch {
     return null;
   }

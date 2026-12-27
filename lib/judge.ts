@@ -12,6 +12,7 @@ import type { Turn } from "./conversation";
 import type { Outcome } from "./engine";
 import type { ChatMessage, Model } from "./model";
 import { DATE_ACTS, dramaAnswerLabel, endingLabel } from "./rules";
+import { unfenced } from "./text";
 
 const score = z.coerce.number().int().min(1).max(5);
 
@@ -86,13 +87,10 @@ export function buildJudgeMessages(
   ];
 }
 
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
-
 export function parseJudge(raw: string): JudgeScores | null {
   const trimmed = raw.trim();
-  const unfenced = CODE_FENCE.exec(trimmed)?.[1] ?? trimmed;
   try {
-    const parsed = JudgeScores.safeParse(JSON.parse(unfenced));
+    const parsed = JudgeScores.safeParse(JSON.parse(unfenced(trimmed)));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
