@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { getMetaT, getT, urlLocale } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
+import { planState } from "@/lib/paid-plans";
 import { portraitPathSql } from "@/lib/portrait-sql";
 import { pageMetadata } from "@/lib/seo";
 import { soft } from "@/lib/soft";
@@ -39,7 +40,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const n = neighbourhoodOfSlug(slug);
   const t = await getMetaT();
+
   if (!n || !townOn()) return { title: t("Heartsease-on-Sea · Botchelor"), robots: { index: false, follow: false } };
+
   return pageMetadata({
     title: t("{street}, Heartsease-on-Sea: walk up and talk to the cast", { street: n.name }),
     description: t("Walk {street} in Heartsease-on-Sea, see which of the Botchelor cast are out right now, and walk up to talk to them.", { street: n.name }),
@@ -51,10 +54,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** A signed-in person's own public characters: who they can walk the town as (the PRD's step 4). */
 async function myCharacters(userId: string): Promise<TownMe[]> {
   const db = await getDb();
+
   const { rows } = await db.query<Omit<TownMe, "look"> & LookRow>(
     `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue as hue, ${lookSql("c")} from characters c where c.owner_id = $1 and c.visibility = 'public' order by c.created_at desc limit 6`,
     [userId],
   );
+
   return rows.map((c) => ({ id: c.id, name: c.name, portrait: c.portrait, hue: c.hue, look: lookFor(c) }));
 }
 
@@ -72,6 +77,7 @@ async function myCharacters(userId: string): Promise<TownMe[]> {
  */
 export default async function TownStreetPage({ params, searchParams }: Props) {
   const { slug } = await params;
+
   if (!townOn() || !TOWN_SLUGS.includes(slug)) notFound();
   const sp = await searchParams;
   const asked = typeof sp.t === "string" ? sp.t : null;
@@ -79,17 +85,27 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
   const now = new Date();
   let view: TownWorldView | null = null;
   let mine: TownMe[] = [];
+  let member = false;
   const auth = authFromCookieStore(await cookies());
+
   try {
-    const facts = await sharedTownFacts(await getDb(), now);
+    const db = await getDb();
+    const facts = await sharedTownFacts(db, now);
     view = townWorld(facts, slug, isTownPhase(asked) ? asked : "evening");
+
     if (auth?.authenticated) mine = await myCharacters(auth.userId).catch(soft("town: my characters", [] as TownMe[]));
+
+    // On the companion plan, the town's locals greet the character you walk as by name (TownStreet): only a yes or no
+    // leaves the server, never anything about the account.
+    if (auth?.authenticated && mine.length) member = await planState(db, auth.userId, "companion", now).then((p) => p.active, soft("town: plan", false));
   } catch (e) {
     soft("town: street")(e);
   }
+
   if (!view) notFound();
   const t = await getT();
   const out = view.figures.filter((f) => f.kind !== "local" && f.slug === slug);
+
   const about = (
     <div className="town-about">
       <p className="kicker">
@@ -101,6 +117,7 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
       <nav aria-labelledby="town-streets" className="town-other">
         {NEIGHBOURHOODS.filter((n) => n.name !== view!.name).map((n) => {
           const s = n.key.replace(/^neighbourhood:/, "");
+
           return (
             <Link key={s} href={`/town/${s}`}>
               {n.name}
@@ -132,9 +149,10 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
       <CrisisResources t={t} />
     </div>
   );
+
   // No wrapper of the page's own: the town is a layer over the whole window, and it brings its own heading (the
   // neighbourhood's name, in its top bar) and the line that says everyone here is an AI character.
   // ?story=1: the day's story sent them to find this person (TownStreet's quest link, TownChat's way back); a clip's
   // /meet/<who> sends them with ?find= alone.
-  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={mine} signedIn={Boolean(auth?.authenticated)} find={find} findFromStory={sp.story === "1"} help={CRISIS_RESOURCES} about={about} />;
+  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={mine} member={member} signedIn={Boolean(auth?.authenticated)} find={find} findFromStory={sp.story === "1"} help={CRISIS_RESOURCES} about={about} />;
 }

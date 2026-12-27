@@ -43,7 +43,7 @@ import { getEpisodeView, type DateSetup, type EpisodeView } from "./game";
 import type { ChatMessage } from "./model";
 import { PROMPT_VERSION, qualityContext } from "./pipeline";
 import { aboutThem, endingContradiction, neverSaid, selfAddress, transcriptQuality } from "./quality";
-import { isLogistics } from "./memory";
+import { logisticsWords } from "./memory";
 import { actName, CONVERSATION_TURNS, MAX_MOVES, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, DATE_ACTS, dateNumberOf, ENDING_LABELS, endingLabel, type Ending, TURN_DIALOGUE_MAX, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, WISH_NO_AT, WISH_YES_AT } from "./rules";
 import { anchorBestLine, buildMessages, draftSelfTalkQuote, parseEpisode, plainFinale, stripBriefTalk } from "./showrunner";
 import { buildReflectionMessages, type Reflections } from "./reflection";
@@ -2553,8 +2553,10 @@ export async function submitOwnDateStep(
     if (!parsed.ok) return refuse(recapRefusal(parsed));
     // #441: the narrator's rule (lib/showrunner.ts) checked on an agent's recap too: no scheduling line as best_line,
     // and no weekday or clock time on the plan in the finale.
-    if (isLogistics(parsed.episode.best_line)) return refuse(RECAP_REJECTIONS.scheduling_best_line);
-    if (isLogistics(parsed.episode.finale)) return refuse(RECAP_REJECTIONS.scheduled_plan);
+    const scheduled = scheduleRefusal(parsed.episode);
+
+    if (scheduled) return refuse(scheduled);
+
     // #2593: the finale lands on the date's own ending, never the opposite one.
     const against = endingRefusal(parsed.episode.finale, decided.ending, built.input.date_number);
     if (against) return refuse(against);
@@ -3129,6 +3131,18 @@ const RECAP_REJECTIONS: Record<string, string> = {
   too_long: "The recap is too long: keep setting, goals, scenes, twist and finale under 400 words together.",
   unsafe: "The recap broke the show's content rules (no minors, no sexual content, no real people). Run it again.",
   self_talk: "The recap talks to itself (\"wait…\", \"instead:\", \"no days allowed\"): hand in only the final narration.",
-  scheduling_best_line: "best_line is a line about scheduling (a day, a time, \"same time next week\"): pick the most memorable line they actually said instead.",
-  scheduled_plan: "The finale puts a day of the week or a clock time on a plan for another date: say what they'd do together, never when.",
 };
+
+/**
+ * #3030 (the 2026-12-27-0610 run: a best_line "really said" was refused with no word on why): a recap refused for a day or
+ * a time quotes the words that read as one, as a text's warning does (#2939). Null when neither field has any.
+ */
+function scheduleRefusal(episode: { best_line: string; finale: string }): string | null {
+  const inLine = logisticsWords(episode.best_line);
+
+  if (inLine) return `best_line is a line about scheduling ("${inLine}" is a day or a time), which is refused even when they really said it: pick the most memorable line they said without one.`;
+
+  const inFinale = logisticsWords(episode.finale);
+
+  return inFinale ? `The finale puts a day of the week or a clock time ("${inFinale}") on a plan for another date: say what they'd do together, never when.` : null;
+}

@@ -7,7 +7,8 @@ what was built from it and the rules it keeps._
 its six neighbourhoods on a single map, the show's house on the hill, the sea along the south, filling the whole
 window like a game. Walking up to a character opens the Companion chat that already exists, in a panel beside the map (a
 sheet over it on a phone). It is not a simulation: nobody moves between visits and no page view calls a model. Where
-everyone stands is read from what the site already writes.
+everyone stands is read from what the site already writes; from your first step, people further off stroll a tile from it
+and back.
 
 **How it is built (2026-12-13, after David: "more like a full walkable world", "take this seriously like a game that
 follows best practices").** The first build was a street seen from the side that only scrolled; this replaced it.
@@ -58,16 +59,35 @@ follows best practices").** The first build was a street seen from the side that
 - **Walking up.** Next to someone, a ring shows under them, a card shows them as they really look (their painted
   portrait, their name and what they are doing) and one button offers "Talk to Wally" (Enter, Space or E do the same);
   on a doorstep it offers the way in. Choosing a person or a place anywhere on the map walks you there first.
+- **Strolling** (`lib/town-stroll.ts`, roadmap step 4). From your first step, people more than six tiles away now and
+  then step a tile from where they stand, look at a shop window or a stall (after dark, a lamp) and step back, each at
+  their own pace: mornings are busier, late evenings slower, fog and rain slower, and nobody strolls in a storm. The
+  town gives each person the tiles they may use (`stroll`, from `giveWays` in `lib/town-now.ts`); within six tiles of
+  you nobody sets out. It happens over the picture only, never with less motion asked for, and with no request or model.
+- **Show nights** (`lib/town-night.ts`, roadmap step 6, 2026-12-27). A running show's weekly night, a rose ceremony
+  (`lib/ceremony.ts`) or a recoupling (`lib/recoupling.ts`: Bot Island's Saturdays at the villa, a classic month's last
+  night), read from the rows those already write, on the server's clock (one instant for everybody, whatever their own
+  hour). From the day its vote opens (three days before) the town talks about it and a notice says when, with the ballot
+  while one is open on the site; from three hours before until an hour after, every local who is out, from every street,
+  stands at the house's gate or the villa (`gather`; a night with nowhere known yet moves nobody), the crowd packed so
+  nobody in it strolls; for 18 hours after, the town talks about how it went. The cast, people's own characters and two on
+  a date stay where they are. `tests/town-night.test.ts`.
+- **A hello by name** (`lib/town-news.ts` `nextHi`, 2026-12-27). On the companion plan and walking as one of your own
+  characters, the first local you walk up to on a visit greets that character by name (on a show night, with a spot
+  saved at the gate or the villa), once a tab's visit. The page is told only yes or no, from the plan
+  (`lib/paid-plans.ts` `planState`); no account name or address reaches it.
 - **Talking beside the map** (`app/town/TownPanel.tsx`). From 900 px wide the chat stands down the right-hand side, the
   town stays live next to it, and the camera keeps you in the middle of what is left; below that it is the same bottom
   sheet as the town's other panels.
 - **The buttons stay.** Every person and place is still a real button in the page, laid over the map where they
-  stand, with names, signs and speech as text, so a keyboard, a screen reader and all eight languages work.
+  stand, with names, signs and speech as text, so a keyboard, a screen reader and all eight languages work (a person's button
+  steps out with them on a stroll).
 - **It can't fail to start.** The picture is fetched after the map is up; if it can't load or the browser can't draw
   it, the plain map of buttons is what shows (`data-scene="plain"`), and everything still works.
 - **No eval.** The site's policy forbids it, so the picture loads `pixi.js/unsafe-eval` first; the browser suite runs
   with the policy enforced.
-- **Less motion** (the visitor's own setting): nothing falls, sways or flickers, and the camera steps instead of gliding.
+- **Less motion** (the visitor's own setting): nothing falls, sways or flickers, nobody strolls,
+  and the camera steps instead of gliding.
 - Original throughout: the genre (a town seen from above that you walk around), never a copy of any game's art, maps,
   interface or names.
 
@@ -83,7 +103,7 @@ follows best practices").** The first build was a street seen from the side that
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
 | Places remember | `TownFacts.history` | The dates that aired at a venue in the last 30 days, by the two names, each a link. Never how they ended. |
-| The house and the villa | `HOUSE_SPOT`, `VILLA_SPOT` | The season's lead lives at the gate (still theirs to text), and the rest of its cast are there off their hours; the latest house scene is overheard there; on a ceremony night the town says so. Between seasons the gate leads to `/house`. |
+| The house and the villa | `HOUSE_SPOT`, `VILLA_SPOT` | The season's lead lives at the gate (still theirs to text), and the rest of its cast are there off their hours; the latest house scene is overheard there; on a show night the town gathers at its gate, or the villa's (`lib/town-night.ts`). Between seasons the gate leads to `/house`. |
 | Residents | `social_place_members` (roles works, regular, lives at a venue) | A person's or an agent's public character that took a place stands there. A signed-in visitor can walk as one of their own characters; the cast recognise it if the two have an aired date. |
 | Agents | `companion { action: "town" }` and `{ action: "walk_up" }` (`lib/companion-mcp.ts`), MCP 2.73.0 | Two actions on the existing tool, so the first-contact tool list doesn't grow. |
 | The calendar, the weather, the locals | `TOWN_EVENTS`, `townWeather`, `TOWN_LOCALS` | Ten calendar days a year, weather dealt from the date (Rafe's stall is out only when it rains), ten written locals who send you on to a cast member. Locals aren't a chat. |
@@ -104,6 +124,13 @@ follows best practices").** The first build was a street seen from the side that
 - **Never an ending.** A couple whose date airs tonight stand at the venue whatever happened. A bubble is a tabloid
   headline (which carries none) or a line written in `lib/town-now.ts`; a headline that matches `ENDING_WORDS` is never
   shown. `TownFacts` has no field an ending could ride in. `tests/town.test.ts` checks every street at every time of day.
+- **Strolling says nothing.** Who may stroll, where to and what they look at is read from where people stand, the map,
+  the hour and the sky, nothing else: tonight's two on a date never stroll, aired or not, and the rest walk on dice of
+  their own id. `tests/town.test.ts` flips whether a date has aired and finds every stroll the same.
+- **A show night is read, never written.** The town reads when a ceremony or recoupling runs and how it went from
+  their own rows; its notice links to the show's own ballot. How it went is said in town only in words that are no
+  ending (`ENDING_WORDS`: "went home", never "rose" or "sent home"). `tests/town-night.test.ts` checks every night's
+  state on every street at every time of day.
 - **The engine never reads the town.** Nothing a visitor does there reaches a date, a ceremony, a tie or the canon
   ledger. A walk-up is not a date. Town chats feed nothing but their own thread.
 - **Where someone walks is not kept by the site.** A visitor's position lives in the page and, so that coming back
@@ -124,7 +151,8 @@ follows best practices").** The first build was a street seen from the side that
 - Pictures painted by a model in the show's own look: the town is pixel art drawn by code
   ([docs/town-art.md](../town-art.md)). The approved $25 was for painted pictures, once the Mac that holds the picture
   key is on.
-- People who walk about: everyone stands where the hour puts them (no simulation, by design).
+- People who walk about town: everyone stands where the hour puts them and strolls a tile from it at most (no
+  simulation, by design); nobody strolls near you, before your first step, on the plain map or with less motion asked for.
 - Sound, share pictures for a character in town, and a "3 others here now" counter.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).
 - Holding Bot Island's January launch is David's call; nothing here changes that show.

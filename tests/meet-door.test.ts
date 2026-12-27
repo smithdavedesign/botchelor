@@ -52,7 +52,7 @@ const facts = (): TownFacts => ({
   paper_day: null,
   apart: [],
   race: [],
-  ceremony_on: null,
+  night: null,
   residents: [],
   overheard: null,
   weather: "clear",

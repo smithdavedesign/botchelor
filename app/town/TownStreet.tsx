@@ -9,9 +9,10 @@ import { queueEvent } from "@/app/engagement";
 import { useOverlay } from "@/app/useOverlay";
 import type { CrisisResources } from "@/lib/crisis";
 import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
+import { shortName } from "@/lib/names";
 import { TOWN_LOOKS, townPhase } from "@/lib/town-shared";
 import type { TownWorldView, WorldFigure, WorldPlaceView } from "@/lib/town-now";
-import { aboutDot, foldLater, listedInAbout, type News } from "@/lib/town-news";
+import { aboutDot, foldLater, listedInAbout, nextHi, type Hi, type News } from "@/lib/town-news";
 import { okJson } from "@/lib/ok-json";
 import { TOWN_SIGNS, doorLabel, layNames, placeWords, signLetter, wordsBetween, type ScreenBox } from "@/lib/town-signs";
 import type { Look } from "@/lib/town-sprite";
@@ -26,14 +27,20 @@ export type TownMe = { id: string; name: string; portrait: string | null; hue: n
 
 const LOOK_KEY = "bz_town_look";
 const AS_KEY = "bz_town_as";
+
+/** Set once a plan member has been greeted by name on this tab's visit (sessionStorage). */
+const HI_KEY = "bz_town_hi";
+
 /** Where you last stood, kept on this device only, so coming back to a neighbourhood puts you where you were. */
 const AT_KEY = "bz_town_at";
+
 /**
  * A screen with room beside the map: the chat stands there instead of over it. Room is height too: a phone on its side
  * is wide enough, but so short that the chat would leave it no map and cover its pad. app/ux/town.css lays out the bar
  * and its cards by this same query.
  */
 const WIDE = "(min-width: 900px) and (min-height: 500px)";
+
 /**
  * A window where today's story has a corner of its own, the foot of the map on the left, and opens there by itself after
  * your first step: wide, tall enough that you stand clear above it, and worked with a mouse (a touch screen has its pad
@@ -41,30 +48,37 @@ const WIDE = "(min-width: 900px) and (min-height: 500px)";
  * corner by this same query.
  */
 const ROOMY = "(min-width: 900px) and (min-height: 640px) and (pointer: fine)";
+
 /**
  * A phone on its side: a window too short to have what somebody says under the bar, and wide enough to have it beside
  * the bar instead, between its two halves. app/ux/town.css keeps the words there by this same query, so the script
  * and the stylesheet agree at any size, a fraction of a pixel either side of it included.
  */
 const SIDEWAYS = "(height < 500px) and (width >= 560px)";
+
 /**
  * A window as narrow as a phone held upright. Nothing new comes up under its bar: the day's news is one line in the slot
  * above the pad that the first-run hint leaves at your first step (today's story first, then each notice), and today's
  * story opens from the foot, over the pad, never over you. app/ux/town.css lays it out by this same query.
  */
 const NARROW = "(width < 560px)";
+
 /** How long a line of the day's news stays up before it folds away by itself into a dot on the bar's button for it, in ms. */
 const NEWS_FOR = 8000;
+
 /** The least the map has to be wide, in CSS pixels, for the story to open by itself: its card, and beside it the action button with the card of who you have walked up to. */
 const STORY_ROOM = 800;
+
 /** Kept clear between the top of what somebody says and whatever is above it, in CSS pixels. */
 const SAY_GAP = 6;
+
 /**
  * A window worked with a mouse or a trackpad and no touch screen: a laptop's or a desk's, which shows more of the town
  * when it is wide (lib/town-walk.ts viewScale). A touch laptop counts as a touch screen.
  */
 const FINE = "(pointer: fine)";
 const TOUCH = "(any-pointer: coarse)";
+
 /**
  * What can stand across the middle of the map's foot, where you stand: the first-run hint (its box on a small screen, the
  * hint by itself on a wide one), the line of the day's news that takes its slot on a phone, the card of who you have
@@ -73,6 +87,7 @@ const TOUCH = "(any-pointer: coarse)";
  * it. On a phone today's story opens there too (NARROW): the page counts it while it is open.
  */
 const AT_FOOT = ".town-tips, .town-hint, .town-news, .town-met-card, .town-met-figure, .town-act, .town-pad button";
+
 /**
  * What lies over the map that no name under somebody's feet is left under (lib/town-signs.ts layNames): the bar, the
  * cards under it, and all that stands across the map's foot. A name there goes over its owner's head, or fades: under
@@ -104,6 +119,7 @@ type Open =
 function Body({ hue, portrait }: { hue: number; portrait?: string | null }) {
   const fill = `hsl(${hue} 62% 56%)`;
   const shade = `hsl(${hue} 55% 38%)`;
+
   return (
     <svg viewBox="0 0 60 150" width="60" height="150" aria-hidden="true" focusable="false">
       <ellipse cx="30" cy="146" rx="20" ry="4" fill="rgba(0,0,0,0.28)" />
@@ -133,6 +149,7 @@ const GLYPHS = {
   full: ["####....####", "#..........#", "#..........#", "#..........#", "............", "............", "............", "............", "#..........#", "#..........#", "#..........#", "####....####"],
   window: ["...#....#...", "...#....#...", "...#....#...", "####....####", "............", "............", "............", "............", "####....####", "...#....#...", "...#....#...", "...#....#..."],
 } as const;
+
 /** Each run of pixels in a row as one box. */
 const boxes = (rows: readonly string[]): string => rows.flatMap((row, y) => [...row.matchAll(/#+/g)].map((run) => `M${run.index} ${y}h${run[0].length}v1h-${run[0].length}z`)).join("");
 
@@ -160,6 +177,7 @@ const mapSize = (v: TownWorldView): string => `${v.map.cols}x${v.map.rows}`;
  */
 const pastOf = (ground: HTMLElement | null): { west: number; foot: number } => {
   const box = ground ? getComputedStyle(ground) : null;
+
   return { west: parseFloat(box?.marginLeft ?? "") || 0, foot: parseFloat(box?.paddingBottom ?? "") || 0 };
 };
 
@@ -170,8 +188,10 @@ const pastOf = (ground: HTMLElement | null): { west: number; foot: number } => {
 const overBoard = (b: Board | undefined, p: WorldPlaceView, cols: number): CSSProperties | undefined => {
   if (!b) return undefined;
   const x = p.tx * TILE + b.x + b.w / 2;
+
   return { left: onMap(b.x + b.w / 2), top: onMap(b.y), "--town-west": onMap(x), "--town-east": onMap(cols * TILE - x) } as CSSProperties;
 };
+
 /** Whether two boxes on the screen lie over each other, the first one counted `slack` wider on each side. */
 const overlap = (a: DOMRect, b: DOMRect, slack: number): boolean => a.left - slack < b.right && a.right + slack > b.left && a.top < b.bottom && a.bottom > b.top;
 const NOBODY: readonly string[] = [];
@@ -190,14 +210,18 @@ export const withoutYou = (v: TownWorldView, walkingAs: string | null): TownWorl
 /** A place's picture on the map (lib/town-walk.ts Front), from the box the picture draws it in; null before the picture is up. */
 const frontOf = (p: WorldPlaceView, pictures: Readonly<Record<string, Picture>>): Front | null => {
   const f = pictures[p.key];
+
   return f ? { left: p.tx * TILE + f.x, right: p.tx * TILE + f.x + f.w, top: p.ty * TILE + f.y } : null;
 };
+
 /** What the street you arrive in is about: of its places, the one nearest the way in that isn't the newsstand (in the Heights, the House). */
 const sightOf = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>): Front | null => {
   const off = (p: WorldPlaceView) => Math.hypot(p.door.tx - v.spawn.tx, p.door.ty - v.spawn.ty);
   const best = v.places.filter((p) => p.slug === v.slug && p.kind !== "newsstand").sort((a, b) => off(a) - off(b))[0];
+
   return best ? frontOf(best, pictures) : null;
 };
+
 /**
  * The town as the loop needs it. `pictures` are the buildings' pictures (TownWorldScene's fronts), for the camera to look
  * up at; `arrived`, whether you came in by the street's way in, not back where you last stood: only then does the first
@@ -205,7 +229,8 @@ const sightOf = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>):
  */
 const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>> = {}, arrived = false): GameWorld => ({
   map: v.map,
-  people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside })),
+  people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside, stroll: f.stroll })),
+  mood: { phase: v.phase, weather: v.weather },
   doors: v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
   greeter: greeterOf(v),
   sight: arrived ? sightOf(v, pictures) : null,
@@ -239,6 +264,7 @@ export default function TownStreet({
   initial,
   pinned,
   mine,
+  member = false,
   signedIn,
   find,
   findFromStory = false,
@@ -248,6 +274,8 @@ export default function TownStreet({
   initial: TownWorldView;
   pinned: boolean;
   mine: TownMe[];
+  /** On the companion plan: the first local you walk up to on a visit greets the character you walk as by name. */
+  member?: boolean;
   signedIn: boolean;
   find: string | null;
   findFromStory?: boolean;
@@ -305,6 +333,8 @@ export default function TownStreet({
   const [tabbed, setTabbed] = useState(false);
   const [look, setLook] = useState<string>(TOWN_LOOKS[0].id);
   const [walkingAs, setWalkingAs] = useState<string | null>(null);
+  /** The local who greeted you by name this visit, and whether you're still beside them (member). */
+  const [hi, setHi] = useState<Hi>(null);
   /** The town as you see it: everything the page, the loop and the picture are given, all without a second you in it. */
   const view = useMemo(() => withoutYou(laidOut, walkingAs), [laidOut, walkingAs]);
   const [readPaper, setReadPaper] = useState(false);
@@ -360,29 +390,39 @@ export default function TownStreet({
   // The town as the visitor's own clock has it, once; the choices they made last time.
   useEffect(() => {
     queueEvent("town_open", { street: slug, phase: initial.phase });
+
     try {
       const l = localStorage.getItem(LOOK_KEY);
+
       if (l && l.length <= 24) setLook(l);
       const as = localStorage.getItem(AS_KEY);
+
       if (as && mine.some((c) => c.id === as)) setWalkingAs(as);
     } catch {
       /* storage blocked: the default look */
     }
+
     const local = townPhase(new Date().getHours());
+
     if (pinned || local === initial.phase) {
       setSettled(true);
+
       return;
     }
+
     let gone = false;
     void (async () => {
       try {
         const v = (await okJson(await fetch(`/api/town/${slug}?phase=${local}`))) as TownWorldView | null;
+
         if (!gone && v && Array.isArray(v.figures)) setLaidOut(v);
       } catch {
         /* the evening town stays */
       }
+
       if (!gone) setSettled(true);
     })();
+
     return () => {
       gone = true;
     };
@@ -394,7 +434,9 @@ export default function TownStreet({
   // again whenever either changes. A layout effect, so the first frame the script draws is already the right size.
   useLayoutEffect(() => {
     const host = frame.current;
+
     if (!host) return;
+
     const measure = () => {
       const density = window.devicePixelRatio || 1;
       setK(viewScale(host.clientWidth, host.clientHeight, density, window.matchMedia(FINE).matches && !window.matchMedia(TOUCH).matches));
@@ -404,6 +446,7 @@ export default function TownStreet({
       const now = pastOf(ground.current);
       setPast((was) => (was.west === now.west && was.foot === now.foot ? was : now));
     };
+
     measure();
     const sized = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
     sized?.observe(host);
@@ -412,16 +455,20 @@ export default function TownStreet({
     // The density changes on its own when the window is dragged to another screen: a query for the density it has now
     // says when, and is asked again for the new one.
     let dense: MediaQueryList | null = null;
+
     const onDense = () => {
       measure();
       watchDense();
     };
+
     const watchDense = () => {
       dense?.removeEventListener("change", onDense);
       dense = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
       dense.addEventListener("change", onDense);
     };
+
     watchDense();
+
     return () => {
       sized?.disconnect();
       window.removeEventListener("resize", measure);
@@ -445,13 +492,16 @@ export default function TownStreet({
   useEffect(() => {
     const screen = window.matchMedia(ROOMY);
     const thin = window.matchMedia(NARROW);
+
     const read = () => {
       setRoomy(screen.matches);
       setNarrow(thin.matches);
     };
+
     read();
     screen.addEventListener("change", read);
     thin.addEventListener("change", read);
+
     return () => {
       screen.removeEventListener("change", read);
       thin.removeEventListener("change", read);
@@ -467,7 +517,9 @@ export default function TownStreet({
       setTabbed(true);
       window.removeEventListener("keydown", onTab, true);
     };
+
     window.addEventListener("keydown", onTab, true);
+
     return () => window.removeEventListener("keydown", onTab, true);
   }, []);
 
@@ -476,17 +528,23 @@ export default function TownStreet({
     setCanFull(Boolean(document.fullscreenEnabled));
     const read = () => setFull(document.fullscreenElement !== null && document.fullscreenElement === root.current);
     document.addEventListener("fullscreenchange", read);
+
     return () => document.removeEventListener("fullscreenchange", read);
   }, []);
+
   function openAbout() {
     const sheet = aboutSheet.current;
+
     if (sheet && !sheet.open) sheet.showModal();
     // It lists the day's notices at its top, whole: they are read, those yet to fold into its dot too.
     setReadInAbout(listedInAbout(view));
   }
+
   async function toggleFull() {
     const el = root.current;
+
     if (!el) return;
+
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await el.requestFullscreen();
@@ -511,15 +569,18 @@ export default function TownStreet({
         setOpen({ kind: "local", figure: f });
       } else if (f.talk) {
         queueEvent("town_talk_open", { street: f.slug, character_id: f.id, from_story: story });
+
         if (story) queueEvent("world_text_from_story", { where: "town", character_id: f.id });
         setOpen({ kind: "chat", figure: f, story, beside: window.matchMedia(WIDE).matches });
       } else {
         const place = viewNow.current.places.find((p) => p.id === f.place && p.slug === f.slug);
+
         if (place) setOpen({ kind: "place", place });
       }
     },
     [],
   );
+
   const enter = useCallback((p: WorldPlaceView) => {
     if (p.kind === "newsstand") {
       setReadPaper(true);
@@ -538,18 +599,22 @@ export default function TownStreet({
       // Already talking to them (the chat beside the map leaves them in reach of a click): walk back over, and leave
       // the conversation as it is.
       const talking = openNow.current?.kind === "chat" && openNow.current.figure.id === f.id;
+
       if (talking && g) return g.walkUpTo(f.id);
       setOpen(null);
+
       if (!g) return meet(f, story);
       // As the town has them when you get there: its hour may have changed on the way.
       g.walkUpTo(f.id, () => meet(viewNow.current.figures.find((x) => x.id === f.id) ?? f, story));
     },
     [meet],
   );
+
   const openPlace = useCallback(
     (p: WorldPlaceView) => {
       setOpen(null);
       const g = game.current;
+
       if (!g) return enter(p);
       g.walkToTile(p.door, () => enter(p));
     },
@@ -560,11 +625,14 @@ export default function TownStreet({
   useEffect(() => {
     const scroller = stage.current;
     const me = you.current;
+
     if (!scroller || !me) return;
     let start = centreOf(initial.spawn);
     arrivedNow.current = true;
+
     try {
       const saved = find ? null : (JSON.parse(localStorage.getItem(AT_KEY) ?? "null") as { x?: unknown; y?: unknown; slug?: unknown; map?: unknown } | null);
+
       if (saved && saved.map === mapSize(initial) && saved.slug === initial.slug && typeof saved.x === "number" && typeof saved.y === "number") {
         start = { x: saved.x, y: saved.y };
         arrivedNow.current = false;
@@ -572,9 +640,11 @@ export default function TownStreet({
     } catch {
       /* nothing kept: the newsstand */
     }
+
     // What lies over the map's edges, read off its box now: the page's own measure of it is still a render away, and a
     // loop told only then opened as if a phone's pad took no room, and slid the map to its place.
     const lies = pastOf(ground.current);
+
     const g = createGame({
       stage: scroller,
       you: me,
@@ -590,6 +660,7 @@ export default function TownStreet({
       onStop: (x, y) => {
         const here = districtAt(viewNow.current.map.districts, tileOf(x, y)).slug;
         setDistrict(here);
+
         try {
           localStorage.setItem(AT_KEY, JSON.stringify({ x: Math.round(x), y: Math.round(y), slug: here, map: mapSize(viewNow.current) }));
         } catch {
@@ -608,12 +679,15 @@ export default function TownStreet({
         setBoards(null);
       },
     });
+
     game.current = g;
     // Who is speaking, and what lies over the view, were measured before there was a loop to tell.
     g.setSpeech(speechNow.current);
     g.setRoom(roomNow.current);
+
     // The arrow keys walk from the moment the page opens: the map takes focus, unless something else has it already.
     if (!document.activeElement || document.activeElement === document.body) scroller.focus({ preventScroll: true });
+
     return () => {
       g.destroy();
       game.current = null;
@@ -626,23 +700,29 @@ export default function TownStreet({
   // stays, and everything still works.
   useEffect(() => {
     const host = frame.current;
+
     if (!host) return;
     let gone = false;
     void (async () => {
       try {
         const { mountWorldScene } = await import("./TownWorldScene");
+
         if (gone) return;
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const drawnWith = viewNow.current;
         const handle = await mountWorldScene({ frame: host, view: drawnWith, look: lookNow.current, calm });
+
         if (gone) {
           handle.destroy();
+
           return;
         }
+
         scene.current = handle;
         // What changed while the picture was starting had no handle to reach it by: who you are, and the town at your own
         // time of day, which is fetched as the page opens.
         handle.setLook(lookNow.current);
+
         if (viewNow.current !== drawnWith) handle.setView(viewNow.current);
         setBoards(handle.boards());
         // The buildings' pictures, for the camera to look up at: the street's best one as you arrive, a front on its doorstep.
@@ -654,6 +734,7 @@ export default function TownStreet({
         // No WebGL, a blocked script, a failed download: the plain map is the town.
       }
     })();
+
     return () => {
       gone = true;
       game.current?.setDrawer(null);
@@ -672,17 +753,21 @@ export default function TownStreet({
     // On the top of a building, above its button: the same as pressing that. On a house or the fountain: to the front of it, not round behind.
     const thing = scene.current?.at(x, y);
     const place = thing && view.places.find((p) => p.key === thing.place);
+
     if (place) openPlace(place);
     else if (thing) game.current?.walkToTile(thing.front);
     else game.current?.walkTo(x, y);
   }
+
   /** The fingers on the pad have changed: you walk where the newest one still down points (lib/town-walk.ts). */
   const padTo = (held: readonly PadHold[]) => {
     padHeld.current = held;
     const { dx, dy } = padPoints(held);
     game.current?.setPad(dx, dy);
   };
+
   const padUp = (e: PointerEvent<HTMLButtonElement>) => padTo(padLift(padHeld.current, e.pointerId));
+
   const pad = (dx: number, dy: number) => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
@@ -699,6 +784,7 @@ export default function TownStreet({
   function chooseLook(id: string) {
     setLook(id);
     setWalkingAs(null);
+
     try {
       localStorage.setItem(LOOK_KEY, id);
       localStorage.removeItem(AS_KEY);
@@ -706,9 +792,11 @@ export default function TownStreet({
       /* storage blocked */
     }
   }
+
   function chooseAs(id: string) {
     setWalkingAs(id);
     queueEvent("town_walk_as", { street: slug });
+
     try {
       localStorage.setItem(AS_KEY, id);
     } catch {
@@ -728,6 +816,7 @@ export default function TownStreet({
   }, [myLook]);
   useEffect(() => {
     game.current?.setWorld(gameWorld(view, picturesNow.current, arrivedNow.current));
+
     if (!scene.current) return;
     scene.current.setView(view);
     setBoards(scene.current.boards());
@@ -736,10 +825,50 @@ export default function TownStreet({
   // the town is at the hour it stays at. At another hour they are somewhere else. From the story only when it says so.
   useEffect(() => {
     const sought = settled && find ? viewNow.current.figures.find((f) => f.id === find) : null;
+
     if (sought) walkUp(sought, findFromStory);
   }, [settled, find, findFromStory, walkUp]);
 
   const reachFigure = reach?.kind === "person" ? (view.figures.find((f) => f.id === reach.id) ?? null) : null;
+  // A plan member's hello (member): the first local they walk up to this visit, walking as one of their characters,
+  // greets that character by name while they're beside them, and once only (HI_KEY keeps it for the tab's visit).
+  useEffect(() => {
+    let greetedBefore = false;
+
+    try {
+      greetedBefore = sessionStorage.getItem(HI_KEY) !== null;
+    } catch {
+      /* storage blocked: greeted all the same, once in this page */
+    }
+
+    const next = nextHi(hi, { member, walkingAs: me !== null && me !== undefined, reach: reachFigure, greetedBefore });
+
+    if (next === hi) return;
+
+    if (next?.live) {
+      try {
+        sessionStorage.setItem(HI_KEY, "1");
+      } catch {
+        /* storage blocked */
+      }
+    }
+
+    setHi(next);
+  }, [hi, member, me, reachFigure]);
+
+  /** What the local says: about tonight when the town is thinking of a show night, else the time of day's hello. */
+  const hiLine = (name: string): string => {
+    const n = view.night;
+
+    if (n && (n.state === "soon" || n.state === "gathering")) {
+      if (n.kind === "ceremony") return t("Evening, {name}! Saved you a spot at the gate.", { name });
+
+      return n.show === "bot-island" ? t("{name}! Saved you a spot by the villa.", { name }) : t("{name}! You're coming tonight, aren't you?", { name });
+    }
+
+    return view.phase === "morning" ? t("Morning, {name}.", { name }) : view.phase === "afternoon" ? t("Afternoon, {name}.", { name }) : t("Evening, {name}.", { name });
+  };
+
   const reachPlace = reach?.kind === "door" ? (view.places.find((p) => p.key === reach.key) ?? null) : null;
   const chat = open?.kind === "chat" ? open : null;
   // With the chat beside the map the map is still live, so there is still something to do where you stand. Nobody is
@@ -749,9 +878,11 @@ export default function TownStreet({
   // What the action key does where you stand.
   act.current = () => {
     if (!canAct) return;
+
     if (reachFigure) meet(reachFigure);
     else if (reachPlace) enter(reachPlace);
   };
+
   const quest = view.quest;
   const questFigure = quest ? view.figures.find((f) => f.id === quest.character_id && f.talk) : null;
   const questTalked = quest ? talked.includes(quest.character_id) : false;
@@ -764,9 +895,9 @@ export default function TownStreet({
   /**
    * What somebody says over their head. Whoever greets you says the time of day's line in the visitor's language
    * (lib/town-now.ts HELLOS); in another language they say it instead of their own line, which is the show's English,
-   * until your first step.
+   * until your first step. A plan member's hello by name (hiLine) comes before both, while they're beside that local.
    */
-  const bubbleOf = (f: WorldFigure): string | null => (f.greets && view.hello && (f.bubble === view.hello || (!moved && locale !== DEFAULT_LOCALE)) ? t(view.hello) : f.bubble);
+  const bubbleOf = (f: WorldFigure): string | null => (f.id === hi?.id && hi.live && me ? hiLine(shortName(me.name)) : f.greets && view.hello && (f.bubble === view.hello || (!moved && locale !== DEFAULT_LOCALE)) ? t(view.hello) : f.bubble);
   const speaking = speaker ? view.figures.find((f) => f.id === speaker) : undefined;
   const speakerX = speaking?.x ?? null;
   const speakerY = speaking?.y ?? null;
@@ -779,31 +910,40 @@ export default function TownStreet({
   // when the window turns into a phone on its side or back.
   useLayoutEffect(() => {
     const world = ground.current;
+
     if (!world) return;
     const sideways = window.matchMedia(SIDEWAYS);
     const thin = window.matchMedia(NARROW);
+
     const roomOf = () => {
       const edges = frame.current?.getBoundingClientRect();
+
       if (!edges) return;
       const bar = root.current?.querySelector(".town-hud")?.getBoundingClientRect();
       // Measured up from the foot of what the panels leave (above a phone's pad).
       const foot = edges.bottom - pastOf(world).foot;
       const low = thin.matches && questCard.current ? [questCard.current] : [];
+
       const over = [...(root.current?.querySelectorAll<HTMLElement>(AT_FOOT) ?? []), ...low]
         .map((el) => el.getBoundingClientRect())
         .filter((b) => b.width > 0 && b.height > 0)
         .map((b) => ({ left: b.left - edges.left, right: b.right - edges.left, rise: foot - b.top }));
+
       // A phone on its side has the words come up beside the bar, between its two halves: app/ux/town.css keeps them
       // there by the same query, asked of the same window.
       roomNow.current = { ceiling: bar ? (sideways.matches ? bar.top : bar.bottom) - edges.top : 0, over };
       game.current?.setRoom(roomNow.current);
     };
+
     roomOf();
     const sized = typeof ResizeObserver === "function" ? new ResizeObserver(roomOf) : null;
+
     for (const el of root.current?.querySelectorAll<HTMLElement>(`${AT_FOOT}, .town-hud`) ?? []) sized?.observe(el);
+
     if (questCard.current) sized?.observe(questCard.current);
     sideways.addEventListener("change", roomOf);
     thin.addEventListener("change", roomOf);
+
     return () => {
       sized?.disconnect();
       sideways.removeEventListener("change", roomOf);
@@ -819,13 +959,17 @@ export default function TownStreet({
     const world = ground.current;
     const bubble = speakerY === null ? null : world?.querySelector<HTMLElement>(".town-bubble");
     const rail = bubble?.parentElement;
+
     if (!world || !bubble || !rail || speakerX === null || speakerY === null) {
       speechNow.current = null;
       game.current?.setSpeech(null);
       setCovered(NOBODY);
+
       return;
     }
+
     const sideways = window.matchMedia(SIDEWAYS);
+
     const tell = () => {
       // As the stylesheet lays it out, to start from.
       rail.style.removeProperty("--town-says");
@@ -833,13 +977,16 @@ export default function TownStreet({
       rail.style.removeProperty("--town-lift");
       rail.removeAttribute("data-under");
       let says = bubble.getBoundingClientRect();
+
       // Put away by the stylesheet (under today's story, open on a narrow phone): nothing to make room for.
       if (says.width === 0 && says.height === 0) {
         speechNow.current = null;
         game.current?.setSpeech(null);
         setCovered(NOBODY);
+
         return;
       }
+
       const edges = frame.current?.getBoundingClientRect();
       const top = edges?.top ?? 0;
       const bar = root.current?.querySelector(".town-hud")?.getBoundingClientRect();
@@ -847,11 +994,13 @@ export default function TownStreet({
       const feet = world.getBoundingClientRect().top + speakerY * k;
       const them = bubble.closest<HTMLElement>(".town-figure")?.getBoundingClientRect();
       const me = you.current?.getBoundingClientRect();
+
       if (edges && them && me) {
         // How far the camera could still raise everyone (lib/town-walk.ts raiseFor): to the map's top, or until your
         // feet come to whatever stands across the view's foot where you are.
         const foot = edges.bottom - pastOf(world).foot;
         let floor = (TILE / 2) * k;
+
         for (const b of roomNow.current.over) if (b.left < me.left - edges.left + HALF_BODY * k && b.right > me.left - edges.left - HALF_BODY * k) floor = Math.max(floor, b.rise + UNDER_FEET * k);
         const raise = Math.max(0, Math.min(stage.current?.scrollTop ?? 0, foot - floor - me.top));
         const space = 0.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
@@ -862,15 +1011,19 @@ export default function TownStreet({
         // The widest the stylesheet would have them first, then a line more at a time, then a line fewer.
         const widest = parseFloat(getComputedStyle(bubble).maxWidth) || says.width;
         const widths = [widest, widest * 0.84, widest * 0.7, widest * 0.58, widest * 1.3, widest * 1.65, right - left].filter((w, i, all) => w >= 60 * letter && w <= right - left && all.indexOf(w) === i);
+
         const tries = widths.map((width) => {
           rail.style.setProperty("--town-says", `${width}px`);
           const r = bubble.getBoundingClientRect();
+
           return { width, w: r.width, h: r.height };
         });
+
         // Every sign board's letters on the screen, or coming onto it as the camera raises them.
         const boards: ScreenBox[] = [...world.querySelectorAll<HTMLElement>(".town-sign.is-board > span")]
           .map((el) => el.getBoundingClientRect())
           .filter((b) => b.width > 0 && b.right > edges.left && b.left < edges.right && b.bottom > edges.top - raise && b.top < edges.bottom);
+
         // Hung under their feet, its tail turned up: never on the bar, a card or the story, or what stands across the
         // view's foot, which would hide them; on you only where nothing else can be read whole.
         const mine = { left: me.left - HALF_BODY * k, right: me.left + HALF_BODY * k, top: me.top - 36 * art, bottom: me.top + 2 * art };
@@ -879,13 +1032,18 @@ export default function TownStreet({
         // A line higher, the tail drawn out to their head.
         const lift = parseFloat(getComputedStyle(bubble).lineHeight) || 0;
         const pick = placeWords({ tries, tail: (them.left + them.right) / 2, margin: 6 * art, left, right, foot: says.bottom, top: top + ceiling + SAY_GAP - raise, boards, lift, under: hang });
+
         if (pick.width !== widest && pick.width > 0) rail.style.setProperty("--town-says", `${pick.width}px`);
         else rail.style.removeProperty("--town-says");
+
         if (pick.shift) rail.style.setProperty("--town-shift", `${pick.shift}px`);
+
         if (pick.lift) rail.style.setProperty("--town-lift", `${pick.lift}px`);
+
         if (pick.under) rail.setAttribute("data-under", "");
         says = bubble.getBoundingClientRect();
       }
+
       // Under their feet, the words need no room over their head: only the speaker does.
       const head = rail.hasAttribute("data-under") && them ? them.top : says.top;
       speechNow.current = { x: speakerX, y: speakerY, above: feet - head + ceiling + SAY_GAP };
@@ -894,21 +1052,26 @@ export default function TownStreet({
       const under = [...world.querySelectorAll<HTMLElement>(".town-marker")].filter((m) => overlap(says, m.getBoundingClientRect(), TILE * k)).map((m) => m.closest<HTMLElement>("[data-key]")?.dataset.key ?? "");
       setCovered((was) => (was.length === under.length && was.every((key, i) => key === under[i]) ? was : under));
     };
+
     tell();
     // Again whenever any of it changes size (a font arriving, another hour's words), when the window turns into a phone
     // on its side or back, and once the camera has come to rest: at the window's side the words stay in it, so where they
     // are against the boards changes with where it looks.
     const sized = typeof ResizeObserver === "function" ? new ResizeObserver(tell) : null;
     sized?.observe(bubble);
+
     for (const over of root.current?.querySelectorAll<HTMLElement>(AT_FOOT) ?? []) sized?.observe(over);
     sideways.addEventListener("change", tell);
     const scroller = stage.current;
     let rest = 0;
+
     const onScroll = () => {
       window.clearTimeout(rest);
       rest = window.setTimeout(tell, 160);
     };
+
     scroller?.addEventListener("scroll", onScroll, { passive: true });
+
     return () => {
       sized?.disconnect();
       sideways.removeEventListener("change", tell);
@@ -918,42 +1081,53 @@ export default function TownStreet({
   }, [speaker, speakerX, speakerY, k, letter, drawn, past, inset, met, canAct, moved, view, boards, story, hush, narrow]);
   // The names under people's feet, laid out after the people (lib/town-signs.ts layNames): over the head of their owner,
   // or faded out, where they would lie on somebody standing nearer, on a nearer person's name, or under what lies over
-  // the map (GLASS); shown only while their owner's feet are on the screen. Looked at each frame the camera,
-  // you or what lies over the map has moved, and written as `data-name` on each person's button (app/ux/town.css).
+  // the map (GLASS); shown only while their owner's feet are on the screen. Looked at each frame the camera, you, what
+  // lies over the map, or the end of somebody's stroll (`data-strolls`, app/town/TownGame.ts) has moved, and written as
+  // `data-name` on each person's button (app/ux/town.css).
   useEffect(() => {
     const world = ground.current;
+
     if (!world || !drawn) return;
     let raf = 0;
     let seen = "";
+
     const lay = () => {
       raf = requestAnimationFrame(lay);
       const edges = frame.current?.getBoundingClientRect();
       const me = you.current?.getBoundingClientRect();
       const scroller = stage.current;
+
       if (!edges || !me || !scroller) return;
       const glassEls = [...(root.current?.querySelectorAll<HTMLElement>(GLASS) ?? [])];
       const glass = glassEls.map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
       const words = [...world.querySelectorAll<HTMLElement>(".town-bubble")].map((el) => el.getBoundingClientRect());
       const hung = world.querySelector(".town-says[data-under]") !== null;
-      const now = `${scroller.scrollLeft},${scroller.scrollTop},${me.left},${me.top},${hung},${[...glass, ...words].map((b) => `${b.left},${b.top},${b.right},${b.bottom}`).join(";")}`;
+      const now = `${scroller.scrollLeft},${scroller.scrollTop},${me.left},${me.top},${hung},${[...glass, ...words].map((b) => `${b.left},${b.top},${b.right},${b.bottom}`).join(";")},${scroller.dataset.strolls ?? ""}`;
+
       if (now === seen) return;
       seen = now;
       const art = (TILE / 16) * k;
       const figures = [...world.querySelectorAll<HTMLElement>(".town-figure")];
+
       const people = figures.map((el) => {
         const body = el.getBoundingClientRect();
         const name = el.querySelector<HTMLElement>(".town-name")?.getBoundingClientRect();
+
         // Words hung under the speaker's feet leave their head free for their name.
         return { body, feet: body.bottom - 2 * art, w: name?.width ?? 0, h: name?.height ?? 0, gap: letter, near: el.classList.contains("is-near"), speaking: el.querySelector(".town-says:not([data-under])") !== null };
       });
+
       const mine = { body: { left: me.left - HALF_BODY * k, right: me.left + HALF_BODY * k, top: me.top - 36 * art, bottom: me.top + 2 * art }, feet: me.top };
       const where = layNames(people, { screen: { left: edges.left, top: edges.top, right: edges.right - inset, bottom: edges.bottom }, glass, words, others: [mine], apart: 3.5 });
       figures.forEach((el, i) => {
         const was = el.dataset.name ?? "down";
+
         if (was !== where[i]) el.dataset.name = where[i];
       });
     };
+
     raf = requestAnimationFrame(lay);
+
     return () => cancelAnimationFrame(raf);
   }, [drawn, view, k, letter, inset, speaker, reach, met]);
   const placeOpen = open?.kind === "place" ? open.place : null;
@@ -963,6 +1137,45 @@ export default function TownStreet({
   const pointed = localLine?.about ? (view.figures.find((f) => f.id === localLine.about) ?? null) : null;
   const here = view.map.districts.find((d) => d.slug === district) ?? view.map.districts[0];
   const eventAt = view.event ? view.map.districts.find((d) => d.slug === view.event!.slug) : null;
+  const night = view.night;
+  /** Where the town has gone for a show night, when it has gone somewhere you can walk to. */
+  const nightAt = night?.state === "gathering" && night.slug ? view.map.districts.find((d) => d.slug === night.slug) : null;
+
+  /** A show night as its notice says it (lib/town-night.ts): its day in the visitor's own words, how it went once it has. */
+  const nightText = ((): string | null => {
+    if (!night) return null;
+    const day = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(night.at));
+    const r = night.result;
+    const names = (xs: string[]) => new Intl.ListFormat(locale, { type: "conjunction" }).format(xs);
+    const villa = night.show === "bot-island";
+
+    if (night.state === "soon") {
+      if (night.kind === "ceremony") return night.vote_href ? t("Rose ceremony on {day}. The vote is open.", { day }) : t("Rose ceremony on {day}.", { day });
+
+      if (villa) return t("The villa recouples on {day}.", { day });
+
+      return night.vote_href ? t("Recoupling on {day}. The vote is open.", { day }) : t("Recoupling on {day}.", { day });
+    }
+
+    if (night.state === "gathering") {
+      if (night.kind === "ceremony") return t("Rose ceremony tonight. The whole town has gone up to the house.");
+
+      return villa ? t("Recoupling night. The whole town has gone down to the villa.") : t("Recoupling night. Nobody's admitting they care.");
+    }
+
+    if (r && "went_home" in r) return t("Last night's ceremony: {names} went home.", { names: names(r.went_home) });
+
+    if (r && "final_rose" in r) return t("Last night's finale: {name} got the final rose.", { name: r.final_rose });
+
+    if (r && "voted" in r) return t("Last night's recoupling: the vote picked {who}.", { who: r.voted });
+
+    if (night.kind === "ceremony") return t("The roses were handed out last night.");
+
+    return villa ? t("The villa recoupled last night.") : t("The recoupling was last night.");
+  })();
+
+  /** Where a show night's notice leads: its ballot while that's open, else where it's watched. */
+  const nightLink = night ? (night.state === "soon" && night.vote_href ? { href: night.vote_href, label: t("Vote") } : { href: night.show === "bot-island" ? "/shows/bot-island" : "/watch", label: t("Watch it") }) : null;
   const placeName = (p: WorldPlaceView): string => (p.kind === "newsstand" ? t("Newsstand") : p.kind === "house" ? t("The house") : p.kind === "villa" ? t("The villa") : p.name);
   /** What a place's sign says: a word or two of its own (lib/town-signs.ts), where its name is a sentence or its board is small. */
   const signText = (p: WorldPlaceView): string => (TOWN_SIGNS[p.id] ? t(TOWN_SIGNS[p.id]) : placeName(p));
@@ -976,14 +1189,18 @@ export default function TownStreet({
    * where it is in the visitor's language, English today: never English inside a translated button.
    */
   const doorJoke = (p: WorldPlaceView): string | null => (locale === DEFAULT_LOCALE && p.kind === "venue" && p.name.toLowerCase() !== signText(p).toLowerCase() ? p.name : null);
+
   /** The newsstand nearest to where you stand. */
   const nearestStand = (): WorldPlaceView | null => {
     const s = game.current?.state();
     const stands = view.places.filter((p) => p.kind === "newsstand");
+
     if (!s) return stands.find((p) => p.slug === slug) ?? stands[0] ?? null;
     const at = tileOf(s.x, s.y);
+
     return [...stands].sort((a, b) => Math.hypot(a.door.tx - at.tx, a.door.ty - at.ty) - Math.hypot(b.door.tx - at.tx, b.door.ty - at.ty))[0] ?? null;
   };
+
   // By itself only once you have taken a step: until then whoever greets you has the screen, and the hint.
   const storyOpen = story ?? (roomy && moved && width - inset >= STORY_ROOM);
   /** Open in its corner at the foot of the map, with room beside it: what else stands along the foot keeps clear of it. */
@@ -1004,42 +1221,70 @@ export default function TownStreet({
     const now = pastOf(ground.current);
     setPast((was) => (was.west === now.west && was.foot === now.foot ? was : now));
   }, [storyOpen, narrow]);
+
   /** Today's story opened by hand: over whoever is speaking, as that is what was asked for. */
   const openStory = () => {
     setStory(true);
     setHush(speaker);
   };
+
   /** Today's story shut by hand: the map takes the keys, except from someone typing in the chat beside it. */
   const closeStory = () => {
     setStory(false);
+
     if (!document.activeElement?.closest(".town-panel")) toMap();
   };
+
   // Escape shuts it too, unless something opened since is still open over the map. The map stays live under it.
   useOverlay(storyOpen && quest !== null, { root: questCard, focus: FOCUS_NOW, onClose: closeStory, outside: false, modal: false });
-  const showCeremony = view.ceremony && !closed.includes("ceremony");
+  const showNight = nightText !== null && !closed.includes("night");
   const showEvent = view.event !== null && !closed.includes("event");
+
   /** A notice closed by hand: gone for this visit. Its button went with it, so the map takes the keys. */
   const dismiss = (which: string) => {
     setClosed((gone) => [...gone, which]);
     setWhole(null);
     toMap();
   };
+
   /** Off to the street of the day's event. The button goes when you get there, and would take the keys with it. */
   const goToEvent = () => {
     if (eventAt) game.current?.walkToTile(eventAt.spawn);
     toMap();
   };
+
+  /** Off to where the town has gathered for a show night, as for an event. */
+  const goToNight = () => {
+    if (nightAt) game.current?.walkToTile(nightAt.spawn);
+    toMap();
+  };
+
+  /** A show night's way there and its link, after its words. */
+  const nightMore = nightLink && (
+    <>
+      {nightAt && nightAt.slug !== district && (
+        <button type="button" className="town-link" onClick={goToNight} data-track="town-night-go">
+          {t("Go there")}
+        </button>
+      )}{" "}
+      <Link className="town-link" href={nightLink.href}>
+        {nightLink.label}
+      </Link>
+    </>
+  );
+
   /**
    * The line of news a phone shows (NARROW), one at a time: today's story's headline until its card has been opened or
    * shut once, then each notice. Each folds away by itself after NEWS_FOR into a dot on the bar's button for it.
    */
-  const news: News | null = ([quest && story === null ? "story" : null, showCeremony ? "ceremony" : null, showEvent ? "event" : null] as const).find((n): n is News => n !== null && !folded.includes(n)) ?? null;
+  const news: News | null = ([quest && story === null ? "story" : null, showNight ? "night" : null, showEvent ? "event" : null] as const).find((n): n is News => n !== null && !folded.includes(n)) ?? null;
   /** Up only after your first step, with nothing in reach (the card and the button take the foot) and nothing open over the map. */
   const newsUp = narrow && moved && news !== null && !canAct && !storyOpen && open === null;
   useEffect(() => {
     if (!newsUp || news === null || whole === news) return;
     // Never from under somebody reading it: while focus is in the line it stays up (lib/town-news.ts foldLater).
     const fold = () => setFolded((was) => (was.includes(news) ? was : [...was, news]));
+
     return foldLater(fold, () => Boolean(root.current?.querySelector(".town-news")?.contains(document.activeElement)), NEWS_FOR);
   }, [newsUp, news, whole]);
   /** A dot on the bar's button for what has folded into it and is still unread. */
@@ -1049,31 +1294,41 @@ export default function TownStreet({
   // to the action button): the bar's button for it takes focus, so the keys go on somewhere to be seen.
   useEffect(() => {
     const town = root.current;
+
     if (!town) return;
+
     const seen = (e: FocusEvent) => {
       const el = e.target instanceof HTMLElement ? e.target : null;
       const news = el?.closest<HTMLElement>(".town-news");
       const home = !el ? null : el.closest(".town-quest") || news?.dataset.news === "story" ? "story" : news || el.closest(".town-notices") ? "about" : null;
       lastFocus.current = el && home ? { el, home } : null;
     };
+
     town.addEventListener("focusin", seen);
+
     return () => town.removeEventListener("focusin", seen);
   }, []);
   useLayoutEffect(() => {
     const was = lastFocus.current;
     const now = document.activeElement;
+
     if (!was || (now && now !== document.body && now !== was.el)) return;
+
     if (was.el.isConnected && was.el.getClientRects().length > 0) return;
     lastFocus.current = null;
     const home = was.home === "story" ? storyButton.current : aboutButton.current;
+
     if (home && home.getClientRects().length > 0) home.focus({ preventScroll: true });
   });
+
   /** Whether a chat opened now would stand beside the map and leave it too narrow for the story's corner (TownPanel's width, app/ux/town.css). */
   const chatCrowds = (): boolean => {
     if (!window.matchMedia(WIDE).matches) return false;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
     return width - Math.min(400, Math.max(0.4 * width, 20 * rem)) < STORY_ROOM;
   };
+
   /**
    * A step of today's story. Where its card is not in its corner (it hangs under the bar) it lies over the map, so it
    * steps aside for the walk; so it does where the step opens a chat beside the map that leaves no room for the corner
@@ -1084,6 +1339,7 @@ export default function TownStreet({
     toMap();
     go();
   };
+
   /** What the action button says: its words, and at a venue's door the venue's own name under them. */
   const actWords = !canAct ? null : reachFigure ? (reachFigure.talk ? t("Talk to {name}", { name: reachFigure.short }) : t("Listen to {name}", { name: reachFigure.short })) : reachPlace!.kind === "newsstand" ? t("Read the paper") : doorWords(reachPlace!);
   const actJoke = canAct && !reachFigure && reachPlace && reachPlace.kind !== "newsstand" ? doorJoke(reachPlace) : null;
@@ -1092,9 +1348,12 @@ export default function TownStreet({
   const actLong = actKey !== null && longFor === actKey;
   useLayoutEffect(() => {
     const b = actButton.current;
+
     if (!b || actKey === null || longFor === actKey) return;
+
     if (b.scrollWidth > b.clientWidth + 1) setLongFor(actKey);
   }, [actKey, longFor]);
+
   /**
    * The town's sheets wear the town's letters at the page's own size: a sheet is drawn into the body, out of the root's
    * reach. The letters themselves too: the street's layout names their family on the town alone, and in a sheet its
@@ -1103,13 +1362,16 @@ export default function TownStreet({
   const dress = useCallback(
     (el: HTMLElement | null) => {
       const dialog = el?.closest("dialog");
+
       if (!dialog) return;
       dialog.style.setProperty("--town-letter", `${letter}px`);
       const font = root.current ? getComputedStyle(root.current).getPropertyValue("--town-font").trim() : "";
+
       if (font) dialog.style.setProperty("--town-font", font);
     },
     [letter],
   );
+
   const figureLabel = me ? t("Walking as {name}", { name: me.name }) : t("Your figure");
   const fullLabel = full ? t("Exit full screen") : t("Full screen");
 
@@ -1178,7 +1440,7 @@ export default function TownStreet({
             )}
           </div>
         </header>
-        {(quest || showCeremony || showEvent) && (
+        {(quest || showNight || showEvent) && (
           <div className="town-cards">
             {quest && (
               <section ref={questCard} id="town-quest" className="town-quest town-card" aria-labelledby="town-quest-title">
@@ -1199,6 +1461,7 @@ export default function TownStreet({
                       onClick={() =>
                         fromStory(() => {
                           const s = nearestStand();
+
                           if (s) openPlace(s);
                         })
                       }
@@ -1226,17 +1489,14 @@ export default function TownStreet({
                 </ol>
               </section>
             )}
-            {(showCeremony || showEvent) && (
+            {(showNight || showEvent) && (
               <div className="town-notices">
-                {showCeremony && (
+                {showNight && (
                   <p className="town-notice town-card">
                     <span>
-                      {t("Rose ceremony tonight. The town is watching the house.")}{" "}
-                      <Link className="town-link" href="/watch">
-                        {t("Watch it")}
-                      </Link>
+                      {nightText} {nightMore}
                     </span>
-                    <button type="button" className="town-x" aria-label={t("Dismiss")} onClick={() => dismiss("ceremony")}>
+                    <button type="button" className="town-x" aria-label={t("Dismiss")} onClick={() => dismiss("night")}>
                       ×
                     </button>
                   </p>
@@ -1281,8 +1541,8 @@ export default function TownStreet({
                   <>
                     <span className="town-news-kind">{t("Today's story")}</span> {quest?.headline}
                   </>
-                ) : news === "ceremony" ? (
-                  t("Rose ceremony tonight. The town is watching the house.")
+                ) : news === "night" ? (
+                  nightText
                 ) : (
                   <>
                     <strong>{view.event?.name}.</strong> {view.event?.line}
@@ -1292,10 +1552,8 @@ export default function TownStreet({
             </button>
             {whole === news && news !== "story" && (
               <span className="town-news-more">
-                {news === "ceremony" ? (
-                  <Link className="town-link" href="/watch">
-                    {t("Watch it")}
-                  </Link>
+                {news === "night" ? (
+                  nightMore
                 ) : (
                   eventAt &&
                   eventAt.slug !== district && (
@@ -1315,7 +1573,7 @@ export default function TownStreet({
             would say the other again. Not by their own box: the stylesheet keeps that out of the page until then, and
             again whenever somebody speaks, and each time it came back it would be said again. */}
         <p className="sr-only" role="status">
-          {moved && view.ceremony && t("Rose ceremony tonight. The town is watching the house.")}
+          {moved && nightText}
           {moved && view.event && ` ${view.event.name}. ${view.event.line}`}
         </p>
       </div>
@@ -1349,6 +1607,7 @@ export default function TownStreet({
               const name = placeName(p);
               const board = boards?.[p.key];
               const marker = `town-marker${covered.includes(p.key) ? " is-covered" : ""}`;
+
               return (
                 <button
                   key={p.key}
@@ -1390,6 +1649,7 @@ export default function TownStreet({
             })}
             {view.figures.map((f) => {
               const says = f.bubble && f.id === speaker;
+
               return (
                 <button
                   key={f.id}
@@ -1496,15 +1756,12 @@ export default function TownStreet({
             </button>
           </div>
           {/* The day's notices, first: on a phone they fold away into this sheet's button, and here they are whole. */}
-          {(view.ceremony || view.event) && (
+          {(nightText || view.event) && (
             <section className="town-about-news" aria-labelledby={`${uid}-news`}>
               <h3 id={`${uid}-news`}>{t("Today in town")}</h3>
-              {view.ceremony && (
+              {nightText && (
                 <p>
-                  {t("Rose ceremony tonight. The town is watching the house.")}{" "}
-                  <Link className="town-link" href="/watch">
-                    {t("Watch it")}
-                  </Link>
+                  {nightText} {nightMore}
                 </p>
               )}
               {view.event && (

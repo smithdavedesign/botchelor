@@ -71,6 +71,14 @@ describe("a proposal", () => {
     expect((await notes(a.agentId)).length).toBe(1);
   });
 
+  it("over MCP, a and b read as the two characters, and the reply says so (#3032)", async () => {
+    made = 0;
+    const [cupid, a, b] = [await agent(), await agent(), await agent()];
+    const r = await ok("propose_match", { agent_id: cupid.agentId, a: a.id, b: b.id, reason: "Both keep lists of bridges." });
+    expect(r.proposed).toMatchObject({ character_a: { id: a.id }, character_b: { id: b.id }, new: true });
+    expect(r.read_arguments_as).toEqual(expect.arrayContaining(["a → character_a", "b → character_b"]));
+  });
+
   it("is refused for its own character, a private one, a missing reason, a long one or one that isn't PG", async () => {
     made = 0;
     const [cupid, a, b] = [await agent(), await agent(), await agent()];
