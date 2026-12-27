@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { NAME_MAX } from "@/lib/field-limits";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
-import { underageLine } from "@/lib/import-age";
+import { underageChat } from "@/lib/import-age";
 import {
   historyFailureLine,
   historyPrompt,
@@ -12,6 +12,7 @@ import {
   HISTORY_TIMEOUT_MS,
   importMemoriesOn,
   itemsFromReply,
+  readerSaysMinor,
   type HistoryFailure,
 } from "@/lib/import-history";
 import { IMPORT_HISTORY_ALL_LIMITS, IMPORT_HISTORY_IP_LIMITS, IMPORT_HISTORY_LIMITS, overLimit, visitorKey } from "@/lib/limits";
@@ -93,8 +94,8 @@ async function ask(name: string, text: string): Promise<string | "timeout" | nul
  * prop (the page's events carry counts). The page has already cut it to HISTORY_READ_MAX. Nothing is saved by this route
  * at all: the person edits the list, and what they keep rides the character's own save and the memory write.
  *
- * Every refusal carries `reason` and the sentence the page shows. 422 when anyone in it says they're under 18, which
- * stops the import. None of the others does: 404 when IMPORT_MEMORIES=0, 429 past the caps (lib/limits.ts: per visitor,
+ * Every refusal carries `reason` and the sentence the page shows. 422 when the person or the character is under 18, which
+ * stops the import: said so plainly (lib/import-age.ts, before any model reads it), or by the reader's own verdict. None of the others does: 404 when IMPORT_MEMORIES=0, 429 past the caps (lib/limits.ts: per visitor,
  * per address, across everyone), 503 when the model is down, slow or unreadable, 200 with no items when it found nothing
  * to keep.
  */
@@ -104,7 +105,7 @@ export const POST = handle(async (req: Request) => {
   if (!importMemoriesOn()) return refuse(404, "off");
   const { text, name = "" } = parseBody(Body, await readHistoryBody(req), "invalid_history");
   // The page checks the whole chat before it sends any of it; this is for whatever else calls. No model reads it.
-  if (underageLine(text, name)) return refuse(422, "minor");
+  if (underageChat(text, name)) return refuse(422, "minor");
 
   const db = await getDb();
   const visitor = visitorKey(req.headers);
@@ -116,6 +117,8 @@ export const POST = handle(async (req: Request) => {
 
   const raw = await ask(name, text);
   if (raw === "timeout") return refuse(503, "timeout");
+  // What no pattern can be sure of ("She's sixteen now", "you're only fifteen"): the reader has the lines around it.
+  if (raw !== null && readerSaysMinor(raw)) return refuse(422, "minor");
   const read = raw === null ? null : itemsFromReply(raw, name);
   if (raw !== null && !read) logFailure("unreadable", { chars: raw.length });
   if (!read) return refuse(503, "model");

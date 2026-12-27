@@ -36,7 +36,7 @@ import {
   type KeptHistory,
 } from "@/lib/import-history";
 import type { ImportHandoff } from "@/lib/cai-export";
-import { CHAT_UNDER_18, underageLine } from "@/lib/import-age";
+import { CHAT_UNDER_18, underageChat } from "@/lib/import-age";
 import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
@@ -219,9 +219,9 @@ export default function ImportForm({ from = null, history = false }: { from?: st
       setError(t("That's too short to be a history. Paste more of it, or clear the box."));
       return true;
     }
-    // Before any of it is sent, and all of it, not only the parts that would be: the page promises that anyone under 18
-    // stops the import, and a chat can say so of either side anywhere in it.
-    if ([pasteText(historyText), fromCard?.scenario, fromCard?.examples, fromCard?.book].some((said) => said && underageLine(said, name))) {
+    // Before any of it is sent, and all of it, not only the parts that would be: a chat can say that either of them is
+    // under 18 anywhere in it. The reader judges what isn't sure, in the part it reads.
+    if ([pasteText(historyText), fromCard?.scenario, fromCard?.examples, fromCard?.book].some((said) => said && underageChat(said, name))) {
       refuse(t(CHAT_UNDER_18), "minor");
       return true;
     }

@@ -19,16 +19,16 @@ export function useBring() {
   const [busy, start] = useTransition();
 
   function bring(chat: ExportChat | null, character: ExportCharacter | null) {
+    // Before the wait, which would hold it back: pressed again after a refusal, the old reason goes at once.
+    setError(null);
     start(async () => {
-      setError(null);
-
       if (chat) {
         // Loaded only now: somebody who only reads their chats never needs the show's word lists.
         const check = await import("@/lib/import-age").catch(() => null);
 
         if (!check) return setError(t("The next page didn't load. Check your connection, then try again."));
 
-        if (check.underageLine(chat.lines.map((l) => l.text).join("\n"), chat.name)) return setError(t(check.CHAT_UNDER_18));
+        if (check.underageChat(chat.lines.map((l) => l.text).join("\n"), chat.name)) return setError(t(check.CHAT_UNDER_18));
       }
 
       try {

@@ -234,8 +234,15 @@ export function historyPrompt(name: string): string {
     `You read what someone saved from another chat app about ${who}, a fictional character they talked with for a long time: ` +
     `chat logs, a lorebook, a scenario, example dialogue. ${who} is the character; the person is whoever talks with ${who} ` +
     `("User", "You", or the name they chat under). They are moving ${who} to a PG show and want ${who} to keep what matters. ` +
-    `Reply with ONLY a JSON object {"items":[{"about":"character|us|voice","topic":"...","text":"..."}]} holding at most ` +
-    `${HISTORY_ITEMS_MAX} items, the ones that matter most, or {"items":[]} when there is nothing worth keeping. ` +
+    `Reply with ONLY a JSON object {"ages":"...","under_18":false,"items":[{"about":"character|us|voice","topic":"...","text":"..."}]}. ` +
+    `"ages" first, in a few words: everybody whose age or school year the text gives, and what it is now ("the person's son 12", ` +
+    `"the person 8th grade", "${who} 16"), or "none". Leave out what's long past ("I left home at sixteen"), jokes, feelings ` +
+    `and comparisons ("you're twelve", "you make me feel sixteen", "laughs like a girl of fifteen") and amounts ("ten minutes late"). In the narration of ${who}'s own lines, "she", ` +
+    `"he" or "the girl" is ${who} in any language ("*She's nine and tugs your sleeve*", "*Ella tiene dieciséis años*"), unless the line ` +
+    `says it is somebody or something else (a daughter, a cat, a bottle). ` +
+    `"under_18" is true only when "ages" has ${who} or the person themself under 18, or at a school below university as a pupil ` +
+    `(not its teacher); then "items" is []. Somebody else's age never makes it true. ` +
+    `"items" holds at most ${HISTORY_ITEMS_MAX}, the ones that matter most, or [] when there is nothing worth keeping. ` +
     `about "character": something true of ${who} that will still be true next month: what they know, their world and its lore, ` +
     `someone important in their life, a storyline left unresolved, something they like or dislike. topic is one of knows, lore, ` +
     `person, unresolved, likes, dislikes. text is one sentence about ${who}, by name. ` +
@@ -307,12 +314,6 @@ function firstSentence(text: string): string {
 }
 
 /**
- * The reader's reply as the list: only the three kinds, each text one sentence within the limit (one that ran long is
- * cut to its first sentence, or dropped when that is too long as well), no repeats, at most one voice line, at most
- * HISTORY_ITEMS_MAX in all, and every one passed through screenHistoryItem. `dropped` counts what was left out (a
- * number only: what the lines said is not kept anywhere). Null when the reply can't be read at all.
- */
-/**
  * The list inside a reader's answer, however it was wrapped. The free model answers with bare JSON; the paid one
  * (the reader since 2026-11-15) may fence it, put a sentence before or after it, or be cut off mid-list by the token
  * cap. So: the answer as it is, then from its first bracket to its last, then every whole `{...}` line object that
@@ -352,6 +353,15 @@ export function listFromReply(raw: string): unknown[] | null {
   return salvaged.length ? salvaged : null;
 }
 
+/** The reader's own verdict that the person or the character is under 18, however its answer was wrapped or cut off. */
+export const readerSaysMinor = (raw: string): boolean => /"under_18"\s*:\s*"?true\b/i.test(raw);
+
+/**
+ * The reader's reply as the list: only the three kinds, each text one sentence within the limit (one that ran long is
+ * cut to its first sentence, or dropped when that is too long as well), no repeats, at most one voice line, at most
+ * HISTORY_ITEMS_MAX in all, and every one passed through screenHistoryItem. `dropped` counts what was left out (a
+ * number only: what the lines said is not kept anywhere). Null when the reply can't be read at all.
+ */
 export function itemsFromReply(raw: string, name = ""): { items: HistoryItem[]; dropped: number } | null {
   const list = listFromReply(raw);
   if (!list) return null;
