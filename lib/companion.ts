@@ -76,11 +76,14 @@ import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
-import { checkFamilyTalk, saysUnder18 } from "./safety";
+import { ageReaders, lineSaysMinor, type Said } from "./age-ask";
+import { clientMsg } from "./i18n/translate";
+import { checkFamilyTalk } from "./safety";
 
 /** What someone who says they're under 18 is told when their companion chat closes. */
-export const UNDER_18_MESSAGE =
-  "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.";
+export const UNDER_18_MESSAGE = clientMsg(
+  "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.",
+);
 import { showPersona } from "./persona";
 import { GENERIC_OPENINGS, openedTerms } from "./scene-cards";
 import { openingHasSides, resolveOpening } from "./scene-opening";
@@ -176,7 +179,7 @@ export async function companionModel(db: Db, env: Record<string, string | undefi
  * reply puts the show's model behind it (companionModel); the words of a character's world (lib/world-words.ts) don't,
  * so a failed call there means no words, never a call on the show's model.
  */
-export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env, leash: { timeoutMs?: number; retryDelaysMs?: number[] } = {}): Promise<Model | null> {
+export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env, leash: { timeoutMs?: number; retryDelaysMs?: number[]; thinks?: boolean } = {}): Promise<Model | null> {
   const { openrouter } = await adultKeys(db).catch(() => ({ openrouter: null }));
   if (!openrouter) return null;
   return openAICompatibleModel({
@@ -186,18 +189,19 @@ export async function companionWriter(db: Db, env: Record<string, string | undef
     // With the show's model behind it (25 s, then its own fallback's 25 s), a reply answers inside Cloudflare's 100 s.
     timeoutMs: leash.timeoutMs ?? 30_000,
     retryDelaysMs: leash.retryDelaysMs ?? [1_500],
-    extraBody: companionCallBody(env),
+    extraBody: companionCallBody(env, leash.thinks),
   });
 }
 
 /**
  * What every call to the companions' writer carries: its cost counted, the reviewed hosts only, and no thinking first
- * (the newer models think by default, which a reply that should come in a second or two can't wait for).
+ * (the newer models think by default, which a reply that should come in a second or two can't wait for). `thinks`: for a
+ * question that has to be answered right (lib/age-ask.ts).
  */
-export const companionCallBody = (env: Record<string, string | undefined> = process.env): Record<string, unknown> => ({
+export const companionCallBody = (env: Record<string, string | undefined> = process.env, thinks = false): Record<string, unknown> => ({
   usage: { include: true },
   provider: adultProviderRouting(env),
-  reasoning: { effort: "none" },
+  reasoning: { effort: thinks ? "medium" : "none" },
 });
 
 let modelForTests: Model | null = null;
@@ -1389,22 +1393,31 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
 /**
  * Checks a person's words before they go in: the self-harm protocol first (it pauses the thread with the resources and
  * keeps nothing they said), then the show's PG line (a gentle redirect, nothing kept). Null when they may go in.
+ * `as`: a new message, their last one put another way (it answers what came before that one), or a note to the writer (a
+ * direction for a reply, a line of the scene's sheet), which answers nothing.
  */
-async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface): Promise<CompanionFail | null> {
-  const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
-  if (crisis) return pauseForCrisis(db, t.id, surface, now);
-  // Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept,
-  // and an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
-  if (saysUnder18(text)) {
-    await db.query(`update companion_threads set paused_at = $2, minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
-    await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [t.user_id, now.toISOString()]);
-    await flagMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
-    return fail(403, "adults_only", UNDER_18_MESSAGE);
-  }
-  if (await declaredMinor(db, t.user_id)) return fail(403, "adults_only", UNDER_18_MESSAGE);
+async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message"): Promise<CompanionFail | null> {
+  const answers = as === "note" ? Promise.resolve([]) : saidLately(db, t.id, as === "rewrite");
+  const [refused, declared] = await Promise.all([answers.then((earlier) => screenPerson(db, t, text, now, surface, earlier)), declaredMinor(db, t.user_id)]);
+  if (refused) return refused;
+  if (declared) return fail(403, "adults_only", UNDER_18_MESSAGE);
   const safe = checkFamilyTalk(text);
   if (!safe.ok) return fail(422, "refused", PG_REDIRECT[safe.reason]);
   return null;
+}
+
+/** What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18. */
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, earlier: readonly Said[] = []): Promise<CompanionFail | null> {
+  const [{ crisis }, young] = await Promise.all([lineInCrisis(text, surface, await modelFor(db)), lineSaysMinor(() => ageReaders(db), text, earlier, now)]);
+  if (crisis) return pauseForCrisis(db, t.id, surface, now);
+  if (!young) return null;
+  // Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept,
+  // and an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
+  await db.query(`update companion_threads set paused_at = $2, minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
+  await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [t.user_id, now.toISOString()]);
+  await flagMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
+
+  return fail(403, "adults_only", UNDER_18_MESSAGE);
 }
 
 /** The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. */
@@ -1415,14 +1428,13 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
 }
 
 /**
- * The same check on a fact the person writes on the memory page (it goes in every prompt, so it gets what a message
- * gets): a crisis pauses the thread with the resources, and nothing is kept. Null when it may go on to editFacts.
+ * The same reading of a fact the person writes on the memory page (it goes in every prompt): a crisis pauses the thread
+ * with the resources, "I'm 15" closes it, and nothing is kept. Null when it may go on to editFacts.
  */
 export async function screenFact(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion", now: Date = new Date()): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
-  return crisis ? pauseForCrisis(db, t.id, surface, now) : null;
+  return screenPerson(db, t, text, now, surface);
 }
 
 /**
@@ -1433,7 +1445,7 @@ export async function screenFact(db: Db, userId: string, threadId: string, text:
 export async function screenLine(db: Db, userId: string, threadId: string, text: string, now: Date = new Date()): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  return screen(db, t, text, now, "companion");
+  return screen(db, t, text, now, "companion", "note");
 }
 
 async function loaded(db: Db, userId: string, threadId: string): Promise<{ t: ThreadRow; character: Character } | CompanionFail> {
@@ -1673,7 +1685,7 @@ export async function regenerate(
   const unusable = redrawWordsProblem(own);
   if (unusable) return fail(422, "invalid_direction", unusable);
   if (own) {
-    const refused = await screen(db, t, own, now, "companion");
+    const refused = await screen(db, t, own, now, "companion", "note");
     if (refused) return refused;
   }
   const last = await lastReply(db, t.id);
@@ -1734,6 +1746,14 @@ async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
     [threadId],
   );
   return rows.reverse();
+}
+
+/** What was said before the person's next message, or before the one they're rewriting, since a scene last began or ended. */
+async function saidLately(db: Db, threadId: string, rewriting: boolean): Promise<Said[]> {
+  const rows = await lastRows(db, threadId);
+  const until = rewriting ? rows.slice(0, rows.findLastIndex((m) => m.role === "user")) : rows;
+
+  return until.slice(until.findLastIndex((m) => m.role === "system") + 1).map((m) => ({ who: m.role === "user" ? "person" : "character", text: m.text }));
 }
 
 /** The thread's newest reply (newestReply: one draw), and what comes before it. The reply a regenerate replaces. */
@@ -1823,7 +1843,7 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
   if (!mine) return fail(409, "nothing_to_edit", "You haven't said anything yet.");
   const after = await sinceTheySpoke(db, t.id);
   if (after.marker) return fail(409, "nothing_to_edit", t.scene ? "Your last message was before this scene: say something new instead." : "Your last message was in the scene: say something new instead.");
-  const refused = await screen(db, t, text, now, surface);
+  const refused = await screen(db, t, text, now, surface, "rewrite");
   if (refused) return refused;
   await db.query(`update companion_messages set text = $2 where id = $1`, [mine.id, text]);
   const r = await speak(db, t, character, now, { replacing: after.ids });

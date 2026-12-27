@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { NAME_MAX } from "@/lib/field-limits";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
-import { underageChat } from "@/lib/import-age";
+import { underageChat } from "@/lib/age-said";
 import {
   historyFailureLine,
   historyPrompt,
@@ -95,7 +95,7 @@ async function ask(name: string, text: string): Promise<string | "timeout" | nul
  * at all: the person edits the list, and what they keep rides the character's own save and the memory write.
  *
  * Every refusal carries `reason` and the sentence the page shows. 422 when the person or the character is under 18, which
- * stops the import: said so plainly (lib/import-age.ts, before any model reads it), or by the reader's own verdict. None of the others does: 404 when IMPORT_MEMORIES=0, 429 past the caps (lib/limits.ts: per visitor,
+ * stops the import: said so plainly (lib/age-said.ts, before any model reads it), or by the reader's own verdict. None of the others does: 404 when IMPORT_MEMORIES=0, 429 past the caps (lib/limits.ts: per visitor,
  * per address, across everyone), 503 when the model is down, slow or unreadable, 200 with no items when it found nothing
  * to keep.
  */

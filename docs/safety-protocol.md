@@ -81,7 +81,9 @@ written to After Dark's step log, which is keyed to the viewer.
 
 - No model-based classifier: a phrase list misses indirect statements. A cheap moderation call on the person's own
   text would catch more; it was left out to keep this free and to keep the words off third-party services.
-- Minors: the site is 18+ behind the age gate, so SB 243's extra rules for minors aren't built.
+- Minors: the site is 18+ behind the age gate, so SB 243's extra rules for minors aren't built. Somebody who says in a
+  chat or on a Step in date that they're under 18 is stopped there, in any of the site's eight languages
+  ([companions.md](companions.md), "Someone who says they're under 18").
 - SB 243's annual report to the Office of Suicide Prevention (from 2027-07-01): **built 2026-11-08.** Every surface
   now writes `crisis_referrals` (`crisisCheck` counts too, not only step-in and companions), and
   `GET /api/admin/crisis-report?year=2026` gives the year's total and each surface's. File it with the protocol (/safety)

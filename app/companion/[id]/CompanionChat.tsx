@@ -1597,7 +1597,7 @@ export default function CompanionChat({
 
       {view.adults_only && (
         <div className="companion-pause" role="status">
-          <p>{view.adults_only}</p>
+          <p>{t(view.adults_only)}</p>
         </div>
       )}
 

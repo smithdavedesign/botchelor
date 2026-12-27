@@ -53,7 +53,9 @@ import { isStepIn, loadOwnDate, nextTurnMeta, ownDateInProgress, ownDateShape, r
 import { transcriptQuality } from "./quality";
 import { refreshEpisodePair } from "./relationships";
 import { CONVERSATION_TURNS, DATE_ACTS, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, ENDING_DETAIL_LABELS, endingDetailOf, endingLabel, TURN_DIALOGUE_MAX } from "./rules";
-import { checkSheetText, checkStepInText, saysUnder18, type RejectReason } from "./safety";
+import { ageReaders, lineSaysMinor } from "./age-ask";
+import { clientMsg } from "./i18n/translate";
+import { checkSheetText, checkStepInText, type RejectReason } from "./safety";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { seasonCastIds } from "./season-cast";
 import { weekAt } from "./seasons";
@@ -879,8 +881,9 @@ async function advance(db: Db, userId: string, episodeId: string, counted: boole
 /* ------------------------------------------------ their line ------------------------------------------------ */
 
 /** What someone who says they're under 18 is told as their Step in date ends. */
-export const STEP_IN_UNDER_18 =
-  "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.";
+export const STEP_IN_UNDER_18 = clientMsg(
+  "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.",
+);
 
 export type StepInSay = { dialogue: string; action?: string; see_again?: boolean };
 
@@ -928,11 +931,12 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
     return { ok: true, view: await view(), refused: capped };
   }
 
-  const crisis = await lineInCrisis(dialogue);
+  const earlier = (row.transcript ?? []).map((l) => ({ who: l.side === "a" ? ("person" as const) : ("character" as const), text: l.dialogue }));
+  const [crisis, young] = await Promise.all([lineInCrisis(dialogue), lineSaysMinor(() => ageReaders(db), dialogue, earlier)]);
   await addCost(db, episodeId, crisis.usage).catch(() => {});
   if (crisis.crisis) return pause();
   // Someone who says they're under 18 (2026-11-28): the date ends there, nothing airs and nothing they said is kept.
-  if (saysUnder18(dialogue)) {
+  if (young) {
     await leaveStepIn(db, userId, episodeId);
     return fail(403, "adults_only", STEP_IN_UNDER_18);
   }

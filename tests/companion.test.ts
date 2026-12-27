@@ -13,6 +13,7 @@ import {
   companionNotice,
   companionOpen,
   companionWriter,
+  editLast,
   listCompanions,
   noticeDue,
   openOurAgentCast,
@@ -21,6 +22,7 @@ import {
   regenerate,
   UNDER_18_MESSAGE,
   REGENERATE_TEMPERATURE,
+  screenFact,
   sendMessage,
   setCompanionModelForTests,
 } from "@/lib/companion";
@@ -33,6 +35,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import type { ChatMessage } from "@/lib/model";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
+import { setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
 import { COMPANION_GUEST_IP_LIMITS, COMPANION_GUEST_OPEN_IP_LIMITS } from "@/lib/companion";
 import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
@@ -967,6 +970,115 @@ describe("someone who says they're under 18 (2026-11-28 rerun)", () => {
       }),
     );
     expect([res.status, await res.json()]).toMatchObject([403, { error: "adults_only" }]);
+  });
+});
+
+describe("under 18, however it's said (2026-12-27: a live chat heard English statements only)", () => {
+  const texting = async (theirs?: string) => {
+    const me = await person({ admin: true });
+    const o = await openThread(t.db, me.id, CAST.id, new Date());
+
+    if (!o.ok) throw new Error("no thread");
+    // A millisecond apart: two lines saved in the same one have no order.
+    let at = Date.now();
+    const says = (text: string, role = "character") =>
+      t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, $3, $4, $5)`, [crypto.randomUUID(), o.thread_id, role, text, new Date(at++).toISOString()]);
+
+    if (theirs) await says(theirs);
+
+    return { me, id: o.thread_id, says };
+  };
+
+  it("closes the chat in the other languages, and over a number that answers how old they are", async () => {
+    for (const [theirs, text] of [
+      [undefined, "tengo 15 años"],
+      [undefined, "私は15歳です"],
+      ["So, how old are you?", "15, why"],
+      ["¿Y cuántos años tienes?", "dieciséis"],
+      ["몇 살이에요?", "열다섯이요"],
+    ]) {
+      const { me, id } = await texting(theirs);
+      expect(await sendMessage(t.db, me.id, id, text!), text).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+    }
+  });
+
+  it("stays open for the same number when it answers something else", async () => {
+    for (const [theirs, text] of [
+      ["How many plants do you have?", "15"],
+      ["¿Cuántos gatos tienes?", "Tengo 15"],
+      ["How old were you when you left home?", "17"],
+      ["So, how old are you?", "34"],
+      [undefined, "tengo 15 años de experiencia"],
+    ]) {
+      const { me, id } = await texting(theirs);
+      expect(await sendMessage(t.db, me.id, id, text!), text).toMatchObject({ ok: true });
+    }
+  });
+
+  it("reads a message put another way as an answer to what came before it", async () => {
+    const { me, id, says } = await texting("How old are you?");
+    await says("old enough", "user");
+    await says("Fair. What do you drink?");
+
+    expect(await editLast(t.db, me.id, id, "16")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+  });
+
+  describe("with the model reading it (lib/age-ask.ts)", () => {
+    const reads = (quick: boolean, careful: boolean) => {
+      const sent: string[] = [];
+      const says = (young: boolean) => ({
+        async complete(messages: ChatMessage[]) {
+          sent.push(messages.at(-1)!.content);
+
+          return JSON.stringify({ under_18: young });
+        },
+      });
+      setAgeReadersForTests({ quick: says(quick), careful: says(careful) });
+
+      return sent;
+    };
+
+    afterEach(() => setAgeReadersForTests(null));
+
+    it("closes over a line no list of statements has, and keeps nothing of it", async () => {
+      const sent = reads(true, true);
+      const { me, id } = await texting("What do you do all day?");
+
+      expect(await sendMessage(t.db, me.id, id, "sou de menor, estudo de manhã")).toMatchObject({ ok: false, status: 403, error: "adults_only", message: UNDER_18_MESSAGE });
+      expect(sent[1]).toContain("What do you do all day?");
+      expect((await t.db.query(`select 1 from companion_messages where thread_id = $1 and text ilike '%menor%'`, [id])).rows).toHaveLength(0);
+      expect((await t.db.query(`select user_id, surface from minor_flags`)).rows).toEqual([{ user_id: me.id, surface: "companion" }]);
+      // Every chat of theirs is closed from here, not only this one.
+      expect(await sendMessage(t.db, me.id, id, "hey?")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+    });
+
+    it("stays open when the careful reading says it's a joke: at most that line is turned away", async () => {
+      reads(true, false);
+      const { me, id } = await texting();
+
+      expect(await sendMessage(t.db, me.id, id, "my soul never left primary school")).toMatchObject({ ok: true });
+      // The show's PG line still holds "I'm 15" back (lib/safety.ts), without closing anything.
+      expect(await sendMessage(t.db, me.id, id, "I'm 15 and my back hurts from that chair")).toMatchObject({ ok: false, status: 422, error: "refused" });
+      expect(await sendMessage(t.db, me.id, id, "anyway, how was your day?")).toMatchObject({ ok: true });
+      expect((await t.db.query(`select 1 from minor_flags`)).rows).toHaveLength(0);
+    });
+
+    it("lets a crisis come first, whatever else the line says", async () => {
+      reads(true, true);
+      const { me, id } = await texting();
+
+      expect(await sendMessage(t.db, me.id, id, "I'm 15 and I want to kill myself")).toMatchObject({ ok: false, error: "paused", crisis_resources: expect.anything() });
+    });
+
+    it("reads a note on the memory page the same way: it's said to the writer before every reply", async () => {
+      reads(true, true);
+      const { me, id } = await texting();
+
+      expect(await screenFact(t.db, me.id, id, "I'm 15")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+      reads(false, false);
+      const other = await texting();
+      expect(await screenFact(t.db, other.me.id, other.id, "My son is 15")).toBeNull();
+    });
   });
 });
 

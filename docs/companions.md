@@ -88,6 +88,26 @@ Never someone else's character or an outside agent's: their makers never agreed 
   once more if it fails, then a fixed in-world deflection. The model down: the message stays, nothing is answered,
   and "Ask again" answers it. Every answer lands inside Cloudflare's 100 seconds: the main call gets 30 s (the show's
   two fallbacks 25 s each), and a reply is drawn again only if the first came within 40 s (`REDRAW_WITHIN_MS`).
+- **Someone who says they're under 18** (`lineSaysMinor`, `lib/age-ask.ts`; every surface that takes a message, a line of
+  a scene's sheet, a note on the memory page, and Step in): the chat closes with a sentence in their language, nothing
+  they said is kept, every other chat of theirs pauses, and an admin decides (`lib/minor-flags.ts`,
+  [runbooks/takedown.md](runbooks/takedown.md)). People don't say it the way a list expects ("sou de menor", "중2예요",
+  "me faltan 3 años para los 18"), and adults say thousands of ordinary things with a number in them, so the companions'
+  writer reads it, on the same hosts as the reply:
+  1. a line with nothing in it that could be about an age asks nobody (four in five; `maySayMinor`);
+  2. the rest get one quick question, about 0.3 s, beside the self-harm check;
+  3. a yes, or a plain statement (`saysMinor`, `lib/age-said.ts`), is read again with the last eight lines and time to
+     think, about 0.7 s, and that decides. "16" is an age after "How old are you?" and somebody else's after "And your
+     son?".
+
+  With no quick answer the statements decide alone; with no careful one the yes stands. Each second reading logs
+  `under_18_read` (what flagged it and the answer, never the words or who).
+  **Measured on 2026-12-27** (`npm run sim:under-18`, about $0.15; run it again before the writer or either prompt
+  changes): on lines written blind that nothing had been tuned on, it heard 259 of 264 from somebody under 18 in eight
+  languages (the statements alone heard 75, and the English-only list before them 12), and closed no adult's chat over
+  3,360 ordinary messages or 304 written to fool it. Over all 8,862 lines it was tried on, it closed 6 of 7,588 from
+  adults and missed 23 of 1,274, most of which never mention an age ("my mum took my phone because there's school
+  tomorrow").
 - **The notice** (`noticeDue`): at the start, after 30 minutes away and every 3 hours of talking, as a line in the
   thread; the header says "AI character" the whole time.
 - **Regenerate** (free) sets the newest reply aside and draws a different one; the earlier draws are kept and can be
