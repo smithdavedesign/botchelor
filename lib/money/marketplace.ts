@@ -41,9 +41,7 @@ const LINKISH = /(https?:\/\/|www\.|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|ai|xyz
 
 type CharRow = { id: string; name: string; owner_id: string | null; is_house: boolean; visibility: string };
 const charOf = async (db: Db, id: string): Promise<CharRow | null> =>
-  (
-    await db.query<CharRow>(`select id, name, owner_id, is_house, visibility from characters c where c.id::text = $1 and ${listedCharacterSql("c")}`, [id])
-  ).rows[0] ?? null;
+  (await db.query<CharRow>(`select id, name, owner_id, is_house, visibility from characters where id::text = $1`, [id])).rows[0] ?? null;
 
 /** Lists one of your characters as a template. */
 export async function listTemplate(

@@ -24,6 +24,8 @@ import { mediaAllowedFor } from "./adult/place";
 import { getAdultSettings } from "./adult/settings";
 import { crossesTaboo } from "./adult/acts";
 import { detectBot } from "./bots";
+import { offShowSql } from "./brought";
+import { keptBack } from "./brought-gate";
 import { ratingOf, type ContentRating } from "./content-rating";
 import type { Db } from "./db";
 import type { ThumbSize } from "./showcase-thumbs";
@@ -229,13 +231,19 @@ export async function publish(
   }
   const existing = (await db.query<{ id: string; status: string }>(`select id, status from showcase_posts where source = $1 and media_id = $2`, [input.source, src.id])).rows[0];
   if (existing?.status === "removed") return fail(403, "removed", "That one was taken down by the show's moderators.");
-  // Who's in it: whose characters they are decides whether someone else has to say yes.
-  const others = (
-    await db.query<{ id: string; owner_id: string }>(
-      `select c.id, c.owner_id from characters c where c.id = any($1::text[]) and c.owner_id is not null and not ${noOkNeededSql("c", "$2")}`,
+  // Who's in it: whose characters they are decides whether someone else has to say yes, and whether anyone may see it.
+  const cast = (
+    await db.query<{ id: string; name: string; owner_id: string; brought_at: unknown; visibility: string; asked: boolean }>(
+      `select c.id, c.name, c.owner_id, c.brought_at, c.visibility, not ${noOkNeededSql("c", "$2")} as asked
+         from characters c where c.id = any($1::text[]) and c.owner_id is not null`,
       [[src.character_id, src.character_b].filter(Boolean), owner],
     )
   ).rows;
+  for (const c of cast) {
+    const kept = await keptBack(c, owner);
+    if (kept) return fail(409, kept.error, kept.message);
+  }
+  const others = cast.filter((c) => c.asked);
   const status = others.length ? "pending" : "live";
   const wasLive = existing?.status === "live";
   const t = await tagsFor(db, input.source, src.id);
@@ -667,7 +675,14 @@ export async function postMedia(
   postId: string,
   opts: { granted?: boolean } = {},
 ): Promise<{ source: ShowcaseSource; media_id: string; rating: ContentRating } | null> {
-  const r = (await db.query<{ source: ShowcaseSource; media_id: string; rating: string; status: string; owner_id: string; held: boolean }>(`select source, media_id, rating, status, owner_id, held from showcase_posts where id = $1`, [postId])).rows[0];
+  const r = (
+    await db.query<{ source: ShowcaseSource; media_id: string; rating: string; status: string; owner_id: string; held: boolean; off_show: boolean }>(
+      `select p.source, p.media_id, p.rating, p.status, p.owner_id, p.held,
+              exists (select 1 from characters c where c.id in (p.character_id, p.character_b) and ${offShowSql("c")}) as off_show
+         from showcase_posts p where p.id = $1`,
+      [postId],
+    )
+  ).rows[0];
   if (!r) return null;
   // The show already let this viewer in (lib/auth.ts signMediaGrant): After Dark's host serves its file. Still never a
   // post held by a serious report or taken down: a grant minted before the hold or removal stops working at once.
@@ -676,6 +691,7 @@ export async function postMedia(
   if (r.held && !v.admin && !(v.id && r.owner_id === v.id)) return null;
   const rating = ratingOf(r.rating);
   const mine = Boolean(v.id && r.owner_id === v.id);
+  if (r.off_show && !mine && !v.admin) return null;
   // Asked for their OK: they see what they're asked about (an explicit one only if After Dark is open to them).
   const asked = Boolean(v.id && !mine && (await db.query(`select 1 from showcase_consents where post_id = $1 and owner_id = $2`, [postId, v.id])).rows.length);
   if (asked && (rating !== "nsfw" || v.adult)) return { source: r.source, media_id: r.media_id, rating };

@@ -34,8 +34,11 @@ export const knownTo = (c: { brought_at?: unknown; visibility?: string | null; o
 /** SQL: whether `viewer` (a text expression, null for nobody) may know the character in `alias` is there. */
 export const knownToSql = (alias: string, viewer: string): string => `(not ${offShowSql(alias)} or ${alias}.owner_id is not distinct from ${viewer})`;
 
+/** SQL: one of these characters (id expressions: a swipe's two, a match's) is off the show. */
+export const offShowAmongSql = (...ids: string[]): string => `exists (select 1 from characters kept where kept.id in (${ids.join(", ")}) and ${offShowSql("kept")})`;
+
 /** SQL: one of the two on the episode in `e` is off the show. Its date is the people's on it, and in no list or count. */
-export const offShowDateSql = (e: string): string => `exists (select 1 from characters kept where kept.id in (${e}.character_a, ${e}.character_b) and ${offShowSql("kept")})`;
+export const offShowDateSql = (e: string): string => offShowAmongSql(`${e}.character_a`, `${e}.character_b`);
 
 /** companion_threads.brought: where it came from, and how the first text got written. Never any of their words. */
 export type ThreadBrought = {

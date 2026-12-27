@@ -155,8 +155,8 @@ export async function studioAccess(db: Db, viewer: string, characterId: string):
   const admin = await isAdmin(db, viewer);
   if (config.open_to === "admins" && !admin) return fail(404, "not_found", "The Studio isn't open yet.");
   const c = await loadCharacter(db, characterId);
-  if (!c) return fail(404, "not_found", "No character with that id.");
-  const own = c.ownerId === viewer;
+  const own = c?.ownerId === viewer;
+  if (!c || (c.offShow && !own)) return fail(404, "not_found", "No character with that id.");
   if (!own && !(c.house || (await isShowsOwn(db, c.id)))) return fail(404, "not_found", "The Studio is for your own characters and the show's.");
   if (!(await eligibleIds(db, viewer)).has(c.id)) return fail(409, "not_switched_on", `Switch ${c.name} into After Dark first.`);
   const picked = c.extras?.looks?.gender;

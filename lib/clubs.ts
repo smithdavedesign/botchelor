@@ -51,7 +51,7 @@ export function readClub(input: { name: unknown; motto?: unknown; emoji?: unknow
 
 type CharRow = { id: string; name: string; owner_id: string; visibility: string };
 const charOf = async (db: Db, id: string): Promise<CharRow | null> =>
-  (await db.query<CharRow>(`select id, name, owner_id, visibility from characters c where c.id::text = $1 and ${listedCharacterSql("c")}`, [id])).rows[0] ?? null;
+  (await db.query<CharRow>(`select id, name, owner_id, visibility from characters where id::text = $1`, [id])).rows[0] ?? null;
 
 async function canJoin(db: Db, ownerId: string, characterId: string): Promise<{ ok: true; c: CharRow } | Fail> {
   const c = await charOf(db, characterId);

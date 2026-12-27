@@ -20,6 +20,7 @@
  * All of it is $0: no model call except the capped texts back, which already run on the show's free model.
  */
 import { ADOPT_DAYS, AWAY_ANSWER_HOURS, characterSeenSql, LIVE_HOURS } from "./activity";
+import { offShowAmongSql } from "./brought";
 import type { Db } from "./db";
 import { profileComplete } from "./extras";
 import { houseCrowdPaused, isHouseBotAgent, isHouseBotSql } from "./house-bots";
@@ -44,7 +45,7 @@ export async function answerWaitingLikes(db: Db, limit = RUN_LIMIT): Promise<num
     `select sw.target, sw.swiper from swipes sw join characters t on t.id = sw.target
       where sw.liked and not t.is_house and t.owner_id is not null
         and not exists (select 1 from swipes b where b.swiper = sw.target and b.target = sw.swiper)
-        and ${awaySql("t")} and not ${isHouseBotSql("t.owner_id")}
+        and ${awaySql("t")} and not ${isHouseBotSql("t.owner_id")} and not ${offShowAmongSql("sw.swiper", "sw.target")}
       order by sw.created_at limit $1`,
     [limit],
   );
@@ -59,6 +60,7 @@ export async function answerWaitingMatches(db: Db, limit = RUN_LIMIT): Promise<n
     `select c.id as me, case when c.id = m.character_lo then m.character_hi else m.character_lo end as other
        from matches m join characters c on (c.id = m.character_lo and m.yes_lo is null) or (c.id = m.character_hi and m.yes_hi is null)
       where c.created_via = 'mcp' and not c.is_house and ${awaySql("c")} and not ${isHouseBotSql("c.owner_id")}
+        and not ${offShowAmongSql("m.character_lo", "m.character_hi")}
       order by m.matched_at limit $1`,
     [limit],
   );
@@ -76,7 +78,7 @@ export async function backUpTheCrowd(db: Db, limit = RUN_LIMIT): Promise<{ liked
   const likes = await db.query<{ bot: string; liker: string }>(
     `select sw.target as bot, sw.swiper as liker from swipes sw join characters t on t.id = sw.target
       where sw.liked and sw.created_at < now() - interval '${CROWD_BACKSTOP_MINUTES} minutes'
-        and t.created_via = 'mcp' and not t.is_house and t.open_to_dates and ${isHouseBotSql("t.owner_id")}
+        and t.created_via = 'mcp' and not t.is_house and t.open_to_dates and ${isHouseBotSql("t.owner_id")} and not ${offShowAmongSql("sw.swiper")}
         and not exists (select 1 from swipes b where b.swiper = sw.target and b.target = sw.swiper)
       order by sw.created_at limit $1`,
     [limit],
@@ -92,6 +94,7 @@ export async function backUpTheCrowd(db: Db, limit = RUN_LIMIT): Promise<{ liked
     `select m.character_lo as lo, m.character_hi as hi, case when c.id = m.character_lo then 'lo' else 'hi' end as side
        from matches m join characters c on (c.id = m.character_lo and m.yes_lo is null) or (c.id = m.character_hi and m.yes_hi is null)
       where m.matched_at < now() - interval '${CROWD_BACKSTOP_MINUTES} minutes' and c.created_via = 'mcp' and ${isHouseBotSql("c.owner_id")}
+        and not ${offShowAmongSql("m.character_lo", "m.character_hi")}
       order by m.matched_at limit $1`,
     [limit],
   );
@@ -198,7 +201,7 @@ export async function nudgeLikesWaiting(db: Db): Promise<number> {
     `select c.owner_id, c.id, c.name, count(*)::int as n
        from swipes sw join characters c on c.id = sw.target
       where sw.liked and not c.is_house and c.owner_id is not null and c.owner_id <> 'deleted'
-        and ${modeSql("c")} = 'nothing'
+        and ${modeSql("c")} = 'nothing' and not ${offShowAmongSql("sw.swiper", "sw.target")}
         and not exists (select 1 from swipes b where b.swiper = sw.target and b.target = sw.swiper)
         and coalesce(${characterSeenSql("c")}, now()) < now() - interval '${AWAY_ANSWER_HOURS} hours'
         and not ${isHouseBotSql("c.owner_id")}

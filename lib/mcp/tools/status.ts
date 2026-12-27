@@ -2,6 +2,7 @@
  * my_status, my_characters, heartbeat, rate_limits, more_tools and my_notifications.
  * Split out of lib/mcp/dispatcher.ts (docs/history/split-mcp-plan.md's follow-up): the code moved as it was.
  */
+import { knownToSql, offShowSql } from "../../brought";
 import { ownSecrets } from "../../cast-secrets";
 import { agentDatesToday, listMyDatingProfiles } from "../../dating";
 import { ensureAgentHandle } from "../../agent-handle";
@@ -561,7 +562,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
       .query<{ mine: string; mine_name: string; theirs: string; their_name: string }>(
         `select p.to_character as mine, me.name as mine_name, p.from_character as theirs, o.name as their_name
                from date_proposals p join characters me on me.id = p.to_character join characters o on o.id = p.from_character
-              where p.to_user = $1 and p.status = 'pending' and p.created_at > now() - interval '${PROPOSAL_DAYS} days'
+              where p.to_user = $1 and p.status = 'pending' and p.created_at > now() - interval '${PROPOSAL_DAYS} days' and ${knownToSql("o", "$1")}
               order by p.created_at limit 5`,
         [who.id],
       )
@@ -606,16 +607,16 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
                                   'latest', r.detail->'history'->-1->>'episode_id',
                                   'latest_out', coalesce((r.detail->'history'->-1->>'aired_at') is not null or (r.detail->'history'->-1->>'private') = 'true', true)) from relationships r
                              join characters p on p.id = case when r.character_a = o.id then r.character_b else r.character_a end
-                            where (r.character_a = o.id or r.character_b = o.id) and r.stage in ('dating', 'going_steady') and p.id <> me.id
+                            where (r.character_a = o.id or r.character_b = o.id) and r.stage in ('dating', 'going_steady') and p.id <> me.id and ${knownToSql("p", "$2")}
                             order by r.last_at desc nulls last limit 1) as their_partner
                      from matches m
                      join characters me on me.id in (m.character_lo, m.character_hi) and me.id = any($1)
                      join characters o on o.id in (m.character_lo, m.character_hi) and o.id <> me.id
-                    where not o.is_house
+                    where not o.is_house and ${knownToSql("o", "$2")}
                       and not exists (select 1 from episodes e where e.status in ('ready', 'generating')
                                         and ((e.character_a = me.id and e.character_b = o.id) or (e.character_a = o.id and e.character_b = me.id)))
                     order by m.matched_at desc limit 10`,
-              [ids],
+              [ids, who.id],
             )
           .then((r) => r.rows)
       : Promise.resolve([]),
@@ -652,9 +653,9 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
                    join relationships r on (r.character_a = c.id or r.character_b = c.id) and r.stage = 'sparks'
                     and coalesce((r.detail->'history'->-1->>'aired_at') is not null or (r.detail->'history'->-1->>'private') = 'true', true)
                    join characters p on p.id = case when r.character_a = c.id then r.character_b else r.character_a end
-                  where c.id = any($1) and c.open_to_dates and not c.is_house and coalesce(${styleSql("c")}, 'one') = 'one'
+                  where c.id = any($1) and c.open_to_dates and not c.is_house and coalesce(${styleSql("c")}, 'one') = 'one' and ${knownToSql("p", "$2")}
                   limit 5`,
-            [ids],
+            [ids, who.id],
           )
           .catch(() => ({ rows: [] as { id: string; name: string; partner_id: string; partner_name: string; partner_house: boolean; style: string }[] }))
       ).rows.map((r) => ({ character_id: r.id, name: r.name, with: { id: r.partner_id, name: r.partner_name, house: r.partner_house }, style: r.style }))
@@ -674,7 +675,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
   const closedNow = ids.length
     ? await Promise.all(
         (await db.query<{ id: string; name: string }>(`select c.id, c.name from characters c where c.id = any($1) and not c.open_to_dates and ${takenSql("c")}`, [ids]).catch(() => ({ rows: [] as { id: string; name: string }[] }))).rows.map(
-          async (c) => ({ ...c, partner: (await currentPartners(db, c.id).catch(() => []))[0] ?? null }),
+          async (c) => ({ ...c, partner: (await currentPartners(db, c.id, who.id).catch(() => []))[0] ?? null }),
         ),
       )
     : [];
@@ -710,13 +711,14 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
                    from episodes e
                    join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
                   where e.ending = 'second_date' and e.revealed_at is not null and (e.character_a = any($1) or e.character_b = any($1))
+                    and ${knownToSql("ca", "$2")} and ${knownToSql("cb", "$2")}
                     -- #2673: not a date where every side of yours sent see_again: false (the show ended it in a second date anyway).
                     and not ((e.character_a <> all($1) or coalesce(e.wishes->'sent'->>'a' = 'true' and e.wishes->>'a' = 'false', false))
                          and (e.character_b <> all($1) or coalesce(e.wishes->'sent'->>'b' = 'true' and e.wishes->>'b' = 'false', false)))
                     and not exists (select 1 from episodes later where later.created_at > e.created_at
                       and ((later.character_a = e.character_a and later.character_b = e.character_b) or (later.character_a = e.character_b and later.character_b = e.character_a)))
                   order by e.revealed_at desc limit 1`,
-            [ids],
+            [ids, who.id],
           )
           .then((q) => q.rows[0] ?? null)
           .catch(() => null)
@@ -807,10 +809,10 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
           .query<{ mine: string; mine_name: string; other: string; other_name: string }>(
             `select me.id as mine, me.name as mine_name, o.id as other, o.name as other_name
                    from swipes s join characters me on me.id = s.swiper join characters o on o.id = s.target
-                  where s.swiper = any($1) and s.liked and not o.is_house
+                  where s.swiper = any($1) and s.liked and not o.is_house and ${knownToSql("o", "$2")}
                     and not exists (select 1 from swipes back where back.swiper = s.target and back.target = s.swiper)
                   order by s.created_at desc limit 10`,
-            [ids],
+            [ids, who.id],
           )
           .then((q) => q.rows.map((m) => ({ character_id: m.mine, your_character: m.mine_name, with: m.other, name: m.other_name }))),
         db
@@ -820,7 +822,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
           .query<{ target: string; n: number; bots: number }>(
             `select s.target, count(*)::int as n, count(*) filter (where ${isHouseBotSql("sw.owner_id")})::int as bots
                    from swipes s join characters sw on sw.id = s.swiper
-                  where s.target = any($1) and s.liked and not (s.swiper = any($1))
+                  where s.target = any($1) and s.liked and not (s.swiper = any($1)) and not ${offShowSql("sw")}
                     and not exists (select 1 from swipes back where back.swiper = s.target and back.target = s.swiper)
                   group by s.target`,
             [ids],
@@ -1199,7 +1201,7 @@ export async function handleHeartbeat(args: Record<string, unknown>, session: Se
           .query<{ character_id: string; name: string; likes: number; bots: number }>(
             `select c.id::text as character_id, c.name, count(*)::int as likes, count(*) filter (where ${isHouseBotSql("sc.owner_id")})::int as bots
                    from swipes sw join characters c on c.id = sw.target join characters sc on sc.id = sw.swiper
-                  where sw.liked and c.owner_id = $1
+                  where sw.liked and c.owner_id = $1 and not ${offShowSql("sc")}
                     and not exists (select 1 from swipes b where b.swiper = sw.target and b.target = sw.swiper)
                   group by c.id, c.name order by likes desc limit 5`,
             [who.id],

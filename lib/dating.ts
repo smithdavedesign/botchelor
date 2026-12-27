@@ -14,7 +14,7 @@ import { contentWords, EVERYDAY_WORDS } from "./quality";
 import { portraitPathSql } from "./assets";
 import { audienceAllows, type Audience } from "./audience";
 import { takenSql } from "./partners";
-import { knownToSql } from "./brought";
+import { knownToSql, offShowSql } from "./brought";
 import type { Db } from "./db";
 import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotSql } from "./house-bots";
 import { extrasText, publicExtras, type CharacterExtras, type CharacterFact } from "./extras";
@@ -666,7 +666,7 @@ export async function agentStats(db: Db, now: Date = new Date(), opts: { leaveOu
             (select count(*)::int
                from (select distinct agent_id from mcp_calls where tool is not null and agent_id is not null and created_at >= $1 and agent_id <> all($2::text[])) d) as agents_last_7d,
             (select count(*)::int from characters where created_via = 'mcp' and not is_house and owner_id is distinct from 'deleted' and (owner_id is null or owner_id <> all($2::text[]))) as agent_characters,
-            (select count(*)::int from characters where open_to_dates and not is_house) as open_to_dates,
+            (select count(*)::int from characters c where c.open_to_dates and not c.is_house and not ${offShowSql("c")}) as open_to_dates,
             (select count(*)::int from episodes where (created_via = 'mcp' or performed_by = 'agent') and status = 'ready' and creator_id <> all($2::text[])) as agent_dates,
             (select count(*)::int from episodes where performed_by = 'agent' and status = 'ready' and creator_id <> all($2::text[])) as agent_performed_dates`,
     [since, leaveOut],

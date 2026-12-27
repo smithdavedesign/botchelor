@@ -18,6 +18,7 @@
 import { artStyleFrom, isDrawnStyle, STYLE_WORDS, type ArtStyle } from "./art-style";
 import { showStyleSql } from "./portrait-sql";
 import { checkMedia, checkReady, isVerdict, samePerson } from "./adult/moderation";
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { dataColumn, keepBytes, readBytes } from "./object-store";
 import { characterPortrait, HOUSE_PORTRAIT_IDS } from "./portraits";
@@ -233,7 +234,7 @@ async function queue(db: Db, limit: number, now: Date): Promise<string[]> {
     `select c.id
        from characters c
        join episodes e on (e.character_a = c.id or e.character_b = c.id)
-      where e.status = 'ready' and e.created_at > now() - interval '14 days'
+      where e.status = 'ready' and e.created_at > now() - interval '14 days' and not ${offShowSql("c")}
         and exists (select 1 from character_assets a where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved' and a.content_rating = 'pg' and a.url is not null)
       group by c.id
       order by count(*) desc, c.id

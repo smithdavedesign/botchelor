@@ -60,9 +60,17 @@ export async function cantDate(mine: GateRow, them: GateRow & { is_house: boolea
 }
 
 /**
- * Why a date can't be shown to everyone: one of its two is off the show. Somebody else's isn't named: it was on the show
- * when they dated, and has left it since.
+ * Why something `c` is in can't be shown to everyone: it's off the show. Somebody else's isn't named: it was on the show
+ * when it met theirs, and has left it since.
  */
+export async function keptBack(c: Shown & { owner_id: string | null }, viewer: string): Promise<BroughtRefusal | null> {
+  if (!offShow(c) || c.owner_id === viewer) return keptToOwner(c);
+  const t = await getMetaT();
+
+  return { error: "off_show", message: t("One of the two isn't on the show any more, so this can't be shown to everyone.") };
+}
+
+/** Why a date can't be shown to everyone, or null: one of its two is off the show. */
 export async function dateKeptToOwner(db: Db, episodeId: string, viewer: string): Promise<BroughtRefusal | null> {
   const c = (
     await db.query<Shown & { owner_id: string | null }>(
@@ -71,8 +79,6 @@ export async function dateKeptToOwner(db: Db, episodeId: string, viewer: string)
       [episodeId, viewer],
     )
   ).rows[0];
-  if (!c || c.owner_id === viewer) return c ? keptToOwner(c) : null;
-  const t = await getMetaT();
 
-  return { error: "off_show", message: t("One of the two isn't on the show any more, so this date can't be shown to everyone.") };
+  return c ? keptBack(c, viewer) : null;
 }
