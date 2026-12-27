@@ -32,6 +32,25 @@ export async function nameCheck(
   return { twin, freeNames };
 }
 
+/** What a save answers (409) for a name already on the show, with free ones like it, or null. `orElse`: what else the asker can do about it. */
+export async function nameTaken(
+  db: Db,
+  wanted: string,
+  who: { asker: string; exceptId?: string },
+  orElse = "",
+): Promise<{ error: "name_taken"; message: string; free_names: string[] } | null> {
+  const { twin, freeNames } = await nameCheck(db, wanted, who);
+
+  if (!twin) return null;
+  const free = await freeNames();
+
+  return {
+    error: "name_taken",
+    message: `There's already a ${twin.name} on the show. Pick another name${free.length ? ` (free right now: ${free.join(", ")})` : ""}${orElse}.`,
+    free_names: free,
+  };
+}
+
 /**
  * The names on the show (lower-cased and trimmed, as `lower(trim(name))`) that hold any of `words`: all a free-name pick
  * needs to see. A spare first name is skipped when a name on the show is it or starts with it, and every such name holds

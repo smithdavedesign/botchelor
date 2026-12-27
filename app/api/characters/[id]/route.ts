@@ -1,7 +1,6 @@
 import { AUDIENCES } from "@/lib/audience";
-import { characterCopy } from "@/lib/franchises";
 import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
-import { nameCheck } from "@/lib/name-check";
+import { nameTaken } from "@/lib/name-check";
 import { z } from "zod";
 import { TALK_LEVELS } from "@/lib/talk";
 import { PARTNER_STYLES, takenSql } from "@/lib/partners";
@@ -10,15 +9,18 @@ import { onFanCast } from "@/lib/auditions";
 import { forgetLoadedSeasonCast } from "@/lib/season-cast";
 import { hasJobKey } from "@/lib/connections";
 import { getDb } from "@/lib/db";
+import { offShow } from "@/lib/brought";
+import { loadDaters, refuseIf, unfinished } from "@/lib/brought-gate";
+import { takeDatesOffShow } from "@/lib/date-visibility";
+import { schedulePortrait } from "@/lib/default-portraits";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { handle, isMcpCall, json, parseBody, readJson, session } from "@/lib/http";
 import { PRONOUNS, VOICE_MAX } from "@/lib/rules";
-import { HARM_MESSAGES, checkSheetText, sheetPgIssues, type RejectReason } from "@/lib/safety";
-import { checkFieldsAnyLanguage } from "@/lib/language-check";
+import { sheetRejection, type CheckedSheet } from "@/lib/sheet-check";
 import { scheduleWelcome } from "@/lib/welcome";
 import type { ImageSignals } from "@/lib/avatar";
 import { gateAfterDarkLooks } from "@/lib/looks-draw";
-import { ExtrasInput, extrasFields, normaliseExtras, type ExtrasInputType } from "@/lib/extras";
+import { ExtrasInput, normaliseExtras, type ExtrasInputType } from "@/lib/extras";
 import { socialHook } from "@/lib/social/hook";
 import { scheduleConceptEmbedding, scheduleOriginalityRecord } from "@/lib/originality-concept";
 import { stampThisWeek, THIS_WEEK_MAX } from "@/lib/life";
@@ -33,7 +35,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const MIN_AGE = 18;
 const MAX_AGE = 1000;
-const text = (max: number) => z.string().trim().min(1, "Required.").max(max, `At most ${max} characters.`);
+const text = (max: number, min = 1) => z.string().trim().min(min, "Required.").max(max, `At most ${max} characters.`);
 
 /**
  * The editable sheet. Ownership (PRD / M16): a creator may change their own character's characteristics any
@@ -41,7 +43,7 @@ const text = (max: number) => z.string().trim().min(1, "Required.").max(max, `At
  * are never editable here. Past episodes keep the outcome the engine already decided (it was snapshotted),
  * so an edit changes the living profile and future dates, never a settled result.
  */
-const CharacterPatch = z
+const Patch = z
   .object({
     name: text(NAME_MAX).refine((s) => nameWords(s) <= NAME_MAX_WORDS, `At most ${NAME_MAX_WORDS} words.`).optional(),
     age: z.number().int().min(MIN_AGE, "Characters must be adults (18+).").max(MAX_AGE, `At most ${MAX_AGE}.`).optional(),
@@ -103,18 +105,15 @@ const CharacterPatch = z
     // What kind of person they are (lib/character-tags-shared.ts), replaced wholesale; [] hands them back to the show,
     // which reads them from the traits. Not part of the sheet, so a fan pick on the cast can still change them.
     tags: z.array(z.string()).max(CHARACTER_TAGS_MAX, `At most ${CHARACTER_TAGS_MAX} tags.`).optional(),
-  })
-  .refine((v) => Object.keys(v).length > 0, "Nothing to update.");
-
-const REJECTION_MESSAGES: Record<RejectReason, string> = {
-  minor: "Characters must be adults, with nothing suggesting they are under 18.",
-  sexual: "Keep the character sheet free of sexual content.",
-  real_person: "Characters must be original: no real people (named or described) and no characters from other books, films, shows or games.",
-  innuendo: "Keep the character sheet PG: no innuendo or bedroom talk (the show is PG; After Dark has its own settings).",
-  unread: "We couldn't check a sheet in that language just now. Try again in a minute.",
-  language: "After Dark is English-only for now.",
-  ...HARM_MESSAGES,
-};
+  });
+const changesSomething = (v: object) => Object.keys(v).length > 0;
+const CharacterPatch = Patch.refine(changesSomething, "Nothing to update.");
+/** Off the show (lib/brought.ts), a sheet is saved as it stands: what a date is played from may still be missing. */
+const OffShowPatch = Patch.extend({
+  traits: z.array(text(TRAIT_MAX)).max(3, "Give three traits at most.").optional(),
+  want: text(WANT_MAX, 0).optional(),
+  dealbreaker: text(DEALBREAKER_MAX, 0).optional(),
+}).refine(changesSomething, "Nothing to update.");
 
 /** The columns a PATCH may set, in the order they appear on the body. `null` clears an optional column. */
 const COLUMN: Record<string, (v: Record<string, unknown>) => unknown> = {
@@ -161,10 +160,16 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
-  if (!(await ownsCharacter(db, id, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
+  const was = (await loadDaters(db, [id])).get(id);
+  if (!was || was.is_house || was.owner_id !== sess.userId) return json({ error: "character_not_found" }, 404, sess);
 
   const raw = await readJson(req);
-  const input = parseBody(CharacterPatch, raw, "invalid_character") as Record<string, unknown>;
+  const wasOff = offShow(was);
+  const input = parseBody(wasOff ? OffShowPatch : CharacterPatch, raw, "invalid_character") as Record<string, unknown>;
+  // As it will be. One brought from another app goes on the show the day its person makes it public, and not before.
+  const after = { ...was, ...input };
+  const goingOn = wasOff && !offShow(after);
+  if (input.visibility === "public" || input.open_to_dates === true || (wasOff && after.open_to_dates)) refuseIf(await unfinished(after));
   // On this month's cast as a fan pick (lib/auditions.ts), its sheet is locked until the month ends: the show and its
   // audience cast THIS character. Its switches stay its owner's; going private or closing to dates takes it off the show.
   const onCast = await onFanCast(db, id);
@@ -183,36 +188,16 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const soulKeys = unknownSoulKeys((raw as { soul?: unknown } | null)?.soul);
   if (soulKeys.refusal) return json({ error: "invalid_soul", field: "soul", message: soulKeys.refusal }, 422, sess);
   if (input.extras) input.extras = await gateAfterDarkLooks(db, sess, normaliseExtras(input.extras as ExtrasInputType));
-  // In any language (lib/language-check.ts): an edit in Spanish is read in English too.
-  // Held to the PG show's sheet check (lib/safety.ts checkSheetText, 2026-11-02): the explicit words plus innuendo
-  // ("exploring in the bedroom"), which checkFields alone let onto public profiles. After Dark's words aren't sheet fields.
-  const sheetFields = {
-    name: input.name as string | undefined,
-    bio: input.bio as string | undefined,
-    traits: input.traits as string[] | undefined,
-    want: input.want as string | undefined,
-    dealbreaker: input.dealbreaker as string | undefined,
-    appearance: (input.appearance as string | null | undefined) ?? undefined,
-    voice: (input.voice as string | null | undefined) ?? undefined,
-    this_week: (input.this_week as string | null | undefined) ?? undefined,
-    hiding: input.hiding as string[] | undefined,
-    ...(input.extras ? extrasFields(normaliseExtras(input.extras as ExtrasInputType)) : {}),
-  };
-  // Originals only (lib/franchises.ts, 2026-11-28): a character from someone else's book, film, show or game is refused.
-  const copy = characterCopy(sheetFields);
-  if (copy) {
-    return json(
-      { error: "content_rejected", reason: "real_person", field: copy.field, message: copy.message, issues: [{ reason: "real_person", phrase: copy.phrase, field: copy.field, index: 0 }] },
-      422,
-      sess,
-    );
+  // What's being changed is read; the day it goes on the show, the whole of it is.
+  let sheet = input as CheckedSheet;
+  if (goingOn) {
+    const saved = (
+      await db.query<CheckedSheet>(`select name, bio, traits, want, dealbreaker, appearance, voice, this_week->>'text' as this_week, extras from characters where id = $1`, [id])
+    ).rows[0];
+    sheet = { ...saved, hiding: (await ownSecrets(db, id)).map((s) => s.secret), ...sheet };
   }
-  const verdict = await checkFieldsAnyLanguage(sheetFields, { check: checkSheetText, who: sess.userId });
-  if (!verdict.ok) {
-    // Every refused text, not just the first (lib/safety.ts sheetPgIssues): the editor marks them all at once.
-    const issues = sheetPgIssues(sheetFields);
-    return json({ error: "content_rejected", reason: verdict.reason, field: verdict.field, message: REJECTION_MESSAGES[verdict.reason], issues }, 422, sess);
-  }
+  const rejected = await sheetRejection(sheet, sess.userId);
+  if (rejected) return json(rejected, 422, sess);
   // #2897 (the 2026-12-10-0054 run: a rename mid-date left the episode with both names): a rename waits while one of its
   // dates is being made or performed, since that date's words are written with the name of the time.
   if (typeof input.name === "string") {
@@ -230,19 +215,13 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
         sess,
       );
   }
-  // #1128 (the 2026-10-31-1616 visitor renamed onto a taken name and nothing said so): the same test create runs.
+  // #1128 (the 2026-10-31-1616 visitor renamed onto a taken name and nothing said so): the same test create runs. Names
+  // are one each on the show, so one that stays off it keeps whatever name it came with.
   const keepName = input.keep_name === true;
   delete input.keep_name;
-  if (typeof input.name === "string" && !keepName) {
-    const { twin, freeNames } = await nameCheck(db, input.name, { asker: sess.userId, exceptId: id });
-    if (twin) {
-      const free = await freeNames();
-      return json(
-        { error: "name_taken", message: `There's already a ${twin.name} on the show. Pick another name${free.length ? ` (free right now: ${free.join(", ")})` : ""}, or pass keep_name: true.`, free_names: free },
-        409,
-        sess,
-      );
-    }
+  if (!keepName && !offShow(after) && (goingOn || typeof input.name === "string")) {
+    const taken = await nameTaken(db, after.name, { asker: sess.userId, exceptId: id }, ", or pass keep_name: true");
+    if (taken) return json(taken, 409, sess);
   }
 
   // A one-partner character in a relationship can't reopen to dates; switching to more than one in the same edit can.
@@ -296,6 +275,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     // or a switch edit used to do that for everyone. What those copies show of anything else is at most SHARED_TTL_MS old.
     if (rows[0]?.sky_changed) invalidateGraph();
   }
+  if (input.visibility === "private") await takeDatesOffShow(db, [id]);
   const afterDarkOff = await clearSwitchesIfSheetChanged(db, id, switchSigBefore);
   // Set to one partner while already with someone: off the market now, like when they first got together.
   if (input.partner_style !== undefined) {
@@ -329,12 +309,14 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   if (input.temperament) await saveSignals(db, id, input.temperament as ImageSignals);
   else if (input.temperament === null) await clearSignals(db, id);
   const signalsChanged = Boolean(input.image_signals) || input.temperament !== undefined;
-  // What it's like changed: refresh its concept embedding after the response (an unchanged text costs nothing).
-  if (["bio", "traits", "want", "extras"].some((k) => k in input)) await scheduleConceptEmbedding(db, id);
+  // What it's like changed: refresh its concept embedding after the response (an unchanged text costs nothing). One going
+  // on the show gets what create gives a new character, which its save left for this day (lib/bring.ts).
+  if (goingOn || ["bio", "traits", "want", "extras"].some((k) => k in input)) await scheduleConceptEmbedding(db, id);
   // Its originality score again when the sheet changed (characters.originality_score, ours only).
-  if (["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"].some((k) => k in input)) await scheduleOriginalityRecord(db, id);
+  if (goingOn || ["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"].some((k) => k in input)) await scheduleOriginalityRecord(db, id);
+  if (goingOn) await schedulePortrait(db, id);
   // A dating profile finished on an edit makes a person's character swipe-ready: the welcome experiment (lib/welcome.ts).
-  if ("extras" in input && !isMcpCall(req)) await scheduleWelcome(db, id);
+  if ((goingOn || "extras" in input) && !isMcpCall(req)) await scheduleWelcome(db, id);
   // The social network (lib/social/derive.ts), after the response: a new hometown; gone private or public, every tie and
   // place the public record gives it.
   if ("visibility" in input) await socialHook("character", (d, deadline) => d.onCharacter(db, id, { deadline, visibility: true }), { key: `character:${id}:visibility` });
@@ -342,7 +324,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
 
   // Its tags: the owner's pick when sent; otherwise a new bio or traits are read again (an owner's pick is never touched).
   const tagsSet = tagCheck?.ok ? await setOwnerTags(db, id, tagCheck.tags) : null;
-  if (!tagsSet && ["bio", "traits"].some((k) => k in input)) await refreshAutoTags(db, id);
+  if (!tagsSet && (goingOn || ["bio", "traits"].some((k) => k in input))) await refreshAutoTags(db, id);
 
   const updated = [...columns, ...(hidingChanged ? ["hiding"] : []), ...(tagsSet ? ["tags"] : [])];
   return json({ id, updated, ...(hidingChanged ? { hiding: (await ownSecrets(db, id)).map((s) => s.secret) } : {}), ...(tagsSet?.ok ? { tags: tagsSet.tags } : {}), soul_changed: input.soul !== undefined && (await soulWords()) !== soulBefore, signals_changed: signalsChanged, ...(afterDarkOff ? { after_dark_switched_off: true } : {}), ...(soulKeys.unknown.length ? { ignored_soul_keys: soulKeys.unknown } : {}) }, 200, sess);

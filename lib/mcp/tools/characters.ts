@@ -13,6 +13,7 @@ import { type Character, loadCharacter, pronounWarnings, soulBaseSignals } from 
 import { type Lookalike, lookAlikeGateOn, matchedFields, originalityForAgents, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../../originality";
 import { characterCopy, sheetRefusal } from "../../franchises";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, sheetPgIssues } from "../../safety";
+import { checkedFields } from "../../sheet-check";
 import { originalityWithConcepts } from "../../originality-concept";
 import { shortName } from "../../names";
 import { nameCheck } from "../../name-check";
@@ -23,7 +24,7 @@ import { deleteCharacter } from "../../account";
 import { invalidateGraph } from "../../graph-cache";
 import { dealtHotTakes, type StoredHotTakes } from "../../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../../life";
-import { extrasFields, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, profileMissing, type CharacterExtras } from "../../extras";
+import { normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, profileMissing, type CharacterExtras } from "../../extras";
 import { seasonCastIds } from "../../season-cast";
 import { type PartnerStyle, PARTNER_STYLES } from "../../partners-shared";
 import { loadLessons } from "../../character-lessons";
@@ -1039,11 +1040,11 @@ export async function handleForgetMemory(args: Record<string, unknown>, session:
 function sheetContentRefusal(sheet: Record<string, unknown>): Record<string, unknown> | null {
   const str = (v: unknown) => (typeof v === "string" ? v : undefined);
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
-  const extras = sheet.extras && typeof sheet.extras === "object" ? normaliseExtras(sheet.extras as Parameters<typeof normaliseExtras>[0]) : {};
-  const fields = {
+  const fields = checkedFields({
     name: str(sheet.name), bio: str(sheet.bio), traits: list(sheet.traits), want: str(sheet.want), dealbreaker: str(sheet.dealbreaker),
-    appearance: str(sheet.appearance), voice: str(sheet.voice), this_week: str(sheet.this_week), hiding: str(sheet.hiding), ...extrasFields(extras),
-  };
+    appearance: str(sheet.appearance), voice: str(sheet.voice), this_week: str(sheet.this_week), hiding: list(sheet.hiding),
+    extras: sheet.extras && typeof sheet.extras === "object" ? normaliseExtras(sheet.extras as Parameters<typeof normaliseExtras>[0]) : null,
+  });
   const copy = characterCopy(fields);
   if (copy) return { reason: "real_person", field: copy.field, words: copy.phrase, message: copy.message };
   const verdict = checkSheetText(fields);
