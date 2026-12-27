@@ -373,13 +373,23 @@ async function main() {
       { name: "everything", path: "/everything" },
       // A returning creator: "Since you were here" first (lib/since.ts, J4).
       { name: "home-owner", path: "/", as: "owner" },
-      // The Character.AI rescue door (2026-11-14): /import with the three steps above the box.
-      { name: "import-cai", path: "/import?from=cai" },
+      // The Character.AI rescue door (2026-11-14): the short form (lib/bring.ts), with the paste box and its three steps
+      // folded under it, opened here.
       {
-        // "Bring their history" (lib/import-history.ts): the plain page with its second box, then a card and a pasted
-        // chat read into the checklist (the stub showrunner answers the reader's call), each line with its tick.
+        name: "import-cai",
+        path: "/import?from=cai",
+        walk: async (page) => {
+          const paste = page.getByText("Paste a card, a description or a whole chat instead");
+          if (await paste.count()) await paste.click();
+          await page.locator("#import-text").waitFor();
+        },
+      },
+      {
+        // "Bring their history" (lib/import-history.ts): the paste box as the builder's own link opens it, with its second
+        // box, then a card and a pasted chat read into the checklist (the stub showrunner answers the reader's call), each
+        // line with its tick.
         name: "import-history",
-        path: "/import",
+        path: "/import?from=builder",
         walk: async (page) => {
           await page.getByRole("button", { name: "Try an example card" }).click();
           await page

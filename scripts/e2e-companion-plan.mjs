@@ -4,7 +4,8 @@
  * lib/paid-plans.ts; docs/companions.md) in a real browser, against the production build with a local stub for the model:
  *
  *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account → a
- *   first visitor's tap on Text asks their age right there and opens the conversation → a
+ *   first visitor's tap on Text asks their age right there and opens the conversation → somebody from another app says
+ *   who their character is and where the two left off, and the character texts first → a
  *   signed-in person opens a companion and talks; the free replies left show under the box → when they're gone the box gives way to the plan →
  *   the plan page says the price and the renewal, Subscribe waits for both boxes and goes to the Payment Link with a
  *   random checkout id → Stripe's signed webhook starts the plan: no limit, the plan page and the account page say so →
@@ -196,6 +197,43 @@ async function main() {
         await yes.click();
         await p.waitForURL((u) => /^\/companion\/[^/]+$/.test(u.pathname), { timeout: 20_000 });
         await p.getByRole("textbox", { name: "Your message" }).waitFor({ timeout: 10_000 });
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    // /import's short form (app/import/BringForm.tsx, lib/bring.ts): from a stranger's phone to the character's first text.
+    await step("somebody from another app says where they left off, and the character texts them first, theirs alone", async () => {
+      const ctx = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }));
+      try {
+        const p = await ctx.newPage();
+        await p.goto(`${base}/import?from=cai`);
+        await p.getByRole("heading", { level: 1, name: "Pick up where you two left off" }).waitFor();
+        const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert(wide <= 1, `the form pushes the page sideways by ${wide}px`);
+        await p.getByLabel("Their name").fill("Orsolya Quill");
+        await p.getByLabel("Age", { exact: true }).fill("34");
+        await p.getByLabel("Who are they?").fill("Runs a night bakery. Pretends not to like anybody.");
+        await p.getByLabel("Where did you two leave off?").fill("She burned the last tray and blamed the oven. I said she owed me a croissant.");
+        await p.getByLabel("What they call you (optional)").fill("Wren");
+        await p.getByLabel(/^I'm 18 or older\./).check();
+        await shot(p, "import-short-form-phone");
+        await p.getByRole("button", { name: "Have them text me" }).click();
+        await p.waitForURL((u) => /^\/companion\/[^/]+$/.test(u.pathname), { timeout: 30_000 });
+        await p.locator(".companion-thread .chat-note", { hasText: "Orsolya is an AI character, not a real person." }).waitFor({ timeout: 10_000 });
+        const texts = p.locator(".companion-thread .chat-row-a .chat-bubble", { hasText: "Tell me more, I'm listening." });
+        await texts.first().waitFor({ timeout: 20_000 });
+        assert((await texts.count()) === 1, "one first text");
+        await shot(p, "import-first-text-phone");
+        const box = p.getByRole("textbox", { name: "Your message" });
+        await box.fill("You still owe me that croissant.");
+        await box.press("Enter");
+        await texts.nth(1).waitFor({ timeout: 20_000 });
+        // Nobody else's: no page, and on no list.
+        const anybody = await adultContext();
+        const list = await anybody.request.get(`${base}/characters?tab=people&q=Orsolya`);
+        assert(!(await list.text()).includes("Orsolya Quill"), "a brought character is on the public list");
+        await anybody.close();
       } finally {
         await ctx.close();
       }
