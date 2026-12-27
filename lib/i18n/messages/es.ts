@@ -3212,8 +3212,7 @@ const catalog: Catalog = {
     "Afternoon, {name}.": "Buenas tardes, {name}.",
     "Evening, {name}.": "Buenas noches, {name}.",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelor es para adultos (18+), así que no podemos aceptar esta pregunta.",
-    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor es para adultos (18+), así que este chat queda cerrado y no se ha guardado nada de lo que has dicho aquí. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera.",
-    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor es para adultos (18+), así que esta cita ha terminado y no se ha guardado nada de lo que has dicho. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",
@@ -6380,7 +6379,8 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "Pega un chat en la segunda casilla y recordará lo que importaba en él.",
     "So this is where we were: “{words}”": "Entonces nos quedamos en esto: «{words}»",
     "What happened next?": "¿Y qué pasó después?",
-    "So. Where were we?": "Bueno. ¿Por dónde íbamos?"
+    "So. Where were we?": "Bueno. ¿Por dónde íbamos?",
+    "Writes what your companions text you, through OpenRouter.": "Escribe lo que te mandan tus compañeros, a través de OpenRouter."
   }
 };
 

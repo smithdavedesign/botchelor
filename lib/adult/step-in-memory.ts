@@ -23,7 +23,9 @@
  */
 import { randomUUID } from "node:crypto";
 import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "../crisis";
+import { ageReaders, lineSaysMinor } from "../age-ask";
 import type { Db } from "../db";
+import { closeForMinor, UNDER_18_MESSAGE } from "../minor-flags";
 import type { Model } from "../model";
 import { narrationGuard } from "../narration";
 import { checkAdultText } from "../safety";
@@ -129,11 +131,23 @@ function refusal(text: string): MemoryFail | null {
   return null;
 }
 
-/** refusal(), with a crisis answer counted as a referral (crisis_referrals, lib/crisis.ts: the day and Step in's surface). */
-async function refused(db: Db, text: string): Promise<MemoryFail | null> {
+/**
+ * refusal(), with a crisis answer counted as a referral (crisis_referrals, lib/crisis.ts: the day and Step in's surface),
+ * and an account that says it's somebody under 18 closed, as a line of a scene closes it (lib/minor-flags.ts).
+ */
+async function refused(db: Db, viewer: string, text: string): Promise<MemoryFail | null> {
   const no = refusal(text);
-  if (no?.crisis_resources) await countReferral(db, "after_dark_step_in");
-  return no;
+  const young = await lineSaysMinor(() => ageReaders(db), text);
+
+  if (young) await closeForMinor(db, viewer, "after_dark", new Date(), null);
+
+  if (no?.crisis_resources) {
+    await countReferral(db, "after_dark_step_in");
+
+    return no;
+  }
+
+  return young ? fail(403, "adults_only", UNDER_18_MESSAGE) : no;
 }
 
 /** Makes room for one more: the least used fact the viewer didn't write or pin goes when a character's list is full. */
@@ -151,7 +165,7 @@ export async function addFact(db: Db, viewer: string, characterId: string, input
   if (!(await memoryOn(db, viewer))) return fail(409, "memory_off", "Turn memory on first.");
   const text = tidy(input);
   if (!text) return fail(400, "empty", "Write what they should remember first.");
-  const no = await refused(db, text);
+  const no = await refused(db, viewer, text);
   if (no) return no;
   const have = await listFacts(db, viewer, characterId);
   if (have.some((f) => same(f.text, text))) return fail(409, "known", "They already remember that.");
@@ -170,7 +184,7 @@ export async function editFact(db: Db, viewer: string, factId: string, change: {
   if (change.text !== undefined) {
     text = tidy(change.text);
     if (!text) return fail(400, "empty", "Write what they should remember, or forget it instead.");
-    const no = await refused(db, text);
+    const no = await refused(db, viewer, text);
     if (no) return no;
   }
   const after = (

@@ -3212,8 +3212,7 @@ const catalog: Catalog = {
     "Afternoon, {name}.": "Siang, {name}.",
     "Evening, {name}.": "Malam, {name}.",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelor untuk orang dewasa (18+), jadi pertanyaan ini tidak bisa kami terima.",
-    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor untuk orang dewasa (18+), jadi obrolan ini ditutup dan tidak ada yang kamu katakan di sini yang disimpan. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja.",
-    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor untuk orang dewasa (18+), jadi kencan ini sudah berakhir dan tidak ada yang kamu katakan yang disimpan. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6380,7 +6379,8 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya.",
     "So this is where we were: “{words}”": "Jadi, terakhir kita sampai di sini: “{words}”",
     "What happened next?": "Terus, habis itu gimana?",
-    "So. Where were we?": "Nah. Kita sampai di mana, ya?"
+    "So. Where were we?": "Nah. Kita sampai di mana, ya?",
+    "Writes what your companions text you, through OpenRouter.": "Menulis pesan yang dikirim para pendampingmu, lewat OpenRouter."
   }
 };
 

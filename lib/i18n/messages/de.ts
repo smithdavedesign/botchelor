@@ -3212,8 +3212,7 @@ const catalog: Catalog = {
     "Afternoon, {name}.": "Tag, {name}.",
     "Evening, {name}.": "Abend, {name}.",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelor ist für Erwachsene (18+), deshalb können wir diese Frage nicht annehmen.",
-    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor ist für Erwachsene (18+), deshalb ist dieser Chat geschlossen, und nichts, was du hier gesagt hast, wurde gespeichert. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da.",
-    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor ist für Erwachsene (18+), deshalb ist dieses Date beendet, und nichts, was du gesagt hast, wurde gespeichert. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Du hast uns gesagt, dass du unter 18 bist, und Botchelor ist für Erwachsene. Deshalb sind deine Chats und Dates hier geschlossen. Diese Nachricht wurde nicht gespeichert. Jemand von uns schaut sich jeden dieser Fälle an: Haben wir dich falsch verstanden, geht alles wieder auf. Wenn du jemanden zum Reden brauchst: Die Hilfetelefone auf /safety sind kostenlos und für alle da."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -6380,7 +6379,8 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "Füg einen Chat ins zweite Feld ein, und sie erinnert sich an das, was darin wichtig war.",
     "So this is where we were: “{words}”": "Also, hier waren wir stehen geblieben: „{words}“",
     "What happened next?": "Und wie ging es weiter?",
-    "So. Where were we?": "Also. Wo waren wir?"
+    "So. Where were we?": "Also. Wo waren wir?",
+    "Writes what your companions text you, through OpenRouter.": "Schreibt, was deine Begleiter dir schicken, über OpenRouter."
   }
 };
 

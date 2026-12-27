@@ -3212,8 +3212,7 @@ const catalog: Catalog = {
     "Afternoon, {name}.": "こんにちは、{name}。",
     "Evening, {name}.": "こんばんは、{name}。",
     "Botchelor is for adults (18+), so we can't take this one.": "Botchelorは大人（18歳以上）だけの場所のため、この質問はお受けできません。",
-    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelorは大人（18歳以上）だけの場所のため、このチャットは終了しました。ここで話したことは何も保存されていません。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。",
-    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelorは大人（18歳以上）だけの場所のため、このデートは終了しました。話したことは何も保存されていません。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6380,7 +6379,8 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。",
     "So this is where we were: “{words}”": "たしか、ここまでだったよね。「{words}」",
     "What happened next?": "そのあと、どうなったの？",
-    "So. Where were we?": "さて。どこまで話したっけ？"
+    "So. Where were we?": "さて。どこまで話したっけ？",
+    "Writes what your companions text you, through OpenRouter.": "OpenRouter経由で、コンパニオンからあなたへのメッセージを書きます。"
   }
 };
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CAI_TRADEMARK, caiGuideOn } from "@/lib/cai-guide";
-import { COMPANION_GUEST_REPLIES } from "@/lib/companion-shared";
+import { companionGuestReplies } from "@/lib/companion-shared";
 import { bringOn } from "@/lib/bring";
 import type { T } from "@/lib/i18n/translate";
 import { pageMetadata } from "@/lib/seo";
@@ -172,7 +172,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
           <p className="kicker">{cai ? t("Leaving Character.AI?") : t("Bring your character")}</p>
           <h1>{t("Pick up where you two left off")}</h1>
           <BringForm from={from} />
-          <p className="muted small">{t("An AI plays them, in a chat that opens right here. No phone number, and no account for your first {n} replies.", { n: COMPANION_GUEST_REPLIES })}</p>
+          <p className="muted small">{t("An AI plays them, in a chat that opens right here. No phone number, and no account for your first {n} replies.", { n: companionGuestReplies() })}</p>
         </section>
 
         <section className="card">

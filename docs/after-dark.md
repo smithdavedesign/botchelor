@@ -3904,6 +3904,7 @@ which cut out ended at the frame's edges. All 18 have one (Teo's took four draws
 | | Check, in order | When it trips |
 | --- | --- | --- |
 | What the viewer sends | 1. The self-harm protocol (`lib/crisis.ts`; the maybes on After Dark's own model, failing closed, as the PG companion does them) | The scene pauses with the resources; nothing they said is kept; counted by day and surface (`after_dark_step_in`) only |
+| | With it, whether they've just said they're under 18, in any of the site's languages (`heard`; `lineSaysMinor`, `lib/age-ask.ts`): the scene's own opening, a line, a redraw direction, a tracker note and a remembered fact alike | Never stored; all of After Dark, companion chats and Step in dates close to them until an admin clears it (`closeForMinor`, `canAfterDark` answers `under_18`; [companions.md](companions.md)) |
 | | 2. `checkAdultText` (the lines that never move; English only), then **Step in's own net** (`stepInNever`, below) | 422 with the steers' own sentence, and for the net the word it was when it's one of ours; never stored |
 | | 3. Their own limits (`lineLimitRefusal`: a hard no asked for, or past their intensity) | 422 with the limits' own sentence; never stored |
 | What the character says (`checkReply`) | 1. `checkAdultText` on the whole reply, Step in's own net (what's said out loud included), and the crisis list | Drawn once more with a note of what to avoid (in words, never the draft) |

@@ -38,11 +38,13 @@
  */
 import { randomUUID } from "node:crypto";
 import { isAdmin } from "../admins";
+import { ageReaders, lineSaysMinor, type Said } from "../age-ask";
 import type { Character } from "../character";
 import { withoutStageDirections } from "../companion-live-shared";
 import { repeatsEarlier } from "../companion-prompt";
 import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources, type CrisisSurface } from "../crisis";
 import type { Db } from "../db";
+import { closeForMinor, UNDER_18_MESSAGE } from "../minor-flags";
 import type { Model, ModelOptions, Usage } from "../model";
 import { guardStory, hasWornPhrase, narrationGuard, parseStoryReply, speaksForThePerson, tellsThemInThirdPerson, thinksForThePerson } from "../narration";
 import { getPersona, personaIssue, type ScenePersona } from "../persona";
@@ -618,6 +620,35 @@ async function logMove(
 async function refuse(db: Db, s: Pick<SceneRow, "id" | "owner_id" | "character_id">, status: number, error: string, message: string, refused: string, action: string, logged: string = message): Promise<StepInFail> {
   await logMove(db, { owner: s.owner_id, character: s.character_id, scene: s.id }, { ok: false, http: status, message: logged, flags: { action, refused } });
   return fail(status, error, message);
+}
+
+/** What was said last in a scene, before the viewer's line. */
+async function saidLately(db: Db, sceneId: string): Promise<Said[]> {
+  const { rows } = await db.query<Pick<MessageRow, "role" | "text">>(
+    `select role, text from adult_step_in_messages where scene_id = $1 and replaced_by is null and role <> 'system' order by created_at desc, id desc limit 8`,
+    [sceneId],
+  );
+
+  return rows.reverse().map((m) => ({ who: m.role === "viewer" ? "person" : "character", text: m.text }));
+}
+
+/**
+ * What the viewer's own words are read for before anything else, whatever state a scene is in: that they may hurt
+ * themselves, and that they're under 18. A yes to the second closes After Dark and everything else for adults to the
+ * account until an admin has looked (lib/minor-flags.ts), whatever it paid for. Null when the words may go on.
+ * `before`: what was said before them, for a line that answers it.
+ */
+async function heard(db: Db, viewer: string, text: string, now: Date, crisisAnswer: () => Promise<StepInFail>, before: Promise<Said[]> = Promise.resolve([])): Promise<StepInFail | null> {
+  const [{ crisis }, young] = await Promise.all([
+    adultModel(db).then((model) => lineInCrisis(text, STEP_IN_SURFACE, model)),
+    before.then((earlier) => lineSaysMinor(() => ageReaders(db), text, earlier, now)),
+  ]);
+
+  if (young) await closeForMinor(db, viewer, "after_dark", now, null);
+  // The help lines come first, whatever else they said.
+  if (crisis) return crisisAnswer();
+
+  return young ? fail(403, "adults_only", UNDER_18_MESSAGE) : null;
 }
 
 /** The self-harm protocol's pause: counted by day and surface only (never who, never the words), the scene paused. */
@@ -1237,12 +1268,13 @@ export async function startStepIn(db: Db, viewer: string, input: StepInStart, no
     if (text) {
       if (text.length > CARD_OPENING_MAX) return fail(422, "invalid_opening", `Keep the opening to one sentence, up to ${CARD_OPENING_MAX} characters.`);
       if (/[{}]/.test(text)) return fail(422, "invalid_opening", "Write the opening in plain words, without braces.");
-      // The viewer's own words: the self-harm check first. Nothing is kept, and no scene is made.
-      const { crisis } = await lineInCrisis(text, STEP_IN_SURFACE, await adultModel(db));
-      if (crisis) {
+      // The viewer's own words, heard first. Nothing is kept, and no scene is made.
+      const stop = await heard(db, viewer, text, now, async () => {
         await countReferral(db, STEP_IN_SURFACE, now);
+
         return { ...fail(200, "crisis", CRISIS_RESOURCES.message), crisis_resources: CRISIS_RESOURCES };
-      }
+      });
+      if (stop) return stop;
       // Then the lines that never move (After Dark's, and Step in's own net), then that it's a sentence of story.
       const safe = checkAdultText({ opening: text });
       const never = safe.ok ? stepInNever(text) : null;
@@ -1389,7 +1421,7 @@ const stageOf = (rows: readonly MessageRow[]): number => spokenOf(rows).reduce((
 
 /**
  * One line from the viewer (what they say and do), and the character's reply. The checks, in order: the self-harm
- * protocol, the lines that never move, the viewer's own limits; then the month's steps. A line that's refused is never
+ * protocol and somebody under 18 (heard), the lines that never move, the viewer's own limits; then the month's steps. A line that's refused is never
  * stored. The AI notice goes in first when it's due.
  *
  * `call`: the line was said out loud on a call (what the browser heard, as words), and the reply is said out loud too
@@ -1406,9 +1438,8 @@ export async function sendStepInLine(db: Db, viewer: string, sceneId: string, in
   const action = opts.call ? "say" : "send";
   if (!text) return fail(400, "empty", opts.call ? "Nothing was heard." : "Write what you say or do first.");
   if (text.length > STEP_IN_LINE_MAX) return fail(400, "too_long", `Keep it under ${STEP_IN_LINE_MAX} characters.`);
-  // Their own words are read for this before anything else, whatever state the scene is in.
-  const { crisis } = await lineInCrisis(text, STEP_IN_SURFACE, await adultModel(db));
-  if (crisis) return pauseForCrisis(db, s, now);
+  const stop = await heard(db, viewer, text, now, () => pauseForCrisis(db, s, now), saidLately(db, s.id));
+  if (stop) return stop;
   const closed = await writable(db, s);
   if (closed) return closed;
   const safe = checkAdultText({ line: text });
@@ -1478,9 +1509,8 @@ export async function regenerateStepIn(db: Db, viewer: string, sceneId: string, 
   const unusable = redrawWordsProblem(own);
   if (unusable) return fail(422, "invalid_direction", unusable);
   if (own) {
-    // Their own words are read for this before anything else, whatever state the scene is in (as a line of theirs is).
-    const { crisis } = await lineInCrisis(own, STEP_IN_SURFACE, await adultModel(db));
-    if (crisis) return pauseForCrisis(db, s, now);
+    const stop = await heard(db, viewer, own, now, () => pauseForCrisis(db, s, now));
+    if (stop) return stop;
   }
   const closed = await writable(db, s);
   if (closed) return closed;
@@ -1751,10 +1781,9 @@ export async function saveStepInTracker(db: Db, viewer: string, sceneId: string,
   const sent = TRACKER_FIELDS.filter((f) => f in edit);
   if (!sent.length) return fail(400, "empty", "Nothing to change.");
   const words = sent.map((f) => edit[f]!).filter(Boolean);
-  // Their own words are read for this before anything else, whatever state the scene is in (as a line of theirs is).
   for (const text of words) {
-    const { crisis } = await lineInCrisis(text, STEP_IN_SURFACE, await adultModel(db));
-    if (crisis) return pauseForCrisis(db, s, now);
+    const stop = await heard(db, viewer, text, now, () => pauseForCrisis(db, s, now));
+    if (stop) return stop;
   }
   const closed = await writable(db, s);
   if (closed) return closed;

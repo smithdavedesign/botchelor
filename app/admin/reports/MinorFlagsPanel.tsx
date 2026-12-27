@@ -5,7 +5,8 @@ import type { MinorFlag } from "@/lib/minor-flags";
 import { okJson } from "@/lib/ok-json";
 
 /**
- * People who said they're under 18 in a companion chat (lib/minor-flags.ts): their companion chats are paused, kept.
+ * People who said they're under 18 in a companion chat, on a date they stepped into or in After Dark
+ * (lib/minor-flags.ts): all of those are closed to them, and kept.
  * Confirm deletes the account and all its data; Clear lifts the flag. A plan that still renews is cancelled and refunded
  * first (the route answers 409 until the admin says it is). Newest first, with how many wait in all. For a signed-in
  * admin account (lib/admin-auth.ts).
@@ -60,8 +61,7 @@ export default function MinorFlagsPanel() {
     <section className="card" data-minor-flags>
       <h2>Said they&apos;re under 18</h2>
       <p className="muted small">
-        Someone said they&apos;re under 18 in a companion chat, or as they brought a character here from another app. Their companion chats were paused when they
-        said it and stay closed; nothing is deleted yet.
+        Someone said they&apos;re under 18. Companion chats, dates they step into and After Dark closed to them when they said it and stay closed; nothing is deleted yet.
         Confirm deletes the account (or agent) and all its data, as the privacy notice promises; Clear lifts the flag if it was wrong.
       </p>
       <button type="button" className="secondary small" onClick={load}>
@@ -78,7 +78,7 @@ export default function MinorFlagsPanel() {
         <article key={f.user_id} className="card">
           <p>
             <strong>{f.account ? "An account" : f.surface === "mcp_companion" ? "An agent" : "A visitor without an account"}</strong> ·{" "}
-            {f.surface === "mcp_companion" ? "over MCP" : "on the site"} · {new Date(f.declared_at).toLocaleString()} · {f.characters} character
+            in {f.said_in} · {new Date(f.declared_at).toLocaleString()} · {f.characters} character
             {f.characters === 1 ? "" : "s"}
           </p>
           <p className="small muted">

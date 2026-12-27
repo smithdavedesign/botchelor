@@ -1,28 +1,40 @@
 /**
  * Someone who says they're under 18 (the privacy notice's Children section: "If we learn an account or an agent belongs
- * to someone under 18, we delete it and its data"). When they say it in a companion chat, on the site or over MCP
- * (lib/companion.ts screen): every companion chat of theirs is paused and stays closed, nothing more they say is kept,
- * and the id waits in minor_flags for an admin on /admin/reports. Confirm deletes the account and all its data
- * (lib/account.ts deleteAccount), once any plan that still renews has been cancelled (docs/runbooks/takedown.md);
- * Clear lifts the flag (a mistake, a joke about someone else, a count read as an age)
- * and the chats open again as they were. Nothing is deleted without an admin: a line in a chat is not proof of age.
+ * to someone under 18, we delete it and its data"). Said once, in a companion chat, on the site or over MCP, on a date
+ * they step into or in an After Dark scene (lib/age-ask.ts lineSaysMinor hears it), it closes all of them to that id
+ * (closeForMinor, then declaredMinor at each door): nothing more they say is kept, and the id waits in minor_flags for
+ * an admin on /admin/reports. Confirm deletes the account and all its data (lib/account.ts deleteAccount), once any
+ * plan that still renews has been cancelled (docs/runbooks/takedown.md); Clear lifts the flag (a mistake, a joke about
+ * someone else, a count read as an age) and everything opens again as it was. Nothing is deleted without an admin: a
+ * line in a chat is not proof of age.
  */
 import { currentAddress } from "./call-address";
 import type { Db } from "./db";
+import { clientMsg } from "./i18n/translate";
 import { overLimit } from "./limits";
 import { soft } from "./soft";
 
-/** Where they said it. `bring`: on the form that brings a character from another app (app/api/characters/bring). */
-export type MinorFlagSurface = "companion" | "mcp_companion" | "bring";
-const WHERE: Record<MinorFlagSurface, string> = {
+export type MinorFlagSurface = "companion" | "mcp_companion" | "step_in" | "after_dark" | "bring";
+
+/** Where it was said, as the alert and /admin/reports put it. */
+const SAID_IN: Record<MinorFlagSurface, string> = {
   companion: "a companion chat",
   mcp_companion: "an agent's companion chat",
-  bring: "the form that brings a character from another app",
+  step_in: "a date they stepped into",
+  after_dark: "an After Dark scene",
+  bring: "what they wrote to bring a character from another app",
 };
+
+/** What they're told, there and at every door it closes. */
+export const UNDER_18_MESSAGE = clientMsg(
+  "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.",
+);
 
 export type MinorFlag = {
   user_id: string;
   surface: MinorFlagSurface;
+  /** The surface in words: "an After Dark scene". */
+  said_in: string;
   declared_at: string;
   /** Whether the id has a sign-in (an account), or is an anonymous identity or an agent. */
   account: boolean;
@@ -44,7 +56,7 @@ export type RenewingCharge = {
 
 /**
  * Flags kept from one address (lib/call-address.ts): a few a day is a person, or a few people on one network. Past it the
- * chat still closes (the caller pauses it), but the id isn't queued and nobody is alerted: identities cost nothing to make,
+ * chat still closes (it's paused), but the id isn't queued and nobody is alerted: identities cost nothing to make,
  * and a script saying "I'm 15" from a fresh one on every call filled the queue and the house's alert email.
  */
 export const MINOR_FLAGS_PER_ADDRESS = { perHour: 3, perDay: 3 };
@@ -54,16 +66,36 @@ export const MINOR_FLAGS_PER_ADDRESS = { perHour: 3, perDay: 3 };
  */
 export const MINOR_FLAG_EMAILS = { perHour: 1, perDay: 8 };
 
-/** Whether this id has said it's under 18 and an admin hasn't cleared it. */
-export async function isFlaggedMinor(db: Db, userId: string): Promise<boolean> {
+/**
+ * SQL that's true for an id that has said it's under 18 and hasn't been cleared, for a query that already reads the
+ * person: `id` is where the query keeps it. The threads count too: past MINOR_FLAGS_PER_ADDRESS nobody is queued.
+ */
+export const saidUnder18Sql = (id: string): string =>
+  `(exists (select 1 from minor_flags said where said.user_id = ${id}) or exists (select 1 from companion_threads said where said.user_id = ${id} and said.minor_declared_at is not null))`;
+
+/** Whether this id has said it's under 18, anywhere: what's for adults stays closed to it until an admin clears it. */
+export async function declaredMinor(db: Db, userId: string): Promise<boolean> {
+  return (await db.query(`select 1 where ${saidUnder18Sql("$1::text")}`, [userId])).rows.length > 0;
+}
+
+/**
+ * They've just said it: every companion chat of theirs pauses, and the id is queued for an admin (flagMinor), which is
+ * what closes the rest. `address`: the request's, for flagMinor's cap; null where only a paying account can say it.
+ */
+export async function closeForMinor(db: Db, userId: string, surface: MinorFlagSurface, now: Date = new Date(), address: string | null = currentAddress()): Promise<void> {
+  await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [userId, now.toISOString()]);
+  await flagMinor(db, userId, surface, now, address);
+}
+
+/** Whether this id is in the queue. */
+async function isFlaggedMinor(db: Db, userId: string): Promise<boolean> {
   return (await db.query(`select 1 from minor_flags where user_id = $1`, [userId])).rows.length > 0;
 }
 
 /**
- * The moment someone says they're under 18: the id goes in the queue and the house is told (a repeat changes nothing).
- * The caller pauses the chats (lib/companion.ts screen); nothing is deleted until an admin confirms. Past
- * MINOR_FLAGS_PER_ADDRESS from the request's address the id isn't queued and no one is told; past MINOR_FLAG_EMAILS the
- * alert goes to the webhook only. Returns whether this was a new flag.
+ * The id goes in the queue and the house is told (a repeat changes nothing); nothing is deleted until an admin confirms.
+ * Past MINOR_FLAGS_PER_ADDRESS from the request's address the id isn't queued and no one is told; past MINOR_FLAG_EMAILS
+ * the alert goes to the webhook only. Returns whether this was a new flag.
  */
 export async function flagMinor(
   db: Db,
@@ -98,7 +130,7 @@ export async function listMinorFlags(db: Db): Promise<{ flags: MinorFlag[]; tota
   );
   const total = rows.length < 200 ? rows.length : Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? rows.length);
   const charges = await renewingCharges(db, rows.map((r) => r.user_id));
-  const flags = rows.map((r) => ({ ...r, declared_at: new Date(r.declared_at).toISOString(), renewing: charges.get(r.user_id) ?? [] }));
+  const flags = rows.map((r) => ({ ...r, said_in: SAID_IN[r.surface], declared_at: new Date(r.declared_at).toISOString(), renewing: charges.get(r.user_id) ?? [] }));
   return { flags, total };
 }
 
@@ -147,7 +179,7 @@ export async function confirmMinorFlag(db: Db, userId: string, o: { plansCancell
   return { done: "deleted" };
 }
 
-/** Clear: the flag was wrong. Companion chats open again, with everything in them, as they were before it was made. */
+/** Clear: the flag was wrong. Everything opens again, companion chats with all that was in them, as before it was made. */
 export async function clearMinorFlag(db: Db, userId: string): Promise<boolean> {
   const gone = (await db.query<{ declared_at: Date | string }>(`delete from minor_flags where user_id = $1 returning declared_at`, [userId])).rows[0];
   if (!gone) return false;
@@ -169,11 +201,11 @@ async function alertMinorFlag(db: Db, surface: MinorFlagSurface, email: boolean,
   const { sendAccountEmail } = await import("./email");
   const { siteUrl } = await import("./site");
   const waiting = Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? 1);
-  const where = WHERE[surface];
+  const where = SAID_IN[surface];
   const subject = "[Under 18] Someone said they're under 18";
   const queue = waiting > 1 ? ` ${waiting} flags are waiting in all.` : "";
   const lines = [
-    `Someone said they're under 18 in ${where} on Botchelor. Their companion chats are paused and closed; nothing is deleted until you confirm.${queue}`,
+    `Someone said they're under 18 in ${where} on Botchelor. Companion chats, dates they step into and After Dark are closed to them; nothing is deleted until you confirm.${queue}`,
     `Confirm (delete the account and all its data) or clear the flag: ${siteUrl()}/admin/reports`,
   ];
   const text = lines.join("\n");

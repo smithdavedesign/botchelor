@@ -13,7 +13,7 @@ import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companio
 import { SESSION_COOKIE } from "@/lib/http";
 import { setTranslatorForTests } from "@/lib/language-check";
 import { countHit } from "@/lib/limits";
-import { isFlaggedMinor } from "@/lib/minor-flags";
+import { declaredMinor } from "@/lib/minor-flags";
 import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -180,7 +180,7 @@ describe("somebody under 18", () => {
     const one = await bring({ left_off: "I told him I'm 15 and he said it's fine." }, { cookie });
     expect([one.status, one.body.error, one.body.field]).toEqual([403, "adults_only", undefined]);
     expect(one.cookies.some((c) => c.startsWith(`${ADULT_COOKIE}=;`))).toBe(true);
-    expect(await isFlaggedMinor(t.db, id)).toBe(true);
+    expect(await declaredMinor(t.db, id)).toBe(true);
     expect((await bring({}, { cookie })).body.error).toBe("adults_only");
     expect(await (await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }))).json()).toMatchObject({ stop: { error: "adults_only" } });
     await nothingKept();

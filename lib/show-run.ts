@@ -109,6 +109,11 @@ export async function showRun(db: Db, showId: string, now: Date = new Date()): P
   return { show: { id: show.id, title: show.title }, season, format: seasonFormat(season.format as SeasonFormatSlug), cast, lead: cast.find((c) => c.source === "lead")?.character_id ?? null };
 }
 
+/** One show's run at `now` while its switch is on (lib/bot-island-config.ts): null when off, between seasons, or unknown. */
+export async function liveShowRun(db: Db, showId: string, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<ShowRun | null> {
+  return showSwitchedOn(showId, env) ? showRun(db, showId, now) : null;
+}
+
 /** Every show but Botchelor with a season running at `now`, and its switch on (lib/bot-island-config.ts). */
 export async function secondShows(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<ShowRun[]> {
   const { rows } = await db.query<{ show_id: string }>(

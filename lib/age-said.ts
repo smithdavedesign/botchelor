@@ -352,11 +352,6 @@ export function saysMinor(text: string, before = ""): boolean {
   return saysUnder18(said) || said.split("\n").some((line) => AGE_LABEL.test(line) || states(line, asked, ME, EAST_ME));
 }
 
-const YOUNG_NUMBER = new RegExp(`(?<!\\d)(?:[3-9]|1[0-7])(?!\\d)|[三四五六七八九十]|열| (?:${YOUNG}) `);
-
-/** Whether a text has a number that could be an age under 18: only then does what was said before it change the answer. */
-export const hasYoungNumber = (text: string): boolean => YOUNG_NUMBER.test(latin(text)) || YOUNG_NUMBER.test(text.normalize("NFKC"));
-
 const firstLine = (text: string, stops: (line: string) => boolean): string | null => text.split("\n").find((line) => line.trim() !== "" && stops(line))?.trim() ?? null;
 
 /** The first line of a chat in which somebody says they're under 18, or that says the character (`name`) is; or null. */

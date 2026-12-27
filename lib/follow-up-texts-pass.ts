@@ -16,7 +16,8 @@
 import { companionAllowance } from "./companion-plan";
 import { SESSION_GAP_HOURS } from "./companion-prompt";
 import { updateRecaps } from "./companion-recaps";
-import { declaredMinor, draftFirstText, followUpWriter, postFromCharacter } from "./companion";
+import { draftFirstText, followUpWriter, postFromCharacter } from "./companion";
+import { declaredMinor } from "./minor-flags";
 import type { Db } from "./db";
 import { followUpCue, followUpDecision, followUpTextsOn, FOLLOW_UP_DAYS, PRIVATE_NOTICE, quietHoursFrom, type FollowUpWhy } from "./follow-up-texts";
 import type { Model } from "./model";

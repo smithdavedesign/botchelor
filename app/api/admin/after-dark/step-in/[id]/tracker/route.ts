@@ -45,6 +45,8 @@ export const PUT = handle(async (req: Request, ctx: Ctx) => {
   if (r.ok) return json({ tracker: r.tracker });
   if (r.status === 404) return hidden();
   const { ok: _ok, status, ...body } = r;
+  if (r.error === "adults_only") return json(body, status);
+
   const now = await getStepInScene(db, viewer, id);
   return json({ ...body, ...(now.ok ? { scene: now.view } : {}) }, status);
 });

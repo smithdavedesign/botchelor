@@ -77,14 +77,9 @@ import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
-import { hasYoungNumber, saysMinor } from "./age-said";
-import { clientMsg } from "./i18n/translate";
+import { ageReaders, lineSaysMinor, type Said } from "./age-ask";
 import { checkFamilyTalk } from "./safety";
 
-/** What someone who says they're under 18 is told when their companion chat closes. */
-export const UNDER_18_MESSAGE = clientMsg(
-  "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.",
-);
 import { showPersona } from "./persona";
 import { GENERIC_OPENINGS, openedTerms } from "./scene-cards";
 import { openingHasSides, resolveOpening } from "./scene-opening";
@@ -93,7 +88,7 @@ import { companionStory } from "./story-state";
 import { companionStoryOf, sceneKey } from "./companion-story";
 import { showSheetFor } from "./companion-sheet";
 import { companionTrackerOn } from "./companion-reader";
-import { flagMinor, isFlaggedMinor, type MinorFlagSurface } from "./minor-flags";
+import { closeForMinor, declaredMinor, saidUnder18Sql, UNDER_18_MESSAGE } from "./minor-flags";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
 import { venue, venueName, type VenueId } from "./venues";
 import { storedWorldWords } from "./world-words";
@@ -159,8 +154,12 @@ export const NOTICE_EVERY_HOURS = 3;
 
 /* ------------------------------------------------ the model ------------------------------------------------ */
 
-/** The companions' writer: DeepSeek on OpenRouter (about $0.001 a message), never the show's free quota. */
-export const COMPANION_DEFAULT_MODEL = "deepseek/deepseek-chat-v3.1:nitro";
+/**
+ * The companions' writer: DeepSeek V4.1 Flash on OpenRouter (about $0.0004 a message), never the show's free quota. On
+ * the same people and judge it beat V3.1, the writer before it, on every score and in a third of the time
+ * (docs/companion-quality.md, 2026-12-27).
+ */
+export const COMPANION_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 /**
  * OpenRouter with the saved key (After Dark's, on the reviewed hosts that don't keep prompts), falling back to the show's
@@ -176,7 +175,7 @@ export async function companionModel(db: Db, env: Record<string, string | undefi
  * reply puts the show's model behind it (companionModel); the words of a character's world (lib/world-words.ts) don't,
  * so a failed call there means no words, never a call on the show's model.
  */
-export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env, leash: { timeoutMs?: number; retryDelaysMs?: number[] } = {}): Promise<Model | null> {
+export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env, leash: { timeoutMs?: number; retryDelaysMs?: number[]; thinks?: boolean } = {}): Promise<Model | null> {
   const { openrouter } = await adultKeys(db).catch(() => ({ openrouter: null }));
   if (!openrouter) return null;
   return openAICompatibleModel({
@@ -186,9 +185,20 @@ export async function companionWriter(db: Db, env: Record<string, string | undef
     // With the show's model behind it (25 s, then its own fallback's 25 s), a reply answers inside Cloudflare's 100 s.
     timeoutMs: leash.timeoutMs ?? 30_000,
     retryDelaysMs: leash.retryDelaysMs ?? [1_500],
-    extraBody: { usage: { include: true }, provider: adultProviderRouting(env) },
+    extraBody: companionCallBody(env, leash.thinks),
   });
 }
+
+/**
+ * What every call to the companions' writer carries: its cost counted, the reviewed hosts only, and no thinking first
+ * (the newer models think by default, which a reply that should come in a second or two can't wait for). `thinks`: for a
+ * question that has to be answered right (lib/age-ask.ts).
+ */
+export const companionCallBody = (env: Record<string, string | undefined> = process.env, thinks = false): Record<string, unknown> => ({
+  usage: { include: true },
+  provider: adultProviderRouting(env),
+  reasoning: { effort: thinks ? "medium" : "none" },
+});
 
 let modelForTests: Model | null = null;
 /** Tests script the companion's model (lib/model.ts setModelForTests covers the fallback). */
@@ -245,7 +255,8 @@ type ThreadRow = {
   last_at: string;
   notice_at: string | null;
   paused_at: string | null;
-  minor_declared_at?: string | null;
+  /** They've said they're under 18, here or anywhere (lib/minor-flags.ts): every chat of theirs is closed. */
+  closed?: boolean;
   reply_length: ReplyLength;
   /** True until the person turns this character's texts on ("Hear from" on a verdict card, or the thread's Settings). */
   muted_proactive: boolean;
@@ -283,7 +294,7 @@ const NOT_FOUND = fail(404, "not_found", "Not found.");
 
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
-    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, follow_up_texts, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice, brought, hello_at from companion_threads where id = $1 and user_id = $2`,
+    `select id, user_id, character_id, last_at, notice_at, paused_at, ${saidUnder18Sql("$2::text")} as closed, reply_length, muted_proactive, follow_up_texts, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice, brought, hello_at from companion_threads where id = $1 and user_id = $2`,
     [threadId, userId],
   );
   return rows[0] ?? null;
@@ -478,22 +489,18 @@ const openerCue = (t: Pick<ThreadRow, "id" | "scene" | "roleplay" | "opening">, 
 /** The user turn that has the character text first once a scene is over (asked for over MCP; the chat waits for the person). */
 const TEXTING_CUE = "(The scene's over and you're both back to texting. Pick the conversation up your way, in a line or two.)";
 
+const CLOSED = fail(403, "adults_only", UNDER_18_MESSAGE);
+
+/** A thread that isn't theirs, or isn't there: for someone who said they're under 18 (whose threads are deleted), say why. */
+async function missing(db: Db, userId: string): Promise<CompanionFail> {
+  return (await declaredMinor(db, userId)) ? CLOSED : NOT_FOUND;
+}
+
 /**
  * Starts (or finds) this person's thread with a character. A new one opens with the AI notice and the character's
  * first message (left out if the model is down: the person can say hi first). `opener: false` (postFromCharacter):
  * the notice only, since the character's first words are about to be written without the model.
  */
-/** Whether this person has said they're under 18 in any companion chat: every chat of theirs stays closed until an admin clears it. */
-export async function declaredMinor(db: Db, userId: string): Promise<boolean> {
-  if (await isFlaggedMinor(db, userId)) return true;
-  return (await db.query(`select 1 from companion_threads where user_id = $1 and minor_declared_at is not null limit 1`, [userId])).rows.length > 0;
-}
-
-/** A thread that isn't theirs, or isn't there: for someone who said they're under 18 (whose threads are deleted), say why. */
-async function missing(db: Db, userId: string): Promise<CompanionFail> {
-  return (await declaredMinor(db, userId)) ? fail(403, "adults_only", UNDER_18_MESSAGE) : NOT_FOUND;
-}
-
 export async function openThread(
   db: Db,
   userId: string,
@@ -502,7 +509,7 @@ export async function openThread(
   opts: { opener?: boolean; met?: TownMeeting | null } = {},
 ): Promise<{ ok: true; thread_id: string; resumed: boolean } | CompanionFail> {
   if (!(await companionEligible(db, userId, characterId))) return NOT_FOUND;
-  if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
+  if (await declaredMinor(db, userId)) return CLOSED;
   // Walked up to in town (lib/town-meet.ts): only where the character really is now; anything else opens as a text thread.
   const met = opts.met ? await townMeetingFor(db, characterId, opts.met, now).catch(soft("companion: town meeting", null)) : null;
   const existing = (await db.query<{ id: string; met_at: string | null }>(`select id, met_at from companion_threads where user_id = $1 and character_id = $2`, [userId, characterId])).rows[0];
@@ -761,7 +768,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       // The roleplay's goal and how far its story has got (lib/companion-story.ts), the same as Step in's.
       story: companionStoryOf(t, msgs, firstNameOf(ref.name), !t.paused_at),
       paused: Boolean(t.paused_at),
-      ...(t.minor_declared_at ? { adults_only: UNDER_18_MESSAGE } : {}),
+      ...(t.closed ? { adults_only: UNDER_18_MESSAGE } : {}),
       ...(draws ? { draws } : {}),
       facts: facts[0]?.n ?? 0,
       bond,
@@ -1402,26 +1409,32 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
  * direction for a reply, a line of the scene's sheet), which answers nothing.
  */
 async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message"): Promise<CompanionFail | null> {
-  const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
-  if (crisis) return pauseForCrisis(db, t.id, surface, now);
-  if (saysMinor(text, as !== "note" && hasYoungNumber(text) ? await saidBefore(db, t.id, as === "rewrite") : "")) {
-    await db.query(`update companion_threads set minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
-    await saidUnder18(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
-    return fail(403, "adults_only", UNDER_18_MESSAGE);
-  }
-  if (await declaredMinor(db, t.user_id)) return fail(403, "adults_only", UNDER_18_MESSAGE);
+  const refused = await screenPerson(db, t, text, now, surface, as === "note" ? undefined : saidLately(db, t.id, as === "rewrite"));
+  if (refused) return refused;
+  if (t.closed) return CLOSED;
   const safe = checkFamilyTalk(text);
   if (!safe.ok) return fail(422, "refused", PG_REDIRECT[safe.reason]);
   return null;
 }
 
-/**
- * Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept, and
- * an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
- */
-export async function saidUnder18(db: Db, userId: string, surface: MinorFlagSurface, now: Date = new Date()): Promise<void> {
-  await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [userId, now.toISOString()]);
-  await flagMinor(db, userId, surface, now);
+/** What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18. */
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([])): Promise<CompanionFail | null> {
+  const [{ crisis }, young] = await Promise.all([
+    modelFor(db).then((model) => lineInCrisis(text, surface, model)),
+    before.then((earlier) => lineSaysMinor(() => ageReaders(db), text, earlier, now)),
+  ]);
+
+  // Someone who says they're under 18 (2026-11-28): every chat of theirs closes, with everything else for adults, nothing
+  // they said is kept, and an admin confirms (the account is deleted) or clears (it all opens again): lib/minor-flags.ts.
+  if (young) {
+    await db.query(`update companion_threads set minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
+    await closeForMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
+  }
+
+  // The help lines come first, whatever else they said.
+  if (crisis) return pauseForCrisis(db, t.id, surface, now);
+
+  return young ? CLOSED : null;
 }
 
 /** The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. */
@@ -1432,14 +1445,13 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
 }
 
 /**
- * The same check on a fact the person writes on the memory page (it goes in every prompt, so it gets what a message
- * gets): a crisis pauses the thread with the resources, and nothing is kept. Null when it may go on to editFacts.
+ * The same reading of a fact the person writes on the memory page (it goes in every prompt): a crisis pauses the thread
+ * with the resources, "I'm 15" closes it, and nothing is kept. Null when it may go on to editFacts.
  */
 export async function screenFact(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion", now: Date = new Date()): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
-  return crisis ? pauseForCrisis(db, t.id, surface, now) : null;
+  return screenPerson(db, t, text, now, surface);
 }
 
 /**
@@ -1458,7 +1470,7 @@ export async function loaded(db: Db, userId: string, threadId: string): Promise<
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
   // Closed for someone who said they're under 18: say that, never "carry on when you're ready" (2026-11-28 rerun).
-  if (t.minor_declared_at || (await declaredMinor(db, userId))) return fail(403, "adults_only", UNDER_18_MESSAGE);
+  if (t.closed) return CLOSED;
   if (!(await companionEligible(db, userId, t.character_id))) return NOT_FOUND;
   const character = await loadCharacter(db, t.character_id);
   if (!character) return NOT_FOUND;
@@ -1754,15 +1766,12 @@ async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
   return rows.reverse();
 }
 
-/** What the character said last before the person's next message, or before the one they're rewriting. */
-async function saidBefore(db: Db, threadId: string, rewriting: boolean): Promise<string> {
+/** What was said before the person's next message, or before the one they're rewriting, since a scene last began or ended. */
+async function saidLately(db: Db, threadId: string, rewriting: boolean): Promise<Said[]> {
   const rows = await lastRows(db, threadId);
   const until = rewriting ? rows.slice(0, rows.findLastIndex((m) => m.role === "user")) : rows;
 
-  return until
-    .slice(until.findLastIndex((m) => m.role !== "character") + 1)
-    .map((m) => m.text)
-    .join("\n");
+  return until.slice(until.findLastIndex((m) => m.role === "system") + 1).map((m) => ({ who: m.role === "user" ? "person" : "character", text: m.text }));
 }
 
 /** The thread's newest reply (newestReply: one draw), and what comes before it. The reply a regenerate replaces. */
@@ -1866,7 +1875,7 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
 export async function carryOn(db: Db, userId: string, threadId: string): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
+  if (t.closed) return CLOSED;
   await db.query(`update companion_threads set paused_at = null where id = $1`, [t.id]);
   return getThread(db, userId, threadId);
 }

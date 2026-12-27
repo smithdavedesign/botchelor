@@ -45,8 +45,10 @@ it. An urgent email subject starts `[48 hours]`.
 - **A minor:** take it down at once and ban the account ([abuse.md](abuse.md)). US providers have a duty to report
   child sexual abuse material to NCMEC's CyberTipline; what to report, what to keep and for how long: check with
   counsel before deleting anything.
-- **Someone said they're under 18 in a companion chat** (/admin/reports → "Said they're under 18", `lib/minor-flags.ts`):
-  their chats are already closed. Before **Confirm and delete**, look at the flag's "Still renews" line: a Companion Plan
+- **Someone said they're under 18** in a companion chat, on a date they stepped into or in After Dark (/admin/reports →
+  "Said they're under 18", which says where; `lib/minor-flags.ts`): all three are already closed to them, an admin's own
+  account included if that's who typed it. **Clear the flag** opens everything again as it was. Before **Confirm and
+  delete**, look at the flag's "Still renews" line: a Companion Plan
   (Stripe, its `sub_…` id) or an After Dark subscription (CCBill, Segpay or Verotel) keeps charging an account that no
   longer exists. Cancel it with the processor and refund what the minor paid (David), then confirm; the panel asks
   whether that's done, and `POST /api/admin/minor-flags` answers 409 `plan_renews` until it's told

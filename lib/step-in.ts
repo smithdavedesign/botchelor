@@ -42,6 +42,7 @@ import type { CharacterRef, StepInSetup } from "./game";
 import { invalidateGraph } from "./graph-cache";
 import { innerOf, outerLine, type LineInner, type StoredInner } from "./inner-life";
 import { isLogistics, updateCharacterMemory } from "./memory";
+import { closeForMinor, declaredMinor, UNDER_18_MESSAGE } from "./minor-flags";
 import { TAKEN_DOWN, takenDown } from "./moderation";
 import { afterAired } from "./story-state";
 import { countingModel, PROMPT_VERSION, qualityContext } from "./pipeline";
@@ -53,8 +54,7 @@ import { isStepIn, loadOwnDate, nextTurnMeta, ownDateInProgress, ownDateShape, r
 import { transcriptQuality } from "./quality";
 import { refreshEpisodePair } from "./relationships";
 import { CONVERSATION_TURNS, DATE_ACTS, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, ENDING_DETAIL_LABELS, endingDetailOf, endingLabel, TURN_DIALOGUE_MAX } from "./rules";
-import { saysMinor } from "./age-said";
-import { clientMsg } from "./i18n/translate";
+import { ageReaders, lineSaysMinor } from "./age-ask";
 import { checkSheetText, checkStepInText, type RejectReason } from "./safety";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { seasonCastIds } from "./season-cast";
@@ -399,6 +399,8 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
   if (!castIds.includes(input.with)) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
   const cast = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and is_house and premium_sku is null`, [input.with])).rows[0];
   if (!cast) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
+  if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
+
   const formatId: StepInFormat = input.format && (STEP_IN_FORMATS as readonly string[]).includes(input.format) ? input.format : "speed_date";
 
   // One at a time: the one they left unfinished is handed back (the same cast member) or named.
@@ -880,11 +882,6 @@ async function advance(db: Db, userId: string, episodeId: string, counted: boole
 
 /* ------------------------------------------------ their line ------------------------------------------------ */
 
-/** What someone who says they're under 18 is told as their Step in date ends. */
-export const STEP_IN_UNDER_18 = clientMsg(
-  "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.",
-);
-
 export type StepInSay = { dialogue: string; action?: string; see_again?: boolean };
 
 /**
@@ -931,14 +928,21 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
     return { ok: true, view: await view(), refused: capped };
   }
 
-  const crisis = await lineInCrisis(dialogue);
+  const earlier = (row.transcript ?? []).map((l) => ({ who: l.side === "a" ? ("person" as const) : ("character" as const), text: l.dialogue }));
+  const [crisis, young] = await Promise.all([lineInCrisis(dialogue), lineSaysMinor(() => ageReaders(db), dialogue, earlier)]);
   await addCost(db, episodeId, crisis.usage).catch(() => {});
-  if (crisis.crisis) return pause();
-  // Someone who says they're under 18 (2026-11-28): the date ends there, nothing airs and nothing they said is kept.
-  if (saysMinor(dialogue, row.transcript?.at(-1)?.dialogue)) {
+  // Someone who says they're under 18 (2026-11-28): the date ends there, nothing airs, nothing they said is kept, and
+  // everything else for adults closes to them until an admin has looked (lib/minor-flags.ts). The help lines go with it
+  // when they may also hurt themselves.
+  if (young) {
+    if (crisis.crisis) await countCrisis(db, "step_in_line");
     await leaveStepIn(db, userId, episodeId);
-    return fail(403, "adults_only", STEP_IN_UNDER_18);
+    await closeForMinor(db, userId, "step_in", new Date(), who.ip ?? null);
+
+    return fail(403, "adults_only", UNDER_18_MESSAGE, crisis.crisis ? { crisis_resources: CRISIS_RESOURCES } : {});
   }
+
+  if (crisis.crisis) return pause();
   const action = input.action?.trim().slice(0, 40) ?? "";
   const verdict = checkStepInText({ dialogue, action });
   if (!verdict.ok) return { ok: true, view: await view(), refused: PG_REDIRECT[verdict.reason] };

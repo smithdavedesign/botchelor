@@ -12,13 +12,14 @@ import { portraitTargets } from "@/lib/agent-portraits";
 import { broughtBefore, saveBrought, type Bringing } from "@/lib/bring";
 import { broughtCue, HELLO_CLAIM_MS, helloOf, LEFT_OFF_FACT_MAX, LEFT_OFF_KIND, leftOffFacts, unsaidOf, writtenHello, type ThreadBrought } from "@/lib/brought";
 import { sayHello } from "@/lib/brought-hello";
-import { getThread, sendMessage, setCompanionModelForTests, UNDER_18_MESSAGE } from "@/lib/companion";
+import { getThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { editFacts, factsForPrompt, leftOff, listFacts } from "@/lib/companion-memory";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import { companionNotice, type CompanionThreadView } from "@/lib/companion-shared";
 import { schedulePortrait } from "@/lib/default-portraits";
 import { tFor } from "@/lib/i18n/server";
 import { english } from "@/lib/i18n/translate";
+import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import type { ChatMessage } from "@/lib/model";
 import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 

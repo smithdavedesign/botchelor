@@ -90,6 +90,7 @@ export type AnalyticsEvent =
   | "date_moved" // a finished date moved somewhere else by both characters' agreement (lib/moves.ts): how many times, and who performed it
   | "relationship_metrics" // the daily snapshot of the long game (lib/relationship-metrics.ts): counts only
   | "crisis_notice_shown" // a person's own words tripped the self-harm check (lib/crisis.ts): the surface only, never who or what
+  | "under_18_read" // a line that may say its writer is under 18 was read a second time (lib/age-ask.ts): what flagged it and the careful reader's answer; never the words or who
   | "companion_reply" // a companion answered (lib/companion.ts): the model, its cost and how long; never the words
   | "companion_report" // a person reported a companion's reply: the reason only
   | "companion_scene" // a companion thread started a scene at a place, or went back to texting: the place only

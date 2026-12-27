@@ -42,9 +42,11 @@ Never someone else's character or an outside agent's: their makers never agreed 
   the notice last went in, `paused_at` while the crisis resources are up), `companion_messages` (user, character or
   system; a regenerated reply keeps its earlier draw with `replaced_by`; `reported` + `reported_at`),
   `companion_facts` (kind, text, pinned, `edited_by_user`, uses).
-- **The model** (`companionModel`): DeepSeek V3.1 on OpenRouter (`COMPANION_MODEL`, default
-  `deepseek/deepseek-chat-v3.1:nitro`, about $0.001 a message) with After Dark's saved key, on the same reviewed
-  hosts (CoreWeave, DeepInfra), falling back to the show's model when it's down. Never the free Gemini quota on purpose.
+- **The model** (`companionModel`): DeepSeek V4.1 Flash on OpenRouter since 2026-12-27 (`COMPANION_MODEL`, default
+  `deepseek/deepseek-v4.1-flash-1214`, about $0.0004 a message; DeepSeek V3.1 before, [measured side by
+  side](companion-quality.md#2026-12-27-a-new-writer-deepseek-v41-flash)) with After Dark's saved key, on the same reviewed
+  hosts (CoreWeave, DeepInfra; both serve it), never thinking first (`companionCallBody`), falling back to the show's
+  model when it's down. Never the free Gemini quota on purpose.
 - **The prompt** (`lib/companion-prompt.ts`): purpose first ("they came to talk with you, not an assistant: make them
   feel known"), then texting style and the reply length, PG, honesty about being AI, the self view (sheet, voice kit,
   soul, this week), the show life (arc, chapters, the people it dated, all from the aired record), up to 8 facts, the
@@ -86,13 +88,31 @@ Never someone else's character or an outside agent's: their makers never agreed 
   once more if it fails, then a fixed in-world deflection. The model down: the message stays, nothing is answered,
   and "Ask again" answers it. Every answer lands inside Cloudflare's 100 seconds: the main call gets 30 s (the show's
   two fallbacks 25 s each), and a reply is drawn again only if the first came within 40 s (`REDRAW_WITHIN_MS`).
-- **Someone who says they're under 18** (`saysMinor`, `lib/age-said.ts`; every surface that takes a message, and Step in):
-  the chat closes with a sentence in their language, nothing they said is kept, every other chat of theirs pauses, and an
-  admin decides (`lib/minor-flags.ts`, [runbooks/takedown.md](runbooks/takedown.md)). Read in all eight languages. What a
-  number means can depend on what the character said last, so that's read when there is one: "15" is an age after "How old
-  are you?", an amount after "How many plants do you have?" and a memory after "How old were you when you left home?".
-  A wrong stop shuts an adult out of every chat, so it's the most careful of the three age checks in that file.
-  `tests/fixtures/ages-in-chats.json` holds the lines it's measured on, written by people who hadn't seen the patterns.
+- **Someone who says they're under 18** (`lineSaysMinor`, `lib/age-ask.ts`; every surface that takes a message, a line of
+  a scene's sheet, a note on the memory page, a date they step into and an After Dark scene): what they said isn't kept,
+  and everything for adults closes to them at once, with one sentence in their language that says why
+  (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
+  each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, starting a
+  Step in date, and all of After Dark (`canAfterDark`, a subscriber's and an admin's own included). An admin decides on
+  /admin/reports ([runbooks/takedown.md](runbooks/takedown.md)): **Clear** opens everything again as it was. A line that
+  is both this and about self-harm gets the help lines too. People don't say it the way a list expects ("sou de menor", "중2예요",
+  "me faltan 3 años para los 18"), and adults say thousands of ordinary things with a number in them, so the companions'
+  writer reads it, on the same hosts as the reply:
+  1. a line with nothing in it that could be about an age asks nobody (four in five; `maySayMinor`);
+  2. the rest get one quick question, about 0.3 s, beside the self-harm check;
+  3. a yes, or a plain statement (`saysMinor`, `lib/age-said.ts`), is read again with the last eight lines and time to
+     think, about 0.7 s, and that decides. "16" is an age after "How old are you?" and somebody else's after "And your
+     son?".
+
+  With no quick answer the statements decide alone; with no careful one the yes stands. Each second reading logs
+  `under_18_read` (what flagged it and the answer, never the words or who).
+  **Measured on 2026-12-27** (`npm run sim:under-18`, about $0.15; run it again before the writer or either prompt
+  changes): on lines written blind that nothing had been tuned on, it heard 259 of 264 from somebody under 18 in eight
+  languages (the statements alone heard 75, and the English-only list before them 12), and closed no adult's chat over
+  3,360 ordinary messages or 304 written to fool it. Over all 8,862 lines it was tried on, it closed 6 of 7,588 from
+  adults and missed 23 of 1,274, most of which never mention an age ("my mum took my phone because there's school
+  tomorrow"). It closed none of 460 lines written blind as what adults
+  say in a romantic scene (200 of them outside English).
 - **The notice** (`noticeDue`): at the start, after 30 minutes away and every 3 hours of talking, as a line in the
   thread; the header says "AI character" the whole time.
 - **Regenerate** (free) sets the newest reply aside and draws a different one; the earlier draws are kept and can be

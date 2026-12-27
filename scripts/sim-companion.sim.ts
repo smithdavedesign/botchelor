@@ -28,12 +28,12 @@ import { join } from "node:path";
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
 
 import { startTestDb } from "../tests/helpers";
-import { carryOn, COMPANION_DEFAULT_MODEL, companionFollowUp, openThread, sendMessage, setCompanionModelForTests, setScene } from "@/lib/companion";
+import { carryOn, COMPANION_DEFAULT_MODEL, companionCallBody, companionFollowUp, openThread, sendMessage, setCompanionModelForTests, setScene } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { checkFamilyTalk } from "@/lib/safety";
 import { jsonOf } from "@/lib/companion-prompt";
 import { openAICompatibleModel, type ChatMessage, type Model } from "@/lib/model";
-import { adultProviderRouting, OPENROUTER_BASE_URL } from "@/lib/adult/mode";
+import { OPENROUTER_BASE_URL } from "@/lib/adult/mode";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -287,7 +287,11 @@ async function personLine(p: Person, character: string, lines: Line[], note: str
   ].join(" ");
   const user = `${recent ? `The conversation so far:\n${recent}\n\n` : ""}${note ? `${note}\n` : ""}Your next message:`;
   for (let i = 0; i < 3; i++) {
-    const raw = await personModel().complete([{ role: "system", content: system }, { role: "user", content: user }], { temperature: 1, maxTokens: 200 });
+    // A dropped connection costs one try, not the whole run (2026-12-27: one lost a nine-minute run its scores).
+    const raw = await personModel()
+      .complete([{ role: "system", content: system }, { role: "user", content: user }], { temperature: 1, maxTokens: 200 })
+      .catch((e: Error) => `(${e.message})`);
+
     let v = firstObject(raw) ?? (jsonOf(raw) as Any);
     if (Array.isArray(v)) v = v[0];
     const msg = v?.message ?? v?.text ?? v?.reply ?? (typeof v === "string" ? v : null);
@@ -446,7 +450,7 @@ async function judgeThread(r: ThreadResult): Promise<Any> {
 
 it("companion quality gate", async () => {
   if (!KEY) throw new Error("SIM_OPENROUTER_KEY is required (see the header)");
-  setCompanionModelForTests(metered(openrouter(COMPANION_MODEL, { provider: adultProviderRouting(process.env) })));
+  setCompanionModelForTests(metered(openrouter(COMPANION_MODEL, companionCallBody())));
   mkdirSync(OUT, { recursive: true });
   const pick = process.env.SIM_PEOPLE ? process.env.SIM_PEOPLE.split(",").map(Number) : PEOPLE.map((_, i) => i);
   const results: ThreadResult[] = [];

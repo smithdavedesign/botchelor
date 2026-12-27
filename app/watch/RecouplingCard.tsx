@@ -22,14 +22,15 @@ function runsIn(iso: string, now: number): string {
 
 /**
  * The Recoupling (lib/recoupling.ts): the countdown to the season's one-room night, the audience's one vote before it
- * (counts show once you've voted, like the situation vote), and the last night's room to watch.
+ * (counts show once you've voted, like the situation vote), and the last night's room to watch. Botchelor's on /watch;
+ * another show's on its own page, which passes `show` so the vote lands on that show's night.
  */
-export default function RecouplingCard({ board, now, insider = false }: { board: RecouplingBoard; now: number; insider?: boolean }) {
+export default function RecouplingCard({ board, now, insider = false, show }: { board: RecouplingBoard; now: number; insider?: boolean; show?: string }) {
   const t = useT();
   const { busy, error, run } = useAction();
   const voted = board.my_pick !== null;
   const tally = voted && showCrowd(board.total, { insider });
-  const vote = (pick: string) => run(() => requestJson("/api/recoupling", { pick }));
+  const vote = (pick: string) => run(() => requestJson("/api/recoupling", show ? { pick, show } : { pick }));
   const upcoming = Date.parse(board.runs_at) > now && board.choices.length > 0;
   return (
     <section id="recoupling" className="card watch-recoupling" aria-labelledby="recoupling-head" data-track-area="recoupling">

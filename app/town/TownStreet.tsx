@@ -1152,7 +1152,7 @@ export default function TownStreet({
     if (night.state === "soon") {
       if (night.kind === "ceremony") return night.vote_href ? t("Rose ceremony on {day}. The vote is open.", { day }) : t("Rose ceremony on {day}.", { day });
 
-      if (villa) return t("The villa recouples on {day}.", { day });
+      if (villa && !night.vote_href) return t("The villa recouples on {day}.", { day });
 
       return night.vote_href ? t("Recoupling on {day}. The vote is open.", { day }) : t("Recoupling on {day}.", { day });
     }

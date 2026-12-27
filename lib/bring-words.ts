@@ -4,6 +4,7 @@
  */
 import type { BringProblem } from "./bring-check";
 import type { T } from "./i18n/translate";
+import { UNDER_18_MESSAGE } from "./minor-flags";
 
 /**
  * Why nothing was saved, when it isn't about their words. `replies` and `characters`: what somebody without an account
@@ -18,9 +19,9 @@ export function stopWords(t: T, stop: BringStop): string {
     case "closed":
       return t("This isn't open right now. Try again later.");
     case "adults_only":
-      return t("Botchelor is for adults (18+), so nothing you wrote here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.");
+      return t(UNDER_18_MESSAGE);
     case "no_cookies":
-      return t("This browser didn't keep the cookie that makes the chat yours. Allow cookies for this site, or sign in first.");
+      return t("This browser didn't keep the cookie that makes the chat yours. Allow cookies for this site, then press the button again.");
     case "replies":
       return t("You've used your free replies without an account. With a free account they can text you now.");
     case "characters":

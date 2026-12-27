@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { adultCookie, clearAdultCookie, hasAdultCookie } from "@/lib/age";
-import { saysMinor } from "@/lib/age-said";
+import { adultCookie, hasAdultCookie } from "@/lib/age";
+import { ageReaders, lineSaysMinor } from "@/lib/age-ask";
 import { BRING_ALL_LIMITS, BRING_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
 import { bringProblem } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
 import { leftOffFacts, LEFT_OFF_MAX } from "@/lib/brought";
-import { companionAllowed, declaredMinor, followUpWriter, guestOpening, saidUnder18 } from "@/lib/companion";
+import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionThreadHref } from "@/lib/companion-shared";
 import { crisisCheck, crisisField, crisisIntent, type CrisisResources } from "@/lib/crisis";
@@ -16,6 +16,7 @@ import { cleanName, pronounsFrom } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { recordLanguage } from "@/lib/language-seen";
 import { atLimit, countHit, overPersonLimit } from "@/lib/limits";
+import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
 import { countCrisis, lineInCrisis } from "@/lib/step-in";
 import { companionGuest } from "../../companion/access";
 
@@ -98,15 +99,10 @@ export const POST = handle(async (req: Request) => {
   // The session this page was given didn't come back. A character saved now would belong to nobody they could be again.
   if (sess.isNew && input.seen) return stopped(409, "no_cookies");
 
-  const adultsOnly = () => {
-    const res = stopped(403, "adults_only");
-    res.headers.append("set-cookie", clearAdultCookie());
-    return res;
-  };
-  if (await declaredMinor(db, sess.userId)) return adultsOnly();
-  if (saysMinor(left_off)) {
-    await saidUnder18(db, sess.userId, "bring");
-    return adultsOnly();
+  if (await declaredMinor(db, sess.userId)) return stopped(403, "adults_only");
+  if (await lineSaysMinor(() => ageReaders(db), left_off)) {
+    await closeForMinor(db, sess.userId, "bring");
+    return stopped(403, "adults_only");
   }
 
   const saved = (b: Brought) => {
