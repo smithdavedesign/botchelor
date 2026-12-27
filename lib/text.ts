@@ -3,6 +3,24 @@
 /** The text with every character a regular expression reads specially escaped, so a pattern matches it literally. */
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** More than 30 accents on one letter: Unicode's own limit (UAX #15, stream-safe text), and more than any language uses. */
+const ACCENTS_PAST_30 = /([\p{M}\uFF9E\uFF9F]{30})[\p{M}\uFF9E\uFF9F]+/gu;
+
+/**
+ * `String.normalize()` for text somebody sent. It sorts the accents on a letter one by one, so 31,000 of them in a row
+ * held the site for 1.5 s a call (2026-12-27); the ones past the thirtieth are left out first.
+ */
+export const normalized = (text: string, form: "NFC" | "NFD" | "NFKC" | "NFKD"): string => text.replace(ACCENTS_PAST_30, "$1").normalize(form);
+
+/**
+ * A reply without the ``` fence around it; as it came when it hasn't got both ends. By position: as a pattern it took the
+ * cube of a run of spaces (2026-12-27: 35 s for 4,000 of them).
+ */
+export const unfenced = (reply: string): string => (reply.length >= 6 && reply.startsWith("```") && reply.endsWith("```") ? reply.slice(3, -3).replace(/^json/i, "").trim() : reply);
+
+/** The same for a reply that may have only one end of it, as one cut off by the token cap has. */
+export const fencesOff = (reply: string): string => reply.replace(/^```(?:json)?\s*/, "").replace(/(?<!\s)\s*```$/, "");
+
 const GAP = "\n[…]\n";
 
 /**

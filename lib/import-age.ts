@@ -18,7 +18,7 @@
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
 import { COUNTED, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
-import { escapeRegExp } from "./text";
+import { escapeRegExp, normalized } from "./text";
 
 /** What a door says when it stops for this. It never says which line: that would be a way to find the words that pass. */
 export const CHAT_UNDER_18 = clientMsg("Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.");
@@ -28,8 +28,7 @@ const SAID_BY = /^\s*[^\n:：]{1,60}[:：]\s+/;
 
 /** Small letters, no accents, and everything but letters and digits a space: for the languages written in Latin letters. */
 const latin = (text: string): string =>
-  ` ${text
-    .normalize("NFKD")
+  ` ${normalized(text, "NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
@@ -192,7 +191,7 @@ function sureOf(name: string): (line: string) => boolean {
 
   return (line) => {
     const said = line.replace(SAID_BY, "");
-    const raw = said.normalize("NFKC");
+    const raw = normalized(said, "NFKC");
     const sentence = latin(said);
     const clauses = clausesOf(said);
     const answers = asked;
@@ -292,9 +291,15 @@ export function underageLine(text: string, name = ""): string | null {
     if (sure(line)) return true;
 
     const words = line.replace(SAID_BY, "");
-    const raw = words.normalize("NFKC");
+    const raw = normalized(words, "NFKC");
 
     // Whole sentences: "Luna, who is sixteen, waves." keeps together what its commas would part.
-    return EAST_ANYONE.some((re) => re.test(raw)) || numbersSaid(words).split(/[.!?…。！？]+/).some((part) => said.some((re) => re.test(latin(part))));
+    return (
+      EAST_ANYONE.some((re) => re.test(raw)) ||
+      numbersSaid(words)
+        .split(/[.!?…。！？]+/)
+        .map(latin)
+        .some((part) => said.some((re) => re.test(part)))
+    );
   });
 }
