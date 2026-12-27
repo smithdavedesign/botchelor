@@ -14,6 +14,7 @@
  */
 import { deleteAdultProfile } from "./adult/profile-data";
 import { AI_TEXT_MARK } from "./ai-mark";
+import type { ThreadBrought } from "./brought";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
@@ -310,6 +311,8 @@ export type CompanionConversationExport = {
   /** The scene being played now and its roleplay (the person's own words when they wrote one), or null while texting. */
   scene: string | null;
   roleplay: unknown;
+  /** From another app, when they brought this character here to carry on with (lib/brought.ts): which, and when. Where the two left off is in `memory`. */
+  brought: { from: string; at: string } | null;
   /** The running notes the character keeps of everything older than its recent turns (lib/companion-memory.ts). */
   notes: string | null;
   messages: Record<string, unknown>[];
@@ -385,7 +388,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     points: await getPoints(db, userId),
     characters: await q(
       `select id, name, age, bio, traits, want, dealbreaker, appearance, avatar_hue, premium_sku, pronouns, voice, extras,
-              this_week, open_to_dates, created_via, created_at,
+              this_week, open_to_dates, created_via, created_at, brought_at,
               -- Their tags (lib/character-tags.ts), with whose they are: the owner's own pick, or read from the traits.
               (select coalesce(json_agg(json_build_object('tag', t.tag, 'source', t.source) order by t.tag), '[]'::json)
                  from character_tags t where t.character_id = characters.id) as tags
@@ -843,8 +846,8 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
   const [threads, messages, facts, recaps, selfSaid, loops] = await Promise.all([
-    db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null }>(
-      `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.paused_at, t.scene, t.roleplay, t.summary
+    db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
+      `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
          from companion_threads t join characters c on c.id = t.character_id
         where t.user_id = $1 order by t.created_at, t.id`,
       [userId],
@@ -893,6 +896,7 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       paused: t.paused_at !== null,
       scene: t.scene,
       roleplay: t.roleplay ?? null,
+      brought: t.brought ? { from: t.brought.from, at: t.brought.at } : null,
       notes: t.summary,
       // What the character kept of each sitting (lib/companion-recaps.ts).
       // What it told them about itself, and what it was following up on (lib/companion-ledger.ts).

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "People": "Pessoas",
     "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "É longo, então são lidos o começo e a parte mais recente: {read} dos {total} caracteres.",
     "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Este navegador não deixa passar um personagem de uma página para a outra (é uma janela anônima?). Salve o chat como texto e depois cole.",
     "terms": "termos",
@@ -3181,7 +3182,16 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "Antes de mandar mensagem para {name}: você tem 18 anos ou mais?",
     "Yes, I'm 18 or older": "Sim, tenho 18 anos ou mais",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Não abriu com isso. Tente o e-mail da sua conta do Character.AI. Entrou com a Apple e ocultou o seu? Tente o endereço que a Apple criou para você, que termina em privaterelay.appleid.com.",
-    "The next page didn't load. Check your connection, then try again.": "A próxima página não carregou. Confira sua conexão e tente de novo."
+    "The next page didn't load. Check your connection, then try again.": "A próxima página não carregou. Confira sua conexão e tente de novo.",
+    "Where you left off": "Onde vocês pararam",
+    "Your name": "Seu nome",
+    "Likes": "Você gosta",
+    "Dislikes": "Você não gosta",
+    "Happened": "O que aconteceu",
+    "Plans": "Planos",
+    "Work": "Trabalho",
+    "Not to bring up": "Melhor não mencionar",
+    "Your inside jokes": "Piadas de vocês"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",
@@ -3773,7 +3783,6 @@ const catalog: Catalog = {
     "Botchelor's show is PG, and these parts don't fit yet: {fields}. Everyone sees them as hidden until you reword them.": "O programa do Botchelor é para todas as idades, e estas partes ainda não se encaixam: {fields}. Todo mundo as vê ocultas até você reescrevê-las.",
     "Manage {name}": "Gerenciar {name}",
     "Finish {name}'s profile": "Complete o perfil de {name}",
-    "People": "Pessoas",
     "Secrets": "Segredos",
     "Talk of the house": "O que se fala na casa",
     "Story": "História",
@@ -6346,7 +6355,10 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Sim, se o personagem for seu: abra a página de edição e copie a Definition (até 32.000 caracteres) junto com Name, Tagline, Description e Greeting. A central de ajuda do Character.AI diz “{fields}” (o Tagline e a Description aparecem para todos; a Definition, só se o criador quiser). Um personagem feito por outra pessoa pode não mostrar a Definition.",
     "Can I move my Character.AI character to another app?": "Posso levar meu personagem do Character.AI para outro app?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Sim. O que você copiou é texto simples, e dá para colar em qualquer app que importe personagens. No Botchelor, cole em {path} e o criador abre com seu personagem já preenchido.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Cole um chat na segunda caixa e ele vai lembrar do que importava nele."
+    "Paste a chat in the second box and they remember what mattered in it.": "Cole um chat na segunda caixa e ele vai lembrar do que importava nele.",
+    "So this is where we were: “{words}”": "Então foi aqui que a gente parou: “{words}”",
+    "What happened next?": "O que aconteceu depois?",
+    "So. Where were we?": "Então. Onde a gente parou?"
   }
 };
 

@@ -50,7 +50,7 @@ import { POST as bookOvernight } from "@/app/api/overnight/route";
 import { COMPANION_OFFER_KINDS, type CompanionOfferKind } from "@/lib/companion-shared";
 import { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { PRACTICE_LANG_CODES, PRACTICE_LEVELS } from "@/lib/companion-practice";
-import { getLocale, getT } from "@/lib/i18n/server";
+import { getLocale, getMetaT } from "@/lib/i18n/server";
 import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines, pickSomeoneNew } from "@/lib/companion-offers";
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
@@ -254,7 +254,7 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });
       break;
     case "hello":
-      r = await sayHello(db, sess.userId, id, { today: input.today, t: await getT() });
+      r = await sayHello(db, sess.userId, id, { today: input.today, t: await getMetaT() });
       break;
     case "swipe":
       r = await swipeReply(db, sess.userId, id, input.to);

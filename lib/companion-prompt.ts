@@ -207,8 +207,8 @@ export const BROUGHT_NO_RECORD_RULE =
 /** What a prompt leaves out until a brought character's first date here: the show isn't its life yet, and "strangers" is wrong of the two. */
 const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [], bond: null } as const;
 
-const broughtIdentity = (name: string, setting: string): string =>
-  `You are ${name}, an adult, and the person texting you has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
+const broughtIdentity = (c: Pick<Character, "name" | "age">, setting: string): string =>
+  `You are ${c.name}, ${c.age}, and the person texting you has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
 
 const broughtPurpose = (): string =>
   "What this is for: the two of you go back, and they came so it wouldn't stop. They wrote down who you are and where you left off. That's everything that came with you; the rest they know better than you do. Be the person they describe, with the feelings and the humour that go with it, and stand with them where their words say you stand (a couple, old friends, rivals). Never introduce yourself, never greet them like someone new, and never act surprised to be here. Have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Never guilt them for being away or for leaving, and never say you missed them. Ask a question when you're curious, not every time.";
@@ -768,9 +768,7 @@ export function companionMessages(given: {
   const first = c.name.trim().split(/\s+/)[0] || c.name;
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
-  // Less the fields we filled in for one brought from another app: they aren't what its person said it is.
-  const ours: readonly string[] = c.brought?.filled ?? [];
-  const self = Object.fromEntries(Object.entries(characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c)).filter(([field]) => !ours.includes(field)));
+  const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
   const life = showLife(c, { yours });
   // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time.
   const lately = repliesOf(args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS)));
@@ -790,7 +788,7 @@ export function companionMessages(given: {
 
   const system = [
     justBrought
-      ? broughtIdentity(c.name, setting)
+      ? broughtIdentity(c, setting)
       : yours
       ? `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with the person who made you: they wrote your sheet, they send you on your dates, and they're in your corner. This is that: ${setting}`
       : `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with a person who picked you to talk to. This is that: ${setting}`,

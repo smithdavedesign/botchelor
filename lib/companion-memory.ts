@@ -351,10 +351,12 @@ export async function updateSummary(db: Db, threadId: string, name: string, mode
 
 /* ------------------------------------------- the memory page's edits ------------------------------------------- */
 
+/** The facts as the memory page lists them: where the two left off first, in the order it was written, then the newest of each. */
 export async function listFacts(db: Db, threadId: string): Promise<CompanionFactView[]> {
   const { rows } = await db.query<FactRow>(
-    `select id, kind, text, pinned, edited_by_user, uses, created_at from companion_facts where thread_id = $1 order by pinned desc, created_at desc`,
-    [threadId],
+    `select id, kind, text, pinned, edited_by_user, uses, created_at from companion_facts where thread_id = $1
+      order by kind = $2 desc, case when kind = $2 then created_at end, pinned desc, created_at desc`,
+    [threadId, LEFT_OFF_KIND],
   );
   return rows.map((r) => ({ id: r.id, kind: r.kind, text: r.text, pinned: r.pinned, edited: r.edited_by_user, at: new Date(r.created_at).toISOString() }));
 }

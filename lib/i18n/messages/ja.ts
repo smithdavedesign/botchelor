@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "People": "人間関係",
     "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "長いので、最初の部分といちばん新しい部分を読みます（全{total}文字のうち{read}文字）。",
     "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "このブラウザでは、次のページにキャラクターを渡せません（プライベートウィンドウですか？）。チャットをテキストで保存してから、貼り付けてください。",
     "terms": "利用規約",
@@ -3181,7 +3182,16 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "{name}にメッセージする前に：18歳以上ですか？",
     "Yes, I'm 18 or older": "はい、18歳以上です",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "そのパスワードでは開きませんでした。Character.AIのアカウントで使っているメールアドレスを試してください。Appleでサインインしてメールを非公開にした場合は、Appleが作った、privaterelay.appleid.comで終わるアドレスを試してください。",
-    "The next page didn't load. Check your connection, then try again.": "次のページを読み込めませんでした。接続を確認して、もう一度お試しください。"
+    "The next page didn't load. Check your connection, then try again.": "次のページを読み込めませんでした。接続を確認して、もう一度お試しください。",
+    "Where you left off": "前回の場面",
+    "Your name": "あなたの名前",
+    "Likes": "好きなもの",
+    "Dislikes": "苦手なもの",
+    "Happened": "出来事",
+    "Plans": "予定",
+    "Work": "仕事",
+    "Not to bring up": "触れないこと",
+    "Your inside jokes": "2人だけのジョーク"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -3773,7 +3783,6 @@ const catalog: Catalog = {
     "Botchelor's show is PG, and these parts don't fit yet: {fields}. Everyone sees them as hidden until you reword them.": "Botchelorの番組は全年齢向けで、これらの部分はまだ合っていません：{fields}。書き直すまで、全員に非表示で表示されます。",
     "Manage {name}": "{name}を管理",
     "Finish {name}'s profile": "{name}のプロフィールを仕上げる",
-    "People": "人間関係",
     "Secrets": "秘密",
     "Talk of the house": "ハウスのうわさ",
     "Story": "ストーリー",
@@ -6346,7 +6355,10 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "はい、自分で作ったキャラクターならできます。編集ページを開き、Definition（最大32,000文字）を、Name、Tagline、Description、Greetingと一緒にコピーしてください。Character.AIのヘルプセンターには「{fields}」（TaglineとDescriptionは誰にでも見え、Definitionは作者が公開した場合だけ見える）とあります。ほかの人が作ったキャラクターでは、Definitionが見えないことがあります。",
     "Can I move my Character.AI character to another app?": "Character.AIのキャラクターを別のアプリに移せますか？",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}に貼り付けると、キャラクターが入力された状態で作成画面が開きます。",
-    "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。"
+    "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。",
+    "So this is where we were: “{words}”": "たしか、ここまでだったよね。「{words}」",
+    "What happened next?": "そのあと、どうなったの？",
+    "So. Where were we?": "さて。どこまで話したっけ？"
   }
 };
 

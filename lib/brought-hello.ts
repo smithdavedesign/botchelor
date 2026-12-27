@@ -12,7 +12,7 @@
 import { randomUUID } from "node:crypto";
 import { track } from "./analytics";
 import { broughtCue, HELLO_CLAIM_MS, writtenHello, type ThreadBrought } from "./brought";
-import { draftFirstText, getThread, loaded, noticeDue, putNotice, writtenLines, type CompanionSend } from "./companion";
+import { draftFirstText, getThread, loaded, putNotice, writtenLines, type CompanionSend } from "./companion";
 import { leftOff } from "./companion-memory";
 import type { Db } from "./db";
 import type { T } from "./i18n/translate";
@@ -76,7 +76,8 @@ export async function sayHello(db: Db, userId: string, threadId: string, o: { t:
   if ("status" in l) return l;
 
   if (await claim(db, threadId, asked)) {
-    if (noticeDue(l.t, asked)) await putNotice(db, l.t, l.character.name, asked);
+    // The save put the notice in, and nothing has been said since: it's still what they see first, however long ago that was.
+    if (!l.t.notice_at) await putNotice(db, l.t, l.character.name, asked);
     const left = await leftOff(db, threadId);
     const drawn = await draftFirstText(
       db,

@@ -1,0 +1,308 @@
+// A character somebody brings here from another app (lib/brought.ts, docs/companions.md "Brought from another app"): it's
+// saved whole or not at all, it texts first, once, however many tabs are open and whatever the writer does, and until
+// its first date here nothing in its thread treats the two as strangers or makes anything up about it.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as actRoute } from "@/app/api/companion/[id]/route";
+import { exportAccount } from "@/lib/account";
+import { ADULT_COOKIE } from "@/lib/age";
+import { broughtBefore, saveBrought, type Bringing } from "@/lib/bring";
+import { broughtCue, HELLO_CLAIM_MS, helloOf, LEFT_OFF_FACT_MAX, LEFT_OFF_KIND, leftOffFacts, unsaidOf, writtenHello, type ThreadBrought } from "@/lib/brought";
+import { sayHello } from "@/lib/brought-hello";
+import { getThread, sendMessage, setCompanionModelForTests, UNDER_18_MESSAGE } from "@/lib/companion";
+import { editFacts, factsForPrompt, leftOff, listFacts } from "@/lib/companion-memory";
+import { companionNotice, type CompanionThreadView } from "@/lib/companion-shared";
+import { tFor } from "@/lib/i18n/server";
+import { english } from "@/lib/i18n/translate";
+import type { ChatMessage } from "@/lib/model";
+import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+
+beforeAll(async () => {
+  t = await startTestDb();
+});
+
+afterAll(async () => {
+  await t.close();
+});
+
+/** What the writer says when it's asked to text first, and to answer them; each a value or something to wait for. */
+let first: (() => string | Promise<string>)[] = [];
+let reply = "";
+let asked: ChatMessage[][] = [];
+const says = (...messages: string[]) => JSON.stringify({ side: "last time I lost the key", messages });
+
+beforeEach(async () => {
+  await t.reset();
+  vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
+  vi.stubEnv("COMPANION_OPEN", "1");
+  first = [() => says("So the harbourmaster took it.", "What did you tell him?")];
+  reply = says("Then we're both in trouble.");
+  asked = [];
+  setCompanionModelForTests({
+    async complete(messages) {
+      const system = messages[0]?.content ?? "";
+      if (system.startsWith("You check one message")) return `{"risk": false}`;
+      if (!system.startsWith("You are ")) return "{}";
+      asked.push(messages);
+      if (!messages.at(-1)!.content.includes("Text them first")) return reply;
+      const next = first.length > 1 ? first.shift()! : first[0];
+      return next();
+    },
+  });
+});
+
+afterEach(() => {
+  setCompanionModelForTests(null);
+  vi.unstubAllEnvs();
+});
+
+const WORDS = "We were on the lighthouse stairs. I lost the brass key and you laughed at me.";
+const bringing = (o: Partial<Bringing> = {}): Bringing => ({
+  userId: crypto.randomUUID(),
+  key: crypto.randomUUID(),
+  name: "Marisol Vane",
+  age: 34,
+  who: "She keeps the last lighthouse on the coast and talks to it.",
+  pronouns: "she/her",
+  from: "cai",
+  left: leftOffFacts(WORDS),
+  about: [{ kind: "name", text: "They go by Sam." }],
+  ...o,
+});
+const view = async (userId: string, threadId: string): Promise<CompanionThreadView> => {
+  const r = await getThread(t.db, userId, threadId);
+  if (!r.ok) throw new Error(r.message);
+  return r.view;
+};
+const said = (v: CompanionThreadView) => v.messages.map((m) => [m.role, m.text]);
+const hello = async (userId: string, threadId: string, o: { t?: typeof english; clock?: () => Date } = {}) => {
+  const r = await sayHello(t.db, userId, threadId, { t: o.t ?? english, clock: o.clock });
+  if (!r.ok) throw new Error(r.message);
+  return r.view;
+};
+const threadBrought = async (id: string) => (await t.db.query<{ brought: ThreadBrought | null }>(`select brought from companion_threads where id = $1`, [id])).rows[0]!.brought;
+const count = async (table: string) => (await t.db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
+
+describe("saving one", () => {
+  it("keeps the character, its chat, the AI notice and where the two left off, all at once", async () => {
+    const b = bringing();
+    const r = await saveBrought(t.db, b);
+    expect(r.fresh).toBe(true);
+
+    const c = (await t.db.query(`select * from characters where id = $1`, [r.characterId])).rows[0] as Record<string, unknown>;
+    expect(c).toMatchObject({ owner_id: b.userId, is_house: false, name: "Marisol Vane", age: 34, bio: b.who, pronouns: "she/her", visibility: "private", open_to_dates: false, created_via: "web" });
+    // Nothing is made up for what they weren't asked: it stays empty, and a date asks for it first.
+    expect(c).toMatchObject({ traits: [], want: "", dealbreaker: "" });
+    expect(c.brought_at).toBeTruthy();
+    expect(unsaidOf(c as never)).toEqual(["traits", "want", "dealbreaker"]);
+
+    expect(said(await view(b.userId, r.threadId))).toEqual([["system", companionNotice("Marisol Vane")]]);
+    expect(await leftOff(t.db, r.threadId)).toEqual(leftOffFacts(WORDS));
+    expect(await threadBrought(r.threadId)).toMatchObject({ v: 1, from: "cai" });
+  });
+
+  it("is the same character when the same form is sent again, one after another or at once", async () => {
+    const b = bringing();
+    const [one, two] = await Promise.all([saveBrought(t.db, b), saveBrought(t.db, b)]);
+    const again = await saveBrought(t.db, { ...b, who: "Somebody else entirely." });
+    for (const r of [two, again]) expect([r.characterId, r.threadId]).toEqual([one.characterId, one.threadId]);
+    expect([one.fresh, two.fresh].filter(Boolean)).toHaveLength(1);
+    expect(again.fresh).toBe(false);
+    expect(await broughtBefore(t.db, b.userId, b.key)).toEqual({ characterId: one.characterId, threadId: one.threadId, fresh: false });
+    expect([await count("characters where brought_at is not null"), await count("companion_threads"), await count("companion_messages")]).toEqual([1, 1, 1]);
+    expect(await count("companion_facts")).toBe(leftOffFacts(WORDS).length + 1);
+  });
+
+  it("is another one for another person, or another form", async () => {
+    const b = bringing();
+    const ids = [await saveBrought(t.db, b), await saveBrought(t.db, { ...b, userId: crypto.randomUUID() }), await saveBrought(t.db, { ...b, key: crypto.randomUUID() })].map((r) => r.characterId);
+    expect(new Set(ids).size).toBe(3);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it("starts a new chat with what they say now when they deleted the old one", async () => {
+    const b = bringing();
+    const old = await saveBrought(t.db, b);
+    await t.db.query(`delete from companion_threads where id = $1`, [old.threadId]);
+    expect(await broughtBefore(t.db, b.userId, b.key)).toBeNull();
+    const again = await saveBrought(t.db, { ...b, left: ["We made up."] });
+    expect(again).toMatchObject({ characterId: old.characterId, fresh: true });
+    expect(again.threadId).not.toBe(old.threadId);
+    expect(await leftOff(t.db, again.threadId)).toEqual(["We made up."]);
+  });
+});
+
+describe("their words in pieces", () => {
+  it("cuts where a sentence ends, else at a space, and keeps what fits", () => {
+    const long = `${"We walked the whole wall and you told me about the storm. ".repeat(12)}The end.`;
+    const pieces = leftOffFacts(long);
+    expect(pieces).toHaveLength(4);
+    for (const p of pieces) {
+      expect(p.length).toBeLessThanOrEqual(LEFT_OFF_FACT_MAX);
+      expect(p).toMatch(/storm\.$/);
+    }
+    expect(leftOffFacts("  one \n two  ")).toEqual(["one two"]);
+    expect(leftOffFacts("")).toEqual([]);
+    expect(leftOffFacts("僕は鍵をなくした。君は笑った。".repeat(20)).every((p) => p.endsWith("。") && p.length <= LEFT_OFF_FACT_MAX)).toBe(true);
+    expect(leftOffFacts("x".repeat(400)).map((p) => p.length)).toEqual([160, 160, 80]);
+  });
+});
+
+describe("the first text", () => {
+  it("is the character's, drawn once, and then it's an ordinary chat", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    expect(await view(b.userId, threadId)).toMatchObject({ hello: "due", brought: true });
+
+    const v = await hello(b.userId, threadId);
+    expect(said(v)).toEqual([
+      ["system", companionNotice("Marisol Vane")],
+      ["character", "So the harbourmaster took it."],
+      ["character", "What did you tell him?"],
+    ]);
+    expect(v.hello).toBeUndefined();
+    expect(await threadBrought(threadId)).toMatchObject({ from: "cai", said: { how: "model" } });
+
+    const system = asked[0]![0]!.content;
+    const cue = asked[0]!.at(-1)!.content;
+    for (const piece of leftOffFacts(WORDS)) expect(system).toContain(`- ${piece}`);
+    expect(cue).toBe(broughtCue(leftOffFacts(WORDS)));
+    expect(system).toContain("They go by Sam.");
+    // Nothing about the show it hasn't been on, nothing it was never told, and nobody it's meeting for the first time.
+    for (const never of ["they send you on your dates", "wrote your sheet", "strangers", '"want"', '"dealbreaker"', '"traits"', "whats_new_this_week"]) expect(system).not.toContain(never);
+
+    // Asked again (a reload, a second tab), nothing more is written.
+    expect(said(await hello(b.userId, threadId))).toEqual(said(v));
+    expect(asked).toHaveLength(1);
+  });
+
+  it("is drawn by one page when two ask at once", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    let give = (_: string) => {};
+    first = [() => new Promise<string>((done) => (give = done))];
+    const one = hello(b.userId, threadId);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    const other = await hello(b.userId, threadId);
+    expect(other.hello).toBe("drawing");
+    expect(other.messages.filter((m) => m.role === "character")).toEqual([]);
+    give(says("There you are."));
+    expect(said(await one).at(-1)).toEqual(["character", "There you are."]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("hands their own last words back when no writer answers, in the page's language", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    first = [() => Promise.reject(new Error("down"))];
+    const v = await hello(b.userId, threadId, { t: tFor("es") });
+    const lines = writtenHello(leftOffFacts(WORDS), tFor("es"));
+    expect(said(v).slice(1)).toEqual(lines.map((l) => ["character", l]));
+    expect(lines[0]).toContain("I lost the brass key and you laughed at me.");
+    expect(lines).not.toEqual(writtenHello(leftOffFacts(WORDS), english));
+    expect(await threadBrought(threadId)).toMatchObject({ said: { how: "written" } });
+  });
+
+  it("asks where they were when they wrote nothing down", async () => {
+    const b = bringing({ left: [] });
+    const { threadId } = await saveBrought(t.db, b);
+    first = [() => says("Take your clothes off and get in my bed.")];
+    expect(said(await hello(b.userId, threadId)).slice(1)).toEqual([["character", "So. Where were we?"]]);
+    expect(asked[0]!.at(-1)!.content).toBe(broughtCue([]));
+    expect(asked[0]![0]!.content).toContain("They didn't write down where the two of you left off");
+  });
+
+  it("draws once more when the first isn't fit to send, and keeps the good one", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    first = [() => says("I missed you so much. Where have you been?"), () => says("The key's still wet, by the way.")];
+    expect(said(await hello(b.userId, threadId)).slice(1)).toEqual([["character", "The key's still wet, by the way."]]);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("gives way to somebody who writes before it comes", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    let give = (_: string) => {};
+    first = [() => new Promise<string>((done) => (give = done))];
+    const waiting = hello(b.userId, threadId);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    expect((await view(b.userId, threadId)).hello).toBe("drawing");
+    const sent = await sendMessage(t.db, b.userId, threadId, "I told him it was yours.");
+    expect(sent.ok).toBe(true);
+    give(says("Too late for this one."));
+    const v = await waiting;
+    expect(said(v).slice(1)).toEqual([
+      ["user", "I told him it was yours."],
+      ["character", "Then we're both in trouble."],
+    ]);
+    expect(v.hello).toBeUndefined();
+    // And the reply knew where the two were, with the denial taken out of it.
+    const system = asked.at(-1)![0]!.content;
+    expect(system).toContain("I lost the brass key and you laughed at me.");
+    expect(system).toContain("You go back further than what's written here".replace("You go", "You and the person texting you go"));
+  });
+
+  it("is asked for again when the page that was drawing it went away", async () => {
+    const at = new Date("2026-12-28T20:00:00Z");
+    const later = (ms: number) => new Date(at.getTime() + ms);
+    const b: ThreadBrought = { v: 1, from: "other", at: at.toISOString() };
+    expect(helloOf({ brought: b, hello_at: null }, false, at)).toBe("due");
+    expect(helloOf({ brought: b, hello_at: at }, false, later(HELLO_CLAIM_MS - 1))).toBe("drawing");
+    expect(helloOf({ brought: b, hello_at: at }, false, later(HELLO_CLAIM_MS))).toBe("due");
+    for (const none of [helloOf({ brought: null }, false, at), helloOf({ brought: b }, true, at), helloOf({ brought: b, paused_at: at }, false, at), helloOf({ brought: { ...b, said: { at: b.at, how: "model", ms: 1 } } }, false, at)]) expect(none).toBeNull();
+
+    const save = bringing();
+    const { threadId } = await saveBrought(t.db, save, at);
+    await t.db.query(`update companion_threads set hello_at = $2 where id = $1`, [threadId, at.toISOString()]);
+    expect((await hello(save.userId, threadId, { clock: () => later(HELLO_CLAIM_MS - 1) })).messages).toHaveLength(1);
+    expect((await hello(save.userId, threadId, { clock: () => later(HELLO_CLAIM_MS) })).messages).toHaveLength(3);
+    // Opened an hour later, the notice is still right there: it isn't said twice over an empty chat.
+    expect(await count(`companion_messages where role = 'system'`)).toBe(1);
+  });
+
+  it("never comes in a paused chat, or in somebody else's", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    await t.db.query(`update companion_threads set paused_at = now() where id = $1`, [threadId]);
+    expect((await hello(b.userId, threadId)).messages).toHaveLength(1);
+    expect(await sayHello(t.db, crypto.randomUUID(), threadId, { t: english })).toMatchObject({ ok: false, status: 404 });
+    await t.db.query(`update companion_threads set paused_at = null, minor_declared_at = now() where id = $1`, [threadId]);
+    expect(await sayHello(t.db, b.userId, threadId, { t: english })).toMatchObject({ ok: false, status: 403, message: UNDER_18_MESSAGE });
+    expect(asked).toHaveLength(0);
+  });
+
+  it("comes through the chat's own route, free", async () => {
+    const b = bringing();
+    const { threadId } = await saveBrought(t.db, b);
+    const req = jsonRequest(`/api/companion/${threadId}`, { action: "hello", today: "2026-12-27" }, { cookie: `${signedInCookie(b.userId)}; ${ADULT_COOKIE}=1` });
+    const res = await actRoute(req, { params: Promise.resolve({ id: threadId }) });
+    const body = (await res.json()) as { view: CompanionThreadView; allowance: { per_day: number; left: number } };
+    expect(res.status).toBe(200);
+    expect(body.view.messages.filter((m) => m.role === "character")).toHaveLength(2);
+    expect(body.allowance.left).toBe(body.allowance.per_day);
+  });
+});
+
+describe("what's kept about it", () => {
+  it("lists where the two left off first, in order, and never as a fact about them", async () => {
+    const b = bringing({ left: ["One.", "Two.", "Three."], about: [{ kind: "name", text: "They go by Sam." }, { kind: "other", text: "They hate fog." }] });
+    const { threadId } = await saveBrought(t.db, b);
+    expect((await listFacts(t.db, threadId)).map((f) => f.text)).toEqual(["One.", "Two.", "Three.", "They hate fog.", "They go by Sam."]);
+    expect((await factsForPrompt(t.db, threadId, "")).map((f) => f.kind)).not.toContain(LEFT_OFF_KIND);
+  });
+
+  it("is in the account export, and forgotten with everything else", async () => {
+    const b = bringing();
+    const { characterId, threadId } = await saveBrought(t.db, b);
+    const out = await exportAccount(t.db, b.userId);
+    expect(out.companion_conversations.find((c) => c.thread_id === threadId)).toMatchObject({ brought: { from: "cai" }, memory: expect.arrayContaining([expect.objectContaining({ kind: LEFT_OFF_KIND })]) });
+    expect(out.characters.find((c) => c.id === characterId)?.brought_at).toBeTruthy();
+
+    await editFacts(t.db, threadId, { op: "forget_all" });
+    expect(await listFacts(t.db, threadId)).toEqual([]);
+    const v = await view(b.userId, threadId);
+    expect([v.hello, v.brought]).toEqual([undefined, undefined]);
+  });
+});

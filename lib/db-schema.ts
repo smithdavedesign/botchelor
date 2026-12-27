@@ -5172,9 +5172,9 @@ create table if not exists bans (
 -- cover a claimed character only from this moment on (lib/ml-consent.ts consentedCharactersSql), as a linked agent's do.
 alter table characters add column if not exists claimed_at timestamptz;
 
--- 2026-12-27: a character brought from another app with a few words about it (lib/brought.ts CharacterBrought): which of
--- the sheet's fields the person never wrote and we filled in. Null: the sheet is its maker's own.
-alter table characters add column if not exists brought jsonb;
+-- 2026-12-27: when its person brought it here from another app with a few words about it (/import, lib/brought.ts). What
+-- they didn't say stays empty (no traits, no want, no dealbreaker) and nothing makes it up. Null for everyone else.
+alter table characters add column if not exists brought_at timestamptz;
 
 -- Originality as our metadata (lib/originality-concept.ts recordOriginality; David, 2026-11-20: "keep the grading as a
 -- metadata thing for our system"): the 0-100 score of the sheet as it was last saved, and when. People never see it;

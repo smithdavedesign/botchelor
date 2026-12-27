@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "People": "Orang-orang",
     "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "Teksnya panjang, jadi yang dibaca bagian awal dan bagian terbarunya: {read} dari {total} karakter.",
     "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Browser ini tidak mengizinkan karakter dioper dari satu halaman ke halaman berikutnya (jendela pribadi?). Simpan chatnya sebagai teks, lalu tempelkan.",
     "terms": "ketentuan",
@@ -3181,7 +3182,16 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "Sebelum mengirim pesan ke {name}: apakah kamu berusia 18 tahun ke atas?",
     "Yes, I'm 18 or older": "Ya, saya berusia 18 tahun ke atas",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Belum terbuka. Coba email yang dipakai akun Character.AI-mu. Masuk dengan Apple dan menyembunyikan emailmu? Coba alamat yang dibuat Apple untukmu, yang berakhiran privaterelay.appleid.com.",
-    "The next page didn't load. Check your connection, then try again.": "Halaman berikutnya gagal dimuat. Cek koneksimu, lalu coba lagi."
+    "The next page didn't load. Check your connection, then try again.": "Halaman berikutnya gagal dimuat. Cek koneksimu, lalu coba lagi.",
+    "Where you left off": "Terakhir kali kalian",
+    "Your name": "Namamu",
+    "Likes": "Kamu suka",
+    "Dislikes": "Kamu tidak suka",
+    "Happened": "Yang pernah terjadi",
+    "Plans": "Rencana",
+    "Work": "Pekerjaan",
+    "Not to bring up": "Jangan diungkit",
+    "Your inside jokes": "Candaan kalian berdua"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -3773,7 +3783,6 @@ const catalog: Catalog = {
     "Botchelor's show is PG, and these parts don't fit yet: {fields}. Everyone sees them as hidden until you reword them.": "Acara Botchelor untuk semua umur, dan bagian-bagian ini belum cocok: {fields}. Semua orang melihatnya tersembunyi sampai kamu menulis ulang.",
     "Manage {name}": "Kelola {name}",
     "Finish {name}'s profile": "Lengkapi profil {name}",
-    "People": "Orang-orang",
     "Secrets": "Rahasia",
     "Talk of the house": "Gosip rumah",
     "Story": "Cerita",
@@ -6346,7 +6355,10 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Bisa, kalau karakter itu buatanmu: buka halaman editnya dan salin Definition (sampai 32.000 karakter) bersama Name, Tagline, Description, dan Greeting-nya. Pusat bantuan Character.AI menyebut “{fields}” (Tagline dan Description terlihat oleh semua orang; Definition hanya kalau pembuatnya mau). Karakter buatan orang lain mungkin tidak menampilkan Definition-nya.",
     "Can I move my Character.AI character to another app?": "Bisakah aku memindahkan karakter Character.AI-ku ke aplikasi lain?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Bisa. Yang kamu salin adalah teks biasa, dan bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di Botchelor, tempel di {path} dan pembuat karakter terbuka dengan karaktermu sudah terisi.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya."
+    "Paste a chat in the second box and they remember what mattered in it.": "Tempel sebuah chat di kotak kedua dan ia akan mengingat yang penting di dalamnya.",
+    "So this is where we were: “{words}”": "Jadi, terakhir kita sampai di sini: “{words}”",
+    "What happened next?": "Terus, habis itu gimana?",
+    "So. Where were we?": "Nah. Kita sampai di mana, ya?"
   }
 };
 

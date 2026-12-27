@@ -2018,11 +2018,12 @@ const FIRST_TEXT_BUBBLES = 2;
 
 /**
  * What a character would text first, drawn and not kept (lib/follow-up-texts-pass.ts keeps it, through
- * postFromCharacter; lib/brought-hello.ts keeps its own): its own voice, from the prompt a reply gets (its sheet, what it knows of them, their last
- * sittings and turns), answering `cue` where a message of theirs would be. `about` picks what it remembers; `today` is
- * the day where they are, for the prompt's own "Today is". Held to a reply's checks (the PG line, the crisis list, its
- * canon and its dates) and, since nobody asked for it, to notePressure. Drawn once more when one trips; null when that
- * one trips too, or the writer is down.
+ * postFromCharacter; lib/brought-hello.ts keeps its own): its own voice, from the prompt a reply gets (its sheet, what
+ * it knows of them, their last sittings and turns), answering `cue` where a message of theirs would be. `about` picks
+ * what it remembers; `today` is the day where they are, for the prompt's own "Today is". Held to a reply's checks (the
+ * PG line, the crisis list, its canon and its dates) and, since nobody asked for it, to notePressure. Drawn once more
+ * when one trips; null when that one trips too, or the writer is down. `leash` is for someone watching it come: how
+ * long one draw may take, and how early the first must have come back for a second to be worth their wait.
  */
 export async function draftFirstText(
   db: Db,

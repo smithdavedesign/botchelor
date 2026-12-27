@@ -5,11 +5,17 @@
  */
 import type { T } from "./i18n/translate";
 
-/** The parts of a sheet the table needs and the person didn't write: ours, so no prompt carries them as the character's. */
-export type FilledField = "age" | "traits" | "want" | "dealbreaker";
+/** What a date is played from that the person bringing a character isn't asked for: kept empty, never made up. */
+export type Unsaid = "traits" | "want" | "dealbreaker";
 
-/** characters.brought: that a person brought it here, and which of its fields we filled in. */
-export type CharacterBrought = { v: 1; filled: FilledField[] };
+/** Which of those a character still lacks. None for one made in the builder, which asks for them all. */
+export function unsaidOf(c: { traits?: readonly string[] | null; want?: string | null; dealbreaker?: string | null }): Unsaid[] {
+  return [
+    ...((c.traits ?? []).filter((t) => t.trim()).length < 3 ? (["traits"] as const) : []),
+    ...(c.want?.trim() ? [] : (["want"] as const)),
+    ...(c.dealbreaker?.trim() ? [] : (["dealbreaker"] as const)),
+  ];
+}
 
 /** companion_threads.brought: where it came from, and how the first text got written. Never any of their words. */
 export type ThreadBrought = {

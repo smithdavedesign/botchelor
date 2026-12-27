@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "People": "Entourage",
     "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "C'est long : le début et la partie la plus récente sont lus, soit {read} caractères sur {total}.",
     "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Ce navigateur empêche de passer un personnage d'une page à l'autre (une fenêtre privée ?). Enregistrez la discussion en texte, puis collez-la.",
     "terms": "conditions",
@@ -3181,7 +3182,16 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "Avant d'écrire à {name} : avez-vous 18 ans ou plus ?",
     "Yes, I'm 18 or older": "Oui, j'ai 18 ans ou plus",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Ça ne l'a pas ouvert. Essayez l'e-mail de votre compte Character.AI. Connexion avec Apple et e-mail masqué ? Essayez l'adresse qu'Apple a créée pour vous, qui finit par privaterelay.appleid.com.",
-    "The next page didn't load. Check your connection, then try again.": "La page suivante ne s'est pas chargée. Vérifiez votre connexion, puis réessayez."
+    "The next page didn't load. Check your connection, then try again.": "La page suivante ne s'est pas chargée. Vérifiez votre connexion, puis réessayez.",
+    "Where you left off": "Où vous en étiez",
+    "Your name": "Votre nom",
+    "Likes": "Vous aimez",
+    "Dislikes": "Vous n'aimez pas",
+    "Happened": "Ce qui est arrivé",
+    "Plans": "Projets",
+    "Work": "Travail",
+    "Not to bring up": "À ne pas évoquer",
+    "Your inside jokes": "Vos blagues à vous"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -3773,7 +3783,6 @@ const catalog: Catalog = {
     "Botchelor's show is PG, and these parts don't fit yet: {fields}. Everyone sees them as hidden until you reword them.": "L'émission de Botchelor est tous publics, et ces parties ne conviennent pas encore : {fields}. Tout le monde les voit masquées tant que vous ne les avez pas reformulées.",
     "Manage {name}": "Gérer {name}",
     "Finish {name}'s profile": "Terminer le profil de {name}",
-    "People": "Entourage",
     "Secrets": "Secrets",
     "Talk of the house": "Les bruits de la maison",
     "Story": "Histoire",
@@ -6346,7 +6355,10 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "Oui, si c'est vous qui l'avez créé : ouvrez sa page de modification et copiez la Definition (jusqu'à 32 000 caractères) avec ses champs Name, Tagline, Description et Greeting. Le centre d'aide de Character.AI dit « {fields} » (Tagline et Description sont visibles de tous ; la Definition seulement si son créateur le veut). Un personnage créé par quelqu'un d'autre peut ne pas afficher sa Definition.",
     "Can I move my Character.AI character to another app?": "Puis-je déplacer mon personnage Character.AI vers une autre appli ?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "Oui. Ce que vous avez copié est du texte brut, et vous pouvez le coller dans n'importe quelle appli qui importe des personnages. Sur Botchelor, collez-le sur {path} et l'éditeur s'ouvre avec votre personnage déjà rempli.",
-    "Paste a chat in the second box and they remember what mattered in it.": "Collez une discussion dans la deuxième case et il se souviendra de ce qui comptait."
+    "Paste a chat in the second box and they remember what mattered in it.": "Collez une discussion dans la deuxième case et il se souviendra de ce qui comptait.",
+    "So this is where we were: “{words}”": "Donc on en était là : « {words} »",
+    "What happened next?": "Et ensuite, il s'est passé quoi ?",
+    "So. Where were we?": "Bon. On en était où ?"
   }
 };
 

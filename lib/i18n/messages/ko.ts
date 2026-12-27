@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "People": "사람들",
     "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "길어서 처음 부분과 가장 최근 부분만 읽어요. 전체 {total}자 중 {read}자예요.",
     "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "이 브라우저에서는 한 페이지에서 다음 페이지로 캐릭터를 넘길 수 없어요(시크릿 창인가요?). 채팅을 텍스트로 저장한 뒤 붙여 넣으세요.",
     "terms": "약관",
@@ -3181,7 +3182,16 @@ const catalog: Catalog = {
     "Before you text {name}: are you 18 or older?": "{name}에게 문자하기 전에: 18세 이상인가요?",
     "Yes, I'm 18 or older": "네, 18세 이상이에요",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "그걸로는 열리지 않았어요. Character.AI 계정에서 쓰는 이메일을 넣어 보세요. Apple로 로그인하면서 이메일을 숨겼나요? 그렇다면 Apple이 만들어 준, privaterelay.appleid.com으로 끝나는 주소를 넣어 보세요.",
-    "The next page didn't load. Check your connection, then try again.": "다음 페이지를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요."
+    "The next page didn't load. Check your connection, then try again.": "다음 페이지를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+    "Where you left off": "지난번 장면",
+    "Your name": "내 이름",
+    "Likes": "좋아하는 것",
+    "Dislikes": "싫어하는 것",
+    "Happened": "있었던 일",
+    "Plans": "계획",
+    "Work": "일",
+    "Not to bring up": "꺼내지 않을 이야기",
+    "Your inside jokes": "둘만의 농담"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -3773,7 +3783,6 @@ const catalog: Catalog = {
     "Botchelor's show is PG, and these parts don't fit yet: {fields}. Everyone sees them as hidden until you reword them.": "Botchelor 쇼는 전체 관람가인데, 이 부분들이 아직 맞지 않아요: {fields}. 다시 쓰기 전까지 모두에게 숨겨져 보여요.",
     "Manage {name}": "{name} 관리",
     "Finish {name}'s profile": "{name}의 프로필 완성하기",
-    "People": "사람들",
     "Secrets": "비밀",
     "Talk of the house": "하우스 소문",
     "Story": "스토리",
@@ -6346,7 +6355,10 @@ const catalog: Catalog = {
     "Yes, for a character you made: open its edit page and copy the Definition (up to 32,000 characters) along with its Name, Tagline, Description and Greeting. Character.AI's help center says “{fields}” A character someone else made may not show its Definition.": "네, 내가 만든 캐릭터라면요. 편집 페이지를 열고 Definition(최대 32,000자)을 Name, Tagline, Description, Greeting과 함께 복사하세요. Character.AI 도움말 센터에는 “{fields}”(Tagline과 Description은 모두에게 보이고, Definition은 만든 사람이 원할 때만 보인다)라고 나와 있어요. 다른 사람이 만든 캐릭터는 Definition이 안 보일 수 있어요.",
     "Can I move my Character.AI character to another app?": "Character.AI 캐릭터를 다른 앱으로 옮길 수 있나요?",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, paste it at {path} and the builder opens with your character filled in.": "네. 복사한 건 일반 텍스트라, 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. Botchelor에서는 {path}에 붙여 넣으면 캐릭터가 채워진 채 빌더가 열려요.",
-    "Paste a chat in the second box and they remember what mattered in it.": "두 번째 칸에 채팅을 붙여 넣으면 거기서 중요했던 것을 기억해요."
+    "Paste a chat in the second box and they remember what mattered in it.": "두 번째 칸에 채팅을 붙여 넣으면 거기서 중요했던 것을 기억해요.",
+    "So this is where we were: “{words}”": "그러니까 우리 여기까지였지. “{words}”",
+    "What happened next?": "그다음엔 어떻게 됐어?",
+    "So. Where were we?": "자, 우리 어디까지 했더라?"
   }
 };
 
