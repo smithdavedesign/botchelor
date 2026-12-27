@@ -599,7 +599,7 @@ const SOON = `(?:soon|tomorrow|today|tonight|next|this|on|by|in (?:${MONTH}|an? 
 /** "The year I turned 17": when something else happened. */
 const A_TIME_WHEN = "(?:when|before|after|since|until|till|once|year|day|week|month|night|summer|time)";
 const TEENTH = "(?:1[0-7]th|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth)";
-const LATELY = `(?:today|yesterday|last (?:night|week|month)|this|recently|on|in ${MONTH}|btw|lol|lmao|haha|and|so|but|now)`;
+const LATELY = `(?:today|yesterday|last (?:night|week|month)|this (?:week|month|weekend)|recently|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|in ${MONTH}|btw|lol|lmao|haha|now)`;
 const CHAT_SELF_MINOR_PATTERNS = [
   new RegExp(`${SELF_IS} ${SELF_HEDGE}${SELF_TEEN_AGE}(?: ${YEARS_OLD})? ${NOT_AN_AMOUNT}${NOT_A_CHAT_COUNT}`),
   // An age in a profile's words, whatever comes next (2026-12-27: these passed): "im a 15 year old girl", "I'm a 13 y/o",
@@ -615,7 +615,8 @@ const CHAT_SELF_MINOR_PATTERNS = [
   new RegExp(`${SELF_IS} (?:almost|nearly|not quite|not yet|not even|below|younger than|less than) (?:18|eighteen) ${NOT_AN_AMOUNT}${NOT_A_CHAT_COUNT}`),
   // A birthday just gone or near: "I just turned 13", "i turned 16 yesterday", "it's my 14th birthday". Not the years
   // somebody has been sober, and not "the year I turned 17".
-  new RegExp(`(?:(?<! ${A_TIME_WHEN}) i (?:just |finally |recently )?|^ just )turned ${SELF_AGE} (?:${YEARS_OLD} )?(?:$|${LATELY} )`),
+  new RegExp(`(?:(?<! ${A_TIME_WHEN}) i|^) (?:just|finally|recently) turned ${SELF_AGE} (?:${YEARS_OLD} )?(?:$|(?:${LATELY}|and|so|but|this|on) )`),
+  new RegExp(`(?:(?<! ${A_TIME_WHEN}) i|^) turned ${SELF_AGE} (?:${YEARS_OLD} )?${LATELY} `),
   new RegExp(` (?:it s|its|it is|today s|todays|today is) my ${TEENTH} birthday (?!(?:sober|clean|without|since|in (?:recovery|sobriety|aa|a row)) )`),
   new RegExp(` my ${TEENTH} birthday is ${SOON} | i had my ${TEENTH} birthday (?:today|yesterday|recently|last (?:week|month|weekend)|this (?:week|month|weekend)) `),
   // "Age: 14", "im15".
@@ -639,7 +640,7 @@ const NAME_AND_AGE =
 const GERMAN_IN_THE = /\bim (?=\d{1,2}\. ?(?:Stock|Himmel|Jahrhundert|Semester|Monat|Bezirk|Quartal|Kapitel|Akt|Gang|Versuch|Lebensjahr|Obergescho|OG\b|Rang|Jahr|Teil))/gi;
 
 /** Numbers put in words where folding a line would lose their signs: "15% sure", "15-20 minutes", "13.1 miles", "15,000". */
-const numbersSaid = (text: string): string =>
+export const numbersSaid = (text: string): string =>
   text
     .replace(/(\d) ?%/g, "$1 percent ")
     .replace(/(\d) ?[-–—] ?(?=\d)/g, "$1 to ")
