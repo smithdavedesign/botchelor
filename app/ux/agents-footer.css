@@ -14,6 +14,10 @@
   cursor: pointer;
   list-style: none;
 }
+/* A label that's words alone wraps beside its arrow, not above it: on a phone a long question left the arrow on a line of its own. */
+.ux-fold > summary:not(:has(*)) {
+  flex-wrap: nowrap;
+}
 :is(.agents-fair, .agents-tool, .ux-fold) > summary::-webkit-details-marker {
   display: none;
 }

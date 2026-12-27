@@ -11,7 +11,8 @@ import { contentWords, EVERYDAY_WORDS } from "./quality";
 import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { dateLabel, endingLabel, type Ending } from "./rules";
-import { escapeRegExp } from "./text";
+import { calledNames, shortName } from "./names";
+import { escapeRegExp, mentions } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
 export const RECENT_TURNS = 20;
@@ -574,11 +575,11 @@ export const asksAboutLastDate = (text: string): boolean => /\b(?:last|latest|mo
  * asking about that date. First names, as people say them.
  */
 export function namesAnotherDate(reply: string, partner: string, dated: readonly string[], asked: string): boolean {
-  const firstOf = (n: string) => n.trim().split(/\s+/)[0] ?? "";
-  const says = (text: string, name: string) => name.length > 1 && new RegExp(`\\b${escape(name)}\\b`).test(text);
-  const theirs = firstOf(partner);
-  if (says(reply, theirs)) return false;
-  return dated.map(firstOf).some((o) => o !== theirs && says(reply, o) && !says(asked, o));
+  const says = (text: string, name: string) => calledNames(name).some((n) => mentions(text, n, "u"));
+
+  if (says(reply, partner)) return false;
+
+  return dated.some((o) => shortName(o) !== shortName(partner) && says(reply, o) && !says(asked, o));
 }
 
 /**
@@ -765,7 +766,7 @@ export function companionMessages(given: {
   const house = houseBlock(args.house);
   const rebound = (args.rebound ?? []).filter(Boolean).slice(0, 6);
   const yourSeason = (args.yourSeason ?? []).filter(Boolean).slice(0, 8);
-  const first = c.name.trim().split(/\s+/)[0] || c.name;
+  const first = shortName(c.name);
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
   const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
@@ -1108,8 +1109,7 @@ export function jsonOf(raw: string): unknown {
  * name, quotes around the whole line and *actions* taken off. Empty when nothing is left (an empty or odd JSON answer).
  */
 export function replyBubbles(raw: string, name: string): string[] {
-  const first = name.trim().split(/\s+/)[0] || name;
-  const named = new RegExp(`^(${escapeRegExp(name)}|${escapeRegExp(first)})\\s*:\\s*`, "i");
+  const named = new RegExp(`^(?:${calledNames(name).map(escapeRegExp).join("|")})\\s*:\\s*`, "i");
   const bubbles = replyParts(raw)
     .map((b) =>
       b
@@ -1156,7 +1156,6 @@ export const ACTION_MAX = 140;
  * strings of one cut off mid-answer, or plain text with *what they do* taken out as the action. Null when nothing is said.
  */
 export function sceneReply(raw: string, name: string): { say: string; action: string | null } | null {
-  const first = name.trim().split(/\s+/)[0] || name;
   const trimmed = raw.trim();
   let say = "";
   let action: string | null = null;
@@ -1189,7 +1188,7 @@ export function sceneReply(raw: string, name: string): { say: string; action: st
   }
   const line = replyBubbles(say.replace(/\n\s*\n/g, " "), name).join(" ");
   if (!line) return null;
-  const named = new RegExp(`^(${escapeRegExp(name)}|${escapeRegExp(first)})\\s+`, "i");
+  const named = new RegExp(`^(?:${calledNames(name).map(escapeRegExp).join("|")})\\s+`, "i");
   const did = (action ?? "")
     .replace(/[*()[\]"]/g, " ")
     .replace(/\s+/g, " ")

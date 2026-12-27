@@ -220,6 +220,11 @@ describe("the first text", () => {
     expect(await threadBrought(threadId)).toMatchObject({ said: { how: "written" } });
   });
 
+  it("only asks, when their last words have somebody's speech in them: a quote inside a quote reads as a mistake", () => {
+    for (const words of ['I said: "will you stay?"', "Elle a dit « reste ».", "“Stay,” he said."]) expect(writtenHello([words], english)).toEqual(["So. Where were we?"]);
+    expect(writtenHello(["He burned the last tray."], english)).toEqual(["So this is where we were: “He burned the last tray.”", "What happened next?"]);
+  });
+
   it("asks where they were when they wrote nothing down", async () => {
     const b = bringing({ left: [] });
     const { threadId } = await saveBrought(t.db, b);

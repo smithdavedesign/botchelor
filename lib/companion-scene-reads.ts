@@ -35,6 +35,7 @@ import { companionStoryMessages, companionStoryOf, sceneKey, storedStory, storyR
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
 import { getModel, type Model } from "./model";
+import { shortName } from "./names";
 import type { RoleplayTerms } from "./roleplays";
 import { checkFamilyTalk } from "./safety";
 import { beatForReader, mergeBeats, parsePlayed, storedBeats, STORY_REPLY_TOKENS, type SceneStory } from "./scene-story";
@@ -66,7 +67,8 @@ const standing = async (db: Db, threadId: string): Promise<Row[]> =>
 
 const firstName = async (db: Db, characterId: string): Promise<string> => {
   const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [characterId])).rows[0]?.name ?? "the character";
-  return name.trim().split(/\s+/)[0] || name;
+
+  return shortName(name);
 };
 
 /** A line of the scene as a read is told it: what they did, then what they said. */

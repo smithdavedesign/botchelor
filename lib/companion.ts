@@ -70,6 +70,7 @@ import { airedDatesOf, hasWatched, lastAiredDateOf, lastDateOf, privateTakeOf, t
 import { lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
 import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
+import { shortName } from "./names";
 import { houseForPrompt } from "./house-texts";
 import { reboundOf, reboundOpenerLines, reboundOpenerTag, reboundPromptLines } from "./rebound";
 import { notify } from "./notifications";
@@ -411,8 +412,6 @@ const broughtFor = async (db: Db, t: Pick<ThreadRow, "id" | "brought">, dated: b
 /** The person's side of a scene's roleplay (RoleplayTerms.first when they play the first role). */
 export const ROLEPLAY_YOU = "you";
 
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
-
 /** A scene's roleplay from the person's side, for the page: the premise with "you" in it, and who plays whom. */
 export function roleplayView(rp: RoleplayTerms, characterName: string): CompanionRoleplayView {
   const { mine, theirs } = rolesOf(rp, ROLEPLAY_YOU);
@@ -444,7 +443,7 @@ export function promptRoleplay(rp: RoleplayTerms, characterName: string, threadI
 /** A premise's or a card's text from the character's side: its own name in its place, the person as "your scene partner". */
 function fromCharacterSide(text: string, person: string, own: string, characterName: string): string {
   return text
-    .replaceAll(own, firstNameOf(characterName))
+    .replaceAll(own, shortName(characterName))
     .replaceAll(`${person}'s`, "your scene partner's")
     .replaceAll(person, "your scene partner")
     .replace(/(^|[.!?]\s+)your scene partner/g, (_m, lead: string) => `${lead}Your scene partner`);
@@ -553,7 +552,7 @@ export async function openThread(
       // The 2026-11-28 simulation: with the model down the companion said nothing, so a first visit was a blank thread.
       // Its creator's own hello (extras.lines.hello, a card's first_mes on import) opens instead, written, no model call.
       const hello = !said?.ok && typeof character.extras?.lines?.hello === "string"
-        ? writtenLines([character.extras.lines.hello.replace(/\{\{\s*user\s*\}\}/gi, "you").replace(/\{\{\s*char\s*\}\}/gi, character.name.split(/\s+/)[0] ?? character.name)])
+        ? writtenLines([character.extras.lines.hello.replace(/\{\{\s*user\s*\}\}/gi, "you").replace(/\{\{\s*char\s*\}\}/gi, shortName(character.name))])
         : null;
       if (hello) await writeText(db, t.id, tick(now, 1), { lines: hello, tag: `hello:${character.id}` }).catch(() => null);
     }
@@ -662,7 +661,7 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
     .catch(soft("companion: text on discord", false));
   await notify(db, args.userId, {
     kind: "character_texted_you",
-    title: `💬 ${firstNameOf(character.name)} texted you`,
+    title: `💬 ${shortName(character.name)} texted you`,
     body: args.notice ?? lines[0],
     link: `/companion/${t.id}`,
   });
@@ -766,7 +765,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       scene: isScenePlace(t.scene) ? t.scene : null,
       roleplay: t.scene && t.roleplay ? roleplayView(t.roleplay, ref.name) : null,
       // The roleplay's goal and how far its story has got (lib/companion-story.ts), the same as Step in's.
-      story: companionStoryOf(t, msgs, firstNameOf(ref.name), !t.paused_at),
+      story: companionStoryOf(t, msgs, shortName(ref.name), !t.paused_at),
       paused: Boolean(t.paused_at),
       ...(t.closed ? { adults_only: UNDER_18_MESSAGE } : {}),
       ...(draws ? { draws } : {}),
@@ -1262,7 +1261,7 @@ async function speak(
           onModel: (id) => (served = id),
         });
       } catch {
-        if (attempt === 0) return fail(503, "model_down", `${character.name.split(/\s+/)[0]} can't answer right now. Try again in a moment.`);
+        if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
         break;
       }
       const drawn = parseStoryReply(raw);
@@ -1306,7 +1305,7 @@ async function speak(
         },
       );
     } catch {
-      if (attempt === 0) return fail(503, "model_down", `${character.name.split(/\s+/)[0]} can't answer right now. Try again in a moment.`);
+      if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
       break;
     }
     if (scene) {
@@ -1998,7 +1997,7 @@ export async function setScene(
   const line = !place
     ? "Back to texting."
     : shown
-      ? `${venueName(place)}: a scene you're both imagining. ${shown.icon} ${shown.title}: ${shown.premise}${shown.you_play ? ` You play ${shown.you_play}, ${firstNameOf(character.name)} ${shown.they_play}.` : ""}`
+      ? `${venueName(place)}: a scene you're both imagining. ${shown.icon} ${shown.title}: ${shown.premise}${shown.you_play ? ` You play ${shown.you_play}, ${shortName(character.name)} ${shown.they_play}.` : ""}`
       : `${venueName(place)}: a scene you're both imagining.`;
   await addMessage(db, t.id, "system", line, tick(now, 1), { marker: place ? "scene" : "texting", scene: place, roleplay: terms?.title ?? null });
   track("companion_scene", { place: place ?? "texting", ...(terms ? { roleplay: terms.id } : {}) });

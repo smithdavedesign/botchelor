@@ -13,6 +13,7 @@ import type { Db } from "./db";
 import { pickFirstPartner } from "./first-date";
 import { takenSql } from "./partners";
 import { lastDateOf } from "./last-date";
+import { shortName } from "./names";
 import { activeNudge } from "./between-dates";
 import { leadAndSuitors, seasonCastIds } from "./season-cast";
 import { COMPANION_OFFER_KINDS, type CompanionNextTime, type CompanionOfferKind, type CompanionOffersView } from "./companion-shared";
@@ -27,8 +28,6 @@ export type StoredOffers = {
   kinds: CompanionOfferKind[];
   taken?: { kind: CompanionOfferKind; at: string; episode_id?: string | null };
 };
-
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
  * The menu a text about a date offers (pure). `booked`: a next date with that partner exists already, so the only thing
@@ -56,14 +55,14 @@ export function storedOffers(o: { episodeId: string; partnerId: string; partner:
  * or ready for the note. Out of dates has its own line (outOfDatesLines).
  */
 export function offerLines(kind: CompanionOfferKind, o: { partner: string; newPartner?: string | null; waiting?: boolean }): string[] {
-  const them = firstNameOf(o.partner);
+  const them = shortName(o.partner);
   switch (kind) {
     case "overnight":
       return overnightChipLines(o.partner, o.waiting === true);
     case "second_date":
       return o.waiting ? [`I said yes to seeing ${them} again. It's up to ${them}'s creator now.`] : [`Booked. Wish me luck with ${them}.`];
     case "someone_new":
-      return o.newPartner ? [`Fine, someone new. ${firstNameOf(o.newPartner)}, apparently. Watch me.`] : ["Fine, someone new. Watch me."];
+      return o.newPartner ? [`Fine, someone new. ${shortName(o.newPartner)}, apparently. Watch me.`] : ["Fine, someone new. Watch me."];
     case "advice":
       return ["Go on then. Tell me what to do differently next time, and I'll take it with me."];
   }
@@ -140,11 +139,11 @@ export async function loadOffer(db: Db, args: { userId: string; threadId: string
   );
   const r = rows[0];
   if (!r) return no(404, "not_found", "Not found.");
-  if (r.owner_id !== args.userId) return no(403, "not_your_character", `Only ${firstNameOf(r.name)}'s creator can send them on a date.`);
+  if (r.owner_id !== args.userId) return no(403, "not_your_character", `Only ${shortName(r.name)}'s creator can send them on a date.`);
   if (!r.offers || !r.offers.episode_id || r.role !== "character") return no(404, "no_offer", "That text has nothing to tap.");
   if (r.offers.taken) return no(409, "offer_taken", "You already answered that one.");
   if (!r.offers.kinds.includes(args.kind)) return no(404, "no_offer", "That wasn't on offer.");
-  if (await hasNewerDate(db, r.character_id, r.offers.episode_id)) return no(409, "offer_stale", `${firstNameOf(r.name)} has been on a date since. Hear about that one instead.`);
+  if (await hasNewerDate(db, r.character_id, r.offers.episode_id)) return no(409, "offer_stale", `${shortName(r.name)} has been on a date since. Hear about that one instead.`);
   return { ok: true, threadId: r.thread_id, characterId: r.character_id, characterName: r.name, messageId: args.messageId, offers: r.offers };
 }
 

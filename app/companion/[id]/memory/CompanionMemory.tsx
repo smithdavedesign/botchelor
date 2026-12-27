@@ -6,6 +6,7 @@ import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { requestJson } from "@/app/request";
 import type { CompanionCharacterRef, CompanionFactView } from "@/lib/companion-shared";
 import type { CrisisResources } from "@/lib/crisis";
+import { shortName } from "@/lib/names";
 import { useT } from "@/app/I18nProvider";
 import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
@@ -38,7 +39,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(null);
-  const first = character.name.split(/\s+/)[0] || character.name;
+  const first = shortName(character.name);
 
   async function edit(body: Record<string, unknown>): Promise<boolean> {
     setBusy(true);

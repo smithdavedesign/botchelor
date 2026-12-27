@@ -13,6 +13,7 @@ import { sseData } from "@/lib/sse";
 import { kitComplete, type FaceKit } from "@/lib/face-kit-shared";
 import { CLIP_HOLD_MS, CLIP_LATE_MS, LISTEN_MIN_SPEECH_MS, LISTEN_PAUSE_MS, REACTION_GAP_MS, type ReactionKind, voiceForLiveFace, type LiveFaceSession } from "@/lib/live-face-shared";
 import { TRANSCRIPT_START, transcriptStep, type Transcript, type TranscriptEvent } from "@/lib/companion-call-transcript";
+import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
 import { NotInStoreApp } from "@/app/StoreApp";
@@ -186,7 +187,7 @@ export default function CompanionCall({
   kit?: FaceKit | null;
 }) {
   const t = useT();
-  const first = character.name.split(/\s+/)[0] || character.name;
+  const first = shortName(character.name);
   const who = { id: character.id, pronouns: character.pronouns ?? null, sounds: character.sounds ?? null };
   const speech = useSpeech();
   const [phase, setPhase] = useState<Phase>("ready");

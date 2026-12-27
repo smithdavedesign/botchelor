@@ -33,6 +33,7 @@ import { storyParagraphs, storySegments, storySpeech } from "@/lib/story-reply";
 import { useSpeech, type Speaker, type SpeechPart } from "@/app/stage/useSpeech";
 import { useNarrator } from "@/app/stage/useNarrator";
 import { replyParts } from "@/lib/narrator";
+import { shortName } from "@/lib/names";
 import type { CrisisResources } from "@/lib/crisis";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import type { DiscordLinkEnd } from "@/lib/discord-app";
@@ -284,10 +285,10 @@ export default function CompanionChat({
   });
   const face = useNewFace(view.character.id, view.character.portrait, view.brought === true && view.messages.some((m) => m.role === "user"));
   const c = { ...view.character, portrait: face };
-  const first = c.name.split(/\s+/)[0] || c.name;
+  const first = shortName(c.name);
   const who = { id: c.id, pronouns: c.pronouns ?? null, sounds: c.sounds ?? null };
   const nextTime = c.yours ? view.next_time ?? null : null;
-  const partnerFirst = nextTime ? nextTime.partner.split(/\s+/)[0] || nextTime.partner : "";
+  const partnerFirst = shortName(nextTime?.partner);
 
   const shown = view.messages;
   // A scene starting or ending is a line of its own: what's after the last one is the conversation now.

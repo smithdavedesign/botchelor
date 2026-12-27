@@ -8,6 +8,7 @@ import type { FollowUpsView } from "./follow-up-texts";
 import type { SceneStory } from "./scene-story";
 import { clientMsg, english, type T } from "./i18n/translate";
 import type { MomentPictures } from "./moment-picture";
+import { shortName } from "./names";
 import { VENUE_IDS, type VenueId } from "./venues";
 
 /** COMPANION_OPEN=1 opens companions to every signed-in adult; unset (the default) keeps them to admins. */
@@ -83,8 +84,7 @@ export function chatDateLinks(env: Record<string, string | undefined> = process.
 }
 /** The link's words: the person's own character's date is "your date"; a cast member's is that character's own. */
 export function aboutDateLabel(o: { yours: boolean; character: string; partner: string }): string {
-  const first = (name: string) => name.trim().split(/\s+/)[0] || name;
-  return o.yours ? `About your date with ${first(o.partner)}` : `About ${first(o.character)}'s date with ${first(o.partner)}`;
+  return o.yours ? `About your date with ${shortName(o.partner)}` : `About ${shortName(o.character)}'s date with ${shortName(o.partner)}`;
 }
 
 /**
@@ -261,7 +261,7 @@ export const COMPANION_REPORT_LABELS: Record<CompanionReportReason, string> = {
  * The AI notice (California SB 243, New York GBL Art. 47): put in the thread when a conversation starts or picks up
  * again, and every three hours of talking. A line in the thread, not a pop-up.
  */
-export const companionNotice = (name: string): string => `${name.trim().split(/\s+/)[0] || name} is an AI character, not a real person.`;
+export const companionNotice = (name: string): string => `${shortName(name)} is an AI character, not a real person.`;
 
 /**
  * Scenes: instead of texting, the two play a scene at one of the show's places, face to face (lib/companion.ts setScene).
@@ -312,16 +312,15 @@ export type CompanionOffersView = {
 
 /** The chips' labels, in the thread (pure; the page and the tests use it). */
 export function offerLabel(kind: CompanionOfferKind, o: { partner: string; character: string }, t: T = english): string {
-  const first = (name: string) => name.trim().split(/\s+/)[0] || name;
   switch (kind) {
     case "overnight":
-      return t("Say yes to the overnight date with {name}", { name: first(o.partner) });
+      return t("Say yes to the overnight date with {name}", { name: shortName(o.partner) });
     case "second_date":
-      return t("Yes, see {name} again", { name: first(o.partner) });
+      return t("Yes, see {name} again", { name: shortName(o.partner) });
     case "someone_new":
       return t("Try someone new");
     case "advice":
-      return t("Tell {name} what to do next time", { name: first(o.character) });
+      return t("Tell {name} what to do next time", { name: shortName(o.character) });
   }
 }
 

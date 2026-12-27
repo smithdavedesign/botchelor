@@ -38,7 +38,7 @@ import { LOCKED_PICTURE_KIND } from "./locked-picture";
 import { portraitPathSql } from "./portrait-sql";
 import { characterPortrait, portraitAt } from "./portraits";
 import { siteUrl } from "./site";
-import { firstNameOf } from "./social/person-names";
+import { shortName } from "./names";
 import { logSoft } from "./soft";
 
 type Env = Record<string, string | undefined>;
@@ -322,7 +322,7 @@ export async function finishDiscordLink(
 
   const hello = [
     speaker
-      ? t("Linked. You're talking with {name} here: say something, and {first} answers.", { name: escapeDiscord(speaker.name), first: escapeDiscord(firstNameOf(speaker.name)) })
+      ? t("Linked. You're talking with {name} here: say something, and {first} answers.", { name: escapeDiscord(speaker.name), first: escapeDiscord(shortName(speaker.name)) })
       : t("Linked. Pick who to talk with: /who"),
     t("Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks."),
   ].join("\n\n");
@@ -628,7 +628,7 @@ export async function discordTextFromCharacter(
 
   if (!row?.discord_id || !row.channel_id) return false;
   const t = wordsFor(row);
-  const first = firstNameOf(a.name);
+  const first = shortName(a.name);
   const here = row.thread_id === a.threadId;
 
   const text = [

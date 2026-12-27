@@ -26,7 +26,7 @@ import { overLimit } from "./limits";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
 import { inBackground } from "./sets";
 import { siteUrl } from "./site";
-import { firstNameOf } from "./social/person-names";
+import { shortName } from "./names";
 import { logSoft, soft } from "./soft";
 
 type Env = Record<string, string | undefined>;
@@ -274,7 +274,7 @@ async function startChat(db: Db, chatId: number, code: string, env: Env, now: Da
   track("telegram_linked");
   await say(
     chatId,
-    `Linked. ${name ? `You're talking with ${name} here: say something, and ${firstNameOf(name)} answers.` : "Pick who to talk with: /who"}\n\nEveryone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.`,
+    `Linked. ${name ? `You're talking with ${name} here: say something, and ${shortName(name)} answers.` : "Pick who to talk with: /who"}\n\nEveryone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.`,
     [],
     env,
   );
@@ -359,7 +359,7 @@ export async function telegramTextFromCharacter(
   const row = (await db.query<LinkRow>(`select user_id, chat_id, thread_id, last_update_id from telegram_links where user_id = $1 and chat_id is not null`, [args.userId])).rows[0];
   if (!row?.chat_id) return false;
   const chatId = Number(row.chat_id);
-  const first = firstNameOf(args.name);
+  const first = shortName(args.name);
   const here = row.thread_id === args.threadId;
   if (args.notice) await say(chatId, `ℹ️ ${companionNotice(args.name)}`, [], env);
   const body = [`💬 ${first}:`, ...args.lines, ...(args.photo ? ["📷 There's a photo with this one, on the site."] : [])].join("\n");

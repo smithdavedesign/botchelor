@@ -38,6 +38,7 @@ import type { Db } from "./db";
 import { overLimit } from "./limits";
 import { getModel, type Model } from "./model";
 import { besideOf, bringsInViewer, MOMENT_PICTURE_CLAIM_MINUTES, type MomentPictures } from "./moment-picture";
+import { calledNames, shortName } from "./names";
 import { keepBytes, readBytes } from "./object-store";
 import { venueBackdrop } from "./portraits";
 import { checkPgPictureText } from "./safety";
@@ -159,13 +160,12 @@ export type PictureMoment = {
 };
 
 const noStop = (s: string) => s.trim().replace(/[.\s]+$/, "");
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /** Words about the moment, when they may reach the picture: PG, nobody but the character, and without their name (a name in a prompt is drawn as lettering, or read as someone real). */
 function usable(words: string | null | undefined, c: Pick<Character, "name">, viewerNames: readonly string[], noun = "person", max = 220): string {
   const w = (words ?? "").replace(/\s+/g, " ").trim().slice(0, max);
   if (!w || bringsInViewer(w, viewerNames)) return "";
-  const named = new RegExp(`\\b(?:${[c.name, firstName(c.name)].filter((n) => n.length >= 2).map(escapeRegExp).join("|")})(?:'s)?\\b`, "gi");
+  const named = new RegExp(`(?<![\\p{L}])(?:${calledNames(c.name).filter((n) => n.length >= 2).map(escapeRegExp).join("|")})(?:['’]s)?(?![\\p{L}])`, "giu");
   const plain = w.replace(named, `the ${noun}`).replace(/\s+/g, " ").trim();
   return checkPgPictureText({ words: plain }).ok ? noStop(plain) : "";
 }
@@ -258,7 +258,7 @@ const POSE_REPLY_TOKENS = 220;
  * are, the look on their face and where they're looking); this is the show's own, PG, of one reply.
  */
 export function companionPoseMessages(input: { name: string; pronouns: string | null; place: string; action: string | null; text: string }): { role: "system" | "user"; content: string }[] {
-  const name = firstName(input.name);
+  const name = shortName(input.name);
   const words = input.text.replace(/\s+/g, " ").trim().slice(0, 1200);
   return [
     {

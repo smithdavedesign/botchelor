@@ -31,6 +31,16 @@ export function shortName(name: string | null | undefined): string {
 }
 
 /**
+ * What a line may call somebody, longest first (a pattern tries its choices in order): the whole name, the short one,
+ * and the short one without its title ("Captain Oriel Vane": also "Captain Oriel" and "Oriel").
+ */
+export function calledNames(name: string): string[] {
+  const short = shortName(name);
+
+  return [...new Set([name.trim(), short, short.split(" ").pop() ?? ""])].filter(Boolean).sort((x, y) => y.length - x.length);
+}
+
+/**
  * Two characters' short names for one sentence ("Mira and Otto"), falling back to their full names when the short
  * ones are the same (#502: "Marguerite and Marguerite haven't matched yet" named nobody).
  */
@@ -107,7 +117,7 @@ export const fold = (s: string): string => s.normalize("NFD").replace(/\p{Diacri
  * by a colon counts, so "Note: …" and a line that merely says the name ("Odalys, really?") are left alone.
  */
 export function withoutOwnLabel(line: string, name: string): { line: string; dropped: string } | null {
-  const names = [...new Set([name.trim(), shortName(name)])].filter(Boolean).sort((x, y) => y.length - x.length).map(escapeRegExp);
+  const names = calledNames(name).map(escapeRegExp);
   if (!names.length) return null;
   const label = new RegExp(`^\\s*[*_]{0,2}\\s*(?:${names.join("|")})\\s*[*_]{0,2}\\s*:\\s*[*_]{0,2}\\s*`, "iu");
   let rest = line;

@@ -9,6 +9,7 @@
  *    do (send a turn, stop their voice, drop the reply in flight) out.
  *  - minutesDue: how many of a call's minutes have started; LIVE_CONNECT_MS: how long one may take to connect.
  */
+import { calledNames } from "./names";
 import { escapeRegExp } from "./text";
 
 
@@ -139,9 +140,8 @@ export function withoutStageDirections(text: string): string {
  * (withoutStageDirections), quotes around the whole of it, markdown and emoji come off. Empty when nothing sayable is left.
  */
 export function spokenClause(text: string, name: string, first = true): string {
-  const firstName = name.trim().split(/\s+/)[0] || name;
   let s = text.replace(/\r/g, "").replace(/\n+/g, " ");
-  if (first) s = s.replace(new RegExp(`^\\s*(${escapeRegExp(name)}|${escapeRegExp(firstName)})\\s*:\\s*`, "i"), "");
+  if (first) s = s.replace(new RegExp(`^\\s*(?:${calledNames(name).map(escapeRegExp).join("|")})\\s*:\\s*`, "i"), "");
   s = withoutStageDirections(s)
     .replace(/[*_#`~]/g, " ")
     .replace(/\p{Extended_Pictographic}️?/gu, " ")

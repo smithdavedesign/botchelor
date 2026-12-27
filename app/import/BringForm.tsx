@@ -14,7 +14,7 @@ import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { useHanded } from "./Handed";
 
 const BRING = "/api/characters/bring";
-/** What they had written, while they go and make an account: this tab only, read once. */
+/** What they've written so far, for a reload or a trip to make an account: this tab only, and gone once it's sent. */
 const KEPT_KEY = "bz_bring";
 /** Past the server's own waits on a model. */
 const TIMEOUT_MS = 40_000;
@@ -33,14 +33,22 @@ function wordsIn(form: HTMLFormElement): Words {
   return Object.fromEntries(BOXES.map((b) => [b, String(data.get(b) ?? "").trim()])) as Words;
 }
 
-function takeKept(): Words | null {
+function kept(): Words | null {
   try {
     const raw = sessionStorage.getItem(KEPT_KEY);
-    sessionStorage.removeItem(KEPT_KEY);
 
     return raw ? { ...BLANK, ...(JSON.parse(raw) as Partial<Words>) } : null;
   } catch {
     return null;
+  }
+}
+
+function keep(words: Words | null) {
+  try {
+    if (words) sessionStorage.setItem(KEPT_KEY, JSON.stringify(words));
+    else sessionStorage.removeItem(KEPT_KEY);
+  } catch {
+    // A private window: they'd write it again.
   }
 }
 
@@ -63,8 +71,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const button = t("Have them text me");
 
   useEffect(() => {
-    const kept = takeKept();
-    if (kept) setStart(kept);
+    const words = kept();
+    if (words) setStart(words);
     // Back from the chat by the browser's own button, on the page as it was left: it can be sent again.
     const shown = (e: PageTransitionEvent) => e.persisted && setBusy(false);
     addEventListener("pageshow", shown);
@@ -120,6 +128,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     ).catch(() => null);
 
     if (r?.ok) {
+      // Come back to later, the form starts blank: these words have their character.
+      keep(null);
       queueEvent("bring_sent", { from: door, left_off: words.left_off !== "", call_you: words.call_you !== "" });
       trackConversion("character_created", { open_to_dates: false, brought: true });
       // A whole page, so everything around the chat knows who they are now. The button stays as it is until it's here.
@@ -130,6 +140,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
 
     const why = r?.data as Partial<No> | undefined;
     const crisis = crisisFrom(r?.data);
+    if (why?.error === "adults_only") keep(null);
     setBusy(false);
     setHelp(crisis);
     setNo({ error: why?.error ?? "network", message: r?.message ?? t("That didn't go through. Check your connection, then press the button again: nothing gets made twice."), field: why?.field, reason: why?.reason });
@@ -137,17 +148,9 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     if (!crisis && why?.error !== "adults_only" && why?.reason !== "minor") queueEvent("bring_refused", { from: door, reason: why?.reason ?? why?.error ?? "network", field: why?.field ?? null });
   }
 
-  function keep() {
-    try {
-      if (form.current) sessionStorage.setItem(KEPT_KEY, JSON.stringify(wordsIn(form.current)));
-    } catch {
-      // A private window: they'll write it again.
-    }
-  }
-
   if (no?.error === "adults_only") {
     return (
-      <p className="notice" role="alert">
+      <p className="notice bring-closed" role="alert">
         {linkSafety(no.message)}
       </p>
     );
@@ -173,9 +176,12 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       // Filled in for them, the boxes start over with those words.
       key={JSON.stringify(start)}
       className="guest-form bring-form"
+      // The words are kept here (keep), so the browser needn't put half of them back by itself.
+      autoComplete="off"
       onSubmit={(e) => void send(e)}
-      onChange={() => {
+      onChange={(e) => {
         id.current = "";
+        keep(wordsIn(e.currentTarget));
       }}
       onFocusCapture={() => void look()}
     >
@@ -187,9 +193,9 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       )}
       <div className="bring-who">
         <label htmlFor="bring-name">{t("Their name")}</label>
-        <input {...box("name")} type="text" required maxLength={80} autoComplete="off" autoCapitalize="words" />
+        <input {...box("name")} type="text" required maxLength={80} autoCapitalize="words" />
         <label htmlFor="bring-age">{t("Age")}</label>
-        <input {...box("age")} type="number" inputMode="numeric" required min={18} max={1000} autoComplete="off" />
+        <input {...box("age")} type="number" inputMode="numeric" required min={18} max={1000} />
       </div>
       {why("name")}
       <label htmlFor="bring-who">{t("Who are they?")}</label>
@@ -208,7 +214,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       </p>
       {why("left_off")}
       <label htmlFor="bring-call_you">{t("What they call you (optional)")}</label>
-      <input {...box("call_you")} type="text" maxLength={CALL_YOU_MAX} autoComplete="nickname" />
+      <input {...box("call_you")} type="text" maxLength={CALL_YOU_MAX} />
       {why("call_you")}
       <label className="check">
         <input type="checkbox" name="adult" required />
@@ -218,9 +224,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
         <p className="error" role="alert">
           {no.message}{" "}
           {(no.error === "replies" || no.error === "characters") && (
-            <Link href={signinHere()} onClick={keep}>
-              {t("Make a free account")}
-            </Link>
+            <Link href={signinHere()}>{t("Make a free account")}</Link>
           )}
         </p>
       )}

@@ -7,6 +7,7 @@ import { useT } from "@/app/I18nProvider";
 import FaceLoop from "@/app/FaceLoop";
 // Only the type: lib/companion-preview.ts reads it on the server and the page passes it down.
 import type { CompanionPreview } from "@/lib/companion-preview";
+import { shortName } from "@/lib/names";
 
 /** The face at the top of the phone, as a contact's is: bigger than a list's. */
 export const PHONE_FACE = 88;
@@ -94,7 +95,7 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
 export default function CompanionPhone({ preview }: { preview: CompanionPreview }) {
   const { id, name, hue, portrait, lines, watch } = preview;
   const t = useT();
-  const first = name.split(/\s+/)[0];
+  const first = shortName(name);
   const { setRoot, states, done } = useTypedIn(lines);
   return (
     <figure className="companion-phone" ref={setRoot}>

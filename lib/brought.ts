@@ -103,9 +103,12 @@ export function helloOf(t: { brought?: ThreadBrought | null; hello_at?: string |
   return t.hello_at && now.getTime() - new Date(t.hello_at).getTime() < HELLO_CLAIM_MS ? "drawing" : "due";
 }
 
-/** The first text when no model answered in time: written, so it claims nothing. The last of their words, and what came next asked for. */
+/**
+ * The first text when no model answered in time: written, so it claims nothing. The last of their words, and what came
+ * next asked for; words with speech in them would be a quote inside a quote, so those are only asked about.
+ */
 export function writtenHello(left: readonly string[], t: T): string[] {
   const words = left.at(-1);
 
-  return words ? [t("So this is where we were: “{words}”", { words }), t("What happened next?")] : [t("So. Where were we?")];
+  return words && !/["“”„«»「」『』]/.test(words) ? [t("So this is where we were: “{words}”", { words }), t("What happened next?")] : [t("So. Where were we?")];
 }
