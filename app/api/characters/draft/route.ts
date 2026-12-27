@@ -5,6 +5,7 @@ import {
   draftFromReading,
   expressCreateOn,
   expressFailureLine,
+  EXPRESS_AGAIN,
   EXPRESS_PROMPT,
   EXPRESS_TEXT_MAX,
   EXPRESS_TEXT_MIN,
@@ -24,10 +25,12 @@ import { nameCheck, namesInUse } from "@/lib/name-check";
 const Body = z.object({
   text: z.string().trim().min(EXPRESS_TEXT_MIN, "Describe them in a sentence or two first.").max(EXPRESS_TEXT_MAX, `At most ${EXPRESS_TEXT_MAX} characters.`),
   name: z.string().trim().max(NAME_MAX).optional(),
+  /** "Another take" on the same words, and which one: somebody else, with another face. */
+  take: z.number().int().min(1).max(99).optional(),
 });
 
 /** The model's answer, or "timeout" after EXPRESS_TIMEOUT_MS: its own timeout and retries can run to a minute. */
-async function ask(text: string): Promise<string | "timeout" | null> {
+async function ask(text: string, again: boolean): Promise<string | "timeout" | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"timeout">((done) => {
     timer = setTimeout(() => done("timeout"), EXPRESS_TIMEOUT_MS);
@@ -36,7 +39,7 @@ async function ask(text: string): Promise<string | "timeout" | null> {
     // The show's FREE model only (allowPaid false), as /import's reader: never the frontier model, whatever FRONTIER_DEFAULT says.
     const call = getModel("low", false).complete(
       [
-        { role: "system", content: EXPRESS_PROMPT },
+        { role: "system", content: again ? `${EXPRESS_PROMPT} ${EXPRESS_AGAIN}` : EXPRESS_PROMPT },
         { role: "user", content: text },
       ],
       { temperature: 0.8, maxTokens: 700 },
@@ -69,7 +72,7 @@ async function freeName(db: Db, wanted: string, pronouns: string, seedText: stri
 }
 
 /**
- * One-sentence create (lib/express-create.ts): `{ text, name? }` in, a whole builder draft out, written by the show's
+ * One-sentence create (lib/express-create.ts): `{ text, name?, take? }` in, a whole builder draft out, written by the show's
  * free model through the import reader's mapping and screen. 200 `{ draft, ready, missing, invented, dropped,
  * name_taken?, free_names? }`. Every refusal carries `reason` and the one sentence the builder shows when it opens its
  * usual form instead: 422 (the words are refused by the show's rules, before any model reads them, or the draft was),
@@ -85,7 +88,7 @@ export const POST = handle(async (req: Request) => {
     return json({ error: reason, reason, message: expressFailureLine(reason, message), ...(pastPg ? { past_pg: true } : {}) }, status, sess);
   };
   if (!expressCreateOn()) return refuse(404, "off");
-  const { text, name = "" } = parseBody(Body, await readJson(req), "invalid_draft");
+  const { text, name = "", take = 0 } = parseBody(Body, await readJson(req), "invalid_draft");
 
   // Refused before any model reads it, by the check the bio would meet at the save.
   const screened = screenExpressText(text, name);
@@ -99,12 +102,12 @@ export const POST = handle(async (req: Request) => {
     (await overLimit(db, "express_draft_all", "all", EXPRESS_DRAFT_ALL_LIMITS));
   if (limited) return refuse(429, "limited");
 
-  const raw = await ask(text);
+  const raw = await ask(text, take > 0);
   if (raw === "timeout") return refuse(503, "timeout");
   const reading = raw === null ? null : fieldsFromReply(raw);
   if (!reading) return refuse(503, "model");
 
-  const drafted = draftFromReading(reading, text, name);
+  const drafted = draftFromReading(reading, text, name, take);
   if (!drafted.ok) return refuse(422, drafted.reason, drafted.message);
   const { draft, invented, dropped } = drafted;
 

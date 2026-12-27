@@ -74,6 +74,10 @@ export const EXPRESS_PROMPT =
   "Keep every fact the text gives. Where it gives none, invent small, specific details that fit this one person. " +
   "Every character is an adult. Nothing sexual, no real people, no brand names, no famous characters.";
 
+/** Added for "Another take": the same words at the same temperature came back as nearly the same person. */
+export const EXPRESS_AGAIN =
+  "The person has seen one take on this already. Make somebody clearly different who fits the same words: another name, another temperament, other details.";
+
 const refusalOf = (reason: RejectReason): ExpressFailure => (reason === "minor" ? "minor" : reason === "real_person" ? "real_person" : "unsafe");
 
 /**
@@ -218,13 +222,13 @@ export const SILVER_FROM = 55;
  * (they/them, or the words don't say) there is no suggestion and the step shows "Not picked yet", as before.
  * Ethnicity is never guessed from a sentence: unset, it stays theirs to pick. Every id is one LooksInput accepts.
  * From SILVER_FROM their hair is silver unless the words give it a colour (2026-11-22 audit: a 64-year-old was given
- * golden blonde hair).
+ * golden blonde hair). `take`: another take on the same words gets another look where the words leave it open.
  */
-export function suggestLooks(o: { pronouns: string; words: string; occupation?: string | null; age?: number | null }): Looks | undefined {
+export function suggestLooks(o: { pronouns: string; words: string; occupation?: string | null; age?: number | null; take?: number }): Looks | undefined {
   const gender: Gender | null = o.pronouns === "she/her" ? "woman" : o.pronouns === "he/him" ? "man" : null;
   if (!gender) return undefined;
   const words = ` ${o.words.toLowerCase().replace(/\s+/g, " ")} `;
-  const seed = hashOf(words);
+  const seed = hashOf(o.take ? `${words}${o.take}` : words);
   const ids = (step: string) => optionsFor(LOOK_STEPS.find((s) => s.id === step)!, gender).map((opt) => opt.id);
   const valid = (step: string, id: string | undefined) => (id && ids(step).includes(id) ? id : undefined);
   const worksIn = hasWorkOutfit(o.occupation);
@@ -305,7 +309,7 @@ export function tidyNameCase(name: string): string {
  * isn't PG is left out). A bio the reader lost falls back to their own words, so the form never opens emptier than the
  * box was. The name may still be empty (the model gave none, or it was dropped): the route invents one that's free.
  */
-export function draftFromReading(reading: SourceFields, text: string, givenName = ""): ExpressDraft | ExpressRefusal {
+export function draftFromReading(reading: SourceFields, text: string, givenName = "", take = 0): ExpressDraft | ExpressRefusal {
   const typed = givenName.trim().slice(0, NAME_MAX);
   if (statedUnderage(text)) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
   const age = adultAge(text, reading.age);
@@ -325,7 +329,7 @@ export function draftFromReading(reading: SourceFields, text: string, givenName 
   }
   const draft = result.draft;
   if (!draft.sheet.bio) draft.sheet.bio = text.trim();
-  const looks = suggestLooks({ pronouns: draft.pronouns, words: `${text} ${draft.appearance}`, occupation: draft.extras.occupation, age: draft.sheet.age ? Number(draft.sheet.age) : null });
+  const looks = suggestLooks({ pronouns: draft.pronouns, words: `${text} ${draft.appearance}`, occupation: draft.extras.occupation, age: draft.sheet.age ? Number(draft.sheet.age) : null, take });
   if (looks) draft.extras = { ...draft.extras, looks };
   return {
     ok: true,
