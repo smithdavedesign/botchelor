@@ -21,6 +21,7 @@ import { GET as memoryGet } from "@/app/api/companion/[id]/memory/route";
 import AlternativePage from "@/app/alternatives/AlternativePage";
 import ImportPage from "@/app/import/page";
 import { NAMES_NOTE } from "@/lib/alternative-apps";
+import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { alternativeBySlug } from "@/lib/alternatives";
 import { signSession } from "@/lib/auth";
 import { COMPANION_OPEN_LIMITS, openThread, setCompanionModelForTests } from "@/lib/companion";
@@ -764,7 +765,9 @@ describe("the pages", () => {
       expect(html).not.toContain("stay behind");
       // What they type there is never read by the engagement beacon.
       expect(html).toMatch(/<div class="import-history" data-private="true">/);
-      expect(html).not.toMatch(/official|partner|affiliated|endorsed/i);
+      // The only such words are the trademark line's, saying the opposite.
+      expect(html).toContain(CAI_TRADEMARK);
+      expect(html.replace(CAI_TRADEMARK, "")).not.toMatch(/official|partner|affiliated|endorsed/i);
     }
     expect(await page({ from: "cai" })).toContain("Months of chats behind you?");
     // The rescue door keeps its three steps.

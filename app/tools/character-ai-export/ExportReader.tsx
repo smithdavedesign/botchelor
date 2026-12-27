@@ -110,7 +110,7 @@ export default function ExportReader() {
   }, [picking]);
 
   const why: Record<Problem, string> = {
-    wrong_password: t("That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Then it's the address ending in privaterelay.appleid.com."),
+    wrong_password: t("That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com."),
     unreadable: t("This page can't read that file. Pick the ZIP you downloaded from the link in Character.AI's email. If that's the one, download it again: it may not have finished."),
     too_big: t("That file is too big for a browser to open."),
     empty: t("It opened, but there's no chat or character in it that this page can read."),

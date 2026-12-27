@@ -5,6 +5,7 @@ import { OC_NAME_STYLE_INFO, OC_NAME_STYLES, OC_NAMES_PATH, ocNamesHref } from "
 import { OC_QUESTION_THEMES, OC_QUESTIONS_PATH } from "@/lib/oc-questions";
 import { PLACE_NAMES_PATH, PLACE_STYLE_INFO, PLACE_STYLES, placeNamesHref } from "@/lib/place-names";
 import { TROPE_MOOD_INFO, TROPE_MOODS, TROPES_PATH, tropesHref } from "@/lib/relationship-tropes";
+import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { getMetaT } from "@/lib/i18n/server";
 import { CAI_EXPORT_TOOL_PATH } from "@/lib/import-paths";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo";
@@ -131,6 +132,7 @@ export default async function ToolsPage() {
           <Link href={CAI_EXPORT_TOOL_PATH}>{t("Open your Character.AI export")}</Link>
         </h2>
         <p>{t("Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats. Nothing is uploaded.")}</p>
+        <p className="muted small">{t(CAI_TRADEMARK)}</p>
       </section>
 
       <section className="card tools-cta">

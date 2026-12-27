@@ -14,6 +14,7 @@ import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { fillNodes } from "@/app/fillNodes";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
 
 /** Both routes' metadata (app/alternatives/character-ai, app/alternatives/[slug]): the words the list makes, or the earlier ones. */
@@ -30,7 +31,7 @@ export function alternativeMetadata(alt: Alternative, now: Date = new Date()): M
  * ALTERNATIVES_LIST=0 takes both away and brings back the earlier heading. One template for every app in
  * lib/alternatives.ts. `apps` and `now` are for tests: the pages list lib/alternative-apps.ts, as of the request.
  */
-export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = new Date(), t = english }: { alt: Alternative; apps?: readonly AlternativeApp[]; now?: Date; t?: T }) {
+export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = new Date(), t = english, locale = DEFAULT_LOCALE }: { alt: Alternative; apps?: readonly AlternativeApp[]; now?: Date; t?: T; locale?: Locale }) {
   const base = siteUrl();
   const path = alternativePath(alt.slug);
   const faq = alternativeFaq(alt);
@@ -75,7 +76,7 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
       {/* Right under the hero, before the ribbon: the dated note, if this page has one, then what people searching
           "<app> alternatives" came for. */}
       {note && <AlternativeNote t={t} note={note} importHref={importHref} guideHref={caiGuideOn() ? CAI_GUIDE_PATH : undefined} />}
-      {list && <AlternativeApps t={t} alt={alt} apps={list} now={now} />}
+      {list && <AlternativeApps t={t} locale={locale} alt={alt} apps={list} now={now} />}
       <FaceRibbon t={t} title={t("Who your character could meet")} />
 
       <section className="card">

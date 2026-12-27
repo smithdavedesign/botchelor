@@ -22,8 +22,9 @@ import GuidePage, { generateMetadata } from "@/app/guides/save-character-ai/page
 import ImportPage from "@/app/import/page";
 import { alternativeBySlug } from "@/lib/alternatives";
 import { llmsText } from "@/lib/agents";
-import { CAI_GUIDE_PATH, CAI_HOSTS, CAI_QUOTES, CAI_SOURCES, caiGuideFaq, caiGuideOn } from "@/lib/cai-guide";
+import { CAI_GUIDE_PATH, CAI_HOSTS, CAI_QUOTES, CAI_SOURCES, CAI_TRADEMARK, caiGuideFaq, caiGuideOn } from "@/lib/cai-guide";
 import { CAI_SOURCE, IMPORT_CAI_PATH } from "@/lib/import-character";
+import { tFor } from "@/lib/i18n/server";
 import { LANDING_CHANGES } from "@/lib/landing-changes";
 import { landingPaths, staticSitemap } from "@/lib/seo";
 
@@ -44,7 +45,9 @@ const visible = (html: string) =>
 const jsonLd = (html: string) => JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]) as Record<string, unknown>[];
 
 const BEFORE = new Date("2026-12-27T12:00:00Z");
-const AFTER = new Date("2027-01-08T12:00:00Z");
+/** The sale has closed by now, or it's late: the line on when is gone, the order's rules aren't. */
+const CLOSED = new Date("2027-01-08T12:00:00Z");
+const AFTER = new Date("2027-02-19T12:00:00Z");
 
 /** Character.AI's words as they were read on 2026-11-23 (the sale's, on 2026-12-27), copied from its pages: the module's quotes must be these. */
 const FACTS: Record<keyof typeof CAI_QUOTES, string> = {
@@ -57,13 +60,14 @@ const FACTS: Record<keyof typeof CAI_QUOTES, string> = {
   accountsKept: "most users will be able to access their accounts, characters and chat histories without interruption.",
   closing: "the Company anticipates closing the transactions on or about December 31, 2026.",
   licensedGone: "Characters that fall under the new licensed professional policy will not be supported on the platform.",
-  licensed: "Characters presenting as licensed professionals, such as a physician, psychiatrist, attorney or CPA, are the focus.",
+  readOnly: "You will need to complete age verification for your account to stay available.",
   chatsNeedYes: "the Buyer shall make a user’s chat content available for use on the platform only after that user affirmatively elects to preserve it.",
   chatsDeleted: "Any chat content of a user who declines to preserve it, or who has not made an election within thirty-six (36) months after the Closing Date, shall be permanently deleted.",
+  chatsLeftOut: "conversations of any users with chatbot characters that hold themselves out as Licensed Professionals",
 };
 
 /** The words of the sale box that aren't quotes. */
-const SALE_BOX = "What happens to your old chats";
+const SALE_BOX = "What happens to your chats there";
 
 describe("the guide", () => {
   it("renders the four steps, in order", () => {
@@ -105,22 +109,49 @@ describe("the guide", () => {
     expect([...html.matchAll(/<img [^>]*src="([^"]+)"/g)].map((m) => m[1]).every((src) => src.startsWith("/"))).toBe(true);
   });
 
-  it("shows the sale box on 2026-12-27, dated apart from the steps, and hides it from 2027-01-08; the steps stay", () => {
+  it("shows the sale box until its nearest deadline has passed, dated apart from the steps; the steps stay", () => {
     const before = render(BEFORE);
     expect(before).toContain(SALE_BOX);
-    expect(visible(before)).toContain("This is from the court's order and Character.AI's own pages, read on December 27, 2026.");
+    expect(visible(before)).toContain("This is from its order and from Character.AI's own pages, read on December 27, 2026.");
     expect(visible(before)).toContain("Checked against Character.AI's own pages on November 23, 2026.");
-    // What the order says of old chats comes first, and never that everybody keeps everything.
+    // What the order says of the chats comes first, and never that everybody keeps everything.
     expect(before.indexOf(FACTS.chatsNeedYes)).toBeLessThan(before.indexOf(FACTS.accountsKept));
     expect(visible(before)).toContain("say yes when you're asked");
+    const closed = render(CLOSED);
     const after = render(AFTER);
     expect(after).not.toContain(SALE_BOX);
-    for (const words of [FACTS.accountsKept, FACTS.closing, FACTS.licensedGone, FACTS.chatsNeedYes, FACTS.chatsDeleted, CAI_SOURCES.approval, CAI_SOURCES.closing, CAI_SOURCES.buyer, CAI_SOURCES.order]) {
+
+    const rules = [FACTS.chatsNeedYes, FACTS.chatsDeleted, FACTS.chatsLeftOut, FACTS.licensedGone, FACTS.readOnly, FACTS.accountsKept, "February 18, 2027", CAI_SOURCES.order, CAI_SOURCES.buyer, CAI_SOURCES.approval];
+    for (const words of rules) {
       expect(before, words).toContain(words);
+      expect(closed, words).toContain(words);
       expect(after, words).not.toContain(words);
     }
+    for (const words of [FACTS.closing, CAI_SOURCES.closing]) {
+      expect(before, words).toContain(words);
+      expect(closed, words).not.toContain(words);
+      expect(after, words).not.toContain(words);
+    }
+
     expect(after).toContain("Request your data export today.");
     expect(visible(after)).toContain(FACTS.exportTime);
+  });
+
+  it("names the chats a yes can't save, and what each kind of account has to do", () => {
+    const text = visible(render(BEFORE));
+    expect(text).toContain("Chats with a therapist, doctor or lawyer character aren't moved.");
+    expect(text).toContain("A yes doesn't bring those over, so copy them by hand now.");
+    expect(text).toMatch(/Is your account read-only, or were you never asked your age there\? Then it's moved only once you've shown you're 18 or older\./);
+    expect(text).toMatch(/Not used your account since January 1, 2023\? By the same order, it isn't moved at all\./);
+    // A copy of one's own: by hand for what matters most, since an export can take longer than the sale.
+    expect(text).toContain("Copy the chats that matter most by hand today, and ask for your export now");
+  });
+
+  it("writes its dates the reader's way", () => {
+    const german = unescape(renderToStaticMarkup(createElement(CaiGuide, { now: BEFORE, history: true, t: tFor("de"), locale: "de" })));
+    expect(visible(german)).toContain("gelesen am 27. Dezember 2026.");
+    expect(visible(german)).toContain("23. November 2026");
+    for (const day of ["December 27, 2026", "November 23, 2026"]) expect(visible(german)).not.toContain(day);
   });
 
   it("gives the FAQ's structured data word for word as the page shows it", () => {
@@ -176,7 +207,7 @@ describe("the guide", () => {
         }
       }
     }
-    expect(visible(render(BEFORE))).toContain("Character.AI is a trademark of its owner. Botchelor isn't affiliated with or endorsed by Character.AI.");
+    expect(visible(render(BEFORE))).toContain(CAI_TRADEMARK);
   });
 
   it("has its own title, description and canonical address", async () => {

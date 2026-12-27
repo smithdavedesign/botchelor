@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CAI_GUIDE_PATH, caiGuideOn } from "@/lib/cai-guide";
+import { CAI_TRADEMARK, caiGuideOn } from "@/lib/cai-guide";
 import { pageMetadata } from "@/lib/seo";
 import { CAI_SOURCE, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor } from "@/lib/import-events";
@@ -99,11 +99,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
             <p>
               {fillNodes(t("Already have your data export? {open} and pick who to bring."), { open: <Link href={CAI_EXPORT_TOOL_PATH}>{t("Open the ZIP here")}</Link> })}
             </p>
-            {caiGuideOn() && (
-              <p className="muted small">
-                Want to keep everything you made there? <Link href={CAI_GUIDE_PATH}>How to save your Character.AI characters and chats</Link>.
-              </p>
-            )}
+            {caiGuideOn() && <CaiGuideLine />}
           </>
         )}
         <ImportForm from={from} history={history} />
@@ -188,6 +184,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
           Moving from a chat app? <Link href="/alternatives/character-ai">What Botchelor is, for someone moving their characters</Link>.
         </p>
         {!cai && caiGuideOn() && <CaiGuideLine />}
+        <p className="muted small">{t(CAI_TRADEMARK)}</p>
       </section>
     </>
   );

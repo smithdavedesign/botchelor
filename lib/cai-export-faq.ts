@@ -10,7 +10,7 @@ export function caiExportFaq(t: T = english): { q: string; a: string }[] {
   return [
     {
       q: t("What's the password for my Character.AI export?"),
-      a: t("Usually the email address of your Character.AI account, in small letters. If you signed in with Apple and hid your email, it's the address Apple made for you, ending in privaterelay.appleid.com."),
+      a: t("Usually the email address of your Character.AI account, in small letters. If you signed in with Apple and hid your email, try the address Apple made for you, ending in privaterelay.appleid.com."),
     },
     {
       q: t("Why won't the ZIP open on my computer?"),

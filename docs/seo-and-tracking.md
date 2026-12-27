@@ -126,13 +126,14 @@ Botchelor among them, directly under the hero (`app/alternatives/AlternativeApps
   rests on two), and the date it was read (`ALTERNATIVE_APPS_CHECKED`). The kinds: what it is, its status, what's
   free, what's paid and its prices, its rule on adult content, its minimum age, where it runs and character cards. A
   record holds only what was confirmed there, word for word; a kind its site didn't confirm is left out on purpose. A
-  test checks every source and home is on one of the app's own `domains`. Botchelor's own entry is built from the
-  code's numbers, so it says what /pricing says.
+  test checks every source and home is on one of the app's own `domains` (for Character.AI, its court case's public
+  docket too). Botchelor's own entry is built from the code's numbers, so it says what /pricing says.
 - **Dated facts hide themselves.** A fact that may soon be out of date has an `until` day (UTC) and hides from that
-  day on. Only Character.AI's Status has one (its Chapter 11 sale, read again on 2026-12-27, until 2027-01-08), shown
+  day on. Only Character.AI's Status has one (its Chapter 11 sale, read again on 2026-12-27, until 2027-02-19), shown
   first in its block. The Character.AI page also carries a dated note under the hero, above the list, quoting
-  Character.AI's own announcements about the sale and the court's order on it (docket 405, which says old chats open
-  only to people who choose to keep them; `characterAiNote`, `app/alternatives/AlternativeNote.tsx`),
+  Character.AI's own announcements about the sale and the court's order on it (docket 405: chats open only to people
+  who choose to keep them, and those with "licensed professional" characters aren't moved at all; `characterAiNote`,
+  `app/alternatives/AlternativeNote.tsx`),
   with quiet, unfollowed links to them, gone from the same day. It isn't part of the FAQ or its structured data. The
   pages render per request, and both routes also set `revalidate = 3600`, like `app/seasons`, so the note, the Status
   line and the titles' month switch over with no deploy. The description stays as it was: with the sale added it
@@ -156,8 +157,12 @@ before the 45 days are up: open each source, update what changed, and move `ALTE
 `/guides/save-character-ai` (`lib/cai-guide.ts`, `app/guides/save-character-ai/`) answers "how do I export / save my
 Character.AI characters and chats": request the export, copy each character's fields, save the chats, bring them
 anywhere (its one button goes to `/import?from=cai`). Every claim is a quote from Character.AI's own pages, linked
-beside it and checked on `CAI_GUIDE_CHECKED`. A box on its sale and what the court's order says becomes of old chats
-hides itself from `CAI_GUIDE_SALE_UNTIL` (2027-01-08); the steps and the FAQ stay. `/guides/` is open without the 18+ gate (`proxy.ts`).
+beside it and checked on `CAI_GUIDE_CHECKED`. A box says what the court's order on its sale means for the chats there:
+which need a yes, which aren't moved whatever anyone chooses, and what a read-only or unused account has to do. It hides
+itself from `CAI_GUIDE_SALE_UNTIL` (2027-02-19, the day after the order's nearest deadline), and its line on when the
+sale closes from `CAI_CLOSING_UNTIL` (2027-01-08); the steps and the FAQ stay. **Once the sale has closed (expected about
+December 31, 2026), read Character.AI's blog and the docket again** and say so here and in the note. `/guides/` is open
+without the 18+ gate (`proxy.ts`).
 It's in the sitemap, `LANDING_CHANGES` and llms.txt, and linked quietly from the `/alternatives/character-ai` note and
 `/import?from=cai`.
 

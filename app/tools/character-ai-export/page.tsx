@@ -3,7 +3,7 @@ import Link from "next/link";
 import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import { caiExportFaq } from "@/lib/cai-export-faq";
-import { CAI_EXPORT_APP, CAI_EXPORT_WEB, CAI_GUIDE_PATH, CAI_QUOTES, CAI_SOURCES, caiGuideOn } from "@/lib/cai-guide";
+import { CAI_EXPORT_APP, CAI_EXPORT_WEB, CAI_GUIDE_PATH, CAI_QUOTES, CAI_SOURCES, CAI_TRADEMARK, caiGuideOn } from "@/lib/cai-guide";
 import { localizedPath } from "@/lib/i18n/paths";
 import { getMetaT, urlLocale, urlMetaT } from "@/lib/i18n/server";
 import { CAI_EXPORT_TOOL_PATH, IMPORT_CAI_PATH } from "@/lib/import-paths";
@@ -82,7 +82,7 @@ export default async function CharacterAiExportPage() {
             </div>
           ))}
         </dl>
-        <p className="meta">{t("Character.AI is a trademark of its owner. Botchelor isn't affiliated with or endorsed by Character.AI.")}</p>
+        <p className="meta">{t(CAI_TRADEMARK)}</p>
       </section>
 
       <JsonLd
