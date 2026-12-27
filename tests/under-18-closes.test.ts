@@ -20,7 +20,9 @@ import { POST as invitePost } from "@/app/api/after-dark/invite/route";
 import { POST as verifyPost } from "@/app/api/after-dark/verify/route";
 import { POST as dateMove } from "@/app/api/step-in/[id]/route";
 import { POST as dateStart } from "@/app/api/step-in/route";
+import { POST as seasonPost } from "@/app/api/your-season/route";
 import StepInPage from "@/app/step-in/page";
+import YourSeasonPage from "@/app/your-season/page";
 import { claimAdmin } from "@/lib/admins";
 import { canAfterDark } from "@/lib/adult/entitlement";
 import { setAdultModelForTests } from "@/lib/adult/mode";
@@ -237,6 +239,26 @@ describe("one flag, every door", () => {
     expect(closed).toContain('<a href="/safety">/safety</a>');
     expect(closed).not.toContain('data-track="step-in-start"');
     expect(closed).not.toContain("<form");
+  });
+
+  it("so do the page that picks who to ask out, and a season of their own", async () => {
+    const me = await member();
+    const pick = async () => renderToStaticMarkup(await StepInPage({ searchParams: Promise.resolve({}) }));
+    const season = async () => renderToStaticMarkup(await YourSeasonPage());
+    const start = () => seasonPost(send("/api/your-season", { action: "start", into: "everyone", persona }, me.cookie));
+    expect(await pick()).toContain(`/step-in?with=${WHO.id}`);
+    expect(await season()).toContain("<form");
+
+    await sendStepInLine(t.db, me.id, await scene(me.id), YOUNG);
+    for (const page of [await pick(), await season()]) {
+      expect(page).toContain("so your chats and dates here are closed");
+      expect(page).not.toMatch(/<form|\/step-in\?with=|\/your-season/);
+    }
+    expect(await answered(await start())).toEqual({ status: 403, body: TOLD });
+    expect(await rows(`select 1 from your_seasons where user_id = $1`, [me.id])).toEqual([]);
+
+    await clearMinorFlag(t.db, me.id);
+    expect((await start()).status).toBe(201);
   });
 
   it("said to a companion, it closes After Dark, and their other chats say why too", async () => {
