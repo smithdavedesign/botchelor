@@ -4,24 +4,26 @@
  */
 const KEPT_KEY = "bz_bring";
 
-export const BOXES = ["name", "age", "who", "left_off", "call_you"] as const;
+const SAID = ["name", "age", "pronouns", "who", "left_off", "call_you"] as const;
 
-export type Box = (typeof BOXES)[number];
+/** What each box says; `pronouns` is "" until they pick. */
+export type Words = Record<(typeof SAID)[number], string>;
 
-export type Words = Record<Box, string>;
+/** A box they write in. */
+export type Box = Exclude<keyof Words, "pronouns">;
 
 /** Words as they were sent, and the id they went with. */
 export type Sent = { id: string; words: Words };
 
 type Kept = { words: Words; sent: Sent | null };
 
-export const BLANK: Words = { name: "", age: "", who: "", left_off: "", call_you: "" };
+export const BLANK: Words = { name: "", age: "", pronouns: "", who: "", left_off: "", call_you: "" };
 
 export function wordsIn(form: HTMLFormElement): Words {
   const data = new FormData(form);
-  const said = (box: Box) => String(data.get(box) ?? "").trim();
+  const said = (box: keyof Words) => String(data.get(box) ?? "").trim();
 
-  return { name: said("name"), age: said("age"), who: said("who"), left_off: said("left_off"), call_you: said("call_you") };
+  return { name: said("name"), age: said("age"), pronouns: said("pronouns"), who: said("who"), left_off: said("left_off"), call_you: said("call_you") };
 }
 
 export function kept(): Kept | null {
@@ -49,5 +51,5 @@ export function keep(now: Kept | null) {
  * they make one character.
  */
 export function toSend(words: Words, before: Sent | null): Sent {
-  return before && BOXES.every((b) => before.words[b] === words[b]) ? before : { id: crypto.randomUUID(), words };
+  return before && SAID.every((s) => before.words[s] === words[s]) ? before : { id: crypto.randomUUID(), words };
 }

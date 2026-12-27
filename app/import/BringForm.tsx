@@ -30,9 +30,16 @@ async function wordsFrom(handed: ImportHandoff): Promise<Words | null> {
   if (card?.ok === false && card.reason === "minor") return null;
 
   const read = reader?.readSource(handed.text);
-  const sheet = reader && read ? reader.mapSource(read.fields).draft.sheet : null;
+  const draft = reader && read ? reader.mapSource(read.fields).draft : null;
 
-  return { ...BLANK, name: sheet?.name ?? "", age: sheet?.age ?? "", who: reader?.cutTo(sheet?.bio ?? "", WHO_MAX) ?? "", left_off: handed.leftOff ?? "" };
+  return {
+    ...BLANK,
+    name: draft?.sheet.name ?? "",
+    age: draft?.sheet.age ?? "",
+    pronouns: draft?.pronouns ?? "",
+    who: reader?.cutTo(draft?.sheet.bio ?? "", WHO_MAX) ?? "",
+    left_off: handed.leftOff ?? "",
+  };
 }
 
 /** A box for a few lines. The browser cuts a longer paste without a word, so near its end it says how much is in it. */
@@ -138,7 +145,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     setHelp(null);
     const r = await requestJson(
       BRING,
-      { ...words, key: sent.current.id, age: Number(words.age), attest: true, over_18: true, seen: looked.current === "answered", from: door },
+      { ...words, key: sent.current.id, age: Number(words.age), pronouns: words.pronouns || undefined, attest: true, over_18: true, seen: looked.current === "answered", from: door },
       "POST",
       { timeoutMs: TIMEOUT_MS },
     ).catch(() => null);
@@ -234,6 +241,17 @@ export default function BringForm({ from = null }: { from?: string | null }) {
         <input {...box("age")} type="number" inputMode="numeric" required min={18} max={1000} />
       </div>
       {why("name")}
+      <fieldset className="pronoun-pick">
+        <legend>
+          {t("Pronouns")} <span className="muted">{t("(optional, so they're drawn and voiced right)")}</span>
+        </legend>
+        {[["she/her", t("She/her")], ["he/him", t("He/him")], ["they/them", t("They/them")]].map(([value, label]) => (
+          <label key={value} className="pronoun-chip">
+            <input type="radio" name="pronouns" value={value} defaultChecked={start.pronouns === value} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
       <label htmlFor="bring-who">{t("Who are they?")}</label>
       <Lines {...box("who")} minLength={WHO_MIN} maxLength={WHO_MAX} placeholder={t("Runs a night bakery. Pretends not to like anybody.")} />
       {why("who")}

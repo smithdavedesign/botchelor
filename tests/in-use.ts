@@ -212,15 +212,24 @@ export function inUse(ui: React.ReactNode) {
 
   draw();
 
+  /** Something happens to an element: it hears of it, then everything around it. */
+  function fire(el: El, handler: string) {
+    for (let at: El | null = el; at; at = at.parent) (at.props[handler] as ((e: Props) => void) | undefined)?.({ preventDefault() {}, currentTarget: at, target: el });
+    draw();
+  }
+
   return {
     text: () => root.text,
     focused: () => page.focused,
     find: (by: (el: El) => boolean) => root.all.find(by) ?? null,
     named: (name: string) => root.elements.namedItem(name)!,
-    /** Something happens to an element: it hears of it, then everything around it. */
-    fire(el: El, handler: string) {
-      for (let at: El | null = el; at; at = at.parent) (at.props[handler] as ((e: Props) => void) | undefined)?.({ preventDefault() {}, currentTarget: at, target: el });
-      draw();
+    fire,
+    /** A tick, or a choice: then the others of its name let go. */
+    tick(el: El) {
+      for (const other of root.all) if (el.props.type === "radio" && other.props.name === el.props.name) other.checked = false;
+
+      el.checked = true;
+      fire(el, "onChange");
     },
     /** For what the component waits on: an answer, a file. */
     until: (check: () => void) =>

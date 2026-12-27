@@ -59,10 +59,9 @@ function open({ from = null, locale = "en" }: { from?: string | null; locale?: L
         page.fire(page.named(name), "onChange");
       }
     },
-    tick() {
-      page.named("adult").checked = true;
-      page.fire(page.named("adult"), "onChange");
-    },
+    tick: () => page.tick(page.named("adult")),
+    pick: (pronouns: string) => page.tick(page.find((el) => el.props.name === "pronouns" && el.value === pronouns)!),
+    picked: () => page.find((el) => el.props.name === "pronouns" && el.checked)?.value,
     press: () => page.fire(page.find((el) => el.tag === "form")!, "onSubmit"),
     words: () => Object.fromEntries(Object.keys(WORDS).map((name) => [name, page.named(name).value])),
   };
@@ -121,6 +120,31 @@ describe("what it keeps in the tab", () => {
     expect(posts()[2].body.key).not.toBe(posts()[0].body.key);
     expect(browser.tab.size).toBe(0);
   });
+});
+
+it("sends their pronouns once they're picked, or as an export's card gives them, and nothing about them otherwise", async () => {
+  answer = null;
+  const page = open();
+  page.type(WORDS);
+  page.tick();
+  page.press();
+  await page.until(() => expect(page.text()).toContain("nothing gets made twice"));
+  expect(posts()[0].body).not.toHaveProperty("pronouns");
+
+  page.pick("she/her");
+  page.pick("they/them");
+  page.press();
+  await page.until(() => expect(posts()).toHaveLength(2));
+  expect(posts()[1].body.pronouns).toBe("they/them");
+  expect(posts()[1].body.key).not.toBe(posts()[0].body.key);
+  expect(open().picked()).toBe("they/them");
+
+  for (const [definition, pronouns] of [["Age: 34\nGender: male", "he/him"], ["Age: 34", undefined]] as const) {
+    fromExport({ definition });
+    const filled = open();
+    await filled.until(() => expect(filled.text()).toContain("From your export."));
+    expect(filled.picked()).toBe(pronouns);
+  }
 });
 
 it("says how much is in a long box near its end, and for an export's words at once: a longer paste is cut there", async () => {

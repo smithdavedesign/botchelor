@@ -583,8 +583,11 @@
   min-height: 4.25rem;
   field-sizing: content;
 }
-.bring-form :is(p, .check, .bring-who label) {
+.bring-form :is(p, .check, .bring-who label, .pronoun-chip) {
   margin: 0;
+}
+.bring-form .pronoun-pick {
+  margin-top: var(--space-2);
 }
 .bring-count {
   display: block;

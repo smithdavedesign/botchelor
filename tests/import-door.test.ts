@@ -142,7 +142,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     const doors: Record<string, string>[] = [{}, { from: CAI_SOURCE }, { from: "https://x.example" }];
     for (const q of doors) {
       const html = await page(q);
-      const at = ["<h1>Pick up where you two left off</h1>", 'id="bring-name"', 'id="bring-age"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
+      const at = ["<h1>Pick up where you two left off</h1>", 'id="bring-name"', 'id="bring-age"', 'name="pronouns"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
       expect(at, JSON.stringify(q)).toEqual([...at].sort((a, b) => a - b));
       expect(at[0]).toBeGreaterThan(-1);
       expect(html).toContain("no account for your first 5 replies");
