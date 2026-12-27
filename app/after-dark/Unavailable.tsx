@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Icon from "@/app/Icon";
+import { linkSafety } from "@/app/safetyLink";
 import { siteUrl } from "@/lib/site";
 import VerifyAge from "./VerifyAge";
 
@@ -17,7 +18,7 @@ export default function Unavailable({ reason, verify = null, closed = false }: {
           <Icon name="moon" /> After Dark
         </p>
         <h1>{closed ? "Closed on this account" : "Not available where you are"}</h1>
-        <p>{reason ?? "After Dark isn't offered where you're connecting from."}</p>
+        <p>{linkSafety(reason ?? "After Dark isn't offered where you're connecting from.")}</p>
         {verify && <VerifyAge failed={verify === "failed"} opens="all" />}
         {!closed && (
           <p className="muted small">

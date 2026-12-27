@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import CharacterName from "@/app/CharacterName";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
+import { linkSafety } from "@/app/safetyLink";
 import Icon from "@/app/Icon";
 import { AgainSheet, Draws } from "@/app/stage/Again";
 import { useNarrator } from "@/app/stage/useNarrator";
@@ -498,11 +499,16 @@ export default function StepInScene({
       stop.abort();
     };
   }, [ideasFor]);
+  // The scene was long and this isn't: without it the page stays scrolled past what it says.
+  useEffect(() => {
+    if (closed !== null) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [closed]);
+
   if (closed !== null) {
     return (
       <section className="card" role="alert" data-step-in-closed>
         <h1>Closed on this account</h1>
-        <p>{closed}</p>
+        <p>{linkSafety(closed)}</p>
       </section>
     );
   }
