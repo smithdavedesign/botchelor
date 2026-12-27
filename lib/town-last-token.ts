@@ -59,9 +59,6 @@ export const LAST_TOKEN: readonly TokenStep[] = [
   },
 ];
 
-/** What the telescope shows when it isn't your step. */
-export const TELESCOPE_IDLE = "It only ever finds the same star. Somebody keeps it pointed there on purpose.";
-
 /** The cabinet's attract mode, once the token is in: the night the arcade opened, and why Wally keeps the place. */
 export const TOKEN_STORY: readonly string[] = [
   "The arcade opened on a night of sea fog so thick nobody on the pier could read the sign. Wally lit every cabinet anyway, and waited.",
@@ -119,9 +116,12 @@ export function tokenMeet(s: TokenState, id: string, room: string | null, phase:
   return { state: { done: s.done + 1 }, line: lineOf(step, phase), n: step.n };
 }
 
-/** Looking through the telescope: the token when it's your step, the same star otherwise. */
-export function tokenLook(s: TokenState): { state: TokenState; line: string; n: number | null } {
+/**
+ * Looking through the telescope, which you can only do on its step (the town offers it then and no other time: it
+ * stands on a road crossing, and a button there for everyone walking by would be in the way): the token, and the step done.
+ */
+export function tokenLook(s: TokenState): { state: TokenState; line: string; n: number } | null {
   const step = tokenNext(s);
 
-  return step?.who === TELESCOPE ? { state: { done: s.done + 1 }, line: step.line, n: step.n } : { state: s, line: TELESCOPE_IDLE, n: null };
+  return step?.who === TELESCOPE ? { state: { done: s.done + 1 }, line: step.line, n: step.n } : null;
 }

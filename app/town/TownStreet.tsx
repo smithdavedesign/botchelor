@@ -956,8 +956,8 @@ export default function TownStreet({
   const reachCabinet = reach?.kind === "door" && reach.key === ROOM_CABINET && view.room?.cabinet ? view.room.cabinet : null;
   /** At the door of a place you can walk into (lib/town-rooms.ts): the action button takes you in. */
   const reachRoom = reachPlace && reachPlace.kind === "venue" ? roomOfVenue(reachPlace.id) : null;
-  /** In front of the coin telescope on the Heights. */
-  const reachTelescope = reach?.kind === "door" && reach.key === THING_TELESCOPE && !view.room;
+  /** In front of the coin telescope on the Heights, on The Last Token's step for it: the only time it is offered. */
+  const reachTelescope = reach?.kind === "door" && reach.key === THING_TELESCOPE && !view.room && tokenNext(token)?.who === TELESCOPE;
   const chat = open?.kind === "chat" ? open : null;
   // With the chat beside the map the map is still live, so there is still something to do where you stand. Nobody is
   // offered "Talk to" the one they are already talking to.
@@ -977,16 +977,14 @@ export default function TownStreet({
     } else if (reachPlace) enter(reachPlace);
   };
 
-  /** The coin telescope: the token on The Last Token's third step, the same star any other time. */
+  /** The coin telescope, on The Last Token's third step: the token drops into your hand. */
   function lookThrough() {
     const seen = tokenLook(token);
 
-    if (seen.n !== null) {
-      setToken(seen.state);
-      keep(TOKEN_KEY, seen.state);
-      queueEvent("town_quest_step", { step: seen.n });
-    }
-
+    if (!seen) return;
+    setToken(seen.state);
+    keep(TOKEN_KEY, seen.state);
+    queueEvent("town_quest_step", { step: seen.n });
     setOpen({ kind: "note", title: t("The coin telescope"), text: seen.line });
   }
 

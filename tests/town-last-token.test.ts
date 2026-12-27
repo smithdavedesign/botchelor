@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TOWN_SPOTS } from "@/lib/town";
-import { LAST_TOKEN, TELESCOPE, TELESCOPE_IDLE, TOKEN_ROOM, TOKEN_STORY, readToken, tokenDone, tokenHint, tokenLook, tokenMeet, tokenNext, tokenSpeaker } from "@/lib/town-last-token";
+import { LAST_TOKEN, TELESCOPE, TOKEN_ROOM, TOKEN_STORY, readToken, tokenDone, tokenHint, tokenLook, tokenMeet, tokenNext, tokenSpeaker } from "@/lib/town-last-token";
 import { TOWN_HOURS, TOWN_LOCALS } from "@/lib/town-map";
 import { placePhrase, townWorld, type TownFacts } from "@/lib/town-now";
 import { townRoom } from "@/lib/town-room";
@@ -43,7 +43,7 @@ describe("The Last Token (lib/town-last-token.ts)", () => {
       if (step.who === TELESCOPE) {
         expect(hint).toBe(TELESCOPE);
         expect(town.length).toBeGreaterThan(0);
-        s = tokenLook(s).state;
+        s = tokenLook(s)!.state;
         continue;
       }
 
@@ -99,9 +99,9 @@ describe("The Last Token (lib/town-last-token.ts)", () => {
   });
 
   it("the telescope gives the token only on its step", () => {
-    expect(tokenLook({ done: 0 })).toEqual({ state: { done: 0 }, line: TELESCOPE_IDLE, n: null });
-    expect(tokenLook({ done: 2 }).state).toEqual({ done: 3 });
-    expect(tokenLook({ done: 4 }).state).toEqual({ done: 4 });
+    expect(tokenLook({ done: 0 })).toBeNull();
+    expect(tokenLook({ done: 2 })).toMatchObject({ state: { done: 3 }, n: 3 });
+    expect(tokenLook({ done: 4 })).toBeNull();
   });
 
   it("resumes from storage, and starts afresh from anything it can't read", () => {
@@ -113,7 +113,7 @@ describe("The Last Token (lib/town-last-token.ts)", () => {
   });
 
   it("holds no ending word in any line or story screen", () => {
-    for (const words of [...LAST_TOKEN.map((s) => s.line), TELESCOPE_IDLE, ...TOKEN_STORY]) expect(words).not.toMatch(ENDING_WORDS);
+    for (const words of [...LAST_TOKEN.map((s) => s.line), ...TOKEN_STORY]) expect(words).not.toMatch(ENDING_WORDS);
     expect(TOKEN_STORY).toHaveLength(3);
   });
 
