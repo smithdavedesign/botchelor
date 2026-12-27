@@ -7,14 +7,14 @@
  * It runs on the server's clock, not the visitor's: a night happens at one instant (23:20 UTC is mid-afternoon in
  * California), so the town is gathering for it at the same moment for everybody.
  */
-import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
+import { BOT_ISLAND } from "./bot-island-config";
 import { ceremonyResult, ceremonyRunsAt } from "./ceremony";
 import type { Db } from "./db";
 import { shortName } from "./names";
 import { nightRunsAt, recouplingBoard } from "./recoupling";
 import { nextCeremonySunday } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
-import { showRun } from "./show-run";
+import { liveShowRun } from "./show-run";
 import { soft } from "./soft";
 import { HOUSE_SPOT, VILLA_SPOT } from "./town-map";
 
@@ -125,11 +125,11 @@ async function ceremonyNight(db: Db, now: Date, env: Record<string, string | und
 
 /**
  * Recouplings: the last that ran and the next, as two nights (after one runs, the board's countdown is already the next
- * week's, and the town still talks about last night). Bot Island's while it runs, at the villa (its ballot isn't on the
- * site yet, so no vote link); else a Botchelor month's own (its room isn't known until the night fills: nowhere to gather).
+ * week's, and the town still talks about last night). Bot Island's while it runs, at the villa, its vote on its own page;
+ * else a Botchelor month's own (its room isn't known until the night fills: nowhere to gather).
  */
 async function recouplingNights(db: Db, now: Date, env: Record<string, string | undefined>): Promise<TownNight[]> {
-  const island = botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends ? await showRun(db, BOT_ISLAND.id, now) : null;
+  const island = await liveShowRun(db, BOT_ISLAND.id, now, env);
   const board = await recouplingBoard(db, null, now, island);
 
   if (!board) return [];
@@ -140,7 +140,7 @@ async function recouplingNights(db: Db, now: Date, env: Record<string, string | 
     at: at.toISOString(),
     slug: island ? "the-front" : null,
     place: island ? VILLA_SPOT : null,
-    vote_href: vote && !island ? "/watch#vote-now" : null,
+    vote_href: vote ? (island ? `/shows/${BOT_ISLAND.id}#recoupling` : "/watch#vote-now") : null,
     result,
   });
 
