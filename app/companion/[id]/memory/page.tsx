@@ -28,7 +28,7 @@ export default async function CompanionMemoryPage({ params }: { params: Promise<
   const auth = authFromCookieStore(store);
   const access = await companionAccessFromCookies(db, auth, store);
   const r = access && (await getThread(db, access.userId, id));
-  if (!access || !r?.ok) noThread(auth, companionMemoryHref(id));
+  if (!access || !r?.ok) return noThread(db, auth, store, companionMemoryHref(id));
   return (
     <>
       {/* Lines an import kept for this character and couldn't write yet (lib/import-history.ts): only your own character's. */}

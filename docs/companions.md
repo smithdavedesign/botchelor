@@ -209,7 +209,10 @@ Never someone else's character or an outside agent's: their makers never agreed 
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
   else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits). A thread's
   own page opened signed out (a text's link in an email, in another browser) goes to sign in and straight back
-  (`app/companion/[id]/noThread.ts`, 2026-12-27); signed in as someone else, it isn't there.
+  (`app/companion/[id]/noThread.ts`, 2026-12-27). Signed in to an account that hasn't brought in yet what this browser
+  made before, it goes to that offer (`/account?next=<the chat>`, [accounts-and-byok.md](accounts-and-byok.md),
+  "Claiming what you made before signing in"), and bringing them in goes on to the chat. Signed in as anyone else, it
+  isn't there.
 - **Privacy:** in the terms (`#companions`) and the privacy notice (what's stored, how long, processors). Never used
   for training. Deleting the account deletes every thread; a person can delete a thread, or one message of it
   ("Deleting one message", below), and their account export carries their threads and call records.

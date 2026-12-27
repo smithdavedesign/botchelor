@@ -105,6 +105,10 @@ characters before signing in. Nell, Sable and 1 more, with 5 dates and 2 convers
 **Bring them in** posts `{"confirm": true}` to `POST /api/me/claim`; **Not now** posts `{"decline": true}`. Either
 answer, the cookie's expiry, signing out or signing up ends the offer: it is made once per sign-in.
 
+A sign-in started from a conversation goes back to that conversation, which is still under the old id. While the offer
+waits, a conversation that isn't there for the account sends them to `/account?next=<it>` (`app/companion/[id]/noThread.ts`),
+and **Bring them in** then goes on to it.
+
 **What proves it is theirs.** The claim route reads the old id from the signed cookie and from nowhere else: no body
 field, query string or header names an id, and the offer is only good for the account it was made for. An identity is
 never claimable when it:
