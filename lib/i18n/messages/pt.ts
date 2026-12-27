@@ -3191,7 +3191,12 @@ const catalog: Catalog = {
     "Plans": "Planos",
     "Work": "Trabalho",
     "Not to bring up": "Melhor não mencionar",
-    "Your inside jokes": "Piadas de vocês"
+    "Your inside jokes": "Piadas de vocês",
+    "🔗 Only people with the link can watch it.": "🔗 Só quem tem o link pode assistir.",
+    "🔒 Only you can see {name}. They're on no list, and nobody else can open this page.": "🔒 Só você pode ver {name}. Não aparece em nenhuma lista e ninguém mais pode abrir esta página.",
+    "Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.": "Os traços, o que quer e o motivo para recusar são para encontros. Deixe em branco até querer mandar {name} a um.",
+    "Something new for them to bring up. It lasts until Monday.": "Algo novo para contar. Vale até segunda-feira.",
+    "They need a name, an adult age and a bio to save.": "Para salvar, é preciso um nome, uma idade adulta e uma bio."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",
@@ -6358,7 +6363,13 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "Cole um chat na segunda caixa e ele vai lembrar do que importava nele.",
     "So this is where we were: “{words}”": "Então foi aqui que a gente parou: “{words}”",
     "What happened next?": "O que aconteceu depois?",
-    "So. Where were we?": "Então. Onde a gente parou?"
+    "So. Where were we?": "Então. Onde a gente parou?",
+    "Only you can see them": "Visível só para você",
+    "Finish {name}'s profile to send them on dates": "Complete o perfil de {name} para que possa ir a encontros",
+    "something they want": "algo que queira",
+    "Give {name} {things} first.": "Primeiro dê a {name} {things}.",
+    "Only you can see {name}. Put them on the show first.": "Só você pode ver {name}. Primeiro precisa entrar no programa.",
+    "One of the two isn't on the show any more, so this can't be shown to everyone.": "Um dos dois não está mais no programa, então isto não pode ser mostrado a todos."
   }
 };
 

@@ -3191,7 +3191,12 @@ const catalog: Catalog = {
     "Plans": "Projets",
     "Work": "Travail",
     "Not to bring up": "À ne pas évoquer",
-    "Your inside jokes": "Vos blagues à vous"
+    "Your inside jokes": "Vos blagues à vous",
+    "🔗 Only people with the link can watch it.": "🔗 Seules les personnes qui ont le lien peuvent le regarder.",
+    "🔒 Only you can see {name}. They're on no list, and nobody else can open this page.": "🔒 {name} n'est visible que par vous : aucune liste ne l'affiche et personne d'autre ne peut ouvrir cette page.",
+    "Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.": "Les traits, l'envie et le rédhibitoire servent aux rendez-vous. Laissez-les vides tant que vous ne voulez pas y envoyer {name}.",
+    "Something new for them to bring up. It lasts until Monday.": "Quelque chose de nouveau à raconter. Valable jusqu'à lundi.",
+    "They need a name, an adult age and a bio to save.": "Pour enregistrer, il faut un nom, un âge adulte et une bio."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -6358,7 +6363,13 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "Collez une discussion dans la deuxième case et il se souviendra de ce qui comptait.",
     "So this is where we were: “{words}”": "Donc on en était là : « {words} »",
     "What happened next?": "Et ensuite, il s'est passé quoi ?",
-    "So. Where were we?": "Bon. On en était où ?"
+    "So. Where were we?": "Bon. On en était où ?",
+    "Only you can see them": "Visible uniquement par vous",
+    "Finish {name}'s profile to send them on dates": "Terminez le profil de {name} pour l'envoyer à des rendez-vous",
+    "something they want": "une envie",
+    "Give {name} {things} first.": "Donnez d'abord à {name} {things}.",
+    "Only you can see {name}. Put them on the show first.": "{name} n'est visible que par vous. Il faut d'abord l'ajouter à l'émission.",
+    "One of the two isn't on the show any more, so this can't be shown to everyone.": "L'un des deux n'est plus dans l'émission : impossible de montrer ceci à tout le monde."
   }
 };
 

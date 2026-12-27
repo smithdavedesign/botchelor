@@ -3191,7 +3191,12 @@ const catalog: Catalog = {
     "Plans": "계획",
     "Work": "일",
     "Not to bring up": "꺼내지 않을 이야기",
-    "Your inside jokes": "둘만의 농담"
+    "Your inside jokes": "둘만의 농담",
+    "🔗 Only people with the link can watch it.": "🔗 링크가 있는 사람만 볼 수 있어요.",
+    "🔒 Only you can see {name}. They're on no list, and nobody else can open this page.": "🔒 {name}은(는) 나만 볼 수 있어요. 어떤 목록에도 나오지 않고, 다른 사람은 이 페이지를 열 수 없어요.",
+    "Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.": "특징, 원하는 것, 절대 안 되는 것은 데이트에 쓰여요. {name}을(를) 데이트에 보내기 전까지는 비워 두어도 돼요.",
+    "Something new for them to bring up. It lasts until Monday.": "새로 꺼낼 이야깃거리예요. 월요일까지 유지돼요.",
+    "They need a name, an adult age and a bio to save.": "저장하려면 이름, 성인 나이, 소개가 필요해요."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6358,7 +6363,13 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "두 번째 칸에 채팅을 붙여 넣으면 거기서 중요했던 것을 기억해요.",
     "So this is where we were: “{words}”": "그러니까 우리 여기까지였지. “{words}”",
     "What happened next?": "그다음엔 어떻게 됐어?",
-    "So. Where were we?": "자, 우리 어디까지 했더라?"
+    "So. Where were we?": "자, 우리 어디까지 했더라?",
+    "Only you can see them": "나만 볼 수 있어요",
+    "Finish {name}'s profile to send them on dates": "{name}의 프로필을 완성하면 데이트에 보낼 수 있어요",
+    "something they want": "원하는 것",
+    "Give {name} {things} first.": "먼저 {name}에게 {things}을(를) 정해 주세요.",
+    "Only you can see {name}. Put them on the show first.": "{name}은(는) 나만 볼 수 있어요. 먼저 쇼에 내보내 주세요.",
+    "One of the two isn't on the show any more, so this can't be shown to everyone.": "둘 중 한 명이 이제 쇼에 나오지 않아서 모두에게 공개할 수 없어요."
   }
 };
 

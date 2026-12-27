@@ -3191,7 +3191,12 @@ const catalog: Catalog = {
     "Plans": "予定",
     "Work": "仕事",
     "Not to bring up": "触れないこと",
-    "Your inside jokes": "2人だけのジョーク"
+    "Your inside jokes": "2人だけのジョーク",
+    "🔗 Only people with the link can watch it.": "🔗 リンクを知っている人だけが見られます。",
+    "🔒 Only you can see {name}. They're on no list, and nobody else can open this page.": "🔒 {name}を見られるのはあなただけです。どの一覧にも載らず、ほかの人はこのページを開けません。",
+    "Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.": "特徴、求めているもの、絶対に無理なことはデートのためのものです。{name}をデートに送るまでは空欄でかまいません。",
+    "Something new for them to bring up. It lasts until Monday.": "話のたねになる新しいこと。月曜日まで有効です。",
+    "They need a name, an adult age and a bio to save.": "保存するには、名前、成人の年齢、自己紹介が必要です。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6358,7 +6363,13 @@ const catalog: Catalog = {
     "Paste a chat in the second box and they remember what mattered in it.": "2つ目の欄にチャットを貼り付けると、そこで大切だったことを覚えます。",
     "So this is where we were: “{words}”": "たしか、ここまでだったよね。「{words}」",
     "What happened next?": "そのあと、どうなったの？",
-    "So. Where were we?": "さて。どこまで話したっけ？"
+    "So. Where were we?": "さて。どこまで話したっけ？",
+    "Only you can see them": "あなただけに見えます",
+    "Finish {name}'s profile to send them on dates": "{name}のプロフィールを仕上げると、デートに送り出せます",
+    "something they want": "求めているもの",
+    "Give {name} {things} first.": "先に{name}に{things}を設定してください。",
+    "Only you can see {name}. Put them on the show first.": "{name}を見られるのはあなただけです。先に番組に出してください。",
+    "One of the two isn't on the show any more, so this can't be shown to everyone.": "ふたりのうち1人がもう番組に出ていないため、みんなに公開することはできません。"
   }
 };
 
