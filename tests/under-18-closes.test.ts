@@ -33,7 +33,7 @@ import { clearMinorFlag, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { setModelForTests } from "@/lib/model";
 import { setPlaceForTests } from "@/lib/place";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { BASE_URL, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 const WHO = HOUSE_CHARACTERS[0];
 const HERE = { country: "CA", region: "ON" };
@@ -67,7 +67,7 @@ beforeEach(async () => {
         : JSON.stringify({ story: ['She set her glass down and turned on the stool. "You made it," she said, as if it had been in doubt.', "Rain had started on the window behind her."] }),
   });
   setCompanionModelForTests({ complete: async () => "The kettle's on. How was the train?" });
-  setModelForTests({ complete: async (m) => scriptOutcome(m) ?? JSON.stringify({ dialogue: "You're late. The bread isn't.", emotion: "amused" }) });
+  setModelForTests({ complete: async () => JSON.stringify({ dialogue: "You're late. The bread isn't.", emotion: "amused" }) });
   await saveAdultSettings(t.db, { rollout: { companion: "everyone" } });
 });
 afterEach(() => {
@@ -123,7 +123,7 @@ describe("said in an After Dark scene", () => {
     expect(res.headers.get("set-cookie")).toMatch(/bz_adult=; Path=\/; Max-Age=0/);
     expect(await answered(res)).toEqual({ status: 403, body: TOLD });
     expect(await rows(`select id from adult_step_in_messages where scene_id = $1`, [id])).toEqual(before);
-    expect(JSON.stringify(await rows(`select * from adult_steps`))).not.toContain("15");
+    expect(JSON.stringify(await rows(`select * from adult_steps`))).not.toContain("years old");
     expect(await flags()).toEqual([{ user_id: me.id, surface: "after_dark" }]);
 
     expect(await canAfterDark(t.db, me.auth)).toEqual({ ok: false, why: "under_18" });

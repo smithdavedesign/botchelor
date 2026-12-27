@@ -16,7 +16,7 @@ import { soft } from "./soft";
 
 export type MinorFlagSurface = "companion" | "mcp_companion" | "step_in" | "after_dark";
 
-/** Where it was said, as the alert puts it. */
+/** Where it was said, as the alert and /admin/reports put it. */
 const SAID_IN: Record<MinorFlagSurface, string> = {
   companion: "a companion chat",
   mcp_companion: "an agent's companion chat",
@@ -32,6 +32,8 @@ export const UNDER_18_MESSAGE = clientMsg(
 export type MinorFlag = {
   user_id: string;
   surface: MinorFlagSurface;
+  /** The surface in words: "an After Dark scene". */
+  said_in: string;
   declared_at: string;
   /** Whether the id has a sign-in (an account), or is an anonymous identity or an agent. */
   account: boolean;
@@ -127,7 +129,7 @@ export async function listMinorFlags(db: Db): Promise<{ flags: MinorFlag[]; tota
   );
   const total = rows.length < 200 ? rows.length : Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? rows.length);
   const charges = await renewingCharges(db, rows.map((r) => r.user_id));
-  const flags = rows.map((r) => ({ ...r, declared_at: new Date(r.declared_at).toISOString(), renewing: charges.get(r.user_id) ?? [] }));
+  const flags = rows.map((r) => ({ ...r, said_in: SAID_IN[r.surface], declared_at: new Date(r.declared_at).toISOString(), renewing: charges.get(r.user_id) ?? [] }));
   return { flags, total };
 }
 
