@@ -3213,7 +3213,22 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "Pulsa Espacio para empezar, o toca la pantalla.",
     "Best on this browser: {n}": "Mejor en este navegador: {n}",
     "Keep the Light": "Que no se apague la luz",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera.",
+    "Go on": "Sigue",
+    "Back to the game": "Volver al juego",
+    "The Last Token": "La última ficha",
+    "Read the story again": "Volver a leer la historia",
+    "Next: look through the coin telescope up on the Heights.": "Siguiente: mira por el telescopio de monedas, arriba en The Heights.",
+    "Next: find {name} at {place}.": "Siguiente: busca a {name} en {place}.",
+    "Start it again": "Empezar de nuevo",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "Nadie todavía. Acércate a alguien del pueblo y quedará guardado aquí, solo en este navegador.",
+    "Met at {place} on {day}": "Os conocisteis en {place} el {day}",
+    "Talk again": "Volver a hablar",
+    "Their page": "Su página",
+    "Forget my journal": "Olvidar mi diario",
+    "The coin telescope": "El telescopio de monedas",
+    "Look through the telescope": "Mirar por el telescopio",
+    "Journal": "Diario"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",

@@ -3213,7 +3213,22 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "Tekan Spasi untuk mulai, atau ketuk layar.",
     "Best on this browser: {n}": "Terbaik di browser ini: {n}",
     "Keep the Light": "Jaga Cahayanya",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja.",
+    "Go on": "Lanjut",
+    "Back to the game": "Kembali ke permainan",
+    "The Last Token": "Token Terakhir",
+    "Read the story again": "Baca ceritanya lagi",
+    "Next: look through the coin telescope up on the Heights.": "Berikutnya: lihat lewat teropong koin di atas The Heights.",
+    "Next: find {name} at {place}.": "Berikutnya: temui {name} di {place}.",
+    "Start it again": "Mulai lagi",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "Belum ada siapa-siapa. Hampiri seseorang di kota dan mereka akan disimpan di sini, hanya di peramban ini.",
+    "Met at {place} on {day}": "Bertemu di {place} pada {day}",
+    "Talk again": "Bicara lagi",
+    "Their page": "Halamannya",
+    "Forget my journal": "Lupakan jurnalku",
+    "The coin telescope": "Teropong koin",
+    "Look through the telescope": "Lihat lewat teropong",
+    "Journal": "Jurnal"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",

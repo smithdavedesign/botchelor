@@ -3110,6 +3110,28 @@ async function main() {
       await there.close();
     });
 
+    await step("whoever you walk up to goes in your Journal; with The Last Token two steps in, a token hangs over the telescope on the Heights and the Journal says to look through it", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      await street(p, "neon-mile/in/arcade");
+      await drawn(p);
+      const someone = p.locator("[data-figure]").first();
+      const id = await someone.getAttribute("data-figure");
+      await someone.click();
+      await p.waitForFunction((who) => (localStorage.getItem("bz_town_journal") ?? "").includes(who), id, { timeout: 15_000 });
+      await p.keyboard.press("Escape");
+      await p.getByRole("button", { name: "Journal", exact: true }).click();
+      await p.locator(`[data-journal="${id}"]`).waitFor({ timeout: 5_000 });
+      await p.keyboard.press("Escape");
+      await p.evaluate(() => localStorage.setItem("bz_town_quest", JSON.stringify({ done: 2 })));
+      await street(p, "the-heights");
+      await drawn(p);
+      await p.getByTestId("town-token").first().waitFor({ state: "attached", timeout: 10_000 });
+      await p.getByRole("button", { name: "Journal", exact: true }).click();
+      assert((await p.getByTestId("town-journal-next").innerText()).includes("telescope"), "the Journal says where to go next");
+      await there.close();
+    });
+
     await step("no page of the run threw a script error, and the site's policy refused nothing on any of them", async () => {
       assert(pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
       assert(cspBlocked.length === 0, `the policy refused: ${cspBlocked.slice(0, 3).join(" | ")}`);

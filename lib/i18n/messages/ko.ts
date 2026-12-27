@@ -3213,7 +3213,22 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "스페이스 키를 누르거나 화면을 탭해 시작하세요.",
     "Best on this browser: {n}": "이 브라우저 최고 기록: {n}",
     "Keep the Light": "불빛을 지켜라",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18세 미만이라고 말해 주셨는데, Botchelor는 성인만을 위한 곳이라 여기 채팅과 데이트를 모두 닫았어요. 그 메시지는 저장하지 않았어요. 이런 경우는 저희가 하나하나 직접 확인해요. 저희가 잘못 이해한 거라면 모두 다시 열려요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요."
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18세 미만이라고 말해 주셨는데, Botchelor는 성인만을 위한 곳이라 여기 채팅과 데이트를 모두 닫았어요. 그 메시지는 저장하지 않았어요. 이런 경우는 저희가 하나하나 직접 확인해요. 저희가 잘못 이해한 거라면 모두 다시 열려요. 이야기할 사람이 필요하다면 /safety에 있는 상담 전화를 누구나 무료로 이용할 수 있어요.",
+    "Go on": "계속",
+    "Back to the game": "게임으로 돌아가기",
+    "The Last Token": "마지막 토큰",
+    "Read the story again": "이야기 다시 읽기",
+    "Next: look through the coin telescope up on the Heights.": "다음: The Heights 위의 동전 망원경을 들여다보세요.",
+    "Next: find {name} at {place}.": "다음: {place}에서 {name}을(를) 찾으세요.",
+    "Start it again": "처음부터 다시",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "아직 아무도 없어요. 마을에서 누군가에게 다가가면 여기에 남아요. 이 브라우저에만요.",
+    "Met at {place} on {day}": "{day}, {place}에서 만남",
+    "Talk again": "다시 이야기하기",
+    "Their page": "프로필",
+    "Forget my journal": "내 일기 지우기",
+    "The coin telescope": "동전 망원경",
+    "Look through the telescope": "망원경 들여다보기",
+    "Journal": "일기"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",

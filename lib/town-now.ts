@@ -614,8 +614,10 @@ function nearestOpen(world: World, from: Tile, fits: (t: Tile) => boolean): Tile
 /**
  * The whole town as one map you walk around, as of the facts, at a time of day: every street's places and people
  * (townNow, unchanged) put on the map's buildings and standing spots. `home` is the neighbourhood you arrive in. Pure.
+ * `stepOver` false keeps everybody where the hour has them, with nobody walking over to the newsstand to meet you: for a
+ * room (lib/town-room.ts), which you arrive in by its own door.
  */
-export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWorldView | null {
+export function townWorld(f: TownFacts, home: string, phase: TownPhase, stepOver = true): TownWorldView | null {
   const first = townNow(f, home, phase);
 
   if (!first) return null;
@@ -746,7 +748,7 @@ export function townWorld(f: TownFacts, home: string, phase: TownPhase): TownWor
   const canGreet = (g: WorldFigure) => !g.inside && (g.kind === "cast" ? g.talk : g.kind === "local");
   let greeter: WorldFigure | undefined = figures.filter((g) => canGreet(g) && inView(g)).sort((a, b) => near(a) - near(b))[0];
 
-  if (!greeter) {
+  if (!greeter && stepOver) {
     // Nobody is on that screen, so somebody has stepped over to the newsstand, and is at the newsstand in all they say
     // and all that is said of them. Somebody who is out in this neighbourhood; else whoever is nearest, a screen away at
     // most; else the nearest there is. Not someone on a date, and not one of two who are keeping to opposite ends of a

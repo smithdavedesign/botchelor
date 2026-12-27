@@ -3213,7 +3213,22 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "スペースキーかタップでスタート。",
     "Best on this browser: {n}": "このブラウザでの最高: {n}",
     "Keep the Light": "灯りを守れ",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "18歳未満だと伺いました。Botchelorは大人だけの場所のため、ここでのチャットとデートは閉じました。そのメッセージは保存していません。スタッフが一件ずつ確認し、こちらの勘違いだった場合は、すべて元どおり開きます。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。",
+    "Go on": "つづける",
+    "Back to the game": "ゲームにもどる",
+    "The Last Token": "最後のトークン",
+    "Read the story again": "物語をもう一度読む",
+    "Next: look through the coin telescope up on the Heights.": "次は、The Heights の上にあるコイン式望遠鏡をのぞいてみよう。",
+    "Next: find {name} at {place}.": "次は、{place}で{name}を探そう。",
+    "Start it again": "最初からやり直す",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "まだ誰もいません。町で誰かに近づくと、ここに残ります(このブラウザだけに)。",
+    "Met at {place} on {day}": "{day}、{place}で出会った",
+    "Talk again": "また話す",
+    "Their page": "プロフィール",
+    "Forget my journal": "日記を消す",
+    "The coin telescope": "コイン式望遠鏡",
+    "Look through the telescope": "望遠鏡をのぞく",
+    "Journal": "日記"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
