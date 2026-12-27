@@ -944,8 +944,10 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
     const o = await openThread(t.db, me.id, CAST.id, new Date());
 
     if (!o.ok) throw new Error("no thread");
+    // A millisecond apart: two lines saved in the same one have no order.
+    let at = Date.now();
     const says = (text: string, role = "character") =>
-      t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, $3, $4, $5)`, [crypto.randomUUID(), o.thread_id, role, text, new Date().toISOString()]);
+      t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, $3, $4, $5)`, [crypto.randomUUID(), o.thread_id, role, text, new Date(at++).toISOString()]);
 
     if (theirs) await says(theirs);
 
