@@ -1240,16 +1240,18 @@ describe("the ways people may stroll (giveWays)", () => {
   });
 
   it("never gives two people tiles that touch", () => {
+    const touching: string[] = [];
+
     for (const { name, w } of views()) {
       const where = w.figures.map((g) => ({ id: g.id, at: [{ tx: g.tx, ty: g.ty }, ...tilesOf(g)] }));
 
       for (const a of where)
         for (const b of where) {
-          if (a === b) continue;
-
-          for (const p of a.at) for (const q of b.at) expect(tooClose(p, q), `${name}: ${a.id} and ${b.id}`).toBe(false);
+          if (a !== b && a.at.some((p) => b.at.some((q) => tooClose(p, q)))) touching.push(`${name}: ${a.id} and ${b.id}`);
         }
     }
+
+    expect(touching.slice(0, 5)).toEqual([]);
   });
 
   it("gives no ways to anyone inside, whoever greets you, tonight's two on a date, or anyone listed twice", () => {

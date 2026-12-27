@@ -63,18 +63,21 @@ describe("people strolling (lib/town-stroll.ts)", () => {
     const town = makeTown(field(21, ways), FAR, null, CLEAR);
     const ended = town.ended;
 
-    run(town, 600, FAR, null, () => {
+    // Plain checks on every step, one expect at the end: millions of expect calls outran CI's limit.
+    const wrong: string[] = [];
+
+    run(town, 600, FAR, null, (t) => {
       for (const s of town.folk) {
         const [dx, dy] = offset(s);
+        const far = out(s);
+        const still = !s.moving && !s.to;
 
-        expect(dx === 0 || dy === 0).toBe(true);
-        expect(out(s)).toBeLessThanOrEqual(TILE + 1e-9);
-        expect(dy).toBeGreaterThanOrEqual(0);
-        expect(dx).toBeLessThanOrEqual(0);
-
-        if (!s.moving && !s.to) expect(out(s) === 0 || Math.abs(out(s) - TILE) < 1e-9).toBe(true);
+        if ((dx !== 0 && dy !== 0) || far > TILE + 1e-9 || dy < 0 || dx > 0 || (still && far !== 0 && Math.abs(far - TILE) >= 1e-9)) {
+          wrong.push(`${s.id} at ${t.toFixed(2)}s: (${dx}, ${dy})${still ? " standing" : ""}`);
+        }
       }
     });
+    expect(wrong.slice(0, 5)).toEqual([]);
     expect(town.ended - ended).toBeGreaterThan(200);
   });
 
@@ -289,9 +292,12 @@ describe("people strolling (lib/town-stroll.ts)", () => {
     expect(walks({ phase: "afternoon", weather: "fog" })).toBeLessThan(clear);
     const storm = makeTown(field(), FAR, null, { phase: "afternoon", weather: "storm" });
 
+    let outInStorm = 0;
+
     run(storm, 600, FAR, null, () => {
-      for (const s of storm.folk) expect(away(s) || s.beat > 0).toBe(false);
+      for (const s of storm.folk) if (away(s) || s.beat > 0) outInStorm++;
     });
+    expect(outInStorm).toBe(0);
   });
 
   it("knows nothing but where people stand, where you are, the hour and the sky", () => {
