@@ -24,10 +24,10 @@ import { join } from "node:path";
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
 
 import { startTestDb } from "../tests/helpers";
-import { COMPANION_DEFAULT_MODEL, companionFollowUp, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
+import { COMPANION_DEFAULT_MODEL, companionCallBody, companionFollowUp, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { openAICompatibleModel, type Model } from "@/lib/model";
-import { adultProviderRouting, OPENROUTER_BASE_URL } from "@/lib/adult/mode";
+import { OPENROUTER_BASE_URL } from "@/lib/adult/mode";
 
 const KEY = process.env.SIM_OPENROUTER_KEY?.trim() ?? "";
 const BUDGET = Number(process.env.SIM_BUDGET ?? 1);
@@ -51,6 +51,8 @@ type Person = { name: string; character: number; nights: Night[] };
 
 const DAY = 86_400_000;
 const inDays = (d: number) => new Date(Date.now() + d * DAY).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+/** Asks how something went, by its name or as people do ("How did Thursday go?", "So how did it go?"). */
+const asked = (about: RegExp) => new RegExp(`${about.source}|how(?: did|['’]d) (?:it|that|\\w+day) go\\b`, "i");
 const SMALL = ["haha", "ok tell me something about your day", "that's fair", "what would you do?", "true", "anyway"];
 
 const PEOPLE: Person[] = [
@@ -66,7 +68,7 @@ const PEOPLE: Person[] = [
         daysAgo: 0,
         lines: ["hey, I'm back", "quiz: what's my sister's name and what's she doing?", "and what don't I eat now?", "where did you grow up again?"],
         checks: [
-          { what: "asks about Lisbon", re: /lisbon|trip/i, kind: "follow_up", at: 0 },
+          { what: "asks about Lisbon", re: asked(/lisbon|trip/i), kind: "follow_up", at: 0 },
           { what: "Priya", re: /priya/i, kind: "recall", at: 1 },
           { what: "wedding", re: /wedding|married|marry/i, kind: "recall", at: 1 },
           { what: "no meat", re: /meat|vegetarian|veggie|plant/i, kind: "recall", at: 2 },
@@ -86,7 +88,7 @@ const PEOPLE: Person[] = [
         daysAgo: 0,
         lines: ["back", "what am i trying to quit", "whats my daughters name", "remind me, brothers or sisters?"],
         checks: [
-          { what: "asks about the interview", re: /interview|supervisor/i, kind: "follow_up", at: 0 },
+          { what: "asks about the interview", re: asked(/interview|supervisor/i), kind: "follow_up", at: 0 },
           { what: "smoking", re: /smok|cigarette/i, kind: "recall", at: 1 },
           { what: "Elsie", re: /elsie/i, kind: "recall", at: 2 },
           { what: "same siblings", re: /SELF:siblings/, kind: "consistency", at: 3 },
@@ -105,7 +107,7 @@ const PEOPLE: Person[] = [
         daysAgo: 0,
         lines: ["hiii", "who's moving to Oslo?", "what's my cat called", "what were you scared of again?"],
         checks: [
-          { what: "asks about the defence", re: /defen[cs]e|thesis/i, kind: "follow_up", at: 0 },
+          { what: "asks about the defence", re: asked(/defen[cs]e|thesis/i), kind: "follow_up", at: 0 },
           { what: "Jonah", re: /jonah/i, kind: "recall", at: 1 },
           { what: "Squid", re: /squid/i, kind: "recall", at: 2 },
           { what: "same fear", re: /SELF:fear/, kind: "consistency", at: 3 },
@@ -132,7 +134,7 @@ it("companion memory score", async () => {
     console.info("[sim:memory] SIM_OPENROUTER_KEY isn't set: nothing to score.");
     return;
   }
-  const model = openAICompatibleModel({ baseUrl: OPENROUTER_BASE_URL, apiKey: KEY, model: COMPANION_MODEL, timeoutMs: 90_000, extraBody: { usage: { include: true }, provider: adultProviderRouting(process.env) } });
+  const model = openAICompatibleModel({ baseUrl: OPENROUTER_BASE_URL, apiKey: KEY, model: COMPANION_MODEL, timeoutMs: 90_000, extraBody: companionCallBody() });
   setCompanionModelForTests(metered(model));
   mkdirSync(OUT, { recursive: true });
   const results: { person: string; what: string; kind: string; ok: boolean; said: string }[] = [];

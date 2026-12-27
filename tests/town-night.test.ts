@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ceremonyRunsAt } from "@/lib/ceremony";
+import { setSeasonFormatForTests } from "@/lib/season-format-store";
 import { ENDING_WORDS } from "@/lib/tabloid";
 import { TOWN_SPOTS } from "@/lib/town";
 import { HOUSE_SPOT, TOWN_LOCALS, TOWN_PHASES, TOWN_SLUGS, VILLA_SPOT, type TownPhase } from "@/lib/town-map";
@@ -168,6 +169,7 @@ describe("the night is read from the rows the show already writes", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    setSeasonFormatForTests(null);
   });
 
   const ceremonyRow = (heldOn: string, held: { held_at: string; vote: string; lead: string } | null) =>
@@ -181,6 +183,17 @@ describe("the night is read from the rows the show already writes", () => {
     await ceremonyRow("2026-11-15", null);
     const night = await townNight(t.db, new Date("2026-11-13T12:00:00Z"), {});
     expect(night).toEqual({ kind: "ceremony", show: "botchelor", at: ceremonyRunsAt("2026-11-15", {}).toISOString(), slug: "the-heights", place: HOUSE_SPOT, vote_href: "/watch#vote-now", result: null });
+  });
+
+  it("knows a ceremony with no row yet from the calendar (the finale has no vote), with no ballot", async () => {
+    setSeasonFormatForTests("botchelor");
+    const finale = await townNight(t.db, new Date("2026-12-27T21:00:00Z"), {});
+    expect(finale).toEqual({ kind: "ceremony", show: "botchelor", at: ceremonyRunsAt("2026-12-27", {}).toISOString(), slug: "the-heights", place: HOUSE_SPOT, vote_href: null, result: null });
+    expect(nightState(finale, new Date("2026-12-27T21:00:00Z"))).toBe("gathering");
+    // Further off than the vote's three days, or a month without a lead: nothing.
+    expect(await townNight(t.db, new Date("2026-12-22T12:00:00Z"), {})).toBeNull();
+    setSeasonFormatForTests(null);
+    expect(await townNight(t.db, new Date("2026-12-27T21:00:00Z"), {})).toBeNull();
   });
 
   it("knows the morning after who went home, and no ballot", async () => {

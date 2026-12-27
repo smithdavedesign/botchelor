@@ -4,8 +4,6 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
-    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "長いので、最初の部分といちばん新しい部分を読みます（全{total}文字のうち{read}文字）。",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "このブラウザでは、次のページにキャラクターを渡せません（プライベートウィンドウですか？）。チャットをテキストで保存してから、貼り付けてください。",
     "terms": "利用規約",
     "privacy notice": "プライバシー通知",
     "content policy": "コンテンツポリシー",
@@ -3134,6 +3132,8 @@ const catalog: Catalog = {
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "DiscordでBotchelorアプリの追加を求められます。Discordでは文字のみで、返信はプランの有無にかかわらず1日{n}回です。",
     "Open Discord": "Discordを開く",
     "Unlink Discord": "Discordの連携を解除",
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "長いので、最初の部分といちばん新しい部分を読みます（全{total}文字のうち{read}文字）。",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "このブラウザでは、次のページにキャラクターを渡せません（プライベートウィンドウですか？）。チャットをテキストで保存してから、貼り付けてください。",
     "Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.": "このチャットの中に、18歳未満だと言っている人がいるため、連れてくることはできません。Botchelorは、利用者もキャラクターも大人（18歳以上）だけの場所です。",
     "From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.": "あなたのエクスポートから読み込みました。内容を確認して、最後に「{button}」を押してください。まだ何も送信されていません。",
     "Them": "相手",
@@ -6301,6 +6301,7 @@ const catalog: Catalog = {
     "Previously: {a} and {b} went on a date.": "前回：{a} と {b} がデートしました。",
     "Tonight: the Recoupling. Everyone chooses again.": "今夜：カップル組み替え。全員が選び直します。",
     "Tonight: another pair, another date.": "今夜：新しいペアで、新しいデート。",
+    "Writes what your companions text you, through OpenRouter.": "OpenRouter経由で、コンパニオンからあなたへのメッセージを書きます。",
     "Open your Character.AI export": "Character.AIのエクスポートを開く",
     "Got the file? {open}: read, search and save your chats. Nothing is uploaded.": "ファイルはもう届きましたか？ {open}と、チャットを読んだり、検索したり、保存したりできます。アップロードはされません。",
     "Open your export in your browser": "ブラウザでエクスポートを開く",

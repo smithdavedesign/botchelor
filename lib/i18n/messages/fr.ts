@@ -4,8 +4,6 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
-    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "C'est long : le début et la partie la plus récente sont lus, soit {read} caractères sur {total}.",
-    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Ce navigateur empêche de passer un personnage d'une page à l'autre (une fenêtre privée ?). Enregistrez la discussion en texte, puis collez-la.",
     "terms": "conditions",
     "privacy notice": "avis de confidentialité",
     "content policy": "politique de contenu",
@@ -3134,6 +3132,8 @@ const catalog: Catalog = {
     "Discord asks you to add the Botchelor app. Words only there, and {n} replies a day with or without the plan.": "Discord vous demande d'ajouter l'appli Botchelor. Là-bas, du texte seulement, et {n} réponses par jour avec ou sans le forfait.",
     "Open Discord": "Ouvrir Discord",
     "Unlink Discord": "Dissocier Discord",
+    "It's long, so the start and the most recent part are read: {read} of its {total} characters.": "C'est long : le début et la partie la plus récente sont lus, soit {read} caractères sur {total}.",
+    "This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in.": "Ce navigateur empêche de passer un personnage d'une page à l'autre (une fenêtre privée ?). Enregistrez la discussion en texte, puis collez-la.",
     "Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.": "Quelqu'un dans cette discussion dit avoir moins de 18 ans, elle ne peut donc pas venir ici. Botchelor est réservé aux adultes (18+), personnes comme personnages.",
     "From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.": "Ceci vient de votre export. Relisez tout, puis appuyez sur « {button} » à la fin. Rien n'a encore été envoyé.",
     "Them": "Personnage",
@@ -6301,6 +6301,7 @@ const catalog: Catalog = {
     "Previously: {a} and {b} went on a date.": "Précédemment : {a} et {b} ont eu un rendez-vous.",
     "Tonight: the Recoupling. Everyone chooses again.": "Ce soir : la Recomposition. Tout le monde choisit à nouveau.",
     "Tonight: another pair, another date.": "Ce soir : un autre duo, un autre rendez-vous.",
+    "Writes what your companions text you, through OpenRouter.": "Écrit ce que vos compagnons vous envoient, via OpenRouter.",
     "Open your Character.AI export": "Ouvrez votre export Character.AI",
     "Got the file? {open}: read, search and save your chats. Nothing is uploaded.": "Vous avez le fichier ? {open} : lisez vos discussions, cherchez dedans, enregistrez-les. Rien n'est envoyé.",
     "Open your export in your browser": "Ouvrez votre export dans votre navigateur",
