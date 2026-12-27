@@ -131,9 +131,19 @@ export default function CaiGuide({ now = new Date(), history, t = english }: { n
 
       {sale && (
         <section className="card alt-note" aria-labelledby="cai-sale-title">
-          <h2 id="cai-sale-title">{t("What Character.AI has said")}</h2>
-          <p className="muted small">{fillNodes(t("Checked on {n}, in its own words."), { n: CAI_SALE_CHECKED_DAY })}</p>
+          <h2 id="cai-sale-title">{t("What happens to your old chats")}</h2>
+          <p className="muted small">{t("Character.AI is being sold. This is from the court's order and Character.AI's own pages, read on {n}.", { n: CAI_SALE_CHECKED_DAY })}</p>
           <ul className="import-how-list">
+            <li>
+              {fillNodes(t("{b} The court's order says “{yes}” And: {deleted}"), {
+                b: <strong>{t("Your old chats need a yes from you.")}</strong>,
+                yes: CAI_QUOTES.chatsNeedYes,
+                deleted: <Quote words={CAI_QUOTES.chatsDeleted} href={CAI_SOURCES.order} source={t("the court's order of December 22, docket 405")} />,
+              })}
+            </li>
+            <li>
+              {t("An account that hasn't been used since January 1, 2023 isn't moved over at all. One that hasn't been used since November 25, 2025 opens again only after the new owner's age check, and its data is deleted if that isn't done within 36 months.")}
+            </li>
             <li>
               {fillNodes(t("On December 17, 2026, after a court approved its sale: {quote}"), { quote: <Quote words={CAI_QUOTES.accountsKept} href={CAI_SOURCES.approval} source={t("its post of December 17")} /> })}
             </li>
@@ -145,7 +155,7 @@ export default function CaiGuide({ now = new Date(), history, t = english }: { n
             </li>
           </ul>
           <p>
-            {t("So by its own account most people lose nothing. If you want a copy of your own either way, ask for it now: an export takes 3–4 weeks by its own page.")}
+            {t("So say yes when you're asked, if you want your chats there. If an email asks, open Character.AI yourself rather than following the link in it. A copy of your own depends on none of this: ask for it now, because an export takes 3–4 weeks by its own page.")}
           </p>
         </section>
       )}

@@ -17,11 +17,12 @@
  */
 import { formatPrice, PACK_5 } from "./catalog";
 import { COMPANION_FREE_PER_DAY } from "./companion-shared";
+import { msg } from "./i18n/translate";
 import { FREE_EPISODES_PER_SEASON } from "./rules";
 
 type Env = Record<string, string | undefined>;
 
-/** The day every other app's facts were read on its own site (a UTC date). */
+/** The day every other app's facts were read on its own site (a UTC date); Character.AI's Status again on 2026-12-27. */
 export const ALTERNATIVE_APPS_CHECKED = "2026-11-23";
 /** How long after that the list counts as fresh: the titles name the month until then, and drop it after. */
 export const ALTERNATIVES_FRESH_DAYS = 45;
@@ -95,11 +96,12 @@ export const ALTERNATIVE_APPS: readonly AlternativeApp[] = [
     id: "character-ai",
     name: "Character.AI",
     home: "https://character.ai",
-    domains: ["character.ai", "blog.character.ai", "support.character.ai", "policies.character.ai"],
+    // The last is its court case's public site, which has the order on its sale.
+    domains: ["character.ai", "blog.character.ai", "support.character.ai", "policies.character.ai", "cases.stretto.com"],
     about: "An AI entertainment app for interacting with characters, stories and communities.",
     aboutSource: "https://blog.character.ai/the-next-chapter-of-entertainment-and-fandom/",
     facts: [
-      { kind: "status", value: "Being sold, with a court's approval since December 17, 2026. It says most users keep their accounts, characters and chats, and expects the sale to close on or about December 31, 2026.", source: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/", also: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/", until: "2027-01-08" },
+      { kind: "status", value: "As of December 27, 2026, it's being sold: on December 17 it said a court had approved the sale, and that most users keep their accounts, characters and chats. The court's order has old chats open to a user only after they choose to keep them.", source: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/", also: "https://cases.stretto.com/CharTech", until: "2027-01-08" },
       { kind: "free", value: "A free plan with unlimited messaging.", source: "https://blog.character.ai/new-styles-new-plan/" },
       { kind: "paid", value: "(c.ai) lite at $4.99 a month or $2.49 a week, varying by region; (c.ai+) at $94.99 a year on its subscribe page.", source: "https://blog.character.ai/new-styles-new-plan/", also: "https://character.ai/subscribe" },
       { kind: "age", value: "No open-ended chat with characters for users under 18.", source: "https://blog.character.ai/continuing-to-build-upon-our-safety-priorities/" },
@@ -333,29 +335,31 @@ export type AlternativeNote = {
   body: readonly string[];
   /** Words in the last paragraph that link, quietly, to the page's own import door. */
   paste?: string;
-  /** The app's own pages it quotes. */
+  /** The pages it quotes, on the app's own `domains`. */
   links: readonly { text: string; href: string }[];
 };
 
 /**
- * Character.AI's sale (2026-11-23): what its own announcements say, quoted and dated, with nothing added
- * (not why, not who might buy it, not what happens next). It hides from the day after the sale hearing, like the Status
- * fact above, until someone re-checks both. Never part of the FAQ or its structured data.
+ * Character.AI's sale (2026-11-23): what its own announcements and the court's order say, quoted and dated, with nothing
+ * added (not why, and nothing they don't say). It hides from its `until` day, like the Status fact above, until someone
+ * re-checks both. Never part of the FAQ or its structured data. The quotes stay in English in every language.
  */
 export const characterAiNote: AlternativeNote = {
   slug: "character-ai",
   until: "2027-01-08",
-  heading: "Is Character.AI shutting down?",
+  heading: msg("Is Character.AI shutting down?"),
   body: [
-    "Not by its own account, as of December 27, 2026. On December 17 it said a court had approved its sale, and that “most users will be able to access their accounts, characters and chat histories without interruption.”",
-    "It expects the sale to close “on or about December 31, 2026.” Its buyer, Smirks and Pangs, has said it won't support characters that present as licensed professionals, such as a psychiatrist or an attorney.",
-    "You can export your data through its app or website. If you want to keep a character you made there, copy its creator fields (Name, Tagline, Description, Greeting, Definition) and save them somewhere; you can paste them here too.",
+    msg("Not by its own account, as of December 27, 2026. On December 17 it said a court had approved its sale, and that “most users will be able to access their accounts, characters and chat histories without interruption.” It expects the sale to close “on or about December 31, 2026.”"),
+    msg("Your old chats need a yes from you, though. The court's order says the buyer “shall make a user’s chat content available for use on the platform only after that user affirmatively elects to preserve it.” Chats you turn down, or make no choice about within 36 months, are deleted."),
+    msg("Its buyer, Smirks and Pangs, has said it won't support characters that present as licensed professionals, such as a psychiatrist or an attorney."),
+    msg("You can export your data through its app or website. If you want to keep a character you made there, copy its creator fields (Name, Tagline, Description, Greeting, Definition) and save them somewhere; you can paste them here too."),
   ],
-  paste: "paste them here",
+  paste: msg("paste them here"),
   links: [
-    { text: "On the court's approval (December 17, 2026)", href: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/" },
-    { text: "On the closing date (December 2, 2026)", href: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/" },
-    { text: "Its buyer's answers (December 22, 2026)", href: "https://blog.character.ai/answers-to-frequently-asked-questions-from-smirks-and-pangs/" },
+    { text: msg("On the court's approval (December 17, 2026)"), href: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/" },
+    { text: msg("On the closing date (December 2, 2026)"), href: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/" },
+    { text: msg("The court's order (December 22, 2026, docket 405)"), href: "https://cases.stretto.com/CharTech" },
+    { text: msg("Its buyer's answers (December 22, 2026)"), href: "https://blog.character.ai/answers-to-frequently-asked-questions-from-smirks-and-pangs/" },
   ],
 };
 

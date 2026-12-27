@@ -130,7 +130,7 @@ export default async function ToolsPage() {
         <h2 id="tool-character-ai-export">
           <Link href={CAI_EXPORT_TOOL_PATH}>{t("Open your Character.AI export")}</Link>
         </h2>
-        <p>{t("Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats, or carry one on here. Nothing is uploaded.")}</p>
+        <p>{t("Leaving Character.AI? Its data export is a locked ZIP. This opens it in your browser: read, search and save your chats. Nothing is uploaded.")}</p>
       </section>
 
       <section className="card tools-cta">

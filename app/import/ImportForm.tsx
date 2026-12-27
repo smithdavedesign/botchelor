@@ -36,6 +36,7 @@ import {
 } from "@/lib/import-history";
 import type { ImportHandoff } from "@/lib/cai-export";
 import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
+import { saysUnder18 } from "@/lib/safety";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -72,7 +73,7 @@ async function readFreeText(text: string): Promise<{ fields: SourceFields } | { 
 
 /**
  * Reads a history with the show's paid model (app/api/characters/import/history): the lines, or why there are none. The
- * text goes in the request body and nowhere else: not into an address, a log or this browser's storage.
+ * text goes in the request body and nowhere else: not into an address or a log.
  */
 async function readHistory(text: string, name: string): Promise<{ items: HistoryItem[]; dropped: number } | { failed: HistoryFailure }> {
   try {
@@ -120,6 +121,8 @@ export default function ImportForm({ from = null, history = false }: { from?: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
+  // Somebody from the export reader is in the boxes: the page says so first, and nothing offers to write over them.
+  const [handed, setHanded] = useState(false);
   const [historyText, setHistoryText] = useState("");
   // The card's own scenario, example dialogue and lorebook are read with the paste unless the person unticks it.
   const [useCard, setUseCard] = useState(true);
@@ -133,7 +136,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     if (!left) return;
     setText(left.text.slice(0, IMPORT_TEXT_MAX));
     if (history) setHistoryText(left.history.slice(0, IMPORT_TEXT_MAX));
-    setFileNote(t("From your export. Read it over, then bring them in: nothing has been sent yet."));
+    setHanded(true);
     form.current?.scrollIntoView({ block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
   }, []);
@@ -209,6 +212,11 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     if (!historyText.trim() && source.total < HISTORY_CARD_MIN) return false;
     if (source.total < HISTORY_MIN) {
       setError(t("That's too short to be a history. Paste more of it, or clear the box."));
+      return true;
+    }
+    // Before it's sent: the page promises that anyone under 18 stops the import, and a chat can say so of either side.
+    if (source.text.split("\n").some(saysUnder18)) {
+      refuse(t("Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters."), "minor");
       return true;
     }
     const started = historyStartedEvent({ pasted: historyText.trim().length > 0, card: (fromCard?.has.length ?? 0) > 0, trimmed: source.trimmed }, from);
@@ -308,6 +316,11 @@ export default function ImportForm({ from = null, history = false }: { from?: st
         void bringIn();
       }}
     >
+      {handed && (
+        <p className="muted small" role="status">
+          {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button: t("Bring them in") })}
+        </p>
+      )}
       <label htmlFor="import-text">{t("Your character")}</label>
       <textarea
         id="import-text"
@@ -323,9 +336,11 @@ export default function ImportForm({ from = null, history = false }: { from?: st
           {t("Open a card file (.json or .png)")}
           <input type="file" accept=".json,.png,.txt,application/json,image/png,text/plain" onChange={(e) => void readFile(e.target.files?.[0])} />
         </label>
-        <button type="button" className="link-button" onClick={() => setText(EXAMPLE)}>
-          {t("Try an example card")}
-        </button>
+        {!handed && (
+          <button type="button" className="link-button" onClick={() => setText(EXAMPLE)}>
+            {t("Try an example card")}
+          </button>
+        )}
       </div>
       {fileNote && <p className="muted small">{fileNote}</p>}
       {history && (

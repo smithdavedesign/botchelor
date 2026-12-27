@@ -553,6 +553,10 @@
   margin-bottom: var(--space-3);
   overflow-wrap: anywhere;
 }
+/* Clear of the bar at the top when the page opens on the form with somebody from an export in it. */
+.import-form {
+  scroll-margin-top: 7rem;
+}
 .import-form textarea {
   min-height: 12rem;
   font-size: var(--text-sm);

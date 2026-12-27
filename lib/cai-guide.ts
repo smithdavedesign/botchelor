@@ -5,12 +5,12 @@
  * over (/import?from=cai).
  *
  * Every fact here was read on Character.AI's own pages, the steps on CAI_GUIDE_CHECKED and the sale box on
- * CAI_SALE_CHECKED_DAY. Nothing else goes on the page: not what the export holds (it doesn't say; the reader it links,
+ * CAI_SALE_CHECKED_DAY; the box also quotes the court's order on the sale, which says what becomes of old chats and which
+ * its posts don't mention. Nothing else goes on the page: not what the export holds (it doesn't say; the reader it links,
  * app/tools/character-ai-export, does), no third-party reporting, and no browser extension by name. The sale box hides
  * itself from CAI_GUIDE_SALE_UNTIL; the steps stay true after that and stay up.
  *
- * CAI_GUIDE=0 takes the page away (it 404s and leaves the sitemap) and the two links to it (the /alternatives/character-ai
- * note and /import?from=cai). On by default.
+ * CAI_GUIDE=0 takes the page away (it 404s and leaves the sitemap) and the links to it. On by default.
  */
 import { beforeUntil } from "./alternative-apps";
 import { IMPORT_CAI_PATH } from "./import-paths";
@@ -26,10 +26,10 @@ export const caiGuideOn = (env: Env = process.env): boolean => env.CAI_GUIDE?.tr
 export const CAI_GUIDE_CHECKED = "2026-11-23";
 /** "November 23, 2026". */
 export const CAI_GUIDE_CHECKED_DAY = "November 23, 2026";
-/** The day the sale box's quotes were read on its blog. */
+/** The day the sale box's quotes were read, on its blog and in the court's order. */
 export const CAI_SALE_CHECKED_DAY = "December 27, 2026";
 
-/** Character.AI's own pages the guide quotes. Every external link on the page is one of these. */
+/** The pages the guide quotes: Character.AI's own, and its court case's. Every external link on the page is one of these. */
 export const CAI_SOURCES = {
   export: "https://support.character.ai/hc/en-us/articles/56967715028891-How-do-I-download-my-data",
   fields: "https://support.character.ai/hc/en-us/articles/50608869548699",
@@ -40,12 +40,14 @@ export const CAI_SOURCES = {
   approval: "https://blog.character.ai/character-ai-receives-court-approval-for-sales-to-smirks-and-pangs-and-disney/",
   closing: "https://blog.character.ai/character-ai-announces-successful-completion-of-section-363-sales-auction/",
   buyer: "https://blog.character.ai/answers-to-frequently-asked-questions-from-smirks-and-pangs/",
+  // Its case's public site, where the order approving the sale is docket 405 (filed December 22, 2026).
+  order: "https://cases.stretto.com/CharTech",
 } as const;
 
 /** The hosts those links may be on. */
-export const CAI_HOSTS: readonly string[] = ["character.ai", "support.character.ai", "blog.character.ai"];
+export const CAI_HOSTS: readonly string[] = ["character.ai", "support.character.ai", "blog.character.ai", "cases.stretto.com"];
 
-/** Character.AI's words, exactly as its pages say them. */
+/** Character.AI's words, exactly as its pages say them, and the court's as its order does. */
 export const CAI_QUOTES = {
   exportTime: "exports can take 3-4 weeks to process",
   exportLink: "The link will be valid for 7 days from the time the email is sent",
@@ -55,6 +57,9 @@ export const CAI_QUOTES = {
   chatsPrivate: "Creators can never see the conversations that you have with their Characters.",
   accountsKept: "most users will be able to access their accounts, characters and chat histories without interruption.",
   closing: "the Company anticipates closing the transactions on or about December 31, 2026.",
+  // The order: paragraph 36, and the privacy commitments attached to it (405-3).
+  chatsNeedYes: "the Buyer shall make a user’s chat content available for use on the platform only after that user affirmatively elects to preserve it.",
+  chatsDeleted: "Any chat content of a user who declines to preserve it, or who has not made an election within thirty-six (36) months after the Closing Date, shall be permanently deleted.",
   // Its buyer's words, on its blog.
   licensedGone: "Characters that fall under the new licensed professional policy will not be supported on the platform.",
   licensed: "Characters presenting as licensed professionals, such as a physician, psychiatrist, attorney or CPA, are the focus.",

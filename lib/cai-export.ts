@@ -208,7 +208,7 @@ function characterOf(o: Obj): ExportCharacter | null {
  * Who it was with
  * ------------------------------------------------------------------------------------------------------------ */
 
-/** A greeting's words for comparing: no markup, no {{user}}/{{char}}, no names of either side to trip on. */
+/** A greeting's words for comparing: no markup, and no {{user}} or {{char}} to trip on. */
 function words(text: string): string[] {
   return text
     .toLowerCase()
@@ -492,7 +492,7 @@ export function exportReader(): { file(name: string): { push(text: string): void
 export const lastAt = (c: ExportChat): number => c.lines.findLast((l) => l.at)?.at ?? 0;
 export const firstAt = (c: ExportChat): number => c.lines[0]?.at ?? 0;
 
-/** An export's files, already text (a .json on its own, or a test's). */
+/** An export's files as text, for tests. */
 export function readExport(files: readonly { name: string; text: string }[]): CaiExport | null {
   const reader = exportReader();
   for (const f of files) {
@@ -544,7 +544,7 @@ function dayOf(at: number): string {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 }
 
-/** A chat as plain text, one line a message, the way a person would keep it: `labels` is what each side is called. */
+/** A chat as plain text, each message after who said it, the way a person would keep it: `labels` is what each side is called. */
 export function chatText(chat: ExportChat, labels: Record<WhoSaid, string>): string {
   let last = "";
   const out: string[] = [];

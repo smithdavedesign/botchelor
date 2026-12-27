@@ -58,7 +58,12 @@ const FACTS: Record<keyof typeof CAI_QUOTES, string> = {
   closing: "the Company anticipates closing the transactions on or about December 31, 2026.",
   licensedGone: "Characters that fall under the new licensed professional policy will not be supported on the platform.",
   licensed: "Characters presenting as licensed professionals, such as a physician, psychiatrist, attorney or CPA, are the focus.",
+  chatsNeedYes: "the Buyer shall make a user’s chat content available for use on the platform only after that user affirmatively elects to preserve it.",
+  chatsDeleted: "Any chat content of a user who declines to preserve it, or who has not made an election within thirty-six (36) months after the Closing Date, shall be permanently deleted.",
 };
+
+/** The words of the sale box that aren't quotes. */
+const SALE_BOX = "What happens to your old chats";
 
 describe("the guide", () => {
   it("renders the four steps, in order", () => {
@@ -84,7 +89,7 @@ describe("the guide", () => {
     for (const words of Object.values(FACTS)) expect(text, words).toContain(`“${words}”`);
   });
 
-  it("links out only to Character.AI's own sites, never followed", () => {
+  it("links out only to Character.AI's own sites and its court case's, never followed", () => {
     const html = render(BEFORE);
     const external = [...html.matchAll(/<a [^>]*href="(https?:[^"]+)"[^>]*>/g)];
     expect(external.length).toBeGreaterThanOrEqual(Object.keys(CAI_SOURCES).length);
@@ -102,13 +107,15 @@ describe("the guide", () => {
 
   it("shows the sale box on 2026-12-27, dated apart from the steps, and hides it from 2027-01-08; the steps stay", () => {
     const before = render(BEFORE);
-    expect(before).toContain("What Character.AI has said");
-    expect(visible(before)).toContain("Checked on December 27, 2026, in its own words.");
+    expect(before).toContain(SALE_BOX);
+    expect(visible(before)).toContain("This is from the court's order and Character.AI's own pages, read on December 27, 2026.");
     expect(visible(before)).toContain("Checked against Character.AI's own pages on November 23, 2026.");
-    expect(visible(before)).toContain("by its own account most people lose nothing");
+    // What the order says of old chats comes first, and never that everybody keeps everything.
+    expect(before.indexOf(FACTS.chatsNeedYes)).toBeLessThan(before.indexOf(FACTS.accountsKept));
+    expect(visible(before)).toContain("say yes when you're asked");
     const after = render(AFTER);
-    expect(after).not.toContain("What Character.AI has said");
-    for (const words of [FACTS.accountsKept, FACTS.closing, FACTS.licensedGone, CAI_SOURCES.approval, CAI_SOURCES.closing, CAI_SOURCES.buyer]) {
+    expect(after).not.toContain(SALE_BOX);
+    for (const words of [FACTS.accountsKept, FACTS.closing, FACTS.licensedGone, FACTS.chatsNeedYes, FACTS.chatsDeleted, CAI_SOURCES.approval, CAI_SOURCES.closing, CAI_SOURCES.buyer, CAI_SOURCES.order]) {
       expect(before, words).toContain(words);
       expect(after, words).not.toContain(words);
     }

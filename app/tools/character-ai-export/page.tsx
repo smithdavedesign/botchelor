@@ -15,7 +15,7 @@ import ExportReader from "./ExportReader";
 export async function generateMetadata(): Promise<Metadata> {
   const { lang, t } = await urlMetaT();
   return pageMetadata({
-    title: t("Open your Character.AI export: read and save your chats · Botchelor"),
+    title: t("Open your Character.AI export and read your chats · Botchelor"),
     description: t("Character.AI's data export comes as a locked ZIP. Open it in your browser: read, search and save your chats. Nothing is uploaded. Free, no sign-up."),
     path: CAI_EXPORT_TOOL_PATH,
     // Its own card beside it (opengraph-image.tsx).
@@ -26,10 +26,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Opens a Character.AI data export (2026-12-27): people leaving get a locked ZIP by email that their computer won't
- * open, holding their characters and every chat as raw data. This reads it on their own device (lib/cai-export.ts), as
- * chats, and from any one of them they can carry on here. Not one of the generators on /tools (lib/tools.ts): those
- * give the same answer to everyone on a link to share, and nothing here is ever to be shared.
+ * Opens a Character.AI data export (2026-12-27): people leaving get a locked ZIP that some computers won't open, holding
+ * their characters and every chat as raw data. This reads it on their own device (lib/cai-export.ts), as chats, and
+ * anyone in it can be brought to /import from there. Not one of the generators on /tools (lib/tools.ts): those give the
+ * same answer to everyone on a link to share, and nothing here is ever to be shared.
  */
 export default async function CharacterAiExportPage() {
   const t = await getMetaT();
@@ -41,9 +41,9 @@ export default async function CharacterAiExportPage() {
       <section className="card ship-tool export-tool">
         <p className="kicker">{t("Free, no sign-up")}</p>
         <h1>{t("Open your Character.AI export")}</h1>
-        <p className="lede">{t("The ZIP they email you is locked, and most computers won't open it. This page does: read your chats, search them, save them, or pick one up where it stopped.")}</p>
+        <p className="lede">{t("Your export is a locked ZIP, and some computers won't open it. This page does: read your chats, search them, save them, or bring someone from them here.")}</p>
         <ExportReader />
-        <p className="muted small">{t("Nothing is uploaded. Your browser reads the file on this device, and when you close the page it's gone.")}</p>
+        <p className="muted small">{t("Your file isn't uploaded: your browser reads it on this device, and this page forgets it when you close it. The ZIP, and any text you save, stay where they are.")}</p>
       </section>
 
       <section className="card">
