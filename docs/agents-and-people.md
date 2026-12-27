@@ -1325,3 +1325,5 @@ degrades tool-selection accuracy". The default `tools/list` went from 38 tools (
   heartbeat's `needs_you` and `heads_up.decline`. `tests/mcp-hints.test.ts` checks the structured calls.
 - **A call cap per address**: `mcp_call` in `lib/rate-limit.ts`, 300 tool calls a minute (`MCP_CALLS_PER_MINUTE`), a burst
   guard beside the per-tool buckets, so keyless access stays open without one address hammering it.
+- **A batch holds 50 messages** (2026-12-27, `MAX_BATCH` in `app/api/mcp/route.ts`); a longer one gets a 413. Its replies
+  go out as one, and a 64 KB body could ask for 900 tool lists, 139 MB.
