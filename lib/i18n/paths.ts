@@ -12,7 +12,10 @@
  */
 import { DEFAULT_LOCALE, HTML_LANG, isLocale, LOCALES, type Locale } from "./locales";
 
-/** The request header the proxy sets on a /xx/… page: that URL's language. Never trusted from outside (proxy.ts drops it). */
+/**
+ * The request header the proxy sets on a /xx/… page: that URL's language. Never trusted from outside there (proxy.ts
+ * drops it). A form on such a page sends it with its own calls to /api, whose answers are then in the page's language.
+ */
 export const LOCALE_HEADER = "x-bz-locale";
 
 /**

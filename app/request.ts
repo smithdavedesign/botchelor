@@ -43,10 +43,10 @@ export type ApiResult = { ok: boolean; status: number; data: Record<string, unkn
  * `timeoutMs`: give up after this long (the call then rejects with a TimeoutError), so a long job's button never spins
  * past the server's own limit (2026-10-25: a Studio shoot "spinning forever").
  */
-export async function requestJson(url: string, body: unknown = {}, method: "POST" | "DELETE" | "PATCH" | "PUT" = "POST", opts: { timeoutMs?: number } = {}): Promise<ApiResult> {
+export async function requestJson(url: string, body: unknown = {}, method: "POST" | "DELETE" | "PATCH" | "PUT" = "POST", opts: { timeoutMs?: number; headers?: Record<string, string> } = {}): Promise<ApiResult> {
   const res = await fetch(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...opts.headers },
     body: JSON.stringify(body),
     ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}),
   });

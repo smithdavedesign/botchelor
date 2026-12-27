@@ -5,12 +5,13 @@ import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from
 import { signinHere, trackConversion } from "@/app/conversion";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
-import { useT } from "@/app/I18nProvider";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
 import { linkSafety } from "@/app/safetyLink";
 import { LEFT_OFF_MAX } from "@/lib/brought";
 import type { ImportHandoff } from "@/lib/cai-export";
 import type { CrisisResources } from "@/lib/crisis";
+import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { useHanded } from "./Handed";
 import { BLANK, keep, kept, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
@@ -64,6 +65,7 @@ function Lines({ id, maxLength, ...box }: ComponentProps<"textarea"> & { id: str
  */
 export default function BringForm({ from = null }: { from?: string | null }) {
   const t = useT();
+  const headers = { [LOCALE_HEADER]: useLocale() };
   const handed = useHanded();
   const [start, setStart] = useState(BLANK);
   /** The boxes hold a character from an export. */
@@ -127,7 +129,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   async function look() {
     if (looked.current !== "no") return;
     looked.current = "asked";
-    const said = await fetch(BRING).then((r) => (r.ok ? (r.json() as Promise<{ stop: No | null }>) : null), () => null);
+    const said = await fetch(BRING, { headers }).then((r) => (r.ok ? (r.json() as Promise<{ stop: No | null }>) : null), () => null);
     if (!said) return;
     looked.current = "answered";
     if (said.stop) refuse({ ...said.stop, early: true });
@@ -147,7 +149,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       BRING,
       { ...words, key: sent.current.id, age: Number(words.age), pronouns: words.pronouns || undefined, attest: true, over_18: true, seen: looked.current === "answered", from: door },
       "POST",
-      { timeoutMs: TIMEOUT_MS },
+      { timeoutMs: TIMEOUT_MS, headers },
     ).catch(() => null);
 
     if (r?.ok) {

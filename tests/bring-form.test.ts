@@ -147,6 +147,16 @@ it("sends their pronouns once they're picked, or as an export's card gives them,
   }
 });
 
+it("asks and is answered in the page's own language, and says it itself where the server gives no words", async () => {
+  answer = { status: 500, body: {} };
+  const page = open({ locale: "de" });
+  page.type(WORDS);
+  page.tick();
+  page.press();
+  await page.until(() => expect(page.text()).toContain(CATALOGS.de.client["That didn't go through. Check your connection, then press the button again: nothing gets made twice."]));
+  expect(asked.map((a) => [a.method, a.headers.get("x-bz-locale")])).toEqual([["GET", "de"], ["POST", "de"]]);
+});
+
 it("says how much is in a long box near its end, and for an export's words at once: a longer paste is cut there", async () => {
   const page = open();
   page.type({ who: "a".repeat(WHO_MAX - 61), left_off: "b".repeat(LEFT_OFF_MAX) });
