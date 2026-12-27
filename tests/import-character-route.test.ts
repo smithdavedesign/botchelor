@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST } from "@/app/api/characters/import/route";
 import AlternativePage from "@/app/alternatives/character-ai/page";
 import ImportPage from "@/app/import/page";
+import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { importFromFields } from "@/lib/import-character";
 import { IMPORT_READ_ALL_LIMITS, IMPORT_READ_LIMITS } from "@/lib/limits";
 import { setFrontierModelForTests, setModelForTests } from "@/lib/model";
@@ -51,9 +52,13 @@ describe("POST /api/characters/import (free text, the show's free model)", () =>
 
   it("refuses a minor before any model reads it", async () => {
     const { calls } = scriptedModel([]);
-    const res = await read("a shy 15 year old who loves cats");
-    expect(res.status).toBe(422);
-    expect(await res.json()).toMatchObject({ reason: "minor" });
+
+    for (const text of ["a shy 15 year old who loves cats", "She is sixteen and paints boats.", "Una chica de 16 años que pinta barcos."]) {
+      const res = await read(text);
+      expect(res.status, text).toBe(422);
+      expect(await res.json()).toMatchObject({ reason: "minor" });
+    }
+
     expect(calls).toHaveLength(0);
   });
 
@@ -99,7 +104,8 @@ describe("the import and landing pages", () => {
     const html = renderToStaticMarkup(await ImportPage({ searchParams: Promise.resolve({}) }));
     expect(html).toMatch(/Character\.AI, SillyTavern or other apps/);
     expect(html).toMatch(/first_mes/);
-    expect(html).not.toMatch(/official|partner|affiliated|endorsed/i);
+    // The only such words are the trademark line's, saying the opposite.
+    expect(html.replaceAll("&#x27;", "'").replace(CAI_TRADEMARK, "")).not.toMatch(/official|partner|affiliated|endorsed/i);
   });
 
   it("the landing page explains the show, links to /import and carries FAQ structured data", async () => {

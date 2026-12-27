@@ -32,6 +32,9 @@ export const LANDING_CHANGES: readonly LandingChange[] = [
   { path: "/making-of", changedAt: "2026-11-24T00:00:00Z" },
   // The AI dating show landing and its numbers (2026-12-09): new pages. The day after the merge.
   ...["/ai-dating-show", "/ai-dating-show/numbers"].map((path) => ({ path, changedAt: "2026-12-10T00:00:00Z" })),
+  // The Character.AI export reader (2026-12-27, lib/cai-export.ts): a new page, and what Character.AI has said about its
+  // sale brought up to date on the two pages that quote it. The day after the merge.
+  ...["/tools/character-ai-export", "/guides/save-character-ai", "/alternatives/character-ai"].map((path) => ({ path, changedAt: "2026-12-28T00:00:00Z" })),
 ];
 
 const DAY_MS = 86_400_000;

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CAI_GUIDE_PATH, caiGuideOn } from "@/lib/cai-guide";
+import { CAI_TRADEMARK, caiGuideOn } from "@/lib/cai-guide";
 import { pageMetadata } from "@/lib/seo";
 import { CAI_SOURCE, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor } from "@/lib/import-events";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
+import { CAI_EXPORT_TOOL_PATH } from "@/lib/import-paths";
 import { WRITE_TIME_SPEED } from "@/lib/rules";
 import FaceRibbon from "@/app/FaceRibbon";
+import { fillNodes } from "@/app/fillNodes";
 import SetHero from "@/app/SetHero";
 import CaiGuideLine from "./CaiGuideLine";
 import ImportForm from "./ImportForm";
@@ -94,11 +96,10 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
                 month&apos;s cast: six lines, {WRITE_TIME_SPEED}. Free, no sign-up.
               </li>
             </ol>
-            {caiGuideOn() && (
-              <p className="muted small">
-                Want to keep everything you made there? <Link href={CAI_GUIDE_PATH}>How to save your Character.AI characters and chats</Link>.
-              </p>
-            )}
+            <p>
+              {fillNodes(t("Already have your data export? {open} and pick who to bring."), { open: <Link href={CAI_EXPORT_TOOL_PATH}>{t("Open the ZIP here")}</Link> })}
+            </p>
+            {caiGuideOn() && <CaiGuideLine />}
           </>
         )}
         <ImportForm from={from} history={history} />
@@ -175,14 +176,15 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
       <section className="card">
         <h2>Original characters, fictional adults</h2>
         <p>
-          Bring characters you made yourself. Every character on Botchelor is a fictional adult: anything that suggests
-          someone is under 18 stops the import, as does a real person&apos;s name. The show is PG, so a line that
-          isn&apos;t is left out, and the builder says which.
+          Bring characters you made yourself. Every character on Botchelor is a fictional adult: a character under 18
+          stops the import, and so does a chat where either of you is, or a real person&apos;s name. The show is PG, so a
+          line that isn&apos;t is left out, and the builder says which.
         </p>
         <p className="muted small">
           Moving from a chat app? <Link href="/alternatives/character-ai">What Botchelor is, for someone moving their characters</Link>.
         </p>
         {!cai && caiGuideOn() && <CaiGuideLine />}
+        <p className="muted small">{t(CAI_TRADEMARK)}</p>
       </section>
     </>
   );

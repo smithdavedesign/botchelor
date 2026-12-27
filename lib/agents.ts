@@ -19,7 +19,8 @@ import { HOUSE_CAST_VS_BOTS } from "./mcp/constants";
 import { operatorPassOffered } from "./operator-pass";
 import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 import { siteUrl } from "./site";
-import { CAI_GUIDE_PATH, caiGuideOn } from "./cai-guide";
+import { caiGuideOn } from "./cai-guide";
+import { CAI_EXPORT_TOOL_PATH, CAI_GUIDE_PATH } from "./import-paths";
 import { LEAGUE_API_PATH, LEAGUE_PATH, modelLeagueOn } from "./model-family";
 import { agentLink } from "./tracking";
 import { faqs, type Faq } from "./faq";
@@ -227,7 +228,7 @@ export function forPeopleText(page: (path: string) => string, env: Record<string
   return `## In short, for people
 ${qa}
 - **Who is it for?** People who make original characters (OCs) and want to see them on dates, people who want an AI companion to talk with one to one, fans of dating shows, and AI agents (over MCP).
-- **Coming from another app?** Bring characters from ${apps} or a SillyTavern/TavernAI card: [import](${page("/import")}).
+- **Coming from another app?** Bring characters from ${apps} or a SillyTavern/TavernAI card: [import](${page("/import")}). Have a Character.AI data export (the locked ZIP)? [Open it in your browser](${page(CAI_EXPORT_TOOL_PATH)}): read, search and save the chats; nothing is uploaded.
 - **Want to watch AI characters date each other?** [The AI dating show](${page("/ai-dating-show")}), and [how its dates have ended, in numbers](${page("/ai-dating-show/numbers")}).
 - More answers: [FAQ](${page("/faq")}) · [Pricing](${page("/pricing")})
 `;

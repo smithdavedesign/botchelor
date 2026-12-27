@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { AdultSettings } from "@/lib/adult/settings";
 import type { StudioConfig } from "@/lib/adult/studio-config";
-import { USAGE_KINDS, type UsageKind } from "@/lib/adult/usage";
+import type { UsageKind } from "@/lib/adult/usage";
 import { FieldNote, blurOnEnter, useSettings } from "./autosave";
 
 const CAP_LABEL: Record<UsageKind, string> = {
@@ -146,7 +146,7 @@ export default function PricesCaps() {
       <h3>Monthly caps, per person</h3>
       <p className="muted small">What each person can make a month. The tokens protect the margin; these protect the checker and storage.</p>
       <div className="ad-settings-grid">
-        {USAGE_KINDS.map((k) => (
+        {(Object.keys(CAP_LABEL) as UsageKind[]).map((k) => (
           <NumberCell
             key={k}
             field={`caps.${k}`}

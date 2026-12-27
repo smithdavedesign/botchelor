@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { saveFile } from "@/app/saveFile";
 import { isoDay, toCsv } from "@/lib/chart";
 
 export type Column<T> = {
@@ -74,16 +75,7 @@ export default function SortableTable<T>({
     setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: c.numeric ? "desc" : "asc" }));
   }
   function download() {
-    const blob = new Blob([tableCsv(sorted, columns)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `botchelor-${csvName}-${isoDay(new Date())}.csv`;
-    // On the page for the click: some browsers ignore a click on a link that isn't.
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(`botchelor-${csvName}-${isoDay(new Date())}.csv`, new Blob([tableCsv(sorted, columns)], { type: "text/csv;charset=utf-8" }));
   }
 
   return (

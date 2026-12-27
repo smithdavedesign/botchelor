@@ -93,6 +93,8 @@ export const PUBLIC_PATHS = [
   "/tools/oc-name-generator",
   "/tools/place-name-generator",
   "/tools/oc-questions",
+  // Opens a Character.AI data export on the person's own device (lib/cai-export.ts).
+  "/tools/character-ai-export",
   // "What's your type?" (lib/type-quiz.ts): eight questions, one of the house cast.
   "/quiz",
   // Pawchelor (lib/pawchelor.ts): a visitor's pet on a playdate with one of the house cast's pets.

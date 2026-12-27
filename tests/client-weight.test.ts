@@ -7,7 +7,13 @@
 //
 // This walks the imports the way the bundler does: from a page (server code) into its client components ("use client")
 // and everything they import, skipping type-only imports, which never reach the browser.
+//
+// Node's own modules never go either (2026-12-27): the bundler doesn't refuse one, it sends a stand-in. For
+// `node:crypto` that's 450 KB, and it tries eval, which the Content-Security-Policy blocks. /import carried it for a month
+// because one link took its address from a module that, four imports on, reached lib/stripe.ts.
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { builtinModules } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -31,8 +37,8 @@ function resolve(from: string, spec: string): string | null {
   return null;
 }
 
-/** The modules a file loads at run time: its imports and re-exports, less the type-only ones. */
-function imports(file: string): string[] {
+/** What a file names in the imports and re-exports it runs, less the type-only ones. */
+function specs(file: string): string[] {
   const s = source(file);
   const out: string[] = [];
   for (const m of s.matchAll(/(?:^|\n)\s*(?:import|export)\s+(type\s+)?([^;]*?)\s+from\s+["']([^"']+)["']/g)) {
@@ -40,15 +46,16 @@ function imports(file: string): string[] {
     const clause = m[2].trim();
     const names = /^\{([^}]*)\}$/.exec(clause)?.[1].split(",").map((n) => n.trim()).filter(Boolean);
     if (names?.length && names.every((n) => n.startsWith("type "))) continue;
-    const r = resolve(file, m[3]);
-    if (r) out.push(r);
+    out.push(m[3]);
   }
-  for (const m of s.matchAll(/(?:^|\n)\s*import\s+["']([^"']+)["']/g)) {
-    const r = resolve(file, m[1]);
-    if (r) out.push(r);
-  }
+  for (const m of s.matchAll(/(?:^|\n)\s*import\s+["']([^"']+)["']/g)) out.push(m[1]);
   return out;
 }
+
+const files = (from: string, named: readonly string[]): string[] => named.map((spec) => resolve(from, spec)).filter((f) => f !== null);
+
+/** The modules a file loads at run time. */
+const imports = (file: string): string[] => files(file, specs(file));
 
 const isClient = (file: string) => /^\s*["']use client["']/.test(source(file));
 
@@ -97,5 +104,37 @@ describe("the content filter's word lists stay on the server", () => {
 
   it("the builder still does, for its check as you type (and so the walk above is seen to find a path)", () => {
     expect(clientPath("app/create/page.tsx", LISTS)).toEqual(expect.arrayContaining(["app/create/CreateWizard.tsx", "lib/safety.ts"]));
+  });
+});
+
+/** Every use of one of Node's own modules in the browser's code, with the files on the way to it. */
+function nodeInTheBrowser(entries: readonly string[]): string[] {
+  const from = new Map<string, string | null>(entries.map((f) => [f, null]));
+  const found: string[] = [];
+  // Breadth first, so each is said by its shortest way in; `from` grows as this goes.
+  for (const file of from.keys()) {
+    const named = [...specs(file), ...[...source(file).matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1])];
+    const node = named.filter((spec) => spec.startsWith("node:") || builtinModules.includes(spec));
+    if (node.length) {
+      const path: string[] = [];
+      for (let f: string | null = file; f; f = from.get(f) ?? null) path.unshift(relative(ROOT, f));
+      found.push([...path, ...node].join(" > "));
+    }
+    for (const next of files(file, named)) if (!from.has(next)) from.set(next, file);
+  }
+  return found;
+}
+
+describe("Node's own modules stay on the server", () => {
+  const tracked = execFileSync("git", ["ls-files", "app/*.ts", "app/*.tsx"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean).map((f) => join(ROOT, f));
+
+  it("no client component reaches one", () => {
+    const clients = tracked.filter((f) => existsSync(f) && isClient(f));
+    expect(clients.length).toBeGreaterThan(300);
+    expect(nodeInTheBrowser([...clients, join(ROOT, "instrumentation-client.ts")])).toEqual([]);
+  });
+
+  it("the walk finds one when it's there", () => {
+    expect(nodeInTheBrowser([join(ROOT, "lib/catalog.ts")])).toContain("lib/catalog.ts > lib/stripe.ts > node:crypto");
   });
 });

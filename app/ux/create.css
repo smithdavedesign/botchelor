@@ -553,6 +553,10 @@
   margin-bottom: var(--space-3);
   overflow-wrap: anywhere;
 }
+/* Clear of the bar at the top when the page opens on the form with somebody from an export in it. */
+.import-form {
+  scroll-margin-top: 7rem;
+}
 .import-form textarea {
   min-height: 12rem;
   font-size: var(--text-sm);
@@ -611,6 +615,146 @@
 .import-faq dd {
   margin: var(--space-1) 0 var(--space-4);
 }
+/* The Character.AI export reader (app/tools/character-ai-export): the file, then its chats, then one chat. Once a file
+   is picked the page is about that file: the words about opening one go, and its title takes one small line, so a small
+   phone has the password box, its hint and its button above the bar at the foot. */
+.export-tool:has(:is(.export-open, .export-password)) > :is(.kicker, .lede) {
+  display: none;
+}
+.export-tool:has(:is(.export-open, .export-password)) > h1 {
+  margin: 0;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.export-tool :is(.cta-row, .export-drop) > button {
+  margin: 0;
+}
+/* Long names and addresses break rather than push the page sideways when text is set large. */
+.export-tool :is(h1, h2),
+.export-made strong,
+.export-tool ~ .card dd {
+  overflow-wrap: anywhere;
+}
+.export-drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-5) var(--space-4);
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+.export-drop.is-over {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.export-drop > p {
+  margin: 0;
+}
+/* The button above opens it (the page's own input rule would beat [hidden]). */
+.export-drop input[type="file"] {
+  display: none;
+}
+.export-password,
+.export-open {
+  margin: var(--space-4) 0;
+}
+.export-password input {
+  max-width: 24rem;
+}
+.export-password > p:not(.cta-row) {
+  margin: var(--space-2) 0 0;
+}
+.export-open h2 {
+  margin-top: 0;
+}
+.export-open h2:focus {
+  outline: none;
+}
+.export-list,
+.export-thread,
+.export-made {
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.export-list li {
+  border-bottom: 1px solid var(--line);
+}
+button.export-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  width: 100%;
+  min-height: var(--control-h);
+  margin: 0;
+  padding: var(--space-3) var(--space-2);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+button.export-item:hover:not(:disabled) {
+  background: var(--paper-2);
+  box-shadow: none;
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  /* The name on a line of its own: beside "5,000 messages · Sep 2024 – Nov 2026" it had room for one letter. */
+  button.export-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.export-found:empty {
+  margin: 0;
+}
+.export-item strong {
+  overflow-wrap: anywhere;
+}
+.export-snippet {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.export-made li + li {
+  margin-top: var(--space-3);
+}
+.export-record {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.export-thread li:focus {
+  outline: none;
+}
+.export-thread .chat-bubble {
+  animation: none;
+  white-space: pre-line;
+}
+.export-thread .chat-row-a .chat-bubble {
+  background: var(--soft);
+}
+.export-thread .is-found {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.export-day {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
 /* The /alternatives pages' list of apps (app/alternatives/AlternativeApps.tsx): one block per app, stacked at every
    width and parted by a rule. Each app's facts are the press page's list (app/ux/company.css .press-facts), which goes
    to one column on a phone. Every link in it is quiet. */
