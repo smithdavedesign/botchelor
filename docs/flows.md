@@ -381,7 +381,7 @@ fields. The first screen for someone making their **first** character is now one
   dealbreaker, pronouns and a job when the words imply them, and **a look** (`suggestLooks`: hair, eyes, build and
   clothes from the words where they say, a seeded pick where they don't; only when the words say woman or man, the two
   the picture tiles have; never an ethnicity). Nothing is saved.
-- **They appear** (`app/create/Reveal.tsx`, 2026-12-27). The box gives way at once to the stage they'll stand on, with the
+- **They appear** (`app/create/Appear.tsx`, 2026-12-27). The box gives way at once to the stage they'll stand on, with the
   person's own sentence under it; when the draft lands, one screen says who they are: a face, the name, age, pronouns and
   job, three traits, the bio, what they want, their dealbreaker, one tick (18+, their own fictional adult) and **Create**.
   That screen is the review for a first character made this way. Until then a draft landed on step 2 of 3 with two

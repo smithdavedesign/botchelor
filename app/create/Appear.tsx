@@ -6,10 +6,10 @@ import NameTaken from "./NameTaken";
 import { useT } from "@/app/I18nProvider";
 import { shortName } from "@/lib/names";
 
-export type Revealed = { name: string; age: string; pronouns: string; job: string; traits: string[]; bio: string; want: string; dealbreaker: string; hue: number };
+export type Drafted = { name: string; age: string; pronouns: string; job: string; traits: string[]; bio: string; want: string; dealbreaker: string; hue: number };
 
 type Props = {
-  who: Revealed;
+  who: Drafted;
   /** The sentence they were made from. */
   say: string;
   /** Still being written: the stage with nobody's face on it yet, and the person's own words. */
@@ -44,7 +44,7 @@ type Props = {
  * Of the 14 people who got a whole draft in the 60 days to 2026-12-27, 6 made the character. What they'd met was step 2
  * of 3 with two initials on it, then a review 3,400 pixels long with the bio folded away.
  */
-export default function Reveal(p: Props) {
+export default function Appear(p: Props) {
   const t = useT();
   const title = useRef<HTMLHeadingElement>(null);
   const tick = useRef<HTMLInputElement>(null);
@@ -83,7 +83,7 @@ export default function Reveal(p: Props) {
 
   return (
     <form
-      className="card reveal"
+      className="card appear"
       noValidate
       aria-busy={drafting}
       onSubmit={(e) => {
@@ -91,33 +91,33 @@ export default function Reveal(p: Props) {
         create();
       }}
     >
-      <div className="reveal-photo">
-        <Silhouette id="reveal" name={drafting ? "?" : who.name || "?"} hue={who.hue} />
+      <div className="appear-photo">
+        <Silhouette id="appear" name={drafting ? "?" : who.name || "?"} hue={who.hue} />
         {shown && (
           // eslint-disable-next-line @next/next/no-img-element -- one picture from our own ledger, for one person
           <img key={shown} src={shown} alt={t("{name} portrait", { name: who.name })} width={640} height={800} className={seen === shown ? "is-in" : undefined} onLoad={() => setSeen(shown)} onError={p.onFaceGone} />
         )}
         {!drafting && p.drawing && (
-          <span className="reveal-drawing" role="status">
+          <span className="appear-drawing" role="status">
             {t("Drawing their face…")}
           </span>
         )}
       </div>
       {drafting ? (
-        <div className="reveal-body" role="status">
+        <div className="appear-body" role="status">
           <h1>{t("Drafting them…")}</h1>
           {p.say && (
-            <p className="reveal-say">
+            <p className="appear-say">
               <q>{p.say}</q>
             </p>
           )}
         </div>
       ) : (
-        <div className="reveal-body">
+        <div className="appear-body">
           <h1 ref={title} tabIndex={-1}>
             {t("Meet {name}", { name: who.name || t("Your character") })}
           </h1>
-          <p className="muted reveal-line">{[who.age, who.pronouns, who.job].filter(Boolean).join(" · ")}</p>
+          <p className="muted appear-line">{[who.age, who.pronouns, who.job].filter(Boolean).join(" · ")}</p>
           <ul className="chips">
             {who.traits.map((trait) => (
               <li key={trait} className="chip">
@@ -125,15 +125,15 @@ export default function Reveal(p: Props) {
               </li>
             ))}
           </ul>
-          <p className="reveal-bio">{who.bio}</p>
-          <dl className="reveal-facts">
+          <p className="appear-bio">{who.bio}</p>
+          <dl className="appear-facts">
             <dt>{t("Wants")}</dt>
             <dd>{who.want}</dd>
             <dt>{t("Dealbreaker")}</dt>
             <dd>{who.dealbreaker}</dd>
           </dl>
           {naming && (
-            <div className="reveal-name">
+            <div className="appear-name">
               {p.taken && (
                 <NameTaken
                   taken={p.taken}
@@ -150,25 +150,25 @@ export default function Reveal(p: Props) {
             </div>
           )}
           <label className={`check wizard-attest${asked && !p.attest ? " is-asked" : ""}`}>
-            <input ref={tick} id="wizard-attest" type="checkbox" required checked={p.attest} onChange={(e) => p.onAttest(e.target.checked)} aria-describedby={asked && !p.attest ? "reveal-tick" : undefined} />
+            <input ref={tick} id="wizard-attest" type="checkbox" required checked={p.attest} onChange={(e) => p.onAttest(e.target.checked)} aria-describedby={asked && !p.attest ? "appear-tick" : undefined} />
             <span>{t("I'm 18 or older, and this is my own original character: a fictional adult, not a real person.")}</span>
           </label>
           {asked && !p.attest && (
-            <p id="reveal-tick" className="error small" role="alert">
+            <p id="appear-tick" className="error small" role="alert">
               {t("Tick {box} above to create them.", { box: t("“I'm 18 or older”") })}
             </p>
           )}
           {p.terms}
-          <div className="wizard-actions reveal-actions">
-            <button type="submit" disabled={p.creating} data-track="reveal-create">
+          <div className="wizard-actions appear-actions">
+            <button type="submit" disabled={p.creating} data-track="appear-create">
               {p.creating ? t("Creating…") : first ? t("Create {name}", { name: first }) : t("Create character")}
             </button>
           </div>
           {p.dateNext && <p className="muted small">{t("Next, {name} goes on a first date. It's free.", { name: first })}</p>}
           {p.children}
-          <div className="reveal-ways">
+          <div className="appear-ways">
             {p.say && (
-              <button type="button" className="link-button" onClick={p.onAgain} disabled={p.creating} data-track="reveal-again">
+              <button type="button" className="link-button" onClick={p.onAgain} disabled={p.creating} data-track="appear-again">
                 {t("Another take")}
               </button>
             )}
@@ -181,12 +181,12 @@ export default function Reveal(p: Props) {
                   title.current?.focus();
                 }}
                 disabled={p.creating}
-                data-track="reveal-before"
+                data-track="appear-before"
               >
                 {t("Go back to {name}", { name: p.before })}
               </button>
             )}
-            <button type="button" className="link-button" onClick={p.onChange} disabled={p.creating} data-track="reveal-change">
+            <button type="button" className="link-button" onClick={p.onChange} disabled={p.creating} data-track="appear-change">
               {t("Change something")}
             </button>
           </div>

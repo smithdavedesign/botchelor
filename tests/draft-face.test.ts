@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET as getAsset } from "@/app/api/assets/[id]/route";
 import { POST as drawFace } from "@/app/api/characters/draft/face/route";
 import { POST as createCharacter } from "@/app/api/characters/route";
-import Reveal from "@/app/create/Reveal";
+import Appear from "@/app/create/Appear";
 import { faceFor } from "@/app/create/useDraftFace";
 import { HIVE_MODERATION, HIVE_VLM, setCheckFetchForTests } from "@/lib/adult/check";
 import { saveAdultSettings } from "@/lib/adult/settings";
@@ -199,13 +199,13 @@ describe("a face nobody saved", () => {
   });
 });
 
-describe("the screen they appear on (app/create/Reveal.tsx)", () => {
+describe("the screen they appear on (app/create/Appear.tsx)", () => {
   const who = { name: "Tamsin Okonedo", age: "34", pronouns: "she/her", job: "Baker", traits: ["warm", "stubborn"], bio: "A baker who talks to her sourdough.", want: "someone awake at four", dealbreaker: "throwing out the crusts", hue: 20 };
   const nothing = () => {};
 
-  const html = (o: Partial<Parameters<typeof Reveal>[0]> = {}) =>
+  const html = (o: Partial<Parameters<typeof Appear>[0]> = {}) =>
     renderToStaticMarkup(
-      createElement(Reveal, {
+      createElement(Appear, {
         who,
         say: "a baker who talks to her sourdough",
         drafting: false,

@@ -818,11 +818,12 @@ const KIND_LOOK_WORDS: Partial<Record<KindId, string>> = {
 /**
  * A character's portrait from its picks (lib/looks-draw.ts drawLooksPortrait): head and shoulders, dressed, PG. The age
  * is the look's own pick, else the character's own (drawnAge: a 64-year-old is drawn 64, a 212-year-old vampire 60, not
- * 212), and its kind adds its own fixed words.
+ * 212), and its kind adds its own fixed words. A pick they haven't made is the tiles' own, but for the ethnicity: with
+ * none picked the words name none (until 2026-12-27 everybody without one was asked for as white).
  */
 export function looksPortraitPrompt(l: Looks, age: number, kind?: KindId | null, occupation?: string | null): string | null {
   if (!l.gender) return null;
-  const d = DEFAULTS[l.gender];
+  const { ethnicity: _tiles, ...d } = DEFAULTS[l.gender];
   const looks = { ...d, ...l, breasts: undefined, after_dark: undefined, age: l.age ?? drawnAge(age) } as Looks & { age: number };
   return pgPrompt(
     { gender: l.gender, looks, outfit: outfitWords(l.gender, l.outfit ?? d.outfit, false, occupation) },

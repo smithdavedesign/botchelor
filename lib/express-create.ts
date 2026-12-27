@@ -64,6 +64,8 @@ export const EXPRESS_PROMPT =
   "a robot, a creature or a god, never a number, code or label like Unit 9; if the text names them, that name), " +
   "age (a number, 18 or over: the text's own age when it gives one, otherwise an adult age that fits; never under 18), " +
   "gender (woman, man or nonbinary, only when the text says or clearly implies it, otherwise an empty string), " +
+  "ethnicity (caucasian, black, latina, arab, or asian for East Asian, when the text says it or their name clearly carries it, " +
+  "never from their job or how they behave; otherwise an empty string), " +
   "description (their bio: one or two sentences in the third person, keeping the text's own details, at most 300 characters), " +
   "personality (exactly three one-word traits, comma-separated), " +
   "wants (what they want from a date: one short phrase without commas, at most 100 characters), " +
@@ -119,8 +121,11 @@ export function adultAge(text: string, modelAge: string | undefined): { age: num
   return { age: 24 + (hashOf(text.trim().toLowerCase()) % 16), invented: true };
 }
 
-/** The model's answer as labelled fields: only the reader's keys, strings and numbers, each cut short. */
-export function fieldsFromReply(raw: string): SourceFields | null {
+/** A drafted character: the reader's fields, and the ethnicity the model gave them with their name, for their first look. */
+export type DraftReading = SourceFields & { ethnicity?: string };
+
+/** The model's answer as labelled fields: only the keys it was asked for, strings and numbers, each cut short. */
+export function fieldsFromReply(raw: string): DraftReading | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
@@ -128,8 +133,8 @@ export function fieldsFromReply(raw: string): SourceFields | null {
     return null;
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const fields: SourceFields = {};
-  for (const k of SOURCE_KEYS) {
+  const fields: DraftReading = {};
+  for (const k of [...SOURCE_KEYS, "ethnicity"] as const) {
     const v = (parsed as Record<string, unknown>)[k];
     const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
     if (s) fields[k] = s.slice(0, 600);
@@ -148,6 +153,14 @@ function read(words: string, table: readonly [RegExp, string][]): string | undef
   return table.find(([re]) => re.test(words))?.[1];
 }
 
+/** The model's word for an ethnicity as a tile's id. One the tiles don't have ("South Asian") is nobody's: it stays open. */
+const ETHNICITY: readonly [RegExp, string][] = [
+  [/^(?:caucasian|white|european)$/, "caucasian"],
+  [/^(?:east[- ])?asian$/, "asian"],
+  [/^(?:black|african)\b/, "black"],
+  [/^(?:latin[aox]|hispanic)\b/, "latina"],
+  [/^(?:arab|middle[- ]eastern)\b/, "arab"],
+];
 const HAIR_COLOR: readonly [RegExp, string][] = [
   [/\b(?:blond|blonde|golden)[- ]?hair|\bblondes?\b|\bblond\b/, "blonde"],
   [/\bred[- ]?head|\bginger\b|\bauburn\b|\bcopper[- ]hair|\bred[- ]hair/, "red"],
@@ -220,11 +233,12 @@ export const SILVER_FROM = 55;
  * where they don't (so two characters don't get the same face). Dressed for their job when the builder has an outfit
  * for it (lib/looks.ts WORK_OUTFITS). Needs to know woman or man, the only two the picture tiles have; with neither
  * (they/them, or the words don't say) there is no suggestion and the step shows "Not picked yet", as before.
- * Ethnicity is never guessed from a sentence: unset, it stays theirs to pick. Every id is one LooksInput accepts.
+ * Their ethnicity is the one the model gave them along with their name; without one it stays open, and the picture's
+ * words name none (lib/looks.ts looksPortraitPrompt). Every id is one LooksInput accepts.
  * From SILVER_FROM their hair is silver unless the words give it a colour (2026-11-22 audit: a 64-year-old was given
  * golden blonde hair). `take`: another take on the same words gets another look where the words leave it open.
  */
-export function suggestLooks(o: { pronouns: string; words: string; occupation?: string | null; age?: number | null; take?: number }): Looks | undefined {
+export function suggestLooks(o: { pronouns: string; words: string; ethnicity?: string; occupation?: string | null; age?: number | null; take?: number }): Looks | undefined {
   const gender: Gender | null = o.pronouns === "she/her" ? "woman" : o.pronouns === "he/him" ? "man" : null;
   if (!gender) return undefined;
   const words = ` ${o.words.toLowerCase().replace(/\s+/g, " ")} `;
@@ -233,12 +247,16 @@ export function suggestLooks(o: { pronouns: string; words: string; occupation?: 
   const valid = (step: string, id: string | undefined) => (id && ids(step).includes(id) ? id : undefined);
   const worksIn = hasWorkOutfit(o.occupation);
   const greying = typeof o.age === "number" && o.age >= SILVER_FROM && o.age <= DRAWN_MAX_AGE;
+  const ethnicity = valid("ethnicity", read(o.ethnicity?.trim().toLowerCase() ?? "", ETHNICITY));
+  // Colouring the words leave open goes with it: no red hair and green eyes picked blind for Nkechi Adeyemi.
+  const dark = ethnicity !== undefined && ethnicity !== "caucasian";
 
   const looks: Looks = {
     gender,
     style: artStyleInWords(words),
-    eyes: valid("eyes", read(words, EYES)) ?? pickBy(ids("eyes"), seed),
-    hair_color: valid("hair_color", read(words, HAIR_COLOR)) ?? (greying ? "silver" : pickBy(["brunette", "black", "blonde", "red"], seed >>> 3)),
+    ...(ethnicity ? { ethnicity } : {}),
+    eyes: valid("eyes", read(words, EYES)) ?? pickBy(dark ? ["brown", "hazel"] : ids("eyes"), seed),
+    hair_color: valid("hair_color", read(words, HAIR_COLOR)) ?? (greying ? "silver" : pickBy(dark ? ["black", "brunette"] : ["brunette", "black", "blonde", "red"], seed >>> 3)),
     hair_style: valid("hair_style", read(words, HAIR_STYLE[gender])) ?? pickBy(gender === "man" ? ["short", "curly", "slicked", "long"] : ["straight", "curly", "short", "ponytail", "bangs"], seed >>> 6),
     body: valid("body", read(words, BODY[gender])) ?? "average",
     outfit: worksIn ? "work" : (valid("outfit", read(words, OUTFIT)) ?? pickBy(["casual", "smart", "cozy", "street"], seed >>> 9)),
@@ -309,7 +327,7 @@ export function tidyNameCase(name: string): string {
  * isn't PG is left out). A bio the reader lost falls back to their own words, so the form never opens emptier than the
  * box was. The name may still be empty (the model gave none, or it was dropped): the route invents one that's free.
  */
-export function draftFromReading(reading: SourceFields, text: string, givenName = "", take = 0): ExpressDraft | ExpressRefusal {
+export function draftFromReading({ ethnicity, ...reading }: DraftReading, text: string, givenName = "", take = 0): ExpressDraft | ExpressRefusal {
   const typed = givenName.trim().slice(0, NAME_MAX);
   if (statedUnderage(text)) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
   const age = adultAge(text, reading.age);
@@ -329,7 +347,7 @@ export function draftFromReading(reading: SourceFields, text: string, givenName 
   }
   const draft = result.draft;
   if (!draft.sheet.bio) draft.sheet.bio = text.trim();
-  const looks = suggestLooks({ pronouns: draft.pronouns, words: `${text} ${draft.appearance}`, occupation: draft.extras.occupation, age: draft.sheet.age ? Number(draft.sheet.age) : null, take });
+  const looks = suggestLooks({ pronouns: draft.pronouns, words: `${text} ${draft.appearance}`, ethnicity, occupation: draft.extras.occupation, age: draft.sheet.age ? Number(draft.sheet.age) : null, take });
   if (looks) draft.extras = { ...draft.extras, looks };
   return {
     ok: true,

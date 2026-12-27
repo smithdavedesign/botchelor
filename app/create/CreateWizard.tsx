@@ -117,7 +117,7 @@ import {
 import { isPastPg } from "@/lib/safety-reasons";
 import PastPgDoor, { type PastPgDoorLink } from "./PastPgDoor";
 import NameTaken from "./NameTaken";
-import Reveal from "./Reveal";
+import Appear from "./Appear";
 import { faceFor, useDraftFace } from "./useDraftFace";
 import { FieldIssue, IssueContext, invalidProps } from "./FieldIssue";
 import { placedTexts, placeServerIssues, selectorOf, sheetIssues, type FormIssue, type IssueStep, type SheetDraft } from "./sheet-issues";
@@ -561,8 +561,8 @@ export default function CreateWizard({
   const [expressBusy, setExpressBusy] = useState(false);
   // From the home page they're on their way in from the first paint, before the sentence has been picked up.
   const [arriving, setArriving] = useState(fromHome);
-  // Made from a sentence: their review is the one screen they appear on (app/create/Reveal.tsx), not the read-back.
-  const [reveal, setReveal] = useState(false);
+  // Made from a sentence: their review is the one screen they appear on (app/create/Appear.tsx), not the read-back.
+  const [appear, setAppear] = useState(false);
   const takes = useRef(0);
   // The take before this one, one tap away; and what to say when another didn't come.
   const [before, setBefore] = useState<Take | null>(null);
@@ -634,12 +634,12 @@ export default function CreateWizard({
       clearTimeout(t);
     };
   }, [sheet.name, edit, init?.name, nameTouched]);
-  const showReveal = reveal && step === S.review;
+  const showAppear = appear && step === S.review;
   const nameClash = nameTaken !== null && nameTaken.name.toLowerCase() === sheet.name.trim().toLowerCase();
   const setSoulField = (k: keyof Soul, v: string | boolean) => setSoul((p) => ({ ...p, [k]: v }));
 
   // Their face, drawn while the person reads about them (lib/draft-face.ts). A picture they came with is their face.
-  const { face, drawing, ...faceStore } = useDraftFace(showReveal && !startArt && !created, faceFor(Number(sheet.age), extras));
+  const { face, drawing, ...faceStore } = useDraftFace(showAppear && !startArt && !created, faceFor(Number(sheet.age), extras));
 
   // Returning here with ?character=id: skip the build and go straight to picking who they meet.
   useEffect(() => {
@@ -681,8 +681,8 @@ export default function CreateWizard({
       if (Array.isArray(d.hiding)) setHiding(d.hiding.filter((x: unknown): x is string => typeof x === "string"));
       // The steps already reached stay open (the audit, 2026-10-31: a reload restored every field but locked steps 2–7).
       if (typeof d.maxStep === "number") setMaxStep((m) => Math.max(m, Math.min(last, Math.floor(d.maxStep))));
-      if (d.reveal === true && firstCharacter) {
-        setReveal(true);
+      if (d.appear === true && firstCharacter) {
+        setAppear(true);
         setStep(S.review);
         if (typeof d.say === "string") setExpressText(d.say);
         if (d.face && typeof d.face.for === "string" && typeof d.face.id === "string" && typeof d.face.src === "string") faceStore.keep(d.face);
@@ -697,11 +697,11 @@ export default function CreateWizard({
   useEffect(() => {
     if (created || edit) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep, ...(reveal ? { reveal, say: expressText, face } : {}) }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep, ...(appear ? { appear, say: expressText, face } : {}) }));
     } catch {
       /* ignore */
     }
-  }, [sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep, reveal, expressText, face, created, edit]);
+  }, [sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep, appear, expressText, face, created, edit]);
 
   /**
    * Fills every step from a sample and goes straight to Review (2026-11-07 audit, item 5: a sample still took eight
@@ -723,7 +723,7 @@ export default function CreateWizard({
     setLookId(null);
     setTriedNext(false);
     setFromSample(true);
-    setReveal(false);
+    setAppear(false);
     setExpressOpen(false);
     setExpressNote(null);
     setMaxStep(last);
@@ -774,7 +774,7 @@ export default function CreateWizard({
 
   /**
    * "Make them": the server drafts the whole sheet from the sentence (POST /api/characters/draft, the import reader on
-   * the show's free model). A whole character appears on a screen of their own (app/create/Reveal.tsx), one whose typed
+   * the show's free model). A whole character appears on a screen of their own (app/create/Appear.tsx), one whose typed
    * name somebody has too: that screen offers free ones. One that's short opens the form with what came in; and when no
    * draft comes at all (the model is down or slow, a limit, words the show refuses) the form opens with their words in
    * the bio and one sentence saying why. `again`: another take on the same words; without one, who they have stays.
@@ -840,7 +840,7 @@ export default function CreateWizard({
       setExpressOpen(false);
       window.scrollTo({ top: 0 });
       if (whole) {
-        setReveal(true);
+        setAppear(true);
         setMaxStep(last);
         setStep(S.review);
       } else setStep(S.identity);
@@ -1090,7 +1090,7 @@ export default function CreateWizard({
       // The free names are beside the name, on whichever screen they're on, so the refusal's own words aren't needed.
       setError(null);
       setNameTaken({ name: sheet.name.trim(), free: Array.isArray(data.free_names) ? data.free_names.filter((n): n is string => typeof n === "string") : [] });
-      if (!showReveal) goToIssue({ step: "identity", key: "name" });
+      if (!showAppear) goToIssue({ step: "identity", key: "name" });
       return;
     }
     if (data.error !== "content_rejected") return;
@@ -1192,7 +1192,7 @@ export default function CreateWizard({
         // `express`: drafted from one sentence (lib/express-create.ts), so the funnel can tell the two ways in apart.
         // `face`: theirs was drawn while they were read about, and is on the first-date card already.
         const portrait = typeof data.portrait_path === "string" ? data.portrait_path : null;
-        trackConversion("character_created", { open_to_dates: openToDates, ...(reveal || expressNote?.kind === "drafted" ? { express: true, face: portrait !== null, takes: takes.current } : {}) });
+        trackConversion("character_created", { open_to_dates: openToDates, ...(appear || expressNote?.kind === "drafted" ? { express: true, face: portrait !== null, takes: takes.current } : {}) });
         setCreated({ id: String(data.id), name: String(data.name), hue: typeof data.hue === "number" ? data.hue : null, portrait });
         // The lines about the two of them that /import held for this character go into its memory of them now that it
         // exists (app/import/held-history.ts). Not awaited: the next screen never waits on it.
@@ -1387,10 +1387,10 @@ export default function CreateWizard({
 
   // Made from a sentence: the screen they're written on, and then met on, in place of the steps and the read-back.
   const drafting = expressBusy || (expressOpen && arriving);
-  if (drafting || showReveal) {
+  if (drafting || showAppear) {
     return (
       <article className="wizard">
-        <Reveal
+        <Appear
           who={{ ...sheet, name: sheet.name.trim(), pronouns, job: extras.occupation?.trim() ?? "", traits: traits.filter((t) => t.trim()), hue }}
           say={expressText.trim()}
           drafting={drafting}
@@ -1417,7 +1417,7 @@ export default function CreateWizard({
           {takeNote && <p className="small" role="status">{takeNote}</p>}
           {error && <p className="error" role="alert">{error}</p>}
           {error && savePastPg === error && pastPgDoor && <PastPgDoor door={pastPgDoor} place="save" />}
-        </Reveal>
+        </Appear>
       </article>
     );
   }
