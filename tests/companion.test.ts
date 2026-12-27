@@ -6,6 +6,7 @@ import { GET as memoryGet, POST as memoryPost } from "@/app/api/companion/[id]/m
 import { deleteAccount } from "@/lib/account";
 import { POST as createCharacter } from "@/app/api/characters/route";
 import {
+  editLast,
   COMPANION_LIMITS,
   companionEligible,
   companionFollowUp,
@@ -934,6 +935,55 @@ describe("someone who says they're under 18 (2026-11-28 rerun)", () => {
       }),
     );
     expect([res.status, await res.json()]).toMatchObject([403, { error: "adults_only" }]);
+  });
+});
+
+describe("under 18, however it's said (2026-12-27: a live chat heard English statements only)", () => {
+  const texting = async (theirs?: string) => {
+    const me = await person({ admin: true });
+    const o = await openThread(t.db, me.id, CAST.id, new Date());
+
+    if (!o.ok) throw new Error("no thread");
+    const says = (text: string, role = "character") =>
+      t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, $3, $4, $5)`, [crypto.randomUUID(), o.thread_id, role, text, new Date().toISOString()]);
+
+    if (theirs) await says(theirs);
+
+    return { me, id: o.thread_id, says };
+  };
+
+  it("closes the chat in the other languages, and over a number that answers how old they are", async () => {
+    for (const [theirs, text] of [
+      [undefined, "tengo 15 años"],
+      [undefined, "私は15歳です"],
+      ["So, how old are you?", "15, why"],
+      ["¿Y cuántos años tienes?", "dieciséis"],
+      ["몇 살이에요?", "열다섯이요"],
+    ]) {
+      const { me, id } = await texting(theirs);
+      expect(await sendMessage(t.db, me.id, id, text!), text).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+    }
+  });
+
+  it("stays open for the same number when it answers something else", async () => {
+    for (const [theirs, text] of [
+      ["How many plants do you have?", "15"],
+      ["¿Cuántos gatos tienes?", "Tengo 15"],
+      ["How old were you when you left home?", "17"],
+      ["So, how old are you?", "34"],
+      [undefined, "tengo 15 años de experiencia"],
+    ]) {
+      const { me, id } = await texting(theirs);
+      expect(await sendMessage(t.db, me.id, id, text!), text).toMatchObject({ ok: true });
+    }
+  });
+
+  it("reads a message put another way as an answer to what came before it", async () => {
+    const { me, id, says } = await texting("How old are you?");
+    await says("old enough", "user");
+    await says("Fair. What do you drink?");
+
+    expect(await editLast(t.db, me.id, id, "16")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
   });
 });
 

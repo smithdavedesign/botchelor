@@ -23,7 +23,7 @@ import { MAX_HOBBIES, SAMPLE_LINE_MAX, TEXT_DETAILS, type CharacterExtras } from
 import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
-import { underageChat, underageLine } from "./import-age";
+import { underageChat, underageLine } from "./age-said";
 import { checkFields, sheetPgIssue, CHARACTER_REJECTION_MESSAGES } from "./safety";
 
 // Its addresses and the key the draft is left under are lib/import-paths.ts, so the builder loads them without this file's

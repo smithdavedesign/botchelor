@@ -86,6 +86,13 @@ Never someone else's character or an outside agent's: their makers never agreed 
   once more if it fails, then a fixed in-world deflection. The model down: the message stays, nothing is answered,
   and "Ask again" answers it. Every answer lands inside Cloudflare's 100 seconds: the main call gets 30 s (the show's
   two fallbacks 25 s each), and a reply is drawn again only if the first came within 40 s (`REDRAW_WITHIN_MS`).
+- **Someone who says they're under 18** (`saysMinor`, `lib/age-said.ts`; every surface that takes a message, and Step in):
+  the chat closes with a sentence in their language, nothing they said is kept, every other chat of theirs pauses, and an
+  admin decides (`lib/minor-flags.ts`, [runbooks/takedown.md](runbooks/takedown.md)). Read in all eight languages. What a
+  number means can depend on what the character said last, so that's read when there is one: "15" is an age after "How old
+  are you?", an amount after "How many plants do you have?" and a memory after "How old were you when you left home?".
+  A wrong stop shuts an adult out of every chat, so it's the most careful of the three age checks in that file.
+  `tests/fixtures/ages-in-chats.json` holds the lines it's measured on, written by people who hadn't seen the patterns.
 - **The notice** (`noticeDue`): at the start, after 30 minutes away and every 3 hours of talking, as a line in the
   thread; the header says "AI character" the whole time.
 - **Regenerate** (free) sets the newest reply aside and draws a different one; the earlier draws are kept and can be

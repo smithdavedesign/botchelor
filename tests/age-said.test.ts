@@ -1,5 +1,5 @@
 /**
- * What an import from another app is stopped for (lib/import-age.ts): the person or the character under 18 now, in the
+ * What an import from another app is stopped for (lib/age-said.ts): the person or the character under 18 now, in the
  * eight languages the site is in; and what it must let through, since a wrong stop loses somebody the character they came
  * to bring. A chat is read more carefully than a description of the character, because it's full of other people's ages,
  * counts and stories; and a companion's own chat (lib/safety.ts saysUnder18) more carefully still, because a stop there
@@ -10,7 +10,7 @@
  * exact, so a change that reads one more of them right shortens its list.
  */
 import { describe, expect, it } from "vitest";
-import { underageChat, underageLine } from "@/lib/import-age";
+import { underageChat, underageLine } from "@/lib/age-said";
 import { saysUnder18 } from "@/lib/safety";
 import lines from "./fixtures/ages-in-chats.json";
 

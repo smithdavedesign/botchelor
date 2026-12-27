@@ -3210,7 +3210,10 @@ const catalog: Catalog = {
     "{name}! You're coming tonight, aren't you?": "{name} ! Tu viens ce soir, hein ?",
     "Morning, {name}.": "Bonjour, {name}.",
     "Afternoon, {name}.": "Bon après-midi, {name}.",
-    "Evening, {name}.": "Bonsoir, {name}."
+    "Evening, {name}.": "Bonsoir, {name}.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor est réservé aux adultes (18+), nous ne pouvons donc pas prendre cette question.",
+    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor est réservé aux adultes (18+), cette discussion est donc fermée et rien de ce que vous avez dit ici n'a été conservé. Si vous avez besoin de parler à quelqu'un, les lignes d'écoute indiquées sur /safety sont gratuites et ouvertes à tous.",
+    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelor est réservé aux adultes (18+), ce rendez-vous est donc terminé et rien de ce que vous avez dit n'a été conservé. Si vous avez besoin de parler à quelqu'un, les lignes d'écoute indiquées sur /safety sont gratuites et ouvertes à tous."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",

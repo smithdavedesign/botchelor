@@ -3210,7 +3210,10 @@ const catalog: Catalog = {
     "{name}! You're coming tonight, aren't you?": "{name}！今夜は来るんでしょ？",
     "Morning, {name}.": "おはよう、{name}。",
     "Afternoon, {name}.": "こんにちは、{name}。",
-    "Evening, {name}.": "こんばんは、{name}。"
+    "Evening, {name}.": "こんばんは、{name}。",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelorは大人（18歳以上）だけの場所のため、この質問はお受けできません。",
+    "Botchelor is for adults (18+), so this chat is closed and nothing you said here was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelorは大人（18歳以上）だけの場所のため、このチャットは終了しました。ここで話したことは何も保存されていません。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。",
+    "Botchelor is for adults (18+), so this date has ended and nothing you said was kept. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Botchelorは大人（18歳以上）だけの場所のため、このデートは終了しました。話したことは何も保存されていません。誰かと話したいときは、/safety にある相談窓口を無料で、どなたでも利用できます。"
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
