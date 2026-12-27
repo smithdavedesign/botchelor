@@ -118,7 +118,7 @@ import { isPastPg } from "@/lib/safety-reasons";
 import PastPgDoor, { type PastPgDoorLink } from "./PastPgDoor";
 import NameTaken from "./NameTaken";
 import Reveal from "./Reveal";
-import { faceFor, useDraftFace, type DraftFace } from "./useDraftFace";
+import { faceFor, useDraftFace } from "./useDraftFace";
 import { FieldIssue, IssueContext, invalidProps } from "./FieldIssue";
 import { placedTexts, placeServerIssues, selectorOf, sheetIssues, type FormIssue, type IssueStep, type SheetDraft } from "./sheet-issues";
 
@@ -639,7 +639,7 @@ export default function CreateWizard({
   const setSoulField = (k: keyof Soul, v: string | boolean) => setSoul((p) => ({ ...p, [k]: v }));
 
   // Their face, drawn while the person reads about them (lib/draft-face.ts). A picture they came with is their face.
-  const { face, setFace, drawing } = useDraftFace(showReveal && !startArt && !created, faceFor(Number(sheet.age), extras));
+  const { face, drawing, ...faceStore } = useDraftFace(showReveal && !startArt && !created, faceFor(Number(sheet.age), extras));
 
   // Returning here with ?character=id: skip the build and go straight to picking who they meet.
   useEffect(() => {
@@ -685,7 +685,7 @@ export default function CreateWizard({
         setReveal(true);
         setStep(S.review);
         if (typeof d.say === "string") setExpressText(d.say);
-        if (d.face && typeof d.face.id === "string" && typeof d.face.src === "string") setFace(d.face);
+        if (d.face && typeof d.face.for === "string" && typeof d.face.id === "string" && typeof d.face.src === "string") faceStore.keep(d.face);
       }
     } catch {
       /* a blocked or private store just means no draft; the builder still works */
@@ -743,7 +743,7 @@ export default function CreateWizard({
     window.scrollTo({ top: 0 });
   }
 
-  const takeNow = (): Take => ({ sheet, traits, pronouns, voice, appearance, extras, face });
+  const takeNow = (): Take => ({ sheet, traits, pronouns, voice, appearance, extras });
   /** Puts a drafted character in the form, whole. */
   function putTake(take: Take) {
     const { looks } = take.extras;
@@ -759,7 +759,6 @@ export default function CreateWizard({
     autoAppearance.current = looksLine || null;
     appearanceTyped.current = Boolean(take.appearance.trim()) && take.appearance !== looksLine;
     setAppearance(take.appearance || looksLine);
-    setFace(take.face);
     setSoul(EMPTY_SOUL);
     setHiding([]);
     setFromSample(false);
@@ -831,7 +830,6 @@ export default function CreateWizard({
         voice: str(d.voice),
         appearance: str(d.appearance).trim(),
         extras: withSiteLanguage(extra),
-        face: null,
       };
       const invented = (data.invented ?? {}) as { name?: unknown };
       send(expressDraftedEvent({ ready, invented_name: invented.name === true, look }));
@@ -1398,7 +1396,7 @@ export default function CreateWizard({
           drafting={drafting}
           face={startArt?.image ?? face?.src ?? null}
           drawing={drawing}
-          onFaceGone={() => setFace(null)}
+          onFaceGone={faceStore.gone}
           taken={nameClash ? nameTaken : null}
           nameOk={sheet.name.trim().length > 0 && !nameTooLong && !nameClash}
           onName={(n) => setField("name", n)}
@@ -2218,7 +2216,7 @@ type ExpressNote =
   | { kind: "drafted"; ready: boolean; missing: string[]; nameTaken: boolean; look: boolean };
 
 /** A drafted character as the form holds it, so another take can replace it and be taken back. */
-type Take = { sheet: Sheet; traits: string[]; pronouns: string; voice: string; appearance: string; extras: CharacterExtras; face: DraftFace | null };
+type Take = { sheet: Sheet; traits: string[]; pronouns: string; voice: string; appearance: string; extras: CharacterExtras };
 
 function ExpressPrefill({ note, door }: { note: ExpressNote; door: PastPgDoorLink | null }) {
   const tr = useT();

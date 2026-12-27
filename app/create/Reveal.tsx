@@ -104,8 +104,8 @@ export default function Reveal(p: Props) {
         )}
       </div>
       {drafting ? (
-        <div className="reveal-body">
-          <h1 role="status">{t("Drafting them…")}</h1>
+        <div className="reveal-body" role="status">
+          <h1>{t("Drafting them…")}</h1>
           {p.say && (
             <p className="reveal-say">
               <q>{p.say}</q>
