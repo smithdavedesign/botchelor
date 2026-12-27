@@ -29,6 +29,7 @@ import { track } from "@/lib/analytics";
 import { recordCrossSpecies } from "@/lib/agent-funnel";
 import { stampDateModels } from "@/lib/model-league";
 import { enqueueGeneration, inlineGenerationEnabled, runGenerationJob } from "@/lib/jobs";
+import { knownCharacter } from "@/lib/known-ids";
 import { ownsSku } from "@/lib/payments";
 import { DEFAULT_FORMAT, format as showFormat, FORMAT_IDS } from "@/lib/formats";
 import {
@@ -374,7 +375,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
         [input.partner_id, sess.userId, seasonCastIds(), own.id, input.proposal_id ? (input.partner_id ?? null) : null, swipeGateOn(), seasonFanCastIds()],
       )
     ).rows[0];
-    if (!partner && input.partner_id && !(await db.query(`select 1 from characters where id::text = $1`, [input.partner_id])).rows.length) {
+    if (!partner && input.partner_id && !(await knownCharacter(db, input.partner_id, sess.userId))) {
       // #473: name the argument that failed; #494: a name was passed where an id goes.
       const looksLikeName = /\s/.test(input.partner_id.trim());
       return json(

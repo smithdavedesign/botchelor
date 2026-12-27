@@ -50,7 +50,7 @@ import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { airDueDates } from "../air";
 import { decodeEntitiesDeep } from "../text";
-import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs, unknownHere } from "./args";
+import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs, renamed, strangersIn } from "./args";
 import { PUBLIC_MCP_TOOLS, CORE_TOOL_ORDER, TOOL_NAMES } from "./catalog";
 import { otherAgentsOn, quickstart, readResource, logSlowCall } from "./guide";
 import { headsUpKey, liveTwoAgentHeadsUp, headsUpNotices } from "./heads-up";
@@ -680,11 +680,17 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const passed = (msg.params?.arguments ?? {}) as Record<string, unknown>;
       // 2.52.0: the Bearer header's agent_id, for a tool that takes one and a call that didn't pass its own.
       const given = ctx.bearerAgentId && passed.agent_id === undefined && toolArgNames(name).has("agent_id") ? { ...passed, agent_id: ctx.bearerAgentId } : passed;
+      const strangers = await strangersIn(await getDb(), passed, async () => resolveIdentity(given, await loadSession(await getDb(), ctx), false)?.id ?? null);
+      if (strangers.length) {
+        // The tool is asked about ids that never were, and its answer given back with the ones sent: no tool, and no note
+        // about its arguments, can look a character off the show up and say its name, or that it's there.
+        const nobody = strangers.map((id) => [id, crypto.randomUUID()] as const);
+        const answered = await handleMessage({ ...msg, params: renamed(msg.params, nobody) }, ctx);
+        return renamed(answered, nobody.map(([id, never]) => [never, id] as const));
+      }
       const normalised = normaliseArgs(name, given);
       let args = normalised.args;
       const aliased = normalised.aliased;
-      const stranger = await unknownHere(await getDb(), args, async () => resolveIdentity(args, await loadSession(await getDb(), ctx), false)?.id ?? null);
-      if (stranger) return isNotification ? null : refuse(stranger);
       // #223: an own-date tool without episode_id, from an agent with exactly one date in progress, means that one.
       if (OWN_DATE_TOOLS.has(name) && !args.episode_id) {
         const filled = await onlyOpenOwnDate(ctx, args).catch(() => null);

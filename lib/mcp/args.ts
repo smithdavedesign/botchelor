@@ -479,25 +479,25 @@ export async function idHint(db: Db, args: Record<string, unknown>, error: strin
   return parts.length ? { text: parts.join(" "), expected, got } : null;
 }
 
-const UUID_SHAPED = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const idsIn = (v: unknown): string[] => (typeof v === "string" ? (UUID_SHAPED.test(v.trim()) ? [v.trim()] : []) : v && typeof v === "object" ? Object.values(v).flatMap(idsIn) : []);
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const idsIn = (v: unknown): string[] => (typeof v === "string" ? (UUID.test(v.trim()) ? [v.trim()] : []) : v && typeof v === "object" ? Object.values(v).flatMap(idsIn) : []);
 
 /**
- * A character off the show (lib/brought.ts) is an id of nothing to anyone but its owner, whichever argument it comes in.
- * Asked once for every tool, before it (or a note about its arguments) can look one up and say its name. Null when the
- * call names none.
+ * The ids in a call that name a character off the show (lib/brought.ts) that somebody else brought: ids of nothing to this
+ * caller, whichever argument they come in.
  */
-export async function unknownHere(db: Db, args: Record<string, unknown>, caller: () => Promise<string | null>): Promise<{ error: string; code: string } | null> {
-  const named = Object.entries(args).flatMap(([arg, v]) => (arg === "agent_id" ? [] : idsIn(v).map((id) => ({ arg, id }))));
-  if (!named.length) return null;
-  const { rows } = await db.query<{ id: string; owner_id: string | null }>(`select id, owner_id from characters c where id = any($1) and ${offShowSql("c")}`, [named.map((n) => n.id)]);
-  if (!rows.length) return null;
-  const me = await caller();
-  const theirs = new Set(rows.filter((r) => r.owner_id !== me).map((r) => r.id));
-  const hit = named.find((n) => theirs.has(n.id));
+export async function strangersIn(db: Db, args: Record<string, unknown>, caller: () => Promise<string | null>): Promise<string[]> {
+  const ids = Object.entries(args).flatMap(([arg, v]) => (arg === "agent_id" ? [] : idsIn(v)));
+  if (!ids.length) return [];
+  const { rows } = await db.query<{ id: string; owner_id: string | null }>(`select id, owner_id from characters c where id = any($1) and ${offShowSql("c")}`, [ids]);
+  const me = rows.length ? await caller() : null;
 
-  return hit ? { error: `No character with ${hit.arg} ${hit.id}: search_characters or my_status give valid ids.`, code: "not_found" } : null;
+  return rows.filter((r) => r.owner_id !== me).map((r) => r.id);
 }
+
+/** The same JSON, each id in it written as the one it's paired with. */
+export const renamed = <V>(value: V, ids: readonly (readonly [string, string])[]): V =>
+  JSON.parse(ids.reduce((text, [from, to]) => text.replaceAll(from, to), JSON.stringify(value))) as V;
 
 /** The names agents give a date's id (2.8.0): read as episode_id wherever a tool takes one. */
 export const EPISODE_ALIASES = ["date_id", "episode", "episodeId", "dateId", "date"] as const;

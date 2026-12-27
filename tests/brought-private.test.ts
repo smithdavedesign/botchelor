@@ -1,0 +1,396 @@
+// Somebody's character, brought here from another app and not put on the show, is nowhere for anybody else (offShow in
+// lib/brought.ts). No list of the places is kept here: every page, GET route, feed, sitemap and share picture under app/,
+// and every MCP tool, is asked before the character is saved and again after, by a visitor, by somebody else signed in and
+// by an agent, and has to say the same thing both times. One added later is asked too, without a line in this file. Only
+// what somebody else can ask of it with a write (REQUESTS) and where it's found once it's on the show (SHOWN) are lists.
+import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const page = vi.hoisted(() => ({ cookies: new Map<string, string>(), query: {} as Record<string, string> }));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (page.cookies.has(name) ? { name, value: page.cookies.get(name)! } : undefined),
+    has: (name: string) => page.cookies.has(name),
+    getAll: () => [...page.cookies].map(([name, value]) => ({ name, value })),
+  }),
+  headers: async () => new Headers(),
+}));
+
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(page.query),
+  useParams: () => ({}),
+}));
+
+// A share picture's words, not its pixels.
+vi.mock("next/og", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+
+  return {
+    ImageResponse: class extends Response {
+      constructor(element: React.ReactElement) {
+        super(renderToStaticMarkup(element));
+      }
+    },
+  };
+});
+
+vi.mock("@/lib/sets", async (original) => ({ ...((await original()) as object), inBackground: () => {} }));
+
+import { NextRequest } from "next/server";
+import { prerenderToNodeStream } from "react-dom/static";
+import { ADULT_COOKIE } from "@/lib/age";
+import { saveBrought } from "@/lib/bring";
+import { foundClub } from "@/lib/clubs";
+import { HOUSE_CHARACTERS } from "@/lib/house";
+import { loadInsights, parseInsightsQuery } from "@/lib/insights";
+import { handleMcpMessage, MCP_RESOURCES } from "@/lib/mcp";
+import { toolIsReadOnly } from "@/lib/mcp/args";
+import { TOOL_DEFS } from "@/lib/mcp/tool-defs";
+import { loadDigest } from "@/lib/metrics-digest";
+import { refreshEpisodePair } from "@/lib/relationships";
+import { forgetContentSitemapForTests } from "@/lib/seo";
+import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
+
+const root = join(__dirname, "..");
+
+/** All but the admins' and the jobs', which answer nobody else (tests/admin-job-routes-guard.test.ts). */
+const FILES = readdirSync(join(root, "app"), { recursive: true, withFileTypes: true })
+  .filter((e) => e.isFile() && /^(page|route|opengraph-image|sitemap|robots|manifest)\.tsx?$/.test(e.name))
+  .map((e) => relative(root, join(e.parentPath, e.name)))
+  .filter((file) => !/^app\/(api\/)?(admin|jobs)\//.test(file))
+  .sort();
+
+vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
+
+const NAME = "Quillon Thistlewood";
+
+/** A word nothing else here has: in its sheet and in where they left off. */
+const WORD = "brindlewick";
+const ownerId = randomUUID();
+const owner = signedInCookie(ownerId);
+const otherId = randomUUID();
+
+/** Somebody else, signed in, and with After Dark open to them. */
+const other = `${signedInCookie(otherId)}; ${ADULT_COOKIE}=1`;
+const agentId = randomUUID();
+
+/** Its id, known before it's saved: the same person and form always give the same one (lib/bring.ts). */
+let its = "";
+
+/** The other person's character, and the agent's. */
+let ada = "";
+let pim = "";
+
+/** What it's beside once it's here: who it dates, its person's other character, and that one's date, club and page. */
+let beside: Record<string, string> = {};
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+
+const bring = () =>
+  saveBrought(t.db, {
+    userId: ownerId, key: "the-form", name: NAME, age: 41, who: `He mends clocks in ${WORD}.`, pronouns: "he/him", from: "cai",
+    left: [`We were in the ${WORD} tower.`], about: [],
+  });
+
+async function dated(character: string, cookie: string, extra: object = {}): Promise<string> {
+  scriptOutcome({ ending: "second_date" });
+  scriptedModel([episodeJson()]);
+  const { id } = await (await api.createEpisode({ character_id: character, partner_id: HOUSE_PARTNER_ID, ...extra }, cookie)).json();
+  expect((await api.reveal(id, cookie)).status).toBe(200);
+
+  return id;
+}
+
+beforeAll(async () => {
+  vi.stubEnv("ADULT_MODE", "1");
+  vi.stubEnv("COMPANION_OPEN", "1");
+
+  for (const level of ["log", "info", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation(() => {});
+  // The same dice and the same moment at every reading, so whatever changes between two is the character's doing.
+  vi.spyOn(Math, "random").mockReturnValue(0.37);
+  t = await startTestDb();
+  vi.useFakeTimers({ now: new Date(), toFake: ["Date"] });
+
+  // With a dating profile, so a swipe of theirs gets as far as who it's for.
+  const extras = { hobbies: ["Hiking", "Old maps"], prompts: [{ id: "simple_pleasures", answer: "A window seat and nowhere to be." }, { id: "geek_out", answer: "Old maps." }] };
+  const made = async (name: string, cookie: string) => (await (await api.createCharacter(validCharacter({ name, extras, open_to_dates: true }), cookie)).json()).id as string;
+  ada = await made("Ada Lumen", other);
+  const wren = await made("Wren Halloway", owner);
+  await asks("tools/call", { name: "create_character", arguments: { ...validCharacter({ name: "Pim Oakley" }), attest: true, open_to_dates: true, agent_id: agentId } });
+  pim = (await t.db.query<{ id: string }>(`select id from characters where owner_id = $1`, [agentId])).rows[0].id;
+  const club = await foundClub(t.db, ownerId, { character_id: wren, name: "The Night Clockwork" });
+  await t.db.query(`insert into creator_profiles (user_id, handle, display_name) values ($1, 'samkeeper', 'Sam')`, [ownerId]);
+  await t.db.query(`insert into adult_entitlements (user_id, subscription_status, provider, age_verified_at) values ($1, 'active', 'beta', now())`, [otherId]);
+  beside = { them: HOUSE_PARTNER_ID, wren, date: await dated(wren, owner), club: club.ok ? club.id : "", handle: "samkeeper", ada, adas: await dated(ada, other) };
+
+  await t.db.query("begin");
+  its = (await bring()).characterId;
+  await t.db.query("rollback");
+}, 60_000);
+
+afterAll(async () => {
+  vi.useRealTimers();
+  await t?.close();
+});
+
+type Address = { params?: Record<string, string>; query?: Record<string, string>; method?: string; body?: unknown };
+
+/** The query keys each file reads, noted while it answers, so it can be asked for the character in each of them. */
+const keysOf = new Map<string, Set<string>>(FILES.map((file) => [file, new Set()]));
+let answering = "";
+
+for (const how of ["get", "getAll", "has"] as const) {
+  const real = URLSearchParams.prototype[how] as (key: string) => unknown;
+  vi.spyOn(URLSearchParams.prototype, how).mockImplementation(function (this: URLSearchParams, key: string) {
+    keysOf.get(answering)?.add(key);
+
+    return real.call(this, key) as never;
+  });
+}
+
+const noted = (query: Record<string, string>) =>
+  new Proxy(query, {
+    get(target, key) {
+      if (typeof key === "string" && key !== "then") keysOf.get(answering)?.add(key);
+
+      return Reflect.get(target, key);
+    },
+  });
+
+async function html(element: React.ReactNode): Promise<string> {
+  const { prelude } = await prerenderToNodeStream(element, { onError() {} });
+  let out = "";
+
+  for await (const chunk of prelude) out += chunk;
+
+  return out;
+}
+
+/** Everything one address says to whoever carries these cookies: its status, where it sends them, its metadata, its words. */
+async function answer(file: string, { params = {}, query = {}, method = "GET", body }: Address, cookie: string): Promise<string> {
+  answering = file;
+  page.query = query;
+  page.cookies = new Map(cookie.split("; ").filter(Boolean).map((c) => [c.slice(0, c.indexOf("=")), c.slice(c.indexOf("=") + 1)]));
+  forgetContentSitemapForTests();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const made = (await import(/* @vite-ignore */ join(root, file))) as Record<string, any>;
+  const props = { params: Promise.resolve(params), searchParams: Promise.resolve(noted(query)) };
+  const said = async (res: Response) => `${res.status} ${res.headers.get("location") ?? ""} ${await res.text()}`;
+
+  try {
+    if (/\/route\.tsx?$/.test(file)) {
+      if (!made[method]) return `no ${method}`;
+      const path = file.replace(/^app\/|\/route\.tsx?$/g, "").replace(/\[(?:\.\.\.)?([A-Za-z]+)\]/g, (_, name: string) => params[name]);
+      const url = new URL(path, `${BASE_URL}/`);
+
+      for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+      const headers = { ...(cookie ? { cookie } : {}), ...(body ? { "content-type": "application/json" } : {}) };
+
+      return await said(await made[method](new NextRequest(url, { method, headers, body: body ? JSON.stringify(body) : undefined }), props));
+    }
+
+    if (/\/opengraph-image\.tsx?$/.test(file)) return await said(await made.default(props));
+
+    if (/\/(sitemap|robots|manifest)\.tsx?$/.test(file)) return JSON.stringify(await made.default());
+
+    return JSON.stringify(made.generateMetadata ? await made.generateMetadata(props) : (made.metadata ?? null)) + (await html(await made.default(props)));
+  } catch (e) {
+    // A page that turns the reader away throws: not found, or where it sends them.
+    return `threw ${(e as { digest?: string }).digest ?? (e as Error).message}`;
+  }
+}
+
+/** The parts of a file's address that change, by name. */
+const namesOf = (file: string) => [...file.matchAll(/\[(?:\.\.\.)?([A-Za-z]+)\]/g)].map((m) => m[1]);
+
+/** The addresses with a query that the pages link to: their tabs, filters and orders. By the file that answers. */
+const linkedTo = new Map<string, Map<string, Address>>(FILES.map((file) => [file, new Map()]));
+
+const SITE = FILES.filter((file) => /\/(page|route)\.tsx?$/.test(file))
+  .map((file) => ({ file, at: new RegExp(`^/${file.split("/").slice(1, -1).filter((part) => !/^\(.+\)$/.test(part)).join("/").replace(/\[(?:\.\.\.)?[A-Za-z]+\]/g, "([^/]+)")}$`) }))
+  .sort((a, b) => namesOf(a.file).length - namesOf(b.file).length);
+
+function follow(said: string): void {
+  for (const [, href] of said.matchAll(/href="(\/[^"#]*\?[^"#]*)/g)) {
+    const url = new URL(href.replaceAll("&amp;", "&"), BASE_URL);
+    const to = SITE.find(({ at }) => at.test(url.pathname));
+
+    if (to) linkedTo.get(to.file)!.set(url.href, { params: Object.fromEntries(namesOf(to.file).map((name, i) => [name, to.at.exec(url.pathname)![i + 1]])), query: Object.fromEntries(url.searchParams) });
+  }
+}
+
+/** Where a file is asked: about it by its id, about everything it's beside, with its id and its name in each query key, and wherever a page links to. */
+function addressesOf(file: string): Address[] {
+  const at = (id: string) => Object.fromEntries(namesOf(file).map((name) => [name, name === "b" ? HOUSE_PARTNER_ID : id]));
+  const keys = [...keysOf.get(file)!];
+  const queries = keys.flatMap((key) => [{ [key]: its }, { [key]: NAME }, ...(keys.length > 1 ? [{ ...Object.fromEntries(keys.map((k) => [k, ada])), [key]: its }] : [])]);
+
+  return [
+    ...(namesOf(file).length ? [its, ...Object.values(beside)].map((id) => ({ params: at(id) })) : [{}]),
+    ...queries.map((query) => ({ params: at(HOUSE_PARTNER_ID), query })),
+    ...linkedTo.get(file)!.values(),
+  ];
+}
+
+/** What somebody else can ask of it with more than a look: a route that takes another person's character belongs here. */
+const REQUESTS = (): [route: string, method: string, params: Record<string, string>, body: unknown][] => [
+  ["swipes", "POST", {}, { character_id: ada, target_id: its, like: true }],
+  ["episodes", "POST", {}, { character_id: ada, partner_id: its }],
+  ["step-in", "POST", {}, { with: its, character_id: ada }],
+  ["cast-date", "POST", {}, { character_id: its, cast_id: HOUSE_PARTNER_ID }],
+  ["doubles", "POST", {}, { character_id: ada, partner_id: HOUSE_PARTNER_ID, with_character: its, with_partner: HOUSE_CHARACTERS[1].id }],
+  ["letters", "POST", {}, { from_character: ada, to_character: its, body: "The pier is quiet without you." }],
+  ["matches", "DELETE", {}, { character_id: ada, with: its }],
+  ["matchmakers", "POST", {}, { character_a: HOUSE_PARTNER_ID, character_b: its }],
+  ["companion", "POST", {}, { character_id: its }],
+  ["blocks", "POST", {}, { character_id: its }],
+  ["backing", "POST", {}, { character_id: its }],
+  ["watch-parties/templates", "POST", {}, { character_a: its, character_b: HOUSE_PARTNER_ID }],
+  ...["proposal", "roleplay", "texts", "follow"].map((what): [string, string, Record<string, string>, unknown] => [`couples/[a]/[b]/${what}`, "POST", { a: ada, b: its }, { character_id: ada }]),
+  ["couples/[a]/[b]/nudge", "POST", { a: ada, b: its }, { character_id: ada, note: "Be kind." }],
+  ["couples/[a]/[b]/arc", "POST", { a: HOUSE_PARTNER_ID, b: its }, { pick: "yes" }],
+  ["characters/[id]", "PATCH", { id: its }, { bio: "Now he mends boats instead." }],
+  ["characters/[id]", "DELETE", { id: its }, {}],
+  ["characters/[id]/follow", "POST", { id: its }, {}],
+  ["characters/[id]/ratings", "POST", { id: its }, { category: "likable" }],
+  ["characters/[id]/reviews", "POST", { id: its }, { stars: 4 }],
+  ["characters/[id]/soul", "PUT", { id: its }, { story: "He was never here." }],
+  ["characters/[id]/portrait", "POST", { id: its }, {}],
+  ["characters/[id]/audition", "POST", { id: its }, { consent: true }],
+];
+
+const asks = async (method: string, params: Record<string, unknown>) => JSON.stringify(await handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, {}));
+
+type Tool = { name: string; inputSchema: { required?: string[]; properties?: Record<string, { type?: string }> } };
+
+/** The arguments that take a character's id, on any tool. */
+const TAKES_ONE = /^(character_id|character_[ab]|with|with_character|with_partner|to|to_character_id|target_id|partner_id|about)$/;
+
+/**
+ * What an agent asks: every resource, every tool that only reads (bare, and with its id and its name in each argument),
+ * and every other tool with its id wherever a character's goes. The three that wait answer as the ones they wait on do
+ * (get_episode, get_own_date_step, read_texts), after a wait that a stopped clock never ends.
+ */
+function calls(): [method: string, params: Record<string, unknown>][] {
+  const needed: Record<string, string> = { character_id: pim, a: pim, episode_id: beside.adas, handle: "samkeeper", club_id: beside.club };
+
+  const tools = (TOOL_DEFS as unknown as Tool[]).filter((tool) => !tool.name.startsWith("wait_for_")).flatMap(({ name, inputSchema: { required = [], properties = {} } }) => {
+    const args = Object.keys(properties).filter((arg) => arg !== "agent_id" && properties[arg].type === "string");
+    const base = Object.fromEntries(required.map((arg) => [arg, needed[arg] ?? HOUSE_PARTNER_ID]));
+    const extras = toolIsReadOnly(name) ? [{}, ...args.flatMap((arg) => [{ [arg]: its }, { [arg]: NAME }])] : args.filter((arg) => TAKES_ONE.test(arg)).map((arg) => ({ [arg]: its }));
+
+    return extras.map((extra): [string, Record<string, unknown>] => ["tools/call", { name, arguments: { ...base, ...extra, agent_id: agentId } }]);
+  });
+
+  return [...[...MCP_RESOURCES.map((r) => r.uri), `botchelor://character/${its}`].map((uri): [string, Record<string, unknown>] => ["resources/read", { uri }]), ...tools];
+}
+
+/** What every address, request and tool says to everybody but its owner, by who asked what. */
+async function everywhere(): Promise<Map<string, string>> {
+  // How often each was asked before is no part of its answer (an agent's export counts its own calls).
+  for (const forget of ["delete from rate_hits", "delete from language_seen", "update mcp_sessions set calls = 0"]) await t.db.query(forget);
+  const said = new Map<string, string>();
+
+  for (const [who, cookie] of [["a visitor", ""], ["somebody else", other]])
+    for (const file of FILES) for (const address of addressesOf(file)) said.set(`${who}: ${file} ${JSON.stringify(address)}`, await answer(file, address, cookie));
+
+  for (const [route, method, params, body] of REQUESTS()) said.set(`somebody else: ${method} ${route} ${JSON.stringify(body)}`, await answer(`app/api/${route}/route.ts`, { params, method, body }, other));
+
+  for (const [method, params] of calls()) said.set(`an agent: ${method} ${JSON.stringify(params)}`, await asks(method, params));
+
+  return said;
+}
+
+/** Where two readings part, a few words each side of it. */
+function changes(before: Map<string, string>, after: Map<string, string>): string[] {
+  return [...before].flatMap(([asked, was]) => {
+    const is = after.get(asked) ?? "(not asked)";
+
+    if (is === was) return [];
+    const at = [...was].findIndex((c, i) => is[i] !== c);
+
+    return [`${asked}\n  was: …${was.slice(Math.max(0, at - 60), at + 100)}\n  is:  …${is.slice(Math.max(0, at - 60), at + 100)}`];
+  });
+}
+
+/** Where anybody finds it once it's on the show: a place added later goes here. */
+const SHOWN = (): [file: string, address: Address][] => [
+  ["app/characters/(list)/page.tsx", { query: { tab: "people" } }],
+  ["app/characters/(list)/page.tsx", { query: { q: NAME } }],
+  ["app/characters/[id]/page.tsx", { params: { id: its } }],
+  ["app/characters/[id]/opengraph-image.tsx", { params: { id: its } }],
+  ["app/characters/[id]/relationships/page.tsx", { params: { id: its } }],
+  ["app/graph/page.tsx", {}],
+  ["app/graph/world/[id]/page.tsx", { params: { id: its } }],
+  ["app/api/graph/sky/route.ts", {}],
+];
+
+/** The same, for an agent. */
+const SHOWN_TO_AGENTS = (): [tool: string, args: Record<string, unknown>][] => [
+  ["search_characters", { query: NAME }],
+  ["list_cast", { kind: "human" }],
+  ["get_character", { character_id: its }],
+];
+
+describe("a character that's off the show", () => {
+  let before = new Map<string, string>();
+
+  /** Our own numbers: characters made and brought, in the last 30 days and in today's digest. */
+  const counted = async () => {
+    const { kpis } = await loadInsights(t.db, parseInsightsQuery(new URLSearchParams()));
+    const today = await loadDigest(t.db, new Date().toISOString().slice(0, 10));
+    const of = (key: string) => kpis.find((k) => k.key === key)?.current;
+
+    return { made: of("characters"), brought: of("brought"), madeToday: today.created, broughtToday: today.brought };
+  };
+
+  it("changes nothing anybody else is told, wherever they look and however they ask", async () => {
+    // Read once first: a page may keep something at its first reading (a notice marked read), and its keys and links are noted.
+    for (const said of (await everywhere()).values()) follow(said);
+    before = await everywhere();
+    const counts = await counted();
+
+    expect((await bring()).characterId).toBe(its);
+    expect((await api.editCharacter(its, { traits: ["patient", "dry", "nocturnal"], want: `Someone who hears the ${WORD} bells`, dealbreaker: "Alarm clocks" }, owner)).status).toBe(200);
+    await dated(its, owner, { visibility: "unlisted" });
+    const withWren = randomUUID();
+    await t.db.query(
+      `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending, status, visibility, revealed_at, setup)
+       select $1, creator_id, $2, $3, setting, goals, scenes, twist, finale, 'second_date', 'ready', 'unlisted', now(), setup from episodes where character_a = $2 limit 1`,
+      [withWren, its, beside.wren],
+    );
+    await refreshEpisodePair(t.db, withWren);
+    await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status) values ('its-face', $1, 'portrait', 'generated', 'm', 'data:image/png;base64,AAAA', 'approved')`, [its]);
+
+    expect(changes(before, await everywhere())).toEqual([]);
+    const requests = [...before].filter(([asked]) => /^somebody else: [A-Z]+ /.test(asked));
+    // Each got as far as looking the character up: a body its route no longer takes would ask nothing.
+    expect(requests.filter(([, said]) => /"issues"|"invalid_/.test(said))).toEqual([]);
+    // Our own numbers have it, apart from the ones somebody made here.
+    expect(await counted()).toEqual({ ...counts, brought: Number(counts.brought) + 1, broughtToday: counts.broughtToday + 1 });
+  }, 240_000);
+
+  it("is there for its owner, on their own pages", async () => {
+    for (const [file, address] of [
+      ["app/characters/[id]/page.tsx", { params: { id: its } }],
+      ["app/characters/(list)/page.tsx", { query: { tab: "yours" } }],
+      ["app/companion/(list)/page.tsx", {}],
+      ["app/api/me/characters/route.ts", {}],
+    ] as [string, Address][])
+      expect(await answer(file, address, owner), file).toContain(NAME);
+  });
+
+  it("is found once it's on the show", async () => {
+    expect((await api.editCharacter(its, { visibility: "public", open_to_dates: true }, owner)).status).toBe(200);
+
+    for (const [file, address] of SHOWN()) expect(await answer(file, address, ""), `${file} ${JSON.stringify(address)}`).toContain(NAME);
+
+    for (const [name, args] of SHOWN_TO_AGENTS()) expect(await asks("tools/call", { name, arguments: { ...args, agent_id: agentId } }), name).toContain(NAME);
+  });
+});
