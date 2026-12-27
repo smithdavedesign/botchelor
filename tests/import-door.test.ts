@@ -20,6 +20,7 @@ import { POST as beacon } from "@/app/api/e/route";
 import AlternativePage from "@/app/alternatives/AlternativePage";
 import ImportPage, { generateMetadata } from "@/app/import/page";
 import { alternativeBySlug } from "@/lib/alternatives";
+import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { loadEngagement, resetBudgetsForTests } from "@/lib/engagement";
 import { CAI_SOURCE, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor, importedEvent, importFailedEvent } from "@/lib/import-events";
@@ -95,8 +96,9 @@ describe("/import?from=cai", () => {
     expect(steps).toMatch(/<code>Definition:<\/code>/);
     expect(cai).toContain("Then a speed date with the cast, right away.");
     expect(cai).toContain("Botchelor isn't connected to Character.AI.");
-    // Nominative only, and nothing about the other company's affairs.
-    expect(cai).not.toMatch(/official|partner|affiliated|endorsed|bankrupt|chapter 11|shut(?:ting)? down/i);
+    // Nominative only, and nothing about the other company's affairs. The only such words are the trademark line's, saying the opposite.
+    expect(cai).toContain(CAI_TRADEMARK);
+    expect(cai.replace(CAI_TRADEMARK, "")).not.toMatch(/official|partner|affiliated|endorsed|bankrupt|chapter 11|shut(?:ting)? down/i);
     // The other formats stay on the page.
     expect(cai).toMatch(/first_mes/);
     expect(cai).toMatch(/SillyTavern/);
