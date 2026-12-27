@@ -226,16 +226,17 @@ describe("one flag, every door", () => {
     expect(await answered(await dateStart(send("/api/step-in", { with: WHO.id, persona }, me.cookie)))).toEqual({ status: 403, body: TOLD });
   });
 
-  it("the page that starts a date says so before there's a form to fill in", async () => {
+  it("the page that starts a date says so in place of its form", async () => {
     const me = await member();
     const page = async () => renderToStaticMarkup(await StepInPage({ searchParams: Promise.resolve({ with: WHO.id }) }));
-    expect(await page()).toContain('data-track="step-in-start"');
+    expect(await page()).toMatch(/<form.*data-track="step-in-start"/s);
 
     await sendStepInLine(t.db, me.id, await scene(me.id), YOUNG);
     const closed = await page();
     expect(closed).toContain("so your chats and dates here are closed");
     expect(closed).toContain('<a href="/safety">/safety</a>');
     expect(closed).not.toContain('data-track="step-in-start"');
+    expect(closed).not.toContain("<form");
   });
 
   it("said to a companion, it closes After Dark, and their other chats say why too", async () => {

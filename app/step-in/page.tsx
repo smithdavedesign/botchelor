@@ -22,6 +22,7 @@ import StepInSetup from "./StepInSetup";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { inStoreApp } from "@/lib/store-app";
 import { fillNodes } from "@/app/fillNodes";
+import { linkSafety } from "@/app/safetyLink";
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -204,13 +205,15 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
     }
   }
 
-  // Said before the form, not after it's filled in: startStepIn refuses them all the same.
-  if (under18) blocked = { message: t(UNDER_18_MESSAGE), next: [] };
-
   return (
     <article className="stepin-setup">
       {head}
-      {open && open.with !== them.id ? (
+      {under18 ? (
+        // In place of the form: startStepIn would only refuse them once they'd filled it in.
+        <p className="card notice" role="status">
+          {linkSafety(t(UNDER_18_MESSAGE))}
+        </p>
+      ) : open && open.with !== them.id ? (
         <p className="card notice">
           {fillNodes(t("You're already on a date. {link} or leave it before starting another."), { link: <Link href={`/step-in/${open.id}`}>{t("Go back to it")}</Link> })}
         </p>
