@@ -3224,7 +3224,7 @@ const catalog: Catalog = {
     "I'm 18 or older. They're my own character: a fictional adult, not a real person.": "Aku berusia 18 tahun atau lebih. Ini karakterku sendiri: orang dewasa fiktif, bukan orang sungguhan.",
     "Opening your chat…": "Membuka obrolanmu…",
     "{name} said: “{words}”": "{name} berkata: “{words}”",
-    "I said: “{words}”": "Aku berkata: “{words}”"
+    "I said: “{words}”": "Aku berkata: “{words}”",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6458,8 +6458,8 @@ const catalog: Catalog = {
     "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "Cara singkatnya: di {link}, ceritakan siapa dia dan sampai di mana cerita kalian berdua, lalu dia mengirim pesan lebih dulu, di obrolan pribadi. Untuk membawa semua yang kamu tulis:",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "Yang kamu salin adalah teks biasa: bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di sini, {link} menanyakan siapa dia dan sampai di mana cerita kalian berdua, lalu dia mengirim pesan lebih dulu.",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "Saat kamu membawa karakter dari aplikasi lain, yang kamu tulis tentang dia dan kalian berdua diperiksa dengan cara yang sama. Jika pemeriksaan cocok, karakternya disimpan tetapi kata-kata itu tidak, dan percakapanmu dengannya terbuka dalam keadaan dijeda, dengan sumber bantuan krisis.",
-    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Bisa. Yang kamu salin adalah teks biasa, dan bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di Botchelor, ceritakan siapa dia dan sampai di mana cerita kalian berdua di {path}, lalu dia mengirim pesan lebih dulu. Kamu juga bisa menempel seluruh karakternya di sana, dan pembuat karakter terbuka dengan isian lengkap."
-  }
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Bisa. Yang kamu salin adalah teks biasa, dan bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di Botchelor, ceritakan siapa dia dan sampai di mana cerita kalian berdua di {path}, lalu dia mengirim pesan lebih dulu. Kamu juga bisa menempel seluruh karakternya di sana, dan pembuat karakter terbuka dengan isian lengkap.",
+  },
 };
 
 export default catalog;

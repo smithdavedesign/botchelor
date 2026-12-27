@@ -3224,7 +3224,7 @@ const catalog: Catalog = {
     "I'm 18 or older. They're my own character: a fictional adult, not a real person.": "Tengo 18 años o más. Es un personaje mío: un adulto ficticio, no una persona real.",
     "Opening your chat…": "Abriendo tu chat…",
     "{name} said: “{words}”": "{name} dijo: “{words}”",
-    "I said: “{words}”": "Yo dije: “{words}”"
+    "I said: “{words}”": "Yo dije: “{words}”",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",
@@ -6458,8 +6458,8 @@ const catalog: Catalog = {
     "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "El camino corto: en {link}, di quién es y dónde quedó la historia de los dos, y te escribe primero, en un chat privado. Para traer todo lo que escribiste:",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "Lo que copiaste es texto plano: puedes pegarlo en cualquier app que importe personajes. Aquí, {link} te pregunta quién es y dónde quedó la historia de los dos, y te escribe primero.",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "Cuando traes un personaje desde otra app, lo que escribes sobre él y sobre los dos se revisa igual. Si una revisión coincide, el personaje se guarda pero esas palabras no, y tu conversación con él se abre en pausa, con los recursos de crisis.",
-    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Sí. Lo que copiaste es texto plano y puedes pegarlo en cualquier app que importe personajes. En Botchelor, di quién es y dónde quedó la historia de los dos en {path}, y te escribe primero. Allí también puedes pegar el personaje entero, y el creador se abre con todo relleno."
-  }
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Sí. Lo que copiaste es texto plano y puedes pegarlo en cualquier app que importe personajes. En Botchelor, di quién es y dónde quedó la historia de los dos en {path}, y te escribe primero. Allí también puedes pegar el personaje entero, y el creador se abre con todo relleno.",
+  },
 };
 
 export default catalog;

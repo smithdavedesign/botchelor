@@ -3224,7 +3224,7 @@ const catalog: Catalog = {
     "I'm 18 or older. They're my own character: a fictional adult, not a real person.": "Ich bin 18 oder älter. Es ist meine eigene Figur: erwachsen und erfunden, keine echte Person.",
     "Opening your chat…": "Dein Chat wird geöffnet…",
     "{name} said: “{words}”": "{name} sagte: „{words}“",
-    "I said: “{words}”": "Ich sagte: „{words}“"
+    "I said: “{words}”": "Ich sagte: „{words}“",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -6458,8 +6458,8 @@ const catalog: Catalog = {
     "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "Der kurze Weg: Sag bei {link}, wer deine Figur ist und wo ihr zwei aufgehört habt, und sie schreibt dir zuerst, in einem privaten Chat. Um alles mitzubringen, was du geschrieben hast:",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "Was du kopiert hast, ist reiner Text: Du kannst ihn in jede App einfügen, die Figuren importiert. Hier fragt dich {link}, wer deine Figur ist und wo ihr zwei aufgehört habt, und sie schreibt dir zuerst.",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "Wenn du eine Figur aus einer anderen App hierher bringst, wird das, was du über sie und euch zwei schreibst, genauso geprüft. Schlägt eine Prüfung an, wird die Figur behalten, diese Worte aber nicht, und dein Gespräch mit ihr öffnet sich pausiert, mit den Hilfsangeboten.",
-    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Ja. Was du kopiert hast, ist reiner Text, und du kannst ihn in jede App einfügen, die Figuren importiert. Bei Botchelor sagst du auf {path}, wer deine Figur ist und wo ihr zwei aufgehört habt, und sie schreibt dir zuerst. Du kannst dort auch die ganze Figur einfügen, und der Editor öffnet sich ausgefüllt."
-  }
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Ja. Was du kopiert hast, ist reiner Text, und du kannst ihn in jede App einfügen, die Figuren importiert. Bei Botchelor sagst du auf {path}, wer deine Figur ist und wo ihr zwei aufgehört habt, und sie schreibt dir zuerst. Du kannst dort auch die ganze Figur einfügen, und der Editor öffnet sich ausgefüllt.",
+  },
 };
 
 export default catalog;

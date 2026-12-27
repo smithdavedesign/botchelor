@@ -3224,7 +3224,7 @@ const catalog: Catalog = {
     "I'm 18 or older. They're my own character: a fictional adult, not a real person.": "저는 18세 이상이에요. 제가 만든 캐릭터이고, 실존 인물이 아닌 가상의 성인이에요.",
     "Opening your chat…": "채팅을 여는 중…",
     "{name} said: “{words}”": "{name}: “{words}”",
-    "I said: “{words}”": "나: “{words}”"
+    "I said: “{words}”": "나: “{words}”",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6458,8 +6458,8 @@ const catalog: Catalog = {
     "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "가장 짧은 방법: {link}에서 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 비공개 채팅에서 캐릭터가 먼저 메시지를 보내요. 쓴 내용을 모두 가져오려면:",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "복사한 건 일반 텍스트라 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. 여기서는 {link}에서 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 캐릭터가 먼저 메시지를 보내요.",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "다른 앱에서 캐릭터를 데려올 때 그 캐릭터와 두 사람에 대해 쓴 내용도 똑같이 검사해요. 검사에 걸리면 캐릭터는 저장되지만 그 글은 저장되지 않고, 대화는 위기 지원 정보와 함께 멈춘 채 열려요.",
-    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "네. 복사한 건 일반 텍스트라, 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. Botchelor에서는 {path}에서 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 캐릭터가 먼저 메시지를 보내요. 거기에 캐릭터 전체를 붙여 넣어도 되고, 그러면 내용이 채워진 채 빌더가 열려요."
-  }
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "네. 복사한 건 일반 텍스트라, 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. Botchelor에서는 {path}에서 어떤 캐릭터인지, 두 사람 이야기가 어디서 멈췄는지 쓰면 캐릭터가 먼저 메시지를 보내요. 거기에 캐릭터 전체를 붙여 넣어도 되고, 그러면 내용이 채워진 채 빌더가 열려요.",
+  },
 };
 
 export default catalog;

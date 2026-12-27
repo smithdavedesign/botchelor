@@ -3224,7 +3224,7 @@ const catalog: Catalog = {
     "I'm 18 or older. They're my own character: a fictional adult, not a real person.": "私は18歳以上です。自分で作ったキャラクターで、架空の大人であり、実在の人物ではありません。",
     "Opening your chat…": "チャットを開いています…",
     "{name} said: “{words}”": "{name}「{words}」",
-    "I said: “{words}”": "私「{words}」"
+    "I said: “{words}”": "私「{words}」",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6458,8 +6458,8 @@ const catalog: Catalog = {
     "The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:": "いちばん短い方法：{link}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、非公開のチャットで相手から先にメッセージが届きます。書いたものをすべて持ってくるには：",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "コピーしたのはただのテキストなので、キャラクターを取り込める任意のアプリに貼り付けられます。ここでは{link}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "ほかのアプリからキャラクターを連れてくるときに、そのキャラクターやふたりについて書いた内容も、同じように確認します。一致した場合、キャラクターは保存されますがその文章は保存されず、会話は相談窓口を表示して一時停止した状態で開きます。",
-    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。そこにキャラクター全体を貼り付けることもでき、入力済みの状態で作成画面が開きます。"
-  }
+    "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。そこにキャラクター全体を貼り付けることもでき、入力済みの状態で作成画面が開きます。",
+  },
 };
 
 export default catalog;

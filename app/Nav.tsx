@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import CharacterPicker from "@/app/CharacterPicker";
@@ -9,6 +8,7 @@ import Icon from "@/app/Icon";
 import IntentLink from "@/app/IntentLink";
 import { useStoreApp } from "@/app/StoreApp";
 import { SPENT_EVENT } from "@/app/spent";
+import { usePagePath } from "@/app/usePagePath";
 import { afterDarkHref } from "@/lib/after-dark-host";
 import { NO_AD_DOORS, studioDoorLabel, type AdDoors } from "@/lib/adult/door-links";
 import { AD_SHOWCASE } from "@/lib/showcase-paths";
@@ -200,7 +200,7 @@ export default function Nav({
   // The show's doors prefetch on intent (a hovered or keyboard-focused link); After Dark's own, on its own host, as before.
   const Door = adHost ? Link : IntentLink;
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
+  const pathname = usePagePath();
   // #1005 (2026-10-30 prod loop: "the shop said 40 tokens, the header still said 43"): the count is read again when the
   // page comes back into view and every half minute on a page that spends, so a spend shows without a reload. After
   // Dark's count is its own route's (app/api/after-dark/tokens): the balance as After Dark may spend it, never the show's.
