@@ -3,7 +3,7 @@
  * roleplays.
  * Split out of lib/mcp/dispatcher.ts (docs/history/split-mcp-plan.md's follow-up): the code moved as it was.
  */
-import { cantDate, gateColumns, unfinished, type GateRow } from "../../brought-gate";
+import { cantDate, loadDaters, unfinished } from "../../brought-gate";
 import { agentShareRefusal, budgetWithShare } from "../../dating";
 import { cancelScheduledDate, pendingScheduledDates, scheduleDate } from "../../scheduled-dates";
 import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_MIN, mixerFilledToday, nextMixerFillAt, openMixer, previewMixerJoin, proposeDouble } from "../../group-dates";
@@ -561,13 +561,11 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
   ]);
   const owned = await ownsCharacter(db, characterId, userId);
   // What the booking reads of the two (lib/brought-gate.ts): whether each is finished, and who may meet whom.
-  const two = (
-    await db.query<GateRow & { is_house: boolean }>(`select ${gateColumns("c")}, c.is_house from characters c where c.id = any($1)`, [[owned ? characterId : null, partner?.id ?? null]])
-  ).rows;
-  const me = two.find((c) => c.id === characterId);
-  const them = two.find((c) => c.id === partner?.id);
+  const two = await loadDaters(db, [owned ? characterId : null, partner?.id ?? null]);
+  const me = two.get(characterId);
+  const them = partner ? two.get(partner.id) : undefined;
   const held = me ? await (them ? cantDate(me, them) : unfinished(me)) : null;
-  const visibility = dateVisibility(DATE_VISIBILITIES.find((v) => v === args.visibility), two);
+  const visibility = dateVisibility(DATE_VISIBILITIES.find((v) => v === args.visibility), [...two.values()]);
   // #534: the one-partner check the booking makes (lib/partners.ts), so a clean preview is one that books.
   const takenBy = async (id: string, except: string | null): Promise<string | null> => {
     await settleCharacter(db, id).catch(() => {});

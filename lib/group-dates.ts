@@ -16,7 +16,7 @@
 import type { Db } from "./db";
 import { characterSeenSql } from "./activity";
 import { knownTo, offShow, offShowSql } from "./brought";
-import { cantMeet, gateColumns, refuseIf, type GateRow } from "./brought-gate";
+import { cantMeet, loadDaters, refuseIf, type Dater } from "./brought-gate";
 import { seedFrom } from "./engine";
 import { houseBotCharacterIds, isHouseBotSql } from "./house-bots";
 import { writeRoomClosing } from "./mixer-voice";
@@ -84,13 +84,6 @@ const night = (r: Record<string, unknown>): GroupNight => ({
   duos: Array.isArray(r.duos) ? (r.duos as Duo[]) : null,
 });
 
-type CharLite = GateRow & { is_house: boolean };
-
-async function loadChars(db: Db, ids: string[]): Promise<Map<string, CharLite>> {
-  const { rows } = await db.query<CharLite>(`select ${gateColumns("c")}, c.is_house from characters c where c.id = any($1)`, [ids]);
-  return new Map(rows.map((r) => [r.id, r]));
-}
-
 /** The one line both actors at a table see about the other couple. Names only: their date is theirs. */
 export function tableLine(other: { a: string; b: string }): string {
   return `It's a double date: ${shortName(other.a)} and ${shortName(other.b)} share your table, on a date of their own. Their names can come up; their date is theirs.`;
@@ -109,7 +102,7 @@ export async function proposeDouble(db: Db, creatorId: string, mine: Couple, wit
   await lapseOldInvites(db, now).catch(() => {});
   const ids = [mine.character_id, mine.partner_id, withCouple.character_id, withCouple.partner_id];
   if (new Set(ids).size !== 4) return { ok: false, error: "A double date is four different characters: two in your couple, two in theirs." };
-  const chars = await loadChars(db, ids);
+  const chars = await loadDaters(db, ids);
   for (const id of ids) {
     const c = chars.get(id);
     if (!c || !knownTo(c, creatorId)) return { ok: false, error: `No character with id ${id} (search_characters finds ids).` };
@@ -297,8 +290,8 @@ export function fillWhen(at: Date, now: Date): string {
   return `${at.toISOString().slice(11, 16)} UTC ${day} (${date})`;
 }
 
-async function ownCharacter(db: Db, userId: string, characterId: string): Promise<CharLite | null> {
-  const c = (await loadChars(db, [characterId])).get(characterId);
+async function ownCharacter(db: Db, userId: string, characterId: string): Promise<Dater | null> {
+  const c = (await loadDaters(db, [characterId])).get(characterId);
 
   return c && c.owner_id === userId && !c.is_house ? c : null;
 }
@@ -492,7 +485,7 @@ export async function doubleOptions(db: Db, userId: string, excluding: string[])
   );
   const cast = seasonCastIds().filter((id) => !excluding.includes(id));
   if (!cast.length || !rows.length) return [];
-  const houses = await loadChars(db, cast);
+  const houses = await loadDaters(db, cast);
   return rows.map((c) => {
     const partner = dealtHouseDate(c.id, excluding)!;
     return { kind: "yours" as const, character_id: c.id, name: c.name, partner_id: partner, partner_name: houses.get(partner)?.name ?? "a house date" };
@@ -518,7 +511,7 @@ export async function inviteView(
   if (!rows.length) return null;
   const g = night(rows[0]);
   const ids = [g.couple_a.character_id, g.couple_a.partner_id, g.couple_b.character_id, g.couple_b.partner_id];
-  const chars = await loadChars(db, ids);
+  const chars = await loadDaters(db, ids);
   const nameOf = (id: string) => {
     const c = chars.get(id);
     return c && knownTo(c, userId) ? c.name : "someone";
@@ -613,7 +606,7 @@ export async function groupBookingFor(
   if (g.status !== "booked") return { ok: false, status: 409, error: "night_not_open", message: `This double date is ${g.status}, so its tables can't be booked.` };
   if (side === "a" ? g.episode_a : g.episode_b) return { ok: false, status: 409, error: "table_booked", message: "This couple's table is already booked." };
   const other = side === "a" ? g.couple_b : g.couple_a;
-  const chars = await loadChars(db, [characterId, partnerId, other.character_id, other.partner_id]);
+  const chars = await loadDaters(db, [characterId, partnerId, other.character_id, other.partner_id]);
   // One of the four went back off the show since the invite: the other table would hear its name.
   if ([...chars.values()].some(offShow)) return { ok: false, status: 409, error: "night_not_open", message: "This double date is cancelled, so its tables can't be booked." };
   const names = { a: chars.get(other.character_id)?.name ?? "someone", b: chars.get(other.partner_id)?.name ?? "someone" };

@@ -8,7 +8,7 @@ import { useState } from "react";
 import Avatar from "@/app/Avatar";
 import DateConfirm from "@/app/DateConfirm";
 import ShareEnding from "./ShareEnding";
-import { requestJson } from "@/app/request";
+import { refusalLinkOf, requestJson } from "@/app/request";
 import type { CharacterRef, EpisodeView } from "@/lib/game";
 import { afterglowVerdictKind, dateLabel } from "@/lib/rules";
 import type { SecondDateState } from "@/lib/second-date";
@@ -108,7 +108,7 @@ export function SecondDate({ episodeId, state }: { episodeId: string; state: Sec
   const router = useRouter();
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean; shop?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; error?: boolean; shop?: boolean; link?: ReturnType<typeof refusalLinkOf> } | null>(null);
   const first = shortName(state.partner_name);
   // A booking that spends a date asks first (2026-10-31 UX audit, B5); a yes that waits for theirs, or a free one, doesn't.
   const [asking, setAsking] = useState(false);
@@ -124,7 +124,7 @@ export function SecondDate({ episodeId, state }: { episodeId: string; state: Sec
       setMessage({ text: res.message });
       return router.refresh();
     }
-    setMessage({ text: res.message, error: true, shop: res.status === 429 || res.status === 402 });
+    setMessage({ text: res.message, error: true, shop: res.status === 429 || res.status === 402, link: refusalLinkOf(res.data, t) });
   }
 
   const next = dateWords(state.next_date_number, t);
@@ -181,7 +181,7 @@ export function SecondDate({ episodeId, state }: { episodeId: string; state: Sec
       )}
       {message && !asking && (
         <p className={message.error ? "error" : "muted"}>
-          {message.text}
+          {message.text} {message.link && <Link href={message.link.href}>{message.link.label}</Link>}
           {message.shop && (
             <NotInStoreApp>
               {" "}
@@ -205,7 +205,7 @@ export function SecondDate({ episodeId, state }: { episodeId: string; state: Sec
         sendLabel={t("Plan the {next}", { next })}
         busyLabel={t("Booking…")}
         busy={busy}
-        error={message?.error ? { text: message.text, shop: message.shop } : null}
+        error={message?.error ? message : null}
         onSend={() => void plan()}
       />
     </div>

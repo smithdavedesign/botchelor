@@ -12,7 +12,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { knownTo } from "./brought";
-import { cantDate, gateColumns, refuseIf, type GateRow } from "./brought-gate";
+import { cantDate, loadDaters, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
 import { pairNames, shortName } from "./names";
 import { notify } from "./notifications";
@@ -26,13 +26,6 @@ import { secondDateState, type SecondDateState } from "./second-date";
 
 export const PROPOSAL_DAYS = 7;
 const FRESH = `created_at > now() - interval '${PROPOSAL_DAYS} days'`;
-
-type Char = GateRow & { is_house: boolean; open_to_dates: boolean };
-
-async function chars(db: Db, ids: string[]): Promise<Map<string, Char>> {
-  const { rows } = await db.query<Char>(`select ${gateColumns("c")}, c.is_house, c.open_to_dates from characters c where c.id = any($1)`, [ids]);
-  return new Map(rows.map((r) => [r.id, r]));
-}
 
 async function blockedBetween(db: Db, x: string | null, y: string | null): Promise<boolean> {
   if (!x || !y) return false;
@@ -73,7 +66,7 @@ export type ProposalResult = { ok: true; proposal: Proposal } | { ok: false; sta
 /** Proposes a date between the user's character and another owner's character that isn't open to dates. */
 export async function proposeDate(db: Db, userId: string, fromId: string, toId: string): Promise<ProposalResult> {
   const no = (status: number, error: string, message: string): ProposalResult => ({ ok: false, status, error, message });
-  const cs = await chars(db, [fromId, toId]);
+  const cs = await loadDaters(db, [fromId, toId]);
   const from = cs.get(fromId);
   const to = cs.get(toId);
   if (!from || from.owner_id !== userId || from.is_house) return no(404, "character_not_found", "Pick one of your own characters.");
@@ -128,7 +121,7 @@ export async function closeProposal(db: Db, userId: string, proposalId: string):
   const r = rows[0];
   if (!r) return null;
   if (r.status === "declined") {
-    const cs = await chars(db, [r.from_character, r.to_character]);
+    const cs = await loadDaters(db, [r.from_character, r.to_character]);
     const [lo, hi] = r.from_character < r.to_character ? [r.from_character, r.to_character] : [r.to_character, r.from_character];
     await notify(db, r.from_user, {
       kind: "date_proposal_declined",
@@ -149,7 +142,7 @@ export async function acceptableProposal(db: Db, userId: string, proposalId: str
 /** Marks a proposal accepted once its date is booked, and tells the proposing owner. */
 export async function markAccepted(db: Db, proposal: Proposal, episodeId: string): Promise<void> {
   await db.query(`update date_proposals set status = 'accepted', decided_at = now(), episode_id = $2 where id = $1 and status = 'pending'`, [proposal.id, episodeId]);
-  const cs = await chars(db, [proposal.from_character, proposal.to_character]);
+  const cs = await loadDaters(db, [proposal.from_character, proposal.to_character]);
   await notify(db, proposal.from_user, {
     kind: "date_accepted",
     title: `💞 ${shortName(cs.get(proposal.to_character)?.name)}'s creator said yes: the date with ${shortName(cs.get(proposal.from_character)?.name)} is on`,
@@ -199,7 +192,7 @@ export async function nextDate(
   planPlace: string | null = null,
 ): Promise<NextDate | null> {
   if (!viewerId) return null;
-  const cs = await chars(db, [x, y]);
+  const cs = await loadDaters(db, [x, y]);
   const [cx, cy] = [cs.get(x), cs.get(y)];
   if (!cx || !cy) return null;
   const mine = cx.owner_id === viewerId && !cx.is_house ? cx : cy.owner_id === viewerId && !cy.is_house ? cy : null;

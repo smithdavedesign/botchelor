@@ -47,6 +47,14 @@ export function refusalLinkOf(data: Record<string, unknown>, t: T): { href: stri
   return typeof href === "string" && href.startsWith("/characters/") && typeof link === "string" ? { href, label: link } : undefined;
 }
 
+/** What a small form says when its route refuses: the route's own sentence, and where it points. */
+export type Refused = { text: string; link?: ReturnType<typeof refusalLinkOf> };
+
+export const refusedBy = (data: Record<string, unknown>, t: T): Refused => ({
+  text: typeof data.message === "string" ? data.message : t("That didn't work; try again in a moment."),
+  link: refusalLinkOf(data, t),
+});
+
 export type ApiResult = { ok: boolean; status: number; data: Record<string, unknown>; message: string };
 
 /**
