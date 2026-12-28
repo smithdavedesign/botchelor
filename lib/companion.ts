@@ -653,7 +653,7 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   const ids = await writeText(db, t.id, now, { lines, tag: args.dedupeKey, offers: args.offers, photo: args.photo, drawn: args.drawn });
   // On Telegram too, for a person who linked it (lib/telegram.ts): best effort, the text is here either way.
   await import("./telegram")
-    .then((m) => m.telegramTextFromCharacter(db, { userId: args.userId, threadId: t.id, name: character.name, kind: args.kind, lines, notice: noticed, photo: Boolean(args.photo) }))
+    .then((m) => m.telegramTextFromCharacter(db, { userId: args.userId, threadId: t.id, name: character.name, kind: args.kind, lines, notice: noticed, photo: Boolean(args.photo), cover: args.notice }))
     .catch(soft("companion: text on telegram", false));
   // And on Discord, for a person who linked that (lib/discord-app.ts), the same way.
   await import("./discord-app")

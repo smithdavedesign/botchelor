@@ -1671,7 +1671,8 @@ Dave, 2026-12-21, picked it first of four ways to reach people off the site. The
   the chat.
 - **On a locked phone.** The notification shows the text's first line, unless the writer marked the subject private
   (health, money, faith, a loss, trouble at home or work) or didn't say: then only "They're asking about something you
-  told them." Settings offers this browser's notifications beside the switch when they're off.
+  told them." Telegram gets that line too, never the words ([telegram.md](telegram.md)). Settings offers this browser's
+  notifications beside the switch when they're off.
 - **The pass** (`sendFollowUpTexts`, step `follow_up_texts` of the hourly lobby job): each follow-up is claimed in one
   statement (`companion_loops.ask_tried_at`), so two passes write one text, and the thread is checked again after the
   words are drawn. At most 20 threads read and 20 texts sent a pass, 45 seconds of starting new work. When far more
