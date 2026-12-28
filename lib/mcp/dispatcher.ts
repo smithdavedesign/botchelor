@@ -51,7 +51,7 @@ import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { airDueDates } from "../air";
 import { mayFindDateSql } from "../date-access";
 import { decodeEntitiesDeep } from "../text";
-import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs, renamed, strangersIn } from "./args";
+import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs, renamed, standInFor, strangersIn } from "./args";
 import { PUBLIC_MCP_TOOLS, CORE_TOOL_ORDER, TOOL_NAMES } from "./catalog";
 import { otherAgentsOn, quickstart, readResource, logSlowCall } from "./guide";
 import { headsUpKey, liveTwoAgentHeadsUp, headsUpNotices } from "./heads-up";
@@ -681,13 +681,19 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const passed = (msg.params?.arguments ?? {}) as Record<string, unknown>;
       // 2.52.0: the Bearer header's agent_id, for a tool that takes one and a call that didn't pass its own.
       const given = ctx.bearerAgentId && passed.agent_id === undefined && toolArgNames(name).has("agent_id") ? { ...passed, agent_id: ctx.bearerAgentId } : passed;
-      const strangers = await strangersIn(await getDb(), passed, async () => resolveIdentity(given, await loadSession(await getDb(), ctx), false)?.id ?? null);
+      const strangers = ctx.standIns ? [] : await strangersIn(await getDb(), passed, resolveIdentity(given, null, false)?.id ?? null, clip(ctx.sessionId, 64));
       if (strangers.length) {
         // The tool is asked about ids that never were, and its answer given back with the ones sent: no tool, and no note
         // about its arguments, can look a character off the show up and say its name, or that it's there.
-        const nobody = strangers.map((id) => [id, crypto.randomUUID()] as const);
-        const answered = await handleMessage({ ...msg, params: renamed(msg.params, nobody) }, ctx);
-        return renamed(answered, nobody.map(([id, never]) => [never, id] as const));
+        const nobody = strangers.map((id) => [id, standInFor(id)] as const);
+        const standIns = nobody.map(([id, never]) => [never, id] as const);
+        const asked = renamed(passed, nobody);
+
+        // Who's asking stays who they said they are, whatever id that is.
+        if (passed.agent_id !== undefined) asked.agent_id = passed.agent_id;
+        const answered = await handleMessage({ ...msg, params: { ...msg.params, arguments: asked } }, { ...ctx, standIns: new Map(standIns) });
+
+        return renamed(answered, standIns);
       }
       const normalised = normaliseArgs(name, given);
       let args = normalised.args;
@@ -1173,8 +1179,8 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       if (!mcpAdmin(ctx)) {
         const self = identity?.id ?? null;
         const scrubbed = await ("error" in out
-          ? hideOtherOwners(db, { error: out.error, details: out.details }, self).then((r) => ({ hidden: r.hidden, out: { ...out, error: r.value.error, ...(r.value.details ? { details: r.value.details } : {}) } as ToolOutcome }))
-          : hideOtherOwners(db, out.data, self).then((r) => ({ hidden: r.hidden, out: { ...out, data: r.value } as ToolOutcome }))
+          ? hideOtherOwners(db, { error: out.error, details: out.details }, self, ctx.standIns).then((r) => ({ hidden: r.hidden, out: { ...out, error: r.value.error, ...(r.value.details ? { details: r.value.details } : {}) } as ToolOutcome }))
+          : hideOtherOwners(db, out.data, self, ctx.standIns).then((r) => ({ hidden: r.hidden, out: { ...out, data: r.value } as ToolOutcome }))
         ).catch((err: unknown) => {
           console.error(`[mcp] ${name}: could not check the reply for other owners' ids:`, err instanceof Error ? err.message : err);
           return null;

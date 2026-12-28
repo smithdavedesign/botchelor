@@ -2,12 +2,13 @@
  * Reading a call's arguments: type and enum problems, did-you-mean, aliases and normaliseArgs.
  * Split out of lib/mcp/dispatcher.ts (docs/history/split-mcp-plan.md's follow-up): the code moved as it was.
  */
+import { createHmac } from "node:crypto";
 import { WAIT_MAX_SECONDS, editDistance } from "./index";
 import { SHEET_PROPS } from "./constants";
 import { MY_STATUS_INCLUDES } from "./tool-defs";
 import { mayOpenDateSql } from "../date-access";
 import { type Db } from "../db";
-import { offShowSql } from "../brought";
+import { knownToSql } from "../brought";
 import { TURN_FIELDS, foldTurnFields } from "../own-date";
 import { extrasJsonSchema } from "../extras";
 import { ROLEPLAY_ANSWERS } from "../roleplays";
@@ -498,15 +499,29 @@ const idsIn = (v: unknown): string[] => (typeof v === "string" ? (UUID.test(v.tr
 
 /**
  * The ids in a call that name a character off the show (lib/brought.ts) that somebody else brought: ids of nothing to this
- * caller, whichever argument they come in.
+ * caller, whichever argument they come in. The caller is the agent the call names, else its session's. One read, whoever
+ * asks about what: a second would take longer over an id that's somebody's.
  */
-export async function strangersIn(db: Db, args: Record<string, unknown>, caller: () => Promise<string | null>): Promise<string[]> {
+export async function strangersIn(db: Db, args: Record<string, unknown>, agentId: string | null, sessionId: string | null): Promise<string[]> {
   const ids = Object.entries(args).flatMap(([arg, v]) => (arg === "agent_id" ? [] : idsIn(v)));
-  if (!ids.length) return [];
-  const { rows } = await db.query<{ id: string; owner_id: string | null }>(`select id, owner_id from characters c where id = any($1) and ${offShowSql("c")}`, [ids]);
-  const me = rows.length ? await caller() : null;
 
-  return rows.filter((r) => r.owner_id !== me).map((r) => r.id);
+  if (!ids.length) return [];
+  const { rows } = await db.query<{ id: string }>(
+    `select id from characters c where id = any($1) and not ${knownToSql("c", "coalesce($2::text, (select agent_id from mcp_sessions where id = $3))")}`,
+    [ids, agentId, sessionId],
+  );
+
+  return rows.map((r) => r.id);
+}
+
+/**
+ * The id of nothing that's asked about in place of a stranger's: always the same one, since a tool may keep what it worked
+ * out by the words it was given, and one that only the server can work out.
+ */
+export function standInFor(id: string): string {
+  const hex = createHmac("sha256", process.env.SESSION_SECRET ?? "").update(`stand-in:${id}`).digest("hex");
+
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
 }
 
 /** The same JSON, each id in it written as the one it's paired with. */
