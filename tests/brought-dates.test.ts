@@ -390,6 +390,19 @@ describe("the gate", () => {
     expect((await tool("go_on_date", me, { character_id: its, partner_id: HOUSE, preview: true })).body).toMatchObject({ can_book: false, problems: ["Give Quillon a dealbreaker first."] });
   });
 
+  it("an agent's preview of a second date says it too, before it asks", async () => {
+    const its = await finished(me);
+    const id = await dated(its, HOUSE, "unlisted");
+    const preview = async () => (await tool("plan_second_date", me, { episode_id: id, preview: true })).body;
+    expect(await preview()).toMatchObject({ second_date: { can_plan: true }, next_calls: [{ args: { name: "plan_second_date" } }] });
+
+    await t.db.query(`update characters set dealbreaker = '' where id = $1`, [its]);
+    const missing = "Give Quillon a dealbreaker first.";
+    expect(await preview()).toMatchObject({ second_date: { can_plan: false, reason: "unfinished", note: missing } });
+    expect(await preview()).not.toHaveProperty("next_calls");
+    expect(await tool("plan_second_date", me, { episode_id: id })).toMatchObject({ status: 409, body: { message: missing } });
+  });
+
   it("gives the prize back when it refuses", async () => {
     const its = await brought(me);
     expect((await post(takePrize, me, { character_id: its, cast_id: HOUSE })).status).toBe(409);
