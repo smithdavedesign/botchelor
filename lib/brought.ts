@@ -4,6 +4,7 @@
  * text lib/brought-hello.ts, and the wording of every later reply lib/companion-prompt.ts (PromptBrought).
  */
 import type { T } from "./i18n/translate";
+import { betweenLetters } from "./text";
 
 /**
  * What a date is played from that a character brought here can lack: the three its person isn't asked for, and its bio
@@ -99,9 +100,6 @@ export function sentences(text: string): string[] {
 
   return [...ended, flat.slice(from).trim()].filter(Boolean);
 }
-
-/** The last place by `at` that cuts no letter in two: an emoji is one, however many characters it takes. */
-const betweenLetters = (text: string, at: number): number => new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text).containing(at)?.index || at;
 
 /**
  * Their words in pieces a fact can hold, as typed: cut where a sentence ends, else at a space, else between two letters.
