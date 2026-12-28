@@ -130,6 +130,9 @@ function pick(sides: Side[], outcome: Outcome): Side | null {
 
 const step = (s: Side, note: string) => ({ side: letter(s), note });
 
+/** A note good enough to say aloud was said aloud, date after date ("letting it go, this once"), so these ask for more than "your way". */
+const OWN_WORDS = "Every phrase of it your own, and none of these.";
+
 /**
  * v8: the lines a crossing is played on: one of them does the other's dealbreaker without knowing it is one, the other
  * says what they just did, and the first answers for it. Where it goes from there is the ending's.
@@ -140,15 +143,15 @@ const CROSSED: Record<Outcome["ending"], { said: string; answer: string; after?:
     answer: "They've gone cold over something that is nothing to you. You don't see the crime in it and you don't take it back: stand by it on this line, a little stung.",
   },
   friends: {
-    said: "And you like them anyway. Name it on this line, warmly and your way: you could laugh about this with a friend for years, and you could never come home to it.",
-    answer: "They've just told you, kindly, what they could never live with, and you'd do it again tomorrow. You both hear what that means. Let it land lightly on this line: no apology, no hurt.",
+    said: `Until a moment ago you were half wondering about the two of you. Now you aren't, and you like them all the same. Name what they did on this line, kindly, and let them hear where that leaves you: glad of the company, and no longer wondering. ${OWN_WORDS}`,
+    answer: `They've just let you know, kindly, that something you do is more than they could live with, and it isn't a thing you'd change. You both hear what that makes of tonight. Take it lightly on this line, without apology and without hurt. ${OWN_WORDS}`,
   },
   second_date: {
-    said: "You ought to be halfway out of the door by now, and you aren't, which is news to you. Name it on this line, your way, and let them see that you're letting it go, this once, because it's them.",
-    answer: "They've just forgiven you something, and only now do you see that it was something. Own it on this line, in your own way: no grovelling, and no promise you won't keep.",
+    said: `With anyone else this is where your evening ends. Name what they did on this line, and then stay: let them see that you noticed, that it costs you something, and that you're still here. ${OWN_WORDS}`,
+    answer: `They've just let something pass that they don't let pass, and only now do you see what you did. Own it on this line without grovelling, and be honest about whether you'd do it again. ${OWN_WORDS}`,
     after: {
-      on: "Since that moment you like them more than the thing you can't stand, and you know it. It can come back once, fondly, as a joke between the two of you.",
-      by: "Since that moment you know what you did and that they let it go. You like them for it. It can come back once, as a joke between the two of you.",
+      on: "Since that moment you like them more than the thing you can't stand, and you know it. It can come back once, fondly, as a joke between the two of you. You want to see them again, and before the night is out you let that show.",
+      by: "Since that moment you know what you did and that they stayed. You like them for it. It can come back once, as a joke between the two of you. You want to see them again, and before the night is out you let that show.",
     },
   },
 };

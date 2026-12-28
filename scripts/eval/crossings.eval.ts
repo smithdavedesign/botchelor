@@ -115,7 +115,7 @@ async function find(doer: Character, owner: Character, transcript: Turn[]): Prom
       },
       { role: "user", content: `What ${owner.name} can't stand: ${JSON.stringify(owner.dealbreaker)}\nDoes ${doer.name} do it?\n\n${lines.join("\n")}` },
     ],
-    { temperature: 0, maxTokens: 600 },
+    { temperature: 0, maxTokens: 2_500 },
   );
 
   return Found.safeParse(JSON.parse(unfenced(raw))).data ?? null;

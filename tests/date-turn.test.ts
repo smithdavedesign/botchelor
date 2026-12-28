@@ -198,11 +198,13 @@ describe("which turn a date gets", () => {
     expect(on("disaster").steps.map((s) => s.side)).toEqual(["a", "b", "a"]);
     expect(on("disaster").steps[1].note).toContain("don't let it go");
     expect(on("disaster").after!.b).toContain("you've cooled toward them");
-    expect(on("friends").steps[1].note).toContain("you could never come home to it");
+    expect(on("friends").steps[1].note).toContain("no longer wondering");
     expect(on("friends").after!.b).toContain("this is a friendship, not a romance");
-    expect(on("second_date").steps[1].note).toContain("letting it go, this once");
+    expect(on("second_date").steps[1].note).toContain("that you're still here");
     expect(on("second_date").after!.b).toContain("more than the thing you can't stand");
-    expect(on("second_date").after!.a).toContain("they let it go");
+    expect(on("second_date").after!.a).toContain("that they stayed");
+    // Told in words worth repeating, these were repeated, on date after date.
+    for (const ending of ["friends", "second_date"] as const) for (const { note } of on(ending).steps.slice(1)) expect(note).toContain("Every phrase of it your own");
   });
 
   it('engine v8: a dealbreaker that says "me" or "her" is about whoever\'s it is, and the note says who that is', () => {
