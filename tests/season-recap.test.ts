@@ -177,6 +177,13 @@ describe("the Reunion is this season's", () => {
     expect(november.stats).toEqual({ couples: 0, second_dates: 0, aired: 0 });
     expect(november.awards).toEqual([]);
   });
+
+  it("leaves a second show's dates to its own season", async () => {
+    const one = await setupEpisode("second_date");
+    await api.reveal(one.episode.id, one.creator);
+    await t.db.query(`update episodes set made_for = 'bot-island' where id = $1`, [one.episode.id]);
+    expect((await getReunion(t.db)).stats).toEqual({ couples: 0, second_dates: 0, aired: 0 });
+  });
 });
 
 describe("Since you were here: a season closed", () => {
