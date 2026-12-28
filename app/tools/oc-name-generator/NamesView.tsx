@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { breakable } from "@/app/breakable";
 import { msg } from "@/lib/i18n/translate";
 import { midSentence, type PageWords } from "@/lib/i18n/words";
 import {
@@ -84,7 +85,7 @@ export default function NamesView({ style, kind, batch, words }: { style: OcName
     <>
       <section className="card names-tool">
         <p className="kicker">{style ? <Link href={to(ocNamesHref(null))}>{t("OC name generator")}</Link> : t("A free tool for original characters")}</p>
-        <h1>{info ? t(info.title) : t("OC name generator")}</h1>
+        <h1>{breakable(info ? t(info.title) : t("OC name generator"))}</h1>
         <p className="lede">
           {info
             ? t(info.blurb)
