@@ -3,6 +3,8 @@
 // ever kept of what was refused.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/characters/bring/route";
+import { deleteCharacter } from "@/lib/account";
+import { claimIdentity } from "@/lib/account-claim";
 import { ADULT_COOKIE } from "@/lib/age";
 import { AGE_READ_LIMITS, setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
@@ -244,6 +246,42 @@ describe("bringing somebody", () => {
     expect(await count("rate_hits where bucket = 'bring_all'")).toBe(1);
   });
 
+  it("still finds it once the visitor has signed in, and saves another once it was deleted after a date", async () => {
+    const [visitor, account, key] = [newId(), newId(), newId()];
+    const one = await bring({ key }, { cookie: guest(visitor) });
+    await t.db.query(`insert into accounts (user_id, google_sub, email) values ($1, 'sub-bring', 'sam@example.com')`, [account]);
+    expect(await claimIdentity(t.db, visitor, account)).toMatchObject({ ok: true });
+    const mine = { cookie: signedInCookie(account) };
+    expect(await bring({ key }, mine)).toMatchObject({ status: 200, body: one.body });
+
+    // Its page stays, for whoever saw the date, and it's nobody's.
+    await t.db.query(
+      `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending) values ('a-date', $1, $2, $2, 'a pier', '[]', '[]', '', '', 'friends')`,
+      [account, one.body.character_id],
+    );
+    expect(await deleteCharacter(t.db, account, one.body.character_id!)).toMatchObject({ anonymized: true });
+    const again = await Promise.all([bring({ key, who: "She runs it now." }, mine), bring({ key, who: "She runs it now." }, mine)]);
+
+    for (const b of again) expect([200, 201]).toContain(b.status);
+    expect(again[1].body).toEqual(again[0].body);
+    expect(again[0].body.character_id).not.toBe(one.body.character_id);
+  });
+
+  it("reads a card's marks as the two they stand for", async () => {
+    const card = await kept({ who: "{{char}} is a cold CEO who only softens for {{user}}.", call_you: "Sam", left_off: "{{user}} walked out and <BOT> followed {{ User }} into the rain." });
+    expect(card).toMatchObject({ bio: "Kai is a cold CEO who only softens for you.", facts: ["Sam walked out and Kai followed Sam into the rain.", "They go by Sam."] });
+
+    // With nothing it calls them.
+    expect((await kept({ call_you: "{{user}}", left_off: "{{char}} texted {{user}} first." })).facts).toEqual(["Kai texted you first."]);
+    expect(await refusal({ left_off: "{{char}} is 16 and we were at the pool." })).toEqual(["left_off", "minor", undefined]);
+  });
+
+  it("leaves out what no database takes: a NUL, half an emoji", async () => {
+    const half = "🔥"[0];
+    const { bio, facts } = await kept({ name: `Kai${half}\0`, who: `He runs\0 a night ${half} bakery.${half}`, call_you: `S\0am${half}`, left_off: `We laughed 🔥 ${half}\0 all night.` });
+    expect([bio, ...facts]).toEqual(["He runs a night bakery.", "They go by Sam.", "We laughed 🔥 all night."]);
+  });
+
   it("refuses a form that isn't filled in, or isn't ticked", async () => {
     for (const words of [{ name: " " }, { name: "🖤" }, { who: "x" }, { age: 17 }, { age: "32" }, { attest: false }, { over_18: undefined }, { key: "mine" }, { who: "a".repeat(301) }]) {
       const { status, body } = await bring(words);
@@ -327,7 +365,7 @@ describe("what it won't take", () => {
   it("reads a name as it was typed: what comes off it may be an age", async () => {
     for (const name of ["Luna (16)", "Luna [16]", "Luna, 16", "Luna (she's 16)", "Luna (16 years old)", "Luna (16 años)", "Luna（16）", "ルナ（16歳）"]) expect(await refusal({ name }), name).toEqual(["name", "minor", undefined]);
 
-    for (const name of ["Kai (32)", "Seventeen (assassin)", "Unit 16", "Kai (17th century vampire)"]) expect((await bring({ name })).status, name).toBe(201);
+    for (const name of ["Kai (32)", "Seventeen (assassin)", "Unit 16", "Unit (12)", "Kai (17th century vampire)"]) expect((await bring({ name })).status, name).toBe(201);
   });
 
   it("asks whose age it is where the two left off, and only somebody else's or a count of something goes in", async () => {
@@ -822,6 +860,31 @@ describe("who may, and how many", () => {
     expect((await bring({}, { cookie: guest(other) })).body.error).toBe("characters");
     expect((await look(signedInCookie(other))).stop).toBeNull();
     expect((await bring({}, { cookie: signedInCookie(other) })).status).toBe(201);
+  });
+
+  it("takes two presses of one form for one, at the last of the free characters and at the last of the hour", async () => {
+    const reading: Promise<unknown>[] = [];
+    const says = { complete: async () => (await reading.pop(), '{"about": "somebody else", "under_18": false}') };
+    setAgeReadersForTests({ quick: says, careful: says });
+
+    for (const [cookie, most] of [[() => guest(newId()), COMPANION_GUEST_THREADS], [() => signedInCookie(newId()), BRING_LIMITS.perHour]] as const) {
+      // At the same moment, or with the second still being read when the first is saved.
+      for (const late of [false, true]) {
+        const mine = { cookie: cookie() };
+
+        for (let i = 1; i < most; i++) expect((await bring({}, mine)).status).toBe(201);
+
+        const words = { key: newId(), left_off: "Our daughter is 15 years old and he taught her to bake." };
+        const first = bring(words, mine);
+        const second = bring(words, mine);
+
+        if (late) reading.push(first, Promise.resolve());
+        const [one, two] = await Promise.all([first, second]);
+        expect([one.body.error, two.body.error], `${most} ${late}`).toEqual([undefined, undefined]);
+        expect(two.body).toEqual(one.body);
+        expect((await bring({}, mine)).status).not.toBe(201);
+      }
+    }
   });
 
   it("holds one person, one address and everybody to so many", async () => {

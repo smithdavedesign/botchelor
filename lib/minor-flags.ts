@@ -84,7 +84,8 @@ export async function declaredMinor(db: Db, userId: string): Promise<boolean> {
  * what closes the rest. `address`: the request's, for flagMinor's cap; null where only a paying account can say it.
  */
 export async function closeForMinor(db: Db, userId: string, surface: MinorFlagSurface, now: Date = new Date(), address: string | null = currentAddress()): Promise<void> {
-  await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [userId, now.toISOString()]);
+  // A chat that already waits on the help lines keeps its own time, so clearing this doesn't open it.
+  await db.query(`update companion_threads set paused_at = coalesce(paused_at, $2) where user_id = $1`, [userId, now.toISOString()]);
   await flagMinor(db, userId, surface, now, address);
 }
 
@@ -194,10 +195,11 @@ export async function clearMinorFlag(db: Db, userId: string): Promise<boolean> {
   const gone = (await db.query<{ declared_at: Date | string }>(`delete from minor_flags where user_id = $1 returning declared_at`, [userId])).rows[0];
   if (!gone) return false;
   // The chats it paused (every one of theirs, at the moment it was said or after); a pause from before stays.
-  await db.query(`update companion_threads set minor_declared_at = null, paused_at = null where user_id = $1 and (minor_declared_at is not null or paused_at >= $2)`, [
-    userId,
-    new Date(gone.declared_at).toISOString(),
-  ]);
+  await db.query(
+    `update companion_threads set minor_declared_at = null, paused_at = case when paused_at < $2 then paused_at end
+      where user_id = $1 and (minor_declared_at is not null or paused_at >= $2)`,
+    [userId, new Date(gone.declared_at).toISOString()],
+  );
   await db.query(`update mcp_sessions set minor_declared_at = null where agent_id = $1`, [userId]);
 
   return true;

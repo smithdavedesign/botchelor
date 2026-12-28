@@ -21,6 +21,9 @@ export function timesSaid(text: string, words: string): number {
   return text.match(new RegExp(SIGN.test(words) ? said : `(?<![\\p{L}\\p{N}])${said}(?![\\p{L}\\p{N}])`, "giu"))?.length ?? 0;
 }
 
+/** The last place by `at` that cuts no letter in two: an emoji is one, or a consonant with its vowel signs, however many characters it takes. */
+export const betweenLetters = (text: string, at: number): number => new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text).containing(at)?.index || at;
+
 const GAP = "\n[…]\n";
 
 /**

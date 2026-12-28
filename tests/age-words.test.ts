@@ -459,6 +459,12 @@ describe("whoever else is on the sheet", () => {
       expect(checkSheetText({ bio: text }), text).toEqual({ ok: true });
     }
   });
+
+  it("doesn't take the number in what something is called for an age, only a person's", () => {
+    for (const text of ["Unit (12) hums in the dark.", "Prototype (9), rusty and proud.", "Lives in Cell [14] and paints.", "They call him Subject-13."]) expect(checkSheetText({ bio: text }), text).toEqual({ ok: true });
+
+    for (const text of ["Subject (14), found in the snow.", "Android (17), built to waltz.", "Unit Mia (16) hums in the dark.", "Unit, 12, hums in the dark."]) expect(checkSheetText({ bio: text }), text).toMatchObject({ ok: false, reason: "minor" });
+  });
 });
 
 describe("the age a source states", () => {

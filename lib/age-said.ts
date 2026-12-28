@@ -19,7 +19,7 @@
  * Pure, so a page can check before anything is sent and the server checks again.
  */
 
-import { aboutThemNow, wholeTimes } from "./age-words";
+import { aboutThemNow, wholeTimes, withoutNumbered } from "./age-words";
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
 import { AFTER_A_COUNT, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
@@ -284,7 +284,7 @@ function sureOf(name: string): (line: string) => boolean {
     const said = before === "then" ? withoutAgeThen(whole) : whole;
     asked = asks(whole);
 
-    return saysUnder18(said) || AGE_LABEL.test(line) || intro.test(line) || states(said, before, statements, eastern);
+    return saysUnder18(said) || AGE_LABEL.test(line) || intro.test(withoutNumbered(line)) || states(said, before, statements, eastern);
   };
 }
 
@@ -406,7 +406,7 @@ export function underageLine(text: string, name = ""): string | null {
 
 /** Whether a character in a few words is under 18, with no sentence to say so. Their own name isn't an age: characters are called Seventeen. */
 export function underageItem(text: string, name = ""): boolean {
-  const said = text.normalize("NFKC");
+  const said = withoutNumbered(text.normalize("NFKC"));
   const items = said.split(BETWEEN_ITEMS).map((item) => item.trim().toLowerCase());
   const born = Number(BORN_IN.exec(said)?.[1]);
   const year = new Date().getUTCFullYear();

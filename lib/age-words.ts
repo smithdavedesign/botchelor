@@ -313,6 +313,11 @@ export function youngRomance(sentence: string): string | null {
 
 /* ------------------------------------------- their own age, as a profile puts it ------------------------------------------- */
 
+/** "Unit (12)", "Cell-14", "Subject-13": a number that's part of what something is called. "Subject (14)" is a person with an age. */
+const NUMBERED = /(?<![\p{L}\p{N}])(?:(?:unit|prototype|project|version|number|room|cell)\s?[([]\s?\d{1,2}\s?[)\]]|(?:unit|prototype|project|version|number|room|cell|subject|specimen|experiment)-\d{1,2}(?![\p{L}\p{N}]))/giu;
+
+export const withoutNumbered = (text: string): string => text.replace(NUMBERED, " ");
+
 const FIVE_TO_17 = `(?:[5-9]|five|six|seven|eight|nine|${TEN_TO_17})`;
 const LETTERS = "[a-z'’-]{2,20}";
 /** What makes the number a count, a size or a time after all. */
@@ -366,8 +371,10 @@ const ANYBODY_ELSE = new RegExp(SOMEBODY);
 /** Somebody else's birthday, or a pet's, or a child they took in. */
 const SOMEBODY_BEFORE = new RegExp(`${SOMEBODY}[^.!?]{0,40}$`);
 
-/** The words that give a character's own age as under 18, as a profile puts them (`folded`: lower case, commas kept), or null. */
-export function profileAge(folded: string): string | null {
+/** The words that give a character's own age as under 18, as a profile puts them (`sheet`: lower case, commas kept), or null. */
+export function profileAge(sheet: string): string | null {
+  const folded = withoutNumbered(sheet);
+
   if (!/\b(?:[3-9]|1[0-8]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh)teen|grade)(?:\b|[fm]\b)/.test(folded)) return null;
 
   // Past the first sentence, only when nobody else has come up: "Has two sons. Max, 8, collects bugs."

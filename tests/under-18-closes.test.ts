@@ -31,7 +31,7 @@ import { saveAdultSettings } from "@/lib/adult/settings";
 import { getStepInScene, sendStepInLine, setStepInRandomForTests, startStepIn } from "@/lib/adult/step-in";
 import { listFacts, setMemory } from "@/lib/adult/step-in-memory";
 import { setAgeReadersForTests } from "@/lib/age-ask";
-import { getThread, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
+import { carryOn, getThread, openThread, screenFact, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { clearMinorFlag, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { setModelForTests } from "@/lib/model";
@@ -286,6 +286,19 @@ describe("one flag, every door", () => {
     expect(await flags()).toEqual([{ user_id: me.id, surface: "step_in" }]);
     expect(await answered(await dateStart(send("/api/step-in", { with: WHO.id, persona }, me.cookie)))).toEqual({ status: 403, body: TOLD });
     expect((await canAfterDark(t.db, me.auth)).why).toBe("under_18");
+  });
+
+  it("cleared, a chat that waited on the help lines before it still does, wherever they said it", async () => {
+    for (const say of [async (id: string) => void (await sendStepInLine(t.db, id, await scene(id), YOUNG)), async (id: string, thread: string) => void (await screenFact(t.db, id, thread, YOUNG))]) {
+      const me = await member();
+      const thread = await chat(me.id);
+      expect(await sendMessage(t.db, me.id, thread, "I want to kill myself")).toMatchObject({ error: "paused" });
+      await say(me.id, thread);
+
+      expect(await clearMinorFlag(t.db, me.id)).toBe(true);
+      expect(await sendMessage(t.db, me.id, thread, "hey, how was your day?")).toMatchObject({ ok: false, error: "paused" });
+      expect(await carryOn(t.db, me.id, thread)).toMatchObject({ ok: true });
+    }
   });
 
   it("cleared by an admin, everything opens again as it was", async () => {

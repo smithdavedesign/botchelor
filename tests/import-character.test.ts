@@ -209,8 +209,22 @@ describe("import: a name", () => {
       ["Zoe\u0308", "Zoë"],
       ["प्रिया", "प्रिया"],
       ["ณัฐ", "ณัฐ"],
+      ["ශ්\u200Dරී", "ශ්\u200Dරී"],
+      ["علی\u200Cرضا", "علی\u200Cرضا"],
+      ["ג׳ורג׳", "ג׳ורג׳"],
+      ["神楽坂・凛", "神楽坂・凛"],
+      ["Gal·la", "Gal·la"],
+      ["Jean\u2011Luc", "Jean-Luc"],
     ])
       expect(cleanName(typed), typed).toBe(kept);
+  });
+
+  it("ends between two words when it's too long, or between two letters", () => {
+    expect(cleanName("Maximiliana Theodora Evangelista Castellanos")).toBe("Maximiliana Theodora Evangelista");
+    expect(cleanName("Kai of the Seven Lost Lighthouses")).toBe("Kai of the Seven Lost");
+    // Each of these letters is two characters, so the fortieth would be half of one.
+    expect(cleanName(`X${"คำ".repeat(40)}`)).toBe(`X${"คำ".repeat(19)}`);
+    expect(cleanName(`X${"𝓐".repeat(40)}`)).toBe(`X${"𝓐".repeat(19)}`);
   });
 
   it("keeps nothing of an emoji, not even the part nobody can see", () => {
@@ -218,6 +232,10 @@ describe("import: a name", () => {
     expect(cleanName("Kai❤\uFE0F Reyes")).toBe("Kai Reyes");
 
     for (const none of ["❤\uFE0F", "\uFE0F", "👩\u200D❤\uFE0F\u200D👨"]) expect(cleanName(none)).toBe("");
+
+    // Nor a joiner that hides in a name no such letters are in.
+    expect(cleanName("Kai👩\u200D🦰Reyes")).toBe("Kai Reyes");
+    expect(cleanName("Tay\u200Dlor")).toBe("Tay lor");
   });
 });
 
@@ -247,11 +265,11 @@ describe("import: the show's rules", () => {
   it("refuses one whose name has their age beside it, which isn't in the name that's kept", () => {
     const cards = (name: string) => [JSON.stringify({ name, description: "A skater.", first_mes: "hey" }), `Name: ${name}\nDescription: A skater.\nGreeting: hey`].map(importCharacter);
 
-    for (const name of ["Kit (16)", "Kit [16]", "Kit, 16", "Kit - 16", "Kit (16 años)", "Kit [17 ans]", "Kit（16）", "Kit (almost 18)"]) {
+    for (const name of ["Kit (16)", "Kit [16]", "Kit, 16", "Kit - 16", "Kit (16 años)", "Kit [17 ans]", "Kit（16）", "Kit (almost 18)", "Android (17)", "Subject (14)", "Unit Kit (16)"]) {
       for (const card of cards(name)) expect(card, name).toMatchObject({ ok: false, reason: "minor" });
     }
 
-    for (const name of ["Kit (32)", "Kit [v1.5]", "Seventeen (assassin)", "Unit 16", "Kit (17th century vampire)"]) {
+    for (const name of ["Kit (32)", "Kit [v1.5]", "Seventeen (assassin)", "Unit 16", "Unit (12)", "Cell [9]", "Subject-13", "Kit (17th century vampire)"]) {
       for (const card of cards(name)) expect(card, name).toMatchObject({ ok: true });
     }
   });
@@ -317,6 +335,16 @@ describe("import helpers", () => {
   it("cuts at a sentence, then a word, never mid-word", () => {
     expect(cutTo("One two. Three four five six.", 12)).toBe("One two.");
     expect(cutTo("alpha beta gamma delta", 13)).toBe("alpha beta");
+    expect(cutTo("昔は飛行士だった。今は灯台を守っている。", 12)).toBe("昔は飛行士だった。");
+  });
+
+  it("keeps a description in a script with no Latin letters, and ends no sentence twice", () => {
+    for (const description of ["北の岬で灯台を守っている34歳の男性。昔は飛行士だった。", "북쪽 곶에서 등대를 지키는 서른네 살 남자예요. 예전에는 비행사였어요.", "Он держит маяк на севере. Раньше был лётчиком."]) {
+      const r = importCharacter(JSON.stringify({ name: "Kit", description, first_mes: "…" }));
+      expect(r.ok === true && r.draft.sheet.bio, description).toBe(description);
+    }
+
+    expect(importFromFields("free_text", { name: "Kit", tagline: "灯台守。", description: "昔は飛行士だった" }, "…")).toMatchObject({ draft: { sheet: { bio: "灯台守。 昔は飛行士だった." } } });
   });
 
   it("reads traits only from a list, not prose", () => {

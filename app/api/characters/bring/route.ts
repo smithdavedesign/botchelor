@@ -11,18 +11,25 @@ import { companionThreadHref } from "@/lib/companion-shared";
 import { CRISIS_RESOURCES, crisisField, str, type CrisisResources } from "@/lib/crisis";
 import { crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { getDb, type Db } from "@/lib/db";
+import { BIO_MAX } from "@/lib/field-limits";
 import { handle, json, readJson, session, type Session } from "@/lib/http";
 import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
-import { cleanName } from "@/lib/import-character";
+import { cleanName, cutTo, withNames } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { detectLanguage } from "@/lib/language";
 import { recordLanguage } from "@/lib/language-seen";
 import { atLimit, countHit, overPersonLimit, visitorKey } from "@/lib/limits";
 import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
+import { inFlight } from "@/lib/shared-cache";
 import { countCrisis, lineInCrisis } from "@/lib/step-in";
 import { companionGuest } from "../../companion/access";
 
-const line = (max: number) => z.string().max(max).transform((s) => s.replace(/\s+/g, " ").trim());
+/** As typed, on one line. A NUL or half an emoji, which no database takes, is left out. */
+const line = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((s) => s.replace(/[^\P{Cc}\s]|\p{Cs}/gu, "").replace(/\s+/g, " ").trim());
 
 const Bring = z.object({
   /** The form's own id for these words: sent again, it's the same character (lib/bring.ts). */
@@ -151,9 +158,12 @@ export const POST = handle(async (req: Request) => {
   const read = Bring.safeParse(body);
 
   if (!read.success) return early(422, "invalid_bring");
-  const input = read.data;
-  const { who, call_you, left_off } = input;
-  const name = cleanName(input.name);
+  const name = cleanName(read.data.name);
+  // From a card pasted as it is. Who they are may be on the show one day, so nobody's own name goes in that.
+  const call_you = withNames(read.data.call_you, name, "").trim();
+  const who = cutTo(withNames(read.data.who, name), BIO_MAX);
+  const left_off = withNames(read.data.left_off, name, call_you || undefined);
+  const input = { ...read.data, who, call_you, left_off };
 
   if (!(await mayChat(db, req, sess))) return early(404, "closed");
 
@@ -234,31 +244,44 @@ export const POST = handle(async (req: Request) => {
 
   if (bio.length < WHO_MIN) return refused({ field: "who", reason: "other" });
 
-  const out = await ranOut(db, sess);
-
-  if (out) return stopped(401, out);
-
-  if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return stopped(429, "limited");
-
   const calls = kept("call_you");
 
-  const b = await saveBrought(db, {
-    userId: sess.userId,
-    key: input.key,
-    name,
-    age: input.age,
-    who: bio,
-    pronouns: input.pronouns ?? guessedPronouns(who, left_off, locale),
-    from: input.from,
-    left: leftOffFacts(kept("left_off")),
-    about: calls ? [{ kind: "name", text: `They go by ${calls}.` }] : [],
-    paused: help !== null,
-  });
+  const keep = async (): Promise<Brought | BringStop> => {
+    // Another press of this form may have saved it by now, and used up what was left.
+    const already = await broughtBefore(db, sess.userId, input.key);
 
-  if (b.fresh) {
-    await countHit(db, "bring_all", "all");
-    await recordLanguage(db, sess.userId, "web_create", [who, left_off]);
-  }
+    if (already) return already;
+    const out = await ranOut(db, sess);
 
-  return saved(b);
+    if (out) return out;
+
+    if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return "limited";
+
+    const b = await saveBrought(db, {
+      userId: sess.userId,
+      key: input.key,
+      name,
+      age: input.age,
+      who: bio,
+      pronouns: input.pronouns ?? guessedPronouns(who, left_off, locale),
+      from: input.from,
+      left: leftOffFacts(kept("left_off")),
+      about: calls ? [{ kind: "name", text: `They go by ${calls}.` }] : [],
+      paused: help !== null,
+    });
+
+    if (b.fresh) {
+      await countHit(db, "bring_all", "all");
+      await recordLanguage(db, sess.userId, "web_create", [who, left_off]);
+    }
+
+    return b;
+  };
+
+  // Two presses at the same moment are one: the second gets what the first got.
+  const done = await inFlight(db, `bring:${sess.userId}:${input.key}`, keep);
+
+  if (typeof done === "string") return stopped(done === "limited" ? 429 : 401, done);
+
+  return saved(done);
 });

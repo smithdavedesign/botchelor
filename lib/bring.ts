@@ -47,22 +47,29 @@ export type Bringing = {
 /** `fresh` is false when it had been saved already. */
 export type Brought = { characterId: string; threadId: string; fresh: boolean };
 
-/** The same person and form always give the same id. A UUID of version 8, which RFC 9562 keeps for ids made one's own way. */
-function characterIdFor(userId: string, key: string): string {
-  const h = createHash("sha256").update(`bring:${userId}:${key}`).digest().subarray(0, 16);
-  h[6] = (h[6] & 0x0f) | 0x80;
-  h[8] = (h[8] & 0x3f) | 0x80;
-  const hex = h.toString("hex");
+/** How many characters one form can save: another only once the last isn't theirs any more (deleted after a date, its page stays). */
+const SAVES = 4;
 
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
-}
+/**
+ * The same form always gives the same ids, in the same order, so it's found again by whoever has it now: a guest signs in,
+ * and what they brought moves to the account. UUIDs of version 8, which RFC 9562 keeps for ids made one's own way.
+ */
+const idsFor = (key: string): string[] =>
+  Array.from({ length: SAVES }, (_, nth) => {
+    const h = createHash("sha256").update(`bring:${key}:${nth}`).digest().subarray(0, 16);
+    h[6] = (h[6] & 0x0f) | 0x80;
+    h[8] = (h[8] & 0x3f) | 0x80;
+    const hex = h.toString("hex");
+
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+  });
 
 /** What this form saved before, or null. */
 export async function broughtBefore(db: Db, userId: string, key: string): Promise<Brought | null> {
   const { rows } = await db.query<{ character_id: string; thread_id: string }>(
     `select t.character_id, t.id as thread_id from companion_threads t join characters c on c.id = t.character_id
-      where t.character_id = $1 and t.user_id = $2 and c.owner_id = $2`,
-    [characterIdFor(userId, key), userId],
+      where t.character_id = any($1::text[]) and t.user_id = $2 and c.owner_id = $2`,
+    [idsFor(key), userId],
   );
   const r = rows[0];
 
@@ -71,39 +78,44 @@ export async function broughtBefore(db: Db, userId: string, key: string): Promis
 
 /** Saves it, or finds what the same form saved. A character whose chat they deleted gets a new one, with what they say now. */
 export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): Promise<Brought> {
-  const characterId = characterIdFor(b.userId, b.key);
   const threadId = randomUUID();
   // A millisecond apart, so they're read back in the order written.
   const facts = [...b.left.map((text) => ({ kind: LEFT_OFF_KIND, text })), ...b.about].map((f, i) => ({ id: randomUUID(), ...f, at: new Date(now.getTime() + i).toISOString() }));
   const brought: ThreadBrought = { v: 1, from: b.from, at: now.toISOString() };
-  const { rows } = await db.query<{ id: string }>(
-    `with them as (
-       insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, pronouns, visibility, partner_style, created_at, brought_at)
-       values ($1, $2, false, $3, $4, $5, '[]'::jsonb, '', '', $6, 'private', 'open', $7, $7)
-       on conflict (id) do update set id = excluded.id where characters.owner_id = excluded.owner_id
-       returning id
-     ), chat as (
-       insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at)
-       select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13 from them
-       on conflict (user_id, character_id) do nothing
-       returning id
-     ), notice as (
-       insert into companion_messages (id, thread_id, role, text, created_at)
-       select $10, chat.id, 'system', $11, $7 from chat
-     ), known as (
-       insert into companion_facts (id, thread_id, kind, text, pinned, edited_by_user, created_at)
-       select x.id, chat.id, x.kind, x.text, true, true, x.at
-         from chat, jsonb_to_recordset($12::jsonb) as x (id text, kind text, text text, at timestamptz)
-     )
-     select id from chat`,
-    [
-      characterId, b.userId, b.name, b.age, b.who, b.pronouns, now.toISOString(),
-      threadId, JSON.stringify(brought), randomUUID(), companionNotice(b.name), JSON.stringify(facts), b.paused ? now.toISOString() : null,
-    ],
-  );
-  if (rows.length) return { characterId, threadId, fresh: true };
 
-  const before = await broughtBefore(db, b.userId, b.key);
-  if (!before) throw new Error("bring: saved nothing, and nothing was saved before");
-  return before;
+  for (const characterId of idsFor(b.key)) {
+    const { rows } = await db.query<{ id: string }>(
+      `with them as (
+         insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, pronouns, visibility, partner_style, created_at, brought_at)
+         values ($1, $2, false, $3, $4, $5, '[]'::jsonb, '', '', $6, 'private', 'open', $7, $7)
+         on conflict (id) do update set id = excluded.id where characters.owner_id = excluded.owner_id
+         returning id
+       ), chat as (
+         insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at)
+         select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13 from them
+         on conflict (user_id, character_id) do nothing
+         returning id
+       ), notice as (
+         insert into companion_messages (id, thread_id, role, text, created_at)
+         select $10, chat.id, 'system', $11, $7 from chat
+       ), known as (
+         insert into companion_facts (id, thread_id, kind, text, pinned, edited_by_user, created_at)
+         select x.id, chat.id, x.kind, x.text, true, true, x.at
+           from chat, jsonb_to_recordset($12::jsonb) as x (id text, kind text, text text, at timestamptz)
+       )
+       select id from chat`,
+      [
+        characterId, b.userId, b.name, b.age, b.who, b.pronouns, now.toISOString(),
+        threadId, JSON.stringify(brought), randomUUID(), companionNotice(b.name), JSON.stringify(facts), b.paused ? now.toISOString() : null,
+      ],
+    );
+
+    if (rows.length) return { characterId, threadId, fresh: true };
+
+    const before = await broughtBefore(db, b.userId, b.key);
+
+    if (before) return before;
+  }
+
+  throw new Error("bring: none of this form's characters is theirs any more");
 }
