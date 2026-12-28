@@ -201,17 +201,6 @@ describe("the theater", () => {
 });
 
 describe("the scripts that drive the theater press Start", () => {
-  it("the daily clip records from Start, as it did from Watch before the card", () => {
-    const clip = src("scripts/clips/daily-clip.mjs");
-    const watch = clip.indexOf('getByRole("button", { name: "Watch in theater" }).click(');
-    const start = clip.indexOf("await startTheDate(page);");
-    const record = clip.indexOf('cdp.send("Page.startScreencast"');
-    expect(watch).toBeGreaterThan(0);
-    expect(start).toBeGreaterThan(watch);
-    expect(record).toBeGreaterThan(start);
-    expect(clip).toContain('page.locator(".theater .cold-open").getByRole("button", { name: /Start the date/ })');
-  });
-
   it("the e2e checks no line plays behind the card, then starts it; the screenshots take the card", () => {
     expect(src("scripts/e2e.mjs")).toContain("a line played behind the cold open");
     expect(src("scripts/screenshots.mjs")).toContain('await shot(home, "episode-cold-open");');

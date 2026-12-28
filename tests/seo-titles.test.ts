@@ -181,7 +181,7 @@ describe("structured data", () => {
   it("a character's profile names their portrait when they have one, as a full address", () => {
     const c = { id: "c-1", name: "Ira Fenn", bio: "Bakes at night.", house: false };
     const person = (ld: Record<string, unknown>) => ld.mainEntity as Record<string, unknown>;
-    expect(person(characterJsonLd(c, "https://b.test", "/api/assets/a-1.webp?w=384")).image).toBe("https://b.test/api/assets/a-1.webp?w=384");
+    expect(person(characterJsonLd(c, "https://b.test", "/api/assets/a-1.webp?w=384&cut=head")).image).toBe("https://b.test/api/assets/a-1.webp?w=384&cut=head");
     expect(person(characterJsonLd(c, "https://b.test")).image).toBeUndefined();
     expect(source("app/characters/[id]/page.tsx")).toContain("characterJsonLd(c, undefined, faceSrc)");
   });

@@ -53,6 +53,7 @@ const from = <T>(table: Record<string, T>, key: string | undefined): T | undefin
 const SKIN: Record<string, readonly [lighter: string, usual: string, deeper: string]> = {
   caucasian: ["pale", "fair", "olive"],
   asian: ["pale", "light", "tan"],
+  south_asian: ["tan", "brown", "deep"],
   latina: ["olive", "tan", "brown"],
   arab: ["light", "olive", "tan"],
   black: ["brown", "deep", "ebony"],

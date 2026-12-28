@@ -2,7 +2,7 @@
 
 An episode cut is a hand-edited vertical video, 30 to 90 seconds long, made from one or more aired dates. It was added in November 2026 as part B of "December: first real audience".
 
-The daily clip (`scripts/clips/daily-clip.mjs`) films the theater as it plays. A cut works differently: a person picks the best stretch of a date and tells it as a story. It opens on a line, introduces the two, plays the lines that matter, then shows the private thought or diary line that disagrees, how it ended, and a closing card. The person writes an edit decision list (EDL), and `scripts/clips/episode-cut.mjs` renders it.
+The daily clip (`scripts/clips/daily-clip.mjs`) edits one date by itself, start to finish. A cut works differently: a person picks the best stretch of a date and tells it as a story. It opens on a line, introduces the two, plays the lines that matter, then shows the private thought or diary line that disagrees, how it ended, and a closing card. The person writes an edit decision list (EDL), and `scripts/clips/episode-cut.mjs` renders it.
 
 ```
 node scripts/clips/episode-cut.mjs docs/clips/edl/05-she-knew-the-way-out.json
@@ -74,9 +74,9 @@ The voices are Kokoro on Venice, at speed 1.1 (`VOICE_SPEED`). The key comes fro
 Every closing card points to `botchelor.com/december`. That is a 307 in `lib/site-redirects.ts`: it goes to `/casting` until the December season page exists, then to that page. People type it from a video, so the redirect adds `utm_source=clip&utm_medium=clip&utm_campaign=december`, the way `/vote` does for the daily clips. The engagement log then counts those visits under campaign "december".
 
 ## The daily episode (`scripts/clips/daily-episode.mjs`, 2026-11-19)
-Once the six hand-edited cuts are out, the loop's daily kit is cut the same way, automatically. `post-kit.mjs <episode>` (what the marketing loop runs) now builds it; `--recording` or `POST_KIT_RECORDING=1` makes the old recorded kit, and a date with fewer than 4 spoken lines falls back to it.
+Once the six hand-edited cuts are out, the loop's daily kit is cut the same way, automatically. `post-kit.mjs <episode>` (what the marketing loop runs) builds it. A date with fewer than 4 spoken lines has no episode (the loop takes the day's clip, which has 8 or more).
 
-Why: the recorded kit opened on a 55-word block of text faded up from black, then showed the theater at phone size with small type and the player's buttons. Seven of those on YouTube Shorts drew 72 views in all (2026-11-11 to 11-19).
+Why: until 2026-11-19 the kit was a recording of the theater. It opened on a 55-word block of text faded up from black, then showed the theater at phone size with small type and the player's buttons. Seven of those on YouTube Shorts drew 72 views in all (2026-11-11 to 11-19).
 
 The edit, about 25 to 35 s (`TARGET_SECONDS` 34; the earliest lead-up lines go first when it runs long):
 

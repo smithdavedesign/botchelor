@@ -5,7 +5,9 @@ import StaticOg from "@/app/opengraph-image";
 import { recordAsset, reviewAsset } from "@/lib/assets";
 import { SHARE_IMAGE } from "@/lib/seo";
 import { REPORT_HIDE_THRESHOLD } from "@/lib/rules";
-import { api, newUserCookie, setupEpisode, startTestDb } from "./helpers";
+import { portraitJpeg } from "@/lib/date-photo";
+import { BEARD, fullLength, HAIR, share } from "./drawn-person";
+import { api, HOUSE_PARTNER_ID, newUserCookie, setupEpisode, startTestDb } from "./helpers";
 
 // The 8-byte PNG signature. ImageResponse renders lazily, so reading the body is what actually runs Satori
 // — the exact step that crashed the episode card ("Expected <div> to have display: flex ... >1 child").
@@ -54,6 +56,21 @@ describe("opengraph images render to PNG (next/og / Satori)", () => {
     await reviewAsset(t.db, await recordAsset(t.db, { content_rating: "pg", character_id: character.id, kind: "portrait", source_type: "generated", source_model: "openai:test", url: png }), "approved");
     await renderPng(await CharacterOg({ params: Promise.resolve({ id: character.id }) }));
     await renderPng(await EpisodeOg({ params: Promise.resolve({ id: episode.id }) }));
+  });
+
+  it("a made character's card has their whole head in it: it was cut off at the eyes (2026-12-28)", async () => {
+    const { character } = await setupEpisode();
+    await reviewAsset(t.db, await recordAsset(t.db, { content_rating: "pg", character_id: character.id, kind: "portrait", source_type: "generated", source_model: "test", url: `data:image/png;base64,${(await fullLength()).toString("base64")}` }), "approved");
+    const card = Buffer.from(await (await CharacterOg({ params: Promise.resolve({ id: character.id }) })).arrayBuffer());
+    // The tile is 300 px square, an eighth of the card.
+    expect(await share(card, HAIR)).toBeGreaterThan(0.02 / 8);
+    expect(await share(card, BEARD)).toBeGreaterThan(0.02 / 8);
+  });
+
+  it("a house character's face is on the date's card too, not their initials", async () => {
+    expect(await portraitJpeg(t.db, HOUSE_PARTNER_ID, { width: 96, height: 96 })).toMatch(/^data:image\/jpeg;base64,/);
+    const { episode } = await setupEpisode();
+    expect((await EpisodeOg({ params: Promise.resolve({ id: episode.id }) })).headers.get("x-ai-generated")).toBeTruthy();
   });
 
   it("both cards are cached a day at the CDN, with or without a portrait (2026-11-01 audit, R7: 8–11 s, every unfurl)", async () => {

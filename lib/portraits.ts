@@ -48,6 +48,36 @@ export function portraitAt(path: string | null | undefined, drawnPx: number): st
   return width ? `/cast/${m[1]}-${width}.webp` : path;
 }
 
+/** How a small copy is cut out of a made portrait: a square with the whole head in it, or the whole picture. */
+export type PictureCut = "head" | "none";
+
+/** The widths the squares come in. Every address names one of them, so a face drawn at 36, 40 and 44 px is one download. */
+const SQUARE_WIDTHS = [64, 128, 256, 384, 640] as const;
+/** The one width the whole picture comes in: none of the squares', since a kept copy is found by its width (character_asset_thumbs). */
+const WHOLE_WIDTH = 768;
+
+/** The width of the copy sent to whoever wants one `wanted` pixels wide: the next one up, else the widest. */
+export function copyWidth(wanted: number, cut: PictureCut): number {
+  if (cut === "none") return WHOLE_WIDTH;
+  return SQUARE_WIDTHS.find((w) => w >= wanted) ?? SQUARE_WIDTHS[SQUARE_WIDTHS.length - 1];
+}
+
+const ASSET_PATH = /^\/api\/assets\/[^/?.]+$/;
+
+/**
+ * A character's picture at about twice the size it's drawn, for sharp screens, instead of the 1024px original: a made
+ * portrait (/api/assets/<id>) as a square around the head, or whole for a box about its own shape (3:4, 4:5); a house-look
+ * one (/cast) by its own small copies.
+ *
+ * The address ends in .webp so Cloudflare keeps it at the edge: it caches by file extension, and with no extension every
+ * thumbnail for every visitor reached the one replica (2026-11-01 audit, R3). It says how the copy is cut because
+ * browsers keep one for a year. A gated picture still answers private, so it's never kept for everyone.
+ */
+export function sized(src: string | null | undefined, drawnPx: number, cut: PictureCut = "head"): string | null {
+  if (!src || !ASSET_PATH.test(src)) return portraitAt(src, drawnPx);
+  return `${src}.webp?w=${copyWidth(drawnPx * 2, cut)}&cut=${cut}`;
+}
+
 /**
  * How the show draws a character, where only the row is at hand: the house look (2.5D) for the fixed house cast, whose
  * committed file is their house-look portrait, else their own style. showStyleSql (lib/art-style.ts) is the same in SQL,

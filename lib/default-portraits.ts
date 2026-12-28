@@ -5,7 +5,8 @@
  *
  * - **On creation:** schedulePortrait, after the response, for every new character (app/api/characters/route.ts).
  * - **Backstop:** portraitSweep, a few at a time on the hourly lobby job, for whoever still has none (every character
- *   made before this, and any whose draw failed).
+ *   made before this, and any whose draw failed). It also clears the faces drawn for drafts nobody saved
+ *   (lib/draft-face.ts).
  * - **Which model:** a character with looks picked is drawn from them on our fal key, Hive-screened, free to them
  *   (lib/looks-draw.ts drawLooksPortrait, capped per day). Anyone else, or a looks draw that was refused or over its cap, gets the
  *   show's own: Venice safe mode from their written look or bio, PG-checked (lib/agent-portraits.ts drawShowPortrait).
@@ -19,6 +20,7 @@
 import type { Db } from "./db";
 import { drawShowPortrait, nextTryDue, portraitTargets } from "./agent-portraits";
 import { reviewAsset } from "./assets";
+import { sweepDraftFaces } from "./draft-face";
 import { drawLooksPortrait } from "./looks-draw";
 import { dataUrlLooksBlurred } from "./picture-blur";
 import { DELETED_OWNER } from "./rules";
@@ -96,6 +98,7 @@ export async function schedulePortrait(db: Db, characterId: string): Promise<voi
 
 /** The next few characters with no headshot, drawn. Returns how many got one and how many are still waiting. */
 export async function portraitSweep(db: Db, size = PORTRAIT_SWEEP): Promise<{ drawn: number; failed: number; left: number }> {
+  await sweepDraftFaces(db);
   if (!defaultPortraitsEnabled()) return { drawn: 0, failed: 0, left: 0 };
   const todo = await portraitTargets(db, size, { all: true });
   const results = await Promise.all(todo.map((id) => ensurePortrait(db, id)));

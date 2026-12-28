@@ -11,7 +11,8 @@ export type CliffFilm = { scenes?: { src: string; caption?: string }[]; confessi
 export type FilmClip = { src: string; seconds: number; line: string };
 export type FilmSceneRef = { src: string; caption: string };
 export type CliffEdl = Edl & { format: "cliffhanger"; pick: Pair["how"]; scenes?: FilmSceneRef[]; segments: (Edl["segments"][number] & { ask?: boolean; clip?: FilmClip })[] };
-export type Shot = { kind: "scene" | "clip"; file: string; at: number; secs: number };
+export type Camera = { across?: [number, number]; zoom?: [number, number] };
+export type Shot = { kind: "scene" | "clip"; file: string; at: number; secs: number; camera?: Camera; dip?: boolean };
 export type Face = { file: string; kind: "loop" | "still"; from: string };
 export type FaceChoice = { url: string; kind: "loop" | "still"; from: string };
 export type Tile = { x: number; y: number; w: number; h: number };
@@ -58,6 +59,8 @@ export const CARD_OVERLAP: { line: number; ask: number };
 export const STILL_ZOOM: { from: number; to: number };
 export const SHOT_AREA: Tile;
 export const SCENE_ZOOM: { from: number; to: number };
+export const DIP_S: number;
+export const HEAD: string;
 export function baseHtml(e: CutEpisode, opts: { base: string }): string;
 export function layerHtml(beat: Beat, opts: { e: CutEpisode; n?: number; shown?: number | null; plain?: boolean }): string;
 export function cliffArgs(input: {
@@ -68,6 +71,7 @@ export function cliffArgs(input: {
   voices: ({ file: string; at: number } | null)[];
   total: number;
   out: string;
+  area?: Tile;
 }): string[];
 export function cliffSeconds(beats: Pick<Beat, "kind" | "voiced" | "secs">[], voiceSecs: number[], fixed?: (number | undefined)[]): number[];
 export function fileKind(bytes: Uint8Array): "mp4" | "webp" | "png" | "jpg" | null;

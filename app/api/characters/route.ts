@@ -12,6 +12,7 @@ import { cleanOwnSecrets, HidingInput, setOwnSecrets } from "@/lib/cast-secrets"
 import { scheduleWelcome } from "@/lib/welcome";
 import { schedulePortrait } from "@/lib/default-portraits";
 import { claimArt } from "@/lib/showcase-art";
+import { adoptDraftFace } from "@/lib/draft-face";
 import { recordLanguage } from "@/lib/language-seen";
 import { scheduleConceptEmbedding, scheduleOriginalityRecord } from "@/lib/originality-concept";
 import { gateAfterDarkLooks } from "@/lib/looks-draw";
@@ -96,6 +97,8 @@ const CharacterInput = z.object({
   keep_name: z.boolean().optional(),
   // "Make them yours" (lib/showcase-art.ts): a posted picture of original art, to be their portrait.
   art_id: z.string().min(1).max(64).optional(),
+  // The face drawn while they were still a draft (lib/draft-face.ts), kept when it's the look being saved.
+  face_id: z.string().min(1).max(64).optional(),
 });
 
 export const POST = handle(async (req) => {
@@ -220,6 +223,7 @@ export const POST = handle(async (req) => {
   await scheduleOriginalityRecord(db, id);
   // Original art made theirs (lib/showcase-art.ts claimArt) is their headshot; else, or if someone got there first, one is drawn.
   const art = input.art_id ? await claimArt(db, input.art_id, id) : null;
+  const face = art !== "claimed" && input.face_id && (await adoptDraftFace(db, id, input.face_id)) ? input.face_id : null;
   // Every character has a headshot (lib/default-portraits.ts), drawn after the response whoever made it.
   await schedulePortrait(db, id);
   // A person's character, swipe-ready: the welcome experiment (lib/welcome.ts), after the response. Never an agent's.
@@ -227,9 +231,9 @@ export const POST = handle(async (req) => {
   // Its hometown in the social network's world (lib/social/derive.ts), after the response.
   await socialHook("character", (d, deadline) => d.onCharacter(db, id, { deadline }), { key: `character:${id}` });
 
-  const { attest: _attest, over_18: _over18, art_id: _art, keep_name: _keep, check_only: _check, soul: _soul, image_signals: _sig, temperament: _temp, extras: _extras, this_week: _week, hiding: _hiding, tags: _tags, ...character } = input;
+  const { attest: _attest, over_18: _over18, art_id: _art, face_id: _face, keep_name: _keep, check_only: _check, soul: _soul, image_signals: _sig, temperament: _temp, extras: _extras, this_week: _week, hiding: _hiding, tags: _tags, ...character } = input;
   const res = json(
-    { id, ...character, ...(art ? { art } : {}), extras, ...(hiding.length ? { hiding } : {}), tags: tags?.ok ? tags.tags : ((await characterTags(db, [id])).get(id)?.tags ?? []), this_week: thisWeek(id, input.this_week?.trim() ? stampThisWeek(input.this_week) : null), house: false, has_soul: hasSoul, hue, image_trained: Boolean(signals), ...(soulKeys.unknown.length ? { ignored_soul_keys: soulKeys.unknown } : {}) },
+    { id, ...character, ...(art ? { art } : {}), ...(face ? { portrait_path: `/api/assets/${face}` } : {}), extras, ...(hiding.length ? { hiding } : {}), tags: tags?.ok ? tags.tags : ((await characterTags(db, [id])).get(id)?.tags ?? []), this_week: thisWeek(id, input.this_week?.trim() ? stampThisWeek(input.this_week) : null), house: false, has_soul: hasSoul, hue, image_trained: Boolean(signals), ...(soulKeys.unknown.length ? { ignored_soul_keys: soulKeys.unknown } : {}) },
     201,
     sess,
   );

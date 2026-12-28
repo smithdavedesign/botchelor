@@ -1,10 +1,11 @@
-import { resizedWebp } from "@/lib/thumbs";
+import { faceWebp, resizedWebp } from "@/lib/thumbs";
 import { AI_HEADERS, markAiImage } from "@/lib/ai-mark";
 import { assetServe, PUBLIC_CACHE } from "@/lib/asset-gate";
 import { getApprovedAsset, getApprovedAssetHead, keepAssetThumb } from "@/lib/assets";
 import { getDb } from "@/lib/db";
 import { handle, json } from "@/lib/http";
 import { poolShare, withinShare } from "@/lib/pool-share";
+import { copyWidth, type PictureCut } from "@/lib/portraits";
 
 type Ctx = { params: Promise<{ id: string }> };
 const DATA_PNG = /^data:image\/(png|jpeg|webp);base64,/;
@@ -17,11 +18,11 @@ const STATIC_CAST = /^\/cast\/[\w.-]+\.(webp|png|jpe?g)$/;
  * approved assets are served (the ledger never returns a pending or rejected one), and only to whom its content tag
  * lets them (lib/asset-gate.ts): an nsfw one is a redirect to its blurred teaser for anyone it isn't open to.
  *
- * ?w= asks for a small copy (app/Avatar.tsx): a 1024px PNG of ~1.4 MB was drawn at 38–96px, 40 times on /watch. Each
- * small copy is made once and kept (character_asset_thumbs): on 2026-10-31 a browser opening /graph asked for 56 of
- * them at once, every one decoded from its full PNG on the request, and the show's single replica stalled until the
- * gateway gave up on it for minutes. The cache answers without reading the file; the few resizes that still happen
- * run a handful at a time.
+ * ?w= asks for a small copy (lib/portraits.ts sized): a 1024px PNG of ~1.4 MB was drawn at 38–96px, 40 times on /watch.
+ * It's a square around the head, or with cut=none the whole picture. Each small copy is made once and kept
+ * (character_asset_thumbs): on 2026-10-31 a browser opening /graph asked for 56 of them at once, every one decoded from
+ * its full PNG on the request, and the show's single replica stalled until the gateway gave up on it for minutes. The
+ * cache answers without reading the file; the few resizes that still happen run a handful at a time.
  *
  * With Cloudflare's cache empty (a new face, a purge, a region's first visitor), a page of faces sends every one of them
  * here at once: 195 for one character's world (2026-11-22 audit). So the usual answer, the gate's columns and the small
@@ -29,11 +30,11 @@ const STATIC_CAST = /^\/cast\/[\w.-]+\.(webp|png|jpe?g)$/;
  * the faces fill in a moment later, and the pages they're on still get connections.
  */
 export const GET = handle(async (req: Request, ctx: Ctx) => {
-  // /api/assets/<id>.webp is the same picture: the extension is only there so the CDN caches it (app/Avatar.tsx sized).
+  // /api/assets/<id>.webp is the same picture: the extension is only there so the CDN caches it (lib/portraits.ts sized).
   const id = (await ctx.params).id.replace(/\.webp$/, "");
   const db = withinShare(await getDb(), IMAGES);
-  const width = widthFor(new URL(req.url).searchParams.get("w"));
-  const head = await getApprovedAssetHead(db, id, width);
+  const copy = copyAsked(new URL(req.url).searchParams);
+  const head = await getApprovedAssetHead(db, id, copy?.width, copy?.cut);
   if (!head) return json({ error: "asset_not_found" }, 404);
   const gate = await assetServe(db, req, head.content_rating, head.character_id);
   // The answer depends on who's asking, so neither of these may be cached for everyone (json() is no-store).
@@ -52,15 +53,15 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   // Every picture here was made by a model: it goes out with the "AI-generated" mark in its XMP and its headers
   // (lib/ai-mark.ts). A no-op for one stored with it; an older one is marked as it's sent.
   const headers = { "cache-control": gate.cache, ...AI_HEADERS };
-  if (width && head.thumb) return new Response(new Uint8Array(markAiImage(head.thumb)), { status: 200, headers: { ...headers, "content-type": "image/webp" } });
+  if (copy && head.thumb) return new Response(new Uint8Array(markAiImage(head.thumb)), { status: 200, headers: { ...headers, "content-type": "image/webp" } });
   const asset = await getApprovedAsset(db, id);
   if (!asset?.url || !DATA_PNG.test(asset.url)) return json({ error: "asset_not_found" }, 404);
   const [, type] = DATA_PNG.exec(asset.url)!;
   const bytes = Buffer.from(asset.url.slice(asset.url.indexOf(",") + 1), "base64");
-  if (width) {
-    const small = await resized(bytes, width);
+  if (copy) {
+    const small = await (copy.cut === "none" ? resizedWebp(bytes, copy.width) : faceWebp(bytes, copy.width));
     if (small) {
-      await keepAssetThumb(db, id, width, small).catch(() => {});
+      await keepAssetThumb(db, id, copy.width, small, copy.cut).catch(() => {});
       return new Response(new Uint8Array(markAiImage(small)), { status: 200, headers: { ...headers, "content-type": "image/webp" } });
     }
   }
@@ -71,16 +72,13 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 const IMAGE_QUERIES_AT_ONCE = 4;
 const IMAGES = poolShare(IMAGE_QUERIES_AT_ONCE);
 
-/** The widths a small copy comes in (each one cached by the CDN for a year), so ?w= can't mint endless variants. */
-const ASSET_WIDTHS = [64, 128, 256, 384] as const;
-
-/** The nearest allowed width at or above `w`, or null for the original: no or a bad `w`. */
-export function widthFor(w: string | null): number | null {
-  const want = Number(w);
-  if (!w || !Number.isFinite(want) || want <= 0) return null;
-  return ASSET_WIDTHS.find((x) => x >= want) ?? ASSET_WIDTHS[ASSET_WIDTHS.length - 1];
+/**
+ * The small copy an address asks for, or null for the original: no or a bad `w`. Any width gets one of the few there are
+ * (each kept by the CDN for a year), so ?w= can't mint endless copies.
+ */
+function copyAsked(params: URLSearchParams): { width: number; cut: PictureCut } | null {
+  const wanted = Number(params.get("w"));
+  if (!Number.isFinite(wanted) || wanted <= 0) return null;
+  const cut = params.get("cut") === "none" ? "none" : "head";
+  return { width: copyWidth(wanted, cut), cut };
 }
-
-/** How many resizes run at once on this replica: the rest wait their turn rather than all decoding together. */
-/** A square WebP copy at `width` (lib/thumbs.ts), or null for the original. */
-const resized = (bytes: Buffer, width: number) => resizedWebp(bytes, width, { square: true });

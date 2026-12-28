@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
-import { OG_BODY, OG_DISPLAY, OG_NIGHT, OgLetterbox, ogFontOptions } from "@/lib/og-type";
+import { OG_BODY, OG_DISPLAY, OG_NIGHT, OG_PAIR_FACE, OgLetterbox, OgPair, ogFontOptions } from "@/lib/og-type";
 import { markedImageResponse } from "@/lib/ai-mark";
-import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
 import { portraitJpeg } from "@/lib/date-photo";
 import { getDb } from "@/lib/db";
 import { ENDING_CARD, endingCardAllowed, SHARE_QUESTION, wentWellTitle } from "@/lib/episode-share";
@@ -12,8 +11,6 @@ import { siteUrl } from "@/lib/site";
 import { venueName } from "@/lib/venues";
 
 const SIZE = { width: 1200, height: 630 };
-/** A face on the card: its 104 px tile, drawn from a copy twice that. */
-const PORTRAIT = { width: 208, height: 208 };
 const INK = OG_NIGHT.ink;
 const MUTED = OG_NIGHT.soft;
 const PAPER = OG_NIGHT.bg;
@@ -49,44 +46,16 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
   // Each face as a small JPEG (lib/date-photo.ts portraitJpeg): the house cast's reviewed portrait, else the newest
   // approved one, webp included (the rasterizer draws a webp as nothing, so it's turned into a JPEG first). Twice the
   // tile's size for sharp screens, ~15 KB each, so the card stays well under 300 KB. None, or a failed read: the tile.
-  const portraits = await Promise.all(episode.characters.map((c) => portraitJpeg(db, c.id, PORTRAIT).catch(() => null)));
+  const portraits = await Promise.all(episode.characters.map((c) => portraitJpeg(db, c.id, OG_PAIR_FACE).catch(() => null)));
   const card = new ImageResponse(<EpisodeCard episode={episode} portraits={portraits} wentWell={wentWell} />, { ...SIZE, headers: { "cache-control": CACHE }, ...(await ogFontOptions()) });
   // A card with a generated portrait in it is marked AI-generated, in its PNG's XMP and its headers (lib/ai-mark.ts).
   return portraits.some(Boolean) ? markedImageResponse(card) : card;
 });
 
-type Character = EpisodeView["characters"][number];
-
 // Satori (next/og) needs an explicit `display` on every <div> with more than one child, so every div sets one, and
 // every text node is the only child of its div.
-function Tile({ character, portrait }: { character: Character; portrait: string | null }) {
-  return portrait ? (
-    // eslint-disable-next-line @next/next/no-img-element -- Satori renders a plain <img>, not next/image
-    <img src={portrait} alt="" width={104} height={104} style={{ borderRadius: 28, objectFit: "cover" }} />
-  ) : (
-    <div
-      style={{
-        display: "flex",
-        width: 104,
-        height: 104,
-        borderRadius: 28,
-        background: avatarGradientCss(avatarPalette(character.id, character.hue)),
-        alignItems: "center",
-        justifyContent: "center",
-        color: "#fff",
-        fontSize: 46,
-        fontWeight: 800,
-      }}
-    >
-      {initials(character.name)}
-    </div>
-  );
-}
-
 function EpisodeCard({ episode, portraits, wentWell = false }: { episode: EpisodeView; portraits: (string | null)[]; wentWell?: boolean }) {
   const [a, b] = episode.characters;
-  const names = `${a.name} × ${b.name}`;
-  const namesSize = names.length > 44 ? 38 : names.length > 30 ? 46 : 56;
   const footer = wentWell
     ? "Their owner shared the good news. Watch how it happened, then send a character of your own."
     : episode.revealed
@@ -113,15 +82,7 @@ function EpisodeCard({ episode, portraits, wentWell = false }: { episode: Episod
         <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: ACCENT }}>Botchelor · an AI blind date</div>
         <div style={{ display: "flex", fontSize: 26, color: MUTED }}>{new URL(siteUrl()).host}</div>
       </div>
-      <div style={{ display: "flex", alignItems: "center", marginTop: 30 }}>
-        <Tile character={a} portrait={portraits[0]} />
-        <div style={{ display: "flex", fontSize: 38, color: MUTED, margin: "0 16px" }}>×</div>
-        <Tile character={b} portrait={portraits[1]} />
-        <div style={{ display: "flex", flexDirection: "column", marginLeft: 28, width: 680 }}>
-          <div style={{ display: "flex", fontFamily: OG_DISPLAY, fontSize: namesSize, fontWeight: 800, lineHeight: 1.1 }}>{names}</div>
-          {episode.venue && <div style={{ display: "flex", fontSize: 28, color: MUTED, marginTop: 8 }}>{venueName(episode.venue)}</div>}
-        </div>
-      </div>
+      <OgPair pair={episode.characters} portraits={portraits} place={episode.venue ? venueName(episode.venue) : undefined} />
       <div style={{ display: "flex", fontFamily: OG_DISPLAY, fontSize: headlineSize, fontWeight: 800, marginTop: 36, letterSpacing: -1, lineHeight: 1.1 }}>{headline}</div>
       <div style={{ display: "flex", marginTop: 22 }}>
         {(wentWell ? [] : ENDINGS).map((ending) => (

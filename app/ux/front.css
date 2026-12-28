@@ -426,10 +426,13 @@
   height: 100%;
   object-fit: cover;
 }
-/* The clip is a phone's whole screen already (the theater, recorded at phone size): the bezel alone frames it. */
+/* The clip fills the phone's whole screen: the bezel alone frames it, and no paper shows along its edge. */
 .home-clip .phone-status,
 .home-clip .phone-home {
   display: none;
+}
+.home-clip .phone-screen {
+  background: var(--photo-bg);
 }
 .home-clip-play {
   position: absolute;

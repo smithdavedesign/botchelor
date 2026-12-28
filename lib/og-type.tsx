@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { avatarGradientCss, avatarPalette, initials } from "./avatar";
 
 /**
  * The show's type on its share cards (2026-11-27, the finish pass carried to link previews): Fraunces, the title-card
@@ -180,4 +181,49 @@ export function OgKicker({ children }: { children: string }) {
 export async function ogFontOptions(): Promise<{ fonts?: OgFont[] }> {
   const fonts = await ogFonts();
   return fonts.length ? { fonts } : {};
+}
+
+/** A face's size on OgPair, and of the copy it's drawn from: twice that, for sharp screens. */
+const FACE = 104;
+export const OG_PAIR_FACE = { width: FACE * 2, height: FACE * 2 };
+
+/** Their portrait, or the tile of their initials. */
+function OgFace({ character, portrait }: { character: { id: string; name: string; hue: number | null }; portrait: string | null }) {
+  return portrait ? (
+    // eslint-disable-next-line @next/next/no-img-element -- Satori renders a plain <img>, not next/image
+    <img src={portrait} alt="" width={FACE} height={FACE} style={{ borderRadius: 28, objectFit: "cover" }} />
+  ) : (
+    <div
+      style={{
+        display: "flex",
+        width: FACE,
+        height: FACE,
+        borderRadius: 28,
+        background: avatarGradientCss(avatarPalette(character.id, character.hue)),
+        alignItems: "center",
+        justifyContent: "center",
+        color: "#fff",
+        fontSize: 46,
+        fontWeight: 800,
+      }}
+    >
+      {initials(character.name)}
+    </div>
+  );
+}
+
+/** The two on a date, across a card at its 72 px margins: their faces, their names (smaller when they're long) and where they met. */
+export function OgPair({ pair: [a, b], portraits, place }: { pair: readonly { id: string; name: string; hue: number | null }[]; portraits: readonly (string | null)[]; place?: string }) {
+  const names = `${a.name} × ${b.name}`;
+  return (
+    <div style={{ display: "flex", alignItems: "center", marginTop: 30 }}>
+      <OgFace character={a} portrait={portraits[0]} />
+      <div style={{ display: "flex", fontSize: 38, color: OG_NIGHT.soft, margin: "0 16px" }}>×</div>
+      <OgFace character={b} portrait={portraits[1]} />
+      <div style={{ display: "flex", flexDirection: "column", marginLeft: 28, width: 680 }}>
+        <div style={{ display: "flex", fontFamily: OG_DISPLAY, fontSize: names.length > 44 ? 38 : names.length > 30 ? 46 : 56, fontWeight: 800, lineHeight: 1.1 }}>{names}</div>
+        {place && <div style={{ display: "flex", fontSize: 28, color: OG_NIGHT.soft, marginTop: 8 }}>{place}</div>}
+      </div>
+    </div>
+  );
 }

@@ -96,7 +96,7 @@ export function datePhotoTexts(env: Record<string, string | undefined> = process
   return env.DATE_PHOTO_TEXTS?.trim() !== "0";
 }
 const DATE_PHOTO_PATH = /^\/api\/og\/date-photo\/([A-Za-z0-9_-]{1,64})$/;
-/** Where a date's snapshot is drawn (app/api/og/date-photo/[id]/route.tsx). */
+/** Where a date's snapshot loads from (app/api/og/date-photo/[id]/route.tsx, which sends on whoever gets one of their own). */
 export const datePhotoPath = (episodeId: string): string => `/api/og/date-photo/${encodeURIComponent(episodeId)}`;
 /** The date a stored photo address is of, or null for anything that isn't the snapshot route (never rendered then). */
 export const datePhotoEpisode = (mediaUrl: string | null | undefined): string | null => (mediaUrl ? (DATE_PHOTO_PATH.exec(mediaUrl)?.[1] ?? null) : null);

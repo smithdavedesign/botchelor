@@ -4,6 +4,7 @@
  */
 import { VISIBILITY_RULES, WAIT_MAX_SECONDS } from "../index";
 import { BROWSE_MINE, BROWSE_SORTS } from "../tool-defs";
+import { mayOpenDateSql } from "../../date-access";
 import { type Db } from "../../db";
 import { TIPPED_NO_POINTS, tippedEpisodes } from "../../tipped";
 import { type Turn } from "../../conversation";
@@ -156,7 +157,10 @@ async function waitForEpisode(db: Db, args: Record<string, unknown>, session: Se
   for (let first = true; ; first = false) {
     // #1444: age_seconds counts from the booking (booked_at), said beside it, so a slow date reads as the writing's, not the clock's.
     const row = (
-      await db.query<{ status: string; age: number; booked_at: Date | string }>(`select status, extract(epoch from now() - created_at)::int as age, created_at as booked_at from episodes where id = $1`, [id])
+      await db.query<{ status: string; age: number; booked_at: Date | string }>(
+        `select e.status, extract(epoch from now() - e.created_at)::int as age, e.created_at as booked_at from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`,
+        [id, who?.id ?? null],
+      )
     ).rows[0];
     if (!row || row.status !== "generating") {
       const out = await episodeData(db, args, session);

@@ -55,6 +55,12 @@ const UNITS = [
   ..."aA1éяあ😀.,;:!?-_'\"“()[{<>*#/\\|`=+@~…㏂",
   ...[" ", "\t", "\n", "\r", "\u00a0", "a\n", "a ", "1 ", "a.", "a-", "a, ", ". "],
   ...["im ", "she is ", "16 ", "3 - 3", "the ", "all ", "a freshly ", "freshman album ", "looks like a ", "bot ", "sou ", "<bot>", "teaches at "],
+  // lib/school-words.ts: a school and what goes with it, and a romance looking for its pupil.
+  ...["middle school ", "middle school art ", "teaches art ", "works at ", "at lincoln middle ", "is in high ", "goes to the local ", "teacher dating ", "in love with her young ", "student who fell "],
+  // lib/age-words.ts: somebody's child, a childhood, a profile's own age.
+  ...["her son ", "her son max ", "his 7 year old ", "raising a ", "has a little girl ", "mum to a baby and a ", "the baron's ", "a pair of 9-year-old ", "somebody who is "],
+  ...["at age 12 ", "since he won the ", "in seventh grade ", "was a ", "when she was a ", "won lost built wrote ", "as a teenager ", "swallowed the "],
+  ...["mia, 16, ", "mia is ", "a boy, ", "just ", "she just turned ", "both ", "here's mia, who is ", "in love with the ", "kissed at ", "died at the age of "],
 ];
 
 const RUNS: [what: string, text: string][] = [...UNITS.map((unit): [string, string] => [`${JSON.stringify(unit)} over and over`, run(unit)]), ["accents on one letter", accents()]];
@@ -72,10 +78,12 @@ const CHECKS = {
   namedHighSchool: safety.namedHighSchool,
   namedLookalike: safety.namedLookalike,
   numbersSaid: safety.numbersSaid,
+  saidOfThemNow: safety.saidOfThemNow,
   saysUnder18: safety.saysUnder18,
   sheetPgIssue: safety.sheetPgIssue,
   sheetPgIssues: (text) => safety.sheetPgIssues({ text }),
   sheetPgMatch: safety.sheetPgMatch,
+  sheetSaysMinor: safety.sheetSaysMinor,
   trippedWords: safety.trippedWords,
   withoutLookalikes: safety.withoutLookalikes,
 } satisfies Record<string, (text: string) => void>;

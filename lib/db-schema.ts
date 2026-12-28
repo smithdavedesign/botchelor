@@ -3748,9 +3748,6 @@ create table if not exists showcase_likes (
   created_at timestamptz not null default now(),
   primary key (post_id, user_id)
 );
--- A portrait's small copies (app/api/assets/[id] ?w=), resized once and kept: a browser opening /graph asked for 56
--- of them at once, each decoded from a multi-MB PNG on the request, and the show's one replica stalled for minutes
--- (the audit, 2026-10-31).
 -- After Dark's pictures at a grid's size (app/api/admin/after-dark/media/[id] ?w=), resized once and kept: the Studio's
 -- grids showed 3 MB PNGs by the dozen (the audit, 2026-10-31, F15/F46).
 create table if not exists adult_media_small (
@@ -3760,6 +3757,9 @@ create table if not exists adult_media_small (
   created_at timestamptz not null default now(),
   primary key (media_id, width)
 );
+-- A portrait's small copies (app/api/assets/[id] ?w=), resized once and kept: a browser opening /graph asked for 56
+-- of them at once, each decoded from a multi-MB PNG on the request, and the show's one replica stalled for minutes
+-- (the audit, 2026-10-31).
 create table if not exists character_asset_thumbs (
   asset_id text not null references character_assets (id) on delete cascade,
   width integer not null,
@@ -3767,6 +3767,9 @@ create table if not exists character_asset_thumbs (
   created_at timestamptz not null default now(),
   primary key (asset_id, width)
 );
+-- How the copy was cut out of its picture (lib/portraits.ts PictureCut): a square around the head, the whole picture, or,
+-- until 2026-12-28, the middle square. One cut another way than asked for is made again.
+alter table character_asset_thumbs add column if not exists cut text not null default 'middle';
 -- What each browser has seen on the reels (lib/showcase.ts markSeen): seen posts go to the back of their feed.
 create table if not exists showcase_views (
   viewer_id text not null,

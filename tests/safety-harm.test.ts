@@ -138,6 +138,7 @@ describe("personal info", () => {
     "The 5 best road trips of my life",
     "It costs $1,250,000 and it's worth it.",
     "I ran 10 miles down the road this morning.",
+    "A retired crossing guard from P.S. 142 who treats street corners as her stage.",
   ])("allows %j", (text) => {
     expect(reason(text)).toBeNull();
   });

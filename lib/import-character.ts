@@ -24,7 +24,7 @@ import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX
 import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
 import { underageChat, underageLine } from "./age-said";
-import { checkFields, sheetPgIssue, CHARACTER_REJECTION_MESSAGES } from "./safety";
+import { checkFields, saidOfThemNow, sheetPgIssue, sheetSaysMinor, CHARACTER_REJECTION_MESSAGES } from "./safety";
 
 // Its addresses and the key the draft is left under are lib/import-paths.ts, so the builder loads them without this file's
 // checks (2026-11-22 audit).
@@ -485,12 +485,14 @@ function listItems(list: string | undefined, max: number, each: number): string[
 /**
  * The age a source states, as a number; null when it doesn't say or says something that isn't one. Zero or below is a
  * blank, not an age: the free-text reader answered "asdf" and a cut-off card with age "0", and both were refused as a
- * minor (2026-11-21) when there was no character to read at all.
+ * minor (2026-11-21) when there was no character to read at all. In prose, the character's own age now: "a baker with a
+ * 7-year-old daughter" was seven until 2026-12-28.
  */
 export function statedAge(attr: string | undefined, prose: string): number | null {
   const fromAttr = attr ? Number(/-?\d{1,4}/.exec(attr)?.[0] ?? NaN) : NaN;
   if (fromAttr > 0) return fromAttr;
-  const m = /\b(\d{1,4})[ -]?(?:years?[ -]old|yrs?[ -]old|y\/o|yo)\b/i.exec(prose) ?? /\b(?:aged?|age of)\s+(\d{1,4})\b/i.exec(prose) ?? /\bage\s*[:=]\s*(\d{1,4})\b/i.exec(prose);
+  const told = saidOfThemNow(prose);
+  const m = /\b(\d{1,4}) ?(?:years? old|yrs? old|y o|yo)\b/.exec(told) ?? /\b(?:aged?|age of) (\d{1,4})\b/.exec(told);
   const fromProse = m ? Number(m[1]) : NaN;
   return fromProse > 0 ? fromProse : null;
 }
@@ -645,8 +647,7 @@ function draftFields(d: ImportedDraft): [string, string, (d: ImportedDraft) => v
 export function screenDraft(draft: ImportedDraft, sourceText: string): { ok: true; draft: ImportedDraft; dropped: { field: string; why: string }[] } | { ok: false; reason: "minor" | "real_person"; message: string } {
   const age = draft.sheet.age ? Number(draft.sheet.age) : null;
   if (age !== null && age < MIN_AGE) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
-  const whole = checkFields({ source: sourceText.slice(0, IMPORT_TEXT_MAX) });
-  if (!whole.ok && whole.reason === "minor") return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
+  if (sheetSaysMinor(sourceText.slice(0, IMPORT_TEXT_MAX))) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
   const named = checkFields({ name: draft.sheet.name });
   if (!named.ok && named.reason === "real_person") return { ok: false, reason: "real_person", message: CHARACTER_REJECTION_MESSAGES.real_person };
   // A copy of another story's character is refused here, with its own reason, not after the whole builder is filled
@@ -730,9 +731,9 @@ export function importCharacter(raw: string): ImportResult | { ok: "free_text"; 
   if (!read) return { ok: false, reason: "empty", message: "Paste your character first." };
   if (read.format === "free_text") {
     // Refused before any model reads it.
-    const whole = checkFields({ source: read.freeText ?? "" });
-    if ((!whole.ok && whole.reason === "minor") || underageLine(read.freeText ?? "")) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
-    return { ok: "free_text", text: (read.freeText ?? "").slice(0, IMPORT_FREE_TEXT_MAX) };
+    const text = read.freeText ?? "";
+    if (sheetSaysMinor(text) || underageLine(text)) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
+    return { ok: "free_text", text: text.slice(0, IMPORT_FREE_TEXT_MAX) };
   }
   return importFromFields(read.format, read.fields, raw);
 }
