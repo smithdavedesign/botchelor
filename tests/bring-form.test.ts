@@ -10,6 +10,7 @@ import { LEFT_OFF_MAX } from "@/lib/brought";
 import { characterText, type ExportCharacter } from "@/lib/cai-export";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { CATALOGS } from "@/lib/i18n/catalogs";
+import { wordsFile } from "@/lib/i18n/words-file";
 import type { Locale } from "@/lib/i18n/locales";
 import { english } from "@/lib/i18n/translate";
 import { IMPORT_HANDOFF_KEY, WHO_MAX } from "@/lib/import-paths";
@@ -53,8 +54,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** The page as it opens in this tab: a second time is a reload. */
 function open({ from = null, locale = "en" }: { from?: string | null; locale?: Locale } = {}) {
-  const messages = locale === "en" ? {} : CATALOGS[locale].client;
-  const page = inUse(createElement(I18nProvider, { locale, messages, children: createElement(HandedOver, { children: createElement(BringForm, { from }) }) }));
+  const page = inUse(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children: createElement(HandedOver, { children: createElement(BringForm, { from }) }) }));
 
   return {
     ...page,

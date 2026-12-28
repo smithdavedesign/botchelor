@@ -35,8 +35,8 @@ import { sendCharacterWeeks, weekOf } from "@/lib/character-life";
 import { characterPhone } from "@/lib/character-phone";
 import { listMyCharacters } from "@/lib/game";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import es from "@/lib/i18n/messages/es";
-import type { Messages } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/locales";
+import { wordsFile } from "@/lib/i18n/words-file";
 import { portraitPrompt } from "@/lib/image";
 import { dealtEvent } from "@/lib/life";
 import { handleMcpMessage } from "@/lib/mcp";
@@ -206,8 +206,8 @@ describe("the owner's controls", () => {
   });
 
   describe("in use", () => {
-    /** The controls in English, or in Spanish when its words are given, once this is pressed. */
-    const pressed = (label: string, answer: Response, messages?: Messages) => {
+    /** The controls, in English unless another language is named, once this is pressed. */
+    const pressed = (label: string, answer: Response, locale: Locale = "en") => {
       const asked: string[] = [];
 
       vi.stubGlobal("fetch", async (url: string, { method }: RequestInit) => {
@@ -216,7 +216,7 @@ describe("the owner's controls", () => {
         return answer;
       });
 
-      const owner = inUse(createElement(I18nProvider, { locale: messages ? "es" : "en", messages: messages ?? {}, children: createElement(OwnerControls, { id: "c1", name: "Quillon Thistlewood", openToDates: false }) }));
+      const owner = inUse(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children: createElement(OwnerControls, { id: "c1", name: "Quillon Thistlewood", openToDates: false }) }));
       owner.fire(owner.find((el) => el.tag === "button" && el.text === label)!, "onClick");
 
       return { owner, asked };
@@ -243,7 +243,7 @@ describe("the owner's controls", () => {
       expect(said).toEqual(["Delete Quillon Thistlewood? Any conversation you've had with them goes too, and this can't be undone. If they've been on a date, that episode stays, but it's no longer yours."]);
 
       yes = true;
-      expect(pressed("Borrar a Quillon", Response.json({ deleted: true }), es.client).asked).toEqual(["DELETE /api/characters/c1"]);
+      expect(pressed("Borrar a Quillon", Response.json({ deleted: true }), "es").asked).toEqual(["DELETE /api/characters/c1"]);
       expect(said[1]).toMatch(/^¿Borrar a Quillon Thistlewood\?.*conversación/);
     });
   });
