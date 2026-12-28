@@ -330,9 +330,8 @@ describe("where things stand in a companion scene", () => {
     expect(((await put.json()) as Any).tracker.when).toBe("just before midnight");
     await act(me.cookie, id, { action: "send", text: "Is it getting late?" });
     expect(calls.at(-1)!.at(-1)!.content).toContain("When: just before midnight.");
-    // Over the PG line: refused, nothing kept; braces and length too.
-    const rude = await trackerPut(req(`/api/companion/${id}/tracker`, { around: "a sexy porn magazine" }, me.cookie, "PUT"), ctx(id));
-    expect(rude.status).toBe(422);
+    // Over the PG line, or the character under 18: refused, nothing kept; braces and length too.
+    for (const line of [{ around: "a sexy porn magazine" }, { who: `${CAST.name} is 16.` }]) expect((await trackerPut(req(`/api/companion/${id}/tracker`, line, me.cookie, "PUT"), ctx(id))).status).toBe(422);
     const braces = await trackerPut(req(`/api/companion/${id}/tracker`, { around: "a {b} map" }, me.cookie, "PUT"), ctx(id));
     expect(((await braces.json()) as Any).error).toBe("invalid_tracker");
     expect((await trackerPut(req(`/api/companion/${id}/tracker`, { you: "x" }, me.cookie, "PUT"), ctx(id))).status).toBe(422);

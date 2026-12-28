@@ -78,7 +78,7 @@ import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
-import { ageReaders, lineSaysMinor, noAgeReaders, type Said } from "./age-ask";
+import { ageInStory, ageReaders, lineSaysMinor, noAgeReaders, whoseAge, type Said } from "./age-ask";
 import { checkFamilyTalk } from "./safety";
 
 import { showPersona } from "./persona";
@@ -1413,7 +1413,7 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
   if (t.closed) return CLOSED;
   const safe = checkFamilyTalk(text);
   if (!safe.ok) return fail(422, "refused", PG_REDIRECT[safe.reason]);
-  return null;
+  return as === "note" ? screenNote(db, t, text, now, surface) : null;
 }
 
 /**
@@ -1429,17 +1429,33 @@ async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surfa
     before.then((earlier) => lineSaysMinor(readers, text, earlier, now)),
   ]);
 
-  // Someone who says they're under 18 (2026-11-28): every chat of theirs closes, with everything else for adults, nothing
-  // they said is kept, and an admin confirms (the account is deleted) or clears (it all opens again): lib/minor-flags.ts.
-  if (young) {
-    await db.query(`update companion_threads set minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
-    await closeForMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
-  }
+  const closed = young ? await closeForAge(db, t, surface, now) : null;
 
   // The help lines come first, whatever else they said.
   if (crisis) return pauseForCrisis(db, t.id, surface, now);
 
-  return young ? CLOSED : over;
+  return closed ?? over;
+}
+
+/**
+ * Someone who says they're under 18 (2026-11-28): every chat of theirs closes, with everything else for adults, nothing
+ * they said is kept, and an admin confirms (the account is deleted) or clears (it all opens again): lib/minor-flags.ts.
+ */
+async function closeForAge(db: Db, t: ThreadRow, surface: CompanionSurface, now: Date): Promise<CompanionFail> {
+  await db.query(`update companion_threads set minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
+  await closeForMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
+
+  return CLOSED;
+}
+
+/** What the character is told before every reply can't make it somebody under 18, as the form that brings one can't. */
+async function screenNote(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface): Promise<CompanionFail | null> {
+  const name = (await loadCharacter(db, t.character_id))?.name ?? "";
+  const whose = await ageInStory(text, name, () => whoseAge(() => ageReaders(db, t.user_id), "note", text, name, now));
+
+  if (whose === "writer") return closeForAge(db, t, surface, now);
+
+  return whose === "character" ? fail(422, "refused", PG_REDIRECT.minor) : null;
 }
 
 /** The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. */
@@ -1451,13 +1467,16 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
 
 /**
  * The same reading of a fact the person writes on the memory page (it goes in every prompt): a crisis pauses the thread
- * with the resources, "I'm 15" closes it, and nothing is kept. Null when it may go on to editFacts.
+ * with the resources, "I'm 15" closes it, and nothing is kept; nor is what makes the character somebody under 18. Null
+ * when it may go on to editFacts.
  */
 export async function screenFact(db: Db, userId: string, threadId: string, text: string, opts: { surface?: CompanionSurface; over?: CompanionFail | null } = {}): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
+  const now = new Date();
+  const surface = opts.surface ?? "companion";
 
-  return screenPerson(db, t, text, new Date(), opts.surface ?? "companion", undefined, opts.over);
+  return (await screenPerson(db, t, text, now, surface, undefined, opts.over)) ?? screenNote(db, t, text, now, surface);
 }
 
 /**

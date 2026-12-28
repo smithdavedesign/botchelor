@@ -1085,6 +1085,50 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect(await screenFact(t.db, other.me.id, other.id, "My son is 15")).toBeNull();
     });
 
+    it("never keeps a note that makes the character somebody under 18, new or corrected", async () => {
+      const asked: string[] = [];
+      /** What the careful reader says of whose age a note has; the quick one hears nothing of the person's own. */
+      const about = (whose: string | null) =>
+        setAgeReadersForTests({
+          quick: { complete: async () => '{"under_18": false}' },
+          careful: { complete: async (m) => (asked.push(m.at(-1)!.content), whose === null ? "" : JSON.stringify({ about: whose, under_18: whose === "the writer now" })) },
+        });
+      const me = await person({ admin: true });
+      const id: string = (await open(me.cookie, await character(me.id))).body.thread_id;
+
+      const note = async (body: { op: string; id?: string; text?: string }) => {
+        const res = await memoryPost(req(`/api/companion/${id}/memory`, body, me.cookie), ctx(id));
+
+        return { status: res.status, body: await res.json() };
+      };
+      const kept = await note({ op: "add", text: "She keeps a stall at the market." });
+      const theirs = kept.body.facts[0].id;
+      const both = async (text: string) => [(await note({ op: "add", text })).status, (await note({ op: "edit", id: theirs, text })).status];
+
+      // Said of her by name, there's nobody to ask.
+      about("somebody else");
+      for (const text of ["Lexi is 16.", "Lexi's in high school now.", "Lexi tiene 16 años.", "Lexiは16歳。"]) expect(await both(text), text).toEqual([422, 422]);
+      expect(asked).toEqual([]);
+
+      for (const whose of ["the character", null]) {
+        about(whose);
+        for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
+      }
+
+      expect(asked).toHaveLength(12);
+      expect(asked[0]).toContain("Lexi Marlowe");
+      expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);
+
+      // Somebody else's age is theirs to keep, asked about or not.
+      about("somebody else");
+      for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5."]) expect(await both(text), text).toEqual([200, 200]);
+      expect(asked).toHaveLength(14);
+
+      about("the writer now");
+      expect(await note({ op: "add", text: "They're 15 and she knows." })).toMatchObject({ status: 403, body: { error: "adults_only" } });
+      expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
+    });
+
     it("counts such a note as a message before anybody reads it, and past the limit hears only what's plainly said", async () => {
       vi.stubEnv("COMPANION_OPEN", "1");
       const ages = reads(false, false);
