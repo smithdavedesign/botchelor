@@ -3181,7 +3181,6 @@ const catalog: Catalog = {
     "Yes, I'm 18 or older": "Ya, saya berusia 18 tahun ke atas",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Belum terbuka. Coba email yang dipakai akun Character.AI-mu. Masuk dengan Apple dan menyembunyikan emailmu? Coba alamat yang dibuat Apple untukmu, yang berakhiran privaterelay.appleid.com.",
     "The next page didn't load. Check your connection, then try again.": "Halaman berikutnya gagal dimuat. Cek koneksimu, lalu coba lagi.",
-    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor untuk orang dewasa (18+), jadi pertanyaan ini tidak bisa kami terima.",
     "Rose ceremony on {day}. The vote is open.": "Upacara mawar hari {day}. Pemungutan suara sudah dibuka.",
     "Rose ceremony on {day}.": "Upacara mawar hari {day}.",
     "The villa recouples on {day}.": "Vila tukar pasangan hari {day}.",
@@ -3202,6 +3201,8 @@ const catalog: Catalog = {
     "Morning, {name}.": "Pagi, {name}.",
     "Afternoon, {name}.": "Siang, {name}.",
     "Evening, {name}.": "Malam, {name}.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor untuk orang dewasa (18+), jadi pertanyaan ini tidak bisa kami terima.",
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja.",
     "Go in": "Masuk",
     "Boat on the left": "Perahu di kiri",
     "Boat in the middle": "Perahu di tengah",
@@ -3213,7 +3214,6 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "Tekan Spasi untuk mulai, atau ketuk layar.",
     "Best on this browser: {n}": "Terbaik di browser ini: {n}",
     "Keep the Light": "Jaga Cahayanya",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Kamu bilang kamu di bawah 18 tahun, dan Botchelor untuk orang dewasa, jadi obrolan dan kencanmu di sini ditutup. Pesan itu tidak disimpan. Ada orang di sini yang memeriksa setiap kasus seperti ini: kalau kami salah paham, semuanya dibuka lagi. Kalau kamu butuh teman bicara, layanan bantuan di /safety gratis dan terbuka untuk siapa saja."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6383,8 +6383,8 @@ const catalog: Catalog = {
     "Inside, on Neon Mile · Heartsease-on-Sea": "Di dalam, di Neon Mile · Heartsease-on-Sea",
     "Back out onto {street}": "Kembali ke {street}",
     "In here right now": "Di sini sekarang",
-    "Nobody from the cast is in here right now. Try another hour.": "Tidak ada pemeran di sini sekarang. Coba di jam lain."
-  }
+    "Nobody from the cast is in here right now. Try another hour.": "Tidak ada pemeran di sini sekarang. Coba di jam lain.",
+  },
 };
 
 export default catalog;

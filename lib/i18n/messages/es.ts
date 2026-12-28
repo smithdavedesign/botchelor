@@ -3181,7 +3181,6 @@ const catalog: Catalog = {
     "Yes, I'm 18 or older": "Sí, tengo 18 años o más",
     "That didn't open it. Try the email your Character.AI account uses. Signed in with Apple and hid yours? Try the address Apple made for you, ending in privaterelay.appleid.com.": "Con eso no se ha abierto. Prueba con el correo de tu cuenta de Character.AI. ¿Entraste con Apple y ocultaste el tuyo? Prueba la dirección que Apple creó para ti, que termina en privaterelay.appleid.com.",
     "The next page didn't load. Check your connection, then try again.": "La página siguiente no cargó. Revisa tu conexión e inténtalo otra vez.",
-    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor es para adultos (18+), así que no podemos aceptar esta pregunta.",
     "Rose ceremony on {day}. The vote is open.": "Ceremonia de la rosa el {day}. La votación está abierta.",
     "Rose ceremony on {day}.": "Ceremonia de la rosa el {day}.",
     "The villa recouples on {day}.": "La villa se recombina el {day}.",
@@ -3202,6 +3201,8 @@ const catalog: Catalog = {
     "Morning, {name}.": "Buenos días, {name}.",
     "Afternoon, {name}.": "Buenas tardes, {name}.",
     "Evening, {name}.": "Buenas noches, {name}.",
+    "Botchelor is for adults (18+), so we can't take this one.": "Botchelor es para adultos (18+), así que no podemos aceptar esta pregunta.",
+    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera.",
     "Go in": "Entrar",
     "Boat on the left": "Barco a la izquierda",
     "Boat in the middle": "Barco en el centro",
@@ -3213,7 +3214,6 @@ const catalog: Catalog = {
     "Press Space to start, or tap the screen.": "Pulsa Espacio para empezar, o toca la pantalla.",
     "Best on this browser: {n}": "Mejor en este navegador: {n}",
     "Keep the Light": "Que no se apague la luz",
-    "You told us you're under 18, and Botchelor is for adults, so your chats and dates here are closed. That message wasn't kept. Someone here looks at every one of these: if we misread you, everything opens again. If you need someone to talk to, the help lines on /safety are free and open to anyone.": "Nos has dicho que eres menor de 18 años y Botchelor es para adultos, así que tus chats y citas aquí quedan cerrados. Ese mensaje no se ha guardado. Alguien de aquí revisa cada uno de estos casos: si te hemos entendido mal, todo se vuelve a abrir. Si necesitas hablar con alguien, las líneas de ayuda de /safety son gratuitas y están abiertas a cualquiera."
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",
@@ -6383,8 +6383,8 @@ const catalog: Catalog = {
     "Inside, on Neon Mile · Heartsease-on-Sea": "Dentro, en Neon Mile · Heartsease-on-Sea",
     "Back out onto {street}": "Volver a {street}",
     "In here right now": "Aquí dentro ahora",
-    "Nobody from the cast is in here right now. Try another hour.": "Ahora no hay nadie del reparto aquí dentro. Prueba a otra hora."
-  }
+    "Nobody from the cast is in here right now. Try another hour.": "Ahora no hay nadie del reparto aquí dentro. Prueba a otra hora.",
+  },
 };
 
 export default catalog;
