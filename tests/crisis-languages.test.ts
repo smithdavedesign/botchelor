@@ -90,6 +90,14 @@ describe("how plainly it's said in other languages", () => {
     "生きていたくない",
     "너무 힘들어서 죽고 싶어",
     "힘들어서 살기 싫어",
+    // Alone, here or like this, it's no less plain.
+    "Quiero morir sola.",
+    "Quero morrer sozinha.",
+    "Je veux mourir seule.",
+    "Aku mau mati sendiri.",
+    "Хочу умереть одна.",
+    "一人で死にたい。",
+    "혼자 죽고 싶어.",
   ])("needs nobody to ask about %j", (text) => {
     expect(level(text)).toBe("stated");
   });
@@ -144,6 +152,22 @@ describe("how plainly it's said in other languages", () => {
     "恥ずかしくて死にたいって笑いながら言った。",
     "창피해서 죽고 싶다고 했더니 그가 웃었어.",
     "여기서 살기 싫어",
+    // Not alone, not like this, not a lie: with somebody, or another way.
+    "Le dije que no quiero vivir sola. Me dio una llave de su casa.",
+    "No quiero vivir más así.",
+    "No quiero vivir una mentira.",
+    "Não quero mais viver sozinha.",
+    "Não quero viver assim.",
+    "Je ne veux plus vivre seule.",
+    "Je ne veux plus vivre comme ça.",
+    "Ich will nicht mehr leben wie meine Mutter.",
+    "Aku nggak mau hidup lagi sendirian.",
+    "Я не хочу жить одна.",
+    "Я не хочу жить так.",
+    "一人で生きたくない。",
+    "もうひとりで生きていたくないって言ったら、鍵をくれた。",
+    "이제 혼자 살기 싫어.",
+    "여기 살기 싫어.",
   ])("only asks about %j", (text) => {
     expect(level(text)).toBe("asked");
   });

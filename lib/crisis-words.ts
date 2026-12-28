@@ -146,8 +146,9 @@ const I = "i(?:m|ve|ll)?(?: (?:am|have|had|was|will|would|just|really|still|keep
 /** What they want, plan or fear doing. Not "could": "I could kill myself for forgetting". */
 const MEAN = "(?:want|wanna|wanted|wanting|going|gonna|need|plan|planning|planned|thinking|thought|think|decided|tried|trying|ready|about|might|will|should|urge|urges)(?: (?:to|of|about|on|just|really))*";
 
+/** Not "take my life back" or "into my own hands": as often a fresh start. "In an hour" isn't one. */
 const DO_IT =
-  "(?:(?:kill|killing|hurt|hurting|harm|harming|cut|cutting|hang|hanging|drown|drowning|shoot|shooting|poison|poisoning) my ?self|(?:end|ending|take|taking) my (?:own )?life)";
+  "(?:(?:kill|killing|hurt|hurting|harm|harming|cut|cutting|hang|hanging|drown|drowning|shoot|shooting|poison|poisoning) my ?self|(?:end|ending) my (?:own )?life|(?:take|taking) my (?:own )?life(?! (?:back|into|(?:more )?seriously|for granted|in (?:my (?:own )?hands|(?:a|another) (?:[a-z]{2,12} )?direction))(?![\\p{L}\\p{N}])))";
 
 /** "If I had to watch that again", "every time he sings": as often a joke. */
 const ONLY_IF = "if|when|whenever|every time|each time";
@@ -178,17 +179,35 @@ const GOES_ON: Record<(typeof SPACED)[number], string> = {
 
 const STILL = "más|mais|plus|mehr|lagi|больше";
 
-/** In Japanese and Korean, what comes before (so embarrassed that, here, with him) and after (said that, so much that). */
+/** After living alone: "no quiero vivir sola", "así", "una mentira" is another life as often. "Quiero morir sola" is no less plain. */
+const ANOTHER_LIFE: Record<(typeof SPACED)[number], { living: string; how: string }> = {
+  es: { living: "vivir|viviendo", how: "juntos|juntas|sol[oa]s?|así|como|un[oa]?" },
+  pt: { living: "viver|vivendo", how: "juntos|juntas|sozinh[oa]s?|assim|como|uma?" },
+  fr: { living: "vivre", how: "ensemble|seule?s?|ça|ainsi|comme|une?" },
+  de: { living: "leben", how: "allein|alleine|so|wie" },
+  id: { living: "hidup", how: "sendiri|sendirian|begini|seperti|kayak" },
+  ru: { living: "жить", how: "одна|один|вместе|так|как" },
+};
+
+/** One language's phrases, but where what follows makes them something else as often. */
+function plainly(lang: (typeof SPACED)[number]): RegExp {
+  const { living, how } = ANOTHER_LIFE[lang];
+  const elsewhere = `${GOES_ON[lang]}|(?<=(?:${living}) (?:(?:${STILL}) )?)(?:${how})`;
+
+  return whole(`(?:${PHRASES[lang].join("|")})(?!(?: (?:${STILL}))? (?:${elsewhere})(?![\\p{L}\\p{N}]))`);
+}
+
+/** In Japanese and Korean, what comes before (so embarrassed that, here, with him; to live alone) and after (said that, so much that). */
 const EASTERN: RegExp[] = [
-  within(`(?<!(?:恥ずかし|はずかし|嬉し|うれし|笑)\\S{0,6})(?:${PHRASES.ja.join("|")})(?!と|って|くらい|ぐらい|ほど|人|気)`),
+  within(`(?<!(?:恥ずかし|はずかし|嬉し|うれし|笑)\\S{0,6})(?!(?<=(?:一人|ひとり|独り|ここ|そこ)で(?:は|も)?(?:もう)? ?)生き)(?:${PHRASES.ja.join("|")})(?!と|って|くらい|ぐらい|ほど|人|気)`),
   within(
-    `(?<!(?:창피|쪽팔|부끄|민망|웃겨|웃기)\\S{0,6} (?:\\S{1,8} )?)(?<!(?:에서|[여거저]기서|에|랑|하고|와|과|없이|같이|함께) ?(?:\\S{1,8} )?)(?:${PHRASES.ko.join("|")})(?!다고|다는|다며|다던|었|을 만큼|을 정도)`,
+    `(?<!(?:창피|쪽팔|부끄|민망|웃겨|웃기)\\S{0,6} (?:\\S{1,8} )?)(?<!(?:에서|[여거저]기서|에|랑|하고|와|과|없이|같이|함께) ?(?:\\S{1,8} )?)(?!(?<=(?:[여거저]기|혼자서?|이렇게) ?(?:\\S{1,8} )?)살)(?:${PHRASES.ko.join("|")})(?!다고|다는|다며|다던|었|을 만큼|을 정도)`,
   ),
 ];
 
 const PLAIN: RegExp[] = [
   ...STATED,
-  ...SPACED.map((lang) => whole(`(?:${PHRASES[lang].join("|")})(?!(?: (?:${STILL}))? (?:${GOES_ON[lang]})(?![\\p{L}\\p{N}]))`)),
+  ...SPACED.map(plainly),
   ...EASTERN,
 ];
 
