@@ -93,7 +93,8 @@ export function evalCharacter(id: string): EvalCharacter {
   return c;
 }
 
-export type EvalCase = { id: string; a: string; b: string; format: FormatId; seed: number; why: string };
+/** `crossings`: the engine may have one of them do the other's dealbreaker (v8), as on the live show. Left out, neither does. */
+export type EvalCase = { id: string; a: string; b: string; format: FormatId; seed: number; why: string; crossings?: "deal" };
 
 /** The fixed eval set: each case stresses a different way a date can feel fake. Seeds chosen for a mix of endings. */
 export const EVAL_CASES: readonly EvalCase[] = [
@@ -121,6 +122,7 @@ export function buildEvalDate(c: EvalCase): BuiltDate {
     memoryB: null,
     history: undefined,
     ex: c.format === "ex_returns" ? "an ex from two cities ago" : undefined,
+    crossings: c.crossings ?? null,
   });
 }
 
