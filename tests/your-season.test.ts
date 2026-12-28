@@ -184,6 +184,17 @@ describe("who may play", () => {
     expect(await hub(me.cookie)).toBeNull();
   });
 
+  it("…or says they're under 18, and stays closed to them", async () => {
+    const me = await person();
+    const start = (about: string) => season(me.cookie, { action: "start", into: "everyone", persona: { ...persona, about } });
+    const said = await start("I'm 15 and I love frogs.");
+    expect([said.status, said.body.error]).toEqual([403, "adults_only"]);
+    expect((await t.db.query(`select surface from minor_flags where user_id = $1`, [me.id])).rows).toEqual([{ surface: "step_in" }]);
+    expect((await start("Someone who loves frogs.")).body.error).toBe("adults_only");
+    const read = await seasonGet(req("/api/your-season", null, me.cookie, "GET"));
+    expect([read.status, (await read.json()).error]).toEqual([403, "adults_only"]);
+  });
+
   it("has only so many of one person's starts read, so they can't use up what everybody shares", async () => {
     let asked = 0;
     setModelForTests({ complete: async () => (asked++, '{"risk": true}') } as Any);
@@ -196,16 +207,6 @@ describe("who may play", () => {
     expect((await t.db.query(`select 1 from rate_hits where bucket = 'crisis_read' and key = 'all'`)).rows).toHaveLength(theirs);
     await season((await person()).cookie, start);
     expect(asked).toBe(theirs + 1);
-  });
-
-  it("…or says they're under 18, and stays closed to them", async () => {
-    const me = await person();
-    const start = (about: string) => season(me.cookie, { action: "start", into: "everyone", persona: { ...persona, about } });
-    const said = await start("I'm 15 and I love frogs.");
-    expect([said.status, said.body.error]).toEqual([403, "adults_only"]);
-    expect((await t.db.query(`select surface from minor_flags where user_id = $1`, [me.id])).rows).toEqual([{ surface: "step_in" }]);
-    expect((await start("Someone who loves frogs.")).body.error).toBe("adults_only");
-    expect(await hub(me.cookie)).toBeNull();
   });
 
   it("gives everyone a first season, and another one with the Companion Plan", async () => {
