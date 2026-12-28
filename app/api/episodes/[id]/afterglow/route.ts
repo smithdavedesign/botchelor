@@ -14,7 +14,7 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
   const sess = session(req);
   const db = await getDb();
 
-  const creators = await episodeCreatorIds(db, id);
+  const creators = await episodeCreatorIds(db, id, sess.userId);
   if (!creators) return json({ error: "episode_not_found" }, 404, sess);
   if (!creators.includes(sess.userId)) {
     return json({ error: "not_creator", message: "Only the episode's creators can read the afterglow." }, 403, sess);

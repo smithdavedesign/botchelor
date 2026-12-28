@@ -1,7 +1,7 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { afterDarkPortrait, cardBackdrop, characterPortrait, HOUSE_PORTRAIT_IDS, HOUSE_STAGE_PICTURES, showStyleOf, stagePicture, venueBackdrop, VENUES_WITH_BACKDROPS } from "@/lib/portraits";
+import { afterDarkPortrait, cardBackdrop, characterPortrait, copyWidth, HOUSE_PORTRAIT_IDS, HOUSE_STAGE_PICTURES, showStyleOf, sized, stagePicture, venueBackdrop, VENUES_WITH_BACKDROPS } from "@/lib/portraits";
 import { showSetPath } from "@/lib/show-sets";
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { EXTRA_VENUES, VENUE_IDS } from "@/lib/venues";
@@ -41,6 +41,46 @@ describe("portraits — mapping", () => {
   });
 });
 
+describe("the small copies of a made character's portrait", () => {
+  const at = (px: number, cut?: "head" | "none") => sized("/api/assets/abc", px, cut);
+
+  it("are squares around the head, with one address for every size that gets the same copy", () => {
+    expect(new Set([33, 36, 40, 44, 48, 64].map((px) => at(px)))).toEqual(new Set(["/api/assets/abc.webp?w=128&cut=head"]));
+    expect(at(20)).toBe("/api/assets/abc.webp?w=64&cut=head");
+    expect(at(240)).toBe("/api/assets/abc.webp?w=640&cut=head");
+    expect(at(768)).toBe("/api/assets/abc.webp?w=640&cut=head");
+  });
+
+  it("are the whole picture for a box about its own shape", () => {
+    expect(new Set([120, 320, 480].map((px) => at(px, "none")))).toEqual(new Set(["/api/assets/abc.webp?w=768&cut=none"]));
+  });
+
+  it("name the width the server sends, so an address never asks for one copy and gets another", () => {
+    for (let px = 1; px < 900; px += 7) {
+      for (const cut of ["head", "none"] as const) {
+        const w = Number(/w=(\d+)/.exec(at(px, cut)!)![1]);
+        expect(copyWidth(w, cut), `${px} ${cut}`).toBe(w);
+      }
+    }
+  });
+
+  it("leave a house file, a full address or nothing as they are", () => {
+    expect(sized("/cast/house-dex-v5.webp", 40, "none")).toBe("/cast/house-dex-v5-128.webp");
+    expect(sized("/api/assets/abc.webp?w=64&cut=head", 40)).toBe("/api/assets/abc.webp?w=64&cut=head");
+    expect(sized(null, 40)).toBeNull();
+  });
+
+  // Four places wrote the address themselves, so a change to how copies are cut would have passed them by.
+  it("have their address written in one place", () => {
+    const root = process.cwd();
+    const byHand = ["app", "lib"]
+      .flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: "utf8" }).map((f) => join(dir, f)))
+      .filter((f) => /\.tsx?$/.test(f) && f !== join("lib", "portraits.ts"))
+      .filter((f) => /\.webp\?w=\$\{|\/api\/assets\/\$\{[^`\n]*\?w=/.test(readFileSync(join(root, f), "utf8")));
+    expect(byHand, "use sized() from lib/portraits.ts").toEqual([]);
+  });
+});
+
 describe("portraits — in sync with the cast, the venues and the files", () => {
   it("every house character has a reviewed portrait listed and on disk", () => {
     for (const c of [...HOUSE_CHARACTERS, ...PREMIUM_HOUSE_CHARACTERS]) {
@@ -51,7 +91,7 @@ describe("portraits — in sync with the cast, the venues and the files", () => 
 
   it("a house-look portrait has its stage picture (three-quarter length, for a figure); anything else has none", () => {
     expect(stagePicture("/cast/house-dex-v5.webp")).toBe("/cast/house-dex-v5-stage.webp");
-    expect(stagePicture("/cast/house-dex-v5.webp?w=192")).toBe("/cast/house-dex-v5-stage.webp");
+    expect(stagePicture("/cast/house-dex-v5.webp?w=256&cut=head")).toBe("/cast/house-dex-v5-stage.webp");
     // Only the house look: not After Dark's pre-look face, not a stage picture again, not a served asset or nothing.
     expect(stagePicture("/cast/house-dex-v3.webp")).toBeNull();
     expect(stagePicture("/cast/house-dex-v5-stage.webp")).toBeNull();

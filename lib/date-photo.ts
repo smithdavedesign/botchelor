@@ -4,8 +4,9 @@
  *
  * A PG date has no drawn picture of its own (beat pictures are After Dark's), so the photo is a snapshot composed on
  * request from what the date already has: the place's reviewed backdrop, both portraits, the two names, the place and
- * the day (app/api/og/date-photo/[id]/route.tsx). $0: no model call, no image generated, nothing stored. It never says
- * how the date ended, so it can sit in a text to someone who hasn't watched yet (the tease, a cast character's opener).
+ * the day (app/date-snapshot.tsx, served by app/api/og/date-photo/[id]). $0: no model call, no image generated, nothing
+ * stored. It never says how the date ended, so it can sit in a text to someone who hasn't watched yet (the tease, a cast
+ * character's opener).
  * When the owner made a real date photo in the PG Studio (lib/studio/date-photos.ts, `date_photos`), the thread shows
  * that one in the snapshot's place (lib/companion.ts getThread).
  *
@@ -30,7 +31,7 @@ import { seedFrom } from "./engine";
 import { characterPortrait, venueBackdrop } from "./portraits";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { toneOf, type Tone, type ToneSheet } from "./sheet-tone";
-import { withResizeSlot } from "./thumbs";
+import { aroundHead, withResizeSlot } from "./thumbs";
 import { venuePhrase } from "./venues";
 
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
@@ -166,12 +167,17 @@ export async function datePhotoFacts(db: Db, episodeId: string, viewerId: string
 /**
  * The rasterizer behind next/og draws a WebP as nothing, and a full-size portrait (a 1024px PNG of ~1.4 MB) took a
  * share card 8-11 s (2026-11-01 audit, R7). So every picture goes in as a small JPEG, made here a few at a time
- * (lib/thumbs.ts withResizeSlot). Null when sharp or the picture isn't there: the snapshot paints a gradient instead.
+ * (lib/thumbs.ts withResizeSlot). A square of a portrait is cut around the head: sharp's own "attention" went for a
+ * bright shirt or a hand and cut the head off one card in five (2026-12-28). Null when sharp or the picture isn't
+ * there: the snapshot paints a gradient instead.
  */
 export async function smallJpeg(bytes: Buffer, size: { width: number; height: number }): Promise<string | null> {
   try {
     const { default: sharp } = await import("sharp");
-    const out = await withResizeSlot(() => sharp(bytes).resize({ ...size, fit: "cover", position: "attention" }).jpeg({ quality: 78 }).toBuffer());
+    const out = await withResizeSlot(async () => {
+      const from = size.width === size.height ? await aroundHead(bytes, size.width) : sharp(bytes);
+      return from.resize({ ...size, fit: "cover", position: "attention" }).jpeg({ quality: 78 }).toBuffer();
+    });
     return `data:image/jpeg;base64,${out.toString("base64")}`;
   } catch {
     return null;

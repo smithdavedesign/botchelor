@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { handle, json, session } from "@/lib/http";
 import { airEpisode } from "@/lib/air";
+import { mayOpenDateSql } from "@/lib/date-access";
 import { REPORT_HIDE_THRESHOLD } from "@/lib/rules";
 
 /**
@@ -22,7 +23,7 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
         `select e.creator_id = $2 as is_host, e.revealed_at is not null as revealed, e.status = 'ready' as ready,
                 e.visibility = 'private' as offline,
                 (select count(*) from reports r where r.episode_id = e.id) >= $3 as hidden
-           from episodes e where e.id = $1`,
+           from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2")}`,
         [id, sess.userId, REPORT_HIDE_THRESHOLD],
       )
     ).rows[0];

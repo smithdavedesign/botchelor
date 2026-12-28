@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mayOpenDateSql } from "@/lib/date-access";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 
@@ -21,7 +22,7 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
     [id, sess.userId, input.shared],
   );
   if (!rows[0]) {
-    const exists = (await db.query<{ n: number }>("select count(*)::int as n from episodes where id = $1", [id])).rows[0].n;
+    const exists = (await db.query(`select 1 from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`, [id, sess.userId])).rows.length > 0;
     if (!exists) return json({ error: "episode_not_found" }, 404, sess);
     return json({ error: "not_host", message: "Only the creator who asked for this date can share the confessionals." }, 403, sess);
   }

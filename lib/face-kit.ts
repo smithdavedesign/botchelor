@@ -45,7 +45,7 @@ import { createPrediction, downloadOutput, getPrediction, isDone, noOutput, outp
 import { adultKeys, getAdultSettings } from "./adult/settings";
 import { frameAt, videoDuration } from "./media-tools/ffmpeg";
 import { checkPgPictureText } from "./safety";
-import { resizedWebp } from "./thumbs";
+import { faceWebp } from "./thumbs";
 import { RETIRED_STILLS, TALK_STILL, type FaceKit, type FacePart, type KitStill } from "./face-kit-shared";
 
 export { FACE_PARTS, FACE_STILLS, TALK_STILL, type FaceKit, type FacePart, type FaceStill, type KitStill } from "./face-kit-shared";
@@ -265,12 +265,12 @@ export async function makeFaceKit(db: Db, characterId: string, baseUrl: string, 
   let made = 0;
   const startedAt = Date.now();
 
-  /** Their approved portrait itself as the kit's portrait (square from the top, WebP), or null when it can't be read. */
+  /** Their approved portrait itself as the kit's portrait (a square around the head, WebP), or null when it can't be read. */
   const ownPortrait = async (src: { id: string; stored: string; url: string }): Promise<string | null> => {
     try {
       const bytes = await portraitBytes(src);
       if (!bytes || bytes.length > 25 * 1024 * 1024) return null;
-      const small = await resizedWebp(bytes, STILL_WIDTH, { square: true, top: true });
+      const small = await faceWebp(bytes, STILL_WIDTH);
       if (!small) return null;
       return await upsert(db, { character: characterId, source: src.id, part: "portrait", status: "ready", model: OWN, file: { bytes: small, mime: "image/webp" } });
     } catch {
@@ -291,7 +291,7 @@ export async function makeFaceKit(db: Db, characterId: string, baseUrl: string, 
         failed.push(`${part}: ${why}`);
         return null;
       }
-      const small = await resizedWebp(drawn.bytes, STILL_WIDTH, { square: true });
+      const small = await faceWebp(drawn.bytes, STILL_WIDTH);
       const id = await set("ready", { file: small ? { bytes: small, mime: "image/webp" } : { bytes: drawn.bytes, mime: drawn.mime } });
       made++;
       return id;

@@ -13,6 +13,7 @@ import { track } from "../../analytics";
 import { recordAgentEvent } from "../../agent-funnel";
 import { WAIT_MAX_SECONDS, WAIT_POLL_MS } from "../index";
 import { BOOKING_RULE } from "../constants";
+import { mayOpenDateSql } from "../../date-access";
 import { type Db } from "../../db";
 import { dateNumberSql } from "../../date-number";
 import { getPublicCharacter, type DateSetup, type PublicCharacter } from "../../game";
@@ -1096,7 +1097,10 @@ export async function handlePlanSecondDate(args: Record<string, unknown>, sessio
   if (!args.episode_id) return { error: '"episode_id" is required (the date to follow up), or character_id and with.' };
   const params = { id: String(args.episode_id ?? "") };
   // The airing rule (run 4): a date counts from when it airs, so its second date waits for that too.
-  let aired = (await db.query<{ revealed_at: Date | null; visibility: string }>(`select revealed_at, visibility from episodes where id = $1`, [params.id])).rows[0];
+  // Nothing about a private date that isn't theirs (lib/date-access.ts): the route's own refusal answers.
+  const airedNow = async () =>
+    (await db.query<{ revealed_at: Date | null; visibility: string }>(`select e.revealed_at, e.visibility from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`, [params.id, who.id])).rows[0];
+  let aired = await airedNow();
   // #536: preview and check (and dry_run) are one dry run.
   const dryRun = truthy(args.check) || truthy(args.preview) || truthy(args.dry_run);
   // 2.7.0 (#641, all three visitors of the 2026-10-22-0215 run: "the call looked like a wait" and spent a weekly date): a
@@ -1106,7 +1110,6 @@ export async function handlePlanSecondDate(args: Record<string, unknown>, sessio
   const askedWait = Math.max(0, Number(args.wait_seconds) || 0);
   let waitedFor: Record<string, unknown> = {};
   let airWait: WaitPlan | null = null;
-  const airedNow = async () => (await db.query<{ revealed_at: Date | null; visibility: string }>(`select revealed_at, visibility from episodes where id = $1`, [params.id])).rows[0];
   // 2.8.0 (#649): what needs this agent now ends this wait too, and then it books nothing (a preview, as a wait is).
   let moveWake: MoveWake | null = null;
   // #2506 (the 2026-12-02-0810 run: a 41-character place refused after a 27 s wait): the place is checked before any wait,

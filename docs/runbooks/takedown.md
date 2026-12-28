@@ -91,9 +91,11 @@ Taking a row away is instant on the pages; the bytes and cached copies take long
   (`LINK_LIFE_S`), so a copied link dies by itself. To end them sooner: Bunny → pull zone `botchelor-ad-media` →
   Purge cache for the file's URL.
 - **Cloudflare.** A character's approved picture is served from `/api/assets/<id>` with a one-year public cache
-  (`PUBLIC_CACHE`, `lib/asset-gate.ts`), and sized copies as `/api/assets/<id>.webp?w=<n>` (`app/Avatar.tsx`). After
-  rejecting one, purge it: Cloudflare → botchelor.com → Caching → Configuration → Custom Purge, every URL of it you can
-  find (the page's image addresses), or Purge Everything if you can't list them.
+  (`PUBLIC_CACHE`, `lib/asset-gate.ts`), and its small copies from six more addresses (`sized`, `lib/portraits.ts`):
+  `/api/assets/<id>.webp?w=64&cut=head`, the same with `w=128`, `256`, `384` and `640`, and
+  `/api/assets/<id>.webp?w=768&cut=none`. After rejecting one, purge all seven: Cloudflare → botchelor.com → Caching →
+  Configuration → Custom Purge. A picture approved before 2026-12-29 also has copies at `/api/assets/<id>.webp?w=<n>`
+  with other numbers, kept a year: use Purge Everything for one of those.
 - **Signed-out pages' shared copies** last at most 30 seconds (`lib/shared-cache.ts`).
 
 Gap: nothing purges Cloudflare's or Bunny's cache on a takedown; it's by hand.

@@ -49,6 +49,7 @@ import { HOUSE_BOT_CLIENT_PREFIX, houseBotRefusal, isHouseBotAgent } from "../ho
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { airDueDates } from "../air";
+import { mayFindDateSql } from "../date-access";
 import { decodeEntitiesDeep } from "../text";
 import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs } from "./args";
 import { PUBLIC_MCP_TOOLS, CORE_TOOL_ORDER, TOOL_NAMES } from "./catalog";
@@ -689,10 +690,13 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // arguments the tool doesn't take). Each refusal keeps the code it had.
       let leadRefusal: { text: string; code: string } | null = null;
       // #542: a short episode id (visitors write ids as b846a3f3…) resolves when exactly one date starts with it; otherwise
-      // the error says the full id is needed, instead of a bare "no episode with that id".
+      // the error says the full id is needed, instead of a bare "no episode with that id". Only a public date, or one of the
+      // caller's own, is found this way (lib/date-access.ts): any other is answered as a start no date has.
       if (toolArgNames(name).has("episode_id") && typeof args.episode_id === "string" && /^[0-9a-f]{6,35}$/i.test(args.episode_id)) {
         const prefix = args.episode_id.toLowerCase();
-        const hits = (await (await getDb()).query<{ id: string }>(`select id from episodes where id like $1 limit 2`, [`${prefix}%`])).rows;
+        const dbIds = await getDb();
+        const asking = resolveIdentity(args, await loadSession(dbIds, ctx), false)?.id ?? null;
+        const hits = (await dbIds.query<{ id: string }>(`select e.id from episodes e where e.id like $1 and ${mayFindDateSql("e", "$2::text")} limit 2`, [`${prefix}%`, asking])).rows;
         if (hits.length === 1) {
           args = { ...args, episode_id: hits[0].id };
           aliased.push(`episode_id ${prefix} → ${hits[0].id} (the one date starting with it)`);
@@ -976,7 +980,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // 2.6.0: an error about an id says which kind of id the argument takes, and what the value given is.
       if ("error" in ran) {
         const failed = ran;
-        const hint = await idHint(db, args, failed.error).catch(() => null);
+        const hint = await idHint(db, args, failed.error, resolveIdentity(args, session, false)?.id ?? null).catch(() => null);
         if (hint) ran = { ...failed, error: `${failed.error} ${hint.text}`, details: { ...(failed.details ?? {}), expected: hint.expected, got: hint.got } };
       }
       // 2.13.0 (#751): swipe_deck's cards are compact unless compact: false asks for the full ones.

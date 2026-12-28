@@ -39,7 +39,7 @@ describe("the companion chat as an app screen", () => {
 
   it("is the full screen, with their portrait as the wash and a panel that says who they are", () => {
     expect(html).toContain('class="companion-chat companion-fullscreen"');
-    expect(html).toContain("--companion-portrait:url(&quot;/api/assets/abc.webp?w=640&quot;)");
+    expect(html).toContain("--companion-portrait:url(&quot;/api/assets/abc.webp?w=640&amp;cut=head&quot;)");
     expect(html).toContain('class="companion-side"');
     expect(html).toContain('class="companion-side-portrait"');
     expect(html).toContain("Night librarian");

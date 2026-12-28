@@ -42,7 +42,7 @@ export const CUTOUT_OPTIONS = `segment=foreground,width=${CUTOUT_WIDTH},fit=scal
 export function cutoutUrl(portrait: string | null | undefined, origin: string = siteUrl()): string | null {
   if (!portrait || !/^https:\/\//.test(origin)) return null;
   const path = portrait.split("?")[0];
-  // The full picture, not a small copy: an asset's served path drops the CDN's .webp (app/Avatar.tsx sized) and its ?w=.
+  // The full picture, not a small copy: an asset's served path drops the CDN's .webp (lib/portraits.ts sized) and its ?w=.
   const src = path.startsWith("/api/assets/") ? path.replace(/\.webp$/, "") : path;
   if (!CUTTABLE.test(src)) return null;
   return `${origin.replace(/\/+$/, "")}/cdn-cgi/image/${CUTOUT_OPTIONS}${src}`;
