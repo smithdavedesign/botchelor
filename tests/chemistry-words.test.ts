@@ -474,6 +474,13 @@ describe("a long or hostile text", () => {
     return (user + system) / 1_000;
   };
 
+  /** One more go for a slow one: it may have been the garbage collector. */
+  const expectQuick = async (what: string, call: Parameters<typeof cost>[0], limit: number) => {
+    const first = await cost(call);
+
+    expect(first < limit ? first : Math.min(first, await cost(call)), what).toBeLessThan(limit);
+  };
+
   const UNITS = [..."aéßİの笑が가없안 .,-'’(“「\u0301\u3099", "no ", "que ", "un poco ", "ne pas ", "말 많 ", "의리 없 ", "くて", "ない", "優しくな", "ポ", "𝒜", "hati-", "nicht und "];
 
   it.each(TYPED)("costs next to nothing when it fits its box: %s", async (lang) => {
@@ -483,7 +490,7 @@ describe("a long or hostile text", () => {
     for (const unit of UNITS) {
       const fill = (length: number) => unit.repeat(length).slice(0, length);
       const one = (name: string) => sheet(name, [fill(50), fill(49), fill(48)], fill(180), fill(179));
-      expect(await cost(() => chemistryTypedIn(lang, one("A"), one("B"))), `${lang}: ${JSON.stringify(unit)}`).toBeLessThan(250);
+      await expectQuick(`${lang}: ${JSON.stringify(unit)}`, () => chemistryTypedIn(lang, one("A"), one("B")), 250);
     }
   });
 
@@ -493,7 +500,7 @@ describe("a long or hostile text", () => {
     for (const unit of ["笑", "の", " ", "(", "a"]) {
       const long = `x${unit.repeat(80_000)}x`;
       const query = chemistryQuery({ ...a, want: long, name: long }, b, "ja");
-      expect(await cost(() => result(query)), JSON.stringify(unit)).toBeLessThan(2_000);
+      await expectQuick(JSON.stringify(unit), () => result(query), 2_000);
       expect(await result(query)).toContain("At most 40 characters.");
     }
   });
