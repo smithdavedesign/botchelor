@@ -45,6 +45,9 @@ call your local emergency number.
   answers, errors included.
 - The help is in the page's language: `CRISIS_RESOURCES` is English, and what shows it on the site puts it through `t()`
   (`app/CrisisNotice.tsx`, /safety). Everywhere else it's sent in English: the API, MCP, Telegram and Discord.
+- Four languages also give the number of the country most of their readers are in, in the last line's translation and in
+  /safety's paragraph: Portuguese (188, Brazil's CVV), French (3114), German (0800 111 0 111, the TelefonSeelsorge) and
+  Korean (109). Spanish, Indonesian and Japanese give none yet.
 - The phrase list is deliberately small (first-person "kill myself", "want to die", "end my life", "suicide",
   "self harm", "hurt myself", "don't want to live" and close variants), with figures of speech let go ("suicide
   mission", "die of embarrassment"). A miss is covered by the crisis links in every page's footer.

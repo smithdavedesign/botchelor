@@ -69,12 +69,16 @@ describe("crisis lines in other languages", () => {
 });
 
 describe("the help itself", () => {
-  // As the browser says it: from its own half of the catalog, which is all it's sent.
-  it.each(LOCALES.filter((l) => l !== "en"))("is said in %s, with its numbers and addresses as they are", (locale) => {
+  const TRANSLATED = LOCALES.filter((l) => l !== "en");
+
+  /** As the browser says it: from its own half of the catalog, which is all it's sent. */
+  const noticeIn = (locale: (typeof TRANSLATED)[number]) =>
+    renderToStaticMarkup(createElement(I18nProvider, { locale, messages: CATALOGS[locale].client, children: createElement(CrisisNotice, { resources: CRISIS_RESOURCES }) }));
+
+  it.each(TRANSLATED)("is said in %s, with its numbers and addresses as they are", (locale) => {
     const { client } = CATALOGS[locale];
     const { message, lines } = CRISIS_RESOURCES;
-    const notice = createElement(CrisisNotice, { resources: CRISIS_RESOURCES });
-    const html = renderToStaticMarkup(createElement(I18nProvider, { locale, messages: client, children: notice }));
+    const html = noticeIn(locale);
 
     for (const words of [message, ...lines.flatMap((l) => [l.region, l.how])]) {
       expect(client[words], words).toBeTruthy();
@@ -83,5 +87,14 @@ describe("the help itself", () => {
     }
 
     for (const kept of ["988 Suicide &amp; Crisis Lifeline", "Samaritans", "116 123", "findahelpline.com", ...lines.map((l) => `href="${l.href}"`)]) expect(html).toContain(kept);
+  });
+
+  // In some languages /safety's paragraph names a local number. Nobody reading the notice should have to go there for it.
+  it.each(TRANSLATED)("gives in %s every number its /safety does", (locale) => {
+    const protocol = Object.entries(CATALOGS[locale].server).find(([english]) => english.includes("call Samaritans on 116 123"))?.[1] ?? "";
+    const numbers = protocol.match(/\d[\d ]+\d/g) ?? [];
+    expect(numbers).toEqual(expect.arrayContaining(["988", "116 123"]));
+
+    for (const number of numbers) expect(noticeIn(locale)).toContain(number);
   });
 });

@@ -30,7 +30,10 @@ export type CrisisResources = {
   protocol: string;
 };
 
-/** In English, as the API and MCP send it. The pages say it in the visitor's language (app/CrisisNotice.tsx, app/safety/page.tsx). */
+/**
+ * In English, as the API and MCP send it. The pages say it in the visitor's language (app/CrisisNotice.tsx,
+ * app/safety/page.tsx), where the last line may give a number of that country's own: "No Brasil, ligue para o CVV no 188."
+ */
 export const CRISIS_RESOURCES: CrisisResources = {
   message: clientMsg("It sounds like you might be going through something hard. You're talking with AI characters, not a person, and they can't help with this, but people can, for free, any time:"),
   lines: [
