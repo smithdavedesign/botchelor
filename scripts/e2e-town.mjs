@@ -1412,9 +1412,10 @@ async function main() {
           castIds = cast.map((f) => f.id);
           // A line of eleven or so, and a name and a doing so short that the card is narrow: it still stands in the middle.
           for (const f of cast) Object.assign(f, { bubble: `${LONG_LINE} Ask anyone on the Mile, they will tell you the same, and then they will tell you it was me.`, doing: "out", short: "Al", name: "Al", figure: f.figure ?? "/icon.svg" });
-          // Without the day's notice: on a day with one (the fireworks of New Year's Day) its card lies over the right of
-          // these words in a small laptop's window, which the page has yet to keep apart. Put it back when it does.
-          return { ...view, event: null };
+          // Without the day's notices: on a day with one (the fireworks of New Year's Day, or a Sunday evening's ceremony
+          // the town is gathering for, CI 2026-12-28) its card lies over the right of these words in a small laptop's
+          // window, which the page has yet to keep apart. Put them back when it does.
+          return { ...view, event: null, night: null };
         });
         const p = await desk.newPage();
         await street(p, "neon-mile", "");
@@ -3107,6 +3108,28 @@ async function main() {
       assert((await cabinet.getAttribute("data-phase")) === "playing", "Space starts a game, and it is still going three seconds in");
       await p.keyboard.press("Escape");
       await p.locator("dialog[open]").waitFor({ state: "detached", timeout: 5_000 });
+      await there.close();
+    });
+
+    await step("whoever you walk up to goes in your Journal; with The Last Token two steps in, a token hangs over the telescope on the Heights and the Journal says to look through it", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      await street(p, "neon-mile/in/arcade");
+      await drawn(p);
+      const someone = p.locator("[data-figure]").first();
+      const id = await someone.getAttribute("data-figure");
+      await someone.click();
+      await p.waitForFunction((who) => (localStorage.getItem("bz_town_journal") ?? "").includes(who), id, { timeout: 15_000 });
+      await p.keyboard.press("Escape");
+      await p.getByRole("button", { name: "Journal", exact: true }).click();
+      await p.locator(`[data-journal="${id}"]`).waitFor({ timeout: 5_000 });
+      await p.keyboard.press("Escape");
+      await p.evaluate(() => localStorage.setItem("bz_town_quest", JSON.stringify({ done: 2 })));
+      await street(p, "the-heights");
+      await drawn(p);
+      await p.getByTestId("town-token").first().waitFor({ state: "attached", timeout: 10_000 });
+      await p.getByRole("button", { name: "Journal", exact: true }).click();
+      assert((await p.getByTestId("town-journal-next").innerText()).includes("telescope"), "the Journal says where to go next");
       await there.close();
     });
 

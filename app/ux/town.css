@@ -16,6 +16,9 @@
   --town-ink: hsl(300 30% 96%);
   --town-dim: hsl(290 22% 80%);
   --town-glow: hsl(326 90% 62%);
+  /* The Last Token's mark: a brass token, the only gold on the town's glass. */
+  --town-token: hsl(44 92% 60%);
+  --town-token-edge: hsl(32 70% 32%);
   --town-glow-lit: hsl(326 96% 70%);
   --town-glow-low: hsl(326 70% 46%);
   --town-accent: hsl(326 100% 82%);
@@ -816,6 +819,22 @@ html:has(.town-full) {
 .town-cabinet-score { display: flex; gap: 1rem; justify-content: space-between; width: min(100%, 480px); margin: 0; }
 .town-cabinet-rocks { letter-spacing: 0.15em; }
 .town-cabinet-say { margin: 0; }
+.town-cabinet-story { width: min(100%, 480px); text-align: start; }
+.town-cabinet-story p { font-family: var(--font-display), serif; margin: 0 0 0.5rem; }
+
+/* The Last Token's mark over whoever says its next step (and over the telescope on its step): a small gold token. */
+.town-token { position: absolute; top: 0; left: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--town-token); border: 3px solid var(--town-token-edge); box-shadow: 0 0 0 2px var(--town-ink); z-index: 2; pointer-events: none; }
+.town-token.is-thing { transform: translate(-50%, -50%); }
+
+.town-journal { display: grid; gap: var(--space-3); }
+.town-journal-token { border: 2px solid var(--town-ink, currentColor); padding: var(--space-2) var(--space-3); }
+.town-journal-token h3 { margin: 0 0 var(--space-1); }
+.town-journal-token p { margin: 0 0 var(--space-1); }
+.town-journal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.town-journal-entry { display: grid; grid-template-columns: 48px 1fr; gap: var(--space-2); align-items: start; }
+.town-journal-entry > div { display: grid; gap: 2px; }
+.town-journal-entry q { font-family: var(--font-display), serif; }
+.town-journal-links { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 
 :is(.town-about-sheet, .sheet-dialog:has(.town-sheet)) {
   --card: var(--town-board);
