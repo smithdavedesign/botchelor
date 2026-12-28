@@ -483,7 +483,7 @@ export async function walkOnsLine(db: Db, viewerId: string | null, now: Date = n
   const { rows } = await db.query<{ owner_id: string }>(
     `select distinct on (c.id) c.owner_id from episodes e join characters c on c.id = e.character_a
       where e.setup->>'met_via' = $1 and e.character_b = $2 and e.created_at > $3::timestamptz
-        and not c.is_house and c.owner_id is not null and c.owner_id <> $4`,
+        and not c.is_house and c.owner_id is not null and c.owner_id <> $4 and not ${offShowSql("c")}`,
     [CASTING_MET_VIA, casting.lead.id, since.toISOString(), DELETED_OWNER],
   );
   const ours = rows.length ? new Set(await loadOurIds(db).catch(() => [] as string[])) : new Set<string>();

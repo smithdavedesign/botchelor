@@ -18,7 +18,7 @@ import type { ThreadBrought } from "./brought";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
-import { takeOffShow } from "./date-visibility";
+import { takeOffShow } from "./off-show";
 import type { Db } from "./db";
 import { getPoints } from "./game";
 import { overLimit } from "./limits";

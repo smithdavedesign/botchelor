@@ -1096,7 +1096,7 @@ export async function dropFromStories(db: Db, characterIds: readonly string[]): 
   ])
     await db.query(`delete from ${gone}`, [characterIds]);
   // A want can name a rival who isn't the one it's about.
-  await db.query(`delete from character_wants where holder_id <> all($1) and (about_id = any($1) or want ~* $2)`, [characterIds, `\\m(${names.join("|")})\\M`]);
+  await db.query(`delete from character_wants where holder_id <> all($1) and (about_id = any($1) or want ~ $2)`, [characterIds, `\\m(${names.join("|")})\\M`]);
 }
 
 /* ------------------------------------------------ the hourly job ------------------------------------------------ */

@@ -3,6 +3,13 @@
 /** The text with every character a regular expression reads specially escaped, so a pattern matches it literally. */
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/**
+ * Whether a text says a word or a name, whole. In any case, unless the flags are "u" (a character called Will isn't in
+ * "I will"). A plain word boundary won't do: it knows no accents, so nothing ever ends after "Zoë".
+ */
+export const mentions = (text: string, word: string, flags: "iu" | "u" = "iu"): boolean =>
+  word.length > 1 && new RegExp(`(?<![\\p{L}])${escapeRegExp(word)}(?![\\p{L}])`, flags).test(text);
+
 const GAP = "\n[…]\n";
 
 /** A long text's start and its most recent part (a third and two thirds), with a gap marked between. */

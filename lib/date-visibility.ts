@@ -4,7 +4,6 @@
  * leaves nothing of itself on the show and one made public counts again. A step that fails costs only its own part.
  */
 import { notifyRescored } from "./air";
-import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { forgetEndingsLately } from "./endings-lately";
 import { invalidateGraph } from "./graph-cache";
@@ -12,9 +11,8 @@ import { updateCharacterMemory } from "./memory";
 import { warnWhenSparksOut } from "./partners";
 import { refreshEpisodePair } from "./relationships";
 import type { DateVisibility } from "./rules";
-import { inBackground } from "./sets";
 import { soft } from "./soft";
-import { afterAired, dropFromStories } from "./story-state";
+import { afterAired } from "./story-state";
 
 /** `was`: how it stood before its host changed it: its predictors hear their picks were scored again (#2786). */
 export async function visibilityChanged(db: Db, id: string, was?: { public: boolean; aired: boolean }): Promise<void> {
@@ -35,25 +33,4 @@ export async function visibilityChanged(db: Db, id: string, was?: { public: bool
   if (date.visibility === "private") await warnWhenSparksOut(db, date.a, date.b).catch(soft("date visibility: going exclusive"));
 
   if (was?.aired && was.public !== isPublic) await notifyRescored(db, id).catch(soft("date visibility: rescored picks"));
-}
-
-/**
- * Of these characters, those that went off the show (lib/brought.ts) take what they left on it with them: what others
- * hold about them, and their public dates, which whoever has the link can still open. A date's predictors aren't told,
- * since the notice would name a character that isn't there any more.
- */
-export async function takeOffShow(db: Db, characterIds: readonly string[]): Promise<void> {
-  const gone = (await db.query<{ id: string }>(`select c.id from characters c where c.id = any($1) and ${offShowSql("c")}`, [characterIds])).rows.map((c) => c.id);
-
-  if (!gone.length) return;
-  await dropFromStories(db, gone).catch(soft("off the show: story state"));
-  const { rows } = await db.query<{ id: string }>(
-    `update episodes set visibility = 'unlisted' where visibility = 'public' and (character_a = any($1) or character_b = any($1)) returning id`,
-    [gone],
-  );
-
-  if (!rows.length) return;
-  inBackground(async () => {
-    for (const { id } of rows) await visibilityChanged(db, id);
-  });
 }

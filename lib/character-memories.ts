@@ -131,6 +131,16 @@ export async function forgetEpisodes(db: Db, characterId: string, source: Episod
   }
 }
 
+/** What everybody but these characters took from these dates of theirs: each one's reflection, and any chapter it was folded into. */
+export async function forgetDates(db: Db, characterIds: readonly string[], dateIds: readonly string[]): Promise<void> {
+  const { rows } = await db.query<{ holder: string; refs: string[] }>(
+    `select character_id as holder, array_agg(source_ref) as refs from character_episodes
+      where source = 'reflection' and source_ref = any($1) and character_id <> all($2) group by character_id`,
+    [dateIds, characterIds],
+  );
+  for (const r of rows) await forgetEpisodes(db, r.holder, "reflection", null, r.refs);
+}
+
 /** Every row of a companion thread's talk (forget everything, the thread deleted). */
 export async function forgetThreadTalk(db: Db, threadId: string): Promise<void> {
   const { rows } = await db.query<{ character_id: string }>(`select distinct character_id from character_episodes where source = 'companion_talk' and source_ref = $1`, [threadId]).catch(() => ({ rows: [] as { character_id: string }[] }));

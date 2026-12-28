@@ -32,7 +32,7 @@ import { computeFinale, type FinaleNews } from "./season-finale";
 import { isMonthlySeason, seasonNumber, seasonRef, type SeasonRef } from "./season-ref";
 import { seasonWindow } from "./season-window";
 import { venuePhrase } from "./venues";
-import { escapeRegExp } from "./text";
+import { escapeRegExp, mentions } from "./text";
 
 /**
  * The stored recap's version. A row written by an older one is computed and frozen again on its next read (the one way
@@ -416,6 +416,35 @@ export async function writeNarrative(model: Model, d: SeasonRecapData): Promise<
   if (needsTranslation(clean)) return null;
   if (mustName.some((name) => !clean.includes(name))) return null;
   return clean;
+}
+
+/**
+ * A finished season's recap without these characters, who went off the show (lib/off-show.ts): the parts they're in go,
+ * nobody else's change, and the season's totals stay. `dates` are theirs: a goodbye can link to one.
+ */
+export function recapWithout(d: SeasonRecapData, gone: readonly { id: string; name: string }[], dates: readonly string[]): SeasonRecapData {
+  const ids = [...gone.map((c) => c.id), ...dates];
+  const without = (part: unknown): boolean => {
+    const said = JSON.stringify(part);
+
+    return !ids.some((id) => said.includes(id));
+  };
+  const named = (line: string) => gone.some((c) => mentions(line, shortName(c.name), "u"));
+  const pair = <P>(p: P | null): P | null => (without(p) ? p : null);
+
+  return {
+    ...d,
+    cast: d.cast.filter((c) => without(c.character)).map((c) => (c.goodbye && (named(c.goodbye.line) || !without(c.goodbye)) ? { ...c, goodbye: null } : c)),
+    arrivals: d.arrivals.filter(without),
+    first_spark: pair(d.first_spark),
+    formed: d.formed.filter(without),
+    broken: d.broken.filter(without),
+    golden: pair(d.golden),
+    couples: d.couples.filter(without),
+    rewatch: d.rewatch.filter(without).map((e) => (e.best_line && named(e.best_line) ? { ...e, best_line: null } : e)),
+    awards: d.awards.filter(without),
+    ...(d.finale ? { finale: { engaged: pair(d.finale.engaged), married: pair(d.finale.married) } } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

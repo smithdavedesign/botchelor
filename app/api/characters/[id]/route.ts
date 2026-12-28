@@ -11,7 +11,7 @@ import { hasJobKey } from "@/lib/connections";
 import { getDb } from "@/lib/db";
 import { offShow } from "@/lib/brought";
 import { loadDaters, refuseIf, unfinished } from "@/lib/brought-gate";
-import { takeOffShow } from "@/lib/date-visibility";
+import { takeOffShow } from "@/lib/off-show";
 import { schedulePortrait } from "@/lib/default-portraits";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { handle, isMcpCall, json, parseBody, readJson, session } from "@/lib/http";

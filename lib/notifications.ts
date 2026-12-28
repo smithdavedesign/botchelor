@@ -6,6 +6,7 @@
  *
  * Best effort and never in the way: a notification that can't be stored or pushed never fails the thing it's about.
  */
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { emailNow } from "./email";
 import { notificationTypeOf, withoutRawIds } from "./notification-types";
@@ -132,17 +133,17 @@ export async function markPairNotices(db: Db, userId: string, x: string, y: stri
 
 /**
  * The pairs ("lo/hi") of `items`' matched / date_agreed notices that can't date any more, in one read (null when none
- * asks): they unmatched (lib/unmatch.ts keeps that), or one of them is gone or kept only for the dates it aired in
- * (DELETED_OWNER). A pair that never needed a match row (a house partner) isn't one.
+ * asks): they unmatched (lib/unmatch.ts keeps that), or one of them is gone, off the show (lib/brought.ts) or kept only
+ * for the dates it aired in (DELETED_OWNER). A pair that never needed a match row (a house partner) isn't one.
  */
-async function endedPairs(db: Db, items: Notification[]): Promise<Set<string> | null> {
+async function endedPairs(db: Db, items: Notification[], userId: string): Promise<Set<string> | null> {
   const asked = items.map((n) => pairOfNotice(n)).filter((p): p is [string, string] => p !== null);
   if (!asked.length) return null;
   const { rows } = await db.query<{ lo: string; hi: string }>(
     `select p.lo, p.hi from unnest($1::text[], $2::text[]) as p(lo, hi)
       where exists (select 1 from unmatches um where um.character_lo = p.lo and um.character_hi = p.hi)
-         or (select count(*) from characters c where c.id in (p.lo, p.hi) and c.owner_id is distinct from $3) < 2`,
-    [asked.map((p) => p[0]), asked.map((p) => p[1]), DELETED_OWNER],
+         or (select count(*) from characters c where c.id in (p.lo, p.hi) and c.owner_id is distinct from $3 and ${knownToSql("c", "$4")}) < 2`,
+    [asked.map((p) => p[0]), asked.map((p) => p[1]), DELETED_OWNER, userId],
   );
   return new Set(rows.map((r) => `${r.lo}/${r.hi}`));
 }
@@ -157,7 +158,7 @@ export const ENDED_MATCH_BODY = "This match has ended, so there's nothing to boo
  * its date can still be booked.
  */
 export async function withEndedMatches(db: Db, userId: string, items: Notification[], known?: Set<string> | null): Promise<Notification[]> {
-  const ended = known === undefined ? await endedPairs(db, items) : known;
+  const ended = known === undefined ? await endedPairs(db, items, userId) : known;
   if (!ended) return items;
   const pairs = items.map((n) => (n.booked ? null : pairOfNotice(n)));
   const stale: string[] = [];
@@ -453,7 +454,7 @@ export async function listNotifications(db: Db, userId: string, limit = 50, offs
   );
   const items: Notification[] = rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, link: r.link, created_at: new Date(r.created_at).toISOString(), read: r.read_at !== null }));
   // Whether each pair still has a match is read alongside its bookings, not after them.
-  const [booked, ended] = await Promise.all([withBookings(db, userId, items), endedPairs(db, items)]);
+  const [booked, ended] = await Promise.all([withBookings(db, userId, items), endedPairs(db, items, userId)]);
   return withTurnState(db, userId, await withEndedMatches(db, userId, booked, ended));
 }
 
