@@ -10,7 +10,7 @@
  *  - one upvote per identity, never your own;
  *  - the owner can take one down; a report goes to the moderators (content_reports), who can remove it.
  */
-import { offShowDateSql } from "./brought";
+import { knownToSql, offShowDateSql } from "./brought";
 import { crisisCheck, type CrisisResources } from "./crisis";
 import type { Db } from "./db";
 import { CHARACTER_REJECTION_MESSAGES, checkShowText } from "./safety";
@@ -121,7 +121,7 @@ export async function postConfessional(
 }
 
 export async function voteConfessional(db: Db, voterId: string, id: string, undo = false): Promise<{ ok: true; id: string; votes: number; voted: boolean } | Fail> {
-  const post = (await db.query<{ owner_id: string }>(`select owner_id from confessionals where id = $1 and status = 'live'`, [id])).rows[0];
+  const post = (await db.query<{ owner_id: string }>(`select p.owner_id from confessionals p join characters c on c.id = p.character_id where p.id = $1 and p.status = 'live' and ${knownToSql("c", "$2")}`, [id, voterId])).rows[0];
   if (!post) return fail("not_found", "No confessional with that id (read_confessionals lists them).");
   if (post.owner_id === voterId) return fail("own", "That's your own character's confessional: upvote someone else's.");
   if (undo) await db.query(`delete from confessional_votes where confessional_id = $1 and voter_id = $2`, [id, voterId]);
