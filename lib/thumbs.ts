@@ -1,3 +1,4 @@
+import type { Sharp } from "sharp";
 import { headSquare, LOOK_WIDTH, type Square } from "./head-square";
 
 /**
@@ -51,17 +52,19 @@ async function headCut(sharp: typeof import("sharp").default, bytes: Buffer, wid
 }
 
 /**
- * A character's face as a square WebP at `width`, their whole head in it, or null as resizedWebp's. A picture that isn't
- * taller than wide is cut in the middle.
+ * What a square of a character's face `width` pixels wide is resized from: the part of the picture around the head, or
+ * the picture as it is when it isn't taller than wide. Called in a resize slot.
  */
+export async function aroundHead(bytes: Buffer, width: number): Promise<Sharp> {
+  const { default: sharp } = await import("sharp");
+  const cut = await headCut(sharp, bytes, width);
+  return cut ? sharp(bytes).extract({ left: cut.left, top: cut.top, width: cut.size, height: cut.size }) : sharp(bytes);
+}
+
+/** A character's face as a square WebP at `width`, their whole head in it (a picture that isn't tall is cut in the middle), or null as resizedWebp's. */
 export async function faceWebp(bytes: Buffer, width: number): Promise<Buffer | null> {
   try {
-    const { default: sharp } = await import("sharp");
-    return await withResizeSlot(async () => {
-      const cut = await headCut(sharp, bytes, width);
-      const square = cut ? sharp(bytes).extract({ left: cut.left, top: cut.top, width: cut.size, height: cut.size }) : sharp(bytes);
-      return square.resize({ width, height: width, fit: "cover", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
-    });
+    return await withResizeSlot(async () => (await aroundHead(bytes, width)).resize({ width, height: width, fit: "cover", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer());
   } catch {
     return null;
   }

@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { OG_BODY, OG_DISPLAY, OG_NIGHT, OgLetterbox, ogFontOptions } from "@/lib/og-type";
 import { markedImageResponse, SHARE_CARD_CACHE } from "@/lib/ai-mark";
 import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
-import { approvedPortraitDataUrl } from "@/lib/assets";
+import { portraitJpeg } from "@/lib/date-photo";
 import { getDb } from "@/lib/db";
 import { getEpisodeView } from "@/lib/game";
 import { DATE_VARIABLES, dateNumberOf, endingWithDetail, VARIABLE_LABELS } from "@/lib/rules";
@@ -15,6 +15,7 @@ const INK = OG_NIGHT.ink;
 const MUTED = OG_NIGHT.soft;
 const PAPER = OG_NIGHT.bg;
 const ACCENT = OG_NIGHT.accent;
+const FACE = { width: 96, height: 96 };
 
 /** The box score share card (PRD "Further ideas"). Numbers only after the finale airs, so it can't leak the outcome. */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +27,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     episode = await getEpisodeView(db, id, null);
     // A date hidden after reports shows on no page but its creators' (app/episodes/[id]/page.tsx), so it has no card either.
     if (episode?.hidden) episode = null;
-    if (episode) portraits = await Promise.all(episode.characters.map((c) => approvedPortraitDataUrl(db, c.id)));
+    if (episode) portraits = await Promise.all(episode.characters.map((c) => portraitJpeg(db, c.id, FACE)));
   } catch {
     episode = null;
   }
@@ -35,11 +36,11 @@ export default async function Image({ params }: { params: Promise<{ id: string }
 
   // Satori (next/og) requires an explicit `display` on every <div> with more than one child; it is safe on
   // single-child ones too, so every div here sets it, and every text node is a single child of its div.
-  // An OC's generated portrait when it has one, else the gradient tile.
+  // Their portrait when they have one, else the gradient tile.
   const tile = (c: { id: string; name: string; hue: number | null }, portrait: string | null) =>
     portrait ? (
       // eslint-disable-next-line @next/next/no-img-element -- Satori renders a plain <img>, not next/image
-      <img key={c.id} src={portrait} alt="" width={96} height={96} style={{ borderRadius: 26, objectFit: "cover" }} />
+      <img key={c.id} src={portrait} alt="" {...FACE} style={{ borderRadius: 26, objectFit: "cover" }} />
     ) : (
       <div
         key={c.id}

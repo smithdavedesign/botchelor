@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { OG_BODY, OG_DISPLAY, OG_NIGHT, OgLetterbox, ogFontOptions } from "@/lib/og-type";
 import { markedImageResponse, SHARE_CARD_CACHE } from "@/lib/ai-mark";
 import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
-import { approvedPortraitDataUrl } from "@/lib/assets";
+import { portraitJpeg } from "@/lib/date-photo";
 import { getDb } from "@/lib/db";
 import { getPublicCharacter } from "@/lib/game";
 import { loadCharacterMemory, type MilestoneId } from "@/lib/memory";
@@ -45,7 +45,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   );
   if (!rows.length) return new Response("Not found", { status: 404 });
   const other = rows[0].other ? { name: rows[0].other } : null;
-  const portrait = await approvedPortraitDataUrl(db, id);
 
   // The label's emoji stays off the card: next/og would fetch emoji art from a CDN at render time.
   const title = m.label.replace(/^\S+\s+/, "");
@@ -53,6 +52,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { width, height } = FORMATS[format];
   const tall = format === "story";
   const face = tall ? 560 : 320;
+  const portrait = await portraitJpeg(db, id, { width: face, height: face });
   const palette = avatarPalette(c.id, c.hue ?? null);
 
   const card = new ImageResponse(

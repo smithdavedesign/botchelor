@@ -217,17 +217,6 @@ export async function approvedPortraitId(db: Db, characterId: string): Promise<s
   return rows[0]?.id ?? null;
 }
 
-/**
- * A character's newest approved portrait as a data URL a share card (next/og) can embed, or null. Only PNG or
- * JPEG: the card's rasterizer draws a webp as nothing at all, so the card keeps the gradient tile for those (and
- * for the house cast, whose ledger rows point at /cast files).
- */
-export async function approvedPortraitDataUrl(db: Db, characterId: string): Promise<string | null> {
-  const id = await approvedPortraitId(db, characterId);
-  const url = id ? (await getApprovedAsset(db, id))?.url : null;
-  return url && /^data:image\/(png|jpeg);base64,/.test(url) ? url : null;
-}
-
 /** A character's newest clip asset in ANY state (for the owner's status poll), or null. */
 export async function latestClip(db: Db, characterId: string): Promise<CharacterAsset | null> {
   const { rows } = await db.query<CharacterAsset>(

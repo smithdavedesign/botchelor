@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { markedImageResponse } from "@/lib/ai-mark";
 import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
-import { approvedPortraitDataUrl } from "@/lib/assets";
+import { portraitJpeg } from "@/lib/date-photo";
 import { getDb } from "@/lib/db";
 import { getEpisodeView, type EpisodeView } from "@/lib/game";
 import { handle, json } from "@/lib/http";
@@ -11,6 +11,8 @@ import { siteUrl } from "@/lib/site";
 
 const SIZE = { width: 1200, height: 630 };
 const STORY_SIZE = { width: 1080, height: 1920 };
+/** Their faces, at the size the taller card draws them. */
+const FACE = { width: 150, height: 150 };
 const INK = "#2a1a2e";
 const MUTED = "#6b5a6e";
 const PAPER = "#fff8f3";
@@ -34,7 +36,7 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
   const episode = await getEpisodeView(db, id, null);
   const card = reportCardOf(episode);
   if (!episode || !card) return json({ error: "report_card_not_found" }, 404);
-  const portraits = await Promise.all(episode.characters.map((c) => approvedPortraitDataUrl(db, c.id).catch(() => null)));
+  const portraits = await Promise.all(episode.characters.map((c) => portraitJpeg(db, c.id, FACE).catch(() => null)));
   // ?format=story: the same card at 9:16 (1080×1920), for a phone's stories and the daily video's report beat.
   const story = new URL(req.url).searchParams.get("format") === REPORT_STORY;
   const image = story
@@ -138,9 +140,9 @@ function StoryCard({ card, characters, portraits }: { card: ReportCard; characte
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: "110px 150px 0 90px", background: PAPER, color: INK, borderTop: `28px solid ${ACCENT}`, fontFamily: "sans-serif" }}>
       <div style={{ display: "flex", fontSize: 40, fontWeight: 700, color: ACCENT }}>Botchelor · date report card</div>
       <div style={{ display: "flex", alignItems: "center", marginTop: 40 }}>
-        <Tile character={characters[0]} portrait={portraits[0]} size={150} />
+        <Tile character={characters[0]} portrait={portraits[0]} size={FACE.width} />
         <div style={{ display: "flex", fontSize: 48, color: MUTED, margin: "0 20px" }}>×</div>
-        <Tile character={characters[1]} portrait={portraits[1]} size={150} />
+        <Tile character={characters[1]} portrait={portraits[1]} size={FACE.width} />
       </div>
       <div style={{ display: "flex", fontSize: namesSize, fontWeight: 800, marginTop: 26, lineHeight: 1.1 }}>{names}</div>
       <div style={{ display: "flex", alignItems: "center", marginTop: 26 }}>
