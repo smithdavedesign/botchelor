@@ -91,5 +91,6 @@ export const getMetaLocale = (): Promise<Locale> => orOutside(getLocale, DEFAULT
  */
 export async function pageWords(): Promise<PageWords> {
   const [t, locale, lang] = await Promise.all([getMetaT(), getMetaLocale(), urlLocale()]);
+
   return { t, locale, to: (path) => addressIn(lang, path) };
 }
