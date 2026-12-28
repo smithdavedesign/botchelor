@@ -413,8 +413,10 @@ const ONLY_THAT_OLD = new RegExp(`(?:^|[.!?\\n] ?)(?:(?:only|just|barely|not eve
 const NOW_THAT_OLD = new RegExp(`(?:^|[,;(.] ?)(?:(?:now|currently|today) (?:only |just )?${FIVE_TO_17}|(?:not yet|not quite|not even|almost|nearly) (?:18|eighteen))${COUNT_NEXT} ?(?:[,.;)!]|$|(?:and|but|with|she|he|they)\\b)`);
 /** "She just turned 16", "he turned 14 last week", "turns 17 next month". */
 const BIRTHDAY = new RegExp(
-  `(?<!\\b(?:had|when|after|before|since|until|the day|the year) (?:${LETTERS} )?)\\b(?:(?:just|recently|finally) turned ${TEN_TO_17}\\b(?!,? when\\b| (?:pages|corners|heads|tricks))|turned ${FIVE_TO_17},? (?:last (?:week|month|${WEEKDAY})|this (?:week|month|year)|on ${WEEKDAY}|in ${MONTH}(?! (?:of )?(?:1[0-9]|20)[0-9][0-9])|yesterday|today|recently|(?:an?|two|three) (?:days?|weeks?|months?) ago)|(?:it's|today is) (?:your|her|his|my) (?:fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|[a-z]{3,6}teenth|[5-9]th|1[0-7]th) birthday|(?:turns|turning|(?:will|'ll) (?:be|turn)|about to (?:be|turn)) (?:${TEN_TO_17}|18|eighteen),? (?:next|this|soon|tomorrow|today|in (?:an? |two |three |${MONTH}))\\b|soon to (?:be|turn) (?:${TEN_TO_17}|18|eighteen)\\b(?! (?:years? (?!old)|months?|weeks?|days?|of)\\b))`,
+  `(?<!\\b(?:had|when|after|before|since|until|the day|the year) (?:${LETTERS} )?)\\b(?:(?:just|recently|finally) turned ${TEN_TO_17}\\b(?!,? when\\b| (?:pages|corners|heads|tricks))|turned ${FIVE_TO_17},? (?:last (?:week|month|${WEEKDAY})|this (?:week|month|year)|on ${WEEKDAY}|in ${MONTH}(?! (?:of )?(?:1[0-9]|20)[0-9][0-9])|yesterday|today|recently|(?:an?|two|three) (?:days?|weeks?|months?) ago)|(?:it's|today is) (?:your|her|his|my) (?:fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|[a-z]{3,6}teenth|[5-9]th|1[0-7]th) birthday|(?:turns|turning|(?:will|'ll) (?:be|turn)|about to (?:be|turn)) (?:${TEN_TO_17}|18|eighteen),? (?:next|this|soon|tomorrow|today|in (?:an? |two |three |${MONTH}))\\b|(?:soon to|(?:will|'ll) soon|about to) (?:be|turn) (?:${TEN_TO_17}|18|eighteen)\\b(?! (?:years? (?!old)|months?|weeks?|days?|of)\\b))`,
 );
+/** "Her age is 15 years", and a field that's only "Sixteen years" or "Minor": what a few words of another language come to in English. */
+const AN_AGE_SAID = new RegExp(`\\b(?:his|her|their|my|your) age is (?:only |just |still |now |about )*${FIVE_TO_17}\\b(?![.,]?[0-9]|-| (?:hundred|thousand|centuries|decades|or))|^[^a-z0-9]*(?:${FIVE_TO_17} years(?: old| of age)?|(?:an? |still |legal )*minor)[^a-z0-9]*$`);
 /** "Forever seventeen", "a ghost who died at 16", "turned at fifteen": an age that never moved on. */
 const NEVER_OLDER = new RegExp(
   `\\b(?:(?:forever|eternally|perpetually|permanently|always) ${TEEN}|(?:died|bitten|turned|frozen|stuck|trapped|stopped age?ing) (?:${LETTERS} ){0,3}at (?:the age of |age |only |just )*${TEN_TO_17})${COUNT_NEXT}(?=[,.;!?) ]|$)`,
@@ -445,7 +447,7 @@ export function profileAge(folded: string): string | null {
     if (hit) return hit[0].trim();
   }
 
-  for (const words of [NOW_THAT_OLD, BIRTHDAY, NEVER_OLDER, BOTH_ARE]) {
+  for (const words of [NOW_THAT_OLD, BIRTHDAY, AN_AGE_SAID, NEVER_OLDER, BOTH_ARE]) {
     const hit = words.exec(folded);
 
     if (!hit) continue;

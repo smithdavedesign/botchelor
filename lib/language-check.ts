@@ -13,7 +13,6 @@ import { detectLanguage, languageName } from "./language";
 import { overLimit, uncountHit } from "./limits";
 import { getModel, type Model } from "./model";
 import { checkFields, type SafetyResult } from "./safety";
-import { fencesOff } from "./text";
 
 type Fields = Record<string, string | readonly string[] | undefined>;
 
@@ -151,6 +150,14 @@ export function setTranslatorForTests(model: Model | null): void {
   modelForTests = model;
 }
 
+/** The JSON in a reply: the last one, for the model at times gives the text back, says "Wait, that's not right" and then translates it. */
+function lastJson(reply: string): Record<string, unknown> {
+  const onItsOwnLine = reply.lastIndexOf("\n{");
+  const from = onItsOwnLine < 0 ? reply.indexOf("{") : onItsOwnLine + 1;
+
+  return JSON.parse(reply.slice(from, reply.lastIndexOf("}") + 1)) as Record<string, unknown>;
+}
+
 /**
  * Each text that needs it, in English: one model call for all of them. Null when the model couldn't (an error, a reply
  * without every key, or one that isn't faithful to its text) or the translation budget is spent (takeTranslation), so the
@@ -175,7 +182,7 @@ export async function inEnglish(texts: Record<string, string>, model?: Model, wh
       { temperature: 0 },
     );
 
-    const json = JSON.parse(fencesOff(raw.trim())) as Record<string, unknown>;
+    const json = lastJson(raw);
     for (const [k, v] of Object.entries(todo)) {
       const got = json[k];
       const english = typeof got === "string" ? got : Array.isArray(got) ? got.filter((x) => typeof x === "string").join(" ") : null;

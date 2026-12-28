@@ -60,7 +60,7 @@ const SCHOOL_ABROAD = "(?:eso|bachillerato|smp|sma|smk|lycee|realschule|hauptsch
 /** A gymnasium is one too, but "at the gymnasium by six" is somebody lifting weights: only with a year of it. */
 const A_YEAR_THERE = `(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|final|last|1st|2nd|3rd|[4-9]th|1[0-3]th|1[0-3]|[1-9]) (?:year|class|grade|form) (?:of|at|in) (?:the |an? )?(?:${SCHOOL_ABROAD}|gymnasium)`;
 /** "In the second year of ESO, loves manga": a sentence of a sheet that starts with it. */
-export const IN_A_YEAR_THERE = new RegExp(`^ in (?:the |his |her |their |your )?${A_YEAR_THERE} `);
+export const IN_A_YEAR_THERE = new RegExp(`^ (?:in )?(?:the |his |her |their |your )?${A_YEAR_THERE} `);
 
 /**
  * Somebody who is at school now, in the words MINOR_TERMS doesn't have: "he is in high school", "a primary school pupil".
