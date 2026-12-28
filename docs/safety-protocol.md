@@ -113,10 +113,14 @@ written to After Dark's step log, which is keyed to the viewer.
   chat, on /import's short form, on a Step in date or in After Dark that they're under 18, in any of the site's eight
   languages (on the form in any other too, once it's read in English), is out of all of them from that line on, until an
   admin clears it ([companions.md](companions.md), "Someone who says they're under 18"). A character under 18 is refused
-  on that form, on the memory page and in the lines kept from an old chat: at once when it's said by name, or else when
-  the careful reader says the age is theirs (`lib/age-ask.ts` `ageInStory`). It's asked about whatever may be an age, in
-  any language. With no answer, only what the lists know is refused. Somebody else's age may stay, and so may how old
-  the character was long ago.
+  on that form, on the memory page and in the lines kept from an old chat when the careful reader says the age is theirs
+  (`lib/age-ask.ts` `ageInStory`), today: one who turns 18 next month is 17. It's asked about whatever may be an age, in
+  any language, and beside the character's name too, where it's as often a child's ("Kai's 7 year old daughter"). With no
+  answer, only what the lists know is refused. Somebody else's age may stay, and so may how old the character was long
+  ago. In a companion chat past a limit, the careful reader is still asked about a plain "I'm 17" before it closes
+  anything, and with no answer it does. On the live model on 2026-12-28, with the prompt as it is: the writer's own age 64
+  of 64 right, whose age it is 338 of 344 (no character under 18 let through), and none of 344 ordinary lines refused; all
+  181 lines that may be somebody's in a crisis heard, and 131 of 147 dark ones that aren't left alone.
 - SB 243's annual report to the Office of Suicide Prevention (from 2027-07-01): **built 2026-11-08.** Every surface
   now writes `crisis_referrals` (`crisisCheck` counts too, not only step-in and companions), and
   `GET /api/admin/crisis-report?year=2026` gives the year's total and each surface's. File it with the protocol (/safety)
