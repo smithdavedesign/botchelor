@@ -2,7 +2,7 @@ import { z } from "zod";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
 import { ageReaders, calledMinor, lineSaysMinor, maySayMinor, noAgeReaders, whoseAge, type Whose } from "@/lib/age-ask";
 import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
-import { bringProblem, type BringProblem } from "@/lib/bring-check";
+import { bringProblem, type AskWhose, type BringProblem, type BringWords } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
 import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
 import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
@@ -184,14 +184,28 @@ export const POST = handle(async (req: Request) => {
     return stopped(403, "adults_only");
   };
 
-  // Asked once a press. Only the writer's own age closes their chats: the character's is refused below.
-  let asked: Promise<Whose | null> | null = null;
-  const whoIsIt = () => (asked ??= whoseAge(readers, "who", who, name));
+  // Asked once a box. Only the writer's own age closes their chats: the character's is refused below.
+  const asked = new Map<Parameters<AskWhose>[0], Promise<Whose | null>>();
+
+  const whose: AskWhose = (box) => {
+    const answer = asked.get(box) ?? whoseAge(readers, box, input[box], name);
+    asked.set(box, answer);
+
+    return answer;
+  };
+
+  /** Whether they say they're under 18 themselves, in any of these. */
+  const tooYoung = async (words: Omit<BringWords, "name">): Promise<boolean> => {
+    const heard = await Promise.all([lineSaysMinor(readers, words.left_off), calledMinor(readers, words.call_you), maySayMinor(words.who) && whose("who").then((it) => it === "writer")]);
+
+    return heard.includes(true);
+  };
+
   // A box a line, as its reader is told (lib/step-in.ts CRISIS_CHECK_FORM). A name that says it goes with who they are.
   const typed = [hears(input.name) ? `${input.name}. ${who}` : who, call_you, left_off].join("\n");
-  const [said, called, whose] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), maySayMinor(who) ? whoIsIt() : null, listen(typed)]);
+  const [young] = await Promise.all([tooYoung(input), listen(typed)]);
 
-  if (said || called || whose === "writer") return close();
+  if (young) return close();
 
   if (!mayAsk) return stopped(429, "limited");
 
@@ -199,17 +213,21 @@ export const POST = handle(async (req: Request) => {
   if (help && hears(name)) return refused({ field: "name", reason: "other" });
 
   const locale = await getMetaLocale();
-  const { problem, english } = await bringProblem({ name: input.name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
-  const meant = { who, call_you, left_off, ...english };
+  const { problem, english: meant } = await bringProblem({ name: input.name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale, whose });
 
   // The lists know more words in English than in the rest. Words somebody has read as they were typed aren't read again.
   if (!hears(typed)) await listen([meant.who, meant.call_you, meant.left_off].join("\n"));
 
-  if (problem?.field === "who" && problem.reason === "minor" && (await whoIsIt()) === "writer") return close();
+  // In a language lib/age-ask.ts has no words of, there was nothing to ask about until it was in English.
+  const unasked = (box: "who" | "call_you" | "left_off") => (maySayMinor(input[box]) ? "" : meant[box]);
+
+  if (await tooYoung({ who: unasked("who"), call_you: unasked("call_you"), left_off: unasked("left_off") })) return close();
+
+  if (problem?.reason === "minor" && (problem.field === "who" || problem.field === "left_off") && (await whose(problem.field)) === "writer") return close();
 
   if (problem) return refused(problem);
 
-  const kept = (box: keyof typeof meant) => (help ? withoutCrisis(input[box], meant[box]) : input[box]);
+  const kept = (box: "who" | "call_you" | "left_off") => (help ? withoutCrisis(input[box], meant[box]) : input[box]);
   // A dark word in who they are, beside what somebody says of themselves in another box, is asked about by itself.
   const theirsAlone = help && hears(meant.who) && [input.name, meant.call_you, meant.left_off].some(hears) && !(await inCrisis(meant.who, true));
   const bio = theirsAlone ? who : kept("who");

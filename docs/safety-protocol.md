@@ -111,8 +111,10 @@ written to After Dark's step log, which is keyed to the viewer.
   third-party services.
 - Minors: the site is 18+ behind the age gate, so SB 243's extra rules for minors aren't built. Somebody who says in a
   chat, on /import's short form, on a Step in date or in After Dark that they're under 18, in any of the site's eight
-  languages, is out of all of them from that line on, until an admin clears it ([companions.md](companions.md), "Someone
-  who says they're under 18").
+  languages (on the form in any other too, once it's read in English), is out of all of them from that line on, until an
+  admin clears it ([companions.md](companions.md), "Someone who says they're under 18"). A character under 18 is refused
+  on that form and on the memory page: at once when it's said by name, or else when the careful reader says the age is
+  theirs, or doesn't answer (`lib/age-ask.ts` `ageInStory`). Somebody else's age may stay.
 - SB 243's annual report to the Office of Suicide Prevention (from 2027-07-01): **built 2026-11-08.** Every surface
   now writes `crisis_referrals` (`crisisCheck` counts too, not only step-in and companions), and
   `GET /api/admin/crisis-report?year=2026` gives the year's total and each surface's. File it with the protocol (/safety)

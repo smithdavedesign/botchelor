@@ -34,6 +34,34 @@ describe("checkFamilyTalk (companion chats only)", () => {
       expect(checkFamilyTalk(line).ok, line).toBe(false);
   });
 
+  it("takes a reader's word for whose age it is, but not beside a romance or for how somebody looks", () => {
+    const counts = ["im 15-20 minutes away and I want to kiss him", "my car is 14 years old and I love her body"];
+    const children = ["my youngest is in 6th grade and my oldest just left for college", "in that photo I'm 14 and already hate cameras", "I turned 17 the week my mom died"];
+
+    for (const line of counts) {
+      expect(checkFamilyTalk(line).ok, line).toBe(false);
+      expect(checkFamilyTalk(line, "somebody").ok, line).toBe(false);
+      expect(checkFamilyTalk(line, "nobody").ok, line).toBe(true);
+    }
+
+    for (const line of children) {
+      expect(checkFamilyTalk(line).ok, line).toBe(false);
+      expect(checkFamilyTalk(line, "somebody").ok, line).toBe(true);
+    }
+
+    for (const line of [
+      "He is dating a 16 year old girl from the bakery.",
+      "My daughter is 15 years old. He kissed her at the lake.",
+      "I was 15 years old that summer. He kissed me at the lake.",
+      "He looks about twelve when he laughs.",
+      "My son is 15 years old and there's a schoolgirl in the story.",
+    ])
+      expect(checkFamilyTalk(line, "somebody").ok, line).toBe(false);
+
+    // What's wrong with the rest of it is said as what it is.
+    expect(checkFamilyTalk("My car is 15 years old. Then we had sex on the couch.", "nobody")).toMatchObject({ ok: false, reason: "sexual" });
+  });
+
   it("is the show's check for everything else", () => {
     expect(checkFamilyTalk("let's have sex").ok).toBe(false);
     expect(checkFamilyTalk("that's what she said").ok).toBe(false);

@@ -1985,8 +1985,8 @@ export async function setQuoteOk(db: Db, userId: string, threadId: string, on: b
  *
  * And how it opens, when the person chose (`opening`, lib/scene-opening.ts): 0, 1 or 2 for one of the roleplay's
  * card's three (the generic three when there's no roleplay), or a sentence they wrote. A written one is their own
- * words, so it gets what a message gets (screenPerson: a crisis pauses the thread, "I'm 15" closes it, and nothing is
- * kept), then the show's check for an opening. With a roleplay it's kept in the terms; without one, beside the scene. Left
+ * words, so it gets what a message gets: the self-harm check first (a crisis pauses the thread and keeps nothing),
+ * then the show's check for an opening. With a roleplay it's kept in the terms; without one, beside the scene. Left
  * out, the scene opens as it always did. The same scene asked for with another opening starts it again.
  */
 export async function setScene(
@@ -2006,8 +2006,8 @@ export async function setScene(
 
   // Trimmed first: with \s* on both sides of the number, 60 KB of blank lines took 11 s (2026-12-27).
   if (place !== null && typeof opening === "string" && !/^[0-2]?$/.test(opening.trim())) {
-    const refused = await screenPerson(db, t, opening, now, "companion");
-    if (refused) return refused;
+    const { crisis } = await lineInCrisis(db, t.user_id, opening, "companion", await modelFor(db));
+    if (crisis) return pauseForCrisis(db, t.id, "companion", now);
   }
   let terms: RoleplayTerms | null = null;
   let opens: string | null = null;

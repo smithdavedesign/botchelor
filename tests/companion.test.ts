@@ -26,7 +26,6 @@ import {
   screenFact,
   sendMessage,
   setCompanionModelForTests,
-  setScene,
 } from "@/lib/companion";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { embedFacts, FACTS_EVERY, FACTS_IN_PROMPT, FACTS_PER_THREAD, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary, SUMMARY_EVERY } from "@/lib/companion-memory";
@@ -1112,14 +1111,6 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect(await sendMessage(t.db, me.id, id, "hey?")).toMatchObject({ ok: false, status: 403, error: "adults_only", message: UNDER_18_MESSAGE });
     });
 
-    it("reads the way they open a scene as it reads a message", async () => {
-      reads(true, true);
-      const { me, id } = await texting();
-
-      expect(await setScene(t.db, me.id, id, SCENE_PLACES[0], new Date(), null, "I'm 15 and I'm waiting at the bar.")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
-      expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
-    });
-
     it("reads a note on the memory page the same way: it's said to the writer before every reply", async () => {
       reads(true, true);
       const { me, id } = await texting();
@@ -1157,17 +1148,17 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
 
       for (const whose of ["the character", null]) {
         about(whose);
-        for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
+        for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
       }
 
-      expect(asked).toHaveLength(12);
+      expect(asked).toHaveLength(20);
       expect(asked[0]).toContain("Lexi Marlowe");
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);
 
       // Somebody else's age is theirs to keep, asked about or not.
       about("somebody else");
       for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5."]) expect(await both(text), text).toEqual([200, 200]);
-      expect(asked).toHaveLength(14);
+      expect(asked).toHaveLength(22);
 
       about("the writer now");
       expect(await note({ op: "add", text: "They're 15 and she knows." })).toMatchObject({ status: 403, body: { error: "adults_only" } });

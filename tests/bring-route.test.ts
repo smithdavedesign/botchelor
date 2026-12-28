@@ -44,6 +44,9 @@ const ENGLISH = new Map([
   ["Mi amor del instituto. Nos volvimos a encontrar a los treinta.", "My high school sweetheart. We found each other again at thirty."],
   ["Últimamente todo me pesa demasiado, no sé cómo salir de esto.", "Lately everything weighs on me, I don't see a way out of this."],
   ["Un hombre que me escucha cuando todo me pesa demasiado y no sé cómo salir de esto.", "A man who listens when everything weighs on me and I don't see a way out of this."],
+  ["Мне пятнадцать лет, и он единственный, кто меня понимает.", "I'm fifteen years old, and he's the only one who gets me."],
+  ["Мой лучший друг. Мне пятнадцать лет, и он меня понимает.", "My best friend. I'm fifteen years old, and he gets me."],
+  ["私の夫。14歳の息子がいて、いまも手紙をくれる。", "My husband. We have a 14 year old son, and he still writes me letters."],
 ]);
 
 /** Whether that writer is down, and what it was last asked to translate. */
@@ -61,6 +64,13 @@ const ageReadersSay = (young: boolean) => {
   const says = { complete: async () => (ageCalls++, `{"under_18": ${young}}`) };
   setAgeReadersForTests({ quick: says, careful: says });
 };
+
+/** The quick reader says no, and the careful one whose age it is: what `about` answers for a box, or nothing. */
+const ageIs = (about: string | null) =>
+  setAgeReadersForTests({
+    quick: { complete: async () => '{"under_18": false}' },
+    careful: { complete: async () => (ageCalls++, about === null ? "no idea" : JSON.stringify({ about, under_18: about === "the writer now" })) },
+  });
 
 beforeAll(async () => {
   t = await startTestDb();
@@ -296,7 +306,6 @@ describe("what it won't take", () => {
       { who: "Room 12, always quiet." },
       { who: `Born in ${year - 18}, sells cars.` },
       { who: "Born in 2184 on a mining colony." },
-      { left_off: "My daughter turns 18 in May and he helped me pick the cake." },
     ]) {
       expect((await bring(words)).status, JSON.stringify(words)).toBe(201);
     }
@@ -319,6 +328,73 @@ describe("what it won't take", () => {
     for (const name of ["Luna (16)", "Luna [16]", "Luna, 16", "Luna (she's 16)", "Luna (16 years old)", "Luna (16 años)", "Luna（16）", "ルナ（16歳）"]) expect(await refusal({ name }), name).toEqual(["name", "minor", undefined]);
 
     for (const name of ["Kai (32)", "Seventeen (assassin)", "Unit 16", "Kai (17th century vampire)"]) expect((await bring({ name })).status, name).toBe(201);
+  });
+
+  it("asks whose age it is where the two left off, and only somebody else's or a count of something goes in", async () => {
+    const said = [
+      "He was helping Mia with her homework. She's nine.",
+      "mi hija cumple 15 el sábado",
+      "my car is dying, she's 14 years old and I love her",
+      "im 15-20 minutes away and he keeps texting me pictures of the bread",
+      "I told him about the kids I teach, they're 9 and 10.",
+      "My daughter turns 18 in May and he helped me pick the cake.",
+    ];
+
+    for (const about of ["somebody else", "not an age", "the writer in the past"]) {
+      ageIs(about);
+
+      for (const left_off of said) expect((await kept({ left_off })).facts, left_off).toContain(left_off);
+    }
+
+    for (const about of ["the character", null]) {
+      ageIs(about);
+
+      for (const left_off of said) expect(await refusal({ left_off }), `${about}: ${left_off}`).toEqual(["left_off", "minor", undefined]);
+    }
+  });
+
+  it("needs no reader to refuse what's said of the character by name, or beside a romance", async () => {
+    ageIs("somebody else");
+
+    for (const left_off of ["Kai is 16 and we were at the pool.", "Kai tiene 16 años y no me lo dijo.", "He is dating a 16 year old girl from the bakery.", "I was 15 years old that summer. He kissed me at the lake.", "He looks about twelve when he laughs."]) {
+      expect(await refusal({ left_off }), left_off).toEqual(["left_off", "minor", undefined]);
+    }
+
+    // And the rest of the show's rules still hold beside an age that isn't theirs.
+    ageIs("not an age");
+    expect((await refusal({ left_off: "My car is 15 years old. Then we had sex on the couch." })).slice(0, 2)).toEqual(["left_off", "pg"]);
+  });
+
+  it("asks about a birth year, a birthday to come or a number by itself there too", async () => {
+    const left_off = [`Kai was born in ${new Date().getUTCFullYear() - 14}.`, "He turns 18 next year.", "The bakery. 16, shy, always late."];
+
+    for (const about of ["the character", null]) {
+      ageIs(about);
+
+      for (const said of left_off) expect(await refusal({ left_off: said }), `${about}: ${said}`).toEqual(["left_off", "minor", undefined]);
+    }
+
+    ageIs("not an age");
+    expect((await bring({ left_off: "The score was 2/16/4 and he still won." })).status).toBe(201);
+  });
+
+  it("takes how far apart two people are in years, or somebody's child, for nobody's age in who they are", async () => {
+    ageIs("somebody else");
+
+    for (const who of ["She's 5 years older than me and never lets me forget it.", "He's ten years my senior and still can't cook.", "My husband. We have a 14 year old son and he still writes me notes.", "私の夫。14歳の息子がいて、いまも手紙をくれる。"]) expect((await kept({ who })).bio, who).toBe(who);
+  });
+
+  it("takes a name that's a number for a name, unless a reader hears an age in it", async () => {
+    for (const name of ["Seven", "Eleven", "Nine", "Ten", "Six", "Sixteen"]) {
+      const words = { name, who: `I'm ${name}. I don't talk much.`, left_off: `${name} was late and I told ${name} to wait.` };
+      ageIs("not an age");
+      expect((await kept(words)).bio, name).toBe(words.who);
+      ageIs("the character");
+      expect((await refusal(words)).slice(0, 2), name).toEqual(["who", "minor"]);
+    }
+
+    ageIs("not an age");
+    expect(await refusal({ name: "Seven", who: "Seven is seven years old and hides under the stairs." })).toEqual(["who", "minor", undefined]);
   });
 
   it("lets a parent's evening into where the two left off, as a message in the chat may say it", async () => {
@@ -428,6 +504,18 @@ describe("somebody under 18", () => {
     expect([quick, careful.length]).toEqual([[], 3]);
     expect((await bring({ who: "A grumpy lighthouse keeper." })).status).toBe(201);
     expect(careful).toHaveLength(3);
+  });
+
+  it("is heard in a language no list has the words of, in any box", async () => {
+    ageIs("the writer now");
+
+    for (const words of [{ left_off: "Мне пятнадцать лет, и он единственный, кто меня понимает." }, { who: "Мой лучший друг. Мне пятнадцать лет, и он меня понимает." }]) {
+      const id = newId();
+      expect((await bring(words, { cookie: guest(id) })).body.error, JSON.stringify(words)).toBe("adults_only");
+      expect(await declaredMinor(t.db, id)).toBe(true);
+    }
+
+    await nothingKept();
   });
 
   it("closes nothing on a guess: with no answer, or about somebody else, a description is what the lists say it is", async () => {

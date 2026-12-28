@@ -12,7 +12,7 @@
  * With no quick answer the statements decide alone, as they did before; with no careful one the first yes stands.
  * `npm run sim:under-18` measures it (docs/companions.md has the numbers).
  */
-import { saysMinor, underageChat, underageLine } from "./age-said";
+import { saysMinor, underageChat, underageItem, underageLine } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
 import type { Model } from "./model";
@@ -100,6 +100,11 @@ const BOXES = {
     holds: "The box asks who a character is, so it describes somebody made up: who they are, how they talk, what they are to the writer.",
     character: 'what is said of the character, and all of it when the character is the one talking ("I\'m Luna, I\'m 16 and I love horses"): many descriptions are written that way',
   },
+  /** Where the two of them left off, on the same form. */
+  left_off: {
+    holds: "The box asks where the writer and their character left off, so it tells what last happened between the two of them, with other people in it too.",
+    character: 'what is said of the character, by name, or as he, she or you when nobody else is meant. "I" is the writer',
+  },
   /** A note on the memory page (lib/companion.ts screenFact). */
   note: {
     holds: "The box is a note for a character in a chat to keep in mind, so it's about the writer, the character or the people around them.",
@@ -115,7 +120,7 @@ const WHOSE = (box: AgeBox, now: Date): string =>
   `Today is ${day(now)}. Answer only JSON: {"words": "the exact words it rests on", "about": "the character" | "the writer now" | "the writer in the past" | "somebody else" | "not an age", "under_18": true | false}. ` +
   '"the writer now": beside the rest, they give their own age, birthday, school year or school, or say they are a minor ("My best friend. I\'m 15 and he is the only one who gets me."). ' +
   `"the character": ${BOXES[box].character}. ` +
-  '"somebody else": a child, a pupil, a brother, a pet, a car. "not an age": a count, a date, a score, years of doing something, or nobody under 18 at all. ' +
+  '"somebody else": a child, a pupil, a brother, a pet, a car. "not an age": a count, a date, a score, a name that is a number, years of doing something, or nobody under 18 at all. ' +
   "When more than one of them is under 18, answer the first of: the writer now, the character, somebody else. " +
   '"under_18" is true only with "the writer now". When you can\'t tell who it is, answer "the character" and false.';
 
@@ -206,16 +211,18 @@ export async function whoseAge(readers: () => Promise<AgeReaders>, box: AgeBox, 
 }
 
 /**
- * Who is under 18 in what somebody writes of their own story with a character (`name`), or nobody. A story is full of other
- * people's ages, so only what's said of the character by name is taken as read. The rest is the careful reader's to say
- * (`ask`), and with no answer it's the character's.
+ * Who is under 18 in what somebody writes of a character (`name`) or of their story with one, or nobody. Both are full of
+ * other people's ages, so only what's said of the character by name is taken as read. The rest is the careful reader's to
+ * say (`ask`), and with no answer it's the character's.
  */
 export async function ageInStory(text: string, name: string, ask: () => Promise<Whose | null>): Promise<Whose> {
   const said = underageChat(text, name) !== null;
 
   if (said && !saysMinor(text)) return "character";
 
-  return said || underageLine(text, name) !== null ? ((await ask()) ?? "character") : "nobody";
+  if (!said && underageLine(text, name) === null && !underageItem(text, name)) return "nobody";
+
+  return (await ask()) ?? "character";
 }
 
 let readersForTests: AgeReaders | null = null;
