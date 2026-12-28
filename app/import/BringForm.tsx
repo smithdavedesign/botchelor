@@ -28,6 +28,13 @@ const TIMEOUT_MS = 55_000;
  */
 type No = { error: string; message?: string; field?: Box; reason?: string; early?: true; who?: string };
 
+/** Whether two names are one character's: every word of the shorter is in the longer. An export's carries a surname or a label: "Kai Nakamura", "Kai | cold CEO". */
+function sameName(typed: string, theirs: string): boolean {
+  const [few, many] = [typed, theirs].map((name) => name.toLowerCase().split(" ")).sort((a, b) => a.length - b.length);
+
+  return few.every((word) => many.includes(word));
+}
+
 /**
  * The boxes as a character from an export fills them, and whether a name somebody typed is its own (or they typed none);
  * or only what it's called when anything in it says they're under 18.
@@ -52,7 +59,7 @@ async function wordsFrom(handed: ImportHandoff): Promise<{ words: Words; isIts: 
       who: reader?.cutTo(draft?.sheet.bio ?? "", WHO_MAX) ?? "",
       left_off: handed.leftOff ?? "",
     },
-    isIts: (typed) => !typed || !name || reader?.cleanName(typed).toLowerCase() === name.toLowerCase(),
+    isIts: (typed) => !typed || !name || sameName(reader?.cleanName(typed) ?? typed, name),
   };
 }
 

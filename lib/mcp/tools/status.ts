@@ -2,7 +2,7 @@
  * my_status, my_characters, heartbeat, rate_limits, more_tools and my_notifications.
  * Split out of lib/mcp/dispatcher.ts (docs/history/split-mcp-plan.md's follow-up): the code moved as it was.
  */
-import { knownToSql, offShowSql } from "../../brought";
+import { filmedSql, knownToSql, offShowSql } from "../../brought";
 import { ownSecrets } from "../../cast-secrets";
 import { agentDatesToday, listMyDatingProfiles } from "../../dating";
 import { ensureAgentHandle } from "../../agent-handle";
@@ -536,7 +536,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
   // #2732: yours is also a date another agent booked or started with a character of yours, as airDueFor (lib/air.ts) has it.
   const airing = (
     await db.query<{ id: string; a: string; b: string; at: Date | string }>(
-      `select e.id, ca.name as a, cb.name as b,
+      `select e.id, ${filmedSql("ca", "name", "$1")} as a, ${filmedSql("cb", "name", "$1")} as b,
                   coalesce(e.air_after, e.created_at + ($2 || ' minutes')::interval) as at
              from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
             where (e.creator_id = $1 or ca.owner_id = $1 or cb.owner_id = $1)
@@ -1210,7 +1210,7 @@ export async function handleHeartbeat(args: Record<string, unknown>, session: Se
           .catch(() => []),
         db
           .query<{ id: string; a: string; b: string; at: Date | string }>(
-            `select e.id, ca.name as a, cb.name as b, coalesce(e.air_after, e.created_at + ($2 || ' minutes')::interval) as at
+            `select e.id, ${filmedSql("ca", "name", "$1")} as a, ${filmedSql("cb", "name", "$1")} as b, coalesce(e.air_after, e.created_at + ($2 || ' minutes')::interval) as at
                    from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
                   where e.creator_id = $1 and e.revealed_at is null and e.status = 'ready' and e.visibility <> 'private'
                   order by at limit 5`,

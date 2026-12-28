@@ -486,6 +486,9 @@ describe("a reply as messages", () => {
     expect(replyBubbles('{"messages":["So about that croissant."],"side":"I burned the tray","private":"fal', "X")).toEqual(["So about that croissant."]);
     expect(replyBubbles('Here you go: {"side":"I burned the tray","messages":["So about th', "X")).toEqual([]);
     expect(replyBubbles("Here you go: {'side': 'I burned the tray', 'messages': ['So about that croissant.']}", "X")).toEqual([]);
+    // A quote it forgot to escape: half a message is never sent for the whole one.
+    expect(replyBubbles('{"messages":["She said "no" and left.","ok then"]}', "X")).toEqual([]);
+    expect(replyBubbles('{"messages":["So about that croissant.","She said "no" and left."]}', "X")).toEqual(["So about that croissant."]);
     // Braces of its own in plain words.
     expect(replyBubbles('I wrote {you} on the tray.\n\nIt said "messages" on the box.', "X")).toEqual(["I wrote {you} on the tray.", 'It said "messages" on the box.']);
   });

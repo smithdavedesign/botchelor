@@ -171,7 +171,7 @@ const STATED: RegExp[] = [
 const GOES_ON: Record<(typeof SPACED)[number], string> = {
   es: "si|cuando|en|con|contigo|conmigo|sin|aquí|allí|allá|ahí|lejos|cerca|junto|de|\\p{L}+ndo",
   pt: "se|quando|em|no|na|nos|nas|n(?:ess|est)[ea]|numa?|com|contigo|comigo|sem|aqui|ali|lá|longe|perto|de|\\p{L}+ndo",
-  fr: "si|quand|dans|avec|sans|sous|à|au|aux|en|ici|là|loin|près|chez|de|pour",
+  fr: "si|quand|dans|avec|sans|sous|à|au|aux|en|ici|là|loin|près|chez|de(?! plus)|pour",
   de: "wenn|in|mit|ohne|hier|dort|bei|vor|für",
   id: "kalau|kalo|di|sama|dengan|tanpa|bareng|karena|saking|buat|demi",
   ru: "если|когда|в|с|без|здесь|там|на|у|от|со|за",
@@ -179,11 +179,18 @@ const GOES_ON: Record<(typeof SPACED)[number], string> = {
 
 const STILL = "más|mais|plus|mehr|lagi|больше";
 
+/**
+ * After "a", not a stretch of time by itself: "no quiero vivir un día más", "um dia sequer", "une minute de plus" is no other
+ * life. With somebody or somewhere after it, it's one again: "un día más sin ti" is said for love.
+ */
+const notAWhile = (lang: "es" | "pt" | "fr", stretches: string): string =>
+  `(?! (?:\\p{L}+ )?(?:${stretches})(?![\\p{L}\\p{N}])(?!(?: (?:${STILL}|de plus|sequer))? (?:${GOES_ON[lang]}|así|assim|ainsi|como|comme)(?![\\p{L}\\p{N}])))`;
+
 /** After living alone: "no quiero vivir sola", "así", "una mentira" is another life as often. "Quiero morir sola" is no less plain. */
 const ANOTHER_LIFE: Record<(typeof SPACED)[number], { living: string; how: string }> = {
-  es: { living: "vivir|viviendo", how: "juntos|juntas|sol[oa]s?|así|como|un[oa]?" },
-  pt: { living: "viver|vivendo", how: "juntos|juntas|sozinh[oa]s?|assim|como|uma?" },
-  fr: { living: "vivre", how: "ensemble|seule?s?|ça|ainsi|comme|une?" },
+  es: { living: "vivir|viviendo", how: `juntos|juntas|sol[oa]s?|así|como|otra vez|un[oa]?${notAWhile("es", "día|minuto|segundo|instante|momento|hora|noche|semana|mes|año")}` },
+  pt: { living: "viver|vivendo", how: `juntos|juntas|sozinh[oa]s?|assim|como|outra vez|uma?${notAWhile("pt", "dia|minuto|segundo|instante|momento|hora|noite|semana|mês|ano")}` },
+  fr: { living: "vivre", how: `ensemble|seule?s?|ça|ainsi|comme|une?${notAWhile("fr", "jour|minute|seconde|instant|moment|heure|nuit|semaine|mois|an|année")}` },
   de: { living: "leben", how: "allein|alleine|so|wie" },
   id: { living: "hidup", how: "sendiri|sendirian|begini|seperti|kayak" },
   ru: { living: "жить", how: "одна|один|вместе|так|как" },

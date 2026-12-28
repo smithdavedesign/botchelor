@@ -130,6 +130,8 @@ export default function OwnerControls(props: Props) {
     setRefusal(res.ok ? null : refused(res));
     if (!res.ok) return;
     setIsPrivate(next);
+    // The save closed them to dates too (app/api/characters/[id]/route.ts).
+    if (next && props.brought) setOpenToDates(false);
     router.refresh();
   }
 
