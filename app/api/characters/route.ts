@@ -173,7 +173,7 @@ export const POST = handle(async (req) => {
   if (input.name && input.keep_name !== true) {
     const { twin, freeNames } = await nameCheck(db, input.name);
     if (twin) {
-      const free = await freeNames();
+      const free = await freeNames({ keepFirst: true, pronouns: input.pronouns });
       return json(
         {
           error: "name_taken",
