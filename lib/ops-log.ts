@@ -18,9 +18,10 @@ import { cleanMessage } from "./errors";
 
 /**
  * What the log keeps: a server starting, the daily job's parts and the off-server runner's claim on a day's run
- * (lib/daily-parts.ts), and the failures and costs of the dates.
+ * (lib/daily-parts.ts), a budget everybody shares that ran out (lib/shared-budget.ts), and the failures and costs of the
+ * dates.
  */
-export type OpsEvent = "boot" | "daily_part" | "daily_runner" | Extract<AnalyticsEvent, "generation_failed" | "conversation_failed" | "episode_generated">;
+export type OpsEvent = "boot" | "daily_part" | "daily_runner" | "budget_spent" | Extract<AnalyticsEvent, "generation_failed" | "conversation_failed" | "episode_generated">;
 
 const KEEP_DAYS = 30;
 const MAX_IN_FLIGHT = 20;
@@ -90,7 +91,7 @@ export async function keepOps(event: OpsEvent, props: Props, db?: Db): Promise<v
 }
 
 /** track() and keep it: the analytics line in the container's log, and a row here that outlives the next deploy. */
-export function trackKept(event: Exclude<OpsEvent, "boot" | "daily_part" | "daily_runner" | "episode_generated">, props: Props): void {
+export function trackKept(event: Extract<OpsEvent, "generation_failed" | "conversation_failed">, props: Props): void {
   track(event, props);
   void keepOps(event, props);
 }

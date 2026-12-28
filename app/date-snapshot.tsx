@@ -22,7 +22,7 @@ const MUTED = "#6b5a6e";
 export async function snapshotResponse(db: Db, facts: DatePhotoFacts, cacheControl: string): Promise<Response> {
   const [backdrop, ...faces] = await Promise.all([
     backdropJpeg(facts.venue, SIZE).catch(() => null),
-    ...facts.sides.map((s) => (s.showFace ? portraitJpeg(db, s.id, PRINT).catch(() => null) : Promise.resolve(null))),
+    ...facts.sides.map((s) => (s.showFace ? portraitJpeg(db, s.id, PRINT, () => true).catch(() => null) : Promise.resolve(null))),
   ]);
   const card = new ImageResponse(<Snapshot facts={facts} backdrop={backdrop} faces={faces} />, SIZE);
   const png = Buffer.from(await card.arrayBuffer());

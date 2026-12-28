@@ -1,3 +1,4 @@
+import { clientMsg, type T } from "./i18n/translate";
 import { escapeRegExp } from "./text";
 
 /**
@@ -30,6 +31,27 @@ export function shortName(name: string | null | undefined): string {
 }
 
 /**
+ * What a line may call somebody, longest first (a pattern tries its choices in order): the whole name, the short one,
+ * and the short one without its title ("Captain Oriel Vane": also "Captain Oriel" and "Oriel").
+ */
+export function calledNames(name: string): string[] {
+  const short = shortName(name);
+
+  return [...new Set([name.trim(), short, short.split(" ").pop() ?? ""])].filter(Boolean).sort((x, y) => y.length - x.length);
+}
+
+/**
+ * Their own name in front of a line, as a model labels it ("Don Draper: Evening."): anything they may be called, or the
+ * name's first word ("Don:", "J:"), which isn't a name by itself and before a colon can't be anything else.
+ */
+export function ownLabel(name: string): RegExp {
+  const first = name.trim().split(/\s+/)[0];
+  const labels = [...calledNames(name), first, first.replace(/\.$/, "")].filter(Boolean);
+
+  return new RegExp(`^\\s*(?:${labels.map(escapeRegExp).join("|")})\\s*:\\s*`, "i");
+}
+
+/**
  * Two characters' short names for one sentence ("Mira and Otto"), falling back to their full names when the short
  * ones are the same (#502: "Marguerite and Marguerite haven't matched yet" named nobody).
  */
@@ -37,6 +59,15 @@ export function pairNames(a: string | null | undefined, b: string | null | undef
   const x = shortName(a);
   const y = shortName(b);
   return x.toLowerCase() === y.toLowerCase() ? [(a ?? "").trim() || x, (b ?? "").trim() || y] : [x, y];
+}
+
+/** Up to three names or things in a sentence: "Nell", "Nell and Sable", "Nell, Sable and Otto". */
+export function andWords(parts: readonly string[], t: T): string {
+  const [a = "", b, c] = parts;
+
+  if (b === undefined) return a;
+
+  return c === undefined ? t(clientMsg("{a} and {b}"), { a, b }) : t(clientMsg("{a}, {b} and {c}"), { a, b, c });
 }
 
 /** First words that make a label, not a name: "Unit 9", "Model Seven", "Subject Zero". */
@@ -64,7 +95,7 @@ export const fold = (s: string): string => s.normalize("NFD").replace(/\p{Diacri
  * by a colon counts, so "Note: …" and a line that merely says the name ("Odalys, really?") are left alone.
  */
 export function withoutOwnLabel(line: string, name: string): { line: string; dropped: string } | null {
-  const names = [...new Set([name.trim(), shortName(name)])].filter(Boolean).sort((x, y) => y.length - x.length).map(escapeRegExp);
+  const names = calledNames(name).map(escapeRegExp);
   if (!names.length) return null;
   const label = new RegExp(`^\\s*[*_]{0,2}\\s*(?:${names.join("|")})\\s*[*_]{0,2}\\s*:\\s*[*_]{0,2}\\s*`, "iu");
   let rest = line;

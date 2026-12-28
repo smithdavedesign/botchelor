@@ -34,6 +34,7 @@
  */
 import { airIfDue, WATCH_DECISION_SECONDS } from "./air";
 import { track } from "./analytics";
+import { offShowAmongSql, offShowSql } from "./brought";
 import { ceremonyRunsAt, houseOf, leadVerdicts, verdictsSince, type Verdict } from "./ceremony";
 import type { Db } from "./db";
 import { shortName } from "./names";
@@ -175,8 +176,9 @@ function rosesAt(slot: PremiereSlot, suitorsIn: number, thisSeason: string, env:
  * The next Sunday premiere, for any page (the season page, home's tonight band, /watch's Botchelor card, the admin's
  * line): when, which kind, the lead, and once the pass the hour before has built it, the suitor and the room. It stays
  * the next one until its room's last phase, then the following Sunday's takes its place. A Sunday whose build failed
- * (its row says why) is skipped, and so is one still unbuilt at its start. Null with the switch off or no lead season
- * ahead. Two round trips at most (the season's format, read once per page), no model call.
+ * (its row says why) is skipped, and so are one still unbuilt at its start and one whose suitor went back off the show
+ * (lib/brought.ts). Null with the switch off or no lead season ahead. Two round trips at most (the season's format, read
+ * once per page), no model call.
  */
 export async function nextPremiere(db: Db, now: Date = new Date(), env: Env = process.env): Promise<NextPremiere | null> {
   if (!sundayPremiereOn(env)) return null;
@@ -184,8 +186,8 @@ export async function nextPremiere(db: Db, now: Date = new Date(), env: Env = pr
   const thisSeason = seasonIdOf(now);
   const [slots, rows, house] = await Promise.all([
     premiereSlots(db, now, env),
-    db.query<PremiereRow & { suitor: PremiereFace | null }>(
-      `select ${ROW.split(", ").map((c) => `p.${c}`).join(", ")},
+    db.query<PremiereRow & { suitor: PremiereFace | null; suitor_left: boolean }>(
+      `select ${ROW.split(", ").map((c) => `p.${c}`).join(", ")}, ${offShowAmongSql("p.suitor_id")} as suitor_left,
               case when s.id is null then null
                    else json_build_object('id', s.id, 'name', s.name, 'hue', s.avatar_hue, 'portrait', ${portraitPathSql("s")}, 'house', s.is_house) end as suitor
          from premieres p left join characters s on s.id = p.suitor_id and s.visibility = 'public'
@@ -198,6 +200,8 @@ export async function nextPremiere(db: Db, now: Date = new Date(), env: Env = pr
   for (const slot of slots) {
     if (slot.sunday < today) continue;
     const row = rows.rows.find((r) => r.held_on === slot.sunday) ?? null;
+
+    if (row?.suitor_left) continue;
     const built = isBuilt(row);
     const at = slot.at.getTime();
     if (built ? t >= at + ROOM_SECONDS * 1000 : t >= at || Boolean(row?.note)) continue;
@@ -342,7 +346,7 @@ async function tellPremiere(db: Db, slot: PremiereSlot, suitorId: string, roomPa
   const claimed = await db.query(`update premieres set notified_at = now() where held_on = $1 and notified_at is null returning held_on`, [slot.sunday]);
   if (!claimed.rows.length) return 0;
   const { rows } = await db.query<{ id: string; name: string; owner_id: string | null; is_house: boolean }>(
-    `select id, name, owner_id, is_house from characters where id = any($1)`,
+    `select id, name, owner_id, is_house from characters c where id = any($1) and not ${offShowSql("c")}`,
     [[slot.lead.id, suitorId]],
   );
   const lead = rows.find((r) => r.id === slot.lead.id);

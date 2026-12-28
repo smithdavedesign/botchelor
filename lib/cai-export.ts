@@ -779,12 +779,33 @@ export function characterText(c: ExportCharacter): string {
 
 /** The most of a chat that /import is handed: as much as its box holds (lib/import-character.ts IMPORT_TEXT_MAX). */
 const HANDOFF_MAX = 200_000;
+/** The most of each of a chat's last two lines its short form starts from: both fit its box (lib/brought.ts LEFT_OFF_MAX). */
+const LAST_WORDS_MAX = 260;
 
 /**
  * What one page leaves for /import (IMPORT_HANDOFF_KEY): who they are, as labelled fields, and what was said. `leftOut` is
- * how many characters from the middle of a very long chat `history` goes without.
+ * how many characters from the middle of a very long chat `history` goes without; `leftOff`, where the chat stopped
+ * (lastExchange), for the short form there.
  */
-export type ImportHandoff = { text: string; history: string; leftOut?: number };
+export type ImportHandoff = { text: string; history: string; leftOut?: number; leftOff?: string };
+
+/** The end of a line, from where a sentence starts if one does in time. */
+function endOf(text: string, max: number): string {
+  if (text.length <= max) return text;
+
+  const tail = text.slice(-max).replace(/^[\uDC00-\uDFFF]/, "");
+  const start = /[.!?…。！？]["”’)」』]*\s*/.exec(tail);
+
+  return start && start.index + start[0].length <= max / 2 ? tail.slice(start.index + start[0].length) : `…${tail}`;
+}
+
+/** Where a chat stopped: its last line and the one it answered, the end of each. `say` puts a line in the page's words. */
+export function lastExchange(chat: ExportChat, say: (who: WhoSaid, words: string) => string): string {
+  const last = chat.lines.findLast((l) => plainText(l.text));
+  const before = chat.lines.findLast((l) => l.who !== last?.who && plainText(l.text));
+
+  return [before, last].flatMap((l) => (l ? [say(l.who, endOf(plainText(l.text), LAST_WORDS_MAX))] : [])).join("\n");
+}
 
 /**
  * A chat for /import: the character's own record when the person made them, else only their name. How they said hello in

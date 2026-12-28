@@ -246,7 +246,7 @@ export async function startTape(
   now: Date = new Date(),
 ): Promise<TapeStart> {
   const open = tapesOpenTo(env);
-  const [admin, c] = await Promise.all([isAdmin(db, who.userId), loadCharacter(db, characterId)]);
+  const [admin, c] = await Promise.all([isAdmin(db, who.userId), loadCharacter(db, characterId, who.userId)]);
   if (!c || (c.ownerId !== who.userId && !admin)) return fail(404, "character_not_found", "No character of yours with that id.");
   if (open === "nobody" || (open === "admins" && !admin)) return fail(409, "tapes_off", "Audition tapes aren't being filmed right now.");
   const blocked = tapeSheetBlock(c);

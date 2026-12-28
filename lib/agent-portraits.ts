@@ -108,6 +108,9 @@ export async function portraitTargets(db: Db, limit = 1000, opts: { all?: boolea
           and ch.owner_id is distinct from '${DELETED_OWNER}'
           and not ${HAS_PORTRAIT("ch")}
           and not exists (select 1 from show_portrait_tries t where t.character_id = ch.id and not ${NEXT_TRY})
+          -- One brought from another app waits until its person has written to it, or has finished its sheet for the show (lib/brought.ts).
+          and (ch.brought_at is null or jsonb_array_length(ch.traits) > 0
+               or exists (select 1 from companion_threads c join companion_messages m on m.thread_id = c.id where c.character_id = ch.id and m.role = 'user'))
         order by ch.created_at desc limit $1`,
       [limit],
     )

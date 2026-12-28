@@ -156,6 +156,9 @@ describe("the house takes your character out once a week (weeklyLifeDates)", () 
     // Private too, but open to dates once below: a character strangers may ask out by name is taken out, on an unlisted date.
     const unlisted = await dated();
     await t.db.query(`update characters set visibility = 'private', open_to_dates = false where id = $1`, [unlisted.character.id]);
+    // Brought here from another app and off the show (lib/brought.ts): never, open to dates or not.
+    const kept = await dated();
+    await t.db.query(`update characters set visibility = 'private', open_to_dates = true, brought_at = now() where id = $1`, [kept.character.id]);
     // Ours: an admin's character.
     const admin = await dated();
     await t.db.query(`insert into admins (user_id) values ($1) on conflict do nothing`, [userIdOf(admin.creator)]);

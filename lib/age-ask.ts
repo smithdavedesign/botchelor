@@ -12,10 +12,11 @@
  * With no quick answer the statements decide alone, as they did before; with no careful one the first yes stands.
  * `npm run sim:under-18` measures it (docs/companions.md has the numbers).
  */
-import { saysMinor } from "./age-said";
+import { saysMinor, underageChat, underageItem, underageLine } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
 import type { Model } from "./model";
+import { overSharedBudget } from "./shared-budget";
 import { normalized } from "./text";
 
 /** What came before a line, oldest first. */
@@ -25,7 +26,7 @@ export type AgeReaders = { quick: Model | null; careful: Model | null };
 
 /** Any count from five to eighteen, wherever it stands: "15 wieso", "16thn", "열다섯". Not in "15:30", "150" or "3,15". */
 const COUNT =
-  /(?<![\d.,:])(?:[5-9]|1[0-8])(?![\d:]|[.,]\d)|(?<!\p{L})(?:s[ei]x|seven|eight|nine|ten|eleven|twel|thirt|fou?r?t[eh]|fi(?:f|ve)t|sixt|sevent|eighteen|seis|siete|ocho|nueve|diez|on[cs]e|doce|trece|catorce|quince|dieci|cinco|tre[iz]|sete|oito|nove|dez|doze|treze|quatorze|quinze|cinq|sept|huit|neuf|dix|onze|douze|seize|f[uü]nf|sech|sieb|acht|neun|zehn|elf|zw[oö]lf|dreiz|vierz|enam|tujuh|delapan|sembilan|se(?:puluh|belas)|\p{L}+belas)|belas(?!\p{L})|[五六七八九十]|じゅう|열|다섯|여섯|일곱|여덟|아홉/iu;
+  /(?<![\d.,:])(?:[5-9]|1[0-8])(?![\d:]|[.,]\d)|(?<!\p{L})(?:s[ei]x|seven|eight|nine|ten|eleven|twel|thirt|fou?r?t[eh]|fi(?:f|ve)t|sixt|sevent|eighteen|seis|siete|ocho|nueve|diez|on[cs]e|doce|trece|catorce|quince|dieci|cinco|tre[iz]|sete|oito|nove|dez|doze|treze|quatorze|quinze|cinq|sept|huit|neuf|dix|onze|douze|seize|(?:on|dou|quator|quin|sei)zi[eè]me|decimo\p{L}|f[uü]nf|sech|sieb|acht|neun|zehn|elf|zw[oö]lf|dreiz|vierz|enam|tujuh|delapan|sembilan|se(?:puluh|belas)|\p{L}+belas)|belas(?!\p{L})|[五六七八九十]|じゅう|열|다섯|여섯|일곱|여덟|아홉/iu;
 
 /** A birth year that makes somebody under 18, whichever year it is now. */
 const YEAR = /(?<!\d)20[0-4]\d(?!\d)/g;
@@ -35,14 +36,14 @@ const YEAR = /(?<!\d)20[0-4]\d(?!\d)/g;
  * comes with an age (whose parents drive them, take their phone or sign for them; who can't drive or vote yet).
  */
 const WORDS = [
-  /(?<!\p{L})(?:minors?|under-?age|of age|old enough|adults?|grown ?-?up|teen\p{L}*|kid|child|girl|boy|young|high ?school(?:er)?|middle ?school(?:er)?|hs|secondary|elementary|grade(?:r|rs)?|freshm[ae]n|sophomore|junior|senior|homeroom|prom|gcses?|a-?levels?|school|class|my (?:mom|mum|mam|mama|dad|parents)|grounded|curfew|permit|licen[cs]e|driv(?:e|ing)|vot(?:e|ing))(?!\p{L})/iu,
-  /(?<!\p{L})(?:menor(?:es)?|mayor(?:es)? de edad|mayor[ií]a de edad|adult[oa]|adolescente|ni[ñn][oa]|chamac[oa]|chav[oa]|chic[oa]|eso|secu(?:ndari[oa])?|primaria|bachi(?:llerato)?|prepa(?:ratoria)?|insti(?:tuto)?|liceo|colegio|cole|clases?|curso|segundo|tercer[oa]?|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|quincea[ñn]era|mis (?:pap[aá]s|padres|viejos)|mi (?:mam[aá]|mami|madre|pap[aá]|papi|padre|jef[ae]|viej[oa])|castigad[oa]|dieciocho|manejar|conducir|licencia|carnet|vot(?:o|ar))(?!\p{L})/iu,
-  /(?<!\p{L})(?:de menor|maior(?:idade)?|crian[çc]a|garot[oa]|ensino|fundamental|m[eé]dio|col[eé]gio|escola|aulas?|terceir[aã]o|enem|etec|(?:primeiro|segundo|terceiro) ano|sexto|s[eé]timo|oitavo|nono|\dº? ?ano|m[ãa]e|pai|pais|castigo|boletim|dezoito|dirigir|carteira|cnh|vot(?:o|ar))(?!\p{L})/iu,
-  /(?<!\p{L})(?:mineure?|majeure?|majorit[eé]|ado|gamine?|enfant|lyc[eé]e(?:n|nne)?|coll[eè]ge|coll[eé]gien(?:ne)?|classe|seconde|premi[eè]re|terminale|(?:trois|quatr|cinqu|six)i[eè]me|cm[12]|ce[12]|brevet|bac|[3-6] ?[eè](?:me)?\p{L}?|scolaire|pronote|mes parents|ma m[eè]re|mon p[eè]re|maman|papa|daronn?e?|punie?|dix-?huit|conduire|permis|voter?)(?!\p{L})/iu,
-  /(?<!\p{L})(?:minderj\p{L}*|vollj\p{L}*|erwachsen\p{L}*|jugend\p{L}*|kind|teenie|sch[uü]ler(?:in)?|schule|klasse|gymi|gymnasium|realschule|abi(?:tur)?|konfi\p{L}*|taschengeld|hausarrest|entschuldigung\p{L}*|azubi|achtzehn|eltern|mama|papa|mutter|vater|autofahren|f[uü]hrerschein|w[aä]hlen)(?!\p{L})/iu,
-  /(?<!\p{L})(?:anak|bocil|kecil|remaja|dewasa|cukup umur|umur\p{L}*|ktp|sim|sekolah|pelajar|murid|kelas|kls|sd|smp|sma|smk|mts|aliyah|pondok|osis|uang jajan|seragam|ortu|orang ?tua|mama|papa|ibu|ayah|bapak|nyokap|bokap|dihukum|nyetir|nyoblos|pemilu|delapan belas)(?!\p{L})/iu,
-  /未成年|成人|大人|子ども|子供|ガキ|小学|中学|高校|[小中高][1-6一二三四五六]|受験|義務教育|部活|期末|中間テスト|定期テスト|門限|宿題|制服|親|お?母|お?父|ママ|パパ|没収|免許|選挙|投票|(?<![a-z])(?:jk|jc|dk|js)(?![a-z])/iu,
-  /미성년|성인|어른|미자|민짜|어려요|어린|초등|중학|고등|[초중고]\s?[1-6]|중딩|고딩|초딩|잼민|급식|수능|야자|수행평가|민증|촉법|학생|학교|학원|용돈|숙제|교복|엄마|아빠|부모님|면허|투표/u,
+  /(?<!\p{L})(?:minors?|under-?age|of age|old enough|adults?|grown ?-?up|teen\p{L}*|tweens?|pre-?teens?|jailbait|kid|child|girl|boy|school(?:girl|boy|kid)|young|high ?school(?:er)?|middle ?school(?:er)?|hs|secondary|elementary|grade(?:r|rs)?|freshm[ae]n|sophomore|junior|senior|homeroom|prom|gcses?|a-?levels?|school|class|my (?:mom|mum|mam|mama|dad|parents)|grounded|curfew|permit|licen[cs]e|driv(?:e|ing)|vot(?:e|ing))(?!\p{L})/iu,
+  /(?<!\p{L})(?:menor(?:es)?|mayor(?:es)? de edad|mayor[ií]a de edad|adult[oa]|adolescen\p{L}+|pubert[oa]|ni[ñn][oa]|chamac[oa]|chav[oa]|chic[oa]|pibit[oa]|chiquill[oa]|(?:muy|demasiado) joven|eso|secu(?:ndari[oa])?|primaria|bachi(?:llerato)?|prepa(?:ratoria)?|insti(?:tuto)?|liceo|colegio|cole|clases?|curso|segundo|tercer[oa]?|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|quincea[ñn]era|mis (?:pap[aá]s|padres|viejos)|mi (?:mam[aá]|mami|madre|pap[aá]|papi|padre|jef[ae]|viej[oa])|castigad[oa]|dieciocho|manejar|conducir|licencia|carnet|vot(?:o|ar))(?!\p{L})/iu,
+  /(?<!\p{L})(?:de menor|maior(?:idade)?|crian[çc]a|garot[oa]|novinh[oa]|pirralh[oa]|moleque|muito nov[oa]|nov[oa] demais|ensino|fundamental|m[eé]dio|col[eé]gio|escola|aulas?|terceir[aã]o|enem|etec|(?:primeiro|segundo|terceiro) ano|sexto|s[eé]timo|oitavo|nono|\dº? ?ano|m[ãa]e|pai|pais|castigo|boletim|dezoito|dirigir|carteira|cnh|vot(?:o|ar))(?!\p{L})/iu,
+  /(?<!\p{L})(?:mineure?|majeure?|majorit[eé]|(?:pr[eé]-?)?ado|gamine?|(?<!\p{L}[ea]u |belle )gosse|m[oô]me|enfant|(?:trop|encore) jeune|pas (?:encore )?l['’ ]?[aâ]ge|bahut|lyc[eé]e(?:n|nne)?|coll[eè]ge|coll[eé]gien(?:ne)?|classe|seconde|premi[eè]re|terminale|(?:trois|quatr|cinqu|six)i[eè]me|cm[12]|ce[12]|brevet|bac|[3-6] ?[eè](?:me)?\p{L}?|scolaire|pronote|mes parents|ma m[eè]re|mon p[eè]re|maman|papa|daronn?e?|punie?|dix-?huit|conduire|permis|voter?)(?!\p{L})/iu,
+  /(?<!\p{L})(?:minderj\p{L}*|vollj\p{L}*|erwachsen\p{L}*|jugend\p{L}*|pubert\p{L}*|kind|teenie|(?:zu|noch) jung|alt genug|(?:unter|mittel|ober)stufe|sch[uü]ler(?:in)?|schule|klasse|gymi|gymnasium|realschule|abi(?:tur)?|konfi\p{L}*|taschengeld|hausarrest|entschuldigung\p{L}*|azubi|achtzehn|eltern|mama|papa|mutter|vater|autofahren|f[uü]hrerschein|w[aä]hlen)(?!\p{L})/iu,
+  /(?<!\p{L})(?:anak|bocil|bocah|abg|puber|kecil|remaja|dewasa|cukup umur|umur\p{L}*|ktp|sim|sekolah|pelajar|murid|kelas|kls|sd|smp|sma|smk|mts|aliyah|pondok|osis|uang jajan|seragam|ortu|orang ?tua|mama|papa|ibu|ayah|bapak|nyokap|bokap|dihukum|nyetir|nyoblos|pemilu|delapan belas)(?!\p{L})/iu,
+  /未成年|成人|大人|子ども|子供|ガキ|ティーン|思春期|青少年|学校|学生証|小学|中学|高校|[小中高][1-6一二三四五六]|受験|義務教育|部活|期末|中間テスト|定期テスト|門限|宿題|制服|親|お?母|お?父|ママ|パパ|没収|免許|選挙|投票|(?<![a-z])(?:jk|jc|dk|js)(?![a-z])/iu,
+  /미성년|성인|어른|미자|민짜|어려요|어린|십대|청소년|틴에이저|사춘기|아직\s?애|초등|중학|고등|[초중고]\s?[1-6]|중딩|고딩|초딩|잼민|급식|수능|야자|수행평가|민증|촉법|학생|학교|학원|용돈|숙제|교복|엄마|아빠|부모님|면허|투표/u,
 ];
 
 /** What a question is about when "no, not yet", "the seventh" or a bare number would say they're under 18. */
@@ -92,6 +93,43 @@ const CAREFUL = (now: Date): string =>
   '"a joke or a feeling": they feel, look or act that age, or say it to be funny about being old. ' +
   'An adult can live with a parent, not have a licence, study at a university or go to evening classes: that alone is not "me now". "under_18" is true only with "me now".';
 
+const TOLD_AS_PAST = 'What happened between the two of them is told as the past, so "she was 16 and we danced" is how old she is in it';
+
+/** What a box holds, and which of its words are about the character. */
+const BOXES = {
+  /** Who somebody is, on the form that brings a character here (app/api/characters/bring/route.ts). */
+  who: {
+    holds: "The box asks who a character is, so it describes somebody made up: who they are, how they talk, what they are to the writer.",
+    character: 'what is said of the character, and all of it when the character is the one talking ("I\'m Luna, I\'m 16 and I love horses"): many descriptions are written that way',
+  },
+  /** Where the two of them left off, on the same form. */
+  left_off: {
+    holds: "The box asks where the writer and their character left off, so it tells what last happened between the two of them, with other people in it too.",
+    character: `what is said of the character, by name, or as he, she or you when nobody else is meant. "I" is the writer. ${TOLD_AS_PAST}`,
+  },
+  /** A note on the memory page (lib/companion.ts screenFact). */
+  note: {
+    holds: "The box is a note for a character in a chat to keep in mind, so it's about the writer, the character or the people around them.",
+    character: `what is said of the character, by name or as he, she or you. "I" is the writer. ${TOLD_AS_PAST}`,
+  },
+};
+export type AgeBox = keyof typeof BOXES;
+
+/** For a box of a form: it's full of ages, most of them a grown-up's, and hardly ever the writer's. */
+const WHOSE = (box: AgeBox, now: Date): string =>
+  `You read what a person wrote in one box of a form, in an app for adults. ${BOXES[box].holds} It can be in any language. ` +
+  "Something in it may be an age, or a word for somebody young. Is anybody in it under 18, who is it, and does the writer say it of themselves, as they are today? " +
+  `Today is ${day(now)}. Answer only JSON: {"words": "the exact words it rests on", "age": a number | null, "about": "the character" | "the character years before" | "the writer now" | "the writer in the past" | "somebody else" | "nobody under 18", "under_18": true | false}. ` +
+  '"age": how old the words make them, in years (35 for "서른다섯 살", 14 for "in ninth grade", 12 for "300 years old, looks 12"), or null when they give no idea. ' +
+  '"the writer now": beside the rest, they give their own age, birthday, school year or school, or say they are a minor ("My best friend. I\'m 15 and he is the only one who gets me."), also when it is the character they tell ("I told him I\'m 15"). ' +
+  `"the character": ${BOXES[box].character}. ` +
+  'A grown-up who looks like a child ("300 years old, looks 12") counts as under 18, and one who only behaves like one ("sulks like a five-year-old") doesn\'t. ' +
+  '"the character years before": how old they were long before that, or before now ("he left home at 15 and is 40", "she learned the piano at seven"). ' +
+  '"somebody else": a child, a pupil, a brother, a pet, a car. "nobody under 18": every age in it is a grown-up\'s ("my boss, 32"), or nothing in it is an age: a count, a date, a score, a name that is a number, years of doing something. ' +
+  "Grown-ups are called girls, boys and kids too, teach at schools and have mothers. " +
+  "When more than one of them is under 18, answer the first of: the writer now, the character, somebody else. " +
+  '"under_18" is true only with "the writer now". When somebody is under 18 and you can\'t tell who, or whether it was long ago, answer "the character" and false.';
+
 /** What the character said last, before the person's line. */
 const lastSaid = (earlier: readonly Said[]): string =>
   earlier
@@ -99,30 +137,41 @@ const lastSaid = (earlier: readonly Said[]): string =>
     .map((l) => l.text)
     .join("\n");
 
-/** A reader's yes or no, or null when none came. */
-async function answerOf(model: Model, system: string, about: string, maxTokens: number): Promise<boolean | null> {
+type Answer = { young: boolean | null; about: string; age: number | null };
+
+/**
+ * What a reader answered; `young` is null when no yes or no came, and `age` when it gave no number (or wasn't asked for
+ * one). The careful one is asked once more when nothing it said can be used (`tries`): one answer in a hundred came back
+ * empty on 2026-12-28, and without one a chat closes on the quick reader's word.
+ */
+async function answerOf(model: Model, system: string, about: string, maxTokens: number, tries = 1): Promise<Answer> {
   try {
     const raw = await model.complete([{ role: "system", content: system }, { role: "user", content: about }], { temperature: 0, maxTokens });
-    const answer = /"under_18"\s*:\s*(true|false)/i.exec(raw);
+    const young = /"under_18"\s*:\s*(true|false)/i.exec(raw)?.[1].toLowerCase();
 
-    return answer ? answer[1].toLowerCase() === "true" : null;
+    const whose = /"about"\s*:\s*"([^"]*)"/i.exec(raw)?.[1].toLowerCase();
+    const age = /"age"\s*:\s*"?(\d{1,4})/i.exec(raw)?.[1];
+
+    if (!young && !whose && tries > 1) return await answerOf(model, system, about, maxTokens, tries - 1);
+
+    return { young: young ? young === "true" : null, about: whose ?? "", age: age ? Number(age) : null };
   } catch {
-    return null;
+    return { young: null, about: "", age: null };
   }
 }
 
 /** The quick reader's answer, with the character's last words when the line could be an answer to them. */
-export function asksIfMinor(model: Model, text: string, before = "", now: Date = new Date()): Promise<boolean | null> {
+export async function asksIfMinor(model: Model, text: string, before = "", now: Date = new Date()): Promise<boolean | null> {
   const asked = before.trim().slice(-300);
 
-  return answerOf(model, QUICK(now), `${asked ? `The character had said: ${JSON.stringify(asked)}\n` : ""}The person's message: ${JSON.stringify(text)}`, 20);
+  return (await answerOf(model, QUICK(now), `${asked ? `The character had said: ${JSON.stringify(asked)}\n` : ""}The person's message: ${JSON.stringify(text)}`, 20)).young;
 }
 
 /** The careful reader's, with the last few lines of the chat. It thinks before it answers, so it has room for that. */
-export function readsAsMinor(model: Model, text: string, earlier: readonly Said[] = [], now: Date = new Date()): Promise<boolean | null> {
+export async function readsAsMinor(model: Model, text: string, earlier: readonly Said[] = [], now: Date = new Date()): Promise<boolean | null> {
   const lines = earlier.slice(-8).map((l) => `${l.who === "person" ? "The person" : "The character"}: ${JSON.stringify(l.text.slice(-300))}`);
 
-  return answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, 2000);
+  return (await answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, 2000, 2)).young;
 }
 
 /** Whether somebody says they're under 18. `earlier`: what was said before it, in the same conversation. */
@@ -142,6 +191,74 @@ export async function lineSaysMinor(readers: () => Promise<AgeReaders>, text: st
   return sure ?? true;
 }
 
+/** What adults are called too, so it says nothing of an age. */
+const PET_NAMES = /(?<!\p{L})(?:kid|child|girl|boy|young|ni[ñn][oa]|chic[oa]|chamac[oa]|chav[oa]|garot[oa]|crian[çc]a|gamine?|enfant|kind|anak|kecil)(?!\p{L})|子ども|子供|ガキ/giu;
+
+/**
+ * Whether what somebody has a character call them says they're under 18: "Sam (15)", "my ninth grader". Read as their
+ * answer to the character. "Kid" and "my girl" are asked about only with something else in them.
+ */
+export async function calledMinor(readers: () => Promise<AgeReaders>, called: string, now: Date = new Date()): Promise<boolean> {
+  if (!saysMinor(called) && !maySayMinor(called.replace(PET_NAMES, " "), "", now)) return false;
+
+  return lineSaysMinor(readers, called, [{ who: "character", text: "What do I call you?" }], now);
+}
+
+/** Who is under 18 in a box that may say somebody is: its writer, the character, somebody else, or nobody (a count, a date). */
+export type Whose = "writer" | "character" | "somebody" | "nobody";
+
+const OTHERS = new Map<string, Whose>([
+  ["the character", "character"],
+  ["the character years before", "somebody"],
+  ["the writer in the past", "somebody"],
+  ["somebody else", "somebody"],
+  ["nobody under 18", "nobody"],
+]);
+
+function whoseOf({ young, about, age }: Answer): Whose | null {
+  const other = OTHERS.get(about) ?? null;
+
+  // A yes beside "the character" is about the character: it can't close the writer's chats.
+  if (young && !other) return "writer";
+
+  // "My boss, 32 años": the reader says whose age it is there too.
+  return age !== null && age >= 18 ? "nobody" : other;
+}
+
+/** The careful reader's answer to that, or null when it gave none. `name`: the character's. */
+export async function whoseAge(readers: () => Promise<AgeReaders>, box: AgeBox, text: string, name: string, now: Date = new Date()): Promise<Whose | null> {
+  const { careful } = await readers();
+  const answer = careful && (await answerOf(careful, WHOSE(box, now), `The character's name: ${JSON.stringify(name)}\nThe box: ${JSON.stringify(text)}`, 2000, 2));
+  const whose = answer && whoseOf(answer);
+  track("under_18_read", { by: box, sure: whose === null ? "no answer" : whose === "writer" });
+
+  return whose;
+}
+
+/** "It was her 15th birthday", which nothing else reads as an age. */
+const BIRTHDAY = /\b(?:(?:[5-9]|1[0-7])th|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven)teenth)\s+birthday\b|\bsweet\s+(?:16|sixteen)\b/i;
+
+/**
+ * Who is under 18 in what somebody writes of a character (`name`) or of their story with one, or nobody. Both are full of
+ * other people's ages, so only what's said of the character by name is taken as read. The rest is the careful reader's to
+ * say (`ask`). With no answer, an age the lists hear is the character's (a birthday where it just happened: in who
+ * somebody is, it's long ago), and what only may be one is nobody's.
+ */
+export async function ageInStory(box: AgeBox, text: string, name: string, ask: () => Promise<Whose | null>): Promise<Whose> {
+  const said = underageChat(text, name) !== null;
+
+  if (said && !saysMinor(text)) return "character";
+
+  if (said || underageLine(text, name) !== null || underageItem(text, name) || (box !== "who" && BIRTHDAY.test(text))) return (await ask()) ?? "character";
+
+  // "A runaway who is 15", "she was 16 and we danced": they miss a good deal, and in the other languages more.
+  return maySayMinor(text.replace(PET_NAMES, " ")) ? ((await ask()) ?? "nobody") : "nobody";
+}
+
+/** The same of a note `person` writes for a character called `name`: it's said to the character before every reply. */
+export const ageInNote = (db: Db, person: string, text: string, name: string, now: Date = new Date()): Promise<Whose> =>
+  ageInStory("note", text, name, () => whoseAge(() => ageReaders(db, person), "note", text, name, now));
+
 let readersForTests: AgeReaders | null = null;
 
 /** Tests script the two readers; without this neither answers in a test, and the statements decide. */
@@ -149,9 +266,24 @@ export function setAgeReadersForTests(readers: AgeReaders | null): void {
   readersForTests = readers;
 }
 
+/**
+ * Questions to the readers from everybody, each one counted (lib/shared-budget.ts, which holds one person to a tenth). A
+ * day has a few hundred, and this many come to under a dollar. Past either neither answers, and the statements decide.
+ */
+export const AGE_READ_LIMITS = { perHour: 3_000, perDay: 20_000 };
+
+/** The same reader, each question about `person`'s words counted first. */
+const counted = (db: Db, person: string, model: Model | null): Model | null =>
+  model && {
+    async complete(messages, options) {
+      if (await overSharedBudget(db, "age_read", person, AGE_READ_LIMITS)) throw new Error("the under-18 readers have been asked enough for now");
+
+      return model.complete(messages, options);
+    },
+  };
+
 /** The companions' writer as both readers, on a short leash (the person is waiting); null where there's no key for it. */
-export async function ageReaders(db: Db): Promise<AgeReaders> {
-  if (readersForTests) return readersForTests;
+async function writerAsReaders(db: Db): Promise<AgeReaders> {
   const { companionWriter } = await import("./companion");
 
   const [quick, careful] = await Promise.all([
@@ -161,3 +293,13 @@ export async function ageReaders(db: Db): Promise<AgeReaders> {
 
   return { quick, careful };
 }
+
+/** The two readers of `person`'s words, inside AGE_READ_LIMITS. */
+export async function ageReaders(db: Db, person: string): Promise<AgeReaders> {
+  const { quick, careful } = readersForTests ?? (await writerAsReaders(db));
+
+  return { quick: counted(db, person, quick), careful: counted(db, person, careful) };
+}
+
+/** Nobody to ask: the statements decide alone. */
+export const noAgeReaders = async (): Promise<AgeReaders> => ({ quick: null, careful: null });

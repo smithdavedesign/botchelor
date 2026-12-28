@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import DateConfirm from "@/app/DateConfirm";
-import { requestJson, watchLinkOf } from "@/app/request";
+import { refusalLinkOf, requestJson } from "@/app/request";
 import { saySpent } from "@/app/spent";
 import { shortName } from "@/lib/names";
 import { useT } from "@/app/I18nProvider";
@@ -30,7 +30,7 @@ export function useBookDate(mine: { id: string; name: string }, them: { id: stri
       saySpent();
       return router.push(`/episodes/${res.data.id}?play=1`);
     }
-    setMessage({ text: res.message, shop: res.status === 402 || res.status === 429, link: watchLinkOf(res.data) });
+    setMessage({ text: res.message, shop: res.status === 402 || res.status === 429, link: refusalLinkOf(res.data, t) });
   }
   const a = shortName(mine.name);
   const b = shortName(them.name);

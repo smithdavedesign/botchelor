@@ -58,8 +58,9 @@ describe("enums: every schema lists the values its handler takes, from one const
 
   it("the defaults visitors guessed at are said: limits, waits, visibility, format, booleans", () => {
     const d = (tool: string, arg: string) => props(MCP_TOOLS.find((t) => t.name === tool)!)[arg].default;
-    expect(d("go_on_date", "visibility")).toBe("public");
-    expect(d("start_own_date", "visibility")).toBe("public");
+    // Left out, a date's visibility follows its characters (lib/rules.ts dateVisibility), so none is declared either.
+    expect(d("go_on_date", "visibility")).toBeUndefined();
+    expect(d("start_own_date", "visibility")).toBeUndefined();
     expect(d("go_on_date", "format")).toBe("classic");
     expect(d("get_episode", "wait_seconds")).toBe(0);
     expect(d("get_episode", "include_transcript")).toBe(true);

@@ -106,7 +106,7 @@ export default async function AfterDarkScenePage({ params, searchParams }: Props
   const drawnSets = (await db.query<{ label: string }>(`select label from place_sets where status = 'ready' order by updated_at desc limit 300`)).rows.map((r) => r.label);
   // A pair kept from an earlier cast (#1132) says so, as on the hub.
   const earlier = (await keptPairs(db, admin, { pair: pairKey(scene.a.id, scene.b.id) }))[0] ?? null;
-  const characters = [refOf(scene.a.id, scene.a.name, await getPublicCharacter(db, scene.a.id)), refOf(scene.b.id, scene.b.name, await getPublicCharacter(db, scene.b.id))] as [CharacterRef, CharacterRef];
+  const characters = [refOf(scene.a.id, scene.a.name, await getPublicCharacter(db, scene.a.id, admin)), refOf(scene.b.id, scene.b.name, await getPublicCharacter(db, scene.b.id, admin))] as [CharacterRef, CharacterRef];
   // This viewer's prices, read once (the kit's price rule: every button that spends says what it costs).
   const adSettings = await getAdultSettings(db);
   const viewerAdmin = await isAdmin(db, admin);

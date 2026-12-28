@@ -12,11 +12,13 @@
  *  - **Drama.** A character seeing more than one person knows it (public record only), and so does the director.
  */
 import { afterDarkNote, withAfterDark } from "./adult/memory";
+import { offShowSql } from "./brought";
 import { lifeMemories, withRemembered } from "./character-memories";
 import { shortName } from "./names";
 import { characterBlindView, characterPublicView, characterSelfView, loadCharacter, type Character } from "./character";
 import { recordChoice } from "./choice-history";
 import type { Db } from "./db";
+import { knownPair } from "./known-ids";
 import type { ChatMessage, Model } from "./model";
 import { notify } from "./notifications";
 import { loadRelationship, pairContext, pairKey, PUBLIC_ONLY, refreshRelationship, textMakesPlan, type End } from "./relationships";
@@ -80,7 +82,7 @@ export async function setNudge(db: Db, userId: string, characterId: string, othe
   }
   const owns = (await db.query(`select 1 from characters where id = $1 and owner_id = $2`, [characterId, userId])).rows.length > 0;
   if (!owns) return { ok: false, status: 403, error: "not_your_character", message: "You can only nudge your own character." };
-  if (!(await loadRelationship(db, characterId, otherId))) {
+  if (!(await knownPair(db, characterId, otherId, userId)) || !(await loadRelationship(db, characterId, otherId))) {
     return { ok: false, status: 404, error: "not_a_couple", message: "They haven't been on a date together yet: a nudge is for someone your character has been on a date with. Book a date with them first, then leave it." };
   }
   await db.query(
@@ -134,8 +136,8 @@ type Couple = { lo: string; hi: string; lo_owner: string | null; hi_owner: strin
 /**
  * The couples that text today: on good terms in the public record (just met, sparks, dating, going steady, friends: never
  * exes or bad blood), dated in
- * the last 30 days, at least one owner who's been active in the last 14, no block between the owners, and not
- * texted yet today (by the show, or by themselves: a couple whose agents are talking needs no text from us). Strongest
+ * the last 30 days, at least one owner who's been active in the last 14, no block between the owners, neither off the
+ * show (lib/brought.ts), and not texted yet today (by the show, or by themselves: a couple whose agents are talking needs no text from us). Strongest
  * ties first.
  */
 export async function couplesToText(db: Db, now: Date, limit: number): Promise<Couple[]> {
@@ -148,6 +150,7 @@ export async function couplesToText(db: Db, now: Date, limit: number): Promise<C
       where r.public_dates > 0
         and r.public_stage in ('just_met', 'sparks', 'dating', 'going_steady', 'friends')
         and r.public_last_at > $1::timestamptz - interval '30 days'
+        and not ${offShowSql("ca")} and not ${offShowSql("cb")}
         and not exists (select 1 from couple_texts t where t.character_lo = r.character_a and t.character_hi = r.character_b and t.day = $2::date)
         and exists (select 1 from episodes e
                      where e.creator_id in (ca.owner_id, cb.owner_id) and e.creator_id <> 'deleted'

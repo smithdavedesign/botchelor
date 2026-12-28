@@ -94,6 +94,7 @@ describe("AI disclosure and crisis link on every episode", () => {
   it("CrisisResources renders the same links on their own (used in the site footer)", () => {
     const html = renderToStaticMarkup(createElement(CrisisResources));
     for (const link of CRISIS_LINKS) expect(html).toContain(`href="${link.href}"`);
+    expect(html).toContain('(call or text <a class="nowrap" href="tel:988">988</a>, US)');
   });
 
   it("the episode page renders EpisodeNotices for every viewer, and the layout footer renders the crisis link", () => {

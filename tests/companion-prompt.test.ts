@@ -301,6 +301,12 @@ describe("its last date, one date", () => {
     expect(namesAnotherDate("Lanterns, steam and too much talking. Good fun.", "Cosmo Glitterwing", dated, asked)).toBe(false);
     // They asked about that someone by name: that's the date they mean.
     expect(namesAnotherDate("Sable? The bookshop, and a yes to a ninth.", "Cosmo Glitterwing", dated, "And your last date with Sable?")).toBe(false);
+    // Names with accents, with a title, and one that's also a word.
+    const others = ["Zoë Marsh", "Captain Oriel Vane", "Will Dane"];
+    expect(namesAnotherDate("That was Zoë, at the pier.", "Cosmo Glitterwing", others, asked)).toBe(true);
+    expect(namesAnotherDate("Oriel, on the night ferry.", "Cosmo Glitterwing", others, asked)).toBe(true);
+    expect(namesAnotherDate("Oriel, on the night ferry.", "Captain Oriel Vane", others, asked)).toBe(false);
+    expect(namesAnotherDate("Lanterns and steam. I will tell you the rest later.", "Cosmo Glitterwing", others, asked)).toBe(false);
   });
 });
 
@@ -450,6 +456,7 @@ describe("a reply as messages", () => {
   it("splits on blank lines and tidies each one", () => {
     expect(replyBubbles('Nell Okafor: "Hey you."\n\n*smiles* So, the plan?', "Nell Okafor")).toEqual(["Hey you.", "So, the plan?"]);
     expect(replyBubbles("Nell: hi", "Nell Okafor")).toEqual(["hi"]);
+    expect(replyBubbles("Don: Evening.\n\nDon: Sit.", "Don Draper")).toEqual(["Evening.", "Sit."]);
     expect(replyBubbles("line one\nstill line one", "X")).toEqual(["line one still line one"]);
   });
 

@@ -112,6 +112,16 @@ describe("a home page landing is counted", () => {
     expect(events).toContain("page_view /create");
   });
 
+  for (const [start, opened] of [["/create", "create_opened"], ["/de/create", "create_opened"], ["/import?from=cai", "import_opened"], ["/ko/import", "import_opened"]]) {
+    it(`counts ${start} as opened, at the address it has`, async () => {
+      const b = fakeBrowser(start);
+      const { pageView } = await loadBeacon();
+      pageView();
+      b.fire("pagehide");
+      expect((await b.events())[0]).toBe(`${opened} ${start.split("?")[0]}`);
+    });
+  }
+
   it("sends nothing outside a production build (so the case above is the one that counts)", async () => {
     const b = fakeBrowser("/");
     vi.resetModules();

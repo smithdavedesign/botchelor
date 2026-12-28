@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AccountCharacterTile } from "@/app/account/AccountPanel";
@@ -8,7 +8,9 @@ vi.mock("next/navigation", async (original) => ({ ...((await original()) as obje
 
 /** The account page's lists (2026-11-13 design lift): a character is a tile with one main action; a date is one row. */
 describe("your characters as tiles", () => {
-  const html = renderToStaticMarkup(createElement("ul", null, createElement(AccountCharacterTile, { c: { id: "c1", name: "Ambrose Fenn", hue: 200, portrait: "/api/assets/p1" } })));
+  const ambrose = { id: "c1", name: "Ambrose Fenn", hue: 200, portrait: "/api/assets/p1" };
+  const tile = (c: ComponentProps<typeof AccountCharacterTile>["c"]) => renderToStaticMarkup(createElement("ul", null, createElement(AccountCharacterTile, { c })));
+  const html = tile(ambrose);
 
   it("shows the face, the name, Send on a date as the one button, and Matches, Swipe and Edit as quiet links", () => {
     expect(html).toContain('class="account-character card"');
@@ -20,6 +22,11 @@ describe("your characters as tiles", () => {
     expect(html).toContain('href="/swipe?character=c1"');
     expect(html).toContain('href="/characters/c1/edit"');
     expect(html).toContain('href="/characters/c1"');
+  });
+
+  it("one brought here without all a date is played from: its profile is the one button", () => {
+    expect(tile({ ...ambrose, unfinished: true })).toMatch(/<a class="button small account-character-go" href="\/characters\/c1\/edit">Finish Ambrose(&#x27;|')s profile<\/a>/);
+    expect(tile({ ...ambrose, unfinished: true })).not.toContain("/create?character=");
   });
 });
 

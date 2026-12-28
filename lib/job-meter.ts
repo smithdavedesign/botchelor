@@ -2,7 +2,7 @@ import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
 import { DAILY_PARTS } from "./daily-parts";
 import type { Db } from "./db";
-import { logSoft } from "./soft";
+import { errorLine, logSoft } from "./soft";
 
 /**
  * How hard a background job leans on the one web instance it shares with visitors (2026-11-11: botchelor.com answered
@@ -43,10 +43,10 @@ export type JobReport = {
  * `failed_steps: failures.failed()`, still with ok: true, so an old flaky step doesn't start failing the scheduled job.
  */
 export function jobFailures(job: string) {
-  const names: string[] = [];
+  const met = new Map<string, string>();
   /** Marks a step failed and logs its error; for a catch that builds its fallback from the error. */
   const fail = (step: string, err: unknown): void => {
-    if (!names.includes(step)) names.push(step);
+    if (!met.has(step)) met.set(step, errorLine(err));
     logSoft(`${job}: ${step}`, err);
   };
   function soft(step: string): (err: unknown) => undefined;
@@ -57,7 +57,14 @@ export function jobFailures(job: string) {
       return fallback;
     };
   }
-  return { soft, fail, failed: (): string[] => [...names], has: (step: string): boolean => names.includes(step) };
+  return {
+    soft,
+    fail,
+    failed: (): string[] => [...met.keys()],
+    has: (step: string): boolean => met.has(step),
+    /** Each step that failed with its error, in the order they failed: for a log only we read. */
+    why: (): string[] => [...met].map(([step, error]) => `${step}: ${error}`),
+  };
 }
 export type JobFailures = ReturnType<typeof jobFailures>;
 
@@ -105,6 +112,7 @@ export function startJobMeter(job = "job") {
     fail: failures.fail,
     /** The names of the steps that failed so far, in the order they failed. */
     failedSteps: failures.failed,
+    why: failures.why,
     finish(): JobReport {
       loop.disable();
       // The histogram is in nanoseconds; with no samples yet its max is 0 and its percentile NaN.

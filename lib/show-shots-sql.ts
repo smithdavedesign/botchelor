@@ -2,6 +2,7 @@
  * Reading the show kit's shots (lib/show-shots.ts) for a page: which are current, as addresses. Kept apart from the
  * drawing so the pages' queries (lib/game.ts, lib/watch.ts, lib/ceremony.ts) don't load the checker or the image code.
  */
+import { knownToSql } from "./brought";
 import { showStyleSql } from "./portrait-sql";
 import type { Db } from "./db";
 import { PORTRAIT_VERSION } from "./portraits";
@@ -50,9 +51,12 @@ const CURRENT_SHOTS = `
 /** One row per character and shot, the newest: never left to how jsonb_object_agg treats a repeated key. */
 const NEWEST_FIRST = `${S}.character_id, ${S}.shot, ${S}.created_at desc, ${S}.id`;
 
-/** SQL: one character's ready shots as {shot: id}, or null, for a query that already has their id (`idExpr`, the outer row's). */
-export const shotsJsonSql = (idExpr: string): string =>
-  `(select jsonb_object_agg(k.shot, k.id) from (select distinct on (${S}.character_id, ${S}.shot) ${S}.id, ${S}.shot ${CURRENT_SHOTS} and ${S}.character_id = ${idExpr} order by ${NEWEST_FIRST}) k)`;
+/**
+ * SQL: one character's ready shots as {shot: id}, or null, for a query that already has their id (`idExpr`, the outer
+ * row's). `viewer` (a text expression) where they may be off the show and somebody else's: null then, as their portrait.
+ */
+export const shotsJsonSql = (idExpr: string, viewer?: string): string =>
+  `(select jsonb_object_agg(k.shot, k.id) from (select distinct on (${S}.character_id, ${S}.shot) ${S}.id, ${S}.shot ${CURRENT_SHOTS} and ${S}.character_id = ${idExpr}${viewer ? ` and ${knownToSql(C, viewer)}` : ""} order by ${NEWEST_FIRST}) k)`;
 
 /** {shot: id} as a row's shots column has it, as the page's addresses. */
 export function shotUrlsOf(ids: Record<string, string> | null | undefined): ShotUrls | null {

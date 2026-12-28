@@ -23,8 +23,9 @@ import { MAX_HOBBIES, SAMPLE_LINE_MAX, TEXT_DETAILS, type CharacterExtras } from
 import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
-import { underageChat, underageLine } from "./age-said";
+import { underageChat, underageItem, underageLine } from "./age-said";
 import { checkFields, saidOfThemNow, sheetPgIssue, sheetSaysMinor, CHARACTER_REJECTION_MESSAGES } from "./safety";
+import { betweenLetters, normalized } from "./text";
 
 // Its addresses and the key the draft is left under are lib/import-paths.ts, so the builder loads them without this file's
 // checks (2026-11-22 audit).
@@ -328,12 +329,15 @@ export function cardJsonFromPng(bytes: Uint8Array): string | null {
  * Mapping to the builder's fields
  * ------------------------------------------------------------------------------------------------------------ */
 
+/** A card's {{char}} and {{user}} as the two they stand for: `name`, as cleanName leaves it, and `user`. */
+export const withNames = (text: string, name: string, user = "you"): string =>
+  text.replace(/\{\{\s*(?:char|bot)\s*\}\}|<\s*bot\s*>/gi, name || "they").replace(/\{\{\s*user\s*\}\}|<\s*user\s*>/gi, user);
+
 /** {{char}} becomes their name, {{user}} "you"; HTML and markdown emphasis go. */
 function clean(text: string | undefined, name: string): string {
   if (!text) return "";
-  return text
-    .replace(/\{\{\s*char\s*\}\}|<\s*bot\s*>|\{\{\s*bot\s*\}\}/gi, name || "they")
-    .replace(/\{\{\s*user\s*\}\}|<\s*user\s*>/gi, "you")
+
+  return withNames(text, name)
     .replace(/<[^>]{1,40}>/g, " ")
     .replace(/[*_]{2,}/g, "")
     .replace(/[ \t]+/g, " ")
@@ -345,7 +349,8 @@ export function cutTo(text: string, max: number): string {
   const t = text.replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
   const head = t.slice(0, max + 1);
-  const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  const sentence = Math.max(...[". ", "! ", "? "].map((end) => head.lastIndexOf(end)), ...["。", "！", "？"].map((end) => head.lastIndexOf(end, max - 1)));
+
   if (sentence >= max * 0.4) return head.slice(0, sentence + 1).trim();
   const space = head.lastIndexOf(" ");
   return (space > 0 ? head.slice(0, space) : head.slice(0, max)).replace(/[,;:\-–—]+$/, "").trim();
@@ -399,8 +404,10 @@ function attributeKey(label: string): keyof SourceFields | null {
  * Whether a line reads as prose: a word of 3+ letters, later a space, and after it 2+ letters. The same test as the
  * regex `/[a-z]{3,}.*\s.*[a-z]{2,}/i`, done in one pass: that regex backtracked in cubic time, so one 2,000-letter line
  * with no space took 4 s (2026-11-22). The earliest 3-letter run and the first space after it leave the most room.
+ * In another script, two letters together: Japanese has no spaces, and nothing else in a card is written in one.
  */
 export function proseLine(line: string): boolean {
+  if (/[^\P{L}\p{Script=Latin}]{2}/u.test(line)) return true;
   const word = /[a-z]{3}/i.exec(line);
   if (!word) return false;
   const rest = line.slice(word.index + 3);
@@ -506,7 +513,9 @@ function pronounsFrom(gender: string | undefined, prose: string): string {
   // No label: only when the prose is clear about it (one set of pronouns, used a few times).
   const she = (prose.match(/\b(?:she|her|hers|herself)\b/gi) ?? []).length;
   const he = (prose.match(/\b(?:he|him|his|himself)\b/gi) ?? []).length;
+
   if (she >= 3 && he === 0) return "she/her";
+
   if (he >= 3 && she === 0) return "he/him";
   return "";
 }
@@ -524,20 +533,34 @@ function firstExampleLine(examples: string, name: string): string {
   return "";
 }
 
-/** A name fit for the builder: no "(from Some Show)" or emoji, five words at most. */
-function cleanName(raw: string | undefined): string {
+/** A joiner that isn't between two letters of a script that uses them, as Sinhala and Persian do. An emoji leaves some behind. */
+const LOOSE_JOINER = /(?<![^\P{L}\p{Script=Latin}]|\p{M})[\u200C\u200D]|[\u200C\u200D](?![^\P{L}\p{Script=Latin}])/gu;
+
+/** A name fit for the builder: no "(from Some Show)" or emoji, five words at most, and none of them cut unless it's the only one. */
+export function cleanName(raw: string | undefined): string {
   if (!raw) return "";
-  const line = raw.split(/\r?\n/)[0];
+  // A phone types D’Angelo, and a hyphen that never breaks a line.
+  const line = normalized(raw.split(/\r?\n/)[0], "NFC").replace(/[‘’ʼ]/g, "'").replace(/[\u2010\u2011]/g, "-");
   const [round, square] = [line.lastIndexOf(")"), line.lastIndexOf("]")];
 
   const n = line
     // A bracket that never closes is a space first, as every other sign is below.
     .replace(/[([]/g, (open: string, at: number) => (at < (open === "(" ? round : square) ? open : " "))
     .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-    .replace(/[^\p{L}\p{N}' .-]/gu, " ")
+    // What some names are written with: 神楽坂・凛, Gal·la, ג׳ורג׳.
+    .replace(/[^\u200D\u200C\p{L}\p{M}\p{N}' .·・׳״-]/gu, " ")
+    .replace(LOOSE_JOINER, " ")
+    // A mark on no letter is what's left of an emoji, and nobody can see it.
+    .replace(/(^|[^\p{L}\p{M}])\p{M}+/gu, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
-  return n.split(" ").slice(0, MAX_NAME_WORDS).join(" ").slice(0, NAME_MAX).trim();
+
+  const words = n.split(" ").slice(0, MAX_NAME_WORDS);
+
+  while (words.length > 1 && words.join(" ").length > NAME_MAX) words.pop();
+  const name = words.join(" ");
+
+  return name.length > NAME_MAX ? name.slice(0, betweenLetters(name, NAME_MAX)) : name;
 }
 
 /** The builder's fields from a source's, and what came in. Unscreened: screenDraft does that. */
@@ -563,7 +586,7 @@ export function mapSource(fields: SourceFields): { draft: ImportedDraft; filled:
   // A tagline longer than a bio fills it whatever the body says, so it isn't looked for: a near miss takes the square of its length.
   const inBody = tagline && (tagline.replace(/\s+/g, " ").length > BIO_MAX || body.toLowerCase().includes(tagline.toLowerCase()));
   const bioParts = [tagline, inBody ? "" : body].filter(Boolean);
-  const bio = cutTo(bioParts.map((p) => p.replace(/\s+/g, " ").trim().replace(/([^.!?])$/, "$1.")).join(" "), BIO_MAX);
+  const bio = cutTo(bioParts.map((p) => p.replace(/\s+/g, " ").trim().replace(/([^.!?…。！？])$/u, "$1.")).join(" "), BIO_MAX);
 
   const traits = traitsFrom(ownPersonality).length ? traitsFrom(ownPersonality) : traitsFrom(attrs.personality);
   const age = statedAge(pick("age"), prose);
@@ -711,7 +734,11 @@ export function importFromFields(format: ImportFormat, fields: SourceFields, sou
   // dialogue and its lorebook are read as a chat is, since other people are in them.
   const { examples, book, ...about } = fields;
   const { name } = draft.sheet;
-  const young = Object.values(about).some((text) => text && underageLine(text, name)) || [sourceText, examples, book].some((text) => text && underageChat(text, name));
+
+  const young =
+    underageItem(about.name ?? "", name) ||
+    Object.values(about).some((text) => text && underageLine(text, name)) ||
+    [sourceText, examples, book].some((text) => text && underageChat(text, name));
   if (young) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
   return {
     ok: true,

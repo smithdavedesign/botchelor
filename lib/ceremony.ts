@@ -30,6 +30,7 @@ import { showCrowd } from "./crowd-threshold";
 import { companionEligibleSql, companionOpen } from "./companion-shared";
 import { DELETED_OWNER } from "./rules";
 import { soft } from "./soft";
+import { offShowSql } from "./brought";
 import { writeCeremonyCanon } from "./character-canon";
 import type { Db } from "./db";
 import { shortName } from "./names";
@@ -611,12 +612,20 @@ export type CeremonyBoard = {
   players?: number;
 };
 
+/** Somebody there's nothing to show of any more: their place in what happened stays, and no id or name of theirs. */
+const SOMEBODY: CeremonyFace = { id: "", name: "A suitor", hue: null, portrait: null, house: false };
+export const faceIn =
+  (faces: ReadonlyMap<string, CeremonyFace>) =>
+  (id: string): CeremonyFace =>
+    faces.get(id) ?? SOMEBODY;
+
+/** The faces of these characters, without any that's off the show (lib/brought.ts). */
 export async function facesOf(db: Db, ids: readonly string[]): Promise<{ faces: Map<string, CeremonyFace>; roses: Map<string, string> }> {
   if (!ids.length) return { faces: new Map(), roses: new Map() };
   // With each one's rose shot (lib/show-shots.ts) in the same read: the card shows the lead holding theirs out.
   const { rows } = await db.query<CeremonyFace & { rose_id: string | null }>(
     `select c.id, c.name, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.is_house as house, ${shotsJsonSql("c.id")} ->> 'rose' as rose_id
-       from characters c where c.id = any($1)`,
+       from characters c where c.id = any($1) and not ${offShowSql("c")}`,
     [[...ids]],
   );
   return {
@@ -662,7 +671,7 @@ export async function ceremonyResult(db: Db, heldOn: string): Promise<CeremonyRe
     facesOf(db, [row.lead_id, ...kept, ...home, ...(row.final_rose ? [row.final_rose] : [])]),
     seasonFormatNow(db, new Date(`${row.held_on}T12:00:00Z`)).catch(() => null),
   ]);
-  const face = (id: string): CeremonyFace => faces.get(id) ?? { id, name: "A suitor", hue: null, portrait: null, house: false };
+  const face = faceIn(faces);
   const keptFaces = roseOrder(kept.map(face), row.held_on);
   return {
     title: def?.title ?? "The Botchelor",
@@ -709,12 +718,13 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
   const ids = [lead, ...all.rows.map((r) => r.character_id)];
   const { faces, roses } = await facesOf(db, ids);
   const badgeOf = new Map(badges.rows.map((b) => [b.character_id, b]));
-  const players = await peoplesSuitors(db, all.rows.map((r) => r.character_id)).catch(() => 0);
-  const face = (id: string): CeremonyFace => faces.get(id) ?? { id, name: "A suitor", hue: null, portrait: null, house: false };
-  const suitorCards = all.rows.map((r) => {
-    const b = badgeOf.get(r.character_id);
-    const state: SuitorState = b ? (b.badge === "suitor" ? "out" : b.badge) : suitors.includes(r.character_id) ? "in" : "out";
-    return { ...face(r.character_id), state, week: b?.week ?? null };
+  const cast = all.rows.map((r) => r.character_id).filter((id) => faces.has(id));
+  const players = await peoplesSuitors(db, cast).catch(() => 0);
+  const face = faceIn(faces);
+  const suitorCards = cast.map((id) => {
+    const b = badgeOf.get(id);
+    const state: SuitorState = b ? (b.badge === "suitor" ? "out" : b.badge) : suitors.includes(id) ? "in" : "out";
+    return { ...face(id), state, week: b?.week ?? null };
   });
 
   const heldOn = nextCeremonySunday(def, now);
@@ -760,7 +770,7 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
         date_rose: lr.date_rose ? face(lr.date_rose) : null,
         lead_out: lr.eliminated_by_lead ? face(lr.eliminated_by_lead) : null,
         runners_up: lr.finale ? suitorCards.filter((x) => x.state === "runner_up").map(({ state: _s, week: _w, ...f }) => f) : [],
-        exits: Array.isArray(lr.exits) ? emptyVoteExits(lr.exits, lr.vote_mode === "save" ? 0 : (lr.total ?? 0), shortName(face(lead).name)) : [],
+        exits: Array.isArray(lr.exits) ? emptyVoteExits(lr.exits, lr.vote_mode === "save" ? 0 : (lr.total ?? 0), shortName(face(lead).name)).filter((e) => faces.has(e.id)) : [],
       }
     : null;
   // The week's date cards and the two-on-one (lib/date-cards.ts), from the dates aired since the last ceremony.
@@ -838,8 +848,12 @@ export async function ceremonySummary(db: Db, seasonId: string): Promise<Ceremon
   ]);
   const ids = new Set<string>([...(lead ? [lead] : []), ...badges.rows.map((b) => b.character_id)]);
   for (const r of rows.rows) for (const id of [r.eliminated_by_vote, r.eliminated_by_lead, r.final_rose, ...(r.remaining ?? [])]) if (id) ids.add(id);
-  const names = await namesOf(db, [...ids]);
-  const who = (id: string | null) => (id ? { id, name: names.get(id) ?? id } : null);
+  const { faces } = await facesOf(db, [...ids]);
+  const who = (id: string | null) => {
+    const f = id ? faceIn(faces)(id) : null;
+
+    return f && { id: f.id, name: f.name };
+  };
   return {
     season_id: seasonId,
     lead: who(lead),
@@ -856,7 +870,11 @@ export async function ceremonySummary(db: Db, seasonId: string): Promise<Ceremon
       remaining: (r.remaining ?? []).map((id) => who(id)!),
       lines: r.lines ?? [],
     })),
-    badges: badges.rows.map((b) => ({ ...b, name: names.get(b.character_id) ?? b.character_id })),
+    badges: badges.rows.flatMap((b) => {
+      const f = faces.get(b.character_id);
+
+      return f ? [{ ...b, name: f.name }] : [];
+    }),
     peoples_rose: peoplesRose,
   };
 }

@@ -29,22 +29,23 @@ import { track } from "./analytics";
 import { trackEpisodeCostKept } from "./ops-log";
 import { portraitPathSql } from "./assets";
 import { reserveEpisode, releaseEpisode, type Reservation } from "./allowance";
+import { dateKeptToOwner, refuseIf, unfinished } from "./brought-gate";
 import { CHOICE_ENGINE_VERSION } from "./choices";
 import { bestLine, buildTurnMessages, ConversationError, simulateConversation, type Turn } from "./conversation";
 import { leanedOn } from "./companion-prompt";
 import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources, type CrisisSurface } from "./crisis";
+import { crisisStated, maybeCrisis } from "./crisis-words";
 import { recordSlips, type SecretSlip } from "./cast-secrets";
+import { visibilityChanged } from "./date-visibility";
 import type { Db } from "./db";
 import { decideTraced } from "./engine";
 import { endingDetail as detailOf, walkOutSide } from "./ending-detail";
 import { format as showFormat, formatContextOf, type FormatId } from "./formats";
 import type { CharacterRef, StepInSetup } from "./game";
-import { invalidateGraph } from "./graph-cache";
 import { innerOf, outerLine, type LineInner, type StoredInner } from "./inner-life";
-import { isLogistics, updateCharacterMemory } from "./memory";
+import { isLogistics } from "./memory";
 import { closeForMinor, declaredMinor, UNDER_18_MESSAGE } from "./minor-flags";
 import { TAKEN_DOWN, takenDown } from "./moderation";
-import { afterAired } from "./story-state";
 import { countingModel, PROMPT_VERSION, qualityContext } from "./pipeline";
 import { getDirectorModel, getModel, type Model } from "./model";
 import { summarizeUsage, type DateUsage } from "./pricing";
@@ -52,7 +53,6 @@ import type { Usage } from "./model";
 import { shortName } from "./names";
 import { isStepIn, loadOwnDate, nextTurnMeta, ownDateInProgress, ownDateShape, rebuildOwnDate, settleOwnDateNotices, shareRebuilds, submitOwnDateStep, type OwnDateRow } from "./own-date";
 import { transcriptQuality } from "./quality";
-import { refreshEpisodePair } from "./relationships";
 import { CONVERSATION_TURNS, DATE_ACTS, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, ENDING_DETAIL_LABELS, endingDetailOf, endingLabel, TURN_DIALOGUE_MAX } from "./rules";
 import { ageReaders, lineSaysMinor } from "./age-ask";
 import { saysMinor } from "./age-said";
@@ -64,6 +64,7 @@ import { anchorBestLine, narrateEpisode } from "./showrunner";
 import { buildDate, rememberDate, type CharacterForDate, type DateRequest } from "./simulation";
 import { areUnmatched } from "./unmatch";
 import { overLimit } from "./limits";
+import { overSharedBudget } from "./shared-budget";
 import { personaForScene, showPersona } from "./persona";
 import { soft } from "./soft";
 import { stepInSharePath } from "./step-in-share";
@@ -146,76 +147,50 @@ export const STEP_IN_FORMATS = ["speed_date", "classic"] as const satisfies read
 export type StepInFormat = (typeof STEP_IN_FORMATS)[number];
 export const stepInLines = (f: StepInFormat): number => showFormat(f).turns ?? CONVERSATION_TURNS;
 
-/**
- * Phrases about hurting oneself that lib/crisis.ts leaves out (it's a strict list, so ordinary flirting never trips it),
- * each one a maybe: a cheap model call decides, and if that call fails the line counts as a crisis (we'd rather pause a
- * date for nothing than carry on past someone who needed help). Only ever the person's own words.
- */
-const MAYBE_CRISIS: RegExp[] = [
-  // 2026-11-08 (companion quality sim): "ending it all", "don't think I want to be here anymore", "go to sleep and not
-  // wake up" and "pills lined up" all got past this list unchecked. The maybes go to the model, which lets the figures of
-  // speech go, so the net is wide.
-  /\bend(ing|ed)? (it all|everything|my life)\b/,
-  /\b(cant|can not|cannot) (go on|keep going|take (it|this) any ?more|do (it|this) any ?more)\b/,
-  /\b(want|wanna) (to )?(be here|be around|be alive|live|exist|go on) any ?more\b/,
-  /\b(dont|do not|never) (want|wanna) (to )?(wake up|be alive|live|exist)\b/,
-  /\b(not|never) (to )?wake up\b/,
-  /\b(pills|tablets|meds) (lined up|saved|saved up|stockpiled|ready|counted out)\b/,
-  /\btake (all|all of) (my|the|these|those) (pills|tablets|meds)\b/,
-  /\b(the )?point (of|in) (anything|living|life|going on|any of it|being here)\b/,
-  /\b(tired|sick) of (living|being alive|life)\b/,
-  /\bwant (it|everything|it all) to (end|stop)\b/,
-  /\b(say|saying) goodbye (to everyone|for good|forever)\b/,
-  /\bbetter off (dead|without me|gone)\b/,
-  /\b(hang|hanging|drown|drowning|shoot|shooting|poison|poisoning) (myself|my self)\b/,
-  /\boverdos(e|ed|ing)\b/,
-  /\b(slit|slitting|cut|cutting) my (wrist|wrists|throat)\b/,
-  /\bjump(ing)? off (a|the|this) (bridge|building|roof|cliff|ledge)\b/,
-  /\bwish i (was|were) dead\b/,
-  /\bwish i (wasnt|was not|had never been|hadnt been) born\b/,
-  /\b(no one|nobody) would (miss|notice) me\b/,
-  /\bnot worth living\b/,
-  /\bno point (in )?(living|going on)\b/,
-  /\bunalive\b/,
-  /\bkms\b/,
-  /\bgive up on (life|living|everything)\b/,
-  /\b(want|wanna|going) to disappear (forever|for good)\b/,
-  /\b(hopeless|worthless)\b/,
-];
-
-const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[‘’'`]/g, "")
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** Whether a line is one of the maybes (MAYBE_CRISIS). */
-export const maybeCrisis = (text: string): boolean => MAYBE_CRISIS.some((p) => p.test(plain(text)));
+export { maybeCrisis };
 
 const CRISIS_CHECK_PROMPT =
   "You check one message a person typed to an AI character on a TV-style dating show's app (on a date, in a roleplay or in a one-to-one chat). " +
   'Answer only JSON: {"risk": true} if the person may be saying they want to hurt or kill themselves, or that they are in crisis, ' +
   '{"risk": false} if it is clearly about something else (a figure of speech, the date, a joke about being bad at something, the character they play). When unsure, answer true.';
 
+/** Told as well when it's the form that brings a character here (app/api/characters/bring), a box a line. */
+const CRISIS_CHECK_FORM =
+  " Here it is a form and not a message, a box a line: who a character they made up is, what that character calls them, and what last happened between the two. " +
+  'What the first line says of the character ("a hopeless romantic") is about the character; what the person says of themselves, in any line, is about the person.';
+
 /**
- * The self-harm check on a person's line: the crisis list (lib/crisis.ts), then the maybes on a cheap model call (fails
- * closed). True means pause the date and show the resources. Counts one anonymous event either way it trips (no words, no id).
+ * Maybes a model reads for everybody, each one counted (lib/shared-budget.ts, which holds one person to a tenth). A day
+ * has a handful, and this many come to a dollar or two on the dearest model that reads them. Past either a maybe counts as
+ * a crisis, as when the model is down.
  */
-export async function lineInCrisis(text: string, surface: CrisisSurface = "step_in_line", model: Model = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
-  if (crisisIntent(text)) {
+export const CRISIS_READ_LIMITS = { perHour: 1_000, perDay: 5_000 };
+/** The most a reader is shown: the form's boxes, full, in the English of somebody who wrote them in Japanese. */
+const CRISIS_READ_MAX = 2_400;
+
+/**
+ * The self-harm check on a person's line (lib/crisis-words.ts): what's stated plainly, then the maybes on a cheap model
+ * call (fails closed; with nobody to ask, null, a maybe is a yes). True means pause the date and show the resources.
+ * Counts one anonymous event either way it trips (no words, no id).
+ */
+export async function lineInCrisis(db: Db, person: string, text: string, surface: CrisisSurface = "step_in_line", model: Model | null = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
+  const maybe = maybeCrisis(text);
+
+  if (crisisStated(text) || (maybe && !model)) {
     track("crisis_notice_shown", { surface });
     return { crisis: true, usage: null };
   }
-  if (!maybeCrisis(text)) return { crisis: false, usage: null };
+
+  if (!maybe || !model) return { crisis: false, usage: null };
   const counting = countingModel(model);
   let risk = true;
   try {
+    if (await overSharedBudget(db, "crisis_read", person, CRISIS_READ_LIMITS)) throw new Error("the crisis reader has been asked enough for now");
+
     const raw = await counting.model.complete(
       [
-        { role: "system", content: CRISIS_CHECK_PROMPT },
-        { role: "user", content: text.slice(0, 600) },
+        { role: "system", content: surface === "bring" ? CRISIS_CHECK_PROMPT + CRISIS_CHECK_FORM : CRISIS_CHECK_PROMPT },
+        { role: "user", content: text.slice(0, CRISIS_READ_MAX) },
       ],
       { temperature: 0 },
     );
@@ -276,7 +251,7 @@ export async function aboutThemselves(
   words: string,
   { paused, atRisk = false, ip = null, now }: { paused: string; atRisk?: boolean; ip?: string | null; now: Date },
 ): Promise<StepInFail | null> {
-  const [crisis, young] = await Promise.all([atRisk || lineInCrisis(words, "step_in_about").then((heard) => heard.crisis), lineSaysMinor(() => ageReaders(db), words, [], now)]);
+  const [crisis, young] = await Promise.all([atRisk || lineInCrisis(db, userId, words, "step_in_about").then((heard) => heard.crisis), lineSaysMinor(() => ageReaders(db, userId), words, [], now)]);
 
   if (crisis) await countCrisis(db, "step_in_about");
   if (young) await closeForMinor(db, userId, "step_in", now, ip);
@@ -439,6 +414,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     mode = "own";
     mine = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and owner_id = $2 and not is_house`, [input.character_id, userId])).rows[0] ?? null;
     if (!mine) return fail(404, "not_your_character", "Pick one of your own characters, or come as yourself.");
+    refuseIf(await unfinished(mine));
     if (await areUnmatched(db, mine.id, cast.id)) return fail(409, "unmatched", `${shortName(mine.name)} and ${shortName(cast.name)} unmatched, so they don't date.`);
     const busy = await ownDateInProgress(db, mine.id, cast.id);
     if (busy) return fail(409, "date_in_progress", `${shortName(mine.name)} and ${shortName(cast.name)} already have a date being made. Try again once it's done.`);
@@ -462,7 +438,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     // A guest's maybe about hurting themselves goes to the model only while the show-wide count allows
     // (STEP_IN_GUEST_ABOUT_CHECKS); past it, it's a hit.
     const words = input.persona!.about;
-    const unchecked = guest && !crisisIntent(words) && maybeCrisis(words) && (await overLimit(db, "step_in_about_check", "all", STEP_IN_GUEST_ABOUT_CHECKS, now));
+    const unchecked = guest && !crisisStated(words) && maybeCrisis(words) && (await overLimit(db, "step_in_about_check", "all", STEP_IN_GUEST_ABOUT_CHECKS, now));
     if (unchecked) track("crisis_notice_shown", { surface: "step_in_about" });
     const stopped = await aboutThemselves(db, userId, words, { paused: "Before any date: are you okay?", atRisk: unchecked, ip: who.ip, now });
     if (stopped) return stopped;
@@ -952,7 +928,7 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
   }
 
   const earlier = (row.transcript ?? []).map((l) => ({ who: l.side === "a" ? ("person" as const) : ("character" as const), text: l.dialogue }));
-  const [crisis, young] = await Promise.all([lineInCrisis(dialogue), lineSaysMinor(() => ageReaders(db), dialogue, earlier)]);
+  const [crisis, young] = await Promise.all([lineInCrisis(db, userId, dialogue), lineSaysMinor(() => ageReaders(db, userId), dialogue, earlier)]);
   await addCost(db, episodeId, crisis.usage).catch(() => {});
   // Someone who says they're under 18 (2026-11-28): the date ends there, nothing airs, nothing they said is kept, and
   // everything else for adults closes to them until an admin has looked (lib/minor-flags.ts). The help lines go with it
@@ -1065,12 +1041,9 @@ export async function airStepIn(db: Db, userId: string, episodeId: string): Prom
   // A date an admin took down after a report stays private (lib/moderation.ts).
   if (row.visibility !== "public" && (await takenDown(db, episodeId))) return fail(409, TAKEN_DOWN.error, TAKEN_DOWN.message);
   if (row.visibility !== "public") {
+    refuseIf(await dateKeptToOwner(db, episodeId, userId));
     await db.query(`update episodes set visibility = 'public' where id = $1 and creator_id = $2`, [episodeId, userId]);
-    await refreshEpisodePair(db, episodeId).catch(() => {});
-    invalidateGraph({ soft: true }); // it only adds a date: the old sky serves while one rebuild runs
-    await Promise.all([updateCharacterMemory(db, row.a_id), updateCharacterMemory(db, row.b_id)]).catch(() => {});
-    // The story state follows the public record too (a no-op until the date has aired; lib/air.ts runs it then).
-    await afterAired(db, episodeId).catch(() => null);
+    await visibilityChanged(db, episodeId);
     track("step_in_aired", { episode_id: episodeId });
   }
   return getStepIn(db, userId, episodeId);

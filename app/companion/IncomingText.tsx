@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
 import { useTypedIn } from "./CompanionPhone";
+import { shortName } from "@/lib/names";
 
 /**
  * A text arriving from one of the cast (the 2026-11-28 showcase pass): their face, their name, the dots, then their
@@ -41,7 +42,7 @@ export default function IncomingText({
   children?: ReactNode;
 }) {
   const t = useT();
-  const first = name.split(/\s+/)[0];
+  const first = shortName(name);
   const { setRoot, states, done } = useTypedIn(lines);
   return (
     <div className={`incoming-text${className ? ` ${className}` : ""}`} ref={setRoot}>

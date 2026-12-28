@@ -4,7 +4,7 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { getThread, screenFact } from "@/lib/companion";
 import { editFacts, FACT_MAX, listFacts } from "@/lib/companion-memory";
 import { editLedger, listLedger } from "@/lib/companion-ledger";
-import { companionRefusal } from "../../access";
+import { companionRefusal, typedTooMuch } from "../../access";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -43,9 +43,11 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   if ("refused" in o) return o.refused!;
   const input = parseBody(Edit, await readJson(req), "invalid_request");
   if (input.op === "add" || input.op === "edit") {
-    const crisis = await screenFact(o.db, o.sess.userId, o.id, input.text);
-    if (crisis) {
-      const { ok: _ok, status, ...body } = crisis;
+    // It's read as a message is, so it counts as one.
+    const refused = await screenFact(o.db, o.sess.userId, o.id, input.text, { over: await typedTooMuch(o.db, req, o.sess) });
+
+    if (refused) {
+      const { ok: _ok, status, ...body } = refused;
       return json(body, status, o.sess);
     }
   }

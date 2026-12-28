@@ -16,6 +16,7 @@
  * belongs to one date, so the builders wrap the self view with it. The deterministic engine (lib/engine.ts)
  * is untouched: it still decides from the sheet + signals; this object just gathers and presents them.
  */
+import { knownToSql, offShow } from "./brought";
 import { bibleFor, DIAL_RULE, dialLines, dialsOf } from "./character-bible";
 import type { StoryState } from "./story-state";
 import type { Db } from "./db";
@@ -64,6 +65,8 @@ export type Character = {
   extras: CharacterExtras;
   /** What's new in their life this week (lib/life.ts), or null. Public; dialogue flavour only. */
   thisWeek: string | null;
+  /** Its person brought it here from another app and hasn't put it on the show (lib/brought.ts): nobody else knows it's there. */
+  offShow?: true;
   /**
    * Their life record (lib/life-record.ts): `self` is all of it, for their own prompts; `public` leaves private entries
    * out, for anyone else's. Empty when they have none. Dialogue flavour only.
@@ -237,17 +240,20 @@ export function assembleCharacter(args: {
   };
 }
 
-/** Loads and assembles the full Character for a display page (sheet + soul + memory + portrait + record). */
-export async function loadCharacter(db: Db, id: string): Promise<Character | null> {
+/**
+ * Loads and assembles the full Character for a display page (sheet + soul + memory + portrait + record). With a `viewer`,
+ * one that's off the show and somebody else's isn't there, and nothing more is read of it.
+ */
+export async function loadCharacter(db: Db, id: string, viewer?: string): Promise<Character | null> {
   const { rows } = await db.query<{
     id: string; owner_id: string | null; name: string; age: number; bio: string;
     traits: string[]; want: string; dealbreaker: string; is_house: boolean;
     appearance: string | null; avatar_hue: number | null; pronouns: string | null; voice: string | null;
-    extras: CharacterExtras | null; this_week: StoredThisWeek | null; look: string | null;
+    extras: CharacterExtras | null; this_week: StoredThisWeek | null; look: string | null; brought_at: string | null; visibility: string;
   }>(
-    `select id, owner_id, name, age, bio, traits, want, dealbreaker, is_house, appearance, avatar_hue, pronouns, voice, extras, this_week, look
-       from characters where id = $1`,
-    [id],
+    `select id, owner_id, name, age, bio, traits, want, dealbreaker, is_house, appearance, avatar_hue, pronouns, voice, extras, this_week, look, brought_at, visibility
+       from characters c where id = $1${viewer === undefined ? "" : ` and ${knownToSql("c", "$2::text")}`}`,
+    viewer === undefined ? [id] : [id, viewer],
   );
   const r = rows[0];
   if (!r) return null;
@@ -264,9 +270,10 @@ export async function loadCharacter(db: Db, id: string): Promise<Character | nul
   };
   const c = assembleCharacter({
     id: r.id, sheet, ownerId: r.owner_id, hue: r.avatar_hue, soul, memory, record: history.record, extras: r.extras,
-    thisWeek: thisWeek(r.id, r.this_week),
+    thisWeek: thisWeek(r.id, r.this_week, new Date(), r.brought_at),
     physical: r.look,
   });
+  if (offShow(r)) c.offShow = true;
   if (Object.keys(life.self).length || life.goals?.length || life.growth?.length) c.life = life;
   return c;
 }
@@ -340,10 +347,11 @@ export function characterSelfView(c: Character, privateExtra: Record<string, unk
   return {
     name: c.name,
     age: c.age,
-    bio: c.bio,
-    traits: c.persona.traits,
-    want: c.persona.want,
-    dealbreaker: c.dealbreaker,
+    // Empty only on one brought from another app whose person hasn't written them (lib/brought.ts): said nowhere, then.
+    bio: c.bio || undefined,
+    ...(c.persona.traits.length ? { traits: c.persona.traits } : {}),
+    ...(c.persona.want ? { want: c.persona.want } : {}),
+    ...(c.dealbreaker ? { dealbreaker: c.dealbreaker } : {}),
     ...(c.look.appearance ? { appearance: c.look.appearance } : {}),
     ...(c.pronouns ? { pronouns: c.pronouns } : {}),
     ...(c.voice ? { voice: c.voice } : {}),
@@ -380,8 +388,8 @@ export function characterPublicView(c: Character): Record<string, unknown> {
   return {
     name: c.name,
     age: c.age,
-    bio: c.bio,
-    traits: c.persona.traits,
+    bio: c.bio || undefined,
+    ...(c.persona.traits.length ? { traits: c.persona.traits } : {}),
     ...(c.look.appearance ? { appearance: c.look.appearance } : {}),
     ...(c.pronouns ? { pronouns: c.pronouns } : {}),
     // Public details only: Go deeper's private two (baggage, what wins them over) stay with the character (publicExtras).

@@ -29,6 +29,7 @@ import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { setModelForTests } from "@/lib/model";
 import { grantPlan } from "@/lib/paid-plans";
 import { setSeasonCastForTests } from "@/lib/season-cast";
+import { CRISIS_READ_LIMITS } from "@/lib/step-in";
 import { dealSuitors, SEASON_AFTERGLOW_DAYS, SEASON_ROUNDS, SEASON_SUITORS, seasonChatter, seasonNext, seasonPromptLines } from "@/lib/your-season";
 import { BASE_URL, episodeJson, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
@@ -190,7 +191,22 @@ describe("who may play", () => {
     expect([said.status, said.body.error]).toEqual([403, "adults_only"]);
     expect((await t.db.query(`select surface from minor_flags where user_id = $1`, [me.id])).rows).toEqual([{ surface: "step_in" }]);
     expect((await start("Someone who loves frogs.")).body.error).toBe("adults_only");
-    expect(await hub(me.cookie)).toBeNull();
+    const read = await seasonGet(req("/api/your-season", null, me.cookie, "GET"));
+    expect([read.status, (await read.json()).error]).toEqual([403, "adults_only"]);
+  });
+
+  it("has only so many of one person's starts read, so they can't use up what everybody shares", async () => {
+    let asked = 0;
+    setModelForTests({ complete: async () => (asked++, '{"risk": true}') } as Any);
+    const start = { action: "start", into: "everyone", persona: { ...persona, about: "I can't go on anymore." } };
+    const theirs = CRISIS_READ_LIMITS.perHour / 10;
+    const me = await person();
+
+    for (let i = 0; i < theirs + 5; i++) expect((await season(me.cookie, start)).body.error).toBe("paused");
+    expect(asked).toBe(theirs);
+    expect((await t.db.query(`select 1 from rate_hits where bucket = 'crisis_read' and key = 'all'`)).rows).toHaveLength(theirs);
+    await season((await person()).cookie, start);
+    expect(asked).toBe(theirs + 1);
   });
 
   it("gives everyone a first season, and another one with the Companion Plan", async () => {

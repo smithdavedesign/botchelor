@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knownPair } from "@/lib/known-ids";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session, userIdFromRequest } from "@/lib/http";
 import { listMyProposals } from "@/lib/mechanics";
@@ -17,13 +18,7 @@ export const POST = handle(async (req) => {
   const input = parseBody(Input, await readJson(req), "invalid_proposal");
   const db = await getDb();
 
-  const found = (
-    await db.query<{ n: number }>("select count(*)::int as n from characters where id in ($1, $2)", [
-      input.character_a,
-      input.character_b,
-    ])
-  ).rows[0].n;
-  if (found < 2) return json({ error: "character_not_found" }, 404, sess);
+  if (!(await knownPair(db, input.character_a, input.character_b, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
 
   const proposalId = crypto.randomUUID();
   const { rows } = await db.query<{ id: string }>(

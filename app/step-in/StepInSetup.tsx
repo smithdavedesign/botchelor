@@ -10,6 +10,7 @@ import type { CrisisResources } from "@/lib/crisis";
 import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_PRONOUNS, type Persona } from "@/lib/step-in-shared";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { refusalLinkOf } from "@/app/request";
 import { linkSafety } from "@/app/safetyLink";
 
 type Mine = { id: string; name: string; hue: number | null; portrait: string | null };
@@ -98,7 +99,8 @@ export default function StepInSetup({
         return;
       }
       if (!res.ok || !data?.path) {
-        setError({ message: data?.message ? t(data.message) : t("That didn't work. Try again in a moment."), next: Array.isArray(data?.next) ? data.next : [] });
+        const finish = data ? refusalLinkOf(data, t) : undefined;
+        setError({ message: data?.message ? t(data.message) : t("That didn't work. Try again in a moment."), next: finish ? [{ ...finish, track: "step-in-finish" }] : Array.isArray(data?.next) ? data.next : [] });
         return;
       }
       // Stepping into a date is starting one: the funnel's "Started a date" and RepoHQ's activation (app/conversion.ts).

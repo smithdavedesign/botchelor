@@ -1,4 +1,5 @@
 /** Client-side JSON calls to the app's own API, with the error body turned into one readable line. */
+import type { T } from "@/lib/i18n/translate";
 
 type ErrorBody = {
   error?: string;
@@ -37,16 +38,33 @@ export function watchLinkOf(data: Record<string, unknown>): { href: string; labe
     : undefined;
 }
 
+/** Where a refusal points, in the reader's words: the date to watch, or the page that settles it (lib/brought-gate.ts). */
+export function refusalLinkOf(data: Record<string, unknown>, t: T): { href: string; label: string } | undefined {
+  const watch = watchLinkOf(data);
+  if (watch) return { href: watch.href, label: t("Watch it") };
+  const { href, link } = data;
+
+  return typeof href === "string" && href.startsWith("/characters/") && typeof link === "string" ? { href, label: link } : undefined;
+}
+
+/** What a small form says when its route refuses: the route's own sentence, and where it points. */
+export type Refused = { text: string; link?: ReturnType<typeof refusalLinkOf> };
+
+export const refusedBy = (data: Record<string, unknown>, t: T): Refused => ({
+  text: typeof data.message === "string" ? data.message : t("That didn't work; try again in a moment."),
+  link: refusalLinkOf(data, t),
+});
+
 export type ApiResult = { ok: boolean; status: number; data: Record<string, unknown>; message: string };
 
 /**
  * `timeoutMs`: give up after this long (the call then rejects with a TimeoutError), so a long job's button never spins
  * past the server's own limit (2026-10-25: a Studio shoot "spinning forever").
  */
-export async function requestJson(url: string, body: unknown = {}, method: "POST" | "DELETE" | "PATCH" | "PUT" = "POST", opts: { timeoutMs?: number } = {}): Promise<ApiResult> {
+export async function requestJson(url: string, body: unknown = {}, method: "POST" | "DELETE" | "PATCH" | "PUT" = "POST", opts: { timeoutMs?: number; headers?: Record<string, string> } = {}): Promise<ApiResult> {
   const res = await fetch(url, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...opts.headers },
     body: JSON.stringify(body),
     ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}),
   });

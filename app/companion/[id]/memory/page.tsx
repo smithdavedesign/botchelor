@@ -9,7 +9,7 @@ import { listLedger } from "@/lib/companion-ledger";
 import { followUpTextsOn } from "@/lib/follow-up-texts";
 import CompanionMemory from "./CompanionMemory";
 import LedgerMemory from "./LedgerMemory";
-import { firstNameOf } from "@/lib/filmed-as";
+import { shortName } from "@/lib/names";
 import HeldImport from "./HeldImport";
 import { getMetaT } from "@/lib/i18n/server";
 import { companionMemoryHref } from "@/lib/companion-shared";
@@ -28,13 +28,14 @@ export default async function CompanionMemoryPage({ params }: { params: Promise<
   const auth = authFromCookieStore(store);
   const access = await companionAccessFromCookies(db, auth, store);
   const r = access && (await getThread(db, access.userId, id));
-  if (!access || !r?.ok) noThread(auth, companionMemoryHref(id));
+
+  if (!access || !r?.ok) return noThread(db, auth, store, companionMemoryHref(id));
   return (
     <>
       {/* Lines an import kept for this character and couldn't write yet (lib/import-history.ts): only your own character's. */}
-      {r.view.character.yours && <HeldImport characterId={r.view.character.id} first={r.view.character.name.split(/\s+/)[0] || r.view.character.name} />}
+      {r.view.character.yours && <HeldImport characterId={r.view.character.id} first={shortName(r.view.character.name)} />}
       <CompanionMemory threadId={id} character={r.view.character} initial={await listFacts(db, id)} />
-      <LedgerMemory threadId={id} first={firstNameOf(r.view.character.name) || r.view.character.name} initial={await listLedger(db, id)} asks={!access.guest && followUpTextsOn() ? r.view.texts && r.view.follow_ups?.on === true : null} />
+      <LedgerMemory threadId={id} first={shortName(r.view.character.name)} initial={await listLedger(db, id)} asks={!access.guest && followUpTextsOn() ? r.view.texts && r.view.follow_ups?.on === true : null} />
     </>
   );
 }

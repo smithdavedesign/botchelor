@@ -42,7 +42,7 @@ export function tabBarTabs(companions: boolean, chat = true, hasCharacter = true
  * Where it never shows, by address: the full-screen surfaces and the pages that aren't the show's. The watch room
  * (/watch/<id>, its own dock at the foot), the step-in stage, a companion chat (/companion/<id>, its composer at the
  * foot), the swipe deck and a message thread (the whole screen on a phone), the character builder (its Next bar at the
- * foot), a street of the town (/town/<slug>: the map is the whole window, its pad and its action button in the bottom
+ * foot) and the page that brings one in from another app (its form is a phone's whole screen), a street of the town (/town/<slug>: the map is the whole window, its pad and its action button in the bottom
  * corners; /town itself is a page of links and keeps the bar), the 18+ gate, After Dark, the admin pages and email
  * links. The theater (an episode's ?play=1 replay included) and the other full-screen views are classes, not addresses:
  * app/ux/chrome.css hides the bar there, from the same list the floating Feedback button uses (app/globals.css,
@@ -58,6 +58,7 @@ const HIDDEN = [
   /^\/swipe(\/|$)/,
   /^\/messages\/[^/]+\/[^/]+/,
   /^\/create(\/|$)/,
+  /^\/import\/?$/,
   /^\/town\/[^/]+/,
 ];
 

@@ -77,7 +77,7 @@ type Part = DailyPart;
 
 type Meter = ReturnType<typeof startJobMeter>;
 /** A step carried on past catches with `soft("<step>", fallback)`: it is kept as failed (lib/job-meter.ts jobFailures). */
-type Ctx = { db: Db; t0: number; backfillLimit: number; step: Meter["step"]; soft: Meter["soft"]; fail: Meter["fail"] };
+type Ctx = { db: Db; t0: number; backfillLimit: number } & Pick<Meter, "step" | "soft" | "fail" | "why">;
 /** What a part hands back: the response's fields, and the counts for the daily_job analytics line. */
 type PartResult = { body: Record<string, unknown>; counts: Record<string, unknown> };
 
@@ -386,14 +386,16 @@ type Again = { resumed?: string; try?: number; runner?: string };
 
 /**
  * One part, with its rows in the servers' own log (lib/daily-parts.ts): started before it runs, then done or failed. A
- * part a deploy cuts off leaves its started row alone, which is how the resume pass knows to run it again.
+ * part a deploy cuts off leaves its started row alone, which is how the resume pass knows to run it again. The done row
+ * says why its steps that failed did: on GitHub, where the runner's log is public, nothing else keeps that.
  */
 async function runPart(ctx: Ctx, part: Part, again: Again): Promise<PartResult> {
   const t = Date.now();
+  const earlier = ctx.why().length;
   await notePart(ctx.db, part, "started", again);
   try {
     const r = await RUN[part](ctx);
-    await notePart(ctx.db, part, "done", { ...again, ms: Date.now() - t });
+    await notePart(ctx.db, part, "done", { ...again, ms: Date.now() - t, reason: ctx.why().slice(earlier).join("; ") || undefined });
     return r;
   } catch (err) {
     await notePart(ctx.db, part, "failed", { ...again, ms: Date.now() - t, reason: err instanceof Error ? err.message : String(err) });
@@ -442,7 +444,7 @@ async function run(req: Request): Promise<Response> {
   // finish before it starts the next one (a 504 at 100 s used to end the call while the work went on).
   return jsonWhenDone(req, async () => {
     const meter = startJobMeter("daily");
-    const ctx: Ctx = { db, t0, backfillLimit, step: meter.step, soft: meter.soft, fail: meter.fail };
+    const ctx: Ctx = { db, t0, backfillLimit, step: meter.step, soft: meter.soft, fail: meter.fail, why: meter.why };
     const body: Record<string, unknown> = {};
     const counts: Record<string, unknown> = {};
     try {

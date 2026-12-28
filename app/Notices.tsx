@@ -1,20 +1,21 @@
+import { helpLinks } from "@/app/helpLinks";
 import { english, type T } from "@/lib/i18n/translate";
 import { CRISIS_LINKS } from "@/lib/rules";
 
-/** Crisis resources, linked from every episode and from the site footer. */
-/** `t`: the page's translator on a server page (lib/i18n/server.ts getT); English without one. */
+/**
+ * Crisis resources, linked from every episode and from the site footer, and never logged when pressed (data-private).
+ * `t`: the page's translator on a server page (lib/i18n/server.ts getT); English without one.
+ */
 export function CrisisResources({ t = english }: { t?: T } = {}) {
+  const [us, elsewhere] = CRISIS_LINKS;
+
   return (
-    <p className="crisis">
-      {t("If something here touches on something heavy, free help is a call or message away:")}{" "}
-      {CRISIS_LINKS.map((link, i) => (
-        <span key={link.href}>
-          {i > 0 && " · "}
-          <a href={link.href} target="_blank" rel="noopener noreferrer">
-            {t(link.label)}
-          </a>
-        </span>
-      ))}
+    <p className="crisis" data-private>
+      {t("If something here touches on something heavy, free help is a call or message away:")} {helpLinks(t(us.label))}
+      {" · "}
+      <a href={elsewhere.href} target="_blank" rel="noopener noreferrer">
+        {t(elsewhere.label)}
+      </a>
       .
     </p>
   );

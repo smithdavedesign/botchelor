@@ -30,7 +30,8 @@ describe("links", () => {
     await addLink(t.db, A.id, B.id, "second_chance", "They dated one summer.", "admin");
     expect(await linkBetween(t.db, B.id, A.id)).toMatchObject({ kind: "second_chance", source: "admin" });
     await addLink(t.db, A.id, C.id, "friends_to_more", "Neighbours for a decade.");
-    expect((await linksOf(t.db, [A.id])).map((l) => l.kind)).toEqual(["second_chance", "friends_to_more"]);
+    // Sorted: two links made in the same millisecond come back by id.
+    expect((await linksOf(t.db, [A.id])).map((l) => l.kind).sort()).toEqual(["friends_to_more", "second_chance"]);
     expect(await linksOf(t.db, [C.id])).toHaveLength(1);
     expect(await linkBetween(t.db, B.id, C.id)).toBeNull();
     // Nobody is linked to themselves.

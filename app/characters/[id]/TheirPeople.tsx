@@ -35,7 +35,7 @@ const str = (f: FormData, k: string): string => String(f.get(k) ?? "").trim();
  * proposal to their character waits at the top with Yes and No. "Might know" (lib/social/suggest.ts) sits at the foot
  * for the owner, each one a tie away.
  */
-export default function TheirPeople({ view, menu, suggest }: { view: View; menu: WorldMenu | null; suggest: boolean }) {
+export default function TheirPeople({ view, menu, suggest, offShow }: { view: View; menu: WorldMenu | null; suggest: boolean; offShow: boolean }) {
   const [open, setOpen] = useState<Open>(null);
   const t = useT();
   const first = shortName(view.character.name) || view.character.name;
@@ -57,7 +57,9 @@ export default function TheirPeople({ view, menu, suggest }: { view: View; menu:
       <h2 id="people-title">{t("{name}'s people", { name: first })}</h2>
       {edit ? (
         <p className="muted small">
-          {t("Who's in {name}'s life off the show: family, friends, work and where they live. What's public shows here for everyone; \"Only you\" items show only to you.", { name: first })}
+          {offShow
+            ? t("Who's in {name}'s life: family, friends, work and where they live. Only you can see it until you put them on the show.", { name: first })
+            : t("Who's in {name}'s life off the show: family, friends, work and where they live. What's public shows here for everyone; \"Only you\" items show only to you.", { name: first })}
         </p>
       ) : (
         empty && <p className="muted small">{t("Nobody here yet.")}</p>

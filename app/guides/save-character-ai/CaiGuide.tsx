@@ -14,6 +14,7 @@ import {
   caiSaleShown,
 } from "@/lib/cai-guide";
 import { checkedDay, listedApps } from "@/lib/alternative-apps";
+import { bringOn } from "@/lib/bring";
 import { CAI_EXPORT_TOOL_PATH, CAI_GUIDE_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-paths";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -52,7 +53,8 @@ const Menu = ({ path }: { path: readonly string[] }) => (
  */
 export default function CaiGuide({ now = new Date(), history, t = english, locale = DEFAULT_LOCALE }: { now?: Date; history: boolean; t?: T; locale?: Locale }) {
   const base = siteUrl();
-  const faq = caiGuideFaq(history, t);
+  const short = bringOn();
+  const faq = caiGuideFaq({ history, short }, t);
   const sale = caiSaleShown(now);
   const order = t("the court's order of December 22, docket 405");
   const buyer = t("the buyer's answers, December 22");
@@ -125,7 +127,7 @@ export default function CaiGuide({ now = new Date(), history, t = english, local
             </p>
           </li>
           <li>
-            <strong>{t("Bring them somewhere.")}</strong>{" "}{fillNodes(history ? t("What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in; paste a chat in the second box so they remember it.") : t("What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in."), { link: <Link href={IMPORT_CAI_PATH}>{t("Bring your character")}</Link> })}
+            <strong>{t("Bring them somewhere.")}</strong>{" "}{fillNodes(short ? t("What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.") : history ? t("What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in; paste a chat in the second box so they remember it.") : t("What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in."), { link: <Link href={IMPORT_CAI_PATH}>{t("Bring your character")}</Link> })}
             <p className="muted small">
               {fillNodes(t("Looking around first? {link}."), { link: <Link href={CHARACTER_AI_ALTERNATIVE_PATH}>{apps ? t("{length} apps, with what each costs", { length: apps.length }) : t("Moving your characters from Character.AI")}</Link> })}
             </p>

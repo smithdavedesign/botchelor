@@ -327,8 +327,8 @@ export async function handleGetCharacter(args: Record<string, unknown>, session:
     getCharacterHistory(db, id, 5),
     loadCharacterMemory(db, id),
     // #2721: its owner also sees the hot takes the show dealt it.
-    db.query<{ this_week: StoredThisWeek | null; art_style: string; own_extras: CharacterExtras | null; hot_takes: StoredHotTakes | null }>(
-      `select c.this_week, ${showStyleSql("c")} as art_style, case when c.owner_id = $2::text then c.extras end as own_extras, case when c.owner_id = $2::text then c.hot_takes end as hot_takes from characters c where c.id = $1`,
+    db.query<{ this_week: StoredThisWeek | null; brought_at: unknown; art_style: string; own_extras: CharacterExtras | null; hot_takes: StoredHotTakes | null }>(
+      `select c.this_week, c.brought_at, ${showStyleSql("c")} as art_style, case when c.owner_id = $2::text then c.extras end as own_extras, case when c.owner_id = $2::text then c.hot_takes end as hot_takes from characters c where c.id = $1`,
       [id, viewer],
     ),
     // 2.34.0: the seasons it has been in, as what, and what came of it (lib/profile/credits.ts): the public record.
@@ -341,7 +341,7 @@ export async function handleGetCharacter(args: Record<string, unknown>, session:
   const people = connections(memory);
   const [activity, byAgent] = await Promise.all([agentActivity(db, [id]), agentBehind(db, id)]);
   // 2.4.3 (#555): one partner or more, as its owner chose (or it settled), with what that means.
-  const style = profile.made_by === "house" ? null : await partnerStyleOf(db, id).catch(() => null);
+  const style = profile.made_by === "house" ? null : await partnerStyleOf(db, id, viewer).catch(() => null);
   // Their profile photos (lib/studio/profile-photos.ts), as links anyone can open.
   const photos = await profilePhotos(db, id);
   return {
@@ -356,7 +356,7 @@ export async function handleGetCharacter(args: Record<string, unknown>, session:
       ...(photos.length ? { photo_urls: photos.map((p) => `${siteUrl()}${p.url}`) } : {}),
       ...(style ? partnerStyleEcho(style.choice, style.decided) : {}),
       stage: stageFor(memory?.dates ?? 0),
-      this_week: thisWeek(id, week.rows[0]?.this_week),
+      this_week: thisWeek(id, week.rows[0]?.this_week, new Date(), week.rows[0]?.brought_at),
       ...(dealt ? { show_hot_takes: dealt } : {}),
       record,
       ...(credits.length

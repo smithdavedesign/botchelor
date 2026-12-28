@@ -10,6 +10,8 @@
  * tries, then gives up — and my_notifications says how it went either way (kind `scheduled_date`).
  */
 import { POST as postEpisode } from "@/app/api/episodes/route";
+import { knownToSql } from "./brought";
+import { cantDate, gateColumns, refuseIf, unfinished, type GateRow } from "./brought-gate";
 import { agentDatesToday } from "./dating";
 import type { Db } from "./db";
 import { internalRequest } from "./http";
@@ -47,13 +49,16 @@ const row = (r: Record<string, unknown>): ScheduledDate => ({
   outcome: (r.outcome as string | null) ?? null,
 });
 
+/** SQL: a creator's ($1) waiting bookings, but for one with somebody else's character that has gone off the show since. */
+const WAITING = `creator_id = $1 and ran_at is null and not exists (select 1 from characters p where p.id = scheduled_dates.partner_id and not ${knownToSql("p", "$1")})`;
+
 /** A creator's waiting bookings, soonest first. */
 export async function pendingScheduledDates(db: Db, creatorId: string): Promise<ScheduledDate[]> {
   const { rows } = await db.query(
-    `select id, character_id, partner_id, run_at, visibility, place, attempts, outcome from scheduled_dates
-      where creator_id = $1 and ran_at is null order by run_at`,
+    `select id, character_id, partner_id, run_at, visibility, place, attempts, outcome from scheduled_dates where ${WAITING} order by run_at`,
     [creatorId],
   );
+
   return rows.map(row);
 }
 
@@ -67,9 +72,10 @@ export async function scheduleDate(
   now: Date = new Date(),
 ): Promise<ScheduleResult> {
   const mine = (
-    await db.query<{ id: string }>(`select id from characters where id = $1 and owner_id = $2 and not is_house`, [opts.character_id, creatorId])
+    await db.query<GateRow>(`select ${gateColumns("c")} from characters c where c.id = $1 and c.owner_id = $2 and not c.is_house`, [opts.character_id, creatorId])
   ).rows[0];
   if (!mine) return { ok: false, error: "character_id isn't one of your characters: my_status lists yours (create_character makes one)." };
+  refuseIf(await unfinished(mine));
   const at = new Date(opts.at ?? "");
   if (Number.isNaN(at.getTime())) return { ok: false, error: "at: an ISO-8601 time, like 2026-10-26T00:05:00Z." };
   const minutes = (at.getTime() - now.getTime()) / 60_000;
@@ -78,11 +84,12 @@ export async function scheduleDate(
   }
   if (opts.partner_id) {
     const partner = (
-      await db.query<{ id: string }>(`select id from characters where id = $1 and visibility <> 'private' and owner_id is distinct from 'deleted'`, [opts.partner_id])
+      await db.query<GateRow & { is_house: boolean }>(`select ${gateColumns("c")}, c.is_house from characters c where c.id = $1 and c.visibility <> 'private' and c.owner_id is distinct from 'deleted'`, [opts.partner_id])
     ).rows[0];
     if (!partner) return { ok: false, error: "partner_id: no character with that id (search_characters and swipe_deck list them). Leave it out for a blind date." };
+    refuseIf(await cantDate(mine, partner));
   }
-  const pending = await db.query(`select 1 from scheduled_dates where creator_id = $1 and ran_at is null`, [creatorId]);
+  const pending = await db.query(`select 1 from scheduled_dates where ${WAITING}`, [creatorId]);
   if (pending.rows.length >= SCHEDULED_MAX_PENDING) {
     return { ok: false, error: `${SCHEDULED_MAX_PENDING} bookings are already waiting (schedule_date { list: true } shows them; cancel: <id> calls one off).` };
   }
@@ -100,7 +107,7 @@ export async function scheduleDate(
 
 /** Call off a waiting booking of yours. */
 export async function cancelScheduledDate(db: Db, creatorId: string, id: string): Promise<boolean> {
-  const r = await db.query(`delete from scheduled_dates where id = $1 and creator_id = $2 and ran_at is null returning id`, [id, creatorId]);
+  const r = await db.query(`delete from scheduled_dates where ${WAITING} and id = $2 returning id`, [creatorId, id]);
   return r.rows.length > 0;
 }
 

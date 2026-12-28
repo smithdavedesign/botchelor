@@ -4,6 +4,7 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening, listCompanions, openThread } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
+import { getMetaT } from "@/lib/i18n/server";
 import { companionRefusal } from "./access";
 import { TOWN_PHASES } from "@/lib/town-map";
 
@@ -31,8 +32,10 @@ export const POST = handle(async (req: Request) => {
   const refused = await companionRefusal(db, req, sess);
   if (refused) return refused;
   const input = parseBody(Open, await readJson(req), "invalid_request");
+  const t = await getMetaT();
+
   if (await overLimit(db, "companion_open", sess.userId, COMPANION_OPEN_LIMITS)) {
-    return json({ error: "rate_limited", message: "That's a lot of new conversations for now. Come back in a bit." }, 429, sess);
+    return json({ error: "rate_limited", message: t("That's a lot of new conversations for now. Come back in a bit.") }, 429, sess);
   }
   // A guest (no account, ./access.ts): a few conversations at most, never once their free replies are gone, and not
   // many new ones from one address (a new cookie costs nothing). Going back to one they have is always fine.
@@ -42,7 +45,7 @@ export const POST = handle(async (req: Request) => {
     if (opening.block) return json({ error: "sign_in", message: opening.block, allowance }, 401, sess);
     const visitor = opening.fresh ? visitorKey(req.headers) : null;
     if (visitor && (await overLimit(db, "companion_guest_open", visitor, COMPANION_GUEST_OPEN_IP_LIMITS))) {
-      return json({ error: "rate_limited", message: "That's a lot of new conversations from here. A free account lifts the limit." }, 429, sess);
+      return json({ error: "rate_limited", message: t("That's a lot of new conversations from here. A free account lifts the limit.") }, 429, sess);
     }
   }
   const r = await openThread(db, sess.userId, input.character_id, new Date(), { met: input.met ?? null });

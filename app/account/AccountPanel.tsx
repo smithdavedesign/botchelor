@@ -18,6 +18,7 @@ import Icon from "../Icon";
 import { useT } from "../I18nProvider";
 import { msg } from "@/lib/i18n/translate";
 import { COMPANION_FREE_PER_DAY } from "@/lib/companion-shared";
+import { shortName } from "@/lib/names";
 
 type Account = { handle: string | null; has_password: boolean; has_google: boolean };
 type Me = {
@@ -27,7 +28,7 @@ type Me = {
   accounts_available: boolean;
   google_available: boolean;
 };
-type Character = { id: string; name: string; hue?: number | null; portrait?: string | null };
+type Character = { id: string; name: string; hue?: number | null; portrait?: string | null; unfinished?: true };
 
 /**
  * One of your characters as a tile (2026-11-13 design lift: each was a row of four identical underlined links): the face,
@@ -37,6 +38,10 @@ type Character = { id: string; name: string; hue?: number | null; portrait?: str
 export function AccountCharacterTile({ c }: { c: Character }) {
   const t = useT();
   const id = encodeURIComponent(c.id);
+  const go = c.unfinished
+    ? { href: `/characters/${c.id}/edit`, label: t("Finish {name}'s profile", { name: shortName(c.name) }) }
+    : { href: `/create?character=${id}`, label: t("Send on a date") };
+
   return (
     <li className="account-character card">
       <Link href={`/characters/${c.id}`} className="account-character-face" aria-label={t("{name}'s page", { name: c.name })}>
@@ -54,8 +59,8 @@ export function AccountCharacterTile({ c }: { c: Character }) {
           <Link href={`/characters/${c.id}/edit`}>{t("Edit")}</Link>
         </span>
       </div>
-      <Link href={`/create?character=${id}`} className="button small account-character-go">
-        {t("Send on a date")}
+      <Link href={go.href} className="button small account-character-go">
+        {go.label}
       </Link>
     </li>
   );

@@ -5,6 +5,7 @@ import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { afterDateCharacter, sendAfterDateText } from "@/lib/after-date-text";
+import { getMetaT } from "@/lib/i18n/server";
 import { companionRefusal } from "../access";
 
 const Body = z.object({ episode_id: z.string().min(1).max(64) });
@@ -23,8 +24,10 @@ export const POST = handle(async (req: Request) => {
   const refused = await companionRefusal(db, req, sess);
   if (refused) return refused;
   const input = parseBody(Body, await readJson(req), "invalid_request");
+  const t = await getMetaT();
+
   if (await overLimit(db, "companion_open", sess.userId, COMPANION_OPEN_LIMITS)) {
-    return json({ error: "rate_limited", message: "That's a lot of new conversations for now. Come back in a bit." }, 429, sess);
+    return json({ error: "rate_limited", message: t("That's a lot of new conversations for now. Come back in a bit.") }, 429, sess);
   }
   const who = await afterDateCharacter(db, { userId: sess.userId, episodeId: input.episode_id });
   if (!who.ok) {
@@ -39,7 +42,7 @@ export const POST = handle(async (req: Request) => {
     if (opening.block) return json({ error: "sign_in", message: opening.block, allowance }, 401, sess);
     const visitor = opening.fresh ? visitorKey(req.headers) : null;
     if (visitor && (await overLimit(db, "companion_guest_open", visitor, COMPANION_GUEST_OPEN_IP_LIMITS))) {
-      return json({ error: "rate_limited", message: "That's a lot of new conversations from here. A free account lifts the limit." }, 429, sess);
+      return json({ error: "rate_limited", message: t("That's a lot of new conversations from here. A free account lifts the limit.") }, 429, sess);
     }
   }
   const r = await sendAfterDateText(db, { userId: sess.userId, episodeId: input.episode_id, now: new Date() });

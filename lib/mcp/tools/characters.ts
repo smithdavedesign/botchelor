@@ -14,6 +14,7 @@ import { type Character, loadCharacter, pronounWarnings, soulBaseSignals } from 
 import { type Lookalike, lookAlikeGateOn, matchedFields, originalityForAgents, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../../originality";
 import { characterCopy, sheetRefusal } from "../../franchises";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, sheetPgIssues } from "../../safety";
+import { checkedFields } from "../../sheet-check";
 import { originalityWithConcepts, TOO_MANY_CHECKS, tooManyOriginalityChecks } from "../../originality-concept";
 import { shortName } from "../../names";
 import { nameCheck } from "../../name-check";
@@ -24,7 +25,7 @@ import { deleteCharacter } from "../../account";
 import { invalidateGraph } from "../../graph-cache";
 import { dealtHotTakes, type StoredHotTakes } from "../../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../../life";
-import { extrasFields, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, profileMissing, type CharacterExtras } from "../../extras";
+import { normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, profileMissing, type CharacterExtras } from "../../extras";
 import { seasonCastIds } from "../../season-cast";
 import { type PartnerStyle, PARTNER_STYLES } from "../../partners-shared";
 import { loadLessons } from "../../character-lessons";
@@ -34,7 +35,8 @@ import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotAgent } from "../../house-bots";
 import { siteUrl } from "../../site";
 import { POST as postCharacter } from "@/app/api/characters/route";
 import { PATCH as patchCharacter } from "@/app/api/characters/[id]/route";
-import { botchelorSheetOf, cardToCreateArgs, charaCardV2 } from "../../chara-card";
+import { offShow, unsaidOf } from "../../brought";
+import { botchelorSheetOf, cardToCreateArgs, charaCardV2, writtenSheet } from "../../chara-card";
 import { IMPORT_TEXT_MAX, importCharacter } from "../../import-character";
 import { POST as postOriginality } from "@/app/api/characters/originality/route";
 import { DELETE as deleteForget, POST as postForget } from "@/app/api/characters/[id]/memory/forget/route";
@@ -849,8 +851,8 @@ export async function handleExportCharacter(args: Record<string, unknown>, sessi
   const id = String(args.character_id ?? "");
   if (!(await ownsCharacter(db, id, who.id))) return { error: "That character isn't yours (or doesn't exist). See my_status for your characters." };
   const c = (
-    await db.query<{ name: string; age: number; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string | null; pronouns: string | null; voice: string | null; extras: CharacterExtras | null; open_to_dates: boolean; partner_style: PartnerStyle | null; hot_takes: StoredHotTakes | null }>(
-      `select name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, extras, open_to_dates, partner_style, hot_takes from characters where id = $1`,
+    await db.query<{ name: string; age: number; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string | null; pronouns: string | null; voice: string | null; extras: CharacterExtras | null; open_to_dates: boolean; partner_style: PartnerStyle | null; hot_takes: StoredHotTakes | null; visibility: string; brought_at: Date | null }>(
+      `select name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, extras, open_to_dates, partner_style, hot_takes, visibility, brought_at from characters where id = $1`,
       [id],
     )
   ).rows[0];
@@ -858,17 +860,9 @@ export async function handleExportCharacter(args: Record<string, unknown>, sessi
   const dealt = dealtHotTakes(c.extras, c.hot_takes);
   const soul = await loadSoul(db, id);
   const soulOut = soul ? Object.fromEntries(Object.entries(soul).filter(([k, v]) => k !== "signals" && v !== null && v !== "" && v !== false)) : null;
+  const unsaid = unsaidOf(c);
   const character = {
-    name: c.name,
-    age: c.age,
-    bio: c.bio,
-    traits: c.traits,
-    want: c.want,
-    dealbreaker: c.dealbreaker,
-    ...(c.appearance ? { appearance: c.appearance } : {}),
-    ...(c.pronouns ? { pronouns: c.pronouns } : {}),
-    ...(c.voice ? { voice: c.voice } : {}),
-    ...(c.extras && Object.keys(c.extras).length ? { extras: c.extras } : {}),
+    ...writtenSheet(c),
     ...(soulOut && Object.keys(soulOut).length ? { soul: soulOut } : {}),
     open_to_dates: c.open_to_dates,
     // #727: the owner's choice when they made one (what a decide one settled on is the show's, and not create_character's to take).
@@ -877,14 +871,16 @@ export async function handleExportCharacter(args: Record<string, unknown>, sessi
     attest: true,
   };
   // 2.52.0: a SillyTavern card as well, Botchelor's own sheet inside it (extensions.botchelor) so import_card reads it back whole.
-  const card = args.format === "chara_card_v2" ? charaCardV2(c, `${base ?? siteUrl()}/characters/${id}`) : undefined;
+  const card = args.format === "chara_card_v2" ? charaCardV2({ ...c, offShow: offShow(c) }, `${base ?? siteUrl()}/characters/${id}`) : undefined;
   return {
     data: {
       character_id: id,
       character,
       ...(card ? { card, card_note: "A SillyTavern chara_card_v2 card: save it as .json and SillyTavern imports it." } : {}),
       ...(dealt ? { show_hot_takes: dealt } : {}),
-      note: "create_character takes this as it is (add keep_name: true while this one still exists).",
+      note: unsaid.length
+        ? `create_character needs what this one doesn't have yet: ${unsaid.join(", ")}.`
+        : "create_character takes this as it is (add keep_name: true while this one still exists).",
     },
     identity: who,
   };
@@ -1043,11 +1039,11 @@ export async function handleForgetMemory(args: Record<string, unknown>, session:
 function sheetContentRefusal(sheet: Record<string, unknown>): Record<string, unknown> | null {
   const str = (v: unknown) => (typeof v === "string" ? v : undefined);
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
-  const extras = sheet.extras && typeof sheet.extras === "object" ? normaliseExtras(sheet.extras as Parameters<typeof normaliseExtras>[0]) : {};
-  const fields = {
+  const fields = checkedFields({
     name: str(sheet.name), bio: str(sheet.bio), traits: list(sheet.traits), want: str(sheet.want), dealbreaker: str(sheet.dealbreaker),
-    appearance: str(sheet.appearance), voice: str(sheet.voice), this_week: str(sheet.this_week), hiding: str(sheet.hiding), ...extrasFields(extras),
-  };
+    appearance: str(sheet.appearance), voice: str(sheet.voice), this_week: str(sheet.this_week), hiding: list(sheet.hiding),
+    extras: sheet.extras && typeof sheet.extras === "object" ? normaliseExtras(sheet.extras as Parameters<typeof normaliseExtras>[0]) : null,
+  });
   const copy = characterCopy(fields);
   if (copy) return { reason: "real_person", field: copy.field, words: copy.phrase, message: copy.message };
   const verdict = checkSheetText(fields);
@@ -1090,7 +1086,7 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
     if (given.length) checkedWith = [...given];
     // A new name is checked as create checks one: taken by another character, it says so (and what's free).
     if (given.includes("name") && typeof args.name === "string") {
-      const { twin, freeNames } = await nameCheck(db, args.name, id);
+      const { twin, freeNames } = await nameCheck(db, args.name, { exceptId: id });
       if (twin) nameTaken = { id: twin.id, name: twin.name, free_names: await freeNames(), note: "That name is taken: pick another (free_names are open), or rename with keep_name: true." };
     }
     subject = { name: sheet.name, bio: sheet.bio, traits: sheet.traits, want: sheet.want };
@@ -1122,7 +1118,7 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
           role: "user",
           content: {
             type: "text",
-            text: `Rewrite this bio with a more specific hook. The traits (${subject.traits.join(", ")}) stay. Return the new bio only.\n\nCurrent bio: ${subject.bio}`,
+            text: `Rewrite this bio with a more specific hook.${subject.traits.length ? ` The traits (${subject.traits.join(", ")}) stay.` : ""} Return the new bio only.\n\nCurrent bio: ${subject.bio}`,
           },
         }],
         maxTokens: 200,

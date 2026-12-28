@@ -16,8 +16,10 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
-import { COMPANION_LIMITS, companionAllowed, sendMessage, type CompanionFail } from "./companion";
+import { knownToSql } from "./brought";
+import { COMPANION_LIMITS, companionAllowed, sendMessage, urgentIn, type CompanionFail } from "./companion";
 import { giveBackReply, takeReply } from "./companion-plan";
+import { newestThreads } from "./companion-relay";
 import { companionAfterReply } from "./companion-scene-reads";
 import { companionNotice, type CompanionThreadView } from "./companion-shared";
 import type { Db } from "./db";
@@ -26,7 +28,7 @@ import { overLimit } from "./limits";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
 import { inBackground } from "./sets";
 import { siteUrl } from "./site";
-import { firstNameOf } from "./social/person-names";
+import { shortName } from "./names";
 import { logSoft, soft } from "./soft";
 
 type Env = Record<string, string | undefined>;
@@ -139,7 +141,7 @@ export type TelegramLinkStart = { ok: true; linked: true } | { ok: true; linked:
 export async function startTelegramLink(db: Db, userId: string, threadId: string, env: Env = process.env, now: Date = new Date()): Promise<TelegramLinkStart> {
   if (!telegramOn(env)) return { ok: false, status: 404, error: "not_found", message: "Not found." };
   const thread = (
-    await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2`, [threadId, userId])
+    await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2 and ${knownToSql("c", "$2")}`, [threadId, userId])
   ).rows[0];
   if (!thread) return { ok: false, status: 404, error: "not_found", message: "That conversation isn't yours." };
   const row = (await db.query<LinkRow>(`select user_id, chat_id, thread_id, last_update_id from telegram_links where user_id = $1`, [userId])).rows[0];
@@ -270,28 +272,19 @@ async function startChat(db: Db, chatId: number, code: string, env: Env, now: Da
     chatId,
     now.toISOString(),
   ]);
-  const name = mine.thread_id ? ((await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1`, [mine.thread_id])).rows[0]?.name ?? null) : null;
+  const name = mine.thread_id ? ((await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and ${knownToSql("c", "t.user_id")}`, [mine.thread_id])).rows[0]?.name ?? null) : null;
   track("telegram_linked");
   await say(
     chatId,
-    `Linked. ${name ? `You're talking with ${name} here: say something, and ${firstNameOf(name)} answers.` : "Pick who to talk with: /who"}\n\nEveryone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.`,
+    `Linked. ${name ? `You're talking with ${name} here: say something, and ${shortName(name)} answers.` : "Pick who to talk with: /who"}\n\nEveryone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.`,
     [],
     env,
   );
 }
 
-type ThreadPick = { id: string; name: string };
-const threadsOf = async (db: Db, userId: string): Promise<ThreadPick[]> =>
-  (
-    await db.query<ThreadPick>(
-      `select t.id, c.name from companion_threads t join characters c on c.id = t.character_id where t.user_id = $1 order by t.last_at desc limit $2`,
-      [userId, TELEGRAM_WHO_MAX],
-    )
-  ).rows;
-
 /** `/who`: the person's newest conversations, one button each. */
 async function offerThreads(db: Db, row: LinkRow, chatId: number, env: Env): Promise<void> {
-  const threads = await threadsOf(db, row.user_id);
+  const threads = await newestThreads(db, row.user_id, TELEGRAM_WHO_MAX);
   if (!threads.length) return void (await say(chatId, "You haven't started a conversation yet. Pick a companion on the site first.", siteButton("Meet the companions", "/companion"), env));
   await say(
     chatId,
@@ -306,7 +299,7 @@ async function pickThread(db: Db, row: LinkRow | null, chatId: number, press: No
   if (press.id) await telegramCall("answerCallbackQuery", { callback_query_id: press.id }, env);
   const id = press.data?.startsWith("t:") ? press.data.slice(2) : null;
   if (!row || !id) return;
-  const picked = (await threadsOf(db, row.user_id)).find((t) => t.id === id);
+  const picked = (await newestThreads(db, row.user_id, TELEGRAM_WHO_MAX)).find((t) => t.id === id);
   if (!picked) return void (await say(chatId, "That conversation is gone. Try /who again.", [], env));
   await db.query(`update telegram_links set thread_id = $2 where user_id = $1`, [row.user_id, picked.id]);
   await say(chatId, `You're talking with ${picked.name} now.`, [], env);
@@ -320,26 +313,31 @@ async function pickThread(db: Db, row: LinkRow | null, chatId: number, press: No
 async function relay(db: Db, row: LinkRow, chatId: number, text: string, env: Env, now: Date): Promise<void> {
   const userId = row.user_id;
   if (!(await companionAllowed(db, { userId, authenticated: true }, env))) return void (await say(chatId, "Companions aren't open on your account right now.", [], env));
-  if (!row.thread_id) return await offerThreads(db, row, chatId, env);
-  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) {
-    return void (await say(chatId, "That's a lot of talking for now. Take a breather and come back in a bit.", [], env));
-  }
+  const threadId = row.thread_id;
+  if (!threadId) return await offerThreads(db, row, chatId, env);
+  const refuse = (r: CompanionFail) => say(chatId, refusalText(r), r.error === "paused" ? siteButton("Carry on, on the site", `/companion/${threadId}`) : [], env);
+  /** No reply for them, whatever they wrote: what can't wait in it is still heard. */
+  const turnedAway = async (message: string) => {
+    const urgent = await urgentIn(db, userId, threadId, text);
+    await (urgent ? refuse(urgent) : say(chatId, message, [], env));
+  };
+  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway("That's a lot of talking for now. Take a breather and come back in a bit.");
   const ticket = await takeReply(db, userId, now, env, { offer: false });
   if (!ticket.ok) {
     track("telegram_wall", { error: ticket.error });
-    return void (await say(chatId, ticket.message, [], env));
+    return turnedAway(ticket.message);
   }
   await telegramCall("sendChatAction", { chat_id: chatId, action: "typing" }, env);
-  const r = await sendMessage(db, userId, row.thread_id, text, now, "companion");
+  const r = await sendMessage(db, userId, threadId, text, now, "companion");
   if (!r.ok || r.replied === false) await giveBackReply(db, userId, ticket).catch(soft("telegram: give back a reply"));
   if (!r.ok) {
     if (r.status === 404) return await offerThreads(db, row, chatId, env);
-    await say(chatId, refusalText(r), r.error === "paused" ? siteButton("Carry on, on the site", `/companion/${row.thread_id}`) : [], env);
+    await refuse(r);
     return;
   }
   for (const line of telegramLines(r.view, now)) await say(chatId, line, [], env);
   track("telegram_message");
-  inBackground(() => companionAfterReply(db, row.thread_id!, { guest: false }));
+  inBackground(() => companionAfterReply(db, threadId, { guest: false }));
 }
 
 /* ------------------------------------------- texts the character starts ------------------------------------------- */
@@ -359,7 +357,7 @@ export async function telegramTextFromCharacter(
   const row = (await db.query<LinkRow>(`select user_id, chat_id, thread_id, last_update_id from telegram_links where user_id = $1 and chat_id is not null`, [args.userId])).rows[0];
   if (!row?.chat_id) return false;
   const chatId = Number(row.chat_id);
-  const first = firstNameOf(args.name);
+  const first = shortName(args.name);
   const here = row.thread_id === args.threadId;
   if (args.notice) await say(chatId, `ℹ️ ${companionNotice(args.name)}`, [], env);
   const body = [`💬 ${first}:`, ...args.lines, ...(args.photo ? ["📷 There's a photo with this one, on the site."] : [])].join("\n");

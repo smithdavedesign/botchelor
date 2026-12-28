@@ -63,7 +63,7 @@ describe("the casting invite", () => {
     const page = read("app/casting/invite/[code]/page.tsx");
     const open = page.slice(page.indexOf("export default async function CastingInvitePage"));
     expect(open.indexOf('<section className="casting-invite-action"')).toBeLessThan(open.indexOf("<Terms t={t} />"));
-    expect(page).toContain('<Link className="button-ghost" href="/import" data-track="casting-invite-import">');
+    expect(page).toContain('<Link className="button-ghost" href={IMPORT_CASTING_PATH} data-track="casting-invite-import">');
     expect(read("app/casting/invite/[code]/InviteApply.tsx")).toContain("Applying means you agree to the terms below.");
   });
 });

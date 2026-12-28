@@ -6,6 +6,7 @@ import { GET as flagsGet, POST as flagsPost } from "@/app/api/admin/minor-flags/
 import { deleteFailure } from "@/app/account/DeleteAccount";
 import { deleteAccount, deleteCharacter, unlinkEndedPlans } from "@/lib/account";
 import { ADULT_PERSON_COLUMNS } from "@/lib/adult/person-columns";
+import { rememberSfw } from "@/lib/character-memories";
 import { getThread, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { clearMinorFlag, confirmMinorFlag, declaredMinor, flagMinor, listMinorFlags, UNDER_18_MESSAGE } from "@/lib/minor-flags";
@@ -238,6 +239,53 @@ describe("deleting one character takes its casting with it", () => {
     const id = await made(crypto.randomUUID());
     expect(await deleteCharacter(t.db, crypto.randomUUID(), id)).toEqual({ deleted: false, anonymized: false });
     expect(await casting(id)).toEqual([1, 1, 1]);
+  });
+});
+
+describe("deleting one character takes its owner's conversation with it", () => {
+  /** A chat with something kept from it: a note, and the level between the two. */
+  async function talked(user: string, character: string): Promise<string> {
+    const o = await openThread(t.db, user, character, new Date(), { opener: false });
+
+    if (!o.ok) throw new Error(`no thread: ${o.error}`);
+    await t.db.query(`insert into companion_facts (id, thread_id, kind, text) values ($1, $2, 'left_off', 'We were on the pier.')`, [crypto.randomUUID(), o.thread_id]);
+    await t.db.query(`insert into companion_bonds (user_id, character_id, points) values ($1, $2, 12)`, [user, character]);
+
+    return o.thread_id;
+  }
+
+  const left = async (user: string, thread: string) => [
+    await n(`select count(*)::int as n from companion_threads where user_id = $1`, [user]),
+    await n(`select count(*)::int as n from companion_messages where thread_id = $1`, [thread]),
+    await n(`select count(*)::int as n from companion_facts where thread_id = $1`, [thread]),
+    await n(`select count(*)::int as n from companion_bonds where user_id = $1`, [user]),
+    await n(`select count(*)::int as n from character_episodes where source_ref = $1`, [thread]),
+  ];
+
+  it("when its name stays on its dates too, and never somebody else's", async () => {
+    const { id: owner } = await admin();
+    const { id: fan } = await admin();
+    const character = crypto.randomUUID();
+    await t.db.query(
+      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, companion_open)
+       values ($1, $2, false, 'Ona Vale', 30, 'A lighthouse keeper.', '["bold","warm","odd"]'::jsonb, 'love', 'rudeness', 'public', true)`,
+      [character, owner],
+    );
+    await t.db.query(
+      `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending)
+       values ('ep-talk', $1, $2, $3, 'A pier', '{}'::jsonb, '[]'::jsonb, 'Rain', 'A kiss', 'friends')`,
+      [owner, character, CAST.id],
+    );
+    const own = await talked(owner, character);
+    const theirs = await talked(fan, character);
+    // Only its owner's talk teaches a character (lib/companion.ts companionFollowUp).
+    await rememberSfw(t.db, { characterId: character, source: "companion_talk", sourceRef: own, text: "They like the pier.", visibility: "self", importance: 3 });
+    expect(await left(owner, own)).toEqual([1, 1, 1, 1, 1]);
+    expect(await left(fan, theirs)).toEqual([1, 1, 1, 1, 0]);
+
+    expect(await deleteCharacter(t.db, owner, character)).toEqual({ deleted: false, anonymized: true });
+    expect(await left(owner, own)).toEqual([0, 0, 0, 0, 0]);
+    expect(await left(fan, theirs)).toEqual([1, 1, 1, 1, 0]);
   });
 });
 
