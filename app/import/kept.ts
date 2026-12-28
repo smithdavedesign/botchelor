@@ -15,7 +15,8 @@ export type Box = Exclude<keyof Words, "pronouns">;
 /** Words as they were sent, and the id they went with. */
 export type Sent = { id: string; words: Words };
 
-type Kept = { words: Words; sent: Sent | null };
+/** `filled`: an export filled the boxes, not the person. */
+type Kept = { words: Words; sent: Sent | null; filled: boolean };
 
 export const BLANK: Words = { name: "", age: "", pronouns: "", who: "", left_off: "", call_you: "" };
 
@@ -31,7 +32,7 @@ export function kept(): Kept | null {
     const raw = sessionStorage.getItem(KEPT_KEY);
     const was: Partial<Kept> | null = raw ? JSON.parse(raw) : null;
 
-    return was && { words: { ...BLANK, ...was.words }, sent: was.sent ?? null };
+    return was && { words: { ...BLANK, ...was.words }, sent: was.sent ?? null, filled: was.filled === true };
   } catch {
     return null;
   }

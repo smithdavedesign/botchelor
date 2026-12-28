@@ -612,8 +612,8 @@
 .bring-form button[type="submit"] {
   margin: 0;
 }
-/* Clear of the bar at the top when the focus brings it into view. */
-.bring-help {
+/* Clear of the bar at the top when the focus brings one into view. */
+:is(.bring-help, .bring-form, .bring-closed) {
   scroll-margin-top: 7rem;
 }
 /* Closed for somebody under 18: the notice, and any help above it, is all that's left of the page. */

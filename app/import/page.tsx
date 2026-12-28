@@ -170,7 +170,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
       <HandedOver>
         <section className="card import-tool">
           <p className="kicker">{cai ? t("Leaving Character.AI?") : t("Bring your character")}</p>
-          <h1>{t("Pick up where you two left off")}</h1>
+          <h1 id="bring-title">{t("Pick up where you two left off")}</h1>
           <BringForm from={from} />
           <p className="muted small">{t("An AI plays them, in a chat that opens right here. No phone number, and no account for your first {n} replies.", { n: companionGuestReplies() })}</p>
         </section>
@@ -182,7 +182,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
               <strong>{t("They text you first.")}</strong> {t("About where you two left off, in character. All they know of it is what you wrote, so tell them the rest as you go.")}
             </li>
             <li>
-              <strong>{t("They're yours alone.")}</strong> {t("They have no page and are on no list until you put them on the show.")}
+              <strong>{t("They're yours alone.")}</strong> {t("Nobody else can open their page, and they're on no list until you put them on the show.")}
             </li>
             <li>
               <strong>{t("What they know is yours too.")}</strong> {t("Read it, change it or delete it from the chat whenever you like.")}
