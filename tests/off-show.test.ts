@@ -19,6 +19,8 @@ import { heldNights } from "@/lib/season-nights";
 import { getSeasonRecap } from "@/lib/season-recap";
 import { seasonPreviously } from "@/lib/season-story";
 import { seasonStorylines } from "@/lib/season-storyline";
+import { showRows } from "@/lib/show-rows";
+import { openShowSeason } from "@/lib/show-run";
 import { nextPremiere, runSundayPremiere } from "@/lib/sunday-premiere";
 import { runDueTellAll, tellAllBoard } from "@/lib/tell-all";
 import { startTestDb } from "./helpers";
@@ -246,7 +248,7 @@ describe("what the show printed about it", () => {
   });
 });
 
-describe("what it won", () => {
+describe("what it won, and where it was cast", () => {
   it("is nobody's by name wherever a ceremony is told, and its own again once it's back", async () => {
     await cast(ITS, ADA, BEA, CATO);
     await dated("leads", LEAD, ITS, 2, { ending: "second_date" });
@@ -305,6 +307,20 @@ describe("what it won", () => {
 
     await t.db.query(`update characters set visibility = 'public' where id = $1`, [ITS]);
     expect(await next()).toMatchObject({ sunday: "2026-11-08", suitor: { id: ITS } });
+  });
+
+  it("isn't in the room another show's row opens: the one before it is", async () => {
+    await openShowSeason(t.db, { show: "bot-island", title: "Bot Island", format: "island", starts: NOV(1), ends: NOV(28) }, NOV(1));
+    for (const [n, a] of [[1, ADA], [2, ITS]] as const) {
+      await dated(`island-${n}`, a, CATO, n);
+      await put("watch_parties", { id: `room-${n}`, episode_id: `island-${n}`, kind: "template", created_at: NOV(n) });
+    }
+    await t.db.query(`update episodes set made_for = 'bot-island'`);
+    const room = async () => (await showRows(t.db, NOV(3), { BOT_ISLAND: "1" }))[0]?.room;
+    expect(await room()).toBe("/watch/room-2");
+    await goesOff();
+
+    expect(await room()).toBe("/watch/room-1");
   });
 
   it("isn't on a stranger's draft any more", async () => {
