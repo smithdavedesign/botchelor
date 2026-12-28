@@ -603,6 +603,7 @@ async function writeAndSave(
     followupOf: secondDate?.followupOf ?? null,
     ...(secondDate ? { dateNumber: secondDate.dateNumber } : {}),
     chosenPlace: group ? null : chosenPlace,
+    crossings: "deal",
     // A double date (lib/group-dates.ts): both tables share the night's venue, and each knows who else is there.
     ...(group ? { venueOverride: group.venue, table: group.table } : {}),
     roleplay,

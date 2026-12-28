@@ -185,8 +185,9 @@ export type Outcome = {
  *      of 2,234 sides of real dates, one in nine of those on a word it says "not" about ("People who never ask questions",
  *      on someone who asks). On a date the show's model plays whole (DateInput.crossings), one of the two now does it on
  *      about a date in five, drawn from the date's seed and likelier from the cheeky than from the warm (crossedOn). It is
- *      played on the page (lib/date-turn.ts) and costs what a trip always has. A word after a "not" no longer trips one. A
- *      date where nobody does is v7's to the decimal. Measured in tests/engine-v8.test.ts.
+ *      played on the page (lib/date-turn.ts) and costs a little over half of what one on the sheet does (CROSSED_COST), so
+ *      such a date still goes any of the three ways. A word after a "not" no longer trips one. A date where nobody does is
+ *      v7's to the decimal. Measured in tests/engine-v8.test.ts.
  */
 export type EngineVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export const CURRENT_ENGINE_VERSION: EngineVersion = 8;
@@ -503,7 +504,13 @@ export function endingScore(
  * v8: how often one typical person does the thing their date can't stand, on a first date. Both sides can, so about one
  * date in five has one (some dealbreakers are never played: lib/crossings.ts).
  */
-export const CROSSING_CHANCE = 0.12;
+export const CROSSING_CHANCE = 0.15;
+/**
+ * v8: what doing it once costs the four numbers, next to being that kind of person on the sheet (1). At the full cost two
+ * such dates in three were disasters and the moment gave the ending away; at this one they end 22% second date, 35%
+ * friends and 43% disaster, and the show's mix stays inside its bands (tests/engine-v8.test.ts).
+ */
+export const CROSSED_COST = 0.4;
 /** ...by the autonomy of the one who does it: an AI held close to its owner's wishes does it half as often. */
 const CROSSING_BY_AUTONOMY: Record<Autonomy, number> = { guided: 0.5, balanced: 1, unpredictable: 1.5 };
 /** ...and on a later date: they know each other a little by then. */
@@ -580,6 +587,8 @@ function readSide(self: SideSetup, other: SideSetup, version: EngineVersion): Si
 
 /** Whether a side's dealbreaker came up at all, on the sheet or on the date. */
 const hit = (r: SideRead): boolean => r.dealbreakerCue !== null || r.crossed;
+/** How much a side's dealbreaker weighs on the numbers tonight: 1 on the sheet, CROSSED_COST when it's only done, 0 when it never came up. */
+const weightOf = (r: SideRead): number => (r.dealbreakerCue !== null ? 1 : r.crossed ? CROSSED_COST : 0);
 
 /**
  * v8: the side whose dealbreaker the other does tonight, or null. A sheet that trips one says its owner is that person, so
@@ -645,6 +654,8 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     if (crossed) (crossed === "a" ? ra : rb).crossed = true;
 
     const dealbreakers = (hit(ra) ? 1 : 0) + (hit(rb) ? 1 : 0);
+    // v8: before it nobody crossed anyone, so this was the count.
+    const dealbreakerWeight = weightOf(ra) + weightOf(rb);
     // v4 (#728): a tripped dealbreaker costs about half what it did, so it's one factor among several.
     const db = dealbreakerCost(version);
     const { friendsAt, secondDateAt } = marks(version);
@@ -695,20 +706,20 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     const jChem = jitter(input.a.autonomy);
     const chemistry = clamp(
       START.chemistry + 6 * traitResonance + 12 * humor + 9 * warmth + budget + strategyChem +
-        3 * noteBump - db.chemistry * dealbreakers + histChem + jChem,
+        3 * noteBump - db.chemistry * dealbreakerWeight + histChem + jChem,
     );
     const jAttr = jitter(input.b.autonomy);
     const attraction = clamp(
-      START.attraction + 11 * openness + 8 * wantsWeight + 5 * agendasMet - db.attraction * dealbreakers + jAttr,
+      START.attraction + 11 * openness + 8 * wantsWeight + 5 * agendasMet - db.attraction * dealbreakerWeight + jAttr,
     );
     const jTrust = jitter(input.a.autonomy);
     const trust = clamp(
-      START.trust + 13 * warmth - 15 * guarded + strategyTrust + 3 * noteBump - db.trust * dealbreakers +
+      START.trust + 13 * warmth - 15 * guarded + strategyTrust + 3 * noteBump - db.trust * dealbreakerWeight +
         4 * familiarity + histTrust + jTrust,
     );
     const jAwk = jitter(input.b.autonomy);
     const awkwardness = clamp(
-      START.awkwardness + db.awkwardness * dealbreakers + 12 * guarded + 7 * clashes - 11 * humor - 4 * noteBump -
+      START.awkwardness + db.awkwardness * dealbreakerWeight + 12 * guarded + 7 * clashes - 11 * humor - 4 * noteBump -
         3 * familiarity + jAwk,
     );
 
@@ -741,7 +752,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
 
     // Per-side satisfaction, for who-wants-another and who-leaves/who-rejects.
     const satOf = (self: SideSetup, r: SideRead, mine: Autonomy): number =>
-      16 * r.wantWeight + (r.agendaMet ? 8 : 0) + 14 * sig(self).warmth - (hit(r) ? (version >= 4 ? 16 : 28) : 0) +
+      16 * r.wantWeight + (r.agendaMet ? 8 : 0) + 14 * sig(self).warmth - (version >= 4 ? 16 : 28) * weightOf(r) +
       chemistry * 0.25 + trust * 0.1 - awkwardness * 0.2 + jitter(mine) * 0.5;
     const satA = satOf(input.a, ra, input.a.autonomy);
     const satB = satOf(input.b, rb, input.b.autonomy);
@@ -831,10 +842,10 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     // only when that ends differently does the heading name the dealbreaker (lib/heading.ts); otherwise the weakest number.
     if (version >= 4 && dealbreakers > 0) {
       const spared = {
-        chemistry: clamp(chemistry + db.chemistry * dealbreakers),
-        attraction: clamp(attraction + db.attraction * dealbreakers),
-        trust: clamp(trust + db.trust * dealbreakers),
-        awkwardness: clamp(awkwardness - db.awkwardness * dealbreakers),
+        chemistry: clamp(chemistry + db.chemistry * dealbreakerWeight),
+        attraction: clamp(attraction + db.attraction * dealbreakerWeight),
+        trust: clamp(trust + db.trust * dealbreakerWeight),
+        awkwardness: clamp(awkwardness - db.awkwardness * dealbreakerWeight),
       };
       if (endingFor(endingScore(input.a.strategy, spared, 0, version).rel) !== ending) reasons.push("dealbreaker_decided");
     }
@@ -853,17 +864,17 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
       terms: {
         chemistry: {
           base: START.chemistry, traits: 6 * traitResonance, humor: r2(12 * humor), warmth: r2(9 * warmth), budget: r2(budget),
-          strategy: strategyChem, note: 3 * noteBump, dealbreakers: -db.chemistry * dealbreakers, history: histChem, jitter: r2(jChem),
+          strategy: strategyChem, note: 3 * noteBump, dealbreakers: r2(-db.chemistry * dealbreakerWeight), history: histChem, jitter: r2(jChem),
         },
         attraction: {
-          base: START.attraction, openness: r2(11 * openness), wants: r2(8 * wantsWeight), agendas: 5 * agendasMet, dealbreakers: -db.attraction * dealbreakers, jitter: r2(jAttr),
+          base: START.attraction, openness: r2(11 * openness), wants: r2(8 * wantsWeight), agendas: 5 * agendasMet, dealbreakers: r2(-db.attraction * dealbreakerWeight), jitter: r2(jAttr),
         },
         trust: {
           base: START.trust, warmth: r2(13 * warmth), guarded: r2(-15 * guarded), strategy: strategyTrust, note: 3 * noteBump,
-          dealbreakers: -db.trust * dealbreakers, familiarity: 4 * familiarity, history: histTrust, jitter: r2(jTrust),
+          dealbreakers: r2(-db.trust * dealbreakerWeight), familiarity: 4 * familiarity, history: histTrust, jitter: r2(jTrust),
         },
         awkwardness: {
-          base: START.awkwardness, dealbreakers: db.awkwardness * dealbreakers, guarded: r2(12 * guarded), clashes: 7 * clashes, humor: r2(-11 * humor),
+          base: START.awkwardness, dealbreakers: r2(db.awkwardness * dealbreakerWeight), guarded: r2(12 * guarded), clashes: 7 * clashes, humor: r2(-11 * humor),
           note: -4 * noteBump, familiarity: -3 * familiarity, jitter: r2(jAwk),
         },
       },

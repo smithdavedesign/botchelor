@@ -5,7 +5,7 @@ import { endingWhy } from "./why";
 import type { StoredWishes } from "./wishes";
 import { tipLine } from "./choices";
 import { innerForViewer, type SeeAgain, type StoredInner } from "./inner-life";
-import type { CharacterSheet, DateHistory, EngineVersion, SideOutcome, SoulSignals, VariableArc } from "./engine";
+import { tripped, type CharacterSheet, type Crossings, type DateHistory, type EngineVersion, type SideOutcome, type SoulSignals, type VariableArc } from "./engine";
 import { approvedPortraitSelect, portraitPathSql } from "./portrait-sql";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
@@ -185,6 +185,11 @@ export type DateSetup = {
    * re-decide use the same version, so a date always reproduces. Absent on dates decided before versioning: v1.
    */
   engine_version?: EngineVersion;
+  /**
+   * Engine v8: whose dealbreaker the other could have done that night (lib/crossings.ts), worked out when it was booked, so
+   * a replay or the worker decides the same date. Absent on a date nobody could, an agent's own date and a stepped-in one.
+   */
+  crossings?: Crossings;
   /**
    * The pair's history exactly as the engine read it (lib/relationships.ts engineHistory), so a replay or the
    * async worker re-decides on the same relationship even after the pair has dated again since. Absent on dates

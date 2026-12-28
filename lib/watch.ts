@@ -997,6 +997,7 @@ async function templateDate(
     creatorId: PUBLIC_ONLY,
     roleplay: opts.roleplay ?? null,
     venuePool: opts.venuePool ?? null,
+    crossings: "deal",
     ...(opts.avoidVenues?.length ? { alsoAvoidVenues: opts.avoidVenues } : {}),
     producerPick: opts.producer ?? null,
     introduction: opts.introduction ? { ...(opts.introduction.a === aId ? opts.introduction.lines : { a: opts.introduction.lines.b, b: opts.introduction.lines.a }), by: opts.introduction.byName } : null,

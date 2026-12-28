@@ -28,7 +28,7 @@ import type { Beat } from "./narration";
 import { shortName } from "./names";
 import { errandNote } from "./date-errand";
 import { interruptionNote, interruptionStart } from "./date-interruption";
-import { turnNote, turnStart } from "./date-turn";
+import { crossedSide, quotesTheOther, turnNote, turnStart } from "./date-turn";
 import { z } from "zod";
 import { closingMove, depthFor, rulesPlan, type DatePlan } from "./beats";
 import { characterBlindView, characterSelfView, speaks, speaksOtherThanEnglish, type Character } from "./character";
@@ -710,7 +710,8 @@ export function storedDraftReason(notes: string, never: readonly string[] | unde
 
 /**
  * The critic's note for a line, or null when it reads like a real person on a blind date. Deterministic and
- * free (lib/quality.ts). One note per problem, phrased as direction for a rewrite.
+ * free (lib/quality.ts). One note per problem, phrased as direction for a rewrite. `crossed`: the side whose dealbreaker
+ * the other does tonight, which both of them may then talk about.
  */
 export function critiqueTurn(
   before: Turn[],
@@ -718,6 +719,7 @@ export function critiqueTurn(
   input: DateInput,
   characters: [Character, Character],
   venueId: PlaceId,
+  crossed: "a" | "b" | null = null,
 ): string | null {
   const them = characters[turn.side === "a" ? 1 : 0];
   const secrets: [string[], string[]] = [
@@ -730,7 +732,7 @@ export function critiqueTurn(
   // And what either has heard about the other (lib/story-state.ts): it's the public record of their own aired dates.
   const heardWords = [a, b].flatMap((c) => (c.story?.heard ?? []).map((h) => h.claim)).join(" ");
   const shared = `${venue(venueId).prompt} ${sharedHistory(a.memory, b.id)} ${sharedHistory(b.memory, a.id)} ${a.pairShared ?? ""} ${heardWords}`;
-  const issues = lineIssues(before, turn, characters, { shared, secrets });
+  const issues = lineIssues(before, turn, characters, { shared, secrets, crossed });
   const notes: string[] = [];
   // 2.7.0 (#645): a line that calls its own speaker by name is the other side's line on this turn ("The wattage is forty,
   // Ottoline…" from Ottoline). First, because the rest of the critique reads it as this speaker's.
@@ -889,7 +891,8 @@ export async function simulateConversation(
   /**
    * The model for a given side's turns (BYOK). When it returns a model, that side's lines run on it; else the
    * platform `model`. A side's turn prompt only ever carries that side's own soul, so a user's key never sees
-   * another user's private soul (lib/keys, lib/pipeline keyForSide).
+   * another user's private soul (lib/keys, lib/pipeline keyForSide). The line that does the other's dealbreaker reads it,
+   * so that one always runs on `model`.
    */
   actorForSide?: (side: "a" | "b") => Model | null,
   /**
@@ -945,7 +948,8 @@ export async function simulateConversation(
     const { side, act } = built;
     const messages = suggestion ? [...built.messages, { role: "user" as const, content: suggestionNote(suggestion.to) }] : built.messages;
     const names = side === "a" ? { self: characters[0].name, other: characters[1].name } : { self: characters[1].name, other: characters[0].name };
-    const turnModel = actorForSide?.(side) ?? model;
+    // The one line whose note quotes the other side's sheet is the show's to write (lib/date-turn.ts).
+    const turnModel = (quotesTheOther(beats.turn, i, turns) ? null : actorForSide?.(side)) ?? model;
     let line: { turn: Turn; reply: MoveReply; english?: string; inner?: LineInner; walkOut?: true } | null = null;
     let draft: { turn: Turn; reply: MoveReply; english?: string; inner?: LineInner; walkOut?: true } | null = null; // a parsed line the critic sent back: kept if the revision doesn't work out
     let draftNotes = "";
@@ -971,7 +975,7 @@ export async function simulateConversation(
       }
       // The critic (on the English, in another language), and whether its move fields fit where the date stands.
       const critiqued = parsed.english ? { ...parsed.turn, dialogue: parsed.english } : parsed.turn;
-      const notes = draft ? [] : [critiqueTurn(transcript.map(inEnglish), critiqued, input, characters, venueId), moveProblem(parsed.reply, shape, names, shortName(names.other), parsed.turn.dialogue)].filter(Boolean);
+      const notes = draft ? [] : [critiqueTurn(transcript.map(inEnglish), critiqued, input, characters, venueId, crossedSide(outcome)), moveProblem(parsed.reply, shape, names, shortName(names.other), parsed.turn.dialogue)].filter(Boolean);
       if (!draft) {
         // #2645: tonight is the plan they agreed by text. Past the first half with none of it done yet, the line is sent
         // back once to carry it out (once a date: a second miss keeps the date, and the job logs it).

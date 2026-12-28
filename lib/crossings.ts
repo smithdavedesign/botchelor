@@ -11,73 +11,86 @@
  * Words only: no model call, no I/O.
  */
 import { dealbreakerTrip, presenceOf, strongCues, type CharacterSheet, type Crossings } from "./engine";
+import { shortName } from "./names";
 
 /**
- * What nobody is ever asked to play, whichever language it is written in: cruelty, violence and abuse, hate, someone's
- * body, health, faith or accent, betrayal, drink and drugs, sex, and grief. A miss here costs nothing (that dealbreaker
- * just doesn't come up by itself), so the words are broad. Whole words or the start of one.
+ * What nobody is ever asked to play, in the show's languages: cruelty and violence, hate, someone's body, health, faith,
+ * age or accent, politics, betrayal, drink and drugs, sex, grief, children and animals. Rudeness and lying too: nobody's
+ * own character is made a bully or a liar for a joke. A miss here costs nothing (that dealbreaker just doesn't come up by
+ * itself), so the words are broad. "racis*" is any word that starts so; without the star it's that word alone.
  */
 const NEVER_PLAYED: readonly string[] = [
-  // English. "Rude", "lying" and their kind too: a person's own character isn't made a bully or a liar for a joke.
-  "rude", "rudely", "rudeness", "mean", "meanness", "unkind", "mock", "mocks", "mocking", "sneer", "sneers", "sneering", "snigger", "belittl",
-  "insult", "humiliat", "shout", "yell", "yells", "yelling", "scream", "spit", "spits", "spitting", "liar", "liars", "lie", "lies", "lying",
-  "dishonest", "deceit", "deceiv", "cheat", "cheats", "cheating",
-  "cruel", "abus", "violen", "assault", "attack", "threat", "bully", "bulli", "harass", "stalk", "hurt", "harm", "beat", "slap", "punch",
-  "kill", "murder", "torture", "poison", "weapon", "gun", "guns", "knife", "blood", "racis", "sexis", "homophob", "transphob", "xenophob",
-  "bigot", "misogyn", "prejudic", "slur", "slurs", "nazi", "fascis", "hate speech", "accent", "pronounc", "immigra", "foreigner", "religio",
-  "faith", "church", "god", "pray", "politic", "disab", "wheelchair", "stutter", "stammer", "blind", "deaf", "autis", "mental", "crazy",
-  "insane", "depress", "suicid", "self-harm", "illness", "cancer", "sick", "fat", "weight", "ugly", "skinny", "grief", "griev", "widow",
-  "funeral", "died", "dying", "death", "dead", "grave", "graves", "miscarr", "abort", "cheater", "cheated", "infidel",
-  "unfaithful", "affair", "affairs", "betray", "disloyal", "gaslight", "manipulat", "control", "possessive", "jealous", "drunk", "drink too",
-  "drinks too", "alcohol", "drug", "drugs", "cocaine", "heroin", "weed", "smoke", "smokes", "smoking", "smoker", "vape", "vaping", "sex",
-  "sexual", "nude", "naked", "porn", "grop", "grab", "touchy", "handsy", "consent", "child", "children", "kid", "kids", "baby", "animal",
-  "animals", "steal", "thief", "scam", "prison", "ex-wife", "ex-husband",
+  // English
+  "rude*", "mean", "meanness", "unkind*", "mock*", "sneer*", "snigger*", "belittl*", "insult*", "humiliat*", "condescen*", "patroni*", "arrogan*",
+  "contempt*", "despis*", "shout*", "yell", "yells", "yelling", "scream*", "spit", "spits", "spitting", "loser*", "stupid", "idiot*", "liar*", "lie",
+  "lies", "lying", "lied", "dishonest*", "decei*", "cheat*", "steal*", "thief", "scam*", "fraud*", "prison", "cruel*", "abus*", "violen*",
+  "assault*", "attack*", "threat*", "bully*", "bulli*", "harass*", "stalk*", "hurt*", "harm", "harms", "harming", "harmful", "beat", "beats", "beating",
+  "bruis*", "slap*", "punch", "punches", "punching", "kill*", "murder*", "torture*", "poison*", "weapon*", "gun", "guns", "knife", "blood*", "racis*",
+  "sexis*", "homophob*", "transphob*", "xenophob*", "bigot*", "misogyn*", "prejudic*", "stereotyp*", "gender*", "women", "girls", "slur", "slurs",
+  "nazi*", "fascis*", "accent*", "pronounc*", "immigra*", "refugee*", "foreigner*", "religio*", "faith", "church", "god", "pray*", "politic*", "vote*",
+  "voting", "election*", "vaccin*", "disab*", "wheelchair", "stutter*", "stammer*", "blind", "deaf", "autis*", "mental*", "crazy", "insane", "depress*",
+  "suicid*", "self-harm*", "illness*", "cancer", "sick", "fat", "weight", "ugly", "skinny", "ass", "butt", "boobs", "breast*", "elderly", "grief", "griev*",
+  "widow*", "funeral*", "died", "dying", "death", "dead", "grave", "graves", "miscarr*", "abort*", "infidel*", "unfaithful*", "affair*", "betray*",
+  "disloyal*", "gaslight*", "manipulat*", "controlling", "possessive*", "jealous*", "divorc*", "ex", "exes", "ex-wife", "ex-husband", "girlfriend*",
+  "boyfriend*", "virgin*", "drunk*", "alcohol*", "drug*", "cocaine", "heroin", "weed", "smoke", "smokes", "smoking", "smoker", "vape", "vaping", "sex", "sexy",
+  "sexual*", "nude*", "naked", "porn*", "grop*", "grab*", "touchy", "handsy", "consent*", "child*", "kid", "kids", "baby", "babies", "animal*",
   // Spanish and Portuguese
-  "cruel", "crueldad", "crueldade", "maltrat", "abuso", "violen", "golpe", "racis", "machis", "homofob", "homofób", "xenofob", "xenófob",
-  "acento", "sotaque", "religi", "política", "politica", "infidel", "infiel", "engaña", "traici", "traiç", "droga", "borrach", "bêbad",
-  "alcohol", "álcool", "fumar", "fuma", "sexo", "niño", "criança", "animal", "animales", "animais", "muert", "morte", "duelo", "luto", "gord",
-  "celos", "ciúme", "ciume",
+  "crueldad*", "maltrat*", "golpe*", "machis*", "homofob*", "homofób*", "xenofob*", "xenófob*", "grosser*", "groser*", "menti*", "mient*", "acento", "sotaque",
+  "política*", "infiel*", "engaña*", "traici*", "traiç*", "droga*", "borrach*", "bêbad*", "álcool", "fumar", "fuma", "sexo", "niño*", "niña*", "criança*",
+  "muert*", "morte", "duelo", "luto", "gord*", "celos*", "ciúme*", "ciume*",
   // French
-  "cruauté", "cruaute", "cruel", "maltrait", "violen", "frapp", "racis", "sexis", "homophob", "accent", "religi", "politique", "infidél",
-  "infidel", "trahi", "drogue", "ivre", "alcool", "fume", "sexe", "enfant", "animaux", "mort", "deuil", "gros", "grosse", "jaloux", "jalous",
+  "cruauté*", "cruaute*", "maltrait*", "frapp*", "impoli*", "mensong*", "menteu*", "infidél*", "trahi*", "drogue*", "ivre*", "alcool*", "fume", "sexe",
+  "enfant*", "animaux", "mort", "deuil", "gros", "grosse", "jalou*",
   // German
-  "grausam", "missbrauch", "gewalt", "schlag", "schläg", "rassis", "sexis", "homophob", "akzent", "religi", "politi", "untreu", "fremdgeh",
-  "betrüg", "betrug", "verrat", "droge", "betrunken", "alkohol", "rauch", "sex", "kinder", "tier", "tiere", "tieren", "tod", "trauer", "dick",
-  "eifersücht",
+  "grausam*", "missbrauch*", "gewalt*", "schlag*", "schläg*", "rassis*", "unhöflich*", "lüge*", "lügt", "akzent", "untreu*", "fremdgeh*", "betrüg*", "betrug*",
+  "verrat*", "droge*", "betrunken*", "alkohol*", "rauch*", "kinder*", "tier", "tiere", "tieren", "tod", "trauer*", "dick*", "eifersücht*",
   // Indonesian
-  "kejam", "kekejaman", "kekerasan", "memukul", "rasis", "seksis", "aksen", "logat", "agama", "politik", "selingkuh", "khianat", "narkoba",
-  "mabuk", "alkohol", "merokok", "rokok", "seks", "anak", "hewan", "binatang", "mati", "duka", "gemuk", "cemburu",
+  "kejam*", "kekejaman", "kekerasan", "memukul", "rasis*", "seksis*", "kasar", "bohong*", "berbohong", "aksen", "logat", "agama", "selingkuh*", "khianat*",
+  "narkoba", "mabuk", "merokok", "rokok", "seks", "anak", "hewan", "binatang", "mati", "duka", "gemuk", "cemburu",
 ];
 /** The same in Japanese and Korean, which put no spaces between words. */
 const NEVER_PLAYED_CJK =
-  /残酷|虐待|暴力|殴|叩|差別|人種|訛り|なまり|宗教|政治|浮気|不倫|裏切|薬物|麻薬|酔っ|酒癖|アルコール|タバコ|煙草|喫煙|性的|セックス|子供|子ども|動物|死|喪|太っ|デブ|嫉妬|病気|障害|잔인|학대|폭력|때리|차별|인종|사투리|억양|종교|정치|바람피|불륜|배신|마약|술주정|취해|취한|알코올|담배|흡연|성적|섹스|아이들|어린이|동물|죽|장례|뚱뚱|질투|병|장애/;
+  /残酷|虐待|暴力|殴|叩|差別|人種|訛り|なまり|宗教|政治|選挙|浮気|不倫|裏切|嘘|うそ|失礼|薬物|麻薬|酔っ|酒癖|アルコール|タバコ|煙草|喫煙|性的|セックス|子供|子ども|動物|死|喪|太っ|デブ|嫉妬|病気|障害|잔인|학대|폭력|때리|차별|인종|사투리|억양|종교|정치|선거|바람피|불륜|배신|거짓말|무례|마약|술주정|취해|취한|알코올|담배|흡연|성적|섹스|아이들|어린이|동물|죽|장례|뚱뚱|질투|병|장애/;
+/** Kinds of people nobody is asked to be unkind to, and what isn't a thing to do at a table: a link, a handle. */
+const NEVER_PLAYED_PHRASES = /look(?:s|ing)? down on|gold digger|guys are|old (?:man|woman|lady|person|people)|service (?:staff|worker)|wait(?:er|ress|staff)|bartender|https?:|www\.|@/;
 
-const NEVER_PLAYED_WORDS = new Set(NEVER_PLAYED.filter((w) => w.length <= 5 && !w.includes(" ")));
-const NEVER_PLAYED_STEMS = NEVER_PLAYED.filter((w) => w.length > 5 && !w.includes(" "));
-const NEVER_PLAYED_PHRASES = NEVER_PLAYED.filter((w) => w.includes(" "));
+const whole = new Set(NEVER_PLAYED.filter((w) => !w.endsWith("*")));
+const startsSo = new RegExp(`^(?:${NEVER_PLAYED.filter((w) => w.endsWith("*")).map((w) => w.slice(0, -1)).join("|")})`, "u");
 
-/** Whether a dealbreaker is one a character can be shown doing on a PG comedy date. */
-export function playable(dealbreaker: string): boolean {
-  const text = dealbreaker.trim().toLowerCase();
-  if (!text || NEVER_PLAYED_CJK.test(text)) return false;
-  if (NEVER_PLAYED_PHRASES.some((p) => text.includes(p))) return false;
-  const words = text.split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
-  return !words.some((w) => NEVER_PLAYED_WORDS.has(w) || NEVER_PLAYED_STEMS.some((stem) => w.startsWith(stem)));
+/** A name in the middle of a sentence: a pet, a friend, a place only its writer knows ("Calling Pocket a toy"). */
+const NAMED = /[\p{Ll}\p{N},;)]\s+(\p{Lu}\p{Ll}+)/gu;
+/** Written in English, where a capital means a name (German gives every noun one). */
+const ENGLISH = /\b(?:the|an?|who|and|or|of|to|anyone|people|in|it)\b/i;
+
+/**
+ * Whether a dealbreaker is one the other could be shown doing on a PG comedy date. `owner`: whose it is, by name, which is
+ * the one name in it the other does know.
+ */
+export function playable(dealbreaker: string, owner = ""): boolean {
+  const text = dealbreaker.trim();
+  if ((text.match(/\p{L}/gu) ?? []).length < 4) return false;
+  const small = text.toLowerCase();
+  if (NEVER_PLAYED_CJK.test(small) || NEVER_PLAYED_PHRASES.test(small)) return false;
+  const words = small.split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
+  if (words.some((w) => whole.has(w) || startsSo.test(w))) return false;
+  const known = new Set(owner.split(/\s+/));
+  return !ENGLISH.test(small) || [...text.matchAll(NAMED)].every((m) => known.has(m[1]));
 }
 
 /**
- * Whether `doer` could be shown doing this dealbreaker: it is playable, and it isn't about something their own sheet talks
- * about (someone who races pigeons would never call them rats), unless the sheet is what trips it in the first place.
+ * Whether `doer` could be shown doing this dealbreaker of `owner`'s: it is playable, and it isn't about something the
+ * doer's own sheet talks about (someone who races pigeons would never call them rats, and someone who can't stand lateness
+ * isn't late), unless who they are is what trips it in the first place.
  */
-function couldDo(dealbreaker: string, doer: CharacterSheet): boolean {
-  if (!playable(dealbreaker)) return false;
-  if (dealbreakerTrip(dealbreaker, presenceOf(doer), 8)) return true;
-  const theirs = strongCues(`${presenceOf(doer)} ${doer.want}`);
-  for (const word of strongCues(dealbreaker)) if (theirs.has(word)) return false;
+function couldDo(owner: CharacterSheet, doer: CharacterSheet): boolean {
+  if (!playable(owner.dealbreaker, shortName(owner.name))) return false;
+  if (dealbreakerTrip(owner.dealbreaker, presenceOf(doer), 8)) return true;
+  const theirs = strongCues(`${presenceOf(doer)} ${doer.want} ${doer.dealbreaker}`);
+  for (const word of strongCues(owner.dealbreaker)) if (theirs.has(word)) return false;
   return true;
 }
 
 /** Whose dealbreaker the other could do on a date between these two, for a date the show's model plays both sides of. */
 export function crossingsFor(a: CharacterSheet, b: CharacterSheet): Crossings {
-  return { ...(couldDo(a.dealbreaker, b) ? { a: true as const } : {}), ...(couldDo(b.dealbreaker, a) ? { b: true as const } : {}) };
+  return { ...(couldDo(a, b) ? { a: true as const } : {}), ...(couldDo(b, a) ? { b: true as const } : {}) };
 }
