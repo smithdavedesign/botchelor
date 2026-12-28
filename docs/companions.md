@@ -89,13 +89,13 @@ Never someone else's character or an outside agent's: their makers never agreed 
   and "Ask again" answers it. Every answer lands inside Cloudflare's 100 seconds: the main call gets 30 s (the show's
   two fallbacks 25 s each), and a reply is drawn again only if the first came within 40 s (`REDRAW_WITHIN_MS`).
 - **Someone who says they're under 18** (`lineSaysMinor`, `lib/age-ask.ts`; every surface that takes a message, a line of
-  a scene's sheet, a note on the memory page, a date they step into and an After Dark scene): what they said isn't kept,
-  and everything for adults closes to them at once, with one sentence in their language that says why
-  (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
+  a scene's sheet, a note on the memory page, `/import`'s short form, a date they step into and an After Dark scene):
+  what they said isn't kept, and everything for adults closes to them at once, with one sentence in their language that
+  says why (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
   each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, starting a
   Step in date, and all of After Dark (`canAfterDark`, a subscriber's and an admin's own included). An admin decides on
   /admin/reports ([runbooks/takedown.md](runbooks/takedown.md)): **Clear** opens everything again as it was. A line that
-  is both this and about self-harm gets the help lines too, on `/import`'s short form as well. People don't say it the way a list expects ("sou de menor", "중2예요",
+  is both this and about self-harm gets the help lines too. People don't say it the way a list expects ("sou de menor", "중2예요",
   "me faltan 3 años para los 18"), and adults say thousands of ordinary things with a number in them, so the companions'
   writer reads it, on the same hosts as the reply:
   1. a line with nothing in it that could be about an age asks nobody (four in five; `maySayMinor`);
