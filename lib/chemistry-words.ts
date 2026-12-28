@@ -44,6 +44,7 @@ const I_DONT_LIKE: Partial<Record<TypedLanguage, RegExp>> = {
 /** What nobody holds the lack of against anyone: a dealbreaker of "no liars" is about liars ("Mag keine Lügner"). */
 const FAULTS =
   "cold aloof grumpy stern brusque distant cynical suspicious controlling jealous possessive arrogant lazy messy pessimistic rude selfish loud lie late snob nosy moody rigid insecure impulsive secretive sarcastic".split(" ");
+
 const LACKED = new Map(FAULTS.map((fault) => [turned(held(fault)), held(fault)]));
 
 /** The random character's lines and the example's, as `lang` says them and in English, each with its English. */
