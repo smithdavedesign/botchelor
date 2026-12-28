@@ -13,7 +13,7 @@
  *  - template: an always-on house-vs-house date; starts_at is null until the first viewer joins, then it
  *    plays on one shared clock — "join and the date starts" — so there is always something to drop into.
  */
-import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { airSeasonSql, fileDates, seasonKeysOn } from "./show-seasons";
 import { isInsider, showCrowd } from "./crowd-threshold";
 import { offShowDateSql } from "./brought";
 import { dateKeptToOwner, refuseIf } from "./brought-gate";
@@ -28,7 +28,7 @@ import { failureReason } from "./jobs";
 import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
 import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
-import { SHOW_ID } from "./show-id";
+import { notAnotherShowsSql, SHOW_ID } from "./show-id";
 import { portraitForSql, portraitPathSql } from "./portrait-sql";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
@@ -103,7 +103,7 @@ import { soundsOf } from "./voice-side";
 /** House-vs-house template episodes have no human creator: this fixed id never matches a real user's. */
 export const SYSTEM_CREATOR_ID = "system";
 /** SQL: an episode `e` that no second show made (lib/show-dates.ts). */
-const OURS = `coalesce(e.made_for, '') in ('', '${SHOW_ID}')`;
+const OURS = notAnotherShowsSql("e");
 
 /**
  * The genuineness index (lib/quality.ts) a template date must reach before it airs in the lobby without a
@@ -662,7 +662,7 @@ export async function syncRoom(
   if (watchClock(startsAt, now).phase_index >= WATCH_DECISION_INDEX) {
     const aired = (
       await db.query<{ character_a: string; character_b: string }>(
-        `update episodes set revealed_at = now()${seasonKeysOn() ? `, season_id = coalesce(episodes.season_id, ${seasonAtSql("now()", "episodes.show_id")})` : ""}
+        `update episodes set revealed_at = now()${seasonKeysOn() ? `, season_id = coalesce(episodes.season_id, ${airSeasonSql("now()", "episodes")})` : ""}
           where id = $1 and revealed_at is null
             and (select count(*) from reports r where r.episode_id = episodes.id) < $2
          returning character_a, character_b`,

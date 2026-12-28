@@ -11,7 +11,7 @@
  *    its show, number, start and end, and its FORMAT, frozen on the first pass after it starts (the admin's pick, else
  *    the ballot as it stood, else classic). An admin changing a season's format on /admin/season refreezes it.
  *  - Every date that airs is stamped with its season and show (`episodes.season_id`, `episodes.show_id`) at the moment
- *    it airs, by looking the season up in the registry (`seasonAtSql`). Dates that aired before this shipped, and any
+ *    it airs, by looking up the season of the show it was made for in the registry (`airSeasonSql`). Dates that aired before this shipped, and any
  *    row a path missed, are filled by the hourly job a batch at a time (`backfillEpisodeSeasons`). Never in the schema.
  *
  * `seasonIdOf` (lib/season-window.ts) stays the answer to "which season is it now"; the stored key is the answer to
@@ -40,6 +40,16 @@ const isSlug = (s: string | null | undefined): s is SeasonFormatSlug => typeof s
  */
 export const seasonAtSql = (at: string, show = `'${SHOW_ID}'`): string =>
   `(select s.id from show_seasons s where s.show_id = ${show} and s.starts_at <= ${at} and s.ends_at > ${at} order by s.starts_at desc limit 1)`;
+
+/** SQL for the show whose recoupling night a date was part of, or null: known from the night before the date is filed. */
+const nightShowSql = (e: string): string =>
+  `(select ss.show_id from recoupling_nights rn join show_seasons ss on ss.id = rn.season_id where rn.night_id = ${e}.group_id limit 1)`;
+
+/** SQL for the show whose season a date airs in: a second show's own dates in its season, every other in Botchelor's. */
+const airShowSql = (e: string): string => `coalesce(nullif(${e}.made_for, ''), ${nightShowSql(e)}, ${e}.show_id)`;
+
+/** SQL for the season a date (`e`, an episodes alias) airs in at the moment `at`. */
+export const airSeasonSql = (at: string, e: string): string => seasonAtSql(at, airShowSql(e));
 
 export type SeasonSpan = { id: string; number: number | null; starts_at: string; ends_at: string };
 
@@ -127,7 +137,7 @@ export async function backfillEpisodeSeasons(db: Db, limit = 2000): Promise<numb
           done as (
             update episodes e set season_id = s.id
               from show_seasons s, due
-             where e.id = due.id and s.show_id = e.show_id and e.revealed_at >= s.starts_at and e.revealed_at < s.ends_at
+             where e.id = due.id and s.show_id = ${airShowSql("e")} and e.revealed_at >= s.starts_at and e.revealed_at < s.ends_at
             returning 1)
      select count(*)::int as n from done`,
     [limit],
@@ -144,14 +154,14 @@ export async function backfillEpisodeSeasons(db: Db, limit = 2000): Promise<numb
  *  - in a season with a lead, the show is the lead's dates (the rule lib/on-show.ts applies live);
  *  - in any other season it's the dates the show itself put on, or between two of that season's cast.
  *
- * `show_id` is left alone: it is the history a date belongs to (relationships, memories and season stamps read it), and
+ * `show_id` is left alone: it is the history a date belongs to (relationships and memories read it), and
  * a date nobody's show made is still part of that. Pass `id` to file one date as it airs; without it, a batch. To file
  * every date again: `update episodes set made_for = null`.
  */
 export async function fileDates(db: Db, opts: { id?: string; limit?: number } = {}): Promise<number> {
   const cast = (who: string, lead: boolean) =>
     `exists (select 1 from season_casts sc where sc.season_id = e.season_id${lead ? " and sc.source = 'lead'" : ""} and sc.character_id ${who})`;
-  const nightShow = `(select ss.show_id from recoupling_nights rn join show_seasons ss on ss.id = rn.season_id where rn.night_id = e.group_id limit 1)`;
+  const nightShow = nightShowSql("e");
   const { rows } = await db.query<{ n: number }>(
     `with due as (select id from episodes
                    where made_for is null and revealed_at is not null and season_id is not null and ($2::text is null or id = $2)
@@ -183,7 +193,7 @@ export async function seasonKeyHealth(db: Db): Promise<SeasonKeyHealth> {
     db.query<{ aired: number; stamped: number; mismatched: number; unfiled: number; on_show: number }>(
       `select count(*)::int as aired, count(e.season_id)::int as stamped,
               count(*) filter (where e.made_for is null)::int as unfiled, count(*) filter (where e.made_for <> '')::int as on_show,
-              count(*) filter (where e.season_id is not null and e.season_id is distinct from ${seasonAtSql("e.revealed_at", "e.show_id")})::int as mismatched
+              count(*) filter (where e.season_id is not null and e.season_id is distinct from ${airSeasonSql("e.revealed_at", "e")})::int as mismatched
          from episodes e where e.revealed_at is not null`,
     ),
   ]);

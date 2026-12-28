@@ -58,7 +58,7 @@ With one show, `/watch` stays the Botchelor page. The rows of shows appear with 
 | 4 | The rows on `/watch`, the other shows on a character's page | The streaming layout |
 | 5 | Bot Island, behind a switch, one short season | A second show |
 
-Step 1 adds `episodes.made_for` and leaves `show_id` alone: relationships, memories and season stamps read `show_id`, so
+Step 1 adds `episodes.made_for` and leaves `show_id` alone: relationships and memories read `show_id`, so
 clearing it on old dates would erase that history.
 
 Step 2 so far: a second show's season has its own dates, cast and daily ceiling (lib/show-run.ts; `SHOW_DAY_USD`, nothing
