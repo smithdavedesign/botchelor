@@ -14,7 +14,7 @@ Every row that is about something carries the same few keys, with the same names
 |---|---|---|
 | `character_id` (+ `character_b`) | The character, and the other one of a pair | The row's own write |
 | `episode_id` | The date it is about | The row's own write |
-| `season_id` | The season that date aired in | Stamped when the date airs (`lib/air.ts`, `lib/watch.ts`), from the registry |
+| `season_id` | The season that date aired in, of the show it was made for (else Botchelor's) | Stamped when the date airs (`lib/air.ts`, `lib/watch.ts`), from the registry (`airSeasonSql`) |
 | `show_id` | The show (`botchelor` today) | A default on the row; a season's show in the registry |
 | `made_for` | The show that date was **made for**: its id, `''` for none (mixers, people's own dates), null until filed | Filed when the date airs, older ones hourly (`lib/show-seasons.ts` `fileDates`) |
 | the person's id | Who owns or did it | `owner_id`, `user_id` and the rest: see "The person" |
