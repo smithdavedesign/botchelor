@@ -18,7 +18,7 @@ import type { ThreadBrought } from "./brought";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
-import { takeDatesOffShow } from "./date-visibility";
+import { takeOffShow } from "./date-visibility";
 import type { Db } from "./db";
 import { getPoints } from "./game";
 import { overLimit } from "./limits";
@@ -1074,7 +1074,7 @@ export async function deleteCharacter(db: Db, userId: string, characterId: strin
       "update characters set owner_id = $3, open_to_dates = false, visibility = 'private' where id = $1 and owner_id = $2 and not is_house returning id",
       [characterId, userId, DELETED_OWNER],
     );
-    if (owned) await takeDatesOffShow(db, [characterId]);
+    if (owned) await takeOffShow(db, [characterId]);
     return { deleted: false, anonymized: rows.length > 0 };
   }
   const { rows } = await db.query<{ id: string }>(
@@ -1152,7 +1152,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
     "update characters set owner_id = $2, open_to_dates = false, visibility = 'private' where owner_id = $1 and not is_house returning id",
     [userId, DELETED_OWNER],
   );
-  if (kept.length) await takeDatesOffShow(db, kept);
+  if (kept.length) await takeOffShow(db, kept);
 
   // 4. Everything else keyed to the user id.
   // Companions (lib/companion.ts): every thread, with its messages and what the character remembered (on delete cascade).

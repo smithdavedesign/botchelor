@@ -54,6 +54,7 @@
  *   tensions(db, seasonId, { now?, holders? })           ranked conflicts with their evidence ids
  *   storyView(db, characterId, now?)                     the owner/self view, with what was forgotten
  *   forgetStory / rememberStory(db, characterId, kind, item)
+ *   dropFromStories(db, characterIds)                    what everybody else holds about somebody who went off the show
  *   storyUpkeep(db, now)                                 the hourly job: the one-off backfill, wants, pruning
  */
 import { slipped } from "./cast-secrets";
@@ -1076,6 +1077,26 @@ export async function rememberStory(db: Db, characterId: string, kind: StoryForg
       ? await db.query(`update character_opinions set forgotten_at = null where holder_id = $1 and about_id = $2 and forgotten_at is not null returning holder_id`, [characterId, item])
       : await db.query(`update character_heard set forgotten_at = null where holder_id = $1 and id = $2 and forgotten_at is not null returning id`, [characterId, item]);
   return rows.length > 0;
+}
+
+/**
+ * Somebody went off the show (lib/brought.ts): what everybody else holds about them goes, forgotten rows too, since an
+ * owner's list of those still says who they were about. What they hold themselves stays theirs.
+ */
+export async function dropFromStories(db: Db, characterIds: readonly string[]): Promise<void> {
+  const names = (await db.query<{ name: string }>(`select name from characters where id = any($1)`, [characterIds])).rows.map((c) => escapeRegExp(shortName(c.name)));
+  const ofThem = `(h.about_id = any($1) or h.about_b_id = any($1) or h.told_by = any($1))`;
+
+  // The opinions first: one made from hearing about them, or from them, is found by the row it came with.
+  for (const gone of [
+    `character_opinions o where o.holder_id <> all($1)
+       and (o.about_id = any($1) or exists (select 1 from character_heard h where h.holder_id = o.holder_id and h.source = o.source and ${ofThem}))`,
+    `character_heard h where h.holder_id <> all($1) and ${ofThem}`,
+    `character_knows_said where knower_id <> all($1) and (said_by_id = any($1) or repeated_by_id = any($1))`,
+  ])
+    await db.query(`delete from ${gone}`, [characterIds]);
+  // A want can name a rival who isn't the one it's about.
+  await db.query(`delete from character_wants where holder_id <> all($1) and (about_id = any($1) or want ~* $2)`, [characterIds, `\\m(${names.join("|")})\\M`]);
 }
 
 /* ------------------------------------------------ the hourly job ------------------------------------------------ */

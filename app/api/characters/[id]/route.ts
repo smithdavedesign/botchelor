@@ -11,7 +11,7 @@ import { hasJobKey } from "@/lib/connections";
 import { getDb } from "@/lib/db";
 import { offShow } from "@/lib/brought";
 import { loadDaters, refuseIf, unfinished } from "@/lib/brought-gate";
-import { takeDatesOffShow } from "@/lib/date-visibility";
+import { takeOffShow } from "@/lib/date-visibility";
 import { schedulePortrait } from "@/lib/default-portraits";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { handle, isMcpCall, json, parseBody, readJson, session } from "@/lib/http";
@@ -275,7 +275,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     // or a switch edit used to do that for everyone. What those copies show of anything else is at most SHARED_TTL_MS old.
     if (rows[0]?.sky_changed) invalidateGraph();
   }
-  if (input.visibility === "private") await takeDatesOffShow(db, [id]);
+  if (input.visibility === "private") await takeOffShow(db, [id]);
   const afterDarkOff = await clearSwitchesIfSheetChanged(db, id, switchSigBefore);
   // Set to one partner while already with someone: off the market now, like when they first got together.
   if (input.partner_style !== undefined) {

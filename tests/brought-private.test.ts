@@ -1,8 +1,9 @@
 // Somebody's character, brought here from another app and not put on the show, is nowhere for anybody else (offShow in
-// lib/brought.ts). No list of the places is kept here: every page, GET route, feed, sitemap and share picture under app/,
-// and every MCP tool, is asked before the character is saved and again after, by a visitor, by somebody else signed in and
-// by an agent, and has to say the same thing both times. One added later is asked too, without a line in this file. Only
-// what somebody else can ask of it with a write (REQUESTS) and where it's found once it's on the show (SHOWN) are lists.
+// lib/brought.ts). No list of the places is kept here: every page, layout, GET route, feed, sitemap and share picture under
+// app/, and every MCP tool, is asked before the character is saved and again after, by a visitor, by somebody else signed in
+// and by an agent, and has to say the same thing both times. One added later is asked too, without a line in this file. The
+// only lists are what a page asks for once it's open (the first two in linkedTo), what somebody else can ask of it with a
+// write (REQUESTS), and where it's found once it's on the show (SHOWN).
 import { randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -40,6 +41,9 @@ vi.mock("next/og", async () => {
   };
 });
 
+// A font is the build's to read.
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
+
 /** What a request leaves for after its answer. */
 const later = vi.hoisted(() => [] as (() => Promise<unknown>)[]);
 
@@ -71,6 +75,7 @@ import { pairKey, refreshEpisodePair } from "@/lib/relationships";
 import { seasonIdOf } from "@/lib/season-window";
 import { setSocialDerivingForTests } from "@/lib/social/switch";
 import { SKY_LENSES } from "@/lib/social/types";
+import { forgetStory, hear, setWant } from "@/lib/story-state";
 import { datePhotoState } from "@/lib/studio/date-photos";
 import { forgetPickerDemandForTests } from "@/lib/tag-demand";
 import { TOWN_SLUGS } from "@/lib/town-map";
@@ -80,7 +85,7 @@ const root = join(__dirname, "..");
 
 /** All but the admins' and the jobs', which answer nobody else (tests/admin-job-routes-guard.test.ts): After Dark's answer its members. */
 const FILES = readdirSync(join(root, "app"), { recursive: true, withFileTypes: true })
-  .filter((e) => e.isFile() && /^(page|route|opengraph-image|sitemap|robots|manifest)\.tsx?$/.test(e.name))
+  .filter((e) => e.isFile() && /^(page|layout|route|opengraph-image|sitemap|robots|manifest)\.tsx?$/.test(e.name))
   .map((e) => relative(root, join(e.parentPath, e.name)))
   .filter((file) => !/^app\/(api\/)?(admin|jobs)\/(?!after-dark\/)/.test(file))
   .sort();
@@ -240,7 +245,7 @@ async function answer(file: string, { params = {}, query = {}, method = "GET", b
 
     if (/\/(sitemap|robots|manifest)\.tsx?$/.test(file)) return JSON.stringify(await made.default());
 
-    return JSON.stringify(made.generateMetadata ? await made.generateMetadata(props) : (made.metadata ?? null)) + (await html(await made.default(props)));
+    return JSON.stringify(made.generateMetadata ? await made.generateMetadata(props) : (made.metadata ?? null)) + (await html(await made.default({ ...props, children: null })));
   } catch (e) {
     // A page that turns the reader away throws: not found, or where it sends them.
     return `threw ${(e as { digest?: string }).digest ?? (e as Error).message}`;
@@ -533,7 +538,7 @@ describe("a character that's off the show", () => {
   });
 
   it("is found once it's on the show", async () => {
-    expect((await api.editCharacter(its, { visibility: "public", open_to_dates: true }, owner)).status).toBe(200);
+    expect((await api.editCharacter(its, { visibility: "public", open_to_dates: true, companion_open: true }, owner)).status).toBe(200);
 
     for (const [file, address] of SHOWN()) expect(await answer(file, address, ""), `${file} ${JSON.stringify(address)}`).toContain(NAME);
 
@@ -553,19 +558,38 @@ describe("a character that's off the show", () => {
     for (const them of [ada, pim]) await did("swipes", {}, { character_id: its, target_id: them, like: true }, owner);
     const theirs = [await dated(ada, other, its), await booked(ada, other, its)];
     await pimDid("send_text", { to: its, text: "Was that the tower bell?" });
+    await pimDid("companion", { action: "open", character_id: its, adult: true });
     const taken: string[] = [];
 
     for (const [route, method, params, body] of REQUESTS())
       if (method === "POST" && route !== "blocks" && /^20[01] /.test(await answer(`app/api/${route}/route.ts`, { params, method, body }, other))) taken.push(route);
     // The rest are for one of their own, or somebody on the cast.
-    expect(taken).toEqual(["doubles", "letters", "matchmakers", "couples/[a]/[b]/follow", "couples/[a]/[b]/nudge", "characters/[id]/circle", "characters/[id]/follow", "characters/[id]/ratings", "characters/[id]/reviews"]);
+    expect(taken).toEqual(["doubles", "letters", "matchmakers", "companion", "couples/[a]/[b]/follow", "couples/[a]/[b]/nudge", "characters/[id]/circle", "characters/[id]/follow", "characters/[id]/ratings", "characters/[id]/reviews"]);
     const { rows: [tie] } = await t.db.query<{ id: string }>(`select id from social_ties where status = 'proposed'`);
     await did("characters/[id]/circle", { id: its }, { action: "answer_tie", tie_id: tie.id, answer: "yes" }, owner);
 
     for (const [id, cookie] of [[ada, other], [its, owner]]) await did("characters/[id]/circle", { id }, { action: "set_place", role: "regular", place: "venue:pier_at_night" }, cookie);
 
-    // What they have only later: a pick on each of its dates, a season it won for them and this one, and a visit two days ago.
+    // Its person sells copies of its sheet, and somebody else buys one.
+    await did("money/market", {}, { action: "list", character_id: its, sku: "market_3" }, owner);
+    const { rows: [listing] } = await t.db.query<{ id: string }>(`select id from market_listings`);
+    await did("money/market", {}, { action: "buy", listing_id: listing.id, attest: true });
+
+    // The others' characters heard about it and heard it talk. Ada's person has had her forget one of them, and both want something this week.
+    for (const [holder, about, claim, toldBy] of [[ada, its, "Quillon left the pier alone.", pim], [ada, beside.wren, "Wren never called back.", its], [pim, its, "Quillon winds every clock but his own.", null]] as const)
+      expect(await hear(t.db, { holder, about, claim, toldBy, source: `scene:${about}`, isTrue: true })).toMatchObject({ created: true });
+
+    expect(await forgetStory(t.db, ada, "opinion", its)).toBe(true);
+    await setWant(t.db, { holder: ada, want: "Keep Wren close: Quillon is interested too.", kind: "protect", about: beside.wren, setBy: "rules" });
+    await setWant(t.db, { holder: pim, want: "Have it out with him over what he said.", kind: "settle_score", about: its, setBy: "rules" });
+
+    // What they have only later: a pick on each of its dates, a season it won for them and this one, the copy paid for, the
+    // season's people's rose, a picture of each sent to the other, and a visit two days ago.
     for (const [sql, ...values] of [
+      [`update orders set status = 'paid', paid_at = now() where user_id = $1`, otherId],
+      [`insert into suitor_badges (season_id, character_id, badge, week) values ($2, $1, 'peoples_rose', 4)`, its, seasonIdOf(new Date())],
+      [`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('of-it', $1, $2, 'scene', 'A picture.', 'image/png', '\\x00'), ('of-ada', $3, $4, 'scene', 'A picture.', 'image/png', '\\x00')`, ownerId, its, otherId, ada],
+      [`insert into adult_shares (id, item_id, owner_id, from_character, recipient_id, to_character, kind, status) values ('to-ada', 'of-it', $1, $2, $3, $4, 'after_dark', 'accepted'), ('to-it', 'of-ada', $3, $4, $1, $2, 'after_dark', 'accepted')`, ownerId, its, otherId, ada],
       [`insert into predictions (episode_id, user_id, pick) select id, $2, 'second_date' from episodes where $1 in (character_a, character_b)`, its, agentId],
       [`insert into dealbreaker_guesses (episode_id, user_id, pick) select id, $2, 'Alarm clocks' from episodes where $1 in (character_a, character_b)`, its, agentId],
       [`insert into cast_backings (season_id, user_id, character_id, won, settled_at) values ('2026-09', $2, $1, true, now()), ($3, $2, $1, null, null)`, its, otherId, seasonIdOf(new Date())],
@@ -588,6 +612,15 @@ describe("a character that's off the show", () => {
     });
 
     expect(told).toEqual([]);
+
+    // The addresses they kept answer as for one that never was: their chat with it, and the picture they were sent.
+    const { rows: [chat] } = await t.db.query<{ id: string }>(`select id from companion_threads where character_id = $1 and user_id = $2`, [its, otherId]);
+    const keptAt = (file: string, method: string, id: string) =>
+      answer(file, { params: { ...Object.fromEntries(namesOf(file).map((name) => [name, "nothing"])), id }, method, body: method === "GET" ? undefined : { text: "Which way is the tower?" } }, other);
+
+    for (const [file, id] of [...FILES.filter((f) => f.includes("/companion/[id]/")).map((f) => [f, chat.id]), ["app/api/admin/after-dark/media/[id]/route.ts", "of-it"]])
+      for (const method of file.endsWith("/route.ts") ? ["GET", "POST", "PUT", "PATCH"] : ["GET"])
+        expect((await keptAt(file, method, id)).replaceAll(id, "nothing"), `${method} ${file}`).toBe(await keptAt(file, method, "nothing"));
 
     // Nor is its picture sent to them, or one drawn of the two; with the house, its person has both faces to draw from.
     expect(await sharePartners(t.db, ownerId, its)).toEqual([]);
@@ -634,6 +667,9 @@ describe("a character that's off the show", () => {
       [`insert into cast_backings (season_id, user_id, character_id) values ('2026-10', $2, $1)`, its, agentId],
       [`insert into arc_predictions (user_id, character_lo, character_hi, target, pick, deadline) values ($1, $2, $3, 9, true, $4)`, agentId, lo, hi, saturday],
       [`insert into companion_threads (id, user_id, character_id, muted_proactive) values ('adas-thread', $2, $1, false)`, ada, otherId],
+      // Somebody else's chat with it, from while it was open to everyone, may ask about their plans, and nobody has read the last of them.
+      [`update companion_threads set follow_up_texts = true, muted_proactive = false, last_at = $2 where character_id = $1 and user_id = $3`, its, saturday, otherId],
+      [`insert into companion_messages (id, thread_id, role, text, created_at) select 'plan-' || role, id, role, 'The interview is on Sunday.', $2 from companion_threads, unnest(array['user', 'character']) role where character_id = $1 and user_id = $3`, its, saturday, otherId],
       // The other three have been picked for each other already: the matchmaker is left with it.
       [`insert into matchmaker_picks (character_lo, character_hi, picked_at) select a.id, b.id, $2 from characters a join characters b on a.id < b.id where a.id = any($1) and b.id = any($1)`, [ada, beside.wren, pim], saturday],
     ] as [string, ...unknown[]][])

@@ -456,7 +456,7 @@ export async function peoplesRoseOf(db: Db, seasonId: string): Promise<{ id: str
   const { rows } = await db.query<{ id: string; name: string; roses: number }>(
     `select c.id, c.name, (select count(*) from walk_on_roses w where w.season_id = b.season_id and w.character_id = c.id and w.rose)::int as roses
        from suitor_badges b join characters c on c.id = b.character_id
-      where b.season_id = $1 and b.badge = 'peoples_rose'`,
+      where b.season_id = $1 and b.badge = 'peoples_rose' and not ${offShowSql("c")}`,
     [seasonId],
   );
   return rows[0] ?? null;

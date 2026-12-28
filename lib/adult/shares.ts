@@ -196,7 +196,7 @@ export async function sharedWithMe(db: Db, viewer: string): Promise<{ shares: In
     `select s.id, s.status, f.name as from_name, t.name as to_name, s.item_id, s.created_at
        from adult_shares s join characters f on f.id = s.from_character join characters t on t.id = s.to_character
        join adult_images i on i.id = s.item_id and i.status = 'ready'
-      where s.recipient_id = $1 and s.kind = 'after_dark' and s.status in ('pending', 'accepted')
+      where s.recipient_id = $1 and s.kind = 'after_dark' and s.status in ('pending', 'accepted') and ${knownToSql("f", "$1")}
       order by s.created_at desc limit 100`,
     [viewer],
   );
@@ -214,7 +214,7 @@ export async function sharesOf(db: Db, viewer: string, imageIds: string[]): Prom
   if (!imageIds.length) return {};
   const { rows } = await db.query<OutgoingShare & { item_id: string }>(
     `select s.id, s.item_id, s.kind, s.status, c.name as to_name from adult_shares s join characters c on c.id = s.to_character
-      where s.owner_id = $1 and s.item_id = any($2) and s.status in ('pending', 'accepted', 'sent') order by s.created_at`,
+      where s.owner_id = $1 and s.item_id = any($2) and s.status in ('pending', 'accepted', 'sent') and ${knownToSql("c", "$1")} order by s.created_at`,
     [viewer, imageIds],
   );
   const out: Record<string, OutgoingShare[]> = {};
@@ -224,4 +224,5 @@ export async function sharesOf(db: Db, viewer: string, imageIds: string[]): Prom
 
 /** SQL on an unaliased adult_images: the viewer (`$n`) was shared this picture and accepted it. */
 export const sharedWith = (n: number) =>
-  `exists (select 1 from adult_shares s where s.item_id = adult_images.id and s.recipient_id = $${n} and s.kind = 'after_dark' and s.status = 'accepted')`;
+  `exists (select 1 from adult_shares s join characters f on f.id = s.from_character
+            where s.item_id = adult_images.id and s.recipient_id = $${n} and s.kind = 'after_dark' and s.status = 'accepted' and ${knownToSql("f", `$${n}`)})`;
