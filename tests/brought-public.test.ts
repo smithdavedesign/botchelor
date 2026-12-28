@@ -99,7 +99,7 @@ describe("what has to be there first", () => {
 
     expect(await edit(id, { ...ask, bio: "He mends clocks, and winds them at night." }, me)).toEqual({
       status: 409,
-      body: { error: "unfinished", message: "Give Quillon three traits, something they want and a dealbreaker first.", missing: ["traits", "want", "dealbreaker"], href: `/characters/${id}/edit`, link: "Finish Quillon's profile" },
+      body: { error: "unfinished", message: "Give Quillon three traits, something to want and a dealbreaker first.", missing: ["traits", "want", "dealbreaker"], href: `/characters/${id}/edit`, link: "Finish Quillon's profile" },
     });
     expect(await saved(id)).toEqual(before);
     expect((await edit(id, { ...ask, ...SHEET }, me)).status).toBe(200);
@@ -129,7 +129,7 @@ describe("what has to be there first", () => {
     const id = await brought(me);
     const said = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "set_open_to_dates", arguments: { character_id: id, open: true, agent_id: me.id } } }, {});
 
-    expect(said?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("Give Quillon three traits, something they want and a dealbreaker first.") }] });
+    expect(said?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("Give Quillon three traits, something to want and a dealbreaker first.") }] });
   });
 });
 
@@ -289,6 +289,19 @@ describe("while it's off the show", () => {
     expect((await edit(id, { ...form, traits: ["dry"], want: SHEET.want }, me)).status).toBe(200);
     expect((await edit(id, form, me)).status).toBe(200);
     expect(await saved(id)).toMatchObject({ traits: [], want: "" });
+  });
+
+  it("one that comes back off it is closed to dates, so a line can be cleared again; any other private one stays open", async () => {
+    const me = someone();
+    const id = await brought(me, SHEET);
+    expect((await edit(id, { visibility: "public", open_to_dates: true }, me)).status).toBe(200);
+    expect((await edit(id, { visibility: "private" }, me)).status).toBe(200);
+    expect(await saved(id)).toMatchObject({ visibility: "private", open_to_dates: false });
+    expect((await edit(id, { traits: [], want: "", dealbreaker: "" }, me)).status).toBe(200);
+
+    const { id: other } = await (await api.createCharacter(validCharacter({ name: "Ada Fenwick", open_to_dates: true }), me.cookie)).json();
+    expect((await edit(other, { visibility: "private" }, me)).status).toBe(200);
+    expect(await saved(other)).toMatchObject({ visibility: "private", open_to_dates: true });
   });
 
   it("one that's open to dates keeps what a date is played from", async () => {

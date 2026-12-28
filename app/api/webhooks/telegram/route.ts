@@ -1,3 +1,4 @@
+import { requestAddress } from "@/lib/call-address";
 import { getDb } from "@/lib/db";
 import { handle, json, readJsonOr } from "@/lib/http";
 import { inBackground } from "@/lib/sets";
@@ -20,7 +21,8 @@ export const POST = handle(async (req: Request) => {
   const update = (await readJsonOr(req, MAX_UPDATE_BYTES, null)) as TelegramUpdate | null;
   if (update && typeof update === "object") {
     const db = await getDb();
-    inBackground(() => handleTelegramUpdate(db, update));
+    // The request comes from Telegram's own address whoever is talking, so what's counted by address leaves it out.
+    inBackground(() => requestAddress.run(null, () => handleTelegramUpdate(db, update)));
   }
   return json({ ok: true });
 });

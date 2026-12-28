@@ -6,6 +6,7 @@ import { useLineVotes, type LineFeedbackRef } from "./useLineVotes";
 import { DATE_ACTS } from "@/lib/rules";
 import type { Turn } from "@/lib/conversation";
 import type { CharacterRef } from "@/lib/game";
+import { shortName } from "@/lib/names";
 import { venuePhrase } from "@/lib/venues";
 import { faceForTurn } from "@/lib/show-shots-shared";
 import { useT } from "@/app/I18nProvider";
@@ -170,7 +171,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
         const silent = t.dialogue === "…" || !t.dialogue.trim();
         const caption = meta ? [direction || beat ? "" : t.action, t.emotion].filter(Boolean).join(" · ") : "";
         return (
-          <div key={i} className="chat-item">
+          <div key={i} className={t.crossed ? "chat-item chat-crossed" : "chat-item"}>
             {dividerAt(i)}
             {newAct && <p className="chat-act">{DATE_ACTS[t.act] ? tr(DATE_ACTS[t.act]) : tr("Act {n}", { n: t.act + 1 })}</p>}
             {newAct && t.act === 1 && challenge && <p className="chat-note">🎬 {challenge}</p>}
@@ -199,7 +200,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
                 )}
                 {thoughts?.[i] && (
                   <details className="chat-thought">
-                    <summary aria-label={tr("What {name} was thinking", { name: c.name.split(/\s+/)[0] })} title={tr("What they were thinking")}>
+                    <summary aria-label={tr("What {name} was thinking", { name: shortName(c.name) })} title={tr("What they were thinking")}>
                       💭
                     </summary>
                     <p>{thoughts[i]}</p>
@@ -209,8 +210,10 @@ export default function ChatThread({ characters, turns, typing = null, challenge
             </div>
             {/* Both said yes to going somewhere else (lib/moves.ts): the date moves there after this line. */}
             {t.moved_to && <p className="chat-note chat-move">{tr("📍 They head to {place}", { place: venuePhrase(t.moved_to) })}</p>}
+            {/* Engine v8 (lib/date-turn.ts): the speaker just did the one thing the other can't stand. */}
+            {t.crossed && <p className="chat-note chat-move">{tr("🚩 {name} just did the one thing {other} can't stand", { name: shortName(c.name), other: shortName(who(t.side === "a" ? "b" : "a").name) })}</p>}
             {/* More endings (lib/ending-detail.ts): the speaker walked out, and the date ended on this line. */}
-            {t.walked_out && <p className="chat-note chat-move chat-walkout">{tr("🚪 {name} walks out", { name: c.name.split(/\s+/)[0] })}</p>}
+            {t.walked_out && <p className="chat-note chat-move chat-walkout">{tr("🚪 {name} walks out", { name: shortName(c.name) })}</p>}
             {pictures
               ?.filter((p) => p.at === i)
               .map((p) => (

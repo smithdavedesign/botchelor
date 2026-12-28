@@ -6,10 +6,10 @@
 import { sheetPgIssue } from "./safety";
 
 /** A dealbreaker the quiz may show: it fits the PG show, and isn't hate or a bare group of people (lib/safety.ts). */
-const quizzable = (d: string | null | undefined): boolean => !d || sheetPgIssue(d, "dealbreaker") === null;
+const quizzable = (d: string): boolean => sheetPgIssue(d, "dealbreaker") === null;
 import { notPersonaSql } from "./step-in-shared";
 import { portraitPathSql } from "./assets";
-import { knownToSql, offShowSql } from "./brought";
+import { filmedSql, knownToSql, offShowSql } from "./brought";
 import { mayOpenDateSql } from "./date-access";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
@@ -40,6 +40,8 @@ export type DealbreakerQuiz = {
   /** The real dealbreaker, only once the finale has aired (or to a creator). */
   answer?: string;
   correct?: boolean;
+  /** With the answer: it's the one the date was played with, not one its owner has written since. */
+  as_played?: boolean;
 };
 
 /**
@@ -70,8 +72,9 @@ export async function getDealbreakerQuiz(
   episodeId: string,
   viewerId: string | null,
 ): Promise<DealbreakerQuiz | null> {
-  const { rows } = await db.query<{ seed: string | null; real: string; revealed: boolean; is_creator: boolean; created_at: Date | string }>(
-    `select e.seed::text as seed, a.dealbreaker as real, e.revealed_at is not null as revealed, e.created_at,
+  const { rows } = await db.query<{ seed: string | null; real: string | null; played: string | null; revealed: boolean; is_creator: boolean; created_at: Date | string }>(
+    `select e.seed::text as seed, ${filmedSql("a", "dealbreaker", "$2::text")} as real, coalesce(e.setup #>> '{sheet_a,dealbreaker}', a.dealbreaker) as played,
+            e.revealed_at is not null as revealed, e.created_at,
             coalesce($2::text in (a.owner_id, b.owner_id), false) as is_creator
        from episodes e
        join characters a on a.id = e.character_a
@@ -81,8 +84,10 @@ export async function getDealbreakerQuiz(
   );
   if (!rows[0]) return null;
   const { real } = rows[0];
-  // A dealbreaker that doesn't fit the PG show (saved before the sheet check, lib/pg-public.ts) isn't quizzed on.
-  if (!quizzable(real)) return null;
+
+  // One that doesn't fit the PG show (saved before the sheet check, lib/pg-public.ts) isn't quizzed on, nor one left blank.
+  if (!real || !quizzable(real)) return null;
+
   const seed = Number(rows[0].seed ?? seedFrom(episodeId));
   const lookAlike = new Date(rows[0].created_at).getTime() >= DECOYS_LOOK_ALIKE_FROM.getTime();
   const pool = (
@@ -108,6 +113,7 @@ export async function getDealbreakerQuiz(
   const quiz: DealbreakerQuiz = { options, my_pick: mine?.pick ?? null, revealed: rows[0].revealed };
   if (open) {
     quiz.answer = real;
+    quiz.as_played = rows[0].played === real;
     if (mine) quiz.correct = mine.pick === real;
   }
   return quiz;

@@ -1,10 +1,11 @@
-import { knownToSql } from "./brought";
+import { filmedSql, knownToSql } from "./brought";
 import { postFromCharacter, threadIdFor } from "./companion";
 import { storedOffers } from "./companion-offers";
 import { textPhoto } from "./date-photo";
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
 import type { SideOutcome } from "./engine";
+import { shortName } from "./names";
 import { loadOurIds } from "./our-traffic";
 import { overnightOnOffer } from "./overnight";
 import { overnightOfferLine } from "./overnight-shared";
@@ -48,7 +49,7 @@ export type AfterDateEpisode = {
   sides: readonly [SideOutcome, SideOutcome] | null;
 };
 
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+const firstNameOf = (name: string) => shortName(name) || name;
 /** The date's cue worth quoting in a text (#2724: never a bare "sit"), or null. */
 const cueOf = (cue: string | null | undefined) => (cue && tellingCue(cue) ? cue.trim() : null);
 const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 80)}"`;
@@ -69,6 +70,8 @@ export function afterDateLines(ep: AfterDateEpisode, side: "a" | "b"): string[] 
   const mine = ep.sides?.[me] ?? null;
   const liked = cueOf(mine?.want_met);
   const uncomfortable = cueOf(mine?.dealbreaker_hit);
+  // Engine v8: they did this character's dealbreaker on the date itself.
+  const did = mine?.crossed ? `${them} did the one thing I can't stand` : null;
 
   const lines: string[] = [];
   switch (ep.ending) {
@@ -79,12 +82,12 @@ export function afterDateLines(ep: AfterDateEpisode, side: "a" | "b"): string[] 
       break;
     case "friends":
       lines.push(again ? `So, ${them} again${where}. Easy company. And I think friends is where it lands.` : `So. ${them}${where}. Nice, honestly. And I think that's where it stays.`);
-      lines.push(reflection ?? (uncomfortable ? `The bit about ${quote(uncomfortable)} put me off a little, if I'm honest.` : "Nothing wrong with it, there just wasn't a spark on my side."));
+      lines.push(reflection ?? (did ? `${did}, if I'm honest.` : uncomfortable ? `The bit about ${quote(uncomfortable)} put me off a little, if I'm honest.` : "Nothing wrong with it, there just wasn't a spark on my side."));
       lines.push("Did you see that coming, or is it just me?");
       break;
     case "disaster":
       lines.push(again ? `Well. ${them} again${where}, and it went about as badly as it could.` : `Well. That was ${them}${where}.`);
-      lines.push(reflection ?? (uncomfortable ? `${quote(uncomfortable)} was the moment it went sideways for me.` : "It got away from both of us. I'm still a bit wound up about it."));
+      lines.push(reflection ?? (did ? `${did}. That was the moment it went sideways for me.` : uncomfortable ? `${quote(uncomfortable)} was the moment it went sideways for me.` : "It got away from both of us. I'm still a bit wound up about it."));
       lines.push("What would you have done in my shoes?");
       break;
   }
@@ -126,12 +129,12 @@ type Row = {
 async function load(db: Db, userId: string, episodeId: string): Promise<{ ok: true; row: Row; side: "a" | "b" } | AfterDateFail> {
   const { rows } = await db.query<Row>(
     `select e.id, e.status, (e.setup->>'ending_final')::boolean as ending_final, e.ending, e.creator_id, e.setup->>'venue' as venue, e.created_at, e.reflections, e.sides, ${dateNumberSql("e")} as date_number,
-            a.id as a_id, a.name as a_name, a.owner_id as a_owner, b.id as b_id, b.name as b_name, b.owner_id as b_owner
+            a.id as a_id, ${filmedSql("a", "name", "$2::text")} as a_name, a.owner_id as a_owner, b.id as b_id, ${filmedSql("b", "name", "$2::text")} as b_name, b.owner_id as b_owner
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
       where e.id = $1`,
-    [episodeId],
+    [episodeId, userId],
   );
   const row = rows[0];
   if (!row) return fail(404, "not_found", "Not found.");
@@ -264,7 +267,7 @@ type OptedInSide = {
 const OPTED_IN_SIDES_SQL = (where: string) => `
   select e.id as episode_id, e.ending, e.sides, t.id as thread_id, t.user_id, t.character_id,
          t.character_id = e.character_a as is_a,
-         case when t.character_id = e.character_a then b.name else a.name end as partner,
+         case when t.character_id = e.character_a then ${filmedSql("b", "name", "t.user_id")} else ${filmedSql("a", "name", "t.user_id")} end as partner,
          case when t.character_id = e.character_a then b.id else a.id end as partner_id,
          exists (select 1 from episodes f where f.followup_of = e.id) as booked,
          case when t.character_id = e.character_a then a.name else b.name end as name,

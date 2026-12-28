@@ -19,7 +19,7 @@
  * Pure, no server imports.
  */
 import type { Outcome } from "./engine";
-import { seedFrom } from "./engine";
+import { seedFrom, tripped } from "./engine";
 import type { LineInner, SeeAgain } from "./inner-life";
 import { agreedPlan } from "./plans";
 import { endingDetailOf, type Ending, type EndingDetail } from "./rules";
@@ -41,8 +41,7 @@ export function walkOutSide(outcome: Pick<Outcome, "ending" | "seed" | "sides">)
   const seed = outcome.seed ?? 0;
   if (roll("walk-out", seed) >= WALK_OUT_SHARE) return null;
   const [a, b] = outcome.sides;
-  if (a.dealbreaker_hit && !b.dealbreaker_hit) return "a";
-  if (b.dealbreaker_hit && !a.dealbreaker_hit) return "b";
+  if (tripped(a) !== tripped(b)) return tripped(a) ? "a" : "b";
   if (a.satisfied !== b.satisfied) return a.satisfied ? "b" : "a";
   return roll("walk-out-side", seed) < 0.5 ? "a" : "b";
 }

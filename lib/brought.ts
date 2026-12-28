@@ -4,6 +4,7 @@
  * text lib/brought-hello.ts, and the wording of every later reply lib/companion-prompt.ts (PromptBrought).
  */
 import type { T } from "./i18n/translate";
+import { betweenLetters } from "./text";
 
 /**
  * What a date is played from that a character brought here can lack: the three its person isn't asked for, and its bio
@@ -44,6 +45,25 @@ export const offShowAmongSql = (...ids: string[]): string => `exists (select 1 f
 /** SQL: one of the two on the episode in `e` is off the show. Its date is the people's on it, and in no list or count. */
 export const offShowDateSql = (e: string): string => offShowAmongSql(`${e}.character_a`, `${e}.character_b`);
 
+/**
+ * SQL: a line of the sheet of `alias`, one of the two on the episode in `e`, as `viewer` reads it on their date. To anybody
+ * but its owner, one off the show is still who the date was filmed with (the sheets it kept, episodes.setup): whatever has
+ * been changed since is its owner's alone. Only a date from before they were kept (October 2026) falls back on today's name.
+ */
+export const filmedSql = (alias: string, line: "name" | "pronouns" | "dealbreaker", viewer: string, e = "e"): string => {
+  const filmed = `${e}.setup -> (case when ${alias}.id = ${e}.character_a then 'sheet_a' else 'sheet_b' end) ->> '${line}'`;
+
+  return `case when ${knownToSql(alias, viewer)} then ${alias}.${line} else ${line === "name" ? `coalesce(${filmed}, ${alias}.name)` : filmed} end`;
+};
+
+/**
+ * SQL: who sees a date as it's saved: `asked`, but never everyone while one of its two (`a` and `b`, id expressions) is off
+ * the show. They were read before the date was written, maybe minutes ago, so they're looked at again here and held until
+ * it's in: one going off the show meanwhile is off it already, or finds this date among its public ones (lib/off-show.ts).
+ */
+export const savedVisibilitySql = (asked: string, a: string, b: string): string =>
+  `case when ${asked} = 'public' and (select bool_or(${offShowSql("two")}) from (select brought_at, visibility from characters where id in (${a}, ${b}) for share) two) then 'unlisted' else ${asked} end`;
+
 /** SQL: the companion chat in `t` is there for whoever began it: not one with somebody else's character that's gone back off the show. */
 export const knownThreadSql = (t: string): string => `exists (select 1 from characters kept where kept.id = ${t}.character_id and ${knownToSql("kept", `${t}.user_id`)})`;
 
@@ -80,9 +100,6 @@ export function sentences(text: string): string[] {
 
   return [...ended, flat.slice(from).trim()].filter(Boolean);
 }
-
-/** The last place by `at` that cuts no letter in two: an emoji is one, however many characters it takes. */
-const betweenLetters = (text: string, at: number): number => new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text).containing(at)?.index || at;
 
 /**
  * Their words in pieces a fact can hold, as typed: cut where a sentence ends, else at a space, else between two letters.

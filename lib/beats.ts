@@ -47,15 +47,19 @@ export type ActBeat = {
 /**
  * The turn (lib/date-turn.ts): the one moment, mid-date, that the decided ending comes from, as a few consecutive lines
  * (each speaker's private note for that one line) and where it leaves each side for every line after. Only on a rules
- * plan, only when EARNED_ENDINGS is on. Like the beats, a note carries only its own side's private words.
+ * plan (a crossing: on any), only when EARNED_ENDINGS is on. Like the beats, a note carries only its own side's private
+ * words, but for one: the line that does the other's dealbreaker says what to do, never that it is one (`theirs`).
  */
 export type DateTurn = {
-  /** What it turns on: an engine fact (a tripped dealbreaker, a missed agenda, an unmet want) or the two's own material. */
-  kind: "dealbreaker" | "heard" | "agenda" | "takes" | "want" | "friends" | "wobble";
+  /**
+   * What it turns on: an engine fact (a dealbreaker one of them does in front of the other, one that tripped on who they
+   * are, a missed agenda, an unmet want) or the two's own material.
+   */
+  kind: "crossing" | "dealbreaker" | "heard" | "agenda" | "takes" | "want" | "friends" | "wobble";
   /** The side it lands on (the one who cools, or doubts). */
   on: "a" | "b";
   /** The lines of the moment, in order, alternating from the first one's side. */
-  steps: { side: "a" | "b"; note: string }[];
+  steps: { side: "a" | "b"; note: string; /** The note quotes the OTHER side's private words: that line is never written on a creator's own key. */ theirs?: true }[];
   /** Where it leaves each side, for every line after it. Absent for a wobble: that one is over when its lines are. */
   after?: { a: string; b: string };
 };
@@ -228,7 +232,9 @@ export function dateFacts(input: DateInput, outcome: Outcome, characters: [Chara
     facts.push(`${names[s]} is ${temperament(sides[s].signals).replace(/\byour\b/g, "their")}.`);
     facts.push(`${names[s]} is privately hoping to find a partner who is "${characters[s].persona.want}" — give them a concrete moment to look for it (never have them say it aloud).`);
     if (so.want_met) facts.push(`${names[s]}'s hope for the date is met by ${names[o]}'s "${so.want_met}" side.`);
-    if (so.dealbreaker_hit) facts.push(`${names[o]}'s "${so.dealbreaker_hit}" side trips ${names[s]}'s dealbreaker.`);
+    // A crossing is written already, as lines of its own (lib/date-turn.ts): whoever plans the date plans around it.
+    if (so.crossed) facts.push(`About a third of the way in, ${names[o]} does the one thing ${names[s]} can't stand, and ${names[s]} says so. Those lines are already written: don't plan them, and let what follows come from them.`);
+    else if (so.dealbreaker_hit) facts.push(`${names[o]}'s "${so.dealbreaker_hit}" side trips ${names[s]}'s dealbreaker.`);
     const cause = AGENDA_CAUSES[sides[s].agendaId];
     facts.push(
       `${names[s]}'s secret goal (${AGENDA_GOALS[sides[s].agendaId]}) ${so.agenda_met ? "pays off" : "doesn't pay off"}: ` +
@@ -392,8 +398,9 @@ function rulesBeat(input: DateInput, outcome: Outcome, s: Side, act: number, wan
     if (mine.want_met) parts.push(`Somewhere in this act they turn out to be what you were hoping for ("${want}"), in a way you can see. Let it land.`);
     else parts.push(`You're quietly weighing whether they're "${want}" — the thing you're really hoping for in someone — by what you ask them and how they answer.`);
     if (theirs.want_met) parts.push("Something true about you comes out this act, and it lands well with them. Don't push it; just be yourself.");
-    if (mine.dealbreaker_hit) parts.push(`Something in them rubs against the one thing you can't stand ("${me.sheet.dealbreaker}"). It shows before you say a word.`);
-    if (theirs.dealbreaker_hit) parts.push("Without meaning to, you show a side of yourself that doesn't sit well with them.");
+    // A crossing plays on lines of its own (lib/date-turn.ts), so no beat asks for it a second time.
+    if (mine.dealbreaker_hit && !mine.crossed) parts.push(`Something in them rubs against the one thing you can't stand ("${me.sheet.dealbreaker}"). It shows before you say a word.`);
+    if (theirs.dealbreaker_hit && !theirs.crossed) parts.push("Without meaning to, you show a side of yourself that doesn't sit well with them.");
     // The other side's secret goal turns on something YOU do: play that moment (you're never told why it matters).
     parts.push(`At some point this act, you ${theirs.agenda_met ? theirCause.met : theirCause.missed}.`);
     parts.push(mine.agenda_met ? "Your secret agenda for tonight goes your way." : "Your secret agenda for tonight doesn't go your way, and it shows on your face.");

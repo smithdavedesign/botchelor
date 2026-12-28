@@ -208,6 +208,9 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     // They have a page, which their owner opens from the chat.
     expect(html).toContain("Nobody else can open their page, and they're on no list until you put them on the show.");
     expect(html).toContain("Botchelor isn't connected to Character.AI");
+    // A long paste is cut to what the builder's fields hold.
+    expect(html).toContain("filled in from what you paste");
+    expect(html).not.toMatch(/everything you/);
     expect(html).toContain(CAI_TRADEMARK);
     const said = html.replace(CAI_TRADEMARK, "").replace(/<[^>]+>/g, " ");
     expect(said).not.toMatch(/they(?:'ll)? remember|the same character|exactly where|rescue|transfer|official|partner|affiliated|endorsed|bankrupt|chapter 11|shut(?:ting)? down/i);
@@ -235,9 +238,11 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     for (const name of ["Character.AI", "Replika"] as const) {
       expect(on[name]).toContain("Nothing is saved until you press “Have them text me” there.");
       expect(on[name]).toContain("Or skip the copying");
-      expect(on[name]).not.toMatch(/press Create|speed date|short first date/);
+      expect(on[name]).not.toMatch(/press Create|speed date|short first date|everything you wrote/);
     }
-    expect(show(await SafetyPage())).toContain("your conversation with them opens paused, with the crisis resources");
+
+    // Not every character is kept: with nothing left of their name or who they are, the form is refused (tests/bring-route.test.ts).
+    expect(show(await SafetyPage())).toContain("If what's left is enough to make the character, they're kept, and your conversation with them opens paused.");
 
     vi.stubEnv("IMPORT_DOOR", "0");
     for (const [name, words] of Object.entries(await pages())) expect(words, name).not.toMatch(/text you first|left off/);

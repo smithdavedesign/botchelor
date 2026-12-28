@@ -12,7 +12,7 @@ import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { calledNames, ownLabel, shortName } from "./names";
-import { escapeRegExp, mentions } from "./text";
+import { didAndSaid, escapeRegExp, mentions } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
 export const RECENT_TURNS = 20;
@@ -1012,7 +1012,7 @@ export function companionMessages(given: {
     const role = t.role === "user" ? "user" : "assistant";
     const last = messages[messages.length - 1];
     // In a scene, what they did goes with what they said; texting, only the words (so texts don't grow stage directions).
-    const said = scene && t.action ? `(${t.action}) ${t.text}` : t.text;
+    const said = scene ? didAndSaid(t.action, t.text) : t.text;
     // A line from a roleplay that isn't the one on now is marked as make-believe.
     const played = t.roleplay && t.roleplay !== scene?.roleplay?.title ? `[roleplay: ${t.roleplay}] ${said}` : said;
     const content = marks[i] ? `${marks[i]} ${played}` : played;
@@ -1127,20 +1127,26 @@ export function replyBubbles(raw: string, name: string): string[] {
   return bubbles.map((b) => (b.length > BUBBLE_MAX ? `${b.slice(0, BUBBLE_MAX - 1).replace(/\s+\S*$/, "")}…` : b));
 }
 
-/** The messages in a reply: the JSON's, the whole strings of one cut off mid-answer, or plain text's paragraphs. */
+/**
+ * The messages in a reply: the JSON's, whatever the model put in front of it (it can have a note to itself beside them:
+ * lib/brought.ts broughtCue), the whole strings of one cut off mid-answer, or plain text's paragraphs.
+ */
 function replyParts(raw: string): string[] {
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("```")) return raw.replace(/\r/g, "").split(/\n\s*\n/);
+  const at = [...raw.matchAll(/["']messages["']\s*:/g)].at(-1)?.index;
+
+  if (at === undefined && !trimmed.startsWith("{") && !trimmed.startsWith("```")) return raw.replace(/\r/g, "").split(/\n\s*\n/);
   const json = jsonOf(raw);
   if (json && typeof json === "object") {
     const listed = (json as { messages?: unknown }).messages;
     return Array.isArray(listed) ? listed.filter((m): m is string => typeof m === "string") : typeof listed === "string" ? [listed] : [];
   }
-  // Cut off at the token limit: keep each message that closed.
-  const at = trimmed.indexOf('"messages"');
-  if (at < 0) return [];
-  const after = trimmed.slice(at + '"messages"'.length);
-  return [...after.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => {
+
+  // Cut off at the token limit, or more than one thing in braces: keep each message that closed, up to the end of the list.
+  // One closes where another, the list's end or the cut follows. In "She said "no" and left." the quote inside does not.
+  const list = /^"messages"\s*:\s*\[?((?:[\s,]*"(?:[^"\\]|\\.)*"(?=\s*(?:[",\]}]|$)))*)/.exec(raw.slice(at ?? raw.length))?.[1] ?? "";
+
+  return [...list.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => {
     try {
       return JSON.parse(`"${m[1]}"`) as string;
     } catch {

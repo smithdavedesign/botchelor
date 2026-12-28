@@ -5,7 +5,7 @@ import { MIXER_FILL_HOUR_UTC, siblingEpisode, DOUBLE_VENUE } from "@/lib/group-d
 import { api, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter, newUserCookie } from "./helpers";
 import { seasonCastIds } from "@/lib/season-cast";
 import { airEpisode } from "@/lib/air";
-import { sharedTable } from "@/lib/house-matchmaker";
+import { sharedTables } from "@/lib/house-matchmaker";
 import { runDueMixers } from "@/lib/group-dates-run";
 import { GET as doublesGet, POST as doublesPost } from "@/app/api/doubles/route";
 import { GET as inviteGet, POST as invitePost } from "@/app/api/doubles/[id]/route";
@@ -58,6 +58,7 @@ async function agent(name: string, extra: Record<string, unknown> = {}) {
   return { ctx, id: made.character.id as string, agentId: made.agent_id as string };
 }
 const house2 = () => seasonCastIds().find((id) => id !== HOUSE_PARTNER_ID)!;
+const sharedTable = async (one: string, other: string): Promise<boolean> => (await sharedTables(t.db, [one, other])).size > 0;
 const house3 = () => seasonCastIds().filter((id) => id !== HOUSE_PARTNER_ID)[1]!;
 
 describe("double dates (lib/group-dates)", () => {
@@ -315,9 +316,9 @@ describe("the table is remembered (group dates PR B)", () => {
     expect(String(block!.you_met_once)).toMatch(/double date/);
 
     // The matchmaker's observed-chemistry check: cross-table pairs count, same-table partners don't (they dated).
-    expect(await sharedTable(t.db, a.id, second)).toBe(true);
-    expect(await sharedTable(t.db, a.id, house2())).toBe(true);
-    expect(await sharedTable(t.db, a.id, HOUSE_PARTNER_ID)).toBe(false);
+    expect(await sharedTable(a.id, second)).toBe(true);
+    expect(await sharedTable(a.id, house2())).toBe(true);
+    expect(await sharedTable(a.id, HOUSE_PARTNER_ID)).toBe(false);
   });
 });
 
@@ -363,7 +364,7 @@ describe("mixers (group dates M2)", () => {
     const missed = singles.map((s) => s.id).find((id) => !dated.has(id))!;
     expect((mine?.people ?? []).map((pn) => pn.id).sort()).toEqual([...dated].filter((id) => id !== singles[0].id).sort());
     expect((mine?.met ?? []).map((m) => m.id)).toEqual([missed]);
-    expect(await sharedTable(t.db, singles[0].id, missed)).toBe(true);
+    expect(await sharedTable(singles[0].id, missed)).toBe(true);
 
     // David 2026-10-25: the character saves its own take on who it liked, and a later first date carries it.
     const taken = await call(

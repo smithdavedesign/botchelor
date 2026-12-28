@@ -16,10 +16,12 @@ type Props = {
   revealed: boolean;
   answer?: string;
   correct?: boolean;
+  /** Who did it on this very date, and the line they did it on (engine v8). */
+  done?: { by: string; line: string };
 };
 
 /** Guess the dealbreaker (PRD): pick which of four is the character's real dealbreaker, before the reveal. */
-export default function DealbreakerQuiz({ episodeId, characterName, options, myPick, revealed, answer, correct }: Props) {
+export default function DealbreakerQuiz({ episodeId, characterName, options, myPick, revealed, answer, correct, done }: Props) {
   const t = useT();
   const { busy, error, run } = useAction();
   const [picked, setPicked] = useState<string | null>(myPick);
@@ -28,6 +30,7 @@ export default function DealbreakerQuiz({ episodeId, characterName, options, myP
     // The dealbreaker is said as written, and most end on a full stop: the sentence adds one only when it doesn't
     // (visual audit 2026-11-20: "…at all times..").
     const stop = answer && /[.!?…]["”')]*$/.test(answer.trim()) ? "" : ".";
+    const tonight = done && <p>{t("{name} did it on this date: “{line}”", { name: done.by, line: done.line })}</p>;
     // Someone who never guessed is told the answer once, plainly (2026-11-22 audit: "You didn't guess this one." and then
     // "You didn't predict this one." were the page's last words); the result and its points are for those who played.
     if (!myPick) {
@@ -37,6 +40,7 @@ export default function DealbreakerQuiz({ episodeId, characterName, options, myP
             {fillNodes(t("{name}'s real dealbreaker: {answer}"), { name: characterName, answer: <strong>{answer}</strong> })}
             {stop}
           </p>
+          {tonight}
         </section>
       );
     }
@@ -49,6 +53,7 @@ export default function DealbreakerQuiz({ episodeId, characterName, options, myP
           {picked === answer ? t("You picked it:") : t("You picked “{pick}”:", { pick: picked ?? "" })}{" "}
           {correct ? t("+{n} points.", { n: POINTS_PER_DEALBREAKER_PICK }) : t("0 points.")}
         </p>
+        {tonight}
       </section>
     );
   }

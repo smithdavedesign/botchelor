@@ -14,6 +14,7 @@ import { forgetLatestHouseScene } from "./house-scenes";
 import { shortName } from "./names";
 import { SEND_DAYS } from "./newsletter-issue";
 import { poolShare, withinShare } from "./pool-share";
+import { forgetPromptExamples } from "./prompt-examples";
 import { recapWithout, templateNarrative, type SeasonRecapData } from "./season-recap";
 import { forgetContentSitemap } from "./seo";
 import { inBackground } from "./sets";
@@ -23,7 +24,7 @@ import { escapeRegExp, mentions } from "./text";
 
 type Gone = { id: string; name: string };
 
-type TheirDate = { id: string; a: string; b: string; day: string | null; was_public: boolean };
+type TheirDate = { id: string; a: string; b: string; a_name: string | null; b_name: string | null; day: string | null; was_public: boolean };
 
 /** Their statements go out together, this many at a time: pages keep the rest of the pool. */
 const AT_ONCE = poolShare(4);
@@ -33,6 +34,17 @@ const NAMED_NOTICES = ["ceremony_held", "recoupling", "backing_settled", "situat
 
 /** A pattern, as Postgres reads one, that finds any of these whole. */
 const found = (words: readonly string[]): string => `(?<!\\w)(${words.map(escapeRegExp).join("|")})(?!\\w)`;
+
+/** Each as it's called now and, renamed since, as its dates called it: the show printed the name of the day. */
+function asCalled(gone: readonly Gone[], dates: readonly TheirDate[]): Gone[] {
+  const filmed = dates.flatMap((d) => [{ id: d.a, name: d.a_name }, { id: d.b, name: d.b_name }]);
+
+  return gone.flatMap(({ id, name }) => {
+    const then = filmed.flatMap((c) => (c.id === id && c.name ? [c.name] : []));
+
+    return [...new Set([name, ...then])].map((called) => ({ id, name: called }));
+  });
+}
 
 /** A pattern that finds them by id or by first name. */
 const byNameOf = (gone: readonly Gone[]): string => found(gone.flatMap((c) => [c.id, shortName(c.name)]));
@@ -55,7 +67,8 @@ export async function takeOffShow(pool: Db, characterIds: readonly string[]): Pr
 
   const { rows: dates } = await db.query<TheirDate>(
     `with theirs as (
-       select id, character_a as a, character_b as b, visibility = 'public' as was_public, to_char(revealed_at at time zone 'UTC', 'YYYY-MM-DD') as day
+       select id, character_a as a, character_b as b, setup #>> '{sheet_a,name}' as a_name, setup #>> '{sheet_b,name}' as b_name,
+              visibility = 'public' as was_public, to_char(revealed_at at time zone 'UTC', 'YYYY-MM-DD') as day
          from episodes where character_a = any($1) or character_b = any($1)
      ), down as (update episodes set visibility = 'unlisted' where id in (select id from theirs where was_public))
      select * from theirs`,
@@ -63,15 +76,17 @@ export async function takeOffShow(pool: Db, characterIds: readonly string[]): Pr
   );
 
   const dateIds = dates.map((d) => d.id);
+  const called = asCalled(gone, dates);
 
   await Promise.all([
     withdrawFromAuditions(db, ids).catch(soft("off the show: the audition")),
-    dropFromStories(db, gone).catch(soft("off the show: story state")),
-    forgetWithDates(db, gone, dateIds).catch(soft("off the show: memories")),
-    takeDown(db, gone, dates).catch(soft("off the show: what was printed")),
-    shortenRecaps(db, gone, dateIds).catch(soft("off the show: season recaps")),
+    dropFromStories(db, called).catch(soft("off the show: story state")),
+    forgetWithDates(db, called, dateIds).catch(soft("off the show: memories")),
+    takeDown(db, called, dates).catch(soft("off the show: what was printed")),
+    shortenRecaps(db, called, dateIds).catch(soft("off the show: season recaps")),
   ]);
   forgetContentSitemap();
+  forgetPromptExamples();
   inBackground(() => leftTheAir(db, ids, dates.filter((d) => d.was_public)));
 }
 

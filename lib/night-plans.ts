@@ -111,7 +111,7 @@ export function fitKey(built: BuiltDate, decided: Outcome): string {
     decided.ending,
     decided.drama_question,
     decided.drama_answer,
-    decided.sides.map((x) => [x.wants_another, x.agenda_met, x.dealbreaker_hit, x.want_met, x.note_followed]),
+    decided.sides.map((x) => [x.wants_another, x.agenda_met, x.dealbreaker_hit, x.want_met, x.note_followed, ...(x.crossed ? ["crossed"] : [])]),
   ];
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 }

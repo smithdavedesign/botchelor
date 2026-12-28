@@ -5,6 +5,7 @@
 import { VISIBILITY_RULES, WAIT_MAX_SECONDS } from "../index";
 import { BROWSE_MINE, BROWSE_SORTS } from "../tool-defs";
 import { mayOpenDateSql } from "../../date-access";
+import { filmedSql } from "../../brought";
 import { type Db } from "../../db";
 import { TIPPED_NO_POINTS, tippedEpisodes } from "../../tipped";
 import { type Turn } from "../../conversation";
@@ -126,7 +127,7 @@ async function episodeData(db: Db, args: Record<string, unknown>, session: Sessi
  */
 export async function dateShareFor(db: Db, episodeId: string, ownerId: string) {
   const { rows } = await db.query<{ mine: string; theirs: string; first: boolean; date_number: number | null }>(
-    `select c.name as mine, o.name as theirs,
+    `select c.name as mine, ${filmedSql("o", "name", "$2")} as theirs,
             not exists (select 1 from episodes p where p.id <> e.id and p.status = 'ready' and (p.character_a = c.id or p.character_b = c.id) and p.created_at < e.created_at) as first,
             (select count(*)::int from episodes p where p.status = 'ready' and p.id <> e.id and p.created_at < e.created_at and ((p.character_a = e.character_a and p.character_b = e.character_b) or (p.character_a = e.character_b and p.character_b = e.character_a))) + 1 as date_number
        from episodes e
@@ -662,7 +663,7 @@ export async function handleAirDate(args: Record<string, unknown>, session: Sess
     // #193: an agent that played the other side hears who the host is (a character's name, never an agent id).
     const on = (
       await db.query<{ host: string }>(
-        `select a.name as host from episodes e join characters a on a.id = e.character_a join characters b on b.id = e.character_b
+        `select ${filmedSql("a", "name", "$2")} as host from episodes e join characters a on a.id = e.character_a join characters b on b.id = e.character_b
               where e.id = $1 and (e.partner_performer = $2 or b.owner_id = $2)`,
         [episodeId, who.id],
       )

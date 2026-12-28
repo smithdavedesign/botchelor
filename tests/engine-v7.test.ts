@@ -3,7 +3,7 @@
  * on a few percent of their dates; v7 also meets one on a shared theme with what the other is, counting half.
  */
 import { describe, expect, it } from "vitest";
-import { deterministicTraced, seedFrom, wantMet, CURRENT_ENGINE_VERSION, type CharacterSheet, type DateInput, type DateSignals, type EngineVersion, type SideSetup } from "@/lib/engine";
+import { deterministicTraced, seedFrom, wantMet, type CharacterSheet, type DateInput, type DateSignals, type EngineVersion, type SideSetup } from "@/lib/engine";
 import { baseSignals, sheetSignals } from "@/lib/temperament";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { randomOcs, roleLine, RANDOM_OC_GENRES } from "@/lib/random-oc";
@@ -43,10 +43,6 @@ function firstDates(as: C[], bs: C[], version: EngineVersion) {
 }
 
 describe("engine v7: wants met on meaning", () => {
-  it("is what new dates are decided with", () => {
-    expect(CURRENT_ENGINE_VERSION).toBe(7);
-  });
-
   it("meets a want on a shared theme, with the other side's word, and only from v7", () => {
     const witty = { traits: ["witty", "warm", "loyal"], bio: "Runs a ferry.", want: "A long walk" };
     expect(wantMet("Someone who laughs at the wrong moment too", witty, 7)).toEqual({ cue: "witty", how: "theme" });

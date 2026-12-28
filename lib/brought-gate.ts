@@ -7,8 +7,9 @@
 import { offShow, offShowSql, unsaidOf, type Unsaid } from "./brought";
 import type { Db } from "./db";
 import { ApiError } from "./http";
-import { getMetaT } from "./i18n/server";
-import { andWords, shortName } from "./names";
+import { getMetaLocale, getMetaT } from "./i18n/server";
+import { listIn } from "./i18n/words";
+import { shortName } from "./names";
 
 export type BroughtRefusal = { error: "unfinished" | "off_show"; message: string; missing?: Unsaid[]; href?: string; link?: string };
 
@@ -48,11 +49,11 @@ export async function unfinished(c: Sheet): Promise<OwnRefusal | null> {
   if (!missing.length) return null;
   const t = await getMetaT();
   const name = shortName(c.name);
-  const words: Record<Unsaid, string> = { bio: t("a bio"), traits: t("three traits"), want: t("something they want"), dealbreaker: t("a dealbreaker") };
+  const words: Record<Unsaid, string> = { bio: t("a bio"), traits: t("three traits"), want: t("something to want"), dealbreaker: t("a dealbreaker") };
 
   return {
     error: "unfinished",
-    message: t("Give {name} {things} first.", { name, things: andWords(missing.map((m) => words[m]), t) }),
+    message: t("Give {name} {things} first.", { name, things: listIn(await getMetaLocale(), missing.map((m) => words[m])) }),
     href: `/characters/${c.id}/edit`,
     link: t("Finish {name}'s profile", { name }),
     missing,
@@ -65,7 +66,13 @@ export async function keptToOwner(c: Shown): Promise<OwnRefusal | null> {
   const t = await getMetaT();
   const name = shortName(c.name);
 
-  return { error: "off_show", message: t("Only you can see {name}. Put them on the show first.", { name }), href: `/characters/${c.id}#manage`, link: t("{name}'s page", { name }) };
+  return {
+    error: "off_show",
+    // By the name of the button that does it (app/characters/[id]/OwnerControls.tsx).
+    message: t("Only you can see {name}. Press “{button}” on their page first.", { name, button: t("Make public") }),
+    href: `/characters/${c.id}#manage`,
+    link: t("{name}'s page", { name }),
+  };
 }
 
 /** Why it can't meet anybody else's character yet (a swipe, a match, a night with other people), or null. */

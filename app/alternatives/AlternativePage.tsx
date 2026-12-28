@@ -111,7 +111,7 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
         <h2>{t("How bringing them over works")}</h2>
         {short && (
           <p>
-            {fillNodes(t("The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring everything you wrote:"), { link: <Link href={importHref}>{t("Bring your character")}</Link> })}
+            {fillNodes(t("The short way: on {link}, say who they are and where you two left off, and they text you first, in a private chat. To bring more of what you wrote:"), { link: <Link href={importHref}>{t("Bring your character")}</Link> })}
           </p>
         )}
         <ol className="import-how-list">

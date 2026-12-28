@@ -26,6 +26,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { approvedPortraitId, getApprovedAsset } from "./assets";
 import { datePhotoPath, datePhotoTexts } from "./companion-shared";
+import { filmedSql } from "./brought";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import type { Opens } from "./kept-files";
@@ -137,9 +138,9 @@ export async function datePhotoFacts(db: Db, episodeId: string, viewerId: string
     `select e.id, e.created_at, e.setup->>'venue' as venue, e.visibility,
             coalesce($2::text in (a.owner_id, b.owner_id, e.creator_id), false) as mine,
             (select count(*) from reports r where r.episode_id = e.id) >= $3::int as hidden,
-            a.id as a_id, a.name as a_name, a.avatar_hue as a_hue, a.is_house as a_house,
+            a.id as a_id, ${filmedSql("a", "name", "$2::text")} as a_name, a.avatar_hue as a_hue, a.is_house as a_house,
             a.visibility = 'private' as a_private, (a.visibility <> 'private' or coalesce(a.owner_id = $2::text, false)) as a_face,
-            b.id as b_id, b.name as b_name, b.avatar_hue as b_hue, b.is_house as b_house,
+            b.id as b_id, ${filmedSql("b", "name", "$2::text")} as b_name, b.avatar_hue as b_hue, b.is_house as b_house,
             b.visibility = 'private' as b_private, (b.visibility <> 'private' or coalesce(b.owner_id = $2::text, false)) as b_face
        from episodes e
        join characters a on a.id = e.character_a

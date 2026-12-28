@@ -13044,6 +13044,11 @@ main:has(> .episode-page) {
     display: inline;
   }
 }
+/* The line somebody can't stand (engine v8) can be something done, not said: then the caption is where it happens. */
+.episode-read .chat-crossed .chat-meta {
+  display: inline;
+  order: 0;
+}
 .episode-read.has-more:has(> .episode-read-more:not([open])) .chat-thread > .chat-item:nth-child(n + 5),
 .episode-read.has-more:has(> .episode-read-more:not([open])) .chat-walkout {
   display: none;
@@ -16321,7 +16326,8 @@ button.thread-menu-item:hover:not(:disabled) {
 }
 /* The diary cam on the confessional set, the camera rolling: a REC light in the corner (its words hidden from screen
    readers: it's set dressing). */
-.diary-cam-set {
+/* Both classes, because .on-set comes later and pads all four sides: without the room, the light sat on the first face. */
+.diary-cam-set.on-set {
   position: relative;
   padding-top: calc(var(--space-4) + 1.1rem);
 }

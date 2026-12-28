@@ -52,7 +52,7 @@ const idWhere = (prefix: string, ok: (id: string) => boolean): string => {
 };
 const happens = (prefix: string, over: Partial<GiftFacts> = {}) => idWhere(prefix, (id) => giftHappens(facts({ ...over, episode_id: id })));
 
-type DateOpts = { ending?: Ending; venue?: string; at?: Date; visibility?: string; aired?: boolean; creator?: string; walked?: "a" | "b"; rejected?: "a" | "b"; line?: string };
+type DateOpts = { ending?: Ending; venue?: string; at?: Date; visibility?: string; aired?: boolean; creator?: string; walked?: "a" | "b"; rejected?: "a" | "b"; crossed?: "a" | "b"; line?: string };
 /** A finished date between two characters, aired publicly unless told otherwise. */
 async function dated(id: string, a: string, b: string, o: DateOpts = {}) {
   const at = (o.at ?? new Date(NOW.getTime() - 3_600_000)).toISOString();
@@ -61,9 +61,9 @@ async function dated(id: string, a: string, b: string, o: DateOpts = {}) {
     { side: "b", dialogue: o.line ?? "I have never trusted a giraffe.", ...(o.walked === "b" ? { walked_out: true } : {}) },
   ];
   await t.db.query(
-    `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending, created_at, revealed_at, transcript, status, visibility, setup, drama_question, drama_answer)
-     values ($1, $2, $3, $4, 'a place', '{}'::jsonb, '[]'::jsonb, '', '', $5, $6, $7, $8::jsonb, 'ready', $9, $10::jsonb, $11, $12)`,
-    [id, o.creator ?? "system", a, b, o.ending ?? "second_date", at, o.aired === false ? null : at, JSON.stringify(transcript), o.visibility ?? "public", JSON.stringify({ venue: o.venue ?? "safari" }), o.rejected ? "rejected" : null, o.rejected ?? null],
+    `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending, created_at, revealed_at, transcript, status, visibility, setup, drama_question, drama_answer, sides)
+     values ($1, $2, $3, $4, 'a place', '{}'::jsonb, '[]'::jsonb, '', '', $5, $6, $7, $8::jsonb, 'ready', $9, $10::jsonb, $11, $12, $13::jsonb)`,
+    [id, o.creator ?? "system", a, b, o.ending ?? "second_date", at, o.aired === false ? null : at, JSON.stringify(transcript), o.visibility ?? "public", JSON.stringify({ venue: o.venue ?? "safari" }), o.rejected ? "rejected" : null, o.rejected ?? null, o.crossed ? JSON.stringify([o.crossed === "a" ? { crossed: true } : {}, o.crossed === "b" ? { crossed: true } : {}]) : null],
   );
   await refreshRelationship(t.db, a, b);
   return id;
@@ -128,6 +128,8 @@ describe("the rules (lib/gift-catalog.ts)", () => {
     // A walk-out outranks the rejection that led to it: the one left at the table is the wronged one.
     expect(injuredSide({ drama_question: "rejected", drama_answer: "a", walked: "a" })).toBe("b");
     expect(injuredSide({ drama_question: "leaves_first", drama_answer: "b", walked: null })).toBeNull();
+    // Engine v8: A did what B can't stand and B walked out over it. A is the one left at the table, and the one to say sorry.
+    expect(injuredSide({ drama_question: "leaves_first", drama_answer: "b", walked: "b", crossed: "b" })).toBe("b");
     const givers = new Set<string>();
     for (let i = 0; i < 200; i++) {
       expect(giftGiver({ episode_id: `d-${i}`, injured: "a" })).toBe("b");
@@ -325,6 +327,9 @@ describe("after a date airs (lib/character-gifts.ts giftAfterAir)", () => {
       if (g) expect(g.giver_id).toBe(A);
       await t.db.query(`delete from episodes where id = $1`, [d]);
     }
+    // A did what B can't stand (engine v8) and B walked out over it: the sorry is A's to say, not B's.
+    const over = await dated(happens("crossed", { ending: "disaster", stage: "bad_blood", dates: 1, injured: "b" }), A, B, { ending: "disaster", walked: "b", crossed: "b" });
+    expect(await giftAfterAir(t.db, over, { now: NOW })).toMatchObject({ giver_id: A, receiver_id: B });
   });
 
   it("the story state: a gift that touched them lifts the receiver's trust by one, through setOpinion on that date's opinion", async () => {

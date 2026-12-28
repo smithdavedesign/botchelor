@@ -106,7 +106,7 @@ import { withoutLeadName } from "./lead-name";
 import UpNext from "./UpNext";
 import { upNextFor, type UpNextEpisode } from "@/lib/up-next";
 import { filmedAsLine, type FilmedAs } from "@/lib/filmed-as";
-import { escapeRegExp } from "@/lib/text";
+import { didAndSaid, escapeRegExp } from "@/lib/text";
 import { knownEpisodeOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
 
@@ -672,6 +672,10 @@ export default async function EpisodePage({
   const hasTheater = Boolean(episode.ending && episode.transcript && episode.transcript.length > 0);
   // A date with the show's own cast is the show: what gives its ending away folds while there's a theater (lib/show-spoilers.ts).
   const showFold = hasTheater && isShowDate(episode.characters[0]?.house, episode.characters[1]?.house);
+  // Engine v8: the quiz is about the first character's dealbreaker, so its card says when the second did it on this date.
+  // Not on a date with the show's own cast: outside the theater its page gives nothing away.
+  const crossing = showFold ? undefined : episode.transcript?.find((line) => line.crossed && line.side === "b");
+  const quizDone = crossing && { by: shortName(episode.characters[1].name), line: didAndSaid(crossing.action, crossing.dialogue) };
   // The verdict card at the end of the creator's just-filmed date (VerdictCard.tsx): their character, its reflection, push.
   const verdict: TheaterVerdict | null =
     play && episode.is_creator && creatorSide && creatorSide.side !== null
@@ -1140,7 +1144,7 @@ export default async function EpisodePage({
       )}
 
       {episode.afterglow && (
-        <ShowSpoilerFold fold={showFold}>
+        <ShowSpoilerFold fold={showFold} t={t}>
           <Afterglow episodeId={episode.id} characters={episode.characters} afterglow={episode.afterglow} secondDate={secondDate} dateNumber={dateNo} shareable={episode.visibility !== "private"} />
         </ShowSpoilerFold>
       )}
@@ -1148,7 +1152,7 @@ export default async function EpisodePage({
         <DatePhotos episodeId={episode.id} state={datePhotos} styles={DATE_PHOTO_STYLES.map((s) => ({ id: s.id, label: s.label }))} />
       ) : (
         gallery.length > 0 && (
-          <ShowSpoilerFold fold={showFold}>
+          <ShowSpoilerFold fold={showFold} t={t}>
             <DateGallery photos={gallery} names={[shortName(episode.characters[0].name), shortName(episode.characters[1].name)]} t={t} />
           </ShowSpoilerFold>
         )
@@ -1171,13 +1175,14 @@ export default async function EpisodePage({
           revealed={quiz.revealed}
           answer={quiz.answer}
           correct={quiz.correct}
+          done={quiz.as_played ? quizDone : undefined}
         />
       )}
 
       {/* The ending's call, once it has aired: only for someone who made one (the 2026-11-22 audit: "You didn't predict this
           one." under "You didn't guess this one." was the page's last word to everyone who never played). */}
       {episode.revealed && !episode.is_creator && episode.my_pick && (
-        <ShowSpoilerFold fold={showFold}>
+        <ShowSpoilerFold fold={showFold} t={t}>
         <section className="card">
           <p className={episode.my_points ? "notice" : undefined}>
             {t("You picked {pick}", { pick: t(endingLabel(episode.my_pick, dateNo)) })}

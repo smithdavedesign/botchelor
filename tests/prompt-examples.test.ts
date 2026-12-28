@@ -1,6 +1,6 @@
 import { prerender } from "react-dom/static";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { EXAMPLES_PER_TAG, examplesForTag, pickVaried, pictureTags, resetPromptExamplesForTests, type PromptExample } from "@/lib/prompt-examples";
+import { EXAMPLES_PER_TAG, examplesForTag, pickVaried, pictureTags, forgetPromptExamples, type PromptExample } from "@/lib/prompt-examples";
 import { api, named, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 // The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
@@ -15,7 +15,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await t.reset();
-  resetPromptExamplesForTests();
+  forgetPromptExamples();
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
@@ -89,7 +89,7 @@ describe("a tag's example pictures", () => {
     // The original (not PG) is never an example itself: only the twin the showcase shows.
     const nsfwPost = crypto.randomUUID();
     await t.db.query("insert into showcase_posts (id, owner_id, source, media_id, character_id, rating, medium, status, published_at) values ($1, $2, 'after_dark', $3, $4, 'nsfw', 'picture', 'live', now())", [nsfwPost, owner, original, character]);
-    resetPromptExamplesForTests();
+    forgetPromptExamples();
     expect((await examplesForTag(t.db, "place.rooftop")).map((e) => e.post_id)).toEqual([post]);
   });
 
@@ -100,7 +100,7 @@ describe("a tag's example pictures", () => {
     await publish({ status: "removed" });
     expect(await examplesForTag(t.db, "framing.close")).toEqual([]);
     const kept = await publish();
-    resetPromptExamplesForTests();
+    forgetPromptExamples();
     expect((await examplesForTag(t.db, "framing.close")).map((e) => e.post_id)).toEqual([kept.post]);
   });
 

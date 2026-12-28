@@ -1,7 +1,7 @@
 /**
  * What the GitHub workflows must keep: every action pinned to a full commit SHA (the repo refuses a run otherwise), a
  * failed Postgres check on main reaching someone like the rest of CI, the schema applied over existing rows before
- * it ships, and the live-face workers checked whenever they change.
+ * it ships, the live-face workers checked whenever they change, and a clone that hangs tried again.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,6 +28,22 @@ describe("GitHub workflows", () => {
     expect(alert).toMatch(/if: failure\(\) && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
     expect(alert).toMatch(/issues: write/);
     expect(alert).toMatch(/alert-issue\.sh open "Main is red"/);
+  });
+
+  // Three jobs in two days (2026-12-27 and 28) sat in a clone that had stopped and ran into their time limit there.
+  it("stop a clone that hangs in what main requires, and start a fresh one", () => {
+    const step = (indent: string, lines: string) => new RegExp(`^${indent}- ${lines}`, "gm");
+    const uses = String.raw`uses: actions\/checkout@\S+ # v\S+\n`;
+
+    for (const f of ["ci.yml", "pg-races.yml"]) {
+      const src = read(f);
+      const all = src.match(/uses: actions\/checkout@/g)?.length ?? 0;
+      const first = src.match(step("      ", String.raw`${uses}        id: clone\n        timeout-minutes: \d+\n        continue-on-error: true\n`))?.length ?? 0;
+      const again = src.match(step("      ", String.raw`if: steps\.clone\.outcome != 'success'\n        ${uses}        timeout-minutes: \d+\n`))?.length ?? 0;
+
+      expect(first, f).toBeGreaterThan(0);
+      expect([first, again], `${f}: every clone has a limit and a second step (copy a neighbouring job's two)`).toEqual([all / 2, all / 2]);
+    }
   });
 
   it("checks the live-face workers whenever they change", () => {
