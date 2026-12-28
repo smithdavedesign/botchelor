@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { declaredMinor, UNDER_18_MESSAGE } from "@/lib/minor-flags";
-import { characterCopy } from "@/lib/franchises";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
 import { AUDIENCES } from "@/lib/audience";
 import { getDb } from "@/lib/db";
