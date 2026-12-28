@@ -1,13 +1,15 @@
 /**
- * Where to cut a square out of a portrait so the whole head is in it.
+ * Where to cut a square out of a portrait so the whole head is in it, and little else.
  *
  * A made character's portrait is taller than it's wide, and one from the looks builder shows most of the body, so the
  * square from its middle that every list and chat showed cut heads off at the eyes (2026-12-28).
  *
- * No model looks for a face: the picture is read about 160 pixels wide. Behind nearly every portrait is a plain backdrop,
- * so the person is whatever isn't the colour at the two edges of the same row, and the head is the top of that shape.
- * With scenery behind them there is no such shape, and the square is the top of the picture: a portrait's head is near it.
+ * The square goes around the face when lib/face-finder.ts finds one. When it doesn't, the picture is read by its outline:
+ * behind nearly every portrait is a plain backdrop, so the person is whatever isn't the colour at the two edges of the
+ * same row, and the head is the top of that shape. With scenery behind them there is no such shape, and the square is the
+ * top of the picture: a portrait's head is near it.
  */
+import type { Face } from "./face-finder";
 
 /** A small copy of the picture: three bytes a pixel (red, green, blue), row by row. */
 export type Pixels = { data: Uint8Array; width: number; height: number };
@@ -23,6 +25,8 @@ const EDGE = 0.06;
 const APART = 22;
 /** An edge this far from the row above's isn't the backdrop any more (a shoulder reached it): the row above's is kept. */
 const EDGE_JUMP = 14;
+/** The square's side, in faces (brows to chin): room for hair, a hat and the shoulders' start. */
+const FACES_WIDE = 2.2;
 /** The square's side, in heads. */
 const HEADS_WIDE = 2.15;
 /** How far down the head the square's middle is. */
@@ -93,18 +97,28 @@ function headOf(rows: readonly Row[], width: number): { top: number; tall: numbe
 }
 
 /**
- * The square to cut from a tall picture for a copy `width` pixels wide, from a small copy of it: around the head, else the
- * top of the picture. Never less of the picture than the copy has pixels, so a big card isn't a blown-up crop.
+ * The square to cut from a tall picture for a copy `width` pixels wide, from a small copy of it: around the face, else
+ * around the head, else the top of the picture. Never less of the picture than the copy has pixels, so a big card isn't a
+ * blown-up crop.
  */
-export function headSquare(look: Pixels, picture: { width: number; height: number }, width: number): Square {
-  const head = headOf(shapeOf(look), look.width);
+export function headSquare(look: Pixels, picture: { width: number; height: number }, width: number, face: Face | null = null): Square {
   const side = Math.min(picture.width, picture.height);
+  const around = (x: number, y: number, across: number): Square => {
+    const size = Math.min(side, Math.max(width, Math.round(across)));
+    const inside = (middle: number, room: number) => Math.max(0, Math.min(room - size, Math.round(middle - size / 2)));
+
+    return { left: inside(x, picture.width), top: inside(y, picture.height), size };
+  };
+
+  if (face) return around(face.x * picture.width, face.y * picture.width, face.size * FACES_WIDE * picture.width);
+
+  const head = headOf(shapeOf(look), look.width);
   // A shape too wide, too thin or too far to one side to be a head is scenery.
   if (!head || head.wide < look.width * 0.08 || head.wide > look.width * 0.62 || head.middle < look.width * 0.25 || head.middle > look.width * 0.75) {
     return { left: 0, top: 0, size: side };
   }
+
   const scale = picture.width / look.width;
-  const size = Math.min(side, Math.max(width, Math.round(head.tall * HEADS_WIDE * scale)));
-  const inside = (from: number, room: number) => Math.max(0, Math.min(room - size, Math.round(from)));
-  return { left: inside(head.middle * scale - size / 2, picture.width), top: inside((head.top + head.tall * HEAD_MIDDLE) * scale - size / 2, picture.height), size };
+
+  return around(head.middle * scale, (head.top + head.tall * HEAD_MIDDLE) * scale, head.tall * HEADS_WIDE * scale);
 }

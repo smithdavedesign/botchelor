@@ -73,6 +73,17 @@ describe("the square around a head", () => {
     expect(squareOf(FAR, undefined, 4000).size).toBe(PICTURE.width);
   });
 
+  it("goes around the face when there is one, whatever the outline says", () => {
+    const look = paint(LOOK_WIDTH, 200, person(FAR));
+    // A face 200 px across with its middle at (480, 400), in a picture 800 px wide.
+    const face = { x: 0.6, y: 0.5, size: 0.25 };
+    expect(headSquare(look, PICTURE, 128, face)).toEqual({ left: 260, top: 180, size: 440 });
+    // Near an edge it stays in the picture, and a big copy still gets as much of it as it has pixels.
+    expect(headSquare(look, PICTURE, 128, { ...face, y: 0.15 })).toEqual({ left: 260, top: 0, size: 440 });
+    expect(headSquare(look, PICTURE, 640, face)).toEqual({ left: 160, top: 80, size: 640 });
+    expect(headSquare(look, PICTURE, 128, { ...face, size: 0.7 })).toEqual({ left: 0, top: 0, size: 800 });
+  });
+
   it("is the top of the picture when no one stands out from what's behind them", () => {
     const top = { left: 0, top: 0, size: PICTURE.width };
     expect(headSquare(paint(LOOK_WIDTH, 200, () => WALL), PICTURE, 128)).toEqual(top);

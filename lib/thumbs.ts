@@ -1,4 +1,5 @@
 import type { Sharp } from "sharp";
+import { faceIn } from "./face-finder";
 import { headSquare, LOOK_WIDTH, type Square } from "./head-square";
 
 /**
@@ -48,7 +49,9 @@ async function headCut(sharp: typeof import("sharp").default, bytes: Buffer, wid
     .blur(1)
     .raw()
     .toBuffer({ resolveWithObject: true });
-  return headSquare({ data, width: info.width, height: info.height }, picture, width);
+  const look = { data, width: info.width, height: info.height };
+
+  return headSquare(look, picture, width, await faceIn(look));
 }
 
 /**
