@@ -1090,10 +1090,12 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       const ages = reads(false, false);
       const asked = () => [ages.length, calls.filter((c) => c.kind === "crisis").length];
       const g = guest();
-      const id = (await open(g.cookie)).body.thread_id as string;
-      const note = async (body: Record<string, unknown>) => {
+      const id: string = (await open(g.cookie)).body.thread_id;
+
+      const note = async (body: { op: string; id?: string; text?: string }) => {
         const res = await memoryPost(req(`/api/companion/${id}/memory`, body, g.cookie), ctx(id));
-        return { status: res.status, body: (await res.json()) as Any };
+
+        return { status: res.status, body: await res.json() };
       };
 
       const kept = await note({ op: "add", text: "My son is 15" });

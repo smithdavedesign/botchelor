@@ -67,10 +67,11 @@ afterEach(() => {
 });
 
 /** Requests to the flags' route from an admin: a list, or a decision when there's a body. */
-async function asAdmin(): Promise<(body?: unknown) => Request> {
+async function asAdmin(): Promise<(body?: { user_id: string; decision: "confirm" | "clear"; plans_cancelled?: boolean }) => Request> {
   vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
   const boss = randomUUID();
   await t.db.query("insert into admins (user_id) values ($1)", [boss]);
+
   return (body) =>
     new Request(`${BASE_URL}/api/admin/minor-flags`, {
       method: body ? "POST" : "GET",

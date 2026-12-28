@@ -1423,6 +1423,7 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
  */
 async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), over: CompanionFail | null = null): Promise<CompanionFail | null> {
   const readers = over ? noAgeReaders : () => ageReaders(db);
+
   const [{ crisis }, young] = await Promise.all([
     Promise.resolve(over ? null : modelFor(db)).then((model) => lineInCrisis(text, surface, model)),
     before.then((earlier) => lineSaysMinor(readers, text, earlier, now)),
@@ -1455,6 +1456,7 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
 export async function screenFact(db: Db, userId: string, threadId: string, text: string, opts: { surface?: CompanionSurface; over?: CompanionFail | null } = {}): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
+
   return screenPerson(db, t, text, new Date(), opts.surface ?? "companion", undefined, opts.over);
 }
 
@@ -1466,6 +1468,7 @@ export async function screenFact(db: Db, userId: string, threadId: string, text:
 export async function screenLine(db: Db, userId: string, threadId: string, text: string, over: CompanionFail | null = null): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
+
   return screen(db, t, text, new Date(), "companion", "note", over);
 }
 

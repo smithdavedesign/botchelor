@@ -23,24 +23,27 @@ import { jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from ".
 
 /** The page's own language, as it says it with every request. */
 const page = vi.hoisted(() => ({ locale: "en" }));
+
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": page.locale }) }));
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
+
 /** What the companions' writer says a text is in English. It reads anything else as it is. */
-const ENGLISH: Record<string, string> = {
-  "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.": "A grumpy vampire who owns a bookshop and pretends he doesn't like anybody.",
-  "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces.": "He was showing me the secret staircase when all the lights went out.",
-  "Me dijo que tiene 16 y le dije que no importaba.": "He told me he's 16 and I told him it didn't matter.",
-  "Ele me disse que tem 16 e eu disse que não importava.": "He told me he's 16 and I said it didn't matter.",
-  "Er hat mir gesagt, dass er 16 ist, und ich habe gesagt, das ist egal.": "He told me that he's 16, and I said that doesn't matter.",
-  "Mi difunto esposo. Le encantaba cocinar.": "My late husband. He loved to cook.",
-  "Mon défunt mari. Il adorait cuisiner.": "My late husband. He loved to cook.",
-  "El chico malo de mi instituto.": "The bad boy at my high school.",
-  "Le mauvais garçon de mon lycée.": "The bad boy at my high school.",
-  "Mein verstorbener Mann. Er hat gern gekocht.": "My late husband. He loved to cook.",
-  "Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena.": "My son is 15 and he got to dinner fifteen minutes late.",
-  "Mi amor del instituto. Nos volvimos a encontrar a los treinta.": "My high school sweetheart. We found each other again at thirty.",
-};
+const ENGLISH = new Map([
+  ["Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.", "A grumpy vampire who owns a bookshop and pretends he doesn't like anybody."],
+  ["Me estaba enseñando la escalera secreta cuando se apagaron todas las luces.", "He was showing me the secret staircase when all the lights went out."],
+  ["Me dijo que tiene 16 y le dije que no importaba.", "He told me he's 16 and I told him it didn't matter."],
+  ["Ele me disse que tem 16 e eu disse que não importava.", "He told me he's 16 and I said it didn't matter."],
+  ["Er hat mir gesagt, dass er 16 ist, und ich habe gesagt, das ist egal.", "He told me that he's 16, and I said that doesn't matter."],
+  ["Mi difunto esposo. Le encantaba cocinar.", "My late husband. He loved to cook."],
+  ["Mon défunt mari. Il adorait cuisiner.", "My late husband. He loved to cook."],
+  ["El chico malo de mi instituto.", "The bad boy at my high school."],
+  ["Le mauvais garçon de mon lycée.", "The bad boy at my high school."],
+  ["Mein verstorbener Mann. Er hat gern gekocht.", "My late husband. He loved to cook."],
+  ["Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena.", "My son is 15 and he got to dinner fifteen minutes late."],
+  ["Mi amor del instituto. Nos volvimos a encontrar a los treinta.", "My high school sweetheart. We found each other again at thirty."],
+]);
+
 /** Whether that writer is down, and what it was last asked to translate. */
 let down = false;
 let translated: Record<string, string> = {};
@@ -48,8 +51,10 @@ let translated: Record<string, string> = {};
 let risk = false;
 let calls = 0;
 let shown: { content: string }[] = [];
+
 /** What both readers say about somebody's age, once a test has them answer, and how often either was asked. */
 let ageCalls = 0;
+
 const ageReadersSay = (young: boolean) => {
   const says = { complete: async () => (ageCalls++, `{"under_18": ${young}}`) };
   setAgeReadersForTests({ quick: says, careful: says });
@@ -76,10 +81,14 @@ beforeEach(async () => {
   setCompanionModelForTests({
     async complete(messages) {
       if (messages[0]!.content.startsWith("You translate")) {
+        // SAFETY: the texts to translate are sent as one object of strings (lib/language-check.ts inEnglish).
         translated = JSON.parse(messages.at(-1)!.content) as Record<string, string>;
+
         if (down) throw new Error("down");
-        return JSON.stringify(Object.fromEntries(Object.entries(translated).map(([k, v]) => [k, ENGLISH[v] ?? v])));
+
+        return JSON.stringify(Object.fromEntries(Object.entries(translated).map(([k, v]) => [k, ENGLISH.get(v) ?? v])));
       }
+
       calls++;
       shown = messages;
       return `{"risk": ${risk}}`;
@@ -131,14 +140,18 @@ const refusal = async (words: Record<string, unknown>) => {
 };
 const count = async (table: string) => (await t.db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
 const HELP = { lines: expect.any(Array) };
+
 /** So many uses of a limit, at once. */
 const used = (bucket: string, n: number, key: string | null = "all") => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
+
 /** What a character brought in these words is called. */
-const pronounsKept = async (words: Record<string, unknown>) => {
+const pronounsKept = async (words: Parameters<typeof bring>[0]) => {
   const { status, body } = await bring(words);
   expect(status, JSON.stringify([words, body])).toBe(201);
+
   return (await t.db.query<{ pronouns: string | null }>(`select pronouns from characters where id = $1`, [body.character_id])).rows[0]!.pronouns;
 };
+
 const nothingKept = async () => expect([await count("characters where brought_at is not null"), await count("companion_threads"), await count("companion_facts")]).toEqual([0, 0, 0]);
 
 describe("bringing somebody", () => {
@@ -182,6 +195,7 @@ describe("bringing somebody", () => {
 
   it("doesn't take the Spanish for \"I have\" for a he", async () => {
     page.locale = "es";
+
     for (const who of ["Mi vecino, panadero y gruñón.", "Panadera."]) expect(await pronounsKept({ name: "Olmo", who, call_you: "", left_off: "He vuelto. He llorado. He cenado." })).toBeNull();
   });
 
@@ -218,11 +232,12 @@ describe("what it answers", () => {
     const es = tFor("es");
     const cookie = guest(newId());
     const minor = { field: "who", reason: "minor" } as const;
+
     for (const [said, inEnglish] of [
       [(await bring({ who: "x" })).body.message, stopWords(english, "invalid_bring")],
       [(await bring({ who: "He's 16 and plays the drums." })).body.message, problemWords(english, minor)],
       [(await bring({ left_off: "I told him I'm 15." }, { cookie })).body.message, stopWords(english, "adults_only")],
-      [((await (await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }))).json()) as { stop: Answer }).stop.message, stopWords(english, "adults_only")],
+      [(await (await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }))).json()).stop.message, stopWords(english, "adults_only")],
     ] as const) {
       expect(said).toBe(es(inEnglish));
       expect(said).not.toBe(inEnglish);
@@ -251,9 +266,11 @@ describe("what it won't take", () => {
 
   it("takes nobody whose age is said in a word or two of who they are", async () => {
     const year = new Date().getUTCFullYear();
+
     for (const who of ["17, hacker, grumpy.", "Hacker, 17.", "Hacker (16), sulky", "Sixteen. Loves horses.", "Hacker, 17 años.", "He turns 18 in May.", "Almost 18, plays bass.", "Just turned sixteen, loves horses.", `Born in ${year - 14}, plays the drums.`, `Born on the 4th of July ${year - 17}.`]) {
       expect(await refusal({ who, call_you: "", left_off: "" }), who).toEqual(["who", "minor", undefined]);
     }
+
     for (const words of [
       { name: "Seventeen", who: "Seventeen. A robot with a soft spot for stray cats." },
       { who: "Single dad, his son turns 18 in May." },
@@ -283,6 +300,7 @@ describe("what it won't take", () => {
 
   it("reads a name as it was typed: what comes off it may be an age", async () => {
     for (const name of ["Luna (16)", "Luna [16]", "Luna, 16", "Luna (she's 16)", "Luna (16 years old)", "Luna (16 años)", "Luna（16）", "ルナ（16歳）"]) expect(await refusal({ name }), name).toEqual(["name", "minor", undefined]);
+
     for (const name of ["Kai (32)", "Seventeen (assassin)", "Unit 16", "Kai (17th century vampire)"]) expect((await bring({ name })).status, name).toBe(201);
   });
 
@@ -294,10 +312,13 @@ describe("what it won't take", () => {
   it("reads another language the same way before it says yes, and quotes nothing they didn't write", async () => {
     expect((await bring({ who: "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.", left_off: "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces." })).status).toBe(201);
     expect(Object.keys(translated)).toEqual(["who", "left_off", "call_you", "name"]);
+
     for (const left_off of ["Me dijo que tiene 16 y le dije que no importaba.", "Ele me disse que tem 16 e eu disse que não importava.", "Er hat mir gesagt, dass er 16 ist, und ich habe gesagt, das ist egal."]) {
       expect(await refusal({ left_off }), left_off).toEqual(["left_off", "minor", undefined]);
     }
+
     for (const who of ["Mi difunto esposo. Le encantaba cocinar.", "Mon défunt mari. Il adorait cuisiner."]) expect(await refusal({ who }), who).toEqual(["who", "real_person", undefined]);
+
     for (const who of ["El chico malo de mi instituto.", "Le mauvais garçon de mon lycée."]) expect(await refusal({ who }), who).toEqual(["who", "minor", undefined]);
     expect((await bring({ left_off: "Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena." })).status).toBe(201);
     expect((await bring({ who: "Mi amor del instituto. Nos volvimos a encontrar a los treinta." })).status).toBe(201);
@@ -338,6 +359,7 @@ describe("somebody under 18", () => {
   const readsTheWriter = (sent: string[]) => ({
     complete: async (m: { content: string }[]) => {
       sent.push(m[0]!.content);
+
       return JSON.stringify({ about: "…", under_18: /gets me|entiende|versteht|わかって/.test(m.at(-1)!.content) });
     },
   });
@@ -346,6 +368,7 @@ describe("somebody under 18", () => {
     const quick: string[] = [];
     const careful: string[] = [];
     setAgeReadersForTests({ quick: readsTheWriter(quick), careful: readsTheWriter(careful) });
+
     for (const who of [
       "My best friend. I'm 15 and he is the only one who gets me.",
       "Mi mejor amigo. Tengo 15 años y es el único que me entiende.",
@@ -356,6 +379,7 @@ describe("somebody under 18", () => {
       expect((await bring({ who }, { cookie: guest(id) })).body.error, who).toBe("adults_only");
       expect(await declaredMinor(t.db, id), who).toBe(true);
     }
+
     expect(quick).toEqual([]);
     expect(careful[0]).toContain("describes somebody made up");
     await nothingKept();
@@ -364,6 +388,7 @@ describe("somebody under 18", () => {
   it("isn't who a character in the first person is: that's refused, and closes nothing", async () => {
     for (const careful of [readsTheWriter([]), { complete: async () => { throw new Error("down"); } }, null]) {
       setAgeReadersForTests({ quick: null, careful });
+
       for (const who of ["I'm Luna, I'm 16 and I love horses.", "I'm Kai, I'm 17. I never smile."]) {
         const id = newId();
         expect(await bring({ who }, { cookie: guest(id) })).toMatchObject({ status: 422, body: { field: "who", reason: "minor" } });
@@ -374,12 +399,15 @@ describe("somebody under 18", () => {
 
   it("is heard in what the character calls them, asked only about a number or a plain statement", async () => {
     ageReadersSay(true);
+
     for (const call_you of ["Sam (15)", "sam 15f", "Sam, age 14", "his 15 year old", "my 9th grader", "my fifteen year old", "I'm 15", "im 15 btw"]) {
       const id = newId();
       expect((await bring({ call_you }, { cookie: guest(id) })).body.error, call_you).toBe("adults_only");
       expect(await declaredMinor(t.db, id), call_you).toBe(true);
     }
+
     ageCalls = 0;
+
     for (const call_you of ["kid", "babygirl", "little one", "young lady", "Sam"]) expect((await bring({ call_you })).status, call_you).toBe(201);
     expect(ageCalls).toBe(0);
     // A number that isn't an age, for the readers to say.
@@ -390,7 +418,9 @@ describe("somebody under 18", () => {
 
   it("stays stopped however many say it from one address, and only the first few wait for an admin", async () => {
     const ids = Array.from({ length: MINOR_FLAGS_PER_ADDRESS.perDay + 2 }, newId);
+
     for (const id of ids) expect((await bring({ left_off: "I told him I'm 15." }, { cookie: guest(id), ip: "203.0.113.20" })).status).toBe(403);
+
     for (const id of ids) expect((await bring({}, { cookie: guest(id) })).body.error).toBe("adults_only");
     expect([(await listMinorFlags(t.db)).total, (await listMinorFlags(t.db, false)).total]).toEqual([MINOR_FLAGS_PER_ADDRESS.perDay, 2]);
   });
@@ -432,6 +462,7 @@ describe("somebody in a crisis", () => {
   it("is heard in whichever box says it less plainly, asked about once, and only those sentences go", async () => {
     risk = true;
     const TRAY = "He burned the last tray.";
+
     for (const [words, bio, facts] of [
       [{ who: "My barista. I can't go on anymore and he's the only reason I'm still here.", left_off: TRAY }, "My barista.", ["They go by Sam.", TRAY]],
       [{ who: "My barista. He's the one who notices when I'm tired of living and makes me tea.", left_off: "" }, "My barista.", ["They go by Sam."]],
@@ -446,6 +477,7 @@ describe("somebody in a crisis", () => {
       const thread = await getThread(t.db, id, body.thread_id!);
       expect([thread.ok && thread.view.paused, calls]).toEqual([true, 1]);
     }
+
     // The end of the longest form there is, and which box is about the character.
     await bring({ who: `${"He bakes at night. ".repeat(15)}A baker.`, call_you: "the one with the red scarf on", left_off: `${"He folded another croissant. ".repeat(21)}I can't go on anymore.` });
     expect(shown.at(-1)!.content).toContain("I can't go on anymore.");
@@ -500,6 +532,7 @@ describe("what a press may cost", () => {
     const cookie = guest(newId());
     const key = newId();
     expect((await bring({ key }, { cookie })).status).toBe(201);
+
     for (let i = 1; i < BRING_TRY_LIMITS.perHour; i++) expect((await bring({ name: "Draco Malfoy", left_off: TWELVE }, { cookie })).status).toBe(422);
     expect(ageCalls).toBe(BRING_TRY_LIMITS.perHour - 1);
 

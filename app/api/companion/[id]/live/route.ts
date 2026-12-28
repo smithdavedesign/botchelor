@@ -180,6 +180,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
 
   // A turn: the same limits, count and checks as a message said on a call (send with `call`), then the reply streamed.
   const over = await typedTooMuch(db, req, sess);
+
   if (over) return json({ error: over.error, message: over.message }, over.status, sess);
   const ticket = await takeReply(db, sess.userId, new Date(), process.env);
   if (!ticket.ok) return json({ error: ticket.error, message: ticket.message, allowance: ticket.allowance }, ticket.status, sess);

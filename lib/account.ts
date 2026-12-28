@@ -1066,9 +1066,11 @@ export async function deleteCharacter(db: Db, userId: string, characterId: strin
   // Its casting either way: the votes for it (no reference to cascade them), and for a tombstone its auditions (a post
   // link of theirs) and its audition tapes (each clip's file goes with its row, media_file_gone).
   if (owned) await forgetCasting(db, characterId);
+
   // Its owner's own conversation with it, and what was kept from that, too. Anyone else's stays theirs with a tombstone.
   if (owned) {
     const { rows } = await db.query<{ id: string }>("select id from companion_threads where user_id = $1 and character_id = $2", [userId, characterId]);
+
     for (const { id } of rows) await deleteThread(db, userId, id);
   }
   if (await inEpisode()) {

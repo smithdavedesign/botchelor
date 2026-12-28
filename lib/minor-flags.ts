@@ -115,6 +115,7 @@ export async function flagMinor(
       queued,
     ])
   ).rows.length;
+
   if (!added || !queued) return false;
   const email = !(await overLimit(db, "minor_flag_email", "all", MINOR_FLAG_EMAILS, now).catch(soft("minor_flag_email_limit", false)));
   await alertMinorFlag(db, surface, email).catch(soft("minor_flag_alert"));
@@ -135,6 +136,7 @@ export async function listMinorFlags(db: Db, queued = true): Promise<MinorFlagLi
        from minor_flags f where f.queued = $1 order by f.declared_at desc limit 200`,
     [queued],
   );
+
   const total = rows.length < 200 ? rows.length : Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags where queued = $1`, [queued])).rows[0]?.n ?? rows.length);
   const charges = await renewingCharges(db, rows.map((r) => r.user_id));
   const flags = rows.map((r) => ({ ...r, said_in: SAID_IN[r.surface], declared_at: new Date(r.declared_at).toISOString(), renewing: charges.get(r.user_id) ?? [] }));
@@ -196,6 +198,7 @@ export async function clearMinorFlag(db: Db, userId: string): Promise<boolean> {
     new Date(gone.declared_at).toISOString(),
   ]);
   await db.query(`update mcp_sessions set minor_declared_at = null where agent_id = $1`, [userId]);
+
   return true;
 }
 

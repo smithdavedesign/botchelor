@@ -216,6 +216,7 @@ describe("import: a name", () => {
   it("keeps nothing of an emoji, not even the part nobody can see", () => {
     expect(cleanName("Kai ❤\uFE0F")).toBe("Kai");
     expect(cleanName("Kai❤\uFE0F Reyes")).toBe("Kai Reyes");
+
     for (const none of ["❤\uFE0F", "\uFE0F", "👩\u200D❤\uFE0F\u200D👨"]) expect(cleanName(none)).toBe("");
   });
 });

@@ -25,6 +25,7 @@ export function useNewFace(characterId: string, had: string | null, coming = tru
       if (++tries > ASK_TIMES) return clearInterval(timer);
       try {
         const data = await fetch(`/api/characters/${encodeURIComponent(characterId)}/portrait`, { cache: "no-store" }).then(okJson);
+
         if (!data) return clearInterval(timer);
         if (!done && typeof data.portrait === "string" && data.portrait) setLanded({ of: characterId, src: data.portrait });
       } catch {

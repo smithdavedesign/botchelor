@@ -45,6 +45,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   if (input.op === "add" || input.op === "edit") {
     // It's read as a message is, so it counts as one.
     const refused = await screenFact(o.db, o.sess.userId, o.id, input.text, { over: await typedTooMuch(o.db, req, o.sess) });
+
     if (refused) {
       const { ok: _ok, status, ...body } = refused;
       return json(body, status, o.sess);

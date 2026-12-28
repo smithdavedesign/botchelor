@@ -46,6 +46,7 @@ const CRISIS_MS = 8_000;
 /** What's kept of a box by somebody who may be in a crisis: all but the sentences that say so, since it's in every message's prompt. */
 function withoutCrisis(text: string): string {
   const says = (s: string) => crisisIntent(s) || maybeCrisis(s);
+
   if (!says(text)) return text;
   const rest = sentences(text).filter((s) => !says(s)).join(" ");
 
@@ -59,10 +60,12 @@ function withoutCrisis(text: string): string {
  */
 function guessedPronouns(who: string, leftOff: string, locale: string): "she/her" | "he/him" | null {
   const HE_SHE = /\bs?he\b/gi;
+
   if ((detectLanguage(`${who} ${leftOff}`.replace(HE_SHE, "")) ?? locale) !== "en") return null;
   const said = (text: string) => text.toLowerCase().match(HE_SHE) ?? [];
   const inWho = said(who);
   const words = inWho.length ? inWho : said(leftOff);
+
   if (words.length < (inWho.length ? 1 : 2) || new Set(words).size > 1) return null;
 
   return words[0] === "she" ? "she/her" : "he/him";
@@ -134,6 +137,7 @@ export const POST = handle(async (req: Request) => {
     await countCrisis(db, "bring");
     help = CRISIS_RESOURCES;
   };
+
   if (await declaredMinor(db, sess.userId)) {
     await listen(false);
     return stopped(403, "adults_only");
@@ -152,19 +156,26 @@ export const POST = handle(async (req: Request) => {
   // and the lists decide, and nothing is saved.
   const mayAsk = (await overPersonLimit(db, "bring_try", sess.userId, req.headers, BRING_TRY_LIMITS)) === null;
   const readers = mayAsk ? () => ageReaders(db) : noAgeReaders;
+
   const close = async () => {
     await closeForMinor(db, sess.userId, "bring", new Date(), visitorKey(req.headers));
+
     return stopped(403, "adults_only");
   };
+
   const [said, called] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), listen(mayAsk)]);
+
   if (said || called) return close();
+
   if (!mayAsk) return stopped(429, "limited");
 
   const locale = await getMetaLocale();
+
   // A box can lose those words and a name can't, so it's asked for again.
   const problem: BringProblem | null = crisisIntent(name)
     ? { field: "name", reason: "other" }
     : await bringProblem({ name: input.name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
+
   if (problem?.field === "who" && problem.reason === "minor" && (await writerSaysMinor(readers, who))) return close();
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
@@ -174,6 +185,7 @@ export const POST = handle(async (req: Request) => {
 
   const kept = (text: string) => (help ? withoutCrisis(text) : text);
   const calls = kept(call_you);
+
   const b = await saveBrought(db, {
     userId: sess.userId,
     key: input.key,

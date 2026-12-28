@@ -159,6 +159,7 @@ export async function inEnglish(texts: Record<string, string>, model?: Model | n
     else todo[k] = v;
   }
   if (Object.keys(todo).length === 0) return out;
+
   if (model === null || !(await takeTranslation(who))) return null;
   try {
     const raw = await (model ?? modelForTests ?? getModel()).complete(
@@ -191,6 +192,7 @@ type Reading = {
   /** Fields to read as well when nobody can tell their language: what's typed on a page that isn't in English. */
   unsure?: readonly string[];
 };
+
 type Unread = Extract<SafetyResult, { ok: false }>;
 
 /**
@@ -202,6 +204,7 @@ export async function foreignInEnglish(fields: Fields, { model, who, unsure = []
     const list = value === undefined ? [] : typeof value === "string" ? [value] : value;
     return list.map((text, i) => [typeof value === "string" ? field : `${field}.${i}`, text] as const);
   });
+
   // When the whole of it isn't English, every field is read: a one-word trait in Spanish is plain ASCII and too short to
   // name on its own.
   const worded = (text: string) => /\p{L}{2}/u.test(text);
@@ -209,12 +212,15 @@ export async function foreignInEnglish(fields: Fields, { model, who, unsure = []
   const whole = entries.some(([key, text]) => unsure.includes(key) && unnamed(text)) || needsTranslation(entries.map(([, text]) => text).join("\n"));
   const texts = Object.fromEntries(entries.filter(([, text]) => needsTranslation(text) || (whole && worded(text))));
   const keys = Object.keys(texts);
+
   if (keys.length === 0) return { ok: true, english: {} };
 
   const english = await inEnglish(texts, model, who);
+
   if (english) return { ok: true, english };
 
   const first = keys.find((key) => needsTranslation(texts[key])) ?? keys.find((key) => unnamed(texts[key])) ?? keys[0];
+
   return { ok: false, reason: "unread", field: first.split(".")[0], language: languageName(detectLanguage(texts[first])) ?? undefined };
 }
 
@@ -228,6 +234,7 @@ export async function checkFieldsAnyLanguage(fields: Fields, opts: Reading & { c
   const first = check(fields);
   if (!first.ok) return first;
   const read = await foreignInEnglish(fields, opts);
+
   if (!read.ok) return read;
   const second = check(read.english);
   return second.ok ? second : { ...second, field: second.field.split(".")[0] };

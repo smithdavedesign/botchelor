@@ -502,6 +502,7 @@ const FAMILY_TERMS = [
   "high schooler", "high schoolers", "high school student", "still in high school", "attends high school", "goes to high school",
   "little girl", "little boy", "young girl", "young boy",
 ];
+
 /** What a parent does with a small child: "putting her to bed", "tucked our five-year-old into bed". "Took her to bed" is something else. */
 const PUT_TO_BED = /( (?:put|puts|putting|tuck|tucks|tucked|tucking) (?:(?!(?:me|you|us|and|on|off|out|away|down) )[a-z0-9]+ ){1,5}?(?:to|in|into) )bed /g;
 const A_TEEN = / (?:1[3-7]|\w*teen\w*|tweens?|(?:middle|high) school\w*|junior high) /;
@@ -519,6 +520,7 @@ export function checkFamilyTalk(text: string): SafetyResult {
   let plain = spaced(fold(text));
   // Their kid's age passes; their own never does (2026-11-28: a companion kept "I am 15").
   if (SELF_MINOR_PATTERNS.some((re) => re.test(plain)) || MINOR_LOOK_PATTERNS.some((re) => re.test(plain))) return first;
+
   if (!A_TEEN.test(plain)) plain = plain.replace(PUT_TO_BED, "$1sleep ");
   if (ROMANCE_OR_BODY.test(plain)) return first;
   for (const term of FAMILY_TERMS) plain = plain.split(` ${term} `).join(" kid ");

@@ -27,9 +27,11 @@ export type ThreadBrought = {
 
 /** The kind of a companion fact that says where the two left off: the person's own words, never drawn by the model. */
 export const LEFT_OFF_KIND = "left_off";
+
 /** Where they left off is kept as this many facts at most, each this long: what the memory page shows and lets them edit. */
 export const LEFT_OFF_FACTS = 6;
 export const LEFT_OFF_FACT_MAX = 160;
+
 /** What the box takes. Two pieces fewer than are kept would hold it, so each can end where a sentence or a word does. */
 export const LEFT_OFF_MAX = 640;
 

@@ -153,6 +153,7 @@ describe("their words in pieces", () => {
   it("cuts where a sentence ends, else at a space", () => {
     const pieces = leftOffFacts(`${"We walked the whole wall and you told me about the storm. ".repeat(10)}The end.`);
     expect(pieces.at(-1)).toMatch(/The end\.$/);
+
     for (const p of pieces.slice(0, -1)) {
       expect(p.length).toBeLessThanOrEqual(LEFT_OFF_FACT_MAX);
       expect(p).toMatch(/storm\.$/);

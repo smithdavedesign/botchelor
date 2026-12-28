@@ -344,10 +344,13 @@ describe("where things stand in a companion scene", () => {
     const me = person();
     const id = await open(me.cookie);
     await act(me.cookie, id, { action: "scene", place: PLACE });
+
     const correct = async (line: Record<string, string>) => {
       const res = await trackerPut(req(`/api/companion/${id}/tracker`, line, me.cookie, "PUT"), ctx(id));
-      return { status: res.status, body: (await res.json()) as Any };
+
+      return { status: res.status, body: await res.json() };
     };
+
     const counted = async () => (await t.db.query<{ n: number }>(`select count(*)::int as n from rate_hits where bucket = 'companion' and key = $1`, [me.id])).rows[0]!.n;
     const before = await counted();
     expect((await correct({ when: "just before midnight" })).status).toBe(200);

@@ -97,8 +97,9 @@ describe("a conversation's link, opened by someone who isn't signed in", () => {
 
   it("someone who signed in from the browser it was started in gets the offer to bring it in, then the conversation", async () => {
     const guest = crypto.randomUUID();
-    const character = (await (await api.createCharacter(validCharacter(), `${SESSION_COOKIE}=${signSession({ uid: guest, authenticated: false })}`)).json()).id as string;
+    const { id: character } = await (await api.createCharacter(validCharacter(), `${SESSION_COOKIE}=${signSession({ uid: guest, authenticated: false })}`)).json();
     const opened = await openThread(t.db, guest, character, new Date(), { opener: false });
+
     if (!opened.ok) throw new Error(`no thread: ${opened.error}`);
     const thread = opened.thread_id;
     const userId = await account();

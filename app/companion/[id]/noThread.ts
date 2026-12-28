@@ -19,6 +19,7 @@ export async function noThread(
   query?: Record<string, string | string[] | undefined>,
 ): Promise<never> {
   if (!auth?.authenticated) redirect(signInHref(path, query));
+
   if (await offerForPage(db, auth, store)) redirect(`/account?${new URLSearchParams({ next: path })}`);
   notFound();
 }

@@ -482,7 +482,9 @@ function pronounsFrom(gender: string | undefined, prose: string): string {
   // No label: only when the prose is clear about it (one set of pronouns, used a few times).
   const she = (prose.match(/\b(?:she|her|hers|herself)\b/gi) ?? []).length;
   const he = (prose.match(/\b(?:he|him|his|himself)\b/gi) ?? []).length;
+
   if (she >= 3 && he === 0) return "she/her";
+
   if (he >= 3 && she === 0) return "he/him";
   return "";
 }

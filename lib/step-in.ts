@@ -216,15 +216,18 @@ export const CRISIS_READ_LIMITS = { perHour: 1_000, perDay: 5_000 };
  */
 export async function lineInCrisis(text: string, surface: CrisisSurface = "step_in_line", model: Model | null = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
   const maybe = maybeCrisis(text);
+
   if (crisisIntent(text) || (maybe && !model)) {
     track("crisis_notice_shown", { surface });
     return { crisis: true, usage: null };
   }
+
   if (!maybe || !model) return { crisis: false, usage: null };
   const counting = countingModel(model);
   let risk = true;
   try {
     if (await overLimit(await getDb(), "crisis_read", "all", CRISIS_READ_LIMITS)) throw new Error("the crisis reader has been asked enough for now");
+
     const raw = await counting.model.complete(
       [
         { role: "system", content: surface === "bring" ? CRISIS_CHECK_PROMPT + CRISIS_CHECK_FORM : CRISIS_CHECK_PROMPT },

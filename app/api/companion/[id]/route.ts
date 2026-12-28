@@ -225,6 +225,7 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
   }
   const talks = input.action === "send" || input.action === "regenerate" || input.action === "edit" || input.action === "continue" || input.action === "close" || (input.action === "scene" && input.place !== null);
   const over = talks ? await typedTooMuch(db, req, sess) : null;
+
   if (over) return json({ error: over.error, message: over.message }, over.status, sess);
   // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;

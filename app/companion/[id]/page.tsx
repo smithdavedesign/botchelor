@@ -59,6 +59,7 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
   const signedIn = authFromCookieStore(store);
   const access = await companionAccessFromCookies(db, signedIn, store);
   const r = access && (await getThread(db, access.userId, id));
+
   if (!access || !r?.ok) return noThread(db, signedIn, store, companionThreadHref(id), await searchParams);
   // The locked pictures in this thread (lib/locked-picture.ts), by the date each is about.
   const lockedDates = r.view.messages.flatMap((m) => (m.locked ? [{ episodeId: m.locked.episode }] : []));

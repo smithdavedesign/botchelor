@@ -140,6 +140,7 @@ export function withoutStageDirections(text: string): string {
  */
 export function spokenClause(text: string, name: string, first = true): string {
   let s = text.replace(/\r/g, "").replace(/\n+/g, " ");
+
   if (first) s = s.replace(ownLabel(name), "");
   s = withoutStageDirections(s)
     .replace(/[*_#`~]/g, " ")

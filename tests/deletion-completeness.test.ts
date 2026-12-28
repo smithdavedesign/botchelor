@@ -246,11 +246,14 @@ describe("deleting one character takes its owner's conversation with it", () => 
   /** A chat with something kept from it: a note, and the level between the two. */
   async function talked(user: string, character: string): Promise<string> {
     const o = await openThread(t.db, user, character, new Date(), { opener: false });
+
     if (!o.ok) throw new Error(`no thread: ${o.error}`);
     await t.db.query(`insert into companion_facts (id, thread_id, kind, text) values ($1, $2, 'left_off', 'We were on the pier.')`, [crypto.randomUUID(), o.thread_id]);
     await t.db.query(`insert into companion_bonds (user_id, character_id, points) values ($1, $2, 12)`, [user, character]);
+
     return o.thread_id;
   }
+
   const left = async (user: string, thread: string) => [
     await n(`select count(*)::int as n from companion_threads where user_id = $1`, [user]),
     await n(`select count(*)::int as n from companion_messages where thread_id = $1`, [thread]),

@@ -20,6 +20,7 @@ const NOTHING_TO_DECIDE = { error: "nothing_to_decide", message: "That id has no
 export const GET = handle(async (req: Request) => {
   if (!(await authorized(req))) return json(NOT_AUTHORIZED, 403);
   const db = await getDb();
+
   return json({ ...(await listMinorFlags(db)), folded: await listMinorFlags(db, false) });
 });
 
