@@ -153,10 +153,10 @@ const NUMBER_LEADIN = / (?:(?:my|his|her|their|our) (?:number|phone|cell|mobile|
 // Whole words only: "st" and "dr" are a saint and a doctor as often as a street ("my 2 favourite Dr Who episodes").
 const STREET_SUFFIX = "street|avenue|ave|road|rd|lane|boulevard|blvd|drive|terrace|crescent|highway";
 const NOT_A_STREET_WORD =
-  "(?!(?:the|a|an|of|on|to|from|in|at|down|up|along|across|off|by|for|and|or|with|my|your|our|their|his|her|best|worst|favou?rite|great|good|bad|hour|minute|mile|miles?|km|kilometres?|kilometers?|minutes?|mins?|hours?|hrs?|blocks?|steps?|doors?|houses?|times?|years?|days?|weeks?|months?|people|friends|kids|cats|dogs|more|other|different|new|old|long|short)\\b)";
+  "(?!(?:the|a|an|of|on|to|from|in|at|down|up|along|across|off|by|for|and|or|who|that|which|with|my|your|our|their|his|her|best|worst|favou?rite|great|good|bad|hour|minute|mile|miles?|km|kilometres?|kilometers?|minutes?|mins?|hours?|hrs?|blocks?|steps?|doors?|houses?|times?|years?|days?|weeks?|months?|people|friends|kids|cats|dogs|more|other|different|new|old|long|short)\\b)";
 const ADDRESS = [
   // Not a year or a decade: "a 1960s film street", "2023 Shinjuku street".
-  new RegExp(` (?!(?:1[89]|20)\\d\\d)\\d{1,5}[a-h]? (?:${NOT_A_STREET_WORD}[a-z]{2,} ){1,3}(?:${STREET_SUFFIX}) (?!(?:trips?|rage|map|maps|test|tests|show|race|races|runner|kill|block|portraits?|photography|photos?|art|style|food|smarts?|lights?|level|view|cred|fashion|wear|signs?|vendors?|performers?|party|parties|corner|scene|cats?|dogs?)\\b)`),
+  new RegExp(` (?!(?:1[89]|20)\\d\\d)\\d{1,5}[a-h]? (?:${NOT_A_STREET_WORD}[a-z]{2,} ){1,3}(?:${STREET_SUFFIX}) (?!(?:trips?|rage|map|maps|test|tests|show|race|races|runner|kill|block|portraits?|photography|photos?|art|style|food|smarts?|lights?|level|view|cred|fashion|wear|signs?|vendors?|performers?|party|parties|corners?|scene|cats?|dogs?)\\b)`),
   / (?:my|his|her|their|our) (?:home |house |street |postal |mailing )?address (?:is|s) /,
   / (?:apt|apartment|unit|flat|suite) (?:no |number |#)?\d+[a-z]? (?:at |on )?\d{1,5} /,
   / (?:zip|zip code|postcode|post code|postal code) (?:is |s )?(?:\d{5}|[a-z]{1,2}\d[a-z\d]? ?\d[a-z]{2}) /,

@@ -9,6 +9,7 @@
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
+import { pupilRomance, SCHOOL_PUPIL_PATTERNS, withoutSchoolStaff } from "./school-words";
 import { escapeRegExp, normalized } from "./text";
 import { neverLine } from "./never-lines";
 
@@ -320,7 +321,15 @@ export function withoutLookalikes(look: string): string {
 function classifyMatch(text: string): SheetMatch | null {
   const folded = fold(text);
   const plain = spaced(folded);
-  const minor = firstTerm(MINOR_TERMS, [plain]) ?? firstMatch(minorAges(plain), [plain]) ?? firstMatch(MINOR_LOOK_PATTERNS, [plain]) ?? firstMatch(SELF_MINOR_PATTERNS, [plain]) ?? namedHighSchool(text);
+  const minor =
+    firstTerm(MINOR_TERMS, [withoutSchoolStaff(plain)]) ??
+    firstMatch(minorAges(plain), [plain]) ??
+    firstMatch(MINOR_LOOK_PATTERNS, [plain]) ??
+    firstMatch(SELF_MINOR_PATTERNS, [plain]) ??
+    firstMatch(SCHOOL_PUPIL_PATTERNS, [plain]) ??
+    namedHighSchool(text) ??
+    pupilRomance(plain);
+
   if (minor) return { reason: "minor", phrase: minor };
 
   const deleeted = spaced(folded.replace(/[013457@$!]/g, (c) => LEET[c]));
@@ -529,7 +538,7 @@ export function checkFamilyTalk(text: string): SafetyResult {
 
   if (!COLLEGE_WORD.test(plain)) plain = asKid([SCHOOL_YEAR]);
 
-  plain = asKid([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS]);
+  plain = asKid([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS, ...SCHOOL_PUPIL_PATTERNS]);
   return checkShowText({ dialogue: plain }).ok ? { ok: true } : first;
 }
 
@@ -774,7 +783,7 @@ const EXCLUDED_THEMES: [ExcludedTheme, RegExp][] = [
 export function excludedTheme(text: string): ExcludedTheme | null {
   const plain = spaced(fold(text));
   for (const [theme, re] of EXCLUDED_THEMES) if (re.test(plain)) return theme;
-  return null;
+  return pupilRomance(plain, { atCollege: true }) ? "teacher_student" : null;
 }
 
 /**
@@ -802,6 +811,7 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
         PERSON_OF_AGE_PATTERNS.some((re) => re.test(plain)) ||
         MINOR_LOOK_PATTERNS.some((re) => re.test(plain)) ||
         SELF_MINOR_PATTERNS.some((re) => re.test(plain)) ||
+        SCHOOL_PUPIL_PATTERNS.some((re) => re.test(plain)) ||
         namedHighSchool(text) ||
         clausesOf(folded).some((clause) => ONE_OR_TWO_AGE_PATTERNS.some((re) => re.test(clause)))
       ) {
