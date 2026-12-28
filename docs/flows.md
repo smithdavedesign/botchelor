@@ -420,11 +420,11 @@ flowchart TD
     route -- "saved in one statement" --> chat["/companion/:id: the character texts first<br/>(lib/brought-hello.ts)"]
 ```
 
-- **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. Their pronouns are optional: left
-  alone, they come from the words where those are clear. What was typed stays in the boxes on every refusal, and in the
-  tab's `sessionStorage` (`bz_bring`, `app/import/kept.ts`) for a reload or while they make an account. The same words
-  make one character however often they're sent: the form's own id is part of the character's, and is kept with the words
-  it went with.
+- **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. Their pronouns are optional, and a
+  picked one pressed again is let go: with none, they come from the words where those are clear. What was typed stays in
+  the boxes on every refusal, and in the tab's `sessionStorage` (`bz_bring`, `app/import/kept.ts`) for a reload or while
+  they make an account. The same words make one character however often they're sent: the form's own id is part of the
+  character's, and is kept with the words it went with.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
   own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. A
   record that says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.

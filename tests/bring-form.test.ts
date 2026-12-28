@@ -66,7 +66,7 @@ function open({ from = null, locale = "en" }: { from?: string | null; locale?: L
       }
     },
     tick: () => page.tick(page.named("adult")),
-    pick: (pronouns: string) => page.tick(page.find((el) => el.props.name === "pronouns" && el.value === pronouns)!),
+    pick: (pronouns: string) => page.tick(page.find((el) => el.value === pronouns)!),
     picked: () => page.find((el) => el.props.name === "pronouns" && el.checked)?.value,
     press: () => page.fire(page.find((el) => el.tag === "form")!, "onSubmit"),
     words: () => Object.fromEntries(Object.keys(WORDS).map((name) => [name, page.named(name).value])),
@@ -151,6 +151,30 @@ it("sends their pronouns once they're picked, or as an export's card gives them,
     await filled.until(() => expect(filled.text()).toContain("From your export."));
     expect(filled.picked()).toBe(pronouns);
   }
+});
+
+it("lets go of their pronouns when they're pressed again, by the space bar too, and an export's own as well", async () => {
+  answer = null;
+  const page = open();
+  page.type(WORDS);
+  page.pick("they/them");
+  page.pick("they/them");
+  expect(page.picked()).toBeUndefined();
+  expect(open().picked()).toBeUndefined();
+
+  page.pick("they/them");
+  expect(page.picked()).toBe("they/them");
+  page.fire(page.find((el) => el.value === "they/them")!, "onKeyDown", " ");
+  expect(page.picked()).toBeUndefined();
+
+  fromExport({ definition: "Age: 34\nGender: male" });
+  const filled = open();
+  await filled.until(() => expect(filled.picked()).toBe("he/him"));
+  filled.pick("he/him");
+  filled.tick();
+  filled.press();
+  await filled.until(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0].body).not.toHaveProperty("pronouns");
 });
 
 it("asks and is answered in the page's own language, and says it itself where the server gives no words", async () => {

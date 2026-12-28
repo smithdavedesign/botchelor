@@ -7,9 +7,9 @@
 import * as React from "react";
 import { vi } from "vitest";
 
-type Heard = "onClick" | "onChange" | "onSubmit" | "onFocusCapture";
+type Heard = "onClick" | "onChange" | "onSubmit" | "onFocusCapture" | "onKeyDown";
 
-type Handler = (e: { preventDefault(): void; currentTarget: El; target: El }) => void;
+type Handler = (e: { key?: string; preventDefault(): void; currentTarget: El; target: El }) => void;
 
 type Props = { [name: string]: unknown; children?: React.ReactNode; ref?: { current: El | null } } & { [handler in Heard]?: Handler };
 
@@ -219,8 +219,8 @@ export function inUse(ui: React.ReactNode) {
   draw();
 
   /** Something happens to an element: it hears of it, then everything around it. */
-  function fire(el: El, handler: Heard) {
-    for (let at: El | null = el; at; at = at.parent) at.props[handler]?.({ preventDefault() {}, currentTarget: at, target: el });
+  function fire(el: El, handler: Heard, key?: string) {
+    for (let at: El | null = el; at; at = at.parent) at.props[handler]?.({ key, preventDefault() {}, currentTarget: at, target: el });
     draw();
   }
 
@@ -230,12 +230,16 @@ export function inUse(ui: React.ReactNode) {
     find: (by: (el: El) => boolean) => root.all.find(by) ?? null,
     named: (name: string) => root.elements.namedItem(name)!,
     fire,
-    /** A tick, or a choice: then the others of its name let go. */
+    /** A press that ticks, or makes a choice: then the others of its name let go. It's only a change the first time. */
     tick(el: El) {
+      const was = el.checked;
+
       for (const other of root.all) if (el.props.type === "radio" && other.props.name === el.props.name) other.checked = false;
 
       el.checked = true;
-      fire(el, "onChange");
+      fire(el, "onClick");
+
+      if (!was) fire(el, "onChange");
     },
     /** For what the component waits on: an answer, a file. */
     until: (check: () => void) =>

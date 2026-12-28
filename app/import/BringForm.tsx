@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent } from "react";
 import { signinHere, trackConversion } from "@/app/conversion";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
@@ -61,8 +61,44 @@ function Lines({ id, maxLength, ...box }: ComponentProps<"textarea"> & { id: str
   );
 }
 
+/** Their pronouns, for whoever likes to say. Pressed again, the picked one is let go, which a radio button doesn't do by itself. */
+function Pronouns({ given, onLetGo }: { given: string; onLetGo: () => void }) {
+  const t = useT();
+  const picked = useRef(given);
+
+  function press(chip: HTMLInputElement) {
+    const again = chip.value === picked.current;
+    picked.current = again ? "" : chip.value;
+
+    if (!again) return;
+    chip.checked = false;
+    onLetGo();
+  }
+
+  /** In Chrome and Safari the space bar does nothing to one that's picked. */
+  function space(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== " " || !e.currentTarget.checked) return;
+    e.preventDefault();
+    press(e.currentTarget);
+  }
+
+  return (
+    <fieldset className="pronoun-pick">
+      <legend>
+        {t("Pronouns")} <span className="muted">{t("(optional, so they're drawn and voiced right)")}</span>
+      </legend>
+      {[["she/her", t("She/her")], ["he/him", t("He/him")], ["they/them", t("They/them")]].map(([value, label]) => (
+        <label key={value} className="pronoun-chip">
+          <input type="radio" name="pronouns" value={value} defaultChecked={given === value} onClick={(e) => press(e.currentTarget)} onKeyDown={space} />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /**
- * "Pick up where you two left off" (lib/bring.ts): who their character is and where the two of them were, in four short
+ * "Pick up where you two left off" (lib/bring.ts): who their character is and where the two of them were, in five short
  * boxes and a tick, and the character texts first, in a chat that opens at once. Everything is checked by the server;
  * nothing leaves the page before the button.
  */
@@ -123,6 +159,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
 
     if (first instanceof HTMLElement) first.focus();
   }, [no, help]);
+
+  const keepWords = (of: HTMLFormElement) => keep({ words: wordsIn(of), sent: sent.current });
 
   function refuse(why: No) {
     // Closed for somebody under 18, nothing they wrote stays here either.
@@ -240,7 +278,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       // The words are kept here (keep), so the browser needn't put half of them back by itself.
       autoComplete="off"
       onSubmit={(e) => void send(e)}
-      onChange={(e) => keep({ words: wordsIn(e.currentTarget), sent: sent.current })}
+      onChange={(e) => keepWords(e.currentTarget)}
       onFocusCapture={() => void look()}
     >
       {helped}
@@ -257,17 +295,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
         <input {...box("age")} type="number" inputMode="numeric" required min={18} max={1000} />
       </div>
       {why("name")}
-      <fieldset className="pronoun-pick">
-        <legend>
-          {t("Pronouns")} <span className="muted">{t("(optional, so they're drawn and voiced right)")}</span>
-        </legend>
-        {[["she/her", t("She/her")], ["he/him", t("He/him")], ["they/them", t("They/them")]].map(([value, label]) => (
-          <label key={value} className="pronoun-chip">
-            <input type="radio" name="pronouns" value={value} defaultChecked={start.pronouns === value} />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      <Pronouns given={start.pronouns} onLetGo={() => form.current && keepWords(form.current)} />
       <label htmlFor="bring-who">{t("Who are they?")}</label>
       <Lines {...box("who")} minLength={WHO_MIN} maxLength={WHO_MAX} placeholder={t("Runs a night bakery. Pretends not to like anybody.")} />
       {why("who")}
