@@ -203,6 +203,12 @@ async function main() {
       await ctx.close();
     });
 
+    await step("a page in another language weighs about what the English one does", async () => {
+      const weigh = async (path) => (await (await fetch(`${base}${path}`, { headers: { "user-agent": HUMAN_UA } })).text()).length;
+      const [english, german] = [await weigh("/watch"), await weigh("/de/watch")];
+      assert(german < english * 1.5, `/de/watch has ${german} characters and /watch ${english}: the browser's words belong in their own file (docs/i18n.md)`);
+    });
+
     await step("the header is one row on a 360px phone in every language", async () => {
       // A phone's own sharpness: at 1x, Linux rounds each letter up to whole pixels and the words come out wider than on any phone.
       const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: HUMAN_UA });
