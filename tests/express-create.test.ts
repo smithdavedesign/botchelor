@@ -8,23 +8,28 @@ import { POST as createCharacter } from "@/app/api/characters/route";
 import { ENGAGEMENT_FUNNEL } from "@/lib/engagement";
 import {
   adultAge,
+  castFor,
   draftFromReading,
   expressCreateOn,
   expressDraftedEvent,
   expressFailedEvent,
   expressFailureLine,
+  expressMessages,
   expressStartedEvent,
+  EXPRESS_AGAIN,
   EXPRESS_EXAMPLES,
   EXPRESS_PROMPT,
   EXPRESS_TEXT_MAX,
   fieldsFromReply,
+  saidFromReply,
+  saidMessages,
   screenExpressText,
   suggestLooks,
 } from "@/lib/express-create";
 import { profileComplete } from "@/lib/extras";
 import type { ImportedDraft } from "@/lib/import-character";
 import { EXPRESS_DRAFT_ALL_LIMITS, EXPRESS_DRAFT_IP_LIMITS, EXPRESS_DRAFT_LIMITS } from "@/lib/limits";
-import { LooksInput, looksPortraitPrompt, normaliseLooks } from "@/lib/looks";
+import { LOOK_STEPS, LooksInput, looksPortraitPrompt, normaliseLooks, optionsFor } from "@/lib/looks";
 import { setFrontierModelForTests, setModelForTests } from "@/lib/model";
 import { fillProfile } from "@/lib/profile-fill";
 import { CHARACTER_REJECTION_MESSAGES } from "@/lib/safety";
@@ -50,6 +55,7 @@ afterEach(() => {
   setModelForTests(null);
   setFrontierModelForTests(null);
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 const SENTENCE = "A lighthouse keeper who repairs old radios and listens to ships talk at night.";
@@ -64,8 +70,10 @@ const READING = JSON.stringify({
   dislikes: "people who whistle indoors",
   occupation: "lighthouse keeper",
   likes: "shortwave radio, storms",
-  appearance: "",
 });
+
+/** The show's model for these drafts. Each is two asks: what the words say (nothing readable here, so the model casts them), then the character. */
+const drafts = (...readings: (string | Error)[]) => scriptedModel(readings.flatMap((r) => ["null", r]));
 
 type Reply = { draft: ImportedDraft; ready: boolean; missing: string[]; invented: { name: boolean; age: boolean }; name_taken?: boolean; free_names?: string[]; reason?: string; message?: string };
 const draft = (body: Record<string, unknown>, opts: { cookie?: string; ip?: string } = {}) => {
@@ -134,8 +142,135 @@ describe("one-sentence create: the draft (lib/express-create.ts)", () => {
     expect(suggestLooks({ pronouns: "she/her", words: "A goth violinist with curly black hair" })).toEqual(her);
     expect(suggestLooks({ pronouns: "they/them", words: "A poet" })).toBeUndefined();
     expect(suggestLooks({ pronouns: "", words: "A poet" })).toBeUndefined();
-    // Never an ethnicity from a sentence: that stays theirs to pick.
+    // Nobody said one, so the look names none, and neither do the picture's words.
     expect(him.ethnicity).toBeUndefined();
+    expect(looksPortraitPrompt(him, 30)).not.toMatch(/caucasian|white|(?:fair|brown|dark) skin/i);
+  });
+
+  it("their ethnicity goes with their family, and brings colouring that fits where the words give none", () => {
+    const words = "A poet who fixes bicycles";
+    for (const [says, tile] of [["South Asian", "south_asian"], ["Indian", "south_asian"], ["asian", "asian"], ["East Asian", "asian"], ["Black", "black"], ["latino", "latina"], ["Middle Eastern", "arab"], ["white", "caucasian"]]) {
+      expect(suggestLooks({ pronouns: "she/her", words, ethnicity: says })?.ethnicity).toBe(tile);
+    }
+    for (let take = 0; take < 20; take++) {
+      const l = suggestLooks({ pronouns: "he/him", words, ethnicity: "south_asian", take })!;
+      expect(["brown", "hazel"]).toContain(l.eyes);
+      expect(["black", "brunette"]).toContain(l.hair_color);
+    }
+    expect(looksPortraitPrompt(suggestLooks({ pronouns: "he/him", words, ethnicity: "south_asian" })!, 30)).toMatch(/South Asian man/);
+    // What the words say still wins, and an ethnicity the tiles don't have stays open.
+    expect(suggestLooks({ pronouns: "she/her", words: "A poet with red hair and green eyes", ethnicity: "black" })).toMatchObject({ ethnicity: "black", hair_color: "red", eyes: "green" });
+    expect(suggestLooks({ pronouns: "she/her", words, ethnicity: "Pacific Islander" })).not.toHaveProperty("ethnicity");
+  });
+});
+
+describe("one-sentence create: who they are where the words don't say", () => {
+  const said = (reply: Record<string, string>, text: string, name?: string) => saidFromReply(JSON.stringify(reply), text, name);
+  const TEACHER = "A karate teacher who bakes bread at night.";
+
+  it("takes from the first ask only what stands behind words that are there", () => {
+    expect(said({ name: "Omar", gender: "He: man", family: "from Cairo: Egyptian", look: "big beard: big beard", language: "English" }, "Omar is from Cairo. He has a big beard and mends clocks.")).toEqual({
+      name: "Omar",
+      gender: "man",
+      family: "Egyptian",
+      look: "big beard",
+    });
+    // A name shows both on its own, in the words or typed beside them.
+    expect(said({ name: "Priya", gender: "Priya: woman", family: "Priya: Indian" }, "Priya runs a night pharmacy.")).toEqual({ name: "Priya", gender: "woman", family: "Indian" });
+    expect(said({ name: "Priya Nair", gender: "Priya: woman", family: "Priya: Indian" }, "Runs a night pharmacy.", "Priya Nair")).toEqual({ name: "Priya Nair", gender: "woman", family: "Indian" });
+    // One typed beside them is theirs, even when the first ask leaves it out.
+    expect(said({ name: "", gender: "Nair: woman" }, "Runs a night pharmacy.", "Priya Nair")).toEqual({ name: "Priya Nair", gender: "woman" });
+    // The model's own idea of a karate teacher isn't in the words, and "he" isn't in "the" or "teacher".
+    expect(said({ name: "Kenji", gender: "his: man", family: "Osaka: Japanese", look: "black belt: black belt" }, TEACHER)).toEqual({});
+    expect(said({ gender: "he: man" }, "The karate teacher bakes.")).toEqual({});
+    expect(said({ gender: "man", family: "Japanese" }, TEACHER)).toEqual({});
+    expect(saidFromReply("They sound lovely!", TEACHER)).toBeNull();
+    expect(saidMessages(TEACHER)[1].content).toBe(TEACHER);
+    expect(saidMessages(TEACHER, "Priya Nair")[1].content).toBe(`${TEACHER}\n\nTheir name: Priya Nair`);
+  });
+
+  it("reads nonbinary only from a word for it, and no family from the word that showed a gender", () => {
+    expect(said({ gender: "nonbinary: nonbinary" }, "Runs a night market stall, nonbinary, never sleeps.")).toEqual({ gender: "nonbinary" });
+    expect(said({ gender: "nurse: nonbinary" }, "A nurse who collects shopping lists.")).toEqual({});
+    expect(said({ name: "Sam", gender: "Sam: nonbinary" }, "Sam fixes old radios.")).toEqual({ name: "Sam" });
+    expect(said({ gender: "actress: woman", family: "actress: British" }, "An actress who only gets cast as trees.")).toEqual({ gender: "woman" });
+    expect(said({ gender: "Frenchman: man", family: "Frenchman: French" }, "A Frenchman who can't cook.")).toEqual({ gender: "man", family: "French" });
+    expect(said({ gender: "irishman: man", family: "irish: Irish" }, "an irishman who's allergic to rain")).toEqual({ gender: "man", family: "Irish" });
+    expect(said({ name: "Omar", family: "Omar: undefined" }, "Omar mends clocks.")).toEqual({ name: "Omar" });
+  });
+
+  it("reads other languages, whose speakers are from where it's spoken when nothing says more", () => {
+    expect(said({ gender: "그녀: woman", language: "Korean" }, "그녀는 밤마다 낡은 라디오를 고치는 등대지기예요.")).toEqual({ gender: "woman", family: "Korean" });
+    expect(said({ gender: "Geigerin: woman", look: "rothaarige... grünen Augen: red hair, green eyes", language: "German" }, "Eine rothaarige Geigerin mit grünen Augen, die nur nachts spielt.")).toEqual({
+      gender: "woman",
+      family: "German",
+      look: "red hair, green eyes",
+    });
+    // English is spoken everywhere: it says nothing about anybody.
+    expect(said({ language: "English" }, TEACHER)).toEqual({});
+    expect(said({ language: "French" }, "A baker who lives by the sea and has never once been in it.")).toEqual({});
+  });
+
+  it("casts the rest blind: as many women as men, families from everywhere, each with a look the builder can draw", () => {
+    const picks = Array.from({ length: 56 }, (_, i) => castFor((i + 0.5) / 56, {}));
+    const count = (of: (c: (typeof picks)[number]) => string | undefined) => picks.reduce<Record<string, number>>((n, c) => ({ ...n, [String(of(c))]: (n[String(of(c))] ?? 0) + 1 }), {});
+    expect(count((c) => c.who)).toEqual({ woman: 28, man: 28 });
+    expect(count((c) => c.ethnicity)).toEqual({ black: 8, asian: 8, south_asian: 8, latina: 8, arab: 8, caucasian: 16 });
+    expect(new Set(picks.map((c) => c.family)).size).toBe(28);
+    const tiles = LOOK_STEPS.find((s) => s.id === "ethnicity")!;
+    for (const c of picks) expect(optionsFor(tiles, c.who as "woman" | "man").map((o) => o.id)).toContain(c.ethnicity);
+    // What the words say is never picked again.
+    for (const at of [0, 0.5, 0.999]) {
+      expect(castFor(at, { gender: "nonbinary", family: "Welsh" })).toEqual({ who: "nonbinary", family: "Welsh" });
+      expect(castFor(at, { gender: "man" }).who).toBe("man");
+      expect(castFor(at, { family: "Welsh", look: "freckled" })).toMatchObject({ family: "Welsh", look: "freckled" });
+      // A name leaves nothing open: what the first ask missed is the model's to read from it, never the pick's.
+      expect(castFor(at, { name: "Rhys" })).toEqual({ name: "Rhys", who: undefined });
+    }
+    expect(expressMessages(TEACHER, castFor(0.5, { name: "Rhys" }))[1].content).toBe(`${TEACHER}\n\nName: Rhys.`);
+  });
+
+  it("the draft follows the casting, whatever the model makes of the words", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const { calls } = scriptedModel([JSON.stringify({ name: "", gender: "", family: "", look: "", language: "English" }), READING]);
+    const body = (await (await draft({ text: SENTENCE })).json()) as Reply;
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual(saidMessages(SENTENCE));
+    expect(calls[1]).toEqual(expressMessages(SENTENCE, castFor(0.99, {})));
+    expect(calls[1][1].content).toBe(`${SENTENCE}\n\nCasting: man. Family: Ukrainian. Name: Ukrainian too, a first name and a surname.`);
+    // READING says woman: the pick stands.
+    expect(body.draft.pronouns).toBe("he/him");
+    expect(body.draft.extras.looks).toMatchObject({ gender: "man", ethnicity: "caucasian" });
+    // The casting line is the show's note to its writer, never their bio.
+    expect(JSON.stringify(body.draft)).not.toMatch(/casting|ukrainian/i);
+  });
+
+  it("their own words are the casting where they say who it is", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const text = "Omar is from Cairo and mends clocks nobody else will touch.";
+    const { calls } = scriptedModel([
+      JSON.stringify({ name: "Omar", gender: "Omar: man", family: "from Cairo: Egyptian", look: "", language: "English" }),
+      JSON.stringify({ ...JSON.parse(READING), name: "Omar Fahmy", ethnicity: "arab" }),
+    ]);
+    const body = (await (await draft({ text })).json()) as Reply;
+    expect(calls[1][1].content).toBe(`${text}\n\nCasting: man. Family: Egyptian. Name: Omar.`);
+    expect(body.draft.sheet.name).toBe("Omar Fahmy");
+    expect(body.invented.name).toBe(false);
+    expect(body.draft.extras.looks).toMatchObject({ gender: "man", ethnicity: "arab" });
+  });
+
+  it("what the words say about their looks picks the look in any language, and no look is ever made up in words", async () => {
+    const text = "Eine rothaarige Geigerin mit grünen Augen, die nur nachts spielt.";
+    scriptedModel([
+      JSON.stringify({ name: "", gender: "Geigerin: woman", family: "", look: "rothaarige, grünen Augen: red hair, green eyes", language: "German" }),
+      // " dislikes": the free model writes a key like that now and then. `appearance` nobody asked for.
+      JSON.stringify({ ...JSON.parse(READING), dislikes: undefined, " dislikes": "Menschen mit lauten Handys", name: "Greta Weber", ethnicity: "caucasian", appearance: "tall, with blue eyes" }),
+    ]);
+    const body = (await (await draft({ text })).json()) as Reply;
+    expect(body.draft.extras.looks).toMatchObject({ gender: "woman", ethnicity: "caucasian", hair_color: "red", eyes: "green" });
+    expect(body.draft.appearance).toBe("");
+    expect(body.draft.sheet.dealbreaker).toBe("Menschen mit lauten Handys");
+    expect(body.ready).toBe(true);
   });
 });
 
@@ -178,7 +313,7 @@ describe("one-sentence create: always an adult", () => {
 
 describe("POST /api/characters/draft", () => {
   it("drafts a whole sheet from one sentence on the show's free model, and the save takes it", async () => {
-    const { calls } = scriptedModel([`\`\`\`json\n${READING}\n\`\`\``]);
+    const { calls } = drafts(`\`\`\`json\n${READING}\n\`\`\``);
     const cookie = newUserCookie();
     const res = await draft({ text: SENTENCE }, { cookie });
     expect(res.status).toBe(200);
@@ -187,10 +322,11 @@ describe("POST /api/characters/draft", () => {
     expect(body.draft.sheet.name).toBe("Maren Vane");
     expect(Number(body.draft.sheet.age)).toBeGreaterThanOrEqual(18);
     expect(body.draft.extras.looks?.gender).toBe("woman");
-    expect(calls).toHaveLength(1);
-    expect(calls[0][0].content).toBe(EXPRESS_PROMPT);
-    expect(calls[0][0].content).toMatch(/never under 18/);
-    expect(calls[0][1].content).toBe(SENTENCE);
+    expect(calls).toHaveLength(2);
+    // What the words say couldn't be read, so nothing is cast: the model decides who they are.
+    expect(calls[1][0].content).toBe(EXPRESS_PROMPT);
+    expect(calls[1][0].content).toMatch(/never under 18/);
+    expect(calls[1][1].content).toBe(SENTENCE);
 
     // The sheet's own rules stay the judge: the draft, with the box ticked, is a character the save accepts.
     const d = body.draft;
@@ -204,7 +340,7 @@ describe("POST /api/characters/draft", () => {
   it("invents a name nobody on the show has", async () => {
     const owner = newUserCookie();
     expect((await createCharacter(jsonRequest("/api/characters", validCharacter({ name: "Maren Vane" }), { cookie: owner }))).status).toBe(201);
-    scriptedModel([READING, JSON.stringify({ ...JSON.parse(READING), name: "" })]);
+    drafts(READING, JSON.stringify({ ...JSON.parse(READING), name: "" }));
     const taken = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(taken.ready).toBe(true);
     expect(taken.invented.name).toBe(true);
@@ -220,18 +356,36 @@ describe("POST /api/characters/draft", () => {
 
   it("never invents a house cast member's first name, and tidies the model's casing (2026-11-22 audit)", async () => {
     // "Marisol" is the house cast's Marisol Pine: an invented "Marisol Quill" would sit beside her on the show.
-    scriptedModel([JSON.stringify({ ...JSON.parse(READING), name: "Marisol Quill" }), JSON.stringify({ ...JSON.parse(READING), name: "Storm vandenBosch" })]);
+    drafts(
+      JSON.stringify({ ...JSON.parse(READING), name: "Marisol Quill", description: "Marisol keeps a lighthouse and repairs old radios." }),
+      JSON.stringify({ ...JSON.parse(READING), name: "Storm vandenBosch" }),
+    );
     const house = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(house.draft.sheet.name.split(" ")[0]).not.toBe("Marisol");
     expect(house.draft.sheet.name).toMatch(/ Quill$/);
     expect(house.invented.name).toBe(true);
+    // The bio the model wrote under the old name goes along.
+    expect(house.draft.sheet.bio).toBe(`${house.draft.sheet.name.split(" ")[0]} keeps a lighthouse and repairs old radios.`);
     const glued = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(glued.draft.sheet.name).toBe("Storm van den Bosch");
   });
 
+  it("a first name in their own words stays, whoever on the show has it", async () => {
+    drafts(...["Marisol Quill", "Marisol"].map((name) => JSON.stringify({ ...JSON.parse(READING), name })));
+    const words = "Marisol, a lighthouse keeper who repairs old radios.";
+    const mine = (await (await draft({ text: words })).json()) as Reply;
+    expect(mine.draft.sheet.name).toBe("Marisol Quill");
+    expect(mine.invented.name).toBe(false);
+    // Taken whole, it gets another surname.
+    expect((await createCharacter(jsonRequest("/api/characters", validCharacter({ name: "Marisol" }), { cookie: newUserCookie() }))).status).toBe(201);
+    const next = (await (await draft({ text: words })).json()) as Reply;
+    expect(next.draft.sheet.name).toMatch(/^Marisol \S+$/);
+    expect(next.invented.name).toBe(true);
+  });
+
   it("keeps a typed name that's taken, says so, and leaves the choice to the form", async () => {
     expect((await createCharacter(jsonRequest("/api/characters", validCharacter({ name: "Juno Vex" }), { cookie: newUserCookie() }))).status).toBe(201);
-    scriptedModel([READING]);
+    drafts(READING);
     const body = (await (await draft({ text: SENTENCE, name: "Juno Vex" })).json()) as Reply;
     expect(body.draft.sheet.name).toBe("Juno Vex");
     expect(body.name_taken).toBe(true);
@@ -241,8 +395,9 @@ describe("POST /api/characters/draft", () => {
   });
 
   it("the fallback: a model that fails, or answers something unreadable, says why in one sentence and saves nothing", async () => {
-    scriptedModel([new Error("quota"), "I'd be happy to help! Here is a character."]);
-    for (const reason of ["model", "model"]) {
+    // Down for the first ask, down for the second, and an answer that's no character.
+    scriptedModel([new Error("quota"), "null", new Error("quota"), "null", "I'd be happy to help!", "Here is a character."]);
+    for (const reason of ["model", "model", "model"]) {
       const res = await draft({ text: SENTENCE });
       expect(res.status).toBe(409);
       const body = (await res.json()) as Reply;
@@ -252,12 +407,19 @@ describe("POST /api/characters/draft", () => {
     expect(await t.count("characters", "not is_house")).toBe(0);
   });
 
-  it("asks once more when a reply comes cut off, and takes a list of one (2026-12-27: 4 drafts in 12 were cut)", async () => {
-    const { calls } = scriptedModel([READING.slice(0, 90), `[${READING}]`]);
+  it("asks once more when a reply comes cut off or short, and takes a list of one (2026-12-27: 4 drafts in 12 were cut)", async () => {
+    const { calls } = scriptedModel(["null", READING.slice(0, 90), `[${READING}]`]);
     const res = await draft({ text: SENTENCE });
     expect(res.status).toBe(200);
     expect(((await res.json()) as Reply).draft.sheet.name).toBe("Maren Vane");
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]).toEqual(calls[1]);
+    // The same for one with a field missing ("wats", as the model wrote it once), and what came is kept when the second is no better.
+    const typo = JSON.stringify({ ...JSON.parse(READING), wants: undefined, wats: "a long talk" });
+    scriptedModel(["null", typo, READING]);
+    expect(((await (await draft({ text: SENTENCE })).json()) as Reply).ready).toBe(true);
+    scriptedModel(["null", typo, "Sorry!"]);
+    expect((await (await draft({ text: SENTENCE })).json()) as Reply).toMatchObject({ ready: false, missing: ["what they want"], draft: { sheet: { name: "Maren Vane" } } });
   });
 
   it("asks for the least thinking: a person is waiting, and any more came out of the reply's room", async () => {
@@ -272,7 +434,7 @@ describe("POST /api/characters/draft", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(bodies).toEqual([expect.objectContaining({ reasoning_effort: "minimal", max_tokens: 700 })]);
+    expect(bodies).toEqual([200, 700].map((max_tokens) => expect.objectContaining({ reasoning_effort: "minimal", max_tokens })));
   });
 
   it("the fallback: a model that takes too long", async () => {
@@ -301,14 +463,14 @@ describe("POST /api/characters/draft", () => {
   });
 
   it("refuses a draft whose model wrote a minor", async () => {
-    scriptedModel([JSON.stringify({ ...JSON.parse(READING), description: "A schoolgirl who keeps a lighthouse." })]);
+    drafts(JSON.stringify({ ...JSON.parse(READING), description: "A schoolgirl who keeps a lighthouse." }));
     const res = await draft({ text: SENTENCE });
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ reason: "minor" });
   });
 
   it("is capped per visitor, guests included", async () => {
-    scriptedModel(Array.from({ length: EXPRESS_DRAFT_LIMITS.perHour }, () => READING));
+    drafts(...Array.from({ length: EXPRESS_DRAFT_LIMITS.perHour }, () => READING));
     const cookie = newUserCookie();
     for (let i = 0; i < EXPRESS_DRAFT_LIMITS.perHour; i++) expect((await draft({ text: `${SENTENCE} ${i}` }, { cookie, ip: `10.0.0.${i}` })).status).toBe(200);
     const over = await draft({ text: SENTENCE }, { cookie, ip: "10.0.0.99" });
@@ -317,11 +479,11 @@ describe("POST /api/characters/draft", () => {
   });
 
   it("is capped per address across cookies, and across everyone", async () => {
-    scriptedModel(Array.from({ length: EXPRESS_DRAFT_IP_LIMITS.perHour }, () => READING));
+    drafts(...Array.from({ length: EXPRESS_DRAFT_IP_LIMITS.perHour }, () => READING));
     for (let i = 0; i < EXPRESS_DRAFT_IP_LIMITS.perHour; i++) expect((await draft({ text: SENTENCE }, { ip: "203.0.113.7" })).status).toBe(200);
     expect((await draft({ text: SENTENCE }, { ip: "203.0.113.7" })).status).toBe(429);
     // Another address still drafts…
-    scriptedModel([READING]);
+    drafts(READING);
     expect((await draft({ text: SENTENCE }, { ip: "203.0.113.8" })).status).toBe(200);
     // …until the whole show's cap is spent, however many cookies and addresses there are.
     const now = new Date().toISOString();
@@ -346,6 +508,19 @@ describe("POST /api/characters/draft", () => {
     setFrontierModelForTests({ complete: paid });
     expect((await draft({ text: SENTENCE })).status).toBe(409);
     expect(paid).not.toHaveBeenCalled();
+  });
+
+  it("another take on the same words asks for somebody else, and gives them another look", async () => {
+    const { calls } = drafts(READING, READING, READING);
+    const one = (await (await draft({ text: SENTENCE })).json()) as Reply;
+    const two = (await (await draft({ text: SENTENCE, take: 1 })).json()) as Reply;
+    const three = (await (await draft({ text: SENTENCE, take: 2 })).json()) as Reply;
+    const asked = calls.map((messages) => String(messages[0].content));
+    expect(asked.map((words) => words.includes(EXPRESS_AGAIN))).toEqual([false, false, false, true, false, true]);
+    expect(new Set([one, two, three].map((d) => JSON.stringify(d.draft.extras.looks))).size).toBe(3);
+    // What the words settle stays: she's a woman, dressed for nothing the builder has an outfit for.
+    for (const d of [one, two, three]) expect(d.draft.extras.looks!.gender).toBe("woman");
+    expect((await draft({ text: SENTENCE, take: 100 })).status).toBe(422);
   });
 
   it("takes a sentence or two, not a card", async () => {
@@ -399,9 +574,9 @@ describe("the builder's first screen", () => {
     const button = /<button type="submit"[^>]*>Type a sentence to make them<\/button>/.exec(html)?.[0] ?? "";
     expect(button).toContain('disabled=""');
     expect(button).toContain('data-track="express-meet"');
-    // Once there's a sentence the same button is "Make them", and drafting, "Drafting them…".
+    // Once there's a sentence the same button is "Make them"; pressed, the stage they appear on takes the box's place.
     const wizard = readFileSync(join(__dirname, "..", "app/create/CreateWizard.tsx"), "utf8");
-    expect(wizard).toContain('{expressBusy ? tr("Drafting them…") : expressText.trim().length < EXPRESS_TEXT_MIN ? tr("Type a sentence to make them") : tr("Make them")}');
+    expect(wizard).toContain('{expressText.trim().length < EXPRESS_TEXT_MIN ? tr("Type a sentence to make them") : tr("Make them")}');
     // No line under it: on a phone the bar is stuck to the bottom of the screen, and taller it covers the examples.
     expect(html).not.toContain("express-note");
     expect(html).toContain('<p class="muted wizard-intro">An original fictional adult, from a sentence. It&#x27;s free, and you can change anything after.</p>');

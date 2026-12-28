@@ -89,11 +89,11 @@ describe("the wiring", () => {
     }
   });
 
-  it("stops the turn while they type their sentence, and never shows the house cards while editing", () => {
+  it("stops the turn while they type their sentence, and never shows the house cards while editing or changing a draft", () => {
     const wizard = read("app", "create", "CreateWizard.tsx");
     expect(wizard).toContain("examples={edit ? [] : houseDeck}");
     expect(wizard).toContain("typing={expressOpen && expressText.trim().length > 0}");
-    expect(wizard).toContain("{!edit && step === S.identity && <HouseStrip cards={houseDeck} />}");
+    expect(wizard).toContain("{!edit && !appear && step === S.identity && <HouseStrip cards={houseDeck} />}");
   });
 
   it("only moves where motion is welcome, and hides the strip beside the deck", () => {

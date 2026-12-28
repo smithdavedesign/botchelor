@@ -18,7 +18,7 @@
  */
 
 import { fold, shortName } from "./names";
-import { escapeRegExp, startAndEnd } from "./text";
+import { SIGN, startAndEnd, timesSaid } from "./text";
 
 export type WhoSaid = "them" | "you";
 
@@ -249,7 +249,6 @@ function characterOf(o: Obj, file: string): ExportCharacter | null {
  * ------------------------------------------------------------------------------------------------------------ */
 
 /** Japanese, Chinese and Korean are written with few spaces or none: each sign is compared as a word of its own. */
-const SIGN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
 const SIGNS = new RegExp(SIGN, "gu");
 
 /** A greeting's words for comparing: no markup, and no {{user}} or {{char}} to trip on. */
@@ -316,14 +315,6 @@ function telling(opening: readonly string[]): boolean {
   return opening.length >= 8 || opening.filter((w) => !HELLO.has(w)).length >= 2;
 }
 
-/** How often a text says this name, as a word of its own ("Al", not "also"). */
-function timesNamed(text: string, name: string): number {
-  if (!name) return 0;
-  const said = escapeRegExp(name);
-
-  return text.match(new RegExp(SIGN.test(name) ? said : `(?<![\\p{L}\\p{N}])${said}(?![\\p{L}\\p{N}])`, "giu"))?.length ?? 0;
-}
-
 /** Finds the character whose greeting opens a chat, by its index among them; null when none does. A mere hello counts only where the chat also says the name. */
 function greetingMatcher(characters: readonly ExportCharacter[]): (lines: readonly Pick<ExportLine, "text">[]) => number | null {
   // Once for all the chats: an account can have thousands of them.
@@ -343,7 +334,7 @@ function greetingMatcher(characters: readonly ExportCharacter[]): (lines: readon
       if (score < 0.75) continue;
 
       // Two characters with one greeting (a copy of a character is a character too): the one the chat talks about.
-      const named = timesNamed(all, called);
+      const named = timesSaid(all, called);
 
       if (!named && !telling(greeting)) continue;
 

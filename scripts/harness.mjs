@@ -123,6 +123,9 @@ function genericBetweenDates(messages) {
 // One-sentence create (lib/express-create.ts, POST /api/characters/draft): the labelled fields its prompt asks for, with
 // the person's own sentence as the bio. Told apart by the system prompt's opening words.
 const isExpressDraft = (messages) => (messages.find((m) => m.role === "system")?.content ?? "").startsWith("You draft a character for a PG dating show");
+// The ask before it, for what the words themselves say. Answered with nothing readable, so the stub decides who they are
+// (not the route's random pick) and every run drafts the same person.
+const isExpressSaid = (messages) => (messages.find((m) => m.role === "system")?.content ?? "").startsWith("Someone described a character in the text");
 function genericExpressDraft(messages) {
   const text = messages.find((m) => m.role === "user")?.content ?? "";
   return {
@@ -135,7 +138,6 @@ function genericExpressDraft(messages) {
     dislikes: "people who whistle indoors",
     occupation: "lighthouse keeper",
     likes: "shortwave radio, storms",
-    appearance: "",
   };
 }
 
@@ -169,7 +171,9 @@ export function startShowrunner() {
         const isBetweenDates = !isAfterglow && user.includes('"texts_so_far"');
         const isTurn = !isAfterglow && !isBetweenDates && user.includes('"you"') && user.includes('"them"');
         const content = JSON.stringify(
-          isExpressDraft(messages)
+          isExpressSaid(messages)
+            ? null
+            : isExpressDraft(messages)
             ? genericExpressDraft(messages)
             : isHistoryRead(messages)
             ? genericHistoryRead()
