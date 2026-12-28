@@ -420,11 +420,14 @@ flowchart TD
     route -- "saved in one statement" --> chat["/companion/:id: the character texts first<br/>(lib/brought-hello.ts)"]
 ```
 
-- **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. The button makes one character
-  however often it's pressed (the form's own id is part of the character's). What was typed stays in the boxes on every
-  refusal, and in the tab's `sessionStorage` (`bz_bring`) while they make an account.
+- **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. Their pronouns are optional: left
+  alone, they come from the words where those are clear. What was typed stays in the boxes on every refusal, and in the
+  tab's `sessionStorage` (`bz_bring`, `app/import/kept.ts`) for a reload or while they make an account. The same words
+  make one character however often they're sent: the form's own id is part of the character's, and is kept with the words
+  it went with.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
-  own record, and the last thing each of them said (`lastExchange`).
+  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. A
+  record that says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
 - **What's made** (`lib/bring.ts` `saveBrought`): a private character that is off the show (`characters.brought_at`;
   below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread
   ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits, what they want, a
@@ -432,16 +435,20 @@ flowchart TD
 - **The first text** is asked for by the chat page and costs nobody a reply. One draw, about a second; a second when the
   first can't be used; after 12 seconds a written line that hands their own words back. If they write first, that's
   answered instead.
-- **Who gets it.** Anyone who may chat without an account; the pages for somebody who needs a whole character (`/create`
-  and a casting invite link `/import?from=builder` and `?from=casting`) open on the paste box, as before.
-- **The paste box** is folded under the form, and its script loads when it's opened.
+- **Who gets it.** Anyone who may chat without an account. Where a page sends somebody for a whole character, they get
+  the paste box as before: `/create` (`/import?from=builder`), a casting invite (`?from=casting`) and wherever
+  `/alternatives` says to paste them (`?from=switching`).
+- **The paste box** is folded under the form and drawn when it's opened. Its script (the reader and the show's word
+  lists, most of what's the page's own) loads with the page all the same, since the page can also be just the box.
 - **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone. Without an
-  account it also needs a free reply and a free chat left.
+  account it also needs a free reply and a free chat left. A press of the button is counted before any model reads what's
+  in the boxes: 30 an hour and 100 a day per person.
 - **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404. It's off by itself
   where guests can't chat (`COMPANION_OPEN` unset or `COMPANION_GUEST_REPLIES=0`).
 - **Events:** `bring_sent`, `bring_refused`, `bring_first_text`, and `character_created` with `brought`
   ([analytics.md](analytics.md)); what's compared is how many write to the character again the next day.
-- Tests: `tests/bring-route.test.ts`, `tests/brought.test.ts`, `tests/import-door.test.ts`.
+- Tests: `tests/bring-route.test.ts`, `tests/brought.test.ts`, `tests/import-door.test.ts`, and the form in use in
+  `tests/bring-form.test.ts`.
 
 ## Bringing a character from another app: who they are, and what you built (2026-11-15)
 

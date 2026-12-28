@@ -308,6 +308,8 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     <form
       ref={form}
       className="import-form"
+      // Pressed before this script runs, the form sends nothing: what they pasted never lands in an address.
+      method="dialog"
       onSubmit={(e) => {
         e.preventDefault();
         void bringIn();

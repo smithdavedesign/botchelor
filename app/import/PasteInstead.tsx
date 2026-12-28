@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 
-/** Loaded when it's opened: the reader and the show's word lists are most of this page's script. */
+/** Drawn when it's opened. Its script, with the reader and the show's word lists, comes with the page: ./page.tsx has a view of just the box. */
 const ImportForm = dynamic(() => import("./ImportForm"));
 
 /** The longer way in, folded under the short form: `above` and `children` are the words around the paste box. */

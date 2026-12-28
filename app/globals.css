@@ -1844,6 +1844,7 @@ button.chosen {
 }
 .pronoun-pick legend {
   width: 100%;
+  padding: 0;
   margin-bottom: var(--space-2);
   font-weight: 600;
 }
@@ -1868,7 +1869,7 @@ button.chosen {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
-.pronoun-chip.chosen {
+.pronoun-chip:has(input:checked) {
   border-color: var(--accent);
   background: var(--soft);
   color: var(--accent-text);
@@ -6724,7 +6725,7 @@ html.feedback-open body {
 }
 /* High-contrast mode repaints backgrounds, so the chosen answer gets a system-colour edge of its own. */
 @media (forced-colors: active) {
-  .feedback-choice:has(input:checked) {
+  :is(.feedback-choice, .pronoun-chip):has(input:checked) {
     border-color: Highlight;
     outline: 2px solid Highlight;
   }

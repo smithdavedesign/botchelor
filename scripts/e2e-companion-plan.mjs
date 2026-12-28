@@ -213,6 +213,8 @@ async function main() {
         assert(wide <= 1, `the form pushes the page sideways by ${wide}px`);
         await p.getByLabel("Their name").fill("Orsolya Quill");
         await p.getByLabel("Age", { exact: true }).fill("34");
+        await p.getByText("She/her", { exact: true }).click();
+        assert(await p.getByRole("radio", { name: "She/her" }).isChecked(), "a pressed pronoun isn't picked");
         await p.getByLabel("Who are they?").fill("Runs a night bakery. Pretends not to like anybody.");
         await p.getByLabel("Where did you two leave off?").fill("She burned the last tray and blamed the oven. I said she owed me a croissant.");
         await p.getByLabel("What they call you (optional)").fill("Wren");

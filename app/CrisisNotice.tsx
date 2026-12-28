@@ -18,14 +18,18 @@ export default function CrisisNotice({ resources, onClose }: { resources: Crisis
   const t = useT();
   return (
     <aside className="crisis-notice" role="alert" aria-label={t("Help is available")}>
-      <p>{resources.message}</p>
+      <p>{t(resources.message)}</p>
       <ul>
         {resources.lines.map((l) => (
           <li key={l.region}>
-            <strong>{l.region}:</strong>{" "}
-            <a href={l.href} target="_blank" rel="noopener noreferrer">
-              {l.how}
-            </a>
+            {fillNodes(t("{region}: {link}"), {
+              region: <strong>{t(l.region)}</strong>,
+              link: (
+                <a href={l.href} target="_blank" rel="noopener noreferrer">
+                  {t(l.how)}
+                </a>
+              ),
+            })}
           </li>
         ))}
       </ul>

@@ -2,9 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import SafetyPage from "@/app/safety/page";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
+import type { Locale } from "@/lib/i18n/locales";
+import { tFor } from "@/lib/i18n/server";
 
-// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
-vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+// The page reads the visitor's language (lib/i18n/server.ts): there's no request here to read it from.
+const visitor = vi.hoisted((): { locale: Locale } => ({ locale: "en" }));
+
+vi.mock("@/lib/i18n/server", async (original) => {
+  const server = await original<typeof import("@/lib/i18n/server")>();
+
+  return { ...server, getT: async () => server.tFor(visitor.locale) };
+});
 
 /** /safety (2026-11-13 live review): where to get help comes before the protocol, as a card of buttons. */
 describe("the safety page", () => {
@@ -27,6 +35,17 @@ describe("the safety page", () => {
     // One help section, not the old list at the foot as well.
     expect(html.match(/Where to get help/g)?.length).toBe(2); // the card's title and the foot's jump link
     expect(html).toContain('href="#help"');
+  });
+
+  it("says who to call in the visitor's language", async () => {
+    visitor.locale = "de";
+    const german = renderToStaticMarkup(await SafetyPage());
+    visitor.locale = "en";
+
+    for (const { region, how } of CRISIS_RESOURCES.lines) {
+      expect(german).toContain(tFor("de")(how).replace("&", "&amp;"));
+      expect(german).not.toContain(`<strong>${region.replace("&", "&amp;")}</strong>`);
+    }
   });
 
   it("keeps the disclosure and the protocol", () => {

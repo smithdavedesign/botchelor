@@ -15,6 +15,7 @@
  * browsers, and when analytics cookies are turned off.
  */
 import { eventName } from "@/lib/event-name";
+import { splitLocalePath } from "@/lib/i18n/paths";
 import { beaconPath, beaconRef, externalReferrer, trackingAllowed } from "./funnel";
 
 export const ENDPOINT = "/api/e";
@@ -194,9 +195,14 @@ export function pageView(): void {
   const keys = afterDarkHost ? {} : addressKeys(path, location.search);
   page = { path, keys, started: Date.now(), visibleMs: 0, visibleSince: document.visibilityState === "visible" ? Date.now() : null, scroll: scrollPercent() };
   resetSections();
-  if (path === "/create") queueEvent("create_opened", {}, path);
+  // /de/create is /create too: the path sent says which language.
+  const opened = splitLocalePath(path)?.path ?? path;
+
+  if (opened === "/create") queueEvent("create_opened", {}, path);
+
   // The Character.AI rescue door (2026-11-14): how many open the import, against how many go on to create.
-  if (path === "/import") queueEvent("import_opened", {}, path);
+  if (opened === "/import") queueEvent("import_opened", {}, path);
+
   queueEvent("page_view", {}, path);
 }
 

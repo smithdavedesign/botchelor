@@ -25,9 +25,10 @@ export function stopWords(t: T, stop: BringStop): string {
     case "replies":
       return t("You've used your free replies without an account. With a free account they can text you now.");
     case "characters":
-      return t("That's as many characters as you can have without an account. With a free one they can text you now.");
+      return t("That's as many characters as you can talk with without an account. With a free one they can text you now.");
     case "limited":
-      return t("That's a lot of characters in a short time. Try again in an hour or two: what you wrote stays on this page.");
+      // Theirs, their address's or everybody's, for the hour or the day: true of each.
+      return t("We can't take another character right now. Try again later: what you wrote stays on this page.");
   }
 }
 

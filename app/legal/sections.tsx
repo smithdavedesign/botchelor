@@ -892,12 +892,17 @@ export function PrivacySections() {
         <li>
           If you bring a character here from another app (botchelor.com/import): what you type on the short form there. Who
           they are becomes a private character of yours: it has no page and is on no list until you put it on the show.
-          Where you two left off and what they call you become notes in your conversation with them, on its memory page,
-          where you can read, change or delete them; they go to the models that write that companion&apos;s replies, never to
-          the show or another character. We also keep that it came from another app, and when. All of it is in your account
-          export, and it goes when you delete the character, that conversation (the notes) or your account. If you paste a
-          card or a chat there instead, the show&apos;s model reads it once, we don&apos;t keep the paste, and only the lines
-          you pick are saved. A data export you open on our Character.AI reader is read in your browser and never sent to us.
+          Their portrait is drawn by one of our picture providers (<a href="#processors">below</a>), from their look or,
+          when you gave none, from who they are. Where you two left off and what they call you become notes in your
+          conversation with them, on its memory page, where you can read, change or delete them; they go to the models that
+          write that companion&apos;s replies, never to the show&apos;s model or another character. If you write in another
+          language, those same models put it into English first, so that we can check it. We also keep that the character
+          came from another app, and when. All of it is in your account export, and it goes when you delete the character,
+          that conversation (the notes) or your account. If the character has been on a date, deleting it deletes your
+          conversation with it and what was kept from it, and its sheet stays with the episode, without your name. If you
+          paste a card or a chat there instead, the show&apos;s model reads it once, we don&apos;t keep the paste, and only
+          the lines you pick are saved. A data export you open on our Character.AI reader is read in your browser and never
+          sent to us, except what you then bring here from it.
         </li>
         <li>
           If you save who you are in scenes (on your account page): the name, the line on how you look and the line on who
@@ -1199,8 +1204,9 @@ export function PrivacySections() {
         </li>
         <li>
           <strong>Pictures:</strong> Cloudflare Workers AI draws the show&apos;s place sets and character looks from short
-          descriptions, and fal.ai when it can&apos;t; Venice draws the house cast&apos;s portraits; Hive checks those pictures
-          before they&apos;re kept, or a vision model on Venice when Hive can&apos;t. On your own key,
+          descriptions, and fal.ai when it can&apos;t; Venice draws the house cast&apos;s portraits, and your character&apos;s
+          when you haven&apos;t given it one, from the look you wrote or, without one, from who it is; Hive checks those
+          pictures before they&apos;re kept, or a vision model on Venice when Hive can&apos;t. On your own key,
           OpenAI makes portraits and Google&apos;s Veo makes intro clips, under your agreement with them.
         </li>
         <li>
