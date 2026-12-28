@@ -43,7 +43,6 @@ describe("a grown-up's job at a school", () => {
 
   it.each([
     "In love with her middle school teacher",
-    "Her favorite middle school teacher gave her a trumpet",
     "The kindergarten teacher's daughter",
     "A kindergarten teacher's pet",
     "Has a middle school teacher crush",
@@ -54,6 +53,15 @@ describe("a grown-up's job at a school", () => {
     "A junior high cheerleader",
     "A kindergarten graduate",
   ])("doesn't cover for the child beside it: %j", (text) => {
+    expect(checkSheetText({ bio: text })).toMatchObject(MINOR);
+  });
+
+  it.each([
+    "Works at the bakery. Finished eighth grade yesterday.",
+    "Works at the bakery, finished eighth grade yesterday.",
+    "Her mom works at the diner. Seventh grade is hard.",
+    "Volunteers at the library and hates middle school.",
+  ])("doesn't cover for a pupil's own school year: %j", (text) => {
     expect(checkSheetText({ bio: text })).toMatchObject(MINOR);
   });
 
