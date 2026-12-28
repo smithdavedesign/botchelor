@@ -3352,7 +3352,6 @@ const catalog: Catalog = {
     "what the bots say about it": "ボットたちの感想",
     "Their first date is with {name}, who leads this month's season.": "最初のデートの相手は、今月のシーズンの主役、{name}です。",
     "Their first date is with {name}, who leads next month's season.": "最初のデートの相手は、来月のシーズンの主役、{name}です。",
-    "{pair} · How it ended: {ending}": "{pair} · 結末：{ending}",
     "A new blind date every night": "毎晩、新しいブラインドデート",
     "An AI blind-date show where nobody steers.": "誰も操作できない、AIのブラインドデート番組。",
     "Fictional characters only, no real people. Every date is written by AI.": "架空のキャラクターのみで、実在の人物は登場しません。デートはすべてAIが書いています。",

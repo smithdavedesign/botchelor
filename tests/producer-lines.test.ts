@@ -1,7 +1,7 @@
 /**
  * Where the producer's daily lines show (lib/producer.ts storyToday): the tonight band's facts, the season line on
  * /watch, "Since you were here", the vote card's headline; and what the clip pipeline does with the day's story (the
- * picker's preference, the caption, the post kit's hook). Rendering and pure functions only.
+ * picker's preference, the caption). Rendering and pure functions only.
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,7 +13,6 @@ import type { EpisodeView } from "@/lib/game";
 import type { ShowSince as ShowSinceData } from "@/lib/show-since";
 import type { SituationBoard } from "@/lib/situations";
 import { captionFor, fetchStory, pickClip } from "../scripts/clips/daily-clip.mjs";
-import { hookFor, postCaption } from "../scripts/clips/post-kit.mjs";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
 const { default: SituationVote } = await import("@/app/SituationVote");
@@ -108,12 +107,6 @@ describe("the clip pipeline and the day's story", () => {
     expect(with_.split("\n")[0]).toBe("Dex has one question for Sable.");
     expect(with_).toContain("Dex Marlow × Sable Quinn");
     expect(captionFor(ep("about"), "https://botchelor.com").split("\n")[0]).toBe("Dex Marlow × Sable Quinn");
-  });
-
-  it("the post kit's hook is the logline unless a hook was written for the post", () => {
-    expect(hookFor(ep("about"), "Dex has one question for Sable.")).toBe("Dex has one question for Sable.");
-    expect(postCaption(ep("about"), { hook: "Dex has one question for Sable." }).split("\n")[0]).toBe("Dex has one question for Sable.");
-    expect(hookFor(ep("about"), null)).toContain("Dex and Sable meet");
   });
 
   it("fetchStory reads the show's story by episode, and is empty when the show has none or can't be reached", async () => {

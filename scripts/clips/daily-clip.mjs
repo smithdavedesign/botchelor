@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 // The daily clip (docs/house-crowd.md, David 2026-10-23: "market … keep it cheap"): the best of the newest dates aired
-// on botchelor.com that hasn't been clipped yet, recorded in theater mode at phone size as a ready-to-post vertical video
-// (1080×1920 MP4, the lines spoken: scripts/clips/voice.mjs, Kokoro on Venice at about a cent a clip, David's call
-// 2026-11-11; macOS say when Venice is down; --silent or CLIP_SILENT=1 for none) with a caption file beside it. Free
-// apart from the voices: a local Chromium and ffmpeg. David posts it; this never does. launchd runs it once a day
+// on botchelor.com that hasn't been clipped yet, as a ready-to-post vertical film of about a minute (1080×1920 MP4) with a
+// caption file beside it. short-film.mjs cuts it from the date's own scenes, faces and confessionals, with the voices of
+// voice.mjs (Kokoro on Venice at about a cent a clip, David's call 2026-11-11; macOS say when Venice is down; --silent or
+// CLIP_SILENT=1 for none). It asks the show to film the date first, which has its own ceilings (docs/date-film.md); the
+// rest is free: a local Chromium and ffmpeg. David posts it; this never does. launchd runs it once a day
 // (scripts/crowd/install.sh); by hand:  node scripts/clips/daily-clip.mjs [episode_id] [--silent]
 // After it, the same date's branded cuts (branded-clip.mjs: full and teaser, in CLIPS_DIR/branded/; BRANDED_CLIP=0 skips).
 //   CLIPS_DIR (default ~/BotchelorClips), CROWD_BASE (default https://botchelor.com), CHROMIUM_PATH (default: the
 //   newest Chromium Playwright has cached), FFMPEG (default: ffmpeg on PATH).
-// The home page plays it too (lib/home-clip.ts, 2026-11-15): once the MP4 is written, a small muted web loop (the first
-// 10 to 14 seconds of lines, 480 px wide, H.264 faststart, well under 1.5 MB) and a poster are cut from it with the same
-// ffmpeg and sent to POST /api/admin/home-clip, which itself refuses anything but a publicly aired date. The admin
+// The home page plays it too (lib/home-clip.ts, 2026-11-15): once the MP4 is written, the film's own silent loop (a few of
+// its moments, never how it ended) is made small (480 px wide, H.264 faststart, well under 1.5 MB) with a poster, and sent
+// to POST /api/admin/home-clip, which itself refuses anything but a publicly aired date. The admin
 // password is read when it's needed (FRONTIER_PASSWORD, else the keychain's vault/botchelor/FRONTIER_PASSWORD), never
 // written or printed; a failed upload is logged and the clip run still succeeds. HOME_CLIP_UPLOAD=0 skips it.
 // With the loop goes the cut (2026-11-19): the whole clip with its voices, 540 px wide, under 12 MB, which the date's
-// page offers as "the 60-second version" (webCutArgs, makeWebCut). No cut (too long, too heavy) never stops the loop.
+// page offers as its short version (webCutArgs, makeWebCut). No cut (too long, too heavy) never stops the loop.
 // A clip already rendered:  node scripts/clips/daily-clip.mjs --upload <clip.mp4> --episode <id> [--from <seconds>] [--dry]
 //   (--from: where the loop starts in the clip, default 2; --dry: cut the files into CLIPS_DIR/web and send nothing).
 import { execFileSync } from "node:child_process";
@@ -23,17 +24,12 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fetchShow } from "./text-link.mjs";
-import { voiceTrack } from "./voice.mjs";
 
-/** Analytics and the portfolio beacon: a recording is ours, not a visit (scripts/e2e-live.mjs blocks the same). */
-const ANALYTICS = /google-analytics\.com|googletagmanager\.com|idea-factory\.1426davejobs\.workers\.dev\/api\/ideas\/signal|\/_vercel\/(insights|speed-insights)\//;
 /** How far down the feed (newest first) today's clip may come from, and the shortest transcript worth a clip. */
 const NEWEST = 15;
 const MIN_LINES = 8;
 /** What a date with the season's lead adds to its score: more than everything else together (5 + 2 + 1 + 1), so the lead's dates always come first (pickClip). */
 export const LEAD_SCORE = 10;
-/** The longest recording: Shorts and Reels cap around a minute, and a replay that hangs mustn't run forever. */
-const MAX_RECORD_MS = 75_000;
 
 /**
  * Today's clip from the public feed (newest first): among the newest NEWEST dates, one that has aired, has at least
@@ -139,28 +135,46 @@ export async function launchChromium(chromium, { attempts = 3, timeout = 90_000,
   throw last;
 }
 
+/**
+ * Waits for the site to answer. launchd starts a run it missed as the Mac wakes, before the network is up, and one
+ * connection that timed out cost a day its clip (December 2026). Throws the last failure when the site never answers.
+ */
+export async function waitForSite(base, { attempts = 10, wait = 30_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), send = fetch, log = console.error } = {}) {
+  let last;
+
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      const res = await send(`${base}/api/health`, { signal: AbortSignal.timeout(20_000) });
+      if (res.ok) return;
+      last = new Error(`${base} answered ${res.status}`);
+    } catch (err) {
+      last = err;
+    }
+
+    log(`The site didn't answer (try ${i} of ${attempts}): ${last?.cause?.code ?? last?.message ?? last}`);
+    if (i < attempts) await sleep(wait);
+  }
+
+  throw last;
+}
+
 /* ------------------------------------------------------------------------------------------------------------
  * The home page's web loop (lib/home-clip.ts)
  * ------------------------------------------------------------------------------------------------------------ */
 
 /** The loop's size: a phone frame on the home page is at most this wide; 9:16 like the clip. */
-export const WEB_LOOP = { width: 480, height: 854, fps: 24, min: 10, max: 14, target: 12, maxBytes: 1_400_000 };
-/** Where a rendered clip's lines start when nobody measured it: the date's page shows for about two seconds first. */
+export const WEB_LOOP = { width: 480, height: 854, fps: 24, maxBytes: 1_400_000 };
+/** Which seconds of a clip already rendered the loop shows (--upload): past its title, for as long as a glance. */
 export const WEB_LOOP_FROM = 2;
+export const WEB_LOOP_SECONDS = 12;
 
 /**
- * Which seconds of the clip the loop shows: from just after the first line's bubble appears (so the poster, the
- * loop's first frame, already has a line on it), for 10 to 14 seconds, ending a second after a line landed when one
- * fits (a cut mid-typing reads as a glitch), else 12. `marks`: when each line appeared, in seconds from the clip's
- * start (null: not seen). No marks: from `from`. Never past the clip's end. Pure.
+ * The part of a clip already rendered the loop shows (--upload): WEB_LOOP_SECONDS from `from`, never past its end, and
+ * from the top when that would leave almost nothing. Pure.
  */
-export function webLoopWindow(marks, totalSeconds, from = WEB_LOOP_FROM) {
-  const seen = (marks ?? []).filter((t) => typeof t === "number" && t >= 0 && t < totalSeconds).sort((x, y) => x - y);
-  let start = seen.length ? seen[0] + 0.2 : from;
-  if (!(start >= 0) || start > totalSeconds - 3) start = 0;
-  const ends = seen.map((t) => t + 1 - start).filter((d) => d >= WEB_LOOP.min && d <= WEB_LOOP.max);
-  const seconds = Math.min(ends.length ? ends.at(-1) : WEB_LOOP.target, Math.max(1, totalSeconds - start));
-  return { start: Number(start.toFixed(2)), seconds: Number(seconds.toFixed(2)) };
+export function webLoopWindow(totalSeconds, from = WEB_LOOP_FROM) {
+  const start = from > totalSeconds - 3 ? 0 : from;
+  return { start, seconds: Number(Math.min(WEB_LOOP_SECONDS, totalSeconds - start).toFixed(2)) };
 }
 
 const WEB_FIT = `scale=${WEB_LOOP.width}:${WEB_LOOP.height}:force_original_aspect_ratio=decrease,pad=${WEB_LOOP.width}:${WEB_LOOP.height}:(ow-iw)/2:(oh-ih)/2`;
@@ -171,41 +185,16 @@ export function webLoopArgs({ src, out, start, seconds, crf = 26 }) {
     "-y", "-loglevel", "error", "-ss", String(start), "-t", String(seconds), "-i", src, "-an",
     "-vf", `${WEB_FIT},fps=${WEB_LOOP.fps}`,
     "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p", "-preset", "slow", "-crf", String(crf),
-    // 700 kbit/s at most: 14 seconds is then about 1.2 MB whatever the picture does.
+    // 700 kbit/s at most: 15 seconds is then about 1.3 MB whatever the picture does.
     "-maxrate", "700k", "-bufsize", "1400k", "-movflags", "+faststart",
     out,
   ];
 }
 
 /**
- * The cut (lib/home-clip.ts, the episode page's "60-second version", 2026-11-19): the whole clip with its voices, small
- * enough for a phone to start at once. 540 wide (the theater's lines stay readable), 9:16 like the clip.
+ * The cut (lib/home-clip.ts, the episode page's short version, 2026-11-19): the whole clip with its voices, small enough
+ * for a phone to start at once. 540 wide (its captions stay readable), 9:16 like the clip.
  */
-/** Press the theater's "Start the date" when its cold open is up (COLD_OPEN=0, or a date with nothing to set up: none). */
-/**
- * The stage, framed for a vertical short (2026-11-28, Dave: "make the daily clip vertical and moment-first"): on a
- * phone the theater gives the stage a 30vh banner and puts the words in the thread under it, which reads as a chat
- * screenshot. The recording gives the stage most of the frame instead: both of them standing, the line as a caption
- * under whoever is saying it, the chemistry heart between them, the walk-out and the ending acted out (app/ux/theater-
- * show.css), with the thread below as the record. Injected into the recording only: the site is unchanged.
- */
-export const CLIP_STAGE_CSS = `
-.theater-scene-area:has(.scene[data-staged]) { height: 60vh !important; }
-.scene[data-staged] .scene-char { padding-bottom: 0.75rem !important; }
-.scene[data-staged] .scene-char[data-standing] .character-figure-img { height: 100% !important; object-position: center bottom !important; }
-.scene[data-staged] .scene-char .scene-bubble { display: block !important; max-width: 96% !important; font-size: 0.92rem !important; line-height: 1.35 !important; }
-.scene[data-speaking="a"] .scene-char-b .scene-bubble, .scene[data-speaking="b"] .scene-char-a .scene-bubble { display: none !important; }
-.scene[data-staged] .scene-meter { top: 3.4rem !important; bottom: auto !important; left: 50% !important; translate: -50% 0 !important; }
-.scene[data-staged] .scene-meter svg { width: 40px !important; height: 38px !important; }
-.scene[data-staged] .scene-meter-word { display: inline !important; }
-.theater .crowd { display: none !important; }
-`;
-
-export async function startTheDate(page, timeout = 5_000) {
-  const start = page.locator(".theater .cold-open").getByRole("button", { name: /Start the date/ });
-  await start.waitFor({ timeout }).then(() => start.click(), () => {});
-}
-
 export const WEB_CUT = { width: 540, height: 960, maxBytes: 12_000_000, maxSeconds: 150 };
 const CUT_FIT = `scale=${WEB_CUT.width}:${WEB_CUT.height}:force_original_aspect_ratio=decrease,pad=${WEB_CUT.width}:${WEB_CUT.height}:(ow-iw)/2:(oh-ih)/2`;
 
@@ -215,7 +204,7 @@ export function webCutArgs({ src, out, crf = 27 }) {
     "-y", "-loglevel", "error", "-i", src,
     "-vf", CUT_FIT,
     "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p", "-preset", "slow", "-crf", String(crf),
-    // 1 Mbit/s at most: 90 seconds is then about 11 MB whatever the picture does; a theater recording is mostly still.
+    // 1 Mbit/s at most: 90 seconds is then about 11 MB whatever the picture does.
     "-maxrate", "900k", "-bufsize", "1800k",
     "-c:a", "aac", "-b:a", "96k", "-ac", "1",
     "-movflags", "+faststart",
@@ -322,12 +311,13 @@ export async function uploadWebClip({ base, key, episode, day, loop, poster, sec
 }
 
 /**
- * The whole step, for the daily run and for --upload: cut, then send. Logs what happened and returns it; never throws,
- * so a clip that rendered is never failed by the home page's copy.
+ * The whole step, for the daily run and for --upload: cut, then send. The home page's loop is the `window` of `loop`: the
+ * film's own, else the clip. Logs what happened and returns it; never throws, so a clip that rendered is never failed by
+ * the home page's copy.
  */
-export async function sendWebClip({ mp4, out, name, episode, day, window, base, dry = false }) {
+export async function sendWebClip({ mp4, loop = mp4, out, name, episode, day, window, base, dry = false }) {
   try {
-    const made = makeWebClip({ mp4, dir: join(out, "web"), name, window });
+    const made = makeWebClip({ mp4: loop, dir: join(out, "web"), name, window });
     console.log(`Web loop: ${made.loop} (${Math.round(made.bytes / 1024)} KB, ${window.seconds}s from ${window.start}s)`);
     if (made.bytes > WEB_LOOP.maxBytes) {
       console.error("home clip: the loop is still too heavy; not sent");
@@ -388,11 +378,12 @@ async function main() {
   const home = process.env.CROWD_HOME || join(homedir(), ".botchelor-crowd");
   mkdirSync(out, { recursive: true });
   mkdirSync(home, { recursive: true });
-  // A clip already rendered: only the home page's copy of it (cut, then sent), nothing recorded again.
+  await waitForSite(base);
+  // A clip already rendered: only the home page's copy of it (cut, then sent), nothing filmed again.
   const upload = parseUpload(process.argv.slice(2));
   if (upload) {
     if (!existsSync(upload.file)) throw new Error(`no such clip: ${upload.file}`);
-    const window = webLoopWindow(null, clipSeconds(upload.file), upload.from);
+    const window = webLoopWindow(clipSeconds(upload.file), upload.from);
     const sent = await sendWebClip({ mp4: upload.file, out, name: basename(upload.file).replace(/\.mp4$/i, ""), episode: upload.episode, day: dayOfClip(upload.file), window, base, dry: upload.dry });
     emit(sent.ok ? "ok" : "fail", `home clip ${upload.episode}: ${sent.ok ? (upload.dry ? "cut, not sent (--dry)" : "sent") : sent.error}`);
     if (!sent.ok) process.exitCode = 1;
@@ -404,7 +395,7 @@ async function main() {
 
   // The day's story (lib/producer.ts): the dates the producer's beats are about, and the logline each played under.
   const story = await fetchStory(base, headers);
-  const wanted = process.argv[2];
+  const wanted = process.argv.slice(2).find((x) => !x.startsWith("--"));
   let episode;
   if (wanted) {
     const one = await (await fetch(`${base}/api/episodes/${wanted}`, { headers })).json();
@@ -426,129 +417,31 @@ async function main() {
     return;
   }
 
-  const { chromium } = await import("playwright-core");
-  const tmp = join(out, `.recording-${process.pid}`);
-  mkdirSync(tmp, { recursive: true });
-  const browser = await launchChromium(chromium);
-  // Chrome's own screencast (frames with their timestamps), not Playwright's recorder: that needs a pinned ffmpeg build
-  // of Playwright's, and this Mac's ffmpeg does the encoding instead.
-  const frames = [];
-  const marks = [];
-  let firstFrameAt = 0;
   const silent = process.argv.includes("--silent") || process.env.CLIP_SILENT === "1";
-  try {
-    // A phone's viewport (405×720 CSS px) at a scale that makes its frames exactly 1080×1920.
-    const context = await browser.newContext({
-      viewport: { width: 405, height: 720 },
-      deviceScaleFactor: 1080 / 405,
-      isMobile: true,
-      hasTouch: true,
-      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 botchelor-clip/1.0",
-      reducedMotion: "no-preference",
-    });
-    await context.addCookies([{ name: "bz_adult", value: "1", url: base }]);
-    await context.route(ANALYTICS, (route) => route.abort());
-    const page = await context.newPage();
-    // When each line's bubble appears, on the page's wall clock (the voices land on their bubbles: voice.mjs fitPlan).
-    // Counted every 100 ms from the chat rows the theater adds, typing rows aside. A poll, not a MutationObserver: an
-    // init script runs before the document has an element to observe.
-    await page.exposeFunction("__bzMark", (n, t) => marks.push({ n, t }));
-    await page.addInitScript(() => {
-      // The posted clip is the date itself: the theater's crowd (its bots and floating reactions) stays off in it.
-      try {
-        localStorage.setItem("bz-crowd", "off");
-      } catch {
-        /* storage blocked: the crowd shows, tagged as ever */
-      }
-      let seen = 0;
-      setInterval(() => {
-        const n = document.querySelectorAll(".theater .chat-row:not(.chat-typing-row)").length;
-        while (seen < n) window.__bzMark(seen++, Date.now() / 1000);
-      }, 100);
-    });
-    // As a viewer: the episode page, then its "Watch in theater" (?play=1 opens it only for the date's creator).
-    await page.goto(`${base}/episodes/${episode.id}`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Watch in theater" }).click({ timeout: 20_000 });
-    await page.locator(".theater").waitFor({ timeout: 20_000 });
-    // The stage takes most of the frame (CLIP_STAGE_CSS), so the short is the scene, not a chat.
-    if (process.env.CLIP_STAGE !== "0") await page.addStyleTag({ content: CLIP_STAGE_CSS });
-    // The cold open (lib/cold-open.ts) holds the first line until Start: the clip starts where the date does, as before.
-    await startTheDate(page);
-    const cdp = await context.newCDPSession(page);
-    cdp.on("Page.screencastFrame", (f) => {
-      // The wall clock when the first frame lands: the page's line marks (Date.now()) are measured from this, since the
-      // screencast's own frame times run on another clock.
-      if (!frames.length) firstFrameAt = Date.now() / 1000;
-      const file = join(tmp, `f${String(frames.length).padStart(5, "0")}.jpg`);
-      writeFileSync(file, Buffer.from(f.data, "base64"));
-      frames.push({ file, t: f.metadata.timestamp });
-      cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
-    });
-    const started = Date.now();
-    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 90, maxWidth: 1080, maxHeight: 1920 });
-    // The replay plays the date line by line; the verdict card is its last frame.
-    await page.locator(".theater-verdict").waitFor({ timeout: MAX_RECORD_MS }).catch(() => {});
-    await page.waitForTimeout(3_000);
-    await cdp.send("Page.stopScreencast").catch(() => {});
-    await context.close();
-    console.log(`Recorded ${Math.round((Date.now() - started) / 1000)}s of ${episode.id} (${frames.length} frames)`);
-  } finally {
-    await browser.close();
-  }
-  if (frames.length < 2) throw new Error(`the screencast caught ${frames.length} frames`);
-
   const day = new Date().toISOString().slice(0, 10);
   const [a, b] = (episode.characters ?? []).map((c) => c.name);
   const name = `${day}-${slug(a)}-${slug(b)}`;
   const mp4 = join(out, `${name}.mp4`);
-  // Each frame for as long as it was on screen (the screencast only sends a frame when something changes), the last for
-  // two seconds; then H.264 at a steady 30 fps in an MP4 every app takes, 1080×1920, the voices as its sound track.
-  // At most 30 frames a second (the screencast can send twice that), each lasting until the next kept one: real time.
-  const kept = [];
-  for (const f of frames) if (!kept.length || f.t - kept.at(-1).t >= 1 / 30) kept.push(f);
-  const list = kept.map((f, i) => `file '${f.file}'\nduration ${((kept[i + 1]?.t ?? f.t + 2) - f.t).toFixed(3)}`);
-  writeFileSync(join(tmp, "frames.txt"), `${list.join("\n")}\nfile '${kept.at(-1).file}'\n`);
-  const totalSeconds = kept.at(-1).t + 2 - kept[0].t;
-  // The voices (voice.mjs): each line at the second its bubble appeared, on one track; a silent run keeps no track.
-  let voices = null;
-  // When each line's bubble appeared, in seconds from the clip's start: the voices land on them, and the web loop starts at the first.
-  const lineMarks = (episode.transcript ?? []).map((_, i) => marks.find((m) => m.n === i)?.t).map((t) => (t === undefined ? null : t - firstFrameAt));
-  if (!silent) {
-    const spoken = lineMarks.map((t, i) => (t === null || t < 0 || t > totalSeconds ? null : i)).filter((i) => i !== null);
-    console.log(`Marks: ${marks.length} lines seen, ${spoken.length} inside the ${totalSeconds.toFixed(1)}s recording${spoken.length ? ` (first at ${lineMarks[spoken[0]].toFixed(1)}s)` : ""}`);
-    try {
-      voices = await voiceTrack({
-        lines: spoken.map((i) => ({ side: episode.transcript[i].side, text: episode.transcript[i].dialogue })),
-        characters: episode.characters,
-        marks: spoken.map((i) => lineMarks[i]),
-        totalSeconds,
-        dir: tmp,
-      });
-      console.log(`Voices: ${voices.spoken} lines on ${voices.engine}`);
-    } catch (e) {
-      console.error(`voices: skipped (${e.message})`);
-      voices = null;
+  const tmp = join(out, `.film-${process.pid}`);
+  try {
+    // Loaded here, not above: short-film.mjs starts its Chromium with this file's launchChromium.
+    const { makeShortFilm } = await import("./short-film.mjs");
+    const made = await makeShortFilm(episode.id, { base, out: tmp, silent });
+    console.log(`Filmed ${episode.id}: ${made.seconds.toFixed(1)} s from ${made.scenes} scenes and ${made.filmed} filmed confessionals; voices: ${made.voices ?? "none"}`);
+    renameSync(made.film, mp4);
+    writeFileSync(join(out, `${name}.txt`), captionFor(episode, base, story.get(episode.id) ?? null) + (made.voices ? "\nVoices: AI." : "") + "\n");
+    done[episode.id] = { at: new Date().toISOString(), file: mp4 };
+    writeFileSync(doneFile + ".tmp", JSON.stringify(done, null, 1));
+    renameSync(doneFile + ".tmp", doneFile);
+    console.log(`Clip: ${mp4}\nCaption: ${join(out, `${name}.txt`)}`);
+    emit("ok", `${mp4} (${a} × ${b})`);
+    // The home page's copy (lib/home-clip.ts): after everything above is safe on disk, and never able to fail the run.
+    if (process.env.HOME_CLIP_UPLOAD !== "0") {
+      const sent = await sendWebClip({ mp4, loop: made.loop, out, name, episode: episode.id, day, window: { start: 0, seconds: Number(made.loopSeconds.toFixed(2)) }, base });
+      if (!sent.ok) emit("fail", `home clip ${episode.id}: ${sent.error}`);
     }
-  }
-  execFileSync(process.env.FFMPEG || "ffmpeg", [
-    "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(tmp, "frames.txt"),
-    ...(voices ? ["-i", voices.track] : []),
-    "-vf", "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,fps=30",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", "20", "-movflags", "+faststart",
-    ...(voices ? ["-map", "0:v", "-map", "1:a", "-c:a", "copy", "-shortest"] : ["-an"]),
-    mp4,
-  ]);
-  writeFileSync(join(out, `${name}.txt`), captionFor(episode, base, story.get(episode.id) ?? null) + (voices ? "\nVoices: AI (Kokoro)." : "") + "\n");
-  rmSync(tmp, { recursive: true, force: true });
-  done[episode.id] = { at: new Date().toISOString(), file: mp4 };
-  writeFileSync(doneFile + ".tmp", JSON.stringify(done, null, 1));
-  renameSync(doneFile + ".tmp", doneFile);
-  console.log(`Clip: ${mp4}\nCaption: ${join(out, `${name}.txt`)}`);
-  emit("ok", `${mp4} (${a} × ${b})`);
-  // The home page's copy (lib/home-clip.ts): after everything above is safe on disk, and never able to fail the run.
-  if (process.env.HOME_CLIP_UPLOAD !== "0") {
-    const sent = await sendWebClip({ mp4, out, name, episode: episode.id, day, window: webLoopWindow(lineMarks, totalSeconds), base });
-    if (!sent.ok) emit("fail", `home clip ${episode.id}: ${sent.error}`);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
   // The branded cuts (branded-clip.mjs, 2026-11-18): the same date in the ad's look, with its real ending, and the
   // "How does it end?" teaser. Last, like the home copy, and never able to fail the run. BRANDED_CLIP=0 skips it.

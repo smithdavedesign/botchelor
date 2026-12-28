@@ -4,28 +4,18 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { adminKey, dayOfClip, makeWebCut, parseUpload, posterArgs, uploadWebClip, WEB_CUT, WEB_LOOP, WEB_LOOP_FROM, webCutArgs, webLoopArgs, webLoopWindow } from "../scripts/clips/daily-clip.mjs";
+import { adminKey, dayOfClip, makeWebCut, parseUpload, posterArgs, uploadWebClip, WEB_CUT, WEB_LOOP, WEB_LOOP_FROM, WEB_LOOP_SECONDS, webCutArgs, webLoopArgs, webLoopWindow } from "../scripts/clips/daily-clip.mjs";
+import { LOOP } from "../scripts/clips/short-film.mjs";
 
-describe("webLoopWindow", () => {
-  it("starts just after the first line appears and ends a second after a line landed, 10 to 14 seconds on", () => {
-    // Lines at 2.1, 6, 9.5, 12.8, 16, 20: from 2.3; 12.8 + 1 − 2.3 = 11.5 fits, 16 + 1 − 2.3 = 14.7 doesn't.
-    expect(webLoopWindow([2.1, 6, 9.5, 12.8, 16, 20], 55)).toEqual({ start: 2.3, seconds: 11.5 });
+describe("webLoopWindow, for a clip already rendered (--upload)", () => {
+  it("shows twelve seconds from past the title, or from where it's told", () => {
+    expect(webLoopWindow(55)).toEqual({ start: WEB_LOOP_FROM, seconds: WEB_LOOP_SECONDS });
+    expect(webLoopWindow(55, 4.5)).toEqual({ start: 4.5, seconds: WEB_LOOP_SECONDS });
   });
-  it("is twelve seconds when no line lands in the window, and skips marks it never saw", () => {
-    expect(webLoopWindow([null, 3, null, 30], 55)).toEqual({ start: 3.2, seconds: WEB_LOOP.target });
-  });
-  it("starts where it's told when nobody measured the clip (an --upload), two seconds in by default", () => {
-    expect(webLoopWindow(null, 55)).toEqual({ start: WEB_LOOP_FROM, seconds: 12 });
-    expect(webLoopWindow([], 55, 4.5)).toEqual({ start: 4.5, seconds: 12 });
-  });
-  it("never runs past the clip's end, and starts at 0 when the start would leave almost nothing", () => {
-    expect(webLoopWindow([1], 8)).toEqual({ start: 1.2, seconds: 6.8 });
-    expect(webLoopWindow(null, 4)).toEqual({ start: 0, seconds: 4 });
-    for (const total of [3, 9, 20, 75]) {
-      const w = webLoopWindow([0.5, 5, 11, 13], total);
-      expect(w.start + w.seconds).toBeLessThanOrEqual(total + 0.01);
-      expect(w.seconds).toBeLessThanOrEqual(WEB_LOOP.max);
-    }
+  it("never runs past the clip's end, and starts from the top when that would leave almost nothing", () => {
+    expect(webLoopWindow(9)).toEqual({ start: 2, seconds: 7 });
+    expect(webLoopWindow(4)).toEqual({ start: 0, seconds: 4 });
+    expect(webLoopWindow(20, 18)).toEqual({ start: 0, seconds: WEB_LOOP_SECONDS });
   });
 });
 
@@ -38,9 +28,9 @@ describe("the ffmpeg arguments", () => {
     expect(args[args.indexOf("-c:v") + 1]).toBe("libx264");
     expect(args[args.indexOf("-pix_fmt") + 1]).toBe("yuv420p");
     expect(args[args.indexOf("-movflags") + 1]).toBe("+faststart");
-    // 700 kbit/s × 14 s is about 1.2 MB: under the 1.5 MB aim whatever the picture does.
+    // 700 kbit/s for as long as the film's loop runs is about 1.3 MB: under the 1.5 MB aim whatever the picture does.
     expect(args[args.indexOf("-maxrate") + 1]).toBe("700k");
-    expect((700_000 / 8) * WEB_LOOP.max).toBeLessThan(1_500_000);
+    expect((700_000 / 8) * LOOP.total).toBeLessThan(WEB_LOOP.maxBytes);
     expect(WEB_LOOP.maxBytes).toBeLessThan(1_500_000);
     expect(args.at(-1)).toBe("out.mp4");
     expect(webLoopArgs({ src: "a", out: "b", start: 0, seconds: 1, crf: 36 })).toContain("36");

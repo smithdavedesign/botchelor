@@ -48,8 +48,7 @@ const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
  * The ending, who they dated, a line of what their character thought, and "Hear from {first}": the character texts them
  * about the date in its companion thread (POST /api/companion/after-date, lib/after-date-text.ts), which is also the
  * opt-in for its later texts. Under it, notifications for when it texts (email where push can't work here), the share
- * every viewer gets, and Watch again. Keeps `.theater-verdict` and `.ending`: scripts/clips/daily-clip.mjs records up to
- * them.
+ * every viewer gets, and Watch again. Keeps `.theater-verdict` and `.ending`: scripts/visual.mjs waits for them.
  */
 export default function VerdictCard({ episodeId, endingLabel, you, partner, preview, pushKey, onRestart, pending = false, afterDark = null, reportCard = null, shareNext = null }: VerdictCardProps) {
   const router = useRouter();

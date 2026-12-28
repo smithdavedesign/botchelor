@@ -140,12 +140,9 @@ describe("Up next on the theater's ending", () => {
     ] as [never, never],
   };
 
-  it("waits behind the ending, so the show's daily clip (three seconds past the ending) still ends on the ending alone", () => {
+  it("waits behind the ending, which has the screen to itself first", () => {
     expect(renderToStaticMarkup(createElement(TheaterUpNext, { next }))).toBe("<div></div>");
-    const clip = src("scripts/clips/daily-clip.mjs");
-    const hold = clip.match(/locator\("\.theater-verdict"\)\.waitFor\([^)]*\)[^;]*;\s*await page\.waitForTimeout\(([\d_]+)\)/);
-    expect(hold, "the clip's hold after the ending").not.toBeNull();
-    expect(Number(hold![1].replace(/_/g, ""))).toBeLessThan(UP_NEXT_AFTER_MS);
+    expect(UP_NEXT_AFTER_MS).toBeGreaterThanOrEqual(3_000);
   });
 
   it("is a clear Next episode button with a countdown that shows, cancels, pauses while hidden, stops on any input and never chains", () => {

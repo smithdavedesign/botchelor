@@ -93,27 +93,51 @@ once the readiness gates show 2,000 lines labelled mostly by real people.
 
 ## The daily clip (`scripts/clips/daily-clip.mjs`)
 
-How a clip is made:
+Once a day, at 17:00 on this Mac, one aired date gets its **short version**: a vertical film of about a minute, edited
+from what the show makes of the date (`scripts/clips/short-film.mjs`, 2026-12-28).
 
-- **Which date:** the best of the newest aired dates that hasn't been clipped yet. A decided ending, a best line and a
-  longer date all score.
-- **Recording:** the theater, as a viewer opens it, recorded at phone size through Chrome's screencast.
-- **Output:** a 1080×1920 H.264 MP4 with no sound, about a minute long, plus a caption file with the pair, the best
-  line, the link and tags, both in `~/BotchelorClips/`.
+- **Which date:** the best of the newest aired dates that hasn't been clipped yet. The season's lead in it, today's
+  story, a decided ending, a best line and more lines all score.
+- **What it's cut from:** what the date's own page shows (`GET /api/episodes/<id>`). The scenes drawn of the two
+  ([date-film.md](date-film.md)), each one's face for the line they say, what they told the camera, filmed or in their
+  voice over the confessional picture, and how it ended. The run asks the site to film the date first, within that
+  feature's own ceilings.
+- **The story** (`shortEdl`): the title, how the date opens, the best line with the line it answers, the exchanges that
+  were drawn, how it closes, and how it ended. A confessional comes after the exchange it's about. Lines are cut to
+  whole sentences and never reworded, and a jump in time dips to black under the act's name, so two lines never read as
+  said back to back when they weren't.
+- **A date with nothing drawn** (the day's free pictures were used up) cuts between the faces of whoever is talking.
+- **Output**, in `~/BotchelorClips/`: a 1080×1920 H.264 MP4 with its voices (Kokoro on Venice, about a cent; macOS's
+  own when Venice is down; `--silent` or `CLIP_SILENT=1` for none), and a caption file with the pair, the best line,
+  the link and tags.
 
-Analytics are blocked during the recording, so it doesn't count as a visit. David posts the clips; nothing here posts.
-The show's Discord bot ([discord.md](discord.md)) and the Bluesky poster in `scripts/post` cover text posts once their
-credentials are set.
+![Ten frames of a date's short version: the title over the two of them in a hot air balloon, lines captioned with the speaker's face, Teo's confessional, and the ending, "A 19th date"](screenshots/short-film.webp)
+
+To try one without sending or spending anything:
+
+```
+DATE_FILM_ASK=0 node scripts/clips/short-film.mjs <episode id> --out <dir>
+```
+
+It writes `film.mp4`, `loop.mp4` (the home page's) and `edl.json` (what was cut, over which picture, for how long).
+Without `DATE_FILM_ASK=0` it may use up the day's filming budget.
+
+Until 2026-12-28 the clip was a screen recording of the theater. It showed five of a date's twelve lines, with the
+caption over the speaker's face, and stopped before the ending.
+
+A run the Mac slept through starts when it wakes, often before its network is up, so the script waits up to five
+minutes for the site to answer. David posts the clips; nothing here posts. The show's Discord bot
+([discord.md](discord.md)) and the Bluesky poster in `scripts/post` cover text posts once their credentials are set.
 
 ### The home page's copy (`lib/home-clip.ts`, 2026-11-15)
 
 The home page plays the day's clip to a visitor with no character ([flows.md](flows.md), "The home page, for a
 stranger"), so the clip run sends the site a small copy once the MP4 is written:
 
-- **What is cut:** a muted web loop, the 10 to 14 seconds from the moment the first line appears (it ends a second
-  after a line lands), 480×854, H.264 with faststart, at most 700 kbit/s (the first one came to 87 KB; never over
-  1.4 MB: a heavier one is cut again, coarser), and a JPEG poster of the loop's own first frame. The same ffmpeg; both
-  files stay in `~/BotchelorClips/web/`.
+- **What is cut:** the film's own silent loop (`loopPlan` in `short-film.mjs`): up to five of its moments, one whole
+  sentence each for as long as it takes to read, about 15 seconds in all, and never how the date ended. 480×854, H.264
+  with faststart, at most 700 kbit/s (never over 1.4 MB: a heavier one is cut again, coarser), and a JPEG poster of its
+  first frame. The same ffmpeg; both files stay in `~/BotchelorClips/web/`.
 - **Where it goes:** `POST /api/admin/home-clip` (a multipart form: `episode`, `loop`, `poster`, `width`, `height`,
   `seconds`, `day`), with the admin password in `x-frontier-key`. The route checks the date itself and refuses anything
   but a publicly aired date between public characters (`not_aired`, `not_public`, `episode_not_found`), an MP4 over
@@ -136,32 +160,25 @@ stranger"), so the clip run sends the site a small copy once the MP4 is written:
   `~/.botchelor-crowd/logs/<time>-local-changes.diff` and set aside so the update still happens, and a failed update is a
   `clone-update` event in the system log (2026-11-19: an `npm install` there had held every job on Nov 13's code for six
   days, the clip's web copy included).
-- **A clip already rendered** (the first one, or after a failed upload), without recording again:
+- **A clip already rendered** (after a failed upload), without making it again:
 
   ```
   node scripts/clips/daily-clip.mjs --upload ~/BotchelorClips/<day>-<a>-<b>.mp4 --episode <episode id>
   ```
 
-  `--from <seconds>` moves where the loop starts in the clip (default 2: the date's page shows for about two seconds
-  before the theater opens); `--dry` cuts the two files and sends nothing. The episode id of each rendered clip is in
+  The loop is then 12 seconds of the clip itself, from `--from <seconds>` (default 2, past the title); `--dry` cuts the
+  files and sends nothing. The episode id of each rendered clip is in
   `~/.botchelor-crowd/clips.json`.
-- Tests: `tests/clips-web-loop.test.ts` (the window, the ffmpeg arguments, `--upload`, where the password comes from, what
-  an upload reports), `tests/home-clip.test.ts` (the route's refusals, the files, the home page).
+- Tests: `tests/short-film.test.ts` (the edit, the pictures, the loop, the timing), `tests/clips-web-loop.test.ts` (the
+  ffmpeg arguments, `--upload`, where the password comes from, what an upload reports), `tests/home-clip.test.ts` (the
+  route's refusals, the files, the home page).
 
 ### A post kit (`scripts/clips/post-kit.mjs`)
 
-The daily clip is a bare recording. For a TikTok, Reels or Shorts post, the post kit wraps a date the way short video
-needs (David, 2026-11-09):
-
-1. **A hook card** (2.6 s): the pair's faces and one line on why to watch (`--hook`, else the pair and the place).
-2. **The date's opening** in the theater (`--date-seconds`, 45 by default). Cut it just after a good line: a whole date
-   runs for minutes, and botchelor.com has the rest.
-3. **The reveal:** how it ended and its best line, only after the date has played.
-4. **An end card:** botchelor.com, with "AI characters · AI-generated fiction · 18+".
-
-`node scripts/clips/post-kit.mjs <episode_id> --hook "…" --tags "#anime" --date-seconds 47` writes these to
-`~/BotchelorClips/posts/<day>-<pair>/`:
-- `post.mp4`, 1080×1920 with no sound (pick the sound in the app);
+`node scripts/clips/post-kit.mjs <episode_id>` makes a date ready to post on TikTok, Reels or Shorts (David,
+2026-11-09); the marketing loop runs it every day. It writes these to `~/BotchelorClips/posts/<day>-<pair>/`:
+- `post.mp4`, 1080×1920 with its voices: the date cut as the day's episode
+  ([clips/episode-cuts.md](clips/episode-cuts.md), "The daily episode");
 - `cover.png`;
 - `caption.txt`, which carries the AI disclosure;
 - `checklist.md`, with the posting steps, including TikTok's "AI-generated content" label.

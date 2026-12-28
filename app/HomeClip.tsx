@@ -15,7 +15,7 @@ export type HomeClipProps = {
   height: number;
   /** The date's replay (its page with ?play=1). */
   watchHref: string;
-  /** "A × B · How it ended: a second date" (lib/home-clip.ts clipCaption). */
+  /** "A × B · How does it end?" (lib/home-clip.ts clipCaption). */
   caption: string;
   /** The line over the caption, and the watch button's words: the show's ad (lib/promo-videos.ts) says its own. */
   kicker?: string;
@@ -31,7 +31,7 @@ export type HomeClipProps = {
 };
 
 /**
- * The day's clip in the home hero (lib/home-clip.ts): a few seconds of a real date playing in the theater, in a phone.
+ * The day's clip in the home hero (lib/home-clip.ts): a few moments of a real date, in a phone.
  * The poster is the first paint (the video loads nothing until it plays); once the page is live it plays by itself while
  * it is on screen, muted and looping, and rests when scrolled away, unless the visitor asked for less motion or to save
  * data, or the browser won't autoplay: then the poster stays with a play button. Sound never: the clip's voiced cut is

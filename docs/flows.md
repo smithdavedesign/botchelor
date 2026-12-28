@@ -96,8 +96,8 @@ only for someone with no character:
   ([house-crowd.md](house-crowd.md), "The home page's copy") in a phone, where the typed-in date was; on a phone it
   leads the page. Muted, looping, inline; the poster is the first paint and nothing loads before it plays. With
   reduced motion or save-data (or when the browser won't autoplay) the poster stays with a play button. Under it: the
-  two characters and how it ended (public, since only an aired date can be a clip), and **Watch the whole date** (the
-  episode with `?play=1`). The typed-in date with its "call the ending" card moves under the hero. **No clip from the last
+  two characters and "How does it end?" (the loop never says: the page did until 2026-12-28), and **Watch the whole
+  date** (the episode with `?play=1`). The typed-in date with its "call the ending" card moves under the hero. **No clip from the last
   14 days** (or its date was taken down, or `HOME_HERO_CLIP=0`): the hero is exactly what it was. The row comes through
   the shared cache inside the page's one `Promise.all`; a stranger's home stays at depth 3 (`tests/perf-pages.test.ts`).
   Since 2026-11-23 (`HOME_PHONE_CLIP`), on a phone it stands on the stage in the first screen, where the neon heart
@@ -123,9 +123,9 @@ date's page:
   it plays ("12 lines · about 3 minutes"). Only what the page already shows before the read, so it spoils nothing.
   Never for the creator arriving from sending their own date (`?play=1`), nor for someone picking up where they watched
   it live (`?from=`); **👥 Who's who** in the theater's bar pauses the date and brings the card back. `COLD_OPEN=0`
-  turns it off. The daily clip presses Start before it records (`scripts/clips/daily-clip.mjs` `startTheDate`).
+  turns it off.
 - **The short version** (`app/episodes/[id]/CutPlayer.tsx`, `lib/home-clip.ts` `episodeCut`): when the daily clip was
-  made of the date, its whole voiced cut (house-crowd.md, "The home page's copy") is a button beside **Watch in
+  made of the date, its film of about a minute, ending included (house-crowd.md, "The daily clip"), is a button beside **Watch in
   theater** and on the card: "🎬 The short version · 1:05". It plays in a sheet, with sound since a tap opened it.
   Only an aired public date between public characters has one; it leaves the site with its date.
 - Counted: `cold_open` when the card shows, its buttons by their `data-track` names, `intro` on `theater_left` and
