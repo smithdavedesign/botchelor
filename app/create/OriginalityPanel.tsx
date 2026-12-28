@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { fillNodes } from "@/app/fillNodes";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { requestJson } from "../request";
 import CharacterName from "../CharacterName";
+import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import type { OriginalityReport, SheetDraft } from "@/lib/originality";
 
 /**
@@ -13,55 +16,61 @@ import type { OriginalityReport, SheetDraft } from "@/lib/originality";
  * a character's page once it has been on a date; never while someone makes their first. `quiet`: nothing at all when
  * there's nothing to change (the character page), rather than "nobody is quite like them".
  */
-export default function OriginalityPanel({ draft, characterId, quiet = false, title = "Make them stand out" }: { draft: SheetDraft; characterId?: string; quiet?: boolean; title?: string }) {
+export default function OriginalityPanel({ draft, characterId, quiet = false, title }: { draft: SheetDraft; characterId?: string; quiet?: boolean; title?: string }) {
+  const t = useT();
+  const locale = useLocale();
   const [report, setReport] = useState<OriginalityReport | null>(null);
   const key = JSON.stringify(draft);
 
   // Read again when the sheet's words change (`key`), not each time a new copy of the same sheet comes in.
   useEffect(() => {
     let live = true;
-    requestJson("/api/characters/originality", { ...(JSON.parse(key) as SheetDraft), ...(characterId ? { character_id: characterId } : {}) })
+    requestJson("/api/characters/originality", { ...(JSON.parse(key) as SheetDraft), ...(characterId ? { character_id: characterId } : {}) }, "POST", { headers: { [LOCALE_HEADER]: locale } })
       .then(({ ok, data }) => {
         if (live && ok) setReport(data as unknown as OriginalityReport);
       })
       .catch(() => {});
+
     return () => {
       live = false;
     };
-  }, [key, characterId]);
+  }, [key, characterId, locale]);
 
   if (!report) return null;
+
   if (quiet && report.tips.length === 0 && report.similar.length === 0) return null;
+  const alike = report.similar.filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i);
+
   return (
     <section className="originality" aria-live="polite" data-originality>
       <p className="originality-head">
-        <strong>{title}</strong>
+        <strong>{title ?? t("Make them stand out")}</strong>
       </p>
-      {report.similar.length > 0 && (
+      {alike.length > 0 && (
         <p className="small">
-          Reads a lot like{" "}
-          {report.similar.filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i).map((s, i) => (
-            <span key={s.id}>
-              {i > 0 && ", "}
-              {/* A new tab, so the wizard (and an unsaved edit) stays where it was. */}
-              <Link href={`/characters/${s.id}`} target="_blank">
-                <CharacterName character={s} link={false} size={20} />
-              </Link>
-            </span>
-          ))}
-          .
+          {fillNodes(t("Reads a lot like {names}."), {
+            names: alike.map((s, i) => (
+              <span key={s.id}>
+                {i > 0 && ", "}
+                {/* A new tab, so the wizard (and an unsaved edit) stays where it was. */}
+                <Link href={`/characters/${s.id}`} target="_blank">
+                  <CharacterName character={s} link={false} size={20} />
+                </Link>
+              </span>
+            )),
+          })}
         </p>
       )}
       {report.tips.length > 0 ? (
         <ul className="list small">
-          {report.tips.map((t) => (
-            <li key={t}>{t}</li>
+          {report.tips.map((tip) => (
+            <li key={tip}>{tip}</li>
           ))}
         </ul>
       ) : (
-        <p className="small muted">Nobody else on the show is quite like them.</p>
+        <p className="small muted">{t("Nobody else on the show is quite like them.")}</p>
       )}
-      <p className="muted small">Just a nudge: it never changes how a date ends, and nobody else sees it.</p>
+      <p className="muted small">{t("Just a nudge: it never changes how a date ends, and nobody else sees it.")}</p>
     </section>
   );
 }

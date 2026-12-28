@@ -9,18 +9,24 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AiFiction } from "@/app/AiLabel";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { useStoreApp } from "@/app/StoreApp";
+import { ART_STYLE_LABEL, isArtStyle } from "@/lib/art-style";
+import { msg } from "@/lib/i18n/translate";
+import { labelIn, midSentence } from "@/lib/i18n/words";
 import {
   detailsFor,
   genderTileId,
   LOOK_DETAILS,
   looksAppearance,
-  optionLabel,
+  looksInWords,
+  optionIn,
   optionsFor,
   stepsFor,
   tileId,
   type Gender,
   type LookDetail,
+  type LookOption,
   type LookStep,
   type Looks,
   workOutfit,
@@ -79,6 +85,9 @@ function choose(looks: Looks, step: LookStep, adTab: boolean, id: string): Looks
   return { ...looks, [step.id]: id };
 }
 
+/** The chip that takes a detail off again. */
+const NO_DETAIL: LookOption = { id: "", label: msg("None"), prompt: "" };
+
 /** A finer detail's current pick (lib/looks.ts LOOK_DETAILS; After Dark's under looks.after_dark). */
 function detailOf(looks: Looks, d: LookDetail): string | undefined {
   if (d.afterDark) return looks.after_dark?.[d.id as "grooming"];
@@ -105,6 +114,8 @@ function lockedTile(gender: Gender, step: LookStep, option: string): string {
 }
 
 export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: afterDarkOpen, onAppearance, onGender, occupation = "", setOccupation }: Props) {
+  const t = useT();
+  const locale = useLocale();
   const [tab, setTab] = useState<"show" | "after_dark">("show");
   // Not in the Google Play app (lib/store-app.ts), whoever is looking.
   const storeApp = useStoreApp();
@@ -119,7 +130,7 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
   const step = steps[at] as LookStep | undefined; // undefined: the summary
   // A tile listed as drawn whose picture won't load (its stored bytes went missing): its label, not a broken box.
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
-  const have = new Set(tiles.filter((t) => !broken.has(t)));
+  const have = new Set(tiles.filter((id) => !broken.has(id)));
   const work = workOutfit(occupation);
   const advance = useRef<number | null>(null);
 
@@ -158,23 +169,23 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
   return (
     <div className={`looks-builder${adTab ? " is-after-dark" : ""}`}>
       {afterDark && (
-        <div className="looks-tabs" role="tablist" aria-label="Which looks">
+        <div className="looks-tabs" role="tablist" aria-label={t("Which looks")}>
           <button type="button" role="tab" aria-selected={!adTab} className={!adTab ? "chosen" : ""} onClick={() => setTab("show")}>
-            Normal
+            {t("Normal")}
           </button>
           <button type="button" role="tab" aria-selected={adTab} className={adTab ? "chosen" : ""} onClick={() => setTab("after_dark")}>
-            🌙 After Dark
+            {t("🌙 After Dark")}
           </button>
         </div>
       )}
 
-      <ol className="looks-dots" aria-label="Looks steps">
+      <ol className="looks-dots" aria-label={t("Looks steps")}>
         {[...steps, null].map((s, n) => (
           <li key={s?.id ?? "done"}>
             <button
               type="button"
               className={n === at ? "current" : n < at ? "done" : ""}
-              aria-label={s?.title ?? "Your look"}
+              aria-label={s ? t(s.title) : t("Your look")}
               aria-current={n === at ? "step" : undefined}
               onClick={() => go(n)}
             />
@@ -186,19 +197,16 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
         {step ? (
           <>
             <h3 className="looks-title">
-              <span className="muted small">
-                Step {at + 1} of {steps.length}
-              </span>
-              {step.title}
+              <span className="muted small">{t("Step {n} of {total}", { n: at + 1, total: steps.length })}</span>
+              {t(step.title)}
             </h3>
             {/* Big tiles for the two first choices: two genders side by side, the three styles in one row. */}
             <ul className={`looks-grid${step.id === "gender" ? " two" : step.id === "style" ? " three" : ""}`}>
-              {(step.id === "gender" ? (["woman", "man"] as const).map((g) => ({ id: g, label: g === "woman" ? "Woman" : "Man" })) : optionsFor(step, gender, adTab)).map((o) => {
+              {optionsFor(step, gender, adTab).map((o) => {
                 const id = step.id === "gender" ? genderTileId(o.id as Gender) : tileId(gender, step.id, o.id, adTab && afterDark);
                 // Locked: the show's tile, blurred. An explicit one is never sent to someone who can't open After Dark.
                 const img = src(locked ? lockedTile(gender, step, o.id) : id);
                 const chosen = current(looks, step, adTab) === o.id;
-                const label = "labelMan" in o ? optionLabel(o, gender) : o.label;
                 return (
                   <li key={o.id}>
                     <button
@@ -219,9 +227,9 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
                       )}
                       <span className="looks-tile-label">
                         {chosen && <span aria-hidden>✓ </span>}
-                        {label}
+                        {optionIn(t, o, gender)}
                         {/* Their job's outfit, when the job's known: "Work clothes · Captain's uniform". */}
-                        {o.id === "work" && work.id !== "work" && <span className="looks-tile-sub"> · {work.label}</span>}
+                        {o.id === "work" && work.id !== "work" && <span className="looks-tile-sub"> · {labelIn(t, work)}</span>}
                       </span>
                     </button>
                   </li>
@@ -229,12 +237,12 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
               })}
             </ul>
             {/* The example pictures were drawn by a model: one label for the grid, not one per tile. */}
-            <AiFiction text="Example pictures are AI-generated." className="looks-ai-note" />
+            <AiFiction text={t("Example pictures are AI-generated.")} className="looks-ai-note" />
           </>
         ) : (
           <div className="looks-summary">
-            <h3 className="looks-title">Their look</h3>
-            <p>{looksAppearance(looks) || "Nothing picked yet: go back and choose."}</p>
+            <h3 className="looks-title">{t("Their look")}</h3>
+            <p>{looksInWords(looks, { t, locale }) || t("Nothing picked yet: go back and choose.")}</p>
             <ul className="looks-chips">
               {steps
                 .filter((s) => current(looks, s, adTab))
@@ -244,15 +252,15 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
                   return (
                     <li key={s.id}>
                       <button type="button" className="chip" onClick={() => go(steps.indexOf(s))}>
-                        {s.id === "gender" ? (v === "man" ? "Man" : "Woman") : v === "work" && work.id !== "work" ? work.label : o ? optionLabel(o, gender) : v}
+                        {v === "work" ? labelIn(t, work) : o ? optionIn(t, o, gender) : isArtStyle(v) ? t(ART_STYLE_LABEL[v]) : v}
                       </button>
                     </li>
                   );
                 })}
               {age && (
                 <li>
-                  <span className="chip chip-static" title="From their Identity step">
-                    {age}, from Identity
+                  <span className="chip chip-static" title={t("From their Identity step")}>
+                    {t("{age}, from Identity", { age })}
                   </span>
                 </li>
               )}
@@ -260,15 +268,17 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
             {current(looks, steps.find((s) => s.id === "outfit") ?? steps[0], adTab) === "work" && setOccupation && (
               // Work clothes: their job picks the outfit (lib/looks.ts workOutfit), so ask for it here if it's not in yet.
               <label className="looks-job">
-                <span className="looks-detail-title">Their job</span>
+                <span className="looks-detail-title">{t("Their job")}</span>
                 <input
                   value={occupation}
                   maxLength={60}
-                  placeholder="Ship's captain, chef, astronaut…"
+                  placeholder={t("Ship's captain, chef, astronaut…")}
                   onChange={(e) => setOccupation(e.target.value)}
                 />
                 <span className="muted small">
-                  {work.id === "work" ? "Dressed in smart work clothes until their job says more." : `Dressed for it: ${work.label.toLowerCase()}.`}
+                  {work.id === "work"
+                    ? t("Dressed in smart work clothes until their job says more.")
+                    : t("Dressed for it: {outfit}.", { outfit: locale === "en" ? work.label.toLowerCase() : midSentence(locale, labelIn(t, work)) })}
                 </span>
               </label>
             )}
@@ -276,14 +286,15 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
               // The finer details: fixed choices, no pictures, none needed (lib/looks.ts LOOK_DETAILS).
               <div className="looks-details">
                 <h4>
-                  Finer details <span className="muted small">· optional</span>
+                  {t("Finer details")} <span className="muted small">· {t("optional")}</span>
                 </h4>
                 {detailsFor(gender, adTab).map((d) => {
                   const v = detailOf(looks, d) ?? "";
+                  const title = labelIn(t, { label: d.title, whole: d.whole });
                   return (
-                    <div key={d.id} className="looks-detail" role="radiogroup" aria-label={d.title}>
-                      <span className="looks-detail-title">{d.title}</span>
-                      {[{ id: "", label: "None" }, ...d.options].map((o) => (
+                    <div key={d.id} className="looks-detail" role="radiogroup" aria-label={title}>
+                      <span className="looks-detail-title">{title}</span>
+                      {[NO_DETAIL, ...d.options].map((o) => (
                         <button
                           key={o.id || "none"}
                           type="button"
@@ -293,7 +304,7 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
                           onClick={() => pickDetail(d, o.id || undefined)}
                           tabIndex={locked ? -1 : undefined}
                         >
-                          {o.label}
+                          {optionIn(t, o, gender)}
                         </button>
                       ))}
                     </div>
@@ -302,11 +313,11 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
               </div>
             )}
             <p className="muted small">
-              This becomes their appearance line, and their portrait is drawn from it when you create them. Tap a pick to change it.
+              {t("This becomes their appearance line, and their portrait is drawn from it when you create them. Tap a pick to change it.")}
             </p>
             {looks.gender && (
               <button type="button" className="secondary small looks-change" onClick={() => go(0)}>
-                Change look
+                {t("Change look")}
               </button>
             )}
           </div>
@@ -316,11 +327,10 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
       {locked && (
         <div className="looks-unlock">
           <p>
-            <strong>🌙 After Dark looks are for subscribers.</strong> Spicier outfits, body details and uncensored pictures of the
-            character you make.
+            <strong>🌙 {t("After Dark looks are for subscribers.")}</strong> {t("Spicier outfits, body details and uncensored pictures of the character you make.")}
           </p>
           <Link className="button" href="/after-dark/subscribe">
-            Subscribe to unlock
+            {t("Subscribe to unlock")}
           </Link>
         </div>
       )}
@@ -331,12 +341,12 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
             like leaving the panel). */}
         {step && (
           <button type="button" className="link-button" onClick={() => go(Math.max(0, at - 1))} disabled={at === 0}>
-            ← Previous
+            {t("← Previous")}
           </button>
         )}
         {step && (
           <button type="button" className="link-button" onClick={() => go((n) => Math.min(n + 1, steps.length))}>
-            {current(looks, step, adTab) ? "Next →" : "Skip →"}
+            {current(looks, step, adTab) ? t("Next →") : t("Skip →")}
           </button>
         )}
       </div>

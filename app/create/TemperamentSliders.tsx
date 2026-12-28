@@ -1,14 +1,18 @@
 "use client";
 
+import { fillNodes } from "@/app/fillNodes";
+import { useT } from "@/app/I18nProvider";
 import type { SoulSignals } from "@/lib/engine";
+import { msg } from "@/lib/i18n/translate";
+import { labelIn } from "@/lib/i18n/words";
 import { describeTemperament, TEMPERAMENT_AXES } from "@/lib/temperament";
 
 export type TemperamentSource = "set" | "soul" | "sheet";
 
 const SOURCE_NOTE: Record<TemperamentSource, string> = {
-  set: "Set by you (or trained from a look or image).",
-  soul: "Read from their soul's words. Move a slider to set it yourself.",
-  sheet: "Read from their traits and voice — change those and it follows. Move a slider to set it yourself.",
+  set: msg("Set by you (or trained from a look or image)."),
+  soul: msg("Read from their soul's words. Move a slider to set it yourself."),
+  sheet: msg("Read from their traits and voice — change those and it follows. Move a slider to set it yourself."),
 };
 
 /**
@@ -26,17 +30,20 @@ export default function TemperamentSliders({
   onChange: (next: SoulSignals) => void;
   onReset: (() => void) | null;
 }) {
+  const t = useT();
+
   return (
     <fieldset className="temperament">
-      <legend className="wizard-legend">Temperament</legend>
+      <legend className="wizard-legend">{t("Temperament")}</legend>
       <p className="muted small">
-        How the engine reads them on a date — it changes how dates tend to go, never one particular ending. Private: nobody
-        else sees it. Right now: <strong>{describeTemperament(value)}</strong>.
+        {fillNodes(t("How the engine reads them on a date — it changes how dates tend to go, never one particular ending. Private: nobody else sees it. Right now: {temperament}."), {
+          temperament: <strong>{describeTemperament(value, t)}</strong>,
+        })}
       </p>
       {TEMPERAMENT_AXES.map((a) => (
         <label key={a.key} className="temperament-row">
-          <span className="temperament-label">{a.label}</span>
-          <span className="temperament-end muted small">{a.low}</span>
+          <span className="temperament-label">{labelIn(t, a)}</span>
+          <span className="temperament-end muted small">{labelIn(t, a.low)}</span>
           <input
             type="range"
             name={`temperament_${a.key}`}
@@ -44,17 +51,17 @@ export default function TemperamentSliders({
             max={100}
             step={5}
             value={Math.round(value[a.key] * 100)}
-            aria-valuetext={`${Math.round(value[a.key] * 100)} of 100`}
+            aria-valuetext={t("{n} of 100", { n: Math.round(value[a.key] * 100) })}
             onChange={(e) => onChange({ ...value, [a.key]: Number(e.target.value) / 100 })}
           />
-          <span className="temperament-end muted small">{a.high}</span>
+          <span className="temperament-end muted small">{labelIn(t, a.high)}</span>
         </label>
       ))}
       <p className="muted small">
-        {SOURCE_NOTE[source]}{" "}
+        {t(SOURCE_NOTE[source])}{" "}
         {onReset && (
           <button type="button" className="link-button" onClick={onReset}>
-            Let their words decide again
+            {t("Let their words decide again")}
           </button>
         )}
       </p>

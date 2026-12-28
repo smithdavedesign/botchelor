@@ -22,6 +22,7 @@
  *
  * This file is pure (a client component imports the copy); lib/adult/past-pg-viewer.ts reads the database and the request.
  */
+import { clientMsg } from "../i18n/translate";
 import type { AfterDarkMode } from "../jurisdiction";
 
 /** The refusals that open the door (lib/safety-reasons.ts, where the show's reasons live): past PG, and nothing else. */
@@ -64,14 +65,14 @@ export function pastPgDoorShows(f: PastPgFacts): boolean {
   return f.on && f.available && f.attested && f.mode !== "blocked" && !f.entitled && !(f.inviteOnly && f.asked) && !f.bot;
 }
 
-/** What the door says, in one place so the test that keeps it clean reads what the card shows. Nothing explicit. */
+/** What the door says, in one place so the test that keeps it clean reads what the card shows. Nothing explicit. `{ask}` is the link that says `inviteLink`. */
 export const PAST_PG_COPY = {
-  lead: "The show is PG, so they can't go on it as written.",
-  choose: "Two ways on:",
-  keep: "Keep them PG",
-  keepHint: "Tone the description down below, and they can date on the show.",
-  adLead: "After Dark is the show's 18+ side, apart from the show.",
-  invite: "It's invite only:",
-  inviteLink: "ask for an invite",
-  join: "Join After Dark",
+  lead: clientMsg("The show is PG, so they can't go on it as written."),
+  choose: clientMsg("Two ways on:"),
+  keep: clientMsg("Keep them PG"),
+  keepHint: clientMsg("Tone the description down below, and they can date on the show."),
+  adLead: clientMsg("After Dark is the show's 18+ side, apart from the show."),
+  invite: clientMsg("It's invite only: {ask}."),
+  inviteLink: clientMsg("ask for an invite"),
+  join: clientMsg("Join After Dark"),
 } as const;

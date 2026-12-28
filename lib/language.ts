@@ -6,6 +6,8 @@
  * than guessing.
  */
 
+import { DEFAULT_LOCALE, HTML_LANG, type Locale } from "./i18n/locales";
+
 /** The languages it can name, with the name the show uses for each. */
 export const LANGUAGE_NAMES = {
   en: "English",
@@ -134,6 +136,10 @@ export function detectLanguage(text: string | null | undefined): LanguageCode | 
 export function languageName(code: string | null | undefined): string | null {
   return code && code in LANGUAGE_NAMES ? LANGUAGE_NAMES[code as LanguageCode] : null;
 }
+
+/** A language's name as a reader of the site in `locale` says it ("Japanisch" in German); in English, the show's own. */
+export const languageNameIn = (locale: Locale, code: LanguageCode): string =>
+  (locale === DEFAULT_LOCALE ? null : new Intl.DisplayNames([HTML_LANG[locale]], { type: "language" }).of(code)) ?? LANGUAGE_NAMES[code];
 
 /** Whether a text is confidently in a language other than English (unknown and English both say no). */
 export const isNotEnglish = (text: string | null | undefined): boolean => {

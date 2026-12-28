@@ -1,7 +1,10 @@
 "use client";
 
-import { shortName } from "@/lib/names";
 import { useState } from "react";
+import { useLocale, useT } from "@/app/I18nProvider";
+import { msg } from "@/lib/i18n/translate";
+import { labelIn, midSentence, type Label } from "@/lib/i18n/words";
+import { shortName } from "@/lib/names";
 import {
   LINE_SUGGESTIONS,
   MAX_NEVER_SAYS,
@@ -21,28 +24,19 @@ import type { SetExtras } from "./DetailsStep";
 import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 import SpokenVoicePicker from "./SpokenVoicePicker";
 
+/** Voices to start from. Each fills the box in English in every language: the sheet's reader knows those words (lib/engine.ts sheetSignals). */
 const VOICE_PICKS = [
-  { label: "Dry & deadpan", voice: "Dry and deadpan: short sentences, long pauses, never laughs at their own jokes." },
-  { label: "Bubbly & fast", voice: "Bubbly and fast: exclamation marks, happy tangents, says yes before hearing the plan." },
-  { label: "Smooth flirt", voice: "Smooth and teasing: easy compliments, a raised eyebrow in every line, recovers fast when caught out." },
-  { label: "Nerdy & precise", voice: "Precise and a little nerdy: starts small, then explains something perfectly if you ask a follow-up." },
-  { label: "Shy, warms up", voice: "Shy at first: short careful answers that get longer and warmer once they trust you." },
-  { label: "Big & theatrical", voice: "Big and theatrical: dramatic pauses, grand gestures, turns small moments into scenes." },
-  { label: "Blunt & practical", voice: "Blunt and practical: says exactly what they mean, asks how things work, no small talk." },
+  { label: msg("Dry & deadpan"), voice: "Dry and deadpan: short sentences, long pauses, never laughs at their own jokes." },
+  { label: msg("Bubbly & fast"), voice: "Bubbly and fast: exclamation marks, happy tangents, says yes before hearing the plan." },
+  { label: msg("Smooth flirt"), voice: "Smooth and teasing: easy compliments, a raised eyebrow in every line, recovers fast when caught out." },
+  { label: msg("Nerdy & precise"), voice: "Precise and a little nerdy: starts small, then explains something perfectly if you ask a follow-up." },
+  { label: msg("Shy, warms up"), voice: "Shy at first: short careful answers that get longer and warmer once they trust you." },
+  { label: msg("Big & theatrical"), voice: "Big and theatrical: dramatic pauses, grand gestures, turns small moments into scenes." },
+  { label: msg("Blunt & practical"), voice: "Blunt and practical: says exactly what they mean, asks how things work, no small talk." },
 ] as const;
 
-const LINE_PLACEHOLDERS: Record<SampleLineId, string> = {
-  hello: "“Oh good, you're real. I had a small bet with myself.”",
-  dodge: "“Great question. Next question.”",
-  flirt: "“You have very trustworthy eyebrows.”",
-  upset: "“Cool. Cool cool cool. This is fine.”",
-};
-const TELL_PLACEHOLDERS: Record<TellId, string> = {
-  nervous: "over-explain the menu",
-  smitten: "start finishing your sentences, badly",
-  bored: "rearrange the sugar packets by colour",
-  annoyed: "get extremely, terrifyingly polite",
-};
+/** The box for how they talk: "Their voice" elsewhere is how they sound out loud. */
+const THEIR_VOICE: Label = { label: "Their voice", whole: msg("How they talk") }; // i18n-ok: its `whole` is translated
 
 /**
  * How they talk: the one-line voice, then the voice kit (lib/extras.ts) — sample lines the actor matches, words
@@ -62,6 +56,8 @@ export default function VoiceStep({
   setExtras: SetExtras;
   name: string;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [neverDraft, setNeverDraft] = useState("");
   // The texts that won't pass the show's check (app/create/sheet-issues.ts keys).
   const issue = useIssues();
@@ -72,7 +68,7 @@ export default function VoiceStep({
     never: (extras.never_says ?? []).length > 0,
     tells: Object.values(extras.tells ?? {}).some((v) => v?.trim()),
   }));
-  const who = shortName(name) || "they";
+  const who = shortName(name);
   const never = extras.never_says ?? [];
 
   const setLine = (id: SampleLineId, v: string) => setExtras((p) => ({ ...p, lines: { ...p.lines, [id]: v } }));
@@ -87,24 +83,23 @@ export default function VoiceStep({
 
   return (
     <fieldset className="wizard-fields">
-      <legend className="wizard-legend">How do they talk?</legend>
+      <legend className="wizard-legend">{t("How do they talk?")}</legend>
       <p className="muted">
-        Optional, but it&apos;s the single biggest lever for a date that sounds like a particular person instead of a witty
-        narrator. Pick a starting point or write your own.
+        {t("Optional, but it's the single biggest lever for a date that sounds like a particular person instead of a witty narrator. Pick a starting point or write your own.")}
       </p>
-      <div className="voice-picks" role="group" aria-label="Voice ideas">
+      <div className="voice-picks" role="group" aria-label={t("Voice ideas")}>
         {VOICE_PICKS.map((v) => (
           <button key={v.label} type="button" className={`look-chip${voice === v.voice ? " chosen" : ""}`} onClick={() => setVoice(v.voice)}>
-            {v.label}
+            {t(v.label)}
           </button>
         ))}
       </div>
       <label>
-        Their voice
+        {labelIn(t, THEIR_VOICE)}
         <textarea
           maxLength={200}
           rows={3}
-          placeholder="e.g. Dry and deadpan: short sentences, long pauses, never laughs at their own jokes."
+          placeholder={t("e.g. {example}", { example: t("Dry and deadpan: short sentences, long pauses, never laughs at their own jokes.") })}
           name="voice"
           value={voice}
           onChange={(e) => setVoice(e.target.value)}
@@ -117,25 +112,26 @@ export default function VoiceStep({
       <SpokenVoicePicker extras={extras} setExtras={setExtras} />
 
       <details className="detail-group" open={startOpen.lines}>
-        <summary>Sound like them</summary>
+        <summary>{t("Sound like them")}</summary>
         <p className="muted small">
-          A few lines exactly as {who} would say them. On a date the AI matches their rhythm and word choice — and never
-          just reads them out.
+          {who
+            ? t("A few lines exactly as {name} would say them. On a date the AI matches their rhythm and word choice — and never just reads them out.", { name: who })
+            : t("A few lines exactly as they would say them. On a date the AI matches their rhythm and word choice — and never just reads them out.")}
         </p>
         {SAMPLE_LINES.map((l) => (
           <label key={l.id} className="detail-field">
-            {l.label}
+            {t(l.label)}
             <span className="detail-row">
               <input
                 type="text"
                 name={`line_${l.id}`}
                 maxLength={SAMPLE_LINE_MAX}
-                placeholder={`e.g. ${LINE_PLACEHOLDERS[l.id]}`}
+                placeholder={t("e.g. {example}", { example: t("“{word}”", { word: t(LINE_SUGGESTIONS[l.id][0]) }) })}
                 value={extras.lines?.[l.id] ?? ""}
                 onChange={(e) => setLine(l.id, e.target.value)}
                 {...invalidProps(issue(`line_${l.id}`), `line_${l.id}`)}
               />
-              <button type="button" className="dice" aria-label={`Suggest: ${l.label.toLowerCase()}`} title="Suggest one" onClick={() => setLine(l.id, pickFrom(LINE_SUGGESTIONS[l.id]))}>
+              <button type="button" className="dice" aria-label={t("Suggest: {what}", { what: midSentence(locale, t(l.label)) })} title={t("Suggest one")} onClick={() => setLine(l.id, t(pickFrom(LINE_SUGGESTIONS[l.id])))}>
                 🎲
               </button>
             </span>
@@ -145,13 +141,15 @@ export default function VoiceStep({
       </details>
 
       <details className="detail-group" open={startOpen.never}>
-        <summary>Things {who} would never say {never.length > 0 && <span className="badge">{never.length}</span>}</summary>
+        <summary>
+          {who ? t("Things {name} would never say", { name: who }) : t("Things they would never say")} {never.length > 0 && <span className="badge">{never.length}</span>}
+        </summary>
         {never.length > 0 && (
           <ul className="chips">
             {never.map((v, i) => (
               <li key={v} className={`chip chip-removable${issue(`never_${i}`) ? " chip-issue" : ""}`} data-issue={`never_${i}`} tabIndex={issue(`never_${i}`) ? -1 : undefined}>
-                “{v}”
-                <button type="button" aria-label={`Remove ${v}`} onClick={() => removeNever(v)}>
+                {t("“{word}”", { word: v })}
+                <button type="button" aria-label={t("Remove {name}", { name: v })} onClick={() => removeNever(v)}>
                   ×
                 </button>
               </li>
@@ -160,16 +158,16 @@ export default function VoiceStep({
         )}
         {never.map((v, i) => issue(`never_${i}`) && (
           <span key={v} id={`issue-never_${i}`} className="field-issue">
-            {issue(`never_${i}`)} Remove it with ×.
+            {issue(`never_${i}`)} {t("Remove it with ×.")}
           </span>
         ))}
         {never.length < MAX_NEVER_SAYS && (
           <span className="detail-row">
             <input
               type="text"
-              aria-label="A phrase they'd never say"
+              aria-label={t("A phrase they'd never say")}
               maxLength={NEVER_SAY_MAX}
-              placeholder="Type one and press Enter"
+              placeholder={t("Type one and press Enter")}
               value={neverDraft}
               onChange={(e) => setNeverDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -180,43 +178,44 @@ export default function VoiceStep({
               }}
             />
             <button type="button" className="secondary" onClick={() => addNever(neverDraft)}>
-              Add
+              {t("Add")}
             </button>
           </span>
         )}
-        <div className="voice-picks" role="group" aria-label="Never-say ideas">
-          {NEVER_SAY_SUGGESTIONS.filter((s) => !never.includes(s)).slice(0, 6).map((s) => (
+        <div className="voice-picks" role="group" aria-label={t("Never-say ideas")}>
+          {NEVER_SAY_SUGGESTIONS.map((s) => t(s)).filter((s) => !never.includes(s)).slice(0, 6).map((s) => (
             <button key={s} type="button" className="look-chip" disabled={never.length >= MAX_NEVER_SAYS} onClick={() => addNever(s)}>
-              + “{s}”
+              + {t("“{word}”", { word: s })}
             </button>
           ))}
         </div>
       </details>
 
       <details className="detail-group" open={startOpen.tells}>
-        <summary>Their tells</summary>
+        <summary>{t("Their tells")}</summary>
         <p className="muted small">
-          Habits that slip out when they feel something. Each part of a date brings out the one that fits how it&apos;s going for
-          {" "}{who}: nerves at the start, then whatever the night turns into.
+          {who
+            ? t("Habits that slip out when they feel something. Each part of a date brings out the one that fits how it's going for {name}: nerves at the start, then whatever the night turns into.", { name: who })
+            : t("Habits that slip out when they feel something. Each part of a date brings out the one that fits how it's going for them: nerves at the start, then whatever the night turns into.")}
         </p>
-        {TELLS.map((t) => (
-          <label key={t.id} className="detail-field">
-            {t.label}
+        {TELLS.map((tell) => (
+          <label key={tell.id} className="detail-field">
+            {t(tell.label)}
             <span className="detail-row">
               <input
                 type="text"
-                name={`tell_${t.id}`}
+                name={`tell_${tell.id}`}
                 maxLength={TELL_MAX}
-                placeholder={`e.g. ${TELL_PLACEHOLDERS[t.id]}`}
-                value={extras.tells?.[t.id] ?? ""}
-                onChange={(e) => setTell(t.id, e.target.value)}
-                {...invalidProps(issue(`tell_${t.id}`), `tell_${t.id}`)}
+                placeholder={t("e.g. {example}", { example: t(TELL_SUGGESTIONS[tell.id][0]) })}
+                value={extras.tells?.[tell.id] ?? ""}
+                onChange={(e) => setTell(tell.id, e.target.value)}
+                {...invalidProps(issue(`tell_${tell.id}`), `tell_${tell.id}`)}
               />
-              <button type="button" className="dice" aria-label={`Suggest: ${t.label.toLowerCase()}`} title="Suggest one" onClick={() => setTell(t.id, pickFrom(TELL_SUGGESTIONS[t.id]))}>
+              <button type="button" className="dice" aria-label={t("Suggest: {what}", { what: midSentence(locale, t(tell.label)) })} title={t("Suggest one")} onClick={() => setTell(tell.id, t(pickFrom(TELL_SUGGESTIONS[tell.id])))}>
                 🎲
               </button>
             </span>
-            <FieldIssue k={`tell_${t.id}`} />
+            <FieldIssue k={`tell_${tell.id}`} />
           </label>
         ))}
       </details>

@@ -45,6 +45,20 @@ export const midSentence = (locale: Locale, text: string): string => (locale ===
 export const withLabel = (locale: Locale, text: string, label: string): string =>
   text.replace("{label}", () => (text.startsWith("{label}") ? label : midSentence(locale, label)));
 
+/**
+ * A label in a list, with the whole phrase the catalogs translate where one word of English could be two things: "Blue"
+ * is the eyes in one step and the hair in the next, so its `whole` is "Blue eyes" and a German reads "Blaue Augen".
+ */
+export type Label = { label: string; whole?: string };
+
+/** A label as the reader reads it: its own words translated, or its whole phrase's, and `label` itself in English. */
+export function labelIn(t: T, { label, whole }: Label): string {
+  if (!whole) return t(label);
+  const said = t(whole);
+
+  return said === whole ? label : said;
+}
+
 /** Whom a word is about, in the order a translation gives its forms. */
 export const GENDERS = ["feminine", "masculine", "neutral"] as const;
 

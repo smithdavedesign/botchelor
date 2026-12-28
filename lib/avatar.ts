@@ -5,15 +5,17 @@
  * client-safe, so server components, client components and the OG image route all share it.
  */
 
+import { clientMsg } from "./i18n/translate";
+
 /** The hues an owner can pick for a character's avatar; `null`/absent means "auto" (derived from the id). */
 export const AVATAR_HUES = [
-  { id: 0, label: "Auto" },
-  { id: 340, label: "Rose" },
-  { id: 275, label: "Violet" },
-  { id: 210, label: "Azure" },
-  { id: 160, label: "Teal" },
-  { id: 95, label: "Lime" },
-  { id: 30, label: "Amber" },
+  { id: 0, label: "Auto", whole: clientMsg("Automatic colour") },
+  { id: 340, label: "Rose", whole: clientMsg("Rose pink") },
+  { id: 275, label: clientMsg("Violet") },
+  { id: 210, label: "Azure", whole: clientMsg("Azure blue") },
+  { id: 160, label: clientMsg("Teal") },
+  { id: 95, label: "Lime", whole: clientMsg("Lime green") },
+  { id: 30, label: "Amber", whole: clientMsg("Amber yellow") },
 ] as const;
 
 function hash(seed: string): number {

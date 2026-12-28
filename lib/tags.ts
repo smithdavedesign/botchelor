@@ -28,6 +28,7 @@
  *
  * Pure and client-safe: the pickers, the server and MCP share it.
  */
+import { clientMsg } from "./i18n/translate";
 import type { Stage } from "./relationship-stages";
 
 export const TAG_FACETS = [
@@ -88,27 +89,28 @@ export const TAGS = [
   { id: "mystery", label: "Mystery", icon: "🕵️", facet: "theme", about: "A case, a clue and a secret.", census: c(0.83, 0.95) },
   { id: "comedy", label: "Funny", icon: "😄", facet: "theme", about: "Played for laughs.", census: c(0.81, 0.98) },
 
-  // Type: what kind of person. The census's widest spread: push and pull beats easy agreement.
-  { id: "cold", label: "Cold, then warm", icon: "🧊", facet: "type", about: "Hard to read, and worth the wait.", census: c(1.1, 1.2) },
-  { id: "hard_to_get", label: "Hard to get", icon: "🌵", facet: "type", about: "Prickly on the outside, soft on the inside.", census: c(1.11, 1.25) },
-  { id: "takes_charge", label: "Takes charge", icon: "🔥", facet: "type", about: "Confident and decisive: they lead.", census: c(1.13, 1.1) },
-  { id: "rebel", label: "Rebel", icon: "🏍️", facet: "type", about: "Breaks the rules for the fun of it.", census: c(1.26, 1.03) },
-  { id: "moody", label: "Dark & moody", icon: "🖤", facet: "type", about: "Black clothes, strong opinions, a soft spot somewhere.", census: c(1.15, 1.15) },
-  { id: "morally_grey", label: "Morally grey", icon: "🦹", facet: "type", about: "The villain of someone else's story.", census: c(1.12, 1.06) },
-  { id: "jealous", label: "Jealous streak", icon: "💚", facet: "type", about: "Notices who's looking, and says so.", census: c(1.12, 1.11) },
-  { id: "dangerous", label: "Dangerous charm", icon: "🕶️", facet: "type", about: "Runs things nobody talks about.", census: c(1.07, 1.22) },
-  { id: "high_flyer", label: "High-flyer", icon: "📈", facet: "type", about: "Rich, busy and used to getting a yes.", census: c(0.99, 1.2) },
-  { id: "loyal", label: "Loyal", icon: "🫶", facet: "type", about: "Best-friend energy: always shows up.", census: c(1.03, 1.29) },
-  { id: "nerd", label: "Nerd", icon: "🎮", facet: "type", about: "Games, facts and very specific enthusiasms.", census: c(1.05, 1.21) },
-  { id: "not_human", label: "Not quite human", icon: "🧛", facet: "type", about: "A vampire, a ghost, a dragon or a visitor from far away.", census: c(1.16, 1.11) },
-  { id: "protective", label: "Protective", icon: "🛡️", facet: "type", about: "Steps in front of trouble.", census: c(1.05, 1.07) },
-  { id: "flirt", label: "Flirt", icon: "😏", facet: "type", about: "Charming, and knows it.", census: c(1.05, 0.97) },
-  { id: "sweet", label: "Sweetheart", icon: "🌸", facet: "type", about: "Kind, a little shy, easy to love.", census: c(0.97, 1.01) },
-  { id: "sunshine", label: "Sunshine", icon: "☀️", facet: "type", about: "Cheerful whatever the weather.", census: c(null, null) },
-  { id: "grump", label: "Grump", icon: "🌧️", facet: "type", about: "Scowls first, cares later.", census: c(null, null) },
-  { id: "mysterious", label: "Mysterious", icon: "🌫️", facet: "type", about: "Says less than they know.", census: c(null, null) },
-  { id: "playful", label: "Playful", icon: "🎈", facet: "type", about: "Teasing, games and jokes.", census: c(null, null) },
-  { id: "romantic", label: "Hopeless romantic", icon: "💌", facet: "type", about: "Believes in the grand gesture.", census: c(null, null) },
+  // Type: what kind of person. The census's widest spread: push and pull beats easy agreement. The builder shows these in
+  // the reader's language (app/create/TypeTagChips.tsx).
+  { id: "cold", label: clientMsg("Cold, then warm"), icon: "🧊", facet: "type", about: clientMsg("Hard to read, and worth the wait."), census: c(1.1, 1.2) },
+  { id: "hard_to_get", label: clientMsg("Hard to get"), icon: "🌵", facet: "type", about: clientMsg("Prickly on the outside, soft on the inside."), census: c(1.11, 1.25) },
+  { id: "takes_charge", label: clientMsg("Takes charge"), icon: "🔥", facet: "type", about: clientMsg("Confident and decisive: they lead."), census: c(1.13, 1.1) },
+  { id: "rebel", label: clientMsg("Rebel"), icon: "🏍️", facet: "type", about: clientMsg("Breaks the rules for the fun of it."), census: c(1.26, 1.03) },
+  { id: "moody", label: clientMsg("Dark & moody"), icon: "🖤", facet: "type", about: clientMsg("Black clothes, strong opinions, a soft spot somewhere."), census: c(1.15, 1.15) },
+  { id: "morally_grey", label: clientMsg("Morally grey"), icon: "🦹", facet: "type", about: clientMsg("The villain of someone else's story."), census: c(1.12, 1.06) },
+  { id: "jealous", label: clientMsg("Jealous streak"), icon: "💚", facet: "type", about: clientMsg("Notices who's looking, and says so."), census: c(1.12, 1.11) },
+  { id: "dangerous", label: clientMsg("Dangerous charm"), icon: "🕶️", facet: "type", about: clientMsg("Runs things nobody talks about."), census: c(1.07, 1.22) },
+  { id: "high_flyer", label: clientMsg("High-flyer"), icon: "📈", facet: "type", about: clientMsg("Rich, busy and used to getting a yes."), census: c(0.99, 1.2) },
+  { id: "loyal", label: clientMsg("Loyal"), icon: "🫶", facet: "type", about: clientMsg("Best-friend energy: always shows up."), census: c(1.03, 1.29) },
+  { id: "nerd", label: clientMsg("Nerd"), icon: "🎮", facet: "type", about: clientMsg("Games, facts and very specific enthusiasms."), census: c(1.05, 1.21) },
+  { id: "not_human", label: clientMsg("Not quite human"), icon: "🧛", facet: "type", about: clientMsg("A vampire, a ghost, a dragon or a visitor from far away."), census: c(1.16, 1.11) },
+  { id: "protective", label: clientMsg("Protective"), icon: "🛡️", facet: "type", about: clientMsg("Steps in front of trouble."), census: c(1.05, 1.07) },
+  { id: "flirt", label: clientMsg("Flirt"), icon: "😏", facet: "type", about: clientMsg("Charming, and knows it."), census: c(1.05, 0.97) },
+  { id: "sweet", label: clientMsg("Sweetheart"), icon: "🌸", facet: "type", about: clientMsg("Kind, a little shy, easy to love."), census: c(0.97, 1.01) },
+  { id: "sunshine", label: clientMsg("Sunshine"), icon: "☀️", facet: "type", about: clientMsg("Cheerful whatever the weather."), census: c(null, null) },
+  { id: "grump", label: clientMsg("Grump"), icon: "🌧️", facet: "type", about: clientMsg("Scowls first, cares later."), census: c(null, null) },
+  { id: "mysterious", label: clientMsg("Mysterious"), icon: "🌫️", facet: "type", about: clientMsg("Says less than they know."), census: c(null, null) },
+  { id: "playful", label: clientMsg("Playful"), icon: "🎈", facet: "type", about: clientMsg("Teasing, games and jokes."), census: c(null, null) },
+  { id: "romantic", label: clientMsg("Hopeless romantic"), icon: "💌", facet: "type", about: clientMsg("Believes in the grand gesture."), census: c(null, null) },
 ] as const satisfies readonly TagDef[];
 
 export type TagId = (typeof TAGS)[number]["id"];

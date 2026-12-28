@@ -24,6 +24,7 @@ import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX
 import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
 import { underageChat, underageItem, underageLine } from "./age-said";
+import { clientMsg } from "./i18n/translate";
 import { checkFields, saidOfThemNow, sheetPgIssue, sheetSaysMinor, CHARACTER_REJECTION_MESSAGES } from "./safety";
 import { betweenLetters, normalized } from "./text";
 
@@ -627,20 +628,20 @@ export function filledFields(d: ImportedDraft): string[] {
   const traits = d.traits.filter(Boolean).length;
   const e = d.extras;
   return [
-    d.sheet.name && "name",
-    d.sheet.age && "age",
-    d.pronouns && "pronouns",
-    d.sheet.bio && "bio",
+    d.sheet.name && clientMsg("name"),
+    d.sheet.age && clientMsg("age"),
+    d.pronouns && clientMsg("pronouns"),
+    d.sheet.bio && clientMsg("bio"),
     traits > 0 && `${traits} trait${traits === 1 ? "" : "s"}`,
-    d.sheet.want && "what they want",
-    d.sheet.dealbreaker && "a dealbreaker",
-    d.voice && "voice",
-    e.lines?.hello && "how they say hello",
-    d.appearance && "appearance",
-    e.occupation && "occupation",
-    e.hobbies?.length && "interests",
-    e.catchphrase && "catchphrase",
-    e.pet_peeve && "a pet peeve",
+    d.sheet.want && clientMsg("what they want"),
+    d.sheet.dealbreaker && clientMsg("a dealbreaker"),
+    d.voice && clientMsg("voice"),
+    e.lines?.hello && clientMsg("how they say hello"),
+    d.appearance && clientMsg("appearance"),
+    e.occupation && clientMsg("occupation"),
+    e.hobbies?.length && clientMsg("interests"),
+    e.catchphrase && clientMsg("catchphrase"),
+    e.pet_peeve && clientMsg("a pet peeve"),
   ].filter((x): x is string => typeof x === "string" && x.length > 0);
 }
 
@@ -648,17 +649,17 @@ export function filledFields(d: ImportedDraft): string[] {
 function draftFields(d: ImportedDraft): [string, string, (d: ImportedDraft) => void][] {
   const e = d.extras;
   return [
-    ["bio", d.sheet.bio, (x) => void (x.sheet.bio = "")],
-    ["traits", d.traits.join(", "), (x) => void (x.traits = ["", "", ""])],
-    ["what they want", d.sheet.want, (x) => void (x.sheet.want = "")],
-    ["dealbreaker", d.sheet.dealbreaker, (x) => void (x.sheet.dealbreaker = "")],
-    ["appearance", d.appearance, (x) => void (x.appearance = "")],
-    ["voice", d.voice, (x) => void (x.voice = "")],
-    ["hello line", e.lines?.hello ?? "", (x) => void delete x.extras.lines],
-    ["occupation", e.occupation ?? "", (x) => void delete x.extras.occupation],
-    ["catchphrase", e.catchphrase ?? "", (x) => void delete x.extras.catchphrase],
-    ["interests", (e.hobbies ?? []).join(", "), (x) => void delete x.extras.hobbies],
-    ["pet peeve", e.pet_peeve ?? "", (x) => void delete x.extras.pet_peeve],
+    [clientMsg("bio"), d.sheet.bio, (x) => void (x.sheet.bio = "")],
+    [clientMsg("traits"), d.traits.join(", "), (x) => void (x.traits = ["", "", ""])],
+    [clientMsg("what they want"), d.sheet.want, (x) => void (x.sheet.want = "")],
+    [clientMsg("dealbreaker"), d.sheet.dealbreaker, (x) => void (x.sheet.dealbreaker = "")],
+    [clientMsg("appearance"), d.appearance, (x) => void (x.appearance = "")],
+    [clientMsg("voice"), d.voice, (x) => void (x.voice = "")],
+    [clientMsg("hello line"), e.lines?.hello ?? "", (x) => void delete x.extras.lines],
+    [clientMsg("occupation"), e.occupation ?? "", (x) => void delete x.extras.occupation],
+    [clientMsg("catchphrase"), e.catchphrase ?? "", (x) => void delete x.extras.catchphrase],
+    [clientMsg("interests"), (e.hobbies ?? []).join(", "), (x) => void delete x.extras.hobbies],
+    [clientMsg("pet peeve"), e.pet_peeve ?? "", (x) => void delete x.extras.pet_peeve],
   ];
 }
 
@@ -682,11 +683,11 @@ export function screenDraft(draft: ImportedDraft, sourceText: string): { ok: tru
   const dropped: { field: string; why: string }[] = [];
   if (!named.ok) {
     out.sheet.name = "";
-    dropped.push({ field: "name", why: "it isn't PG" });
+    dropped.push({ field: clientMsg("name"), why: clientMsg("it isn't PG") });
   }
   if (age !== null && age > MAX_AGE) {
     out.sheet.age = "";
-    dropped.push({ field: "age", why: `over ${MAX_AGE}` });
+    dropped.push({ field: clientMsg("age"), why: `over ${MAX_AGE}` });
   }
   for (const [field, value, clear] of draftFields(out)) {
     if (!value) continue;
@@ -694,7 +695,7 @@ export function screenDraft(draft: ImportedDraft, sourceText: string): { ok: tru
     if (!issue) continue;
     if (issue === "minor") return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
     clear(out);
-    dropped.push({ field, why: issue === "real_person" ? "it reads like a real person or another story's character" : "the show is PG" });
+    dropped.push({ field, why: issue === "real_person" ? clientMsg("it reads like a real person or another story's character") : clientMsg("the show is PG") });
   }
   return { ok: true, draft: out, dropped };
 }
@@ -718,7 +719,9 @@ export function stillMissing(d: ImportedDraft): string[] {
 
 /** What would make them fuller but a first date doesn't need: the dating profile's minimum (no import fills the prompts). */
 export function optionalMissing(d: ImportedDraft): string[] {
-  return ["two dating-profile answers", (d.extras.hobbies?.length ?? 0) < 2 && "two interests"].filter((x): x is string => typeof x === "string");
+  const answers = clientMsg("two dating-profile answers");
+
+  return (d.extras.hobbies?.length ?? 0) < 2 ? [answers, clientMsg("two interests")] : [answers];
 }
 
 /** Name, an adult age, bio, three traits, want and dealbreaker all in: Create works as it is, and the first date can start. */
