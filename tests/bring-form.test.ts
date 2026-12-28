@@ -299,6 +299,16 @@ describe("when their words may be somebody's in a crisis", () => {
   });
 });
 
+it("puts the notice in front of somebody under 18 when it closes: the form they were at the end of is gone", async () => {
+  answer = { status: 403, body: { error: "adults_only", message: "This is for adults." } };
+  const page = open();
+  page.type(WORDS);
+  page.tick();
+  page.press();
+  await page.until(() => expect(page.text()).toBe("This is for adults."));
+  expect(page.focused()?.text).toBe("This is for adults.");
+});
+
 it("closes at the first touch for somebody who has said they're under 18, and keeps nothing of an export", async () => {
   stop = { error: "adults_only", message: "This is for adults." };
   fromExport();

@@ -161,10 +161,11 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     };
   }, [handed]);
 
-  // They're at the button, and both are above it: the help comes first, then the box to change, once the help is closed.
+  // They're at the button, and all of it is above: the help comes first, then the box to change, once the help is closed,
+  // or the notice when that's all there is (a phone was left looking at the footer).
   useEffect(() => {
     const box = no?.field && form.current?.elements.namedItem(no.field);
-    const first = help ? helpBox.current : box;
+    const first = help ? helpBox.current : (closed.current ?? box);
 
     if (first instanceof HTMLElement) first.focus();
   }, [no, help]);
