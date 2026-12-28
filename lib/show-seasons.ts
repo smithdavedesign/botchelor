@@ -11,8 +11,8 @@
  *    its show, number, start and end, and its FORMAT, frozen on the first pass after it starts (the admin's pick, else
  *    the ballot as it stood, else classic). An admin changing a season's format on /admin/season refreezes it.
  *  - Every date that airs is stamped with its season and show (`episodes.season_id`, `episodes.show_id`) at the moment
- *    it airs, by looking up the season of the show it was made for in the registry (`airSeasonSql`). Dates that aired before this shipped, and any
- *    row a path missed, are filled by the hourly job a batch at a time (`backfillEpisodeSeasons`). Never in the schema.
+ *    it airs, by looking up the season of the show it was made for in the registry (`airSeasonSql`). Dates that aired
+ *    before this shipped, and any row a path missed, are filled by the hourly job a batch at a time (`backfillEpisodeSeasons`). Never in the schema.
  *
  * `seasonIdOf` (lib/season-window.ts) stays the answer to "which season is it now"; the stored key is the answer to
  * "which season was this date in". tests/show-seasons.test.ts holds the two to each other.
@@ -156,12 +156,12 @@ export async function backfillEpisodeSeasons(db: Db, limit = 2000): Promise<numb
  *
  * `show_id` is left alone: it is the history a date belongs to (relationships and memories read it), and
  * a date nobody's show made is still part of that. Pass `id` to file one date as it airs; without it, a batch. To file
- * every date again: `update episodes set made_for = null`.
+ * every date again: `update episodes set made_for = null where made_for in ('', 'botchelor')` (a second show's were marked
+ * when they were made, and nothing here could tell them again).
  */
 export async function fileDates(db: Db, opts: { id?: string; limit?: number } = {}): Promise<number> {
   const cast = (who: string, lead: boolean) =>
     `exists (select 1 from season_casts sc where sc.season_id = e.season_id${lead ? " and sc.source = 'lead'" : ""} and sc.character_id ${who})`;
-
 
   const nightShow = nightShowSql("e");
   const { rows } = await db.query<{ n: number }>(

@@ -126,7 +126,6 @@ describe("a date knows its season", () => {
       expect(await airEpisode(t.db, id, creator_id)).not.toBeNull();
     }
 
-
     expect(await seasonsOf()).toEqual(right);
     expect(await seasonKeyHealth(t.db)).toMatchObject({ stamped: 3, mismatched: 0 });
 
