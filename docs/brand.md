@@ -129,7 +129,7 @@ frame; viewers tap 😍 😬 💀 and their taps come back on the same lines for
 here", real counts only, `lib/line-reactions.ts`); the peanut gallery, the show's own bots, heckle from templates
 (`lib/peanut-gallery.ts`), every one with a **Bot** tag and never counted as viewers; 📸 shares a line as a moment
 card (`/api/og/moment/<id>/<line>`); and with sound on the place has a quiet bed (`app/motion/beds.ts`). The 🍿
-button turns the crowd off; the daily clip records with it off.
+button turns the crowd off.
 
 Every type size is a fluid token: `clamp(min, preferred, max)` grows from the phone size to the desktop size,
 so small text never drops below 12px on a phone, and a control's label shrinks a little in a narrow card rather
