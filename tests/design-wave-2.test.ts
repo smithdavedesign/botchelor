@@ -39,8 +39,9 @@ describe("the season's arc", () => {
     const now = new Date("2026-11-16T12:00:00Z");
     const out = html(createElement(SeasonBanner, { now, format: "Open Season", next: "The Botchelor" }));
     expect(out).toContain(">Open Season<");
-    expect(out).toContain("December: The Botchelor");
-    expect(out).toContain("December is The Botchelor");
+    // On the chip, and in what a screen reader hears of the bar.
+    expect(out).toContain(">December: The Botchelor<");
+    expect(out).toContain('days to the finale, December: The Botchelor"');
     expect(html(createElement(SeasonBanner, { now, format: "Open Season" }))).not.toContain("season-arc-next");
     expect(html(createElement(SeasonBanner, { now, format: "The Botchelor", next: "The Botchelor" }))).not.toContain("season-arc-next");
   });

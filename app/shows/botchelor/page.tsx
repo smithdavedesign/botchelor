@@ -7,7 +7,8 @@ import { getDb } from "@/lib/db";
 import { premiereTimeWords, type NextPremiere } from "@/lib/premiere-clock";
 import { withPortraits } from "@/lib/portrait-sql";
 import { seasonCastCards, type CastCard } from "@/lib/season-cast";
-import type { SeasonFormatDef } from "@/lib/season-format";
+import { clockWords } from "@/lib/season-clock";
+import { seasonArc, type SeasonFormatDef } from "@/lib/season-format";
 import { seasonFormatNow } from "@/lib/season-format-store";
 import { getSeasonRecap, type RecapChar, type SeasonRecap } from "@/lib/season-recap";
 import { seasonRef, closedSeasons } from "@/lib/season-ref";
@@ -18,7 +19,7 @@ import { weekRecapOn } from "@/lib/week-recap";
 import { nextPremiere, premiereEndsAt } from "@/lib/sunday-premiere";
 import PremiereCountdown from "@/app/seasons/PremiereCountdown";
 import SeasonLeadFace from "@/app/seasons/SeasonLeadFace";
-import { daysLeftLabel, premiereLabel } from "@/app/seasons/season-visuals";
+import { premiereLabel } from "@/app/seasons/season-visuals";
 import { getT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/translate";
 import { roundUpChars, roundUpOf } from "@/lib/season-roundup";
@@ -127,7 +128,7 @@ export default async function SeasonsPage() {
         <section className="card season-now" aria-labelledby="season-now">
           <p className="kicker">{fillNodes(t("Season {number} · on now"), { number: running.number })}</p>
           <h2 id="season-now">{running.label}</h2>
-          <p className="season-now-clock">{daysLeftLabel(now, def)}</p>
+          <p className="season-now-clock">{clockWords(seasonArc(now, def), t).long}</p>
           {cast.length > 0 && (
             <ul className="season-faces season-now-faces" aria-label={t("This season's cast")}>
               {cast.slice(0, FACES_SHOWN).map((c) => (
