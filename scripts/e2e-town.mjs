@@ -2690,18 +2690,32 @@ async function main() {
       const lined = await forced(p, () => p.locator(".has-scene :is(.town-marker, .town-bubble)").evaluateAll((els) => els.filter((el) => el.checkVisibility()).map((el) => `${el.matches(".town-bubble") ? "town-bubble" : "town-marker"} ${getComputedStyle(el).borderTopWidth} ${getComputedStyle(el).borderTopStyle}`)));
       assert(lined[0].some((e) => e.startsWith("town-bubble")) && lined[0].some((e) => e.startsWith("town-marker")) && lined[0].every((e) => e.endsWith("1px solid")) && lined[1].every((e) => / 0px /.test(e)), `with forced colours the speech and the markers have a line round them, and none without (${lined[0].join(", ")}; without: ${lined[1].join(", ")})`);
       await mapHasKeys(p, "as the street opens");
-      assert((await strides(p)) > 20, "a first step");
+      // A line folds by itself NEWS_FOR (8s) after it comes up, and the first comes up with your first step: on a slow
+      // runner it had folded before this script had finished that step and looked (CI, 2026-12-26 and twice on
+      // 2026-12-28). So the page itself puts the keys on it as it comes up (a screen reader's cursor moves them too),
+      // which holds it there and ends the walk, and keeps which line it was.
+      await p.evaluate(() => {
+        const look = new MutationObserver(() => {
+          const line = document.querySelector(".town-news .town-news-line");
+          if (!line) return;
+          look.disconnect();
+          const box = line.closest(".town-news");
+          window.firstNews = { kind: box.dataset.news, text: box.innerText };
+          line.focus();
+        });
+        look.observe(document.body, { childList: true, subtree: true });
+      });
       // The line waits while you stand in reach of somebody or a door (the card and the action button take the foot).
       const news = p.locator(".town-news");
-      for (const key of ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]) {
-        if ((await news.count()) > 0) break;
+      const stood = [await youX(p), await youY(p)];
+      for (const key of ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"]) {
         await hold(p, key, 700);
+        if ((await news.count()) > 0) break;
       }
       await news.waitFor({ timeout: 5_000 });
-      // The keys go on it at once (a screen reader's cursor moves them too): it folds by itself NEWS_FOR (8s) after it
-      // comes up, and the looks below take longer than that on a slow runner, so taking them first let it fold away
-      // before the keys ever reached it (CI, 2026-12-26).
-      await news.locator(".town-news-line").focus();
+      assert((await youX(p)) !== stood[0] || (await youY(p)) !== stood[1], "a first step");
+      const firstNews = await p.evaluate(() => window.firstNews);
+      assert(firstNews?.kind === "story" && firstNews.text.includes(HEADLINE), `the story's headline is the first line of news (${firstNews?.kind}: ${firstNews?.text})`);
       const keysOn = Date.now();
       // A screen reader is told the notices once, by a line of its own: the boxes, which come and go, say nothing.
       const told = await aloud.textContent();
@@ -2710,7 +2724,6 @@ async function main() {
       assert(live[0] === null && live[1] === null, `the notices' own box is not read out each time it comes back (role ${live[0]}, aria-live ${live[1]})`);
       // Today's story first, its headline in one line over the pad; nothing comes up under the bar.
       const first = await layout(p);
-      assert((await news.getAttribute("data-news")) === "story" && (await news.innerText()).includes(HEADLINE), `the story's headline is the first line of news (${await news.innerText()})`);
       assert(first.notices.length === 0 && !first.story, `nothing comes up under the bar (${JSON.stringify(first.notices)}, ${first.story})`);
       const barFoot = Math.max(...first.bar.map((b) => b[3]));
       const padTop = Math.min(...first.pad.map((b) => b[1]));
