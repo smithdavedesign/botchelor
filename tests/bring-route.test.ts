@@ -7,11 +7,14 @@ import { ADULT_COOKIE } from "@/lib/age";
 import { AGE_READ_LIMITS, setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
 import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS } from "@/lib/bring";
+import { problemWords, stopWords } from "@/lib/bring-words";
 import { leftOffFacts, type ThreadBrought } from "@/lib/brought";
 import { getThread, setCompanionModelForTests } from "@/lib/companion";
 import { leftOff, listFacts } from "@/lib/companion-memory";
 import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
 import { SESSION_COOKIE } from "@/lib/http";
+import { tFor } from "@/lib/i18n/server";
+import { english } from "@/lib/i18n/translate";
 import { setTranslatorForTests } from "@/lib/language-check";
 import { countHit, SHARED_NETWORK_FACTOR, visitorKey } from "@/lib/limits";
 import { declaredMinor, listMinorFlags, MINOR_FLAGS_PER_ADDRESS } from "@/lib/minor-flags";
@@ -206,6 +209,24 @@ describe("bringing somebody", () => {
       expect([status, body.error, body.message], JSON.stringify(words)).toEqual([422, "invalid_bring", expect.stringMatching(/18 or more/)]);
     }
     await nothingKept();
+  });
+});
+
+describe("what it answers", () => {
+  it("is in the page's language, which comes with each request", async () => {
+    page.locale = "es";
+    const es = tFor("es");
+    const cookie = guest(newId());
+    const minor = { field: "who", reason: "minor" } as const;
+    for (const [said, inEnglish] of [
+      [(await bring({ who: "x" })).body.message, stopWords(english, "invalid_bring")],
+      [(await bring({ who: "He's 16 and plays the drums." })).body.message, problemWords(english, minor)],
+      [(await bring({ left_off: "I told him I'm 15." }, { cookie })).body.message, stopWords(english, "adults_only")],
+      [((await (await GET(jsonRequest("/api/characters/bring", undefined, { method: "GET", cookie }))).json()) as { stop: Answer }).stop.message, stopWords(english, "adults_only")],
+    ] as const) {
+      expect(said).toBe(es(inEnglish));
+      expect(said).not.toBe(inEnglish);
+    }
   });
 });
 
