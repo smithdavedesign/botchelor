@@ -298,7 +298,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             A lead season's (The Botchelor) counts to the final rose and opens its own page (docs/season-page.md). */}
         {!adHost && (
           <SeasonStrip tabs={showTabsNow().map((tab) => ({ href: tab.href, label: t(tab.label) }))}>
-            <SeasonBanner t={t} format={seasonDef?.title ?? null} def={seasonDef} next={nextDef?.lead && nextDef.slug !== seasonDef?.slug ? nextDef.title : null} href={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date())) : undefined} />
+            <SeasonBanner t={t} locale={locale} format={seasonDef?.title ?? null} def={seasonDef} next={nextDef?.lead && nextDef.slug !== seasonDef?.slug ? nextDef.title : null} href={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date())) : undefined} />
           </SeasonStrip>
         )}
         <main id="main">{children}</main>

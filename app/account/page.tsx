@@ -31,7 +31,7 @@ import type { Db } from "@/lib/db";
 import CharacterName from "@/app/CharacterName";
 import { companionOpen } from "@/lib/companion-shared";
 import { planState, portalLink } from "@/lib/paid-plans";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { moneyOn } from "@/lib/money/switches";
 import { fillNodes } from "@/app/fillNodes";
@@ -225,7 +225,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
               ))}
             </ul>
           )}
-          {badges.length > 0 && <BadgeList t={t} badges={badges} />}
+          {badges.length > 0 && <BadgeList t={t} locale={await getLocale()} badges={badges} />}
         </section>
       )}
 
