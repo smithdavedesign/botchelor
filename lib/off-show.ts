@@ -8,6 +8,7 @@ import { forgetDates } from "./character-memories";
 import { visibilityChanged } from "./date-visibility";
 import type { Db } from "./db";
 import { shortName } from "./names";
+import { SEND_DAYS } from "./newsletter-issue";
 import { recapWithout, templateNarrative, type SeasonRecapData } from "./season-recap";
 import { inBackground } from "./sets";
 import { soft } from "./soft";
@@ -104,6 +105,14 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
         where (title || summary || script::text) ~ $1
           and (episodes ?| $2 or to_char((week_to - interval '1 second') at time zone 'UTC', 'YYYY-MM') = any($3))`,
       [byName, dateIds, months],
+    ],
+    // Nor from a letter already written. The hourly job writes it again without them while its week is new, and nobody who
+    // has had it gets a second one (newsletter_sends).
+    [
+      "the Sunday letter",
+      `delete from newsletter_issues where text ~ $1 and built_at > now() - interval '${SEND_DAYS} days'
+          and exists (select 1 from episodes e where e.id = any($2) and e.revealed_at between week_id::date - 7 and built_at)`,
+      [byName, dateIds],
     ],
     [
       "what others learned",

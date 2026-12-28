@@ -6,6 +6,7 @@ import { ceremonyShotList } from "@/lib/ceremony-film";
 import { revealSteps } from "@/lib/ceremony-night";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { ensureIssue } from "@/lib/newsletter-issue";
 import { ENDED_MATCH_BODY, listNotifications } from "@/lib/notifications";
 import { takeOffShow } from "@/lib/off-show";
 import { seasonEpisode } from "@/lib/season-episode";
@@ -51,6 +52,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   setSeasonFormatForTests(null);
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -157,6 +159,24 @@ describe("what the show printed about it", () => {
     await goesOff();
 
     expect(await column(`select week as x from pod_episodes where published_at is not null order by week`)).toEqual(["2026-W40", "2026-W46"]);
+  });
+
+  it("the Sunday letter still going out is written again without it; one sent long ago stays, and a namesake leaves both alone", async () => {
+    vi.useFakeTimers({ now: NOV(8, 20), toFake: ["Date"] });
+    const issues = () => column(`select id as x from newsletter_issues order by id`);
+    await put("newsletter_issues", { id: "2026-W41", week_id: "2026-10-11", subject: "The Sunday letter", html: "", text: "Quillon Marsh × Bea Orchard", built_at: NOV(-20) });
+    const letter = await ensureIssue(t.db, NOV(8, 20));
+    expect(letter?.text).toContain("Quillon Thistlewood × Ada Lumen");
+    await t.db.query(`update characters set brought_at = now() where id = $1`, [NAMESAKE]);
+    await goesOff(NAMESAKE);
+    expect(await issues()).toEqual(["2026-W41", "2026-W45"]);
+
+    await goesOff();
+    expect(await issues()).toEqual(["2026-W41"]);
+    const again = await ensureIssue(t.db, NOV(8, 21));
+    expect(again?.id).toBe(letter?.id);
+    expect(again?.text).toContain("Bea Orchard ×");
+    expect(again?.text).not.toMatch(TELLS);
   });
 
   it("what the others took from their dates with it: a lesson, a memory and the chapter it went into", async () => {
