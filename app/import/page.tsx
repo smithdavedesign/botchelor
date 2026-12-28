@@ -196,7 +196,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
           history={history}
           above={
             <>
-              <p>{t("They open in the builder with everything you pasted filled in, and go on a speed date with the cast.")}</p>
+              <p>{t("They open in the builder, filled in from what you paste, and go on a speed date with the cast.")}</p>
               {steps}
             </>
           }
