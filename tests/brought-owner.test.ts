@@ -25,6 +25,7 @@ import CharacterPhone from "@/app/CharacterPhone";
 import EditCharacterPage from "@/app/characters/[id]/edit/page";
 import OwnerControls from "@/app/characters/[id]/OwnerControls";
 import CharacterPage from "@/app/characters/[id]/page";
+import CreatePage from "@/app/create/page";
 import I18nProvider from "@/app/I18nProvider";
 import { mannerLine } from "@/lib/adult/voice";
 import { saveBrought } from "@/lib/bring";
@@ -128,6 +129,7 @@ describe("its page", () => {
     const next = async () => /<p class="cta-row owner-manage-row"><a class="button" href="([^"]+)">([^<]+)<\/a>/.exec(await page(CharacterPage, id, me))?.slice(1);
 
     expect(await next()).toEqual([`/characters/${id}/edit`, "Finish Quillon's profile"]);
+    expect(await page(CharacterPage, id, me)).not.toContain(`/create?character=${id}`);
     await edit(id, SHEET, me);
     expect(await next()).toEqual([`/create?character=${id}`, "Send on a date now"]);
     await edit(id, { visibility: "public", extras: PROFILE }, me);
@@ -253,6 +255,16 @@ describe("its edit page", () => {
     expect(on).not.toContain(HINT);
     expect(on).toContain("How others will see them");
   });
+});
+
+it("the page that sends them on a date is the one that finishes them, until there's a whole sheet to send", async () => {
+  const me = someone();
+  const id = await brought(me);
+  const send = () => page(() => CreatePage({ searchParams: Promise.resolve({ character: id }) }), id, me);
+
+  await expect(send()).rejects.toMatchObject({ digest: expect.stringMatching(new RegExp(`^NEXT_REDIRECT;[a-z]+;/characters/${id}/edit;`)) });
+  await edit(id, SHEET, me);
+  expect(await send()).toContain("Quillon Thistlewood");
 });
 
 describe("wherever its sheet is read", () => {

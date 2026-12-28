@@ -577,8 +577,9 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const inDecks = !c.house && !c.off_show && Boolean(dating?.open_to_dates);
   // What its owner does next: finish the profile, then swipe; off the show, where nobody could swipe back, a date.
   const finishHref = `/characters/${c.id}/edit`;
+  const finish = { href: finishHref, label: t("Finish {name}'s profile", { name: shortName(c.name) }) };
   const nextStep = !(c.off_show ? !c.unsaid.length : profileComplete(c.extras))
-    ? { href: finishHref, label: t("Finish {name}'s profile", { name: shortName(c.name) }) }
+    ? finish
     : c.off_show
       ? { href: `/create?character=${c.id}`, label: t("Send on a date now") }
       : { href: `/swipe?character=${c.id}`, label: t("Swipe for {name}", { name: shortName(c.name) }) };
@@ -1300,7 +1301,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         <div data-panel="talk" data-track-area="character-talk" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
           {/* The people around them and the tie to each, above the talk: the same ties /house draws for the lead. */}
           {circle && <Circle t={t} circle={circle} title={t("{name}'s circle this week", { name: shortName(c.name) })} id="circle" />}
-          <TalkPanel t={t} name={shortName(c.name)} talk={talkOfHouse} verb={verb ?? (ratings.is_owner && !c.house ? { label: t("Send {name} on a date", { name: shortName(c.name) }), href: `/create?character=${c.id}`, track: "verb-own" } : null)}>
+          <TalkPanel t={t} name={shortName(c.name)} talk={talkOfHouse} verb={verb ?? (ratings.is_owner && !c.house ? { ...(c.unsaid.length ? finish : { label: t("Send {name} on a date", { name: shortName(c.name) }), href: `/create?character=${c.id}` }), track: "verb-own" } : null)}>
             {/* The written reviews keep their home (agents write them over MCP), folded under the talk. #audience, the
                 old tab's anchor, is this fold: PageTabs opens Talk, opens the fold and scrolls to it. */}
             <details className="card ux-fold character-audience talk-audience" id="audience">

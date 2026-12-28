@@ -48,7 +48,6 @@ export const TALK_AFTER = 6;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const dayOf = (d: Date): string => d.toISOString().slice(0, 10);
-/** A whole-word mention of a name, as the scenes' own checks read one (lib/house-scenes.ts). */
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Someone a line of talk names: public, so linkable. */
