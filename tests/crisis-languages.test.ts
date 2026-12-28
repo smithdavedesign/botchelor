@@ -5,7 +5,7 @@ import CrisisNotice from "@/app/CrisisNotice";
 import I18nProvider from "@/app/I18nProvider";
 import { CRISIS_RESOURCES, crisisIntent } from "@/lib/crisis";
 import { CATALOGS } from "@/lib/i18n/catalogs";
-import { LOCALES } from "@/lib/i18n/locales";
+import { LOCALES, type Locale } from "@/lib/i18n/locales";
 
 // Crisis lines in every language the site speaks (lib/i18n/locales.ts), and Russian: word lists, no model call.
 
@@ -72,13 +72,15 @@ describe("the help itself", () => {
   const TRANSLATED = LOCALES.filter((l) => l !== "en");
 
   /** As the browser says it: from its own half of the catalog, which is all it's sent. */
-  const noticeIn = (locale: (typeof TRANSLATED)[number]) =>
-    renderToStaticMarkup(createElement(I18nProvider, { locale, messages: CATALOGS[locale].client, children: createElement(CrisisNotice, { resources: CRISIS_RESOURCES }) }));
+  const noticeIn = (locale: Locale) =>
+    renderToStaticMarkup(createElement(I18nProvider, { locale, messages: locale === "en" ? {} : CATALOGS[locale].client, children: createElement(CrisisNotice, { resources: CRISIS_RESOURCES }) }));
+
+  const spaced = (html: string) => html.replaceAll("\u00a0", " ");
 
   it.each(TRANSLATED)("is said in %s, with its numbers and addresses as they are", (locale) => {
     const { client } = CATALOGS[locale];
     const { message, lines } = CRISIS_RESOURCES;
-    const html = noticeIn(locale);
+    const html = spaced(noticeIn(locale));
 
     for (const words of [message, ...lines.flatMap((l) => [l.region, l.how])]) {
       expect(client[words], words).toBeTruthy();
@@ -95,6 +97,11 @@ describe("the help itself", () => {
     const numbers = protocol.match(/\d[\d ]+\d/g) ?? [];
     expect(numbers).toEqual(expect.arrayContaining(["988", "116 123"]));
 
-    for (const number of numbers) expect(noticeIn(locale)).toContain(number);
+    for (const number of numbers) expect(spaced(noticeIn(locale))).toContain(number);
+  });
+
+  it.each(LOCALES)("never breaks a number in %s across two lines", (locale) => {
+    expect(noticeIn(locale)).toContain("116\u00a0123");
+    expect(noticeIn(locale)).not.toMatch(/\d \d/);
   });
 });

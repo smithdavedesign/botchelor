@@ -39,8 +39,11 @@ describe("the safety page", () => {
 
   it("says who to call in the visitor's language", async () => {
     visitor.locale = "de";
-    const german = renderToStaticMarkup(await SafetyPage());
+    const page = renderToStaticMarkup(await SafetyPage());
     visitor.locale = "en";
+    // A number in groups stays on one line: "0800 111 0 111", in the card and in the protocol.
+    expect(page).not.toMatch(/\d \d/);
+    const german = page.replaceAll("\u00a0", " ");
 
     for (const { region, how } of CRISIS_RESOURCES.lines) {
       expect(german).toContain(tFor("de")(how).replace("&", "&amp;"));

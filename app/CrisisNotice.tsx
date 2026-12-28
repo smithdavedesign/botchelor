@@ -3,6 +3,7 @@
 import type { CrisisResources } from "@/lib/crisis";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { wholeNumbers } from "@/lib/text";
 
 /** The resources from a reply (lib/crisis.ts `crisis_resources`), or null when there are none or they aren't shaped right. */
 export function crisisFrom(data: unknown): CrisisResources | null {
@@ -26,7 +27,7 @@ export default function CrisisNotice({ resources, onClose }: { resources: Crisis
               region: <strong>{t(l.region)}</strong>,
               link: (
                 <a href={l.href} target="_blank" rel="noopener noreferrer">
-                  {t(l.how)}
+                  {wholeNumbers(t(l.how))}
                 </a>
               ),
             })}

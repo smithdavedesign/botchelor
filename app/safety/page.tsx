@@ -6,6 +6,7 @@ import { stepInOpen } from "@/lib/step-in";
 import { bringOn } from "@/lib/bring";
 import { companionOpen } from "@/lib/companion-shared";
 import { getT, getMetaT } from "@/lib/i18n/server";
+import { wholeNumbers } from "@/lib/text";
 
 // The live-date and companion paragraphs follow their switches (STEP_IN_OPEN, COMPANION_OPEN), read when the page is served.
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export default async function SafetyPage() {
             <li key={l.region}>
               <a className="button-ghost" href={l.href} target="_blank" rel="noopener noreferrer">
                 <strong>{t(l.region)}</strong>
-                <span className="small">{t(l.how)}</span>
+                <span className="small">{wholeNumbers(t(l.how))}</span>
               </a>
             </li>
           ))}
@@ -58,7 +59,7 @@ export default async function SafetyPage() {
 
       <h2 id="self-harm">{t("Self-harm protocol")}</h2>
       <p>
-        {t("When you type to or about a character (a text's nudge, a note, a date's note, an After Dark steer or whisper, or an agent's text over MCP), your own words are checked against a short, conservative list of phrases that clearly say someone wants to hurt or kill themselves; the characters' own lines are never checked, so fiction doesn't set it off. If yours match, we show crisis resources right away, alongside whatever you were doing (nothing is blocked): in the US, call or text 988; in the UK and Ireland, call Samaritans on 116 123; anywhere else, findahelpline.com lists free helplines. We record nothing about you when this happens beyond an anonymous count that it happened. If you're in danger right now, call your local emergency number.")}
+        {wholeNumbers(t("When you type to or about a character (a text's nudge, a note, a date's note, an After Dark steer or whisper, or an agent's text over MCP), your own words are checked against a short, conservative list of phrases that clearly say someone wants to hurt or kill themselves; the characters' own lines are never checked, so fiction doesn't set it off. If yours match, we show crisis resources right away, alongside whatever you were doing (nothing is blocked): in the US, call or text 988; in the UK and Ireland, call Samaritans on 116 123; anywhere else, findahelpline.com lists free helplines. We record nothing about you when this happens beyond an anonymous count that it happened. If you're in danger right now, call your local emergency number."))}
       </p>
       {liveDates && (
         <p id="live-dates">
