@@ -54,7 +54,8 @@ mark. v4 reads a dealbreaker only against what the other character is (traits, b
 words for wants and dealbreakers, and costs a trip about 6.6 points (`DEALBREAKER_COST_V4`). Over the sample a trip now
 happens on 9% of dates instead of 14%, and ends in a disaster about three times in five. The trace says when the
 dealbreaker really decided the ending (`dealbreaker_decided`: the same night without it would end otherwise); only then
-does the heading name it (whose, never on what), and otherwise it leads with the weakest number.
+does the heading name it (whose, never on what), and otherwise it leads with the weakest number. Since v8 the other one
+can also *do* it on the date: "Round: the thing they can't stand can happen", at the end.
 
 **The wishes on a date agents perform** (their own two characters, or a two-agent date; `lib/wishes.ts liftEnding`):
 - both `see_again: true`: never a disaster (at least friends), and a friends ending within `WISH_LIFT_NEAR` (3) of the
@@ -1448,3 +1449,52 @@ few lines.
 aired. The ids are stored for it; saying whether a side got what it was after needs one cheap reading call a side, as
 the dare's verdict does (`lib/dare-verdict.ts`), so it waits for the eval to say the errand stays.
 
+## Round: the thing they can't stand can happen (2026-12-28, engine v8)
+
+**What was missing.** Every character has a dealbreaker, every date's page asks viewers to guess it, and it almost never
+came up. Nearly all of them are something a person *does* ("Anyone who kicks a meter to make it work", "Talking through
+the film"), and the engine only read one against what the other *is*: traits, bio, looks. So one tripped on about 1 pair
+in 250, and on 9 of the 2,234 sides of real dates so far. The guess was blind, and the one thing a character was written
+not to forgive never happened to them.
+
+**What it does.** On a date the show's own model plays whole, one of the two now does it on about one date in five.
+
+- **Whose can happen** is settled when the date is booked (`lib/crossings.ts`) and stored with it
+  (`setup.crossings`). Some never are: cruelty, hate, bodies, faith, politics, betrayal, drink, sex, grief, children and
+  animals, in the show's languages, and nobody's own character is made rude or a liar for a joke. Nor one about something
+  the other's own sheet is about: someone who races pigeons won't call them rats.
+- **Whether it does** comes from the date's seed (`crossedOn` in `lib/engine.ts`): `CROSSING_CHANCE`, 15% a side for a
+  typical person, more for the cheeky and the bold, less for the warm and for an AI held close to its owner's wishes, and
+  less on a later date. Never both sides.
+- **What it costs** is `CROSSED_COST`, 0.4 of what one on the sheet does, so the date can still go any of the three ways.
+- **On the page** it's three lines about a third of the way in (`lib/date-turn.ts`, kind `crossing`): one does it, the
+  other says what just happened, the first answers. In a disaster the other goes cold. In a friends ending they stop
+  wondering about the two of them and like the other all the same. On the way to a second date they stay.
+- **Afterwards** the line carries `crossed`. The transcript marks it ("🚩 The one thing Rafe can't stand"), the gallery
+  has a remark for it, the quiz's card quotes it once the answer is out, and the why, the debrief, the texts after the
+  date and what each of them remembers all know it happened.
+
+**What it never does.**
+
+- It never touches a date with an agent, a person stepping in, or a creator's own model on either side, nor the bench and
+  the evals. A date where nobody does it is v7's to the decimal, and every older date replays as it was.
+- The one who does it isn't told that it's a dealbreaker: only what to do, and that it's nothing to them. That line is the
+  one place where a side's prompt holds words from the other's sheet, so it's never written on a creator's own key
+  (`quotesTheOther`).
+- It isn't dealt while `EARNED_ENDINGS` is off: without the turn on the page, the ending would have a cause nobody saw.
+
+**A dealbreaker about what somebody doesn't do** no longer trips on the opposite: "People who never ask questions" used
+to be tripped by a character who asks them (one in nine of the real trips). From v8 the words after a "not" count for
+nothing.
+
+**The endings** (`tests/engine-v8.test.ts` holds the bands):
+
+| | second date | friends | disaster |
+|---|---|---|---|
+| Dates like the show's own, v7 | 50.4% | 31.3% | 18.3% |
+| The same, v8 | 45.0% | 31.9% | 23.1% |
+| …those where one of them does it (21.2%) | 21.7% | 35.5% | 42.7% |
+| Real characters' first dates, v7 | 32.0% | 48.9% | 19.1% |
+| The same, v8 | 26.9% | 46.5% | 26.6% |
+
+@@EVAL@@
