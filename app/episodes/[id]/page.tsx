@@ -1140,7 +1140,7 @@ export default async function EpisodePage({
       )}
 
       {episode.afterglow && (
-        <ShowSpoilerFold fold={showFold}>
+        <ShowSpoilerFold fold={showFold} t={t}>
           <Afterglow episodeId={episode.id} characters={episode.characters} afterglow={episode.afterglow} secondDate={secondDate} dateNumber={dateNo} shareable={episode.visibility !== "private"} />
         </ShowSpoilerFold>
       )}
@@ -1148,7 +1148,7 @@ export default async function EpisodePage({
         <DatePhotos episodeId={episode.id} state={datePhotos} styles={DATE_PHOTO_STYLES.map((s) => ({ id: s.id, label: s.label }))} />
       ) : (
         gallery.length > 0 && (
-          <ShowSpoilerFold fold={showFold}>
+          <ShowSpoilerFold fold={showFold} t={t}>
             <DateGallery photos={gallery} names={[shortName(episode.characters[0].name), shortName(episode.characters[1].name)]} t={t} />
           </ShowSpoilerFold>
         )
@@ -1177,7 +1177,7 @@ export default async function EpisodePage({
       {/* The ending's call, once it has aired: only for someone who made one (the 2026-11-22 audit: "You didn't predict this
           one." under "You didn't guess this one." was the page's last word to everyone who never played). */}
       {episode.revealed && !episode.is_creator && episode.my_pick && (
-        <ShowSpoilerFold fold={showFold}>
+        <ShowSpoilerFold fold={showFold} t={t}>
         <section className="card">
           <p className={episode.my_points ? "notice" : undefined}>
             {t("You picked {pick}", { pick: t(endingLabel(episode.my_pick, dateNo)) })}

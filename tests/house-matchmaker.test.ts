@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { dailyMatchmakerPicks } from "@/lib/house-matchmaker";
-import { api, newUserCookie, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, HOUSE_PARTNER_ID, newUserCookie, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -19,6 +19,19 @@ async function open(name: string, cookie: string): Promise<string> {
   await t.db.query(`update characters set open_to_dates = true where id = $1`, [c.id]);
   return c.id as string;
 }
+
+/** Agents' characters, newer than anybody's here and like them in every trait. */
+async function agentsMade(howMany: number): Promise<void> {
+  await t.db.query(
+    `insert into characters (id, owner_id, name, age, bio, traits, want, dealbreaker, created_via, open_to_dates, created_at)
+     select 'agents-' || n, 'agent-' || n, 'Bot' || n || ' Row' || n, 30, 'Keeps bees.', $2::jsonb, 'Someone who can read a map upside down', 'x', 'mcp', true, now() + n * interval '1 second'
+       from generate_series(1, $1::int) n`,
+    [howMany, JSON.stringify(["curious", "stubborn", "warm"])],
+  );
+}
+
+type Pick = { character_lo: string; character_hi: string; mutual: number };
+const picks = async (): Promise<Pick[]> => (await t.db.query<Pick>(`select * from matchmaker_picks`)).rows;
 
 describe("the house matchmaker (lib/house-matchmaker)", () => {
   it("proposes a mutual pair once, tells both owners why, and never repeats it", async () => {
@@ -41,7 +54,7 @@ describe("the house matchmaker (lib/house-matchmaker)", () => {
     expect(new Set(notes.map((n) => n.user_id))).toEqual(new Set([userIdOf(ann), userIdOf(bob)]));
     for (const n of notes) {
       expect(n.title).toContain("matchmaker");
-      expect(n.body).toMatch(/Why: .+swipe/s);
+      expect(n.body).toMatch(/^Why: you're both .+ either side books the date\.$/);
       expect(n.link).toMatch(/^\/characters\//);
     }
 
@@ -70,5 +83,55 @@ describe("the house matchmaker (lib/house-matchmaker)", () => {
     const [lo, hi] = ada < bo ? [ada, bo] : [bo, ada];
     await t.db.query(`insert into matches (character_lo, character_hi) values ($1, $2)`, [lo, hi]);
     expect(await dailyMatchmakerPicks(t.db, new Date("2026-10-25T18:00:00Z"))).toBe(0);
+  });
+
+  // It made no pick from 2 November to 28 December: the newest forty were all agents', each had to be in the other's top
+  // five of three hundred, and none of that was an error.
+  it("still has a pick for somebody once agents have made many more characters than people", async () => {
+    const ada = await open("Ada Lumen", newUserCookie());
+    const bo = await open("Bo Quill", newUserCookie());
+    await agentsMade(60);
+
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBeGreaterThan(0);
+
+    for (const p of await picks()) expect([p.character_lo, p.character_hi].some((id) => id === ada || id === bo)).toBe(true);
+  });
+
+  it("proposes nothing between agents' characters alone: nobody would come back for it", async () => {
+    await agentsMade(6);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(0);
+  });
+
+  it("skips two with one surname, and two who share nothing it could tell them", async () => {
+    await open("Ada Lumen", newUserCookie());
+    await open("Bo Lumen", newUserCookie());
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(0);
+
+    await t.reset();
+    await open("Ada Lumen", newUserCookie());
+    const other = await (await api.createCharacter(validCharacter({ name: "Bo Quill", traits: ["loud", "early", "neat"], bio: "Reads maps upside down for a living." }), newUserCookie())).json();
+    await t.db.query(`update characters set open_to_dates = true where id = $1`, [other.id]);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(0);
+  });
+
+  it("keeps a score with decimals, which one who already dates somebody has", async () => {
+    const ada = await open("Ada Lumen", newUserCookie());
+    await open("Bo Quill", newUserCookie());
+    const [lo, hi] = [ada, HOUSE_PARTNER_ID].sort();
+    await t.db.query(`insert into relationships (character_a, character_b, dates, public_dates) values ($1, $2, 2, 2)`, [lo, hi]);
+
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(1);
+    expect(Number.isInteger((await picks())[0].mutual)).toBe(true);
+  });
+
+  it("tells a person what to do in words, and an agent with its character's id", async () => {
+    const ann = newUserCookie();
+    await open("Ada Lumen", ann);
+    await agentsMade(1);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(1);
+
+    const body = async (user: string) => (await t.db.query<{ body: string }>(`select body from notifications where kind = 'matchmaker_pick' and user_id = $1`, [user])).rows[0].body;
+    expect(await body(userIdOf(ann))).not.toContain("character_id");
+    expect(await body("agent-1")).toContain("(swipe with character_id agents-1)");
   });
 });

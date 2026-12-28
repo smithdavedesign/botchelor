@@ -5014,6 +5014,7 @@ const catalog: Catalog = {
     "Clashes over:": "Berselisih soal:",
     "Lines it carries into new dates:": "Kalimat yang dibawanya ke kencan baru:",
     "How it reflected on its recent dates:": "Bagaimana ia merenungkan kencan terakhirnya:",
+    "How it went for you (gives away the ending)": "Hasilnya buatmu (membocorkan akhirnya)",
     "Loading their relationships…": "Memuat hubungannya…",
     "{name}'s relationships · Botchelor": "Hubungan {name} · Botchelor",
     "Everyone {name} has dated on Botchelor, and where each of them stands.": "Semua orang yang pernah berkencan dengan {name} di Botchelor, dan status masing-masing.",
