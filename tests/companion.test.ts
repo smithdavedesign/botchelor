@@ -1216,18 +1216,16 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       const theirs = kept.body.facts[0].id;
       const both = async (text: string) => [(await note({ op: "add", text })).status, (await note({ op: "edit", id: theirs, text })).status];
 
-      const YOUNG = [
-        ...["Lexi is 16.", "Lexi's in high school now.", "Lexi tiene 16 años.", "Lexiは16歳。", "She isn't of legal age."],
-        ...["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year.", "It was your 15th birthday and we danced."],
-      ];
+      const BY_NAME = ["Lexi is 16.", "Lexi's in high school now.", "Lexi tiene 16 años.", "Lexiは16歳。"];
+      const YOUNG = ["She isn't of legal age.", "She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year.", "It was your 15th birthday and we danced."];
 
       for (const whose of ["the character", null]) {
         about(whose);
 
-        for (const text of YOUNG) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
+        for (const text of [...BY_NAME, ...YOUNG]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
       }
 
-      // Each note twice, and asked about once more when no answer came.
+      // Said of her by name, there's nobody to ask. Each of the rest twice, and once more when no answer came.
       expect(asked).toHaveLength(6 * YOUNG.length);
       expect(asked[0]).toContain("Lexi Marlowe");
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);

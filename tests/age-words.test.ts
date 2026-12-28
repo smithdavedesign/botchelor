@@ -509,7 +509,7 @@ const GROWN_UP_AFTER_ALL = [
   "She is a minor celebrity in Leeds.",
   "She is a minor but beloved local celebrity.",
   "He's almost 18 years older than me.",
-  "She is not even eighteen years younger than her mother.",
+  "He is nearly eighteen years older than her sister.",
   "He is a minor, if beloved, poet.",
   "She's a minor league pitcher.",
   "She has a minor in dance.",
