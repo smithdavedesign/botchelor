@@ -11,7 +11,7 @@ import { afterDarkOnly } from "@/lib/after-dark-host";
 import { catalogFor } from "./catalogs";
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, pickLocale, type Locale } from "./locales";
 import { LOCALE_HEADER } from "./paths";
-import { english, translator, type Messages, type T } from "./translate";
+import { english, translator, type T } from "./translate";
 
 /**
  * After Dark stays in English (docs/languages.md: its checks read English until they're proven in other languages), so
@@ -71,11 +71,6 @@ export function tFor(locale: Locale): T {
   TRANSLATORS.set(locale, t);
 
   return t;
-}
-
-/** The browser's half, for app/I18nProvider.tsx. */
-export function clientMessages(locale: Locale): Messages {
-  return catalogFor(locale)?.client ?? {};
 }
 
 /** What `read` finds in the request, or `fallback` where there is none. Next's own signals still pass through. */
