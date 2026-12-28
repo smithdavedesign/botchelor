@@ -38,7 +38,7 @@ export const POST = handle(async (req) => {
         new Request(new URL("/api/episodes", req.url), {
           method: "POST",
           headers: { "content-type": "application/json", cookie: req.headers.get("cookie") ?? "" },
-          body: JSON.stringify({ character_id: input.character_id, partner_id: input.cast_id, visibility: "public" }),
+          body: JSON.stringify({ character_id: input.character_id, partner_id: input.cast_id }),
         }),
       ),
     );
@@ -50,7 +50,7 @@ export const POST = handle(async (req) => {
   const body = (await booked.json().catch(() => ({}))) as { id?: string; error?: string; message?: string };
   if (!booked.ok || !body.id) {
     await releasePrize(db, claim.week_id).catch(() => {});
-    return json({ error: body.error ?? "not_booked", message: body.message ?? "The date couldn't be booked. Your prize is still yours." }, booked.ok ? 502 : booked.status, sess);
+    return json({ ...body, error: body.error ?? "not_booked", message: body.message ?? "The date couldn't be booked. Your prize is still yours." }, booked.ok ? 502 : booked.status, sess);
   }
   await spendPrize(db, claim.week_id, body.id);
   track("cast_date_booked", { cast: input.cast_id });

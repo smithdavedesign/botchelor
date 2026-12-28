@@ -24,6 +24,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { afterDarkOnly } from "./after-dark-host";
 import { track } from "./analytics";
+import { knownToSql, offShowSql } from "./brought";
 import { companionFreePerDay } from "./companion-plan";
 import { newestThreads, relayLine, type RelayLine } from "./companion-relay";
 import { companionNotice } from "./companion-shared";
@@ -34,11 +35,12 @@ import { connectGateway, type GatewayLine, type GatewayOptions } from "./discord
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/server";
 import type { T } from "./i18n/translate";
+import { FACE_LINK_MS, handedOut } from "./kept-files";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
 import { portraitPathSql } from "./portrait-sql";
 import { characterPortrait, sized } from "./portraits";
 import { siteUrl } from "./site";
-import { firstNameOf } from "./social/person-names";
+import { shortName } from "./names";
 import { logSoft } from "./soft";
 
 type Env = Record<string, string | undefined>;
@@ -129,13 +131,13 @@ type Card = { author?: { name: string; icon_url?: string }; description?: string
 /** The face is drawn at 24 px. */
 const FACE_PX = 24;
 
-type Speaker = { id: string; name: string; portrait: string | null };
+type Speaker = { id: string; name: string; portrait: string | null; off_show: boolean };
 
 /** The character a person's own thread is with, or null when the thread isn't theirs. The portrait is an approved, PG one. */
 const speakerIn = async (db: Db, userId: string, threadId: string): Promise<Speaker | null> =>
   (
     await db.query<Speaker>(
-      `select c.id, c.name, ${portraitPathSql("c")} as portrait from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2`,
+      `select c.id, c.name, ${portraitPathSql("c")} as portrait, ${offShowSql("c")} as off_show from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2 and ${knownToSql("c", "$2")}`,
       [threadId, userId],
     )
   ).rows[0] ?? null;
@@ -144,7 +146,7 @@ const speakerIn = async (db: Db, userId: string, threadId: string): Promise<Spea
 function faceOf(s: Speaker): NonNullable<Card["author"]> {
   const small = sized(characterPortrait(s.id) ?? s.portrait, FACE_PX);
 
-  return small ? { name: s.name, icon_url: new URL(small, siteUrl()).toString() } : { name: s.name };
+  return small ? { name: s.name, icon_url: new URL(handedOut(small, s.off_show, FACE_LINK_MS), siteUrl()).toString() } : { name: s.name };
 }
 
 /** What they say, a card a bubble, their face and name on the first. */
@@ -321,7 +323,7 @@ export async function finishDiscordLink(
 
   const hello = [
     speaker
-      ? t("Linked. You're talking with {name} here: say something, and {first} answers.", { name: escapeDiscord(speaker.name), first: escapeDiscord(firstNameOf(speaker.name)) })
+      ? t("Linked. You're talking with {name} here: say something, and {first} answers.", { name: escapeDiscord(speaker.name), first: escapeDiscord(shortName(speaker.name)) })
       : t("Linked. Pick who to talk with: /who"),
     t("Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks."),
   ].join("\n\n");
@@ -627,7 +629,7 @@ export async function discordTextFromCharacter(
 
   if (!row?.discord_id || !row.channel_id) return false;
   const t = wordsFor(row);
-  const first = firstNameOf(a.name);
+  const first = shortName(a.name);
   const here = row.thread_id === a.threadId;
 
   const text = [
@@ -636,7 +638,7 @@ export async function discordTextFromCharacter(
     ...(a.photo ? [`📷 ${t("There's a photo with this one, on the site.")}`] : []),
   ].join("\n");
 
-  const speaker = (await speakerIn(db, a.userId, a.threadId)) ?? { id: "", name: a.name, portrait: null };
+  const speaker = (await speakerIn(db, a.userId, a.threadId)) ?? { id: "", name: a.name, portrait: null, off_show: false };
 
   const components = siteButton(here ? t("Open the conversation") : t("Answer {name} on the site", { name: first }), `/companion/${a.threadId}`);
   const sent = await say(k, row.channel_id, { text, components, cards: cardsOf(speaker, a.lines.map(escapeDiscord)), quietly: a.private });

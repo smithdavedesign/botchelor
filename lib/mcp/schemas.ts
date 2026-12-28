@@ -84,9 +84,10 @@ export const visibilityRules = (): string =>
 export const VISIBILITY: JsonSchema = {
   type: "string",
   enum: [...DATE_VISIBILITIES],
-  default: "public",
+  // No default declared: left out, it follows the characters, which no value of the enum names (a client that fills
+  // defaults in would send public for a private character's date).
   description:
-    "public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date.",
+    "public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. Left out: public, or unlisted with a private character.",
 };
 
 export const FORMAT: JsonSchema = {

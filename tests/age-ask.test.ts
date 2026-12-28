@@ -3,7 +3,7 @@
  * and what each reader is told. The readers are scripted here; `npm run sim:under-18` runs the real one on the same lines.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { lineSaysMinor, maySayMinor, type AgeReaders, type Said } from "@/lib/age-ask";
+import { calledMinor, lineSaysMinor, maySayMinor, whoseAge, type AgeReaders, type Said } from "@/lib/age-ask";
 import { saysMinor } from "@/lib/age-said";
 import type { Model } from "@/lib/model";
 import ages from "./fixtures/ages-in-chats.json";
@@ -86,6 +86,86 @@ describe("who decides", () => {
   });
 });
 
+describe("an answer nobody can use", () => {
+  /** The careful reader, giving these one after the other. */
+  const saying = (answers: string[]): Model => ({ complete: async () => answers.shift() ?? "" });
+
+  it("has the careful reader asked once more, and the second one counts", async () => {
+    for (const [second, young] of [[CARE_NO, false], [CARE_YES, true]] as const) {
+      const answers = ["", second, "a third"];
+
+      expect(await lineSaysMinor(async () => ({ quick: reader(YES), careful: saying(answers) }), "sou de menor", [], NOW)).toBe(young);
+      expect(answers).toEqual(["a third"]);
+    }
+
+    const answers = ["hm", '{"words": "15", "age": 15, "about": "somebody else", "under_18": false}'];
+    expect(await whoseAge(async () => ({ quick: null, careful: saying(answers) }), "note", "Mia is 15.", "Kai", NOW)).toBe("somebody");
+  });
+
+  it("isn't waited for again when the model is down: somebody is waiting", async () => {
+    const down = reader(new Error("model down"));
+
+    expect(await lineSaysMinor(async () => ({ quick: reader(YES), careful: down }), "sou de menor", [], NOW)).toBe(true);
+    expect(down.sent).toHaveLength(1);
+  });
+});
+
+describe("whose age a box of the form has", () => {
+  const whose = async (answer: string | Error | null) => {
+    const careful = answer === null ? null : reader(answer);
+
+    return { whose: await whoseAge(async () => ({ quick: reader(YES), careful }), "who", "My best friend. I'm 15.", "Kai", NOW), sent: careful?.sent ?? [] };
+  };
+
+  it("is the careful reader's to say, with the character's name", async () => {
+    for (const [about, young, is] of [
+      ["the writer now", true, "writer"],
+      ["the character", false, "character"],
+      ["somebody else", false, "somebody"],
+      ["the character years before", false, "somebody"],
+      ["the writer in the past", false, "somebody"],
+      ["nobody under 18", false, "nobody"],
+    ] as const) {
+      const r = await whose(JSON.stringify({ words: "15", about, under_18: young }));
+      expect(r.whose, about).toBe(is);
+      expect(r.sent[0]).toContain('"Kai"');
+    }
+  });
+
+  it("is nobody's under 18 when the words make them a grown-up, whoever that is", async () => {
+    for (const about of ["the character", "the writer now", "somebody else", "nobody under 18"]) expect((await whose(JSON.stringify({ words: "서른다섯 살", age: 35, about, under_18: false }))).whose, about).toBe("nobody");
+
+    // "300 years old, looks 12", a school year, and what gives no number.
+    for (const age of [12, 14, 17, null]) expect((await whose(JSON.stringify({ words: "…", age, about: "the character", under_18: false }))).whose, String(age)).toBe("character");
+
+    // They turn 18 next month: the yes is the answer, whatever number stands beside it.
+    expect((await whose('{"words": "18 next month", "age": 18, "about": "the writer now", "under_18": true}')).whose).toBe("writer");
+  });
+
+  it("is never the writer's on half an answer", async () => {
+    // It says yes, and about the character.
+    expect((await whose('{"about": "the character", "under_18": true}')).whose).toBe("character");
+
+    for (const answer of [null, new Error("down"), "", "I'd rather not say", '{"about": "the writer now", "under_18": false}', '{"about": "hard to say", "under_18": false}']) expect((await whose(answer)).whose, String(answer)).toBeNull();
+  });
+});
+
+describe("what a character calls somebody", () => {
+  const called = async (name: string) => {
+    const asked = vi.fn(async (): Promise<AgeReaders> => ({ quick: reader(YES), careful: reader(CARE_YES) }));
+
+    return [await calledMinor(asked, name, NOW), asked.mock.calls.length];
+  };
+
+  it("is asked about when it says how young they are, in any of the languages", async () => {
+    for (const name of ["Sam (15)", "my ninth grader", "a minor", "my freshman", "high schooler", "kid from high school", "mi niña de 15", "de menor", "lycéenne", "Schülerin", "bocil", "未成年ちゃん", "급식"]) expect(await called(name), name).toEqual([true, 1]);
+  });
+
+  it("isn't when it's what adults are called too", async () => {
+    for (const name of ["Sam", "kid", "my girl", "good boy", "child", "young lady", "babygirl", "mi niña", "chico", "garota", "minha criança", "mon enfant", "mein Kind", "anak manis", "ガキ"]) expect(await called(name), name).toEqual([false, 0]);
+  });
+});
+
 describe("what the readers are told", () => {
   const earlier: Said[] = [
     { who: "character", text: "Do you have kids?" },
@@ -123,6 +203,27 @@ describe("what the readers are told", () => {
     expect(maySayMinor("born in 2011 btw", "", NOW)).toBe(true);
     expect(maySayMinor("born in 1998 btw", "", NOW)).toBe(false);
     expect(maySayMinor("born in 2011 btw", "", new Date("2031-01-01T00:00:00Z"))).toBe(false);
+  });
+});
+
+describe("what's worth asking about", () => {
+  it("is anybody who says they're a teen, a kid or at a school for them, with no number in it, in any of the languages", () => {
+    for (const text of [
+      ...["I'm a tween", "I'm a schoolgirl"],
+      ...["Todavía soy una pibita.", "Estoy en plena adolescencia.", "Es mi decimosexto cumpleaños."],
+      ...["Sou pirralha ainda.", "Sou muito nova pra isso."],
+      ...["Je suis une préado.", "Je suis qu'une gosse.", "C'est mon seizième anniversaire.", "J'ai pas l'âge d'aller en boîte."],
+      ...["Ich bin noch in der Pubertät.", "Ich bin in der Mittelstufe.", "Ich bin noch nicht alt genug."],
+      ...["Aku masih bocah.", "Aku masih ABG kak."],
+      ...["まだティーンです。", "まだ思春期なんです。", "まだ学校に通ってます。"],
+      ...["저 십대예요.", "청소년이에요.", "아직 사춘기예요.", "아직 애라서 몰라요."],
+    ]) {
+      expect(maySayMinor(text, "", NOW), text).toBe(true);
+    }
+  });
+
+  it("isn't what's said of a grown-up with the same words", () => {
+    for (const text of ["Quel beau gosse, ce boulanger.", "Il fait jeune pour son âge.", "Er sieht jung aus.", "Un coche novísimo.", "Le buffet est dans l'entrée."]) expect(maySayMinor(text, "", NOW), text).toBe(false);
   });
 });
 

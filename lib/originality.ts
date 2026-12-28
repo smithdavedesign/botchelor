@@ -12,6 +12,7 @@
  * someone else's character unless it passes keep_look_alike: true (lib/mcp/dispatcher.ts). The web builder isn't gated.
  */
 import { withPortraits } from "./portrait-sql";
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
@@ -1020,7 +1021,7 @@ export async function unusedJobs(db: Db, sheet: SheetDraft, n = 3, by: string | 
     // Each distinct job once (2026-11-29: it read every character's bio). A bio is only read for its job (jobOf) when there's
     // no occupation, so it rides along only then: an occupation with a letter or digit is never blank once trimmed.
     db.query<{ occupation: string | null; bio: string | null }>(
-      `select distinct extras->>'occupation' as occupation, case when extras->>'occupation' ~ '[A-Za-z0-9]' then null else bio end as bio from characters`,
+      `select distinct extras->>'occupation' as occupation, case when extras->>'occupation' ~ '[A-Za-z0-9]' then null else bio end as bio from characters c where not ${offShowSql("c")}`,
     ),
     lookalikesWithRecent(db, sheet, null, 3),
   ]);
@@ -1109,7 +1110,7 @@ async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], re
     .filter((n) => !twins.some((t) => firstNamesClose(n, t.name)) && !recent.some((r) => firstNamesClose(n, r.name)))
     .map((n) => (keepSurname ? `${n} ${cap(surnameOf)}` : n));
   const taken = candidates.length
-    ? new Set((await db.query<{ name: string }>(`select lower(trim(name)) as name from characters where lower(trim(name)) = any($1)`, [candidates.map((n) => n.toLowerCase())])).rows.map((r) => r.name))
+    ? new Set((await db.query<{ name: string }>(`select lower(trim(name)) as name from characters c where lower(trim(name)) = any($1) and not ${offShowSql("c")}`, [candidates.map((n) => n.toLowerCase())])).rows.map((r) => r.name))
     : new Set<string>();
   const names = candidates.filter((n) => !taken.has(n.toLowerCase())).slice(0, 3);
   const jobs = await dealJobs(db, sheet, [...recent, ...twins, ...jobsOnly(rows)], 3, by, fits);

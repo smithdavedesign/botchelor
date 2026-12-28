@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, parseBody, readJson, session, type Session } from "@/lib/http";
 import { getT } from "@/lib/i18n/server";
+import { declaredMinor, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, type StepInWho } from "@/lib/step-in";
 import { holdSeasonCeremony, leaveYourSeason, SEASON_INTO, SEASON_SUITORS, seasonAllowance, startSeasonDate, startYourSeason, yourSeason } from "@/lib/your-season";
 import { yourSeasonOpen } from "@/lib/your-season-switch";
@@ -27,8 +28,8 @@ const NEEDS_ACCOUNT = {
 };
 
 /**
- * Who may play (lib/your-season.ts): an account that step-in is open to, past the 18+ gate. Closed (YOUR_SEASON=0, or
- * step-in closed to them) reads as not found.
+ * Who may play (lib/your-season.ts): an account that step-in is open to, past the 18+ gate, that hasn't said it's under
+ * 18. Closed (YOUR_SEASON=0, or step-in closed to them) reads as not found.
  */
 type Door = { refused: Response } | { sess: Session; db: Db; who: StepInWho };
 async function door(req: Request): Promise<Door> {
@@ -39,6 +40,7 @@ async function door(req: Request): Promise<Door> {
   if ("refused" in access) return { refused: access.refused };
   if (!sess.authenticated || access.who.guest) return { refused: json(NEEDS_ACCOUNT, 401, sess) };
   if (!passedAgeGate(req)) return { refused: json(AGE_REFUSAL, 403, sess) };
+  if (await declaredMinor(db, sess.userId)) return { refused: json({ error: "adults_only", message: UNDER_18_MESSAGE }, 403, sess) };
   return { sess, db, who: access.who };
 }
 

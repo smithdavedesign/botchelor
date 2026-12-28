@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { CastingProvider, type CastingForClient } from "@/app/CastingContext";
 import { canAfterDark } from "@/lib/adult/entitlement";
 import { TEXT_DETAILS } from "@/lib/extras";
 import { pastPgDoorFor } from "@/lib/adult/past-pg-viewer";
 import { ADULT_COOKIE, safeFrom } from "@/lib/age";
 import { episodeAllowance, freshAllowance } from "@/lib/allowance";
+import { offShowSql } from "@/lib/brought";
 import { formatPrice, PACK_5 } from "@/lib/catalog";
 import { castingLead, leadBilling } from "@/lib/casting";
 import { INVITE_COOKIE, inviteFromCookie, invitePath, isInvitePath } from "@/lib/casting-invite-shared";
@@ -57,6 +59,11 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   const owned = db && viewerId ? await ownedSkus(db, viewerId) : [];
   const dates = db && viewerId ? await episodeAllowance(db, viewerId) : freshAllowance();
   const myCharacters = db && viewerId ? await listMyCharacters(db, viewerId) : [];
+  // Half a sheet can't go on a date (lib/brought.ts unsaidOf): the page that asks for the rest.
+  const unfinished = myCharacters.find((c) => c.id === sp.character && c.unfinished);
+
+  if (unfinished) redirect(`/characters/${unfinished.id}/edit`);
+
   // Which of theirs are with someone and want only them (lib/partners.ts takenWith): those date only their partner, so
   // the date step says so up front instead of offering dates the booking would refuse.
   const taken = db && myCharacters.length ? await takenWith(db, myCharacters.map((c) => c.id)) : new Map<string, { id: string; name: string }[]>();
@@ -133,7 +140,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       swipeGate={swipeGate}
       tokens={dates}
       offer={offer}
-      myCharacters={myCharacters.map(({ id, name, hue, portrait }) => ({ id, name, hue, portrait, taken: taken.get(id)?.[0] ?? null }))}
+      myCharacters={myCharacters.map((c) => ({ id: c.id, name: c.name, hue: c.hue, portrait: c.portrait, private: c.private, taken: taken.get(c.id)?.[0] ?? null }))}
       startSample={sp.sample === "1"}
       startCharacterId={typeof sp.character === "string" ? sp.character : null}
       startName={typeof sp.name === "string" ? sp.name.trim().slice(0, 40) || null : null}
@@ -173,7 +180,7 @@ async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null
   if (href.startsWith("/matches")) return { href, label: "Go to your matches" };
   const character = /^\/characters\/([^/?#]+)/.exec(href)?.[1];
   if (character) {
-    const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [decodeURIComponent(character)]).catch(() => ({ rows: [] }))).rows[0]?.name;
+    const name = (await db.query<{ name: string }>(`select name from characters c where id = $1 and not ${offShowSql("c")}`, [decodeURIComponent(character)]).catch(() => ({ rows: [] }))).rows[0]?.name;
     if (name) return { href, label: `Back to ${name.split(/\s+/)[0]}` };
   }
   if (href.startsWith("/couples/")) return { href, label: "Back to the couple" };
@@ -182,7 +189,7 @@ async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null
   // A "date my OC" link (lib/date-invites.ts): back to it, where one click makes the match.
   const invite = /^\/date\/([a-z0-9]+)/.exec(href)?.[1];
   if (invite) {
-    const name = (await db.query<{ name: string }>(`select c.name from date_invites i join characters c on c.id = i.character_id where i.code = $1`, [invite]).catch(() => ({ rows: [] }))).rows[0]?.name;
+    const name = (await db.query<{ name: string }>(`select c.name from date_invites i join characters c on c.id = i.character_id where i.code = $1 and not ${offShowSql("c")}`, [invite]).catch(() => ({ rows: [] }))).rows[0]?.name;
     return { href, label: name ? `Go on your date with ${name.split(/\s+/)[0]}` : "Back to your date" };
   }
   // A "bring a friend" double-date link (lib/double-links.ts): back to it, where one click books both tables.
@@ -190,7 +197,7 @@ async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null
   if (double) {
     const names = (
       await db
-        .query<{ a: string; b: string }>(`select a.name as a, b.name as b from double_links l join characters a on a.id = l.character_id join characters b on b.id = l.partner_id where l.code = $1`, [double])
+        .query<{ a: string; b: string }>(`select a.name as a, b.name as b from double_links l join characters a on a.id = l.character_id join characters b on b.id = l.partner_id where l.code = $1 and not ${offShowSql("a")} and not ${offShowSql("b")}`, [double])
         .catch(() => ({ rows: [] as { a: string; b: string }[] }))
     ).rows[0];
     return { href, label: names ? `Go on the double date with ${names.a.split(/\s+/)[0]} and ${names.b.split(/\s+/)[0]}` : "Back to your double date" };

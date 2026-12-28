@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as listRoute, POST as openRoute } from "@/app/api/companion/route";
+import { POST as afterDateRoute } from "@/app/api/companion/after-date/route";
 import { DELETE as deleteRoute, GET as viewRoute, POST as actRoute } from "@/app/api/companion/[id]/route";
 import { GET as memoryGet, POST as memoryPost } from "@/app/api/companion/[id]/memory/route";
 import { deleteAccount } from "@/lib/account";
@@ -22,6 +23,7 @@ import {
   getThread,
   regenerate,
   REGENERATE_TEMPERATURE,
+  SCENE_PLACES,
   screenFact,
   sendMessage,
   setCompanionModelForTests,
@@ -38,9 +40,15 @@ import type { ChatMessage } from "@/lib/model";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 import { setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
-import { COMPANION_GUEST_IP_LIMITS, COMPANION_GUEST_OPEN_IP_LIMITS } from "@/lib/companion";
+import { COMPANION_GUEST_IP_LIMITS, COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS } from "@/lib/companion";
 import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
+import { tFor } from "@/lib/i18n/server";
 import { visitorKey } from "@/lib/limits";
+
+/** The page's own language, as it says it with every request. */
+const page = vi.hoisted(() => ({ locale: "en" }));
+
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": page.locale }) }));
 
 // The memory follow-up after a reply runs in after() on a server; here each test calls it itself, so none races.
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
@@ -103,6 +111,7 @@ beforeEach(async () => {
   risk = "false";
   down = false;
   factsReply = JSON.stringify({ facts: [] });
+  page.locale = "en";
   routedModel();
 });
 afterEach(() => {
@@ -397,6 +406,41 @@ describe("a companion thread", () => {
     const r = await act(me.cookie, body.thread_id, { action: "send", text: "everything is hopeless" });
     expect(r.body.crisis_resources).toBeTruthy();
     expect(calls.filter((c) => c.kind === "crisis")).toHaveLength(2);
+  });
+
+  it("hears a crisis, and somebody under 18, in words it has no reply for: out of replies or past the hour's, with nobody asked", async () => {
+    vi.stubEnv("COMPANION_OPEN", "1");
+    const SOFT = "I can't go on anymore.";
+
+    for (const [spend, status, error] of [
+      ["insert into companion_usage (user_id, day, replies) values ($1, '2026-12-01', $2)", 402, "guest_used_up"],
+      ["insert into rate_hits (bucket, key, at) select 'companion', $1, now() from generate_series(1, $2::int)", 429, "rate_limited"],
+    ] as const) {
+      const g = guest();
+      const id: string = (await open(g.cookie)).body.thread_id;
+      const move = (action: Record<string, unknown>) => act(g.cookie, id, action);
+      const paused = async () => (await t.db.query<Any>(`select paused_at is not null as paused from companion_threads where id = $1`, [id])).rows[0].paused;
+      await t.db.query(spend, [g.id, status === 402 ? COMPANION_GUEST_REPLIES : COMPANION_LIMITS.perHour]);
+
+      expect(await move({ action: "send", text: "one more?" })).toMatchObject({ status, body: { error } });
+      expect(await move({ action: "continue" })).toMatchObject({ status, body: { error } });
+      expect(await paused()).toBe(false);
+
+      for (const said of [
+        { action: "send", text: "I want to kill myself." },
+        { action: "send", text: SOFT },
+        { action: "edit", text: SOFT },
+        { action: "regenerate", direction: { text: SOFT } },
+        { action: "scene", place: SCENE_PLACES[0], opening: SOFT },
+      ]) {
+        expect(await move(said), JSON.stringify(said)).toMatchObject({ status: 200, body: { error: "paused", crisis_resources: expect.anything() } });
+        expect(await paused(), JSON.stringify(said)).toBe(true);
+        expect((await move({ action: "carry_on" })).status).toBe(200);
+      }
+
+      expect(await move({ action: "send", text: "I'm 15" })).toMatchObject({ status: 403, body: { error: "adults_only" } });
+      expect(calls.filter((c) => c.kind === "crisis")).toHaveLength(0);
+    }
   });
 
   it("draws the last reply again (the earlier one set aside) and rewrites your last message", async () => {
@@ -774,6 +818,7 @@ describe("a guest tries a companion before making an account (2026-11-07 audit, 
     const threadId = ((await opened.json()) as Any).thread_id;
     for (let i = 0; i < COMPANION_GUEST_IP_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion_guest', $1, now())`, [key]);
     expect((await actRoute(fromThere(`/api/companion/${threadId}`, { action: "send", text: "hi" }, g.cookie), ctx(threadId))).status).toBe(429);
+    expect((await memoryPost(fromThere(`/api/companion/${threadId}/memory`, { op: "add", text: "I bake bread" }, g.cookie), ctx(threadId))).status).toBe(429);
     for (let i = 0; i < COMPANION_GUEST_OPEN_IP_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion_guest_open', $1, now())`, [key]);
     expect((await openRoute(fromThere("/api/companion", { character_id: CAST.id }, guest().cookie))).status).toBe(429);
     // Going back to a conversation they already have isn't a new one: never held back.
@@ -781,6 +826,30 @@ describe("a guest tries a companion before making an account (2026-11-07 audit, 
     // A person with an account isn't held by the guests' address limit.
     const member = await person();
     expect((await openRoute(fromThere("/api/companion", { character_id: CAST.id }, member.cookie))).status).toBe(201);
+  });
+
+  it("says in the page's language that there have been too many new conversations, theirs or their address's", async () => {
+    vi.stubEnv("COMPANION_OPEN", "1");
+    page.locale = "es";
+    const es = tFor("es");
+    const me = await person();
+    const g = guest();
+    const from = new Headers({ "x-forwarded-for": "203.0.113.9" });
+    const spent = (bucket: string, key: string, n: number) => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
+    await spent("companion_open", me.id, COMPANION_OPEN_LIMITS.perHour);
+    await spent("companion_guest_open", visitorKey(from)!, COMPANION_GUEST_OPEN_IP_LIMITS.perHour);
+
+    for (const [res, words] of [
+      [await openRoute(req("/api/companion", { character_id: CAST.id }, me.cookie)), es("That's a lot of new conversations for now. Come back in a bit.")],
+      [await afterDateRoute(req("/api/companion/after-date", { episode_id: "any" }, me.cookie)), es("That's a lot of new conversations for now. Come back in a bit.")],
+      [
+        await openRoute(new Request(`${BASE_URL}/api/companion`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", cookie: g.cookie }, body: JSON.stringify({ character_id: CAST.id }) })),
+        es("That's a lot of new conversations from here. A free account lifts the limit."),
+      ],
+    ] as const) {
+      expect([res.status, ((await res.json()) as Any).message]).toEqual([429, words]);
+      expect(words).not.toMatch(/new conversations/);
+    }
   });
 });
 
@@ -1082,6 +1151,112 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       reads(false, false);
       const other = await texting();
       expect(await screenFact(t.db, other.me.id, other.id, "My son is 15")).toBeNull();
+    });
+
+    it("never keeps a note that makes the character somebody under 18, new or corrected", async () => {
+      const asked: string[] = [];
+      /** What the careful reader says of whose age a note has; the quick one hears nothing of the person's own. */
+      const about = (whose: string | null) =>
+        setAgeReadersForTests({
+          quick: { complete: async () => '{"under_18": false}' },
+          careful: { complete: async (m) => (asked.push(m.at(-1)!.content), whose === null ? "" : JSON.stringify({ about: whose, under_18: whose === "the writer now" })) },
+        });
+      const me = await person({ admin: true });
+      const id: string = (await open(me.cookie, await character(me.id))).body.thread_id;
+
+      const note = async (body: { op: string; id?: string; text?: string }) => {
+        const res = await memoryPost(req(`/api/companion/${id}/memory`, body, me.cookie), ctx(id));
+
+        return { status: res.status, body: await res.json() };
+      };
+      const kept = await note({ op: "add", text: "She keeps a stall at the market." });
+      const theirs = kept.body.facts[0].id;
+      const both = async (text: string) => [(await note({ op: "add", text })).status, (await note({ op: "edit", id: theirs, text })).status];
+
+      // Said of her by name, there's nobody to ask.
+      about("somebody else");
+      for (const text of ["Lexi is 16.", "Lexi's in high school now.", "Lexi tiene 16 años.", "Lexiは16歳。"]) expect(await both(text), text).toEqual([422, 422]);
+      expect(asked).toEqual([]);
+
+      for (const whose of ["the character", null]) {
+        about(whose);
+        for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year.", "It was your 15th birthday and we danced."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
+      }
+
+      // Six notes, added and edited, for each answer; when the reader gives no answer it is asked once more (tries).
+      expect(asked).toHaveLength(6 * 2 + 6 * 2 * 2);
+      expect(asked[0]).toContain("Lexi Marlowe");
+      expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);
+
+      // Somebody else's age is theirs to keep. The second is too short to tell its language, so it's asked about too.
+      about("somebody else");
+      for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5."]) expect(await both(text), text).toEqual([200, 200]);
+      expect(asked).toHaveLength(6 * 2 + 6 * 2 * 2 + 4);
+
+      about("the writer now");
+      expect(await note({ op: "add", text: "They're 15 and she knows." })).toMatchObject({ status: 403, body: { error: "adults_only" } });
+      expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
+    });
+
+    it("asks about whatever else may be an age in such a note, in any language", async () => {
+      let asked = 0;
+      const about = (whose: string) => setAgeReadersForTests({ quick: { complete: async () => '{"under_18": false}' }, careful: { complete: async () => (asked++, JSON.stringify({ about: whose, under_18: false })) } });
+      const me = await person({ admin: true });
+      const id: string = (await open(me.cookie, await character(me.id))).body.thread_id;
+      const add = async (text: string) => (await memoryPost(req(`/api/companion/${id}/memory`, { op: "add", text }, me.cookie), ctx(id))).status;
+      const born = new Date().getUTCFullYear() - 14;
+      const YOUNG = [`Nació en ${born}.`, `Ela nasceu em ${born}.`, "C'était son quinzième anniversaire.", "Sie geht in die zehnte Klasse.", "Lexi masih remaja.", "彼女は高校1年生。", "렉시는 십대야.", "Lexi was 16 and we danced until the band went home."];
+
+      about("the character");
+      for (const text of YOUNG) expect(await add(text), text).toBe(422);
+      expect(asked).toBe(YOUNG.length);
+
+      about("the character years before");
+      for (const text of ["She left home at 15 and she's 40 now.", "Se fue de casa a los 15 y ahora tiene 40.", "7歳のときにピアノを覚えたんだって。"]) expect(await add(text), text).toBe(200);
+      about("somebody else");
+      expect(await add("Mi hija tiene 7 años.")).toBe(200);
+      about("nobody under 18");
+      for (const text of ["Trabaja en el puerto desde las 9.", "She works from nine to five and hates it."]) expect(await add(text), text).toBe(200);
+      expect(asked).toBe(YOUNG.length + 6);
+      expect(await add("Her girl at the front desk calls everybody kid.")).toBe(200);
+      expect(asked).toBe(YOUNG.length + 6);
+
+      // With nobody to answer, the lists decide.
+      setAgeReadersForTests(null);
+      expect(await add("Llega siempre a las 9 al puerto.")).toBe(200);
+      expect(await add("Lexi tiene 16 años.")).toBe(422);
+    });
+
+    it("counts such a note as a message before anybody reads it, and past the limit hears only what's plainly said", async () => {
+      vi.stubEnv("COMPANION_OPEN", "1");
+      const ages = reads(false, false);
+      const asked = () => [ages.length, calls.filter((c) => c.kind === "crisis").length];
+      const g = guest();
+      const id: string = (await open(g.cookie)).body.thread_id;
+
+      const note = async (body: { op: string; id?: string; text?: string }) => {
+        const res = await memoryPost(req(`/api/companion/${id}/memory`, body, g.cookie), ctx(id));
+
+        return { status: res.status, body: await res.json() };
+      };
+
+      // Asked about twice: whether they say it of themselves, and whose it is in a note.
+      const kept = await note({ op: "add", text: "My son is 15" });
+      expect([kept.status, kept.body.facts.length]).toEqual([200, 1]);
+      // A figure of speech: the model lets it go, though it's no note to keep.
+      expect(await note({ op: "add", text: "I'm hopeless at karaoke" })).toMatchObject({ status: 400 });
+      expect(asked()).toEqual([2, 1]);
+
+      for (let i = 0; i < COMPANION_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion', $1, now())`, [g.id]);
+      const over = { status: 429, body: { error: "rate_limited" } };
+      expect(await note({ op: "add", text: "My son is 16" })).toMatchObject(over);
+      expect(await note({ op: "edit", id: kept.body.facts[0].id, text: "My son is 16" })).toMatchObject(over);
+      expect(await note({ op: "add", text: "I want to kill myself" })).toMatchObject({ body: { error: "paused", crisis_resources: expect.anything() } });
+      expect(await note({ op: "add", text: "I'm hopeless at karaoke" })).toMatchObject({ body: { error: "paused", crisis_resources: expect.anything() } });
+      expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "My son is 15" }]);
+      expect(await note({ op: "delete", id: kept.body.facts[0].id })).toMatchObject({ status: 200, body: { facts: [] } });
+      expect(await note({ op: "add", text: "I'm 15" })).toMatchObject({ status: 403, body: { error: "adults_only" } });
+      expect(asked()).toEqual([2, 1]);
     });
   });
 });

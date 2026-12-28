@@ -57,7 +57,8 @@ can be marked house-paid (a WeakSet; no header or body can claim it):
   pick, on a request marked show-paid (`lib/cast-date-request.ts`).
 - **Life dates** (`lib/character-life.ts`): once a week the house takes each owned character out with a cast member it
   hasn't dated lately, on the same show-paid mark, and the character texts its person about it afterwards. Capped by
-  `LIFE_DATES_PER_DAY` (default 30); a private character that isn't open to dates is never taken out.
+  `LIFE_DATES_PER_DAY` (default 30); a private character that isn't open to dates is never taken out, nor one brought
+  from another app until it's on the show.
   The rules are in [companions.md](companions.md), "Your character lives without you".
 
 A fifth is the house's own: **a house couple's overnight date** (`lib/overnight-house.ts`), once the couple has earned
@@ -128,7 +129,8 @@ but with no portrait.
 - **Private characters** (`characters.visibility = 'private'`, the owner's toggle on the card) are listed by name
   only. They have no traits, no portrait and no link. Their card shows only the name to anyone but the owner, the
   share image drops the bio, and they're kept out of the sitemap and search engines. They still appear by name in
-  episodes and feeds.
+  episodes and feeds. One brought from another app isn't listed at all while it's private: to anyone but its owner it
+  isn't there ([companions.md](companions.md), "Brought from another app").
 - **Ways in.** Characters in the nav (`app/Nav.tsx`: Watch · Chat · Characters · Studio · Account); "← Every character" on every card; the home page's cast strip, which also links
   next month's candidates from the 20th; `llms.txt`; `/agents`.
 

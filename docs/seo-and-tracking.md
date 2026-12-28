@@ -178,3 +178,6 @@ device; what's counted is in [analytics.md](analytics.md) (`export_*`). In every
 `LANDING_CHANGES` and llms.txt, and linked from `/tools`, the guide and `/import?from=cai`. Character.AI publishes no
 description of the file: the shapes it reads are the ones people have reported, and it looks for chats and characters
 anywhere in the JSON. Its made-up test files are in `tests/fixtures/cai-export-zips.ts`.
+
+`/import` itself, where all of these lead, has an address in every language since 2026-12-28, and its title and
+description say what it does there ("they text you first"); `?from=cai` keeps the same canonical address.

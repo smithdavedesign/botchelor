@@ -8,8 +8,9 @@
  * date, or about what the house said: lib/house-texts.ts), a date being filmed, a date ready to watch, the last date's
  * ending; else no date yet. All $0 reads.
  */
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
-import type { CharacterRef } from "./game";
+import type { CharacterRef, MyCharacter } from "./game";
 import { english, type T } from "./i18n/translate";
 import { newsByCharacter } from "./inbox";
 import { endingLabel, type Ending } from "./rules";
@@ -38,8 +39,8 @@ type LatestDate = {
   life: boolean;
 };
 
-/** Each character's newest date (After Dark's stay on its own host). */
-async function latestDates(db: Db, ids: readonly string[]): Promise<Map<string, LatestDate>> {
+/** Each character's newest date (After Dark's stay on its own host), with somebody who's still there (lib/brought.ts). */
+async function latestDates(db: Db, userId: string, ids: readonly string[]): Promise<Map<string, LatestDate>> {
   const { rows } = await db.query<LatestDate>(
     `select distinct on (c.id) c.id as character_id, e.id as episode_id, e.status, e.ending, e.revealed_at is not null as aired,
             p.name as partner, (e.setup->>'date_number')::int as date_number, e.created_at,
@@ -48,8 +49,9 @@ async function latestDates(db: Db, ids: readonly string[]): Promise<Map<string, 
        join episodes e on c.id in (e.character_a, e.character_b)
        join characters p on p.id = case when e.character_a = c.id then e.character_b else e.character_a end
       where e.status in ('generating', 'ready') and coalesce((e.setup->>'after_dark')::boolean, false) = false
+        and ${knownToSql("p", "$2")}
       order by c.id, e.created_at desc, e.id`,
-    [ids],
+    [ids, userId],
   );
   return new Map(rows.map((r) => [r.character_id, r]));
 }
@@ -97,10 +99,10 @@ async function companionNews(db: Db, userId: string, ids: readonly string[], now
 
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
-export async function sinceYouWereHere(db: Db, userId: string, mine: readonly CharacterRef[], now = new Date(), t: T = english): Promise<SinceRow[]> {
+export async function sinceYouWereHere(db: Db, userId: string, mine: readonly MyCharacter[], now = new Date(), t: T = english): Promise<SinceRow[]> {
   if (!mine.length) return [];
   const ids = mine.map((c) => c.id);
-  const [news, latest, own] = await Promise.all([newsByCharacter(db, userId, ids), latestDates(db, ids), companionNews(db, userId, ids, now).catch(() => ({ texted: new Map<string, CompanionNews>(), waiting: new Map<string, CompanionNews>() }))]);
+  const [news, latest, own] = await Promise.all([newsByCharacter(db, userId, ids), latestDates(db, userId, ids), companionNews(db, userId, ids, now).catch(() => ({ texted: new Map<string, CompanionNews>(), waiting: new Map<string, CompanionNews>() }))]);
   const rows = mine.map((character): SinceRow => {
     const n = news.get(character.id);
     const matches = `/matches?character=${encodeURIComponent(character.id)}`;
@@ -118,6 +120,8 @@ export async function sinceYouWereHere(db: Db, userId: string, mine: readonly Ch
       return { character, news, action: t("Reply"), href: `/companion/${encodeURIComponent(waiting.thread_id)}`, at: new Date(waiting.at).toISOString() };
     }
     const d = latest.get(character.id);
+    if (!d && character.unfinished)
+      return { character, news: t("No dates yet"), action: t("Finish {name}'s profile", { name: first }), href: `/characters/${encodeURIComponent(character.id)}/edit`, at: null };
     if (!d) return { character, news: t("No dates yet"), action: t("Send on a date"), href: another, at: null };
     const at = new Date(d.created_at).toISOString();
     const episode = `/episodes/${encodeURIComponent(d.episode_id)}`;

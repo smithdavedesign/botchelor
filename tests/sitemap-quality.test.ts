@@ -22,7 +22,7 @@ import { claimAdmin } from "@/lib/admins";
 import type { Db } from "@/lib/db";
 import { recentPublicUrls } from "@/lib/indexnow";
 import { pairKey } from "@/lib/relationships";
-import { cachedContentSitemap, characterIndexable, contentSitemap, coupleIndexable, dateAuthored, forgetContentSitemapForTests } from "@/lib/seo";
+import { cachedContentSitemap, characterIndexable, contentSitemap, coupleIndexable, dateAuthored, forgetContentSitemap } from "@/lib/seo";
 import { config, proxy as middleware } from "@/proxy";
 import { api, HOUSE_PARTNER_ID, setupEpisode, setupPairedEpisode, startTestDb, userIdOf } from "./helpers";
 
@@ -174,7 +174,7 @@ describe("built at most once an hour per server (cachedContentSitemap)", () => {
       },
       async exec() {},
     };
-    forgetContentSitemapForTests();
+    forgetContentSitemap();
     await expect(cachedContentSitemap(down, BASE)).rejects.toThrow("connection refused");
     const after = tries;
     await expect(cachedContentSitemap(down, BASE)).rejects.toThrow("connection refused");

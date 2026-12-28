@@ -20,6 +20,7 @@ import Icon from "@/app/Icon";
 import InviteApply from "./InviteApply";
 import InviteCookie from "./InviteCookie";
 import { fillNodes } from "@/app/fillNodes";
+import { IMPORT_CASTING_PATH } from "@/lib/import-paths";
 import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
@@ -210,7 +211,7 @@ export default async function CastingInvitePage({ params }: Props) {
       <Link className="button primary" href={`/create?next=${encodeURIComponent(path)}`} data-track="casting-invite-create">
         {t("Make your character")}
       </Link>{" "}
-      <Link className="button-ghost" href="/import" data-track="casting-invite-import">
+      <Link className="button-ghost" href={IMPORT_CASTING_PATH} data-track="casting-invite-import">
         {t("Bring your character")}
       </Link>
     </p>

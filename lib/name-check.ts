@@ -1,22 +1,25 @@
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { suggestFreeNames, type FreeNameOptions, type NamesInUse } from "./free-names";
 import { notPersonaSql } from "./step-in-shared";
 
 /**
  * Whether a character name is already on the show, and free ones like it (#249/#477). Names compare trimmed and
- * case-blind. `exceptId` is the character being edited, which may keep its own.
+ * case-blind. `exceptId` is the character being edited, which may keep its own. One somebody brought here and keeps off
+ * the show (lib/brought.ts) isn't on it: it takes no name from anybody, and its id isn't handed out.
  */
 export async function nameCheck(
   db: Db,
   wanted: string,
-  exceptId: string | null = null,
+  { exceptId = null }: { exceptId?: string | null } = {},
 ): Promise<{ twin: { id: string; name: string } | null; freeNames: (opts?: FreeNameOptions) => Promise<string[]> }> {
   const name = wanted.trim();
   const twin = name
     ? ((
         await db.query<{ id: string; name: string }>(
           // A "you" on a step-in date holds no name (lib/step-in-shared.ts): a visitor called Sam doesn't take "Sam".
-          `select id, name from characters where lower(trim(name)) = lower($1) and id is distinct from $2::text and ${notPersonaSql()} limit 1`,
+          `select id, name from characters c
+            where lower(trim(name)) = lower($1) and id is distinct from $2::text and ${notPersonaSql()} and not ${offShowSql("c")} limit 1`,
           [name, exceptId],
         )
       ).rows[0] ?? null)
@@ -26,16 +29,35 @@ export async function nameCheck(
   return { twin, freeNames };
 }
 
+/** What a save answers (409) for a name already on the show, with free ones like it, or null. `orElse`: what else the asker can do about it. */
+export async function nameTaken(
+  db: Db,
+  wanted: string,
+  who: { exceptId?: string; pronouns?: string | null },
+  orElse = "",
+): Promise<{ error: "name_taken"; message: string; free_names: string[] } | null> {
+  const { twin, freeNames } = await nameCheck(db, wanted, who);
+
+  if (!twin) return null;
+  const free = await freeNames({ keepFirst: true, pronouns: who.pronouns });
+
+  return {
+    error: "name_taken",
+    message: `There's already a ${twin.name} on the show. Pick another name${free.length ? ` (free right now: ${free.join(", ")})` : ""}${orElse}.`,
+    free_names: free,
+  };
+}
+
 /**
  * What a free-name pick reads (lib/free-names.ts): each first name on the show once, and the whole names that share
- * the wanted one's. A step-in date's "you" counts for neither.
+ * the wanted one's. A step-in date's "you" counts for neither, nor does one kept off the show.
  */
 export async function namesInUse(db: Db, wanted: string): Promise<NamesInUse> {
   const first = wanted.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
   const { rows } = await db.query<{ first: string; sharing: string[] | null }>(
     `select split_part(lower(trim(name)), ' ', 1) as first,
             case when split_part(lower(trim(name)), ' ', 1) = $1 then array_agg(distinct lower(trim(name))) end as sharing
-       from characters where ${notPersonaSql()} group by 1`,
+       from characters c where ${notPersonaSql()} and not ${offShowSql("c")} group by 1`,
     [first],
   );
   return { firsts: new Set(rows.map((r) => r.first).filter(Boolean)), sharing: new Set(rows.flatMap((r) => r.sharing ?? [])) };

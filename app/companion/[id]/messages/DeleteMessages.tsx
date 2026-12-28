@@ -7,6 +7,7 @@ import { requestJson } from "@/app/request";
 import When from "@/app/When";
 import type { DeletableMessage } from "@/lib/companion-message-delete";
 import type { CompanionCharacterRef } from "@/lib/companion-shared";
+import { shortName } from "@/lib/names";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -22,7 +23,7 @@ export default function DeleteMessages({ threadId, character, initial }: { threa
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const first = character.name.split(/\s+/)[0] || character.name;
+  const first = shortName(character.name);
 
   async function remove(m: DeletableMessage) {
     setBusy(true);

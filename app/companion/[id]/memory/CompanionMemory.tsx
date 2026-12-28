@@ -6,20 +6,24 @@ import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { requestJson } from "@/app/request";
 import type { CompanionCharacterRef, CompanionFactView } from "@/lib/companion-shared";
 import type { CrisisResources } from "@/lib/crisis";
+import { shortName } from "@/lib/names";
 import { useT } from "@/app/I18nProvider";
+import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
 
 const KIND_LABELS: Record<string, string> = {
-  name: "Your name",
-  likes: "Likes",
-  dislikes: "Dislikes",
-  people: "People",
-  events: "Happened",
-  plans: "Plans",
-  work: "Work",
-  boundaries: "Not to bring up",
-  jokes: "Inside jokes",
-  other: "Other",
+  // Of a character brought here from another app (lib/brought.ts), in the person's own words.
+  left_off: msg("Where you left off"),
+  name: msg("Your name"),
+  likes: msg("Likes"),
+  dislikes: msg("Dislikes"),
+  people: msg("People"),
+  events: msg("Happened"),
+  plans: msg("Plans"),
+  work: msg("Work"),
+  boundaries: msg("Not to bring up"),
+  jokes: msg("Your inside jokes"),
+  other: msg("Other"),
 };
 
 /**
@@ -35,7 +39,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(null);
-  const first = character.name.split(/\s+/)[0] || character.name;
+  const first = shortName(character.name);
 
   async function edit(body: Record<string, unknown>): Promise<boolean> {
     setBusy(true);
@@ -88,7 +92,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
       </form>
 
       {crisis && (
-        <div className="crisis-pause">
+        <div className="crisis-pause" data-private>
           <CrisisNotice resources={crisis} />
           <p className="small">
             {fillNodes(t("Nothing you wrote was kept, and your conversation with {first} is paused until you choose to carry on. {link}"), { first, link: <Link href={`/companion/${threadId}`}>{fillNodes(t("Back to {first}"), { first })}</Link> })}
@@ -103,7 +107,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
         <ul className="companion-facts">
           {facts.map((f) => (
             <li key={f.id} className={f.pinned ? "pinned" : undefined}>
-              <span className="chip">{KIND_LABELS[f.kind] ?? f.kind}</span>
+              <span className="chip">{t(KIND_LABELS[f.kind] ?? f.kind)}</span>
               {editing === f.id ? (
                 <form
                   className="row"

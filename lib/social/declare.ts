@@ -16,6 +16,8 @@
  *
  * Each refusal says why in words a person can read, and a status a route can return as it is.
  */
+import { knownTo, offShow } from "../brought";
+import { keptToOwner, refuseIf } from "../brought-gate";
 import type { Db } from "../db";
 import { overLimit, SOCIAL_PROPOSE_LIMITS } from "../limits";
 import { portraitPathSql } from "../portrait-sql";
@@ -74,13 +76,13 @@ const first = (c: { name: string }): string => shortName(c.name) || c.name;
 
 /* ---------------------------------------------------- characters ---------------------------------------------------- */
 
-type CharRow = { id: string; name: string; owner_id: string | null; is_house: boolean; visibility: string; created_via: string | null; listed: boolean };
+type CharRow = { id: string; name: string; owner_id: string | null; is_house: boolean; visibility: string; created_via: string | null; brought_at: unknown; listed: boolean };
 
 async function charactersOf(db: Db, ids: readonly (string | null)[]): Promise<Map<string, CharRow>> {
   const wanted = [...new Set(ids.filter((x): x is string => Boolean(x)))];
   if (!wanted.length) return new Map();
   const { rows } = await db.query<CharRow>(
-    `select c.id, c.name, c.owner_id, c.is_house, c.visibility, c.created_via,
+    `select c.id, c.name, c.owner_id, c.is_house, c.visibility, c.created_via, c.brought_at,
             (c.owner_id is distinct from $2 and ${notPersonaSql("c")}) as listed
        from characters c where c.id = any($1::text[])`,
     [wanted, DELETED_OWNER],
@@ -331,6 +333,8 @@ export async function declareTie(db: Db, by: DeclareBy, characterId: string, t: 
     return no(404, "character_not_found", "No character with that id to tie them to.");
   }
   if (await isShows(db, other)) return no(409, "show_character", `${first(other)} is one of the show's: their ties come from the show.`);
+  // A proposal tells the other owner who's asking.
+  if (!own) refuseIf(await keptToOwner(me));
   const read = parseChoice(clean(t.relation)) ?? tieFromWords(t.relation);
   if (!read) return unknownRelation(t.relation, tieChoices(by.source, { own }).map((c) => c.id));
   if (!mayDeclareTie(read.kind, by.source, { own })) {
@@ -438,7 +442,7 @@ export async function answerTie(db: Db, by: DeclareBy, tieId: string, yes: boole
   const chars = ends ? await charactersOf(db, [ends.asking, ends.asked]) : new Map<string, CharRow>();
   const asked = ends ? chars.get(ends.asked) : undefined;
   const asking = ends ? chars.get(ends.asking) : undefined;
-  if (!tie || !ends || !asked || !asking || asked.owner_id !== by.userId) return no(404, "proposal_not_found", "No proposal waiting on you with that id.");
+  if (!tie || !ends || !asked || !asking || asked.owner_id !== by.userId || !knownTo(asking, by.userId)) return no(404, "proposal_not_found", "No proposal waiting on you with that id.");
   const w = await setStatus(db, tie.id, yes ? "active" : "declined", { answeredBy: by.userId, source: by.source, actor: by.userId }, env);
   if (!w.ok) return tieRefusal(w.reason, tie.kind);
   await db.query(`update notifications set read_at = now() where user_id = $1 and kind = 'tie_proposal' and link = $2 and read_at is null`, [by.userId, proposalLink(asked.id, tie.id)]);
@@ -573,6 +577,8 @@ export async function setPlaceFor(db: Db, by: DeclareBy, characterId: string, p:
     const hood = neighbourhoodOf(p.neighbourhood);
     // The same name is the same place: someone else's character who works there is a coworker.
     const made = await getPlaceByKey(db, `${kind}:${slug}`);
+    // A new one goes on everyone's list.
+    if (!made) refuseIf(await keptToOwner(e.c));
     place =
       made ??
       (await ensurePlace(db, { key: `${kind}:${slug}`, kind, name, parentKey: hood?.key ?? WORLD_CITY.key, source: by.source, created_by: by.userId }));
@@ -829,11 +835,11 @@ export async function tieCandidates(db: Db, by: DeclareBy, characterId: string, 
        from characters c
       where c.id <> $1 and lower(c.name) like all($2::text[]) and not c.is_house
         and c.owner_id is distinct from $4 and ${notPersonaSql("c")}
-        and (c.visibility = 'public' or c.owner_id = $3)
+        and (c.owner_id = $3 or (c.visibility = 'public' and not $7::boolean))
         and not exists (select 1 from blocks b where (b.blocker_id = $3 and b.blocked_id = c.owner_id) or (b.blocker_id = c.owner_id and b.blocked_id = $3))
       order by coalesce(c.owner_id = $3, false) desc, lower(c.name) like $5 desc, lower(c.name), c.id
       limit $6`,
-    [characterId, words, by.userId, DELETED_OWNER, `${q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`, limit * 2],
+    [characterId, words, by.userId, DELETED_OWNER, `${q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`, limit * 2, offShow(e.c)],
   );
   const made = rows.filter((r) => r.created_via === "mcp").map((r) => r.id);
   const shows = made.length ? await showCharacterIds(db, made, { ours: await houseIdsCached(db) }) : new Map();

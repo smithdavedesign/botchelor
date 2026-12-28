@@ -1,5 +1,5 @@
 import { AI_HEADERS, aiBody } from "@/lib/ai-mark";
-import { PUBLIC_CACHE } from "@/lib/asset-gate";
+import { cacheOf, mayOpen, PRIVATE_CACHE } from "@/lib/asset-gate";
 import { introAudio, introFile, introKey, isIntroClipFile } from "@/lib/cast-intros";
 import { getDb } from "@/lib/db";
 import { handle, json } from "@/lib/http";
@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 /**
  * A cast intro (lib/cast-intros.ts): `intro.mp4` (or a render's `intro-<v>.mp4`) is the clip (a ready one only; it never changes once it is, so cached
  * for a year; marked AI-generated like every picture a model drew here), `audio.wav` the voiced line fal fetched to
- * render it (a sentence of a character's voice, nothing private; the id is a UUID nobody is told).
+ * render it (a sentence of a character's voice, nothing private; the id is a UUID nobody is told). Both are the owner's
+ * alone while the character is off the show.
  *
  * The clip answers byte ranges (2026-11-22 audit: a request for its first kilobyte got all 3.5 MB), which Safari needs
  * before it plays a video at all and which let a browser fetch only what it plays, as /api/home-clip's files do. A clip
@@ -26,17 +27,19 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   // `intro-<render time>.mp4` is the same clip under the URL of one render (lib/cast-intros.ts introUrl).
   if (isIntroClipFile(file)) {
     const kept = await introKey(db, id);
-    if (!kept) return json({ error: "not_found" }, 404);
+    if (!kept || !mayOpen(req, kept.kept_for)) return json({ error: "not_found" }, 404);
     const link = kept.key ? await cdnLink(kept.key) : null;
     if (link) {
       // Kept (by Cloudflare too) no longer than the link is handed out for, so a kept redirect never points at a dead one.
-      return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `public, max-age=${Math.min(3600, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
+      const by = kept.kept_for === null ? "public" : "private";
+
+      return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `${by}, max-age=${Math.min(3600, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
     }
     const clip = await introFile(db, id);
     if (!clip) return json({ error: "not_found" }, 404);
     const body = aiBody(clip.bytes, clip.mime);
     const size = body.length;
-    const headers = { "content-type": clip.mime, "cache-control": PUBLIC_CACHE, "accept-ranges": "bytes", ...AI_HEADERS };
+    const headers = { "content-type": clip.mime, "cache-control": cacheOf(kept.kept_for), "accept-ranges": "bytes", ...AI_HEADERS };
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
     if (range && (range[1] || range[2])) {
       // "a-b", "a-" (to the end) or "-n" (the last n bytes).
@@ -48,9 +51,11 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
     return new Response(body, { status: 200, headers: { ...headers, "content-length": String(size) } });
   }
   if (file === "audio.wav") {
-    const bytes = await introAudio(db, id);
-    if (!bytes) return json({ error: "not_found" }, 404);
-    return new Response(new Uint8Array(bytes), { status: 200, headers: { "content-type": "audio/wav", "cache-control": "public, max-age=86400", "content-length": String(bytes.length) } });
+    const said = await introAudio(db, id, (keptFor) => mayOpen(req, keptFor));
+    if (!said) return json({ error: "not_found" }, 404);
+    const cache = said.kept_for === null ? "public, max-age=86400" : PRIVATE_CACHE;
+
+    return new Response(new Uint8Array(said.bytes), { status: 200, headers: { "content-type": said.mime, "cache-control": cache, "content-length": String(said.bytes.length) } });
   }
   return json({ error: "not_found" }, 404);
 });

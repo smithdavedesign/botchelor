@@ -99,6 +99,20 @@ describe("nameCheck", () => {
     expect(persons).not.toContain("Wren Ashcombe");
     expect(new Set(persons).size).toBe(20);
   });
+
+  it("one somebody brought here and keeps off the show takes no name from anybody, themselves included", async () => {
+    const { nameCheck, namesInUse } = await import("@/lib/name-check");
+    const cookie = newUserCookie();
+    const build = () => api.createCharacter(validCharacter({ name: "Sunniva Crale" }), cookie);
+    const { id } = await (await build()).json();
+    expect((await nameCheck(t.db, "Sunniva Crale")).twin?.id).toBe(id);
+
+    await t.db.query(`update characters set brought_at = now(), visibility = 'private' where id = $1`, [id]);
+    expect((await nameCheck(t.db, "Sunniva Crale")).twin).toBeNull();
+    expect([...(await namesInUse(t.db, "Sunniva Crale")).firsts]).not.toContain("sunniva");
+    expect((await GET(new Request(`${BASE_URL}/api/characters/name?name=Sunniva+Crale`, { headers: { cookie } })).then((res) => res.json()))).toMatchObject({ taken: false });
+    expect((await build()).status).toBe(201);
+  });
 });
 
 // 2026-12-27: the show had thirty first names to offer and by 2026-11-13 all of them were on it, so "free right now" was

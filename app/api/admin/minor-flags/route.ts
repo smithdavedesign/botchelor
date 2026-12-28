@@ -16,10 +16,12 @@ async function authorized(req: Request): Promise<boolean> {
 const NOT_AUTHORIZED = { error: "not_authorized", message: "Needs the admin password or an admin account." };
 const NOTHING_TO_DECIDE = { error: "nothing_to_decide", message: "That id has no open flag." };
 
-/** Owner-only: the ids that said they're under 18, waiting for a decision (lib/minor-flags.ts). */
+/** Owner-only: the ids that said they're under 18, waiting for a decision (lib/minor-flags.ts), and `folded`, those past a few a day from one address. */
 export const GET = handle(async (req: Request) => {
   if (!(await authorized(req))) return json(NOT_AUTHORIZED, 403);
-  return json(await listMinorFlags(await getDb()));
+  const db = await getDb();
+
+  return json({ ...(await listMinorFlags(db)), folded: await listMinorFlags(db, false) });
 });
 
 const Decide = z.object({ user_id: z.string().min(1).max(200), decision: z.enum(["confirm", "clear"]), plans_cancelled: z.boolean().optional() });

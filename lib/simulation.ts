@@ -589,8 +589,8 @@ export async function buildDate(
     loadRelationship(db, a.id, b.id),
     req.format === "ex_returns" ? findEx(db, a.id, b.id) : Promise.resolve(undefined),
     // Loaded here, beside the soul and memory, so every path that builds a date gets the details.
-    db.query<{ id: string; extras: CharacterExtras | null; this_week: StoredThisWeek | null; hot_takes: StoredHotTakes | null }>(
-      `select id, extras, this_week, hot_takes from characters where id = any($1)`,
+    db.query<{ id: string; extras: CharacterExtras | null; this_week: StoredThisWeek | null; hot_takes: StoredHotTakes | null; brought_at: unknown }>(
+      `select id, extras, this_week, hot_takes, brought_at from characters where id = any($1)`,
       [[a.id, b.id]],
     ),
     opts.nudges
@@ -666,6 +666,7 @@ export async function buildDate(
         }).agreed
       : fromChain;
   const rowOf = (id: string) => extras.rows.find((r) => r.id === id);
+  const newsOf = (id: string) => thisWeek(id, rowOf(id)?.this_week, new Date(), rowOf(id)?.brought_at);
   // A worker re-deciding a stored date passes its snapshot; a date stored before snapshots ran on dates + last ending.
   const current = engineHistory(relationship);
   const history =
@@ -690,7 +691,7 @@ export async function buildDate(
     hotTakesA: rowOf(a.id)?.hot_takes ?? null, hotTakesB: rowOf(b.id)?.hot_takes ?? null,
     claimsA, claimsB, secretsA, secretsB, lessonsA, lessonsB, canonA, canonB, lifeA, lifeB, stanceA, stanceB, directionA, directionB, recordA, recordB, storyA, storyB,
     overusedA, overusedB,
-    thisWeekA: thisWeek(a.id, rowOf(a.id)?.this_week), thisWeekB: thisWeek(b.id, rowOf(b.id)?.this_week),
+    thisWeekA: newsOf(a.id), thisWeekB: newsOf(b.id),
   });
 }
 

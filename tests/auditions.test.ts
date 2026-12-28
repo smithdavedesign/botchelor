@@ -175,6 +175,10 @@ describe("the casting board", () => {
       [b.id, 2],
       [a.id, 1],
     ]);
+
+    // Off the board, it isn't named as the vote either.
+    await t.db.query(`update characters set visibility = 'private' where id = $1`, [a.id]);
+    expect(await (await castingGet(getReq("/api/casting", viewer))).json()).toMatchObject({ auditions: [{ character_id: b.id }], my_vote: null });
   });
 
   it("the admin's call reaches the owner, and a turned-down audition can't come back this month", async () => {

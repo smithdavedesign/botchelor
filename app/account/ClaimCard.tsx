@@ -4,36 +4,35 @@ import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { useT } from "@/app/I18nProvider";
 import { english, type T } from "@/lib/i18n/translate";
+import { andWords } from "@/lib/names";
 
 export type ClaimCardProps = { names: string[]; dates: number; conversations: number; pictures: number };
 
 /** "Nell", "Nell and Sable", "Nell, Sable and 3 more". */
 export function namesLine(names: string[], t: T = english): string {
-  if (names.length <= 1) return names[0] ?? "";
-  if (names.length === 2) return t("{a} and {b}", { a: names[0], b: names[1] });
-  if (names.length === 3) return t("{a}, {b} and {c}", { a: names[0], b: names[1], c: names[2] });
-  return t("{a}, {b} and {n} more", { a: names[0], b: names[1], n: names.length - 2 });
+  return names.length <= 3 ? andWords(names, t) : t("{a}, {b} and {n} more", { a: names[0], b: names[1], n: names.length - 2 });
 }
 
 /** What comes with the characters, in words: only the kinds there are any of. */
 export function comesWith(p: Pick<ClaimCardProps, "dates" | "conversations" | "pictures">, t: T = english): string {
-  const parts = [
+  const kinds = [
     p.dates ? (p.dates === 1 ? t("1 date") : t("{n} dates", { n: p.dates })) : "",
     p.conversations ? (p.conversations === 1 ? t("1 conversation") : t("{n} conversations", { n: p.conversations })) : "",
     p.pictures ? (p.pictures === 1 ? t("1 Studio picture") : t("{n} Studio pictures", { n: p.pictures })) : "",
-  ].filter(Boolean);
-  if (parts.length <= 1) return parts[0] ?? "";
-  if (parts.length === 2) return t("{a} and {b}", { a: parts[0], b: parts[1] });
-  return t("{a}, {b} and {c}", { a: parts[0], b: parts[1], c: parts[2] });
+  ];
+  return andWords(kinds.filter(Boolean), t);
 }
+
+/** Where they go once the characters are in: the page that sent them here, or this one again with a line saying so (?claimed=). */
+export const claimedHref = (brought: number, next: string | null = null): string => next ?? `/account?claimed=${brought}`;
 
 /**
  * The one-time offer after signing in from a browser that had made characters without an account
  * (lib/account-claim.ts). Nothing moves until the button is pressed; "Not now" drops the offer. Which identity is
- * meant is in a cookie this page can't read: the buttons send no id. Once they are in, the page loads again with a
- * line saying so (app/account/page.tsx, ?claimed=).
+ * meant is in a cookie this page can't read: the buttons send no id. `next` is the page that sent them (a conversation
+ * that comes with the characters: app/companion/[id]/noThread.ts).
  */
-export default function ClaimCard({ names, dates, conversations, pictures }: ClaimCardProps) {
+export default function ClaimCard({ names, dates, conversations, pictures, next = null }: ClaimCardProps & { next?: string | null }) {
   const t = useT();
   const [state, setState] = useState<"offer" | "busy" | "gone">("offer");
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +57,8 @@ export default function ClaimCard({ names, dates, conversations, pictures }: Cla
       return;
     }
     if (res?.ok) {
-      // The whole page again: the account's lists are read when it loads, and the notice at the top says what came in.
-      window.location.assign(`/account?claimed=${Number(res.data.characters) || n}`);
+      // A whole page load either way: what an account holds is read on the server.
+      window.location.assign(claimedHref(Number(res.data.characters) || n, next));
       return;
     }
     setError(res?.message ?? t("That didn't go through, and nothing was moved. Try again."));

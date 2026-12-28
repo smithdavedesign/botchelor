@@ -5,11 +5,13 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { getMetaT, getT } from "@/lib/i18n/server";
+import { declaredMinor } from "@/lib/minor-flags";
 import { pageMetadata } from "@/lib/seo";
 import { savedPersona } from "@/lib/step-in";
 import { stepInAccessFromCookies } from "@/lib/step-in-access";
 import { seasonAllowance, SEASON_ROUNDS, SEASON_SUITORS, YOUR_SEASON_PATH, yourSeason } from "@/lib/your-season";
 import { yourSeasonOpen } from "@/lib/your-season-switch";
+import Under18Closed from "@/app/Under18Closed";
 import YourSeasonBoard from "./YourSeasonBoard";
 
 export const dynamic = "force-dynamic";
@@ -38,10 +40,18 @@ export default async function YourSeasonPage() {
   const access = await stepInAccessFromCookies(db, auth, store);
   if (!access) notFound();
   const member = access.kind === "member" ? access.userId : null;
-  const [season, allowance, persona] = member
-    ? await Promise.all([yourSeason(db, member, t), seasonAllowance(db, member), savedPersona(db, member)])
-    : [null, { played: 0, may_start: true, plan: false }, null];
+  const [season, allowance, persona, under18] = member
+    ? await Promise.all([yourSeason(db, member, t), seasonAllowance(db, member), savedPersona(db, member), declaredMinor(db, member)])
+    : [null, { played: 0, may_start: true, plan: false }, null, false];
 
+  if (under18) {
+    return (
+      <article className="stepin-setup your-season">
+        <h1>{t("Your Season")}</h1>
+        <Under18Closed t={t} />
+      </article>
+    );
+  }
   return (
     <article className="stepin-setup your-season">
       <p className="kicker">{t("Your Season")}</p>

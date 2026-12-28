@@ -1,3 +1,4 @@
+import { knownToSql } from "./brought";
 import { postFromCharacter, threadIdFor } from "./companion";
 import { storedOffers } from "./companion-offers";
 import { textPhoto } from "./date-photo";
@@ -285,12 +286,14 @@ const OPTED_IN_SIDES_SQL = (where: string) => `
  * The day after a date (the daily job's people part): each opted-in owner's character texts them once about where it
  * stands, between DAY_AFTER_FROM_HOURS and DAY_AFTER_UNTIL_HOURS after the date was booked (the job runs once a day, so
  * the window is wider than a day; the tag `day_after:<episode id>` keeps it to one text). Never for our own identities
- * (lib/our-traffic.ts loadOurIds: admins, the loop's agents, test characters), only read when there is a candidate.
+ * (lib/our-traffic.ts loadOurIds: admins, the loop's agents, test characters), only read when there is a candidate; nor
+ * about somebody else's character that's off the show by then (lib/brought.ts): the text asks whether to see it again.
  * Returns how many texts went out.
  */
 export async function dayAfterTexts(db: Db, now = new Date(), limit = 50): Promise<number> {
   const { rows } = await db.query<OptedInSide>(
     OPTED_IN_SIDES_SQL(`and e.created_at between $2::timestamptz - make_interval(hours => $4::int) and $2::timestamptz - make_interval(hours => $3::int)
+     and ${knownToSql("a", "t.user_id")} and ${knownToSql("b", "t.user_id")}
    order by e.created_at, e.id limit $5`),
     ["day_after:", now.toISOString(), DAY_AFTER_FROM_HOURS, DAY_AFTER_UNTIL_HOURS, limit],
   );

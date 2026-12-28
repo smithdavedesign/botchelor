@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { trackConversion } from "@/app/conversion";
 import { useT } from "@/app/I18nProvider";
+import { refusedBy, type Refused } from "@/app/request";
 
 /** Pick which of your characters takes the date; the match is made with the date agreed, then on to their thread. */
 export default function AcceptDateLink({ code, first, characters }: { code: string; first: string; characters: { id: string; name: string }[] }) {
@@ -11,7 +13,7 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
   const router = useRouter();
   const [pick, setPick] = useState(characters[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
 
   async function accept() {
     setBusy(true);
@@ -22,9 +24,9 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ character_id: pick }),
       });
-      const body = (await res.json().catch(() => ({}))) as { thread?: string; message?: string };
+      const body = (await res.json().catch(() => ({}))) as { thread?: string };
       if (!res.ok || !body.thread) {
-        setError(body.message ?? t("That didn't work; try again in a moment."));
+        setError(refusedBy(body, t));
         setBusy(false);
         return;
       }
@@ -32,7 +34,7 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
       trackConversion("date_started", { mode: "date_link" });
       router.push(body.thread);
     } catch {
-      setError(t("That didn't work; try again in a moment."));
+      setError(refusedBy({}, t));
       setBusy(false);
     }
   }
@@ -62,7 +64,7 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
       </button>
       {error && (
         <p className="thread-action-error" role="alert">
-          {error}
+          {error.text} {error.link && <Link href={error.link.href}>{error.link.label}</Link>}
         </p>
       )}
     </form>

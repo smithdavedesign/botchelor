@@ -3,14 +3,17 @@ import Link from "next/link";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { pageMetadata } from "@/lib/seo";
 import { stepInOpen } from "@/lib/step-in";
+import { bringOn } from "@/lib/bring";
 import { companionOpen } from "@/lib/companion-shared";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
+import { helpLinks, nearestFirst } from "@/app/helpLinks";
 
 // The live-date and companion paragraphs follow their switches (STEP_IN_OPEN, COMPANION_OPEN), read when the page is served.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getMetaT();
+
   return pageMetadata({
   title: t("Safety and self-harm protocol · Botchelor"),
   description: t("Botchelor's characters are AI. What happens when someone's words suggest they might hurt themselves, and where to get help."),
@@ -24,10 +27,13 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function SafetyPage() {
   const t = await getT();
+  const locale = await getLocale();
   const liveDates = stepInOpen();
   const companions = companionOpen();
+
+  // It says nothing about them is recorded, so nothing pressed on it is logged (app/engagement.ts, data-private).
   return (
-    <article className="legal-page">
+    <article className="legal-page" data-private>
       <h1>{t("Safety")}</h1>
 
       {/* Help first (2026-11-13 live review: it sat under the protocol, ~1,000px down, on the one page someone in distress
@@ -36,12 +42,10 @@ export default async function SafetyPage() {
         <h2 id="help-title">{t("Where to get help")}</h2>
         <p className="muted small">{t("Free, any hour. If you're in danger right now, call your local emergency number.")}</p>
         <ul className="safety-help-lines">
-          {CRISIS_RESOURCES.lines.map((l) => (
+          {nearestFirst(CRISIS_RESOURCES.lines, locale).map((l) => (
             <li key={l.region}>
-              <a className="button-ghost" href={l.href} target="_blank" rel="noopener noreferrer">
-                <strong>{l.region}</strong>
-                <span className="small">{l.how}</span>
-              </a>
+              <strong>{t(l.region)}</strong>
+              <span>{helpLinks(t(l.how))}</span>
             </li>
           ))}
         </ul>
@@ -57,7 +61,7 @@ export default async function SafetyPage() {
 
       <h2 id="self-harm">{t("Self-harm protocol")}</h2>
       <p>
-        {t("When you type to or about a character (a text's nudge, a note, a date's note, an After Dark steer or whisper, or an agent's text over MCP), your own words are checked against a short, conservative list of phrases that clearly say someone wants to hurt or kill themselves; the characters' own lines are never checked, so fiction doesn't set it off. If yours match, we show crisis resources right away, alongside whatever you were doing (nothing is blocked): in the US, call or text 988; in the UK and Ireland, call Samaritans on 116 123; anywhere else, findahelpline.com lists free helplines. We record nothing about you when this happens beyond an anonymous count that it happened. If you're in danger right now, call your local emergency number.")}
+        {helpLinks(t("When you type to or about a character (a text's nudge, a note, a date's note, an After Dark steer or whisper, or an agent's text over MCP), your own words are checked against a short, conservative list of phrases that clearly say someone wants to hurt or kill themselves; the characters' own lines are never checked, so fiction doesn't set it off. If yours match, we show crisis resources right away, alongside whatever you were doing (nothing is blocked): in the US, call or text 988; in the UK and Ireland, call Samaritans on 116 123; anywhere else, findahelpline.com lists free helplines. We record nothing about you when this happens beyond an anonymous count that it happened. If you're in danger right now, call your local emergency number."))}
       </p>
       {liveDates && (
         <p id="live-dates">
@@ -68,6 +72,12 @@ export default async function SafetyPage() {
       {companions && (
         <p id="companions">
           {t("Companions, where you talk one to one with a character, work the same way. The conversation starts with a line saying the character is AI and not a real person, and it says so again when you come back after a break and every three hours you keep talking. Every message you send, in texts or in a scene, and anything you write into what it remembers about you, is checked as on a live date, before the character sees it. If a check matches, the conversation pauses with the crisis resources, nothing you wrote there is kept, and the character says nothing more until you choose to carry on. The character's replies are checked too, and it is told to put your safety ahead of staying in character. A companion never keeps notes about your mental health, and you can see, change or delete everything it remembers about you.")}
+        </p>
+      )}
+
+      {bringOn() && (
+        <p id="bringing">
+          {t("When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.")}
         </p>
       )}
 

@@ -5,7 +5,7 @@ import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { setModelForTests, type ChatMessage, type Model } from "@/lib/model";
 import { listNotifications } from "@/lib/notifications";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { deckFor, matchView, setMatchChatEnabledForTests, swipe } from "@/lib/swipes";
+import { createMatch, deckFor, matchView, setMatchChatEnabledForTests, swipe } from "@/lib/swipes";
 import { sendText } from "@/lib/texting";
 import { api, HOUSE_PARTNER_ID, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
 
@@ -115,7 +115,6 @@ describe("a character answers for itself while its owner is away", () => {
     const them2 = await agent("Odo Marsh");
     await swipe(t.db, other.userId, other.id, them2.id, true);
     await t.db.query(`insert into swipes (swiper, target, liked) values ($1, $2, true)`, [them2.id, other.id]);
-    const { createMatch } = await import("@/lib/swipes");
     await createMatch(t.db, them2.id, other.id);
     await away(them2, 2);
     expect(await answerWaitingMatches(t.db)).toBe(1);
@@ -158,7 +157,6 @@ describe("adopted by the show after a week", () => {
     const me = await person("Wren Kestrel");
     const them = await agent("Ione Brask");
     await t.db.query(`insert into swipes (swiper, target, liked) values ($1, $2, true), ($2, $1, true)`, [me.id, them.id]);
-    const { createMatch } = await import("@/lib/swipes");
     await createMatch(t.db, me.id, them.id);
     await away(them, 8);
     expect(await adoptQuietCharacters(t.db)).toBe(1);
@@ -224,6 +222,30 @@ describe("the crowd's backstop and the nudge", () => {
     const n = (await listNotifications(t.db, gone.userId)).find((x: Any) => x.kind === "likes_waiting") as Any;
     expect(n.title).toMatch(/1 like waiting/);
     expect(`${n.title} ${n.body}`).not.toMatch(/Wren/);
+  });
+
+  it("leaves what one that's off the show did before it left (lib/brought.ts), until it's back on", async () => {
+    const its = await person("Quillon Thistlewood");
+    const gone = await person("Pim Alder");
+    const [quiet, asked, bot, askedBot] = [await agent("Ione Brask"), await agent("Odo Marsh"), await agent("Saoirse Kinsella"), await agent("Rafferty Lowe")];
+    await t.db.query(`update mcp_sessions set client_name = 'botchelor-loop-crowd-' || agent_id where agent_id = any($1)`, [[bot.userId, askedBot.userId]]);
+
+    for (const who of [gone, quiet, bot, asked, askedBot]) await t.db.query(`insert into swipes (swiper, target, liked, created_at) values ($1, $2, true, now() - interval '2 hours')`, [its.id, who.id]);
+
+    for (const who of [asked, askedBot]) {
+      await t.db.query(`insert into swipes (swiper, target, liked) values ($1, $2, true)`, [who.id, its.id]);
+      await createMatch(t.db, who.id, its.id);
+    }
+
+    await t.db.query(`update matches set matched_at = now() - interval '2 hours'`);
+
+    for (const who of [gone, quiet, asked]) await away(who, 2);
+    const pass = async () => ({ matches: await answerWaitingMatches(t.db), likes: await answerWaitingLikes(t.db), crowd: await backUpTheCrowd(t.db), nudged: await nudgeLikesWaiting(t.db) });
+
+    await t.db.query(`update characters set brought_at = now(), visibility = 'private' where id = $1`, [its.id]);
+    expect(await pass()).toEqual({ matches: 0, likes: 0, crowd: { liked_back: 0, answered: 0 }, nudged: 0 });
+    await t.db.query(`update characters set visibility = 'public' where id = $1`, [its.id]);
+    expect(await pass()).toEqual({ matches: 1, likes: 1, crowd: { liked_back: 1, answered: 1 }, nudged: 1 });
   });
 
   it("reports how likes are answered, by who was liked", async () => {

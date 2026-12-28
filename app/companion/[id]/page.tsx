@@ -36,8 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Who they are, beside the thread (2026-11-13 design lift): their job, the first line of their bio, and their week on the show. */
 async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId: string): Promise<CompanionAbout> {
-  const { rows } = await db.query<{ bio: string | null; extras: CharacterExtras | null; this_week: StoredThisWeek | null }>(
-    "select bio, extras, this_week from characters where id = $1",
+  const { rows } = await db.query<{ bio: string | null; extras: CharacterExtras | null; this_week: StoredThisWeek | null; brought_at: string | null }>(
+    "select bio, extras, this_week, brought_at from characters where id = $1",
     [characterId],
   );
   const r = rows[0];
@@ -46,7 +46,7 @@ async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId
   return {
     job: r?.extras?.occupation?.trim() || null,
     hook: first ? (first.length > 160 ? `${first.slice(0, 157).trimEnd()}…` : first) : null,
-    week: r ? thisWeek(characterId, r.this_week) : null,
+    week: r ? thisWeek(characterId, r.this_week, new Date(), r.brought_at) : null,
   };
 }
 
@@ -59,7 +59,8 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
   const signedIn = authFromCookieStore(store);
   const access = await companionAccessFromCookies(db, signedIn, store);
   const r = access && (await getThread(db, access.userId, id));
-  if (!access || !r?.ok) noThread(signedIn, companionThreadHref(id), await searchParams);
+
+  if (!access || !r?.ok) return noThread(db, signedIn, store, companionThreadHref(id), await searchParams);
   // The locked pictures in this thread (lib/locked-picture.ts), by the date each is about.
   const lockedDates = r.view.messages.flatMap((m) => (m.locked ? [{ episodeId: m.locked.episode }] : []));
   const [allowance, extras, admin, faceKit, doors] = await Promise.all([

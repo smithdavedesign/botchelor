@@ -10,6 +10,7 @@
  *    prediction at all.
  *  - One call per person per couple per question; it can't be changed.
  */
+import { knownTo } from "./brought";
 import { shortName } from "./names";
 import type { Db } from "./db";
 import { notify } from "./notifications";
@@ -109,14 +110,19 @@ export async function predictArc(db: Db, userId: string, x: string, y: string, p
 
 /**
  * Settles a couple's open questions from the public record: YES once they've aired the target number of dates,
- * NO on a breakup or past the deadline. Each predictor hears how it went. Idempotent.
+ * NO on a breakup or past the deadline. Each predictor hears how it went, unless one of the two has left the show since
+ * (lib/brought.ts): the notice would name it. Idempotent.
  */
 export async function resolveArcs(db: Db, x: string, y: string, now = new Date()): Promise<number> {
   const [lo, hi] = pairKey(x, y);
   const e = await edge(db, lo, hi);
-  const names = new Map(
-    (await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[lo, hi]])).rows.map((r) => [r.id, shortName(r.name)]),
-  );
+  const couple = (
+    await db.query<{ name: string; owner_id: string | null; brought_at: unknown; visibility: string }>(
+      `select name, owner_id, brought_at, visibility from characters where id in ($1, $2) order by (id = $1) desc`,
+      [lo, hi],
+    )
+  ).rows;
+  const names = couple.map((c) => shortName(c.name)).join(" & ");
   const { rows } = await db.query<{ user_id: string; target: number; pick: boolean; deadline: Date | string }>(
     `select user_id, target, pick, deadline from arc_predictions where character_lo = $1 and character_hi = $2 and resolved_at is null`,
     [lo, hi],
@@ -135,12 +141,12 @@ export async function resolveArcs(db: Db, x: string, y: string, now = new Date()
     );
     if (!done.rows.length) continue;
     settled++;
+    if (!couple.every((c) => knownTo(c, p.user_id))) continue;
     const right = p.pick === outcome;
-    const couple = `${names.get(lo)} & ${names.get(hi)}`;
     await notify(db, p.user_id, {
       kind: "arc_resolved",
       title: right ? `🔮 You called it: +${POINTS_PER_ARC} points` : "🔮 Not this time",
-      body: outcome ? `${couple} made it to date ${p.target}.` : `${couple} didn't make it to date ${p.target}.`,
+      body: outcome ? `${names} made it to date ${p.target}.` : `${names} didn't make it to date ${p.target}.`,
       link: `/couples/${lo}/${hi}`,
     });
   }

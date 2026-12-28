@@ -7,12 +7,11 @@
   margin: 0 0 var(--space-2);
 }
 
-/* One selected style for every pill in the builder (autonomy, voice ideas, curated looks, drawn-to, pronouns):
-   a tinted fill and the accent edge, like the pronoun pills. */
+/* One selected style for every pill in the builder (autonomy, voice ideas, curated looks, drawn-to): a tinted fill and
+   the accent edge, like the pronoun pills (globals.css). */
 .wizard .look-chip.chosen,
 .wizard .look-chip[aria-pressed="true"],
-.wizard .drawn-to .chips button.chip-on,
-.wizard .pronoun-chip.chosen {
+.wizard .drawn-to .chips button.chip-on {
   border-color: var(--accent);
   background: var(--soft);
   color: var(--accent-text);
@@ -570,6 +569,57 @@
   .import-form textarea {
     font-size: var(--text-base);
   }
+}
+/* The short form (app/import/BringForm.tsx): their name and age on one row, and boxes two lines tall that grow with what's
+   written, so a small phone has the whole of it in about a screen. They grow down only: a pasted link would otherwise
+   make its box, and the page, as wide as itself. */
+.bring-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bring-who {
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr) 5.5rem;
+  grid-auto-flow: column;
+  column-gap: var(--space-3);
+}
+.bring-form textarea {
+  min-height: 4.25rem;
+  field-sizing: content;
+}
+.bring-form :is(p, .check, .bring-who label, .pronoun-chip) {
+  margin: 0;
+}
+.bring-form .pronoun-pick {
+  margin-top: var(--space-2);
+}
+/* Where text at twice its size leaves the name no room beside the age, each has a row like the boxes under them. */
+@media (max-width: 19em) {
+  .bring-who {
+    display: contents;
+  }
+  .bring-form .bring-who label {
+    margin-top: var(--space-2);
+  }
+}
+.bring-count {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bring-form > .check {
+  margin-block: var(--space-2);
+}
+.bring-form button[type="submit"] {
+  margin: 0;
+}
+/* Clear of the bar at the top when the focus brings one into view. */
+:is(.bring-help, .bring-form, .bring-closed) {
+  scroll-margin-top: 7rem;
+}
+/* Closed for somebody under 18: the notice, and any help above it, is all that's left of the page. */
+.bring-closed ~ *,
+.import-tool:has(.bring-closed) ~ * {
+  display: none;
 }
 .import-actions {
   display: flex;

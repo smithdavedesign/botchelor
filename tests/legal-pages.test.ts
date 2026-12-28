@@ -166,7 +166,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (27 December)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (28 December)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -231,9 +231,28 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 27 December 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 27 December 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(27 December\): when someone says they're under 18 in a companion chat, on a date they step into or in After Dark/);
+  it("is dated 28 December 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 28 December 2026\./);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(28 December\): you can bring a character here from another app by saying who they are and where you two left off/);
+    // Where what they type goes, and what's left of it after a date (lib/bring-check.ts, lib/agent-portraits.ts, lib/account.ts deleteCharacter).
+    const brought = strip(render(PrivacyPage)).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    // Its owner opens its page from the chat: it's everybody else who can't.
+    expect(brought).toContain("who they are as a private character of yours, whose page nobody else can open and which is on no list until you put them on the show");
+    expect(brought).toContain("Who they are becomes a private character of yours: nobody else can open its page, and it's on no list until you put it on the show");
+    expect(brought).not.toContain("it has no page");
+    // The replies fall back to the show's model (lib/companion.ts companionModel); the first text, the translation and the checks don't.
+    expect(brought).toContain("they go to the models that write that companion's replies (the show's own model stands in when those are down), never to another character. What they call you is kept and used like any other fact on that page. If you write in another language, the companions' own models put it into English first");
+    expect(brought).not.toContain("never to the show's model");
+    expect(brought).toContain("We also keep that the character came from another app, when, and whether that was through our Character.AI page or a data export.");
+    // The other box on that page (app/import/ImportForm.tsx): cards and labelled text never leave the browser.
+    expect(brought).toContain("If you paste there instead, a card or labelled text is read in your browser; text without labels, a chat, and a card's own scenario, example lines and lorebook are read once by the show's model. We don't keep the paste: what's saved is what's in the builder when you press Create, and the lines you pick.");
+    // Deleting one of your characters deletes your conversation with it, whether or not it has been on a date (lib/account.ts deleteCharacter).
+    expect(brought).toMatch(/A companion conversation and what the companion remembers: until you delete (a message, )?the conversation, the memory \(a fact at a time, or all of it\), the character if it's one of yours, or your account\./);
+    expect(brought).toContain("drawn by one of our picture providers (below), from their look or, when you gave none, from who they are");
+    expect(brought).toContain("Venice draws the house cast's portraits, and your character's when you haven't given it one");
+    expect(brought).toContain("deleting it deletes your conversation with it and what was kept from it, and its sheet stays with the episode, without your name");
+    expect(brought).toContain("never sent to us, except what you then bring here from it");
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(27 December\): when someone says they're under 18 in a companion chat, on a date they step into or in After Dark/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(21 December\): you can let a companion text you to ask how a plan you mentioned went/);
     expect(strip(render(PrivacyPage))).toMatch(/And if you link Discord to a companion/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(11 December\): if you ask for a guest spot on the show/);

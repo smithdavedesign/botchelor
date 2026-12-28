@@ -49,9 +49,18 @@ export function readClub(input: { name: unknown; motto?: unknown; emoji?: unknow
   return { ok: true, name, motto, emoji };
 }
 
+/** How many are in a club, and how many of them its page lists: what anybody is told. */
+const countOf = async (db: Db, clubId: string): Promise<{ all: number; listed: number }> =>
+  (
+    await db.query<{ all: number; listed: number }>(
+      `select count(*)::int as all, (count(*) filter (where ${listedCharacterSql("c")}))::int as listed from club_members m join characters c on c.id = m.character_id where m.club_id = $1`,
+      [clubId],
+    )
+  ).rows[0]!;
+
 type CharRow = { id: string; name: string; owner_id: string; visibility: string };
 const charOf = async (db: Db, id: string): Promise<CharRow | null> =>
-  (await db.query<CharRow>(`select id, name, owner_id, visibility from characters c where c.id::text = $1 and ${listedCharacterSql("c")}`, [id])).rows[0] ?? null;
+  (await db.query<CharRow>(`select id, name, owner_id, visibility from characters where id::text = $1`, [id])).rows[0] ?? null;
 
 async function canJoin(db: Db, ownerId: string, characterId: string): Promise<{ ok: true; c: CharRow } | Fail> {
   const c = await charOf(db, characterId);
@@ -88,22 +97,25 @@ export async function joinClub(db: Db, ownerId: string, clubId: string, characte
   if (!join.ok) return join;
   const already = await db.query(`select 1 from club_members where club_id = $1 and character_id = $2`, [club.id, join.c.id]);
   if (already.rows.length) return fail("already_in", `${join.c.name} is already in ${club.name}.`);
-  const n = (await db.query<{ n: number }>(`select count(*)::int as n from club_members where club_id = $1`, [club.id])).rows[0]!.n;
-  if (n >= CLUB_MAX) return fail("full", `${club.name} is full (${CLUB_MAX} members).`);
+  const { listed } = await countOf(db, club.id);
+
+  if (listed >= CLUB_MAX) return fail("full", `${club.name} is full (${CLUB_MAX} members).`);
   await db.query(`insert into club_members (club_id, character_id, joined_by) values ($1, $2, $3)`, [club.id, join.c.id, ownerId]);
-  return { ok: true, members: n + 1 };
+  return { ok: true, members: listed + 1 };
 }
 
-/** Takes one of your characters out of a club; a club left empty closes. */
+/** Takes one of your characters out of a club; a club left empty closes, and one with nobody left to list says it has. */
 export async function leaveClub(db: Db, ownerId: string, clubId: string, characterId: string): Promise<{ ok: true; closed: boolean } | Fail> {
   const { rows } = await db.query(
     `delete from club_members m using characters c where m.club_id = $1 and m.character_id = $2 and c.id = m.character_id and c.owner_id = $3 returning m.character_id`,
     [clubId, characterId, ownerId],
   );
   if (!rows.length) return fail("not_in", "That character of yours isn't in this club.");
-  const left = (await db.query<{ n: number }>(`select count(*)::int as n from club_members where club_id = $1`, [clubId])).rows[0]!.n;
-  if (left === 0) await db.query(`update clubs set closed_at = now() where id = $1`, [clubId]);
-  return { ok: true, closed: left === 0 };
+  const left = await countOf(db, clubId);
+
+  if (left.all === 0) await db.query(`update clubs set closed_at = now() where id = $1`, [clubId]);
+
+  return { ok: true, closed: left.listed === 0 };
 }
 
 type ClubRow = { id: string; name: string; motto: string; emoji: string; members: number; dates: number; second_dates: number; created_at: Date | string };

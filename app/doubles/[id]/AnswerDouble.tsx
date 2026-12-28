@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { refusedBy, type Refused } from "@/app/request";
 
 /** Accept books both tables (yours spends one of your dates); decline says not this time. */
 export default function AnswerDouble({ id }: { id: string }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
   const [done, setDone] = useState<{ declined?: boolean; episode_b?: string } | null>(null);
 
   async function answer(action: "accept" | "decline") {
@@ -21,11 +22,11 @@ export default function AnswerDouble({ id }: { id: string }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action }),
       });
-      const body = (await res.json().catch(() => ({}))) as { message?: string; episode_b?: string; declined?: string };
-      if (!res.ok) setError(body.message ?? t("That didn't work; try again in a moment."));
+      const body = (await res.json().catch(() => ({}))) as { episode_b?: string };
+      if (!res.ok) setError(refusedBy(body, t));
       else setDone(action === "decline" ? { declined: true } : { episode_b: body.episode_b });
     } catch {
-      setError(t("That didn't work; try again in a moment."));
+      setError(refusedBy({}, t));
     } finally {
       setBusy(false);
     }
@@ -50,7 +51,7 @@ export default function AnswerDouble({ id }: { id: string }) {
       <span className="muted"> {t("Accepting spends one of your dates; theirs spends theirs.")}</span>
       {error && (
         <span className="thread-action-error" role="alert">
-          {error}
+          {error.text} {error.link && <Link href={error.link.href}>{error.link.label}</Link>}
         </span>
       )}
     </p>

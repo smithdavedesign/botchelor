@@ -14,6 +14,7 @@
  * book (a block, a break-up) closes, and its owner hears why.
  */
 import { track } from "./analytics";
+import { cantMeet, gateColumns, refuseIf, type GateRow } from "./brought-gate";
 import type { Db } from "./db";
 import { DOUBLE_VENUE, dealtHouseDate, INVITE_DAYS, type Couple, type GroupNight } from "./group-dates";
 import { bookDoubleNight, datesOnHand, doubleShortfall } from "./group-dates-run";
@@ -264,12 +265,13 @@ export async function takeDoubleLink(db: Db, userId: string, code: string, chara
     return refuse(404, "link_not_found", "This double-date link isn't open any more.");
   }
   const mine = (
-    await db.query<{ id: string; name: string; is_house: boolean; taken: boolean }>(
-      `select c.id, c.name, c.is_house, ${takenSql("c")} as taken from characters c where c.id = $1 and c.owner_id = $2`,
+    await db.query<GateRow & { is_house: boolean; taken: boolean }>(
+      `select ${gateColumns("c")}, c.is_house, ${takenSql("c")} as taken from characters c where c.id = $1 and c.owner_id = $2`,
       [characterId, userId],
     )
   ).rows[0];
   if (!mine || mine.is_house) return refuse(404, "character_not_found", "Take the link with one of your own characters.");
+  refuseIf(await cantMeet(mine));
   if (mine.id === link.character_id || mine.id === link.partner_id) return refuse(409, "already_at_table", `${shortName(mine.name)} is already at this table.`);
   if (mine.taken) return refuse(409, "taken", `${shortName(mine.name)} is with someone and only dates them right now.`);
   const houseDate = dealtHouseDate(mine.id, [link.character_id, link.partner_id]);

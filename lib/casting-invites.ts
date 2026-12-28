@@ -190,7 +190,7 @@ type Booking = { lead: { id: string; name: string } | null; date: InviteDate };
 
 /**
  * The audition date with the casting lead, booked through the ordinary booking route as the owner on a show-paid request
- * (none of the owner's dates are spent), in the first-date format, public (an audition is a public character's), marked
+ * (none of the owner's dates are spent), in the first-date format (public, as an audition is a public character's), marked
  * so the lead can be booked by name and the date counts as the casting date. Skipped, saying why, when there's no lead to
  * meet, it has its casting date already, it's on the lead's season's cast, or the show is paused.
  */
@@ -212,7 +212,7 @@ async function bookAuditionDate(db: Db, ownerId: string, characterId: string, no
   const { POST: postEpisode } = await import("@/app/api/episodes/route");
   const req = markLeadRequest(
     markShowPaidRequest(
-      internalRequest(ownerId, { body: { character_id: characterId, partner_id: lead.id, format: firstDateFormat(env), visibility: "public" } }),
+      internalRequest(ownerId, { body: { character_id: characterId, partner_id: lead.id, format: firstDateFormat(env) } }),
     ),
     { audition: true },
   );

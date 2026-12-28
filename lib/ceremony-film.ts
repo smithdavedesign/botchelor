@@ -50,7 +50,9 @@ export function ceremonyShotList(lead: { id: string; name: string }, night: Reve
   const of = <K extends RevealStep["kind"]>(kind: K) => steps.filter((s): s is Extract<RevealStep, { kind: K }> => s.kind === kind);
   const limos = of("limo");
   const two = of("last_rose")[0]?.faces ?? [];
-  const given = of("goes_to")[0]?.face ?? null;
+  const last = of("goes_to")[0]?.face;
+  // Only to somebody who's still there to be asked by name.
+  const given = last?.id ? last : null;
   // In hand: the saved one and the date rose already have theirs.
   const roses = night.finale ? 1 : night.kept.filter((f) => f.id !== night.saved?.id && f.id !== night.date_rose?.id).length;
   const scenes: CeremonyShot[] = [

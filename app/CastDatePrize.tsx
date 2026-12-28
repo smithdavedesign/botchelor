@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Avatar from "./Avatar";
-import { requestJson } from "./request";
+import { refusalLinkOf, requestJson, type Refused } from "./request";
 import type { CastDatePrize as Prize } from "@/lib/cast-date";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
@@ -21,7 +21,7 @@ export default function CastDatePrize({ prize }: { prize: Prize }) {
   const [mine, setMine] = useState<string | null>(prize.characters[0]?.id ?? null);
   const [cast, setCast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
 
   if (prize.booked) {
     return (
@@ -41,10 +41,10 @@ export default function CastDatePrize({ prize }: { prize: Prize }) {
     setError(null);
     try {
       const res = await requestJson("/api/cast-date", { character_id: mine, cast_id: cast });
-      if (!res.ok) setError(res.message);
+      if (!res.ok) setError({ text: res.message, link: refusalLinkOf(res.data, t) });
       else router.push(String(res.data.path ?? "/account#your-dates"));
     } catch {
-      setError(t("Network error. Try again."));
+      setError({ text: t("Network error. Try again.") });
     } finally {
       setBusy(false);
     }
@@ -93,7 +93,11 @@ export default function CastDatePrize({ prize }: { prize: Prize }) {
           <button type="button" disabled={busy || !mine || !cast} onClick={() => void book()} data-track="cast-date-book">
             {busy ? t("Booking…") : castName ? t("Book the date with {castName}", { castName }) : t("Pick a cast member")}
           </button>
-          {error && <p className="error small">{error}</p>}
+          {error && (
+            <p className="error small">
+              {error.text} {error.link && <Link href={error.link.href}>{error.link.label}</Link>}
+            </p>
+          )}
         </>
       )}
     </section>

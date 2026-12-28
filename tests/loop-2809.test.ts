@@ -81,6 +81,16 @@ describe("#2809: a text that zeroes a pick already made says so", () => {
     expect(await zeroNotices(picker.id)).toHaveLength(0);
   });
 
+  it("says nothing of a date with one that has left the show since (lib/brought.ts)", async () => {
+    const { episode, onDate, texter, picker } = await setup();
+    const its = await agent("Quillon Thistlewood");
+    await t.db.query(`update episodes set character_b = $2 where id = $1`, [episode.id, its.character]);
+    await call("predict", { episode_id: episode.id, pick: "friends" }, picker.ctx);
+    await t.db.query(`update characters set brought_at = now(), visibility = 'private' where id = $1`, [its.character]);
+    expect((await call("send_text", { character_id: onDate, to: picker.character, text: "Guess how it went." }, texter.ctx)).structuredContent.sent).toBeTruthy();
+    expect(await zeroNotices(picker.id)).toHaveLength(0);
+  });
+
   it("says nothing once the date has aired", async () => {
     const { episode, onDate, texter, picker } = await setup();
     await call("predict", { episode_id: episode.id, pick: "friends" }, picker.ctx);

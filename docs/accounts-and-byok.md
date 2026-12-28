@@ -105,6 +105,10 @@ characters before signing in. Nell, Sable and 1 more, with 5 dates and 2 convers
 **Bring them in** posts `{"confirm": true}` to `POST /api/me/claim`; **Not now** posts `{"decline": true}`. Either
 answer, the cookie's expiry, signing out or signing up ends the offer: it is made once per sign-in.
 
+A sign-in started from a conversation goes back to that conversation, which is still under the old id. While the offer
+waits, a conversation that isn't there for the account sends them to `/account?next=<it>` (`app/companion/[id]/noThread.ts`),
+and **Bring them in** then goes on to it.
+
 **What proves it is theirs.** The claim route reads the old id from the signed cookie and from nowhere else: no body
 field, query string or header names an id, and the offer is only good for the account it was made for. An identity is
 never claimable when it:
@@ -215,7 +219,8 @@ A creator may change their own character's characteristics any time, and may not
   fields change; the sheet is content-filtered exactly like creation.
 - **`DELETE /api/characters/[id]`** (owner-only): `deleteCharacter()` hard-deletes a character that never
   aired (cascading soul/assets/relationships), and **tombstones** one that already aired (drops the soul,
-  detaches the owner to `deleted`) so the shared episode still renders.
+  detaches the owner to `deleted`) so the shared episode still renders. Either way the owner's conversation with it,
+  and what was kept from that, goes too.
 - Past episodes keep the outcome the engine already snapshotted, so an edit shapes the living profile and
   future dates — never a settled result or a resolved prediction.
 - UI: owner-only edit/delete on the contestant card (`OwnerControls`), shown only when `owner_id` matches.
@@ -231,6 +236,9 @@ A creator may change their own character's characteristics any time, and may not
 - Chosen at creation (`POST /api/episodes` `visibility`), changed later by the host via
   **`PATCH /api/episodes/[id]/visibility`**. A date with a live watch party can't go private; a private date
   can't host a watch party (a room is a public viewing).
+- **When nobody says, it follows the characters** (`lib/rules.ts dateVisibility`, 2026-12-27): public, or unlisted when
+  a person's character on it is private. One with a character that's off the show ([companions.md](companions.md),
+  "Brought from another app") is never public, whatever was asked, and can't be made public later: 409 `off_show`.
 - **Scoped access**: `listFeed` returns only public dates; `getEpisodeView` returns a private date to its
   creator/host only (404 to anyone else); unlisted stays reachable by link.
 - **Private and unlisted dates never count publicly**: excluded from the contestant record and the

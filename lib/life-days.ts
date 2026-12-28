@@ -19,6 +19,7 @@
  * prompts, LIFE_DAYS_PER_DAY caps the days written a day across the show (default 40, about 0.1¢ each).
  */
 import { randomUUID } from "node:crypto";
+import { offShowSql } from "./brought";
 import { characterPublicView, loadCharacter } from "./character";
 import { recallSfw, rememberSfw } from "./character-memories";
 import { postFromCharacter } from "./companion";
@@ -254,12 +255,12 @@ async function dayText(db: Db, characterId: string, day: string, text: string, r
   return Boolean(posted);
 }
 
-/** Characters due a day: owned, living here (a date lately, or a goal), none in the last LIFE_DAY_GAP_DAYS, the longest waiting first. */
+/** Characters due a day: owned, on the show (lib/brought.ts), living here (a date lately, or a goal), none in the last LIFE_DAY_GAP_DAYS, the longest waiting first. */
 export async function dayCandidates(db: Db, now: Date, limit: number): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
     `select c.id from characters c
       left join lateral (select max(d.created_at) as at from character_days d where d.character_id = c.id) last on true
-      where not c.is_house and c.owner_id is not null and c.owner_id <> $1 and c.owner_id not like $2
+      where not c.is_house and c.owner_id is not null and c.owner_id <> $1 and c.owner_id not like $2 and not ${offShowSql("c")}
         and (last.at is null or last.at < $3::timestamptz)
         and (exists (select 1 from character_goals g where g.character_id = c.id and g.status = 'active')
              or exists (select 1 from episodes e where (e.character_a = c.id or e.character_b = c.id) and e.revealed_at > $4::timestamptz))

@@ -13,14 +13,17 @@
 import { CHEMISTRY_RESULT_PATH, LOCALIZED_TOOL_PATHS } from "../tool-paths";
 import { DEFAULT_LOCALE, HTML_LANG, isLocale, LOCALES, type Locale } from "./locales";
 
-/** The request header the proxy sets on a /xx/… page: that URL's language. Never trusted from outside (proxy.ts drops it). */
+/**
+ * The request header the proxy sets on a /xx/… page: that URL's language. Never trusted from outside there (proxy.ts
+ * drops it). A form on such a page sends it with its own calls to /api, whose answers are then in the page's language.
+ */
 export const LOCALE_HEADER = "x-bz-locale";
 
 /**
  * The pages with an address per language: the ones whose own words are translated (docs/i18n.md). Add a page here once
  * its words are; a page that's mostly English would only be a copy of itself at a second address.
  */
-export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export", ...LOCALIZED_TOOL_PATHS]);
+export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export", "/import", ...LOCALIZED_TOOL_PATHS]);
 
 /**
  * What a tool's form opens, which has an address per language too, so that somebody who asked at /es/… is answered in

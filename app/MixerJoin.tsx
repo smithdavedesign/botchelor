@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
+import { refusedBy, type Refused } from "@/app/request";
 
 type Status = {
   mixer: { id: string; venue: string; singles: number } | null;
@@ -23,7 +24,7 @@ export default function MixerJoin({ characterId, first }: { characterId: string;
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<Refused | null>(null);
   const [shop, setShop] = useState(false);
 
   async function load() {
@@ -48,19 +49,20 @@ export default function MixerJoin({ characterId, first }: { characterId: string;
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action, character_id: characterId }),
       });
-      const body = (await res.json().catch(() => ({}))) as { message?: string; runs?: string; shop_path?: string };
+      const body = (await res.json().catch(() => ({}))) as { runs?: string; shop_path?: string };
       if (!res.ok) {
-        setNote(body.message ?? t("That didn't work; try again in a moment."));
+        setNote(refusedBy(body, t));
         setShop(Boolean(body.shop_path));
       } else
-        setNote(
-          action === "join"
-            ? t("{first} is in. {x} You'll get a notification with {first2}'s date when it runs.", { first, x: body.runs ?? "", first2: first })
-            : t("{first} is out; nothing was spent.", { first }),
-        );
+        setNote({
+          text:
+            action === "join"
+              ? t("{first} is in. {x} You'll get a notification with {first2}'s date when it runs.", { first, x: body.runs ?? "", first2: first })
+              : t("{first} is out; nothing was spent.", { first }),
+        });
       await load();
     } catch {
-      setNote(t("That didn't work; try again in a moment."));
+      setNote(refusedBy({}, t));
     } finally {
       setBusy(false);
     }
@@ -92,7 +94,7 @@ export default function MixerJoin({ characterId, first }: { characterId: string;
         )}
         {note && (
           <span className="muted small" role="status">
-            {note} {shop && <NotInStoreApp><Link href="/shop">{t("Get dates")}</Link></NotInStoreApp>}
+            {note.text} {note.link && <Link href={note.link.href}>{note.link.label}</Link>} {shop && <NotInStoreApp><Link href="/shop">{t("Get dates")}</Link></NotInStoreApp>}
           </span>
         )}
       </div>

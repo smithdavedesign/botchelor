@@ -24,32 +24,36 @@ export type CardSource = {
   pronouns?: string | null;
   voice?: string | null;
   extras?: CharacterExtras | null;
+  /** Never been on the show, or off it again (lib/brought.ts offShow): the card doesn't say it's a contestant. */
+  offShow?: boolean;
 };
+
+/** The sheet as create_character takes it, with what isn't written on it left out. */
+export const writtenSheet = (c: CardSource): Record<string, unknown> => ({
+  name: c.name,
+  age: c.age,
+  bio: c.bio || undefined,
+  ...(c.traits.length ? { traits: c.traits } : {}),
+  ...(c.want ? { want: c.want } : {}),
+  ...(c.dealbreaker ? { dealbreaker: c.dealbreaker } : {}),
+  ...(c.appearance ? { appearance: c.appearance } : {}),
+  ...(c.pronouns ? { pronouns: c.pronouns } : {}),
+  ...(c.voice ? { voice: c.voice } : {}),
+  ...(c.extras && Object.keys(c.extras).length ? { extras: c.extras } : {}),
+});
 
 /** The character as a chara_card_v2 card. Botchelor's own sheet rides in extensions.botchelor, so a round trip loses nothing. */
 export function charaCardV2(c: CardSource, link: string): Record<string, unknown> {
   const description = [
-    `${c.name}, ${c.age}${c.pronouns ? ` (${c.pronouns})` : ""}. ${c.bio}`,
+    `${c.name}, ${c.age}${c.pronouns ? ` (${c.pronouns})` : ""}. ${c.bio}`.trim(),
     c.appearance ? `Looks: ${c.appearance}` : null,
-    `Wants: ${c.want}`,
+    c.want ? `Wants: ${c.want}` : null,
     // The dealbreaker is the audience's guessing game on the show; on a card that may be shared it's marked as such.
-    `Can't stand (secret on the show): ${c.dealbreaker}`,
+    c.dealbreaker ? `Can't stand (secret on the show): ${c.dealbreaker}` : null,
   ]
     .filter(Boolean)
     .join("\n");
   const personality = [c.traits.join(", "), c.voice ? `Voice: ${c.voice}` : null].filter(Boolean).join(". ");
-  const sheet: Record<string, unknown> = {
-    name: c.name,
-    age: c.age,
-    bio: c.bio,
-    traits: c.traits,
-    want: c.want,
-    dealbreaker: c.dealbreaker,
-    ...(c.appearance ? { appearance: c.appearance } : {}),
-    ...(c.pronouns ? { pronouns: c.pronouns } : {}),
-    ...(c.voice ? { voice: c.voice } : {}),
-    ...(c.extras && Object.keys(c.extras).length ? { extras: c.extras } : {}),
-  };
   return {
     spec: "chara_card_v2",
     spec_version: "2.0",
@@ -57,7 +61,7 @@ export function charaCardV2(c: CardSource, link: string): Record<string, unknown
       name: c.name,
       description,
       personality,
-      scenario: `${c.name} is a contestant on Botchelor, a comedic blind-date show for fictional adult characters.`,
+      scenario: c.offShow ? "" : `${c.name} is a contestant on Botchelor, a comedic blind-date show for fictional adult characters.`,
       // The 2026-11-28 simulation: the greeting (extras.lines.hello, a card's first_mes on import) was dropped on export.
       first_mes: typeof c.extras?.lines?.hello === "string" ? c.extras.lines.hello : "",
       mes_example: "",
@@ -68,7 +72,7 @@ export function charaCardV2(c: CardSource, link: string): Record<string, unknown
       tags: ["botchelor", ...c.traits.map((t) => t.toLowerCase())].slice(0, 10),
       creator: "Botchelor",
       character_version: "1",
-      extensions: { botchelor: sheet },
+      extensions: { botchelor: writtenSheet(c) },
     },
   };
 }

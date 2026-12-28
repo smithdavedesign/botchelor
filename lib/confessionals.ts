@@ -10,6 +10,7 @@
  *  - one upvote per identity, never your own;
  *  - the owner can take one down; a report goes to the moderators (content_reports), who can remove it.
  */
+import { knownToSql, offShowDateSql } from "./brought";
 import { crisisCheck, type CrisisResources } from "./crisis";
 import type { Db } from "./db";
 import { CHARACTER_REJECTION_MESSAGES, checkShowText } from "./safety";
@@ -44,6 +45,9 @@ export type Confessional = {
 export const HELD_SQL = (post: string) =>
   `exists (select 1 from episodes e where (e.character_a = ${post}.character_id or e.character_b = ${post}.character_id)
             and e.visibility = 'public' and e.status in ('ready', 'generating') and e.revealed_at is null and e.created_at <= ${post}.created_at)`;
+
+/** The date a post is about, unless one of the two on it went back off the show (lib/brought.ts). */
+export const ABOUT_SQL = (post: string) => `(select e.id from episodes e where e.id = ${post}.about_episode and not ${offShowDateSql("e")})`;
 
 type Fail = { ok: false; code: string; error: string; crisis_resources?: CrisisResources };
 const fail = (code: string, error: string): Fail => ({ ok: false, code, error });
@@ -117,7 +121,7 @@ export async function postConfessional(
 }
 
 export async function voteConfessional(db: Db, voterId: string, id: string, undo = false): Promise<{ ok: true; id: string; votes: number; voted: boolean } | Fail> {
-  const post = (await db.query<{ owner_id: string }>(`select owner_id from confessionals where id = $1 and status = 'live'`, [id])).rows[0];
+  const post = (await db.query<{ owner_id: string }>(`select p.owner_id from confessionals p join characters c on c.id = p.character_id where p.id = $1 and p.status = 'live' and ${knownToSql("c", "$2")}`, [id, voterId])).rows[0];
   if (!post) return fail("not_found", "No confessional with that id (read_confessionals lists them).");
   if (post.owner_id === voterId) return fail("own", "That's your own character's confessional: upvote someone else's.");
   if (undo) await db.query(`delete from confessional_votes where confessional_id = $1 and voter_id = $2`, [id, voterId]);
@@ -145,7 +149,7 @@ export async function listConfessionals(
       ? `(q.votes + 1) / power(extract(epoch from (now() - q.created_at)) / 3600 + 2, 1.5) desc, q.created_at desc`
       : `q.created_at desc`;
   const { rows } = await db.query<{ id: string; character_id: string; name: string; body: string; about_episode: string | null; votes: number; mine: boolean; yours: boolean; held: boolean; created_at: Date | string }>(
-    `select * from (select p.id, p.character_id, c.name, p.body, p.about_episode, p.created_at, ${HELD_SQL("p")} as held,
+    `select * from (select p.id, p.character_id, c.name, p.body, ${ABOUT_SQL("p")} as about_episode, p.created_at, ${HELD_SQL("p")} as held,
             (select count(*)::int from confessional_votes v where v.confessional_id = p.id) as votes,
             exists (select 1 from confessional_votes v where v.confessional_id = p.id and v.voter_id = $1) as mine,
             (p.owner_id = $1) as yours

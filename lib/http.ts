@@ -3,7 +3,9 @@ import type { z } from "zod";
 import { afterDarkOnly, afterDarkOrigin } from "./after-dark-host";
 import { clearAdultCookie } from "./age";
 import { readSession, SESSION_RENEW_AFTER_SECONDS, sessionsSignable, signSession, verifySession, type SessionToken } from "./auth";
+import { currentAddress, requestAddress } from "./call-address";
 import { requestLabel, withDbLabel } from "./db-watch";
+import { visitorKey } from "./limits";
 import { requestHost, siteUrl } from "./site";
 
 /**
@@ -430,7 +432,9 @@ export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Pro
         const ban = (await import("./bans")).banOn(req);
         if (ban) throw new ApiError(403, ban);
       }
-      return withRenewedSession(req, await withoutAdultAnswer(await withDbLabel(label, () => fn(req, ...ctx))));
+      // One of the server's own calls has no address: it keeps the one it's made for.
+      const address = visitorKey(req.headers) ?? currentAddress();
+      return withRenewedSession(req, await withoutAdultAnswer(await withDbLabel(label, () => requestAddress.run(address, () => fn(req, ...ctx)))));
     } catch (err) {
       if (err instanceof ApiError) return json(err.body, err.status);
       // BOTCHELOR_PAUSE (lib/compute.ts assertGenerating, SEC-5): a paused call is a clear try-later, not a server error.

@@ -15,6 +15,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { publicDateSql } from "./date-number";
 import { withPortraits } from "./portrait-sql";
@@ -89,7 +90,8 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
   if (!t || t.cancelled_at) return null;
   const [entries, tally, mine] = await Promise.all([
     db.query<{ id: string; name: string; is_house: boolean; hue: number | null; seed: number }>(
-      `select c.id, c.name, c.is_house, c.avatar_hue as hue, e.seed from tournament_entries e join characters c on c.id = e.character_id where e.tournament_id = $1 order by e.seed`,
+      `select c.id, c.name, c.is_house, c.avatar_hue as hue, e.seed from tournament_entries e join characters c on c.id = e.character_id
+        where e.tournament_id = $1 and not ${offShowSql("c")} order by e.seed`,
       [id],
     ),
     db.query<{ round: number; match: number; pick: string; n: number }>(
@@ -124,7 +126,7 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
       const va = a ? (count.get(`${r}:${m + 1}:${a.id}`) ?? 0) : 0;
       const vb = b ? (count.get(`${r}:${m + 1}:${b.id}`) ?? 0) : 0;
       const pick = myPick.get(`${r}:${m + 1}`) ?? null;
-      // A side with no one (an entry deleted since) gives the other a walkover.
+      // A side with no one (an entry deleted since, or taken off the show) gives the other a walkover.
       const winner = state !== "closed" ? null : a && b ? (va > vb ? a : vb > va ? b : a.seed < b.seed ? a : b) : (a ?? b);
       const playing: MatchState = a && b ? state : state === "closed" ? "closed" : "waiting";
       matches.push({ round: r, match: m + 1, a, b, state: playing, votes: pick || state === "closed" ? { a: va, b: vb } : null, winner, my_pick: pick });

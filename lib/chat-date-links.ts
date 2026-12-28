@@ -14,6 +14,7 @@
  * ever return rows of that person's own threads; nothing here is read for anyone else, enters a public read, or names
  * what a text said. A text the person deleted (a blank marker, lib/companion-message-delete.ts) is never counted.
  */
+import { knownToSql } from "./brought";
 import { DATE_TEXT_TAG_SQL } from "./companion-shared";
 import { publicDateSql } from "./date-number";
 import type { Db } from "./db";
@@ -77,7 +78,7 @@ export async function textsAboutDate(db: Db, viewer: string, episodeId: string):
        join characters c on c.id = t.character_id
        join lateral (select min(m.created_at) as first_at from companion_messages m
                       where m.thread_id = t.id and m.episode_id = $2 and m.role = 'character' and m.replaced_by is null) said on said.first_at is not null
-      where t.user_id = $1
+      where t.user_id = $1 and ${knownToSql("c", "$1")}
         and exists (select 1 from episodes e join characters a on a.id = e.character_a join characters b on b.id = e.character_b
                      where e.id = $2 and $1 in (a.owner_id, b.owner_id) and t.character_id in (e.character_a, e.character_b))
       order by said.first_at, t.id`,

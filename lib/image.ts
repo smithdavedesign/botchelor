@@ -78,13 +78,19 @@ const STYLE_PROMPT: Record<PortraitStyle, string> = {
   photoreal: "A tasteful photorealistic character portrait (photographic, natural skin and lighting)",
 };
 
+/** Who a portrait and a clip (lib/video.ts) are of, from the sheet: what isn't written on it is left out. */
+export function sitterLine(c: PortraitInput): string {
+  const who = c.pronouns ? ` (${c.pronouns})` : "";
+  const manner = c.traits.length ? `, described as ${c.traits.join(", ")}` : "";
+  const look = c.appearance ? ` They look like: ${c.appearance}.` : "";
+  return `${c.name}${who}, an adult around ${Math.max(18, c.age)}${manner}.${look}`;
+}
+
 /** The generation prompt, from filtered sheet fields and the chosen style. A fictional adult; a tasteful character portrait. */
 export function portraitPrompt(c: PortraitInput, style: PortraitStyle = DEFAULT_PORTRAIT_STYLE): string {
-  const who = c.pronouns ? ` (${c.pronouns})` : "";
-  const look = c.appearance ? ` They look like: ${c.appearance}.` : "";
   return (
     `${STYLE_PROMPT[style]} for a fictional adult dating-show contestant. ` +
-    `${c.name}${who}, an adult around ${Math.max(18, c.age)}, described as ${c.traits.join(", ")}.${look} ` +
+    `${sitterLine(c)} ` +
     `Head and shoulders, warm studio lighting, friendly expression, clean simple background. ` +
     `No text, no watermark, ${NO_FRANCHISE_WORDS}, fully clothed, suitable for all audiences.`
   );

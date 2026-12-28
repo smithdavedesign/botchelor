@@ -22,6 +22,7 @@
  *    person's first stored action, not their first visit.
  * Read-only. Nothing here touches money: no orders, no prices, no amounts (the owner's rule).
  */
+import { offShowSql } from "./brought";
 import { addDays, dayDiff, daysBetween, isDay, isoDay, weekOf } from "./chart";
 import { notPersonaSql } from "./step-in-shared";
 import { portraitPathSql } from "./portrait-sql";
@@ -87,7 +88,7 @@ function windowOf(q: InsightsQuery): Window {
 
 /* ------------------------------------------------- the grids ------------------------------------------------- */
 
-const MEASURES = ["characters", "dates", "aired", "first_dates", "texts", "swipes", "matches", "accounts", "sessions", "calls", "votes", "feedback", "people_feedback", "steps"] as const;
+const MEASURES = ["characters", "brought", "dates", "aired", "first_dates", "texts", "swipes", "matches", "accounts", "sessions", "calls", "votes", "feedback", "people_feedback", "steps"] as const;
 export type Measure = (typeof MEASURES)[number];
 
 /** One day's count of one measure, for one combination of who did it, whether a house character was in it, and whether it was ours. */
@@ -121,13 +122,17 @@ const FOLLOWED = `exists (select 1 from episodes f where f.followup_of = e.id an
 const GRID_SQL: Record<Measure, string> = {
   // Characters: made on the web, over MCP, or a house character (the seasons' generated newcomers). The code-defined
   // house cast is written when the schema is made (on production, 2026-10-13 and 14), so a house character only counts
-  // as created when the season generator drew it (season_candidates) and it wasn't rejected.
+  // as created when the season generator drew it (season_candidates) and it wasn't rejected. One brought from another app
+  // wasn't made here: it has a count of its own.
   characters: `select 'characters'::text as measure, ${DAY("c.created_at")} as day,
       (not c.is_house and c.created_via = 'web') as people, (not c.is_house and c.created_via = 'mcp') as agents, c.is_house as house,
       coalesce(c.owner_id = any($3::text[]), false) as ours, ''::text as key, count(*)::int as n
-    from characters c where c.created_at >= $1 and c.created_at < $2 and ${notPersonaSql("c")}
+    from characters c where c.created_at >= $1 and c.created_at < $2 and ${notPersonaSql("c")} and c.brought_at is null
       and (not c.is_house or exists (select 1 from season_candidates sc where sc.character_id = c.id and sc.status <> 'rejected'))
     group by 2, 3, 4, 5, 6`,
+  // Characters brought from another app. Only people bring one.
+  brought: `select 'brought', ${DAY("c.brought_at")}, true, false, false, coalesce(c.owner_id = any($3::text[]), false), '', count(*)::int
+    from characters c where c.brought_at >= $1 and c.brought_at < $2 group by 2, 6`,
   // Dates started (booked), by the ending the engine decided.
   dates: `select 'dates', ${DAY("e.created_at")}, ${DATE_LENSES}, e.ending, count(*)::int
     from ${DATE_JOIN} where e.created_at >= $1 and e.created_at < $2 group by 2, 3, 4, 5, 6, 7`,
@@ -275,7 +280,7 @@ export async function loadNewcomers(db: Db, w: Window, ours: readonly string[], 
      ),
      active as (select a.id, array_agg(distinct ${DAY("a.at")}) as days from acts a join cohort c on c.id = a.id group by a.id)
      select ${DAY("c.first")} as first_day, d.days,
-            exists (select 1 from characters ch where ch.owner_id = c.id and ch.created_via = 'web' and not ch.is_house) as made_character,
+            exists (select 1 from characters ch where ch.owner_id = c.id and ch.created_via = 'web' and not ch.is_house and ch.brought_at is null) as made_character,
             exists (select 1 from ${DATE_JOIN} where ${theirs}) as first_date,
             exists (select 1 from ${DATE_JOIN} where e.followup_of is not null and ${theirs}) as second_date,
             exists (select 1 from accounts ac where ac.user_id = c.id) as account,
@@ -296,7 +301,7 @@ export const FUNNEL_STEPS = [
     label: "First seen",
     definition: "Their first action was in the period: a character, a date, a prediction, a rating or review, a follow, a vote, a chat, reaction or poll vote in a watch room, or an account. Visits that do nothing aren't stored, and only watching a room doesn't count.",
   },
-  { key: "made_character", label: "Made a character", definition: "Made a character of their own on the web." },
+  { key: "made_character", label: "Made a character", definition: "Made a character of their own on the web. One they brought from another app isn't counted here." },
   { key: "first_date", label: "First date", definition: "Booked a date, or one of their characters went on one." },
   { key: "second_date", label: "Second date", definition: "One of their characters went on a second date (a follow-up)." },
   { key: "account", label: "Made an account", definition: "Signed up with a password or Google. Texting with their own model key needs an account, so it comes first." },
@@ -394,6 +399,7 @@ export type CharacterRow = {
 /**
  * The characters with the most dates in the selected period: dates, aired, first dates that led to a second date, and
  * reviews posted in the period. Dates by our identities are left out unless asked for; the segment picks the characters.
+ * One that's off the show is its owner's alone, so it isn't named here either.
  */
 export async function topCharacters(db: Db, q: InsightsQuery, ours: readonly string[]): Promise<CharacterRow[]> {
   const w = windowOf(q);
@@ -415,7 +421,7 @@ export async function topCharacters(db: Db, q: InsightsQuery, ours: readonly str
        from per join characters c on c.id = per.id
        left join (select character_id, count(*)::int as reviews, avg(stars)::float8 as stars
                     from character_reviews where created_at >= $1 and created_at < $2 group by character_id) r on r.character_id = c.id
-      where ${CHARACTER_SEGMENT_SQL[q.segment]} and ($4 or not coalesce(c.owner_id = any($3::text[]), false))
+      where ${CHARACTER_SEGMENT_SQL[q.segment]} and not ${offShowSql("c")} and ($4 or not coalesce(c.owner_id = any($3::text[]), false))
       order by per.dates desc, c.name
       limit ${TOP_CHARACTERS}`,
     [w.currentStart, w.end, ours, q.includeOurs],
@@ -844,7 +850,8 @@ export async function loadInsights(db: Db, q: InsightsQuery, now = new Date()): 
       spark: p.current.map((d) => current.filter((n) => n.first_day === d).length),
     },
     count("accounts", "Accounts created", "New accounts, with a password or Google. Only people have them.", "people", accounts),
-    count("characters", "Characters created", "Made by people on the web, by agents over MCP, or new house characters for the seasons (House).", "segment", characterSeries),
+    count("characters", "Characters created", "Made by people on the web, by agents over MCP, or new house characters for the seasons (House). Ones brought from another app aren't in it.", "segment", characterSeries),
+    count("brought", "Characters brought", "Characters people brought here from another app. Counted apart: none of them is in Characters created.", "people", both("brought", false)),
     count("dates_started", "Dates started", "Dates booked. People: on the web; Agents: over MCP; House: a house character on the date.", "segment", dates),
     count("dates_aired", "Dates aired", "Dates revealed to the audience in the period.", "segment", both("aired", true)),
     rate(

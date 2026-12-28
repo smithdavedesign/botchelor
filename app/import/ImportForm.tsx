@@ -35,9 +35,8 @@ import {
   type HistoryItem,
   type KeptHistory,
 } from "@/lib/import-history";
-import type { ImportHandoff } from "@/lib/cai-export";
 import { CHAT_UNDER_18, underageChat } from "@/lib/age-said";
-import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
+import { useHanded } from "./Handed";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -93,18 +92,6 @@ async function readHistory(text: string, name: string): Promise<{ items: History
   }
 }
 
-/** What the export reader left for this page (app/tools/character-ai-export), taken out of the tab's storage as it's read. */
-function takeHandoff(): ImportHandoff | null {
-  try {
-    const raw = sessionStorage.getItem(IMPORT_HANDOFF_KEY);
-    sessionStorage.removeItem(IMPORT_HANDOFF_KEY);
-    const left = raw ? (JSON.parse(raw) as Partial<ImportHandoff>) : null;
-    return left && typeof left.text === "string" && typeof left.history === "string" ? { text: left.text, history: left.history, leftOut: Number(left.leftOut) || 0 } : null;
-  } catch {
-    return null;
-  }
-}
-
 const listWords = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 type Imported = Extract<ImportResult, { ok: true }>;
@@ -119,13 +106,16 @@ export default function ImportForm({ from = null, history = false }: { from?: st
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
-  const [text, setText] = useState("");
+  // Somebody from the export reader is in the boxes: the page says so first, and nothing offers to write over them.
+  const handed = useHanded();
+  const openedWith = useRef(handed);
+  const [text, setText] = useState(() => handed?.text.slice(0, IMPORT_TEXT_MAX) ?? "");
   const [busy, setBusy] = useState(false);
+  /** Some of what's in the boxes has gone to a reader. */
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
-  // Somebody from the export reader is in the boxes: the page says so first, and nothing offers to write over them.
-  const [handed, setHanded] = useState<ImportHandoff | null>(null);
-  const [historyText, setHistoryText] = useState("");
+  const [historyText, setHistoryText] = useState(() => (history && handed?.history.slice(0, IMPORT_TEXT_MAX)) || "");
   // The card's own scenario, example dialogue and lorebook are read with the paste unless the person unticks it.
   const [useCard, setUseCard] = useState(true);
   const [review, setReview] = useState<Review | null>(null);
@@ -136,15 +126,15 @@ export default function ImportForm({ from = null, history = false }: { from?: st
   const pending = useMemo(() => (history ? historySource(historyText, useCard ? card : null, leftOut) : null), [history, historyText, useCard, card, leftOut]);
   const long = pending && trimNote(pending, t, locale);
 
+  // It arrives just after a page that opens with this form on it, which then shows them first.
   useEffect(() => {
-    const left = takeHandoff();
-    if (!left) return;
-    setText(left.text.slice(0, IMPORT_TEXT_MAX));
-    if (history) setHistoryText(left.history.slice(0, IMPORT_TEXT_MAX));
-    setHanded(left);
+    if (!handed || handed === openedWith.current) return;
+    openedWith.current = handed;
+    setText(handed.text.slice(0, IMPORT_TEXT_MAX));
+    if (history) setHistoryText(handed.history.slice(0, IMPORT_TEXT_MAX));
+    setSent(false);
     form.current?.scrollIntoView({ block: "start" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
-  }, []);
+  }, [handed, history]);
 
   /** A refusal, said on the page and counted (import_failed) so the funnel shows where pastes stop. */
   function refuse(message: string, reason: ImportFailure) {
@@ -184,6 +174,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
       let readBy: ReadBy = null;
       const first = importCharacter(text);
       if (first.ok === "free_text") {
+        setSent(true);
         const read = await readFreeText(first.text);
         if (read && "refused" in read) {
           refuse(read.refused, "minor");
@@ -227,6 +218,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     }
     const started = historyStartedEvent({ pasted: historyText.trim().length > 0, card: (fromCard?.has.length ?? 0) > 0, trimmed: source.trimmed }, from);
     queueEvent(started.name, started.props);
+    setSent(true);
     const read = await readHistory(source.text, name);
     if ("failed" in read && read.failed === "minor") {
       refuse(t(CHAT_UNDER_18), "minor");
@@ -321,12 +313,14 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     <form
       ref={form}
       className="import-form"
+      // Pressed before this script runs, the form sends nothing: what they pasted never lands in an address.
+      method="dialog"
       onSubmit={(e) => {
         e.preventDefault();
         void bringIn();
       }}
     >
-      {handed && (
+      {handed && !sent && (
         <p className="muted small" role="status">
           {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button: t("Bring them in") })}
         </p>

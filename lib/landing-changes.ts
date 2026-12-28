@@ -35,6 +35,10 @@ export const LANDING_CHANGES: readonly LandingChange[] = [
   // The Character.AI export reader (2026-12-27, lib/cai-export.ts): a new page, and what Character.AI has said about its
   // sale brought up to date on the two pages that quote it. The day after the merge.
   ...["/tools/character-ai-export", "/guides/save-character-ai", "/alternatives/character-ai"].map((path) => ({ path, changedAt: "2026-12-28T00:00:00Z" })),
+  // The short form on /import (2026-12-28, app/import/BringForm.tsx), and the pages that send people to it, which now say
+  // what it does. The day after the merge.
+  ...["character-ai", "janitor-ai", "spicychat", "chai", "replika", "nomi", "kindroid"].map((slug) => ({ path: `/alternatives/${slug}`, changedAt: "2026-12-29T00:00:00Z" })),
+  ...["/import", "/guides/save-character-ai"].map((path) => ({ path, changedAt: "2026-12-29T00:00:00Z" })),
 ];
 
 const DAY_MS = 86_400_000;

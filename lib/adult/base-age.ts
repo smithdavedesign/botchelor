@@ -21,7 +21,9 @@
  *
  * The house cast is curated and always in. An admin's acceptance also lifts the GPU catalog's hold (age_hold).
  */
+import { offShowSql } from "../brought";
 import type { Db } from "../db";
+import { handedOut } from "../kept-files";
 import { approvedPortraitSelect } from "../portrait-sql";
 import { dataUrlLooksBlurred } from "../picture-blur";
 import { DELETED_OWNER } from "../rules";
@@ -112,6 +114,8 @@ export type BaseAgeWaiting = {
   by: string | null;
   held: boolean;
   portrait: string | null;
+  /** The address it opens at for the admin looking, whoever's it is. */
+  face: string | null;
   blurred: boolean;
 };
 
@@ -121,9 +125,9 @@ const BLUR_READ_MAX = 1_200_000;
 const BLUR_READS = 60;
 
 export async function baseAgeWaiting(db: Db, limit = 200): Promise<BaseAgeWaiting[]> {
-  const { rows } = await db.query<Omit<BaseAgeWaiting, "blurred"> & { small: boolean; created_at: Date }>(
+  const { rows } = await db.query<Omit<BaseAgeWaiting, "face" | "blurred"> & { off_show: boolean; small: boolean; created_at: Date }>(
     `select w.*, coalesce((select octet_length(a.url) <= ${BLUR_READ_MAX} from character_assets a where a.id = w.portrait), false) as small from (
-      select c.id, c.name, c.age, c.bio, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held, c.created_at,
+      select c.id, c.name, c.age, c.bio, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held, c.created_at, ${offShowSql("c")} as off_show,
             -- The newest approved portrait the asset route can serve: a PG one first (anyone sees it), else an adult one (an
             -- admin with an 18+ session does). A newer adult one came up blank on this page (David, 2026-11-30: "can't see a few").
             (select a.id from character_assets a where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved' and a.url is not null
@@ -143,7 +147,11 @@ export async function baseAgeWaiting(db: Db, limit = 200): Promise<BaseAgeWaitin
     const urls = (await db.query<{ id: string; url: string | null }>(`select id, url from character_assets where id = any($1::text[])`, [toRead])).rows;
     for (const u of urls) if (await dataUrlLooksBlurred(u.url)) blurred.add(u.id);
   }
-  return rows.map(({ small: _small, created_at: _at, ...r }) => ({ ...r, blurred: r.portrait !== null && blurred.has(r.portrait) }));
+  return rows.map(({ small: _small, created_at: _at, off_show, ...r }) => ({
+    ...r,
+    face: r.portrait && handedOut(`/api/assets/${r.portrait}`, off_show),
+    blurred: r.portrait !== null && blurred.has(r.portrait),
+  }));
 }
 
 /** Whether the character's base image now (currentPortraitSql) is a blur: nothing an admin can accept as over 18. */

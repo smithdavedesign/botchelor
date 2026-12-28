@@ -12,6 +12,7 @@
  *  - Nothing is kept and no audio is logged; the characters voiced are counted (companion_call, stage "voice").
  */
 import { track } from "./analytics";
+import { knownThreadSql } from "./brought";
 import { loadCharacter } from "./character";
 import { COMPANION_GUEST_IP_LIMITS } from "./companion";
 import { auraVoiceFor, speakAura } from "./companion-live";
@@ -65,7 +66,7 @@ export async function callVoice(
   const { rows } = await db.query<{ id: string; text: string; role: string; on_call: boolean; replaced_by: string | null; character_id: string; paused_at: string | null; created_at: string }>(
     `select m.id, m.text, m.role, m.on_call, m.replaced_by, t.character_id, t.paused_at, m.created_at
        from companion_messages m join companion_threads t on t.id = m.thread_id
-      where m.id = any($1::text[]) and t.id = $2 and t.user_id = $3
+      where m.id = any($1::text[]) and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}
       order by m.created_at asc, m.id asc`,
     [ids, threadId, userId],
   );
