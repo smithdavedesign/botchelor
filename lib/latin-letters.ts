@@ -81,7 +81,7 @@ function spellHangul(syllables: string): string {
     .replaceAll("_", "");
 }
 
-const inHiragana = (text: string): string => text.replace(/[ァ-ヶヽヾ]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) - 0x60));
+export const inHiragana = (text: string): string => text.replace(/[ァ-ヶヽヾ]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) - 0x60));
 
 function spellKana(text: string): string {
   return (
