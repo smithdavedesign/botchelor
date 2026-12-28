@@ -401,6 +401,7 @@ body{font-family:Inter,system-ui,sans-serif;color:#fff;position:relative}
 .face{flex:none;width:58px;height:58px;border-radius:50%;object-fit:cover;object-position:50% 12%;border:2px solid #fff;background:#2a1433}
 .who{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffb3cb;margin-bottom:4px;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .said{font-size:23px;font-weight:600;line-height:1.28;text-wrap:balance;text-shadow:0 1px 10px rgba(0,0,0,.75)}
+.line.big{top:auto;bottom:146px}
 .line.big .said{font-size:26px;line-height:1.24}
 .title{position:absolute;left:24px;right:24px;top:500px;text-align:center}
 .title .who{margin-bottom:8px}
@@ -410,7 +411,11 @@ body{font-family:Inter,system-ui,sans-serif;color:#fff;position:relative}
 
 const frame = (body) => `${HEAD}${STYLE}</head><body>${body}</body></html>`;
 
-/** The words over a picture (pure), transparent everywhere else: whose they are, their face for them, and the act or the REC light at the top. */
+/**
+ * The words over a picture (pure), transparent everywhere else: whose they are, their face for them, and the act or the
+ * REC light at the top. `big` is the loop's: read at a phone's width inside a phone, and clear of the last fifth, where
+ * the home page has its "Watch" button (app/ux/front.css .home-clip-tap).
+ */
 export function captionHtml({ who, face = null, text, act = null, rec = false, big = false }, { base }) {
   return frame(
     `<div class="shade"></div>${act || rec ? '<div class="shade top"></div>' : ""}${act ? `<p class="act">${esc(act)}</p>` : ""}${rec ? '<p class="rec"><i></i>REC</p>' : ""}` +

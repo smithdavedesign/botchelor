@@ -176,8 +176,10 @@ async function main() {
     const myChar = data.chars[0].id;
     const aired = data.episodes[0].id;
     // The day's clip in a stranger's home hero (lib/home-clip.ts), sent the way the daily clip sends it (the script's own
-    // cut and upload, against this server): a few seconds of HOME_CLIP_SAMPLE (a rendered clip) when given, else of a
-    // test pattern. Best effort: with no ffmpeg, home is audited as it is without a clip.
+    // cut and upload, against this server): HOME_CLIP_SAMPLE (the loop.mp4 scripts/clips/short-film.mjs made) when given,
+    // else a test pattern. On a date of its own: home never plays one of the demo cast's (lib/our-traffic.ts
+    // OUR_TEST_NAMES), and showed the show's ad here instead. Best effort: with no ffmpeg, home is audited as it is
+    // without a clip.
     try {
       const { makeWebClip, uploadWebClip } = await import("./clips/daily-clip.mjs");
       const dir = join(OUT, "home-clip");
@@ -187,9 +189,18 @@ async function main() {
         src = join(dir, "pattern.mp4");
         execFileSync(process.env.FFMPEG || "ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=480x854:r=24:d=4", "-pix_fmt", "yuv420p", src]);
       }
-      const window = process.env.HOME_CLIP_SAMPLE ? { start: 2, seconds: 12 } : { start: 0, seconds: 3 };
+      const window = { start: 0, seconds: process.env.HOME_CLIP_SAMPLE ? 14 : 3 };
       const made = makeWebClip({ mp4: src, dir, name: "web", window });
-      const sent = await uploadWebClip({ base, key: ADMIN_PASSWORD, episode: aired, loop: made.loop, poster: made.poster, seconds: window.seconds });
+      const viewer = persona();
+      const call = client(base);
+      const star = await call(
+        "/api/characters",
+        { name: "Ottilie Brandvold", age: 34, bio: "Tunes church organs and sleeps in the van between them.", traits: ["patient", "wry", "loud"], want: "Someone who hums back", dealbreaker: "Clapping between movements", attest: true, keep_name: true },
+        viewer,
+      );
+      const date = await call("/api/episodes", { character_id: star.id, partner_id: "house-teo" }, viewer);
+      await call(`/api/episodes/${date.id}/reveal`, {}, viewer);
+      const sent = await uploadWebClip({ base, key: ADMIN_PASSWORD, episode: date.id, loop: made.loop, poster: made.poster, seconds: window.seconds });
       console.log(sent.ok ? "Home clip: seeded" : `Home clip: not seeded (${sent.status} ${sent.error})`);
     } catch (e) {
       console.log(`Home clip: not seeded (${String(e?.message ?? e).slice(0, 120)})`);

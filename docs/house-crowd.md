@@ -111,6 +111,8 @@ from what the show makes of the date (`scripts/clips/short-film.mjs`, 2026-12-28
   own when Venice is down; `--silent` or `CLIP_SILENT=1` for none), and a caption file with the pair, the best line,
   the link and tags.
 
+![Ten frames of a date's short version: the title over the two of them in a hot air balloon, lines captioned with the speaker's face, Teo's confessional, and the ending, "A 19th date"](screenshots/short-film.webp)
+
 To try one without sending or spending anything:
 
 ```
