@@ -32,8 +32,11 @@ export function listParts(locale: Locale, items: readonly string[]): { text: str
     .map((part) => ({ text: part.value, item: part.type === "element" ? next++ : null }));
 }
 
-/** A label inside a sentence: its first letter small, except in German, whose nouns keep their capital. */
-export const midSentence = (locale: Locale, text: string): string => (locale === "de" ? text : text.charAt(0).toLocaleLowerCase(HTML_LANG[locale]) + text.slice(1));
+/** A phrase that opens a sentence: its first letter capital. */
+export const openSentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** One inside a sentence: its first letter small, except in German, whose nouns keep their capital. */
+export const midSentence = (locale: Locale, text: string): string => (locale === "de" ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
 /**
  * A label in a longer one: `{label}` filled as it stands where the text opens with it ("Fantasy names"), and as part of

@@ -47,6 +47,7 @@ import { fillNodes } from "@/app/fillNodes";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { msg } from "@/lib/i18n/translate";
 import { newCharacterLanguage } from "@/lib/i18n/locales";
+import { formFor } from "@/lib/i18n/words";
 import {
   hasExtras,
   LOVE_LANGUAGES,
@@ -1583,7 +1584,7 @@ export default function CreateWizard({
                   required
                   maxLength={TRAIT_MAX}
                   aria-label={tr("Trait {n}", { n: i + 1 })}
-                  placeholder={tr("e.g. {example}", { example: tr(EXAMPLE.traits[i]) })}
+                  placeholder={tr("e.g. {example}", { example: formFor("feminine", tr(EXAMPLE.traits[i])) })}
                   value={traits[i]}
                   onChange={(e) => setTraits((prev) => prev.map((t, j) => (j === i ? e.target.value : t)))}
                   {...invalidProps(issueMap.get(`trait${i + 1}`), `trait${i + 1}`)}
