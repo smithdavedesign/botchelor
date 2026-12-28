@@ -237,19 +237,20 @@ describe("the companion tool", () => {
     const before = await counted();
     const line = "We ordered 12 croissants and I'm hopeless at folding them.";
     await call({ action: "remember", thread_id, text: line }, ctx);
-    expect([await counted(), asked, crisis()]).toEqual([before + 1, 1, 1]);
+    // Asked about the age twice: whether they say it of themselves, and whose it is in a note.
+    expect([await counted(), asked, crisis()]).toEqual([before + 1, 2, 1]);
 
     for (let i = 0; i < COMPANION_AGENT_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion_agent', $1, now())`, [agent]);
     const limited = await call({ action: "remember", thread_id, text: "We ordered 12 croissants." }, ctx);
     expect([limited.isError, limited.structuredContent?.code]).toEqual([true, "rate_limited"]);
-    expect([asked, crisis()]).toEqual([1, 1]);
+    expect([asked, crisis()]).toEqual([2, 1]);
     expect(JSON.stringify((await call({ action: "memory", thread_id }, ctx)).structuredContent.facts)).not.toContain("croissants");
 
     // Nobody to ask: a maybe is a crisis, and a plain statement of the other kind closes the chat.
     expect(JSON.stringify(await call({ action: "remember", thread_id, text: line }, ctx))).toContain("988");
     await call({ action: "carry_on", thread_id }, ctx);
     expect((await call({ action: "remember", thread_id, text: "I'm 15" }, ctx)).structuredContent?.code).toBe("adults_only");
-    expect([asked, crisis()]).toEqual([1, 1]);
+    expect([asked, crisis()]).toEqual([2, 1]);
   });
 
   // The walkable town (docs/PRDs/walkable-heartsease.md, 2.73.0): two actions on this tool, so the tool list doesn't grow.
