@@ -12,7 +12,7 @@ The show's Discord isn't posted from here: the hourly lobby job posts the episod
 
 ## The vote link clips end on (2026-11-08)
 
-Clips are made by `scripts/clips/post-kit.mjs` (#1392). Its end card and caption send people to **botchelor.com/vote**, which lands on tonight's situation vote (`/watch#situation`, lib/situations.ts) tagged `utm_source=<s>&utm_medium=clip` (`?s=tiktok` by default in the caption). The winning situation becomes the next day's date, so a clip of it closes the loop the competitor review found working on TikTok ("Fruit Love Island": 10M+ views an episode, with a vote that changed the next episode): you voted, here's what happened.
+Clips are made by `scripts/clips/post-kit.mjs` (#1392). In the full format (`EPISODE_FORMAT=full`), on a night with a vote, the last card and the caption send people to **botchelor.com/vote**, which lands on tonight's situation vote (`/watch#situation`, lib/situations.ts) tagged `utm_source=<s>&utm_medium=clip` (`?s=tiktok` by default in the caption). The winning situation becomes the next day's date, so a clip of it closes the loop the competitor review found working on TikTok ("Fruit Love Island": 10M+ views an episode, with a vote that changed the next episode): you voted, here's what happened.
 
 ## Running manually
 

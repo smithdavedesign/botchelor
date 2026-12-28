@@ -80,6 +80,18 @@ async function openDetails(page) {
   await page.waitForTimeout(150);
 }
 
+/** The character one-sentence create drafts, on /create: drafted here, or still in this browser from the state before. */
+async function meetThem(page) {
+  const box = page.locator("#express-text");
+  const met = page.locator(".appear-line");
+  await box.or(met).first().waitFor();
+  if (await box.count()) {
+    await box.fill("A lighthouse keeper who repairs old radios and listens to ships talk at night.");
+    await page.getByRole("button", { name: "Make them", exact: true }).click();
+  }
+  await met.waitFor({ timeout: 20_000 });
+}
+
 async function main() {
   if (!process.env.CHROMIUM_PATH) throw new Error("Set CHROMIUM_PATH to a local Chromium; this script never downloads one.");
   const only = (process.env.ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -176,8 +188,10 @@ async function main() {
     const myChar = data.chars[0].id;
     const aired = data.episodes[0].id;
     // The day's clip in a stranger's home hero (lib/home-clip.ts), sent the way the daily clip sends it (the script's own
-    // cut and upload, against this server): a few seconds of HOME_CLIP_SAMPLE (a rendered clip) when given, else of a
-    // test pattern. Best effort: with no ffmpeg, home is audited as it is without a clip.
+    // cut and upload, against this server): HOME_CLIP_SAMPLE (the loop.mp4 scripts/clips/short-film.mjs made) when given,
+    // else a test pattern. On a date of its own: home never plays one of the demo cast's (lib/our-traffic.ts
+    // OUR_TEST_NAMES), and showed the show's ad here instead. Best effort: with no ffmpeg, home is audited as it is
+    // without a clip.
     try {
       const { makeWebClip, uploadWebClip } = await import("./clips/daily-clip.mjs");
       const dir = join(OUT, "home-clip");
@@ -187,9 +201,18 @@ async function main() {
         src = join(dir, "pattern.mp4");
         execFileSync(process.env.FFMPEG || "ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=480x854:r=24:d=4", "-pix_fmt", "yuv420p", src]);
       }
-      const window = process.env.HOME_CLIP_SAMPLE ? { start: 2, seconds: 12 } : { start: 0, seconds: 3 };
+      const window = { start: 0, seconds: process.env.HOME_CLIP_SAMPLE ? 14 : 3 };
       const made = makeWebClip({ mp4: src, dir, name: "web", window });
-      const sent = await uploadWebClip({ base, key: ADMIN_PASSWORD, episode: aired, loop: made.loop, poster: made.poster, seconds: window.seconds });
+      const viewer = persona();
+      const call = client(base);
+      const star = await call(
+        "/api/characters",
+        { name: "Ottilie Brandvold", age: 34, bio: "Tunes church organs and sleeps in the van between them.", traits: ["patient", "wry", "loud"], want: "Someone who hums back", dealbreaker: "Clapping between movements", attest: true, keep_name: true },
+        viewer,
+      );
+      const date = await call("/api/episodes", { character_id: star.id, partner_id: "house-teo" }, viewer);
+      await call(`/api/episodes/${date.id}/reveal`, {}, viewer);
+      const sent = await uploadWebClip({ base, key: ADMIN_PASSWORD, episode: date.id, loop: made.loop, poster: made.poster, seconds: window.seconds });
       console.log(sent.ok ? "Home clip: seeded" : `Home clip: not seeded (${sent.status} ${sent.error})`);
     } catch (e) {
       console.log(`Home clip: not seeded (${String(e?.message ?? e).slice(0, 120)})`);
@@ -440,15 +463,24 @@ async function main() {
       },
       {
         // One-sentence create (lib/express-create.ts): a first-time visitor's first screen is one box; "Make them" drafts
-        // the sheet (the stub showrunner answers) and lands on Look with a look already picked. Before the sample route
-        // below: that one leaves a half-built draft in this browser, and a draft brings the form back instead of the box.
+        // the sheet (the stub showrunner answers) and shows them whole on one screen (app/create/Appear.tsx). Before the
+        // sample route below: that one leaves a half-built draft in this browser, and a draft brings the form back
+        // instead of the box.
         name: "create-express",
         path: "/create",
         walk: async (page) => {
-          await page.locator("#express-text").fill("A lighthouse keeper who repairs old radios and listens to ships talk at night.");
-          await page.getByRole("button", { name: "Make them", exact: true }).click();
-          await page.getByText("Give them a look").waitFor({ timeout: 20_000 });
-          await page.getByText("A look that fits your words is already picked").waitFor();
+          await meetThem(page);
+          await page.getByRole("button", { name: /^Create / }).waitFor();
+        },
+      },
+      {
+        // "Change something" on that screen: the builder's form, filled in with them, and one button back to them.
+        name: "create-express-change",
+        path: "/create",
+        walk: async (page) => {
+          await meetThem(page);
+          await page.getByRole("button", { name: "Change something" }).click();
+          await page.getByRole("button", { name: /^Go back to / }).waitFor();
         },
       },
       {
@@ -460,7 +492,7 @@ async function main() {
         walk: async (page) => {
           await page.locator("#home-express-text").fill("A night-shift baker who names every sourdough starter.");
           await page.locator(".home-express button[type=submit]").click();
-          await page.getByText("Give them a look").waitFor({ timeout: 30_000 });
+          await page.locator(".appear-line").waitFor({ timeout: 30_000 });
           if (new URL(page.url()).search) throw new Error(`the sentence's address wasn't cleaned: ${page.url()}`);
         },
       },

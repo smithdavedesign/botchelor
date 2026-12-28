@@ -40,7 +40,7 @@ export const GET = handle(async (req: Request) => {
  * Owner-only (a signed-in admin account, or the admin key x-frontier-key: lib/admin-auth.ts): the day's clip for the home page (lib/home-clip.ts), sent by
  * scripts/clips/daily-clip.mjs once the clip is rendered. A multipart form: `episode` (the date's id), `loop` (a small
  * muted MP4), `poster` (a JPEG of its first frame), `width`, `height`, `seconds`, and optionally `day` (YYYY-MM-DD,
- * else today) and `cut` with `cut_seconds` (the whole clip with its voices, for the episode page's 60-second version;
+ * else today) and `cut` with `cut_seconds` (the whole clip with its voices, for the episode page's short version;
  * without one the date keeps the cut it has). The route itself checks the date: aired, public, not hidden, both characters public; anything else is
  * refused, whatever the caller says. One clip per date: sending a date's clip again replaces it.
  */

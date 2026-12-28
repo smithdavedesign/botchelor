@@ -116,6 +116,9 @@ import {
 } from "@/lib/express-text";
 import { isPastPg } from "@/lib/safety-reasons";
 import PastPgDoor, { type PastPgDoorLink } from "./PastPgDoor";
+import NameTaken from "./NameTaken";
+import Appear from "./Appear";
+import { faceFor, useDraftFace } from "./useDraftFace";
 import { FieldIssue, IssueContext, invalidProps } from "./FieldIssue";
 import { placedTexts, placeServerIssues, selectorOf, sheetIssues, type FormIssue, type IssueStep, type SheetDraft } from "./sheet-issues";
 
@@ -556,6 +559,14 @@ export default function CreateWizard({
   const saidStarted = useRef(false);
   const [expressName, setExpressName] = useState("");
   const [expressBusy, setExpressBusy] = useState(false);
+  // From the home page they're on their way in from the first paint, before the sentence has been picked up.
+  const [arriving, setArriving] = useState(fromHome);
+  // Made from a sentence: their review is the one screen they appear on (app/create/Appear.tsx), not the read-back.
+  const [appear, setAppear] = useState(false);
+  const takes = useRef(0);
+  // The take before this one, one tap away; and what to say when another didn't come.
+  const [before, setBefore] = useState<Take | null>(null);
+  const [takeNote, setTakeNote] = useState<string | null>(null);
   // Which example filled the box, if one did and it wasn't typed over (the started event says so).
   const expressExample = useRef<string | null>(null);
   // What the draft was, said where it matters: on the form when it fell short or failed, on Look and Review when it came.
@@ -623,8 +634,12 @@ export default function CreateWizard({
       clearTimeout(t);
     };
   }, [sheet.name, edit, init?.name, nameTouched]);
+  const showAppear = appear && step === S.review;
   const nameClash = nameTaken !== null && nameTaken.name.toLowerCase() === sheet.name.trim().toLowerCase();
   const setSoulField = (k: keyof Soul, v: string | boolean) => setSoul((p) => ({ ...p, [k]: v }));
+
+  // Their face, drawn while the person reads about them (lib/draft-face.ts). A picture they came with is their face.
+  const { face, drawing, ...faceStore } = useDraftFace(showAppear && !startArt && !created, faceFor(Number(sheet.age), extras));
 
   // Returning here with ?character=id: skip the build and go straight to picking who they meet.
   useEffect(() => {
@@ -666,6 +681,12 @@ export default function CreateWizard({
       if (Array.isArray(d.hiding)) setHiding(d.hiding.filter((x: unknown): x is string => typeof x === "string"));
       // The steps already reached stay open (the audit, 2026-10-31: a reload restored every field but locked steps 2–7).
       if (typeof d.maxStep === "number") setMaxStep((m) => Math.max(m, Math.min(last, Math.floor(d.maxStep))));
+      if (d.appear === true && firstCharacter) {
+        setAppear(true);
+        setStep(S.review);
+        if (typeof d.say === "string") setExpressText(d.say);
+        if (d.face && typeof d.face.for === "string" && typeof d.face.id === "string" && typeof d.face.src === "string") faceStore.keep(d.face);
+      }
     } catch {
       /* a blocked or private store just means no draft; the builder still works */
     }
@@ -676,11 +697,11 @@ export default function CreateWizard({
   useEffect(() => {
     if (created || edit) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep, ...(appear ? { appear, say: expressText, face } : {}) }));
     } catch {
       /* ignore */
     }
-  }, [sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep, created, edit]);
+  }, [sheet, traits, pronouns, voice, appearance, hue, soul, autonomy, extras, hiding, maxStep, appear, expressText, face, created, edit]);
 
   /**
    * Fills every step from a sample and goes straight to Review (2026-11-07 audit, item 5: a sample still took eight
@@ -702,6 +723,7 @@ export default function CreateWizard({
     setLookId(null);
     setTriedNext(false);
     setFromSample(true);
+    setAppear(false);
     setExpressOpen(false);
     setExpressNote(null);
     setMaxStep(last);
@@ -721,13 +743,43 @@ export default function CreateWizard({
     window.scrollTo({ top: 0 });
   }
 
+  const takeNow = (): Take => ({ sheet, traits, pronouns, voice, appearance, extras });
+  /** Puts a drafted character in the form, whole. */
+  function putTake(take: Take) {
+    const { looks } = take.extras;
+    setNameTouched(true);
+    setSheet(take.sheet);
+    setTraits(take.traits);
+    setPronouns(take.pronouns);
+    setVoice(take.voice);
+    setExtrasState(take.extras);
+    setLookChanged(false);
+    // Their own words about the look stay theirs; otherwise the line is the suggested look's, replaced as picks change.
+    const looksLine = looks?.gender ? looksAppearance(looks) : "";
+    autoAppearance.current = looksLine || null;
+    appearanceTyped.current = Boolean(take.appearance.trim()) && take.appearance !== looksLine;
+    setAppearance(take.appearance || looksLine);
+    setSoul(EMPTY_SOUL);
+    setHiding([]);
+    setFromSample(false);
+    setTriedNext(false);
+  }
+  /** Back to the take before this one, and this one is then the one to go back to. */
+  function swapTakes() {
+    if (!before) return;
+    setBefore(takeNow());
+    putTake(before);
+    setTakeNote(null);
+  }
+
   /**
-   * "Meet them": the server drafts the whole sheet from the sentence (POST /api/characters/draft, the import reader on
-   * the show's free model). A draft with everything goes straight to Look, with a look already picked; one that's short,
-   * or a name someone has, opens the form with what came in; and when no draft comes at all (the model is down or slow,
-   * a limit, words the show refuses) the form opens with their words in the bio and one sentence saying why.
+   * "Make them": the server drafts the whole sheet from the sentence (POST /api/characters/draft, the import reader on
+   * the show's free model). A whole character appears on a screen of their own (app/create/Appear.tsx), one whose typed
+   * name somebody has too: that screen offers free ones. One that's short opens the form with what came in; and when no
+   * draft comes at all (the model is down or slow, a limit, words the show refuses) the form opens with their words in
+   * the bio and one sentence saying why. `again`: another take on the same words; without one, who they have stays.
    */
-  async function meetThem() {
+  async function meetThem({ again = false } = {}) {
     const text = expressText.trim();
     if (expressBusy || text.length < EXPRESS_TEXT_MIN) return;
     const place = expressPlace.current;
@@ -737,14 +789,22 @@ export default function CreateWizard({
     };
     const failed = (reason: ExpressFailure, message?: string | null, pastPg = false) => {
       send(expressFailedEvent(reason));
-      openForm({ kind: "failed", line: expressFailureLine(reason, message), pastPg });
+      if (again) setTakeNote(tr("Another take didn't come just now. {name} is still here.", { name: shortName(sheet.name) }));
+      else openForm({ kind: "failed", line: expressFailureLine(reason, message), pastPg });
     };
     setExpressBusy(true);
     setError(null);
+    setTakeNote(null);
+    if (again) takes.current += 1;
     // An example word for word, whether tapped here or on home's box (which hands over only the words).
     send(expressStartedEvent({ length: text.length, named: Boolean(expressName.trim()), example: expressExample.current === text || EXPRESS_EXAMPLES.some((ex) => ex.text === text) }));
     try {
-      const { ok, status, data } = await requestJson("/api/characters/draft", { text, ...(expressName.trim() ? { name: expressName.trim() } : {}) }, "POST", { timeoutMs: EXPRESS_CLIENT_TIMEOUT_MS });
+      const { ok, status, data } = await requestJson(
+        "/api/characters/draft",
+        { text, ...(expressName.trim() ? { name: expressName.trim() } : {}), ...(again ? { take: takes.current } : {}) },
+        "POST",
+        { timeoutMs: EXPRESS_CLIENT_TIMEOUT_MS },
+      );
       const d = data.draft as ImportedDraft | undefined;
       if (!ok || !d || typeof d !== "object" || !d.sheet) {
         const reason: ExpressFailure = isExpressFailure(data.reason) ? data.reason : status === 429 ? "limited" : "model";
@@ -752,39 +812,43 @@ export default function CreateWizard({
         return;
       }
       const str = (v: unknown) => (typeof v === "string" ? v : "");
-      setNameTouched(true);
-      setSheet({ name: str(d.sheet.name), age: str(d.sheet.age), bio: str(d.sheet.bio) || text, want: str(d.sheet.want), dealbreaker: str(d.sheet.dealbreaker) });
-      setTraits([str(d.traits?.[0]), str(d.traits?.[1]), str(d.traits?.[2])]);
-      setPronouns(str(d.pronouns));
-      setVoice(str(d.voice));
-      const extra: CharacterExtras = d.extras && typeof d.extras === "object" ? d.extras : {};
-      setExtrasState(withSiteLanguage(extra));
-      setLookChanged(false);
-      // Their own words about the look stay theirs; otherwise the line is the suggested look's, replaced as picks change.
-      const looksLine = extra.looks?.gender ? looksAppearance(extra.looks) : "";
-      autoAppearance.current = looksLine || null;
-      appearanceTyped.current = Boolean(str(d.appearance).trim());
-      setAppearance(str(d.appearance).trim() || looksLine);
-      setSoul(EMPTY_SOUL);
-      setHiding([]);
-      setFromSample(false);
-      setTriedNext(false);
-      const missing = Array.isArray(data.missing) ? data.missing.filter((x): x is string => typeof x === "string") : [];
+      const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+      const missing = strings(data.missing);
       const ready = data.ready === true && missing.length === 0;
-      const invented = (data.invented ?? {}) as { name?: unknown; age?: unknown };
-      send(expressDraftedEvent({ ready, invented_name: invented.name === true, look: Boolean(extra.looks?.gender) }));
-      setExpressNote({ kind: "drafted", ready, missing, nameTaken: data.name_taken === true, inventedName: invented.name === true, inventedAge: invented.age === true, look: Boolean(extra.looks?.gender) });
+      const taken = data.name_taken === true;
+      const whole = ready || (taken && missing.length === 0);
+      if (again && !whole) {
+        failed("unreadable");
+        return;
+      }
+      const extra: CharacterExtras = d.extras && typeof d.extras === "object" ? d.extras : {};
+      const look = Boolean(extra.looks?.gender);
+      const next: Take = {
+        sheet: { name: str(d.sheet.name), age: str(d.sheet.age), bio: str(d.sheet.bio) || text, want: str(d.sheet.want), dealbreaker: str(d.sheet.dealbreaker) },
+        traits: [str(d.traits?.[0]), str(d.traits?.[1]), str(d.traits?.[2])],
+        pronouns: str(d.pronouns),
+        voice: str(d.voice),
+        appearance: str(d.appearance).trim(),
+        extras: withSiteLanguage(extra),
+      };
+      const invented = (data.invented ?? {}) as { name?: unknown };
+      send(expressDraftedEvent({ ready, invented_name: invented.name === true, look }));
+      if (again) setBefore(takeNow());
+      putTake(next);
+      setNameTaken(taken ? { name: next.sheet.name, free: strings(data.free_names) } : null);
+      setExpressNote({ kind: "drafted", ready, missing, nameTaken: taken, look });
       setExpressOpen(false);
       window.scrollTo({ top: 0 });
-      if (ready) {
-        // Identity is done: on to Look, where the suggestion is already selected and Next works at once.
-        setMaxStep((m) => Math.max(m, S.look));
-        setStep(S.look);
+      if (whole) {
+        setAppear(true);
+        setMaxStep(last);
+        setStep(S.review);
       } else setStep(S.identity);
     } catch (e) {
       failed(e instanceof DOMException && e.name === "TimeoutError" ? "timeout" : "network");
     } finally {
       setExpressBusy(false);
+      setArriving(false);
     }
   }
 
@@ -801,6 +865,7 @@ export default function CreateWizard({
     }
     window.history.replaceState(null, "", window.location.pathname);
     text = text.trim().slice(0, EXPRESS_TEXT_MAX);
+    if (text.length < EXPRESS_TEXT_MIN) setArriving(false);
     if (!text) return;
     expressPlace.current = "home";
     setExpressText(text);
@@ -1021,7 +1086,13 @@ export default function CreateWizard({
   };
   /** A refusal from the server: mark every field it named on the form and go to the first. */
   const takeRefusal = (data: Record<string, unknown>) => {
-    if (data.error === "name_taken") return goToIssue({ step: "identity", key: "name" });
+    if (data.error === "name_taken") {
+      // The free names are beside the name, on whichever screen they're on, so the refusal's own words aren't needed.
+      setError(null);
+      setNameTaken({ name: sheet.name.trim(), free: Array.isArray(data.free_names) ? data.free_names.filter((n): n is string => typeof n === "string") : [] });
+      if (!showAppear) goToIssue({ step: "identity", key: "name" });
+      return;
+    }
     if (data.error !== "content_rejected") return;
     const placed = placeServerIssues(draft, data).filter((i) => i.reason !== "unread");
     const now = new Map(placedTexts(draft).map((p) => [p.key, p.text]));
@@ -1034,16 +1105,15 @@ export default function CreateWizard({
 
   // The step Next goes to: the next one on the track (the quick track skips Voice and the depth steps).
   const nextStep = nextOnTrack(track, step);
-  function next() {
+  function next(to = nextStep) {
     if (!canAdvance) {
       setTriedNext(true);
       if (stillNeeded[0]) showMe(stillNeeded[0].field);
       return;
     }
-    const n = nextStep;
     setTriedNext(false);
-    setStep(n);
-    setMaxStep((m) => Math.max(m, n));
+    setStep(to);
+    setMaxStep((m) => Math.max(m, to));
   }
   function back() {
     setTriedNext(false);
@@ -1061,6 +1131,11 @@ export default function CreateWizard({
   function jump(i: number) {
     setTriedNext(false);
     setStep(i);
+  }
+  /** From the screen they appear on to the form, filled in with them. */
+  function changeSomething() {
+    jump(S.identity);
+    window.scrollTo({ top: 0 });
   }
   // The whole sheet's length (lib/sheet-words.ts): Go deeper and the review show it against the 400–999 sweet spot. Not
   // `words`, which is the bio's own counter above.
@@ -1112,14 +1187,17 @@ export default function CreateWizard({
         ...(hidingList(hiding).length ? { hiding: hidingList(hiding) } : {}),
         ...(typeTags?.length ? { tags: typeTags } : {}),
         ...(startArt ? { art_id: startArt.id } : {}),
+        ...(face ? { face_id: face.id } : {}),
         attest,
         // The same box says they're 18 or older: the only thing that lets the save set the 18+ gate's cookie.
         ...(attest ? { over_18: true } : {}),
       });
       if (status === 201) {
         // `express`: drafted from one sentence (lib/express-create.ts), so the funnel can tell the two ways in apart.
-        trackConversion("character_created", { open_to_dates: openToDates, ...(expressNote?.kind === "drafted" ? { express: true } : {}) });
-        setCreated({ id: String(data.id), name: String(data.name), hue: typeof data.hue === "number" ? data.hue : null });
+        // `face`: theirs was drawn while they were read about, and is on the first-date card already.
+        const portrait = typeof data.portrait_path === "string" ? data.portrait_path : null;
+        trackConversion("character_created", { open_to_dates: openToDates, ...(appear || expressNote?.kind === "drafted" ? { express: true, face: portrait !== null, takes: takes.current } : {}) });
+        setCreated({ id: String(data.id), name: String(data.name), hue: typeof data.hue === "number" ? data.hue : null, portrait });
         // The lines about the two of them that /import held for this character go into its memory of them now that it
         // exists (app/import/held-history.ts). Not awaited: the next screen never waits on it.
         void sendHeldUs(String(data.id), String(data.name), imported !== null).then(setImportMemory, () => {});
@@ -1245,7 +1323,7 @@ export default function CreateWizard({
     // On a phone's first step the preview is only an empty "?" card above the first field: hidden there (UI audit, item 10).
     <div className={`wizard-preview${compactPreview ? " is-compact" : ""}${!edit && step === S.identity ? " is-first" : ""}`}>
       <span className="wizard-preview-face">
-        <Avatar seed={avatarSeed} name={sheet.name || created?.name || "?"} hue={hue} size={compactPreview ? 44 : 88} portraitSrc={portrait} />
+        <Avatar seed={avatarSeed} name={sheet.name || created?.name || "?"} hue={hue} size={compactPreview ? 44 : 88} portraitSrc={portrait ?? face?.src ?? null} />
         {/* Editing: the picture is changed from here, in a modal (B9), not from buttons in the middle of the Look step
             that acted on the saved character mid-edit. */}
         {edit && (
@@ -1311,6 +1389,44 @@ export default function CreateWizard({
     );
   }
 
+  // Made from a sentence: the screen they're written on, and then met on, in place of the steps and the read-back.
+  const drafting = expressBusy || (expressOpen && arriving);
+  if (drafting || showAppear) {
+    return (
+      <article className="wizard">
+        <Appear
+          who={{ ...sheet, name: sheet.name.trim(), pronouns, job: extras.occupation?.trim() ?? "", traits: traits.filter((t) => t.trim()), hue }}
+          say={expressText.trim()}
+          drafting={drafting}
+          face={startArt?.image ?? face?.src ?? null}
+          drawing={drawing}
+          onFaceGone={faceStore.gone}
+          taken={nameClash ? nameTaken : null}
+          nameOk={sheet.name.trim().length > 0 && !nameTooLong && !nameClash}
+          onName={(n) => setField("name", n)}
+          attest={attest}
+          onAttest={setAttest}
+          dateNext={tokens.left > 0}
+          creating={busy !== null}
+          onCreate={() => {
+            if (identityOk) return void createCharacter();
+            changeSomething();
+            setTriedNext(true);
+          }}
+          onAgain={() => void meetThem({ again: true })}
+          onChange={changeSomething}
+          before={before && shortName(before.sheet.name)}
+          onBefore={swapTakes}
+          terms={termsLine}
+        >
+          {takeNote && <p className="small" role="status">{takeNote}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+          {error && savePastPg === error && pastPgDoor && <PastPgDoor door={pastPgDoor} place="save" />}
+        </Appear>
+      </article>
+    );
+  }
+
   // The first stock phrase the sheet leans on, as you type (lib/originality.ts); the review step has the full check. Never
   // on someone's first character (David, 2026-11-20: getting people to make one is hard enough; the tips come after
   // their first date, on the character's page).
@@ -1342,12 +1458,12 @@ export default function CreateWizard({
       ) : (
         <>
           <p className="kicker">{tr("Create")}</p>
-          <h1>{tr("Build your character")}</h1>
+          <h1>{appear ? tr("Change something") : tr("Build your character")}</h1>
           {/* One line (2026-11-08 UI audit, item 10: five lines of intro pushed the first field off a phone's first screen;
               that nobody steers a date is on the home page and in the questions). The one box's says it's free and nothing
               is final (2026-11-22 audit: the page never said free), still two lines on a 360px phone. */}
           {step === S.identity && expressOpen && <p className="muted wizard-intro">{tr("An original fictional adult, from a sentence. It's free, and you can change anything after.")}</p>}
-          {step === S.identity && !expressOpen && (
+          {step === S.identity && !expressOpen && !appear && (
             <p className="muted wizard-intro">
               {depth
                 ? tr("An original fictional adult. Only who they are and a short dating profile are needed; the rest is optional.")
@@ -1364,7 +1480,7 @@ export default function CreateWizard({
       {!edit && expressNote && !expressOpen && step === S.identity && <ExpressPrefill note={expressNote} door={pastPgDoor} />}
 
       {/* A phone's first step: the house cast's faces above the first question (the deck beside the form doesn't fit). */}
-      {!edit && step === S.identity && <HouseStrip cards={houseDeck} />}
+      {!edit && !appear && step === S.identity && <HouseStrip cards={houseDeck} />}
       <Stepper
         step={Math.max(0, track.indexOf(step))}
         max={track.reduce((far, real, i) => (real <= maxStep ? i : far), 0)}
@@ -1458,16 +1574,16 @@ export default function CreateWizard({
             {/* Grey until there's a sentence, and it says so itself (2026-11-22 audit: a grey "Meet them" with no word on why
                 read as broken). In the label, not a line under it: on a phone this bar is stuck to the bottom of the screen,
                 and any taller it covers the examples. */}
-            <button type="submit" disabled={expressBusy || expressText.trim().length < EXPRESS_TEXT_MIN} data-track="express-meet">
-              {expressBusy ? tr("Drafting them…") : expressText.trim().length < EXPRESS_TEXT_MIN ? tr("Type a sentence to make them") : tr("Make them")}
+            <button type="submit" disabled={expressText.trim().length < EXPRESS_TEXT_MIN} data-track="express-meet">
+              {expressText.trim().length < EXPRESS_TEXT_MIN ? tr("Type a sentence to make them") : tr("Make them")}
             </button>
             {/* The ways out, always one tap away, in the same bar as the button (it sticks to the bottom on a phone). */}
             <p className="muted small express-alt">
-              <button type="button" className="link-button" onClick={() => openForm()} disabled={expressBusy} data-track="express-form">
+              <button type="button" className="link-button" onClick={() => openForm()} data-track="express-form">
                 {tr("Fill it in myself")}
               </button>
               {" · "}
-              <button type="button" className="link-button" onClick={() => void applySample()} disabled={expressBusy}>
+              <button type="button" className="link-button" onClick={() => void applySample()}>
                 {tr("Use a sample character")}
               </button>
               {" · "}
@@ -1483,7 +1599,8 @@ export default function CreateWizard({
         onSubmit={(e) => {
           e.preventDefault();
           if (step === last) void (edit ? saveEdits() : createCharacter());
-          else next();
+          // Changing something about them: one press shows them again, whichever step it was on.
+          else next(appear ? S.review : undefined);
         }}
       >
         {step === S.identity && (
@@ -1496,7 +1613,8 @@ export default function CreateWizard({
                 <p className="muted small">{tr("This picture is their face. Give them a name and a story, and they're yours.")}</p>
               </div>
             )}
-            {!edit && (
+            {/* Ways to fill an empty form: somebody already made would be written over. */}
+            {!edit && !appear && (
               <p className="muted sample-row">
                 {tr("In a hurry?")}{" "}
                 <button type="button" className="secondary small" data-track="surprise_identity" onClick={() => void surpriseIdentity()}>
@@ -1544,24 +1662,7 @@ export default function CreateWizard({
                 ? tr("{n} words: a name can have at most {max}. Shorten it here (a nickname works).", { n: nameWords(sheet.name), max: NAME_MAX_WORDS })
                 : tr("{n}/{max} words", { n: nameWords(sheet.name), max: NAME_MAX_WORDS })}
             </p>
-            {nameClash && (
-              <div id="name-taken" className="name-taken" role="status">
-                <p className="error">
-                  {nameTaken.free.length
-                    ? tr("{name} is already on the show. Pick another name, or one of these free ones:", { name: nameTaken.name })
-                    : tr("{name} is already on the show. Pick another name.", { name: nameTaken.name })}
-                </p>
-                {nameTaken.free.length > 0 && (
-                  <div className="voice-picks" role="group" aria-label={tr("Free names")}>
-                    {nameTaken.free.map((n) => (
-                      <button key={n} type="button" className="look-chip" onClick={() => setField("name", n)}>
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            {nameClash && <NameTaken taken={nameTaken} onPick={(n) => setField("name", n)} />}
             <label>
               {tr("Age (18 or older)")}
               <input type="number" name="age" required min={18} max={1000} step={1} placeholder={tr("e.g. {example}", { example: EXAMPLE.age })} value={sheet.age} onChange={(e) => setField("age", e.target.value)} />
@@ -1876,18 +1977,6 @@ export default function CreateWizard({
                 {tr(", ready to go. Create them as they are, or change anything first with the Edit links below.")}
               </p>
             )}
-            {expressNote?.kind === "drafted" && expressNote.ready && !edit && (
-              <p className="notice wizard-sample-note" data-track="express-ready">
-                <strong>{sheet.name ? tr("Check {name}, tick the box, create.", { name: shortName(sheet.name) }) : tr("Check them, tick the box, create.")}</strong>{" "}
-                {expressNote.inventedName && expressNote.inventedAge
-                  ? tr("We drafted them from your words (the name and the age are ours): the Edit links below change anything.")
-                  : expressNote.inventedName
-                    ? tr("We drafted them from your words (the name is ours): the Edit links below change anything.")
-                    : expressNote.inventedAge
-                      ? tr("We drafted them from your words (the age is ours): the Edit links below change anything.")
-                      : tr("We drafted them from your words: the Edit links below change anything.")}
-              </p>
-            )}
             {imported?.ready && !edit && (
               <p className="notice wizard-sample-note" data-track="import-ready">
                 <strong>{sheet.name ? tr("Check {name}, tick the box, create.", { name: shortName(sheet.name) }) : tr("Check them, tick the box, create.")}</strong>{" "}
@@ -2053,6 +2142,10 @@ export default function CreateWizard({
               <button type="button" className={step === last ? "link-button wizard-back" : "button-ghost"} onClick={back} disabled={busy !== null}>
                 {step === last ? tr("← Back") : tr("Back")}
               </button>
+            ) : appear ? (
+              <button type="button" className="button-ghost" onClick={() => next()}>
+                {tr("Next")}<span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+              </button>
             ) : (
               <Link className="button-ghost" href="/">
                 {tr("Cancel")}
@@ -2060,7 +2153,14 @@ export default function CreateWizard({
             )}
             {step < last ? (
               <button type="submit">
-                {tr("Next")}<span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+                {appear && sheet.name.trim() ? (
+                  tr("Go back to {name}", { name: shortName(sheet.name) })
+                ) : (
+                  <>
+                    {tr("Next")}
+                    <span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+                  </>
+                )}
               </button>
             ) : (
               <button type="submit" disabled={busy !== null || !attest || !identityOk || !profileOk}>
@@ -2087,7 +2187,7 @@ export default function CreateWizard({
         name={sheet.name}
         age={sheet.age}
         hue={hue}
-        portrait={portrait}
+        portrait={portrait ?? face?.src ?? null}
         bio={sheet.bio}
         want={sheet.want}
         extras={extras}
@@ -2131,7 +2231,10 @@ type ImportNote = {
 type ExpressNote =
   /** `pastPg`: refused for going past PG (the route's past_pg), so the door may show in place of the plain sentence. */
   | { kind: "failed"; line: string; pastPg?: boolean }
-  | { kind: "drafted"; ready: boolean; missing: string[]; nameTaken: boolean; inventedName: boolean; inventedAge: boolean; look: boolean };
+  | { kind: "drafted"; ready: boolean; missing: string[]; nameTaken: boolean; look: boolean };
+
+/** A drafted character as the form holds it, so another take can replace it and be taken back. */
+type Take = { sheet: Sheet; traits: string[]; pronouns: string; voice: string; appearance: string; extras: CharacterExtras };
 
 function ExpressPrefill({ note, door }: { note: ExpressNote; door: PastPgDoorLink | null }) {
   const tr = useT();

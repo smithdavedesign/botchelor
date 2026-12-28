@@ -1,12 +1,11 @@
 // Voiced clips (the 2026-11-11 growth plan, David's call: Kokoro on Venice, about a cent a clip). The pure parts of
-// scripts/clips/voice.mjs, the kit's audio shift, and that the scripts and the public episode JSON carry what they need.
+// scripts/clips/voice.mjs, and that the public episode JSON carries what they need.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { voiceFor as libVoiceFor } from "@/lib/voice";
-import { voiceShiftFilter } from "../scripts/clips/post-kit.mjs";
 import { CUT_FADE_S, fitPlan, mixArgs, sayable, TEMPO_MAX, voiceFor } from "../scripts/clips/voice.mjs";
 
-describe("placing spoken lines on the recording", () => {
+describe("placing spoken lines on a clip", () => {
   it("a line that fits plays as spoken; a long one speeds up to the cap, then is cut with a fade; action-only lines are skipped", () => {
     const marks = [1.0, 4.0, 6.0, 9.5];
     const plan = fitPlan(marks, [2.0, 0, 3.0, 2.0], 12);
@@ -43,25 +42,9 @@ describe("placing spoken lines on the recording", () => {
     expect(sayable("*laughs* Fine. But I'm judging the wishes too. *sips*")).toBe("Fine. But I'm judging the wishes too.");
     expect(sayable("*only an action*")).toBe("");
   });
-
-  it("the kit shifts the recording's track past the hook card and pads to the end", () => {
-    expect(voiceShiftFilter(2.6, 45, 54.2)).toBe("[1:a]atrim=0:45.000,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=2600|2600,apad=whole_dur=54.200,atrim=0:54.200[a]");
-  });
 });
 
-describe("the scripts and the JSON carry what the voices need", () => {
-  it("daily-clip marks each line's moment, speaks the lines unless --silent, and says so in the caption", () => {
-    const src = readFileSync("scripts/clips/daily-clip.mjs", "utf8");
-    expect(src).toContain('exposeFunction("__bzMark"');
-    expect(src).toContain(".theater .chat-row:not(.chat-typing-row)"); // polled: an init script has no element to observe yet
-    expect(src).toContain("--silent");
-    expect(src).toContain("voiceTrack(");
-    expect(src).toMatch(/Voices: AI/);
-    const kit = readFileSync("scripts/clips/post-kit.mjs", "utf8");
-    expect(kit).toContain("voiceShiftFilter(CARD_SECONDS.hook");
-    expect(kit).toContain("AI voices (Kokoro)");
-  });
-
+describe("what the voices need", () => {
   it("the public episode JSON carries each character's pronouns", () => {
     const game = readFileSync("lib/game.ts", "utf8");
     expect(game).toContain("pronouns?: string | null;");

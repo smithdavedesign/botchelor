@@ -133,6 +133,24 @@ export async function reviewAsset(
   if (portraitOf) await baseImageChanged(db, portraitOf);
 }
 
+/**
+ * Gives an approved portrait nobody has to a character, when it was drawn from exactly this prompt (lib/draft-face.ts).
+ * It becomes their base image, so the over-18 flag is looked at again. False when it's gone, taken or another drawing.
+ */
+export async function adoptPortrait(db: Db, id: string, characterId: string, drawnFrom: { prompt: string; promptVersion: string }): Promise<boolean> {
+  const { rows } = await db.query(
+    `update character_assets set character_id = $2
+      where id = $1 and character_id is null and kind = 'portrait' and review_status = 'approved' and prompt = $3 and prompt_version = $4
+      returning id`,
+    [id, characterId, drawnFrom.prompt, drawnFrom.promptVersion],
+  );
+
+  if (!rows.length) return false;
+  await baseImageChanged(db, characterId);
+
+  return true;
+}
+
 /** The approved assets for a character (or the shared ones, with `null`). Never returns unreviewed rows. */
 export async function listApprovedAssets(
   db: Db,
