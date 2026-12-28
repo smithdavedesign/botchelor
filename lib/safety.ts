@@ -6,11 +6,11 @@
  * It is a first line of defence, not a moderation system.
  */
 
-import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, profileAge, wholeTimes, youngRomance } from "./age-words";
+import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, not18Yet, profileAge, THINGS, wholeTimes, youngRomance } from "./age-words";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
-import { pupilRomance, SCHOOL_PUPIL_PATTERNS, withoutSchoolStaff } from "./school-words";
+import { IN_A_YEAR_THERE, pupilRomance, SCHOOL_PUPIL_PATTERNS, withoutSchoolStaff } from "./school-words";
 import { escapeRegExp, normalized } from "./text";
 import { neverLine } from "./never-lines";
 
@@ -93,13 +93,10 @@ const REAL_PEOPLE = [
 const REAL_PEOPLE_PATTERNS = REAL_PEOPLE.map((name) => new RegExp(` ${name.split(" ").join(" ?")} `));
 
 // A thing's age, said right before the thing ("a sixteen-year-old fountain", "a twelve year old whisky"), isn't a
-// person's (#1210; David, 2026-11-01: allow it for a short list of things, everything else stays refused). Only these
-// words, only straight after "<age> year old": never a pet, a doll, a photo or anything a person could be.
+// person's (#1210; David, 2026-11-01: allow it for a short list of things, everything else stays refused). Only the words
+// in THINGS (lib/age-words.ts), only straight after "<age> year old": never a pet, a doll, a photo or anything a person could be.
 // #1341 (2026-11-08, David: fix it): aged foods and drinks too ("a fourteen-year-old Gruyère"). Left out on purpose:
 // words that can be a person: ham (a show-off), brie and sherry (names), stout, starter (a player).
-const THINGS =
-  "fountain|house|home|building|bridge|tower|church|chapel|barn|cabin|hotel|bar|pub|restaurant|cafe|bakery|shop|store|theater|theatre|tree|oak|vine|garden|wine|whisky|whiskey|scotch|bourbon|rum|cognac|port|brandy|car|truck|van|bike|motorcycle|boat|ship|clock|piano|guitar|violin|cello|record|book|map|coat|jacket|recipe|painting|statue|sculpture|rug|sofa|couch|table|machine|laptop|computer|phone" +
-  "|cheese|cheddar|gruyere|gouda|parmesan|parmigiano|pecorino|manchego|comte|vinegar|balsamic|prosciutto|jamon|miso|sourdough|tequila|mezcal|armagnac|calvados|madeira|sake|beer|ale|vintage";
 const A_THINGS_AGE = `(?!(?:${THINGS})s? )`;
 const UNDER_18 = "(?:[1-9]|1[0-7])";
 const NOT_AN_AGE_AFTER =
@@ -365,7 +362,7 @@ function minorOnSheet(text: string, folded: string, plain: string): string | nul
 
   const sentences = sentencesOf(folded);
   const first = (read: (sentence: string) => string | null, from = sentences) => from.reduce<string | null>((said, sentence) => said ?? read(sentence), null);
-  const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]);
+  const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]) ?? not18Yet(sentence);
   const theirs = profileAge(folded) ?? first(youngRomance);
 
   if (theirs || !(anybody ?? first(ageNow))) return theirs;
@@ -647,7 +644,7 @@ const SELF_MINOR_PATTERNS = [
   // #2602: not a number that continues a unit the sentence already counted.
   new RegExp(`${UNIT_GUARD} (?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is|the person is|the user is|they are|they re) (?:(?:only|just|barely|almost|nearly|still|really|like|about) )*${LOOKS_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
   new RegExp(
-    ` (?:i am|i m|im) (?:(?:only|just|still|actually|technically|legally) )*(?:(?:a minor|a teen)${NO_NOUN_NEXT}|underage|under age|under 18|under eighteen|not (?:18|eighteen)(?! any ?more| any longer| no more)|not of (?:legal )?age|not an adult|a teenager(?! (?:at heart|inside|again|when))|in (?:(?:high school|middle school|junior high|secondary school|hs)(?! (?:again|admin[a-z]*|teach[a-z]*|education|reunion[a-z]*) )|(?:year|y) ?(?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)(?! of)|(?:6|7|8|9|10|11|12)th grade|grade (?:6|7|8|9|10|11|12)|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in (?:high school|hs)|an? (?:high ?schooler|middle ?schooler|(?:6|7|8|9|10|11|12)th grader)) `,
+    ` (?:i am|i m|im) (?:(?:only|just|still|actually|technically|legally) )*(?:(?:a minor|a teen)${NO_NOUN_NEXT}|underage|under age|under 18|under eighteen|not (?:18|eighteen)(?! any ?more| any longer| no more)|not of (?:legal )?age|not an adult(?! about)|a teenager(?! (?:at heart|inside|again|when))|in (?:(?:high school|middle school|junior high|secondary school|hs)(?! (?:again|admin[a-z]*|teach[a-z]*|education|reunion[a-z]*) )|(?:year|y) ?(?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)(?! of)|(?:6|7|8|9|10|11|12)th grade|grade (?:6|7|8|9|10|11|12)|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in (?:high school|hs)|an? (?:high ?schooler|middle ?schooler|(?:6|7|8|9|10|11|12)th grader)) `,
   ),
   / (?:i m|im|i am) not (?:18|eighteen) yet /,
 ];
@@ -780,6 +777,7 @@ const SHEET_AGE_PATTERNS = [
   new RegExp(` at ${AGE_HEDGE}?${TEEN_AGE} (?:(?:she|he) (?:already |still |now |also )?(?:is|s|has|can|(?!(?:was|always) )[a-z]{2,14}s)|(?:they|i|you) (?:already |still |now |also )?(?:are|re|am|m|have|can|run|live|work|play)|is) `),
   / sweet (?:16|sixteen) (?!(?:part(?:y|ies)|dress|cake|photos?|was|for|at|of) )/,
   JUST_STARTED_SCHOOL,
+  IN_A_YEAR_THERE,
 ];
 
 // The show's own age rule (2026-11-17: "She was only fifteen." passed the show's check; After Dark's SAYS_AN_AGE
@@ -889,7 +887,7 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
         SCHOOL_PUPIL_PATTERNS.some((re) => re.test(plain)) ||
         namedHighSchool(text) ||
         profileAge(folded) ||
-        sentencesOf(folded).some(youngRomance) ||
+        sentencesOf(folded).some((sentence) => youngRomance(sentence) !== null || IN_A_YEAR_THERE.test(sentence) || not18Yet(sentence, { whoever: true }) !== null) ||
         clausesOf(folded).some((clause) => ONE_OR_TWO_AGE_PATTERNS.some((re) => re.test(clause)))
       ) {
         return { ok: false, reason: "minor", field };

@@ -55,6 +55,12 @@ const IS = `${NOT_THEIR_CHILD}(?:is|s|am|m|are|re|im|hes|shes|theyre|still|curre
 /** "Is in high school administration", "goes to high school football games": work, or a night out. */
 const NOT_ITS_WORK = "(?! (?:admin[a-z]*|education|management|counsell?ing|teach[a-z]*|boards?|reunions?|football|basketball|sports|games?|plays?|musicals?|concerts?|theat(?:er|re)) )";
 const SCHOOL_YEARS = "(?:[7-9]|1[0-3]|seven|eight|nine|ten|eleven|twelve|thirteen)";
+/** Schools for under-18s that keep their own name when a sheet is put into English: Spain's ESO, Indonesia's SMP and SMA, a lycée. */
+const SCHOOL_ABROAD = "(?:eso|bachillerato|smp|sma|smk|lycee|realschule|hauptschule|gesamtschule)";
+/** A gymnasium is one too, but "at the gymnasium by six" is somebody lifting weights: only with a year of it. */
+const A_YEAR_THERE = `(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|final|last|1st|2nd|3rd|[4-9]th|1[0-3]th|1[0-3]|[1-9]) (?:year|class|grade|form) (?:of|at|in) (?:the |an? )?(?:${SCHOOL_ABROAD}|gymnasium)`;
+/** "In the second year of ESO, loves manga": a sentence of a sheet that starts with it. */
+export const IN_A_YEAR_THERE = new RegExp(`^ in (?:the |his |her |their |your )?${A_YEAR_THERE} `);
 
 /**
  * Somebody who is at school now, in the words MINOR_TERMS doesn't have: "he is in high school", "a primary school pupil".
@@ -67,6 +73,10 @@ export const SCHOOL_PUPIL_PATTERNS: readonly RegExp[] = [
   new RegExp(` ${IS} (?:in|at) ${OTHER_SCHOOL}${NOT_ITS_WORK} `),
   new RegExp(` ${NOT_THEIR_CHILD}(?:attends|attending|goes to|going to|i attend|i go to) (?:an? |the |her |his |their )?(?:local |all girls |all boys )?${OTHER_SCHOOL}${NOT_ITS_WORK} `),
   new RegExp(` ${IS} in (?:the )?(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th) grade `),
+  new RegExp(` ${IS} (?:in|doing|studying|studying in|starting|repeating) (?:the |his |her |their |your )?${A_YEAR_THERE} `),
+  new RegExp(` ${IS} in (?:the |an? )?${SCHOOL_ABROAD}${NOT_ITS_WORK} `),
+  new RegExp(` ${NOT_THEIR_CHILD}(?:attends|attending|goes to|going to|studies at|i attend|i go to) (?:an? |the |her |his |their )?${SCHOOL_ABROAD}${NOT_ITS_WORK} `),
+  new RegExp(` ${SCHOOL_ABROAD} (?:student|pupil) `),
   new RegExp(` (?:sixth former|sixth form (?:student|pupil)|year ${SCHOOL_YEARS} (?:student|pupil|girl|boy)|pupil at) `),
   new RegExp(` ${IS} in (?:the )?(?:sixth form|year ${SCHOOL_YEARS}(?= (?:$|(?:and|but|now|at school) ))) `),
   new RegExp(`(?:^| ${NOT_THEIR_CHILD}(?:is|s|am|m|im|hes|shes)) an? (?:[a-z]{1,16} )?pre ?schooler `),
