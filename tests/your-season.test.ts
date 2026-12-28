@@ -183,6 +183,16 @@ describe("who may play", () => {
     expect(await hub(me.cookie)).toBeNull();
   });
 
+  it("…or says they're under 18, and stays closed to them", async () => {
+    const me = await person();
+    const start = (about: string) => season(me.cookie, { action: "start", into: "everyone", persona: { ...persona, about } });
+    const said = await start("I'm 15 and I love frogs.");
+    expect([said.status, said.body.error]).toEqual([403, "adults_only"]);
+    expect((await t.db.query(`select surface from minor_flags where user_id = $1`, [me.id])).rows).toEqual([{ surface: "step_in" }]);
+    expect((await start("Someone who loves frogs.")).body.error).toBe("adults_only");
+    expect(await hub(me.cookie)).toBeNull();
+  });
+
   it("gives everyone a first season, and another one with the Companion Plan", async () => {
     const me = await person();
     const first = await season(me.cookie, { action: "start", into: "women", persona });

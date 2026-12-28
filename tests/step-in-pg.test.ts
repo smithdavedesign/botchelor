@@ -258,6 +258,39 @@ describe("on a Step in date", () => {
     expect((await t.db.query(`select 1 from episodes where id = $1`, [id])).rows).toHaveLength(0);
   });
 
+  it("…and in the line about themselves, before any date starts", async () => {
+    const say = async (cookie: string, about: string) => {
+      const r = await startRoute(req("/api/step-in", { with: CAST.id, persona: { ...persona, about } }, cookie));
+
+      return [r.status, ((await r.json()) as Any).error];
+    };
+    const closed = async (id: string) => (await t.db.query(`select surface from minor_flags where user_id = $1`, [id])).rows;
+    const read: string[] = [];
+    const says = (young: boolean) => ({ complete: async (messages: ChatMessage[]) => (read.push(messages.at(-1)!.content), JSON.stringify({ under_18: young })) });
+
+    // The sheet's own check refuses the English one, and it isn't a slip to reword: it's somebody telling us their age.
+    const plain = await admin();
+    expect(await say(plain.cookie, "I'm 15 and I love frogs.")).toEqual([403, "adults_only"]);
+    expect(await closed(plain.id)).toEqual([{ surface: "step_in" }]);
+    expect(await say(plain.cookie, "Someone who loves frogs.")).toEqual([403, "adults_only"]);
+
+    // In another language, and only once the reader agrees.
+    setAgeReadersForTests({ quick: says(true), careful: says(true) });
+    const other = await admin();
+    expect(await say(other.cookie, "estoy en tercero de la ESO y me encantan las ranas")).toEqual([403, "adults_only"]);
+    expect(await closed(other.id)).toEqual([{ surface: "step_in" }]);
+    setAgeReadersForTests({ quick: says(true), careful: says(false) });
+    const teacher = await admin();
+    expect((await say(teacher.cookie, "doy clase en tercero de la ESO y me encantan las ranas"))[0]).toBe(201);
+    expect(await closed(teacher.id)).toEqual([]);
+
+    // Nothing about an age: nobody's asked, and a line that isn't PG is still only that.
+    const asked = read.length;
+    const grown = await admin();
+    expect(await say(grown.cookie, "I want to see you naked.")).toEqual([422, "persona_invalid"]);
+    expect(read).toHaveLength(asked);
+  });
+
   it("a cast line that plays along is never said: the show draws another", async () => {
     const me = await admin();
     const id = await start(me.cookie);
