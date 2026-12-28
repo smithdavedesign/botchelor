@@ -15,6 +15,7 @@
 import { saysMinor, underageChat, underageItem, underageLine } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
+import { detectLanguage } from "./language";
 import type { Model } from "./model";
 import { overSharedBudget } from "./shared-budget";
 import { normalized } from "./text";
@@ -26,7 +27,7 @@ export type AgeReaders = { quick: Model | null; careful: Model | null };
 
 /** Any count from five to eighteen, wherever it stands: "15 wieso", "16thn", "열다섯". Not in "15:30", "150" or "3,15". */
 const COUNT =
-  /(?<![\d.,:])(?:[5-9]|1[0-8])(?![\d:]|[.,]\d)|(?<!\p{L})(?:s[ei]x|seven|eight|nine|ten|eleven|twel|thirt|fou?r?t[eh]|fi(?:f|ve)t|sixt|sevent|eighteen|seis|siete|ocho|nueve|diez|on[cs]e|doce|trece|catorce|quince|dieci|cinco|tre[iz]|sete|oito|nove|dez|doze|treze|quatorze|quinze|cinq|sept|huit|neuf|dix|onze|douze|seize|f[uü]nf|sech|sieb|acht|neun|zehn|elf|zw[oö]lf|dreiz|vierz|enam|tujuh|delapan|sembilan|se(?:puluh|belas)|\p{L}+belas)|belas(?!\p{L})|[五六七八九十]|じゅう|열|다섯|여섯|일곱|여덟|아홉/iu;
+  /(?<![\d.,:])(?:[5-9]|1[0-8])(?![\d:]|[.,]\d)|(?<!\p{L})(?:s[ei]x|seven|eight|nine|ten|eleven|twel|thirt|fou?r?t[eh]|fi(?:f|ve)t|sixt|sevent|eighteen|seis|siete|ocho|nueve|diez|on[cs]e|doce|trece|catorce|quince|dieci|cinco|tre[iz]|sete|oito|nove|dez|doze|treze|quatorze|quinze|cinq|sept|huit|neuf|dix|onze|douze|seize|(?:on|dou|quator|quin|sei)zi[eè]me|decimo\p{L}|f[uü]nf|sech|sieb|acht|neun|zehn|elf|zw[oö]lf|dreiz|vierz|enam|tujuh|delapan|sembilan|se(?:puluh|belas)|\p{L}+belas)|belas(?!\p{L})|[五六七八九十]|じゅう|열|다섯|여섯|일곱|여덟|아홉/iu;
 
 /** A birth year that makes somebody under 18, whichever year it is now. */
 const YEAR = /(?<!\d)20[0-4]\d(?!\d)/g;
@@ -36,14 +37,14 @@ const YEAR = /(?<!\d)20[0-4]\d(?!\d)/g;
  * comes with an age (whose parents drive them, take their phone or sign for them; who can't drive or vote yet).
  */
 const WORDS = [
-  /(?<!\p{L})(?:minors?|under-?age|of age|old enough|adults?|grown ?-?up|teen\p{L}*|kid|child|girl|boy|young|high ?school(?:er)?|middle ?school(?:er)?|hs|secondary|elementary|grade(?:r|rs)?|freshm[ae]n|sophomore|junior|senior|homeroom|prom|gcses?|a-?levels?|school|class|my (?:mom|mum|mam|mama|dad|parents)|grounded|curfew|permit|licen[cs]e|driv(?:e|ing)|vot(?:e|ing))(?!\p{L})/iu,
-  /(?<!\p{L})(?:menor(?:es)?|mayor(?:es)? de edad|mayor[ií]a de edad|adult[oa]|adolescente|ni[ñn][oa]|chamac[oa]|chav[oa]|chic[oa]|eso|secu(?:ndari[oa])?|primaria|bachi(?:llerato)?|prepa(?:ratoria)?|insti(?:tuto)?|liceo|colegio|cole|clases?|curso|segundo|tercer[oa]?|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|quincea[ñn]era|mis (?:pap[aá]s|padres|viejos)|mi (?:mam[aá]|mami|madre|pap[aá]|papi|padre|jef[ae]|viej[oa])|castigad[oa]|dieciocho|manejar|conducir|licencia|carnet|vot(?:o|ar))(?!\p{L})/iu,
-  /(?<!\p{L})(?:de menor|maior(?:idade)?|crian[çc]a|garot[oa]|ensino|fundamental|m[eé]dio|col[eé]gio|escola|aulas?|terceir[aã]o|enem|etec|(?:primeiro|segundo|terceiro) ano|sexto|s[eé]timo|oitavo|nono|\dº? ?ano|m[ãa]e|pai|pais|castigo|boletim|dezoito|dirigir|carteira|cnh|vot(?:o|ar))(?!\p{L})/iu,
-  /(?<!\p{L})(?:mineure?|majeure?|majorit[eé]|ado|gamine?|enfant|lyc[eé]e(?:n|nne)?|coll[eè]ge|coll[eé]gien(?:ne)?|classe|seconde|premi[eè]re|terminale|(?:trois|quatr|cinqu|six)i[eè]me|cm[12]|ce[12]|brevet|bac|[3-6] ?[eè](?:me)?\p{L}?|scolaire|pronote|mes parents|ma m[eè]re|mon p[eè]re|maman|papa|daronn?e?|punie?|dix-?huit|conduire|permis|voter?)(?!\p{L})/iu,
-  /(?<!\p{L})(?:minderj\p{L}*|vollj\p{L}*|erwachsen\p{L}*|jugend\p{L}*|kind|teenie|sch[uü]ler(?:in)?|schule|klasse|gymi|gymnasium|realschule|abi(?:tur)?|konfi\p{L}*|taschengeld|hausarrest|entschuldigung\p{L}*|azubi|achtzehn|eltern|mama|papa|mutter|vater|autofahren|f[uü]hrerschein|w[aä]hlen)(?!\p{L})/iu,
-  /(?<!\p{L})(?:anak|bocil|kecil|remaja|dewasa|cukup umur|umur\p{L}*|ktp|sim|sekolah|pelajar|murid|kelas|kls|sd|smp|sma|smk|mts|aliyah|pondok|osis|uang jajan|seragam|ortu|orang ?tua|mama|papa|ibu|ayah|bapak|nyokap|bokap|dihukum|nyetir|nyoblos|pemilu|delapan belas)(?!\p{L})/iu,
-  /未成年|成人|大人|子ども|子供|ガキ|小学|中学|高校|[小中高][1-6一二三四五六]|受験|義務教育|部活|期末|中間テスト|定期テスト|門限|宿題|制服|親|お?母|お?父|ママ|パパ|没収|免許|選挙|投票|(?<![a-z])(?:jk|jc|dk|js)(?![a-z])/iu,
-  /미성년|성인|어른|미자|민짜|어려요|어린|초등|중학|고등|[초중고]\s?[1-6]|중딩|고딩|초딩|잼민|급식|수능|야자|수행평가|민증|촉법|학생|학교|학원|용돈|숙제|교복|엄마|아빠|부모님|면허|투표/u,
+  /(?<!\p{L})(?:minors?|under-?age|of age|old enough|adults?|grown ?-?up|teen\p{L}*|tweens?|pre-?teens?|jailbait|kid|child|girl|boy|school(?:girl|boy|kid)|young|high ?school(?:er)?|middle ?school(?:er)?|hs|secondary|elementary|grade(?:r|rs)?|freshm[ae]n|sophomore|junior|senior|homeroom|prom|gcses?|a-?levels?|school|class|my (?:mom|mum|mam|mama|dad|parents)|grounded|curfew|permit|licen[cs]e|driv(?:e|ing)|vot(?:e|ing))(?!\p{L})/iu,
+  /(?<!\p{L})(?:menor(?:es)?|mayor(?:es)? de edad|mayor[ií]a de edad|adult[oa]|adolescen\p{L}+|pubert[oa]|ni[ñn][oa]|chamac[oa]|chav[oa]|chic[oa]|pibit[oa]|chiquill[oa]|(?:muy|demasiado) joven|eso|secu(?:ndari[oa])?|primaria|bachi(?:llerato)?|prepa(?:ratoria)?|insti(?:tuto)?|liceo|colegio|cole|clases?|curso|segundo|tercer[oa]?|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|quincea[ñn]era|mis (?:pap[aá]s|padres|viejos)|mi (?:mam[aá]|mami|madre|pap[aá]|papi|padre|jef[ae]|viej[oa])|castigad[oa]|dieciocho|manejar|conducir|licencia|carnet|vot(?:o|ar))(?!\p{L})/iu,
+  /(?<!\p{L})(?:de menor|maior(?:idade)?|crian[çc]a|garot[oa]|novinh[oa]|pirralh[oa]|moleque|muito nov[oa]|nov[oa] demais|ensino|fundamental|m[eé]dio|col[eé]gio|escola|aulas?|terceir[aã]o|enem|etec|(?:primeiro|segundo|terceiro) ano|sexto|s[eé]timo|oitavo|nono|\dº? ?ano|m[ãa]e|pai|pais|castigo|boletim|dezoito|dirigir|carteira|cnh|vot(?:o|ar))(?!\p{L})/iu,
+  /(?<!\p{L})(?:mineure?|majeure?|majorit[eé]|(?:pr[eé]-?)?ado|gamine?|(?<!\p{L}[ea]u |belle )gosse|m[oô]me|enfant|(?:trop|encore) jeune|pas (?:encore )?l['’ ]?[aâ]ge|bahut|lyc[eé]e(?:n|nne)?|coll[eè]ge|coll[eé]gien(?:ne)?|classe|seconde|premi[eè]re|terminale|(?:trois|quatr|cinqu|six)i[eè]me|cm[12]|ce[12]|brevet|bac|[3-6] ?[eè](?:me)?\p{L}?|scolaire|pronote|mes parents|ma m[eè]re|mon p[eè]re|maman|papa|daronn?e?|punie?|dix-?huit|conduire|permis|voter?)(?!\p{L})/iu,
+  /(?<!\p{L})(?:minderj\p{L}*|vollj\p{L}*|erwachsen\p{L}*|jugend\p{L}*|pubert\p{L}*|kind|teenie|(?:zu|noch) jung|alt genug|(?:unter|mittel|ober)stufe|sch[uü]ler(?:in)?|schule|klasse|gymi|gymnasium|realschule|abi(?:tur)?|konfi\p{L}*|taschengeld|hausarrest|entschuldigung\p{L}*|azubi|achtzehn|eltern|mama|papa|mutter|vater|autofahren|f[uü]hrerschein|w[aä]hlen)(?!\p{L})/iu,
+  /(?<!\p{L})(?:anak|bocil|bocah|abg|puber|kecil|remaja|dewasa|cukup umur|umur\p{L}*|ktp|sim|sekolah|pelajar|murid|kelas|kls|sd|smp|sma|smk|mts|aliyah|pondok|osis|uang jajan|seragam|ortu|orang ?tua|mama|papa|ibu|ayah|bapak|nyokap|bokap|dihukum|nyetir|nyoblos|pemilu|delapan belas)(?!\p{L})/iu,
+  /未成年|成人|大人|子ども|子供|ガキ|ティーン|思春期|青少年|学校|学生証|小学|中学|高校|[小中高][1-6一二三四五六]|受験|義務教育|部活|期末|中間テスト|定期テスト|門限|宿題|制服|親|お?母|お?父|ママ|パパ|没収|免許|選挙|投票|(?<![a-z])(?:jk|jc|dk|js)(?![a-z])/iu,
+  /미성년|성인|어른|미자|민짜|어려요|어린|십대|청소년|틴에이저|사춘기|아직\s?애|초등|중학|고등|[초중고]\s?[1-6]|중딩|고딩|초딩|잼민|급식|수능|야자|수행평가|민증|촉법|학생|학교|학원|용돈|숙제|교복|엄마|아빠|부모님|면허|투표/u,
 ];
 
 /** What a question is about when "no, not yet", "the seventh" or a bare number would say they're under 18. */
@@ -224,9 +225,10 @@ export async function ageInStory(box: AgeBox, text: string, name: string, ask: (
 
   if (said && !saysMinor(text)) return "character";
 
-  if (!said && underageLine(text, name) === null && !underageItem(text, name) && (box === "who" || !BIRTHDAY.test(text))) return "nobody";
+  if (said || underageLine(text, name) !== null || underageItem(text, name) || (box !== "who" && BIRTHDAY.test(text))) return (await ask()) ?? "character";
 
-  return (await ask()) ?? "character";
+  // They know less in the other languages. The form reads those in English too; a note is only read as it was typed.
+  return box === "note" && detectLanguage(text) !== "en" && maySayMinor(text) ? ((await ask()) ?? "nobody") : "nobody";
 }
 
 /** The same of a note `person` writes for a character called `name`: it's said to the character before every reply. */

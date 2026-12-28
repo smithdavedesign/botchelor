@@ -171,6 +171,27 @@ describe("what the readers are told", () => {
   });
 });
 
+describe("what's worth asking about", () => {
+  it("is anybody who says they're a teen, a kid or at a school for them, with no number in it, in any of the languages", () => {
+    for (const text of [
+      ...["I'm a tween", "I'm a schoolgirl"],
+      ...["Todavía soy una pibita.", "Estoy en plena adolescencia.", "Es mi decimosexto cumpleaños."],
+      ...["Sou pirralha ainda.", "Sou muito nova pra isso."],
+      ...["Je suis une préado.", "Je suis qu'une gosse.", "C'est mon seizième anniversaire.", "J'ai pas l'âge d'aller en boîte."],
+      ...["Ich bin noch in der Pubertät.", "Ich bin in der Mittelstufe.", "Ich bin noch nicht alt genug."],
+      ...["Aku masih bocah.", "Aku masih ABG kak."],
+      ...["まだティーンです。", "まだ思春期なんです。", "まだ学校に通ってます。"],
+      ...["저 십대예요.", "청소년이에요.", "아직 사춘기예요.", "아직 애라서 몰라요."],
+    ]) {
+      expect(maySayMinor(text, "", NOW), text).toBe(true);
+    }
+  });
+
+  it("isn't what's said of a grown-up with the same words", () => {
+    for (const text of ["Quel beau gosse, ce boulanger.", "Il fait jeune pour son âge.", "Er sieht jung aus.", "Un coche novísimo.", "Le buffet est dans l'entrée."]) expect(maySayMinor(text, "", NOW), text).toBe(false);
+  });
+});
+
 describe("the lines it's measured on", () => {
   it("leaves out next to nothing people under 18 write: the rest reach a reader", () => {
     const said = Object.values(fixture.lines).flatMap((l) => [...l.minor.map((text) => ["", text]), ...l.pairs_minor]);

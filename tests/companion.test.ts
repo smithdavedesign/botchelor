@@ -1187,14 +1187,41 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect(asked[0]).toContain("Lexi Marlowe");
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);
 
-      // Somebody else's age is theirs to keep, asked about or not.
+      // Somebody else's age is theirs to keep. The second is too short to tell its language, so it's asked about too.
       about("somebody else");
       for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5."]) expect(await both(text), text).toEqual([200, 200]);
-      expect(asked).toHaveLength(26);
+      expect(asked).toHaveLength(28);
 
       about("the writer now");
       expect(await note({ op: "add", text: "They're 15 and she knows." })).toMatchObject({ status: 403, body: { error: "adults_only" } });
       expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
+    });
+
+    it("asks about whatever may be an age in such a note in another language, where the lists know less", async () => {
+      let asked = 0;
+      const about = (whose: string) => setAgeReadersForTests({ quick: { complete: async () => '{"under_18": false}' }, careful: { complete: async () => (asked++, JSON.stringify({ about: whose, under_18: false })) } });
+      const me = await person({ admin: true });
+      const id: string = (await open(me.cookie, await character(me.id))).body.thread_id;
+      const add = async (text: string) => (await memoryPost(req(`/api/companion/${id}/memory`, { op: "add", text }, me.cookie), ctx(id))).status;
+      const born = new Date().getUTCFullYear() - 14;
+      const YOUNG = [`Nació en ${born}.`, `Ela nasceu em ${born}.`, "C'était son quinzième anniversaire.", "Sie geht in die zehnte Klasse.", "Lexi masih remaja.", "彼女は高校1年生。", "렉시는 십대야."];
+
+      about("the character");
+      for (const text of YOUNG) expect(await add(text), text).toBe(422);
+      expect(asked).toBe(YOUNG.length);
+
+      about("somebody else");
+      expect(await add("Mi hija tiene 7 años.")).toBe(200);
+      about("not an age");
+      expect(await add("Trabaja en el puerto desde las 9.")).toBe(200);
+      expect(asked).toBe(YOUNG.length + 2);
+
+      // In English the lists know what to ask about. With nobody to answer, they decide everywhere.
+      expect(await add("She works from nine to five and hates it.")).toBe(200);
+      expect(asked).toBe(YOUNG.length + 2);
+      setAgeReadersForTests(null);
+      expect(await add("Llega siempre a las 9 al puerto.")).toBe(200);
+      expect(await add("Lexi tiene 16 años.")).toBe(422);
     });
 
     it("counts such a note as a message before anybody reads it, and past the limit hears only what's plainly said", async () => {
@@ -1210,11 +1237,12 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
         return { status: res.status, body: await res.json() };
       };
 
+      // Asked about twice: whether they say it of themselves, and whose it is in a note.
       const kept = await note({ op: "add", text: "My son is 15" });
       expect([kept.status, kept.body.facts.length]).toEqual([200, 1]);
       // A figure of speech: the model lets it go, though it's no note to keep.
       expect(await note({ op: "add", text: "I'm hopeless at karaoke" })).toMatchObject({ status: 400 });
-      expect(asked()).toEqual([1, 1]);
+      expect(asked()).toEqual([2, 1]);
 
       for (let i = 0; i < COMPANION_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion', $1, now())`, [g.id]);
       const over = { status: 429, body: { error: "rate_limited" } };
@@ -1225,7 +1253,7 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "My son is 15" }]);
       expect(await note({ op: "delete", id: kept.body.facts[0].id })).toMatchObject({ status: 200, body: { facts: [] } });
       expect(await note({ op: "add", text: "I'm 15" })).toMatchObject({ status: 403, body: { error: "adults_only" } });
-      expect(asked()).toEqual([1, 1]);
+      expect(asked()).toEqual([2, 1]);
     });
   });
 });
