@@ -453,7 +453,6 @@ describe("what it won't take", () => {
   });
 
   it("asks about whatever else may be an age in either box, and goes by the answer", async () => {
-    const box = (words: { who?: string; left_off?: string }) => (words.who === undefined ? "left_off" : "who");
     ageIs("the character");
 
     for (const words of [
@@ -463,7 +462,7 @@ describe("what it won't take", () => {
       { left_off: "He was in tenth grade and I was waiting at the gate." },
       { left_off: "Ella tenía 16 y bailamos hasta que se fue la banda." },
     ]) {
-      expect(await refusal(words), JSON.stringify(words)).toEqual([box(words), "minor", undefined]);
+      expect(await refusal(words), JSON.stringify(words)).toEqual([words.who ? "who" : "left_off", "minor", undefined]);
     }
 
     await nothingKept();
@@ -482,7 +481,8 @@ describe("what it won't take", () => {
         { left_off: "He told me he was 15 when he left home. We talked until morning." },
         { left_off: "He was 15 minutes late and blamed the tram." },
       ]) {
-        expect((await kept(words)).facts.concat((await kept(words)).bio), `${about}: ${JSON.stringify(words)}`).toContain(words.who ?? words.left_off);
+        const { bio, facts } = await kept(words);
+        expect([bio, ...facts], `${about}: ${JSON.stringify(words)}`).toContain(words.who ?? words.left_off);
       }
     }
   });
