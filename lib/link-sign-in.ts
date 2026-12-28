@@ -44,6 +44,9 @@ type Acts = { does: "account_made" } | { does: "signed_in" | "joined"; account: 
 
 type Plan = Acts | { does: "in_account" } | { does: "cannot_join" } | { does: "closed" } | { does: "dead" };
 
+/** Whether a plan does anything: its batch then uses the link up, or finds that it can't any more. */
+const acts = (plan: Plan): plan is Acts => plan.does === "account_made" || "account" in plan;
+
 /**
  * What pressing this link would do in a browser signed in to `here` (null: signed out). In this order: the account that has
  * the address, the account signed in here, the account the visitor's own id is or was brought into, and else a new one.
@@ -87,6 +90,22 @@ async function planFor(db: Db, link: EmailLink, here: string | null): Promise<Pl
   return { does: elsewhere ? "in_account" : "cannot_join" };
 }
 
+/** The link this secret is for, and its plan in a browser signed in to `here`: dead when it no longer works. */
+async function linkAndPlan(db: Db, secret: string, here: string | null, now: Date): Promise<{ link: EmailLink | null; plan: Plan }> {
+  const link = await readLink(db, secret, now);
+
+  if (!link?.live) return { link, plan: { does: "dead" } };
+  const plan = await planFor(db, link, here);
+
+  if (acts(plan)) return { link, plan };
+
+  // No batch checks the link for an end that writes nothing, so it's read once more: the account in its way may be the
+  // one another press of this very link just made, and then it's a used link like any other.
+  const still = await readLink(db, secret, now);
+
+  return { link, plan: still?.live ? plan : { does: "dead" } };
+}
+
 /** The account signed in on this browser, if it still exists. */
 const accountHere = async (db: Db, auth: { userId: string; authenticated: boolean } | null) => (auth?.authenticated ? await accountForUser(db, auth.userId) : null);
 
@@ -116,9 +135,8 @@ export type LinkView = { email: string; signed_in: boolean; signed_in_as: string
 
 /** What the page says before its button is pressed, or why there's no button. Reads only. */
 export async function describeLink(db: Db, secret: string, auth: { userId: string; authenticated: boolean } | null, now: Date = new Date()): Promise<LinkView | "closed" | "dead"> {
-  const link = await readLink(db, secret, now);
   const here = await accountHere(db, auth);
-  const plan: Plan = link?.live ? await planFor(db, link, here?.user_id ?? null) : { does: "dead" };
+  const { link, plan } = await linkAndPlan(db, secret, here?.user_id ?? null, now);
 
   if (plan.does === "dead" || !link) {
     countDead(link);
@@ -214,8 +232,7 @@ export async function pressLink(db: Db, secret: string, auth: { userId: string; 
   const here = (await accountHere(db, auth))?.user_id ?? null;
 
   for (let n = 0; n < PLANS; n++) {
-    const link = await readLink(db, secret, now);
-    const plan: Plan = link?.live ? await planFor(db, link, here) : { does: "dead" };
+    const { link, plan } = await linkAndPlan(db, secret, here, now);
 
     if (plan.does === "dead" || !link) {
       countDead(link);
