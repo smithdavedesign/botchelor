@@ -109,9 +109,16 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
   const byId = found([...ids, ...dateIds]);
   const byName = byNameOf(gone);
 
-  const [cast, nights] = await Promise.all([
+  const [cast, nights, places] = await Promise.all([
     db.query<{ id: string }>(`select season_id as id from season_casts where character_id = any($1)`, [ids]),
     db.query<{ day: string }>(`select night_at as day from recoupling_nights where choices::text ~ $1`, [byId]),
+    db.query<{ id: string }>(
+      `select id from companion_threads where character_id = any($1)
+       union all select id from watch_parties where episode_id = any($2)
+       union all select id from group_nights where kind = 'double'
+         and array[couple_a ->> 'character_id', couple_a ->> 'partner_id', couple_b ->> 'character_id', couple_b ->> 'partner_id'] && $1::text[]`,
+      [ids, dateIds],
+    ),
   ]);
 
   const seasons = cast.rows.map((s) => s.id);
@@ -181,16 +188,9 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
     // theirs, and so do the two on a match or a date.
     [
       "the notices",
-      `with words (id) as (
-         select unnest($1::text[] || $2::text[])
-         union all select id from companion_threads where character_id = any($1)
-         union all select id from watch_parties where episode_id = any($2)
-         union all select id from group_nights where kind = 'double'
-           and array[couple_a ->> 'character_id', couple_a ->> 'partner_id', couple_b ->> 'character_id', couple_b ->> 'partner_id'] && $1::text[]
-       )
-       delete from notifications n
+      `delete from notifications n
         where n.created_at >= (select min(created_at) from characters where id = any($1))
-          and (exists (select 1 from regexp_split_to_table(concat_ws(' ', n.link, n.body), '[^\\w-]+') as word where word in (select id from words))
+          and (exists (select 1 from regexp_split_to_table(concat_ws(' ', n.link, n.body), '[^\\w-]+') as word where word = any($7))
             or (n.kind = any($3) and concat_ws(' ', n.title, n.body) ~ $4
               and (to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD') = any($5)
                 or array[to_char(n.created_at at time zone 'UTC', 'YYYY-MM'), to_char((n.created_at - interval '3 days') at time zone 'UTC', 'YYYY-MM')] && $6::text[])))
@@ -198,7 +198,7 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
           and not exists (
             select 1 from episodes e left join watch_parties w on w.episode_id = e.id
              where e.id = any($2) and ${theirDateSql("e", "n.user_id")} and (strpos(concat_ws(' ', n.link, n.body), e.id) > 0 or strpos(n.link, w.id) > 0))`,
-      [ids, dateIds, NAMED_NOTICES, byName, days, months],
+      [ids, dateIds, NAMED_NOTICES, byName, days, months, [...ids, ...dateIds, ...places.rows.map((r) => r.id)]],
     ],
   ];
 
