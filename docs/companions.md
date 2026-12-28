@@ -1861,8 +1861,9 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
 - **The test asks everything.** `tests/brought-private.test.ts` reads every page, GET route, share picture, MCP resource
   and tool there is before one is saved and again after, as a visitor, as somebody else and as an agent, and the two have
   to match. Then it runs the daily and the hourly job. A new page, tool or job is covered without a line there.
-- **Its words** go to the companion's writer, the portrait maker, and the writer of a date its owner books. It gets no
-  tags, embedding, originality score, world words or day of its own. Its chat is kept and recalled like any other.
+- **Its words** go to the companion's writer (the show's model when that's down), the portrait maker, and the writer of a
+  date its owner books. It gets no tags, embedding, originality score, world words or day of its own. Its chat is kept and
+  recalled like any other.
 - **What the form didn't ask is empty, never made up** (`unsaidOf`: three traits, something they want, a dealbreaker). A
   date is played from those, so until they're written it can't go on one, swipe, or be open to dates: 409 `unfinished`,
   a sentence that names what's missing, and `href` to the edit page. Every booking path asks `lib/brought-gate.ts`.
