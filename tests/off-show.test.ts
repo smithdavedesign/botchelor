@@ -4,9 +4,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ceremonyBoard, ceremonyResult, ceremonySummary, finalRoseAward, resultHeadline, runCeremony } from "@/lib/ceremony";
 import { ceremonyShotList } from "@/lib/ceremony-film";
 import { revealSteps } from "@/lib/ceremony-night";
+import { recallSfw, rememberSfw } from "@/lib/character-memories";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
+import { loadLifeAll } from "@/lib/life-record";
 import { ensureIssue } from "@/lib/newsletter-issue";
 import { ENDED_MATCH_BODY, listNotifications } from "@/lib/notifications";
 import { takeOffShow } from "@/lib/off-show";
@@ -210,6 +212,26 @@ describe("what the show printed about it", () => {
     expect(await column(`select lines as x from character_lessons order by character_id`)).toEqual([["Ask before ordering."], ["I talk too much around Quillon.", "Ask before ordering."]]);
     expect(await column(`select trying_next as x from character_lessons order by character_id`)).toEqual([null, "Let Quillon finish."]);
     expect(await column(`select id || coalesce(' in ' || folded_into, '') as x from character_episodes order by id`)).toEqual(["m-2", "own"]);
+  });
+
+  it("a day in the life of whoever dated it, with the memory of it; not a day from before it aired, or anybody else's", async () => {
+    const had = async (character_id: string, on: number, text: string) => {
+      const day = `2026-11-0${on}`;
+      await put("character_days", { character_id, day, text, created_at: NOV(on, 18) });
+      await rememberSfw(t.db, { characterId: character_id, source: "life_event", sourceRef: `day:${day}`, text, visibility: "public", at: NOV(on, 18) });
+    };
+    await had(ADA, 2, "Quillon from the bakery saved me a loaf.");
+    await had(ADA, 6, "Practised saying Quillon's name out loud. The neighbours clapped.");
+    await had(ADA, 9, "Repotted the fern. It took an hour.");
+    await had(CATO, 6, "Lent Quillon a ladder. Never again.");
+    await goesOff();
+
+    const kept = { [ADA]: ["Repotted the fern. It took an hour.", "Quillon from the bakery saved me a loaf."], [CATO]: ["Lent Quillon a ladder. Never again."] };
+    for (const [id, days] of Object.entries(kept)) {
+      expect((await loadLifeAll(t.db, id)).days.map((d) => d.text)).toEqual(days);
+      expect(await recallSfw(t.db, id, { may: "public", now: NOV(10) })).toEqual(days);
+    }
+    expect(await column(`select day as x from character_days where character_id = '${ADA}' order by day`)).toEqual(["2026-11-02", "2026-11-06", "2026-11-09"]);
   });
 
   it("nothing at all when the character isn't off the show", async () => {

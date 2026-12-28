@@ -4,7 +4,7 @@
  * What it won and where it was cast stay in their rows and are hidden where they're read, so they're back if it is.
  */
 import { offShowSql } from "./brought";
-import { forgetDates } from "./character-memories";
+import { forgetDates, forgetEpisodes } from "./character-memories";
 import { visibilityChanged } from "./date-visibility";
 import type { Db } from "./db";
 import { forgetLatestHouseScene } from "./house-scenes";
@@ -134,6 +134,19 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
 
   for (const [what, sql, values] of printed) await db.query(sql, values).catch(soft(`off the show: ${what}`));
   forgetLatestHouseScene();
+
+  // A day in the life of somebody who dated it, and the memory kept of that day. The row stays: it says the day was had.
+  const told = await db
+    .query<{ character_id: string; ref: string }>(
+      `update character_days d set text = '' from episodes e
+        where e.id = any($1) and d.character_id in (e.character_a, e.character_b) and d.character_id <> all($2)
+          and d.created_at > e.revealed_at and d.text ~ $3
+        returning d.character_id, 'day:' || d.day as ref`,
+      [dateIds, ids, byName],
+    )
+    .catch(soft("off the show: the others' days", { rows: [] }));
+
+  for (const d of told.rows) await forgetEpisodes(db, d.character_id, "life_event", null, [d.ref]);
 }
 
 /** The finished seasons' recaps, frozen while they were on the show. */
