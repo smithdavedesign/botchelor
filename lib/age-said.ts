@@ -19,7 +19,7 @@
  * Pure, so a page can check before anything is sent and the server checks again.
  */
 
-import { aboutThemNow, wholeTimes, withoutNumbered } from "./age-words";
+import { aboutThemNow, not18Yet, wholeTimes, withoutNumbered } from "./age-words";
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
 import { AFTER_A_COUNT, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
@@ -381,7 +381,8 @@ export const underageChat = (text: string, name = ""): string | null => firstLin
 
 /**
  * The first line of what describes a character that says somebody in it is under 18, or null: all a chat stops for, and
- * "she's 16", "you're only fifteen" and "a 16 year old girl", since a description is about the character.
+ * "she's 16", "you're only fifteen", "a 16 year old girl" and "she isn't of legal age", since a description is about the
+ * character.
  */
 export function underageLine(text: string, name = ""): string | null {
   const sure = sureOf(name);
@@ -399,7 +400,7 @@ export function underageLine(text: string, name = ""): string | null {
       wholeTimes(numbersSaid(words))
         .split(/[.!?…。！？]+/)
         .map((part) => aboutThemNow(latin(part)))
-        .some((part) => said.some((re) => re.test(part)))
+        .some((part) => said.some((re) => re.test(part)) || not18Yet(part) !== null)
     );
   });
 }

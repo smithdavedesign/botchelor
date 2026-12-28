@@ -768,9 +768,11 @@ describe("after Create: the kept lines land where they belong", () => {
       expect(await (await remember(id, young, me.cookie)).json(), `${about}`).toMatchObject({ kept: 0, dropped: 3 });
     }
 
+    // An age beside the character's name is as often their child's.
+    const others = ["Marisol's 7 year old daughter is called Maya.", "Their daughter Maya is six.", "They danced at Odile's 15th birthday."];
     ageIs("somebody else");
-    expect(await (await remember(id, ["Their daughter Maya is six.", "They danced at Odile's 15th birthday.", "Marisol is 16."], me.cookie)).json()).toMatchObject({ kept: 2, dropped: 1 });
-    expect((await t.db.query<{ text: string }>(`select text from companion_facts order by created_at`)).rows.map((f) => f.text).sort()).toEqual(["Their daughter Maya is six.", "They danced at Odile's 15th birthday."]);
+    expect(await (await remember(id, others, me.cookie)).json()).toMatchObject({ kept: 3, dropped: 0 });
+    expect((await t.db.query<{ text: string }>(`select text from companion_facts order by created_at`)).rows.map((f) => f.text).sort()).toEqual(others);
   });
 
   it("asks about all its lines at once, so a reader that hangs costs one wait", async () => {

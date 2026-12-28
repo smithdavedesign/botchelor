@@ -14,7 +14,7 @@ import { getThread, postFromCharacter, setCompanionModelForTests } from "@/lib/c
 import { COMPANION_FREE_PER_DAY } from "@/lib/companion-plan";
 import { companionNotice } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
+import { listMinorFlags, MINOR_FLAGS_PER_ADDRESS, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { handleTelegramUpdate, setTelegramFetchForTests, startTelegramLink, TELEGRAM_CODE_MINUTES, telegramLinkState, telegramSecretOk, telegramTextFromCharacter, telegramWebhookSecret, type TelegramUpdate } from "@/lib/telegram";
 import { botToken, setupCalls, siteProblem, TELEGRAM_COMMANDS, TELEGRAM_WEBHOOK_PATH, webhookSecret } from "@/scripts/telegram/setup.mjs";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -275,6 +275,19 @@ describe("a line typed in Telegram", () => {
       await hear(text(me.chatId, "I'm 15"), now);
       expect(said()[0].text).toBe(UNDER_18_MESSAGE);
     }
+  });
+
+  it("puts everybody who says they're under 18 in the admin's queue: Telegram's one address isn't theirs", async () => {
+    const people = await Promise.all(Array.from({ length: MINOR_FLAGS_PER_ADDRESS.perDay + 1 }, () => linked()));
+
+    for (const me of people) {
+      sent = [];
+      const headers = { "content-type": "application/json", "x-telegram-bot-api-secret-token": telegramWebhookSecret(TOKEN), "x-forwarded-for": "149.154.167.197" };
+      expect((await webhook(new Request(`${BASE_URL}/api/webhooks/telegram`, { method: "POST", headers, body: JSON.stringify(text(me.chatId, "I'm 15")) }))).status).toBe(200);
+      await vi.waitFor(() => expect(said().at(-1)?.text).toBe(UNDER_18_MESSAGE));
+    }
+
+    expect([(await listMinorFlags(t.db)).total, (await listMinorFlags(t.db, false)).total]).toEqual([people.length, 0]);
   });
 
   it("gives the reply back when none came", async () => {
