@@ -35,9 +35,13 @@ describe("#1101: a content refusal says where", () => {
   it("names the field the check tripped on, the words (#2924, Dave's #2637 call), and for the age rule what counts", async () => {
     const ctx = await connect();
     const id = (await call("create_character", validCharacter({ name: "Hettie Brack", keep_name: true }), ctx)).structuredContent.character.id;
-    const r = await call("update_character", { character_id: id, bio: "She taught herself to sail when she was 12 years old and never looked back." }, ctx);
+    const r = await call("update_character", { character_id: id, bio: "She teaches herself to sail, is 12 years old and never looks back." }, ctx);
     expect(r.isError).toBe(true);
-    expect(r.content[0].text).toMatch(/Characters must be adults.*\(In bio(, the words "[^"]+")?\.\) Any age under 18 there counts, even a pet's or a past one/);
+    expect(r.content[0].text).toMatch(/Characters must be adults.*\(In bio(, the words "[^"]+")?\.\) An age under 18 counts there when it could be a character's own/);
+    // What the refusal suggests goes in: whose age it is, or when it was.
+    for (const bio of ["She taught herself to sail when she was 12 years old and never looked back.", "She raises her 9-year-old niece on a houseboat and learned to sail at 12."]) {
+      expect((await call("update_character", { character_id: id, bio }, ctx)).isError, bio).toBeFalsy();
+    }
   });
 });
 
