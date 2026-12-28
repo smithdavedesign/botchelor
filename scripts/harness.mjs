@@ -138,7 +138,6 @@ function genericExpressDraft(messages) {
     dislikes: "people who whistle indoors",
     occupation: "lighthouse keeper",
     likes: "shortwave radio, storms",
-    appearance: "",
   };
 }
 

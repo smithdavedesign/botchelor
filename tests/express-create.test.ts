@@ -70,7 +70,6 @@ const READING = JSON.stringify({
   dislikes: "people who whistle indoors",
   occupation: "lighthouse keeper",
   likes: "shortwave radio, storms",
-  appearance: "",
 });
 
 /** The show's model for these drafts. Each is two asks: what the words say (nothing readable here, so the model casts them), then the character. */
@@ -169,21 +168,45 @@ describe("one-sentence create: who they are where the words don't say", () => {
   const said = (reply: Record<string, string>, text: string, name?: string) => saidFromReply(JSON.stringify(reply), text, name);
   const TEACHER = "A karate teacher who bakes bread at night.";
 
-  it("takes only what the words themselves say from the first ask", () => {
-    expect(said({ name: "Omar", gender_word: "he", gender: "man", origin: "from Cairo", family: "Egyptian" }, "Omar is from Cairo. He mends clocks.")).toEqual({ name: "Omar", gender: "man", family: "Egyptian" });
+  it("takes from the first ask only what stands behind words that are there", () => {
+    expect(said({ name: "Omar", gender: "He: man", family: "from Cairo: Egyptian", look: "big beard: big beard", language: "English" }, "Omar is from Cairo. He has a big beard and mends clocks.")).toEqual({
+      name: "Omar",
+      gender: "man",
+      family: "Egyptian",
+      look: "big beard",
+    });
     // A name shows both on its own, in the words or typed beside them.
-    expect(said({ name: "Priya", gender: "woman", family: "Indian" }, "Priya runs a night pharmacy.")).toEqual({ name: "Priya", gender: "woman", family: "Indian" });
-    expect(said({ name: "Priya Nair", gender: "woman", family: "Indian" }, "Runs a night pharmacy.", "Priya Nair")).toEqual({ name: "Priya Nair", gender: "woman", family: "Indian" });
+    expect(said({ name: "Priya", gender: "Priya: woman", family: "Priya: Indian" }, "Priya runs a night pharmacy.")).toEqual({ name: "Priya", gender: "woman", family: "Indian" });
+    expect(said({ name: "Priya Nair", gender: "Priya: woman", family: "Priya: Indian" }, "Runs a night pharmacy.", "Priya Nair")).toEqual({ name: "Priya Nair", gender: "woman", family: "Indian" });
     // The model's own idea of a karate teacher isn't in the words, and "he" isn't in "the" or "teacher".
-    expect(said({ name: "Kenji", gender_word: "his", gender: "man", origin: "Osaka", family: "Japanese" }, TEACHER)).toEqual({});
-    expect(said({ gender_word: "he", gender: "man" }, "The karate teacher bakes.")).toEqual({});
+    expect(said({ name: "Kenji", gender: "his: man", family: "Osaka: Japanese", look: "black belt: black belt" }, TEACHER)).toEqual({});
+    expect(said({ gender: "he: man" }, "The karate teacher bakes.")).toEqual({});
     expect(said({ gender: "man", family: "Japanese" }, TEACHER)).toEqual({});
-    // With no name or place, words in another language are from where it's spoken.
-    expect(said({ gender_word: "그녀", gender: "woman", family: "Korean" }, "그녀는 밤마다 낡은 라디오를 고치는 등대지기예요.")).toEqual({ gender: "woman", family: "Korean" });
-    expect(said({ gender_word: "she", gender: "someone kind" }, "She sails.")).toEqual({});
     expect(saidFromReply("They sound lovely!", TEACHER)).toBeNull();
     expect(saidMessages(TEACHER)[1].content).toBe(TEACHER);
     expect(saidMessages(TEACHER, "Priya Nair")[1].content).toBe(`${TEACHER}\n\nTheir name: Priya Nair`);
+  });
+
+  it("reads nonbinary only from a word for it, and no family from the word that showed a gender", () => {
+    expect(said({ gender: "nonbinary: nonbinary" }, "Runs a night market stall, nonbinary, never sleeps.")).toEqual({ gender: "nonbinary" });
+    expect(said({ gender: "nurse: nonbinary" }, "A nurse who collects shopping lists.")).toEqual({});
+    expect(said({ name: "Sam", gender: "Sam: nonbinary" }, "Sam fixes old radios.")).toEqual({ name: "Sam" });
+    expect(said({ gender: "actress: woman", family: "actress: British" }, "An actress who only gets cast as trees.")).toEqual({ gender: "woman" });
+    expect(said({ gender: "Frenchman: man", family: "Frenchman: French" }, "A Frenchman who can't cook.")).toEqual({ gender: "man", family: "French" });
+    expect(said({ gender: "irishman: man", family: "irish: Irish" }, "an irishman who's allergic to rain")).toEqual({ gender: "man", family: "Irish" });
+    expect(said({ name: "Omar", family: "Omar: undefined" }, "Omar mends clocks.")).toEqual({ name: "Omar" });
+  });
+
+  it("reads other languages, whose speakers are from where it's spoken when nothing says more", () => {
+    expect(said({ gender: "그녀: woman", language: "Korean" }, "그녀는 밤마다 낡은 라디오를 고치는 등대지기예요.")).toEqual({ gender: "woman", family: "Korean" });
+    expect(said({ gender: "Geigerin: woman", look: "rothaarige... grünen Augen: red hair, green eyes", language: "German" }, "Eine rothaarige Geigerin mit grünen Augen, die nur nachts spielt.")).toEqual({
+      gender: "woman",
+      family: "German",
+      look: "red hair, green eyes",
+    });
+    // English is spoken everywhere: it says nothing about anybody.
+    expect(said({ language: "English" }, TEACHER)).toEqual({});
+    expect(said({ language: "French" }, "A baker who lives by the sea and has never once been in it.")).toEqual({});
   });
 
   it("casts the rest blind: as many women as men, families from everywhere, each with a look the builder can draw", () => {
@@ -196,14 +219,18 @@ describe("one-sentence create: who they are where the words don't say", () => {
     for (const c of picks) expect(optionsFor(tiles, c.who as "woman" | "man").map((o) => o.id)).toContain(c.ethnicity);
     // What the words say is never picked again.
     for (const at of [0, 0.5, 0.999]) {
-      expect(castFor(at, { gender: "nonbinary", family: "Welsh", name: "Rhys" })).toEqual({ who: "nonbinary", family: "Welsh", name: "Rhys" });
+      expect(castFor(at, { gender: "nonbinary", family: "Welsh" })).toEqual({ who: "nonbinary", family: "Welsh" });
       expect(castFor(at, { gender: "man" }).who).toBe("man");
+      expect(castFor(at, { family: "Welsh", look: "freckled" })).toMatchObject({ family: "Welsh", look: "freckled" });
+      // A name leaves nothing open: what the first ask missed is the model's to read from it, never the pick's.
+      expect(castFor(at, { name: "Rhys" })).toEqual({ name: "Rhys", who: undefined });
     }
+    expect(expressMessages(TEACHER, castFor(0.5, { name: "Rhys" }))[1].content).toBe(`${TEACHER}\n\nName: Rhys.`);
   });
 
   it("the draft follows the casting, whatever the model makes of the words", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
-    const { calls } = scriptedModel([JSON.stringify({ name: "", gender_word: "", gender: "", origin: "", family: "" }), READING]);
+    const { calls } = scriptedModel([JSON.stringify({ name: "", gender: "", family: "", look: "", language: "English" }), READING]);
     const body = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(calls).toHaveLength(2);
     expect(calls[0]).toEqual(saidMessages(SENTENCE));
@@ -219,11 +246,29 @@ describe("one-sentence create: who they are where the words don't say", () => {
   it("their own words are the casting where they say who it is", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     const text = "Omar is from Cairo and mends clocks nobody else will touch.";
-    const { calls } = scriptedModel([JSON.stringify({ name: "Omar", gender_word: "", gender: "man", origin: "from Cairo", family: "Egyptian" }), JSON.stringify({ ...JSON.parse(READING), name: "Omar Fahmy", ethnicity: "arab" })]);
+    const { calls } = scriptedModel([
+      JSON.stringify({ name: "Omar", gender: "Omar: man", family: "from Cairo: Egyptian", look: "", language: "English" }),
+      JSON.stringify({ ...JSON.parse(READING), name: "Omar Fahmy", ethnicity: "arab" }),
+    ]);
     const body = (await (await draft({ text })).json()) as Reply;
     expect(calls[1][1].content).toBe(`${text}\n\nCasting: man. Family: Egyptian. Name: Omar.`);
     expect(body.draft.sheet.name).toBe("Omar Fahmy");
+    expect(body.invented.name).toBe(false);
     expect(body.draft.extras.looks).toMatchObject({ gender: "man", ethnicity: "arab" });
+  });
+
+  it("what the words say about their looks picks the look in any language, and no look is ever made up in words", async () => {
+    const text = "Eine rothaarige Geigerin mit grünen Augen, die nur nachts spielt.";
+    scriptedModel([
+      JSON.stringify({ name: "", gender: "Geigerin: woman", family: "", look: "rothaarige, grünen Augen: red hair, green eyes", language: "German" }),
+      // " dislikes": the free model writes a key like that now and then. `appearance` nobody asked for.
+      JSON.stringify({ ...JSON.parse(READING), dislikes: undefined, " dislikes": "Menschen mit lauten Handys", name: "Greta Weber", ethnicity: "caucasian", appearance: "tall, with blue eyes" }),
+    ]);
+    const body = (await (await draft({ text })).json()) as Reply;
+    expect(body.draft.extras.looks).toMatchObject({ gender: "woman", ethnicity: "caucasian", hair_color: "red", eyes: "green" });
+    expect(body.draft.appearance).toBe("");
+    expect(body.draft.sheet.dealbreaker).toBe("Menschen mit lauten Handys");
+    expect(body.ready).toBe(true);
   });
 });
 
@@ -309,13 +354,31 @@ describe("POST /api/characters/draft", () => {
 
   it("never invents a house cast member's first name, and tidies the model's casing (2026-11-22 audit)", async () => {
     // "Marisol" is the house cast's Marisol Pine: an invented "Marisol Quill" would sit beside her on the show.
-    drafts(JSON.stringify({ ...JSON.parse(READING), name: "Marisol Quill" }), JSON.stringify({ ...JSON.parse(READING), name: "Storm vandenBosch" }));
+    drafts(
+      JSON.stringify({ ...JSON.parse(READING), name: "Marisol Quill", description: "Marisol keeps a lighthouse and repairs old radios." }),
+      JSON.stringify({ ...JSON.parse(READING), name: "Storm vandenBosch" }),
+    );
     const house = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(house.draft.sheet.name.split(" ")[0]).not.toBe("Marisol");
     expect(house.draft.sheet.name).toMatch(/ Quill$/);
     expect(house.invented.name).toBe(true);
+    // The bio the model wrote under the old name goes along.
+    expect(house.draft.sheet.bio).toBe(`${house.draft.sheet.name.split(" ")[0]} keeps a lighthouse and repairs old radios.`);
     const glued = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(glued.draft.sheet.name).toBe("Storm van den Bosch");
+  });
+
+  it("a first name in their own words stays, whoever on the show has it", async () => {
+    drafts(...["Marisol Quill", "Marisol"].map((name) => JSON.stringify({ ...JSON.parse(READING), name })));
+    const words = "Marisol, a lighthouse keeper who repairs old radios.";
+    const mine = (await (await draft({ text: words })).json()) as Reply;
+    expect(mine.draft.sheet.name).toBe("Marisol Quill");
+    expect(mine.invented.name).toBe(false);
+    // Taken whole, it gets another surname.
+    expect((await createCharacter(jsonRequest("/api/characters", validCharacter({ name: "Marisol" }), { cookie: newUserCookie() }))).status).toBe(201);
+    const next = (await (await draft({ text: words })).json()) as Reply;
+    expect(next.draft.sheet.name).toMatch(/^Marisol \S+$/);
+    expect(next.invented.name).toBe(true);
   });
 
   it("keeps a typed name that's taken, says so, and leaves the choice to the form", async () => {

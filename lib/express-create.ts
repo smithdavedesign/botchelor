@@ -17,12 +17,12 @@
  */
 import { artStyleInWords } from "./art-style";
 import { NAME_MAX } from "./field-limits";
-import { isNotEnglish } from "./language";
+import { detectLanguage } from "./language";
 import { personLikeName } from "./names";
-import { importFromFields, readyToDate, statedAge, stillMissing, SOURCE_KEYS, type ImportedDraft, type SourceFields } from "./import-character";
+import { importFromFields, readyToDate, statedAge, stillMissing, type ImportedDraft, type SourceFields } from "./import-character";
 import { DRAWN_MAX_AGE, hasWorkOutfit, LOOK_STEPS, optionsFor, type Gender, type Looks } from "./looks";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, isPastPg, type RejectReason } from "./safety";
-import { timesSaid } from "./text";
+import { escapeRegExp, timesSaid } from "./text";
 import type { ExpressFailure } from "./express-text";
 import type { ChatMessage } from "./model";
 
@@ -73,10 +73,9 @@ export const EXPRESS_PROMPT =
   "wants (what they want from a date: one short phrase without commas, at most 100 characters), " +
   "dislikes (their dealbreaker on a date: one short phrase without commas, at most 100 characters), " +
   "occupation (their job when the text says or implies one, otherwise an empty string), " +
-  "likes (two or three things they do for fun, comma-separated, only from the text, otherwise an empty string), " +
-  "appearance (how they look, in English, only when the text says, otherwise an empty string). " +
+  "likes (two or three things they do for fun, comma-separated, only from the text, otherwise an empty string). " +
   "Write everything else they are in the language the text is written in; gender and ethnicity stay one of the words above. " +
-  "Keep every fact the text gives. Where it gives none, invent small, specific details that fit this one person. " +
+  "Keep every fact the text gives. Where it gives none, invent small, specific details that fit this one person, but never how they look: a picture shows that. " +
   "Every character is an adult. Nothing sexual, no real people, no brand names, no famous characters.";
 
 /** Added for "Another take": the same words at the same temperature came back as nearly the same person. */
@@ -87,37 +86,57 @@ export const EXPRESS_AGAIN =
  * Casting: who they are where the words don't say
  * ------------------------------------------------------------------------------------------------------------ */
 
-/** What the words themselves say about who somebody is; a key is missing where they say nothing. */
-export type Said = { name?: string; gender?: Gender | "nonbinary"; family?: string };
+/** What the words themselves say about who somebody is; a key is missing where they say nothing. `look` is in English. */
+export type Said = { name?: string; gender?: Gender | "nonbinary"; family?: string; look?: string };
 
-/** The first ask: only what's in the words, copied out, so the server can check that it is (saidFromReply). */
+/** The first ask: only what's in the words, each answer behind the words it rests on, so the server can check they're there. */
 const SAID_PROMPT =
   "Someone described a character in the text. Reply with ONLY a JSON object with these string keys about what the text itself says: " +
-  "name (the name it gives them, copied from the text), " +
-  "gender_word (its own word that shows they're a woman, a man or neither, copied from the text: she, his, waitress, count, Bäckerin, camarero, or the word nonbinary), " +
-  "gender (woman, man or nonbinary: what that word, or that name, shows), " +
-  "origin (its own words for where they or their family are from or live, or for their ethnicity, copied from the text), " +
-  "family (one English word for a nationality or a people: the one that origin belongs to; with no origin, the one that name is most common in; " +
-  "with neither, and a text that isn't in English, the people whose language it is). " +
-  "Each is an empty string when the text has no such word. A job, a hobby or a way of behaving never shows a gender or an origin.";
+  "name (the personal name it gives them, copied from the text; a job, a title or a kind of person isn't one), " +
+  'gender (the word of the text that shows a woman, a man or neither, a colon, and which: "she: woman", "grandmother: woman", "guy: man", "ex-boyfriend: man", ' +
+  '"count: man", "Bäckerin: woman", "Lehrer: man", "camarero: man", "nonbinary: nonbinary"; with no such word, their name: "Priya: woman"), ' +
+  'family (the words of the text for where they or their family are from or live, or for their ethnicity, a colon, and one English word for that nationality or people: ' +
+  '"Scottish: Scottish", "from Lagos: Nigerian"; with no such words, their name: "Priya: Indian"; with no name either, an empty string), ' +
+  'look (the words of the text for how they look, a colon, and those words in English: "ginger: ginger", "grüne Augen: green eyes"), ' +
+  "language (the language the text is written in, in English). " +
+  "An answer is an empty string when the text has no such word. What somebody does for work or fun, or how they behave, never shows a gender, an origin or a look.";
 
 export const saidMessages = (text: string, name = ""): ChatMessage[] => [
   { role: "system", content: SAID_PROMPT },
   { role: "user", content: name ? `${text}\n\nTheir name: ${name}` : text },
 ];
 
-/** The first ask's answer, kept only where it quotes the words (`name`: the one typed beside them). Null: unreadable. */
+/** Words that say somebody is neither, in the site's languages. The model also reads "a nurse", or a name, that way. */
+const NEITHER = /^(?:they|them)$|\bnon-?\s?bin|bin[aáä]ri|nichtbin|biner|\benby\b|agender|gender ?(?:queer|fluid)|バイナリ|바이너리/iu;
+
+/** The first ask's answer, kept only where its words are in the text (or in `name`, typed beside it). Null: unreadable. */
 export function saidFromReply(raw: string, text: string, name = ""): Said | null {
   const reply = objectFrom(raw);
   if (!reply) return null;
+  const all = `${text}\n${name}`;
   const field = (k: string) => (typeof reply[k] === "string" ? reply[k].trim() : "");
-  const quoted = (k: string) => timesSaid(`${text}\n${name}`, field(k)) > 0;
-  const gender = (["woman", "man", "nonbinary"] as const).find((g) => g === field("gender").toLowerCase());
-  const family = field("family");
+  /** "irish" is in "an irishman" too; anything shorter has to be a word of its own. */
+  const isThere = (words: string) => timesSaid(all, words) > 0 || (words.length > 4 && all.toLowerCase().includes(words.toLowerCase()));
+  /** "grandmother: woman" as its two halves, or two blanks when the text says no such thing. */
+  const behind = (k: string): string[] => {
+    const [words, shows = ""] = field(k).split(":").map((half) => half.trim());
+    return words.split(/,|\.{3}|…/).some((w) => isThere(w.trim())) ? [words, shows] : ["", ""];
+  };
+  const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase();
+  const called = isThere(field("name")) ? field("name").slice(0, NAME_MAX) : "";
+  const [word, which] = behind("gender");
+  const gender = (["woman", "man", "nonbinary"] as const).find((g) => same(g, which) && (g !== "nonbinary" || NEITHER.test(word)));
+  const [place, people] = behind("family");
+  // One word can show both ("a Frenchman"), but an actress is from nowhere: it has to be their name or a proper noun.
+  const placed = !word || !place.toLowerCase().includes(word.toLowerCase()) || same(place, called) || /^[^\p{Ll}]/u.test(place) || same(place.slice(0, 3), people.slice(0, 3));
+  // With no place or people named, words in another language are from where it's spoken.
+  const family = [placed ? people : "", detectLanguage(text) === "en" ? "" : field("language").replace(/^english$/i, "")].find((f) => /^(?!un(?:known|defined))[\p{L}' -]{3,30}$/iu.test(f));
+  const [, look] = behind("look");
   return {
-    ...(quoted("name") ? { name: field("name").slice(0, NAME_MAX) } : {}),
-    ...(gender && (quoted("gender_word") || quoted("name")) ? { gender } : {}),
-    ...(/^[\p{L}' -]{3,30}$/u.test(family) && (quoted("origin") || quoted("name") || isNotEnglish(text)) ? { family } : {}),
+    ...(called ? { name: called } : {}),
+    ...(gender ? { gender } : {}),
+    ...(family ? { family } : {}),
+    ...(look ? { look: look.slice(0, 200) } : {}),
   };
 }
 
@@ -132,26 +151,30 @@ const FAMILIES: readonly (readonly [family: string, ethnicity: string])[] = [
   ["Greek", "caucasian"], ["Scottish", "caucasian"], ["Dutch", "caucasian"], ["Ukrainian", "caucasian"],
 ];
 
-/** Who the second ask drafts. `ethnicity`: their look's, when the family is one of ours; else the model says it. */
-export type Cast = { who: Gender | "nonbinary"; family: string; ethnicity?: string; name?: string };
+/** Who the second ask drafts; what's missing is the model's to say. `ethnicity`: their look's, when the family is one of ours. `look`: what the words say of theirs. */
+export type Cast = { who?: Gender | "nonbinary"; family?: string; ethnicity?: string; name?: string; look?: string };
 
 /**
  * What the words say, and for the rest a pick that's blind to them. Left to itself the model made both rappers Black, both
  * karate teachers Japanese, the cleaners women and nearly everybody else a white Arthur Pendelton (2026-12-27: 36
- * sentences on the live model). `at`: 0 to 1, as Math.random() gives it.
+ * sentences on the live model). A name leaves neither open, even where the first ask missed what it shows. `at`: 0 to 1,
+ * as Math.random() gives it.
  */
-export function castFor(at: number, said: Said): Cast {
+export function castFor(at: number, { gender, ...said }: Said): Cast {
+  if (said.name) return { ...said, who: gender };
   const i = Math.floor(at * FAMILIES.length * 2);
   const [family, ethnicity] = FAMILIES[i >> 1];
-  return { who: said.gender ?? (i % 2 ? "man" : "woman"), name: said.name, ...(said.family ? { family: said.family } : { family, ethnicity }) };
+  return { ...(said.family ? {} : { family, ethnicity }), ...said, who: gender ?? (i % 2 ? "man" : "woman") };
 }
 
 /** The second ask: the draft. With no cast (the first came back unreadable) the model decides who they are. */
 export function expressMessages(text: string, cast: Cast | null, again = false): ChatMessage[] {
-  const casting = " Under the text is the casting: their gender, family and name follow it. Say where their family is from nowhere else, unless the text does.";
+  const rule = " Under the text is the casting: their gender, family and name follow it. Say where their family is from nowhere else, unless the text does.";
+  const name = cast?.name ?? `${cast?.family} too, a first name and a surname`;
+  const casting = cast && [cast.who && `Casting: ${cast.who}.`, cast.family && `Family: ${cast.family}.`, `Name: ${name}.`].filter(Boolean).join(" ");
   return [
-    { role: "system", content: `${EXPRESS_PROMPT}${cast ? casting : ""}${again ? ` ${EXPRESS_AGAIN}` : ""}` },
-    { role: "user", content: cast ? `${text}\n\nCasting: ${cast.who}. Family: ${cast.family}. Name: ${cast.name ?? `${cast.family} too, a first name and a surname`}.` : text },
+    { role: "system", content: `${EXPRESS_PROMPT}${cast ? rule : ""}${again ? ` ${EXPRESS_AGAIN}` : ""}` },
+    { role: "user", content: casting ? `${text}\n\n${casting}` : text },
   ];
 }
 
@@ -196,26 +219,29 @@ export function adultAge(text: string, modelAge: string | undefined): { age: num
   return { age: 24 + (hashOf(text.trim().toLowerCase()) % 16), invented: true };
 }
 
-/** The one JSON object a reply holds, or null. Asked for an object, the model now and then sends a list of one. */
+/** The one JSON object a reply holds, or null. Asked for an object, the model now and then sends a list of one, or a key like " dislikes". */
 function objectFrom(raw: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
     const one: unknown = Array.isArray(parsed) ? parsed[0] : parsed;
-    return one && typeof one === "object" ? (one as Record<string, unknown>) : null;
+    return one && typeof one === "object" ? Object.fromEntries(Object.entries(one).map(([key, value]) => [key.trim(), value])) : null;
   } catch {
     return null;
   }
 }
 
-/** A drafted character: the reader's fields, and the ethnicity that goes with their family, for their first look. */
-export type DraftReading = SourceFields & { ethnicity?: string };
+/** A drafted character: the reader's fields, and for their first look the ethnicity of their family and what the words say of it, in English. */
+export type DraftReading = SourceFields & { ethnicity?: string; look?: string };
+
+/** What EXPRESS_PROMPT asks for. */
+const DRAFT_KEYS = ["name", "age", "gender", "ethnicity", "description", "personality", "wants", "dislikes", "occupation", "likes"] as const;
 
 /** The model's answer as labelled fields: only the keys it was asked for, strings and numbers, each cut short. */
 export function fieldsFromReply(raw: string): DraftReading | null {
   const reply = objectFrom(raw);
   if (!reply) return null;
   const fields: DraftReading = {};
-  for (const k of [...SOURCE_KEYS, "ethnicity"] as const) {
+  for (const k of DRAFT_KEYS) {
     const v = reply[k];
     const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
     if (s) fields[k] = s.slice(0, 600);
@@ -402,6 +428,17 @@ export function tidyNameCase(name: string): string {
     .join(" ");
 }
 
+const firstOf = (name: string): string => name.trim().split(/\s+/)[0];
+
+/** Whether the words themselves give this first name ("Barnaby, a clockmaker…"): then it's theirs, not an invention. */
+export const namedInWords = (text: string, name: string): boolean => timesSaid(text, firstOf(name)) > 0;
+
+/** A bio under another name: an invented one that somebody has is swapped for a free one after the bio was written. */
+export function bioRenamed(bio: string, was: string, now: string): string {
+  if (!was.trim() || !now.trim()) return bio;
+  return bio.replaceAll(was.trim(), now.trim()).replace(new RegExp(`(?<!\\p{L})${escapeRegExp(firstOf(was))}(?!\\p{L})`, "gu"), firstOf(now));
+}
+
 /**
  * The model's reading and the person's own words, as a draft for the builder (pure). The name they typed wins over the
  * model's; the age follows adultAge; everything then goes through the import reader's mapping and screen
@@ -409,7 +446,7 @@ export function tidyNameCase(name: string): string {
  * isn't PG is left out). A bio the reader lost falls back to their own words, so the form never opens emptier than the
  * box was. The name may still be empty (the model gave none, or it was dropped): the route invents one that's free.
  */
-export function draftFromReading({ ethnicity, ...reading }: DraftReading, text: string, givenName = "", take = 0): ExpressDraft | ExpressRefusal {
+export function draftFromReading({ ethnicity, look = "", ...reading }: DraftReading, text: string, givenName = "", take = 0): ExpressDraft | ExpressRefusal {
   const typed = givenName.trim().slice(0, NAME_MAX);
   if (statedUnderage(text)) return { ok: false, reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor };
   const age = adultAge(text, reading.age);
@@ -429,14 +466,14 @@ export function draftFromReading({ ethnicity, ...reading }: DraftReading, text: 
   }
   const draft = result.draft;
   if (!draft.sheet.bio) draft.sheet.bio = text.trim();
-  const looks = suggestLooks({ pronouns: draft.pronouns, words: `${text} ${draft.appearance}`, ethnicity, occupation: draft.extras.occupation, age: draft.sheet.age ? Number(draft.sheet.age) : null, take });
+  const looks = suggestLooks({ pronouns: draft.pronouns, words: `${text} ${look}`, ethnicity, occupation: draft.extras.occupation, age: draft.sheet.age ? Number(draft.sheet.age) : null, take });
   if (looks) draft.extras = { ...draft.extras, looks };
   return {
     ok: true,
     draft,
     ready: readyToDate(draft),
     missing: stillMissing(draft),
-    invented: { name: Boolean(draft.sheet.name) && !typed, age: Boolean(age?.invented) },
+    invented: { name: Boolean(draft.sheet.name) && !typed && !namedInWords(text, draft.sheet.name), age: Boolean(age?.invented) },
     dropped: result.dropped,
   };
 }

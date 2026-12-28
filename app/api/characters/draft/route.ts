@@ -2,6 +2,7 @@ import { z } from "zod";
 import { track } from "@/lib/analytics";
 import { getDb, type Db } from "@/lib/db";
 import {
+  bioRenamed,
   castFor,
   draftFromReading,
   expressCreateOn,
@@ -11,6 +12,7 @@ import {
   EXPRESS_TEXT_MIN,
   EXPRESS_TIMEOUT_MS,
   fieldsFromReply,
+  namedInWords,
   saidFromReply,
   saidMessages,
   screenExpressText,
@@ -48,7 +50,7 @@ async function readWords(text: string, name: string, again: boolean): Promise<Dr
   const cast = said && castFor(Math.random(), said);
   for (let tries = 0; tries < 2; tries++) {
     const reading = fieldsFromReply(await ask(expressMessages(text, cast, again), 0.8, 700));
-    if (reading) return cast ? { ...reading, gender: cast.who, ethnicity: cast.ethnicity ?? reading.ethnicity } : reading;
+    if (reading) return { ...reading, gender: cast?.who ?? reading.gender, ethnicity: cast?.ethnicity ?? reading.ethnicity, look: cast?.look };
   }
   return null;
 }
@@ -71,17 +73,18 @@ async function readInTime(...words: Parameters<typeof readWords>): Promise<Draft
  * A name nobody on the show has (names are unique, #734/#737; lib/name-check.ts). The model's own when it's free; else
  * its first name with another surname, since the model picked it for this character; else, with no usable name at all, a
  * whole new one that leans the way their pronouns do. Never a house cast member's first name: those are the show's
- * regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne).
+ * regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne), unless their own words gave it.
  */
-async function freeName(db: Db, wanted: string, pronouns: string, seedText: string): Promise<string> {
-  if (!wanted) return suggestFreeNames("", await namesInUse(db, ""), { count: 1, pronouns, seed: seedText })[0] ?? "";
+async function freeName(db: Db, wanted: string, pronouns: string, text: string): Promise<string> {
+  if (!wanted) return suggestFreeNames("", await namesInUse(db, ""), { count: 1, pronouns, seed: text })[0] ?? "";
   const first = wanted.trim().split(/\s+/)[0].toLowerCase();
   const [{ twin, freeNames }, { rows: house }] = await Promise.all([
     nameCheck(db, wanted),
     db.query(`select 1 from characters where is_house and split_part(lower(trim(name)), ' ', 1) = $1 limit 1`, [first]),
   ]);
-  if (!twin && !house.length) return wanted;
-  return (await freeNames({ count: 1, pronouns, keepFirst: !house.length }))[0] ?? "";
+  const keepFirst = !house.length || namedInWords(text, wanted);
+  if (!twin && keepFirst) return wanted;
+  return (await freeNames({ count: 1, pronouns, keepFirst }))[0] ?? "";
 }
 
 /**
@@ -134,8 +137,10 @@ export const POST = handle(async (req: Request) => {
       freeNames = await check.freeNames({ keepFirst: true, pronouns: draft.pronouns });
     }
   } else {
-    draft.sheet.name = await freeName(db, draft.sheet.name, draft.pronouns, text);
-    invented.name = Boolean(draft.sheet.name);
+    const wanted = draft.sheet.name;
+    draft.sheet.name = await freeName(db, wanted, draft.pronouns, text);
+    draft.sheet.bio = bioRenamed(draft.sheet.bio, wanted, draft.sheet.name);
+    invented.name ||= draft.sheet.name !== wanted;
   }
   const missing = stillMissing(draft);
   const ready = readyToDate(draft) && !nameTaken;
