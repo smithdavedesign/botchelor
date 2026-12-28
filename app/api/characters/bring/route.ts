@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
-import { ageReaders, calledMinor, lineSaysMinor, noAgeReaders, writerSaysMinor } from "@/lib/age-ask";
+import { ageReaders, calledMinor, lineSaysMinor, maySayMinor, noAgeReaders, whoseAge, type Whose } from "@/lib/age-ask";
 import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
 import { bringProblem, type BringProblem } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
@@ -163,9 +163,12 @@ export const POST = handle(async (req: Request) => {
     return stopped(403, "adults_only");
   };
 
-  const [said, called] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), listen(mayAsk)]);
+  // Asked once a press. Only the writer's own age closes their chats: the character's is refused below.
+  let asked: Promise<Whose | null> | null = null;
+  const whoIsIt = () => (asked ??= whoseAge(readers, "who", who, name));
+  const [said, called, whose] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), maySayMinor(who) ? whoIsIt() : null, listen(mayAsk)]);
 
-  if (said || called) return close();
+  if (said || called || whose === "writer") return close();
 
   if (!mayAsk) return stopped(429, "limited");
 
@@ -176,7 +179,7 @@ export const POST = handle(async (req: Request) => {
     ? { field: "name", reason: "other" }
     : await bringProblem({ name: input.name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
 
-  if (problem?.field === "who" && problem.reason === "minor" && (await writerSaysMinor(readers, who))) return close();
+  if (problem?.field === "who" && problem.reason === "minor" && (await whoIsIt()) === "writer") return close();
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
   const out = await ranOut(db, sess);

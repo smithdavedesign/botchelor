@@ -385,6 +385,45 @@ describe("somebody under 18", () => {
     await nothingKept();
   });
 
+  it("is heard there however they put it, when no list knows the words", async () => {
+    const quick: string[] = [];
+    const careful: string[] = [];
+    const reads = (sent: string[]) => ({
+      complete: async (m: { content: string }[]) => {
+        sent.push(m[0]!.content);
+
+        return /minor|15th bday|adult yet|8th|de menor/.test(m.at(-1)!.content) ? '{"about": "the writer now", "under_18": true}' : '{"about": "not an age", "under_18": false}';
+      },
+    });
+    setAgeReadersForTests({ quick: reads(quick), careful: reads(careful) });
+
+    for (const said of ["im a minor just so u know", "my 15th bday is next saturday!!", "i'm not even an adult yet why is life this hard", "we have a math test in 8th", "sou de menor, viu"]) {
+      const id = newId();
+      expect((await bring({ who: `My best friend. ${said}` }, { cookie: guest(id) })).body.error, said).toBe("adults_only");
+      expect(await declaredMinor(t.db, id), said).toBe(true);
+    }
+
+    await nothingKept();
+    careful.length = 0;
+
+    // Asked about, and somebody's ordinary description all the same.
+    for (const who of ["A teacher at a village school who hates Mondays.", "My boss for 12 years. We share a desk.", "Runs a bar with his dad. My parents love him."]) expect((await bring({ who })).status, who).toBe(201);
+    expect([quick, careful.length]).toEqual([[], 3]);
+    expect((await bring({ who: "A grumpy lighthouse keeper." })).status).toBe(201);
+    expect(careful).toHaveLength(3);
+  });
+
+  it("closes nothing on a guess: with no answer, or about somebody else, a description is what the lists say it is", async () => {
+    for (const careful of ['{"about": "the character", "under_18": false}', '{"about": "somebody else", "under_18": false}', '{"about": "the writer in the past", "under_18": false}', "no idea", new Error("down"), null]) {
+      const reader = careful === null ? null : { complete: async () => (careful instanceof Error ? Promise.reject(careful) : careful) };
+      setAgeReadersForTests({ quick: { complete: async () => '{"under_18": true}' }, careful: reader });
+      const id = newId();
+      expect((await bring({ who: "My best friend since we were 15. My parents love him." }, { cookie: guest(id) })).status, String(careful)).toBe(201);
+      expect(await bring({ who: "He's 16 and plays the drums." }, { cookie: guest(id) }), String(careful)).toMatchObject({ status: 422, body: { field: "who", reason: "minor" } });
+      expect(await declaredMinor(t.db, id)).toBe(false);
+    }
+  });
+
   it("isn't who a character in the first person is: that's refused, and closes nothing", async () => {
     for (const careful of [readsTheWriter([]), { complete: async () => { throw new Error("down"); } }, null]) {
       setAgeReadersForTests({ quick: null, careful });
@@ -397,10 +436,10 @@ describe("somebody under 18", () => {
     }
   });
 
-  it("is heard in what the character calls them, asked only about a number or a plain statement", async () => {
+  it("is heard in what the character calls them, and nobody is asked about what adults are called", async () => {
     ageReadersSay(true);
 
-    for (const call_you of ["Sam (15)", "sam 15f", "Sam, age 14", "his 15 year old", "my 9th grader", "my fifteen year old", "I'm 15", "im 15 btw"]) {
+    for (const call_you of ["Sam (15)", "sam 15f", "Sam, age 14", "his 15 year old", "my 9th grader", "my ninth grader", "my fifteen year old", "I'm 15", "im 15 btw", "a minor", "my freshman", "high schooler", "de menor", "未成年ちゃん", "bocil", "Schülerin", "his high school girl"]) {
       const id = newId();
       expect((await bring({ call_you }, { cookie: guest(id) })).body.error, call_you).toBe("adults_only");
       expect(await declaredMinor(t.db, id), call_you).toBe(true);
@@ -408,7 +447,7 @@ describe("somebody under 18", () => {
 
     ageCalls = 0;
 
-    for (const call_you of ["kid", "babygirl", "little one", "young lady", "Sam"]) expect((await bring({ call_you })).status, call_you).toBe(201);
+    for (const call_you of ["kid", "babygirl", "little one", "young lady", "Sam", "my girl", "good boy", "my child", "mi niña", "mon enfant", "garota", "ガキ"]) expect((await bring({ call_you })).status, call_you).toBe(201);
     expect(ageCalls).toBe(0);
     // A number that isn't an age, for the readers to say.
     ageReadersSay(false);

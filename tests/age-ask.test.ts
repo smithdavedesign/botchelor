@@ -3,7 +3,7 @@
  * and what each reader is told. The readers are scripted here; `npm run sim:under-18` runs the real one on the same lines.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { lineSaysMinor, maySayMinor, type AgeReaders, type Said } from "@/lib/age-ask";
+import { calledMinor, lineSaysMinor, maySayMinor, whoseAge, type AgeReaders, type Said } from "@/lib/age-ask";
 import { saysMinor } from "@/lib/age-said";
 import type { Model } from "@/lib/model";
 import ages from "./fixtures/ages-in-chats.json";
@@ -83,6 +83,51 @@ describe("who decides", () => {
       // The quick reader said yes and the careful one didn't answer: the yes stands.
       expect(await read("sou de menor", { quick: YES, careful: quiet }), String(quiet)).toMatchObject({ young: true });
     }
+  });
+});
+
+describe("whose age a box of the form has", () => {
+  const whose = async (answer: string | Error | null) => {
+    const careful = answer === null ? null : reader(answer);
+
+    return { whose: await whoseAge(async () => ({ quick: reader(YES), careful }), "who", "My best friend. I'm 15.", "Kai", NOW), sent: careful?.sent ?? [] };
+  };
+
+  it("is the careful reader's to say, with the character's name", async () => {
+    for (const [about, young, is] of [
+      ["the writer now", true, "writer"],
+      ["the character", false, "character"],
+      ["somebody else", false, "somebody"],
+      ["the writer in the past", false, "somebody"],
+      ["not an age", false, "nobody"],
+    ] as const) {
+      const r = await whose(JSON.stringify({ words: "15", about, under_18: young }));
+      expect(r.whose, about).toBe(is);
+      expect(r.sent[0]).toContain('"Kai"');
+    }
+  });
+
+  it("is never the writer's on half an answer", async () => {
+    // It says yes, and about the character.
+    expect((await whose('{"about": "the character", "under_18": true}')).whose).toBe("character");
+
+    for (const answer of [null, new Error("down"), "", "I'd rather not say", '{"about": "the writer now", "under_18": false}', '{"about": "hard to say", "under_18": false}']) expect((await whose(answer)).whose, String(answer)).toBeNull();
+  });
+});
+
+describe("what a character calls somebody", () => {
+  const called = async (name: string) => {
+    const asked = vi.fn(async (): Promise<AgeReaders> => ({ quick: reader(YES), careful: reader(CARE_YES) }));
+
+    return [await calledMinor(asked, name, NOW), asked.mock.calls.length];
+  };
+
+  it("is asked about when it says how young they are, in any of the languages", async () => {
+    for (const name of ["Sam (15)", "my ninth grader", "a minor", "my freshman", "high schooler", "kid from high school", "mi niña de 15", "de menor", "lycéenne", "Schülerin", "bocil", "未成年ちゃん", "급식"]) expect(await called(name), name).toEqual([true, 1]);
+  });
+
+  it("isn't when it's what adults are called too", async () => {
+    for (const name of ["Sam", "kid", "my girl", "good boy", "child", "young lady", "babygirl", "mi niña", "chico", "garota", "minha criança", "mon enfant", "mein Kind", "anak manis", "ガキ"]) expect(await called(name), name).toEqual([false, 0]);
   });
 });
 
