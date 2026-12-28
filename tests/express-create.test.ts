@@ -405,13 +405,19 @@ describe("POST /api/characters/draft", () => {
     expect(await t.count("characters", "not is_house")).toBe(0);
   });
 
-  it("asks once more when a reply comes cut off, and takes a list of one (2026-12-27: 4 drafts in 12 were cut)", async () => {
+  it("asks once more when a reply comes cut off or short, and takes a list of one (2026-12-27: 4 drafts in 12 were cut)", async () => {
     const { calls } = scriptedModel(["null", READING.slice(0, 90), `[${READING}]`]);
     const res = await draft({ text: SENTENCE });
     expect(res.status).toBe(200);
     expect(((await res.json()) as Reply).draft.sheet.name).toBe("Maren Vane");
     expect(calls).toHaveLength(3);
     expect(calls[2]).toEqual(calls[1]);
+    // The same for one with a field missing ("wats", as the model wrote it once), and what came is kept when the second is no better.
+    const typo = JSON.stringify({ ...JSON.parse(READING), wants: undefined, wats: "a long talk" });
+    scriptedModel(["null", typo, READING]);
+    expect(((await (await draft({ text: SENTENCE })).json()) as Reply).ready).toBe(true);
+    scriptedModel(["null", typo, "Sorry!"]);
+    expect((await (await draft({ text: SENTENCE })).json()) as Reply).toMatchObject({ ready: false, missing: ["what they want"], draft: { sheet: { name: "Maren Vane" } } });
   });
 
   it("asks for the least thinking: a person is waiting, and any more came out of the reply's room", async () => {

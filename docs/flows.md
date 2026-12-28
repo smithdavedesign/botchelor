@@ -371,16 +371,26 @@ fields. The first screen for someone making their **first** character is now one
   (`?sample=1`), a name (`?name=`), the chemistry test's pair or a character to send (`?character=`), and not when this
   browser has a half-filled draft of the form (that draft comes back instead).
 - **The draft** (`POST /api/characters/draft { text, name?, take? }`). The words are held to the sheet's own check first
-  (`checkSheetText`: a minor, a real person or anything past PG is refused before any model reads them). Then one call
-  on the show's **free** model (never the paid one) with a prompt that asks for the import reader's labelled fields,
-  and the answer goes through that reader (`lib/import-character.ts` `importFromFields`: cut to the builder's limits,
-  screened field by field). It comes back as the builder's fields: a name (theirs when they typed one; otherwise
-  invented, and swapped for a free one when someone has it, since names are unique), an **adult age** (their words' age
-  when they state one, else the model's when it is 18 or over, else an age from 24 to 39 picked from the words: the
-  model can never produce a minor, and a stated age under 18 refuses the draft), a bio, three traits, a want, a
-  dealbreaker, pronouns and a job when the words imply them, and **a look** (`suggestLooks`: hair, eyes, build and
-  clothes from the words where they say, a seeded pick where they don't; only when the words say woman or man, the two
-  the picture tiles have; never an ethnicity). Nothing is saved.
+  (`checkSheetText`: a minor, a real person or anything past PG is refused before any model reads them). Then two short
+  calls on the show's **free** model (never the paid one):
+  - **What the words say about who this is** (`saidMessages`): a name, woman, man or nonbinary, where they or their family
+    are from, how they look. Every answer comes behind the words it rests on ("grandmother: woman", "from Lagos:
+    Nigerian") and counts only if they're really in the text (`saidFromReply`).
+  - **The whole character** (`expressMessages`), **cast blind where the words say nothing** (`castFor`): as many women as
+    men, and families from everywhere in the same shares. Asked in one go, the model made the rappers Black, the karate
+    teachers Japanese, the cleaners women and nearly everybody else a white Arthur Pendelton (36 sentences, 2026-12-27).
+    With the two calls the pick was followed 24 times in 24, and what people wrote was kept in 23 of 24, in eight
+    languages. The character is written in the language of the sentence.
+
+  The answer goes through the import reader (`lib/import-character.ts` `importFromFields`: cut to the builder's limits,
+  screened field by field) and comes back as the builder's fields: a name (theirs when they typed one or their words
+  give it; otherwise invented, and swapped for a free one when someone has it, since names are unique), an **adult age**
+  (their words' age when they state one, else the model's when it is 18 or over, else an age from 24 to 39 picked from
+  the words: the model can never produce a minor, and a stated age under 18 refuses the draft), a bio, three traits, a
+  want, a dealbreaker, pronouns, a job when the words imply one, and **a look** (`suggestLooks`: hair, eyes, build and
+  clothes from the words where they say, a seeded pick where they don't, the ethnicity that goes with their family; none
+  for they/them, since the picture tiles have only women and men). Their appearance line is that look in words, so it
+  always matches the face; the model is told to make none up. Nothing is saved.
 - **They appear** (`app/create/Appear.tsx`, 2026-12-27). The box gives way at once to the stage they'll stand on, with the
   person's own sentence under it; when the draft lands, one screen says who they are: a face, the name, age, pronouns and
   job, three traits, the bio, what they want, their dealbreaker, one tick (18+, their own fictional adult) and **Create**.
@@ -400,15 +410,15 @@ fields. The first screen for someone making their **first** character is now one
     (`POST /api/characters`) judges the character exactly as it judges a typed one.
 - **Failure is ordinary.** The model is down, slow (12 s) or twice answers something unreadable; a limit is hit; the words are
   refused: the usual form opens with what they typed in the bio (and the name) and one sentence saying why. A draft
-  that comes back short opens the form with what came in and the list still to add. A typed name someone already has
+  that comes back short twice opens the form with what came in and the list still to add. A typed name someone already has
   is asked about on the screen they appear on, with the free ones to pick. Another take that fails leaves the one they
   have, and says so. **Fill it in myself** and **Use a sample character** are under the
   button, and the form has "describe them in a sentence" to come back.
-- **Limits and cost.** One call is about 330 tokens in and at most 700 out: $0 on the free tier, under 0.2¢ at
-  gemini-3.5-flash-lite's list price. It asks for the least thinking (`minimal`): on 2026-12-27 the thinking at `low` took
-  most of those 700 tokens in 4 drafts of 12, and the character came cut off. Thinking now has its own room in every call
+- **Limits and cost.** A draft (both calls) is $0 on the free tier, about 0.07¢ at gemini-3.5-flash-lite's list price,
+  and takes about 2 seconds. It asks for the least thinking (`minimal`): on 2026-12-27 the thinking at `low` took
+  most of the reply's 700 tokens in 4 drafts of 12, and the character came cut off. Thinking now has its own room in every call
   (`THINKING_ROOM`, `lib/model.ts`). Capped with `lib/limits.ts`, guests included: 5 an hour and 10 a day per visitor
-  (the session), 40 an hour and 120 a day per address, 60 an hour and 300 a day across everyone (about 60¢ a day at
+  (the session), 40 an hour and 120 a day per address, 60 an hour and 300 a day across everyone (about 20¢ a day at
   list price, and the live show keeps its quota). A face is $0: 6 an hour and 12 a day per visitor, 48 and 96 per
   address, 20 and 40 across everyone (about half the day's free pictures, and each one is a Hive check).
 - **Switches.** `EXPRESS_CREATE` (the show's app; on unless `0`): `0` restores today's first step and the route answers

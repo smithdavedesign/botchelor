@@ -43,16 +43,17 @@ const ask = (messages: ChatMessage[], temperature: number, maxTokens: number) =>
 
 /**
  * The words read twice: what they say about who this is, then the whole character, cast blind wherever they say nothing
- * (lib/express-create.ts castFor). Null when nothing readable came: a draft nobody can read is asked for once more.
+ * (lib/express-create.ts castFor). A draft nobody can read, or with a field missing (the model misspells one now and
+ * then), is asked for once more. Null when nothing readable came.
  */
 async function readWords(text: string, name: string, again: boolean): Promise<DraftReading | null> {
   const said = saidFromReply(await ask(saidMessages(text, name), 0, 200), text, name);
   const cast = said && castFor(Math.random(), said);
-  for (let tries = 0; tries < 2; tries++) {
-    const reading = fieldsFromReply(await ask(expressMessages(text, cast, again), 0.8, 700));
-    if (reading) return { ...reading, gender: cast?.who ?? reading.gender, ethnicity: cast?.ethnicity ?? reading.ethnicity, look: cast?.look };
+  let reading: DraftReading | null = null;
+  for (let tries = 0; tries < 2 && !(reading?.personality && reading.wants && reading.dislikes); tries++) {
+    reading = fieldsFromReply(await ask(expressMessages(text, cast, again), 0.8, 700)) ?? reading;
   }
-  return null;
+  return reading && { ...reading, gender: cast?.who ?? reading.gender, ethnicity: cast?.ethnicity ?? reading.ethnicity, look: cast?.look };
 }
 
 /** readWords, or "timeout" after EXPRESS_TIMEOUT_MS: the model's own timeout and retries can run to a minute. */

@@ -10,7 +10,7 @@ The `/create` Look step (and the editor) opens with a builder that has one pictu
 |---|------|---------|
 | 1 | Who are they? | Woman · Man |
 | 2 | Style | Realistic · Anime |
-| 3 | Ethnicity | Caucasian · Asian · Black / Afro · Latina/Latino · Arab |
+| 3 | Ethnicity | Caucasian · Asian · South Asian · Black / Afro · Latina/Latino · Arab |
 | 4 | Age | a row of numbers, 18–60 (sets the sheet's age) |
 | 5 | Eye colour | Brown · Blue · Green · Hazel · Grey |
 | 6 | Hair style | women: Straight · Bangs · Curly · Bun · Short · Ponytail; men: Short · Buzz cut · Slicked back · Curly · Long · Man bun |
@@ -32,11 +32,11 @@ Some of candy.ai's steps were left out on purpose: its Relationship list (step-f
 
 ## The tiles
 
-`tileSpecs()` lists every tile (131 in all):
+`tileSpecs()` lists every tile (160 in all):
 
-- **81 show tiles**, drawn on fal, `fal-ai/flux/dev`, 512×640, fal's safety checker on.
+- **105 show tiles**, drawn on fal, `fal-ai/flux/dev`, 512×640, fal's safety checker on.
 - **25 After Dark option tiles**, drawn on Venice with After Dark's model (`lustify-v8`, safe mode off).
-- **25 After Dark stock baselines**: nude, waist-up, face to camera. One for each gender × ethnicity × body type (women: slim, athletic, curvy; men: athletic, average). After Dark can start from these.
+- **30 After Dark stock baselines**: nude, waist-up, face to camera. One for each gender × ethnicity × body type (women: slim, athletic, curvy; men: athletic, average). After Dark can start from these.
 
 Each row of tiles keeps one fixed model and seed per gender, and changes only the step's own option, so the tiles compare like for like. Each prompt is written out in full:
 
@@ -55,7 +55,7 @@ The aim is a good tile on the first try, with nothing redrawn.
 
 A refused tile is stored as `refused` with its reason, never its picture, and is never redrawn. If a tile isn't drawn, the builder shows its label instead (as it does locally and in tests).
 
-**Cost:** about 81 × 1.3¢ (fal) + 50 × 1¢ (Venice), plus one or two Hive calls each. That's about $1.50 once, from the admin's keys in After Dark's settings.
+**Cost:** about 105 × 1.3¢ (fal) + 55 × 1¢ (Venice), plus one or two Hive calls each. That's about $1.90 once, from the admin's keys in After Dark's settings.
 
 **Drawing them:** `POST /api/admin/looks` with `x-frontier-key` or an admin session, body `{ "limit": 40, "variant": "pg" | "nsfw", "only": [ids] }`. It draws up to 40 per call (12 is a good batch), one at a time with a short pause, and stops when a provider rate-limits. A picture Hive couldn't screen (busy) is kept unshown and only re-screened next run, never drawn twice. `GET` shows progress and any refusals.
 
@@ -63,7 +63,8 @@ A refused tile is stored as `refused` with its reason, never its picture, and is
 
 Once looks are picked, creating the character draws its **portrait** from them in the background: head and shoulders, dressed, PG, on fal, and screened like a show tile. It goes into the asset ledger (`prompt_version` `looks-v1`) and becomes the avatar everywhere.
 
-- It's built only from the fixed option words, never from typed text.
+- It's built only from the fixed option words, never from typed text. A step nobody picked is drawn as the builder's
+  tiles show it, except the ethnicity: with none picked the words name none (until 2026-12-27 they said "Caucasian").
 - In the editor, the owner can draw it again with "Draw a portrait from their looks".
 - **Caps:** 3 per character, and `LOOKS_PORTRAITS_PER_DAY` across the site (default 150, about $2 a day at most).
 - `POST /api/characters/:id/looks-portrait` (owner only).
@@ -116,7 +117,7 @@ If Hive keeps locking up even with all four true, the plan's limit is the proble
    - `tileSpecs()` loops over `style × ethnicity` (normal) and `ethnicity` (After Dark) for every step after ethnicity.
    - Each spec takes its base model from those picks instead of `DEFAULTS`.
    - New id shape: `pg-<gender>-<style>-<ethnicity>-<step>-<option>` and `nsfw-<gender>-<ethnicity>-<step>-<option>`.
-   - The style and ethnicity rows keep today's ids, so the 131 drawn tiles stay valid.
+   - The style and ethnicity rows keep today's ids, so the drawn tiles stay valid.
    - Keep the seed per gender, plus a fixed offset per ethnicity, so one model per row.
 2. **`tileId(...)`** takes the looks so far. The builder resolves a tile in this order, and only asks for a tile id that's in the drawn list:
    1. the carried tile;
