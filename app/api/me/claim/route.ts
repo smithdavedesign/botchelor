@@ -46,5 +46,6 @@ export const POST = handle(async (req) => {
     if (result.refused === "failed") return json({ error: "claim_failed", message: "That didn't go through, and nothing was moved. Try again." }, 500);
     return answered({ error: "no_offer", message: NOTHING }, result.refused === "off" ? 404 : 403);
   }
+
   return answered({ claimed: true, characters: result.moved.characters.length, dates: result.moved.dates, conversations: result.moved.conversations, pictures: result.moved.pictures });
 });

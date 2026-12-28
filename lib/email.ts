@@ -251,7 +251,9 @@ export async function emailStatus(db: Db, userId: string): Promise<EmailStatus> 
     db.query<{ email: string; status: "pending" | "on" | "off" }>(`select email, status from email_prefs where user_id = $1`, [userId]),
     db.query<{ email: string | null }>(`select email from accounts where user_id = $1`, [userId]),
   ]);
+
   const p = prefs.rows[0];
+
   return {
     status: p?.status ?? "off",
     email: p?.email ?? null,
