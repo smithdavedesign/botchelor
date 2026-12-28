@@ -1,3 +1,6 @@
+import http from "node:http";
+import https from "node:https";
+import { syncBuiltinESMExports } from "node:module";
 import { afterEach, beforeEach } from "vitest";
 import { setAdminCheckerDefaultForTests, setModerationFetchForTests } from "@/lib/adult/moderation";
 import { setOwnCardOnSaveForTests } from "@/lib/adult/own-roleplay-card";
@@ -43,24 +46,65 @@ beforeEach(() => {
 // Venice for real on purpose and is skipped without it, and npm run sim:memory with SIM_OPENROUTER_KEY set
 // (scripts/sim-memory.sim.ts), which scores the real companion model on purpose.
 const realFetch = globalThis.fetch;
-const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+const OFFLINE = process.env.POSITION_DRAW !== "1" && !process.env.SIM_OPENROUTER_KEY?.trim();
 let reached: string[] = [];
-if (process.env.POSITION_DRAW !== "1" && !process.env.SIM_OPENROUTER_KEY?.trim()) globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-  let url: URL | null = null;
-  try {
-    url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-  } catch {
-    // Not an absolute address: the real fetch says why.
+
+/** Notes the address and the code that called it, and throws as if there were no network. */
+function refuse(address: string, host: string): never {
+  const from = new Error().stack?.split("\n").find((line) => /\/(lib|app)\//.test(line))?.trim();
+  reached.push(`${address}${from ? ` (${from})` : ""}`);
+  throw new TypeError(`fetch failed: tests don't reach ${host}`);
+}
+
+/** Where a request really goes: the address its own lookup answers, when it brings one (lib/webhooks.ts), or its host. */
+function goesTo(to: http.RequestOptions | URL): string {
+  const host = to.hostname ?? to.host ?? "localhost";
+  let pinned = "";
+
+  if (!(to instanceof URL)) to.lookup?.(host, {}, (_error, address) => (pinned = String(address)));
+
+  return pinned || host;
+}
+
+if (OFFLINE) {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    let url: URL | null = null;
+
+    try {
+      url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    } catch {
+      // Not an absolute address: the real fetch says why.
+    }
+
+    if (url && /^https?:$/.test(url.protocol) && !LOCAL.has(url.hostname)) refuse(`${url.origin}${url.pathname}`, url.host);
+
+    return realFetch(input, init);
+  }) as typeof fetch;
+
+  // The same for node's own request, which fetch's stand-in never sees: lib/webhooks.ts posts with it, to reach the address
+  // it checked, and tests had sent example.com 36 pings before anybody noticed (2026-12-28).
+  for (const lib of [http, https]) {
+    for (const send of ["request", "get"] as const) {
+      // SAFETY: it's called with exactly the arguments its caller gave, so whichever overload they meant still holds.
+      const real = lib[send] as (to: http.RequestOptions | URL | string, ...rest: unknown[]) => http.ClientRequest;
+
+      const guarded = (to: http.RequestOptions | URL | string, ...rest: unknown[]): http.ClientRequest => {
+        const host = goesTo(to instanceof Object ? to : new URL(to));
+
+        return LOCAL.has(host) ? real(to, ...rest) : refuse(`${lib === https ? "https" : "http"}://${host}`, host);
+      };
+
+      Object.assign(lib, { [send]: guarded });
+    }
   }
-  if (url && /^https?:$/.test(url.protocol) && !LOCAL.has(url.hostname)) {
-    const from = new Error().stack?.split("\n").find((line) => /\/(lib|app)\//.test(line))?.trim();
-    reached.push(`${url.origin}${url.pathname}${from ? ` (${from})` : ""}`);
-    throw new TypeError(`fetch failed: tests don't reach ${url.host}`);
-  }
-  return realFetch(input, init);
-}) as typeof fetch;
+
+  syncBuiltinESMExports();
+}
+
 afterEach(() => {
   const calls = reached;
   reached = [];
+
   if (calls.length) throw new Error(`the test reached outside this machine; stub the module's fetch instead:\n${calls.join("\n")}`);
 });
