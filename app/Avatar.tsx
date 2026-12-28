@@ -1,5 +1,5 @@
 import { avatarPalette, initials } from "@/lib/avatar";
-import { characterPortrait, portraitAt } from "@/lib/portraits";
+import { characterPortrait, sized, type PictureCut } from "@/lib/portraits";
 
 type Props = {
   /** Stable seed for the gradient; use the character id so the avatar never changes (and so a house
@@ -25,6 +25,8 @@ type Props = {
    * (.avatar-fill); `size` still sets the width/height attributes (no layout shift) and the picture's resolution.
    */
   fill?: boolean;
+  /** The box is about a portrait's own shape (3:4, 4:5): the whole picture, not the square around the head. */
+  tall?: boolean;
   /** Load at once (a card in the first row) instead of lazily. */
   eager?: boolean;
 };
@@ -34,11 +36,12 @@ type Props = {
  * OC shows its generated portrait when it has one, and otherwise the gradient tile with a soft motif and its
  * initials. Pure (no hooks, no client directive), so it renders in both server and client components.
  */
-export default function Avatar({ seed, name, hue, size = 48, house = false, portraitSrc = null, photoSrc = null, decorative = false, round = false, fill = false, eager = false }: Props) {
+export default function Avatar({ seed, name, hue, size = 48, house = false, portraitSrc = null, photoSrc = null, decorative = false, round = false, fill = false, tall = false, eager = false }: Props) {
   const r = round ? "50%" : size * 0.28;
   // A house character's reviewed file first: its ledger row (when it has one) only redirects to that same file.
   // Then an OC's BYOK-generated portrait (the owner's own, provider-moderated).
-  const portrait = sized(photoSrc, size) ?? sized(characterPortrait(seed), size) ?? sized(portraitSrc, size);
+  const cut: PictureCut = tall ? "none" : "head";
+  const portrait = sized(photoSrc, size, cut) ?? sized(characterPortrait(seed), size) ?? sized(portraitSrc, size, cut);
   if (portrait) {
     // The tile's own gradient under the picture, so a face still loading (they're lazy) reads as theirs, not a blank box.
     const p = avatarPalette(seed, hue);
@@ -96,22 +99,8 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
   );
 }
 
-/**
- * A generated portrait (/api/assets/<id>), or a house-look portrait (/cast), at about twice its drawn size, for sharp
- * screens, instead of the 1024px original.
- * The small copy's address ends in .webp so Cloudflare keeps it at the edge: it caches by file extension, and with no
- * extension every thumbnail for every visitor reached the one replica (2026-11-01 audit, R3). A gated picture still
- * answers private, so it's never kept for everyone.
- */
-export function sized(src: string | null, size: number): string | null {
-  // A house-look portrait has small copies of its own (lib/portraits.ts portraitAt).
-  if (!src || !ASSET_PATH.test(src)) return portraitAt(src, size);
-  return `${src}.webp?w=${Math.ceil(size * 2)}`;
-}
-const ASSET_PATH = /^\/api\/assets\/[^/?.]+$/;
-
-/** An audition tape's poster: the portrait it was made from, at a card's size (not the 1024px original). */
-export const tapePoster = (portrait: string | null): string | undefined => sized(portrait, 320) ?? undefined;
+/** An audition tape's poster: the portrait it was made from, whole (a tape is a phone's shape), not the 1024px original. */
+export const tapePoster = (portrait: string | null): string | undefined => sized(portrait, 320, "none") ?? undefined;
 
 /**
  * A big tile's colour while its portrait loads: their own hues, sunk into the show's night, not the bright gradient a

@@ -14,7 +14,7 @@ export default function SeasonLeadFace({ lead, kicker }: { lead: Lead; kicker: s
     <figure className="season-lead-face">
       {/* Their face, moving while on screen where they have a loop (app/FaceLoop.tsx; the tall cut, the portrait's frame). */}
       <FaceLoop id={lead.id} fill shape="tall">
-        <Avatar seed={lead.id} name={lead.name} hue={lead.hue} house={lead.house} portraitSrc={lead.portrait} size={480} fill decorative />
+        <Avatar seed={lead.id} name={lead.name} hue={lead.hue} house={lead.house} portraitSrc={lead.portrait} size={480} fill tall decorative />
       </FaceLoop>
       <figcaption>
         <span className="kicker">{kicker}</span>

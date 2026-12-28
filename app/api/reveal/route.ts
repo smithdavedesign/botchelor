@@ -15,7 +15,7 @@ export const POST = handle(async (req) => {
   const input = parseBody(ConsentInput, await readJson(req), "invalid_request");
   const db = await getDb();
 
-  const creators = await episodeCreatorIds(db, input.episode_id);
+  const creators = await episodeCreatorIds(db, input.episode_id, sess.userId);
   if (!creators) return json({ error: "episode_not_found" }, 404, sess);
   if (!creators.includes(sess.userId)) {
     return json({ error: "not_creator", message: "Only the episode's creators can agree to reveal themselves." }, 403, sess);

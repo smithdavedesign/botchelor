@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef } from "react";
-import { sized } from "@/app/Avatar";
 import { avatarPalette, initials } from "@/lib/avatar";
 import { shade, starColor, type ColorBy } from "./colors";
 import { LINE_STYLES, SOCIAL_TOKENS, type SocialToken } from "@/lib/social/lenses";
+import { sized } from "@/lib/portraits";
 import { placeGlyph, type SkyEdge, type SkyNode } from "./lens";
 import { ALPHA_MIN, createSim, pick, REHEAT, settle, tick, warmStart, type Sim } from "./sim";
 import { LINE_STYLE, STAGE_GROUPS, stageGroup, type StageGroup } from "./stages";

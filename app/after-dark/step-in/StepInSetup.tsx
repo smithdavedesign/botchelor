@@ -42,7 +42,7 @@ function Face({ c, on, bond, onPick }: { c: StepInCharacter; on: boolean; bond?:
     <li>
       <button type="button" className={on ? "ad-si-face on" : "ad-si-face"} aria-pressed={on} title={c.name} onClick={() => onPick(c.id)} data-face={c.id}>
         <span className="ad-si-face-pic">
-          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house ?? false} portraitSrc={c.portrait} size={FACE_PX} decorative fill />
+          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house ?? false} portraitSrc={c.portrait} size={FACE_PX} decorative fill tall />
         </span>
         <span className="ad-si-face-name">{c.name}</span>
         <BondMarkTag mark={bond} className="ad-si-face-bond" />
@@ -291,7 +291,7 @@ export default function StepInSetup({
                 slides={about?.slides ?? []}
                 name={first(character.name)}
                 lockedHref={about?.locked?.href ?? null}
-                first={<Avatar seed={character.id} name={character.name} hue={character.hue} house={character.house ?? false} portraitSrc={character.portrait} size={FACE_PX} decorative fill eager />}
+                first={<Avatar seed={character.id} name={character.name} hue={character.hue} house={character.house ?? false} portraitSrc={character.portrait} size={FACE_PX} decorative fill tall eager />}
               />
             </span>
             <div className="ad-si-chosen-body">

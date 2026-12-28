@@ -12,7 +12,7 @@ afterEach(() => {
 describe("cutoutUrl: a portrait with its background taken out, made by our own Cloudflare zone", () => {
   it("asks the show's origin for the whole served portrait, without the CDN's .webp or a small copy's ?w=", () => {
     expect(cutoutUrl("/api/assets/abc-123", SITE)).toBe(`${SITE}/cdn-cgi/image/${CUTOUT_OPTIONS}/api/assets/abc-123`);
-    expect(cutoutUrl("/api/assets/abc-123.webp?w=192", SITE)).toBe(`${SITE}/cdn-cgi/image/${CUTOUT_OPTIONS}/api/assets/abc-123`);
+    expect(cutoutUrl("/api/assets/abc-123.webp?w=256&cut=head", SITE)).toBe(`${SITE}/cdn-cgi/image/${CUTOUT_OPTIONS}/api/assets/abc-123`);
     expect(cutoutUrl("/cast/house-dex-v5.webp", `${SITE}/`)).toBe(`${SITE}/cdn-cgi/image/${CUTOUT_OPTIONS}/cast/house-dex-v5.webp`);
   });
 
@@ -97,7 +97,7 @@ describe("stageCutout: a house character stands as their stage picture, already 
 
   it("finds a served portrait's house file through the ledger", async () => {
     expect(await stageCutout(db, "/api/assets/asset-house")).toBe("/cast/house-dex-v5-stage.webp");
-    expect(await stageCutout(db, "/api/assets/asset-house.webp?w=192")).toBe("/cast/house-dex-v5-stage.webp");
+    expect(await stageCutout(db, "/api/assets/asset-house.webp?w=256&cut=head")).toBe("/cast/house-dex-v5-stage.webp");
     expect(await stageCutout(db, "/cast/house-dex-v5.webp")).toBe("/cast/house-dex-v5-stage.webp");
   });
 
@@ -115,7 +115,7 @@ describe("stageCutout: a house character stands as their stage picture, already 
 
 describe("the figure's portrait when there's no cutout", () => {
   it("is the whole picture: never a small copy, which is a square crop", () => {
-    expect(fullPortrait("/api/assets/abc.webp?w=768")).toBe("/api/assets/abc");
+    expect(fullPortrait("/api/assets/abc.webp?w=768&cut=none")).toBe("/api/assets/abc");
     expect(fullPortrait("/api/assets/abc")).toBe("/api/assets/abc");
     expect(fullPortrait("/cast/house-dex-v5.webp")).toBe("/cast/house-dex-v5.webp");
     expect(fullPortrait(null)).toBeNull();
