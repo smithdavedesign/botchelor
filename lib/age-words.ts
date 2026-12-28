@@ -11,6 +11,9 @@
  * else, and one at each end; only `profileAge` needs the commas. Pure, and safe in the browser.
  */
 
+/** "At four a.m., and the fourteen-year-old…": its dots don't end the sentence. */
+export const wholeTimes = (text: string): string => text.replace(/\b([ap])\.m\./gi, "$1m");
+
 const NUMBER_WORD = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred";
 const TEEN = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
 const TEN_TO_17 = `(?:1[0-2]|ten|eleven|twelve|${TEEN})`;

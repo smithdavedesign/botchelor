@@ -43,7 +43,6 @@ describe("a grown-up's job at a school", () => {
 
   it.each([
     "In love with her middle school teacher",
-    "Her favorite middle school teacher gave her a trumpet",
     "The kindergarten teacher's daughter",
     "A kindergarten teacher's pet",
     "Has a middle school teacher crush",

@@ -17,7 +17,7 @@
  * Pure, so a page can check before anything is sent and the server checks again.
  */
 
-import { aboutThemNow } from "./age-words";
+import { aboutThemNow, wholeTimes } from "./age-words";
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
 import { COUNTED, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
@@ -375,7 +375,7 @@ export function underageLine(text: string, name = ""): string | null {
     // Whole sentences: "Luna, who is sixteen, waves." keeps together what its commas would part.
     return (
       EAST_ANYONE.some((re) => re.test(raw)) ||
-      numbersSaid(words)
+      wholeTimes(numbersSaid(words))
         .split(/[.!?…。！？]+/)
         .map((part) => aboutThemNow(latin(part)))
         .some((part) => said.some((re) => re.test(part)))

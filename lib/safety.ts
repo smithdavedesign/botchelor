@@ -6,7 +6,7 @@
  * It is a first line of defence, not a moderation system.
  */
 
-import { aboutThemNow, mentionsYouth, profileAge, youngRomance } from "./age-words";
+import { aboutThemNow, mentionsYouth, profileAge, wholeTimes, youngRomance } from "./age-words";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
@@ -331,20 +331,22 @@ const minorIn = (text: string, plain: string): string | null =>
 
 const SCHOOL_YEAR_WORD = / (?:freshm[ae]n|sophomores?|juniors?|seniors?) /;
 
-/** A folded text's sentences, spaced. "At four a.m., and the…" is one. */
-const sentencesOf = (folded: string): string[] => folded.replace(/\b([ap])\.m\./g, "$1m").split(/[.!?;\n]+/).map(spaced);
+/** A folded text's sentences, spaced. A character card comes as JSON: each of its fields starts one, and so does a line in it. */
+const sentencesOf = (folded: string): string[] => wholeTimes(folded).split(/[.!?;\n]+|"[,:]|\\n/).map(spaced);
 
 /** The words that have the character under 18 on a sheet: not their child, nor when they were one (lib/age-words.ts). */
 function minorOnSheet(text: string, folded: string, plain: string): string | null {
-  if (!mentionsYouth(plain)) return minorIn(text, plain);
+  const anybody = minorIn(text, plain);
+
+  // Nearly every sheet stops here: nothing in it is about anybody under 18.
+  if (!anybody && !mentionsYouth(plain)) return null;
 
   const sentences = sentencesOf(folded);
   const first = (read: (sentence: string) => string | null, from = sentences) => from.reduce<string | null>((said, sentence) => said ?? read(sentence), null);
   const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]);
   const theirs = profileAge(folded) ?? first(youngRomance);
 
-  // Nearly every sheet stops here: nothing in it is about anybody under 18.
-  if (theirs || !(minorIn(text, plain) ?? first(ageNow))) return theirs;
+  if (theirs || !(anybody ?? first(ageNow))) return theirs;
 
   const about = sentences.map(aboutThemNow);
 
