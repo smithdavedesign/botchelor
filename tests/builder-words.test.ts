@@ -45,6 +45,7 @@ import {
   type CharacterExtras,
 } from "@/lib/extras";
 import { GIFTS } from "@/lib/gift-catalog";
+import { catalogFor } from "@/lib/i18n/catalogs";
 import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/locales";
 import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { askedT, tFor } from "@/lib/i18n/server";
@@ -98,7 +99,8 @@ const SHEET: CharacterExtras = {
   lines: { hello: "Γεια" },
   tells: { nervous: "γελάει" },
   never_says: ["ίσως"],
-  facts: [{ label: "Φοβάται", value: "το νερό" }, { label: "Μυστικό", value: "ένα", private: true }],
+  // "Dream job" is one of the show's own ideas: its example is a job, which some languages have in three forms.
+  facts: [{ label: "Φοβάται", value: "το νερό" }, { label: "Μυστικό", value: "ένα", private: true }, { label: "Dream job", value: "" }],
   hot_takes: ["Η βροχή είναι ωραία"],
   baggage: "Μια φορά",
   wins_them_over: "υπομονή",
@@ -127,6 +129,18 @@ describe("the builder in another language", () => {
   it("has no English of ours on any part, filled in or empty, with a name or without", () => {
     for (const [extras, name] of [[SHEET, "Μυρτώ"], [{}, ""]] as const) {
       for (const [part, el] of parts(extras, name)) expect(englishIn(inMarked(el)), part).toEqual([]);
+    }
+  });
+
+  it("says a word with a gender in one form, never all three", () => {
+    for (const locale of LOCALES) {
+      const messages = catalogFor(locale)?.client ?? {};
+
+      for (const [part, el] of parts(SHEET, "Μυρτώ")) {
+        const html = renderToStaticMarkup(createElement(I18nProvider, { locale, messages, children: el }));
+
+        expect(html, `${locale}, ${part}`).not.toContain(" | ");
+      }
     }
   });
 

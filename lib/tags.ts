@@ -44,6 +44,8 @@ export type CensusDemand = { sfw: number | null; nsfw: number | null };
 export type TagDef = {
   id: string;
   label: string;
+  /** The phrase the catalogs translate where the label alone is another word there (lib/i18n/words.ts labelIn). */
+  whole?: string;
   icon: string;
   facet: string;
   /** One line on what it means, for the picker's title and the docs. */
@@ -109,7 +111,7 @@ export const TAGS = [
   { id: "sunshine", label: clientMsg("Sunshine"), icon: "☀️", facet: "type", about: clientMsg("Cheerful whatever the weather."), census: c(null, null) },
   { id: "grump", label: clientMsg("Grump"), icon: "🌧️", facet: "type", about: clientMsg("Scowls first, cares later."), census: c(null, null) },
   { id: "mysterious", label: clientMsg("Mysterious"), icon: "🌫️", facet: "type", about: clientMsg("Says less than they know."), census: c(null, null) },
-  { id: "playful", label: clientMsg("Playful"), icon: "🎈", facet: "type", about: clientMsg("Teasing, games and jokes."), census: c(null, null) },
+  { id: "playful", label: "Playful", whole: clientMsg("A playful type"), icon: "🎈", facet: "type", about: clientMsg("Teasing, games and jokes."), census: c(null, null) },
   { id: "romantic", label: clientMsg("Hopeless romantic"), icon: "💌", facet: "type", about: clientMsg("Believes in the grand gesture."), census: c(null, null) },
 ] as const satisfies readonly TagDef[];
 

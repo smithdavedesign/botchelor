@@ -12,8 +12,9 @@ import { AiFiction } from "@/app/AiLabel";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { useStoreApp } from "@/app/StoreApp";
 import { ART_STYLE_LABEL, isArtStyle } from "@/lib/art-style";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
 import { msg } from "@/lib/i18n/translate";
-import { labelIn, midSentence } from "@/lib/i18n/words";
+import { labelIn, midSentence, type Label } from "@/lib/i18n/words";
 import {
   detailsFor,
   genderTileId,
@@ -48,6 +49,9 @@ type Props = {
   occupation?: string;
   setOccupation?: (job: string) => void;
 };
+
+/** The tab beside After Dark's. "Normal" alone is a reply's length in the catalogs (lib/companion-shared.ts). */
+const SHOW_TAB: Label = { label: "Normal", whole: msg("Normal looks") }; // i18n-ok: its `whole` is translated
 
 /**
  * The steps on a tab, without the age row (2026-10-31 UX audit, B4: it asked again for Identity's age and quietly changed
@@ -171,7 +175,7 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
       {afterDark && (
         <div className="looks-tabs" role="tablist" aria-label={t("Which looks")}>
           <button type="button" role="tab" aria-selected={!adTab} className={!adTab ? "chosen" : ""} onClick={() => setTab("show")}>
-            {t("Normal")}
+            {labelIn(t, SHOW_TAB)}
           </button>
           <button type="button" role="tab" aria-selected={adTab} className={adTab ? "chosen" : ""} onClick={() => setTab("after_dark")}>
             {t("🌙 After Dark")}
@@ -278,7 +282,7 @@ export default function LooksBuilder({ looks, setLooks, age, tiles, afterDark: a
                 <span className="muted small">
                   {work.id === "work"
                     ? t("Dressed in smart work clothes until their job says more.")
-                    : t("Dressed for it: {outfit}.", { outfit: locale === "en" ? work.label.toLowerCase() : midSentence(locale, labelIn(t, work)) })}
+                    : t("Dressed for it: {outfit}.", { outfit: locale === DEFAULT_LOCALE ? work.label.toLowerCase() : midSentence(locale, labelIn(t, work)) })}
                 </span>
               </label>
             )}

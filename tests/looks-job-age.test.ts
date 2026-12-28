@@ -123,7 +123,7 @@ describe("the Look step around a suggested look", () => {
 
   it("stops saying \"already picked\" once they pick by hand, and says a skipped look still gets a portrait", () => {
     const src = readFileSync("app/create/CreateWizard.tsx", "utf8");
-    expect(src).toMatch(/lookChanged\s*\?\s*"Their look is picked: change it any time, or go on\."\s*:\s*"A look that fits your words is already picked: change it, or go on\."/);
+    expect(src).toMatch(/lookChanged\s*\?\s*tr\("Their look is picked: change it any time, or go on\."\)\s*:\s*tr\("A look that fits your words is already picked: change it, or go on\."\)/);
     expect(src).toMatch(/setLooks=\{\(l\) => \{\s*setLookChanged\(true\);/);
     expect(src).not.toContain("colour tile");
     expect(src).toContain("their free portrait is drawn from it, or from their bio if you skip it.");

@@ -20,5 +20,6 @@ export default function I18nProvider({ locale, messages, children }: { locale: L
 /** The translator for a client component: `const t = useT(); t("Watch")`. */
 export const useT = (): T => useContext(I18nContext).t;
 export const useLocale = (): Locale => useContext(I18nContext).locale;
+
 /** Both, for what is handed the reader's words and language together (lib/i18n/words.ts, app/request.ts `reader`). */
 export const useWords = (): Words => useContext(I18nContext);

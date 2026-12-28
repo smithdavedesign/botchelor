@@ -4,6 +4,7 @@ import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
 import { FACT_IDEAS, FACT_LABEL_MAX, FACT_VALUE_MAX, MAX_FACTS, type CharacterExtras, type CharacterFact } from "@/lib/extras";
 import { msg } from "@/lib/i18n/translate";
+import { formFor } from "@/lib/i18n/words";
 import type { SetExtras } from "./DetailsStep";
 import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 
@@ -67,7 +68,7 @@ export default function FactsStep({ extras, setExtras, name }: { extras: Charact
   const exampleFor = (label: string) => {
     const idea = label.trim() ? ideaOf(label) : "Allergic to";
 
-    return idea ? t("e.g. {example}", { example: t(FACT_EXAMPLES[idea]) }) : "";
+    return idea ? t("e.g. {example}", { example: formFor("neutral", t(FACT_EXAMPLES[idea])) }) : "";
   };
 
   return (

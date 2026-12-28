@@ -65,6 +65,7 @@ export const drawnAge = (age: number): number => (age > DRAWN_MAX_AGE ? LOOK_MAX
  * overalls, a dress uniform and a police uniform). No match, or no job yet: smart work clothes.
  */
 const WORK_FALLBACK = "smart, practical work clothes";
+
 export const WORK_OUTFITS: readonly { id: string; label: string; whole?: string; match: RegExp; unless?: RegExp; prompt: string }[] = [
   { id: "pirate", label: clientMsg("Pirate coat"), match: /\bpirates?\b|\bbuccaneers?\b/, unless: /\bpirate radio\b/, prompt: "a pirate captain's long coat, a loose white shirt and a tricorn hat" },
   { id: "knight", label: clientMsg("Knight's armour"), match: /\bknights?\b|\bpaladins?\b/, prompt: "polished knight's armour with a cloak" },
@@ -154,10 +155,12 @@ export const WORK_OUTFITS: readonly { id: string; label: string; whole?: string;
     prompt: "a sharp tailored business suit",
   },
 ];
+
 /** Their job's outfit, from its words (lowercased), or the fallback. */
 export function workOutfit(occupation: string | null | undefined): Pick<LookOption, "id" | "label" | "whole" | "prompt"> {
   const t = (occupation ?? "").toLowerCase().replace(/\s+/g, " ").trim();
   const hit = t ? WORK_OUTFITS.find((w) => w.match.test(t) && !w.unless?.test(t)) : undefined;
+
   return hit ?? { id: "work", label: clientMsg("Work clothes"), prompt: WORK_FALLBACK };
 }
 /** Whether their job has an outfit of its own (not the smart work clothes every other job gets). */
@@ -364,6 +367,7 @@ export function optionsFor(step: LookStep, gender: Gender, afterDark = false): r
 
 export const optionLabel = (o: LookOption, gender: Gender): string => (gender === "man" && o.labelMan) || o.label;
 export const optionPrompt = (o: LookOption, gender: Gender): string => (gender === "man" && o.promptMan) || o.prompt;
+
 /** An option's name as the reader reads it (`optionLabel` in English). */
 export const optionIn = (t: T, o: LookOption, gender: Gender): string => labelIn(t, { label: optionLabel(o, gender), whole: (gender === "man" && o.wholeMan) || o.whole });
 
@@ -378,6 +382,7 @@ export const optionIn = (t: T, o: LookOption, gender: Gender): string => labelIn
  */
 export const LOOK_DETAIL_IDS = ["skin_tone", "marks", "makeup", "glasses", "piercings", "tattoos", "body_hair", "grooming"] as const;
 export type LookDetailId = (typeof LOOK_DETAIL_IDS)[number];
+
 export type LookDetail = { id: LookDetailId; title: string; whole?: string; only?: Gender; afterDark?: true; options: readonly LookOption[] };
 
 export const LOOK_DETAILS: readonly LookDetail[] = [
@@ -621,10 +626,13 @@ function appearanceLine(l: Looks | undefined, noun: boolean): string {
  */
 export function looksInWords(l: Looks | undefined, { t, locale }: Words): string {
   if (locale === DEFAULT_LOCALE) return looksAppearance(l);
+
   if (!l?.gender) return "";
+
   const g = l.gender;
   const style = artStyleFrom(l.style);
   const detail = (id: LookDetailId, picked: string | undefined) => LOOK_DETAILS.find((d) => d.id === id)?.options.find((o) => o.id === picked);
+
   const picks = [
     pick("ethnicity", g, l.ethnicity),
     detail("skin_tone", l.skin_tone),

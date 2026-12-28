@@ -3,6 +3,7 @@
 import { useT } from "@/app/I18nProvider";
 import { useTagDemand } from "@/app/useTagDemand";
 import { autoTags, CHARACTER_TAGS_MAX } from "@/lib/character-tags-shared";
+import { labelIn } from "@/lib/i18n/words";
 import { byDemand, tagsIn } from "@/lib/tags";
 
 /**
@@ -56,7 +57,7 @@ export default function TypeTagChips({
             title={tr(t.about)}
             onClick={() => toggle(t.id)}
           >
-            <span aria-hidden="true">{t.icon}</span> {tr(t.label)}
+            <span aria-hidden="true">{t.icon}</span> {labelIn(tr, t)}
           </button>
         ))}
       </div>
