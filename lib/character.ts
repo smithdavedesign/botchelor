@@ -16,7 +16,7 @@
  * belongs to one date, so the builders wrap the self view with it. The deterministic engine (lib/engine.ts)
  * is untouched: it still decides from the sheet + signals; this object just gathers and presents them.
  */
-import { offShow } from "./brought";
+import { knownToSql, offShow } from "./brought";
 import { bibleFor, DIAL_RULE, dialLines, dialsOf } from "./character-bible";
 import type { StoryState } from "./story-state";
 import type { Db } from "./db";
@@ -240,8 +240,11 @@ export function assembleCharacter(args: {
   };
 }
 
-/** Loads and assembles the full Character for a display page (sheet + soul + memory + portrait + record). */
-export async function loadCharacter(db: Db, id: string): Promise<Character | null> {
+/**
+ * Loads and assembles the full Character for a display page (sheet + soul + memory + portrait + record). With a `viewer`,
+ * one that's off the show and somebody else's isn't there, and nothing more is read of it.
+ */
+export async function loadCharacter(db: Db, id: string, viewer?: string): Promise<Character | null> {
   const { rows } = await db.query<{
     id: string; owner_id: string | null; name: string; age: number; bio: string;
     traits: string[]; want: string; dealbreaker: string; is_house: boolean;
@@ -249,8 +252,8 @@ export async function loadCharacter(db: Db, id: string): Promise<Character | nul
     extras: CharacterExtras | null; this_week: StoredThisWeek | null; look: string | null; brought_at: string | null; visibility: string;
   }>(
     `select id, owner_id, name, age, bio, traits, want, dealbreaker, is_house, appearance, avatar_hue, pronouns, voice, extras, this_week, look, brought_at, visibility
-       from characters where id = $1`,
-    [id],
+       from characters c where id = $1${viewer === undefined ? "" : ` and ${knownToSql("c", "$2::text")}`}`,
+    viewer === undefined ? [id] : [id, viewer],
   );
   const r = rows[0];
   if (!r) return null;

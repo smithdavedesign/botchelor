@@ -527,6 +527,38 @@ describe("a character that's off the show", () => {
     expect(await counted()).toEqual({ ...counts, brought: Number(counts.brought) + 1, broughtToday: counts.broughtToday + 1 });
   }, 600_000);
 
+  it("takes no more looking up than one that never was, wherever somebody asks for it by its id", async () => {
+    const queries = vi.spyOn(t.db, "query");
+
+    const takes = async (file: string, address: string, id: string) => {
+      resetRateLimitsForTests();
+      await t.db.query("delete from rate_hits");
+      queries.mockClear();
+      await answer(file, JSON.parse(address.replaceAll(its, id)), other);
+
+      return queries.mock.calls.length;
+    };
+
+    const differs = async (file: string, address: string) => {
+      const [is, never] = [await takes(file, address, its), await takes(file, address, randomUUID())];
+
+      return is === never ? [] : [`${file} ${address}: ${is} queries, not ${never}`];
+    };
+
+    const asked = [...places.values(), ...REQUESTS().map(([route, method, params, body]) => ({ file: `app/api/${route}/route.ts`, address: { params, method, body } }))];
+    const found: string[] = [];
+
+    // The first to ask fills what a server keeps in memory for a while: a difference is one when it's still there the second time.
+    for (const { file, address } of asked) {
+      const at = JSON.stringify(address);
+
+      if (at.includes(its) && (await differs(file, at)).length) found.push(...(await differs(file, at)));
+    }
+
+    queries.mockRestore();
+    expect(found).toEqual([]);
+  }, 600_000);
+
   it("is there for its owner, on their own pages", async () => {
     for (const [file, address] of [
       ["app/characters/[id]/page.tsx", { params: { id: its } }],
