@@ -180,7 +180,7 @@ describe("the privacy notice's calls section", () => {
     expect(section).toContain("we keep a blank marker of what it was about (which date or scene, and when), with none of its words, so the same text isn't sent again.");
     expect(section).not.toContain("no way yet");
     // How long, and the rights: a message is one of the things a person can delete.
-    expect(html).toContain("A companion conversation and what the companion remembers: until you delete a message, the conversation, the memory (a fact at a time, or all of it), or your account.");
+    expect(html).toContain("A companion conversation and what the companion remembers: until you delete a message, the conversation, the memory (a fact at a time, or all of it), the character if it's one of yours, or your account.");
     expect(html).toContain("The blank marker a deleted text leaves (what it was about and when, never its words) goes with the conversation.");
     expect(html).toContain("a companion conversation or one message in it from the conversation's menu, or ask us");
     expect(html).toMatch(/Before that \(15 November\): you can delete one message of a companion conversation on its own, and your account export now has your companion conversations, what each companion remembers about you, and the record of your live calls\./);
@@ -199,7 +199,7 @@ describe("the privacy notice's calls section", () => {
     expect(off).not.toContain("Delete messages");
     expect(off).not.toContain("one message in it");
     expect(off).not.toContain("blank marker");
-    expect(off).toContain("A companion conversation and what the companion remembers: until you delete the conversation, the memory (a fact at a time, or all of it), or your account.");
+    expect(off).toContain("A companion conversation and what the companion remembers: until you delete the conversation, the memory (a fact at a time, or all of it), the character if it's one of yours, or your account.");
     expect(off).toContain("a companion conversation from the conversation's menu, or ask us");
   });
 });
