@@ -11,7 +11,8 @@ import { english, translator, type Messages, type T } from "@/lib/i18n/translate
 const I18nContext = createContext<{ locale: Locale; t: T }>({ locale: DEFAULT_LOCALE, t: english });
 
 export default function I18nProvider({ locale, messages, children }: { locale: Locale; messages: Messages; children: ReactNode }) {
-  const value = useMemo(() => ({ locale, t: locale === DEFAULT_LOCALE ? english : translator(messages) }), [locale, messages]);
+  const value = useMemo(() => ({ locale, t: locale === DEFAULT_LOCALE ? english : translator(messages, locale) }), [locale, messages]);
+
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

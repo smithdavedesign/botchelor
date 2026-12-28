@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CATALOGS } from "@/lib/i18n/catalogs";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
 const css = read("app/globals.css");
@@ -15,8 +16,10 @@ const chrome = read("app/ux/chrome.css");
 function media(sheet: string, query: string, has: string): string {
   for (let at = sheet.indexOf(`${query} {`); at >= 0; at = sheet.indexOf(`${query} {`, at + 1)) {
     const block = sheet.slice(at, sheet.indexOf("\n}", at));
+
     if (block.includes(has)) return block;
   }
+
   return "";
 }
 
@@ -25,6 +28,7 @@ describe("the header's six doors on one row", () => {
   // gone, its rows would shrink to the row's numbers.
   it("stands closer above 900px only: the phone's menu keeps its own spacing", () => {
     const row = media(css, "@media (width > 900px)", ".site-header {");
+
     for (const rule of [".site-header {", ".site-header > .logo {", ".nav {", ".nav-tools {", ".nav a.nav-ad-link {", ".nav a.token-pill {"]) expect(row).toContain(`\n  ${rule}`);
     const phone = media(css, "@media (max-width: 900px)", ".nav-toggle {");
     expect(phone).toMatch(/\n {2}\.nav \{\s*gap: 0\.5rem;/);
@@ -40,10 +44,24 @@ describe("the header's six doors on one row", () => {
     expect(link?.[1]).toContain("min-height: 2.5rem;");
     expect(link?.[1]).toContain("border-block: 0.15rem solid transparent;");
     expect(link?.[1]).toContain("background-clip: padding-box;");
+
     for (const paints of ["\n.nav a:hover {", '\n.nav a[aria-current="page"] {']) {
       expect(css.indexOf(paints), paints).toBeGreaterThan(0);
       expect(css.lastIndexOf(paints), paints).toBeLessThan(link?.index ?? 0);
     }
+
     expect(media(css, "@media (width > 900px) and (forced-colors: active)", ".nav .nav-links > a {")).toContain("border-block-color: Canvas;");
+  });
+});
+
+describe("the header's one row on a phone", () => {
+  // Measured in a browser on 2026-12-28: at 360px, the commonest width, the words after the count have 100px beside the
+  // wordmark and the menu button. A letter takes about 7.4 of them, a Japanese or Korean sign about 14.6.
+  it.each(Object.entries(CATALOGS))("in %s the words after the count fit", (_, { client }) => {
+    for (const key of ["free date", "free dates", "date left", "dates left"]) {
+      const words = client[key];
+      const wide = [...words].reduce((sum, sign) => sum + (/[\u3040-\uffef]/.test(sign) ? 14.6 : 7.4), 0);
+      expect(wide, `"${words}" is too long for a phone's header`).toBeLessThanOrEqual(100);
+    }
   });
 });

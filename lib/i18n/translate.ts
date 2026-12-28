@@ -4,21 +4,45 @@
  *
  * Shared by the server and the browser.
  */
-import type { Locale } from "./locales";
+import { cutAtSlots } from "./joins";
+import { DEFAULT_LOCALE, type Locale } from "./locales";
 
 export type Messages = Readonly<Record<string, string>>;
+
 export type Vars = Readonly<Record<string, string | number>>;
+
 export type T = (english: string, vars?: Vars) => string;
 
-const fill = (s: string, vars?: Vars): string => (vars ? s.replace(/\{(\w+)\}/g, (whole, k: string) => (k in vars ? String(vars[k]) : whole)) : s);
+/** `s` with its slots filled, the words beside each agreeing with what went in (joins.ts). */
+function fill(s: string, vars: Vars, locale: Locale): string {
+  const valueOf = (slot: string) => (slot in vars ? String(vars[slot]) : null);
+
+  return cutAtSlots(s, locale, valueOf)
+    .map((part, i) => (i % 2 ? (valueOf(part) ?? `{${part}}`) : part))
+    .join("");
+}
+
+/** The language each sentence was last asked for in with its slots still open: app/fillNodes.tsx gets only the sentence. */
+const askedIn = new Map<string, Locale>();
+
+/** The language of an unfilled sentence a translator gave out, for the words beside its slots. */
+export const localeOf = (sentence: string): Locale => askedIn.get(sentence) ?? DEFAULT_LOCALE;
 
 /** A translator over one language's messages. */
-export function translator(messages: Messages): T {
-  return (english, vars) => fill(messages[english] ?? english, vars);
+export function translator(messages: Messages, locale: Locale = DEFAULT_LOCALE): T {
+  return (english, vars) => {
+    const said = messages[english];
+
+    if (vars) return fill(said ?? english, vars, said === undefined ? DEFAULT_LOCALE : locale);
+
+    if (said?.includes("{")) askedIn.set(said, locale);
+
+    return said ?? english;
+  };
 }
 
 /** English, which needs no messages. */
-export const english: T = (s, vars) => fill(s, vars);
+export const english: T = (s, vars) => (vars ? fill(s, vars, DEFAULT_LOCALE) : s);
 
 /**
  * Marks a string in a list or a table for translation where it's shown (`t(link.label)`), so the catalog check
@@ -31,4 +55,5 @@ export const clientMsg = msg;
 
 /** Each language's catalog, in two halves: what the browser needs, and the rest (rendered on the server only). */
 export type Catalog = { client: Messages; server: Messages };
+
 export type Catalogs = Record<Exclude<Locale, "en">, Catalog>;
