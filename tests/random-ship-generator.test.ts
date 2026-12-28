@@ -7,7 +7,6 @@
  * both tools.
  */
 import { NextRequest } from "next/server";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -421,10 +420,10 @@ describe("4. two names: the love calculator's quick reading (lib/true-love.ts)",
 });
 
 describe("5. the compatibility test's page: a love calculator for OCs and ships", () => {
-  const renderTest = () => text(renderToStaticMarkup(createElement(ChemistryToolPage)));
+  const renderTest = async () => text(renderToStaticMarkup(await ChemistryToolPage()));
 
-  it("answers what people ask, in the page and in its FAQPage data alike", () => {
-    const raw = renderToStaticMarkup(createElement(ChemistryToolPage));
+  it("answers what people ask, in the page and in its FAQPage data alike", async () => {
+    const raw = renderToStaticMarkup(await ChemistryToolPage());
     const html = text(raw);
     const ld = [...raw.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].flatMap((m) => [JSON.parse(m[1])].flat()) as Record<string, unknown>[];
     const faq = ld.find((d) => d["@type"] === "FAQPage");
@@ -438,8 +437,8 @@ describe("5. the compatibility test's page: a love calculator for OCs and ships"
     expect(html).toContain("Nothing goes into a database or an account");
   });
 
-  it("puts the quick form first, and a way to a random pair", () => {
-    const html = renderTest();
+  it("puts the quick form first, and a way to a random pair", async () => {
+    const html = await renderTest();
     expect(html.indexOf('name="a_name"')).toBeLessThan(html.indexOf('name="a_trait1"'));
     expect(html).toContain(`href="${RANDOM_SHIP_PATH}"`);
     // The example result is a full one, and it reads back.
