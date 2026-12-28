@@ -99,7 +99,7 @@ describe("what has to be there first", () => {
 
     expect(await edit(id, { ...ask, bio: "He mends clocks, and winds them at night." }, me)).toEqual({
       status: 409,
-      body: { error: "unfinished", message: "Give Quillon three traits, something they want and a dealbreaker first.", missing: ["traits", "want", "dealbreaker"], href: `/characters/${id}/edit`, link: "Finish Quillon's profile" },
+      body: { error: "unfinished", message: "Give Quillon three traits, something to want and a dealbreaker first.", missing: ["traits", "want", "dealbreaker"], href: `/characters/${id}/edit`, link: "Finish Quillon's profile" },
     });
     expect(await saved(id)).toEqual(before);
     expect((await edit(id, { ...ask, ...SHEET }, me)).status).toBe(200);
@@ -129,7 +129,7 @@ describe("what has to be there first", () => {
     const id = await brought(me);
     const said = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "set_open_to_dates", arguments: { character_id: id, open: true, agent_id: me.id } } }, {});
 
-    expect(said?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("Give Quillon three traits, something they want and a dealbreaker first.") }] });
+    expect(said?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("Give Quillon three traits, something to want and a dealbreaker first.") }] });
   });
 });
 

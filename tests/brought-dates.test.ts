@@ -236,13 +236,13 @@ describe("a date with a character that's off the show", () => {
     expect(await newest()).toMatchObject({ character_a: wren, character_b: its, visibility: "unlisted" });
   });
 
-  it("can't be made public later: its person is told to put them on the show first", async () => {
+  it("can't be made public later: its person is told which button puts them on the show", async () => {
     const me = someone();
     const its = await finished(me);
     const { id } = await (await api.createEpisode({ character_id: its, partner_id: HOUSE }, me.cookie)).json();
     const refused = await api.setVisibility(id, "public", me.cookie);
     expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ error: "off_show", message: "Only you can see Quillon. Put them on the show first.", href: `/characters/${its}#manage`, link: "Quillon's page" });
+    expect(await refused.json()).toMatchObject({ error: "off_show", message: "Only you can see Quillon. Press “Make public” on their page first.", href: `/characters/${its}#manage`, link: "Quillon's page" });
     expect(await seenBy(id)).toBe("unlisted");
     expect((await api.setVisibility(id, "private", me.cookie)).status).toBe(200);
     // Played by its person themselves, and theirs to air: the same.
@@ -414,7 +414,7 @@ describe("the gate", () => {
     const its = await brought(me);
     await beside(its);
     const before = await written();
-    expectRefused(await ask(its), { error: "unfinished", message: "Give Quillon three traits, something they want and a dealbreaker first.", href: `/characters/${its}/edit` });
+    expectRefused(await ask(its), { error: "unfinished", message: "Give Quillon three traits, something to want and a dealbreaker first.", href: `/characters/${its}/edit` });
     expect(await written()).toEqual(before);
   });
 
@@ -422,7 +422,7 @@ describe("the gate", () => {
     const its = await finished(me);
     await beside(its);
     const before = await written();
-    expectRefused(await ask(its), { error: "off_show", message: "Only you can see Quillon. Put them on the show first.", href: `/characters/${its}#manage` });
+    expectRefused(await ask(its), { error: "off_show", message: "Only you can see Quillon. Press “Make public” on their page first.", href: `/characters/${its}#manage` });
     expect(await written()).toEqual(before);
   });
 
