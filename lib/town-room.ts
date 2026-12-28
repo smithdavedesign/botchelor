@@ -13,7 +13,7 @@ import { tooClose } from "./town-world";
 /** The room `id` at this hour, or null when its street or its venue isn't there. */
 export function townRoom(f: TownFacts, id: RoomId, phase: TownPhase): TownWorldView | null {
   const room = buildRoom(id);
-  const street = townWorld(f, room.slug, phase);
+  const street = townWorld(f, room.slug, phase, false);
   const place = street?.places.find((p) => p.slug === room.slug && p.id === room.venue);
 
   if (!street || !place) return null;
