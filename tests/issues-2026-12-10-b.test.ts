@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { errorOf } from "@/lib/mcp/session";
-import { suggestFreeNames } from "@/lib/names";
+import { suggestFreeNames } from "@/lib/free-names";
 import { agreedPlan } from "@/lib/plans";
 import { withoutOoc } from "@/lib/ooc";
 import { chainSince } from "@/lib/text-chain";
@@ -33,12 +33,12 @@ beforeEach(async () => {
 });
 
 describe("#2909: try_names skips a first name a letter off one on the show", () => {
-  it("a Winnifred on the show rules out Winifred", () => {
-    const all = suggestFreeNames("Juno Quill", new Set(), 30);
-    expect(all).toContain("Winifred Quill");
-    const free = suggestFreeNames("Juno Quill", new Set(["winnifred"]), 30);
-    expect(free).not.toContain("Winifred Quill");
-    expect(free.length).toBe(all.length - 1);
+  it("a Clementina on the show rules out Clementine", () => {
+    const offered = (firsts: string[]) => suggestFreeNames("Juno Quill", { firsts: new Set(firsts), sharing: new Set() }, { count: 60, pronouns: "she/her" });
+    expect(offered([])).toContain("Clementine Quill");
+    const free = offered(["clementina"]);
+    expect(free).toHaveLength(60);
+    expect(free).not.toContain("Clementine Quill");
   });
 });
 

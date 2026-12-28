@@ -18,9 +18,8 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { readyToDate, stillMissing } from "@/lib/import-character";
 import { EXPRESS_DRAFT_ALL_LIMITS, EXPRESS_DRAFT_IP_LIMITS, EXPRESS_DRAFT_LIMITS, overLimit, visitorKey } from "@/lib/limits";
 import { getModel } from "@/lib/model";
-import { nameCheck, takenNamesWith } from "@/lib/name-check";
-import { SPARE_FIRST_NAMES } from "@/lib/names";
-import { sheetPgIssue } from "@/lib/safety";
+import { suggestFreeNames } from "@/lib/free-names";
+import { nameCheck, namesInUse } from "@/lib/name-check";
 
 const Body = z.object({
   text: z.string().trim().min(EXPRESS_TEXT_MIN, "Describe them in a sentence or two first.").max(EXPRESS_TEXT_MAX, `At most ${EXPRESS_TEXT_MAX} characters.`),
@@ -54,29 +53,19 @@ async function ask(text: string): Promise<string | "timeout" | null> {
 
 /**
  * A name nobody on the show has (names are unique, #734/#737; lib/name-check.ts). The model's own when it's free; else
- * the same surname under one of the show's spare first names (freeNames); else, with no usable name at all, a spare first
- * name picked by the words. Never one the PG screen would drop, and never a house cast member's first name: those are the
- * show's regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne).
+ * its first name with another surname, since the model picked it for this character; else, with no usable name at all, a
+ * whole new one that leans the way their pronouns do. Never a house cast member's first name: those are the show's
+ * regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne).
  */
-async function freeName(db: Db, wanted: string, seedText: string): Promise<string> {
-  const firstOf = (n: string) => n.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-  const house = new Set((await db.query<{ first: string }>(`select distinct lower(split_part(trim(name), ' ', 1)) as first from characters where is_house`)).rows.map((r) => r.first));
-  if (wanted) {
-    const { twin, freeNames } = await nameCheck(db, wanted);
-    if (!twin && !house.has(firstOf(wanted))) return wanted;
-    const free = (await freeNames()).find((n) => !sheetPgIssue(n) && !house.has(firstOf(n)));
-    if (free) return free;
-  }
-  // Only the names holding a spare first name can rule one out (lib/name-check.ts takenNamesWith); a "you" counts here.
-  const taken = await takenNamesWith(db, SPARE_FIRST_NAMES, { personas: true });
-  const firsts = new Set([...taken].map((n) => n.split(/\s+/)[0]));
-  let seed = 0;
-  for (const ch of seedText) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  for (let i = 0; i < SPARE_FIRST_NAMES.length; i++) {
-    const given = SPARE_FIRST_NAMES[(seed + i) % SPARE_FIRST_NAMES.length];
-    if (!taken.has(given.toLowerCase()) && !firsts.has(given.toLowerCase())) return given;
-  }
-  return "";
+async function freeName(db: Db, wanted: string, pronouns: string, seedText: string): Promise<string> {
+  if (!wanted) return suggestFreeNames("", await namesInUse(db, ""), { count: 1, pronouns, seed: seedText })[0] ?? "";
+  const first = wanted.trim().split(/\s+/)[0].toLowerCase();
+  const [{ twin, freeNames }, { rows: house }] = await Promise.all([
+    nameCheck(db, wanted),
+    db.query(`select 1 from characters where is_house and split_part(lower(trim(name)), ' ', 1) = $1 limit 1`, [first]),
+  ]);
+  if (!twin && !house.length) return wanted;
+  return (await freeNames({ count: 1, pronouns, keepFirst: !house.length }))[0] ?? "";
 }
 
 /**
@@ -127,10 +116,10 @@ export const POST = handle(async (req: Request) => {
     const check = await nameCheck(db, draft.sheet.name);
     if (check.twin) {
       nameTaken = true;
-      freeNames = await check.freeNames();
+      freeNames = await check.freeNames({ keepFirst: true, pronouns: draft.pronouns });
     }
   } else {
-    draft.sheet.name = await freeName(db, draft.sheet.name, text);
+    draft.sheet.name = await freeName(db, draft.sheet.name, draft.pronouns, text);
     invented.name = Boolean(draft.sheet.name);
   }
   const missing = stillMissing(draft);

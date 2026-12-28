@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { errorCode, handleMcpMessage, MCP_TOOLS, nearestTools, type McpContext } from "@/lib/mcp";
 import { bestLine, standsAlone } from "@/lib/conversation";
-import { pairNames, suggestFreeNames } from "@/lib/names";
+import { suggestFreeNames } from "@/lib/free-names";
+import { pairNames } from "@/lib/names";
 import { scoreSheet } from "@/lib/originality";
 import { listNotifications } from "@/lib/notifications";
 import { pairKey } from "@/lib/relationships";
@@ -81,15 +82,11 @@ describe("pure helpers", () => {
   });
 
   it("suggests free names with the same surname, skipping taken ones (#477)", () => {
-    const taken = new Set(["barnaby quill", "thaddeus quill"]);
-    const out = suggestFreeNames("Barnaby Quill", taken);
+    const inUse = { firsts: new Set(["barnaby", "thaddeus"]), sharing: new Set(["barnaby quill"]) };
+    const out = suggestFreeNames("Barnaby Quill", inUse);
     expect(out).toHaveLength(3);
-    for (const n of out) {
-      expect(n).toMatch(/ Quill$/);
-      expect(taken.has(n.toLowerCase())).toBe(false);
-      expect(n.startsWith("Barnaby")).toBe(false);
-    }
-    expect(suggestFreeNames("Mononym", new Set())[0]).not.toContain(" ");
+    for (const n of out) expect(n).toMatch(/^(?!Barnaby|Thaddeus)\S+ Quill$/);
+    expect(suggestFreeNames("Mononym", inUse)[0]).not.toContain(" ");
   });
 
   it("bestLine prefers a line that stands on its own over a higher-interest fragment (#455)", () => {
