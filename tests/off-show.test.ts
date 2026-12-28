@@ -34,6 +34,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
 import { lastDateOf } from "@/lib/last-date";
 import { loadLifeAll } from "@/lib/life-record";
+import { handleMcpMessage } from "@/lib/mcp";
 import { getDealbreakerQuiz } from "@/lib/mechanics";
 import { ensureIssue } from "@/lib/newsletter-issue";
 import { ENDED_MATCH_BODY, listNotifications } from "@/lib/notifications";
@@ -404,6 +405,27 @@ describe("a date it was filmed on, once its owner has changed it", () => {
     expect((await datePhotoFacts(t.db, "with-ada", its))?.sides[0].name).toBe(SINCE.name);
     expect(JSON.stringify([...(await postcardsFor(t.db, its, ["with-ada"])).values()])).toContain("Bramwell");
     expect((await lastDateOf(t.db, ITS))?.names).toEqual([SINCE.name, ADAS.name]);
+  });
+
+  it("is with who it was then in what an agent is told of it, waiting to air and aired", async () => {
+    vi.stubEnv("LEGACY_BARE_UID", "1");
+    const [hers, stranger] = [randomUUID(), randomUUID()];
+    await t.db.query(`update characters set owner_id = $2 where id = $1`, [ADA, hers]);
+    const told = async (name: string, agent_id: string, args: Record<string, unknown> = {}) =>
+      JSON.stringify(await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { ...args, agent_id } } }, {}));
+
+    const aired = { get_episode: await told("get_episode", hers, { episode_id: "with-ada" }), reveal: await told("my_status", hers) };
+    await t.db.query(`update episodes set revealed_at = null, performed_by = 'agent', creator_id = $1, created_at = now() where id = 'with-ada'`, [hers]);
+    const waiting = {
+      guess_dealbreaker: await told("guess_dealbreaker", stranger, { episode_id: "with-ada" }),
+      my_status: await told("my_status", hers),
+      heartbeat: await told("heartbeat", hers),
+      my_own_dates: await told("my_own_dates", hers),
+    };
+
+    for (const [tool, said] of Object.entries({ ...aired, ...waiting })) expect(said, tool).not.toMatch(/Bramwell|Moths/);
+    for (const [tool, said] of Object.entries({ get_episode: aired.get_episode, ...waiting })) expect(said, tool).toContain("Quillon");
+    vi.unstubAllEnvs();
   });
 
   it("the other one is on the show, so it's who they are now for everybody; and so is it, once it's back", async () => {

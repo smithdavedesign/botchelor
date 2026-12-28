@@ -117,11 +117,11 @@ describe("what it keeps in the tab", () => {
     expect(both.words()).toEqual(WORDS);
   });
 
-  it("keeps what they typed when they bring the same character out of an export, which fills the boxes left blank", async () => {
+  it.each(["Kai (cold CEO) 🖤", "Kai Nakamura", "Kai | cold CEO"])("keeps what they typed when they bring the same character, %s, out of an export, which fills the boxes left blank", async (name) => {
     const page = open();
     page.type({ ...WORDS, age: "", left_off: "" });
     page.pick("they/them");
-    fromExport({ name: "Kai (cold CEO) 🖤", definition: "Age: 34\nGender: male" });
+    fromExport({ name, definition: "Age: 34\nGender: male" });
     const filled = open();
     const both = { ...WORDS, age: "34", left_off: "You said the storm was over." };
     await filled.until(() => expect(filled.words()).toEqual(both));
@@ -133,6 +133,11 @@ describe("what it keeps in the tab", () => {
     fromExport({ name: "Kai" }, "He asked if I'd stay.");
     const next = open();
     await next.until(() => expect(next.words()).toEqual({ ...both, age: "35", left_off: "He asked if I'd stay." }));
+
+    // A name that only begins like his is somebody else's.
+    fromExport({ name: "Kaito", title: "Sells umbrellas.", description: "" });
+    const other = open();
+    await other.until(() => expect(other.words()).toMatchObject({ name: "Kaito", who: "Sells umbrellas." }));
   });
 
   it("keeps what they typed before they had written a name, and of somebody else only what they're called", async () => {

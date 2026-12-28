@@ -1143,7 +1143,8 @@ function replyParts(raw: string): string[] {
   }
 
   // Cut off at the token limit, or more than one thing in braces: keep each message that closed, up to the end of the list.
-  const list = /^"messages"\s*:\s*\[?((?:[\s,]*"(?:[^"\\]|\\.)*")*)/.exec(raw.slice(at ?? raw.length))?.[1] ?? "";
+  // One closes where another, the list's end or the cut follows. In "She said "no" and left." the quote inside does not.
+  const list = /^"messages"\s*:\s*\[?((?:[\s,]*"(?:[^"\\]|\\.)*"(?=\s*(?:[",\]}]|$)))*)/.exec(raw.slice(at ?? raw.length))?.[1] ?? "";
 
   return [...list.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => {
     try {

@@ -280,7 +280,7 @@ const NOT_18_YET: readonly RegExp[] = [
   new RegExp(`${THEY_ARE}(?:a minor|minors|an? school ?(?:child|kid))${AND_ON}`),
   new RegExp(`^ (?:(?:still|just|only|technically|legally|officially|currently) )+a minor${AND_ON}|^ (?:both|all|two|three) of them are ${STILL}minors${AND_ON}`),
   /^ an? (?:legal |unaccompanied )?minor (?:who|whose|living|under|in (?:care|custody|foster)) /,
-  new RegExp(`${THEY_ARE}(?:almost|nearly|barely|just|not (?:yet|quite|even)) (?:under )?(?:18|eighteen) (?!(?:minutes?|hours?|days?|weeks?|months?|percent|feet|foot|inches|miles|stone|years? (?!old)|of|out of)\\b)`),
+  new RegExp(`${THEY_ARE}(?:almost|nearly|barely|just|not (?:yet|quite|even)) (?:under )?(?:18|eighteen) (?!(?:minutes?|hours?|days?|weeks?|months?|percent|feet|foot|inches|miles|stone|years? (?!old )|of|out of)\\b)`),
   new RegExp(`${THEY_ARENT} (?:yet |quite |even )?(?:18|eighteen) (?=$|(?:yet|years old|and|but|so|until|till) )`),
   new RegExp(`(?:${THEY_ARE}|^ )about to (?:be|turn) (?:18|eighteen) `),
   new RegExp(`(?:${THEY_ARE}|^ )(?:(?:not|isn t|aren t) (?:even |yet |quite )?old enough|too young) to (?:legally )?(?:vote|drive) `),
