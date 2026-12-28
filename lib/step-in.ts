@@ -55,6 +55,7 @@ import { transcriptQuality } from "./quality";
 import { refreshEpisodePair } from "./relationships";
 import { CONVERSATION_TURNS, DATE_ACTS, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, ENDING_DETAIL_LABELS, endingDetailOf, endingLabel, TURN_DIALOGUE_MAX } from "./rules";
 import { ageReaders, lineSaysMinor } from "./age-ask";
+import { saysMinor } from "./age-said";
 import { checkSheetText, checkStepInText, type RejectReason } from "./safety";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { seasonCastIds } from "./season-cast";
@@ -264,6 +265,26 @@ export function personaProblem(p: Partial<Persona>): string | null {
   return null;
 }
 
+/**
+ * What somebody wrote about themselves is their own words, so it's heard as a line of theirs is before anything starts:
+ * someone who says they're under 18 is told so, and everything else for adults closes to them; someone who may hurt
+ * themselves gets the help lines, under `paused`. Null: neither. `atRisk` answers the second without a model.
+ */
+export async function aboutThemselves(
+  db: Db,
+  userId: string,
+  words: string,
+  { paused, atRisk = false, ip = null, now }: { paused: string; atRisk?: boolean; ip?: string | null; now: Date },
+): Promise<StepInFail | null> {
+  const [crisis, young] = await Promise.all([atRisk || lineInCrisis(words, "step_in_about").then((heard) => heard.crisis), lineSaysMinor(() => ageReaders(db), words, [], now)]);
+
+  if (crisis) await countCrisis(db, "step_in_about");
+  if (young) await closeForMinor(db, userId, "step_in", now, ip);
+  if (young) return fail(403, "adults_only", UNDER_18_MESSAGE, crisis ? { crisis_resources: CRISIS_RESOURCES } : {});
+
+  return crisis ? fail(200, "paused", paused, { crisis_resources: CRISIS_RESOURCES }) : null;
+}
+
 /** Their "you" as a character: one per person, made the first time and brought up to date after. Private, never dated otherwise. */
 async function upsertPersona(db: Db, userId: string, p: Persona): Promise<string> {
   const owner = personaOwner(userId);
@@ -413,6 +434,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
   // Who they come as: one of their own characters, or themselves.
   let mine: SheetRow | null = null;
   let mode: StepInSetup["mode"];
+  let problem: string | null = null;
   if (input.character_id) {
     mode = "own";
     mine = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and owner_id = $2 and not is_house`, [input.character_id, userId])).rows[0] ?? null;
@@ -422,8 +444,9 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     if (busy) return fail(409, "date_in_progress", `${shortName(mine.name)} and ${shortName(cast.name)} already have a date being made. Try again once it's done.`);
   } else if (input.persona) {
     mode = "you";
-    const problem = personaProblem(input.persona);
-    if (problem) return fail(422, "persona_invalid", problem);
+    problem = personaProblem(input.persona);
+    // "I'm 15" isn't a line the sheet takes, and it's no slip to be reworded: it's heard below.
+    if (problem && !saysMinor(input.persona.about)) return fail(422, "persona_invalid", problem);
   } else {
     return fail(422, "who_needed", "Come as one of your characters (character_id) or as yourself (persona).");
   }
@@ -436,14 +459,14 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     return fail(429, "busy_here", "A lot of dates have started from your connection lately, so step-in is resting for it. Try again in an hour, or make a free account and use your own free date.", { next: [signInNext(cast.id)] });
   }
   if (mode === "you") {
-    // What they wrote about themselves is their own words: checked for crisis before any date starts. A guest's maybe
-    // goes to the model only while the show-wide count allows (STEP_IN_GUEST_ABOUT_CHECKS); past it, it's a hit.
+    // A guest's maybe about hurting themselves goes to the model only while the show-wide count allows
+    // (STEP_IN_GUEST_ABOUT_CHECKS); past it, it's a hit.
     const words = input.persona!.about;
     const unchecked = guest && !crisisIntent(words) && maybeCrisis(words) && (await overLimit(db, "step_in_about_check", "all", STEP_IN_GUEST_ABOUT_CHECKS, now));
     if (unchecked) track("crisis_notice_shown", { surface: "step_in_about" });
-    const about = unchecked ? { crisis: true } : await lineInCrisis(words, "step_in_about");
-    if (about.crisis) await countCrisis(db, "step_in_about");
-    if (about.crisis) return fail(200, "paused", "Before any date: are you okay?", { crisis_resources: CRISIS_RESOURCES });
+    const stopped = await aboutThemselves(db, userId, words, { paused: "Before any date: are you okay?", atRisk: unchecked, ip: who.ip, now });
+    if (stopped) return stopped;
+    if (problem) return fail(422, "persona_invalid", problem);
   }
 
   let paid: Charge;
