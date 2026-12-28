@@ -102,6 +102,12 @@ const BOXES = {
     holds: "The box asks who a character is, so it describes somebody made up: who they are, how they talk, what they are to the writer.",
     character: 'what is said of the character, and all of it when the character is the one talking ("I\'m Luna, I\'m 16 and I love horses"): many descriptions are written that way',
   },
+  /** What the character calls whoever fills it in, on the same form. */
+  call_you: {
+    holds:
+      'The box asks what a character calls the writer: a name, a pet name or a word for them. So all of it is about the writer, as they are today, whoever says "my", "your" or "her" in it: "my ninth grader" and "your 15 year old" are the writer, and so is "Sam (15)". A number that is a name ("Eleven", "Siete", "Agent 15") is no age, and what grown-ups get teased with ("prom queen", "rookie", "junior") isn\'t one either.',
+    character: "nothing in this box",
+  },
   /** Where the two of them left off, on the same form. */
   left_off: {
     holds: "The box asks where the writer and their character left off, so it tells what last happened between the two of them, with other people in it too.",
@@ -194,16 +200,6 @@ export async function lineSaysMinor(readers: () => Promise<AgeReaders>, text: st
 /** What adults are called too, so it says nothing of an age. */
 const PET_NAMES = /(?<!\p{L})(?:kid|child|girl|boy|young|ni[ñn][oa]|chic[oa]|chamac[oa]|chav[oa]|garot[oa]|crian[çc]a|gamine?|enfant|kind|anak|kecil)(?!\p{L})|子ども|子供|ガキ/giu;
 
-/**
- * Whether what somebody has a character call them says they're under 18: "Sam (15)", "my ninth grader". Read as their
- * answer to the character. "Kid" and "my girl" are asked about only with something else in them.
- */
-export async function calledMinor(readers: () => Promise<AgeReaders>, called: string, now: Date = new Date()): Promise<boolean> {
-  if (!saysMinor(called) && !maySayMinor(called.replace(PET_NAMES, " "), "", now)) return false;
-
-  return lineSaysMinor(readers, called, [{ who: "character", text: "What do I call you?" }], now);
-}
-
 /** Who is under 18 in a box that may say somebody is: its writer, the character, somebody else, or nobody (a count, a date). */
 export type Whose = "writer" | "character" | "somebody" | "nobody";
 
@@ -233,6 +229,18 @@ export async function whoseAge(readers: () => Promise<AgeReaders>, box: AgeBox, 
   track("under_18_read", { by: box, sure: whose === null ? "no answer" : whose === "writer" });
 
   return whose;
+}
+
+/**
+ * Whether what somebody has a character call them says they're under 18: "Sam (15)", "my ninth grader". "Kid" and "my
+ * girl" are asked about only with something else in them. With no answer, what the statements hear in it stands.
+ */
+export async function calledMinor(called: string, ask: () => Promise<Whose | null>, now: Date = new Date()): Promise<boolean> {
+  const said = saysMinor(called) || underageItem(called);
+
+  if (!said && !maySayMinor(called.replace(PET_NAMES, " "), "", now)) return false;
+
+  return ((await ask()) ?? (said ? "writer" : "nobody")) === "writer";
 }
 
 /** "It was her 15th birthday", which nothing else reads as an age. */

@@ -206,7 +206,7 @@ export const POST = handle(async (req: Request) => {
 
   /** Whether they say they're under 18 themselves, in any of these. */
   const tooYoung = async (words: Omit<BringWords, "name">): Promise<boolean> => {
-    const heard = await Promise.all([lineSaysMinor(readers, words.left_off), calledMinor(readers, words.call_you), maySayMinor(words.who) && whose("who").then((it) => it === "writer")]);
+    const heard = await Promise.all([lineSaysMinor(readers, words.left_off), calledMinor(words.call_you, () => whose("call_you")), maySayMinor(words.who) && whose("who").then((it) => it === "writer")]);
 
     return heard.includes(true);
   };

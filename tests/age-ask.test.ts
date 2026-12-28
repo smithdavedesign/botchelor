@@ -3,7 +3,7 @@
  * and what each reader is told. The readers are scripted here; `npm run sim:under-18` runs the real one on the same lines.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { calledMinor, lineSaysMinor, maySayMinor, whoseAge, type AgeReaders, type Said } from "@/lib/age-ask";
+import { calledMinor, lineSaysMinor, maySayMinor, whoseAge, type AgeReaders, type Said, type Whose } from "@/lib/age-ask";
 import { saysMinor } from "@/lib/age-said";
 import type { Model } from "@/lib/model";
 import ages from "./fixtures/ages-in-chats.json";
@@ -151,10 +151,10 @@ describe("whose age a box of the form has", () => {
 });
 
 describe("what a character calls somebody", () => {
-  const called = async (name: string) => {
-    const asked = vi.fn(async (): Promise<AgeReaders> => ({ quick: reader(YES), careful: reader(CARE_YES) }));
+  const called = async (name: string, answer: Whose | null = "writer") => {
+    const asked = vi.fn(async () => answer);
 
-    return [await calledMinor(asked, name, NOW), asked.mock.calls.length];
+    return [await calledMinor(name, asked, NOW), asked.mock.calls.length];
   };
 
   it("is asked about when it says how young they are, in any of the languages", async () => {
@@ -163,6 +163,22 @@ describe("what a character calls somebody", () => {
 
   it("isn't when it's what adults are called too", async () => {
     for (const name of ["Sam", "kid", "my girl", "good boy", "child", "young lady", "babygirl", "mi niña", "chico", "garota", "minha criança", "mon enfant", "mein Kind", "anak manis", "ガキ"]) expect(await called(name), name).toEqual([false, 0]);
+  });
+
+  it("isn't when the reader says there's no age in it", async () => {
+    for (const name of ["Agent 15", "Eleven", "sweet sixteen", "Sam (15)"]) expect(await called(name, "nobody"), name).toEqual([false, 1]);
+  });
+
+  it("is what the statements hear in it when no reader answers", async () => {
+    expect(await called("Sam (15)", null)).toEqual([true, 1]);
+    expect(await called("Agent 15", null)).toEqual([false, 1]);
+  });
+
+  it("is about whoever wrote it, as the reader is told", async () => {
+    const careful = reader('{"words": "my ninth grader", "age": 14, "about": "the writer now", "under_18": true}');
+
+    expect(await whoseAge(async () => ({ quick: null, careful }), "call_you", "my ninth grader", "Kai", NOW)).toBe("writer");
+    expect(careful.sent[0]).toContain('The box: "my ninth grader"');
   });
 });
 
