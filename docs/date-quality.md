@@ -1497,4 +1497,12 @@ nothing.
 | Real characters' first dates, v7 | 32.0% | 48.9% | 19.1% |
 | The same, v8 | 26.9% | 46.5% | 26.6% |
 
-@@EVAL@@
+**Read by somebody who wasn't told.** `scripts/eval/crossings.eval.ts` writes the same ten dates between the house's
+characters without a crossing and with one, for about 14 cents a time. The date judge gave the ones without 3.73 out of
+5 and the ones with it 3.80. A reader told what one of them can't stand, and asked whether the other does it and
+where, picked the marked line in 9 of 10. It put how plainly it's done at 4.4 out of 5 and how naturally it comes up at
+4.3. In the tenth, a poem announced on the marked line was read out four lines later, and it was a funny one, not the
+earnest kind.
+
+The notes went through several wordings. The characters repeat whatever a note says in words of its own ("the one thing",
+"right in front of you", "make it land"), so each note states facts in words nobody would say out loud.
