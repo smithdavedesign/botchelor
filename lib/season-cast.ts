@@ -188,7 +188,9 @@ async function newcomers(db: Db, season: string, places: number, last: string[],
 /** Who's on another show while this season runs (lib/show-run.ts): a character is on one running show at a time. */
 async function onAnotherShow(db: Db, season: string): Promise<string[]> {
   const { castElsewhere } = await import("./show-run");
-  return castElsewhere(db, season);
+  const { heldForIsland } = await import("./bot-island");
+  const { start, end } = seasonWindow(new Date(`${season}T00:00:00Z`));
+  return [...(await castElsewhere(db, season)), ...(await heldForIsland(db, start, end))];
 }
 
 /**
