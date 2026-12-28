@@ -91,7 +91,7 @@ describe("what it keeps in the tab", () => {
 
   it("fills in nothing from an exported character who's under 18, and says why above the first box", async () => {
     const theirs = { title: "", description: "", definition: "" };
-    const young: Partial<ExportCharacter>[] = [{ definition: "Age: 17" }, { description: "Oriel is 17 years old and fearless." }, { name: "Oriel (17)" }, { ...theirs, name: "Oriel (17)" }];
+    const young: Partial<ExportCharacter>[] = [{ definition: "Age: 17" }, { description: "Oriel is 17 years old and fearless." }, { name: "Oriel (17)" }, { ...theirs, name: "Oriel (17)" }, { name: "Oriel [17]" }, { name: "Oriel (17 años)" }];
 
     for (const character of young) {
       fromExport(character);

@@ -244,6 +244,18 @@ describe("import: the show's rules", () => {
     }
   });
 
+  it("refuses one whose name has their age beside it, which isn't in the name that's kept", () => {
+    const cards = (name: string) => [JSON.stringify({ name, description: "A skater.", first_mes: "hey" }), `Name: ${name}\nDescription: A skater.\nGreeting: hey`].map(importCharacter);
+
+    for (const name of ["Kit (16)", "Kit [16]", "Kit, 16", "Kit - 16", "Kit (16 años)", "Kit [17 ans]", "Kit（16）", "Kit (almost 18)"]) {
+      for (const card of cards(name)) expect(card, name).toMatchObject({ ok: false, reason: "minor" });
+    }
+
+    for (const name of ["Kit (32)", "Kit [v1.5]", "Seventeen (assassin)", "Unit 16", "Kit (17th century vampire)"]) {
+      for (const card of cards(name)) expect(card, name).toMatchObject({ ok: true });
+    }
+  });
+
   it("refuses a real person's name", () => {
     const r = importCharacter(JSON.stringify({ name: "Taylor Swift", description: "A singer.", first_mes: "Hi." }));
     expect(r).toMatchObject({ ok: false, reason: "real_person" });
