@@ -229,6 +229,10 @@ export async function ageInStory(box: AgeBox, text: string, name: string, ask: (
   return (await ask()) ?? "character";
 }
 
+/** The same of a note `person` writes for a character called `name`: it's said to the character before every reply. */
+export const ageInNote = (db: Db, person: string, text: string, name: string, now: Date = new Date()): Promise<Whose> =>
+  ageInStory("note", text, name, () => whoseAge(() => ageReaders(db, person), "note", text, name, now));
+
 let readersForTests: AgeReaders | null = null;
 
 /** Tests script the two readers; without this neither answers in a test, and the statements decide. */

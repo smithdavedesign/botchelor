@@ -20,6 +20,7 @@ import { POST as rememberRoute } from "@/app/api/characters/[id]/import-history/
 import { GET as memoryGet } from "@/app/api/companion/[id]/memory/route";
 import AlternativePage from "@/app/alternatives/AlternativePage";
 import ImportPage from "@/app/import/page";
+import { setAgeReadersForTests } from "@/lib/age-ask";
 import { NAMES_NOTE } from "@/lib/alternative-apps";
 import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { alternativeBySlug } from "@/lib/alternatives";
@@ -75,6 +76,7 @@ afterEach(() => {
   setModelForTests(null);
   setFrontierModelForTests(null);
   setCompanionModelForTests(null);
+  setAgeReadersForTests(null);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -751,6 +753,24 @@ describe("after Create: the kept lines land where they belong", () => {
     expect(mixed).toMatchObject({ kept: 1, dropped: 1 });
     expect((await t.db.query<{ paused_at: string | null }>(`select paused_at from companion_threads where id = $1`, [mixed.thread_id])).rows[0].paused_at).toBeNull();
     expect((await listFacts(t.db, mixed.thread_id)).map((f) => f.text)).toEqual(["They mended the lamp together."]);
+  });
+
+  it("keeps no line that makes the character somebody under 18, as the memory page doesn't, and somebody else's age", async () => {
+    vi.stubEnv("COMPANION_OPEN", "1");
+    companionModel();
+    const me = member();
+    const { id } = await create(me.cookie);
+    const ageIs = (about: string | null) => setAgeReadersForTests({ quick: null, careful: about ? { complete: async () => JSON.stringify({ about, under_18: false }) } : null });
+    const young = ["Marisol is 16.", `Marisol was born in ${new Date().getUTCFullYear() - 14}.`, "They danced at Marisol's 15th birthday."];
+
+    for (const about of ["the character", null]) {
+      ageIs(about);
+      expect(await (await remember(id, young, me.cookie)).json(), `${about}`).toMatchObject({ kept: 0, dropped: 3 });
+    }
+
+    ageIs("somebody else");
+    expect(await (await remember(id, ["Their daughter Maya is six.", "They danced at Odile's 15th birthday.", "Marisol is 16."], me.cookie)).json()).toMatchObject({ kept: 2, dropped: 1 });
+    expect((await t.db.query<{ text: string }>(`select text from companion_facts order by created_at`)).rows.map((f) => f.text).sort()).toEqual(["Their daughter Maya is six.", "They danced at Odile's 15th birthday."]);
   });
 
   it("a guest on a signed session gets them written; past a guest's conversations they are held, and said to be", async () => {

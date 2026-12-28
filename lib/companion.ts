@@ -78,7 +78,7 @@ import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
-import { ageInStory, ageReaders, lineSaysMinor, noAgeReaders, whoseAge, type Said } from "./age-ask";
+import { ageInNote, ageReaders, lineSaysMinor, noAgeReaders, type Said } from "./age-ask";
 import { checkFamilyTalk } from "./safety";
 
 import { showPersona } from "./persona";
@@ -1460,8 +1460,7 @@ async function closeForAge(db: Db, t: ThreadRow, surface: CompanionSurface, now:
 
 /** What the character is told before every reply can't make it somebody under 18, as the form that brings one can't. */
 async function screenNote(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface): Promise<CompanionFail | null> {
-  const name = (await loadCharacter(db, t.character_id))?.name ?? "";
-  const whose = await ageInStory("note", text, name, () => whoseAge(() => ageReaders(db, t.user_id), "note", text, name, now));
+  const whose = await ageInNote(db, t.user_id, text, (await loadCharacter(db, t.character_id))?.name ?? "", now);
 
   if (whose === "writer") return closeForAge(db, t, surface, now);
 
