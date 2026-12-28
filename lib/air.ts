@@ -12,7 +12,7 @@
  */
 import { TIPPED_NO_POINTS, tippedSql } from "./tipped";
 import { isHouseBotSql } from "./house-bots";
-import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { airSeasonSql, fileDates, seasonKeysOn } from "./show-seasons";
 import { filmedSql, knownToSql } from "./brought";
 import { soft } from "./soft";
 import { seasonWindow } from "./season-window";
@@ -134,7 +134,7 @@ export const airsWhen = (quiet = true, env: Record<string, string | undefined> =
 export async function airEpisode(db: Db, id: string, hostId: string, opts: { airedBy?: string | null } = {}): Promise<Aired | null> {
   // air_after stays as it was: the slot it was listed at, which get_episode's aired_late_note and predict's refusal read (#2713).
   // The season it airs in, from the registry (lib/show-seasons.ts): stored with the air time, not worked out later.
-  const stamp = seasonKeysOn() ? `, season_id = coalesce(e.season_id, ${seasonAtSql("now()", "e.show_id")})` : "";
+  const stamp = seasonKeysOn() ? `, season_id = coalesce(e.season_id, ${airSeasonSql("now()", "e")})` : "";
   const revealed = (
     await db.query<{ ending: Ending; character_a: string; character_b: string }>(
       `update episodes e set revealed_at = now()${stamp}

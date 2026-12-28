@@ -25,6 +25,7 @@ import { topRatedCharacters } from "./ratings";
 import type { Ending } from "./rules";
 import { leadAndSuitors } from "./season-cast";
 import { seasonWindow } from "./season-window";
+import { notAnotherShowsSql } from "./show-id";
 
 /** `origin` (lib/origin.ts): agent-made characters wear their badge in the special; absent in recaps frozen before 2026-11-14. */
 export type ReunionChar = { id: string; name: string; house: boolean; hue: number | null; portrait: string | null; origin?: Origin };
@@ -69,9 +70,10 @@ const pairCols = (a: string, b: string) =>
 /**
  * The public dates that aired in the window ($1, $2): the same ones the relationship graph's public layer counts, between
  * characters whose accounts still exist (lib/public-cast.ts: a deleted account's character never makes the special).
+ * A second show's own dates are its season's, never Botchelor's month.
  */
 export const inSpanSql = (e: string) =>
-  `${publicDateSql(e)} and ${e}.revealed_at >= $1::timestamptz and ${e}.revealed_at < $2::timestamptz and ${listedDateSql(e)}`;
+  `${publicDateSql(e)} and ${e}.revealed_at >= $1::timestamptz and ${e}.revealed_at < $2::timestamptz and ${listedDateSql(e)} and ${notAnotherShowsSql(e)}`;
 
 /**
  * On a Botchelor month (lib/ceremony.ts) the show is the lead's dates (2026-12-12: the Season tab named "Vexille ×
@@ -142,7 +144,7 @@ async function confessionalReel(db: Db, span: SeasonSpan, limit: number, lead: s
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
       where e.confessionals_shared and e.revealed_at is not null and e.visibility = 'public'
-        and e.revealed_at >= $1::timestamptz and e.revealed_at < $2::timestamptz and ${listedDateSql("e")}
+        and e.revealed_at >= $1::timestamptz and e.revealed_at < $2::timestamptz and ${listedDateSql("e")} and ${notAnotherShowsSql("e")}
         and e.confessionals is not null and jsonb_array_length(e.confessionals) = 2 and ${leadDateSql("e", "$4")}
       order by e.revealed_at desc
       limit $3`,

@@ -34,7 +34,7 @@ import { seasonCastIds } from "./season-cast";
 import { castElsewhere, holdShowBudget, secondShows, type ShowRun } from "./show-run";
 import { listCandidates, reviewCandidate } from "./season-gen";
 import { nextSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
-import { SHOW_ID } from "./show-id";
+import { notAnotherShowsSql, SHOW_ID } from "./show-id";
 import { winnerOf } from "./situations";
 import type { PlaceId } from "./venues";
 
@@ -84,6 +84,7 @@ export async function recouplingBallot(db: Db, question: RecouplingQuestion, now
                from episodes e
               where e.status = 'ready' and e.visibility = 'public' and e.revealed_at >= $1 and e.revealed_at < $2
                 and ($3::text[] is null or (e.character_a = any($3::text[]) and e.character_b = any($3::text[])))
+                ${on.run ? "" : `and ${notAnotherShowsSql("e")}`}
               group by 1, 2) p
        join characters ca on ca.id = p.lo join characters cb on cb.id = p.hi
       where ca.visibility = 'public' and cb.visibility = 'public'
