@@ -644,6 +644,7 @@ const catalog: Catalog = {
     "couldn't be built": "no se pudo construir",
     "{name}'s people": "La gente de {name}",
     "Who's in {name}'s life off the show: family, friends, work and where they live. What's public shows here for everyone; \"Only you\" items show only to you.": "Quién forma parte de la vida de {name} fuera del programa: familia, amistades, trabajo y dónde vive. Lo público aparece aquí para todos; lo marcado \"Solo tú\" solo lo ves tú.",
+    "Who's in {name}'s life: family, friends, work and where they live. Only you can see it until you put them on the show.": "Quién forma parte de la vida de {name}: familia, amistades, trabajo y dónde vive. Solo lo ves tú hasta que lleves a tu personaje al programa.",
     "Nobody here yet.": "Aún no hay nadie.",
     "Waiting on you": "Esperando tu respuesta",
     "(late)": "(fallecido)",

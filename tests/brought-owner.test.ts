@@ -152,14 +152,18 @@ describe("its page", () => {
     await edit(id, { ...SHEET, extras: PROFILE, open_to_dates: true }, me);
     await dated(id, me);
     const offered = [`/swipe?character=${id}`, `/graph?focus=${id}`, "Open to dates</span>", "Which new shows would you enter Quillon in?"];
+    const others = ["Others rate your character", "Others review your character", "What's public shows here for everyone"];
 
-    const off = await page(CharacterPage, id, me);
-    expect(offered.filter((what) => off.includes(what))).toEqual([]);
-    expect(off).not.toContain("This week:");
+    for (const talk of ["1", "0"]) {
+      vi.stubEnv("CHARACTER_TALK", talk);
+      const off = await page(CharacterPage, id, me);
+      expect([...offered, ...others, 'id="tab-talk"', 'id="tab-audience"', "This week:"].filter((what) => off.includes(what))).toEqual([]);
+      expect(off).toContain("Only you can see it until you put them on the show.");
+    }
 
     await edit(id, { visibility: "public" }, me);
     const on = await page(CharacterPage, id, me);
-    expect(offered.filter((what) => !on.includes(what))).toEqual([]);
+    expect([...offered, ...others].filter((what) => !on.includes(what))).toEqual([]);
     // The show has no news for one it didn't make up.
     expect(on).not.toContain(dealtEvent(id, seasonIdAt(new Date())));
   });

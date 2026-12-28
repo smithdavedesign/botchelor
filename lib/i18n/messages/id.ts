@@ -644,6 +644,7 @@ const catalog: Catalog = {
     "couldn't be built": "tidak bisa dibangun",
     "{name}'s people": "Orang-orang {name}",
     "Who's in {name}'s life off the show: family, friends, work and where they live. What's public shows here for everyone; \"Only you\" items show only to you.": "Siapa saja dalam hidup {name} di luar acara: keluarga, teman, pekerjaan, dan tempat tinggal. Yang publik tampil di sini untuk semua orang; item \"Hanya kamu\" hanya tampil untukmu.",
+    "Who's in {name}'s life: family, friends, work and where they live. Only you can see it until you put them on the show.": "Siapa saja dalam hidup {name}: keluarga, teman, pekerjaan, dan tempat tinggal. Hanya kamu yang bisa melihatnya sampai kamu membawa karaktermu ke acara.",
     "Nobody here yet.": "Belum ada siapa pun.",
     "Waiting on you": "Menunggu jawabanmu",
     "(late)": "(almarhum)",

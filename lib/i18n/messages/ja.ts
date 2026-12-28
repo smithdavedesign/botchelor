@@ -644,6 +644,7 @@ const catalog: Catalog = {
     "couldn't be built": "作れませんでした",
     "{name}'s people": "{name}の人間関係",
     "Who's in {name}'s life off the show: family, friends, work and where they live. What's public shows here for everyone; \"Only you\" items show only to you.": "番組の外での{name}の人生にいる人たち：家族、友人、仕事、住んでいる場所。公開のものは全員に表示され、「あなただけ」のものはあなたにだけ表示されます。",
+    "Who's in {name}'s life: family, friends, work and where they live. Only you can see it until you put them on the show.": "{name}の人生にいる人たち：家族、友人、仕事、住んでいる場所。番組に出すまでは、あなただけに見えます。",
     "Nobody here yet.": "まだ誰もいません。",
     "Waiting on you": "あなたの返事待ち",
     "(late)": "（故人）",

@@ -1888,5 +1888,6 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
   theirs: the dates their own characters had with it, and what they were told at the time. A new table the show prints
   names in needs a line in `takeDown`.
 - **Its owner sees nothing blank:** no "Wants:" with nothing after it, on a page or in a prompt, and one line that links to
-  finishing the profile. The edit page saves with those three still empty while it's off the show.
+  finishing the profile. The edit page saves with those three still empty while it's off the show. What other people would
+  do (rate it, review it, talk about it in the house) isn't on its page until they can.
 - **We count them apart**, as `brought` ([analytics.md](analytics.md)), never as characters made.

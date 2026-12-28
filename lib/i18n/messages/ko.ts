@@ -644,6 +644,7 @@ const catalog: Catalog = {
     "couldn't be built": "만들 수 없었음",
     "{name}'s people": "{name}의 사람들",
     "Who's in {name}'s life off the show: family, friends, work and where they live. What's public shows here for everyone; \"Only you\" items show only to you.": "쇼 밖에서 {name}의 삶에 있는 사람들: 가족, 친구, 직장, 사는 곳. 공개된 것은 모두에게 보이고, '나만' 항목은 나에게만 보여요.",
+    "Who's in {name}'s life: family, friends, work and where they live. Only you can see it until you put them on the show.": "{name}의 삶에 있는 사람들: 가족, 친구, 직장, 사는 곳. 쇼에 내보내기 전까지는 나만 볼 수 있어요.",
     "Nobody here yet.": "아직 아무도 없어요.",
     "Waiting on you": "내 답을 기다리는 중",
     "(late)": "(고인)",
