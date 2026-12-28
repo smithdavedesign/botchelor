@@ -88,7 +88,17 @@ export type DateHistory = { dates: number; last_ending: Ending | null; chemistry
  * `date_number`: which date this is for the couple (setup.date_number, set on a follow-up), for the words only: a happy
  * ending on their third date reads "A fourth date" (lib/rules endingLabel). The engine never reads it.
  */
-export type DateInput = { a: SideSetup; b: SideSetup; history?: DateHistory; date_number?: number };
+export type DateInput = {
+  a: SideSetup;
+  b: SideSetup;
+  history?: DateHistory;
+  date_number?: number;
+  /** v8: whose dealbreaker the other could do tonight, as booked. Left out, nobody does one (an agent's own date, a stepped-in one). */
+  crossings?: Crossings;
+};
+
+/** v8: the sides whose dealbreaker the other could be shown doing (lib/crossings.ts), on a date the show's model plays whole. */
+export type Crossings = { a?: true; b?: true };
 
 /** How one game variable moved over the date: the box score is these four arcs. 0..100. */
 export type VariableArc = { start: number; delta: number; final: number };
@@ -100,11 +110,16 @@ export type SideOutcome = {
   satisfied: boolean;
   /** The cue word of the other character that tripped this side's dealbreaker, for the debrief; else null. */
   dealbreaker_hit: string | null;
+  /** v8: the other does this side's dealbreaker on the date itself, whatever their sheet says. Left out when they don't. */
+  crossed?: true;
   /** The cue word of the other character that met this side's want, for the debrief; else null. */
   want_met: string | null;
   /** Whether this side's AI took the owner's note; null when this side had no note. */
   note_followed: boolean | null;
 };
+
+/** Whether this side's dealbreaker came up: something on the other's sheet tripped it, or the other did it (v8). */
+export const tripped = (side: Pick<SideOutcome, "dealbreaker_hit" | "crossed">): boolean => Boolean(side.dealbreaker_hit) || side.crossed === true;
 
 export type Outcome = {
   ending: Ending;
@@ -165,9 +180,16 @@ export type Outcome = {
  *      meets a want when what the other *is* (traits, bio, appearance) shares one of its themes (lib/want-themes.ts:
  *      "laughs" and "deadpan" are both humor). Dealbreakers, marks and everything else are v6's; a first date can still
  *      end in a disaster as often as before (David, 2026-12-11: no floor). Measured in tests/engine-v7.test.ts.
+ *   v8 (2026-12-28): v7 with a dealbreaker that can happen. What people write there is something someone does on a date
+ *      ("Calling pigeons rats, even as a joke"), which no sheet says about anybody: by the sheets alone one tripped on 9
+ *      of 2,234 sides of real dates, one in nine of those on a word it says "not" about ("People who never ask questions",
+ *      on someone who asks). On a date the show's model plays whole (DateInput.crossings), one of the two now does it on
+ *      about a date in five, drawn from the date's seed and likelier from the cheeky than from the warm (crossedOn). It is
+ *      played on the page (lib/date-turn.ts) and costs what a trip always has. A word after a "not" no longer trips one. A
+ *      date where nobody does is v7's to the decimal. Measured in tests/engine-v8.test.ts.
  */
-export type EngineVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export const CURRENT_ENGINE_VERSION: EngineVersion = 7;
+export type EngineVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export const CURRENT_ENGINE_VERSION: EngineVersion = 8;
 
 export interface Engine {
   decide(input: DateInput, seed: number, version?: EngineVersion): Outcome;
@@ -240,7 +262,7 @@ export function strongCues(text: string): Set<string> {
 }
 
 /** v4: what the other character *is* (traits, bio, appearance), which is what trips a dealbreaker; what they want isn't. */
-function presence(sheet: CharacterSheet): string {
+export function presenceOf(sheet: CharacterSheet): string {
   return `${sheet.traits.join(" ")} ${sheet.bio} ${sheet.appearance ?? ""}`;
 }
 
@@ -268,6 +290,23 @@ export const THEME_WANT_WEIGHT = 0.5;
 
 /** v7: words that turn the next two around ("doesn't ask where next" wants no asking, not curiosity). */
 const NEGATORS = new Set(["not", "never", "no", "doesn't", "don't", "won't", "isn't", "can't", "doesnt", "dont", "wont", "isnt", "cant", "nobody", "nothing"]);
+/** v8: the same for a dealbreaker, with the ways one says what somebody lacks ("refuses to", "a lack of"). */
+const LACKS = new Set([...NEGATORS, "aren't", "arent", "cannot", "without", "refuse", "refuses", "refusing", "lack", "lacks", "lacking"]);
+
+/**
+ * v8: a dealbreaker less what it says somebody doesn't do: from a "not" to the end of its clause. "People who never ask
+ * questions" is about nobody who asks them, so none of those words may trip it.
+ */
+function claimed(dealbreaker: string): string {
+  const kept: string[] = [];
+  for (const clause of dealbreaker.toLowerCase().replace(/[\u2018\u2019]/g, "'").split(/[.,;:!?()]| or | and | but | then /)) {
+    for (const token of clause.split(/[^a-z0-9'-]+/)) {
+      if (LACKS.has(token)) break;
+      if (token) kept.push(token);
+    }
+  }
+  return kept.join(" ");
+}
 
 /**
  * v7: a want's words for its themes: every cue, compounds ("follow-up") kept whole as well as split, less the two words
@@ -290,9 +329,10 @@ function wantWords(text: string): Set<string> {
  * v6 (#2605): whether a dealbreaker trips on the other's presence, and on which of its words. Compounds stay whole on
  * both sides, and a dealbreaker of several meaningful words needs two of them: one shared word used in another sense
  * ("line", "running", "late") isn't the thing someone can't stand. Returns the first matched word (the box score's cue).
+ * From v8 what it says somebody doesn't do trips nothing (claimed).
  */
-export function dealbreakerTrip(dealbreaker: string, presenceText: string): string | null {
-  const words = [...compoundCues(dealbreaker)].filter((w) => !V4_WEAK_WORDS.has(w));
+export function dealbreakerTrip(dealbreaker: string, presenceText: string, version: EngineVersion = CURRENT_ENGINE_VERSION): string | null {
+  const words = [...compoundCues(version >= 8 ? claimed(dealbreaker) : dealbreaker)].filter((w) => !V4_WEAK_WORDS.has(w));
   if (words.length === 0) return null;
   const hay = compoundCues(presenceText);
   const hits = words.filter((w) => hay.has(w));
@@ -459,6 +499,23 @@ export function endingScore(
   };
 }
 
+/**
+ * v8: how often one typical person does the thing their date can't stand, on a first date. Both sides can, so about one
+ * date in five has one (some dealbreakers are never played: lib/crossings.ts).
+ */
+export const CROSSING_CHANCE = 0.12;
+/** ...by the autonomy of the one who does it: an AI held close to its owner's wishes does it half as often. */
+const CROSSING_BY_AUTONOMY: Record<Autonomy, number> = { guided: 0.5, balanced: 1, unpredictable: 1.5 };
+/** ...and on a later date: they know each other a little by then. */
+const CROSSING_AGAIN = 0.6;
+
+/** v8: the chance `doer` does the other's dealbreaker tonight: the cheeky and the bold more than typical, the warm less. */
+export function crossingChance(doer: Pick<SideSetup, "autonomy">, temperament: SoulSignals, metBefore: boolean): number {
+  const at = (k: "humor" | "openness" | "warmth") => temperament[k] - V4_TYPICAL_SIGNALS[k];
+  const lean = Math.max(0.4, Math.min(1.8, 1 + at("humor") + at("openness") - at("warmth")));
+  return CROSSING_CHANCE * lean * CROSSING_BY_AUTONOMY[doer.autonomy] * (metBefore ? CROSSING_AGAIN : 1);
+}
+
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 /** n held within ±limit. */
 const bounded = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
@@ -469,6 +526,8 @@ type SideRead = {
   /** How much the met want counts: 1 for a shared word, THEME_WANT_WEIGHT for a shared theme only (v7); 0 unmet. */
   wantWeight: number;
   dealbreakerCue: string | null;
+  /** v8: the other does this side's dealbreaker tonight (crossedOn). */
+  crossed: boolean;
   agendaMet: boolean;
   /** The other side has something this side's agenda wants to avoid: raises awkwardness. */
   agendaClash: boolean;
@@ -487,7 +546,7 @@ export function wantMet(
   const sheet = other as CharacterSheet;
   const word = firstShared(version >= 4 ? strongCues(want) : cues(want), surface(sheet));
   if (word) return { cue: word, how: "word" };
-  const theme = version >= 7 ? themeMatch(wantWords(want), cues(presence(sheet))) : null;
+  const theme = version >= 7 ? themeMatch(wantWords(want), cues(presenceOf(sheet))) : null;
   return theme ? { cue: theme, how: "theme" } : null;
 }
 
@@ -508,14 +567,35 @@ function readSide(self: SideSetup, other: SideSetup, version: EngineVersion): Si
     wantWeight: want ? (want.how === "word" ? 1 : THEME_WANT_WEIGHT) : 0,
     dealbreakerCue:
       version >= 6
-        ? dealbreakerTrip(self.sheet.dealbreaker, presence(other.sheet))
+        ? dealbreakerTrip(self.sheet.dealbreaker, presenceOf(other.sheet), version)
         : v4
-          ? firstShared(strongCues(self.sheet.dealbreaker), presence(other.sheet))
+          ? firstShared(strongCues(self.sheet.dealbreaker), presenceOf(other.sheet))
           : firstShared(cues(self.sheet.dealbreaker), otherSurface),
+    crossed: false,
     // seek-type agendas are met by a matching cue; avoid-type agendas are met when the thing stays absent.
     agendaMet: a.seeks.length > 0 ? seekHit : !avoidHit,
     agendaClash: avoidHit,
   };
+}
+
+/** Whether a side's dealbreaker came up at all, on the sheet or on the date. */
+const hit = (r: SideRead): boolean => r.dealbreakerCue !== null || r.crossed;
+
+/**
+ * v8: the side whose dealbreaker the other does tonight, or null. A sheet that trips one says its owner is that person, so
+ * they do it; otherwise it is drawn, on a stream of the seed's own, so no other number of the date moves. Never both.
+ */
+function crossedOn(input: DateInput, reads: { a: SideRead; b: SideRead }, temperaments: { a: SoulSignals; b: SoulSignals }, seed: number): "a" | "b" | null {
+  const roll = rng(seedFrom("crossing", seed));
+  const metBefore = (input.history?.dates ?? 0) > 0;
+  const drawn = (["a", "b"] as const).map((side) => {
+    const doer = side === "a" ? "b" : "a";
+    const under = roll() / crossingChance(input[doer], temperaments[doer], metBefore);
+    if (!input.crossings?.[side]) return { side, under: Infinity };
+    return { side, under: reads[side].dealbreakerCue ? 0 : under };
+  });
+  const first = drawn[1].under < drawn[0].under ? drawn[1] : drawn[0];
+  return first.under < 1 ? first.side : null;
 }
 
 /**
@@ -560,8 +640,11 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
 
     const ra = readSide(input.a, input.b, version);
     const rb = readSide(input.b, input.a, version);
+    // v8: one of them may do the thing the other can't stand.
+    const crossed = version >= 8 ? crossedOn(input, { a: ra, b: rb }, { a: sigA, b: sigB }, seed) : null;
+    if (crossed) (crossed === "a" ? ra : rb).crossed = true;
 
-    const dealbreakers = (ra.dealbreakerCue ? 1 : 0) + (rb.dealbreakerCue ? 1 : 0);
+    const dealbreakers = (hit(ra) ? 1 : 0) + (hit(rb) ? 1 : 0);
     // v4 (#728): a tripped dealbreaker costs about half what it did, so it's one factor among several.
     const db = dealbreakerCost(version);
     const { friendsAt, secondDateAt } = marks(version);
@@ -658,7 +741,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
 
     // Per-side satisfaction, for who-wants-another and who-leaves/who-rejects.
     const satOf = (self: SideSetup, r: SideRead, mine: Autonomy): number =>
-      16 * r.wantWeight + (r.agendaMet ? 8 : 0) + 14 * sig(self).warmth - (r.dealbreakerCue ? (version >= 4 ? 16 : 28) : 0) +
+      16 * r.wantWeight + (r.agendaMet ? 8 : 0) + 14 * sig(self).warmth - (hit(r) ? (version >= 4 ? 16 : 28) : 0) +
       chemistry * 0.25 + trust * 0.1 - awkwardness * 0.2 + jitter(mine) * 0.5;
     const satA = satOf(input.a, ra, input.a.autonomy);
     const satB = satOf(input.b, rb, input.b.autonomy);
@@ -682,8 +765,8 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     if (dealbreakers > 0 && ending !== ENDINGS[0]) {
       drama_question = "rejected";
       // The side whose dealbreaker was tripped turns the *other* down, so the other is "rejected".
-      if (ra.dealbreakerCue && rb.dealbreakerCue) drama_answer = satA <= satB ? "a" : "b";
-      else drama_answer = ra.dealbreakerCue ? "b" : "a";
+      if (hit(ra) && hit(rb)) drama_answer = satA <= satB ? "a" : "b";
+      else drama_answer = hit(ra) ? "b" : "a";
     } else {
       drama_question = "leaves_first";
       const gap = satA - satB;
@@ -696,6 +779,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
         agenda_met: ra.agendaMet,
         satisfied: satA > 8,
         dealbreaker_hit: ra.dealbreakerCue,
+        ...(ra.crossed ? { crossed: true as const } : {}),
         want_met: ra.wantCue,
         note_followed: aNote,
       },
@@ -704,6 +788,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
         agenda_met: rb.agendaMet,
         satisfied: satB > 8,
         dealbreaker_hit: rb.dealbreakerCue,
+        ...(rb.crossed ? { crossed: true as const } : {}),
         want_met: rb.wantCue,
         note_followed: bNote,
       },
@@ -716,8 +801,9 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     const reasons: string[] = [];
     if (ra.wantCue) reasons.push("want_met:a");
     if (rb.wantCue) reasons.push("want_met:b");
-    if (ra.dealbreakerCue) reasons.push("dealbreaker:a");
-    if (rb.dealbreakerCue) reasons.push("dealbreaker:b");
+    if (hit(ra)) reasons.push("dealbreaker:a");
+    if (hit(rb)) reasons.push("dealbreaker:b");
+    if (crossed) reasons.push(`crossed:${crossed}`);
     if (ra.agendaMet) reasons.push("agenda_met:a");
     if (rb.agendaMet) reasons.push("agenda_met:b");
     if (ra.agendaClash) reasons.push("agenda_clash:a");
