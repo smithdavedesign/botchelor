@@ -6,9 +6,11 @@
 // What it's cut from, all of it public on the date's own page (GET /api/episodes/<id>):
 //   - the scenes drawn of the two of them (lib/date-film.ts), full frame, the camera moving to whoever is talking;
 //   - each one's face for the line they say (lib/show-shots-shared.ts), small beside the caption;
-//   - the filmed confessionals, each after the exchange it's about, as reality TV cuts to one;
+//   - what each said to the camera, after the exchange it's about, as reality TV cuts to one: filmed, or their
+//     confessional picture and their voice;
 //   - how it ended, over the faces it left them with.
-// A date with no scenes (nothing drawn, or the day's free pictures used up) shows whoever is talking, full frame.
+// A date with no scenes (nothing drawn, or the day's free pictures used up) shows whoever is talking, full frame, with
+// their face for the line.
 //
 // The story (shortEdl): how the date opens, the moments drawn or the best line's, how it closes, then the ending. Every
 // quoted word is the date's own, in whole sentences (episode-cut.mjs resolveBeats checks each against the date), and a
@@ -28,8 +30,8 @@ import { expressionFor } from "../../lib/show-shots-shared.ts";
 import { cliffArgs, CLIFF_FRAME, filmMedia, HEAD, setupLine, spice, tellsAfter, tellsEnding } from "./cliffhanger.mjs";
 import { launchChromium } from "./daily-clip.mjs";
 import { askForFilm, bestLineIndex, estimateSeconds, keepFor } from "./daily-episode.mjs";
-import { beatSeconds, chunksOf, chunkTimes, endingLabel, fetchEpisodes, firstName, LEAD_IN, resolveBeats, sentences, speak, VOICE_SPEED } from "./episode-cut.mjs";
-import { listen, soundSeconds, veniceKey } from "./voice.mjs";
+import { beatSeconds, chunksOf, chunkTimes, endingLabel, fetchEpisodes, firstName, LEAD_IN, LEAD_OUT, pickText, resolveBeats, sentences, speak, VOICE_SPEED } from "./episode-cut.mjs";
+import { listen, sayable, soundSeconds, veniceKey } from "./voice.mjs";
 
 /**
  * The film's measures: about `target` seconds, lines cut to whole sentences of about `lines` characters (the first length
@@ -45,10 +47,10 @@ const CONFESSIONAL_MAX_S = 8;
  */
 export const HOLD = { title: 2, ending: 4.4, confessional: 0.45, beat: 0.35, last: 0.6 };
 /**
- * The home page's loop: `shots` moments, one sentence of at most `chars` each, up for as long as it takes to read
+ * The home page's loop: `shots` moments, one sentence of `chars` (from, to) each, up for as long as it takes to read
  * (`perSecond` characters), between `min` and `max` seconds, about `total` in all.
  */
-export const LOOP = { shots: 5, chars: 72, perSecond: 17, min: 2.2, max: 3.8, total: 15 };
+export const LOOP = { shots: 5, chars: [24, 72], perSecond: 17, min: 2.2, max: 3.8, total: 15 };
 
 /** The whole frame, for the assembler (cliffhanger.mjs cliffArgs). */
 const FULL = { x: 0, y: 0, w: CLIFF_FRAME.out.width, h: CLIFF_FRAME.out.height };
@@ -138,29 +140,43 @@ const tellingWords = (text) =>
       .map((w) => w.replace(/'s$/, "").replace(/(?:ing|ed|es|s)$/, "")),
   );
 
+/** A diary line without the speaker's own name in front ("Marisol Pine: Teo gave me an order"), which a few were saved with (pure). */
+const unsigned = (line, name) => (line.startsWith(`${name}: `) ? line.slice(name.length + 2) : line).trim();
+
 /**
- * The filmed confessionals the film cuts to (pure): each one's, with a clip short enough and its own public diary line,
- * placed after the exchange it shares the most telling words with (`after`: that exchange's place in `moments`; the later
- * of two that share as many), one an exchange. `about`: those words, so that exchange keeps the sentences they're in. One
- * that says how things went, or matches nothing, waits for the last exchange.
+ * What each of the two said to the camera about the date (pure), from their public diary line: their filmed clip when it's
+ * short enough, else the line's first whole sentences over their confessional picture. None for somebody with neither.
+ */
+export function confessionalsOf(e) {
+  return (e.characters ?? []).slice(0, 2).flatMap((c, at) => {
+    const side = at === 0 ? "a" : "b";
+    const diary = unsigned(String((e.diary ?? []).find((d) => d.character_id === c.id)?.line ?? "").trim(), c.name);
+    if (!diary) return [];
+    const filmed = (e.film?.confessionals ?? []).find((f) => f?.character_id === c.id && f.src && String(f.line ?? "").trim() && f.seconds > 0 && f.seconds <= CONFESSIONAL_MAX_S);
+    if (filmed) return [{ side, line: unsigned(filmed.line.trim(), c.name), clip: { src: filmed.src, seconds: filmed.seconds } }];
+    if (!c.shots?.confessional) return [];
+    return [{ side, line: pickText(diary, excerpt(diary)), clip: null }];
+  });
+}
+
+/**
+ * Where the confessionals go (pure): each after the exchange it shares the most telling words with (`after`: that
+ * exchange's place in `moments`; the later of two that share as many), one an exchange. `about`: those words, so that
+ * exchange keeps the sentences they're in. One that says how things went, or matches nothing, waits for the last exchange.
  */
 export function placeConfessionals(e, moments) {
   const said = moments.map((pair) => tellingWords(pair.map((i) => e.transcript[i].dialogue).join(" ")));
   const names = tellingWords((e.characters ?? []).map((c) => c.name).join(" "));
   const used = new Set();
   const out = [];
-  for (const c of e.film?.confessionals ?? []) {
-    const at = (e.characters ?? []).findIndex((x) => x.id === c?.character_id);
-    const line = String(c?.line ?? "").trim();
-    const diary = (e.diary ?? []).find((d) => d.character_id === c?.character_id)?.line;
-    if ((at !== 0 && at !== 1) || !line || !diary || !c.src || !(c.seconds > 0) || c.seconds > CONFESSIONAL_MAX_S) continue;
-    const words = [...tellingWords(line)].filter((w) => !names.has(w));
-    const telling = tellsEnding(line) || tellsAfter(line);
+  for (const c of confessionalsOf(e)) {
+    const words = [...tellingWords(c.line)].filter((w) => !names.has(w));
+    const telling = tellsEnding(c.line) || tellsAfter(c.line);
     const shared = said.map((s) => words.filter((w) => s.has(w)));
     const match = telling ? -1 : shared.reduce((m, hits, i) => (hits.length > 0 && !used.has(i) && (m < 0 || hits.length >= shared[m].length) ? i : m), -1);
     const after = match >= 0 ? match : moments.length - 1;
     used.add(after);
-    out.push({ after, side: at === 0 ? "a" : "b", telling, about: match >= 0 ? shared[match] : [], clip: { src: c.src, seconds: c.seconds, line } });
+    out.push({ after, side: c.side, telling, about: match >= 0 ? shared[match] : [], line: c.line, clip: c.clip });
   }
   return out;
 }
@@ -214,14 +230,14 @@ export function shortEdl(e) {
         return [
           { ...line(ask, m === 0 ? "head" : "tail"), opens: true, act: newAct(ask) },
           line(answer, closes ? "tail" : "head"),
-          ...booth.filter((c) => c.after === m).map((c) => ({ kind: "diary", side: c.side, clip: c.clip, telling: c.telling, moment: m, label: `${c.side === "a" ? a : b} · confessional` })),
+          ...booth.filter((c) => c.after === m).map((c) => ({ kind: "diary", side: c.side, said: c.line, clip: c.clip, telling: c.telling, moment: m, label: `${c.side === "a" ? a : b} · confessional` })),
         ];
       }),
       { kind: "reveal", say: `How did it end? ${ended}.`, secs: HOLD.ending },
     ];
   };
   const seconds = (segments) =>
-    resolveBeats({ segments }, [e]).reduce((sum, beat, i) => sum + (segments[i].clip?.seconds ?? segments[i].secs ?? estimateSeconds(beat.text)), 0);
+    filmBeats(e, segments).reduce((sum, beat, i) => sum + (segments[i].clip?.seconds ?? segments[i].secs ?? estimateSeconds(beat.text)), 0);
 
   /** The longest lines these exchanges fit the target with, or the tightest there are. */
   const fitted = (moments) => {
@@ -239,30 +255,45 @@ export function shortEdl(e) {
   return { name: `${a} × ${b}`, episodes: [e.id], segments };
 }
 
+/** The film's beats (pure): episode-cut's, with a confessional's words as they're said in it (confessionalsOf). */
+export const filmBeats = (e, segments) => resolveBeats({ segments }, [e]).map((beat, i) => (segments[i].said ? { ...beat, text: segments[i].said } : beat));
+
+/** Somebody's face for a line (pure): the one drawn for what the line feels (lib/show-shots-shared.ts), else their portrait. */
+const faceFor = (c, line) => c?.shots?.[expressionFor(line)] ?? c?.portrait ?? null;
+
 /**
- * The picture and the camera of each beat (pure), in order: {src, kind, camera, dip}. The first line over a scene has it
- * wide; the next ones move in on whoever's talking (the first of the two is drawn on the left), closer each time, so a
- * scene that stays up isn't one frame. A beat that opens a moment comes up from black.
+ * The picture and the camera of each beat (pure), in order: {kind, src, camera, dip}. A "scene" is a picture of its own; a
+ * "pair" is the two of them side by side (`faces`), under the ending and under the title of a date nothing was drawn for.
+ * The first line over a scene has it wide; the next ones move in on whoever's talking (the first of the two is drawn on
+ * the left), closer each time, so a scene that stays up isn't one frame. With no scene it's whoever's talking (`solo`).
+ * A beat that opens a moment comes up from black.
  */
 export function filmShots(e, segments) {
+  const two = (e.characters ?? []).slice(0, 2);
   const uses = new Map();
   return segments.map((s, i) => {
-    if (s.kind === "diary") return { src: s.clip.src, kind: "clip" };
-    if (s.kind === "reveal") return { src: null, kind: "ending", camera: { zoom: [1, 1.05] }, dip: true };
+    if (s.kind === "diary") {
+      if (s.clip) return { kind: "clip", src: s.clip.src };
+      return { kind: "scene", src: two[s.side === "a" ? 0 : 1].shots.confessional, camera: { zoom: [1, 1.06] }, solo: true };
+    }
+    if (s.kind === "reveal") return { kind: "pair", faces: endingFaces(e), camera: { zoom: [1, 1.05] }, dip: true };
     const line = s.kind === "title" ? segments.find((x) => x.kind === "line").line : s.line;
-    const side = s.kind === "title" ? null : e.transcript[line].side;
+    const { side } = e.transcript[line];
     const scene = sceneFor(e, line);
-    const me = side === null ? null : e.characters[side === "a" ? 0 : 1];
-    const src = scene ?? me?.portrait ?? e.characters[0]?.portrait ?? null;
-    const used = uses.get(src) ?? 0;
-    uses.set(src, used + 1);
     const dip = s.opens === true && i > 1;
+    if (!scene) {
+      if (s.kind === "title") return { kind: "pair", faces: two.map((c) => c.shots?.glam ?? c.portrait ?? null), camera: { zoom: [1, 1.05] } };
+      return { kind: "scene", src: faceFor(two[side === "a" ? 0 : 1], e.transcript[line]), camera: { zoom: [1.02, 1.1] }, dip, solo: true };
+    }
+    const used = uses.get(scene) ?? 0;
+    uses.set(scene, used + 1);
     // The title and the first line after it are one move over the same wide picture.
-    if (used === 0 || (i === 1 && segments[0].kind === "title")) return { src, kind: "scene", camera: { zoom: i === 1 ? [1.04, 1.1] : [1, 1.04 + (s.kind === "line" ? 0.04 : 0)] }, dip };
-    if (!scene) return { src, kind: "scene", camera: { zoom: [1.04, 1.14] }, dip };
-    const near = Math.min(3, used);
+    if (s.kind === "title") return { kind: "scene", src: scene, camera: { zoom: [1, 1.04] } };
+    if (i === 1) return { kind: "scene", src: scene, camera: { zoom: [1.04, 1.1] } };
+    if (used === 0) return { kind: "scene", src: scene, camera: { zoom: [1, 1.08] }, dip };
+    const near = Math.min(3, used) * 0.05;
     const to = side === "b" ? 1 : -1;
-    return { src, kind: "scene", camera: { across: [0.5 + to * 0.08, 0.5 + to * 0.3], zoom: [1.04 + near * 0.05, 1.12 + near * 0.05] }, dip };
+    return { kind: "scene", src: scene, camera: { across: [0.5 + to * 0.08, 0.5 + to * 0.3], zoom: [1.04 + near, 1.12 + near] }, dip };
   });
 }
 
@@ -274,16 +305,16 @@ export function filmShots(e, segments) {
  */
 export function loopPlan(segments, beats) {
   const close = Math.max(...segments.map((s) => s.moment ?? 0));
-  const readable = (max) =>
+  const readable = ([min, max]) =>
     segments.flatMap((s, at) => {
       if ((s.kind !== "line" && s.kind !== "diary") || s.telling) return [];
-      const fits = sentences(beats[at].text).filter((t) => t.length >= 16 && t.length <= max && !tellsEnding(t));
+      const fits = sentences(sayable(beats[at].text)).filter((t) => t.length >= min && t.length <= max && !tellsEnding(t));
       const life = (t) => spice(t) * 3 + (/[?!]["”’')]*$/.test(t) ? 2 : 0) + Math.min(t.length, 50) / 50 + (s.kind === "diary" ? 2 : 0);
       const text = fits.sort((x, y) => life(y) - life(x))[0];
       return text ? [{ at, text, life: life(text), last: s.moment === close }] : [];
     });
   let found = readable(LOOP.chars);
-  if (found.length < 3) found = readable(LOOP.chars * 1.6);
+  if (found.length < 3) found = readable([LOOP.chars[0] / 2, LOOP.chars[1] * 1.6]);
   const early = found.filter((f) => !f.last);
   let picked = early.length >= 3 ? early : found;
   const secs = (t) => Math.round(Math.min(LOOP.max, Math.max(LOOP.min, t.length / LOOP.perSecond)) * 100) / 100;
@@ -338,8 +369,8 @@ export function titleHtml(beat) {
   return frame(`<div class="shade"></div><div class="title"><p class="who">${esc(beat.kicker)}</p><h1>${esc(beat.title)}</h1>${beat.sub ? `<p class="sub">${esc(beat.sub)}</p>` : ""}</div>`);
 }
 
-/** The picture the ending plays over (pure): the two of them side by side, as it left them. */
-export function endingHtml(faces, { base }) {
+/** The two of them side by side (pure), for under the ending and the title. */
+export function pairHtml(faces, { base }) {
   const tile = (src) => `<div class="tile">${src ? `<img src="${url(src, base)}" alt="">` : ""}</div>`;
   return `${HEAD}<style>*{box-sizing:border-box;margin:0}html,body{width:405px;height:720px;overflow:hidden;background:#140a18}
 .two{position:absolute;inset:0;display:flex;gap:3px;background:#140a18}.tile{flex:1;position:relative;overflow:hidden;background:#2a1433}.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}</style></head><body><div class="two">${faces.map(tile).join("")}</div></body></html>`;
@@ -355,6 +386,13 @@ export function revealHtml(beat, { told }) {
 /* ------------------------------------------------------------------------------------------------------------------
  * Rendering
  * ------------------------------------------------------------------------------------------------------------------ */
+
+/** How long each part of a caption is up (pure), as the voice says it (`spoken` seconds, or no voice), `seconds` in all to the last frame. */
+export function captionTimes(parts, spoken, seconds) {
+  const times = chunkTimes(parts, spoken || seconds - LEAD_IN - LEAD_OUT, seconds);
+  const over = times.reduce((sum, t) => sum + t, 0) / seconds;
+  return times.map((t) => t / over);
+}
 
 /** How loud every voice is brought to before they're mixed, in LUFS: two of Kokoro's voices were 5 apart. */
 const VOICE_LUFS = -16;
@@ -375,9 +413,9 @@ export function beatLengths(segments, beats, { voices, clips, silent = false }) 
   return beats.map((b, i) => {
     const s = segments[i];
     if (clips[i]) return Math.min(clips[i].seconds, clips[i].to + HOLD.confessional);
-    const own = silent && s.kind === "line" ? estimateSeconds(b.text) : beatSeconds(b, voices[i]);
+    const own = silent && s.kind !== "title" && s.kind !== "reveal" ? estimateSeconds(b.text) : beatSeconds(b, voices[i]);
     const next = segments[i + 1];
-    return own + (s.kind !== "line" || !next ? 0 : next.kind === "reveal" ? HOLD.last : next.opens ? HOLD.beat : 0);
+    return own + (next?.kind === "reveal" ? HOLD.last : next?.opens && s.kind !== "title" ? HOLD.beat : 0);
   });
 }
 
@@ -389,11 +427,7 @@ export function beatLengths(segments, beats, { voices, clips, silent = false }) 
 export async function renderShortFilm(e, { base, out, silent = false, log = (m) => console.error(m) }) {
   const edl = shortEdl(e);
   const { segments } = edl;
-  const beats = resolveBeats(edl, [e]);
-  segments.forEach((s, i) => {
-    // A filmed confessional's words are its clip's (the diary line, or its opening when the line ran long).
-    if (s.clip) beats[i].text = s.clip.line;
-  });
+  const beats = filmBeats(e, segments);
   mkdirSync(out, { recursive: true });
   const tmp = mkdtempSync(join(tmpdir(), "botchelor-film-"));
   try {
@@ -431,7 +465,6 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
     const { chromium } = await import("playwright-core");
     const browser = await launchChromium(chromium);
     const dark = join(tmp, "dark.png");
-    const ending = join(tmp, "ending.png");
     const tops = [];
     const loopTops = [];
     const loop = loopPlan(segments, beats);
@@ -443,13 +476,17 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
         await page.screenshot({ path, omitBackground });
       };
       await draw(`<!doctype html><body style="margin:0;background:#0c0510"></body>`, dark, false);
-      await draw(endingHtml(endingFaces(e), { base }), ending, false);
-      // What a line's caption shows beside its words: their face for it, or their portrait.
+      for (const [i, s] of shots.entries()) {
+        if (s.kind !== "pair") continue;
+        s.file = join(tmp, `pair${i}.png`);
+        await draw(pairHtml(s.faces, { base }), s.file, false);
+      }
+      // What goes with the words: whose they are, and their face for the line when the picture behind isn't it already.
       const faceOf = (i) => {
-        const at = segments[i].kind === "diary" ? (segments[i].side === "a" ? 0 : 1) : e.transcript[segments[i].line].side === "a" ? 0 : 1;
-        const c = e.characters[at];
-        const mood = segments[i].kind === "diary" ? null : expressionFor(e.transcript[segments[i].line]);
-        return { who: segments[i].label, face: segments[i].kind === "diary" ? null : ((mood && c.shots?.[mood]) ?? c.portrait ?? null), rec: segments[i].kind === "diary" };
+        const s = segments[i];
+        if (s.kind === "diary") return { who: s.label, rec: true };
+        const line = e.transcript[s.line];
+        return { who: s.label, face: shots[i].solo ? null : faceFor(e.characters[line.side === "a" ? 0 : 1], line) };
       };
       for (const [i, beat] of beats.entries()) {
         const s = segments[i];
@@ -458,8 +495,8 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
           tops.push({ file: join(tmp, `t${i}.png`), secs: seconds[i] });
           continue;
         }
-        const parts = s.kind === "reveal" ? ["How did it end?", beat.title] : chunksOf(beat.text);
-        const times = s.kind === "reveal" && !voices[i] ? [1.3, seconds[i] - 1.3] : chunkTimes(parts, clips[i] ? clips[i].to : voiceSeconds[i] || seconds[i], seconds[i]);
+        const parts = s.kind === "reveal" ? ["How did it end?", beat.title] : chunksOf(sayable(beat.text) || beat.text);
+        const times = s.kind === "reveal" && !voices[i] ? [1.3, seconds[i] - 1.3] : captionTimes(parts, clips[i]?.to ?? voiceSeconds[i], seconds[i]);
         for (const [k, text] of parts.entries()) {
           const path = join(tmp, `t${i}-${k}.png`);
           await draw(s.kind === "reveal" ? revealHtml(beat, { told: k > 0 }) : captionHtml({ ...faceOf(i), text, act: s.opens ? s.act : null }, { base }), path);
@@ -475,7 +512,7 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
       await browser.close();
     }
 
-    const fileOf = (s) => (s.kind === "ending" ? ending : files.get(s.src));
+    const fileOf = (s) => s.file ?? files.get(s.src);
     const film = join(out, "film.mp4");
     execFileSync(
       process.env.FFMPEG || "ffmpeg",
@@ -497,21 +534,21 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
     let at = 0;
     const loopShots = loop.map((m) => {
       const s = shots[m.at];
-      const shot = { kind: s.kind, file: fileOf(s), at, secs: m.secs, camera: { ...s.camera, zoom: [1.02, 1.12] } };
+      const shot = { kind: s.kind, file: fileOf(s), at, secs: m.secs, camera: s.camera && { ...s.camera, zoom: [1.02, 1.12] } };
       at += m.secs;
       return shot;
     });
     execFileSync(process.env.FFMPEG || "ffmpeg", cliffArgs({ background: dark, faces: [], area: FULL, shots: loopShots.filter((s) => s.file), tops: loopTops, voices: [], total: loopSeconds, out: loopFile }));
 
-    writeFileSync(join(out, "edl.json"), JSON.stringify({ ...edl, shots, loop, seconds }, null, 2) + "\n");
+    writeFileSync(join(out, "edl.json"), JSON.stringify({ ...edl, shots: shots.map(({ file: _file, ...s }) => s), loop, seconds }, null, 2) + "\n");
     return {
       film,
       loop: loopFile,
       seconds: total,
       loopSeconds,
       voices: silent ? null : key ? "Kokoro (Venice)" : "macOS say",
-      scenes: new Set(shots.filter((s) => s.kind === "scene").map((s) => s.src)).size,
-      confessionals: segments.filter((s) => s.clip).length,
+      scenes: new Set(shots.filter((s) => s.kind === "scene" && !s.solo).map((s) => s.src)).size,
+      filmed: segments.filter((s) => s.clip).length,
     };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -540,7 +577,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const base = (process.env.CROWD_BASE || "https://botchelor.com").replace(/\/$/, "");
   makeShortFilm(id, { base, out: process.argv[at + 1], silent: process.argv.includes("--silent") })
-    .then((made) => console.log(`Short film: ${made.film} (${made.seconds.toFixed(1)} s), ${made.loop} (${made.loopSeconds.toFixed(1)} s); ${made.scenes} pictures, ${made.confessionals} confessionals; voices: ${made.voices ?? "none"}`))
+    .then((made) => console.log(`Short film: ${made.film} (${made.seconds.toFixed(1)} s), ${made.loop} (${made.loopSeconds.toFixed(1)} s); ${made.scenes} scenes drawn, ${made.filmed} confessionals filmed; voices: ${made.voices ?? "none"}`))
     .catch((err) => {
       console.error(err?.message ?? err);
       process.exit(1);
