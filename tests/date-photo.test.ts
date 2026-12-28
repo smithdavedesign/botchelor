@@ -20,6 +20,7 @@ vi.mock("next/og", async (importOriginal) => {
   return { ...real, ImageResponse: RecordingImageResponse };
 });
 
+import { GET as ownRoute } from "@/app/api/episodes/[id]/snapshot/route";
 import { GET as photoRoute } from "@/app/api/og/date-photo/[id]/route";
 import DatePhoto from "@/app/companion/[id]/DatePhoto";
 import { sendAfterDateText, teaseAfterAir } from "@/lib/after-date-text";
@@ -56,7 +57,17 @@ afterEach(() => {
 });
 
 const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-const photo = (id: string, cookie?: string) => photoRoute(new Request(`${BASE_URL}/api/og/date-photo/${id}`, { headers: cookie ? { cookie } : {} }), { params: Promise.resolve({ id }) });
+const asking = (path: string, cookie?: string) => new Request(`${BASE_URL}${path}`, { headers: cookie ? { cookie } : {} });
+/** The address a text carries, itself: the one Cloudflare keeps and hands to everyone. */
+const everyones = (id: string, cookie?: string) => photoRoute(asking(`/api/og/date-photo/${id}`, cookie), { params: Promise.resolve({ id }) });
+/** What a browser ends up with there: the shared picture, or the one it is sent on to. */
+async function photo(id: string, cookie?: string) {
+  const res = await everyones(id, cookie);
+  if (res.status !== 307) return res;
+  const to = `/api/episodes/${id}/snapshot`;
+  expect(res.headers.get("location")).toBe(to);
+  return ownRoute(asking(to, cookie), { params: Promise.resolve({ id }) });
+}
 
 /** The route's picture for `id` as `cookie` sees it: the response, its bytes, and the words drawn on it. */
 async function snapshot(id: string, cookie?: string) {
@@ -102,6 +113,8 @@ describe("GET /api/og/date-photo/<id>", () => {
     await t.db.query(`update episodes set created_at = '2026-11-14T20:00:00Z' where id = $1`, [episode.id]);
     const venue = (await t.db.query<{ venue: string }>(`select setup->>'venue' as venue from episodes where id = $1`, [episode.id])).rows[0].venue;
     const { res, bytes, words } = await snapshot(episode.id);
+    // From the shared address itself, with no second request.
+    expect((await everyones(episode.id)).status).toBe(200);
     expect(isWebp(bytes) || isPng(bytes)).toBe(true);
     expect(res.headers.get("content-type")).toBe(isWebp(bytes) ? "image/webp" : "image/png");
     expect(res.headers.get("cache-control")).toMatch(/^public, max-age=86400, s-maxage=604800/);
@@ -160,6 +173,30 @@ describe("GET /api/og/date-photo/<id>", () => {
     // The date still being wrapped up (the early verdict's "Hear from"): its picture is already there.
     await t.db.query(`update episodes set status = 'generating' where id = $1`, [episode.id]);
     expect(await datePhotoFacts(t.db, episode.id, userIdOf(creator))).not.toBeNull();
+  });
+
+  // Cloudflare keeps every 2xx answer under /api/og/ for an hour for everyone, whatever its headers say. On 2026-12-28 the
+  // owner's visit left their private character's face at this address for whoever opened the date next.
+  it("gives its owner nothing at the shared address that a stranger wouldn't get there", async () => {
+    const { creator, character, episode } = await setupEpisode("friends");
+    const stranger = newUserCookie();
+    const answers = async () =>
+      Promise.all(
+        [undefined, stranger, creator].map(async (cookie) => {
+          const res = await everyones(episode.id, cookie);
+          return { status: res.status, headers: Object.fromEntries(res.headers), bytes: (await res.arrayBuffer()).byteLength };
+        }),
+      );
+    const onward = { status: 307, headers: { location: `/api/episodes/${episode.id}/snapshot`, "cache-control": "private, no-store" }, bytes: 0 };
+    await t.db.query(`update characters set visibility = 'private' where id = $1`, [character.id]);
+    expect(await answers()).toEqual([onward, onward, onward]);
+    await t.db.query(`update characters set visibility = 'public' where id = $1`, [character.id]);
+    await t.db.query(`update episodes set visibility = 'private' where id = $1`, [episode.id]);
+    expect(await answers()).toEqual([onward, onward, onward]);
+    // A private date reads as one that isn't there: the same redirect, then the same 404.
+    const none = crypto.randomUUID();
+    expect((await everyones(none)).headers.get("location")).toBe(`/api/episodes/${none}/snapshot`);
+    expect(await (await photo(episode.id, stranger)).json()).toEqual(await (await photo(none, stranger)).json());
   });
 
   it("puts the show's own art in as small JPEGs (the rasterizer draws a WebP as nothing), and a gradient where there is none", async () => {

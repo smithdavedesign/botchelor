@@ -4,8 +4,9 @@
  *
  * A PG date has no drawn picture of its own (beat pictures are After Dark's), so the photo is a snapshot composed on
  * request from what the date already has: the place's reviewed backdrop, both portraits, the two names, the place and
- * the day (app/api/og/date-photo/[id]/route.tsx). $0: no model call, no image generated, nothing stored. It never says
- * how the date ended, so it can sit in a text to someone who hasn't watched yet (the tease, a cast character's opener).
+ * the day (app/date-snapshot.tsx, served by app/api/og/date-photo/[id]). $0: no model call, no image generated, nothing
+ * stored. It never says how the date ended, so it can sit in a text to someone who hasn't watched yet (the tease, a cast
+ * character's opener).
  * When the owner made a real date photo in the PG Studio (lib/studio/date-photos.ts, `date_photos`), the thread shows
  * that one in the snapshot's place (lib/companion.ts getThread).
  *

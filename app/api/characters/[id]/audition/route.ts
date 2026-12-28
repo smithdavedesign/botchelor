@@ -25,6 +25,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const sess = session(req);
   parseBody(Input, await readJson(req), "consent_required");
   const db = await getDb();
+  if (!(await ownsCharacter(db, id, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
   const r = await audition(db, sess, id);
   if (!r.ok) return json({ error: r.error, message: r.message, blocks: r.blocks }, r.status, sess);
   track("audition", {});

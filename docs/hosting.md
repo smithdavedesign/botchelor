@@ -474,9 +474,12 @@ they are. Cloudflare's "Add visitor location headers" managed transform is on (R
 - Caching → Cache Rules: `/sitemap.xml` (1 hour), `/share-card.png` (1 day) and the share pictures (`*/opengraph-image*`,
   `/api/og/*`, 1 hour) are kept at Cloudflare's edge, ignoring the app's cache headers; only 2xx answers are kept. The
   edge TTL is what makes Cloudflare cache them at all, because DigitalOcean's edge adds a `__cf_bm` Set-Cookie. None of
-  these routes reads the visitor's session; a route that does must never be added here. A share picture can be up to an
-  hour behind (a character made private keeps its old picture at that address for at most an hour); purge it in
-  Caching → Configuration if that matters. Since 2026-11-30 the home clip's loop and poster
+  these routes reads the visitor's session; a route that does must never be added here (`tests/share-pictures.test.ts`
+  fails when one starts to; until 2026-12-28 `/api/og/date-photo/*` did, and an owner's visit could leave their private
+  character's face there for anyone). A picture that depends on who asks has an address of its own outside the rule: a
+  date's snapshot is at `/api/episodes/<id>/snapshot`, and the shared address redirects there, which isn't kept. A share
+  picture can be up to an hour behind (a character made private keeps its old picture at that address for at most an
+  hour); purge it in Caching → Configuration if that matters. Since 2026-11-30 the home clip's loop and poster
   (`/api/home-clip/*/loop.mp4` and `/api/home-clip/*/poster.jpg`, `app/api/home-clip/[id]/[file]/route.ts`) are kept
   too: 1 hour at the edge overriding the app's headers, 2xx only, the browser's time from the app's own header. Before,
   every visit missed (`cf-cache-status: BYPASS`) and the app read the whole file from the store. The route reads no
