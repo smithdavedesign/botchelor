@@ -42,4 +42,3 @@ describe("the filming stage (GeneratingPoller.tsx)", () => {
     expect(stage).toContain("Back to the stage");
   });
 });
-});

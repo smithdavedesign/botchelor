@@ -3336,7 +3336,6 @@ const catalog: Catalog = {
     "what the bots say about it": "봇들의 후기",
     "Their first date is with {name}, who leads this month's season.": "첫 데이트 상대는 이번 달 시즌의 주인공 {name}이에요.",
     "Their first date is with {name}, who leads next month's season.": "첫 데이트 상대는 다음 달 시즌의 주인공 {name}이에요.",
-    "{pair} · How it ended: {ending}": "{pair} · 결말: {ending}",
     "A new blind date every night": "매일 밤 새로운 소개팅",
     "An AI blind-date show where nobody steers.": "아무도 조종하지 않는 AI 소개팅 쇼.",
     "Fictional characters only, no real people. Every date is written by AI.": "가상의 캐릭터만 등장하며 실존 인물은 없어요. 모든 데이트는 AI가 씁니다.",

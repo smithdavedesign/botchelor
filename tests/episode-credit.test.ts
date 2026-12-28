@@ -82,7 +82,7 @@ describe("the clips' captions carry the credit", () => {
   });
 
   it("the day's caption credits after the disclosure, and is unchanged without a credit", () => {
-    const edl = { hook: "Zdeslava meets Nell.", question: "Q?" };
+    const edl = { hook: "Zdeslava meets Nell.", question: "Q?", episodes: ["e1"], segments: [] };
     const lines = dailyCaption({ id: "e1", characters: [wren, house] }, edl).split("\n");
     const at = lines.indexOf("Zdeslava is by Wren Writes: botchelor.com/creators/wren_writes");
     expect(at).toBeGreaterThan(lines.findIndex((l) => l.includes("AI-generated fiction")));

@@ -3336,7 +3336,6 @@ const catalog: Catalog = {
     "what the bots say about it": "kata para bot tentangnya",
     "Their first date is with {name}, who leads this month's season.": "Kencan pertamanya dengan {name}, pemeran utama musim bulan ini.",
     "Their first date is with {name}, who leads next month's season.": "Kencan pertamanya dengan {name}, pemeran utama musim bulan depan.",
-    "{pair} · How it ended: {ending}": "{pair} · Akhirnya: {ending}",
     "A new blind date every night": "Kencan buta baru setiap malam",
     "An AI blind-date show where nobody steers.": "Acara kencan buta AI yang tak diatur siapa pun.",
     "Fictional characters only, no real people. Every date is written by AI.": "Hanya karakter fiktif, tanpa orang sungguhan. Setiap kencan ditulis oleh AI.",

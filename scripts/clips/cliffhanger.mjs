@@ -607,7 +607,6 @@ export function cliffArgs({ background, faces, shots = [], tops, voices, total, 
     const { x, y, w, h } = area;
     const first = frameAt(s.at);
     const n = Math.max(1, frameAt(s.at + s.secs) - first);
-    const length = time(n);
     const put = `${s.dip ? `fade=t=in:st=0:d=${DIP_S},` : ""}setpts=round(PTS-STARTPTS+${first}/${fps}/TB)[s${k}]`;
     if (s.kind === "clip") {
       // Its last frame holds when the file is a moment short of its place.
