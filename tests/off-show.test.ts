@@ -1,10 +1,12 @@
 // A character somebody brought here goes back off the show (lib/off-show.ts): what the show printed about it comes down,
 // nothing of anybody else's does, a namesake's included, and what it won is hidden until it's back.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { boothLines } from "@/lib/booth";
 import { ceremonyBoard, ceremonyResult, ceremonySummary, finalRoseAward, resultHeadline, runCeremony } from "@/lib/ceremony";
 import { ceremonyShotList } from "@/lib/ceremony-film";
 import { revealSteps } from "@/lib/ceremony-night";
 import { recallSfw, rememberSfw } from "@/lib/character-memories";
+import { listConfessionals } from "@/lib/confessionals";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
@@ -321,6 +323,22 @@ describe("what it won, and where it was cast", () => {
     await goesOff();
 
     expect(await room()).toBe("/watch/room-1");
+  });
+
+  it("isn't on the date somebody's confessional links, in the feed or on that character's page, until it's back", async () => {
+    await dated("with-ada", ITS, ADA, 5);
+    await dated("beas", BEA, CATO, 6);
+    for (const [id, character_id, about_episode, day] of [["c-1", ADA, "with-ada", 7], ["c-2", BEA, "beas", 8]] as const) {
+      await put("confessionals", { id, character_id, owner_id: `owner-of-${character_id}`, body: "Honestly? I'd go again.", about_episode, created_at: NOV(day) });
+    }
+    const links = async () => [(await listConfessionals(t.db)).map((c) => c.about_episode), (await boothLines(t.db, ADA)).map((l) => l.episode_id)];
+    const before = await links();
+    expect(before).toEqual([["beas", "with-ada"], ["with-ada"]]);
+    await goesOff();
+    expect(await links()).toEqual([["beas", null], [null]]);
+
+    await t.db.query(`update characters set visibility = 'public' where id = $1`, [ITS]);
+    expect(await links()).toEqual(before);
   });
 
   it("isn't on a stranger's draft any more", async () => {
