@@ -29,7 +29,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { bookedPlace, placeMappedNote, placeRefusedWhy } from "./places";
 import { airsWhen, airWindowWords } from "./air";
-import { knownTo } from "./brought";
+import { knownTo, savedVisibilitySql } from "./brought";
 import { cantDate, refuseIf, type GateRow } from "./brought-gate";
 import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
@@ -1006,7 +1006,7 @@ export async function startOwnDate(
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup,
                            transcript, status, visibility, created_via, performed_by, partner_performer, engine_trace)
      values ($1, $2, $3, $4, '', '[]'::jsonb, '[]'::jsonb, '', '', $5, $6, $7, $8, $9::jsonb, $10::jsonb, null,
-             '[]'::jsonb, $11::jsonb, '[]'::jsonb, 'generating', $12, 'mcp', 'agent', $13, $14::jsonb)
+             '[]'::jsonb, $11::jsonb, '[]'::jsonb, 'generating', ${savedVisibilitySql("$12::text", "$3", "$4")}, 'mcp', 'agent', $13, $14::jsonb)
      returning created_at`,
     [
       episodeId,

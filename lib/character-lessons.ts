@@ -37,6 +37,7 @@
  * CHARACTER_LESSONS=0 turns all of it off without a deploy of code: nothing is written, no prompt carries a lesson, the
  * memory page and the recap leave them out, and no text is sent. Rows already written stay and come back with the switch.
  */
+import { filmedSql, ownerOnDateSql } from "./brought";
 import { episodesOf } from "./character-memories";
 import { tipLine } from "./choices";
 import type { PromptLessons } from "./character";
@@ -266,7 +267,7 @@ export async function lessonFacts(db: Db, characterId: string, now: Date = new D
   // thoughts are matched to who spoke), and the note only where it was this side's (the booker's character is side a).
   const { rows } = await db.query<DateRow>(
     `select e.id, e.revealed_at, e.ending, e.setup->>'venue' as venue, ${dateNumberSql("e")} as date_number,
-            (e.character_a = $1) as is_a, o.name as partner, a.name as a_name, b.name as b_name,
+            (e.character_a = $1) as is_a, ${filmedSql("o", "name", ownerOnDateSql("$1"))} as partner, ${filmedSql("a", "name", ownerOnDateSql("$1"))} as a_name, ${filmedSql("b", "name", ownerOnDateSql("$1"))} as b_name,
             case when e.character_a = $1 then e.reflections->>'a' else e.reflections->>'b' end as my_reflection,
             e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version, e.wishes,
             e.inner_life,

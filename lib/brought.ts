@@ -56,6 +56,9 @@ export const filmedSql = (alias: string, line: "name" | "pronouns" | "dealbreake
   return `case when ${knownToSql(alias, viewer)} then ${alias}.${line} else ${line === "name" ? `coalesce(${filmed}, ${alias}.name)` : filmed} end`;
 };
 
+/** SQL: whoever owns `character` (a parameter), one of the two (`a` and `b`) on the episode in `e`: who its texts, prompts and lessons are for. */
+export const ownerOnDateSql = (character: string): string => `case when e.character_a = ${character} then a.owner_id else b.owner_id end`;
+
 /**
  * SQL: who sees a date as it's saved: `asked`, but never everyone while one of its two (`a` and `b`, id expressions) is off
  * the show. They were read before the date was written, maybe minutes ago, so they're looked at again here and held until
