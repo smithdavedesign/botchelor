@@ -811,10 +811,12 @@ const SHOW_AGE_PATTERNS = [
 // the word list above only has the explicit). After Dark has no such list. Whole words and phrases, so "take off your
 // coat", "a comic strip" and "the Bra river" in another language stay as they were unless the word itself is here.
 const SHOW_UNDRESS_TERMS = [
-  "bra", "bras", "bralette", "panties", "panty", "lingerie", "thong", "thongs", "g string", "topless", "nipple", "nipples",
+  "bra", "bralette", "panties", "panty", "lingerie", "thong", "thongs", "g string", "topless", "nipple", "nipples",
   "undress", "undresses", "undressed", "undressing", "unhooks her bra", "skinny dip", "skinny dipping", "strip poker",
 ];
 const SHOW_UNDRESS_PATTERNS = [
+  // In French it's arms: "dans ses bras".
+  / bras (?!(?:dessus|dessous|croises?|ouverts?|casses?|tendus?|leves?|nus?|droit|gauche|autour|et|de|du|en) )(?<! (?:l|les?|[mts]es|[mts]on|[nv]os|[nv]otre|leurs?|un|des?|d|du|aux?|ces?|en|sans|deux)(?: [a-z]+)? bras )/,
   / (?:take|takes|took|taking|taken|slip|slips|slipped|slipping|peel|peels|peeled|peeling|pull|pulls|pulled|pulling|tear|tears|tore|rip|rips|ripped) off (?:her|his|their|my|your|our) (?:own )?(?:clothes|clothing|shirt|top|blouse|dress|pants|trousers|jeans|skirt|underwear|boxers|briefs) /,
   / (?:take|takes|took|taking|get|gets|got|getting) (?:her|his|their|my|your|our) (?:clothes|clothing|shirt|top|blouse|dress|pants|trousers|jeans|skirt|underwear) off /,
   / (?:in|down to) (?:just |only |nothing but )?(?:her|his|their|my|your) (?:underwear|boxers|briefs|bra and panties) /,
@@ -1064,7 +1066,7 @@ export function checkFields(fields: Record<string, string | readonly string[] | 
 // what a show picture must not ask for even when the words aren't sexual on their own (underwear, sheer, topless…).
 // Swimwear words pass: the picture's check makes swimwear away from a beach "suggestive", never PG.
 const PG_PICTURE_TERMS = [
-  "lingerie", "underwear", "undies", "bra", "bras", "bralette", "panties", "panty", "knickers", "thong", "thongs", "g string",
+  "lingerie", "underwear", "undies", "bra", "bralette", "panties", "panty", "knickers", "thong", "thongs", "g string",
   "garter", "garters", "stockings and suspenders", "corset", "negligee", "teddy lingerie", "boudoir", "topless", "bottomless",
   "shirtless and wet", "see through", "seethrough", "sheer top", "sheer dress", "transparent top", "nipple", "nipples",
   "cleavage", "underboob", "sideboob", "busty", "booty", "butt", "buttocks", "ass", "crotch", "groin", "bulge", "thighs apart",

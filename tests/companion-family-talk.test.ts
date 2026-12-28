@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkFamilyTalk, checkShowText } from "@/lib/safety";
+import { checkFamilyTalk, checkPgPictureText, checkShowText } from "@/lib/safety";
 
 // 2026-11-08 companion quality sim: a parent talking about their kid got the PG deflection.
 describe("checkFamilyTalk (companion chats only)", () => {
@@ -60,6 +60,25 @@ describe("checkFamilyTalk (companion chats only)", () => {
 
     // What's wrong with the rest of it is said as what it is.
     expect(checkFamilyTalk("My car is 15 years old. Then we had sex on the couch.", "nobody")).toMatchObject({ ok: false, reason: "sexual" });
+  });
+
+  it("reads the French for arms as arms, and the English for underwear as it was", () => {
+    for (const line of [
+      "Il m'a pris dans ses bras et on a regardé la pluie.",
+      "Viens dans mes bras.",
+      "On s'était endormis bras dessus bras dessous.",
+      "Bras croisés, il attendait que je m'excuse.",
+      "Il avait un bras cassé et ses longs bras autour de moi.",
+      "Elle me tenait par le bras. L'autre bras portait le chat.",
+    ]) {
+      expect(checkFamilyTalk(line).ok, line).toBe(true);
+      expect(checkPgPictureText({ prompt: line }).ok, line).toBe(true);
+    }
+
+    for (const line of ["She hung her bras on the line.", "Two bras and a sock.", "Bras.", "He folds my bras."]) {
+      expect(checkFamilyTalk(line).ok, line).toBe(false);
+      expect(checkPgPictureText({ prompt: line }).ok, line).toBe(false);
+    }
   });
 
   it("is the show's check for everything else", () => {
