@@ -1,5 +1,7 @@
-import { CHEMISTRY_RESULT_PATH, fieldParam, SHEET_LIMITS, SIDES, type ChemistryForm as Values, type Side } from "@/lib/chemistry-test";
-import { msg, type T } from "@/lib/i18n/translate";
+import { CHEMISTRY_RESULT_PATH, fieldParam, SHEET_LIMITS, SIDES, TYPED_IN, type ChemistryForm as Values, type Side } from "@/lib/chemistry-test";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { msg } from "@/lib/i18n/translate";
+import type { PageWords } from "@/lib/i18n/words";
 
 /**
  * Each side's words. The examples read as examples (2026-11-22: grey words in every box looked like answers already
@@ -28,11 +30,21 @@ const SIDE_WORDS: Record<Side, { who: string; threeTraits: string; name: string;
 /**
  * The OC chemistry test's two characters, each with /create's fields and limits (lib/chemistry-test.ts SHEET_LIMITS).
  * A plain GET form to the result, so it works without JavaScript and every result is a link. Filled in again on a
- * result page.
+ * result page. `typed` is the language the test reads the boxes in, the page's unless they hold words from another.
  */
-export default function ChemistryForm({ t, values = {}, again = false }: { t: T; values?: Values; again?: boolean }) {
+export default function ChemistryForm({
+  words: { t, locale, to },
+  values = {},
+  typed = locale,
+  again = false,
+}: {
+  words: PageWords;
+  values?: Values;
+  typed?: Locale;
+  again?: boolean;
+}) {
   return (
-    <form action={CHEMISTRY_RESULT_PATH} method="get" className="chem-form">
+    <form action={to(CHEMISTRY_RESULT_PATH)} method="get" className="chem-form">
       {SIDES.map((side) => {
         const said = SIDE_WORDS[side];
 
@@ -85,6 +97,7 @@ export default function ChemistryForm({ t, values = {}, again = false }: { t: T;
           </fieldset>
         );
       })}
+      {typed !== DEFAULT_LOCALE && <input type="hidden" name={TYPED_IN} value={typed} />}
       <button type="submit">{again ? t("Test again") : t("Test their chemistry")}</button>
     </form>
   );

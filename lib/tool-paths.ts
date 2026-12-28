@@ -13,6 +13,7 @@ export const SHIP_TOOL_PATH = "/tools/ship-name-generator";
 export const RANDOM_SHIP_PATH = "/tools/random-ship-generator";
 export const TROPES_PATH = "/tools/relationship-trope-generator";
 export const CHEMISTRY_TEST_PATH = "/tools/oc-chemistry-test";
+export const CHEMISTRY_RESULT_PATH = `${CHEMISTRY_TEST_PATH}/result`;
 
 /** The name generator's styles, each a page of its own. The place names and the random characters come in them too. */
 export const OC_NAME_STYLES = ["fantasy", "modern", "scifi", "gothic", "cozy"] as const;
@@ -26,8 +27,8 @@ export type TropeMood = (typeof TROPE_MOODS)[number];
 
 /**
  * The pages of the tools with an address per language (lib/i18n/paths.ts LOCALIZED_PATHS). Not the place name generator,
- * whose places are English words, and not a result (/ship/…, the chemistry test's): it has one address, and is read in
- * the reader's language there.
+ * whose places are English words, and not a result, which isn't a page to find: the chemistry test's answers in each
+ * language all the same (LOCALIZED_RESULTS there), and a ship's (/ship/…) has one address, read in the reader's language.
  */
 export const LOCALIZED_TOOL_PATHS: readonly string[] = [
   TOOLS_PATH,

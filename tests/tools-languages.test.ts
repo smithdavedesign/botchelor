@@ -163,12 +163,18 @@ beforeEach(() => {
 });
 
 describe("an address per language (lib/tool-paths.ts, lib/i18n/paths.ts)", () => {
-  it("covers the hub, every tool, style and mood; the place names stay in English and a result keeps its one address", () => {
+  it("covers the hub, every tool, style and mood; the place names stay in English and a ship's names keep their one address", () => {
     expect([...PAGES.keys()].sort()).toEqual([...LOCALIZED_TOOL_PATHS].sort());
 
     for (const { path } of FREE_TOOLS) expect(isLocalizedPath(path), path).toBe(path !== PLACE_NAMES_PATH);
 
-    for (const path of [placeNamesHref("cozy"), "/ship/juniper/dex", chemistryResultHref(...CHEMISTRY_EXAMPLE)]) expect(isLocalizedPath(path), path).toBe(false);
+    for (const path of [placeNamesHref("cozy"), "/ship/juniper/dex"]) expect(isLocalizedPath(path), path).toBe(false);
+  });
+
+  it("covers the chemistry test's result too, which no search engine is told of", () => {
+    expect(isLocalizedPath(chemistryResultHref(...CHEMISTRY_EXAMPLE))).toBe(true);
+    expect(languageAlternates(CHEMISTRY_RESULT_PATH)).toEqual({});
+    expect(staticSitemap("https://botchelor.com").filter(({ url }) => url.includes(CHEMISTRY_RESULT_PATH))).toEqual([]);
   });
 
   it.each([...LOCALIZED_TOOL_PATHS])("%s has its own title, canonical and hreflang lines in every language", async (path) => {
@@ -253,7 +259,7 @@ describe("a page in another language", () => {
   });
 });
 
-describe("a result, at its one address", () => {
+describe("a result, at the address people share", () => {
   const [juniper, dex] = CHEMISTRY_EXAMPLE;
 
   const RESULTS: [string, string, boolean][] = [
@@ -279,6 +285,49 @@ describe("a result, at its one address", () => {
     const plain = await read(address, {});
     expect(said(plain.html)).toMatch(/[a-z]{2,}/);
     expect(plain.meta.robots).toEqual(meta.robots);
+  });
+});
+
+describe("the chemistry test's result, at the address of the language it was asked in", () => {
+  const [juniper, dex] = CHEMISTRY_EXAMPLE;
+
+  const ASKED: [string, string][] = [
+    ["two names", namesResultHref("Juniper", "Dex", "es")],
+    ["a name it can't spell", namesResultHref("桜", "Dex", "es")],
+    ["two characters", chemistryResultHref(juniper, dex, "es")],
+    ["a field left out", chemistryResultHref({ ...juniper, want: "" }, dex, "es")],
+    ["a character refused", chemistryResultHref(juniper, { ...dex, name: "Taylor Swift" }, "es")],
+  ];
+
+  it.each(ASKED)("%s: answers in that language whatever the browser says, and stays in it", async (_what, address) => {
+    const { html, meta } = await read(address, { address: "es", browser: "de" });
+    expect(english(said(html).replace(/“[^”]*”/g, ""))).toEqual([]);
+    expect(pointsAt(html).filter(isLocalizedPath)).toEqual([]);
+    expect(pointsAt(html)).toContain(`/es${CHEMISTRY_RESULT_PATH}`);
+    expect(meta.robots).toMatchObject({ index: false });
+  });
+
+  it("is shared at the plain address, for a friend to read in their own", async () => {
+    for (const address of [namesResultHref("Juniper", "Dex", "es"), chemistryResultHref(juniper, dex, "es")]) {
+      const { html, meta } = await read(address, { address: "es" });
+      expect(meta.alternates).toEqual({ canonical: address });
+      expect(meta.openGraph).toMatchObject({ url: address });
+      expect(decoded(html)).toContain(`value="${address}"`);
+    }
+  });
+
+  it("sends nothing typed back to the test in that language", async () => {
+    await expect(read(CHEMISTRY_RESULT_PATH, { address: "es" })).rejects.toMatchObject({ digest: expect.stringContaining(`;/es${CHEMISTRY_TEST_PATH};`) });
+  });
+
+  it("is what the random character's link and the random pair's open, with the two as the page tells them", async () => {
+    for (const address of [RANDOM_OC_PATH, `${RANDOM_SHIP_PATH}?pair=2`]) {
+      const { html } = await read(address, { address: "es" });
+      const [href] = pointsAt(html).filter((to) => to.startsWith(`/es${CHEMISTRY_RESULT_PATH}?`));
+      const sent = new URL(href, "https://b.test").searchParams;
+      expect(sent.get("in"), address).toBe("es");
+      expect(sent.get("a_trait1"), address).toContain(LETTERS.es);
+    }
   });
 });
 

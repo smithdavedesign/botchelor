@@ -18,7 +18,8 @@
  * share, and nothing is stored.
  *
  * What it says, the messages and the reasons, is English unless a page passes its own words (lib/i18n/words.ts). What
- * it reads is English in every language, as the engine is.
+ * it reads is English, as the engine does: two characters typed in another language go through lib/chemistry-words.ts,
+ * which reads them into English words by a word list, and the result's address says which language that was (typedIn).
  */
 import {
   cues,
@@ -34,6 +35,7 @@ import {
   type SoulSignals,
   wantMet,
 } from "./engine";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { english, msg, type T } from "./i18n/translate";
 import { IN_ENGLISH, listIn, type Words } from "./i18n/words";
 import { inAnotherAlphabet, inLatinLetters } from "./latin-letters";
@@ -42,19 +44,17 @@ import { AGENDA_IDS, DATE_VARIABLES, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, type
 import { CHARACTER_REJECTION_MESSAGES, checkFields, type RejectReason, type SafetyResult } from "./safety";
 import { sheetSignals } from "./temperament";
 import { DEALBREAKER_MAX, NAME_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "./field-limits";
-import { CHEMISTRY_TEST_PATH } from "./tool-paths";
+import { CHEMISTRY_RESULT_PATH, CHEMISTRY_TEST_PATH } from "./tool-paths";
 
-export { CHEMISTRY_TEST_PATH };
-
-export const CHEMISTRY_RESULT_PATH = `${CHEMISTRY_TEST_PATH}/result`;
+export { CHEMISTRY_RESULT_PATH, CHEMISTRY_TEST_PATH };
 
 /** A character as the test reads it: what /create asks for first, without the age and the bio. */
 export type OcSheet = { name: string; traits: [string, string, string]; want: string; dealbreaker: string };
 
-/** The example the test links to, a result anyone can open, and the Tools page previews. Sample characters. */
+/** The example the test links to, a result anyone can open, and the Tools page previews. Sample characters, and all but one of their lines the random character's (lib/random-oc.ts), which are translated there. */
 export const CHEMISTRY_EXAMPLE: readonly [OcSheet, OcSheet] = [
   { name: "Juniper", traits: ["curious", "warm", "dry-witted"], want: "Someone who gets lost on purpose", dealbreaker: "People who are always on their phone" },
-  { name: "Dex", traits: ["restless", "funny", "loyal"], want: "Someone curious enough to keep up", dealbreaker: "Cynics" },
+  { name: "Dex", traits: ["restless", "funny", "loyal"], want: msg("Someone curious enough to keep up"), dealbreaker: "Cynics" },
 ];
 
 export type Side = "a" | "b";
@@ -96,13 +96,18 @@ export function pairFormValues(a: OcSheet, b: OcSheet): Record<FieldParam, strin
   return out;
 }
 
-/** The query that carries two characters, in a fixed order, so a pair has one address. */
-export function chemistryQuery(a: OcSheet, b: OcSheet): string {
-  return new URLSearchParams(pairFormValues(a, b)).toString();
+/** What a result's address and the forms call the language two characters were typed in: "in=es". English goes without. */
+export const TYPED_IN = "in";
+
+const inLanguage = (lang: Locale): Record<string, string> => (lang === DEFAULT_LOCALE ? {} : { [TYPED_IN]: lang });
+
+/** The query that carries two characters and the language they're typed in, in a fixed order, so a pair has one address. */
+export function chemistryQuery(a: OcSheet, b: OcSheet, lang: Locale = DEFAULT_LOCALE): string {
+  return new URLSearchParams({ ...pairFormValues(a, b), ...inLanguage(lang) }).toString();
 }
 
 /** The result's own address: the link to share. */
-export const chemistryResultHref = (a: OcSheet, b: OcSheet) => `${CHEMISTRY_RESULT_PATH}?${chemistryQuery(a, b)}`;
+export const chemistryResultHref = (a: OcSheet, b: OcSheet, lang: Locale = DEFAULT_LOCALE) => `${CHEMISTRY_RESULT_PATH}?${chemistryQuery(a, b, lang)}`;
 
 /** "Watch the real date": /create with both characters, the first in the builder (app/create/page.tsx). */
 export const createPairHref = (a: OcSheet, b: OcSheet) => `/create?${chemistryQuery(a, b)}`;
@@ -113,6 +118,13 @@ export const paramsFrom = (search: URLSearchParams) => Object.fromEntries([...se
 /* ------------------------------------------------------------------------------------------------------------
  * Reading two characters from an address.
  * ---------------------------------------------------------------------------------------------------------- */
+
+/** The language two characters were typed in, as their address says: the answer goes by it, whoever opens the link. */
+export function typedIn(params: Record<string, string | string[] | undefined>): Locale {
+  const lang = [params[TYPED_IN]].flat()[0];
+
+  return isLocale(lang) ? lang : DEFAULT_LOCALE;
+}
 
 export type ChemistryError =
   | { kind: "invalid"; side: Side; field: SheetField; message: string }
@@ -204,11 +216,11 @@ export function readChemistry(params: Record<string, string | string[] | undefin
 
 export type NamePairRead = { ok: true; a: string; b: string } | { ok: false; error: ChemistryError; form: ChemistryForm };
 
-/** The quick test's query: the two names alone, the first first. */
-export const namesQuery = (a: string, b: string) => new URLSearchParams({ a_name: a, b_name: b }).toString();
+/** The quick test's query: the two names alone, the first first, and the language of the page they were typed on. */
+export const namesQuery = (a: string, b: string, lang: Locale = DEFAULT_LOCALE) => new URLSearchParams({ a_name: a, b_name: b, ...inLanguage(lang) }).toString();
 
 /** The quick test's result: a link to share, like a full one. */
-export const namesResultHref = (a: string, b: string) => `${CHEMISTRY_RESULT_PATH}?${namesQuery(a, b)}`;
+export const namesResultHref = (a: string, b: string, lang: Locale = DEFAULT_LOCALE) => `${CHEMISTRY_RESULT_PATH}?${namesQuery(a, b, lang)}`;
 
 /** The filter on a name or on the two together, as typed and as the result spells them (only names short enough to have one). */
 function checkName(name: string): SafetyResult {

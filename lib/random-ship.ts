@@ -15,7 +15,8 @@
  * slot is lowest, so a new face changes a pair only when it wins it, and a shared link mostly keeps its pair. No model,
  * nothing stored. RANDOM_SHIP_CAST=0 leaves the cast out: OC pairs only, and no database read.
  *
- * Paired and read in English; the page passes its words, so what's said of them is in the reader's language.
+ * Paired and read in English; the page passes its words, so what's said of them is in the reader's language, and so are
+ * the two in the full test's address.
  */
 import { chemistryResultHref, chemistryTest, NO_DEALBREAKER_REASON, SIDES, type OcSheet, type Quote } from "./chemistry-test";
 import type { Db } from "./db";
@@ -24,7 +25,7 @@ import { formFor, IN_ENGLISH, midSentence, type Words } from "./i18n/words";
 import { seeded } from "./oc-names";
 import { portraitPathSql } from "./portrait-sql";
 import { listedCharacterSql } from "./public-cast";
-import { createFromOc, RANDOM_OC_MAX_BATCH, randomOcs, type RandomOc } from "./random-oc";
+import { createFromOc, RANDOM_OC_MAX_BATCH, randomOcs, tellOc, type RandomOc } from "./random-oc";
 import type { Ending } from "./rules";
 import { checkFields } from "./safety";
 import { authoredCharacterSql, authoredDateSql } from "./seo";
@@ -228,6 +229,6 @@ export function randomShip(n: number, cast: readonly ShipCastMember[] = [], word
     ships,
     chemistry: { score: result.score, ending: result.ending, reasons },
     wayIn,
-    fullHref: a.kind === "oc" && b.kind === "oc" ? chemistryResultHref(sheetA, sheetB) : null,
+    fullHref: a.kind === "oc" && b.kind === "oc" ? chemistryResultHref(tellOc(a.oc, words), tellOc(b.oc, words), words.locale) : null,
   };
 }

@@ -136,9 +136,8 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
                   <Link className="button secondary" href={to(createFromOc(oc, words))} rel="nofollow" data-track="random-oc-make">
                     {t("Make this character")}
                   </Link>
-                  {/* The test reads the character in English (lib/chemistry-test.ts), so its link carries the sheet as it was made. */}
                   {partner && partner !== oc && (
-                    <Link className="small" href={chemistryResultHref(oc, partner)} rel="nofollow" data-track="random-oc-chemistry">
+                    <Link className="small" href={to(chemistryResultHref(told, tellOc(partner, words), words.locale))} rel="nofollow" data-track="random-oc-chemistry">
                       {t("Their chemistry with {name} →", { name: partner.name.split(" ")[0] })}
                     </Link>
                   )}

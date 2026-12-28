@@ -15,6 +15,7 @@ import { PLACE_NAMES_PATH } from "./place-names";
 import { OC_QUESTIONS } from "./oc-questions";
 import { TROPES } from "./relationship-tropes";
 import {
+  CHEMISTRY_RESULT_PATH,
   CHEMISTRY_TEST_PATH as CHEMISTRY_TOOL_PATH,
   OC_NAMES_PATH,
   OC_QUESTIONS_PATH,
@@ -28,7 +29,7 @@ import {
 export { CHEMISTRY_TOOL_PATH, RANDOM_OC_TOOL_PATH, RANDOM_SHIP_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH };
 
 /** Two names' quick compatibility reading: lib/chemistry-test.ts namesResultHref, written out so a ship page doesn't load the date engine for a link. */
-export const compatibilityHref = (a: string, b: string) => `${CHEMISTRY_TOOL_PATH}/result?${new URLSearchParams({ a_name: a, b_name: b })}`;
+export const compatibilityHref = (a: string, b: string) => `${CHEMISTRY_RESULT_PATH}?${new URLSearchParams({ a_name: a, b_name: b })}`;
 
 export type FreeTool = {
   path: string;

@@ -10,6 +10,7 @@ import { pageWords, urlMetaT } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
 import { listIn, type Words } from "@/lib/i18n/words";
 import { spelledOut } from "@/lib/latin-letters";
+import { tellSheet } from "@/lib/random-oc";
 import type { Ending } from "@/lib/rules";
 import { pageMetadata, toolJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -90,8 +91,9 @@ const HOW = [
  */
 export default async function ChemistryTestPage() {
   const words = await pageWords();
-  const { t, to } = words;
+  const { t, locale, to } = words;
   const faq = chemistryFaq(words);
+  const [juniper, dex] = CHEMISTRY_EXAMPLE;
 
   return (
     <>
@@ -101,7 +103,7 @@ export default async function ChemistryTestPage() {
         <p className="lede">
           {t("Will these two make it? Type two names for a quick score, or tell the test who they are for their chemistry out of 100 and why. OCs, a fandom ship or any two names.")}
         </p>
-        <NamesForm t={t} />
+        <NamesForm words={words} />
         <p className="muted small">
           {fillNodes(
             t("Free, no sign-up, and just for fun. The same two always get the same answer, so the result is a link you can share. No pair in mind? The {tool} picks one."),
@@ -117,11 +119,11 @@ export default async function ChemistryTestPage() {
             t("Three traits, a want and a dealbreaker each, and the test reads who they are, not just their names: their chemistry out of 100, how a first date goes on paper, and why. Try {pair}."),
             {
               // The example the page links to: a result anyone can open. i18n-ok: two names
-              pair: <Link href={chemistryResultHref(...CHEMISTRY_EXAMPLE)}>Juniper × Dex</Link>,
+              pair: <Link href={to(chemistryResultHref(tellSheet(juniper, "feminine", words), tellSheet(dex, "masculine", words), locale))}>Juniper × Dex</Link>,
             },
           )}
         </p>
-        <ChemistryForm t={t} />
+        <ChemistryForm words={words} />
       </section>
 
       <section className="card">

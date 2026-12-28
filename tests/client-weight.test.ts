@@ -107,6 +107,19 @@ describe("the content filter's word lists stay on the server", () => {
   });
 });
 
+describe("the compatibility test's word lists stay on the server", () => {
+  // Seven languages of them, and every catalog with them (lib/chemistry-words.ts, 2026-12-27).
+  it.each([
+    "app/tools/oc-chemistry-test/page.tsx",
+    "app/tools/oc-chemistry-test/result/page.tsx",
+    "app/tools/random-oc-generator/page.tsx",
+    "app/tools/random-ship-generator/page.tsx",
+    "app/create/page.tsx",
+  ])("%s doesn't send them to the browser", (entry) => {
+    for (const file of ["lib/chemistry-words.ts", "lib/chemistry-reader.ts"]) expect(clientPath(entry, join(ROOT, file)), file).toBeNull();
+  });
+});
+
 /** Every use of one of Node's own modules in the browser's code, with the files on the way to it. */
 function nodeInTheBrowser(entries: readonly string[]): string[] {
   const from = new Map<string, string | null>(entries.map((f) => [f, null]));

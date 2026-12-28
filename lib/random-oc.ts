@@ -12,15 +12,16 @@
  * dealbreaker), so it goes on into the builder as one sentence (/create?say=…, the one-sentence box drafts the rest) and
  * into the OC chemistry test beside the next character on the page.
  *
- * A character is made in English, whatever the page is read in: the filter, the chemistry test and agents (lib/mcp/oc-tools.ts)
- * read English. tellOc says one in another language, and the page and the sentence for /create are written from that.
+ * A character is made in English, whatever the page is read in: the filter, the date engine and agents (lib/mcp/oc-tools.ts)
+ * read English. tellOc says one in another language, and the page, the sentence for /create and the link to the chemistry
+ * test are written from that: the test knows the lines in every language (lib/chemistry-words.ts).
  */
 import type { OcSheet } from "./chemistry-test";
 import { DEALBREAKER_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { EXPRESS_TEXT_MAX } from "./express-create";
 import { DEFAULT_LOCALE } from "./i18n/locales";
 import { msg } from "./i18n/translate";
-import { formFor, IN_ENGLISH, listIn, midSentence, openSentence, type Words } from "./i18n/words";
+import { formFor, IN_ENGLISH, listIn, midSentence, openSentence, type Gender, type Words } from "./i18n/words";
 import { drawOcName, OC_NAME_STYLES, pick, seeded, type OcNameKind, type OcNameStyle } from "./oc-names";
 import { checkSheetText } from "./safety";
 import { RANDOM_OC_PATH } from "./tool-paths";
@@ -164,21 +165,19 @@ export type RandomOc = OcSheet & {
   secret: string;
 };
 
-/** The character in the words' language: each line translated, in the form that fits their kind. A name stays a name. */
-export function tellOc(oc: RandomOc, { t }: Words): RandomOc {
-  const say = (line: string) => formFor(oc.kind, t(line));
-  const [first, second, third] = oc.traits;
+/** What a character starts with, in the words' language: each line translated, in the form that fits who has it. A name stays a name. */
+export function tellSheet({ name, traits: [first, second, third], want, dealbreaker }: OcSheet, gender: Gender, { t }: Words): OcSheet {
+  const say = (line: string) => formFor(gender, t(line));
 
-  return {
-    ...oc,
-    pronouns: t(oc.pronouns),
-    role: say(oc.role),
-    quirk: say(oc.quirk),
-    traits: [say(first), say(second), say(third)],
-    want: say(oc.want),
-    dealbreaker: say(oc.dealbreaker),
-    secret: say(oc.secret),
-  };
+  return { name, traits: [say(first), say(second), say(third)], want: say(want), dealbreaker: say(dealbreaker) };
+}
+
+/** The whole character the same way, by their kind. */
+export function tellOc(oc: RandomOc, words: Words): RandomOc {
+  const { t } = words;
+  const say = (line: string) => formFor(oc.kind, t(line));
+
+  return { ...oc, ...tellSheet(oc, oc.kind, words), pronouns: t(oc.pronouns), role: say(oc.role), quirk: say(oc.quirk), secret: say(oc.secret) };
 }
 
 const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");

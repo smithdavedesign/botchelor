@@ -7,7 +7,6 @@ import {
   CHEMISTRY_TEST_PATH,
   chemistryQuery,
   chemistryResultHref,
-  chemistryTest,
   createPairHref,
   errorPlace,
   namesQuery,
@@ -15,9 +14,12 @@ import {
   pairFormValues,
   readChemistry,
   readNamePair,
+  typedIn,
   type ChemistryError,
   type ChemistryForm as FormValues,
 } from "@/lib/chemistry-test";
+import { chemistryTypedIn } from "@/lib/chemistry-words";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { getMetaLocale, getMetaT, pageWords } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
 import { listIn, midSentence, openSentence, type PageWords } from "@/lib/i18n/words";
@@ -36,9 +38,13 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 /** The tool's name since 2026-11-23 (lib/tools.ts), at the address the OC chemistry test always had. */
 const TOOL_NAME = msg("Ship compatibility test");
 
-/** In the reader's language, like the page: a result has one address (lib/tool-paths.ts), and a search engine or a scraper reads it in English. */
+/**
+ * In the reader's language, like the page. Its canonical and its share link are the plain address (lib/i18n/paths.ts
+ * LOCALIZED_RESULTS), which a search engine or a scraper reads in English.
+ */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const [t, locale, sp] = await Promise.all([getMetaT(), getMetaLocale(), searchParams]);
+  const typed = typedIn(sp);
   const names = readNamePair(sp);
 
   if (names?.ok) {
@@ -46,8 +52,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     const { score } = trueLove(a, b);
     const title = t("{a} × {b}: {score}% on the love calculator", { a, b, score });
     const description = t("The playground TRUE LOVE count for {a} and {b} comes to {score}%. Just for fun, from Botchelor's free ship compatibility test.", { a, b, score });
-    const href = namesResultHref(a, b);
-    const card = { url: `/api/og/chemistry?${namesQuery(a, b)}`, width: 1200, height: 630, alt: t("{a} × {b}: {score}% on Botchelor's love calculator", { a, b, score }) };
+    const href = namesResultHref(a, b, typed);
+    const card = { url: `/api/og/chemistry?${namesQuery(a, b, typed)}`, width: 1200, height: 630, alt: t("{a} × {b}: {score}% on Botchelor's love calculator", { a, b, score }) };
 
     return {
       title: t("{title} · Botchelor", { title }),
@@ -65,13 +71,13 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   // Refused or incomplete: the tool's title, nothing of what was typed, and kept out of search.
   if (!read?.ok) return { title: t("{title} · Botchelor", { title: t(TOOL_NAME) }), robots: { index: false, follow: false } };
   const { a, b } = read;
-  const { score, ending, reasons } = chemistryTest(a, b, { t, locale });
+  const { score, ending, reasons } = chemistryTypedIn(typed, a, b, { t, locale });
   const title = t("{a} × {b}: {score}/100 chemistry, {ending} on paper", { a: a.name, b: b.name, score, ending: midSentence(locale, t(ENDING_LABELS[ending])) });
   const description = t("{reasons} From Botchelor's free ship compatibility test.", { reasons: reasons.join(" ") });
-  const href = chemistryResultHref(a, b);
+  const href = chemistryResultHref(a, b, typed);
 
   const card = {
-    url: `/api/og/chemistry?${chemistryQuery(a, b)}`,
+    url: `/api/og/chemistry?${chemistryQuery(a, b, typed)}`,
     width: 1200,
     height: 630,
     alt: t("{a} × {b}: {score}/100 on Botchelor's ship compatibility test", { a: a.name, b: b.name, score }),
@@ -135,7 +141,7 @@ function ShipLinks({ a, b, words: { t, to } }: { a: string; b: string; words: Pa
 }
 
 /** Two names, read the playground way (lib/true-love.ts), with every row of the working. */
-function NamesResult({ a, b, words }: { a: string; b: string; words: PageWords }) {
+function NamesResult({ a, b, typed, words }: { a: string; b: string; typed: Locale; words: PageWords }) {
   const { t, locale, to } = words;
   const { rows, score } = trueLove(a, b);
   const spelled = spelledOut([a, b]);
@@ -174,7 +180,7 @@ function NamesResult({ a, b, words }: { a: string; b: string; words: PageWords }
           ))}
         </div>
         <p className="muted small">{t("Letters are only letters: they can't know anything about two people, or two characters.")}</p>
-        <ShareLink path={namesResultHref(a, b)} label={t("Link to this result")} />
+        <ShareLink path={namesResultHref(a, b, typed)} label={t("Link to this result")} />
         <ShipLinks a={a} b={b} words={words} />
       </section>
 
@@ -186,7 +192,7 @@ function NamesResult({ a, b, words }: { a: string; b: string; words: PageWords }
             second: shortName(b),
           })}
         </p>
-        <ChemistryForm t={t} values={{ a_name: a, b_name: b }} />
+        <ChemistryForm words={words} values={{ a_name: a, b_name: b }} />
       </section>
 
       <section className="card chem-cta">
@@ -212,10 +218,11 @@ function NamesResult({ a, b, words }: { a: string; b: string; words: PageWords }
 export default async function ChemistryResultPage({ searchParams }: Props) {
   const sp = await searchParams;
   const words = await pageWords();
-  const { t, to } = words;
+  const { t, locale, to } = words;
+  const typed = typedIn(sp);
   const names = readNamePair(sp, t);
 
-  if (names?.ok) return <NamesResult a={names.a} b={names.b} words={words} />;
+  if (names?.ok) return <NamesResult a={names.a} b={names.b} typed={typed} words={words} />;
 
   if (names) {
     return (
@@ -225,14 +232,17 @@ export default async function ChemistryResultPage({ searchParams }: Props) {
         <p className="error" role="alert">
           {errorText(names.error, names.form, t)}
         </p>
-        <NamesForm t={t} a={names.form.a_name ?? ""} b={names.form.b_name ?? ""} />
+        <NamesForm words={words} a={names.form.a_name ?? ""} b={names.form.b_name ?? ""} />
       </section>
     );
   }
 
   const read = readChemistry(sp, t);
 
-  if (!read.ok && read.empty) redirect(CHEMISTRY_TEST_PATH);
+  if (!read.ok && read.empty) redirect(to(CHEMISTRY_TEST_PATH));
+
+  // The boxes come back filled in, so they're read again in the language they were typed in; English is read on any page.
+  const formIn = typed === DEFAULT_LOCALE ? locale : typed;
 
   if (!read.ok) {
     return (
@@ -242,13 +252,13 @@ export default async function ChemistryResultPage({ searchParams }: Props) {
         <p className="error" role="alert">
           {errorText(read.error, read.form, t)}
         </p>
-        <ChemistryForm t={t} values={read.form} />
+        <ChemistryForm words={words} values={read.form} typed={formIn} />
       </section>
     );
   }
 
   const { a, b } = read;
-  const { score, ending, reasons } = chemistryTest(a, b, words);
+  const { score, ending, reasons } = chemistryTypedIn(typed, a, b, words);
   const first = shortName(a.name);
 
   return (
@@ -274,7 +284,7 @@ export default async function ChemistryResultPage({ searchParams }: Props) {
           ))}
         </ol>
         <p className="muted small">{t("For fun: a real date adds luck and secret agendas, and on Botchelor the engine decides how it ends.")}</p>
-        <ShareLink path={chemistryResultHref(a, b)} label={t("Link to this result")} />
+        <ShareLink path={chemistryResultHref(a, b, typed)} label={t("Link to this result")} />
         <ShipLinks a={a.name} b={b.name} words={words} />
       </section>
 
@@ -299,7 +309,7 @@ export default async function ChemistryResultPage({ searchParams }: Props) {
 
       <section className="card">
         <h2>{t("Try another pair")}</h2>
-        <ChemistryForm t={t} values={pairFormValues(a, b)} again />
+        <ChemistryForm words={words} values={pairFormValues(a, b)} typed={formIn} again />
       </section>
     </>
   );

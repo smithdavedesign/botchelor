@@ -156,7 +156,7 @@ export default async function RandomShipGeneratorPage({ searchParams }: Props) {
           </p>
           {ship.fullHref && (
             <p className="small">
-              <Link href={ship.fullHref} rel="nofollow" data-track="random-ship-full">
+              <Link href={to(ship.fullHref)} rel="nofollow" data-track="random-ship-full">
                 {t("Why they'd click, or wouldn't: the full reading →")}
               </Link>
             </p>
