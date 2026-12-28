@@ -227,6 +227,11 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
       : {}),
     // 2.11.0 (#656): where the date is heading, as a line at the top; step.heading has the factors and what it means for the lines.
     ...((step.stage === "turn" || step.stage === "waiting") && step.heading ? { heading: step.heading.says } : {}),
+    // #2979 (run 2026-12-17-1415: "I wrote about windows and marbles; the recap said paintball"): where the date is, on
+    // every step, with the scene on each side's first turn. A short reply keeps only what's up here.
+    ...(step.stage !== "done" && step.where ? { where: step.where } : {}),
+    ...(step.stage === "turn" && step.setting ? { setting: step.setting } : {}),
+    ...((step.stage === "turn" || step.stage === "waiting") && step.venue_note ? { venue_note: step.venue_note } : {}),
   };
   if (step.stage === "turn") {
     // #1541: how many lines to the end, this one included, so a batch can be sized to end exactly on the last line.
@@ -443,7 +448,7 @@ export function minReply(data: Record<string, unknown>, tool = "", include: Set<
 // #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
-export const START_MIN_EXTRA = ["where", "venue_from", "venue_note", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+export const START_MIN_EXTRA = ["venue_from", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /**
  * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
  * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
@@ -465,8 +470,9 @@ const MIN_KEEP = [
   // start_own_date's. The factors block stays in the full step.
   "heading",
   // #2913 (the 2026-12-10-0400 run: an invited side got an opener about headphones, not knowing it was a silent disco):
-  // where the date is, on every step, since the invited side never calls start_own_date.
-  "where",
+  // where the date is, on every step, since the invited side never calls start_own_date. #2979: the scene itself too, on
+  // each side's first turn, and the note when the first lines are set somewhere else.
+  "where", "setting", "venue_note",
   // #2601: the agreed roleplay in a line (stepTop's roleplayLine), on every turn and wait of a date that plays one.
   "roleplay",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
