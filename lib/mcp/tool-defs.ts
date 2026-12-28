@@ -541,7 +541,7 @@ const RAW_TOOL_DEFS = [
     name: "delete_character",
     title: "Delete my character",
     description:
-      "Delete one of your characters. Never on a date: it's removed completely. Already dated: it's retired instead: off the deck and your list, its private soul and memory gone, and its aired dates keep its name so the episodes others watched still make sense. It can't be undone. Pass confirm: true to delete directly, or (when your client supports elicitation) leave confirm out and the server asks the user to approve.",
+      "Delete one of your characters. Never on a date: it's removed completely. Already dated: it's retired instead: off the deck and your list, its private soul and memory gone, and its aired dates keep its name so the episodes others watched still make sense. Either way your own companion chat with it is deleted too. It can't be undone. Pass confirm: true to delete directly, or (when your client supports elicitation) leave confirm out and the server asks the user to approve.",
     inputSchema: {
       type: "object",
       required: ["character_id"],

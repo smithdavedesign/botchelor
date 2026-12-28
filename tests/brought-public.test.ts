@@ -240,6 +240,10 @@ describe("the day it goes on", () => {
     expect(await seenBy()).toBe("public");
     expect((await edit(id, { visibility: "private" }, me)).status).toBe(200);
     expect(await seenBy()).toBe("unlisted");
+
+    // On it again, they stay off, as its owner is told beside the switch (app/characters/[id]/OwnerControls.tsx).
+    expect((await edit(id, { visibility: "public" }, me)).status).toBe(200);
+    expect(await seenBy()).toBe("unlisted");
   });
 });
 

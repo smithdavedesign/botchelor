@@ -25,6 +25,7 @@ import CharacterPhone from "@/app/CharacterPhone";
 import EditCharacterPage from "@/app/characters/[id]/edit/page";
 import OwnerControls from "@/app/characters/[id]/OwnerControls";
 import CharacterPage from "@/app/characters/[id]/page";
+import I18nProvider from "@/app/I18nProvider";
 import { mannerLine } from "@/lib/adult/voice";
 import { saveBrought } from "@/lib/bring";
 import { characterPublicView, characterSelfView, loadCharacter } from "@/lib/character";
@@ -32,6 +33,8 @@ import { sendCharacterWeeks, weekOf } from "@/lib/character-life";
 import { characterPhone } from "@/lib/character-phone";
 import { listMyCharacters } from "@/lib/game";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import es from "@/lib/i18n/messages/es";
+import type { Messages } from "@/lib/i18n/translate";
 import { portraitPrompt } from "@/lib/image";
 import { dealtEvent } from "@/lib/life";
 import { handleMcpMessage } from "@/lib/mcp";
@@ -39,6 +42,7 @@ import { seasonIdAt } from "@/lib/season-cast";
 import { sinceYouWereHere } from "@/lib/since";
 import { veoClipPrompt } from "@/lib/video";
 import { api, BASE_URL, episodeJson, scriptedModel, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
+import { inUse } from "./in-use";
 
 type Someone = { id: string; cookie: string };
 
@@ -71,6 +75,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 const someone = (): Someone => {
@@ -172,6 +177,58 @@ describe("the owner's controls", () => {
     expect(said).toContain(line);
     expect(said).not.toContain(ONLY_YOU);
     expect(FOR_OTHERS.filter((words) => !said.includes(words))).toEqual([]);
+  });
+
+  it("one that's on the show says what else leaves with it before it's taken off", () => {
+    const dates = "If you make Quillon private, their dates come off the show too, and don't come back by themselves.";
+
+    expect(controls({ private: false, brought: true })).toMatch(new RegExp(`${dates} <button[^>]*>Make private</button>`));
+
+    // The dates of any other character stay where they are.
+    for (const over of [{ private: false }, { private: true }, { private: true, brought: true }]) expect(controls(over)).not.toContain(dates);
+  });
+
+  describe("in use", () => {
+    /** The controls in English, or in Spanish when its words are given, once this is pressed. */
+    const pressed = (label: string, answer: Response, messages?: Messages) => {
+      const asked: string[] = [];
+
+      vi.stubGlobal("fetch", async (url: string, { method }: RequestInit) => {
+        asked.push(`${method} ${url}`);
+
+        return answer;
+      });
+
+      const owner = inUse(createElement(I18nProvider, { locale: messages ? "es" : "en", messages: messages ?? {}, children: createElement(OwnerControls, { id: "c1", name: "Quillon Thistlewood", openToDates: false }) }));
+      owner.fire(owner.find((el) => el.tag === "button" && el.text === label)!, "onClick");
+
+      return { owner, asked };
+    };
+
+    it("one who's with somebody is said to be, in words for a person, when it can't be opened to dates", async () => {
+      const { owner } = pressed("Open to dates", Response.json({ error: "taken", message: "Set them to more than one first (agents: partner_style: \"open\")." }, { status: 409 }));
+
+      await owner.until(() => expect(owner.text()).toContain("Quillon is with someone and only wants one partner. To open them to dates, change “One partner or more” in Settings first."));
+      expect(owner.text()).not.toContain("agents:");
+    });
+
+    it("deleting it is asked about first, with all that goes, in the reader's own language", async () => {
+      const said: string[] = [];
+      let yes = false;
+
+      vi.stubGlobal("confirm", (words: string) => {
+        said.push(words);
+
+        return yes;
+      });
+
+      expect(pressed("Delete Quillon", Response.json({ deleted: true })).asked).toEqual([]);
+      expect(said).toEqual(["Delete Quillon Thistlewood? Any conversation you've had with them goes too, and this can't be undone. If they've been on a date, that episode stays, but it's no longer yours."]);
+
+      yes = true;
+      expect(pressed("Borrar a Quillon", Response.json({ deleted: true }), es.client).asked).toEqual(["DELETE /api/characters/c1"]);
+      expect(said[1]).toMatch(/^¿Borrar a Quillon Thistlewood\?.*conversación/);
+    });
   });
 });
 

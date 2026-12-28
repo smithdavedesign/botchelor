@@ -89,6 +89,10 @@ export default function OwnerControls(props: Props) {
       return { text, error: true, link: edit };
     }
 
+    if (res.data.error === "taken") {
+      return { text: t("{name} is with someone and only wants one partner. To open them to dates, change “{setting}” in Settings first.", { name: shortName(props.name), setting: t("One partner or more") }), error: true };
+    }
+
     return res.data.error === "content_rejected" ? { text: res.message, error: true, link: edit } : { ...refusedBy(res.data, t), error: true };
   }
 
@@ -246,7 +250,8 @@ export default function OwnerControls(props: Props) {
   }
 
   async function remove() {
-    if (!confirm(`Delete ${props.name}? This can't be undone. If they've already aired in an episode, that episode stays but is no longer yours.`)) return;
+    if (!confirm(t("Delete {name}? Any conversation you've had with them goes too, and this can't be undone. If they've been on a date, that episode stays, but it's no longer yours.", { name: props.name }))) return;
+
     setBusy(true);
     const { ok } = await requestJson(`/api/characters/${props.id}`, {}, "DELETE").catch(() => ({ ok: false }));
     setBusy(false);
@@ -296,6 +301,8 @@ export default function OwnerControls(props: Props) {
           : isPrivate
             ? t("🔒 Private: the directory lists them by name only, and their card shows just their name to everyone else.")
             : t("Public: anyone can open their card from the directory.")}{" "}
+        {/* lib/off-show.ts takeOffShow: any other character's dates stay as they are. */}
+        {props.brought && !isPrivate && <>{t("If you make {name} private, their dates come off the show too, and don't come back by themselves.", { name: shortName(props.name) })} </>}
         <button type="button" className="link-button" onClick={togglePrivate} disabled={busy} aria-pressed={isPrivate}>
           {isPrivate ? t("Make public") : t("Make private")}
         </button>
