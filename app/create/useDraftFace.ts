@@ -33,7 +33,7 @@ export function useDraftFace(on: boolean, look: string | null) {
     const now = (face?: DraftFace | "drawing") => setFaces((all) => ({ ...all, [look]: face }));
     now("drawing");
     void requestJson("/api/characters/draft/face", JSON.parse(look), "POST", { timeoutMs: DRAW_MS }).then(
-      ({ ok, data }) => now(ok ? { for: look, id: String(data.face_id), src: String(data.portrait_path) } : undefined),
+      ({ ok, data }) => now(ok && data.face_id ? { for: look, id: String(data.face_id), src: String(data.portrait_path) } : undefined),
       () => now(),
     );
   }, [on, look, mine]);

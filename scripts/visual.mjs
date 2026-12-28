@@ -80,6 +80,18 @@ async function openDetails(page) {
   await page.waitForTimeout(150);
 }
 
+/** The character one-sentence create drafts, on /create: drafted here, or still in this browser from the state before. */
+async function meetThem(page) {
+  const box = page.locator("#express-text");
+  const met = page.locator(".appear-line");
+  await box.or(met).first().waitFor();
+  if (await box.count()) {
+    await box.fill("A lighthouse keeper who repairs old radios and listens to ships talk at night.");
+    await page.getByRole("button", { name: "Make them", exact: true }).click();
+  }
+  await met.waitFor({ timeout: 20_000 });
+}
+
 async function main() {
   if (!process.env.CHROMIUM_PATH) throw new Error("Set CHROMIUM_PATH to a local Chromium; this script never downloads one.");
   const only = (process.env.ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -446,9 +458,7 @@ async function main() {
         name: "create-express",
         path: "/create",
         walk: async (page) => {
-          await page.locator("#express-text").fill("A lighthouse keeper who repairs old radios and listens to ships talk at night.");
-          await page.getByRole("button", { name: "Make them", exact: true }).click();
-          await page.locator(".appear-line").waitFor({ timeout: 20_000 });
+          await meetThem(page);
           await page.getByRole("button", { name: /^Create / }).waitFor();
         },
       },
@@ -457,9 +467,8 @@ async function main() {
         name: "create-express-change",
         path: "/create",
         walk: async (page) => {
-          await page.locator("#express-text").fill("A lighthouse keeper who repairs old radios and listens to ships talk at night.");
-          await page.getByRole("button", { name: "Make them", exact: true }).click();
-          await page.getByRole("button", { name: "Change something" }).click({ timeout: 20_000 });
+          await meetThem(page);
+          await page.getByRole("button", { name: "Change something" }).click();
           await page.getByRole("button", { name: /^Go back to / }).waitFor();
         },
       },

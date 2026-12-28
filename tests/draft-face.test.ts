@@ -53,7 +53,7 @@ beforeEach(async () => {
     const url = String(input);
 
     if (url === `${WORKER}/draw`) {
-      asked.push({ to: "worker", prompt: String((init?.body as FormData).get("prompt")) });
+      asked.push({ to: "worker", prompt: String((init?.body as FormData | undefined)?.get("prompt")) });
 
       return worker();
     }
@@ -93,6 +93,7 @@ const face = (body: unknown = { age: 34, extras }, o: { cookie?: string; ip?: st
 };
 
 const drawnFace = async (cookie: string, body?: unknown) => (await (await face(body, { cookie })).json()) as { face_id: string; portrait_path: string };
+const answer = async (res: Response): Promise<[number, unknown]> => [res.status, await res.json()];
 const save = (cookie: string, o: Record<string, unknown>) => createCharacter(jsonRequest("/api/characters", validCharacter({ age: 34, extras, ...o }), { cookie }));
 const saved = async (cookie: string, o: Record<string, unknown>) => (await (await save(cookie, o)).json()) as { id: string; portrait_path?: string | null };
 
@@ -116,13 +117,13 @@ describe("a face before the save (POST /api/characters/draft/face)", () => {
 
   it("never pays for one: with the day's free pictures used up there's no face, and nothing is kept", async () => {
     worker = () => Response.json({ error: "budget" }, { status: 429 });
-    expect((await face()).ok).toBe(false);
+    expect(await answer(await face())).toEqual([200, { face_id: null, why: "portrait_failed" }]);
     expect(asked.map((a) => a.to)).toEqual(["worker"]);
     expect(await ledger()).toEqual([]);
   });
 
   it("asks nobody for a look with nobody picked, or for somebody under 18", async () => {
-    expect((await face({ age: 34, extras: { looks: {} } })).status).toBe(422);
+    expect(await answer(await face({ age: 34, extras: { looks: {} } }))).toEqual([200, { face_id: null, why: "no_looks" }]);
     expect((await face({ age: 17, extras })).status).toBe(422);
     expect(asked).toEqual([]);
   });
@@ -134,7 +135,7 @@ describe("a face before the save (POST /api/characters/draft/face)", () => {
     expect([refused.status, (await refused.json()).error]).toEqual([403, "adults_only"]);
     expect([draftFaceOn({}), draftFaceOn({ DRAFT_FACE: "0" })]).toEqual([true, false]);
     vi.stubEnv("DRAFT_FACE", "0");
-    expect((await face()).status).toBe(404);
+    expect(await answer(await face())).toEqual([200, { face_id: null, why: "off" }]);
     expect(asked).toEqual([]);
   });
 
@@ -142,7 +143,7 @@ describe("a face before the save (POST /api/characters/draft/face)", () => {
     const cookie = guest();
 
     for (let i = 0; i < DRAFT_FACE_LIMITS.perHour; i++) expect((await face(undefined, { cookie, ip: `10.0.1.${i}` })).status).toBe(200);
-    expect((await face(undefined, { cookie, ip: "10.0.1.99" })).status).toBe(429);
+    expect(await answer(await face(undefined, { cookie, ip: "10.0.1.99" }))).toEqual([200, { face_id: null, why: "limited" }]);
     expect([DRAFT_FACE_LIMITS, DRAFT_FACE_IP_LIMITS, DRAFT_FACE_ALL_LIMITS]).toEqual([
       { perHour: 6, perDay: 12 },
       { perHour: 48, perDay: 96 },

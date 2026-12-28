@@ -14,13 +14,15 @@ const Body = z.object({
 
 /**
  * A face for a drafted character before it's saved (lib/draft-face.ts): `{ age, extras: { looks, kind?, occupation? } }`
- * in, `{ face_id, portrait_path }` out; the save takes `face_id`. No face is never an error to show anyone: every
- * refusal only means the portrait is drawn after the save, as it always was.
+ * in, `{ face_id, portrait_path }` out; the save takes `face_id`. With none to be had (the day's free pictures are used
+ * up, the check is paused, it's switched off) it's `{ face_id: null, why }`, a plain 200: nothing went wrong for the
+ * person, and the portrait is drawn after the save, as it always was.
  */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
+  const none = (why: string) => json({ face_id: null, why }, 200, sess);
 
-  if (!draftFaceOn()) return json({ error: "off" }, 404, sess);
+  if (!draftFaceOn()) return none("off");
   const input = parseBody(Body, await readJson(req), "invalid_face");
   const db = await getDb();
 
@@ -32,10 +34,10 @@ export const POST = handle(async (req: Request) => {
     (visitor !== null && (await overLimit(db, "draft_face", visitor, DRAFT_FACE_IP_LIMITS))) ||
     (await overLimit(db, "draft_face_all", "all", DRAFT_FACE_ALL_LIMITS));
 
-  if (limited) return json({ error: "limited" }, 429, sess);
+  if (limited) return none("limited");
   const drawn = await drawDraftFace(db, { age: input.age, extras: normaliseExtras(input.extras) });
 
-  if (!drawn.ok) return json({ error: drawn.error }, drawn.status, sess);
+  if (!drawn.ok) return none(drawn.error);
 
   return json({ face_id: drawn.asset_id, portrait_path: `/api/assets/${drawn.asset_id}` }, 200, sess);
 });
