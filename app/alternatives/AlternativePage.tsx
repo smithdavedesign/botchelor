@@ -10,7 +10,7 @@ import { ALTERNATIVE_APPS, appsItemList, listedApps, noteFor, type AlternativeAp
 import { ALTERNATIVES, alternativeFaq, alternativePath, alternativeWords, type Alternative } from "@/lib/alternatives";
 import { bringOn } from "@/lib/bring";
 import { caiGuideOn } from "@/lib/cai-guide";
-import { CAI_GUIDE_PATH, IMPORT_PATH, IMPORT_SWITCHING_PATH } from "@/lib/import-paths";
+import { CAI_GUIDE_PATH, IMPORT_CAI_PASTE_PATH, IMPORT_CAI_PATH, IMPORT_PATH, IMPORT_SWITCHING_PATH } from "@/lib/import-paths";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -42,8 +42,9 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
   const { heading } = alternativeWords(alt, { apps });
   // /import opens on the short form: who they are, where the two left off, and the character texts first.
   const short = bringOn();
-  // Where this page says to paste them, the paste box is open.
-  const pasteHref = short ? IMPORT_SWITCHING_PATH : IMPORT_PATH;
+  // Where this page says to paste them, the paste box is open: with Character.AI's own steps above it, from its page.
+  const pasteBox = importHref === IMPORT_CAI_PATH ? IMPORT_CAI_PASTE_PATH : IMPORT_SWITCHING_PATH;
+  const pasteHref = short ? pasteBox : IMPORT_PATH;
 
   return (
     <>

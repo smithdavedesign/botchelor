@@ -191,7 +191,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
   });
 
   it("isn't for somebody who came for the builder, and is gone with the switch or with chats closed to guests", async () => {
-    for (const q of [{ from: "builder" }, { from: "casting" }, { from: "switching" }]) expect(await page(q)).toContain('id="import-text"');
+    for (const q of [{ from: "builder" }, { from: "casting" }, { from: "switching" }, { from: "cai-paste" }]) expect(await page(q)).toContain('id="import-text"');
     vi.stubEnv("IMPORT_DOOR", "0");
     expect(await page()).toContain('id="import-text"');
     vi.stubEnv("IMPORT_DOOR", "");
@@ -252,10 +252,19 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     };
 
     // The hero, the dated note's "paste them here", the short way, "Paste it on", and the last button under "Paste them in".
-    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, "/import?from=switching", IMPORT_CAI_PATH, "/import?from=switching", "/import?from=switching"]);
+    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, "/import?from=cai-paste", IMPORT_CAI_PATH, "/import?from=cai-paste", "/import?from=cai-paste"]);
     expect(links("replika")).toEqual([IMPORT_PATH, IMPORT_PATH, "/import?from=switching", "/import?from=switching"]);
     vi.stubEnv("IMPORT_DOOR", "0");
     expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, IMPORT_CAI_PATH, IMPORT_PATH, IMPORT_PATH]);
+  });
+
+  it("says how to copy one from Character.AI, or open an export, to whoever comes from its page to paste", async () => {
+    const [cai, other] = [await page({ from: "cai-paste" }), await page({ from: "switching" })];
+
+    for (const words of ["import-cai-steps", 'href="/tools/character-ai-export"', "Leaving Character.AI?"]) {
+      expect(cai).toContain(words);
+      expect(other).not.toContain(words);
+    }
   });
 
   it("has a big second box of its own, so whoever has a whole chat is told the paste box's by its label", async () => {
