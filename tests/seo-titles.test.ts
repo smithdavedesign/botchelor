@@ -61,6 +61,13 @@ describe("descriptions fit a search result (fitDescription)", () => {
     expect(fitDescription(`${"a".repeat(150)}, ${"b".repeat(20)}`)).toBe(`${"a".repeat(150)}…`);
   });
 
+  it("cuts a language written without spaces at its own full stop, else where the limit falls", () => {
+    const sentence = "オリジナルキャラクターのための無料ツールです。";
+    expect(fitDescription(sentence.repeat(9))).toBe(sentence.repeat(6));
+    const unbroken = `AI ${"名前".repeat(100)}`;
+    expect(fitDescription(unbroken)).toBe(`${unbroken.slice(0, DESCRIPTION_MAX)}…`);
+  });
+
   it("is what pageMetadata puts in the description tag; the share cards keep the whole text", () => {
     const long = `${"Every price on one page, from the free dates to the packs and the plan, and what each one buys you here. ".repeat(3)}`.trim();
     const m = pageMetadata({ title: "Pricing · Botchelor", description: long, path: "/pricing" });

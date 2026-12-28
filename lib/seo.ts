@@ -79,21 +79,26 @@ export const DESCRIPTION_MAX = 155;
 
 /**
  * A page's description as a search result shows it (DESCRIPTION_MAX; the 2026-11-22 audit found them up to 254
- * characters): whole sentences when the first ones say enough, else cut at a word with an ellipsis. One that fits is
- * left as it is.
+ * characters): whole sentences when the first ones say enough, else cut at a word with an ellipsis, or anywhere in a
+ * language written without spaces. One that fits is left as it is.
  */
 export function fitDescription(text: string, max: number = DESCRIPTION_MAX): string {
   const s = text.replace(/\s+/g, " ").trim();
   if (s.length <= max) return s;
+  const enough = max * 0.6;
   let end = 0;
-  for (const m of s.matchAll(/[.!?](?= )/g)) {
+
+  for (const m of s.matchAll(/[.!?](?= )|[。！？]/g)) {
     const at = (m.index ?? 0) + 1;
     if (at > max) break;
     end = at;
   }
-  if (end >= max * 0.6) return s.slice(0, end);
+
+  if (end >= enough) return s.slice(0, end);
   const cut = s.slice(0, max);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 1)).replace(/[\s,;:(—–-]+$/, "")}…`;
+  const word = cut.lastIndexOf(" ");
+
+  return `${(word >= enough ? cut.slice(0, word) : cut).replace(/[\s,;:(—–-]+$/, "")}…`;
 }
 
 /**
