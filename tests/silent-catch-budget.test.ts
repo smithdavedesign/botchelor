@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
  * 1,717 on 2026-11-28, plus 20 for pull requests already open when this landed (each passed CI against a main without
  * this test). Lower it toward the count when you convert handlers to soft(). Never raise it: use soft() for the new one.
  */
-const BUDGET = 1737;
+const BUDGET = 1734;
 
 /** None at all: the scheduled jobs (tests/job-catches-ratchet.test.ts too), sign-in, the generation switch, Stripe, webhooks. */
 const NONE = [/^app\/api\/jobs\//, /^lib\/auth/, /^lib\/compute/, /^lib\/stripe/, /^app\/api\/webhooks\//, /\/webhook\/route\.ts$/];

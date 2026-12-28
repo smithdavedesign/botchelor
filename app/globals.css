@@ -16326,7 +16326,8 @@ button.thread-menu-item:hover:not(:disabled) {
 }
 /* The diary cam on the confessional set, the camera rolling: a REC light in the corner (its words hidden from screen
    readers: it's set dressing). */
-.diary-cam-set {
+/* Both classes, because .on-set comes later and pads all four sides: without the room, the light sat on the first face. */
+.diary-cam-set.on-set {
   position: relative;
   padding-top: calc(var(--space-4) + 1.1rem);
 }

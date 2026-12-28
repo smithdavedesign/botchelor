@@ -5016,6 +5016,7 @@ const catalog: Catalog = {
     "Clashes over:": "衝突しがちなこと：",
     "Lines it carries into new dates:": "新しいデートに持ち込むセリフ：",
     "How it reflected on its recent dates:": "最近のデートの振り返り：",
+    "How it went for you (gives away the ending)": "あなたの結果（結末のネタバレを含みます）",
     "Loading their relationships…": "関係を読み込み中…",
     "{name}'s relationships · Botchelor": "{name} の関係 · Botchelor",
     "Everyone {name} has dated on Botchelor, and where each of them stands.": "{name} が Botchelor でデートした全員と、それぞれとの今の関係。",
