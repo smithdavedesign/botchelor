@@ -92,26 +92,26 @@ describe("the house matchmaker (lib/house-matchmaker)", () => {
     const bo = await open("Bo Quill", newUserCookie());
     await agentsMade(60);
 
-    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBeGreaterThan(0);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-20T09:00:00Z"))).toBeGreaterThan(0);
 
     for (const p of await picks()) expect([p.character_lo, p.character_hi].some((id) => id === ada || id === bo)).toBe(true);
   });
 
   it("proposes nothing between agents' characters alone: nobody would come back for it", async () => {
     await agentsMade(6);
-    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(0);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-20T09:00:00Z"))).toBe(0);
   });
 
   it("skips two with one surname, and two who share nothing it could tell them", async () => {
     await open("Ada Lumen", newUserCookie());
     await open("Bo Lumen", newUserCookie());
-    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(0);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-20T09:00:00Z"))).toBe(0);
 
     await t.reset();
     await open("Ada Lumen", newUserCookie());
     const other = await (await api.createCharacter(validCharacter({ name: "Bo Quill", traits: ["loud", "early", "neat"], bio: "Reads maps upside down for a living." }), newUserCookie())).json();
     await t.db.query(`update characters set open_to_dates = true where id = $1`, [other.id]);
-    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(0);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-20T09:00:00Z"))).toBe(0);
   });
 
   it("keeps a score with decimals, which one who already dates somebody has", async () => {
@@ -120,7 +120,7 @@ describe("the house matchmaker (lib/house-matchmaker)", () => {
     const [lo, hi] = [ada, HOUSE_PARTNER_ID].sort();
     await t.db.query(`insert into relationships (character_a, character_b, dates, public_dates) values ($1, $2, 2, 2)`, [lo, hi]);
 
-    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(1);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-20T09:00:00Z"))).toBe(1);
     expect(Number.isInteger((await picks())[0].mutual)).toBe(true);
   });
 
@@ -128,7 +128,7 @@ describe("the house matchmaker (lib/house-matchmaker)", () => {
     const ann = newUserCookie();
     await open("Ada Lumen", ann);
     await agentsMade(1);
-    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-29T09:00:00Z"))).toBe(1);
+    expect(await dailyMatchmakerPicks(t.db, new Date("2026-12-20T09:00:00Z"))).toBe(1);
 
     const body = async (user: string) => (await t.db.query<{ body: string }>(`select body from notifications where kind = 'matchmaker_pick' and user_id = $1`, [user])).rows[0].body;
     expect(await body(userIdOf(ann))).not.toContain("character_id");
