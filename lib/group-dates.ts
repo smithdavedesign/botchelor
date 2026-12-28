@@ -31,6 +31,10 @@ import type { Ending } from "./rules";
 
 /** Where every double happens for now: the booth set for four (a reviewed backdrop, and literally named for it). */
 export const DOUBLE_VENUE: PlaceId = "double_date";
+
+/** What a double answers once one of its four has gone off the show: neither booker is told which, or whose. */
+export const DOUBLE_CANCELLED = "This double date is cancelled, so its tables can't be booked.";
+
 /** An invite nobody answered lapses after this long. */
 export const INVITE_DAYS = 7;
 /** Waiting invites one creator may have open (sent or received doesn't matter: proposing is free). */
@@ -610,7 +614,7 @@ export async function groupBookingFor(
   const other = side === "a" ? g.couple_b : g.couple_a;
   const chars = await loadDaters(db, [characterId, partnerId, other.character_id, other.partner_id]);
   // One of the four went back off the show since the invite: the other table would hear its name.
-  if ([...chars.values()].some(offShow)) return { ok: false, status: 409, error: "night_not_open", message: "This double date is cancelled, so its tables can't be booked." };
+  if ([...chars.values()].some(offShow)) return { ok: false, status: 409, error: "night_not_open", message: DOUBLE_CANCELLED };
   const names = { a: chars.get(other.character_id)?.name ?? "someone", b: chars.get(other.partner_id)?.name ?? "someone" };
   return { ok: true, booking: { nightId: g.id, kind: "double", side, venue: g.venue as PlaceId, table: tableLine(names) } };
 }
