@@ -133,9 +133,9 @@ date's page:
 - Tests: `tests/cold-open.test.ts` (the words, the card, who sees it, the scripts that press Start),
   `tests/home-clip.test.ts` (the cut's upload, files and the page's buttons).
 
-| A stranger's home (phone) | The same on a desktop | The box's sentence, drafted on `/create` |
+| A stranger's home (phone) | The same on a desktop | Who the box's sentence turned into, on `/create` |
 |---|---|---|
-| ![Home on a phone: the headline, the sentence box, then the day's clip in a phone](screenshots/home-clip-mobile.png) | ![Home on a desktop: the clip in a phone beside the headline and the sentence box](screenshots/home-clip-desktop.png) | ![/create after the home box: the draft is ready on the Look step](screenshots/home-express-create-mobile.png) |
+| ![Home on a phone: the headline, the sentence box, then the day's clip in a phone](screenshots/home-clip-mobile.png) | ![Home on a desktop: the clip in a phone beside the headline and the sentence box](screenshots/home-clip-desktop.png) | ![/create after the home box: Meet Tamsin Okonedo, with her face, three traits, her bio and the Create button](screenshots/home-express-create-mobile.png) |
 
 From the local visual gate (reduced motion on, so the clip shows its poster and play button; it plays by itself otherwise).
 
@@ -404,7 +404,7 @@ fields. The first screen for someone making their **first** character is now one
     woman or man): nothing is said, and the save draws one as it always did.
   - **Another take** sends the same words again (`take`): somebody clearly different, with another look. "Go back to
     (name)" swaps the one before back, face and all.
-  - **Change something** opens the usual steps, filled; the last of them is this screen again.
+  - **Change something** opens the form filled in with them, with one button back to this screen.
   - The draft, the sentence and the face are kept in the browser with the form's own draft, so a reload lands back here.
   - The dating profile is still written from the sheet at Create (`lib/profile-fill.ts`), and the save
     (`POST /api/characters`) judges the character exactly as it judges a typed one.
