@@ -88,6 +88,20 @@ No screenshots yet for these; the full list with every pull request is in [ROADM
 
 ## Screenshots
 
+### Things to do in the town: the arcade, its cabinet, The Last Token and a Journal (2026-12-28)
+
+- **Rooms you walk into** ([#3043](https://github.com/smithdavedesign/botchelor/pull/3043)). The arcade on [Neon Mile](https://botchelor.com/town/neon-mile/in/arcade) and the late-night diner are rooms now: Go in from their sheet, and whoever the hour puts there is inside. Leave brings you back out on the doorstep.
+- **Keep the Light** ([#3045](https://github.com/smithdavedesign/botchelor/pull/3045)). The arcade's lit cabinet plays a small game: swing the lighthouse beam with the arrow keys, or tap either side, to bring the boats home through the fog.
+- **The Last Token** ([#3046](https://github.com/smithdavedesign/botchelor/pull/3046)). Tuck's slot only takes the last token the town ever made, and the town passes you along to whoever saw it last, then up to the coin telescope on [the Heights](https://botchelor.com/town/the-heights). A small gold token hangs over whoever has the next piece. Once it's done, the cabinet tells the arcade's story before the game.
+- **A Journal** ([#3046](https://github.com/smithdavedesign/botchelor/pull/3046)). Everyone you walk up to is kept, with where and when you met them and what they said, plus "Talk again" and a link to their page. It's kept in your browser only, and Forget my journal clears it.
+- Live at 1440 and 390 wide on 2026-12-28 (`node scripts/town-play-live.mjs` checks it again, reading only; a later step of the quest is set in the browser).
+
+<img src="docs/screenshots/town-play-token-desktop.png" width="420" alt="Inside the arcade on Neon Mile in the evening at 1440 wide: Tuck by the token machine with a gold token over him, saying That slot only takes the last token the town ever made. Old Sal saw it last, Wally by the prize counter, and Tuck's card with a Listen to Tuck button"> <img src="docs/screenshots/town-play-cabinet-desktop.png" width="420" alt="Keep the Light at 1440 wide: a lighthouse beam swinging over a dark sea, a boat coming in, Boats home: 1 and three rings for the boats lost, over the arcade">
+
+<img src="docs/screenshots/town-play-telescope-desktop.png" width="420" alt="The Heights in the evening at 1440 wide: you in front of the coin telescope by the Observatory, a gold token over it, Oskar and Delancey nearby, and the button Look through the telescope"> <img src="docs/screenshots/town-play-journal-desktop.png" width="420" alt="The Journal at 1440 wide: The Last Token, Next: look through the coin telescope up on the Heights, Start it again; Tuck, met at the loud retro arcade on December 27, saying Four tokens a go. The winner machine's broken, it says everyone wins; and Forget my journal">
+
+<img src="docs/screenshots/town-play-token-phone.png" width="180" alt="The arcade on a phone: Tuck with the gold token over him saying Old Sal saw it last, his card and a Listen to Tuck button over the pad"> <img src="docs/screenshots/town-play-telescope-phone.png" width="180" alt="The Heights on a phone: you at the coin telescope with its token, the Observatory behind, and a Look through the telescope button"> <img src="docs/screenshots/town-play-story-phone.png" width="180" alt="Keep the Light on a phone after The Last Token: the cabinet tells its story first, The arcade opened on a night of sea fog so thick nobody on the pier could read the sign. Wally lit every cabinet anyway, and waited, with Go on">
+
 ### On a show night the town goes up to watch (2026-12-27)
 
 - **Show nights in the town** ([#3028](https://github.com/smithdavedesign/botchelor/pull/3028)). On a rose ceremony night the town's news says so, with a link to watch, and by evening the locals have gathered at the house's gate on [the Heights](https://botchelor.com/town/the-heights) to talk about who's going home. On a recoupling night they gather at the villa. Once the vote is open the news links to it, and the next day it says who stayed.
