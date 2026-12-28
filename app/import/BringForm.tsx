@@ -15,12 +15,12 @@ import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { okJson } from "@/lib/ok-json";
 import { useHanded } from "./Handed";
-import { BLANK, keep, kept, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
+import { BLANK, filledOver, keep, kept, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
 
 const BRING = "/api/characters/bring";
 
-/** Past the server's own waits on a model. */
-const TIMEOUT_MS = 40_000;
+/** Past the server's own waits on a model, which come to some 45 s in a language other than English when none of them answers. */
+const TIMEOUT_MS = 55_000;
 
 /**
  * Why nothing was saved: `message` in the server's words (lib/bring-words.ts), `field` when it's about one box, `early`
@@ -28,8 +28,11 @@ const TIMEOUT_MS = 40_000;
  */
 type No = { error: string; message?: string; field?: Box; reason?: string; early?: true; who?: string };
 
-/** The boxes as a character from an export fills them, or only what it's called when anything in it says they're under 18. */
-async function wordsFrom(handed: ImportHandoff): Promise<{ words: Words } | { young: string | undefined }> {
+/**
+ * The boxes as a character from an export fills them, and whether a name somebody typed is its own (or they typed none);
+ * or only what it's called when anything in it says they're under 18.
+ */
+async function wordsFrom(handed: ImportHandoff): Promise<{ words: Words; isIts: (name: string) => boolean } | { young: string | undefined }> {
   // The form itself needs none of the reader. It's on the page already, with the paste box (./PasteInstead.tsx).
   const reader = await import("@/lib/import-character").catch(() => null);
   const card = reader?.importCharacter(handed.text);
@@ -38,16 +41,18 @@ async function wordsFrom(handed: ImportHandoff): Promise<{ words: Words } | { yo
   if (card?.ok === false && card.reason === "minor") return { young: read?.fields.name };
 
   const draft = reader && read ? reader.mapSource(read.fields).draft : null;
+  const name = draft?.sheet.name ?? "";
 
   return {
     words: {
       ...BLANK,
-      name: draft?.sheet.name ?? "",
+      name,
       age: draft?.sheet.age ?? "",
       pronouns: draft?.pronouns ?? "",
       who: reader?.cutTo(draft?.sheet.bio ?? "", WHO_MAX) ?? "",
       left_off: handed.leftOff ?? "",
     },
+    isIts: (typed) => !typed || !name || reader?.cleanName(typed).toLowerCase() === name.toLowerCase(),
   };
 }
 
@@ -122,6 +127,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const helpBox = useRef<HTMLDivElement>(null);
   const closed = useRef<HTMLParagraphElement>(null);
   const sent = useRef<Sent | null>(null);
+  /** What an export put in the boxes. */
+  const filled = useRef<Words | null>(null);
   const looked = useRef<"no" | "asked" | "answered">("no");
   const button = t("Have them text me");
 
@@ -130,6 +137,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
 
     if (was) {
       sent.current = was.sent;
+      filled.current = was.filled;
       setStart(was.words);
 
       if (was.filled) setExported(was.sent ? "sent" : "unsent");
@@ -150,10 +158,14 @@ export default function BringForm({ from = null }: { from?: string | null }) {
 
       if ("young" in read) return setNo({ error: "refused", reason: "minor", early: true, who: read.young });
 
+      const was = kept();
+      const words = was ? filledOver(was, read.words, read.isIts(was.words.name)) : read.words;
+      filled.current = read.words;
       // Before they've touched a box: the export reader's own copy went as it was read.
-      keep({ words: read.words, sent: sent.current, filled: true });
-      setStart(read.words);
-      setExported("unsent");
+      keep({ words, sent: sent.current, filled: read.words });
+      setStart(words);
+      // Of the same character, some of it may have been: their own words, before they went to fetch the rest.
+      setExported(sent.current && read.isIts(sent.current.words.name) ? "sent" : "unsent");
     });
 
     return () => {
@@ -176,7 +188,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     (form.current ?? closed.current)?.focus();
   }
 
-  const keepWords = (words: Words) => keep({ words, sent: sent.current, filled: exported !== null });
+  const keepWords = (words: Words) => keep({ words, sent: sent.current, filled: filled.current });
 
   function refuse(why: No) {
     // Closed for somebody under 18, nothing they wrote stays here either.
