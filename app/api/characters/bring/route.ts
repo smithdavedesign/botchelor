@@ -55,14 +55,22 @@ const CRISIS_MS = 8_000;
 const hears = (text: string): boolean => crisisStated(text) || maybeCrisis(text);
 
 /**
- * What's kept of a box by somebody in a crisis: all but the sentences that say so, since it's in every message's prompt.
- * What only its English (`meant`) says can't be found in it, so none of that box is.
+ * What's kept of a box by somebody in a crisis: what comes before the first sentence that says so. What comes after may be
+ * more of it, in words no list knows ("The rope is in the garage"), and the character would say it back to them. What only
+ * its English (`meant`) says can't be found in it, so none of that box is.
  */
-function withoutCrisis(text: string, meant: string): string {
+function beforeCrisis(text: string, meant: string): string {
   if (!hears(text)) return hears(meant) ? "" : text;
-  const rest = sentences(text).filter((s) => !hears(s)).join(" ");
+  let before = "";
 
-  return hears(rest) ? "" : rest;
+  for (const sentence of sentences(text)) {
+    const more = `${before} ${sentence}`.trim();
+
+    if (hears(sentence) || hears(more)) return before;
+    before = more;
+  }
+
+  return "";
 }
 
 /**
@@ -120,8 +128,9 @@ export const GET = handle(async (req: Request) => {
  * was, and `message` says it to them in their language: `refused` is about their words (`field`, `reason`:
  * lib/bring-check.ts), and the rest are lib/bring-words.ts BringStop.
  *
- * Words that may be somebody's in a crisis are never kept. The character is, and its chat opens paused, on the help
- * (app/companion/[id]/page.tsx); every refusal carries it as `crisis_resources`.
+ * Words that may be somebody's in a crisis are never kept, nor anything of where the two left off beside them. The
+ * character is, and its chat opens paused, on the help (app/companion/[id]/page.tsx); every refusal carries it as
+ * `crisis_resources`.
  */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
@@ -237,7 +246,7 @@ export const POST = handle(async (req: Request) => {
 
   if (problem) return refused(problem);
 
-  const kept = (box: "who" | "call_you" | "left_off") => (help ? withoutCrisis(input[box], meant[box]) : input[box]);
+  const kept = (box: "who" | "call_you") => (help ? beforeCrisis(input[box], meant[box]) : input[box]);
   // A dark word in who they are, beside what somebody says of themselves in another box, is asked about by itself.
   const theirsAlone = help && hears(meant.who) && [input.name, meant.call_you, meant.left_off].some(hears) && !(await inCrisis(meant.who, true));
   const bio = theirsAlone ? who : kept("who");
@@ -255,7 +264,8 @@ export const POST = handle(async (req: Request) => {
 
     if (out) return out;
 
-    if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return "limited";
+    // Everybody's is only looked at, so it comes first: a press that saves nothing uses up none of the person's own.
+    if ((await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS)) || (await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS))) return "limited";
 
     const b = await saveBrought(db, {
       userId: sess.userId,
@@ -265,7 +275,8 @@ export const POST = handle(async (req: Request) => {
       who: bio,
       pronouns: input.pronouns ?? guessedPronouns(who, left_off, locale),
       from: input.from,
-      left: leftOffFacts(kept("left_off")),
+      // The reader's yes may be about any line of it, and the character's first text is drawn from the whole.
+      left: help ? [] : leftOffFacts(left_off),
       about: calls ? [{ kind: "name", text: t("They go by {name}.", { name: calls }) }] : [],
       paused: help !== null,
     });
