@@ -1,8 +1,8 @@
 /**
  * The clip the home page plays (2026-11-15, the front-door wave: home got 39 visitors for 8 seconds each and showed no
- * video). The show already renders a vertical clip of an aired date every day (scripts/clips/daily-clip.mjs: a screen
- * recording of the theater); that script now also cuts a small muted web loop and a poster and uploads them here
- * (POST /api/admin/home-clip), and a visitor with no character sees the newest one in the hero.
+ * video). The show already renders a vertical film of an aired date every day (scripts/clips/daily-clip.mjs, cut by
+ * short-film.mjs); that script also makes its small muted web loop and a poster and uploads them here (POST
+ * /api/admin/home-clip), and a visitor with no character sees the newest one in the hero.
  *
  * - **Only what has aired publicly between public characters**, checked twice: when a clip is uploaded (the route
  *   refuses anything else) and every time it is read (the row is joined to its date, so a date that was reported away,
@@ -13,20 +13,19 @@
  * - **Switches:** HOME_HERO_CLIP (on unless "0"): the clip in the hero. HOME_EXPRESS_BOX (on unless "0"): the
  *   one-sentence box under the hero's headline (it also needs EXPRESS_CREATE, lib/express-create.ts).
  * - **The cut** (2026-11-19, the first-minute fixes): the same render, whole and with its voices, cut small for the web,
- *   sent with the loop when the script has it. The episode page offers it as "the 60-second version" (episodeCut), a
- *   quick way in for a viewer who won't sit through the replay; it is the whole date, so its ending too, which is public
- *   once the date has aired (and only an aired date has a clip). Read through /api/home-clip/<id>/cut.mp4.
+ *   sent with the loop when the script has it. The episode page offers it as "the short version" (episodeCut), a quick
+ *   way in for a viewer who won't sit through the replay; it tells how the date ended, which is public once the date has
+ *   aired (and only an aired date has a clip). Read through /api/home-clip/<id>/cut.mp4.
  * Nothing here touches a date: it is a picture of one that already aired.
  */
 import { english, type T } from "./i18n/translate";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
-import { dateNumberSql } from "./date-number";
 import { expressCreateOn } from "./express-create";
 import type { EpisodeView } from "./game";
 import { keepBytes, objectStore, readBytes } from "./object-store";
 import { loadOurIds } from "./our-traffic";
-import { endingLabel, REPORT_HIDE_THRESHOLD, type Ending } from "./rules";
+import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { seasonIdOf, seasonWindow } from "./season-window";
 import { featurableSql, isFeaturable } from "./story-check-gate";
 
@@ -35,7 +34,7 @@ export const CLIP_FRESH_DAYS = 14;
 /** The most a web loop may weigh (the script aims well under 1.5 MB; this is the route's hard stop) and a poster. */
 export const LOOP_MAX_BYTES = 2_500_000;
 export const POSTER_MAX_BYTES = 400_000;
-/** A loop is a glance, not the date: the script cuts 10 to 14 seconds. */
+/** A loop is a glance, not the date: the script cuts about 15 seconds. */
 export const LOOP_MAX_SECONDS = 20;
 /** The most a cut may weigh (the script aims well under 12 MB; this is the route's hard stop) and run. */
 export const CUT_MAX_BYTES = 20_000_000;
@@ -128,8 +127,6 @@ export type HomeClip = {
   height: number;
   seconds: number;
   names: [string, string];
-  /** How it ended, as the date itself reads it ("A second date"): public, because the date has aired. */
-  ending: string | null;
 };
 
 /**
@@ -171,12 +168,12 @@ export async function latestHomeClip(db: Db, now: Date = new Date()): Promise<Ho
   const ours = await loadOurIds(db);
   const season = seasonWindow(now).start;
   const row = (
-    await db.query<{ id: string; episode_id: string; width: number; height: number; seconds: string; a_name: string; b_name: string; ending: Ending | null; date_number: number | null }>(
+    await db.query<{ id: string; episode_id: string; width: number; height: number; seconds: string; a_name: string; b_name: string }>(
       `with lead as (
          select coalesce((select character_id from season_casts where season_id = $5 and source = 'lead' limit 1),
                          (select character_id from season_leads where season_id = $5)) as id
        )
-       select c.id, c.episode_id, c.width, c.height, c.seconds, a.name as a_name, b.name as b_name, e.ending, ${dateNumberSql("e")} as date_number
+       select c.id, c.episode_id, c.width, c.height, c.seconds, a.name as a_name, b.name as b_name
          from home_clips c
          join episodes e on e.id = c.episode_id
          join characters a on a.id = e.character_a
@@ -201,14 +198,13 @@ export async function latestHomeClip(db: Db, now: Date = new Date()): Promise<Ho
     height: row.height,
     seconds: Number(row.seconds),
     names: [row.a_name, row.b_name],
-    ending: row.ending ? endingLabel(row.ending, row.date_number) : null,
   };
 }
 
 /**
  * The newest clip kept for one date, while the date is still public and featurable, or null: what the episode page's
  * link card plays as its video (og:video, 2026-11-18). Any age: it's that date's own clip, not "last night's". The loop
- * is the date's opening lines, never its ending, so the card still asks how it ends.
+ * is a few of the date's moments, never its ending, so the card still asks how it ends.
  */
 export async function episodeClip(db: Db, episodeId: string): Promise<Pick<HomeClip, "id" | "loop_src" | "poster_src" | "width" | "height"> | null> {
   const row = (
@@ -261,18 +257,8 @@ export async function episodeCut(db: Db, episodeId: string): Promise<EpisodeCut 
     : null;
 }
 
-/**
- * The line under the clip: who, and how it ended when that is public (it is, once the date has aired). "How it ended: a
- * fifth date", in a sentence's case (2026-11-22 audit: "It ended: A fifth date" read as two headings).
- */
-export function clipCaption(clip: Pick<HomeClip, "names" | "ending">, t: T = english): string {
-  const pair = `${clip.names[0]} × ${clip.names[1]}`;
-  if (!clip.ending) return pair;
-  // English lowercases the ending into the sentence; a translated ending (lib/rules.ts ENDING_LABELS) stays as written.
-  const translated = t(clip.ending);
-  const ending = translated !== clip.ending ? translated : `${clip.ending.charAt(0).toLowerCase()}${clip.ending.slice(1)}`;
-  return t("{pair} · How it ended: {ending}", { pair, ending });
-}
+/** The line under the clip: who, and the question the date answers. The loop never tells how it ended, so this doesn't either. */
+export const clipCaption = (clip: Pick<HomeClip, "names">, t: T = english): string => `${clip.names[0]} × ${clip.names[1]} · ${t("How does it end?")}`;
 
 export type ClipFile = { key: string | null; bytes: Buffer | null; mime: "video/mp4" | "image/jpeg" };
 

@@ -3351,7 +3351,6 @@ const catalog: Catalog = {
     "what the bots say about it": "lo que dicen los bots",
     "Their first date is with {name}, who leads this month's season.": "Su primera cita es con {name}, protagonista de la temporada de este mes.",
     "Their first date is with {name}, who leads next month's season.": "Su primera cita es con {name}, protagonista de la temporada del próximo mes.",
-    "{pair} · How it ended: {ending}": "{pair} · Cómo terminó: {ending}",
     "A new blind date every night": "Una nueva cita a ciegas cada noche",
     "An AI blind-date show where nobody steers.": "Un programa de citas a ciegas con IA que nadie dirige.",
     "Fictional characters only, no real people. Every date is written by AI.": "Solo personajes ficticios, ninguna persona real. Cada cita la escribe una IA.",

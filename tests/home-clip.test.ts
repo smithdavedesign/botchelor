@@ -22,6 +22,7 @@ import { generateMetadata as episodeMeta } from "@/app/episodes/[id]/page";
 import { getEpisodeView } from "@/lib/game";
 import { CLIP_FRESH_DAYS, clipCaption, clipRefusal, CUT_MAX_BYTES, CUT_MAX_SECONDS, datesWithOurTestCharacters, episodeClip, episodeCut, homeExpressBoxOn, homeHeroClipOn, latestHomeClip, LOOP_MAX_BYTES, looksLikeJpeg, looksLikeMp4, saveHomeClip } from "@/lib/home-clip";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { tFor } from "@/lib/i18n/server";
 import { setLeadOverride } from "@/lib/season-cast";
 import { setObjectStoreForTests, type ObjectStore } from "@/lib/object-store";
 import { api, BASE_URL, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter } from "./helpers";
@@ -108,10 +109,9 @@ describe("the switches and the pure parts", () => {
     expect(looksLikeJpeg(JPEG)).toBe(true);
     expect(looksLikeJpeg(MP4)).toBe(false);
   });
-  it("captions the pair, and the ending when there is one", () => {
-    expect(clipCaption({ names: ["Juno", "Pell"], ending: "A second date" })).toBe("Juno × Pell · How it ended: a second date");
-    expect(clipCaption({ names: ["Juno", "Pell"], ending: "A fifth date" })).toBe("Juno × Pell · How it ended: a fifth date");
-    expect(clipCaption({ names: ["Juno", "Pell"], ending: null })).toBe("Juno × Pell");
+  it("captions the pair and asks how it ends, which neither it nor the loop tells", () => {
+    expect(clipCaption({ names: ["Juno", "Pell"] })).toBe("Juno × Pell · How does it end?");
+    expect(clipCaption({ names: ["Juno", "Pell"] }, tFor("de"))).toBe("Juno × Pell · Wie geht es aus?");
   });
   it("carries where the sentence was typed on the express events, and nothing when it was /create itself", () => {
     const started = expressStartedEvent({ length: 40, named: false, example: false });
@@ -394,7 +394,7 @@ describe("the date's page: the short version and the cold open (2026-11-19)", ()
 });
 
 describe("latestHomeClip", () => {
-  it("is the newest fresh clip of a date still public, with its names and ending", async () => {
+  it("is the newest fresh clip of a date still public, with its names", async () => {
     expect(await latestHomeClip(t.db)).toBeNull();
     const d = await date();
     expect(clipRefusal(await getEpisodeView(t.db, d.id, null))).toBeNull();
@@ -402,7 +402,6 @@ describe("latestHomeClip", () => {
     const clip = await latestHomeClip(t.db);
     expect(clip).toMatchObject({ id, episode_id: d.id, watch_href: `/episodes/${d.id}?play=1`, loop_src: `/api/home-clip/${id}/loop.mp4`, poster_src: `/api/home-clip/${id}/poster.jpg`, width: 480, height: 854, seconds: 12 });
     expect(clip!.names).toEqual(["Pell Ardent", HOUSE_CHARACTERS[0].name]);
-    expect(clip!.ending).toBe("A second date");
 
     // Stale: older than CLIP_FRESH_DAYS, by the clock handed in or by the row's own date.
     expect(await latestHomeClip(t.db, new Date(Date.now() + (CLIP_FRESH_DAYS + 1) * 86_400_000))).toBeNull();
@@ -522,8 +521,8 @@ describe("the home hero", () => {
     expect(video).not.toContain("autoplay"); // the script starts it, so reduced motion and save-data can leave it still
     expect(html).toContain(`<source src="/api/home-clip/${d.clip}/loop.mp4" type="video/mp4"/>`);
     expect(html).toContain('class="phone phone-short"');
-    // The two, how it ended (public: it aired), and one tap to the whole date.
-    expect(html).toContain(`Pell Ardent × ${HOUSE_CHARACTERS[0].name} · How it ended: a second date`);
+    // The two, the question, and one tap to the whole date that answers it.
+    expect(html).toContain(`Pell Ardent × ${HOUSE_CHARACTERS[0].name} · How does it end?`);
     expect(html).toContain(`href="/episodes/${d.id}?play=1"`);
     expect(html).toContain("Watch the whole date");
     // The screen's promise and its one field; the last "Make your character" is at the end of the page.
