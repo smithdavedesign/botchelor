@@ -55,6 +55,13 @@ describe("the header's six doors on one row", () => {
 });
 
 describe("the header's one row on a phone", () => {
+  // Linux draws the same words a few pixels wider than a phone does, and that alone put Indonesian on two rows.
+  it("keeps the pill to the room the wordmark and the menu button leave it, whatever the font does", () => {
+    const words = media(css, "@media (345px <= width <= 900px)", ".token-word {");
+    expect(words).toMatch(/a\.token-pill--dates \{\s*max-width: calc\(100vw - 13\.5rem\);/);
+    expect(words).toMatch(/\.token-word \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/);
+  });
+
   // Measured in a browser on 2026-12-28: at 360px, the commonest width, the words after the count have 100px beside the
   // wordmark and the menu button. A letter takes about 7.4 of them, a Japanese or Korean sign about 14.6.
   it.each(Object.entries(CATALOGS))("in %s the words after the count fit", (_, { client }) => {
