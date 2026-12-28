@@ -13,7 +13,7 @@
 import { TIPPED_NO_POINTS, tippedSql } from "./tipped";
 import { isHouseBotSql } from "./house-bots";
 import { airSeasonSql, fileDates, seasonKeysOn } from "./show-seasons";
-import { knownToSql } from "./brought";
+import { filmedSql, knownToSql } from "./brought";
 import { soft } from "./soft";
 import { seasonWindow } from "./season-window";
 import { callRecord, NO_CALLS, runNote } from "./streaks";
@@ -274,7 +274,7 @@ export async function notifyRescored(db: Db, id: string): Promise<number> {
     is_public: boolean; tipped: boolean; a: string; b: string; a_house: boolean; b_house: boolean;
   }>(
     `select p.user_id, p.pick, p.drama_pick, e.ending, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ${tippedSql()} as tipped,
-            ca.name as a, cb.name as b, ca.is_house as a_house, cb.is_house as b_house
+            ${filmedSql("ca", "name", "p.user_id")} as a, ${filmedSql("cb", "name", "p.user_id")} as b, ca.is_house as a_house, cb.is_house as b_house
        from predictions p join episodes e on e.id = p.episode_id
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null`,
@@ -311,7 +311,7 @@ export async function notifyRescored(db: Db, id: string): Promise<number> {
 export async function notifyOwnersAired(db: Db, id: string, skip: (string | null | undefined)[] = []): Promise<void> {
   const r = (
     await db.query<{ creator_id: string | null; visibility: string; a: string; b: string; owner_a: string | null; owner_b: string | null }>(
-      `select e.creator_id, e.visibility, ca.name as a, cb.name as b, ca.owner_id as owner_a, cb.owner_id as owner_b
+      `select e.creator_id, e.visibility, ${filmedSql("ca", "name", "null")} as a, ${filmedSql("cb", "name", "null")} as b, ca.owner_id as owner_a, cb.owner_id as owner_b
          from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
         where e.id = $1 and e.revealed_at is not null`,
       [id],

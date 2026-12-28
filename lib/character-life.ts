@@ -23,7 +23,7 @@
  */
 import { POST as postEpisode } from "@/app/api/episodes/route";
 import { track } from "./analytics";
-import { knownToSql, offShowSql } from "./brought";
+import { filmedSql, knownToSql, offShowSql } from "./brought";
 import { markShowPaidRequest } from "./cast-date-request";
 import { lessonsSince } from "./character-lessons";
 import { runningChemistry } from "./chemistry-shifts";
@@ -271,7 +271,7 @@ type LifeAired = {
  */
 export async function lifeTextAfterAir(db: Db, episodeId: string, opts: { now?: Date; skip?: readonly (string | null | undefined)[] } = {}): Promise<{ life: boolean; sent: number }> {
   const { rows } = await db.query<LifeAired>(
-    `select e.id, e.ending, e.setup->>'venue' as venue, e.created_at, e.reflections, e.sides, b.name as partner, a.name, a.owner_id, a.id as character_id,
+    `select e.id, e.ending, e.setup->>'venue' as venue, e.created_at, e.reflections, e.sides, ${filmedSql("b", "name", "a.owner_id")} as partner, a.name, a.owner_id, a.id as character_id,
             (select t.id from companion_threads t where t.character_id = a.id and t.user_id = a.owner_id and t.muted_proactive = false and t.paused_at is null) as thread_id
        from episodes e
        join characters a on a.id = e.character_a

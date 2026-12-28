@@ -477,6 +477,22 @@ describe("a reply as messages", () => {
     expect(companionMessages({ ...base, character: character() })[0].content).toContain('Answer only JSON: {"messages":');
   });
 
+  it("sends the messages alone when the model puts something in front of them: beside them is a note to itself", () => {
+    const answer = '{"side":"I burned the tray and blamed the oven; they said I owe them","messages":["So about that croissant."]}';
+
+    for (const raw of [`Here you go: ${answer}`, `<think>They left off at {the bakery}. {"messages": ["one line"]}</think>\n${answer}`, `[${answer}]`, `Sure!\n\n\`\`\`json\n${answer}\n\`\`\``]) expect(replyBubbles(raw, "X"), raw).toEqual(["So about that croissant."]);
+
+    // Cut off: nothing after the list is one, and half a message isn't either.
+    expect(replyBubbles('{"messages":["So about that croissant."],"side":"I burned the tray","private":"fal', "X")).toEqual(["So about that croissant."]);
+    expect(replyBubbles('Here you go: {"side":"I burned the tray","messages":["So about th', "X")).toEqual([]);
+    expect(replyBubbles("Here you go: {'side': 'I burned the tray', 'messages': ['So about that croissant.']}", "X")).toEqual([]);
+    // A quote it forgot to escape: half a message is never sent for the whole one.
+    expect(replyBubbles('{"messages":["She said "no" and left.","ok then"]}', "X")).toEqual([]);
+    expect(replyBubbles('{"messages":["So about that croissant.","She said "no" and left."]}', "X")).toEqual(["So about that croissant."]);
+    // Braces of its own in plain words.
+    expect(replyBubbles('I wrote {you} on the tray.\n\nIt said "messages" on the box.', "X")).toEqual(["I wrote {you} on the tray.", 'It said "messages" on the box.']);
+  });
+
   it("is empty when nothing is left", () => {
     expect(replyBubbles("   \n\n  ", "X")).toEqual([]);
     expect(replyBubbles("*waves*", "X")).toEqual([]);

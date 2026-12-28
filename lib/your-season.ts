@@ -24,7 +24,6 @@ import { firstNameOf } from "./social/person-names";
 import { soft } from "./soft";
 import type { CrisisResources } from "./crisis";
 import { saysMinor } from "./age-said";
-import { declaredMinor, UNDER_18_MESSAGE } from "./minor-flags";
 import { yourSeasonOpen } from "./your-season-switch";
 import { aboutThemselves, personaProblem, startStepIn, type Persona, type StepInNext, type StepInWho } from "./step-in";
 
@@ -277,7 +276,6 @@ export async function startYourSeason(db: Db, userId: string, input: { into: Sea
   if (!yourSeasonOpen()) return CLOSED;
   const open = await loadOpen(db, userId);
   if (open) return { ok: true, view: viewOf(open, await datesOf(db, open), t) };
-  if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
   if (!(SEASON_INTO as readonly string[]).includes(input.into)) return fail(422, "invalid_request", "Pick who you're into: women, men or everyone.");
   const problem = personaProblem(input.persona);
   if (problem && !saysMinor(input.persona.about)) return fail(422, "persona_invalid", problem);

@@ -9,23 +9,27 @@
  */
 import { ageInStory, type AgeBox, type Whose } from "./age-ask";
 import { underageItem, underageLine } from "./age-said";
+import { NAME_MAX_WORDS, nameWords } from "./field-limits";
 import { characterCopy } from "./franchises";
 import { DEFAULT_LOCALE, type Locale } from "./i18n/locales";
 import { cleanName } from "./import-character";
 import { foreignInEnglish } from "./language-check";
 import type { Model } from "./model";
-import { checkFamilyTalk, sheetPgMatch, trippedWords, type RejectReason } from "./safety";
+import { checkFamilyTalk, sheetPgMatch, trippedWords, type RejectReason, type SheetMatch } from "./safety";
 import { escapeRegExp } from "./text";
 
 export type BringWords = { name: string; who: string; call_you: string; left_off: string };
 
 export type BringField = keyof BringWords;
 
-/** `story`: from someone else's book, film, show or game. `unread`: in a language the check couldn't read just now. */
-export type BringReason = "minor" | "story" | "real_person" | "pg" | "personal" | "unread" | "other";
+/** `story`: from someone else's book, film, show or game. `unread`: in a language the check couldn't read just now. `long`: a name of too many words. */
+export type BringReason = "minor" | "story" | "real_person" | "pg" | "personal" | "unread" | "long" | "other";
 
-/** `phrase`: the words that did it, for the page to quote. Never for `minor`: that would be a way to find words that pass. */
-export type BringProblem = { field: BringField; reason: BringReason; phrase?: string };
+/**
+ * `phrase`: the words that did it, for the page to quote. Never for `minor`: that would be a way to find words that pass.
+ * `count`: how many words a `long` name has.
+ */
+export type BringProblem = { field: BringField; reason: BringReason; phrase?: string; count?: number };
 
 const REASON: Record<RejectReason, BringReason> = {
   minor: "minor",
@@ -40,7 +44,10 @@ const REASON: Record<RejectReason, BringReason> = {
   injection: "other",
 };
 
-/** "The bad boy at my high school": the sheet check knows "high school student", and lets a sweetheart from one through. */
+/**
+ * "The bad boy at my high school": the sheet check knows "high school student", and lets a sweetheart from one through. "My
+ * bully from high school, now my boss" is a grown-up, so it's the reader's to say.
+ */
 const AT_A_SCHOOL_FOR_MINORS = /\b(?:boys?|girls?|guys?|kids?|students?|jocks?|bull(?:y|ies)|nerds?|crush|cheerleaders?|captain|classmates?)\s+(?:at|in|from|of)\s+(?:(?:my|our|the|a|his|her|their)\s+)?(?:high|middle|secondary|junior high|boarding)[\s-]?school\b/i;
 
 /**
@@ -64,6 +71,39 @@ export type AskWhose = (box: Extract<AgeBox, BringField>) => Promise<Whose | nul
 /** Somebody else, or a count of something: neither the character nor whoever wrote it. */
 const passes = (whose: Whose | null): whose is "somebody" | "nobody" => whose === "somebody" || whose === "nobody";
 
+/** A name past what one may have here. The other app's labels around it aren't counted: they come off (cleanName). */
+function longName(typed: string): BringProblem | null {
+  const count = nameWords(typed.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").split(/\s+/).map(cleanName).join(" "));
+
+  return count > NAME_MAX_WORDS ? { field: "name", reason: "long", count } : null;
+}
+
+/** Whether the lists hear an age said of the character, by name or as he or she. "Kai's 7 year old daughter" is hers. */
+function saysTheirAge(who: string, called: string): boolean {
+  const said = who.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(called)}['’]s(?![\\p{L}\\p{N}])`, "giu"), "his");
+
+  return underageLine(said, called) !== null || underageItem(said, called);
+}
+
+/**
+ * What the sheet's check finds in who they are. Its words for somebody under 18 may be about anybody ("drives like a
+ * teenager"), so it goes by whose they are (`ask`), as the last box does, and the rest is still checked. The whole sheet
+ * is read again when the character is put on the show.
+ */
+async function sheetTrips(who: string, ask: () => Promise<Whose | null>): Promise<SheetMatch | null> {
+  const tripped = sheetPgMatch(who);
+
+  if (tripped?.reason !== "minor") return tripped;
+  const theirs = await ask();
+
+  if (!passes(theirs)) return tripped;
+  // The phrase comes in small letters, one space between two words.
+  const rest = who.replace(new RegExp(tripped.phrase.split(" ").map(escapeRegExp).join("[^\\p{L}\\p{N}]+"), "giu"), " ");
+  const other = rest === who ? tripped : await sheetTrips(rest, ask);
+
+  return other ?? (checkFamilyTalk(who, theirs).ok ? null : tripped);
+}
+
 /** A character called Seven: spelled the way their name is, it's no age. "Seven is seven years old" still has one. */
 const NUMBER_NAME = /^(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen)$/i;
 
@@ -75,7 +115,7 @@ const withoutNumberName = (text: string, names: readonly string[]): string =>
  * age a box has is only asked when it seems to have one.
  */
 async function problemIn({ name, who, call_you, left_off }: BringWords, called: string, whose: AskWhose): Promise<BringProblem | null> {
-  if (!passes(await ageInStory("who", who, called, () => whose("who"))) || AT_A_SCHOOL_FOR_MINORS.test(who)) return { field: "who", reason: "minor" };
+  if (!passes(await ageInStory("who", who, called, () => whose("who"))) || (AT_A_SCHOOL_FOR_MINORS.test(who) && !passes(await whose("who")))) return { field: "who", reason: "minor" };
 
   if (!passes(await ageInStory("left_off", left_off, called, () => whose("left_off")))) return { field: "left_off", reason: "minor" };
 
@@ -87,11 +127,13 @@ async function problemIn({ name, who, call_you, left_off }: BringWords, called: 
 
   if (real) return { field: "who", reason: "real_person", phrase: real };
 
-  for (const [field, text] of [["name", name], ["who", withoutNumberName(who, [called, name])]] as const) {
-    const tripped = sheetPgMatch(text);
+  const named = sheetPgMatch(name);
 
-    if (tripped) return refused(field, tripped.reason, tripped.phrase);
-  }
+  if (named) return refused("name", named.reason, named.phrase);
+
+  const told = await sheetTrips(withoutNumberName(who, [called, name]), async () => (saysTheirAge(who, called) ? "character" : whose("who")));
+
+  if (told) return refused("who", told.reason, told.phrase);
 
   for (const [field, text] of [["call_you", call_you], ["left_off", left_off]] as const) {
     const said = checkFamilyTalk(text);
@@ -126,7 +168,7 @@ export async function bringProblem(words: BringWords, { person, writer, locale, 
 
   if (underageLine(words.name, name) || underageItem(words.name, name) || sheetPgMatch(words.name)?.reason === "minor") return { problem: { field: "name", reason: "minor" }, english: words };
 
-  const typed = await problemIn({ ...words, name }, name, whose);
+  const typed = (await problemIn({ ...words, name }, name, whose)) ?? longName(words.name);
 
   if (typed) return { problem: typed, english: words };
 

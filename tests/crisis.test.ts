@@ -174,8 +174,13 @@ describe("how plainly it's said", () => {
       "I don't want to live in the city anymore, I told him.",
       "I don't want to live without him, I told my sister.",
       "I want to die in his arms, very old, after a good soup.",
+      "I told him I'm ready to take my life back after the divorce.",
+      "I want to take my life into my own hands.",
+      "I'm going to take my life more seriously, he says.",
     ])
       expect(level(text), text).toBe("asked");
+
+    for (const text of ["I'm ready to take my life.", "I want to take my own life tonight.", "I'm going to take my life in an hour.", "I'm going to take my life in the garage tonight.", "I'm going to end my life in the garage."]) expect(level(text), text).toBe("stated");
   });
 
   it("is nothing when it's a figure of speech, a kitchen knife or an ordinary day", () => {

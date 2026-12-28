@@ -1,5 +1,6 @@
 import type { StoredInner } from "./inner-life";
 import { isShowDate } from "./show-spoilers";
+import { filmedSql } from "./brought";
 import type { Db } from "./db";
 import type { Reflections } from "./reflection";
 import { dateNumberSql } from "./date-number";
@@ -76,11 +77,14 @@ export async function hasWatched(db: Db, userId: string, episodeId: string): Pro
 
 type Row = { id: string; ending: Ending; venue: string | null; reflections: Reflections | null; side: "a" | "b"; partner: string; partner_id: string; a_name: string; b_name: string; a_house: boolean; b_house: boolean; date_number: number | null; created_at: Date | string };
 
+/** Whose text or prompt it goes in: the owner of the character whose last date it is. */
+const READER = "case when e.character_a = $1 then a.owner_id else b.owner_id end";
+
 const select = (where: string) => `select e.id, e.ending, e.setup->>'venue' as venue, e.reflections, e.created_at,
             case when e.character_a = $1 then 'a' else 'b' end as side,
-            case when e.character_a = $1 then b.name else a.name end as partner,
+            case when e.character_a = $1 then ${filmedSql("b", "name", READER)} else ${filmedSql("a", "name", READER)} end as partner,
             case when e.character_a = $1 then b.id else a.id end as partner_id,
-            a.name as a_name, b.name as b_name, a.is_house as a_house, b.is_house as b_house,
+            ${filmedSql("a", "name", READER)} as a_name, ${filmedSql("b", "name", READER)} as b_name, a.is_house as a_house, b.is_house as b_house,
             ${dateNumberSql("e")} as date_number
        from episodes e
        join characters a on a.id = e.character_a

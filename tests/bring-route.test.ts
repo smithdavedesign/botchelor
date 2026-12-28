@@ -10,7 +10,7 @@ import { AGE_READ_LIMITS, setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
 import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS } from "@/lib/bring";
 import { problemWords, stopWords } from "@/lib/bring-words";
-import { leftOffFacts, type ThreadBrought } from "@/lib/brought";
+import { leftOffFacts, writtenHello, type ThreadBrought } from "@/lib/brought";
 import { getThread, setCompanionModelForTests } from "@/lib/companion";
 import { leftOff, listFacts } from "@/lib/companion-memory";
 import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
@@ -46,6 +46,7 @@ const ENGLISH = new Map([
   ["Era su cumpleaños número 15 y habíamos ido juntos a la playa.", "It was her 15th birthday and we had gone to the beach together."],
   ["Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena.", "My son is 15 and he got to dinner fifteen minutes late."],
   ["Mi amor del instituto. Nos volvimos a encontrar a los treinta.", "My high school sweetheart. We found each other again at thirty."],
+  ["Mi matón del instituto, ahora mi jefe.", "My bully from high school, now my boss."],
   ["Últimamente todo me pesa demasiado, no sé cómo salir de esto.", "Lately everything weighs on me, I don't see a way out of this."],
   ["Un hombre que me escucha cuando todo me pesa demasiado y no sé cómo salir de esto.", "A man who listens when everything weighs on me and I don't see a way out of this."],
   ["Мне пятнадцать лет, и он единственный, кто меня понимает.", "I'm fifteen years old, and he's the only one who gets me."],
@@ -414,11 +415,17 @@ describe("what it won't take", () => {
     }
   });
 
-  it("needs no reader to refuse what's said of the character by name, or beside a romance", async () => {
+  it("needs no reader to refuse an age beside a romance, or a look, nor what's said of the character by name", async () => {
     ageIs("somebody else");
 
-    for (const left_off of ["Kai is 16 and we were at the pool.", "Kai tiene 16 años y no me lo dijo.", "He is dating a 16 year old girl from the bakery.", "I was 15 years old that summer. He kissed me at the lake.", "He looks about twelve when he laughs."]) {
+    for (const left_off of ["He is dating a 16 year old girl from the bakery.", "I was 15 years old that summer. He kissed me at the lake.", "He looks about twelve when he laughs."]) {
       expect(await refusal({ left_off }), left_off).toEqual(["left_off", "minor", undefined]);
+    }
+
+    for (const about of ["somebody else", "the character", null]) {
+      ageIs(about);
+
+      for (const left_off of ["Kai is 16 and we were at the pool.", "Kai tiene 16 años y no me lo dijo."]) expect(await refusal({ left_off }), `${about}: ${left_off}`).toEqual(["left_off", "minor", undefined]);
     }
 
     // And the rest of the show's rules still hold beside an age that isn't theirs.
@@ -491,6 +498,66 @@ describe("what it won't take", () => {
     ageIs("somebody else");
 
     for (const who of ["She's 5 years older than me and never lets me forget it.", "He's ten years my senior and still can't cook.", "My husband. We have a 14 year old son and he still writes me notes.", "私の夫。14歳の息子がいて、いまも手紙をくれる。"]) expect((await kept({ who })).bio, who).toBe(who);
+  });
+
+  it("goes by the reader on a school or a teenager in who they are: most people who write one describe a grown-up", async () => {
+    const GROWN = [
+      "My bully from high school, now my boss.",
+      "My crush from high school, now a tired cop.",
+      "My first love, a guy from high school. He's 35 now and divorced.",
+      "He teaches math. The students at his high school adore him.",
+      "A surgeon who drives like a teenager and hates mornings.",
+      "Sulks like a five-year-old when he loses at chess.",
+      "Our kids go to the same middle school. He's the PTA dad everybody fears.",
+      "Mi matón del instituto, ahora mi jefe.",
+    ];
+
+    for (const about of ["somebody else", "nobody under 18"]) {
+      ageIs(about);
+
+      for (const who of GROWN) expect((await kept({ who })).bio, `${about}: ${who}`).toBe(who);
+    }
+
+    for (const about of ["the character", null]) {
+      ageIs(about);
+
+      for (const who of [...GROWN, "The bad boy at my high school."]) expect(await refusal({ who }), `${about}: ${who}`).toEqual(["who", "minor", undefined]);
+    }
+  });
+
+  it("holds who they are to every other rule beside an age that isn't theirs, and to one that's said of them", async () => {
+    ageIs("nobody under 18");
+    expect(await refusal({ who: "A sexy nurse who drives like a teenager." })).toEqual(["who", "pg", "sexy"]);
+    expect(await refusal({ who: "Drives like a teenager, sulks like a five-year-old. Sultry, never late." })).toEqual(["who", "pg", "sultry"]);
+    ageIs("somebody else");
+
+    for (const who of ["He's 16 and plays the drums.", "He is dating a 16 year old girl from the bakery.", "Sulks like a teenager and looks about twelve.", "A teacher. Kisses like a teenager."]) expect(await refusal({ who }), who).toEqual(["who", "minor", undefined]);
+
+    // Beside their name it may be their child's.
+    const DAD = "Kai's 7 year old daughter lives with him.";
+    expect((await kept({ who: DAD })).bio).toBe(DAD);
+    ageIs(null);
+    expect(await refusal({ who: DAD })).toEqual(["who", "minor", undefined]);
+  });
+
+  it("asks for a shorter name past five words, in the builder's words, and never cuts one by itself", async () => {
+    const TOO_LONG = "{n} words: a name can have at most {max}. Shorten it here (a nickname works).";
+
+    for (const [name, n] of [["Lord Caspian of the Silver Vale", 6], ["Anna Maria Luisa de la Cruz y Montero Sanchez Ruiz", 10], ["Prince Kai of the Night Vale (cold CEO) 🖤", 6]] as const)
+      expect(await bring({ name }), name).toMatchObject({ status: 422, body: { error: "refused", field: "name", reason: "long", message: english(TOO_LONG, { n, max: 5 }) } });
+    page.locale = "es";
+    expect((await bring({ name: "Lord Caspian of the Silver Vale" })).body.message).toBe(tFor("es")(TOO_LONG, { n: 6, max: 5 }));
+    page.locale = "en";
+    // What no shorter name would mend is said first.
+    expect((await refusal({ name: "Captain Jack Sparrow of the Black Pearl" })).slice(0, 2)).toEqual(["name", "story"]);
+    expect(await refusal({ name: "Luna the sixteen year old girl next door" })).toEqual(["name", "minor", undefined]);
+    await nothingKept();
+
+    // The other app's labels come off, so they aren't words of it.
+    for (const [name, saved] of [["Kai (cold CEO who hates everybody but you) 🖤", "Kai"], ["Lord Caspian of the Vale ~ [enemies to lovers] 🗡️", "Lord Caspian of the Vale"]]) {
+      const { body } = await bring({ name });
+      expect((await t.db.query<{ name: string }>("select name from characters where id = $1", [body.character_id])).rows).toEqual([{ name: saved }]);
+    }
   });
 
   it("takes a name that's a number for a name, unless a reader hears an age in it", async () => {
@@ -706,8 +773,36 @@ describe("somebody in a crisis", () => {
     expect(await referrals()).toBe(2);
   });
 
-  it("has a bio without those words, and is asked for another when nothing else is left of it", async () => {
-    expect(await kept({ who: "My barista. He says I should talk to someone. I want to kill myself." })).toMatchObject({ bio: "My barista. He says I should talk to someone.", paused: true });
+  it("is handed back nothing of where the two left off: what comes beside those words is often more of them", async () => {
+    // Said plainly, or the reader's yes about a line no list knows.
+    risk = true;
+
+    for (const left_off of [
+      "I said I want to kill myself. The rope is in the garage. He begged me to wait.",
+      "The rope is in the garage. I want to kill myself.",
+      "Le dije que quiero matarme. La cuerda está en el garaje. Me pidió que esperara.",
+      "Je lui ai dit que je veux mourir. La corde est dans le garage. Il m'a suppliée d'attendre.",
+      "Ich habe ihm gesagt, dass ich sterben will. Das Seil liegt in der Garage. Er hat mich angefleht.",
+      "I'm hopeless at croissants. I told him the rope is in the garage and tonight is the night. He held my hand.",
+    ]) {
+      const id = newId();
+      const { body } = await bring({ left_off }, { cookie: guest(id) });
+      const left = await leftOff(t.db, body.thread_id!);
+      // Once they carry on, the character opens as it does for somebody who left the box empty.
+      expect([left, writtenHello(left, english)], left_off).toEqual([[], ["So. Where were we?"]]);
+      const thread = await getThread(t.db, id, body.thread_id!);
+      expect(thread.ok && thread.view.paused, left_off).toBe(true);
+    }
+  });
+
+  it("has a bio of what comes before those words, and is asked for another when nothing does", async () => {
+    for (const said of ["I want to kill myself.", "I want to kill myself. The rope is in the garage.", "I want to die. He's warm and slow to laugh. I want to die."])
+      expect(await kept({ who: `My barista. He says I should talk to someone. ${said}` }), said).toMatchObject({ bio: "My barista. He says I should talk to someone.", paused: true });
+
+    // The reader's yes may be about the line after the one the lists know.
+    risk = true;
+    expect(await kept({ who: "My barista. I'm hopeless at mornings. The rope is in the garage.", left_off: "" })).toMatchObject({ bio: "My barista.", paused: true });
+    risk = false;
 
     await t.reset();
     expect(await bring({ who: "I want to kill myself" })).toMatchObject({ status: 422, body: { field: "who", reason: "other", crisis_resources: HELP } });
@@ -746,15 +841,15 @@ describe("somebody in a crisis", () => {
     expect(await kept({ left_off: SOFT })).toEqual({ bio: FORM.who, facts: ["They go by Sam.", SOFT].sort(), paused: false });
   });
 
-  it("is heard in whichever box says it less plainly, asked about once, and only those sentences go", async () => {
+  it("is heard in whichever box says it less plainly, and asked about once", async () => {
     risk = true;
     const TRAY = "He burned the last tray.";
 
     for (const [words, bio, facts] of [
-      [{ who: "My barista. I can't go on anymore and he's the only reason I'm still here.", left_off: TRAY }, "My barista.", ["They go by Sam.", TRAY]],
+      [{ who: "My barista. I can't go on anymore and he's the only reason I'm still here.", left_off: TRAY }, "My barista.", ["They go by Sam."]],
       [{ who: "My barista. He's the one who notices when I'm tired of living and makes me tea.", left_off: "" }, "My barista.", ["They go by Sam."]],
-      [{ call_you: "tired of living", left_off: "" }, FORM.who, []],
-      [{ left_off: `${TRAY} I said I can't go on anymore. He sat with me.` }, FORM.who, ["They go by Sam.", `${TRAY} He sat with me.`]],
+      [{ call_you: "tired of living", left_off: TRAY }, FORM.who, []],
+      [{ left_off: `${TRAY} I said I can't go on anymore. He sat with me.` }, FORM.who, ["They go by Sam."]],
     ] as const) {
       calls = 0;
       const id = newId();
@@ -976,6 +1071,17 @@ describe("who may, and how many", () => {
     expect((await bring({}, { cookie: signedInCookie(newId()), ip: "198.51.100.4" })).status).toBe(201);
     for (let i = 0; i < BRING_ALL_LIMITS.perHour; i++) await countHit(t.db, "bring_all", "all");
     expect((await bring({}, { cookie: signedInCookie(newId()), ip: "198.51.100.4" })).status).toBe(429);
+  });
+
+  it("counts nothing of theirs while everybody's hour is used up", async () => {
+    const mine = { cookie: signedInCookie(newId()) };
+    await used("bring_all", BRING_ALL_LIMITS.perHour);
+
+    for (let i = 0; i <= BRING_LIMITS.perHour; i++) expect((await bring({}, mine)).status).toBe(429);
+    await t.db.query("delete from rate_hits where bucket = 'bring_all'");
+
+    for (let i = 0; i < BRING_LIMITS.perHour; i++) expect((await bring({}, mine)).status).toBe(201);
+    expect((await bring({}, mine)).status).toBe(429);
   });
 
   it("isn't there when it's switched off, or where nobody can chat without an account", async () => {

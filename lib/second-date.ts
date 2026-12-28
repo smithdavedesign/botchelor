@@ -12,8 +12,9 @@
  * date booked on the shared budget "using texts as consent"; David: fix it). A second date is a choice about this one
  * person, so their owner makes it.
  */
-import { knownToSql } from "./brought";
+import { filmedSql, knownToSql } from "./brought";
 import type { Db } from "./db";
+import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql, publicDateSql } from "./date-number";
 import { takenWith } from "./partners";
 import { loadRelationship, type End, type Plan, type PlanSource } from "./relationships";
@@ -63,7 +64,7 @@ type DateRow = {
 
 async function loadDate(db: Db, episodeId: string, viewerId: string): Promise<DateRow | null> {
   const { rows } = await db.query<DateRow>(
-    `select e.id, e.status, e.visibility, e.ending, e.sides, a.id as a_id, b.id as b_id, a.name as a_name, b.name as b_name,
+    `select e.id, e.status, e.visibility, e.ending, e.sides, a.id as a_id, b.id as b_id, ${filmedSql("a", "name", "$2::text")} as a_name, ${filmedSql("b", "name", "$2::text")} as b_name,
             a.owner_id as a_owner, b.owner_id as b_owner, a.open_to_dates as a_open, b.open_to_dates as b_open,
             (select f.id from episodes f where f.followup_of = e.id limit 1) as planned,
             coalesce(${dateNumberSql("e")}, 1) as date_number,
@@ -87,7 +88,7 @@ async function loadDate(db: Db, episodeId: string, viewerId: string): Promise<Da
             and p.id <> e.id and p.varies_episode_id is null and p.followup_of is distinct from e.id
             and p.created_at > (select min(r.created_at) from second_date_requests r where r.episode_id = e.id)
           order by p.created_at limit 1) later on true
-      where e.id = $1`,
+      where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`,
     [episodeId, viewerId],
   );
   return rows[0] ?? null;

@@ -3,6 +3,7 @@
  * visitor's language. Said by the server, which knows why, so none of it is in anybody else's page.
  */
 import type { BringProblem } from "./bring-check";
+import { NAME_MAX_WORDS } from "./field-limits";
 import type { T } from "./i18n/translate";
 import { UNDER_18_MESSAGE } from "./minor-flags";
 
@@ -33,8 +34,11 @@ export function stopWords(t: T, stop: BringStop): string {
 }
 
 /** What to change in one box. Never which words, for somebody under 18: that would be a way to find words that pass. */
-export function problemWords(t: T, { reason, phrase: words }: BringProblem): string {
+export function problemWords(t: T, { reason, phrase: words, count = 0 }: BringProblem): string {
   if (reason === "minor") return t("This reads as somebody under 18. Every character here is an adult, so we can't bring them in.");
+
+  if (reason === "long") return t("{n} words: a name can have at most {max}. Shorten it here (a nickname works).", { n: count, max: NAME_MAX_WORDS });
+
   if (reason === "personal") return t("Leave out phone numbers, addresses, emails and links.");
   if (reason === "unread") return t("We couldn't read this just now. Try again in a minute.");
   if (words && reason === "story") return t("“{words}” is from somebody else's story. Here they need a name and a life you made up.", { words });

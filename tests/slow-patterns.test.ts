@@ -6,7 +6,7 @@ import { POST as postBeacon } from "@/app/api/e/route";
 import { POST as postMcp } from "@/app/api/mcp/route";
 import { settleSheet, type SheetRead } from "@/lib/adult/step-in-tracker-read";
 import { ageAbroad } from "@/lib/age-abroad";
-import { calledMinor, maySayMinor, noAgeReaders } from "@/lib/age-ask";
+import { calledMinor, maySayMinor } from "@/lib/age-ask";
 import { saysMinor, underageChat, underageItem, underageLine } from "@/lib/age-said";
 import { bringProblem } from "@/lib/bring-check";
 import { leftOffFacts } from "@/lib/brought";
@@ -106,7 +106,7 @@ const card = (fields: Record<string, string>): string => JSON.stringify({ name: 
 
 const READERS = {
   "ageAbroad": ageAbroad,
-  "calledMinor": (text) => calledMinor(noAgeReaders, text),
+  "calledMinor": (text) => calledMinor(text, async () => null),
   "cleanName": cleanName,
   "crisisIntent": crisisIntent,
   "crisisStated": crisisStated,

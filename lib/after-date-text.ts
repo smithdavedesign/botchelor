@@ -1,4 +1,4 @@
-import { knownToSql } from "./brought";
+import { filmedSql, knownToSql } from "./brought";
 import { postFromCharacter, threadIdFor } from "./companion";
 import { storedOffers } from "./companion-offers";
 import { textPhoto } from "./date-photo";
@@ -126,12 +126,12 @@ type Row = {
 async function load(db: Db, userId: string, episodeId: string): Promise<{ ok: true; row: Row; side: "a" | "b" } | AfterDateFail> {
   const { rows } = await db.query<Row>(
     `select e.id, e.status, (e.setup->>'ending_final')::boolean as ending_final, e.ending, e.creator_id, e.setup->>'venue' as venue, e.created_at, e.reflections, e.sides, ${dateNumberSql("e")} as date_number,
-            a.id as a_id, a.name as a_name, a.owner_id as a_owner, b.id as b_id, b.name as b_name, b.owner_id as b_owner
+            a.id as a_id, ${filmedSql("a", "name", "$2::text")} as a_name, a.owner_id as a_owner, b.id as b_id, ${filmedSql("b", "name", "$2::text")} as b_name, b.owner_id as b_owner
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
       where e.id = $1`,
-    [episodeId],
+    [episodeId, userId],
   );
   const row = rows[0];
   if (!row) return fail(404, "not_found", "Not found.");
@@ -264,7 +264,7 @@ type OptedInSide = {
 const OPTED_IN_SIDES_SQL = (where: string) => `
   select e.id as episode_id, e.ending, e.sides, t.id as thread_id, t.user_id, t.character_id,
          t.character_id = e.character_a as is_a,
-         case when t.character_id = e.character_a then b.name else a.name end as partner,
+         case when t.character_id = e.character_a then ${filmedSql("b", "name", "t.user_id")} else ${filmedSql("a", "name", "t.user_id")} end as partner,
          case when t.character_id = e.character_a then b.id else a.id end as partner_id,
          exists (select 1 from episodes f where f.followup_of = e.id) as booked,
          case when t.character_id = e.character_a then a.name else b.name end as name,

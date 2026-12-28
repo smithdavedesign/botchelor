@@ -1019,10 +1019,11 @@ async function main() {
       await pageTime(page, 300);
       await finger(".town-pad-right", "pointerup", 11);
       await pageTime(page, 300);
-      const twoFingers = await you(page).evaluate((el) => [el.dataset.moving, el.dataset.facing]);
+      const twoFingers = await you(page).evaluate((el) => [el.dataset.moving, el.dataset.facing, Number(el.dataset.x)]);
       await finger(".town-pad-left", "pointerup", 12);
       await stopped(page, 5_000);
-      assert(twoFingers[0] === "1" && twoFingers[1] === "left", `with a finger still on the pad's left arrow, lifting the other leaves you walking left (data-moving ${twoFingers[0]}, facing ${twoFingers[1]})`);
+      // On a slow machine that walk is long enough to reach the chain across the slip, where you stand (2026-12-28, twice on GitHub).
+      assert((twoFingers[0] === "1" || twoFingers[2] === chain) && twoFingers[1] === "left", `with a finger still on the pad's left arrow, lifting the other leaves you walking left, to the chain at ${chain} at most (data-moving ${twoFingers[0]}, facing ${twoFingers[1]}, x ${twoFingers[2]})`);
       await shot(page, "town-street-phone");
     });
 

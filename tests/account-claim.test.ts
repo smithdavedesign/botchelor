@@ -14,6 +14,7 @@ import { CLAIM_COOKIE, claimIdentity, claimStatements, offerForPage } from "@/li
 import { claimAdmin } from "@/lib/admins";
 import { CLAIM_TTL_SECONDS, registerAccount, signClaim, signOAuthState, signSession, verifyClaim } from "@/lib/auth";
 import { getPoints } from "@/lib/game";
+import { tFor } from "@/lib/i18n/server";
 import { consentedCharactersSql, setMlConsent } from "@/lib/ml-consent";
 import { PERSON_COLUMNS, type PersonColumn } from "@/lib/person-columns";
 import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, scriptedModel, startTestDb, validCharacter } from "./helpers";
@@ -561,7 +562,9 @@ describe("the card", () => {
   it("says how many, who, and what comes with them, and carries no id", () => {
     expect(namesLine(["Nell"])).toBe("Nell");
     expect(namesLine(["Nell", "Sable"])).toBe("Nell and Sable");
+    expect(namesLine(["Nell", "Sable", "Otto"])).toBe("Nell, Sable and Otto");
     expect(namesLine(["Nell", "Sable", "Otto", "Mira", "Juno"])).toBe("Nell, Sable and 3 more");
+    expect(namesLine(["Nell", "Inés"], { t: tFor("es"), locale: "es" })).toBe("Nell e Inés");
     expect(comesWith({ dates: 2, conversations: 1, pictures: 0 })).toBe("2 dates and 1 conversation");
     expect(comesWith({ dates: 0, conversations: 0, pictures: 0 })).toBe("");
     const html = renderToStaticMarkup(createElement(ClaimCard, { names: ["Nell", "Sable"], dates: 3, conversations: 0, pictures: 4 }));

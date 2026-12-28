@@ -6,6 +6,7 @@
 import { WAIT_MAX_SECONDS } from "./index";
 import { OPEN_MEANS } from "./constants";
 import { mayFindDateSql, mayOpenDateSql } from "../date-access";
+import { filmedSql } from "../brought";
 import { getDb, type Db } from "../db";
 import { sweepAnsweredTexts } from "../inbox";
 import { shortName } from "../names";
@@ -843,7 +844,7 @@ export async function reviewTarget(
     const prefix = /^[0-9a-f]{6,35}$/i.test(raw);
     const hit = (
       await db.query<{ id: string; a: string; b: string; a_name: string; b_name: string }>(
-        `select e.id, e.character_a as a, e.character_b as b, ca.name as a_name, cb.name as b_name
+        `select e.id, e.character_a as a, e.character_b as b, ${filmedSql("ca", "name", "$2::text")} as a_name, ${filmedSql("cb", "name", "$2::text")} as b_name
            from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
           where ${prefix ? "e.id like $1" : "e.id = $1"} and ${(prefix ? mayFindDateSql : mayOpenDateSql)("e", "$2::text")} limit 2`,
         [prefix ? `${raw.toLowerCase()}%` : raw, userId],

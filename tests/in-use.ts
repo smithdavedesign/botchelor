@@ -132,6 +132,8 @@ export function inUse(ui: React.ReactNode) {
 
         return h.value;
       },
+      // What it starts is done at once, and never drawn as under way.
+      useTransition: () => [false, (act: () => void) => act()],
       useEffect: (effect: () => (() => void) | void, deps?: readonly unknown[]) => {
         const h = hook(() => undefined);
 

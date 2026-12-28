@@ -11,6 +11,7 @@ import { hasJobKey } from "../../connections";
 import { requestAddress } from "../../call-address";
 import { WAIT_MAX_SECONDS } from "../index";
 import { SWIPE_DECK_FILTERS, type ToolName } from "../tool-defs";
+import { filmedSql } from "../../brought";
 import { type Db } from "../../db";
 import { type DateSetup } from "../../game";
 import { pairNames, shortName } from "../../names";
@@ -174,7 +175,7 @@ export async function morningAfterNews(db: Db, agentId: string, since: string, u
   type Out = { id: string; a: string; b: string; a_name: string; b_name: string; mine_a: boolean; n: number; at: string };
   const { rows } = await db
     .query<Out>(
-      `select e.id, e.character_a as a, e.character_b as b, ca.name as a_name, cb.name as b_name, coalesce(ca.owner_id = $1, false) as mine_a,
+      `select e.id, e.character_a as a, e.character_b as b, ${filmedSql("ca", "name", "$1")} as a_name, ${filmedSql("cb", "name", "$1")} as b_name, coalesce(ca.owner_id = $1, false) as mine_a,
               jsonb_array_length(e.afterglow)::int as n, ${cursorSql("e.revealed_at")} as at
          from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
         where e.revealed_at > $2::timestamptz and e.status = 'ready' and e.varies_episode_id is null and jsonb_array_length(e.afterglow) > 0
@@ -615,7 +616,7 @@ export type ReadyOwnDate = { episode_id: string; your_character: string; with: s
 export async function readyOwnDates(db: Db, userId: string, only?: string[]): Promise<ReadyOwnDate[]> {
   if (only && !only.length) return [];
   const { rows } = await db.query<{ id: string; creator_id: string; a_name: string; b_name: string; visibility: string }>(
-    `select e.id, e.creator_id, ca.name as a_name, cb.name as b_name, e.visibility
+    `select e.id, e.creator_id, ${filmedSql("ca", "name", "$1")} as a_name, ${filmedSql("cb", "name", "$1")} as b_name, e.visibility
        from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where e.performed_by = 'agent' and e.status = 'ready' and e.revealed_at is null and (e.creator_id = $1 or e.partner_performer = $1)
         and e.created_at > now() - interval '7 days'${only ? " and e.id = any($2)" : ""}

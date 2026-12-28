@@ -1,7 +1,7 @@
 /**
  * Someone who says they're under 18 (the privacy notice's Children section: "If we learn an account or an agent belongs
- * to someone under 18, we delete it and its data"). Said once, in a companion chat, on the site or over MCP, on a date
- * they step into or in an After Dark scene (lib/age-ask.ts lineSaysMinor hears it), it closes all of them to that id
+ * to someone under 18, we delete it and its data"). Said once, in a companion chat, on the site or over MCP, on
+ * /import's short form, on a date they step into or in an After Dark scene (lib/age-ask.ts), it closes all of them to that id
  * (closeForMinor, then declaredMinor at each door): nothing more they say is kept, and the id waits in minor_flags for
  * an admin on /admin/reports. Confirm deletes the account and all its data (lib/account.ts deleteAccount), once any
  * plan that still renews has been cancelled (docs/runbooks/takedown.md); Clear lifts the flag (a mistake, a joke about

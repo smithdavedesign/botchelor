@@ -256,6 +256,12 @@ describe("the first text", () => {
     expect(writtenHello(["He burned the last tray."], english)).toEqual(["So this is where we were: “He burned the last tray.”", "What happened next?"]);
   });
 
+  it("takes up what they wrote and claims to remember none of it, in every language", () => {
+    const RECALLS = /たしか|よね|覚えて|기억|recuerd|lembr|souv(?:iens|enir)|erinner|\bingat|remember/i;
+
+    for (const locale of LOCALES) expect(writtenHello(["He burned the last tray."], tFor(locale)).join(" "), locale).not.toMatch(RECALLS);
+  });
+
   it("asks where they were when they wrote nothing down", async () => {
     const b = bringing({ left: [] });
     const { threadId } = await saveBrought(t.db, b);
