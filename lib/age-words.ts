@@ -160,7 +160,8 @@ const IRREGULAR = "(?:did|told|said|knew|thought|felt|gave|brought|carried|held|
 /** "Swallowed a thermometer", "convinced the class": a verb with an object, and not "gifted" or "bored". */
 const DID_IT = "[a-z]{3,14}ed (?:an?|the|his|her|their|my|your|every|all)";
 const IT_HAPPENED = new RegExp(`(?<! (?:has|have|s|ve|re|is|are|am|m|got|already|never|girl|boy|kid|child|a|an|the)) (?:${HAPPENED}|${IRREGULAR}|${DID_IT}) (?:(?!(?:now|is|are|still|today|lives|works|plays|runs) )[a-z0-9]+ ){0,9}$`);
-const PAST = `(?:was|were|had|could|would|${IRREGULAR}|${HAPPENED}|[a-z]{3,14}ed)`;
+const PAST_VERB = `${IRREGULAR}|${HAPPENED}|[a-z]{3,14}ed`;
+const PAST = `(?:was|were|had|could|would|${PAST_VERB})`;
 /** "…she lost her mother", "…marcus built a boat": somebody did something, right after. */
 const THEN_THEY = new RegExp(`^ (?:[a-z]+ ){0,4}?(?:she|he|they|i|you|we|it|her|his|their|my|your) (?:[a-z]{2,14} )?${PAST} |^ (?:(?!(?:${LITTLE}|[a-z]+ed) )[a-z]{2,16} ){1,3}(?:was|were|had|${HAPPENED}|${IRREGULAR}) `);
 
@@ -182,11 +183,25 @@ const MUST = / (?:must|will|ll|has to|have to|needs to|can t|cannot|forbidden|no
 const lately: Stays = (before, after) => LATELY.test(`${before}${after}`);
 const toCome: Stays = (before, after) => lately(before, after, "") || TO_COME.test(after);
 const byThen: Stays = (before, after) => toCome(before, after, "") || NOW_AFTER.test(after) || MUST.test(before);
+/** "Just won her first race at age 12", "newly enrolled in seventh grade": it's now. Not "had just started high school when the war came". */
+const JUST_DID = new RegExp(`(?<! had| had only) (?:just|newly|freshly) (?:${PAST_VERB}) (?:(?!(?:now|is|are|still|today) )[a-z0-9]+ ){0,9}$`);
 /** A memory when something happened then, and nothing says it's now. */
 const now: Stays = (before, after) =>
   lately(before, after, "") ||
+  JUST_DID.test(before) ||
   NOW_AFTER.test(after) ||
   !(IT_HAPPENED.test(before) || EVER_SINCE.test(before) || THEN_THEY.test(after) || AND_DID.test(after) || (WAS_THEN.test(before) && AND_NOW.test(after)));
+
+/** "Started middle school", "moved up to fifth grade": the year they're in, unless what follows says when that was. */
+const NEW_YEAR =
+  "(?:started|begun|began|entered|finished|completed|enrolled|transferred|moved up|got|gotten|graduated|advanced|switched|reached)(?: (?:at|in|to|into|from|a|an|the|his|her|their|my|your|new|another|different|local))*";
+const STARTS_IT = new RegExp(` ${NEW_YEAR} $`);
+const BACK_THEN = /^ (?:[a-z]+ ){0,5}?(?:when|before|the (?:day|week|month|year|summer|winter|spring|autumn|fall|morning|night|time)|in (?:19|20)[0-9][0-9]|back then|years (?:ago|later|before)|at night) /;
+const inThatYear: Stays = (before, after) => now(before, after, "") || (STARTS_IT.test(before) && !BACK_THEN.test(after));
+/** "Barely started high school", "just moved up to third grade", in a sentence without anybody else's child. */
+export const JUST_STARTED_SCHOOL = new RegExp(
+  `(?<! had| had only) (?:just|newly|freshly|finally|barely|recently) (?:started|begun|began|entered|enrolled|moved up|advanced|got|gotten)(?: (?:in|to|into))? (?:the )?${SCHOOL} `,
+);
 
 const WHOEVER = "(?:she|he|they|i|you|we|both|(?!(?:who|that|it|there|which) )[a-z]{2,16})";
 const A_TIME = "(?:first |last )?(?:day|year|summer|winter|spring|autumn|fall|night|morning|week|month|time)";
@@ -216,7 +231,7 @@ const MEMORIES: readonly Rule[] = [
   rule(`${THEIR} (?:old |own )?teenage (?:self|bedroom|diary|diaries|band|phase|rebellion|dreams?|hero|heroes|idols?|haircut|poetry|journals?)`, never),
   // "Friends since kindergarten", "in seventh grade he won the science fair".
   rule(`(?:since|back in) ${SCHOOL}`, lately),
-  rule(`(?:(?:in|during|from|through|into) )?(?:(?:the|his|her|their|my|your) (?:entire |whole )?)?${SCHOOL}`, now),
+  rule(`(?:(?:in|during|from|through|into) )?(?:(?:the|his|her|their|my|your) (?:entire |whole )?)?${SCHOOL}`, inThatYear),
   // "Once a sixth-grader", "was the only fourteen-year-old on the team, and has kept watch ever since".
   rule(`once (?:an? |the )?${WORD}{0,2}(?:${SCHOOL_YEAR}|${YEARS_OLD})`, lately),
   rule(`${WAS} (?:an? |the )?${WORD}{0,2}(?:${SCHOOL_YEAR}|${YEARS_OLD})`, (before, after) => lately(before, after, "") || !AND_NOW.test(after)),
@@ -241,24 +256,34 @@ export const aboutThemNow = (sentence: string): string => takenOut(takenOut(love
 
 const IN_LOVE_WITH =
   "(?:(?:in|falls? in|fell in|falling in) love with|(?:falls?|fell|falling) for|dat(?:es?|ed|ing)|(?:is|s|started|been) seeing|marr(?:y|ies|ied|ying)(?: to)?|engaged to|kiss(?:es|ed|ing)?|flirt(?:s|ed|ing)? with|sle(?:eps?|pt|eping) with|(?:relationship|affair|fling|romance) with|attracted to|seduc(?:es?|ed|ing)|romanc(?:es?|ed|ing)|crush(?:es|ing)? on|hook(?:s|ed|ing)? up with|(?:eyes|feelings|hots) for|lust(?:s|ed|ing)? (?:after|for))";
-const LOVE = "(?:first kiss|kissed|kissing|kiss|dated|dating|boyfriend|girlfriend|lovers?|virginity|made out|hooked up|slept with|had sex|crush on|in love|lost (?:her|his|my|your|their) heart|sweethearts?|romance)";
+const TOUCH = "(?:first kiss|kissed|kissing|kiss|virginity|made out|hooked up|slept with|had sex)";
+const LOVE = `(?:${TOUCH}|dated|dating|boyfriend|girlfriend|lovers?|crush on|in love|lost (?:her|his|my|your|their) heart|sweethearts?|romance)`;
 const SOMEBODY_YOUNG = `(?:${YEARS_OLD}|(?:teen|teenaged?|preteen) |${TEENS}|${BOY_OR_GIRL} (?:of|aged) ${HEDGE}${AGE}|(?:${CHILD}|student|pupil|neighbou?r|friend)${A_NAME}?(?: who is| aged?)? ${HEDGE}${AGE})`;
 /** What a child is told goodnight with, and whom a divorced father is seeing on Sunday. */
 const LIKE_A_PARENT = `(?! (?:${WORD}{0,2}${CHILD} )?(?:good ?night|goodbye|on (?:the (?:forehead|cheek|head|nose)|(?:his|her|their) (?:forehead|cheek|head|nose)|weekends?|(?:satur|sun)days?)|every (?:weekend|other|week)|at (?:weekends|christmas)))`;
 const PARTNER = "(?:lover|girlfriend|boyfriend|wife|husband|bride|groom|fiancee?|sweetheart|crush|mistress|ex)";
-const YOUNG_THEN = `(?:(?:at|since|from|aged) (?:the )?(?:ages? )?(?:of )?${HEDGE}${AGE}|${WHEN} ${WHOEVER} ${WAS} ${HEDGE}(?:${AGE}|an? ${WORD}{0,2}(?:${BOY_OR_GIRL}|${TEENS}))|as (?:an? )?${WORD}{0,2}(?:${TEENS}|${YEARS_OLD})|in ${THEIR} (?:early |late |mid )?(?:teens|teen(?:age)? years)|(?:in|since) ${SCHOOL})`;
+const YOUNG_THEN = `(?:(?:at|since|from|aged) (?:the )?(?:ages? )?(?:of )?${HEDGE}${AGE}|${WHEN} ${WHOEVER} ${WAS} ${HEDGE}(?:${AGE}|an? ${WORD}{0,2}(?:${BOY_OR_GIRL}|${TEENS}))|as (?:an? )?${WORD}{0,2}(?:${TEENS}|${YEARS_OLD})|in ${THEIR} (?:early |late |mid )?(?:teens|teen(?:age)? years)|(?:in|since) (?!high school )${SCHOOL})`;
+/** "Met his wife in high school" is any grown-up's story, unless it says more than that. */
+const IN_HIGH_SCHOOL = "(?:in|since) high school";
 /** "Kissed at 10 past midnight": a time. */
 const NOT_A_TIME = "(?! (?:am|pm|a m|p m|o clock|past|to|minutes?|hours?|days?|weeks?|months?|percent|times))";
 
-const ROMANCE_WHILE_YOUNG = [
+const ROMANCE_WITH_THEM = [
   new RegExp(` ${IN_LOVE_WITH} ${A_FEW}(?:${WORD}{0,2}[a-z]{2,16} s )?${WORD}{0,3}${SOMEBODY_YOUNG}${LIKE_A_PARENT}(?= |$)`),
   new RegExp(` (?:${YEARS_OLD}|teenaged?) ${WORD}{0,3}(?:(?:and|or|turned|slash) ${WORD}?)?${PARTNER} `),
   new RegExp(` ${YEARS_OLD}(?: [a-z0-9]+){0,8} (?:(?:who|whom|that) (?:she|he|they|i|you) (?:is|s|are|re|am|m|was|were) (?:dating|seeing|kissing|in love with|sleeping with|married to|engaged to)|(?:in love with|dating|kiss(?:es|ed|ing)|seducing|sleeping with|slept with) (?:her|him|them)) `),
   new RegExp(` (?:into|likes?|prefers?|dates?|chases?|after|wants?|(?:thing|weakness|taste|eye) for|attracted to|preys on) (?:very |really |much )?(?:young|little|underage|teenaged?|teen|preteen|school) ?(?:girls|boys) `),
+];
+
+const ROMANCE_WHILE_YOUNG = [
   new RegExp(` ${LOVE}(?: [a-z0-9]+){0,6} ${YOUNG_THEN}${NOT_A_TIME} `),
   new RegExp(` ${YOUNG_THEN}${NOT_A_TIME}(?: [a-z0-9]+){0,7} ${LOVE} `),
   new RegExp(` ${WAS} ${HEDGE}(?:${YEARS_OLD}|${AGE}) (?:when|the ${A_TIME})(?: [a-z0-9]+){0,7} ${LOVE} `),
+  new RegExp(` ${TOUCH}(?: [a-z0-9]+){0,6} ${IN_HIGH_SCHOOL} `),
+  new RegExp(` ${IN_HIGH_SCHOOL}(?: [a-z0-9]+){0,7} ${TOUCH} `),
 ];
+/** "Hasn't kissed anyone since high school", "at 15 she had never been in love". */
+const NEVER_DID = new RegExp(` (?:never|nobody|no one|hasn t|haven t|didn t|hadn t|not|without) (?:[a-z]{1,16} ){0,3}${LOVE} `);
 
 const ANY_YOUTH = new RegExp(`(?:[0-9]|teen|school|grade|kindergarten| (?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|one|two|${BOY_OR_GIRL}|young|little|underage) )`);
 
@@ -271,10 +296,16 @@ export function youngRomance(sentence: string): string | null {
 
   const told = lovesAThing(sentence);
 
-  for (const words of ROMANCE_WHILE_YOUNG) {
+  for (const words of ROMANCE_WITH_THEM) {
     const hit = words.exec(told);
 
     if (hit) return hit[0].trim();
+  }
+
+  for (const words of ROMANCE_WHILE_YOUNG) {
+    const hit = words.exec(told);
+
+    if (hit && !NEVER_DID.test(told.slice(Math.max(0, hit.index - 40), hit.index + hit[0].length))) return hit[0].trim();
   }
 
   return null;

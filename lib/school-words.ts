@@ -23,9 +23,9 @@ const NOT_SOMEBODYS = "(?<! (?:my|your|his|her|their|our)(?: [a-z]{1,16})? )";
 /** "A kindergarten teacher's daughter", "a middle school teacher crush": somebody else, who may be a child. */
 const NOT_SOMEBODY_OF_THEIRS = "(?! (?:s (?!(?:aides?|assistants?|salary|pay|pension|patience|voice) )|crush |crushes |pet ))";
 
-/** A word of the school's own ("Lincoln", "small"), and not one on the way to it ("the library after middle school"). */
+/** A word of the school's own ("Lincoln", "small"), and not one on the way to it ("the library after middle school", "the bakery, finished eighth grade"). */
 const ITS_OWN_WORD =
-  "(?:(?!(?:my|your|his|her|their|our|a|an|the|and|or|but|to|of|on|in|by|for|with|from|near|while|when|since|until|till|before|after|during|between|behind) )[a-z]{1,16} )";
+  "(?:(?!(?:my|your|his|her|their|our|a|an|the|and|or|but|to|of|on|in|by|for|with|from|near|while|when|since|until|till|before|after|during|between|behind|is|was|has|had|just|finally|still|now|already|also|started|finished|graduated|skipped|failed|passed|left|loves|hates|likes|misses) )[a-z]{1,16} )";
 
 const A_SCHOOL = `(?:an?|the) ${ITS_OWN_WORD}{0,2}${NAMED_SCHOOL}`;
 const AT_A_SCHOOL = `(?:(?:at|in|for|of|from) ${A_SCHOOL}|at ${ITS_OWN_WORD}{1,3}${NAMED_SCHOOL})`;

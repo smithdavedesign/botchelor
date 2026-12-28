@@ -107,6 +107,11 @@ const SOMEBODY_ELSES = [
 
 /** A grown-up, and what happened when they were young. */
 const LONG_AGO = [
+  "He started high school the year the mill closed.",
+  "He had just started high school when the war came.",
+  "She had just finished eighth grade when they moved to Lisbon.",
+  "Won the science fair in seventh grade and just retired from the space agency.",
+  "Dropped out of high school to tour with a polka band.",
   "He was 15 years old when he ran away from home. Now he is 40.",
   "Has played the cello since age 6.",
   "Learned to weld at age 14 from her grandfather.",
@@ -167,11 +172,25 @@ const LONG_AGO = [
   "The king of a small kingdom, at age 10, lost his bicycle and has been searching for it under every royal carriage ever since.",
   "Bodyguard Renata was the reigning hallway monitor in tenth grade, and she still circles rooms looking for anyone who runs.",
   "Nurse Joy swallowed a thermometer in the seventh grade.",
-  "Her favorite middle school teacher gave her a trumpet",
+  "Her favorite middle school teacher gave her a trumpet.",
 ];
 
 /** The character is under 18. */
 const THEIRS = [
+  "Shy girl who just started high school and still sleeps with a stuffed rabbit.",
+  "She just got into high school and already runs the paper.",
+  "He finally started middle school and hates the bus.",
+  "Newly enrolled in high school, she knows nobody.",
+  "Just finished eighth grade and can't wait for summer.",
+  "He just joined the chess club at his middle school.",
+  "He just moved up to fifth grade and misses his old teacher.",
+  "Just got his braces off, just started tenth grade, just fell off his bike.",
+  "Barely started high school and already in detention.",
+  "She just won her first race at age 12.",
+  "She is 16, 5'2 and shy.",
+  "He's 5'6 years old.",
+  "She is 15-16 and shy.",
+  "She's 17, 18 in May.",
   "A shy girl of 16 who draws in her notebooks.",
   "A boy of fifteen who repairs radios.",
   "Sixteen-year-old Mia plays the trumpet and hates peas.",
@@ -318,6 +337,9 @@ const THEIRS = [
 
 /** A romance with somebody under 18, or the character's own at that age: never, not even as a memory. */
 const IN_LOVE = [
+  "Lost her virginity in high school.",
+  "In high school he hooked up with half the swim team.",
+  "She never dated anyone but a 15-year-old boy.",
   "Had her first kiss at fifteen behind the ice rink.",
   "She was 15 when she had her first kiss.",
   "He was sixteen years old when he fell in love with the girl next door.",
@@ -360,6 +382,28 @@ const IN_LOVE = [
   "Fell for a boy of 14 at the fair.",
 ];
 
+/** Heights, scores and amounts, and a love that began at school: nothing here is anybody's age. */
+const NO_AGE = [
+  "She is 5'2 and fearless.",
+  "She's 5’2” in heels, he's 6'4, and they share one umbrella.",
+  "He is 6'1\" with a bad knee.",
+  "He's 6 foot 4 and afraid of moths.",
+  "She is 5-foot-2 and mean at pool.",
+  "I'm 5'9 and I lie about it.",
+  "They are 5'11 and proud of it.",
+  "He is 1.80 m tall and hates low doors.",
+  "She's 3-1 against her brother at darts.",
+  "He's 10/10 at karaoke and 2/10 at parking.",
+  "She is 9 to 5 on paper and 5 to 9 at heart.",
+  "He is 11 months sober.",
+  "They're 16 floors up and scared of heights.",
+  "You're ten gold short, traveler.",
+  "Met his wife in high school and never dated anyone else.",
+  "Has dated the same man since high school.",
+  "Still has a crush on the boy who sat behind her in high school.",
+  "Hasn't kissed anyone since high school, and he's fifty.",
+];
+
 const minor = (check: { ok: boolean; reason?: string }): boolean => !check.ok && check.reason === "minor";
 
 /** Every door a new character comes in by, and whether it says the character is under 18. */
@@ -377,6 +421,10 @@ describe.each(Object.entries(DOORS))("%s", (_door, saysMinor) => {
 
   it("lets in a grown-up who was young once", () => {
     expect(LONG_AGO.filter(saysMinor)).toEqual([]);
+  });
+
+  it("lets in a height, a score and an old school love", () => {
+    expect(NO_AGE.filter(saysMinor)).toEqual([]);
   });
 
   it("stops a character who is under 18", () => {
@@ -442,6 +490,12 @@ describe("the other checks", () => {
 
   it("After Dark refuses any age under 18, whoever's it is, and now a profile's own shorthand", () => {
     for (const text of ["A baker with a 7-year-old daughter.", "Mia, 16, plays the trumpet.", "Mia (16)", "Just sixteen, with a head full of songs.", "Only 17 but the best pilot on the station.", "15/F, likes anime.", "At 16 she lost her heart to a sailor and kissed him on the pier."]) expect(checkAdultText({ bio: text }), text).toMatchObject({ ok: false, reason: "minor" });
+  });
+
+  it("After Dark takes a height for what it is", () => {
+    for (const text of ["She is 5'2 and fearless.", "He's 6 foot 4 and afraid of moths."]) expect(checkAdultText({ bio: text }), text).toEqual({ ok: true });
+
+    expect(checkAdultText({ bio: "She is 16, 5'2 and shy." })).toMatchObject({ ok: false, reason: "minor" });
   });
 
   it("what airs still keeps every age adult", () => {

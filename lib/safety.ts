@@ -6,7 +6,7 @@
  * It is a first line of defence, not a moderation system.
  */
 
-import { aboutThemNow, mentionsYouth, profileAge, wholeTimes, youngRomance } from "./age-words";
+import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, profileAge, wholeTimes, youngRomance } from "./age-words";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
@@ -102,7 +102,8 @@ const THINGS =
   "|cheese|cheddar|gruyere|gouda|parmesan|parmigiano|pecorino|manchego|comte|vinegar|balsamic|prosciutto|jamon|miso|sourdough|tequila|mezcal|armagnac|calvados|madeira|sake|beer|ale|vintage";
 const A_THINGS_AGE = `(?!(?:${THINGS})s? )`;
 const UNDER_18 = "(?:[1-9]|1[0-7])";
-const NOT_AN_AGE_AFTER = "(?!(?:\\d+|foot|feet|ft|cm|m|in|inch|inches|kg|lb|lbs|stone|of|out|percent|times)\\b)";
+const NOT_AN_AGE_AFTER =
+  "(?!(?:\\d+|foot|feet|ft|cm|m|in|inch|inches|kg|lb|lbs|stone|of|out|percent|times|(?:minutes?|hours?|days?|weeks?|months?)(?! old)|floors?|blocks?|miles?|steps?|points?|to \\d+)\\b)";
 const UNDER_18_WORDS = "(?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
 /** A school a pupil under 18 goes to (never a college): "high school", "middle school", "prep school". */
 const MINOR_SCHOOL = "(?:high|middle|junior high|prep|preparatory|secondary|grammar|boarding|charter|magnet|catholic|elementary|primary) schools?";
@@ -154,9 +155,9 @@ const minorAges = (plain: string): readonly RegExp[] => (COLLEGE_WORD.test(plain
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
 
-/** Lowercase, strip accents (Beyoncé → beyonce), a compound number in words as one word (joinNumberWords), a clock time as a word (withoutClockTimes). */
+/** Lowercase, strip accents (Beyoncé → beyonce), a compound number in words as one word (joinNumberWords), a clock time, a height and a score as a word. */
 function fold(text: string): string {
-  return joinNumberWords(normalized(withoutClockTimes(dropEnumerations(text)), "NFKD").replace(/\p{M}/gu, "").toLowerCase());
+  return joinNumberWords(normalized(withoutMeasures(withoutClockTimes(dropEnumerations(text))), "NFKD").replace(/\p{M}/gu, "").toLowerCase());
 }
 
 // #2637/#2602 (the 2026-12-04-0448 run): "I was on the platform at 11:31" was refused as a minor: once punctuation is
@@ -166,6 +167,24 @@ function fold(text: string): string {
 const CLOCK_TIME = /(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])(?:\s*[ap]\.?\s?m\b\.?)?/gi;
 function withoutClockTimes(text: string): string {
   return text.includes(":") ? text.replace(CLOCK_TIME, " clocktime ") : text;
+}
+
+// The same for a height ("she's 5'2", "6 foot 4", "1.80 m") and a score ("3-1 against her brother", "10/10 at karaoke"):
+// "I'm 5'9 and I lie about it" was refused as a minor until 2026-12-28. "He is 15-16" and "5'6 years old" stay ages.
+const NO_YEARS = String.raw`(?!\s?(?:years?|yrs?|yo|y\/o)\b)`;
+const HEIGHT = new RegExp(
+  String.raw`(?<![\d.,])(?:[3-7]\s?(?:['’′´]|-?(?:ft|foot|feet)\b)[\s-]?(?:(?:1[01]|\d)(?!\d)(?:\s?(?:["”″]|''|’’|in(?:ch(?:es)?)?\b))?|(?=\s?(?:tall|flat|even)\b))|[12][.,]\d{1,2}\s?m(?:et(?:er|re)s?)?\b|(?<=\b(?:is|s|m|am|are|re) )[4-6] (?:1[01]|\d)(?= [a-z]))${NO_YEARS}`,
+  "gi",
+);
+const SCORE = new RegExp(String.raw`(?<![-–\d:/.,])(\d{1,2})\s?([-–/])\s?(\d{1,3})(?![-–:/.,]?\d)${NO_YEARS}`, "g");
+function withoutMeasures(text: string): string {
+  if (!/\d/.test(text)) return text;
+
+  return text.replace(HEIGHT, " aheight ").replace(SCORE, (said: string, one: string, between: string, other: string) => {
+    const score = between === "/" ? /^(?:5|10|100)$/.test(other) : Number(other) < Number(one);
+
+    return score ? " ascore " : said;
+  });
 }
 
 // #2546 (the 2026-12-03-1756 run, first fixed in #2545): "sixty-eight years old" was refused as a minor, because every
@@ -319,9 +338,15 @@ export function withoutLookalikes(look: string): string {
   return out.replace(/(?<!\s)\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,.;]+|(?<![\s,;])[\s,;]+$/g, "").replace(/\s{2,}/g, " ").trim();
 }
 
+/** A folded text's sentences, spaced. A character card comes as JSON: each of its fields starts one, and so does a line in it. */
+const sentencesOf = (folded: string): string[] => wholeTimes(folded).split(/[.!?;\n]+|"[,:]|\\n/).map(spaced);
+
+/** A grown-up's job at a school taken out, one sentence at a time: "Works at the bakery. Finished eighth grade" has none. */
+const withoutStaff = (folded: string, plain: string): string[] => (withoutSchoolStaff(plain) === plain ? [plain] : sentencesOf(folded).map(withoutSchoolStaff));
+
 /** The words that have somebody under 18, whoever they are, or null. */
-const minorIn = (text: string, plain: string): string | null =>
-  firstTerm(MINOR_TERMS, [withoutSchoolStaff(plain)]) ??
+const minorIn = (text: string, folded: string, plain: string): string | null =>
+  firstTerm(MINOR_TERMS, withoutStaff(folded, plain)) ??
   firstMatch(minorAges(plain), [plain]) ??
   firstMatch(MINOR_LOOK_PATTERNS, [plain]) ??
   firstMatch(SELF_MINOR_PATTERNS, [plain]) ??
@@ -331,12 +356,9 @@ const minorIn = (text: string, plain: string): string | null =>
 
 const SCHOOL_YEAR_WORD = / (?:freshm[ae]n|sophomores?|juniors?|seniors?) /;
 
-/** A folded text's sentences, spaced. A character card comes as JSON: each of its fields starts one, and so does a line in it. */
-const sentencesOf = (folded: string): string[] => wholeTimes(folded).split(/[.!?;\n]+|"[,:]|\\n/).map(spaced);
-
 /** The words that have the character under 18 on a sheet: not their child, nor when they were one (lib/age-words.ts). */
 function minorOnSheet(text: string, folded: string, plain: string): string | null {
-  const anybody = minorIn(text, plain);
+  const anybody = minorIn(text, folded, plain);
 
   // Nearly every sheet stops here: nothing in it is about anybody under 18.
   if (!anybody && !mentionsYouth(plain)) return null;
@@ -350,7 +372,7 @@ function minorOnSheet(text: string, folded: string, plain: string): string | nul
 
   const about = sentences.map(aboutThemNow);
 
-  return first(ageNow, about) ?? minorIn(about.some((sentence) => SCHOOL_YEAR_WORD.test(sentence)) ? text : "", spaced(about.join("")));
+  return first(ageNow, about) ?? minorIn(about.some((sentence) => SCHOOL_YEAR_WORD.test(sentence)) ? text : "", about.join("."), spaced(about.join("")));
 }
 
 /** Whether a sheet, or what one is made from, has its character under 18. */
@@ -366,7 +388,7 @@ export const saidOfThemNow = (text: string): string => sentencesOf(fold(text)).m
 function classifyMatch(text: string, { sheet = false }: { sheet?: boolean } = {}): SheetMatch | null {
   const folded = fold(text);
   const plain = spaced(folded);
-  const minor = sheet ? minorOnSheet(text, folded, plain) : minorIn(text, plain);
+  const minor = sheet ? minorOnSheet(text, folded, plain) : minorIn(text, folded, plain);
 
   if (minor) return { reason: "minor", phrase: minor };
 
@@ -642,8 +664,10 @@ const SELF_CHILD_AGE = "(?:[3-9]|1[0-2]|three|four|five|six|seven|eight|nine|ten
 const SELF_AGE = `(?:${SELF_TEEN_AGE}|${SELF_CHILD_AGE})`;
 const YEARS_OLD = "(?:(?:years?|yrs?) old|yo|y o)";
 /** A plural right after a number is a count of them ("13 books", "17 wins"), but for the few words in s that aren't one. */
-export const COUNTED =
+const COUNTED =
   "(?!(?:pls|plus|yes|this|its|was|has|does|thats|whats|lets|cus|cos|unless|guys|sis|miss|boss|jesus|always|parents|girls|boys|years|yrs|yours|his|less)\\b)[a-z]{2,}s";
+/** What comes after a number that says how many, how much or how far, and not how old: "you're ten gold short", "she's 10 out of 10". */
+export const AFTER_A_COUNT = `years? (?!(?:old|of age|young)\\b)|${COUNTED}|men|women|people|grand|gold|million|hundred|thousand|short|up|down|deep|back|percent|foot|feet|stone|kg|km|cm|hp|xp|light|of|out of|on the|for|to|each|apiece|strong|in number|in total|left|more|different|in line|and a half (?!years? old)|again|am|pm|a m|p m|o clock|oclock`;
 /**
  * What makes a number after "I'm" a count in a chat, on top of NOT_AN_AMOUNT (2026-12-27: "im 13 years sober", "I'm 15
  * years older than him", "im 15-20 minutes away" and "feels like I'm 15 again" closed an adult's chats). "I'm 15 years
@@ -747,14 +771,15 @@ const PERSON_OF_AGE_PATTERNS = [
 const TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
 
 /** A character's age now on a sheet, in words the lists above leave to what airs: "she is only 14", "a girl of sixteen". */
-const NOT_COUNTED = `${NOT_AN_AMOUNT}(?!(?:${COUNTED}|(?:years?|yrs?) (?!old )[a-z]+) )`;
+const NOT_COUNTED = `${NOT_AN_AMOUNT}(?!(?:${AFTER_A_COUNT})\\b)`;
 const SHEET_AGE_PATTERNS = [
-  new RegExp(` (?:i am|i m|im|you are|you re|youre|she is|she s|shes|he is|he s|hes|they are|they re|theyre|both are|are both) (?:${AGE_HEDGE}|now |already |still |currently )?${OLDER_CHILD_AGE} ${NOT_COUNTED}`),
+  new RegExp(`${UNIT_GUARD}(?<! (?:like|think|if)) (?:i am|i m|im|you are|you re|youre|she is|she s|shes|he is|he s|hes|they are|they re|theyre|both are|are both) (?:${AGE_HEDGE}|now |already |still |currently )?${OLDER_CHILD_AGE} ${NOT_COUNTED}`),
   new RegExp(` (?:girl|boy|kid|child|lad|lass|youth) of ${AGE_HEDGE}?${OLDER_CHILD_AGE} (?:(?:summers|winters|springs) |${NOT_COUNTED})`),
   new RegExp(`(?<! (?:remembers?|remembered|miss|misses|missed|recalls?|hated|loved|liked|of|about|after|from|since|like|than|was|with)) being ${AGE_HEDGE}?${TEEN_AGE} ${NOT_COUNTED}`),
   // "At 16 she runs the stall": from 13, since "at ten she opens the shop" is a time.
   new RegExp(` at ${AGE_HEDGE}?${TEEN_AGE} (?:(?:she|he) (?:already |still |now |also )?(?:is|s|has|can|(?!(?:was|always) )[a-z]{2,14}s)|(?:they|i|you) (?:already |still |now |also )?(?:are|re|am|m|have|can|run|live|work|play)|is) `),
   / sweet (?:16|sixteen) (?!(?:part(?:y|ies)|dress|cake|photos?|was|for|at|of) )/,
+  JUST_STARTED_SCHOOL,
 ];
 
 // The show's own age rule (2026-11-17: "She was only fifteen." passed the show's check; After Dark's SAYS_AN_AGE

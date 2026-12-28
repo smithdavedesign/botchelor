@@ -20,7 +20,7 @@
 import { aboutThemNow, wholeTimes } from "./age-words";
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
-import { COUNTED, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
+import { AFTER_A_COUNT, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
 import { escapeRegExp, normalized } from "./text";
 
 /** What a door says when it stops for this. It never says which line: that would be a way to find the words that pass. */
@@ -288,7 +288,7 @@ function sureOf(name: string): (line: string) => boolean {
  * ------------------------------------------------------------------------------------------------------------ */
 
 /** What makes the number after "she's" something other than her age. */
-const EN_NOT_AGE = `(?!(?:years? (?!(?:old|of age|young)\\b)|${COUNTED}|\\d+|men|women|people|grand|gold|million|hundred|thousand|short|up|down|deep|back|percent|foot|feet|stone|kg|km|cm|hp|xp|light|of|out of|on the|for|to|each|apiece|strong|in number|in total|left|more|different|in line|and a half (?!years? old)|again|am|pm|a m|p m|o clock|oclock)\\b)`;
+const EN_NOT_AGE = `(?!(?:${AFTER_A_COUNT}|\\d+)\\b)`;
 
 /** "She's 15.", "Luna is sixteen", "you're only fifteen", "she's in high school": of anybody a description can be about. */
 const anybody = (who: string): RegExp[] => [

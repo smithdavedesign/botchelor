@@ -56,6 +56,15 @@ describe("a grown-up's job at a school", () => {
     expect(checkSheetText({ bio: text })).toMatchObject(MINOR);
   });
 
+  it.each([
+    "Works at the bakery. Finished eighth grade yesterday.",
+    "Works at the bakery, finished eighth grade yesterday.",
+    "Her mom works at the diner. Seventh grade is hard.",
+    "Volunteers at the library and hates middle school.",
+  ])("doesn't cover for a pupil's own school year: %j", (text) => {
+    expect(checkSheetText({ bio: text })).toMatchObject(MINOR);
+  });
+
   it("takes out the job and leaves the rest of the words", () => {
     expect(withoutSchoolStaff(" a retired middle school art teacher who bakes ")).toBe(" a retired staff who bakes ");
     expect(withoutSchoolStaff(" a middle school art project ")).toBe(" a middle school art project ");
