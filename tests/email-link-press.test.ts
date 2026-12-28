@@ -2,7 +2,9 @@
 // one of four ways, a dead one always gets the same words, and it's used up together with all it does or not at all. The
 // address may be a stranger's, so whoever typed it is out of the chat once it's opened, and gets nothing of it after.
 import { randomUUID } from "node:crypto";
+import { createElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import FunnelBeacon from "@/app/FunnelBeacon";
 import { claimIdentity } from "@/lib/account-claim";
 import { registerAccount } from "@/lib/auth";
 import type { EmailMessage } from "@/lib/email";
@@ -11,7 +13,8 @@ import { endedVisitorFromCookieStore } from "@/lib/http";
 import { clearMinorFlag, closeForMinor, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { openedElsewhere } from "@/lib/way-back";
 import { startTestDb } from "./helpers";
-import { Browser, CAST_NAME, chatWith, closeSite, guest, guestWithLink, hoursOn, member, noAccounts, openSite, PASSWORD, privateCharacter, secretIn, type Answer, type Guest, type Site } from "./email-link-kit";
+import { Browser, CAST_NAME, chatWith, closeSite, guest, guestWithLink, hoursOn, member, noAccounts, openSite, PASSWORD, privateCharacter, secretIn, SITE, type Answer, type Guest, type Site } from "./email-link-kit";
+import { inUse } from "./in-use";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 let mail: EmailMessage[];
@@ -31,7 +34,10 @@ beforeEach(async () => {
   ({ mail, counted } = openSite());
 });
 
-afterEach(closeSite);
+afterEach(() => {
+  closeSite();
+  vi.unstubAllGlobals();
+});
 
 const ADDRESS = ["dana", "example.com"].join("@");
 const MASKED = "d•••@example.com";
@@ -428,4 +434,26 @@ it("reads a sign-in link's address once more when it's pressed: off the account,
   expect(await new Browser().press(made.secret)).toMatchObject({ status: 400, body: DEAD });
   // It isn't a chat's link, so it isn't counted as one.
   expect(counted("way_back_opened")).toEqual([]);
+});
+
+it.each(["email", "google"])("counts an account made with %s on the next page it opens, once", (method) => {
+  const jar = new Map([["bz_signup", method]]);
+  const gtag = vi.fn();
+  vi.stubGlobal("window", { gtag });
+  vi.stubGlobal("location", { pathname: "/companion/1", search: "", href: `${SITE}/companion/1` });
+  vi.stubGlobal("document", {
+    get cookie() {
+      return [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+    },
+    set cookie(line: string) {
+      if (/max-age=0/i.test(line)) jar.delete(line.slice(0, line.indexOf("=")));
+    },
+    visibilityState: "hidden",
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+
+  for (let page = 0; page < 2; page++) inUse(createElement(FunnelBeacon, { production: false, consentDefault: false }));
+
+  expect(gtag.mock.calls).toEqual([["event", "sign_up", { method }]]);
 });
