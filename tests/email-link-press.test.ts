@@ -243,6 +243,36 @@ describe("pressing it in a browser signed in to an account", () => {
   });
 });
 
+describe("a link whose visitor turns out to be an agent or an admin", () => {
+  // What each leaves for whoever set it up, on an id that would then be somebody else's account.
+  const marks: [string, string][] = [
+    ["a webhook, which is sent its notices", `insert into agent_webhooks (agent_id, url, events, secret_ct, secret_nonce) values ($1, 'https://example.com/hook', '{text}', 'x', 'y')`],
+    ["a code that links it to a person", `insert into agent_link_codes (code_hash, agent_id, expires_at) values ('x', $1, now() + interval '1 hour')`],
+    ["a connection over MCP", `insert into mcp_sessions (id, agent_id) values ('pressed-agent', $1)`],
+    ["a key of its own, on a row in accounts that signs nobody in", `insert into accounts (user_id) values ($1)`],
+    ["the back office", `insert into admins (user_id) values ($1)`],
+  ];
+
+  it.each(marks)("makes no account of it: %s", async (_what, mark) => {
+    const { id, secret } = await withLink();
+    await t.db.query(mark, [id]);
+    expect(await new Browser().look(secret)).toMatchObject({ status: 400, body: DEAD });
+    expect(await new Browser().press(secret)).toMatchObject({ status: 400, body: DEAD, set: [] });
+    expect((await t.db.query(`select 1 from accounts where email is not null`)).rows).toEqual([]);
+    expect((await t.db.query(`select 1 from session_versions where user_id = $1`, [id])).rows).toEqual([]);
+  });
+
+  it("signs in to the account that has the address, and leaves the chat where it is", async () => {
+    const { id, thread, secret } = await withLink();
+    await t.db.query(marks[0][1], [id]);
+    const theirs = await member(t.db, "dana_reads", ADDRESS);
+    const phone = new Browser();
+    expect(await phone.press(secret)).toMatchObject({ status: 200, body: { outcome: "signed_in", href: "/companion" } });
+    expect(phone.session?.uid).toBe(theirs.id);
+    expect(await ownerOf(thread)).toBe(id);
+  });
+});
+
 describe("pressing it once the chat is in an account they aren't signed in to here", () => {
   const asksToSignIn = async (who: { thread: string; secret: string }) => {
     const phone = new Browser();

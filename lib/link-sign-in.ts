@@ -16,7 +16,7 @@
  *    who typed somebody else's address. Its session ends, and so do the notifications it asked for.
  *  - **Somebody who said they're under 18** is sent nothing and opens nothing (lib/minor-flags.ts).
  */
-import { claimIdentity, claimRefusal } from "./account-claim";
+import { AGENT_SQL, claimIdentity, claimRefusal } from "./account-claim";
 import { accountMessage } from "./account-recovery";
 import { track } from "./analytics";
 import { accountForUser, accountName, accountWithEmail } from "./auth";
@@ -44,6 +44,13 @@ type Acts = { does: "account_made" } | { does: "signed_in" | "joined"; account: 
 
 type Plan = Acts | { does: "in_account" } | { does: "cannot_join" } | { does: "closed" } | { does: "dead" };
 
+/**
+ * SQL: an id no account is made of for whoever presses. An agent's: its token, its webhook and its link to a person stay
+ * with whoever set them up, and a row in `accounts` that signs nobody in holds a key of its own. Or an admin's.
+ */
+const notAVisitorSql = (id: string) =>
+  `(${AGENT_SQL(id)} or exists (select 1 from admins where user_id = ${id}) or exists (select 1 from accounts where user_id = ${id}))`;
+
 /** Whether a plan does anything: its batch then uses the link up, or finds that it can't any more. */
 const acts = (plan: Plan): plan is Acts => plan.does === "account_made" || "account" in plan;
 
@@ -64,21 +71,21 @@ async function planFor(db: Db, link: EmailLink, here: string | null): Promise<Pl
 
   const owner = (await accountWithEmail(db, link.email))?.user_id ?? null;
 
-  const { rows } = await db.query<{ closed: boolean; is_account: boolean; brought_into: string | null }>(
-    `select ${saidUnder18Sql("$1::text")} as closed,
+  const { rows } = await db.query<{ closed: boolean; not_a_visitor: boolean; is_account: boolean; brought_into: string | null }>(
+    `select ${saidUnder18Sql("$1::text")} as closed, ${notAVisitorSql("$1")} as not_a_visitor,
             exists (select 1 from accounts where user_id = $1 and coalesce(handle, email, google_sub, password_hash) is not null) as is_account,
             (select user_id from account_aliases where alias_id = $1) as brought_into`,
     [link.user_id],
   );
 
-  const visitor = rows[0] ?? { closed: false, is_account: false, brought_into: null };
+  const visitor = rows[0] ?? { closed: false, not_a_visitor: true, is_account: false, brought_into: null };
   const isIn = (account: string | null) => account !== null && (account === link.user_id || account === visitor.brought_into);
   const to = isIn(here) ? here : (owner ?? here);
 
   if (visitor.closed || (to && (await declaredMinor(db, to)))) return { does: "closed" };
   const elsewhere = visitor.is_account || visitor.brought_into !== null;
 
-  if (!to) return elsewhere ? { does: "in_account" } : { does: "account_made" };
+  if (!to) return { does: elsewhere ? "in_account" : visitor.not_a_visitor ? "dead" : "account_made" };
   const does = to === here ? "joined" : "signed_in";
 
   if (isIn(to)) return { does, account: to, chat: "there" };
@@ -171,15 +178,13 @@ const emailOnSql = (link: EmailLink, account: string) =>
      select ${idSql(account)}, l.email, 'on', now() from ${rowOf(link)} l where not ${addressOffSql("l.email")}
      on conflict (user_id) do update set email = excluded.email, status = 'on', confirmed_at = excluded.confirmed_at, updated_at = now() where email_prefs.status <> 'on'`;
 
-/** An account for the visitor: the address and no other way in. A row that's no account yet (a guest's own key, lib/auth.ts hasAccount) becomes it. */
+/** An account for the visitor: the address and no other way in. */
 const accountSql = (link: EmailLink) => `do $$ begin
-      if exists (select 1 from accounts a join ${rowOf(link)} l on lower(a.email) = l.email) or exists (select 1 from account_aliases where alias_id = ${idSql(link.user_id)}) then
+      if ${notAVisitorSql(idSql(link.user_id))} or exists (select 1 from account_aliases where alias_id = ${idSql(link.user_id)})
+        or exists (select 1 from accounts a join ${rowOf(link)} l on lower(a.email) = l.email) then
         raise exception '${CHANGED}';
       end if;
-      insert into accounts (user_id, email) select user_id, email from ${rowOf(link)} l
-        on conflict (user_id) do update set email = excluded.email, updated_at = now()
-          where coalesce(accounts.handle, accounts.email, accounts.google_sub, accounts.password_hash) is null;
-      if not found then raise exception '${CHANGED}'; end if;
+      insert into accounts (user_id, email) select user_id, email from ${rowOf(link)} l;
     end $$`;
 
 /**

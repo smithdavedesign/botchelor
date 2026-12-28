@@ -90,14 +90,16 @@ export function offerFromCookieStore(store: { get(name: string): { value: string
 export type Refusal = "off" | "same" | "not_an_id" | "has_account" | "admin" | "agent" | "claimed" | "no_account";
 
 /**
- * True when an id has ever been an agent's: it connected over MCP, has a handle or a declared model, is linked to an
- * account, or made a character through a tool. An agent's id is a bearer token that travels in configs and is shown to
- * the person it is linked to (Account, "Its agent id"), and it reaches the site as an unsigned cookie; so it is never
- * claimable, whatever session carries it. An agent's person sees its characters by linking it (lib/agent-links.ts).
+ * True when an id has ever been an agent's: it connected over MCP, has a handle, a declared model or a webhook, is linked
+ * to an account or asked to be, or made a character through a tool. An agent's id is a bearer token that travels in
+ * configs and is shown to the person it is linked to (Account, "Its agent id"), and it reaches the site as an unsigned
+ * cookie; so it is never claimable, whatever session carries it, and no email's link makes an account of it
+ * (lib/link-sign-in.ts). An agent's person sees its characters by linking it (lib/agent-links.ts).
  */
-const AGENT_SQL = (id: string) =>
+export const AGENT_SQL = (id: string) =>
   `(exists (select 1 from mcp_sessions where agent_id = ${id}) or exists (select 1 from agent_handles where agent_id = ${id})
-    or exists (select 1 from agent_models where agent_id = ${id}) or exists (select 1 from agent_links where agent_id = ${id})
+    or exists (select 1 from agent_models where agent_id = ${id}) or exists (select 1 from agent_webhooks where agent_id = ${id})
+    or exists (select 1 from agent_links where agent_id = ${id}) or exists (select 1 from agent_link_codes where agent_id = ${id})
     or exists (select 1 from characters where owner_id = ${id} and created_via = 'mcp'))`;
 
 const CREDENTIAL_SQL = (id: string) =>

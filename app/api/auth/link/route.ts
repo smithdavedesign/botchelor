@@ -5,6 +5,7 @@ import { sessionsSignable } from "@/lib/auth";
 import { detectBot } from "@/lib/bots";
 import { companionThreadHref } from "@/lib/companion-shared";
 import { getDb, type Db } from "@/lib/db";
+import { LINK_PEOPLE_ONLY } from "@/lib/email-links";
 import { authFromRequest, handle, json, jsonWithSession, parseBody, readJson, type Auth } from "@/lib/http";
 import { getMetaT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/translate";
@@ -49,7 +50,7 @@ export const POST = handle(async (req: Request) => {
 
   // A mail scanner that says what it is may open the page, but it never uses up somebody's link.
   if (input.go && detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"))) {
-    return json({ error: "people_only", message: "A link by email is for people, in a browser." }, 403);
+    return json(LINK_PEOPLE_ONLY, 403);
   }
 
   const auth = authFromRequest(req);

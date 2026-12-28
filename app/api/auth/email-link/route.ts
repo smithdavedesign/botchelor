@@ -5,7 +5,7 @@ import { detectBot } from "@/lib/bots";
 import { companionThreadIn } from "@/lib/companion-shared";
 import { getDb } from "@/lib/db";
 import { emailConfig, looksLikeEmail } from "@/lib/email";
-import { LINK_BUCKET, LINK_CONNECTION_LIMITS } from "@/lib/email-links";
+import { LINK_BUCKET, LINK_CONNECTION_LIMITS, LINK_PEOPLE_ONLY } from "@/lib/email-links";
 import { handle, isMcpCall, json, parseBody, readJson } from "@/lib/http";
 import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { overLimit, visitorKey } from "@/lib/limits";
@@ -26,7 +26,7 @@ export const POST = handle(async (req: Request) => {
   if (!sessionsSignable()) return json({ error: "accounts_unavailable", message: "Accounts are not enabled on this deployment yet." }, 503);
 
   if (isMcpCall(req) || detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"))) {
-    return json({ error: "people_only", message: "A link by email is for people, in a browser." }, 403);
+    return json(LINK_PEOPLE_ONLY, 403);
   }
 
   const input = parseBody(EmailLinkInput, await readJson(req), "invalid_request");

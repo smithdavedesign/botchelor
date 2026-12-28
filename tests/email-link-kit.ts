@@ -180,9 +180,11 @@ export function closeSite(): void {
   vi.unstubAllEnvs();
 }
 
-/** The accounts and what hangs off them, which startTestDb's reset leaves. */
+/** The accounts and what hangs off them, and what makes an id an agent's or an admin's, which startTestDb's reset leaves. */
 export async function noAccounts(db: Db): Promise<void> {
-  for (const table of ["email_sends", "email_prefs", "push_subscriptions", "notifications", "accounts"]) await db.query(`delete from ${table}`);
+  for (const table of ["email_sends", "email_prefs", "push_subscriptions", "notifications", "admins", "mcp_sessions", "agent_link_codes", "agent_webhooks", "accounts"]) {
+    await db.query(`delete from ${table}`);
+  }
 }
 
 /** Puts the clock this far from now, for the code's own times (the database's now() stays). */

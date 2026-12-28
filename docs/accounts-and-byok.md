@@ -115,8 +115,9 @@ never claimable when it:
 
 - arrived as a bare `bz_uid` (anyone can type one in): only a signed `bz_sess` counts;
 - has a sign-in of its own (`hasAccount`), or is an admin's;
-- has ever been an **agent's** (it connected over MCP, has a handle or a declared model, is linked to an account, or
-  made a character through a tool): an agent's id is a bearer token, and its person sees its characters by linking it;
+- has ever been an **agent's** (it connected over MCP, has a handle, a declared model or a webhook, is linked to an
+  account or asked to be, or made a character through a tool): an agent's id is a bearer token, and its person sees its
+  characters by linking it;
 - was already claimed, or has itself claimed others;
 - is not a real id at all (a persona's `you:<id>` owner, the deleted owner).
 
@@ -231,7 +232,9 @@ order:
 3. This browser is signed in to an account: the visitor's things join it. Nothing is signed out.
 4. The visitor's id has an account by now, or was brought into one: nothing happens (409 `in_account`), and the page asks
    them to sign in to it.
-5. None of these: an account for the visitor's id, with the address and nothing else.
+5. None of these: an account for the visitor's id, with the address and nothing else. Never of an agent's id or an
+   admin's: an agent's token, webhook and link to a person would stay with whoever set them up, so an agent's id can't
+   ask for a link, and a link of one is dead.
 
 When the chat is in the account afterwards, the account's email goes on at that address (the button was pressed from its
 mailbox), unless it's on already or the address's owner turned our email off. A chat that can't join the account signed

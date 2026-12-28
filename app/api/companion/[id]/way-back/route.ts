@@ -4,6 +4,7 @@ import { detectBot } from "@/lib/bots";
 import { companionAllowance } from "@/lib/companion-plan";
 import { wayBackOn } from "@/lib/companion-shared";
 import { getDb } from "@/lib/db";
+import { LINK_PEOPLE_ONLY } from "@/lib/email-links";
 import { handle, isMcpCall, json, parseBody, readJson, session } from "@/lib/http";
 import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { visitorKey } from "@/lib/limits";
@@ -29,7 +30,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
 
   if (isMcpCall(req) || detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"))) {
-    return json({ error: "people_only", message: "A link by email is for people, in a browser." }, 403);
+    return json(LINK_PEOPLE_ONLY, 403);
   }
 
   const sess = session(req);

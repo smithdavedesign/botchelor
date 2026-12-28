@@ -13,6 +13,7 @@
  *  - **Asking signs nobody in**, and once the link is opened somewhere else this browser is out of the chat, which says so
  *    (openedElsewhere).
  */
+import { AGENT_SQL } from "./account-claim";
 import { accountMessage } from "./account-recovery";
 import { track } from "./analytics";
 import { sessionsSignable } from "./auth";
@@ -20,7 +21,7 @@ import { knownThreadSql } from "./brought";
 import { wayBackOn } from "./companion-shared";
 import type { Db } from "./db";
 import { addressOffSql, emailConfig, emailRoom, emailStatus, looksLikeEmail, sendAccountEmail, sendsToday, startEmailOptIn } from "./email";
-import { LINK_BUCKET, LINK_CONNECTION_LIMITS, linkNotSent, makeLink, WAY_BACK_LINK_DAYS } from "./email-links";
+import { LINK_BUCKET, LINK_CONNECTION_LIMITS, LINK_PEOPLE_ONLY, linkNotSent, makeLink, WAY_BACK_LINK_DAYS } from "./email-links";
 import type { Locale } from "./i18n/locales";
 import { tFor } from "./i18n/server";
 import type { T } from "./i18n/translate";
@@ -44,12 +45,13 @@ export const wayBackOpen = (env: Env = process.env): boolean => wayBackOn(env) &
 /** What an ask is refused with, ready to show. */
 export type WayBackRefusal = { ok: false; status: number; error: string; message: string };
 
-type Chat = { name: string; known: boolean; paused: boolean; closed: boolean; evening: boolean };
+type Chat = { name: string; known: boolean; paused: boolean; closed: boolean; agent: boolean; evening: boolean };
 
-/** Their own chat, for an ask from it. `evening`: its character is set to text them within a day or two. */
+/** Their own chat, for an ask from it. `evening`: its character is set to text them within a day or two. `agent`: theirs is an agent's id. */
 async function chatOf(db: Db, userId: string, threadId: string, now: Date): Promise<Chat | null> {
   const { rows } = await db.query<Chat>(
     `select c.name, (c.is_house or c.visibility = 'public') as known, t.paused_at is not null as paused, ${saidUnder18Sql("t.user_id")} as closed,
+            ${AGENT_SQL("t.user_id")} as agent,
             (t.follow_up_texts and not t.muted_proactive and exists (
               select 1 from companion_loops l where l.thread_id = t.id and l.status = 'open' and l.asked_at is null and l.due_on between $3::date and $3::date + 2)) as evening
        from companion_threads t join characters c on c.id = t.character_id
@@ -118,6 +120,9 @@ export async function askWayBack(db: Db, ask: WayBackAsk, env: Env = process.env
   const chat = await openChat(db, ask, t, now);
 
   if ("ok" in chat) return chat;
+
+  // An agent's id in a browser's cookie: whoever pressed the button would share the account with the agent.
+  if (chat.agent) return refusal(403, LINK_PEOPLE_ONLY.error, LINK_PEOPLE_ONLY.message);
   const email = (ask.email ?? (await lastAddress(db, ask.userId)) ?? "").trim().toLowerCase();
 
   if (!looksLikeEmail(email)) return notAnAddress(t);

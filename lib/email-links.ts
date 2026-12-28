@@ -46,6 +46,9 @@ const PER_ADDRESS = { hour: 1, day: 3, unopened: 6 };
 export const LINK_CONNECTION_LIMITS = { perHour: 5, perDay: 20 };
 export const LINK_BUCKET = "email_link";
 
+/** What a program is told that asks for one, or presses one. */
+export const LINK_PEOPLE_ONLY = { error: "people_only", message: "A link by email is for people, in a browser." };
+
 /** Days a row is kept after its link was used, or made if it never was (the privacy notice says so). */
 export const LINK_ROWS_KEPT_DAYS = 30;
 

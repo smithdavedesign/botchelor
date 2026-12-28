@@ -287,6 +287,13 @@ describe("who can't ask", () => {
     expect((await POST(tool, { params: Promise.resolve({ id: thread }) })).status).toBe(403);
     expect(mail).toEqual([]);
   });
+
+  it("is an agent's id in a browser: whoever opened the link would share the account with whoever holds the agent", async () => {
+    const { id, browser, thread } = await guest(t.db);
+    await t.db.query(`insert into mcp_sessions (id, agent_id) values ('way-back-agent', $1)`, [id]);
+    expect(await browser.wayBack(thread, { email: ADDRESS })).toMatchObject({ status: 403, body: { error: "people_only" } });
+    expect([mail, await links()]).toEqual([[], []]);
+  });
 });
 
 it("goes away with WAY_BACK=0, and where this site can't send email; replies already given stay", async () => {
