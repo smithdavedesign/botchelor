@@ -23,7 +23,7 @@
 import {
   cues,
   CURRENT_ENGINE_VERSION,
-  DEALBREAKER_PENALTY,
+  dealbreakerTrip,
   deterministicTraced,
   endingScore,
   UNREMARKABLE_SIGNALS,
@@ -354,11 +354,15 @@ function scoreFor(margin: number): number {
   return Math.floor(span(MARGIN_FLOOR, V2_FRIENDS_REL, SCORE_BANDS.disaster[0], SCORE_BANDS.friends[0]));
 }
 
-/** The other's trait that `self`'s dealbreaker names, by the engine's own word matching, or null. */
+/**
+ * The other's trait that `self`'s dealbreaker names, by the engine's own word matching, or null: any word of it, or a
+ * compound that is only a word when whole ("so-so"), which the engine counts too.
+ */
 function dealbreakerTrait(self: OcSheet, other: OcSheet): string | null {
   const breaks = cues(self.dealbreaker);
+  const whole = dealbreakerTrip(self.dealbreaker, other.traits.join(" "));
 
-  return other.traits.find((t) => [...cues(t)].some((w) => breaks.has(w))) ?? null;
+  return other.traits.find((t) => [...cues(t)].some((w) => breaks.has(w)) || (whole !== null && dealbreakerTrip(whole, t) !== null)) ?? null;
 }
 
 /** The first word of `self`'s text that the engine finds in `there`, as the engine reads it, or null. */
@@ -448,22 +452,11 @@ function reasonsFor(
     { side: "b", self: b, facing: "a", other: a, trait: tripped[1], who: { name: nameB, other: nameA } },
   ] as const;
 
-  const dealbreakers = trace.counts.dealbreakers;
-  const perDealbreaker = dealbreakers ? Math.abs(worth(trace, "dealbreakers", weights) - DEALBREAKER_PENALTY * dealbreakers) / dealbreakers : 0;
-
-  for (const { self, facing, other, trait, who } of sides) {
-    if (trait) {
-      const said = quote(trait, { [facing]: trait });
-      found.push({ text: t("{name}'s dealbreaker is right there in {other}'s traits: “{trait}”.", { ...who, trait: said }), weight: Number.POSITIVE_INFINITY });
-      continue;
-    }
-
-    const hit = sharedCue(self.dealbreaker, other.want);
-
-    if (hit) {
-      const word = quote(wordFor(hit, other.want), { [facing]: other.want });
-      found.push({ text: t("{name}'s dealbreaker comes up in what {other} wants: “{word}”.", { ...who, word }), weight: perDealbreaker });
-    }
+  // Only what counted: the engine never holds what somebody wants against them, so a dealbreaker that comes up there isn't one.
+  for (const { facing, trait, who } of sides) {
+    if (!trait) continue;
+    const said = quote(trait, { [facing]: trait });
+    found.push({ text: t("{name}'s dealbreaker is right there in {other}'s traits: “{trait}”.", { ...who, trait: said }), weight: Number.POSITIVE_INFINITY });
   }
 
   const wants = trace.counts.wants_met;
@@ -531,14 +524,16 @@ function reasonsFor(
   // Stable: equal weights keep the order above (dealbreakers, wants, shared traits, temperament).
   const reasons = found.sort((x, y) => y.weight - x.weight).map((r) => r.text);
 
+  const clear = !tripped.some(Boolean);
+
   const missing = [
-    ...(dealbreakers === 0 ? [t(NO_DEALBREAKER_REASON)] : []),
+    ...(clear ? [t(NO_DEALBREAKER_REASON)] : []),
     ...(wants === 0 ? [t("Neither has what the other says they want.")] : []),
     ...(shared.size === 0 ? [t("They have no trait in common.")] : []),
   ];
 
   // A good night leads its gaps with the dealbreaker that didn't trip; a disaster, with what's missing.
-  if (ending === "disaster" && dealbreakers === 0) missing.push(missing.shift()!);
+  if (ending === "disaster" && clear) missing.push(missing.shift()!);
   const [r1, r2, r3] = [...reasons, ...missing];
 
   return [r1, r2, r3];

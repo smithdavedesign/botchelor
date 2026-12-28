@@ -33,6 +33,7 @@ import {
   chemistryTest,
   createPairHref,
   namesQuery,
+  NO_DEALBREAKER_REASON,
   readChemistry,
   SCORE_BANDS,
   SHEET_FIELDS,
@@ -329,6 +330,23 @@ describe("2. the score: deterministic, 0–100, one of three endings, no model",
     const line = both.reasons.find((r) => r.endsWith("in common.")) ?? "";
     expect(line).toContain("“long”");
     expect(line).not.toContain(`“${long}”`);
+  });
+
+  it("gives a dealbreaker as a reason only when it counted, and then never says that neither one comes up (2026-12-27)", () => {
+    const teo: OcSheet = { name: "Teo", traits: ["tall", "neat", "quiet"], want: "Tea", dealbreaker: "Karaoke" };
+    const wren: OcSheet = { name: "Wren", traits: ["short", "tidy", "calm"], want: "Someone to sing karaoke with", dealbreaker: "Rudeness" };
+    const about = ({ reasons }: { reasons: readonly string[] }) => reasons.filter((r) => r.includes("dealbreaker"));
+    // It comes up in what Wren wants, and the engine only holds what somebody is against them.
+    const wanted = chemistryTest(teo, wren);
+    expect(about(wanted)).toEqual([NO_DEALBREAKER_REASON]);
+    expect(wanted.score).toBe(chemistryTest({ ...teo, dealbreaker: "Smokers" }, wren).score);
+    // One word of the two is enough for the test, though not for the engine; "so-so" is a word only when it's whole.
+    for (const [dealbreaker, trait] of [["Food snobs", "snob"], ["Karaoke", "karaoke fan"], ["so-so", "so-so"]]) {
+      const tripped = chemistryTest({ ...teo, dealbreaker }, { ...wren, traits: ["short", trait, "calm"] });
+      expect(tripped.ending, dealbreaker).toBe("disaster");
+      expect(about(tripped), dealbreaker).toEqual([`Teo's dealbreaker is right there in Wren's traits: “${trait}”.`]);
+      expect(tripped.reasons.filter(Boolean), dealbreaker).toHaveLength(3);
+    }
   });
 
   it("renders the result with every model variable unset, no model and no network call", async () => {
