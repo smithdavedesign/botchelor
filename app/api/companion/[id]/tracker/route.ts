@@ -42,9 +42,7 @@ export const PUT = handle(async (req: Request, ctx: Ctx) => {
   const refused = await companionRefusal(db, req, sess);
   if (refused) return refused;
   const input = parseBody(Input, await readJson(req), "invalid_request");
-  const tooMuch = await typedTooMuch(db, req, sess);
-  if (tooMuch) return tooMuch;
-  const r = await saveCompanionTracker(db, sess.userId, id, input);
+  const r = await saveCompanionTracker(db, sess.userId, id, input, await typedTooMuch(db, req, sess));
   if (!r.ok) {
     const { ok: _ok, status, ...body } = r;
     return json(body, status, sess);

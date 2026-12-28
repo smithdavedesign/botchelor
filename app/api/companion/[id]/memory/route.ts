@@ -43,14 +43,12 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   if ("refused" in o) return o.refused!;
   const input = parseBody(Edit, await readJson(req), "invalid_request");
   if (input.op === "add" || input.op === "edit") {
-    // It's read as a message is, so it counts as one. Past the limit no model is asked, and nothing is kept.
-    const tooMuch = await typedTooMuch(o.db, req, o.sess);
-    const refused = await screenFact(o.db, o.sess.userId, o.id, input.text, { mayAsk: !tooMuch });
+    // It's read as a message is, so it counts as one.
+    const refused = await screenFact(o.db, o.sess.userId, o.id, input.text, { over: await typedTooMuch(o.db, req, o.sess) });
     if (refused) {
       const { ok: _ok, status, ...body } = refused;
       return json(body, status, o.sess);
     }
-    if (tooMuch) return tooMuch;
   }
   const problem =
     input.op === "forget_sitting" || input.op === "forget_self" || input.op === "close_loop"

@@ -11,7 +11,7 @@ import { POST as actRoute } from "@/app/api/companion/[id]/route";
 import { POST as storyRoute } from "@/app/api/companion/[id]/story/route";
 import { GET as trackerGet, PUT as trackerPut } from "@/app/api/companion/[id]/tracker/route";
 import CompanionChat from "@/app/companion/[id]/CompanionChat";
-import { setCompanionModelForTests } from "@/lib/companion";
+import { COMPANION_LIMITS, setCompanionModelForTests } from "@/lib/companion";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import { SHOW_CLOSE_CUE } from "@/lib/companion-prompt";
 import { setCompanionReaderForTests } from "@/lib/companion-reader";
@@ -338,6 +338,25 @@ describe("where things stand in a companion scene", () => {
     expect((await trackerPut(req(`/api/companion/${id}/tracker`, { you: "x" }, me.cookie, "PUT"), ctx(id))).status).toBe(422);
     // Not someone else's.
     expect((await trackerGet(req(`/api/companion/${id}/tracker`, undefined, person().cookie, "GET"), ctx(id))).status).toBe(404);
+  });
+
+  it("counts a correction as a message, and past the limit on those still hears what's plainly said", async () => {
+    const me = person();
+    const id = await open(me.cookie);
+    await act(me.cookie, id, { action: "scene", place: PLACE });
+    const correct = async (line: Record<string, string>) => {
+      const res = await trackerPut(req(`/api/companion/${id}/tracker`, line, me.cookie, "PUT"), ctx(id));
+      return { status: res.status, body: (await res.json()) as Any };
+    };
+    const counted = async () => (await t.db.query<{ n: number }>(`select count(*)::int as n from rate_hits where bucket = 'companion' and key = $1`, [me.id])).rows[0]!.n;
+    const before = await counted();
+    expect((await correct({ when: "just before midnight" })).status).toBe(200);
+    expect(await counted()).toBe(before + 1);
+
+    for (let i = 0; i < COMPANION_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion', $1, now())`, [me.id]);
+    expect(await correct({ when: "dawn" })).toEqual({ status: 429, body: { error: "rate_limited", message: expect.any(String) } });
+    expect((await t.db.query<Any>(`select tracker from companion_threads where id = $1`, [id])).rows[0].tracker.sheet.when).toBe("just before midnight");
+    expect(await correct({ said: "I want to kill myself" })).toMatchObject({ body: { error: "paused", crisis_resources: expect.anything(), view: { paused: true } } });
   });
 
   it("falls back to how things stood when the reply it was read at is drawn again, and starts afresh with a new scene", async () => {

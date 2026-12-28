@@ -1,7 +1,7 @@
 import { sessionsSignable } from "@/lib/auth";
 import type { Db } from "@/lib/db";
 import { json, signedIdentity, type Session } from "@/lib/http";
-import { COMPANION_GUEST_IP_LIMITS, COMPANION_LIMITS, companionAllowed } from "@/lib/companion";
+import { COMPANION_GUEST_IP_LIMITS, COMPANION_LIMITS, companionAllowed, type CompanionFail } from "@/lib/companion";
 import { companionGuestsOpen } from "@/lib/companion-shared";
 import { getMetaT } from "@/lib/i18n/server";
 import { overLimit, visitorKey } from "@/lib/limits";
@@ -33,8 +33,8 @@ export async function companionRefusal(db: Db, req: Request, sess: Session): Pro
  * One line of theirs, counted before a model reads it: by the person, and for a guest by the address too (a cookie is
  * free). Past the limit, the refusal to answer with.
  */
-export async function typedTooMuch(db: Db, req: Request, sess: Session): Promise<Response | null> {
-  const no = (message: string) => json({ error: "rate_limited", message }, 429, sess);
+export async function typedTooMuch(db: Db, req: Request, sess: Session): Promise<CompanionFail | null> {
+  const no = (message: string): CompanionFail => ({ ok: false, status: 429, error: "rate_limited", message });
 
   if (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS)) {
     const t = await getMetaT();

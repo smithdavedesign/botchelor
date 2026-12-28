@@ -3,7 +3,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET as listRoute, POST as openRoute } from "@/app/api/companion/route";
 import { DELETE as deleteRoute, GET as viewRoute, POST as actRoute } from "@/app/api/companion/[id]/route";
 import { GET as memoryGet, POST as memoryPost } from "@/app/api/companion/[id]/memory/route";
-import { PUT as trackerPut } from "@/app/api/companion/[id]/tracker/route";
 import { deleteAccount } from "@/lib/account";
 import { POST as createCharacter } from "@/app/api/characters/route";
 import {
@@ -678,9 +677,6 @@ describe("what a request can't do", () => {
     expect((await act(me.cookie, body.thread_id, { action: "send", text: "hi" })).status).toBe(429);
     expect((await act(me.cookie, body.thread_id, { action: "regenerate" })).status).toBe(429);
     expect((await act(me.cookie, body.thread_id, { action: "length", length: "long" })).status).toBe(200);
-    // A line of a scene's sheet is read as a message is, so it's held back with them.
-    const sheet = await trackerPut(req(`/api/companion/${body.thread_id}/tracker`, { where: "The rooftop bar" }, me.cookie, "PUT"), ctx(body.thread_id));
-    expect([sheet.status, ((await sheet.json()) as Any).error]).toEqual([429, "rate_limited"]);
   });
 
   it("never opens someone else's character, even once open to everyone, nor a deleted owner's", async () => {

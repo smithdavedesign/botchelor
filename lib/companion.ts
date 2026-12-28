@@ -1407,8 +1407,8 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
  * `as`: a new message, their last one put another way (it answers what came before that one), or a note to the writer (a
  * direction for a reply, a line of the scene's sheet), which answers nothing.
  */
-async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message"): Promise<CompanionFail | null> {
-  const refused = await screenPerson(db, t, text, now, surface, as === "note" ? undefined : saidLately(db, t.id, as === "rewrite"));
+async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message", over: CompanionFail | null = null): Promise<CompanionFail | null> {
+  const refused = await screenPerson(db, t, text, now, surface, as === "note" ? undefined : saidLately(db, t.id, as === "rewrite"), over);
   if (refused) return refused;
   if (t.closed) return CLOSED;
   const safe = checkFamilyTalk(text);
@@ -1418,12 +1418,13 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
 
 /**
  * What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18.
- * With no model to ask (`mayAsk` false), a maybe of the first counts, and only a plain statement of the second does.
+ * `over`: a limit they're past, so they're refused whatever they wrote. No model is asked then: a maybe of the first
+ * counts, and only a plain statement of the second does.
  */
-async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), mayAsk = true): Promise<CompanionFail | null> {
-  const readers = mayAsk ? () => ageReaders(db) : noAgeReaders;
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), over: CompanionFail | null = null): Promise<CompanionFail | null> {
+  const readers = over ? noAgeReaders : () => ageReaders(db);
   const [{ crisis }, young] = await Promise.all([
-    Promise.resolve(mayAsk ? modelFor(db) : null).then((model) => lineInCrisis(text, surface, model)),
+    Promise.resolve(over ? null : modelFor(db)).then((model) => lineInCrisis(text, surface, model)),
     before.then((earlier) => lineSaysMinor(readers, text, earlier, now)),
   ]);
 
@@ -1437,7 +1438,7 @@ async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surfa
   // The help lines come first, whatever else they said.
   if (crisis) return pauseForCrisis(db, t.id, surface, now);
 
-  return young ? CLOSED : null;
+  return young ? CLOSED : over;
 }
 
 /** The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. */
@@ -1451,10 +1452,10 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
  * The same reading of a fact the person writes on the memory page (it goes in every prompt): a crisis pauses the thread
  * with the resources, "I'm 15" closes it, and nothing is kept. Null when it may go on to editFacts.
  */
-export async function screenFact(db: Db, userId: string, threadId: string, text: string, opts: { surface?: CompanionSurface; mayAsk?: boolean } = {}): Promise<CompanionFail | null> {
+export async function screenFact(db: Db, userId: string, threadId: string, text: string, opts: { surface?: CompanionSurface; over?: CompanionFail | null } = {}): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  return screenPerson(db, t, text, new Date(), opts.surface ?? "companion", undefined, opts.mayAsk);
+  return screenPerson(db, t, text, new Date(), opts.surface ?? "companion", undefined, opts.over);
 }
 
 /**
@@ -1462,10 +1463,10 @@ export async function screenFact(db: Db, userId: string, threadId: string, text:
  * sheet the person corrects (lib/companion-scene-reads.ts saveCompanionTracker): it's said to the writer before every
  * reply. Null when it may be kept.
  */
-export async function screenLine(db: Db, userId: string, threadId: string, text: string, now: Date = new Date()): Promise<CompanionFail | null> {
+export async function screenLine(db: Db, userId: string, threadId: string, text: string, over: CompanionFail | null = null): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  return screen(db, t, text, now, "companion", "note");
+  return screen(db, t, text, new Date(), "companion", "note", over);
 }
 
 /** Their own thread and its character, or why not: not theirs, closed for someone under 18, or a character they may no longer talk with. */
