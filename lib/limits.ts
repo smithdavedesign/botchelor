@@ -38,6 +38,14 @@ export const EXPRESS_DRAFT_LIMITS = { perHour: 5, perDay: 10 };
 export const EXPRESS_DRAFT_IP_LIMITS = { perHour: 10 * 4, perDay: 30 * 4 };
 export const EXPRESS_DRAFT_ALL_LIMITS = { perHour: 60, perDay: 300 };
 /**
+ * A face for that draft before it's saved (POST /api/characters/draft/face, lib/draft-face.ts): free to draw, but each is
+ * one of the day's free pictures and one of the picture check's requests (about 100 a day, shared with every portrait and
+ * After Dark picture), so across everyone it stops well short of them. Past any cap there's no face until the save.
+ */
+export const DRAFT_FACE_LIMITS = { perHour: 6, perDay: 12 };
+export const DRAFT_FACE_IP_LIMITS = { perHour: 12 * 4, perDay: 24 * 4 };
+export const DRAFT_FACE_ALL_LIMITS = { perHour: 20, perDay: 40 };
+/**
  * "Bring their history" (POST /api/characters/import/history, lib/import-history.ts): one call each on the show's PAID
  * model (a private chat log never goes to a free tier; lib/import-history-reader.ts), up to about 5,000 tokens in and 700
  * out: somewhere under a cent a reading. Capped the three ways one-sentence create is: per visitor, per address and

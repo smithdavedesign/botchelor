@@ -100,6 +100,7 @@ another name shows up as a value: its doc says how it defaults.
 | `DATE_PHOTO_TEXTS` | `lib/companion-shared.ts` | show.yaml | docs/companions.md, docs/hosting.md |
 | `DATE_PLAN_AT_NIGHT` | `lib/night-plans.ts` | show.yaml | BUILD.md, docs/architecture.md +3 |
 | `DEFAULT_PORTRAITS` | `lib/default-portraits.ts` | - | **nowhere else** |
+| `DRAFT_FACE` | `lib/draft-face.ts` | show.yaml | docs/flows.md |
 | `EVENT_KEYS` | `lib/engagement.ts` | show.yaml | docs/analytics.md, docs/hosting.md |
 | `EXIT_INTERVIEWS` | `lib/ceremony-night.ts` | - | docs/show-nights.md |
 | `EXPRESS_CREATE` | `lib/express-create.ts` | show.yaml | docs/flows.md, docs/hosting.md +3 |

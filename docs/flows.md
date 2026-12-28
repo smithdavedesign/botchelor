@@ -37,8 +37,8 @@ flowchart TD
     watch --> review
 
     home --> first{"Their first character?"}
-    first -- "Yes" --> express["/create, one box (2026-11-15):<br/>describe them in a sentence or two,<br/>an optional name, Meet them"]
-    express -- "Drafted (the show's free model)" --> look["Look, a look already picked<br/>→ Review, tick the 18+ box → Create"] --> rules
+    first -- "Yes" --> express["/create, one box (2026-11-15):<br/>describe them in a sentence or two,<br/>an optional name, Make them"]
+    express -- "Drafted (the show's free model)" --> appear["They appear, whole, on one screen,<br/>their face drawn free meanwhile;<br/>another take, or change something;<br/>tick the 18+ box → Create"] --> rules
     express -- "No draft (model down or slow, a limit,<br/>words the show refuses), or Fill it in myself" --> create
     first -- "No, or EXPRESS_CREATE=0" --> create
     home --> create["/create wizard:<br/>identity, look, review for a first character<br/>(the dating profile is written from the sheet);<br/>voice, dating profile, more about them, soul<br/>on the depth track and for later characters"]
@@ -103,7 +103,7 @@ only for someone with no character:
   Since 2026-11-23 (`HOME_PHONE_CLIP`), on a phone it stands on the stage in the first screen, where the neon heart
   hangs, with the cast either side, and plays by itself while on screen; a tap on it opens the date. Its plays count as
   `cut_play` / `cut_ended` / `cut_left` with `place: "home"` ([analytics.md](analytics.md), "Home's clip").
-- **The sentence box** (`app/HomeExpressBox.tsx`): "Describe someone in a sentence" and **Meet them**, right under the
+- **The sentence box** (`app/HomeExpressBox.tsx`): "Describe someone in a sentence" and **Make them**, right under the
   headline. Submitting opens `/create` with the one box filled and the draft already running: the same route, limits, PG
   checks and events as one-sentence create below, each event carrying `place: "home"`. The sentence crosses in the
   browser's sessionStorage, not the address (without script the form sends `/create?say=…`, which the builder removes
@@ -133,9 +133,9 @@ date's page:
 - Tests: `tests/cold-open.test.ts` (the words, the card, who sees it, the scripts that press Start),
   `tests/home-clip.test.ts` (the cut's upload, files and the page's buttons).
 
-| A stranger's home (phone) | The same on a desktop | The box's sentence, drafted on `/create` |
+| A stranger's home (phone) | The same on a desktop | Who the box's sentence turned into, on `/create` |
 |---|---|---|
-| ![Home on a phone: the headline, the sentence box, then the day's clip in a phone](screenshots/home-clip-mobile.png) | ![Home on a desktop: the clip in a phone beside the headline and the sentence box](screenshots/home-clip-desktop.png) | ![/create after the home box: the draft is ready on the Look step](screenshots/home-express-create-mobile.png) |
+| ![Home on a phone: the headline, the sentence box, then the day's clip in a phone](screenshots/home-clip-mobile.png) | ![Home on a desktop: the clip in a phone beside the headline and the sentence box](screenshots/home-clip-desktop.png) | ![/create after the home box: Meet Tamsin Okonedo, with her face, three traits, her bio and the Create button](screenshots/home-express-create-mobile.png) |
 
 From the local visual gate (reduced motion on, so the clip shows its poster and play button; it plays by itself otherwise).
 
@@ -359,50 +359,76 @@ flowchart LR
 | **After Dark discreet mode:** pictures and videos blurred until tapped, and the tab titled "Botchelor" (both on by default) | Adult visitors | `app/after-dark/Frame.tsx`, `app/after-dark/discreet.css` |
 | **After Dark Shorts:** publishing is a signed-in admin's (two of this season's house cast, a whole saved night of their own, a PG title, a checked cover); watching needs `canAfterDark`; the night (lines, video) goes only to a viewer who pressed play; everyone else gets the teaser; bots get nothing | Admins, adult visitors | `lib/adult/shorts.ts` |
 
-## Making a character: one sentence, then the same three steps (2026-11-15)
+## Making a character: one sentence, then they appear (2026-11-15, 2026-12-27)
 
 In the 30 days before, 12 people opened `/create` and 4 finished it, after 103 seconds on the first step's eight
 fields. The first screen for someone making their **first** character is now one box (`app/create/CreateWizard.tsx`,
 `lib/express-create.ts`):
 
 - **The box.** "Describe them in a sentence or two" (280 characters), three examples that fill it, an optional name and
-  **Meet them**. On a 390px phone the box, the examples and the button fit the first screen. Shown only to a visitor with
+  **Make them**. On a 390px phone the box, the examples and the button fit the first screen. Shown only to a visitor with
   no character yet who arrived with nothing in hand: not when editing, not from `/import` (`?imported=1`), a sample
   (`?sample=1`), a name (`?name=`), the chemistry test's pair or a character to send (`?character=`), and not when this
   browser has a half-filled draft of the form (that draft comes back instead).
-- **The draft** (`POST /api/characters/draft { text, name? }`). The words are held to the sheet's own check first
-  (`checkSheetText`: a minor, a real person or anything past PG is refused before any model reads them). Then one call
-  on the show's **free** model (never the paid one) with a prompt that asks for the import reader's labelled fields,
-  and the answer goes through that reader (`lib/import-character.ts` `importFromFields`: cut to the builder's limits,
-  screened field by field). It comes back as the builder's fields: a name (theirs when they typed one; otherwise
-  invented, and swapped for a free one when someone has it, since names are unique), an **adult age** (their words' age
-  when they state one, else the model's when it is 18 or over, else an age from 24 to 39 picked from the words: the
-  model can never produce a minor, and a stated age under 18 refuses the draft), a bio, three traits, a want, a
-  dealbreaker, pronouns and a job when the words imply them, and **a look** (`suggestLooks`: hair, eyes, build and
-  clothes from the words where they say, a seeded pick where they don't; only when the words say woman or man, the two
-  the picture tiles have; never an ethnicity). Nothing is saved.
-- **Then the same steps.** Identity is done, so the builder goes to **Look** with the suggestion selected (Next works at
-  once; "Change their look" opens the picker), then **Review** with the 18+ box, then **Create** and the instant first
-  date, as before. Back from Look opens the whole Identity form, filled, and every line is editable. The dating profile
-  is still written from the sheet at Create (`lib/profile-fill.ts`). The save (`POST /api/characters`) judges the
-  character exactly as it judges a typed one.
+- **The draft** (`POST /api/characters/draft { text, name?, take? }`). The words are held to the sheet's own check first
+  (`checkSheetText`: a minor, a real person or anything past PG is refused before any model reads them). Then two short
+  calls on the show's **free** model (never the paid one):
+  - **What the words say about who this is** (`saidMessages`): a name, woman, man or nonbinary, where they or their family
+    are from, how they look. Every answer comes behind the words it rests on ("grandmother: woman", "from Lagos:
+    Nigerian") and counts only if they're really in the text (`saidFromReply`).
+  - **The whole character** (`expressMessages`), **cast blind where the words say nothing** (`castFor`): as many women as
+    men, and families from everywhere in the same shares. Asked in one go, the model made the rappers Black, the karate
+    teachers Japanese, the cleaners women and nearly everybody else a white Arthur Pendelton (36 sentences, 2026-12-27).
+    With the two calls the pick was followed 24 times in 24, and what people wrote was kept in 23 of 24, in eight
+    languages. The character is written in the language of the sentence.
+
+  The answer goes through the import reader (`lib/import-character.ts` `importFromFields`: cut to the builder's limits,
+  screened field by field) and comes back as the builder's fields: a name (theirs when they typed one or their words
+  give it; otherwise invented, and swapped for a free one when someone has it, since names are unique), an **adult age**
+  (their words' age when they state one, else the model's when it is 18 or over, else an age from 24 to 39 picked from
+  the words: the model can never produce a minor, and a stated age under 18 refuses the draft), a bio, three traits, a
+  want, a dealbreaker, pronouns, a job when the words imply one, and **a look** (`suggestLooks`: hair, eyes, build and
+  clothes from the words where they say, a seeded pick where they don't, the ethnicity that goes with their family; none
+  for they/them, since the picture tiles have only women and men). Their appearance line is that look in words, so it
+  always matches the face; the model is told to make none up. Nothing is saved.
+- **They appear** (`app/create/Appear.tsx`, 2026-12-27). The box gives way at once to the stage they'll stand on, with the
+  person's own sentence under it; when the draft lands, one screen says who they are: a face, the name, age, pronouns and
+  job, three traits, the bio, what they want, their dealbreaker, one tick (18+, their own fictional adult) and **Create**.
+  That screen is the review for a first character made this way. Until then a draft landed on step 2 of 3 with two
+  initials for a face, and the review after it was 3,400 pixels long on a phone with the bio folded away: of the 14 people
+  whose sentence came back as a whole character in the 60 days before, 6 made them.
+  - **The face** is drawn while they read (`POST /api/characters/draft/face`, `lib/draft-face.ts`): the portrait a save
+    draws from the same picks, only sooner, and free pictures only. It waits in the asset ledger with no character; the
+    save sends its id and takes it as the portrait when the look is still the one it was drawn from. Nobody saved them: it
+    goes after a day, with the hourly portrait sweep. None came (the day's free pictures are used up, the words don't say
+    woman or man): nothing is said, and the save draws one as it always did.
+  - **Another take** sends the same words again (`take`): somebody clearly different, with another look. "Go back to
+    (name)" swaps the one before back, face and all.
+  - **Change something** opens the form filled in with them, with one button back to this screen.
+  - The draft, the sentence and the face are kept in the browser with the form's own draft, so a reload lands back here.
+  - The dating profile is still written from the sheet at Create (`lib/profile-fill.ts`), and the save
+    (`POST /api/characters`) judges the character exactly as it judges a typed one.
 - **Failure is ordinary.** The model is down, slow (12 s) or twice answers something unreadable; a limit is hit; the words are
   refused: the usual form opens with what they typed in the bio (and the name) and one sentence saying why. A draft
-  that comes back short opens the form with what came in and the list still to add; a typed name someone already has
-  opens it on the name with the free ones to pick. **Fill it in myself** and **Use a sample character** are under the
+  that comes back short twice opens the form with what came in and the list still to add. A typed name someone already has
+  is asked about on the screen they appear on, with the free ones to pick. Another take that fails leaves the one they
+  have, and says so. **Fill it in myself** and **Use a sample character** are under the
   button, and the form has "describe them in a sentence" to come back.
-- **Limits and cost.** One call is about 330 tokens in and at most 700 out: $0 on the free tier, under 0.2¢ at
-  gemini-3.5-flash-lite's list price. It asks for the least thinking (`minimal`): on 2026-12-27 the thinking at `low` took
-  most of those 700 tokens in 4 drafts of 12, and the character came cut off. Thinking now has its own room in every call
+- **Limits and cost.** A draft (both calls) is $0 on the free tier, about 0.07¢ at gemini-3.5-flash-lite's list price,
+  and takes about 2 seconds. It asks for the least thinking (`minimal`): on 2026-12-27 the thinking at `low` took
+  most of the reply's 700 tokens in 4 drafts of 12, and the character came cut off. Thinking now has its own room in every call
   (`THINKING_ROOM`, `lib/model.ts`). Capped with `lib/limits.ts`, guests included: 5 an hour and 10 a day per visitor
-  (the session), 10 an hour and 30 a day per address, 60 an hour and 300 a day across everyone (about 60¢ a day at
-  list price, and the live show keeps its quota).
-- **Switch.** `EXPRESS_CREATE` (the show's app; on unless `0`): `0` restores today's first step and the route answers 404.
-- **Events** (`lib/express-create.ts`, sent with `queueEvent`): `express_started` (Meet them: length, named, example),
+  (the session), 40 an hour and 120 a day per address, 60 an hour and 300 a day across everyone (about 20¢ a day at
+  list price, and the live show keeps its quota). A face is $0: 6 an hour and 12 a day per visitor, 48 and 96 per
+  address, 20 and 40 across everyone (about half the day's free pictures, and each one is a Hive check).
+- **Switches.** `EXPRESS_CREATE` (the show's app; on unless `0`): `0` restores today's first step and the route answers
+  404. `DRAFT_FACE` (the show's app; on unless `0`): `0` draws no face before the save.
+- **Events** (`lib/express-create.ts`, sent with `queueEvent`): `express_started` (Make them: length, named, example),
   `express_drafted` (ready, invented_name, look), `express_failed` (reason). The first two are steps on the Engagement
   funnel between "Opened Make your character" and "Made a character" (`lib/engagement.ts`). Never the words.
-  From the home page's box they also carry `place: "home"` (`expressEventAt`).
-- Tests: `tests/express-create.test.ts`. The visual gate walks it (`scripts/visual.mjs` `create-express`).
+  From the home page's box they also carry `place: "home"` (`expressEventAt`). `character_created` says `express`, whether
+  they had a `face` by then, and how many other `takes` were asked for.
+- Tests: `tests/express-create.test.ts`, `tests/draft-face.test.ts`. The visual gate walks it (`scripts/visual.mjs` `create-express`).
 
 What the draft leaves empty, the character asks about later, in its own thread: see
 [companions.md](companions.md), "The character asks you the rest".

@@ -1093,3 +1093,117 @@ button.export-item:hover:not(:disabled) {
     text-align: center;
   }
 }
+
+/* ---------------- Made from a sentence: they appear, whole, on one screen (app/create/Appear.tsx) ---------------- */
+
+/* On a phone the face, the name and who they are fit the first screen, with Create in reach under them (the actions bar
+   sticks there, so the card itself can't clip: the picture rounds its own corners). */
+.appear {
+  padding: 0;
+}
+.appear-photo {
+  position: relative;
+  overflow: hidden;
+  height: min(44svh, 24rem);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background:
+    radial-gradient(ellipse 55% 70% at 50% 15%, var(--pass-spot) 0%, transparent 70%),
+    linear-gradient(180deg, var(--pass-night-2) 0%, var(--pass-night) 100%);
+}
+.appear-photo > .stage-silhouette {
+  position: absolute;
+  inset: var(--space-4) 22% 0;
+}
+.appear-photo > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  opacity: 0;
+}
+.appear-photo > img.is-in {
+  opacity: 1;
+}
+.appear-drawing {
+  position: absolute;
+  inset: auto 0 var(--space-3);
+  text-align: center;
+  color: var(--pass-ink);
+  font-size: var(--text-sm);
+}
+.appear-body {
+  padding: var(--space-4) var(--space-4) var(--space-5);
+}
+.appear-body > h1 {
+  margin: 0;
+  font-size: var(--text-2xl);
+  overflow-wrap: anywhere;
+}
+.appear-body > h1:focus {
+  outline: none;
+}
+.appear-line {
+  margin: var(--space-1) 0 var(--space-2);
+}
+.appear-say {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.appear-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0;
+}
+.appear-facts dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.appear-facts dd {
+  margin: 0;
+}
+.wizard .wizard-attest.is-asked {
+  border-color: var(--bad);
+}
+.wizard .appear-actions > button {
+  flex: 1 0 100%;
+}
+.appear-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.appear-ways > .link-button {
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .appear-photo > img {
+    transition: opacity 0.7s ease;
+  }
+  /* The light finds them. */
+  .appear[aria-busy="true"] .stage-silhouette {
+    animation: appear-light 2.4s ease-in-out infinite alternate;
+  }
+  @keyframes appear-light {
+    from {
+      opacity: 0.45;
+    }
+  }
+}
+@media (min-width: 48rem) {
+  .appear {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+  .appear-photo {
+    height: auto;
+    min-height: 32rem;
+    border-radius: var(--radius) 0 0 var(--radius);
+  }
+  .appear-body {
+    padding: var(--space-5);
+  }
+}

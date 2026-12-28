@@ -196,7 +196,7 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `export_failed` | A picked file didn't open | `reason` (`unreadable`, `wrong_password`, `too_big`, `empty`, `not_loaded`) |
 | `export_saved` | They saved their chats as text on their own device | `what` (`chat`, `all`) |
 | `export_brought` | They took somebody from the export on to /import | `made` (a character of theirs, with its record), `messages` (0 for a character with no chat) |
-| `express_started` | One-sentence create: "Meet them" tapped on /create's one box (`lib/express-create.ts`; 2026-11-15) | `length`, `named`, `example` (an example filled the box); never the words |
+| `express_started` | One-sentence create: "Make them" tapped on /create's one box (`lib/express-create.ts`; 2026-11-15) | `length`, `named`, `example` (an example filled the box); never the words |
 | `express_drafted` | A draft came back | `ready` (true: on to Look; false: the form, with what came in), `invented_name`, `look` |
 | `express_failed` | No draft: the form opened with their words in the bio | `reason` (`minor`, `real_person`, `unsafe`, `limited`, `model`, `timeout`, `network`, `unreadable`, `off`) |
 | `character_answer` | The answer box under a character's question was sent (`app/companion/[id]/AnswerBox.tsx`; 2026-11-15) | `field` |

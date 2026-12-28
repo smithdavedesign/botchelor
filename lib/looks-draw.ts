@@ -104,9 +104,9 @@ async function screenNsfw(db: Db, b64: string, mime: string): Promise<{ ok: true
 
 /**
  * A show picture: free on Workers AI while its daily budget lasts, else on fal; then the show's check. Workers AI
- * being off, over its budget or failing falls back to fal, inside fal's own caps as before.
+ * being off, over its budget or failing falls back to fal, inside fal's own caps as before; never with `freeOnly`.
  */
-async function drawPg(db: Db, keys: Keys, prompt: string, seed: number | null, size: { width: number; height: number }): Promise<Drawn> {
+async function drawPg(db: Db, keys: Keys, prompt: string, seed: number | null, size: { width: number; height: number }, freeOnly = false): Promise<Drawn> {
   if (!(await checkReady(db, { pg: true }))) return { failed: "no fal key or no checker saved" };
   const free = await drawWithWorkersAi({ prompt, width: size.width, height: size.height, ...(seed === null ? {} : { seed }) }, { fetchImpl: doFetch });
   if (free.ok) {
@@ -115,6 +115,7 @@ async function drawPg(db: Db, keys: Keys, prompt: string, seed: number | null, s
     const v = await screenPg(db, { base64: free.base64, mime: free.mime }, true);
     return "ok" in v ? pic : "refused" in v ? v : { ...pic, unchecked: v.unchecked };
   }
+  if (freeOnly) return { failed: `free pictures only, and Workers AI: ${free.detail}`.slice(0, 200) };
   if (!keys.fal) return { failed: free.reason === "off" ? "no fal key or no checker saved" : `no fal key, and Workers AI: ${free.detail}`.slice(0, 200) };
   assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(`${FAL_RUN}/${LOOKS_PG_MODEL}`, {
@@ -312,13 +313,19 @@ export async function getTile(db: Db, id: string, opts: { bytes?: boolean } = {}
 
 export type PortraitResult = { ok: true; asset_id: string } | { ok: false; status: number; error: string; message: string };
 
+/** The part of a sheet a portrait is drawn from. */
+export type PortraitSheet = { age: number; extras: { looks?: Looks; kind?: KindId; occupation?: string } | null };
+
+/** A portrait's prompt: the picks, their age, and their kind's and job's own fixed words, nothing typed. Null until they've picked who it is. */
+export const portraitPromptOf = (c: PortraitSheet | undefined): string | null =>
+  c?.extras?.looks ? looksPortraitPrompt(c.extras.looks, c.age, c.extras.kind, c.extras.occupation) : null;
+
 /**
- * A character's portrait from its picks, free on Workers AI or on our fal key, screened, recorded in the asset ledger and approved
- * (Hive-screened generation from fixed option words, nothing typed). Capped per character and per day.
+ * A character's portrait from its picks, free on Workers AI or on our fal key, screened, recorded in the asset ledger and approved.
+ * Capped per character and per day.
  */
 export async function drawLooksPortrait(db: Db, characterId: string, env: Record<string, string | undefined> = process.env): Promise<PortraitResult> {
-  const c = (await db.query<{ age: number; extras: { looks?: Looks; kind?: KindId; occupation?: string } | null }>(`select age, extras from characters where id = $1`, [characterId])).rows[0];
-  const prompt = c?.extras?.looks ? looksPortraitPrompt(c.extras.looks, c.age, c.extras.kind, c.extras.occupation) : null;
+  const prompt = portraitPromptOf((await db.query<PortraitSheet>(`select age, extras from characters where id = $1`, [characterId])).rows[0]);
   if (!prompt) return { ok: false, status: 400, error: "no_looks", message: "Pick their looks first (at least who they are), then draw a portrait." };
   const used = await db.query<{ mine: number; today: number }>(
     `select count(*) filter (where character_id = $1)::int as mine,
@@ -329,11 +336,19 @@ export async function drawLooksPortrait(db: Db, characterId: string, env: Record
   const { mine, today } = used.rows[0] ?? { mine: 0, today: 0 };
   if (mine >= PORTRAITS_PER_CHARACTER) return { ok: false, status: 429, error: "portrait_limit", message: `That's all ${PORTRAITS_PER_CHARACTER} portraits for this character.` };
   if (today >= portraitsPerDay(env)) return { ok: false, status: 429, error: "portraits_busy", message: "Today's portraits are all drawn. Try again tomorrow." };
+  return drawPortrait(db, prompt, characterId);
+}
+
+/**
+ * Draws one portrait from a prompt made of picks (portraitPromptOf), screens it, records it and approves it. With no
+ * character it's a face for a draft (lib/draft-face.ts), drawn on the free allowance only.
+ */
+export async function drawPortrait(db: Db, prompt: string, characterId: string | null): Promise<PortraitResult> {
   const keys = await keysFor(db);
   // Hive over its daily limit (lib/adult/hive-limit.ts): an unscreened portrait is never kept, so none is drawn (or paid for).
   const gate = await mediaGate(db, { pg: true });
   if (!gate.ok) return { ok: false, status: 503, error: "hive_paused", message: gate.message };
-  const r = await drawPg(db, keys, prompt, null, { width: 640, height: 800 }).catch((err: unknown) => ({ failed: err instanceof Error ? err.message : "error" }));
+  const r = await drawPg(db, keys, prompt, null, { width: 640, height: 800 }, characterId === null).catch((err: unknown) => ({ failed: err instanceof Error ? err.message : "error" }));
   if ("refused" in r) return { ok: false, status: 422, error: "portrait_refused", message: "The picture didn't pass our check. Try other looks." };
   // Unscreened because Hive just ran out of its daily allowance: not kept, and the pause says until when.
   const paused = "unchecked" in r ? await hivePausedUntil(db) : null;
