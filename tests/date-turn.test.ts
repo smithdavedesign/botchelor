@@ -198,7 +198,7 @@ describe("which turn a date gets", () => {
     expect(on("disaster").steps.map((s) => s.side)).toEqual(["a", "b", "a"]);
     expect(on("disaster").steps[1].note).toContain("don't let it go");
     expect(on("disaster").after!.b).toContain("you've cooled toward them");
-    expect(on("friends").steps[1].note).toContain("it won't be a romance");
+    expect(on("friends").steps[1].note).toContain("could only ever be friends");
     expect(on("friends").after!.b).toContain("this is a friendship, not a romance");
     expect(on("second_date").steps[1].note).toContain("that you're still here");
     expect(on("second_date").after!.b).toContain("more than the thing you can't stand");

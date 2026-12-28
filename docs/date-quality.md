@@ -1468,8 +1468,8 @@ not to forgive never happened to them.
   less on a later date. Never both sides.
 - **What it costs** is `CROSSED_COST`, 0.4 of what one on the sheet does, so the date can still go any of the three ways.
 - **On the page** it's three lines about a third of the way in (`lib/date-turn.ts`, kind `crossing`): one does it, the
-  other says what just happened, the first answers. In a disaster the other goes cold. In a friends ending they stop
-  wondering about the two of them and like the other all the same. On the way to a second date they stay.
+  other says what just happened, the first answers. In a disaster the other goes cold. In a friends ending they know it
+  could only ever be friends, and like the other all the same. On the way to a second date they stay.
 - **Afterwards** the line carries `crossed`. The transcript marks it ("🚩 The one thing Rafe can't stand"), the gallery
   has a remark for it, the quiz's card quotes it once the answer is out, and the why, the debrief, the texts after the
   date and what each of them remembers all know it happened.

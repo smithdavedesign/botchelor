@@ -141,11 +141,11 @@ const OWN_WORDS = "Every phrase of it your own, and none of these.";
 const CROSSED: Record<Outcome["ending"], { said: readonly string[]; answer: string; after?: { on: string; by: string } }> = {
   disaster: {
     said: ["On this line, name what they just did, in your own words, and what it is to you: short, specific, your way. No lecture, and don't let it go."],
-    answer: "They've gone cold over something that is nothing to you. You don't see the crime in it and you don't take it back: stand by it on this line, a little stung.",
+    answer: "They've gone cold over something that is nothing to you. You see nothing wrong in it, and on this line you let them know so, a little stung.",
   },
   friends: {
     said: [
-      `You liked them, and for a while it could have become more. After that it can't, and you like them no less. Name what they did on this line, kindly, and say that it won't be a romance. ${OWN_WORDS}`,
+      `You liked them, and for a while it could have become more. After that it can't, and you like them no less. Name what they did on this line, kindly, and leave no doubt that the two of you could only ever be friends. ${OWN_WORDS}`,
       `It makes you laugh, and in the same moment you know you won't fall for them. Name what they did on this line, kindly, and let them hear both. ${OWN_WORDS}`,
       `In a friend you would forgive that at once. In somebody you shared a home with, never. Name what they did on this line, kindly, and make it clear which of the two they could be to you. ${OWN_WORDS}`,
     ],
@@ -157,7 +157,7 @@ const CROSSED: Record<Outcome["ending"], { said: readonly string[]; answer: stri
       `You wait to mind it as much as you always do, and it doesn't come. Name what they did on this line, and let them see that nobody is more surprised than you. ${OWN_WORDS}`,
       `You have sent people home for less. Name what they did on this line, and then ask them something you really want to know: let them see that staying was a decision. ${OWN_WORDS}`,
     ],
-    answer: `They've just let something pass that they don't let pass, and only now do you see what you did. Own it on this line without grovelling, and be honest about whether you'd do it again. ${OWN_WORDS}`,
+    answer: `They've just let something pass that they don't let pass, and only now do you see what you did. Own it on this line without grovelling, and promise nothing you wouldn't keep. ${OWN_WORDS}`,
     after: {
       on: "Since that moment you like them more than the thing you can't stand, and you know it. It can come back once, fondly, as a joke between the two of you. You want to see them again, and before the night is out you let that show.",
       by: "Since that moment you know what you did and that they stayed. You like them for it. It can come back once, as a joke between the two of you. You want to see them again, and before the night is out you let that show.",
