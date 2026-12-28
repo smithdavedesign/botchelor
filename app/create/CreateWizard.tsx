@@ -1105,16 +1105,15 @@ export default function CreateWizard({
 
   // The step Next goes to: the next one on the track (the quick track skips Voice and the depth steps).
   const nextStep = nextOnTrack(track, step);
-  function next() {
+  function next(to = nextStep) {
     if (!canAdvance) {
       setTriedNext(true);
       if (stillNeeded[0]) showMe(stillNeeded[0].field);
       return;
     }
-    const n = nextStep;
     setTriedNext(false);
-    setStep(n);
-    setMaxStep((m) => Math.max(m, n));
+    setStep(to);
+    setMaxStep((m) => Math.max(m, to));
   }
   function back() {
     setTriedNext(false);
@@ -1132,6 +1131,11 @@ export default function CreateWizard({
   function jump(i: number) {
     setTriedNext(false);
     setStep(i);
+  }
+  /** From the screen they appear on to the form, filled in with them. */
+  function changeSomething() {
+    jump(S.identity);
+    window.scrollTo({ top: 0 });
   }
   // The whole sheet's length (lib/sheet-words.ts): Go deeper and the review show it against the 400–999 sweet spot. Not
   // `words`, which is the bio's own counter above.
@@ -1404,12 +1408,13 @@ export default function CreateWizard({
           onAttest={setAttest}
           dateNext={tokens.left > 0}
           creating={busy !== null}
-          onCreate={() => void createCharacter()}
-          onAgain={() => void meetThem({ again: true })}
-          onChange={() => {
-            jump(S.identity);
-            window.scrollTo({ top: 0 });
+          onCreate={() => {
+            if (identityOk) return void createCharacter();
+            changeSomething();
+            setTriedNext(true);
           }}
+          onAgain={() => void meetThem({ again: true })}
+          onChange={changeSomething}
           before={before && shortName(before.sheet.name)}
           onBefore={swapTakes}
           terms={termsLine}
@@ -1453,12 +1458,12 @@ export default function CreateWizard({
       ) : (
         <>
           <p className="kicker">{tr("Create")}</p>
-          <h1>{tr("Build your character")}</h1>
+          <h1>{appear ? tr("Change something") : tr("Build your character")}</h1>
           {/* One line (2026-11-08 UI audit, item 10: five lines of intro pushed the first field off a phone's first screen;
               that nobody steers a date is on the home page and in the questions). The one box's says it's free and nothing
               is final (2026-11-22 audit: the page never said free), still two lines on a 360px phone. */}
           {step === S.identity && expressOpen && <p className="muted wizard-intro">{tr("An original fictional adult, from a sentence. It's free, and you can change anything after.")}</p>}
-          {step === S.identity && !expressOpen && (
+          {step === S.identity && !expressOpen && !appear && (
             <p className="muted wizard-intro">
               {depth
                 ? tr("An original fictional adult. Only who they are and a short dating profile are needed; the rest is optional.")
@@ -1475,7 +1480,7 @@ export default function CreateWizard({
       {!edit && expressNote && !expressOpen && step === S.identity && <ExpressPrefill note={expressNote} door={pastPgDoor} />}
 
       {/* A phone's first step: the house cast's faces above the first question (the deck beside the form doesn't fit). */}
-      {!edit && step === S.identity && <HouseStrip cards={houseDeck} />}
+      {!edit && !appear && step === S.identity && <HouseStrip cards={houseDeck} />}
       <Stepper
         step={Math.max(0, track.indexOf(step))}
         max={track.reduce((far, real, i) => (real <= maxStep ? i : far), 0)}
@@ -1594,7 +1599,8 @@ export default function CreateWizard({
         onSubmit={(e) => {
           e.preventDefault();
           if (step === last) void (edit ? saveEdits() : createCharacter());
-          else next();
+          // Changing something about them: one press shows them again, whichever step it was on.
+          else next(appear ? S.review : undefined);
         }}
       >
         {step === S.identity && (
@@ -1607,7 +1613,8 @@ export default function CreateWizard({
                 <p className="muted small">{tr("This picture is their face. Give them a name and a story, and they're yours.")}</p>
               </div>
             )}
-            {!edit && (
+            {/* Ways to fill an empty form: somebody already made would be written over. */}
+            {!edit && !appear && (
               <p className="muted sample-row">
                 {tr("In a hurry?")}{" "}
                 <button type="button" className="secondary small" data-track="surprise_identity" onClick={() => void surpriseIdentity()}>
@@ -2135,6 +2142,10 @@ export default function CreateWizard({
               <button type="button" className={step === last ? "link-button wizard-back" : "button-ghost"} onClick={back} disabled={busy !== null}>
                 {step === last ? tr("← Back") : tr("Back")}
               </button>
+            ) : appear ? (
+              <button type="button" className="button-ghost" onClick={() => next()}>
+                {tr("Next")}<span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+              </button>
             ) : (
               <Link className="button-ghost" href="/">
                 {tr("Cancel")}
@@ -2142,7 +2153,14 @@ export default function CreateWizard({
             )}
             {step < last ? (
               <button type="submit">
-                {tr("Next")}<span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+                {appear && sheet.name.trim() ? (
+                  tr("Go back to {name}", { name: shortName(sheet.name) })
+                ) : (
+                  <>
+                    {tr("Next")}
+                    <span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+                  </>
+                )}
               </button>
             ) : (
               <button type="submit" disabled={busy !== null || !attest || !identityOk || !profileOk}>

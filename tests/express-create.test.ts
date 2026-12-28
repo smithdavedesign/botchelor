@@ -178,6 +178,8 @@ describe("one-sentence create: who they are where the words don't say", () => {
     // A name shows both on its own, in the words or typed beside them.
     expect(said({ name: "Priya", gender: "Priya: woman", family: "Priya: Indian" }, "Priya runs a night pharmacy.")).toEqual({ name: "Priya", gender: "woman", family: "Indian" });
     expect(said({ name: "Priya Nair", gender: "Priya: woman", family: "Priya: Indian" }, "Runs a night pharmacy.", "Priya Nair")).toEqual({ name: "Priya Nair", gender: "woman", family: "Indian" });
+    // One typed beside them is theirs, even when the first ask leaves it out.
+    expect(said({ name: "", gender: "Nair: woman" }, "Runs a night pharmacy.", "Priya Nair")).toEqual({ name: "Priya Nair", gender: "woman" });
     // The model's own idea of a karate teacher isn't in the words, and "he" isn't in "the" or "teacher".
     expect(said({ name: "Kenji", gender: "his: man", family: "Osaka: Japanese", look: "black belt: black belt" }, TEACHER)).toEqual({});
     expect(said({ gender: "he: man" }, "The karate teacher bakes.")).toEqual({});

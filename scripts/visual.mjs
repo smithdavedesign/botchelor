@@ -440,15 +440,27 @@ async function main() {
       },
       {
         // One-sentence create (lib/express-create.ts): a first-time visitor's first screen is one box; "Make them" drafts
-        // the sheet (the stub showrunner answers) and lands on Look with a look already picked. Before the sample route
-        // below: that one leaves a half-built draft in this browser, and a draft brings the form back instead of the box.
+        // the sheet (the stub showrunner answers) and shows them whole on one screen (app/create/Appear.tsx). Before the
+        // sample route below: that one leaves a half-built draft in this browser, and a draft brings the form back
+        // instead of the box.
         name: "create-express",
         path: "/create",
         walk: async (page) => {
           await page.locator("#express-text").fill("A lighthouse keeper who repairs old radios and listens to ships talk at night.");
           await page.getByRole("button", { name: "Make them", exact: true }).click();
-          await page.getByText("Give them a look").waitFor({ timeout: 20_000 });
-          await page.getByText("A look that fits your words is already picked").waitFor();
+          await page.locator(".appear-line").waitFor({ timeout: 20_000 });
+          await page.getByRole("button", { name: /^Create / }).waitFor();
+        },
+      },
+      {
+        // "Change something" on that screen: the builder's form, filled in with them, and one button back to them.
+        name: "create-express-change",
+        path: "/create",
+        walk: async (page) => {
+          await page.locator("#express-text").fill("A lighthouse keeper who repairs old radios and listens to ships talk at night.");
+          await page.getByRole("button", { name: "Make them", exact: true }).click();
+          await page.getByRole("button", { name: "Change something" }).click({ timeout: 20_000 });
+          await page.getByRole("button", { name: /^Go back to / }).waitFor();
         },
       },
       {
@@ -460,7 +472,7 @@ async function main() {
         walk: async (page) => {
           await page.locator("#home-express-text").fill("A night-shift baker who names every sourdough starter.");
           await page.locator(".home-express button[type=submit]").click();
-          await page.getByText("Give them a look").waitFor({ timeout: 30_000 });
+          await page.locator(".appear-line").waitFor({ timeout: 30_000 });
           if (new URL(page.url()).search) throw new Error(`the sentence's address wasn't cleaned: ${page.url()}`);
         },
       },

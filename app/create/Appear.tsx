@@ -69,11 +69,13 @@ export default function Appear(p: Props) {
   }, [drafting]);
 
   const create = () => {
-    if (!p.nameOk) return nameBox.current?.focus();
+    if (!p.nameOk && nameBox.current) return nameBox.current.focus();
 
     if (!p.attest) {
       setAsked(true);
-      tick.current?.focus();
+      // To the middle of the screen: on a phone the bar this button is in covers the bottom, where a focus alone leaves it.
+      tick.current?.closest("label")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      tick.current?.focus({ preventScroll: true });
 
       return;
     }

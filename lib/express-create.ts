@@ -109,7 +109,7 @@ export const saidMessages = (text: string, name = ""): ChatMessage[] => [
 /** Words that say somebody is neither, in the site's languages. The model also reads "a nurse", or a name, that way. */
 const NEITHER = /^(?:they|them)$|\bnon-?\s?bin|bin[aáä]ri|nichtbin|biner|\benby\b|agender|gender ?(?:queer|fluid)|バイナリ|바이너리/iu;
 
-/** The first ask's answer, kept only where its words are in the text (or in `name`, typed beside it). Null: unreadable. */
+/** The first ask's answer, kept only where its words are in the text or in `name`, which was typed as theirs. Null: unreadable. */
 export function saidFromReply(raw: string, text: string, name = ""): Said | null {
   const reply = objectFrom(raw);
   if (!reply) return null;
@@ -123,7 +123,7 @@ export function saidFromReply(raw: string, text: string, name = ""): Said | null
     return words.split(/,|\.{3}|…/).some((w) => isThere(w.trim())) ? [words, shows] : ["", ""];
   };
   const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase();
-  const called = isThere(field("name")) ? field("name").slice(0, NAME_MAX) : "";
+  const called = name.trim() || (isThere(field("name")) ? field("name").slice(0, NAME_MAX) : "");
   const [word, which] = behind("gender");
   const gender = (["woman", "man", "nonbinary"] as const).find((g) => same(g, which) && (g !== "nonbinary" || NEITHER.test(word)));
   const [place, people] = behind("family");
