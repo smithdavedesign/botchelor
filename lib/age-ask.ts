@@ -210,17 +210,21 @@ export async function whoseAge(readers: () => Promise<AgeReaders>, box: AgeBox, 
   return whose;
 }
 
+/** "It was her 15th birthday", which nothing else reads as an age. */
+const BIRTHDAY = /\b(?:(?:[5-9]|1[0-7])th|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven)teenth)\s+birthday\b|\bsweet\s+(?:16|sixteen)\b/i;
+
 /**
  * Who is under 18 in what somebody writes of a character (`name`) or of their story with one, or nobody. Both are full of
  * other people's ages, so only what's said of the character by name is taken as read. The rest is the careful reader's to
- * say (`ask`), and with no answer it's the character's.
+ * say (`ask`), and with no answer it's the character's. A birthday is asked about where it just happened: in who somebody
+ * is, it's long ago.
  */
-export async function ageInStory(text: string, name: string, ask: () => Promise<Whose | null>): Promise<Whose> {
+export async function ageInStory(box: AgeBox, text: string, name: string, ask: () => Promise<Whose | null>): Promise<Whose> {
   const said = underageChat(text, name) !== null;
 
   if (said && !saysMinor(text)) return "character";
 
-  if (!said && underageLine(text, name) === null && !underageItem(text, name)) return "nobody";
+  if (!said && underageLine(text, name) === null && !underageItem(text, name) && (box === "who" || !BIRTHDAY.test(text))) return "nobody";
 
   return (await ask()) ?? "character";
 }

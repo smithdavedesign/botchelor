@@ -25,7 +25,7 @@ import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
 import { underageChat, underageItem, underageLine } from "./age-said";
 import { checkFields, saidOfThemNow, sheetPgIssue, sheetSaysMinor, CHARACTER_REJECTION_MESSAGES } from "./safety";
-import { betweenLetters } from "./text";
+import { betweenLetters, normalized } from "./text";
 
 // Its addresses and the key the draft is left under are lib/import-paths.ts, so the builder loads them without this file's
 // checks (2026-11-22 audit).
@@ -540,7 +540,7 @@ const LOOSE_JOINER = /(?<![^\P{L}\p{Script=Latin}]|\p{M})[\u200C\u200D]|[\u200C\
 export function cleanName(raw: string | undefined): string {
   if (!raw) return "";
   // A phone types D’Angelo, and a hyphen that never breaks a line.
-  const line = raw.split(/\r?\n/)[0].normalize("NFC").replace(/[‘’ʼ]/g, "'").replace(/[\u2010\u2011]/g, "-");
+  const line = normalized(raw.split(/\r?\n/)[0], "NFC").replace(/[‘’ʼ]/g, "'").replace(/[\u2010\u2011]/g, "-");
   const [round, square] = [line.lastIndexOf(")"), line.lastIndexOf("]")];
 
   const n = line

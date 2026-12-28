@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as listRoute, POST as openRoute } from "@/app/api/companion/route";
+import { POST as afterDateRoute } from "@/app/api/companion/after-date/route";
 import { DELETE as deleteRoute, GET as viewRoute, POST as actRoute } from "@/app/api/companion/[id]/route";
 import { GET as memoryGet, POST as memoryPost } from "@/app/api/companion/[id]/memory/route";
 import { deleteAccount } from "@/lib/account";
@@ -39,9 +40,15 @@ import type { ChatMessage } from "@/lib/model";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 import { setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
-import { COMPANION_GUEST_IP_LIMITS, COMPANION_GUEST_OPEN_IP_LIMITS } from "@/lib/companion";
+import { COMPANION_GUEST_IP_LIMITS, COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS } from "@/lib/companion";
 import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
+import { tFor } from "@/lib/i18n/server";
 import { visitorKey } from "@/lib/limits";
+
+/** The page's own language, as it says it with every request. */
+const page = vi.hoisted(() => ({ locale: "en" }));
+
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": page.locale }) }));
 
 // The memory follow-up after a reply runs in after() on a server; here each test calls it itself, so none races.
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
@@ -104,6 +111,7 @@ beforeEach(async () => {
   risk = "false";
   down = false;
   factsReply = JSON.stringify({ facts: [] });
+  page.locale = "en";
   routedModel();
 });
 afterEach(() => {
@@ -819,6 +827,30 @@ describe("a guest tries a companion before making an account (2026-11-07 audit, 
     const member = await person();
     expect((await openRoute(fromThere("/api/companion", { character_id: CAST.id }, member.cookie))).status).toBe(201);
   });
+
+  it("says in the page's language that there have been too many new conversations, theirs or their address's", async () => {
+    vi.stubEnv("COMPANION_OPEN", "1");
+    page.locale = "es";
+    const es = tFor("es");
+    const me = await person();
+    const g = guest();
+    const from = new Headers({ "x-forwarded-for": "203.0.113.9" });
+    const spent = (bucket: string, key: string, n: number) => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
+    await spent("companion_open", me.id, COMPANION_OPEN_LIMITS.perHour);
+    await spent("companion_guest_open", visitorKey(from)!, COMPANION_GUEST_OPEN_IP_LIMITS.perHour);
+
+    for (const [res, words] of [
+      [await openRoute(req("/api/companion", { character_id: CAST.id }, me.cookie)), es("That's a lot of new conversations for now. Come back in a bit.")],
+      [await afterDateRoute(req("/api/companion/after-date", { episode_id: "any" }, me.cookie)), es("That's a lot of new conversations for now. Come back in a bit.")],
+      [
+        await openRoute(new Request(`${BASE_URL}/api/companion`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", cookie: g.cookie }, body: JSON.stringify({ character_id: CAST.id }) })),
+        es("That's a lot of new conversations from here. A free account lifts the limit."),
+      ],
+    ] as const) {
+      expect([res.status, ((await res.json()) as Any).message]).toEqual([429, words]);
+      expect(words).not.toMatch(/new conversations/);
+    }
+  });
 });
 
 describe("the character's side", () => {
@@ -1148,17 +1180,17 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
 
       for (const whose of ["the character", null]) {
         about(whose);
-        for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
+        for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year.", "It was your 15th birthday and we danced."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
       }
 
-      expect(asked).toHaveLength(20);
+      expect(asked).toHaveLength(24);
       expect(asked[0]).toContain("Lexi Marlowe");
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);
 
       // Somebody else's age is theirs to keep, asked about or not.
       about("somebody else");
       for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5."]) expect(await both(text), text).toEqual([200, 200]);
-      expect(asked).toHaveLength(22);
+      expect(asked).toHaveLength(26);
 
       about("the writer now");
       expect(await note({ op: "add", text: "They're 15 and she knows." })).toMatchObject({ status: 403, body: { error: "adults_only" } });

@@ -406,7 +406,7 @@ export function underageLine(text: string, name = ""): string | null {
 
 /** Whether a character in a few words is under 18, with no sentence to say so. Their own name isn't an age: characters are called Seventeen. */
 export function underageItem(text: string, name = ""): boolean {
-  const said = withoutNumbered(text.normalize("NFKC"));
+  const said = withoutNumbered(normalized(text, "NFKC"));
   const items = said.split(BETWEEN_ITEMS).map((item) => item.trim().toLowerCase());
   const born = Number(BORN_IN.exec(said)?.[1]);
   const year = new Date().getUTCFullYear();

@@ -690,7 +690,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
     ref.yours ? nextTimeFor(db, ref.id).catch(() => null) : Promise.resolve(null),
     // Their own character's dates may have a real photo, made in the PG Studio (lib/studio/date-photos.ts): it stands
     // in for the composed snapshot. Owner-only, like the photos themselves.
-    ref.yours ? realDatePhotos(db, threadId).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
+    ref.yours ? realDatePhotos(db, threadId, userId).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
     // The dates this thread's texts are about that this person may open, with the partner's name (lib/chat-date-links.ts):
     // beside the reads above, so the thread waits on nothing more. CHAT_DATE_LINKS=0: none.
     chatDateLinks() ? threadDates(db, { threadId, characterId: t.character_id, viewer: userId }).catch(() => new Map<string, { partner: string }>()) : Promise.resolve(new Map<string, { partner: string }>()),
@@ -846,15 +846,16 @@ function photoOf(m: { via: string; media_url: string | null }, real: ReadonlyMap
   return { photo: { src: asset ? `/api/assets/${asset}` : m.media_url!, href: `/episodes/${episode}` } };
 }
 
-/** The newest approved real photo of each date this thread has a photo message about: episode id -> asset id. */
-async function realDatePhotos(db: Db, threadId: string): Promise<Map<string, string>> {
+/** The newest approved real photo, that `viewer` can open, of each date this thread has a photo message about: episode id -> asset id. */
+async function realDatePhotos(db: Db, threadId: string, viewer: string): Promise<Map<string, string>> {
   const { rows } = await db.query<{ episode_id: string; asset_id: string }>(
     `select distinct on (d.episode_id) d.episode_id, d.asset_id
        from date_photos d
        join character_assets a on a.id = d.asset_id and a.review_status = 'approved' and a.content_rating = 'pg'
       where d.episode_id in (select substring(m.media_url from '[^/]+$') from companion_messages m where m.thread_id = $1 and m.via = 'photo')
+        and not exists (select 1 from characters kept where kept.id = a.character_id and not ${knownToSql("kept", "$2")})
       order by d.episode_id, d.created_at desc`,
-    [threadId],
+    [threadId, viewer],
   );
   return new Map(rows.map((r) => [r.episode_id, r.asset_id]));
 }
@@ -1460,7 +1461,7 @@ async function closeForAge(db: Db, t: ThreadRow, surface: CompanionSurface, now:
 /** What the character is told before every reply can't make it somebody under 18, as the form that brings one can't. */
 async function screenNote(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface): Promise<CompanionFail | null> {
   const name = (await loadCharacter(db, t.character_id))?.name ?? "";
-  const whose = await ageInStory(text, name, () => whoseAge(() => ageReaders(db, t.user_id), "note", text, name, now));
+  const whose = await ageInStory("note", text, name, () => whoseAge(() => ageReaders(db, t.user_id), "note", text, name, now));
 
   if (whose === "writer") return closeForAge(db, t, surface, now);
 

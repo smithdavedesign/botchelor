@@ -266,7 +266,7 @@ export const POST = handle(async (req: Request) => {
       pronouns: input.pronouns ?? guessedPronouns(who, left_off, locale),
       from: input.from,
       left: leftOffFacts(kept("left_off")),
-      about: calls ? [{ kind: "name", text: `They go by ${calls}.` }] : [],
+      about: calls ? [{ kind: "name", text: t("They go by {name}.", { name: calls }) }] : [],
       paused: help !== null,
     });
 

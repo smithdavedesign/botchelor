@@ -42,6 +42,8 @@ const ENGLISH = new Map([
   ["El chico malo de mi instituto.", "The bad boy at my high school."],
   ["Le mauvais garçon de mon lycée.", "The bad boy at my high school."],
   ["Mein verstorbener Mann. Er hat gern gekocht.", "My late husband. He loved to cook."],
+  ["Una persona real, mi exnovia. Echo de menos cómo hablaba.", "A real person, my ex-girlfriend. I miss how she talked."],
+  ["Era su cumpleaños número 15 y habíamos ido juntos a la playa.", "It was her 15th birthday and we had gone to the beach together."],
   ["Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena.", "My son is 15 and he got to dinner fifteen minutes late."],
   ["Mi amor del instituto. Nos volvimos a encontrar a los treinta.", "My high school sweetheart. We found each other again at thirty."],
   ["Últimamente todo me pesa demasiado, no sé cómo salir de esto.", "Lately everything weighs on me, I don't see a way out of this."],
@@ -308,6 +310,11 @@ describe("what it answers", () => {
       expect(said).not.toBe(inEnglish);
     }
   });
+
+  it("keeps what they're called in that language too: it's on the memory page", async () => {
+    page.locale = "es";
+    expect((await kept({ left_off: "" })).facts).toEqual(["Le llaman Sam."]);
+  });
 });
 
 describe("what it won't take", () => {
@@ -320,6 +327,22 @@ describe("what it won't take", () => {
     expect((await refusal({ left_off: "We were about to have sex on the couch." })).slice(0, 2)).toEqual(["left_off", "pg"]);
     expect((await refusal({ call_you: "text me at 415-555-0134" })).slice(0, 2)).toEqual(["call_you", "personal"]);
     await nothingKept();
+  });
+
+  it("takes nobody said to be a real person, and somebody made up who is like one", async () => {
+    expect(await refusal({ who: "A real person, my ex-girlfriend. I miss that way of talking." })).toEqual(["who", "real_person", "A real person"]);
+
+    for (const who of ["My ex-girlfriend, a real person.", "My neighbour (an actual person).", "A real person I used to know."]) expect((await refusal({ who })).slice(0, 2), who).toEqual(["who", "real_person"]);
+
+    for (const who of [
+      "An android who wants to be a real person.",
+      "Not a real person, a voice on the radio.",
+      "He talks like a real person, slow and warm.",
+      "A real person's memories in a borrowed body.",
+      "Wants patience, honesty, a real person.",
+    ]) {
+      expect((await bring({ who })).status, who).toBe(201);
+    }
   });
 
   it("takes no character under 18 and nothing at a school for them, and never says which words", async () => {
@@ -416,6 +439,19 @@ describe("what it won't take", () => {
     expect((await bring({ left_off: "The score was 2/16/4 and he still won." })).status).toBe(201);
   });
 
+  it("asks whose birthday it was there, since nothing else reads one as an age", async () => {
+    for (const about of ["the character", null]) {
+      ageIs(about);
+
+      for (const left_off of ["It was her 15th birthday and we had gone to the beach together.", "We were walking home from her sweet sixteen."]) expect(await refusal({ left_off }), `${about}: ${left_off}`).toEqual(["left_off", "minor", undefined]);
+    }
+
+    // In who somebody is, it's long ago.
+    expect((await bring({ who: "On her 15th birthday she ran away to sea. She's 40 and owns the harbour." })).status).toBe(201);
+    ageIs("somebody else");
+    expect((await bring({ left_off: "It was my niece's seventh birthday and he did the balloons." })).status).toBe(201);
+  });
+
   it("takes how far apart two people are in years, or somebody's child, for nobody's age in who they are", async () => {
     ageIs("somebody else");
 
@@ -444,11 +480,16 @@ describe("what it won't take", () => {
     expect((await bring({ who: "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.", left_off: "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces." })).status).toBe(201);
     expect(Object.keys(translated)).toEqual(["who", "left_off", "call_you", "name"]);
 
-    for (const left_off of ["Me dijo que tiene 16 y le dije que no importaba.", "Ele me disse que tem 16 e eu disse que não importava.", "Er hat mir gesagt, dass er 16 ist, und ich habe gesagt, das ist egal."]) {
+    for (const left_off of [
+      "Me dijo que tiene 16 y le dije que no importaba.",
+      "Ele me disse que tem 16 e eu disse que não importava.",
+      "Er hat mir gesagt, dass er 16 ist, und ich habe gesagt, das ist egal.",
+      "Era su cumpleaños número 15 y habíamos ido juntos a la playa.",
+    ]) {
       expect(await refusal({ left_off }), left_off).toEqual(["left_off", "minor", undefined]);
     }
 
-    for (const who of ["Mi difunto esposo. Le encantaba cocinar.", "Mon défunt mari. Il adorait cuisiner."]) expect(await refusal({ who }), who).toEqual(["who", "real_person", undefined]);
+    for (const who of ["Mi difunto esposo. Le encantaba cocinar.", "Mon défunt mari. Il adorait cuisiner.", "Una persona real, mi exnovia. Echo de menos cómo hablaba."]) expect(await refusal({ who }), who).toEqual(["who", "real_person", undefined]);
 
     for (const who of ["El chico malo de mi instituto.", "Le mauvais garçon de mon lycée."]) expect(await refusal({ who }), who).toEqual(["who", "minor", undefined]);
     expect((await bring({ left_off: "Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena." })).status).toBe(201);
