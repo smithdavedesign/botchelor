@@ -1183,14 +1183,15 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
         for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year.", "It was your 15th birthday and we danced."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
       }
 
-      expect(asked).toHaveLength(24);
+      // Twelve notes with an answer, and twelve asked once more when none came.
+      expect(asked).toHaveLength(36);
       expect(asked[0]).toContain("Lexi Marlowe");
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);
 
       // Somebody else's age is theirs to keep. The second is too short to tell its language, so it's asked about too.
       about("somebody else");
       for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5."]) expect(await both(text), text).toEqual([200, 200]);
-      expect(asked).toHaveLength(28);
+      expect(asked).toHaveLength(40);
 
       about("the writer now");
       expect(await note({ op: "add", text: "They're 15 and she knows." })).toMatchObject({ status: 403, body: { error: "adults_only" } });
