@@ -342,7 +342,7 @@ describe("a character's face", () => {
     await portrait("a-face", "pg", "approved");
     calls = [];
     expect(await text()).toBe(true);
-    expect(said()[0].embeds[0].author).toEqual({ name: "Ada Quill", icon_url: `${BASE_URL}/api/assets/a-face.webp?w=48` });
+    expect(said()[0].embeds[0].author).toEqual({ name: "Ada Quill", icon_url: `${BASE_URL}/api/assets/a-face.webp?w=64&cut=head` });
   });
 });
 

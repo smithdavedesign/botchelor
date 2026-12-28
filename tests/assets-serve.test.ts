@@ -72,6 +72,44 @@ describe("serving an approved asset", () => {
     expect((await serve(id, "?w=nope")).headers.get("content-type")).toBe("image/png");
   });
 
+  it("a copy kept from when squares were cut in the middle is made again, once (2026-12-28)", async () => {
+    const { default: sharp } = await import("sharp");
+    const colour = (background: string, width: number, height: number) => sharp({ create: { width, height, channels: 3, background } });
+    const id = await approved("data:image/png;base64," + (await colour("#3366cc", 800, 1000).png().toBuffer()).toString("base64"));
+    await t.db.query(`insert into character_asset_thumbs (asset_id, width, data) values ($1, 128, $2)`, [id, await colour("#cc3333", 128, 128).webp().toBuffer()]);
+    const blue = async () => {
+      const [r, , b] = (await sharp(Buffer.from(await (await serve(id, "?w=96&cut=head")).arrayBuffer())).stats()).channels;
+      return b.mean > r.mean;
+    };
+    const kept = async () => (await t.db.query(`select width, cut from character_asset_thumbs where asset_id = $1 order by width`, [id])).rows;
+    expect(await kept()).toEqual([{ width: 128, cut: "middle" }]);
+    expect(await blue()).toBe(true);
+    expect(await kept()).toEqual([{ width: 128, cut: "head" }]);
+    // The new one is what's sent from then on, without the picture itself.
+    await t.db.query(`update character_assets set url = 'data:image/png;base64,bm90IGEgcG5n' where id = $1`, [id]);
+    expect(await blue()).toBe(true);
+  });
+
+  it("&cut=none sends the whole picture in its own shape, kept beside the squares", async () => {
+    const { default: sharp } = await import("sharp");
+    const tall = await sharp({ create: { width: 1200, height: 1600, channels: 3, background: "#884422" } }).png().toBuffer();
+    const id = await approved("data:image/png;base64," + tall.toString("base64"));
+    const sizeAt = async (query: string) => {
+      const res = await serve(id, query);
+      expect(res.headers.get("content-type"), query).toBe("image/webp");
+      const { width, height } = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+      return [width, height];
+    };
+    expect(await sizeAt("?w=768&cut=none")).toEqual([768, 1024]);
+    // However many widths are asked for, a picture has six copies.
+    for (const w of [1, 64, 96, 128, 200, 300, 384, 500, 640, 700, 5000]) await sizeAt(`?w=${w}&cut=none`);
+    for (const w of [1, 64, 96, 128, 200, 300, 384, 500, 640, 700, 5000]) expect(await sizeAt(`?w=${w}`)).toHaveLength(2);
+    expect((await t.db.query(`select width, cut from character_asset_thumbs where asset_id = $1 order by width`, [id])).rows).toEqual([
+      ...[64, 128, 256, 384, 640].map((width) => ({ width, cut: "head" })),
+      { width: 768, cut: "none" },
+    ]);
+  });
+
   it("a small copy already kept is one read: the gate's columns and the copy come together (2026-11-22 audit)", async () => {
     const { default: sharp } = await import("sharp");
     const big = await sharp({ create: { width: 512, height: 512, channels: 3, background: "#3c6" } }).png().toBuffer();

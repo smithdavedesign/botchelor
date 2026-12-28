@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { sized } from "@/app/Avatar";
 import CharacterName from "@/app/CharacterName";
 import { avatarPalette, initials } from "@/lib/avatar";
-import { characterPortrait } from "@/lib/portraits";
+import { characterPortrait, sized } from "@/lib/portraits";
 import { mapView, TIE_KIND_LABELS, TIE_KINDS, type StoryMap as StoryMapData, type StoryPerson, type StoryTie, type TieKind } from "@/lib/story-map";
 import { fillNodes } from "@/app/fillNodes";
 import { english, type T } from "@/lib/i18n/translate";

@@ -1,3 +1,5 @@
+import { headSquare, LOOK_WIDTH, type Square } from "./head-square";
+
 /**
  * Small copies of pictures, made a few at a time. A browser opening /graph asked for 56 portrait thumbs at once, each
  * decoded from a multi-MB PNG on the request, and the show's one replica stalled for minutes (the audit, 2026-10-31);
@@ -18,14 +20,48 @@ export async function withResizeSlot<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
- * A WebP copy at `width` (a square crop with `square`, kept from the top with `top`, else the picture's own shape), or null: sharp (installed with
- * Next) unavailable or failing. A failure never breaks the picture, it just sends the full one.
+ * A WebP copy at `width`, in the picture's own shape, or null: sharp (installed with Next) unavailable or failing. A
+ * failure never breaks the picture, it just sends the full one.
  */
-export async function resizedWebp(bytes: Buffer, width: number, opts: { square?: boolean; top?: boolean } = {}): Promise<Buffer | null> {
+export async function resizedWebp(bytes: Buffer, width: number): Promise<Buffer | null> {
   try {
     const { default: sharp } = await import("sharp");
-    const size = opts.square ? { width, height: width, fit: "cover" as const, position: opts.top ? "top" : "centre", withoutEnlargement: true } : { width, withoutEnlargement: true };
-    return await withResizeSlot(() => sharp(bytes).resize(size).webp({ quality: 80 }).toBuffer());
+    return await withResizeSlot(() => sharp(bytes).resize({ width, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** A picture this much taller than wide is a portrait, whose square is cut around the head. */
+const TALL = 1.1;
+
+/** The square around the head of a tall picture (lib/head-square.ts), or null for one that isn't tall. */
+async function headCut(sharp: typeof import("sharp").default, bytes: Buffer, width: number): Promise<Square | null> {
+  const picture = await sharp(bytes).metadata();
+  if (picture.height < picture.width * TALL) return null;
+  const { data, info } = await sharp(bytes)
+    .resize(LOOK_WIDTH, Math.round((picture.height / picture.width) * LOOK_WIDTH), { fit: "fill" })
+    .removeAlpha()
+    .toColourspace("srgb")
+    // Without it a picture's grain is a person on every row.
+    .blur(1)
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return headSquare({ data, width: info.width, height: info.height }, picture, width);
+}
+
+/**
+ * A character's face as a square WebP at `width`, their whole head in it, or null as resizedWebp's. A picture that isn't
+ * taller than wide is cut in the middle.
+ */
+export async function faceWebp(bytes: Buffer, width: number): Promise<Buffer | null> {
+  try {
+    const { default: sharp } = await import("sharp");
+    return await withResizeSlot(async () => {
+      const cut = await headCut(sharp, bytes, width);
+      const square = cut ? sharp(bytes).extract({ left: cut.left, top: cut.top, width: cut.size, height: cut.size }) : sharp(bytes);
+      return square.resize({ width, height: width, fit: "cover", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+    });
   } catch {
     return null;
   }

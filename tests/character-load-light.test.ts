@@ -105,11 +105,11 @@ describe("an audition tape on its casting card", () => {
   });
 
   it("has a small, edge-cached copy of the portrait as its poster", () => {
-    expect(tapePoster("/api/assets/abc123")).toBe("/api/assets/abc123.webp?w=640");
+    expect(tapePoster("/api/assets/abc123")).toBe("/api/assets/abc123.webp?w=768&cut=none");
     expect(tapePoster(null)).toBeUndefined();
     const html = renderToStaticMarkup(createElement(CastingBoard, { board: board("/api/assets/abc123"), viewer: null }));
     const poster = html.match(/<video[^>]*poster="([^"]+)"/)![1];
-    expect(poster).toMatch(/\.webp\?w=\d+$/);
+    expect(poster).toMatch(/\.webp\?w=\d+&amp;cut=none$/);
   });
 
   it("shows what they say under it", () => {

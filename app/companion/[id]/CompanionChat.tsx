@@ -3,11 +3,11 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Avatar, { sized } from "@/app/Avatar";
+import Avatar from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
 import { useStoreApp } from "@/app/StoreApp";
 import { english, type T } from "@/lib/i18n/translate";
-import { characterPortrait } from "@/lib/portraits";
+import { characterPortrait, sized } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
 import { requestJson } from "@/app/request";

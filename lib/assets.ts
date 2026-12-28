@@ -14,6 +14,7 @@ import { compactImageDataUrl } from "./compact-image";
 import { ratingOf, type ContentRating } from "./content-rating";
 import type { Db } from "./db";
 import { baseImageChanged } from "./adult/base-age";
+import type { PictureCut } from "./portraits";
 
 export const ASSET_KINDS = ["portrait", "expression", "background", "decoration", "clip", "photo"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -177,25 +178,29 @@ export async function listApprovedAssets(
  */
 export type AssetHead = { id: string; character_id: string | null; content_rating: ContentRating; path: string | null; is_data: boolean };
 /**
- * With `width`, the small copy kept at that width rides along (`thumb`, null when there's none yet): one read where an
+ * With `width`, the small copy kept at that width and cut that way rides along (`thumb`, null when there's none yet): one read where an
  * image request used to make two in a row, each a trip to the database (2026-11-22 audit: a page of faces with the CDN's
  * cache empty sent every one of them here). The bytes only leave once the gate allows it (app/api/assets/[id]).
  */
-export async function getApprovedAssetHead(db: Db, id: string, width: number | null = null): Promise<(AssetHead & { thumb: Buffer | null }) | null> {
+export async function getApprovedAssetHead(db: Db, id: string, width: number | null = null, cut: PictureCut = "head"): Promise<(AssetHead & { thumb: Buffer | null }) | null> {
   const { rows } = await db.query<AssetHead & { thumb: Buffer | Uint8Array | null }>(
     `select a.id, a.character_id, a.content_rating, case when left(a.url, 16) like 'data:%' then null else a.url end as path,
             (left(a.url, 16) like 'data:image/%') as is_data,
-            case when $2::int is null then null else (select t.data from character_asset_thumbs t where t.asset_id = a.id and t.width = $2::int) end as thumb
+            case when $2::int is null then null else (select t.data from character_asset_thumbs t where t.asset_id = a.id and t.width = $2::int and t.cut = $3) end as thumb
        from character_assets a where a.id = $1 and a.review_status = 'approved'`,
-    [id, width],
+    [id, width, cut],
   );
   const r = rows[0];
   return r ? { ...r, thumb: r.thumb ? Buffer.from(r.thumb) : null } : null;
 }
 
-/** Keeps the small copy of an asset at `width` (character_asset_thumbs); getApprovedAssetHead reads it back. */
-export async function keepAssetThumb(db: Db, id: string, width: number, data: Buffer): Promise<void> {
-  await db.query(`insert into character_asset_thumbs (asset_id, width, data) values ($1, $2, $3) on conflict (asset_id, width) do nothing`, [id, width, data]);
+/** Keeps the small copy of an asset at `width` (character_asset_thumbs), over one cut another way; getApprovedAssetHead reads it back. */
+export async function keepAssetThumb(db: Db, id: string, width: number, data: Buffer, cut: PictureCut = "head"): Promise<void> {
+  await db.query(
+    `insert into character_asset_thumbs (asset_id, width, data, cut) values ($1, $2, $3, $4)
+     on conflict (asset_id, width) do update set data = excluded.data, cut = excluded.cut, created_at = now() where character_asset_thumbs.cut <> excluded.cut`,
+    [id, width, data, cut],
+  );
 }
 
 export async function getApprovedAsset(db: Db, id: string): Promise<CharacterAsset | null> {

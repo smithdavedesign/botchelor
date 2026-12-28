@@ -36,7 +36,7 @@ import { tFor } from "./i18n/server";
 import type { T } from "./i18n/translate";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
 import { portraitPathSql } from "./portrait-sql";
-import { characterPortrait, portraitAt } from "./portraits";
+import { characterPortrait, sized } from "./portraits";
 import { siteUrl } from "./site";
 import { firstNameOf } from "./social/person-names";
 import { logSoft } from "./soft";
@@ -142,8 +142,7 @@ const speakerIn = async (db: Db, userId: string, threadId: string): Promise<Spea
 
 /** Their face and name. The same picture as the site's avatar (app/Avatar.tsx): the cast's own file first, then the portrait. */
 function faceOf(s: Speaker): NonNullable<Card["author"]> {
-  const path = characterPortrait(s.id) ?? s.portrait;
-  const small = path?.startsWith("/api/assets/") ? `${path}.webp?w=${FACE_PX * 2}` : portraitAt(path, FACE_PX);
+  const small = sized(characterPortrait(s.id) ?? s.portrait, FACE_PX);
 
   return small ? { name: s.name, icon_url: new URL(small, siteUrl()).toString() } : { name: s.name };
 }
