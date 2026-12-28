@@ -8,6 +8,7 @@ import CrisisPause from "@/app/stage/CrisisPause";
 import { CRISIS_RESOURCES, crisisIntent } from "@/lib/crisis";
 import { crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { CATALOGS } from "@/lib/i18n/catalogs";
+import { wordsFile } from "@/lib/i18n/words-file";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 
 // Crisis lines in every language the site speaks (lib/i18n/locales.ts), and Russian: word lists, no model call.
@@ -197,7 +198,7 @@ describe("the help itself", () => {
 
   /** As the browser says it: from its own half of the catalog, which is all it's sent. */
   const noticeIn = (locale: Locale) =>
-    renderToStaticMarkup(createElement(I18nProvider, { locale, messages: locale === "en" ? {} : CATALOGS[locale].client, children: createElement(CrisisNotice, { resources: CRISIS_RESOURCES }) }));
+    renderToStaticMarkup(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children: createElement(CrisisNotice, { resources: CRISIS_RESOURCES }) }));
 
   const numbersIn = (locale: Locale) => [...noticeIn(locale).matchAll(CALL)].map((m) => m[2]);
 
