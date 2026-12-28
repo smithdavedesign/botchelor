@@ -17,7 +17,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
 import { knownToSql } from "./brought";
-import { COMPANION_LIMITS, companionAllowed, sendMessage, type CompanionFail } from "./companion";
+import { COMPANION_LIMITS, companionAllowed, sendMessage, urgentIn, type CompanionFail } from "./companion";
 import { giveBackReply, takeReply } from "./companion-plan";
 import { newestThreads } from "./companion-relay";
 import { companionAfterReply } from "./companion-scene-reads";
@@ -313,26 +313,31 @@ async function pickThread(db: Db, row: LinkRow | null, chatId: number, press: No
 async function relay(db: Db, row: LinkRow, chatId: number, text: string, env: Env, now: Date): Promise<void> {
   const userId = row.user_id;
   if (!(await companionAllowed(db, { userId, authenticated: true }, env))) return void (await say(chatId, "Companions aren't open on your account right now.", [], env));
-  if (!row.thread_id) return await offerThreads(db, row, chatId, env);
-  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) {
-    return void (await say(chatId, "That's a lot of talking for now. Take a breather and come back in a bit.", [], env));
-  }
+  const threadId = row.thread_id;
+  if (!threadId) return await offerThreads(db, row, chatId, env);
+  const refuse = (r: CompanionFail) => say(chatId, refusalText(r), r.error === "paused" ? siteButton("Carry on, on the site", `/companion/${threadId}`) : [], env);
+  /** No reply for them, whatever they wrote: what can't wait in it is still heard. */
+  const turnedAway = async (message: string) => {
+    const urgent = await urgentIn(db, userId, threadId, text);
+    await (urgent ? refuse(urgent) : say(chatId, message, [], env));
+  };
+  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway("That's a lot of talking for now. Take a breather and come back in a bit.");
   const ticket = await takeReply(db, userId, now, env, { offer: false });
   if (!ticket.ok) {
     track("telegram_wall", { error: ticket.error });
-    return void (await say(chatId, ticket.message, [], env));
+    return turnedAway(ticket.message);
   }
   await telegramCall("sendChatAction", { chat_id: chatId, action: "typing" }, env);
-  const r = await sendMessage(db, userId, row.thread_id, text, now, "companion");
+  const r = await sendMessage(db, userId, threadId, text, now, "companion");
   if (!r.ok || r.replied === false) await giveBackReply(db, userId, ticket).catch(soft("telegram: give back a reply"));
   if (!r.ok) {
     if (r.status === 404) return await offerThreads(db, row, chatId, env);
-    await say(chatId, refusalText(r), r.error === "paused" ? siteButton("Carry on, on the site", `/companion/${row.thread_id}`) : [], env);
+    await refuse(r);
     return;
   }
   for (const line of telegramLines(r.view, now)) await say(chatId, line, [], env);
   track("telegram_message");
-  inBackground(() => companionAfterReply(db, row.thread_id!, { guest: false }));
+  inBackground(() => companionAfterReply(db, threadId, { guest: false }));
 }
 
 /* ------------------------------------------- texts the character starts ------------------------------------------- */

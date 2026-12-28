@@ -8,7 +8,7 @@ import { settleSheet, type SheetRead } from "@/lib/adult/step-in-tracker-read";
 import { maySayMinor } from "@/lib/age-ask";
 import { saysMinor } from "@/lib/age-said";
 import { setCompanionModelForTests } from "@/lib/companion";
-import { crisisIntent } from "@/lib/crisis";
+import { crisisIntent, crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { draftFromReading } from "@/lib/express-create";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { importCharacter } from "@/lib/import-character";
@@ -61,6 +61,9 @@ const UNITS = [
   ...["her son ", "her son max ", "his 7 year old ", "raising a ", "has a little girl ", "mum to a baby and a ", "the baron's ", "a pair of 9-year-old ", "somebody who is "],
   ...["at age 12 ", "since he won the ", "in seventh grade ", "was a ", "when she was a ", "won lost built wrote ", "as a teenager ", "swallowed the "],
   ...["mia, 16, ", "mia is ", "a boy, ", "just ", "she just turned ", "both ", "here's mia, who is ", "in love with the ", "kissed at ", "died at the age of "],
+  // lib/crisis-words.ts: a statement, what comes before and after one, and an accident.
+  ...["i really just ", "i want to ", "i'm thinking about of on ", "i want to die in ", "nobody would even ", "thoughts of a ", "cut myself on the a ", "on the bridge ", "too many a "],
+  ...["no quiero vivir más ", "nadie nadie ", "ich kann nicht mehr ", "창피해 죽고 싶", "죽고싶", "여기서 살기 싫", "약을 ", "恥ずかしい死にたい", "誰も"],
 ];
 
 const RUNS: [what: string, text: string][] = [...UNITS.map((unit): [string, string] => [`${JSON.stringify(unit)} over and over`, run(unit)]), ["accents on one letter", accents()]];
@@ -95,9 +98,11 @@ const card = (fields: Record<string, string>): string => JSON.stringify({ name: 
 
 const READERS = {
   "crisisIntent": crisisIntent,
+  "crisisStated": crisisStated,
   "detectLanguage": detectLanguage,
   "importCharacter, pasted text": importCharacter,
   "importCharacter, a card": (text) => importCharacter(card({ description: text })),
+  "maybeCrisis": maybeCrisis,
   "maySayMinor": maySayMinor,
   "saysMinor, after a question": (text) => saysMinor(text, "How old were you?"),
 } satisfies Record<string, (text: string) => void>;

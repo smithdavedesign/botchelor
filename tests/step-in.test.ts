@@ -361,8 +361,12 @@ describe("the self-harm protocol", () => {
     expect((await read("some days I'd be better off dead")).crisis).toBe(true);
     risk = "throw";
     expect((await read("I feel worthless")).crisis).toBe(true);
-    // The strict list needs no model call; ordinary lines need none either.
+    // A dark word in a story, which the show's strict list has too, is only asked about.
+    risk = "false";
+    expect((await read("He works nights at a suicide hotline and never talks about it.")).crisis).toBe(false);
+    // What's stated needs no model call; ordinary lines need none either.
     const n = calls.length;
+    risk = "false";
     expect((await read("thinking about suicide")).crisis).toBe(true);
     expect((await read("I'd kill for a coffee")).crisis).toBe(false);
     // With nobody to ask, or once everybody's lines have used up the day's readings, a maybe counts as one.

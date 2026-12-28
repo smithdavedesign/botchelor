@@ -1,8 +1,8 @@
 # Safety and self-harm protocol
 
-Published at [/safety](https://botchelor.com/safety) (`app/safety/page.tsx`); the code is `lib/crisis.ts`. Written for
-New York's AI companion law (since 2025-11-05) and California SB 243 (since 2026-01-01); see
-`docs/after-dark-legal-review.md` "Other laws". The legal pages link `/safety#self-harm`.
+Published at [/safety](https://botchelor.com/safety) (`app/safety/page.tsx`); the code is `lib/crisis.ts`, and the words
+it knows are `lib/crisis-words.ts`. Written for New York's AI companion law (since 2025-11-05) and California SB 243
+(since 2026-01-01); see `docs/after-dark-legal-review.md` "Other laws". The legal pages link `/safety#self-harm`.
 
 ## The protocol (the published paragraph)
 
@@ -34,9 +34,9 @@ call your local emergency number.
 | MCP `after_dark_write` `direction` | `mcp_after_dark` | The same |
 | A line on a step-in date (`POST /api/step-in/:id`, `line`) | `step_in_line` | The date **pauses** (nothing in character) until they carry on or leave ([step-into-the-date.md](step-into-the-date.md)) |
 | The "about you" line before a step-in date (`POST /api/step-in`) | `step_in_about` | The date doesn't start; the resources show |
-| A message to a companion (`POST /api/companion/:id`, `send` / `edit`, a text or a line in a scene) | `companion` | The thread **pauses** (nothing in character, the message not kept) until they carry on ([companions.md](companions.md)) |
+| A message to a companion (`POST /api/companion/:id`, `send` / `edit`, a text or a line in a scene) | `companion` | The thread **pauses** (nothing in character, the message not kept) until they carry on ([companions.md](companions.md)). With no reply left for them (402), or past a limit (429), it's read as well: no model is asked, and a maybe pauses too. Discord and Telegram the same |
 | A fact the person adds or edits on a companion's memory page (`POST /api/companion/:id/memory`) | `companion` | The same pause; nothing kept. Past the hour's or the day's limit no model is asked, and a maybe pauses too |
-| What somebody writes to bring a character from another app (`POST /api/characters/bring`, /import's short form), every box of it | `bring` | The character is kept, the sentences that say so aren't, and the chat opens **paused** on the resources; the character's first text comes only after they carry on ([flows.md](flows.md)). When nothing can be saved, the resources come with the reason |
+| What somebody writes to bring a character from another app (`POST /api/characters/bring`, /import's short form), every box of it and what each says in English | `bring` | The character is kept, the sentences that say so aren't, and the chat opens **paused** on the resources; the character's first text comes only after they carry on ([flows.md](flows.md)). Every refusal carries the resources, whatever it's for; a name that says it, or a description with nothing else in it, is asked for again. A dark word that may only be the character's is asked about, and stays when it is |
 | MCP `companion` `send` / `edit` / `remember` | `mcp_companion` | The same pause; `crisis_resources` in the error's `details`, and on every read until `carry_on` |
 | A public confessional (MCP `post_confessional`) | `confessional` | Not posted (the booth is public); the help lines in the error, `crisis_resources` in its `details` |
 | A line in an After Dark Step in scene, or the opening written for one (`POST /api/admin/after-dark/step-in`, `…/step-in/:id` `send`; closed, admins only) | `after_dark_step_in` | The scene **pauses** (nothing in character, the line not kept) until they carry on; a written opening starts no scene ([after-dark.md](after-dark.md), "Step in") |
@@ -45,22 +45,42 @@ call your local emergency number.
   answers, errors included.
 - The help is in the page's language: `CRISIS_RESOURCES` is English, and what shows it on the site puts it through `t()`
   (`app/CrisisNotice.tsx`, /safety). Everywhere else it's sent in English: the API, MCP, Telegram and Discord.
-- Four languages also give the number of the country most of their readers are in, in the last line's translation and in
-  /safety's paragraph: Portuguese (188, Brazil's CVV), French (3114), German (0800 111 0 111, the TelefonSeelsorge) and
-  Korean (109). Spanish, Indonesian and Japanese give none yet.
+- Every language but English opens with the number of the country most of its readers are in, in the last line's
+  translation and in /safety's paragraph: Portuguese (188, Brazil's CVV), French (3114), German (0800 111 0 111, the
+  TelefonSeelsorge), Korean (109), Spanish (024 in Spain, 800 911 2000 in Mexico), Japanese (0120-279-338, and
+  0120-279-226 from Fukushima, the よりそいホットライン) and Indonesian (119 extension 8, the health ministry's
+  healing119.id). Each number is a `tel:` link (`app/helpLinks.tsx`).
 - The phrase list is deliberately small (first-person "kill myself", "want to die", "end my life", "suicide",
-  "self harm", "hurt myself", "don't want to live" and close variants), with figures of speech let go ("suicide
-  mission", "die of embarrassment"). A miss is covered by the crisis links in every page's footer.
+  "self harm", "hurt myself", "don't want to live" and close variants). A miss is covered by the crisis links in every
+  page's footer.
 - The same kind of phrase is listed in every language the site speaks (Spanish, Portuguese, French, German,
-  Indonesian, Japanese, Korean) and Russian (`CRISIS_PHRASES` in `lib/crisis.ts`): "quiero morir", "je veux mourir",
-  "ich will sterben", "я хочу умереть" and the like, read on accent-free Unicode text. Their figures of speech ("me
-  muero de risa", "je meurs de faim") aren't listed.
+  Indonesian, Japanese, Korean) and Russian: "quiero morir", "je veux mourir", "ich will sterben", "я хочу умереть" and
+  the like, read on accent-free Unicode text, whichever mark was typed for an apostrophe.
+- Figures of speech are taken out first, in each language ("suicide mission", "die of embarrassment", "quiero morirme de
+  risa"), and so is a bread knife that slipped.
 - Nothing about the person is stored: `track("crisis_notice_shown", { surface })` is the only record, with no user id
-  and no words.
+  and no words, and a pressed helpline isn't in the click log either (`data-private` on the notice, the pause, /safety
+  and the footer's line).
 
 Step-in dates go further, since a person is in a live conversation with a character: maybes checked on a cheap model
 call (failing closed), the cast's own lines checked too, and a durable count (`crisis_referrals`, day and surface only).
 See [step-into-the-date.md](step-into-the-date.md).
+
+### What's stated, and what's asked about
+
+Where a hit costs somebody something (a date or a chat pauses, a box is emptied), `lib/crisis-words.ts` tells two kinds
+apart, and `lineInCrisis` (`lib/step-in.ts`) acts on them:
+- **Stated:** in the first person, and plainly: "I want to kill myself", "I tried to kill myself last year", "Je ne veux
+  plus vivre". It acts at once, and no model is asked.
+- **Asked about:** close to it ("I took too many pills", "no puedo más", "消えたい"), or a word for it that a story has as
+  often ("He works nights at a suicide hotline", "I'd kill myself if I had to watch that again"). A cheap model call
+  reads it. No answer, nobody to ask, or a budget that's spent counts as a yes.
+
+Measured on made-up lines in nine languages (2026-12-28): of 3,837 ordinary lines 8 are asked about, of 147 dark but
+harmless ones 55, and none of either acts by itself. The lists hear nearly all of the lines they were filled in from,
+which says little: of two fresh sets of 49 ways of saying it, each written before the lists had seen it, they heard 10
+and 12 as typed (23 and 22 in English). So they catch the usual words, and miss most of what's said around it. Every new
+pattern goes through `tests/slow-patterns.test.ts`.
 
 Companions (lib/companion.ts) do the same as step-in dates on every message, and more, since a companion is an ongoing
 one-to-one conversation (California SB 243 and New York GBL Art. 47 are written for exactly this):
@@ -85,8 +105,10 @@ written to After Dark's step log, which is keyed to the viewer.
 
 ## Not done (yet)
 
-- No model-based classifier: a phrase list misses indirect statements. A cheap moderation call on the person's own
-  text would catch more; it was left out to keep this free and to keep the words off third-party services.
+- No model reads every message: a model is only asked about words the lists bring up, and only in a chat, on a date and
+  on /import's form. Elsewhere (a nudge, a note, MCP) the phrase list decides, so an indirect statement is missed there.
+  A cheap moderation call on everything would catch more; it was left out to keep this free and to keep the words off
+  third-party services.
 - Minors: the site is 18+ behind the age gate, so SB 243's extra rules for minors aren't built. Somebody who says in a
   chat, on /import's short form, on a Step in date or in After Dark that they're under 18, in any of the site's eight
   languages, is out of all of them from that line on, until an admin clears it ([companions.md](companions.md), "Someone

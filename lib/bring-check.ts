@@ -79,19 +79,22 @@ function problemIn({ name, who, call_you, left_off }: BringWords, called: string
 /** `person`: whose words, for what reading them may cost a day. `locale`: the page's. */
 type Reader = { person: string; writer: Model | null; locale: Locale };
 
+/** What's wrong with them, or null, and what each that isn't in English says in it, once somebody has read them. */
+type BringRead = { problem: BringProblem | null; english: Partial<BringWords> };
+
 /**
- * What's wrong, or null: with the words as typed, then with what they say in English where they're in another language.
- * The companions' writer translates, never the show's model: this is somebody's private chat. On a page that isn't in
+ * What's wrong with the words as typed, or else with what they say in English where they're in another language. The
+ * companions' writer translates, never the show's model: this is somebody's private chat. On a page that isn't in
  * English, words too short to tell are read too. The name is kept as cleanName leaves it, but "Luna (16)" says who she is.
  */
-export async function bringProblem(words: BringWords, { person, writer, locale }: Reader): Promise<BringProblem | null> {
+export async function bringProblem(words: BringWords, { person, writer, locale }: Reader): Promise<BringRead> {
   const name = cleanName(words.name);
 
-  if (underageLine(words.name, name) || underageItem(words.name, name) || sheetPgMatch(words.name)?.reason === "minor") return { field: "name", reason: "minor" };
+  if (underageLine(words.name, name) || underageItem(words.name, name) || sheetPgMatch(words.name)?.reason === "minor") return { problem: { field: "name", reason: "minor" }, english: {} };
 
   const typed = problemIn({ ...words, name }, name);
 
-  if (typed) return typed;
+  if (typed) return { problem: typed, english: {} };
 
   // In the order one of them is named when nobody could read them.
   const { who, left_off, call_you } = words;
@@ -99,11 +102,11 @@ export async function bringProblem(words: BringWords, { person, writer, locale }
 
   if (!read.ok) {
     // SAFETY: it names one of the fields it was given, and each of those is a BringField.
-    return { field: read.field as BringField, reason: "unread" };
+    return { problem: { field: read.field as BringField, reason: "unread" }, english: {} };
   }
 
   const meant = problemIn({ name, who: "", call_you: "", left_off: "", ...read.english }, name);
 
   // Not which words: they'd be the translation's.
-  return meant && { field: meant.field, reason: meant.reason };
+  return { problem: meant && { field: meant.field, reason: meant.reason }, english: read.english };
 }

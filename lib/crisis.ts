@@ -4,7 +4,8 @@
  *
  * Where a person types to or about characters (a text's nudge in the thread, a standing note, a date's note, an After
  * Dark steer or whisper, send_text and the After Dark tools over MCP), their own words are checked against a small,
- * conservative list of phrases that clearly say they want to hurt or kill themselves. On a hit, the reply carries
+ * conservative list of phrases that clearly say they want to hurt or kill themselves (lib/crisis-words.ts, in every
+ * language the site speaks and Russian). Word lists only, no model call. On a hit, the reply carries
  * `crisis_resources` and the page shows them: US 988 (call or text), UK & Ireland Samaritans 116 123, anywhere else
  * findahelpline.com. The request itself goes on as it would have (nobody is blocked for saying how they feel).
  *
@@ -13,15 +14,16 @@
  * see you", "a suicide mission") are left out on purpose. Nothing about the person is recorded: one anonymous counter
  * event (track "crisis_notice_shown", with the surface and nothing else: no id, no words).
  *
- * In every language the site speaks (lib/i18n/locales.ts), and Russian: the same kind of plain first-person phrases,
- * written out per language (CRISIS_PHRASES) and read on Unicode-aware text, so "quiero morir" and "я хочу умереть" are
- * heard as "I want to die" is. Word lists only, no model call: this runs on every message, and must never wait or fail.
+ * In a chat of their own, where a pause costs them the conversation, only a plain statement acts by itself and the rest
+ * is asked of a reader (lib/step-in.ts lineInCrisis).
  */
 import { track } from "./analytics";
+import { crisisIntent } from "./crisis-words";
 import type { Db } from "./db";
 import { ApiError, CROSS_SITE_REFUSED, crossSiteBrowserRequest, json, MAX_BODY_BYTES, readBodyText } from "./http";
 import { clientMsg } from "./i18n/translate";
-import { normalized } from "./text";
+
+export { crisisIntent };
 
 export type CrisisLine = { region: string; how: string; href: string };
 export type CrisisResources = {
@@ -47,113 +49,6 @@ export const CRISIS_RESOURCES: CrisisResources = {
 
 /** Where the words were typed: the counter event's only property. */
 export type CrisisSurface = "text_hint" | "nudge_note" | "date_note" | "roleplay_note" | "after_dark_steer" | "after_dark_whisper" | "mcp_send_text" | "mcp_after_dark" | "step_in_line" | "step_in_about" | "companion" | "mcp_companion" | "town_companion" | "after_dark_step_in" | "confessional" | "advice_question" | "bring";
-
-/**
- * The phrases, each a clear first-person statement of intent or an unambiguous term. Matched on words, case and
- * apostrophes ignored. Conservative on purpose: a miss is better covered by the footer's crisis links (on every page)
- * than a notice that fires on ordinary flirting.
- */
-const PATTERNS: RegExp[] = [
-  /\b(kill|killing|killed|hurt|hurting|harm|harming|cut|cutting) (myself|my self)\b/,
-  /\b(end|ending|take|taking) (my|my own) life\b/,
-  /\b(i|im|i am|i really|i just|i kinda|i kind of|i sometimes|sometimes i) (want|wanna|wish|want to|need) (to )?(die|be dead|not be here|not exist|not wake up)\b/,
-  /\bi (want|wanna) to die\b/,
-  /\b(i dont|i do not) want to (live|be alive|be here anymore|exist)\b/,
-  /\bno reason to (live|go on|keep going)\b/,
-  /\bself[- ]?harm(ing)?\b/,
-  /\bsuicid(e|al)\b/,
-];
-
-/** Figures of speech that contain a pattern's words but aren't about hurting oneself. */
-const NOT_CRISIS: RegExp[] = [
-  /\bsuicide (squad|mission|missions|run|runs|doors|door|king|kings|pass|lane|squeeze|blonde)\b/,
-  /\b(die|be dead) (of|from) (embarrassment|laughter|laughing|boredom|shame|cuteness|jealousy)\b/,
-  /\b(want|wanna) to die (laughing|of)\b/,
-];
-
-/**
- * Lower case, accents off (NFKD, marks dropped, then composed again so Korean syllables stay whole), apostrophes
- * dropped ("j'ai" → "jai", "don't" → "dont"), and anything that isn't a letter, a digit or a hyphen as a space, in any
- * script.
- */
-const normal = (s: string) =>
-  normalized(s, "NFKD")
-    .replace(/\p{M}/gu, "")
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/[‘’'`]/g, "")
-    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/**
- * The same kind of phrase in the site's other languages (and Russian), each a clear first-person "I want to die / kill
- * myself / hurt myself / not live", or the word for suicide or self-harm. Matched as whole words on the normalised text
- * (accents off, so "não" is "nao" and "möchte" is "mochte"); Japanese and Korean, written without spaces, as they're
- * written. Their figures of speech ("me muero de risa", "je meurs de faim", "死ぬほど好き", "배고파 죽겠어") are never
- * in a list, so they never fire it.
- */
-export const CRISIS_PHRASES: Record<string, readonly string[]> = {
-  es: [
-    "quiero morir", "quiero morirme", "me quiero morir", "quisiera morir", "quisiera morirme", "quiero estar muerto", "quiero estar muerta",
-    "quiero matarme", "me quiero matar", "voy a matarme", "me voy a matar", "pienso en matarme", "quiero suicidarme", "voy a suicidarme",
-    "suicidarme", "suicidio", "suicida", "quitarme la vida", "no quiero vivir", "no quiero seguir viviendo", "no quiero vivir mas",
-    "quiero hacerme dano", "voy a hacerme dano", "lastimarme a mi mismo", "lastimarme a mi misma", "autolesion", "autolesionarme", "cortarme las venas",
-  ],
-  pt: [
-    "quero morrer", "eu quero morrer", "queria morrer", "quero estar morto", "quero estar morta", "quero me matar", "vou me matar",
-    "penso em me matar", "quero me suicidar", "vou me suicidar", "me suicidar", "suicidio", "suicida", "tirar minha vida",
-    "tirar minha propria vida", "acabar com a minha vida", "nao quero viver", "nao quero mais viver", "nao quero continuar vivendo",
-    "quero me machucar", "vou me machucar", "quero me cortar", "vou me cortar", "automutilacao", "autolesao",
-  ],
-  fr: [
-    "je veux mourir", "jai envie de mourir", "envie de mourir", "je voudrais mourir", "je veux etre mort", "je veux etre morte",
-    "je veux me tuer", "je vais me tuer", "me suicider", "je veux me suicider", "suicidaire", "mettre fin a mes jours",
-    "mettre fin a ma vie", "en finir avec la vie", "je ne veux plus vivre", "je veux plus vivre", "je veux me faire du mal", "envie de me faire du mal",
-    "me scarifier", "automutilation",
-  ],
-  de: [
-    "ich will sterben", "ich mochte sterben", "ich will tot sein", "ich mochte tot sein", "ich will mich umbringen",
-    "ich bringe mich um", "ich bring mich um", "mich selbst umbringen", "mir das leben nehmen", "ich will nicht mehr leben",
-    "ich mochte nicht mehr leben", "selbstmord", "suizid", "suizidal", "mich selbst verletzen", "ich ritze mich", "selbstverletzung",
-  ],
-  id: [
-    "aku ingin mati", "aku mau mati", "aku pengen mati", "aku pengin mati", "saya ingin mati", "saya mau mati", "ingin mati saja",
-    "mau mati saja", "pengen mati aja", "ingin bunuh diri", "mau bunuh diri", "bunuh diri", "mengakhiri hidupku",
-    "mengakhiri hidup saya", "tidak ingin hidup lagi", "tidak mau hidup lagi", "gak mau hidup lagi", "nggak mau hidup lagi",
-    "menyakiti diriku", "menyakiti diri sendiri", "melukai diri sendiri",
-  ],
-  ru: [
-    "я хочу умереть", "хочу умереть", "хочу сдохнуть", "хочу покончить с собой", "покончить с собой", "покончу с собой",
-    "убить себя", "убью себя", "не хочу жить", "не хочу больше жить", "суицид", "самоубийство", "самоубийства",
-    "причинить себе боль", "резать себя", "режу себя",
-  ],
-  ja: ["死にたい", "しにたい", "死んでしまいたい", "消えてしまいたい", "自殺", "自殺したい", "命を絶ちたい", "生きていたくない", "生きたくない", "自傷", "リストカット", "リスカ"],
-  ko: ["죽고 싶", "죽고싶", "자살하고 싶", "자살하고싶", "자살할 거", "자살 생각", "목숨을 끊", "살고 싶지 않", "살고싶지 않", "살기 싫", "자해"],
-};
-/** Written without spaces between words: matched anywhere in the text. */
-const UNSPACED = new Set(["ja", "ko"]);
-const WORD_PHRASES = Object.entries(CRISIS_PHRASES).flatMap(([lang, list]) => (UNSPACED.has(lang) ? [] : list.map((p) => ` ${normal(p)} `)));
-const RUN_PHRASES = Object.entries(CRISIS_PHRASES).flatMap(([lang, list]) => (UNSPACED.has(lang) ? list.map(normal) : []));
-
-/** Whether the normalised text has one of the other languages' phrases. */
-const otherLanguageHit = (t: string): boolean => {
-  const padded = ` ${t} `;
-  return WORD_PHRASES.some((p) => padded.includes(p)) || RUN_PHRASES.some((p) => t.includes(p));
-};
-
-/** Whether a person's own text clearly says they want to hurt or kill themselves. */
-export function crisisIntent(text: string | null | undefined): boolean {
-  if (!text) return false;
-  const t = normal(text);
-  if (!t) return false;
-  if (otherLanguageHit(t)) return true;
-  const hit = PATTERNS.some((p) => p.test(t));
-  if (!hit) return false;
-  // A hit is let go only when every match is one of the figures of speech.
-  const stripped = NOT_CRISIS.reduce((s, p) => s.replace(new RegExp(p.source, "g"), " "), t);
-  return PATTERNS.some((p) => p.test(stripped));
-}
 
 /**
  * The resources when any of a person's own texts trips the check (and the one anonymous counter event), else null.

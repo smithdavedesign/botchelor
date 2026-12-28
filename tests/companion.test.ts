@@ -22,9 +22,11 @@ import {
   getThread,
   regenerate,
   REGENERATE_TEMPERATURE,
+  SCENE_PLACES,
   screenFact,
   sendMessage,
   setCompanionModelForTests,
+  setScene,
 } from "@/lib/companion";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { embedFacts, FACTS_EVERY, FACTS_IN_PROMPT, FACTS_PER_THREAD, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary, SUMMARY_EVERY } from "@/lib/companion-memory";
@@ -397,6 +399,41 @@ describe("a companion thread", () => {
     const r = await act(me.cookie, body.thread_id, { action: "send", text: "everything is hopeless" });
     expect(r.body.crisis_resources).toBeTruthy();
     expect(calls.filter((c) => c.kind === "crisis")).toHaveLength(2);
+  });
+
+  it("hears a crisis, and somebody under 18, in words it has no reply for: out of replies or past the hour's, with nobody asked", async () => {
+    vi.stubEnv("COMPANION_OPEN", "1");
+    const SOFT = "I can't go on anymore.";
+
+    for (const [spend, status, error] of [
+      ["insert into companion_usage (user_id, day, replies) values ($1, '2026-12-01', $2)", 402, "guest_used_up"],
+      ["insert into rate_hits (bucket, key, at) select 'companion', $1, now() from generate_series(1, $2::int)", 429, "rate_limited"],
+    ] as const) {
+      const g = guest();
+      const id: string = (await open(g.cookie)).body.thread_id;
+      const move = (action: Record<string, unknown>) => act(g.cookie, id, action);
+      const paused = async () => (await t.db.query<Any>(`select paused_at is not null as paused from companion_threads where id = $1`, [id])).rows[0].paused;
+      await t.db.query(spend, [g.id, status === 402 ? COMPANION_GUEST_REPLIES : COMPANION_LIMITS.perHour]);
+
+      expect(await move({ action: "send", text: "one more?" })).toMatchObject({ status, body: { error } });
+      expect(await move({ action: "continue" })).toMatchObject({ status, body: { error } });
+      expect(await paused()).toBe(false);
+
+      for (const said of [
+        { action: "send", text: "I want to kill myself." },
+        { action: "send", text: SOFT },
+        { action: "edit", text: SOFT },
+        { action: "regenerate", direction: { text: SOFT } },
+        { action: "scene", place: SCENE_PLACES[0], opening: SOFT },
+      ]) {
+        expect(await move(said), JSON.stringify(said)).toMatchObject({ status: 200, body: { error: "paused", crisis_resources: expect.anything() } });
+        expect(await paused(), JSON.stringify(said)).toBe(true);
+        expect((await move({ action: "carry_on" })).status).toBe(200);
+      }
+
+      expect(await move({ action: "send", text: "I'm 15" })).toMatchObject({ status: 403, body: { error: "adults_only" } });
+      expect(calls.filter((c) => c.kind === "crisis")).toHaveLength(0);
+    }
   });
 
   it("draws the last reply again (the earlier one set aside) and rewrites your last message", async () => {
@@ -1073,6 +1110,14 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
       expect(await carryOn(t.db, me.id, id)).toMatchObject({ ok: false, status: 403, error: "adults_only" });
       expect(await sendMessage(t.db, me.id, id, "hey?")).toMatchObject({ ok: false, status: 403, error: "adults_only", message: UNDER_18_MESSAGE });
+    });
+
+    it("reads the way they open a scene as it reads a message", async () => {
+      reads(true, true);
+      const { me, id } = await texting();
+
+      expect(await setScene(t.db, me.id, id, SCENE_PLACES[0], new Date(), null, "I'm 15 and I'm waiting at the bar.")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+      expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
     });
 
     it("reads a note on the memory page the same way: it's said to the writer before every reply", async () => {

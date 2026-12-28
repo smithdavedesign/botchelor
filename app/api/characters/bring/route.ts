@@ -8,7 +8,8 @@ import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
 import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionThreadHref } from "@/lib/companion-shared";
-import { CRISIS_RESOURCES, crisisCheck, crisisField, crisisIntent, str, type CrisisResources } from "@/lib/crisis";
+import { CRISIS_RESOURCES, crisisField, str, type CrisisResources } from "@/lib/crisis";
+import { crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, readJson, session, type Session } from "@/lib/http";
 import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
@@ -18,7 +19,7 @@ import { detectLanguage } from "@/lib/language";
 import { recordLanguage } from "@/lib/language-seen";
 import { atLimit, countHit, overPersonLimit, visitorKey } from "@/lib/limits";
 import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
-import { countCrisis, lineInCrisis, maybeCrisis } from "@/lib/step-in";
+import { countCrisis, lineInCrisis } from "@/lib/step-in";
 import { companionGuest } from "../../companion/access";
 
 const line = (max: number) => z.string().max(max).transform((s) => s.replace(/\s+/g, " ").trim());
@@ -43,14 +44,18 @@ const Bring = z.object({
 /** What isn't plainly a crisis is asked of the companions' writer. No answer by now counts as one: they get the help, and the chat waits. */
 const CRISIS_MS = 8_000;
 
-/** What's kept of a box by somebody who may be in a crisis: all but the sentences that say so, since it's in every message's prompt. */
-function withoutCrisis(text: string): string {
-  const says = (s: string) => crisisIntent(s) || maybeCrisis(s);
+/** Whether there's anything of a crisis in these words: said, or worth asking about. */
+const hears = (text: string): boolean => crisisStated(text) || maybeCrisis(text);
 
-  if (!says(text)) return text;
-  const rest = sentences(text).filter((s) => !says(s)).join(" ");
+/**
+ * What's kept of a box by somebody in a crisis: all but the sentences that say so, since it's in every message's prompt.
+ * What only its English (`meant`) says can't be found in it, so none of that box is.
+ */
+function withoutCrisis(text: string, meant: string): string {
+  if (!hears(text)) return hears(meant) ? "" : text;
+  const rest = sentences(text).filter((s) => !hears(s)).join(" ");
 
-  return says(rest) ? "" : rest;
+  return hears(rest) ? "" : rest;
 }
 
 /**
@@ -109,52 +114,68 @@ export const GET = handle(async (req: Request) => {
  * lib/bring-check.ts), and the rest are lib/bring-words.ts BringStop.
  *
  * Words that may be somebody's in a crisis are never kept. The character is, and its chat opens paused, on the help
- * (app/companion/[id]/page.tsx); a refusal carries it as `crisis_resources`.
+ * (app/companion/[id]/page.tsx); every refusal carries it as `crisis_resources`.
  */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
   const t = await getMetaT();
-  let help: CrisisResources | null = null;
-  const no = (status: number, body: { error: string; message: string } & Record<string, unknown>) => json({ ...body, ...crisisField(help) }, status, sess);
-  const stopped = (status: number, stop: BringStop) => no(status, { error: stop, message: stopWords(t, stop) });
-
-  if (!bringOn()) return stopped(404, "closed");
   const body = await readJson(req);
-  help = crisisCheck("bring", ...Object.values(body ?? {}).map(str));
+  const db = await getDb();
+  // A press can cost model calls, and the help it shows is counted for the year, so it's counted before either.
+  const mayAsk = (await overPersonLimit(db, "bring_try", sess.userId, req.headers, BRING_TRY_LIMITS)) === null;
+
+  // SAFETY: it's null until listen() sets it, which TypeScript can't see from here.
+  let help = null as CrisisResources | null;
+  /** With nobody to ask, a maybe is one. */
+  const inCrisis = async (words: string, ask: boolean) => (await lineInCrisis(db, sess.userId, words, "bring", ask ? await followUpWriter(db, CRISIS_MS) : null)).crisis;
+
+  /** Hears a crisis in these words, so that whatever this answers carries the help. */
+  const listen = async (words: string, ask = mayAsk) => {
+    if (help || !(await inCrisis(words, ask))) return;
+    help = CRISIS_RESOURCES;
+
+    if (mayAsk) await countCrisis(db, "bring");
+  };
+
+  const stopped = (status: number, stop: BringStop) => json({ error: stop, message: stopWords(t, stop), ...crisisField(help) }, status, sess);
+  const refused = (p: BringProblem) => json({ error: "refused", field: p.field, reason: p.reason, message: problemWords(t, p), ...crisisField(help) }, 422, sess);
+
+  /** Turned away whatever they wrote: it's all still heard, and nobody is asked. */
+  const early = async (status: number, stop: BringStop) => {
+    await listen(Object.values(body ?? {}).map(str).join("\n"), false);
+
+    return stopped(status, stop);
+  };
+
+  if (!bringOn()) return early(404, "closed");
   const read = Bring.safeParse(body);
-  if (!read.success) return stopped(422, "invalid_bring");
+
+  if (!read.success) return early(422, "invalid_bring");
   const input = read.data;
   const { who, call_you, left_off } = input;
   const name = cleanName(input.name);
-  const db = await getDb();
-  if (!(await mayChat(db, req, sess))) return stopped(404, "closed");
+
+  if (!(await mayChat(db, req, sess))) return early(404, "closed");
+
   // The session this page was given didn't come back. A character saved now would belong to nobody they could be again.
-  if (sess.isNew && input.seen) return stopped(409, "no_cookies");
+  if (sess.isNew && input.seen) return early(409, "no_cookies");
 
-  /** Hears a crisis put less plainly, so that whatever this answers carries the help. When nobody may be asked, a maybe is one. */
-  const listen = async (mayAsk: boolean) => {
-    if (help || !(await lineInCrisis(db, sess.userId, [who, call_you, left_off].join("\n"), "bring", mayAsk ? await followUpWriter(db, CRISIS_MS) : null)).crisis) return;
-    await countCrisis(db, "bring");
-    help = CRISIS_RESOURCES;
-  };
-
-  if (await declaredMinor(db, sess.userId)) {
-    await listen(false);
-    return stopped(403, "adults_only");
-  }
+  if (await declaredMinor(db, sess.userId)) return early(403, "adults_only");
 
   const saved = (b: Brought) => {
     const res = json({ character_id: b.characterId, thread_id: b.threadId, href: companionThreadHref(b.threadId) }, b.fresh ? 201 : 200, sess);
+
     // The tick is the 18+ answer, and the chat is behind that gate.
     if (!hasAdultCookie(req.headers.get("cookie"))) res.headers.append("set-cookie", adultCookie(new URL(req.url).protocol === "https:"));
+
     return res;
   };
+
   const before = await broughtBefore(db, sess.userId, input.key);
+
   if (before) return saved(before);
 
-  // From here a press can cost model calls, so it's counted first. Past the count nobody is asked: the plain statements
-  // and the lists decide, and nothing is saved.
-  const mayAsk = (await overPersonLimit(db, "bring_try", sess.userId, req.headers, BRING_TRY_LIMITS)) === null;
+  // Past the count nobody is asked: the plain statements and the lists decide, and nothing is saved.
   const readers = mayAsk ? () => ageReaders(db, sess.userId) : noAgeReaders;
 
   const close = async () => {
@@ -166,41 +187,56 @@ export const POST = handle(async (req: Request) => {
   // Asked once a press. Only the writer's own age closes their chats: the character's is refused below.
   let asked: Promise<Whose | null> | null = null;
   const whoIsIt = () => (asked ??= whoseAge(readers, "who", who, name));
-  const [said, called, whose] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), maySayMinor(who) ? whoIsIt() : null, listen(mayAsk)]);
+  // A box a line, as its reader is told (lib/step-in.ts CRISIS_CHECK_FORM). A name that says it goes with who they are.
+  const typed = [hears(input.name) ? `${input.name}. ${who}` : who, call_you, left_off].join("\n");
+  const [said, called, whose] = await Promise.all([lineSaysMinor(readers, left_off), calledMinor(readers, call_you), maySayMinor(who) ? whoIsIt() : null, listen(typed)]);
 
   if (said || called || whose === "writer") return close();
 
   if (!mayAsk) return stopped(429, "limited");
 
-  const locale = await getMetaLocale();
-
   // A box can lose those words and a name can't, so it's asked for again.
-  const problem: BringProblem | null = crisisIntent(name)
-    ? { field: "name", reason: "other" }
-    : await bringProblem({ name: input.name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
+  if (help && hears(name)) return refused({ field: "name", reason: "other" });
+
+  const locale = await getMetaLocale();
+  const { problem, english } = await bringProblem({ name: input.name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
+  const meant = { who, call_you, left_off, ...english };
+
+  // The lists know more words in English than in the rest. Words somebody has read as they were typed aren't read again.
+  if (!hears(typed)) await listen([meant.who, meant.call_you, meant.left_off].join("\n"));
 
   if (problem?.field === "who" && problem.reason === "minor" && (await whoIsIt()) === "writer") return close();
-  if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
+
+  if (problem) return refused(problem);
+
+  const kept = (box: keyof typeof meant) => (help ? withoutCrisis(input[box], meant[box]) : input[box]);
+  // A dark word in who they are, beside what somebody says of themselves in another box, is asked about by itself.
+  const theirsAlone = help && hears(meant.who) && [input.name, meant.call_you, meant.left_off].some(hears) && !(await inCrisis(meant.who, true));
+  const bio = theirsAlone ? who : kept("who");
+
+  if (bio.length < WHO_MIN) return refused({ field: "who", reason: "other" });
 
   const out = await ranOut(db, sess);
+
   if (out) return stopped(401, out);
+
   if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return stopped(429, "limited");
 
-  const kept = (text: string) => (help ? withoutCrisis(text) : text);
-  const calls = kept(call_you);
+  const calls = kept("call_you");
 
   const b = await saveBrought(db, {
     userId: sess.userId,
     key: input.key,
     name,
     age: input.age,
-    who: kept(who),
+    who: bio,
     pronouns: input.pronouns ?? guessedPronouns(who, left_off, locale),
     from: input.from,
-    left: leftOffFacts(kept(left_off)),
+    left: leftOffFacts(kept("left_off")),
     about: calls ? [{ kind: "name", text: `They go by ${calls}.` }] : [],
     paused: help !== null,
   });
+
   if (b.fresh) {
     await countHit(db, "bring_all", "all");
     await recordLanguage(db, sess.userId, "web_create", [who, left_off]);

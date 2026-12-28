@@ -26,6 +26,7 @@ import {
   setFollowUps,
   setScene,
   swipeReply,
+  urgentIn,
   type CompanionSend,
 } from "@/lib/companion";
 import { sayHello } from "@/lib/brought-hello";
@@ -125,6 +126,14 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("offer"), offer: z.enum([...COMPANION_OFFER_KINDS, "answer"]), message_id: z.string().min(1).max(64), text: z.string().max(COMPANION_MESSAGE_MAX).optional() }),
 ]);
 
+/** What they wrote themselves in a move that's answered with a reply, or "". */
+function typedIn(a: z.infer<typeof Action>): string {
+  if (a.action === "send" || a.action === "edit") return a.text;
+  if (a.action === "regenerate") return a.direction?.text ?? "";
+
+  return a.action === "scene" && typeof a.opening === "string" ? a.opening : "";
+}
+
 type Allowance = Awaited<ReturnType<typeof companionAllowance>>;
 type Extras = Awaited<ReturnType<typeof extrasState>> | null;
 
@@ -219,13 +228,21 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     });
   }
   const talks = input.action === "send" || input.action === "regenerate" || input.action === "edit" || input.action === "continue" || input.action === "close" || (input.action === "scene" && input.place !== null);
+  /** No reply for them, whatever they wrote: what can't wait in it is still heard. */
+  const turnedAway = async (status: number, body: Record<string, unknown>) => {
+    const urgent = await urgentIn(db, sess.userId, id, typedIn(input), input.action === "send" && input.town ? "town_companion" : "companion");
+    if (!urgent) return json(body, status, sess);
+    const { ok: _ok, status: instead, ...said } = urgent;
+
+    return json({ ...body, ...said }, instead, sess);
+  };
   const over = talks ? await typedTooMuch(db, req, sess) : null;
 
-  if (over) return json({ error: over.error, message: over.message }, over.status, sess);
+  if (over) return turnedAway(over.status, { error: over.error, message: over.message });
   // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;
   const ticket = talks ? await takeReply(db, sess.userId, new Date(), process.env, { guest }) : null;
-  if (ticket && !ticket.ok) return json({ error: ticket.error, message: ticket.message, allowance: ticket.allowance }, ticket.status, sess);
+  if (ticket && !ticket.ok) return turnedAway(ticket.status, { error: ticket.error, message: ticket.message, allowance: ticket.allowance });
   let r: CompanionSend;
   switch (input.action) {
     case "send":

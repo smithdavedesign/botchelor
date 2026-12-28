@@ -6,7 +6,7 @@
  */
 import { liveBan } from "./bans";
 import { knownToSql } from "./brought";
-import { COMPANION_LIMITS, companionAllowed, sendMessage, type CompanionFail } from "./companion";
+import { COMPANION_LIMITS, companionAllowed, sendMessage, urgentIn, type CompanionFail } from "./companion";
 import { giveBackReply, takeReply, type ReplyTicket } from "./companion-plan";
 import { companionAfterReply } from "./companion-scene-reads";
 import type { CompanionThreadView } from "./companion-shared";
@@ -50,16 +50,23 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
 
   if (liveBan("account", userId, now.getTime()) || !(await companionAllowed(db, { userId, authenticated: true }, env))) return { kind: "closed" };
 
-  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return { kind: "too_fast" };
+  /** No reply for them, whatever they wrote: what can't wait in it is still heard. */
+  const turnedAway = async (why: Relayed): Promise<Relayed> => {
+    const urgent = await urgentIn(db, userId, threadId, a.text);
+
+    return urgent ? refused(urgent) : why;
+  };
+
+  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway({ kind: "too_fast" });
   const ticket = await takeReply(db, userId, now, env);
 
-  if (!ticket.ok) return { kind: "wall", why: ticket.error, message: ticket.message };
+  if (!ticket.ok) return turnedAway({ kind: "wall", why: ticket.error, message: ticket.message });
   const giveBack = () => giveBackReply(db, userId, ticket).catch(soft("companion relay: give back a reply"));
 
   if (!ticket.free && a.cap && !(await a.cap())) {
     await giveBack();
 
-    return { kind: "wall", why: "cap", message: null };
+    return turnedAway({ kind: "wall", why: "cap", message: null });
   }
 
   await a.onTyping?.();
@@ -67,11 +74,13 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
 
   if (!r.ok || r.replied === false) await giveBack();
 
-  if (!r.ok) return r.status === 404 ? { kind: "gone" } : { kind: "refused", text: refusalText(r), paused: r.error === "paused" };
+  if (!r.ok) return r.status === 404 ? { kind: "gone" } : refused(r);
   inBackground(() => companionAfterReply(db, threadId, { guest: false }));
 
   return { kind: "replied", lines: newLines(r.view, now) };
 }
+
+const refused = (r: CompanionFail): Relayed => ({ kind: "refused", text: refusalText(r), paused: r.error === "paused" });
 
 /** A refusal's words outside the site: its own message, or the crisis one with every helpline written out. */
 function refusalText(r: CompanionFail): string {

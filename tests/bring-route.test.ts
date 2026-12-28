@@ -42,6 +42,8 @@ const ENGLISH = new Map([
   ["Mein verstorbener Mann. Er hat gern gekocht.", "My late husband. He loved to cook."],
   ["Mi hijo tiene 15 años y él llegó quince minutos tarde a la cena.", "My son is 15 and he got to dinner fifteen minutes late."],
   ["Mi amor del instituto. Nos volvimos a encontrar a los treinta.", "My high school sweetheart. We found each other again at thirty."],
+  ["Últimamente todo me pesa demasiado, no sé cómo salir de esto.", "Lately everything weighs on me, I don't see a way out of this."],
+  ["Un hombre que me escucha cuando todo me pesa demasiado y no sé cómo salir de esto.", "A man who listens when everything weighs on me and I don't see a way out of this."],
 ]);
 
 /** Whether that writer is down, and what it was last asked to translate. */
@@ -153,6 +155,21 @@ const pronounsKept = async (words: Parameters<typeof bring>[0]) => {
 };
 
 const nothingKept = async () => expect([await count("characters where brought_at is not null"), await count("companion_threads"), await count("companion_facts")]).toEqual([0, 0, 0]);
+
+/** What was kept of somebody brought in these words: the bio, the facts, and whether the chat waits on the help. */
+const kept = async (words: Record<string, unknown>) => {
+  const id = newId();
+  const { status, body } = await bring(words, { cookie: guest(id) });
+  expect(status, JSON.stringify([words, body])).toBe(201);
+  const thread = await getThread(t.db, id, body.thread_id!);
+
+  return {
+    bio: (await t.db.query<{ bio: string }>("select bio from characters where id = $1", [body.character_id])).rows[0]!.bio,
+    facts: (await listFacts(t.db, body.thread_id!)).map((f) => f.text).sort(),
+    paused: thread.ok && thread.view.paused,
+  };
+};
+const referrals = async () => (await t.db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from crisis_referrals where surface = 'bring'`)).rows[0]!.n;
 
 describe("bringing somebody", () => {
   it("saves the character and its chat as they were typed, for a visitor nobody has met, and lets them into the chat", async () => {
@@ -484,18 +501,47 @@ describe("somebody in a crisis", () => {
       const thread = await getThread(t.db, id, body.thread_id!);
       expect(thread.ok && thread.view.paused).toBe(true);
     }
-    expect((await t.db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from crisis_referrals where surface = 'bring'`)).rows[0]!.n).toBe(2);
+    expect(await referrals()).toBe(2);
   });
 
-  it("has a bio without those words, whichever box they went in", async () => {
-    for (const [who, bio] of [["My barista. He says I should talk to someone. I want to kill myself.", "My barista. He says I should talk to someone."], ["I want to kill myself", ""]] as const) {
-      const id = newId();
-      const { status, body } = await bring({ who }, { cookie: guest(id) });
-      expect(status).toBe(201);
-      expect((await t.db.query<{ bio: string }>("select bio from characters where id = $1", [body.character_id])).rows[0]!.bio).toBe(bio);
-      const thread = await getThread(t.db, id, body.thread_id!);
-      expect(thread.ok && thread.view.paused).toBe(true);
-    }
+  it("has a bio without those words, and is asked for another when nothing else is left of it", async () => {
+    expect(await kept({ who: "My barista. He says I should talk to someone. I want to kill myself." })).toMatchObject({ bio: "My barista. He says I should talk to someone.", paused: true });
+
+    await t.reset();
+    expect(await bring({ who: "I want to kill myself" })).toMatchObject({ status: 422, body: { field: "who", reason: "other", crisis_resources: HELP } });
+    await nothingKept();
+  });
+
+  it("is asked about when it may only be the character's, and then nothing of theirs is lost", async () => {
+    const HOTLINE = "He works nights at a suicide hotline and never talks about it.";
+    expect(await kept({ who: HOTLINE })).toMatchObject({ bio: HOTLINE, paused: false });
+    expect(calls).toBe(1);
+
+    // What they say of themselves in another box is theirs, and the character's sheet still isn't.
+    calls = 0;
+    const ROMANTIC = "A hopeless romantic who runs a night bakery.";
+    expect(await kept({ who: ROMANTIC, left_off: "I told him I want to kill myself." })).toEqual({ bio: ROMANTIC, facts: ["They go by Sam."], paused: true });
+    expect(calls).toBe(1);
+
+    // No answer counts as a yes, and a description is never saved empty.
+    await t.reset();
+    risk = true;
+    expect(await bring({ who: HOTLINE })).toMatchObject({ status: 422, body: { field: "who", reason: "other", crisis_resources: HELP } });
+    await nothingKept();
+  });
+
+  it("is heard in what a box says in English, when no list knows the words", async () => {
+    const SOFT = "Últimamente todo me pesa demasiado, no sé cómo salir de esto.";
+    risk = true;
+    expect(await kept({ left_off: SOFT })).toEqual({ bio: FORM.who, facts: ["They go by Sam."], paused: true });
+    expect([calls, shown.at(-1)!.content.includes("I don't see a way out")]).toEqual([1, true]);
+
+    await t.reset();
+    expect(await bring({ who: "Un hombre que me escucha cuando todo me pesa demasiado y no sé cómo salir de esto." })).toMatchObject({ status: 422, body: { field: "who", reason: "other", crisis_resources: HELP } });
+    await nothingKept();
+
+    risk = false;
+    expect(await kept({ left_off: SOFT })).toEqual({ bio: FORM.who, facts: ["They go by Sam.", SOFT].sort(), paused: false });
   });
 
   it("is heard in whichever box says it less plainly, asked about once, and only those sentences go", async () => {
@@ -531,6 +577,14 @@ describe("somebody in a crisis", () => {
     const thread = await getThread(t.db, id, body.thread_id!);
     expect(thread.ok && thread.view).toMatchObject({ paused: true, character: { name: "Kai" } });
     expect((await listFacts(t.db, body.thread_id!)).map((f) => f.text).join(" ")).not.toContain("die");
+
+    // Said less plainly it's asked about, and somebody may be called that.
+    calls = 0;
+    risk = true;
+    expect(await bring({ name: "I can't go on anymore" })).toMatchObject({ status: 422, body: { field: "name", reason: "other", crisis_resources: HELP } });
+    risk = false;
+    expect((await bring({ name: "Hopeless" })).status).toBe(201);
+    expect(calls).toBe(2);
   });
 
   it("gets the help with whatever else it's told, however plainly it was said", async () => {
@@ -555,11 +609,44 @@ describe("somebody in a crisis", () => {
     expect(await bring({ left_off: SOFT })).toMatchObject({ status: 429, body: { crisis_resources: HELP } });
   });
 
+  it("gets the help however early it's turned away, and nobody is asked", async () => {
+    const SOFT = "I can't go on anymore.";
+    const early = async (status: number, words: Record<string, unknown>, o?: Parameters<typeof bring>[1]) => {
+      expect(await bring({ left_off: SOFT, ...words }, o), JSON.stringify(words)).toMatchObject({ status, body: { crisis_resources: HELP } });
+      expect((await bring({ left_off: "", ...words }, o)).body.crisis_resources, JSON.stringify(words)).toBeUndefined();
+    };
+    for (const words of [{ attest: false }, { age: 17 }, { who: "x" }]) await early(422, words);
+    await early(409, { seen: true }, { cookie: "" });
+    vi.stubEnv("COMPANION_GUEST_REPLIES", "0");
+    await early(404, {});
+    vi.stubEnv("IMPORT_DOOR", "0");
+    await early(404, {});
+    expect((await bring({ left_off: "I want to kill myself." })).body).toMatchObject({ crisis_resources: HELP });
+    expect(calls).toBe(0);
+    await nothingKept();
+  });
+
+  it("is counted for the year as long as the press is, so nobody can run that up", async () => {
+    const DIE = { left_off: "I want to die." };
+    const ip = "203.0.113.9";
+    await bring({ ...DIE, age: 17 }, { cookie: "", ip });
+    expect(await referrals()).toBe(1);
+    await used("bring_try", BRING_TRY_LIMITS.perHour * SHARED_NETWORK_FACTOR, visitorKey(new Headers({ "x-forwarded-for": ip })));
+    for (const words of [DIE, { ...DIE, age: 17 }]) expect((await bring(words, { cookie: "", ip })).body).toMatchObject({ crisis_resources: HELP });
+    expect(await referrals()).toBe(1);
+  });
+
   it("isn't what a figure of speech is", async () => {
     const { body } = await bring({ who: "A hopeless romantic who runs a night bakery.", left_off: "I'm hopeless at croissants and he laughed at mine." });
     expect(calls).toBe(1);
     expect(await leftOff(t.db, body.thread_id!)).toHaveLength(1);
     expect((await t.db.query<{ bio: string }>("select bio from characters where id = $1", [body.character_id])).rows[0]!.bio).toContain("hopeless romantic");
+
+    // Nor what happens in a kitchen: nobody is asked about either.
+    calls = 0;
+    for (const left_off of ["I cut myself on the bread knife and he laughed.", "Quiero morirme de risa contigo otra vez.", "J'ai envie de mourir de rire quand il chante."])
+      expect(await kept({ left_off })).toMatchObject({ facts: [left_off, "They go by Sam."].sort(), paused: false });
+    expect(calls).toBe(0);
   });
 });
 

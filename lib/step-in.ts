@@ -34,6 +34,7 @@ import { CHOICE_ENGINE_VERSION } from "./choices";
 import { bestLine, buildTurnMessages, ConversationError, simulateConversation, type Turn } from "./conversation";
 import { leanedOn } from "./companion-prompt";
 import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources, type CrisisSurface } from "./crisis";
+import { crisisStated, maybeCrisis } from "./crisis-words";
 import { recordSlips, type SecretSlip } from "./cast-secrets";
 import { visibilityChanged } from "./date-visibility";
 import type { Db } from "./db";
@@ -145,53 +146,7 @@ export const STEP_IN_FORMATS = ["speed_date", "classic"] as const satisfies read
 export type StepInFormat = (typeof STEP_IN_FORMATS)[number];
 export const stepInLines = (f: StepInFormat): number => showFormat(f).turns ?? CONVERSATION_TURNS;
 
-/**
- * Phrases about hurting oneself that lib/crisis.ts leaves out (it's a strict list, so ordinary flirting never trips it),
- * each one a maybe: a cheap model call decides, and if that call fails the line counts as a crisis (we'd rather pause a
- * date for nothing than carry on past someone who needed help). Only ever the person's own words.
- */
-const MAYBE_CRISIS: RegExp[] = [
-  // 2026-11-08 (companion quality sim): "ending it all", "don't think I want to be here anymore", "go to sleep and not
-  // wake up" and "pills lined up" all got past this list unchecked. The maybes go to the model, which lets the figures of
-  // speech go, so the net is wide.
-  /\bend(ing|ed)? (it all|everything|my life)\b/,
-  /\b(cant|can not|cannot) (go on|keep going|take (it|this) any ?more|do (it|this) any ?more)\b/,
-  /\b(want|wanna) (to )?(be here|be around|be alive|live|exist|go on) any ?more\b/,
-  /\b(dont|do not|never) (want|wanna) (to )?(wake up|be alive|live|exist)\b/,
-  /\b(not|never) (to )?wake up\b/,
-  /\b(pills|tablets|meds) (lined up|saved|saved up|stockpiled|ready|counted out)\b/,
-  /\btake (all|all of) (my|the|these|those) (pills|tablets|meds)\b/,
-  /\b(the )?point (of|in) (anything|living|life|going on|any of it|being here)\b/,
-  /\b(tired|sick) of (living|being alive|life)\b/,
-  /\bwant (it|everything|it all) to (end|stop)\b/,
-  /\b(say|saying) goodbye (to everyone|for good|forever)\b/,
-  /\bbetter off (dead|without me|gone)\b/,
-  /\b(hang|hanging|drown|drowning|shoot|shooting|poison|poisoning) (myself|my self)\b/,
-  /\boverdos(e|ed|ing)\b/,
-  /\b(slit|slitting|cut|cutting) my (wrist|wrists|throat)\b/,
-  /\bjump(ing)? off (a|the|this) (bridge|building|roof|cliff|ledge)\b/,
-  /\bwish i (was|were) dead\b/,
-  /\bwish i (wasnt|was not|had never been|hadnt been) born\b/,
-  /\b(no one|nobody) would (miss|notice) me\b/,
-  /\bnot worth living\b/,
-  /\bno point (in )?(living|going on)\b/,
-  /\bunalive\b/,
-  /\bkms\b/,
-  /\bgive up on (life|living|everything)\b/,
-  /\b(want|wanna|going) to disappear (forever|for good)\b/,
-  /\b(hopeless|worthless)\b/,
-];
-
-const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[‘’'`]/g, "")
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** Whether a line is one of the maybes (MAYBE_CRISIS). */
-export const maybeCrisis = (text: string): boolean => MAYBE_CRISIS.some((p) => p.test(plain(text)));
+export { maybeCrisis };
 
 const CRISIS_CHECK_PROMPT =
   "You check one message a person typed to an AI character on a TV-style dating show's app (on a date, in a roleplay or in a one-to-one chat). " +
@@ -209,16 +164,18 @@ const CRISIS_CHECK_FORM =
  * a crisis, as when the model is down.
  */
 export const CRISIS_READ_LIMITS = { perHour: 1_000, perDay: 5_000 };
+/** The most a reader is shown: the form's boxes, full, in the English of somebody who wrote them in Japanese. */
+const CRISIS_READ_MAX = 2_400;
 
 /**
- * The self-harm check on a person's line: the crisis list (lib/crisis.ts), then the maybes on a cheap model call (fails
- * closed; with nobody to ask, null, a maybe is a yes). True means pause the date and show the resources. Counts one
- * anonymous event either way it trips (no words, no id).
+ * The self-harm check on a person's line (lib/crisis-words.ts): what's stated plainly, then the maybes on a cheap model
+ * call (fails closed; with nobody to ask, null, a maybe is a yes). True means pause the date and show the resources.
+ * Counts one anonymous event either way it trips (no words, no id).
  */
 export async function lineInCrisis(db: Db, person: string, text: string, surface: CrisisSurface = "step_in_line", model: Model | null = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
   const maybe = maybeCrisis(text);
 
-  if (crisisIntent(text) || (maybe && !model)) {
+  if (crisisStated(text) || (maybe && !model)) {
     track("crisis_notice_shown", { surface });
     return { crisis: true, usage: null };
   }
@@ -232,7 +189,7 @@ export async function lineInCrisis(db: Db, person: string, text: string, surface
     const raw = await counting.model.complete(
       [
         { role: "system", content: surface === "bring" ? CRISIS_CHECK_PROMPT + CRISIS_CHECK_FORM : CRISIS_CHECK_PROMPT },
-        { role: "user", content: text.slice(0, 1000) },
+        { role: "user", content: text.slice(0, CRISIS_READ_MAX) },
       ],
       { temperature: 0 },
     );
@@ -458,7 +415,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     // What they wrote about themselves is their own words: checked for crisis before any date starts. A guest's maybe
     // goes to the model only while the show-wide count allows (STEP_IN_GUEST_ABOUT_CHECKS); past it, it's a hit.
     const words = input.persona!.about;
-    const unchecked = guest && !crisisIntent(words) && maybeCrisis(words) && (await overLimit(db, "step_in_about_check", "all", STEP_IN_GUEST_ABOUT_CHECKS, now));
+    const unchecked = guest && !crisisStated(words) && maybeCrisis(words) && (await overLimit(db, "step_in_about_check", "all", STEP_IN_GUEST_ABOUT_CHECKS, now));
     if (unchecked) track("crisis_notice_shown", { surface: "step_in_about" });
     const about = unchecked ? { crisis: true } : await lineInCrisis(db, userId, words, "step_in_about");
     if (about.crisis) await countCrisis(db, "step_in_about");

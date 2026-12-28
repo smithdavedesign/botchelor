@@ -1405,10 +1405,11 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
  * Checks a person's words before they go in: the self-harm protocol first (it pauses the thread with the resources and
  * keeps nothing they said), then the show's PG line (a gentle redirect, nothing kept). Null when they may go in.
  * `as`: a new message, their last one put another way (it answers what came before that one), or a note to the writer (a
- * direction for a reply, a line of the scene's sheet), which answers nothing.
+ * direction for a reply, a line of the scene's sheet), which answers nothing. `over`: a limit they're past, so it's
+ * refused whatever they wrote.
  */
 async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message", over: CompanionFail | null = null): Promise<CompanionFail | null> {
-  const refused = await screenPerson(db, t, text, now, surface, as === "note" ? undefined : saidLately(db, t.id, as === "rewrite"), over);
+  const refused = (await screenPerson(db, t, text, now, surface, as === "note" ? undefined : saidLately(db, t.id, as === "rewrite"), !over)) ?? over;
   if (refused) return refused;
   if (t.closed) return CLOSED;
   const safe = checkFamilyTalk(text);
@@ -1418,23 +1419,31 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
 
 /**
  * What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18.
- * `over`: a limit they're past, so they're refused whatever they wrote. No model is asked then: a maybe of the first
- * counts, and only a plain statement of the second does.
+ * `ask`: false past a limit. No model is asked then: a maybe of the first counts, and only a plain statement of the
+ * second does.
  */
-async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), over: CompanionFail | null = null): Promise<CompanionFail | null> {
-  const readers = over ? noAgeReaders : () => ageReaders(db, t.user_id);
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), ask = true): Promise<CompanionFail | null> {
+  const readers = ask ? () => ageReaders(db, t.user_id) : noAgeReaders;
 
   const [{ crisis }, young] = await Promise.all([
-    Promise.resolve(over ? null : modelFor(db)).then((model) => lineInCrisis(db, t.user_id, text, surface, model)),
+    Promise.resolve(ask ? modelFor(db) : null).then((model) => lineInCrisis(db, t.user_id, text, surface, model)),
     before.then((earlier) => lineSaysMinor(readers, text, earlier, now)),
   ]);
 
   const closed = young ? await closeForAge(db, t, surface, now) : null;
 
   // The help lines come first, whatever else they said.
-  if (crisis) return pauseForCrisis(db, t.id, surface, now);
+  return crisis ? pauseForCrisis(db, t.id, surface, now) : closed;
+}
 
-  return closed ?? over;
+/**
+ * What can't wait in words that are refused whatever they say (no replies left, past a limit), with nobody asked: a
+ * crisis pauses the thread with the help, and "I'm 15" closes it. Null when it's neither.
+ */
+export async function urgentIn(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion"): Promise<CompanionFail | null> {
+  const t = text.trim() ? await ownThread(db, userId, threadId) : null;
+
+  return t && screenPerson(db, t, text, new Date(), surface, saidLately(db, t.id, false), false);
 }
 
 /**
@@ -1476,7 +1485,7 @@ export async function screenFact(db: Db, userId: string, threadId: string, text:
   const now = new Date();
   const surface = opts.surface ?? "companion";
 
-  return (await screenPerson(db, t, text, now, surface, undefined, opts.over)) ?? screenNote(db, t, text, now, surface);
+  return (await screenPerson(db, t, text, now, surface, undefined, !opts.over)) ?? opts.over ?? screenNote(db, t, text, now, surface);
 }
 
 /**
@@ -1976,8 +1985,8 @@ export async function setQuoteOk(db: Db, userId: string, threadId: string, on: b
  *
  * And how it opens, when the person chose (`opening`, lib/scene-opening.ts): 0, 1 or 2 for one of the roleplay's
  * card's three (the generic three when there's no roleplay), or a sentence they wrote. A written one is their own
- * words, so it gets what a message gets: the self-harm check first (a crisis pauses the thread and keeps nothing),
- * then the show's check for an opening. With a roleplay it's kept in the terms; without one, beside the scene. Left
+ * words, so it gets what a message gets (screenPerson: a crisis pauses the thread, "I'm 15" closes it, and nothing is
+ * kept), then the show's check for an opening. With a roleplay it's kept in the terms; without one, beside the scene. Left
  * out, the scene opens as it always did. The same scene asked for with another opening starts it again.
  */
 export async function setScene(
@@ -1997,8 +2006,8 @@ export async function setScene(
 
   // Trimmed first: with \s* on both sides of the number, 60 KB of blank lines took 11 s (2026-12-27).
   if (place !== null && typeof opening === "string" && !/^[0-2]?$/.test(opening.trim())) {
-    const { crisis } = await lineInCrisis(db, userId, opening, "companion", await modelFor(db));
-    if (crisis) return pauseForCrisis(db, t.id, "companion", now);
+    const refused = await screenPerson(db, t, opening, now, "companion");
+    if (refused) return refused;
   }
   let terms: RoleplayTerms | null = null;
   let opens: string | null = null;

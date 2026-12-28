@@ -18,6 +18,7 @@ import { companionNotice } from "@/lib/companion-shared";
 import { DISCORD_LINK_MINUTES, DISCORD_TEXT_MAX, discordAppOn, discordLinkEnd, discordLinkState, discordTextFromCharacter, finishDiscordLink, handleDiscordEvent, startDiscordApp, startDiscordLink, stopDiscordApp } from "@/lib/discord-app";
 import { setDiscordFetchForTests, type DiscordRequest, type Json } from "@/lib/discord-api";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { characterPortrait, portraitAt } from "@/lib/portraits";
 import { botToken, DISCORD_COMMANDS, DISCORD_REDIRECT_PATH, missing, setupCalls } from "@/scripts/discord-app/setup.mjs";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -427,6 +428,24 @@ describe("a line typed in Discord", () => {
     expect(said()[0].content).toContain("paused");
     expect(buttonOf(said()[0]).url).toContain(`/companion/${me.threadId}`);
     expect(await used(me.id)).toBe(0);
+  });
+
+  it("answers them, and somebody under 18, when there's no reply left or the hour's are gone", async () => {
+    for (const spend of [
+      "insert into companion_usage (user_id, day, replies) values ($1, $2::date, 1000)",
+      "insert into rate_hits (bucket, key, at) select 'companion', $1, $2::timestamptz from generate_series(1, 1000)",
+    ]) {
+      const me = await linked();
+      const now = new Date();
+      await t.db.query(spend, [me.id, now.toISOString()]);
+      calls = [];
+      await hear(typed(me.discordId, "I can't go on anymore."), now);
+      expect(said()[0].content).toContain("988");
+      expect(buttonOf(said()[0]).url).toContain(`/companion/${me.threadId}`);
+      calls = [];
+      await hear(typed(me.discordId, "I'm 15"), now);
+      expect(said()[0].content).toBe(UNDER_18_MESSAGE);
+    }
   });
 
   it("gives the reply back when none came", async () => {
