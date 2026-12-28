@@ -44,7 +44,7 @@ function Side({ side, words }: { side: ShipSide; words: Words }) {
 
     return (
       <div className="rship-side" data-side="cast">
-        <Avatar seed={c.id} name={c.name} portraitSrc={c.portrait} house={c.house} size={96} eager />
+        <Avatar seed={c.id} name={c.name} portraitSrc={c.portrait} house={c.house} size={96} eager t={t} />
         <p className="muted small rship-from">{t("On the show")}</p>
         <h2 className="rship-who">
           <Link href={`/characters/${c.id}`}>{c.name}</Link>
@@ -63,7 +63,7 @@ function Side({ side, words }: { side: ShipSide; words: Words }) {
 
   return (
     <div className="rship-side" data-side="oc">
-      <Avatar seed={`random-oc-${oc.name}`} name={oc.name} size={96} eager />
+      <Avatar seed={`random-oc-${oc.name}`} name={oc.name} size={96} eager t={t} />
       {/* The genre never splits at its hyphen ("Sci-" over "fi" in a phone's narrow card). */}
       <p className="muted small rship-from">
         {fillNodes(t("Random OC · {genre}"), { genre: <span className="rship-genre">{t(RANDOM_OC_GENRE_INFO[oc.genre].label)}</span> })}

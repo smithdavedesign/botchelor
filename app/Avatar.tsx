@@ -1,4 +1,5 @@
 import { avatarPalette, initials } from "@/lib/avatar";
+import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait, portraitAt } from "@/lib/portraits";
 
 type Props = {
@@ -27,6 +28,8 @@ type Props = {
   fill?: boolean;
   /** Load at once (a card in the first row) instead of lazily. */
   eager?: boolean;
+  /** What its label for screen readers is written with; English unless the page passes its own. */
+  t?: T;
 };
 
 /**
@@ -34,19 +37,21 @@ type Props = {
  * OC shows its generated portrait when it has one, and otherwise the gradient tile with a soft motif and its
  * initials. Pure (no hooks, no client directive), so it renders in both server and client components.
  */
-export default function Avatar({ seed, name, hue, size = 48, house = false, portraitSrc = null, photoSrc = null, decorative = false, round = false, fill = false, eager = false }: Props) {
+export default function Avatar({ seed, name, hue, size = 48, house = false, portraitSrc = null, photoSrc = null, decorative = false, round = false, fill = false, eager = false, t = english }: Props) {
   const r = round ? "50%" : size * 0.28;
   // A house character's reviewed file first: its ledger row (when it has one) only redirects to that same file.
   // Then an OC's BYOK-generated portrait (the owner's own, provider-moderated).
   const portrait = sized(photoSrc, size) ?? sized(characterPortrait(seed), size) ?? sized(portraitSrc, size);
+
   if (portrait) {
     // The tile's own gradient under the picture, so a face still loading (they're lazy) reads as theirs, not a blank box.
     const p = avatarPalette(seed, hue);
+
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a static public asset; no loader/optimizer needed
       <img
         src={portrait}
-        alt={decorative ? "" : `${name} portrait`}
+        alt={decorative ? "" : t("{name} portrait", { name })}
         width={size}
         height={size}
         decoding="async"
@@ -56,15 +61,17 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
       />
     );
   }
+
   const p = avatarPalette(seed, hue);
   const id = `av-${seed.replace(/[^a-zA-Z0-9]/g, "")}`;
+
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 100 100"
       role={decorative ? undefined : "img"}
-      aria-label={decorative ? undefined : `${name} avatar`}
+      aria-label={decorative ? undefined : t("{name} avatar", { name })}
       aria-hidden={decorative ? true : undefined}
       className={`avatar${house ? " avatar-house" : ""}${fill ? " avatar-fill" : ""}`}
       // The same gradient as a background: the fill's url(#id) resolves to the first element with that id, and when
@@ -106,8 +113,10 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
 export function sized(src: string | null, size: number): string | null {
   // A house-look portrait has small copies of its own (lib/portraits.ts portraitAt).
   if (!src || !ASSET_PATH.test(src)) return portraitAt(src, size);
+
   return `${src}.webp?w=${Math.ceil(size * 2)}`;
 }
+
 const ASSET_PATH = /^\/api\/assets\/[^/?.]+$/;
 
 /** An audition tape's poster: the portrait it was made from, at a card's size (not the 1024px original). */
