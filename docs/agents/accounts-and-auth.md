@@ -91,7 +91,9 @@ too, anonymous, with no account (see mcp-and-agents.md). Admin is either the adm
   (`tests/email-only-account.test.ts`).
 - A link by email is made, read and used up in `lib/email-links.ts` only. Every dead one (used, old, replaced, made up)
   gets the same words, nothing says whether an address has an account, and an address whose owner turned email off
-  (`addressOffSql`) is never written to because somebody typed it.
+  (`addressOffSql`) is never written to because somebody typed it. Whoever presses may be a stranger to whoever asked:
+  what the visitor's id could still reach the account with (sessions, notifications in their browser, an agent's token,
+  webhook or link) ends or stops it (`notAVisitorSql`, `carryOut`). A new way in kept under an id belongs there too.
 - Claims never move purchases, votes, predictions, consents, After Dark data or anything of an agent's id; they remove
   self-ratings/follows afterwards (`tests/account-claim.test.ts`).
 - Consent is never carried across identities; ML consent counts only for its wording version (`lib/ml-consent.ts`).
