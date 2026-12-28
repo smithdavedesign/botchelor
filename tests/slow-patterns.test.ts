@@ -180,11 +180,11 @@ describe("one request, through the real routes", () => {
     });
   });
 
-  it("a sheet no save would take isn't held against the show's 700 characters first", async () => {
+  it("a sheet no save would take isn't held against everybody else's first", async () => {
     await t.db.query(
       `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, voice, extras, visibility, created_via)
        select a.id || '-' || b.id, 'owner-' || b.id, false, a.name || ' ' || b.name, 30, a.bio, b.traits, b.want, a.dealbreaker, b.voice, a.extras, 'public', 'mcp'
-       from characters a cross join characters b where a.is_house and b.is_house limit 700`,
+       from characters a cross join characters b where a.is_house and b.is_house`,
     );
     setLookAlikeGateForTests(true);
 
