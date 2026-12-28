@@ -21,7 +21,7 @@ import { z } from "zod";
 import type { Character } from "@/lib/character";
 import type { Turn } from "@/lib/conversation";
 import { crossedSide } from "@/lib/date-turn";
-import { deterministicEngine, type Ending } from "@/lib/engine";
+import { deterministicEngine, type Outcome } from "@/lib/engine";
 import { buildEvalDate, type EvalCase } from "@/lib/eval";
 import { formatContextOf } from "@/lib/formats";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
@@ -40,7 +40,7 @@ const MAX_USD = Number(env.CROSSINGS_EVAL_MAX_USD || 1);
 const TAG = env.CROSSINGS_EVAL_TAG || "run";
 const SEEDS = 400;
 
-type Wanted = { a: string; b: string; on: "a" | "b"; ending: Ending };
+type Wanted = { a: string; b: string; on: "a" | "b"; ending: Outcome["ending"] };
 
 /** The house pairs, whose dealbreaker is done (`on`) and how the date should end: the first seed that gives it is the case. */
 const WANTED: readonly Wanted[] = [

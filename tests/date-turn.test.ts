@@ -183,7 +183,7 @@ describe("which turn a date gets", () => {
       expect(t.steps[0].note).not.toMatch(/dealbreaker|can't stand|\bhates?\b/i);
       expect(t.steps[0].note).toContain("don't flag it");
       // The one it happens to knows exactly what it was.
-      expect(t.steps[1].note).toContain(`the one thing you can't stand ("${characters[0].dealbreaker}")`);
+      expect(t.steps[1].note).toContain(`You have never been able to stand this: "${characters[0].dealbreaker}". They have just done it`);
       // Only that first line quotes the other's sheet: what comes after answers what was said at the table.
       expect(`${t.steps[2].note} ${t.after!.b}`).not.toContain(characters[0].dealbreaker);
       expect(t.steps.slice(1).some((s) => s.theirs)).toBe(false);
@@ -450,7 +450,7 @@ describe("generateDate: both switch states", () => {
     expect(gen.plan?.turn?.kind).toBe("crossing");
     expect(gen.transcript.flatMap((l, i) => (l.crossed ? [`${i}${l.side}`] : []))).toEqual(["5b"]);
     // The rest of the plan says nothing of a dealbreaker: those lines are the only place it is asked for.
-    expect(gen.plan!.acts.map((act) => `${act.a} ${act.b}`).join(" ")).not.toContain("the one thing you can't stand");
+    expect(gen.plan!.acts.map((act) => `${act.a} ${act.b}`).join(" ")).not.toMatch(/you can't stand|able to stand/);
     const secret = built.characters[0].dealbreaker;
     const lines = lineData(model);
     expect(lines[5].this_moment).toContain(secret.replace("People who ", ""));
