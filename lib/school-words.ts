@@ -33,7 +33,7 @@ const AT_A_SCHOOL = `(?:(?:at|in|for|of|from) ${A_SCHOOL}|at ${ITS_OWN_WORD}{1,3
 /** A grown-up's work at one of those schools: the job by its name, what they teach, or where they work. */
 const SCHOOL_STAFF = [
   new RegExp(` ${NOT_SOMEBODYS}${NAMED_SCHOOL}(?: (?:${TAUGHT})){0,3} (?:${STAFF})${NOT_SOMEBODY_OF_THEIRS}(?= )`, "g"),
-  new RegExp(` (?:teach|teaches|teaching|taught)(?: (?:${TAUGHT})){0,3} (?:${NAMED_SCHOOL}|(?:at|in) ${NAMED_SCHOOL}|${AT_A_SCHOOL})(?= )`, "g"),
+  new RegExp(` (?:teach|teaches|teaching|taught)(?: (?:${TAUGHT}|(?:first|second|third|fourth|fifth|[1-5](?:st|nd|rd|th)) (?:grade|graders))){0,3} (?:${NAMED_SCHOOL}|(?:at|in) ${NAMED_SCHOOL}|${AT_A_SCHOOL})(?= )`, "g"),
   new RegExp(` (?:works?|worked|working|jobs?|volunteers?|volunteered|volunteering|${STAFF})(?: as an? [a-z]{1,16})? ${AT_A_SCHOOL}(?= )`, "g"),
   new RegExp(` (?:run|runs|ran|running|opened|opens|founded|manages|managed|owns|owned|heads|headed) ${A_SCHOOL}(?= )`, "g"),
 ];

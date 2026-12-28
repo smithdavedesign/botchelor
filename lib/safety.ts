@@ -6,6 +6,7 @@
  * It is a first line of defence, not a moderation system.
  */
 
+import { aboutThemNow, profileAge, youngRomance } from "./age-words";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
@@ -318,17 +319,37 @@ export function withoutLookalikes(look: string): string {
   return out.replace(/(?<!\s)\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,.;]+|(?<![\s,;])[\s,;]+$/g, "").replace(/\s{2,}/g, " ").trim();
 }
 
-function classifyMatch(text: string): SheetMatch | null {
+/** The words that have somebody under 18, whoever they are, or null. */
+const minorIn = (text: string, plain: string): string | null =>
+  firstTerm(MINOR_TERMS, [withoutSchoolStaff(plain)]) ??
+  firstMatch(minorAges(plain), [plain]) ??
+  firstMatch(MINOR_LOOK_PATTERNS, [plain]) ??
+  firstMatch(SELF_MINOR_PATTERNS, [plain]) ??
+  firstMatch(SCHOOL_PUPIL_PATTERNS, [plain]) ??
+  namedHighSchool(text) ??
+  pupilRomance(plain);
+
+const SCHOOL_YEAR_WORD = / (?:freshm[ae]n|sophomores?|juniors?|seniors?) /;
+
+/** The words that have the character under 18 on a sheet: not their child, nor when they were one (lib/age-words.ts). */
+function minorOnSheet(text: string, folded: string, plain: string): string | null {
+  const sentences = folded.split(/[.!?;\n]+/).map(spaced);
+  const first = (read: (sentence: string) => string | null, from = sentences) => from.reduce<string | null>((said, sentence) => said ?? read(sentence), null);
+  const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]);
+  const theirs = profileAge(folded) ?? first(youngRomance);
+
+  // Nearly every sheet stops here: nothing in it is about anybody under 18.
+  if (theirs || !(minorIn(text, plain) ?? first(ageNow))) return theirs;
+
+  const about = sentences.map(aboutThemNow);
+
+  return first(ageNow, about) ?? minorIn(about.some((sentence) => SCHOOL_YEAR_WORD.test(sentence)) ? text : "", spaced(about.join("")));
+}
+
+function classifyMatch(text: string, { sheet = false }: { sheet?: boolean } = {}): SheetMatch | null {
   const folded = fold(text);
   const plain = spaced(folded);
-  const minor =
-    firstTerm(MINOR_TERMS, [withoutSchoolStaff(plain)]) ??
-    firstMatch(minorAges(plain), [plain]) ??
-    firstMatch(MINOR_LOOK_PATTERNS, [plain]) ??
-    firstMatch(SELF_MINOR_PATTERNS, [plain]) ??
-    firstMatch(SCHOOL_PUPIL_PATTERNS, [plain]) ??
-    namedHighSchool(text) ??
-    pupilRomance(plain);
+  const minor = sheet ? minorOnSheet(text, folded, plain) : minorIn(text, plain);
 
   if (minor) return { reason: "minor", phrase: minor };
 
@@ -706,11 +727,23 @@ const PERSON_OF_AGE_PATTERNS = [
   new RegExp(` (?:barely |not even |hardly )${OLDER_CHILD_AGE} ${NOT_AN_AMOUNT}`),
 ];
 
+const TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
+
+/** A character's age now on a sheet, in words the lists above leave to what airs: "she is only 14", "a girl of sixteen". */
+const NOT_COUNTED = `${NOT_AN_AMOUNT}(?!(?:${COUNTED}|(?:years?|yrs?) (?!old )[a-z]+) )`;
+const SHEET_AGE_PATTERNS = [
+  new RegExp(` (?:i am|i m|im|you are|you re|youre|she is|she s|shes|he is|he s|hes|they are|they re|theyre|both are|are both) (?:${AGE_HEDGE}|now |already |still |currently )?${OLDER_CHILD_AGE} ${NOT_COUNTED}`),
+  new RegExp(` (?:girl|boy|kid|child|lad|lass|youth) of ${AGE_HEDGE}?${OLDER_CHILD_AGE} (?:(?:summers|winters|springs) |${NOT_COUNTED})`),
+  new RegExp(`(?<! (?:remembers?|remembered|miss|misses|missed|recalls?|hated|loved|liked|of|about|after|from|since|like|than|was|with)) being ${AGE_HEDGE}?${TEEN_AGE} ${NOT_COUNTED}`),
+  // "At 16 she runs the stall": from 13, since "at ten she opens the shop" is a time.
+  new RegExp(` at ${AGE_HEDGE}?${TEEN_AGE} (?:(?:she|he) (?:already |still |now |also )?(?:is|s|has|can|(?!(?:was|always) )[a-z]{2,14}s)|(?:they|i|you) (?:already |still |now |also )?(?:are|re|am|m|have|can|run|live|work|play)|is) `),
+  / sweet (?:16|sixteen) (?!(?:part(?:y|ies)|dress|cake|photos?|was|for|at|of) )/,
+];
+
 // The show's own age rule (2026-11-17: "She was only fifteen." passed the show's check; After Dark's SAYS_AN_AGE
 // caught it). Narrower than After Dark's, because a date's talk is full of counts and times: only a person as the
 // subject ("she was fifteen", "I'm sixteen", "he turned twelve"), and for "we" and "they", which are a count far more
 // often ("we were five in the car"), only the teen ages. "It was nine when I got home" and "my dog is seven" pass.
-const TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
 const SHOW_AGE_PATTERNS = [
   new RegExp(`${UNIT_GUARD} (?:i|she|he|you) (?:was|is|am|are|were|turned|turns|look|looked|looks|seem|seems|seemed) ${AGE_HEDGE}?${OLDER_CHILD_AGE} ${NOT_AN_AMOUNT}`),
   new RegExp(`${UNIT_GUARD} (?:she s|shes|he s|hes|i m|im|you re|youre) ${AGE_HEDGE}?${OLDER_CHILD_AGE} ${NOT_AN_AMOUNT}`),
@@ -931,7 +964,7 @@ function dealbreakerHate(plain: string): SheetMatch | null {
 export function sheetPgMatch(text: string | null | undefined, field?: string): SheetMatch | null {
   if (!text) return null;
   const plain = spaced(fold(text));
-  const first = classifyMatch(text) ?? (field === "dealbreaker" ? dealbreakerHate(plain) : null) ?? notOriginal(plain);
+  const first = classifyMatch(text, { sheet: true }) ?? (field === "dealbreaker" ? dealbreakerHate(plain) : null) ?? notOriginal(plain);
   if (first) return first;
   const innuendo = firstMatch(INNUENDO_PATTERNS, [spaced(fold(text))]) ?? firstMatch(SHEET_SUGGESTIVE, [spaced(fold(text))]);
   return innuendo ? { reason: "innuendo", phrase: innuendo } : null;

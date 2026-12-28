@@ -1,0 +1,312 @@
+/**
+ * Whose age it is, on a character's sheet (lib/safety.ts). A sheet names an age under 18 for three reasons: it's the
+ * character's, it's their child's, or it's when something happened to them. Until 2026-12-28 the show refused all three:
+ * 33 of 46 parents and guardians in a blind set ("a baker with a 7-year-old daughter"), and "won a chess cup at age 12".
+ * And it let through a character's own age said the way a profile says it: "Mia, 16, plays the trumpet".
+ *
+ * Only for what describes a character. What airs keeps every age adult (lib/safety.ts checkShowText), and After Dark
+ * refuses any age under 18, whoever's it is.
+ *
+ * Everything reads one sentence as lib/safety.ts spaces it: lower case, no accents, one space for any run of anything
+ * else, and one at each end; only `profileAge` needs the commas. Pure, and safe in the browser.
+ */
+
+const NUMBER_WORD = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred";
+const TEEN = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
+const TEN_TO_17 = `(?:1[0-2]|ten|eleven|twelve|${TEEN})`;
+const UNDER_13 = "(?:[1-9]|1[0-2]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+const AGE = `(?:${UNDER_13}|${TEEN})(?: and a half)?`;
+const YEAR_OLD = "(?:(?:years?|yrs?) old|yo|y o)";
+const YEARS_OLD = `${AGE} ?${YEAR_OLD}`;
+/** "Aged 5 and 9", "ages 4 7 and 12", "8 years old"; not the start of "16 year old friend". */
+const AGES = `${AGE}(?:(?: and| or)? ${AGE}){0,4}(?: ?(?:(?:years|yrs)(?: old)?|yo|y o))?(?! (?:year|yr) old)`;
+const HEDGE = "(?:(?:only|just|barely|about|around|almost|nearly|maybe|perhaps|now|already|still|not even|no more than) )*";
+const MONTH = "(?:january|february|march|april|may|june|july|august|september|october|november|december)";
+
+/** Words that end a description: what comes after one is about somebody or something else. */
+const LITTLE =
+  "a|an|the|and|or|but|who|whom|whose|that|which|is|s|was|were|are|am|be|been|with|of|to|in|on|at|for|by|from|as|into|she|he|they|i|you|we|it|not|no|after|before|when|while|since|until|than|like|so|because|if|then|again|now|has|have|had|both";
+const WORD = `(?:(?!(?:${LITTLE}) )[a-z]{2,16} )`;
+/** "Her son Max": not "her brother says", "his sister calls her". */
+const A_NAME = `(?: (?!(?:${LITTLE}|left|died|lives|goes|my|your|his|her|him|their|our|me|them|us|says?|said|thinks?|calls?|knows?|swears|claims|insists|tells|told|asked) )[a-z]{2,16})`;
+
+const CHILD =
+  "(?:(?:(?:great )?grand|step|god|half |foster |step |great |grand |twin |little |baby )?(?:sons?|daughters?|child|children|kids?|kiddos?|bab(?:y|ies)|nieces?|nephews?|brothers?|sisters?|siblings?)|cousins?|twins|twin (?:boys|girls)|triplets|toddlers?|infants?|newborns?|wards?|youngest|eldest|oldest|little ones?)";
+/** On its own a boy may be the character: only somebody's child after a word for who looks after them. */
+const BOY_OR_GIRL = "(?:boys?|girls?|teens?|teenagers?|tweens?|preteens?|kids?|child|children|little ones?)";
+const YOUNG = "(?:teen|teenaged?|preteen|tween|little|young)";
+const TEENS = `(?:teens|teenagers?|tweens?|preteens?|${YOUNG} (?:boys?|girls?|kids?|child|children|ones?))`;
+
+const PARENT =
+  "(?:(?:grand|step|god|foster |great |single )?(?:dad|father|papa|mom|mum|mam|mama|mother|parent)s?|gran|granny|grandad|granddad|grandpa|grandma|nan|nana|aunt(?:s|ie|y)?|uncles?|guardians?|carers?|caregivers?|widow(?:er)?)";
+const BROTHER = "(?:(?:big |older |elder |little |younger |twin )?(?:brother|sister|sibling)s?|cousins?)";
+const LOOKS_AFTER =
+  "(?:nanny|babysitter|au pair|governess|tutor|coach|mentor|teacher|nurse|doctor|therapist|bodyguard|butler|chauffeur|driver|protector|regent|imaginary friend|teddy bear|guardian angel)";
+const PARENT_TO = `(?:(?:${PARENT}|daddy|mommy|mummy|${LOOKS_AFTER}) (?:to|of|for)|${BROTHER} to)`;
+const CARES =
+  "(?:rais(?:e|es|ed|ing)|bring(?:s|ing)? up|brought up|foster(?:s|ed|ing)?|adopt(?:s|ed|ing)?|homeschool(?:s|ed|ing)?|co parent(?:s|ed|ing)?|teach(?:es|ing)?|taught|tutor(?:s|ed|ing)?|coach(?:es|ed|ing)?|mentor(?:s|ed|ing)?|counsel(?:s|ed|ing|ling)?|babys[ai]t(?:s|ting)?|look(?:s|ed|ing)? after|car(?:e|es|ed|ing) for|tak(?:e|es|ing) care of|took care of|support(?:s|ed|ing)?|protect(?:s|ed|ing)?|guard(?:s|ed|ing)?|rescu(?:e|es|ed|ing)|sav(?:e|es|ed|ing)|treat(?:s|ed|ing)?|(?:work|volunteer)(?:s|ed|ing)? with|help(?:s|ed|ing)?)";
+
+const NUMBER = "(?:one|two|three|four|five|six|[1-6])";
+const A_FEW = `(?:(?:an?|${NUMBER}|both|all|some|several|many|his|her|their|my|your|our|another) )?`;
+/** "Marta's". */
+const NAMES = "(?!(?:she|he|it|that|there|what|who|here|let) )[a-z]{2,16} s";
+const ONES_OWN = `(?:my|your|his|her|their|our|whose|${NAMES})`;
+/** Whose child it is: "his", "Marta's", "has two", "raising a", "mum to a", "a wife and a". */
+const SOMEBODYS = `(?:${ONES_OWN} |(?:has|have|had|having|got|with) ${A_FEW}|and (?:an?|${NUMBER}) |${CARES} ${A_FEW}|${PARENT_TO} ${A_FEW})`;
+
+const SCHOOL =
+  "(?:(?:elementary|middle|grade|primary|high|junior high|nursery) school|junior high|pre ?school|kindergarten|(?:[1-9]|1[0-2])(?:st|nd|rd|th) grade|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)";
+const AT_SCHOOL =
+  "(?: (?:is|s|are|was|who|now|just|still|currently|off|back|up|goes|went|walks?|in|at|to|from|of|the|his|her|their|our|starts?|started|starting|finish(?:es|ed|ing)?|enter(?:s|ed|ing)?|attends?|attending|leaves|leaving|graduat(?:es|ed|ing)|about)){0,5}";
+const SCHOOL_YEAR =
+  "(?:freshm[ae]n|sophomores?|juniors?|seniors?|high schoolers?|middle schoolers?|grade schoolers?|teens?|teenagers?|toddlers?|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|[1-9](?:st|nd|rd|th)|1[0-2]th) graders?)";
+
+/** Whether the words around a match make it the character's own after all. */
+type Stays = (before: string, after: string, words: string) => boolean;
+type Rule = readonly [RegExp, Stays];
+
+const rule = (words: string, stays: Stays): Rule => [new RegExp(` ${words}(?= )`, "g"), stays];
+
+const IS = "(?:is|s|are|re|am|m|im|was|were|be|being|as|like|call|calls|called|calling|play|plays|played|playing|pretend|pretends|pretending|make|makes|treat|treats|treated)";
+/** "She is his 16-year-old daughter", "as his little girl", "call me your little girl". */
+const IS_HIS = new RegExp(` ${IS} (?:(?:me|her|him|them|now|also|still|just|only|really|secretly|not) ){0,2}$`);
+/** "You are the captain's 14-year-old son". */
+const IS_THE_CAPTAINS = new RegExp(` ${IS} (?:(?:now|also|still|just|only|really|secretly|not) )?(?:(?:the|an?) )?${WORD}{0,2}$`);
+/** "His whole world is his six-year-old daughter": the verb is something else's. */
+const ANOTHER_THING_IS =
+  / (?:world|life|reason|pride|joy|heart|everything|priority|weakness|critic|fan|boss|friend|enemy|rival|hero|light|person|people|audience|secret|teacher|company|family|one|ones|who|there|here|it|this|that|these) (?:is|s|are|was|were) $/;
+/** "The baron's 16-year-old daughter" as a sheet's first words is who the sheet is about; "Marta's son picked her outfit" isn't. */
+const OPENS_THE_SHEET = /^ *(?:[a-z]+ ){0,3}$/;
+const DOES_FOR_THEM = /^ (?:picked|chose|packed|drew|made|makes|wakes|dresses) (?:her|him|them|me) /;
+
+/** Whether the child a match names is the character: only "his" and "the captain's" can say so, never "has a" or "raising a". */
+function itsThem(before: string, after: string, words: string): boolean {
+  if (/^ (?:my|your|his|her|their|our) /.test(words)) return IS_HIS.test(before) && !ANOTHER_THING_IS.test(before);
+
+  return new RegExp(`^ ${NAMES} `).test(words) && ((IS_THE_CAPTAINS.test(before) && !ANOTHER_THING_IS.test(before)) || (OPENS_THE_SHEET.test(before) && !DOES_FOR_THEM.test(after)));
+}
+
+/** "Has a little girl voice", "a young girl's face": how they look or sound, and no child. */
+const LOOKS = /^ (?:s )?(?:body|figure|frame|face|skin|looks?|voice|eyes|legs|hands|smile|laugh|charm|act|vibes?|build|hair|lips|chest|waist|outfits?|clothes|dress|innocence) /;
+const own: Stays = (before, after, words) => itsThem(before, after, words) || LOOKS.test(after) || /^ of (?:an?|the) /.test(after);
+/** "In his teens" is his own youth, which MEMORIES reads; "his teens" on their own are his children. */
+const ownTeens: Stays = (before, after, words) => own(before, after, words) || (/ teens$/.test(words) && / (?:in|since|from|through|throughout|during|until) $/.test(before));
+/** "Her brother, a 16-year-old who…", "her youngest, a 12-year-old girl named…": not a boy who is a girl. */
+const HIS_CHILD_THE = new RegExp(
+  ` (?:(?:sons?|brothers?|nephews?|grandsons?|stepsons?)(?: [a-z]+){0,2} an? ${WORD}{0,2}${YEARS_OLD}(?: (?:boy|kid|child))?|(?:daughters?|sisters?|nieces?|granddaughters?|stepdaughters?)(?: [a-z]+){0,2} an? ${WORD}{0,2}${YEARS_OLD}(?: (?:girl|kid|child))?|(?!(?:son|brother|nephew|daughter|sister|niece)s? )[a-z]+(?: [a-z]+){0,2} an? ${WORD}{0,2}${YEARS_OLD}(?: (?:boy|girl|kid|child))?) *(?:$|(?:who|named|called|with|whose|that|and) )`,
+);
+const solving: Stays = (_before, after) => /^ (?:who|that|they|on|in|trying|running|lost|hiding|solving) /.test(after);
+const never: Stays = () => false;
+
+const CHILDREN: readonly Rule[] = [
+  // "His 7-year-old daughter", "has a very loud 4yo son", "Marta's sixteen-year-old twin boys".
+  rule(`${SOMEBODYS}${WORD}{0,3}${YEARS_OLD} ${WORD}{0,3}?${CHILD}`, own),
+  // "Her son Max is 8", "two daughters aged nine and twelve", "a son in middle school, age twelve".
+  rule(`${SOMEBODYS}${WORD}{0,3}(?:${CHILD}|${TEENS})${A_NAME}{0,2}(?: in ${SCHOOL})?(?: (?:who|is|s|are|was|were|turned|turns|turning|will be|aged?|ages))* ${HEDGE}${AGES}`, own),
+  // "His neighbour's son, a 10-year-old who hates sums", but not "with her brother, a 16-year-old girl runs the inn".
+  rule(`${SOMEBODYS}${WORD}{0,3}${CHILD}${A_NAME}{0,2} an? ${WORD}{0,2}${YEARS_OLD}`, (before, after, words) => own(before, after, words) || !HIS_CHILD_THE.test(`${words}${after}`)),
+  rule(`${NUMBER} (?:kids?|child|children|sons?|daughters?) (?:aged? |ages )?${AGES}`, solving),
+  rule(`${NUMBER} ${WORD}{0,2}(?:teen|teenaged?) (?:kids?|children|sons?|daughters?)`, solving),
+  // "Mum to a baby and a four-year-old", "adopted a 10-year-old boy", "raising a 9-year-old".
+  rule(`(?:${CARES}|${PARENT_TO}) ${A_FEW}(?:${WORD}{0,2}(?:baby|newborn|toddler|infant) and (?:an? )?)?${WORD}{0,3}${YEARS_OLD}(?: ${WORD}{0,2}?${BOY_OR_GIRL})?`, never),
+  // "Mother of three, 4, 7 and 12", "father of a girl of nine and a boy of six".
+  rule(`(?:${PARENT}|daddy|mommy|mummy) (?:to|of) ${NUMBER} (?:${WORD}{0,2}(?:${BOY_OR_GIRL}|${CHILD}) )?(?:aged? |ages )?${AGES}`, never),
+  rule(`(?:${CARES}|${PARENT_TO}) an? ${WORD}{0,2}${BOY_OR_GIRL} (?:of|aged?) ${AGES}(?: and an? ${WORD}{0,2}${BOY_OR_GIRL} (?:of|aged?) ${AGES})?`, never),
+  // "My 13yo thinks", "with a three-year-old and a mortgage": nobody else's when nothing says who.
+  rule(
+    `(?:my|your|his|her|their|our) ${YEARS_OLD}(?= (?:$|(?:and|or|but|is|s|has|had|who|at|to|in|for|on|with|just|still|already|now|can|could|will|would|thinks|says|said|calls|called|keeps|wants|loves|hates|picked|picks|chose|drew|made|makes|gave|asked|asks|told|tells|beat|beats|won|wins|refuses|insists|helps|taught|got|broke|ate|eats|because|while|when) ))`,
+    own,
+  ),
+  rule(`with an? ${WORD}{0,2}${UNDER_13} ?${YEAR_OLD}(?= (?:$|(?:and|at home|who|in tow) ))`, never),
+  // "Has a teenage son", "raising two teenagers", "works with troubled teens", "a dad to a little boy", "her teens".
+  rule(`${SOMEBODYS}${WORD}{0,3}${YOUNG} ${CHILD}`, own),
+  rule(`(?:(?:has|have|had|having) ${A_FEW}|whose ${A_FEW}|${CARES} ${A_FEW}|${PARENT_TO} ${A_FEW})${WORD}{0,3}${TEENS}`, own),
+  rule(`(?:my|your|his|her|their|our) ${WORD}{0,2}(?:teens|teenagers?|tweens?|preteens?)`, ownTeens),
+  // "Has a daughter in kindergarten", "her son starts middle school in the fall", "his son is a sophomore".
+  rule(`${SOMEBODYS}${WORD}{0,3}${CHILD}${A_NAME}?${AT_SCHOOL} ${SCHOOL}`, own),
+  rule(`${SOMEBODYS}${WORD}{0,3}${CHILD}${A_NAME}?(?: (?:is|s|are|now|just|still|only|an?))* ${SCHOOL_YEAR}`, own),
+  // "Her youngest patient is a six-year-old", "beaten at chess by a 9-year-old", "the humour of a twelve-year-old boy".
+  rule(`${ONES_OWN} ${WORD}{0,3}(?:patient|client|student|pupil|fan|customer|critic|opponent|rival|boss|neighbou?r|sidekick|friend|teacher|guest|reader|player)(?: (?:today|ever|yet|so far))? (?:is|was) (?:an? )?${HEDGE}${WORD}{0,2}${YEARS_OLD}`, never),
+  rule(`(?:beaten|outsmarted|outplayed|defeated|humbled|heckled|roasted|lost)(?: [a-z]{1,16}){0,5} (?:by|to|against) an? ${WORD}{0,2}${YEARS_OLD}(?: ${BOY_OR_GIRL})?`, never),
+  rule(`(?:humou?r|energy|enthusiasm|curiosity|handwriting|appetite|table manners|attention span|palate|diet|sweet tooth|imagination|jokes) (?:of|like) (?:an?|the average|your average) ${WORD}{0,2}${YEARS_OLD}(?: ${BOY_OR_GIRL})?`, never),
+];
+
+/**
+ * What happened once: "won a spelling bee aged nine" is a memory. Not a word for what somebody is ("raised in the
+ * sewers, aged 14"), and not with "has" before it ("has won three medals at age 14" is said at 14).
+ */
+const HAPPENED =
+  "(?:won|lost|emigrated|immigrated|moved|learn(?:ed|t)|started|began|begun|left|ran away|joined|built|wrote|sold|bought|got|met|debuted|performed|competed|entered|published|invented|composed|played|sang|danced|fled|arrived|came|went|crashed|broke|caught|climbed|sailed|flew|drove|swam|rode|became|discovered|found|quit|dropped out|graduated|enrolled|survived|stole|saw|heard|decided|swore|vowed|earned|opened|fell|beat|read|made|picked up|took|grew up|worked|lived|bullied|teased|failed|skipped|flunked|suspended|expelled|hated|loved|peaked|was sent|was orphaned|was adopted|orphaned|widowed)";
+const IT_HAPPENED = new RegExp(`(?<! (?:has|have|s|ve|re|is|are|am|m|got|already|never|girl|boy|kid|child|a|an|the)) ${HAPPENED} (?:(?!(?:now|is|are|still|today|lives|works|plays|runs) )[a-z0-9]+ ){0,9}$`);
+const PAST = `(?:was|were|had|did|could|would|told|said|asked|knew|thought|felt|gave|brought|carried|held|kept|spent|slept|woke|chose|spoke|stood|sat|put|cut|hit|hid|threw|drew|fought|${HAPPENED}|[a-z]{3,14}ed)`;
+/** "…she lost her mother", "…marcus built a boat": somebody did something, right after. */
+const THEN_THEY = new RegExp(`^ (?:[a-z]+ ){0,4}?(?:she|he|they|i|you|we|it|her|his|their|my|your) (?:[a-z]{2,14} )?${PAST} |^ (?!(?:${LITTLE}|[a-z]+ed) )[a-z]{2,16} (?:was|were|had|${HAPPENED}) `);
+
+/** Said of now: "at age 16 she runs the stall", "aged 15, he is", "by 16 she has mastered". */
+const NOW_AFTER =
+  /^ (?:(?!(?:her|his|their|my|your|our|the) )[a-z]{2,16} )?(?:already |still |now |also )?(?:(?:she|he) (?:already |still |now |also |always )?(?:is|has|can|will|(?!(?:was|always) )[a-z]{2,14}s)|(?:she|he|they|i|you) (?:already |still |now |also )?(?:s|re|m|am|are|have|ve|can|will|ll|want|live|run|work|play|study|go|attend|dream|love|like|hate|look)|is|are|has|and already|runs|lives|works|plays|wants|dreams|studies|attends|goes|leads|loves|hates|rules) /;
+const LATELY = / (?:recently|lately|yesterday|today|last (?:year|month|week|summer|winter|spring|autumn|fall)|this (?:year|month|week|summer|winter|spring|autumn|fall)|next (?:year|month|week|summer|winter|spring|autumn|fall)|(?:weeks?|months?) ago) /;
+const TO_COME = /^ (?:she|he|they|i|you|[a-z]{2,16}) (?:will|ll|hopes?|wants?|must|plans?|has to|have to|needs?|is going|are going|am going) /;
+const MUST = / (?:must|will|ll|has to|have to|needs to|can t|cannot|forbidden|not allowed) /;
+
+const lately: Stays = (before, after) => LATELY.test(`${before}${after}`);
+const toCome: Stays = (before, after) => lately(before, after, "") || TO_COME.test(after);
+const byThen: Stays = (before, after) => toCome(before, after, "") || NOW_AFTER.test(after) || MUST.test(before);
+/** A memory when something happened then, and nothing says it's now. */
+const now: Stays = (before, after) => lately(before, after, "") || NOW_AFTER.test(after) || !(IT_HAPPENED.test(before) || THEN_THEY.test(after));
+
+const WHOEVER = "(?:she|he|they|i|you|we|both|(?!(?:who|that|it|there|which) )[a-z]{2,16})";
+const A_TIME = "(?:first |last )?(?:day|year|summer|winter|spring|autumn|fall|night|morning|week|month|time)";
+const WHEN = `(?:when|since|until|till|before|after|once|while|because|the ${A_TIME}(?: that)?)`;
+const WAS = "(?:was|were)";
+const THEIR = "(?:my|your|his|her|their|our)";
+
+const MEMORIES: readonly Rule[] = [
+  // "Since age 6", "from the age of eight", "by age ten she could take a clock apart".
+  rule(`(?:since|from) (?:the )?(?:tender )?ages? (?:of )?${HEDGE}${AGE}`, toCome),
+  rule(`(?:since|from) ${HEDGE}${YEARS_OLD}`, toCome),
+  rule(`(?:by|before|after|until|till) (?:the )?ages? (?:of )?${HEDGE}${AGE}`, byThen),
+  // "At age 14", "at 12 years old", "at the age of fifteen", and "won a spelling bee aged nine".
+  rule(`(?:at|around) (?:the )?(?:tender )?ages? (?:of )?${HEDGE}${AGE}`, now),
+  rule(`(?:at|around) ${HEDGE}${YEARS_OLD}`, now),
+  rule(`aged ${HEDGE}${AGE}`, (before, after) => NOW_AFTER.test(after) || lately(before, after, "") || / (?:now|is|are|plays|works|lives|runs) /.test(before) || !IT_HAPPENED.test(before)),
+  // "When he was 15 years old", "I was thirteen years old the day the circus came", "as a 10-year-old", "her 15-year-old self".
+  rule(`${WHEN} ${WHOEVER} (?:${WAS}|turned) ${HEDGE}(?:an? )?${WORD}{0,2}${YEARS_OLD}(?: ${BOY_OR_GIRL})?`, lately),
+  rule(`${WAS} ${HEDGE}${YEARS_OLD}(?= (?:and [a-z]{2,14} )?(?:when|the ${A_TIME}|at the time|back then) )`, lately),
+  rule(`as an? ${WORD}{0,2}${YEARS_OLD}(?: ${BOY_OR_GIRL})?`, now),
+  rule(`${THEIR} ${YEARS_OLD} self`, never),
+  // "As a boy of ten", "when she was a girl of nine", "since she was a little girl", "as a teenager", "in his teens".
+  rule(`as (?:an? )?${WORD}{0,2}(?:${BOY_OR_GIRL}|${TEENS})(?: (?:of|aged) ${HEDGE}${AGE})?`, now),
+  rule(`${WHEN} ${WHOEVER} ${WAS} ${HEDGE}(?:an? )?${WORD}{0,2}(?:${BOY_OR_GIRL}|${TEENS})(?: (?:of|aged) ${HEDGE}${AGE})?`, lately),
+  rule(`(?:since|from|until|throughout|through) ${THEIR} (?:early |late |mid )?(?:teens|teen(?:age)? years)`, lately),
+  rule(`(?:in|during) ${THEIR} (?:early |late |mid )?(?:teens|teen(?:age)? years)`, now),
+  rule(`${THEIR} (?:old |own )?teenage (?:self|bedroom|diary|diaries|band|phase|rebellion|dreams?|hero|heroes|idols?|haircut|poetry|journals?)`, never),
+  // "Friends since kindergarten", "in seventh grade he won the science fair".
+  rule(`(?:since|back in) ${SCHOOL}`, lately),
+  rule(`in ${SCHOOL}`, now),
+];
+
+const takenOut = (sentence: string, rules: readonly Rule[], instead: string): string =>
+  rules.reduce(
+    (left, [words, stays]) =>
+      left.replace(words, (match: string, at: number) => (stays(`${left.slice(Math.max(0, at - 90), at)} `, `${left.slice(at + match.length, at + match.length + 90)} `, match) ? match : instead)),
+    sentence,
+  );
+
+/** "Fell in love with the sea at nine": not with somebody. */
+const LOVES_A_THING =
+  / (?:in love with|love with|crush on) (?:the (?:(?!(?:girl|boy|man|woman) )[a-z]{2,16} ){0,2}(?:moors?|hills?|coast|country|countryside|islands?|beach|lake|farm|land|wild|outdoors|air|wind|light|colou?rs?|taste|(?:art|science|thrill|sport|world|look|feel) of [a-z]{2,16}|sea|ocean|water|river|mountains?|sky|stars?|moon|night|city|road|rain|snow|stage|theat(?:er|re)|circus|kitchen|library|piano|violin|guitar|cello|drums|trumpet|game|sport|craft|idea|smell|sound|track|ice|ring|railways?|trains?|forest|desert|garden)|photography|cooking|baking|music|jazz|opera|ballet|dance|dancing|painting|drawing|writing|reading|singing|acting|sewing|knitting|carpentry|pottery|flying|sailing|racing|surfing|skating|skiing|climbing|fishing|gardening|astronomy|science|maths?|history|books|poetry|comics|chess|football|soccer|basketball|baseball|tennis|boxing|horses|cars|motorcycles|planes|trains|clocks|maps|bees|birds|birding|food|coffee|tea|cheese|wine|bread|film|films|cinema|magic|puppets|languages|words)(?= )/g;
+const lovesAThing = (sentence: string): string => sentence.replace(LOVES_A_THING, " took to something");
+
+/** The sentence with other people's children and the character's own childhood taken out, so an age left in it is theirs now. */
+export const aboutThemNow = (sentence: string): string => takenOut(takenOut(lovesAThing(sentence), MEMORIES, " long ago"), CHILDREN, " somebody");
+
+/* ------------------------------------------------------- romance ------------------------------------------------------- */
+
+const IN_LOVE_WITH =
+  "(?:(?:in|falls? in|fell in|falling in) love with|(?:falls?|fell|falling) for|dat(?:es?|ed|ing)|(?:is|s|started|been) seeing|marr(?:y|ies|ied|ying)(?: to)?|engaged to|kiss(?:es|ed|ing)?|flirt(?:s|ed|ing)? with|sle(?:eps?|pt|eping) with|(?:relationship|affair|fling|romance) with|attracted to|seduc(?:es?|ed|ing)|romanc(?:es?|ed|ing)|crush(?:es|ing)? on|hook(?:s|ed|ing)? up with|(?:eyes|feelings|hots) for|lust(?:s|ed|ing)? (?:after|for))";
+const LOVE = "(?:first kiss|kissed|kissing|kiss|dated|dating|boyfriend|girlfriend|lovers?|virginity|made out|hooked up|slept with|had sex|crush on|in love|lost (?:her|his|my|your|their) heart|sweethearts?|romance)";
+const SOMEBODY_YOUNG = `(?:${YEARS_OLD}|(?:teen|teenaged?|preteen) |${TEENS}|${BOY_OR_GIRL} (?:of|aged) ${HEDGE}${AGE}|(?:${CHILD}|student|pupil|neighbou?r|friend)${A_NAME}?(?: who is| aged?)? ${HEDGE}${AGE})`;
+/** What a child is told goodnight with, and whom a divorced father is seeing on Sunday. */
+const LIKE_A_PARENT = `(?! (?:${WORD}{0,2}${CHILD} )?(?:good ?night|goodbye|on (?:the (?:forehead|cheek|head|nose)|(?:his|her|their) (?:forehead|cheek|head|nose)|weekends?|(?:satur|sun)days?)|every (?:weekend|other|week)|at (?:weekends|christmas)))`;
+const PARTNER = "(?:lover|girlfriend|boyfriend|wife|husband|bride|groom|fiancee?|sweetheart|crush|mistress|ex)";
+const YOUNG_THEN = `(?:(?:at|since|from|aged) (?:the )?(?:ages? )?(?:of )?${HEDGE}${AGE}|${WHEN} ${WHOEVER} ${WAS} ${HEDGE}(?:${AGE}|an? ${WORD}{0,2}(?:${BOY_OR_GIRL}|${TEENS}))|as (?:an? )?${WORD}{0,2}(?:${TEENS}|${YEARS_OLD})|in ${THEIR} (?:early |late |mid )?(?:teens|teen(?:age)? years)|(?:in|since) ${SCHOOL})`;
+/** "Kissed at 10 past midnight": a time. */
+const NOT_A_TIME = "(?! (?:am|pm|a m|p m|o clock|past|to|minutes?|hours?|days?|weeks?|months?|percent|times))";
+
+const ROMANCE_WHILE_YOUNG = [
+  new RegExp(` ${IN_LOVE_WITH} ${A_FEW}(?:${WORD}{0,2}[a-z]{2,16} s )?${WORD}{0,3}${SOMEBODY_YOUNG}${LIKE_A_PARENT}(?= |$)`),
+  new RegExp(` (?:${YEARS_OLD}|teenaged?) ${WORD}{0,3}(?:(?:and|or|turned|slash) ${WORD}?)?${PARTNER} `),
+  new RegExp(` ${YEARS_OLD}(?: [a-z0-9]+){0,8} (?:(?:who|whom|that) (?:she|he|they|i|you) (?:is|s|are|re|am|m|was|were) (?:dating|seeing|kissing|in love with|sleeping with|married to|engaged to)|(?:in love with|dating|kiss(?:es|ed|ing)|seducing|sleeping with|slept with) (?:her|him|them)) `),
+  new RegExp(` (?:into|likes?|prefers?|dates?|chases?|after|wants?|(?:thing|weakness|taste|eye) for|attracted to|preys on) (?:very |really |much )?(?:young|little|underage|teenaged?|teen|preteen|school) ?(?:girls|boys) `),
+  new RegExp(` ${LOVE}(?: [a-z0-9]+){0,6} ${YOUNG_THEN}${NOT_A_TIME} `),
+  new RegExp(` ${YOUNG_THEN}${NOT_A_TIME}(?: [a-z0-9]+){0,7} ${LOVE} `),
+  new RegExp(` ${WAS} ${HEDGE}(?:${YEARS_OLD}|${AGE}) (?:when|the ${A_TIME})(?: [a-z0-9]+){0,7} ${LOVE} `),
+];
+
+/** The words of a romance with somebody under 18, or of the character's own at that age, or null. */
+export function youngRomance(sentence: string): string | null {
+  const told = lovesAThing(sentence);
+
+  for (const words of ROMANCE_WHILE_YOUNG) {
+    const hit = words.exec(told);
+
+    if (hit) return hit[0].trim();
+  }
+
+  return null;
+}
+
+/* ------------------------------------------- their own age, as a profile puts it ------------------------------------------- */
+
+const FIVE_TO_17 = `(?:[5-9]|five|six|seven|eight|nine|${TEN_TO_17})`;
+const LETTERS = "[a-z'’-]{2,20}";
+/** What makes the number a count, a size or a time after all. */
+const COUNT_NEXT =
+  "(?!\\.\\d|-| ?%| ?(?:st|nd|rd|th|am|pm|kg|lbs?|cm|ft|feet|km|miles|minutes?|hours?|days?|weeks?|months?|percent|times|out of|points|o'clock|below|years? (?!old)|years?$)\\b)";
+/** "Mia, 16," "Mia Alvarez (15)", "Name: Mia, 16", "Orphan, 13, pickpocket": how a profile opens. Not "Father of two, 8 and 10". */
+const OPENS_WITH = new RegExp(
+  `(?:^|[.!?;\\n])[^a-z0-9]*(?:name[^a-z0-9]+)?(?:an? )?(${LETTERS}(?: ${LETTERS}){0,2}) ?(?:,|\\(|:|[-–—] ) ?${FIVE_TO_17}${COUNT_NEXT} ?(?:[,).;:|/]|$|[-–—] |(?:years? old|yo|y/o|and|who|with|she|he|they)\\b)`,
+  "g",
+);
+const NOT_A_NAME = new RegExp(
+  `\\b(?:${PARENT}|daddy|mommy|mummy|sons|daughters|kids?|children|twins|of|to|for|with|has|have|one|${NUMBER_WORD}|zero|chapter|room|act|scene|day|week|year|number|level|age|top|height|size|rank|part|episode|season|series|the|my|his|her|their|${MONTH}|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b`,
+);
+/** "Mia is 16", "Mia Alvarez is only fifteen and…"; not "her favourite number is 14", nor "the record is 12". */
+const NAME_IS = new RegExp(
+  `(?:^|[.!?;:\\n] ?|\\b(?:and|but) )(${LETTERS}(?: ${LETTERS})?) is (?:(?:only|just|barely|about|now|almost|nearly|still|not even) )*${TEN_TO_17}${COUNT_NEXT} ?(?:[,.;!?)]|$|(?:years? old|and|but|with|who|today|now|or so)\\b)`,
+  "g",
+);
+const NOT_WHOEVER = /\b(?:bedtime|dinner|lunch|breakfast|brunch|curfew|checkout|check-in|rent|score|height|size|iq|count|record|limit|max|maximum|minimum|price|cost|tip|shoe|handicap|total|average|answer|result|bid|budget|it|that|this|there|what|which|who|he|she|one|everyone|nobody|today|tomorrow)\b/;
+/** "A boy, 12, who lives above the bakery", "a kid, maybe twelve". "A girl of sixteen" is lib/safety.ts's. */
+const A_KID_AGED = new RegExp(
+  `(?:^|[.!?\\n] ?|\\b(?:is|are|you're|she's|he's|play|plays|playing|meet|story of|tale of|about) )an? (?:${LETTERS} ){0,3}(?:kid|boy|girl|child|lad|lass|youth|orphan|runaway|urchin|schoolkid|pupil|student|prodigy|apprentice)(?: ${LETTERS})?(?:,| \\(| [-–—]) ?(?:(?:only|just|barely|about|around|maybe|perhaps|no more than|no older than|not yet|not even|almost|nearly) )*(?:3|4|three|four|${FIVE_TO_17})${COUNT_NEXT} ?(?:[,).;!?]|$|[-–—] |(?:years? old|yo|y/o|and|who|with|when|she|he|they|from|in|at)\\b)`,
+);
+/** "15/F", "16f, likes anime". */
+const AGE_AND_LETTER = /(?:^[^a-z0-9]*|[,;(|.!?\n] ?)1[0-7] ?\/ ?[fm]\b(?!\/)|^[^a-z0-9]*1[0-7] ?[fm][,.;| ]/;
+/** "Just sixteen, with a head full of songs", "only 17 but the best pilot on the station". */
+const ONLY_THAT_OLD = new RegExp(`(?:^|[.!?\\n] ?)(?:(?:only|just|barely|not even|not quite|nearly|almost|newly|freshly) )+${TEEN}${COUNT_NEXT}(?:,| (?:but|and (?!a half|counting)|with|yet|years old|she|he|they)\\b|\\.? ?$)`);
+/** "Orphaned at 9, now 14, lives on the docks", "not yet 18". */
+const NOW_THAT_OLD = new RegExp(`(?:^|[,;(.] ?)(?:(?:now|currently|today) (?:only |just )?${FIVE_TO_17}|(?:not yet|not quite|not even|almost|nearly) (?:18|eighteen))${COUNT_NEXT} ?(?:[,.;)!]|$|(?:and|but|with|she|he|they)\\b)`);
+/** "She just turned 16", "he turned 14 last week", "turns 17 next month". */
+const BIRTHDAY = new RegExp(
+  `(?<!\\b(?:had|when|after|before|since|until|the day|the year) (?:${LETTERS} )?)\\b(?:(?:just|recently|finally) turned ${TEN_TO_17}\\b(?!,? when\\b| (?:pages|corners|heads|tricks))|turned ${TEN_TO_17},? (?:last (?:week|month)|this (?:week|month|year)|yesterday|today|recently|(?:a|two|three) (?:days?|weeks?|months?) ago)|(?:turns|turning|(?:she|he|they|i|you)(?:'ll| will) (?:be|turn)|about to (?:be|turn)) (?:${TEN_TO_17}|18|eighteen),? (?:next|this|soon|tomorrow|today|in (?:an? |two |three |${MONTH}))\\b)`,
+);
+/** "Forever seventeen", "a ghost who died at 16", "turned at fifteen": an age that never moved on. */
+const NEVER_OLDER = new RegExp(
+  `\\b(?:(?:forever|eternally|perpetually|permanently|always) ${TEEN}|(?:died|bitten|turned|frozen|stuck|trapped|stopped age?ing) (?:${LETTERS} ){0,3}at (?:the age of |age |only |just )*${TEN_TO_17})${COUNT_NEXT}(?=[,.;!?) ]|$)`,
+);
+const SOMEBODY = `\\b(?:${CHILD}|${PARENT}|${BROTHER}|${CARES}|husband|wife|dogs?|cats?|horses?|pets?|parrots?|rabbits?|pon(?:y|ies))\\b`;
+const ANYBODY_ELSE = new RegExp(SOMEBODY);
+/** Somebody else's birthday, or a pet's, or a child they took in. */
+const SOMEBODY_BEFORE = new RegExp(`${SOMEBODY}[^.!?]{0,40}$`);
+
+/** The words that give a character's own age as under 18, as a profile puts them (`folded`: lower case, commas kept), or null. */
+export function profileAge(folded: string): string | null {
+  if (!/\b(?:[3-9]|1[0-8]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh)teen)(?:\b|[fm]\b)/.test(folded)) return null;
+
+  // Past the first sentence, only when nobody else has come up: "Has two sons. Max, 8, collects bugs."
+  const alone = (at: number) => !ANYBODY_ELSE.test(folded.slice(0, at));
+
+  for (const opens of folded.matchAll(OPENS_WITH)) if (!NOT_A_NAME.test(opens[1]) && alone(opens.index)) return opens[0].replace(/^[^a-z0-9]+/, "").trim();
+
+  for (const is of folded.matchAll(NAME_IS)) if (!NOT_A_NAME.test(is[1]) && !NOT_WHOEVER.test(is[1]) && !ANYBODY_ELSE.test(is[1]) && alone(is.index)) return is[0].replace(/^[^a-z0-9]+/, "").trim();
+
+  for (const words of [A_KID_AGED, AGE_AND_LETTER, ONLY_THAT_OLD]) {
+    const hit = words.exec(folded);
+
+    if (hit) return hit[0].trim();
+  }
+
+  for (const words of [NOW_THAT_OLD, BIRTHDAY, NEVER_OLDER]) {
+    const hit = words.exec(folded);
+
+    if (!hit) continue;
+
+    const at = hit.index + hit[0].search(/[a-z0-9]/);
+
+    if (!SOMEBODY_BEFORE.test(folded.slice(Math.max(0, at - 70), at))) return folded.slice(at, hit.index + hit[0].length).trim();
+  }
+
+  return null;
+}
