@@ -24,6 +24,9 @@ export function launchChromium<B>(
   opts?: { attempts?: number; timeout?: number; wait?: number; sleep?: (ms: number) => Promise<void>; log?: (line: string) => void; executablePath?: string; [option: string]: unknown },
 ): Promise<B>;
 
+/** Waits for the site's health answer, trying again while the network or the site isn't up. */
+export function waitForSite(base: string, opts?: { attempts?: number; wait?: number; sleep?: (ms: number) => Promise<void>; send?: (url: string, init?: RequestInit) => Promise<{ ok: boolean; status: number }>; log?: (line: string) => void }): Promise<void>;
+
 /** The home page's web loop (lib/home-clip.ts). */
 export const WEB_LOOP: { width: number; height: number; fps: number; maxBytes: number };
 export const WEB_LOOP_FROM: number;

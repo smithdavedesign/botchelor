@@ -1,8 +1,9 @@
-// The clip scripts' Chromium launch retries (2026-11-20: one 180 s launch timed out on a starved Mac at 17:01, so the
-// day had no clip and no kit; the same launch took 3 s that night).
+// What the clip scripts try again: Chromium's launch (2026-11-20: one 180 s launch timed out on a starved Mac at 17:01, so
+// the day had no clip and no kit; the same launch took 3 s that night), and the site itself (December 2026: a run that
+// started as the Mac woke had no network yet, and that day had no clip either).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { launchChromium } from "../scripts/clips/daily-clip.mjs";
+import { launchChromium, waitForSite } from "../scripts/clips/daily-clip.mjs";
 
 function fake(failures: number) {
   const calls: Record<string, unknown>[] = [];
@@ -55,5 +56,43 @@ describe("launchChromium", () => {
       expect(src, f).toContain("await launchChromium(chromium)");
       expect(src, f).not.toMatch(/chromium\.launch\(\{ executablePath/);
     }
+  });
+});
+
+describe("waitForSite", () => {
+  const offline = () => Promise.reject(new TypeError("fetch failed", { cause: { code: "UND_ERR_CONNECT_TIMEOUT" } }));
+  const answers = (...list: (() => Promise<{ ok: boolean; status: number }>)[]) => {
+    const asked: string[] = [];
+    const waits: number[] = [];
+    const lines: string[] = [];
+
+    return {
+      asked,
+      waits,
+      lines,
+      opts: {
+        send: (url: string) => (asked.push(url), list[Math.min(asked.length, list.length) - 1]()),
+        sleep: async (ms: number) => void waits.push(ms),
+        log: (l: string) => void lines.push(l),
+      },
+    };
+  };
+
+  it("goes on as soon as the site answers, after no network and a restart", async () => {
+    const site = answers(offline, async () => ({ ok: false, status: 503 }), async () => ({ ok: true, status: 200 }));
+    await waitForSite("https://botchelor.com", site.opts);
+
+    expect(site.asked).toEqual(Array(3).fill("https://botchelor.com/api/health"));
+    expect(site.waits).toEqual([30_000, 30_000]);
+    expect(site.lines).toEqual([
+      "The site didn't answer (try 1 of 10): UND_ERR_CONNECT_TIMEOUT",
+      "The site didn't answer (try 2 of 10): https://botchelor.com answered 503",
+    ]);
+  });
+
+  it("gives up with the last failure", async () => {
+    const site = answers(offline);
+    await expect(waitForSite("https://botchelor.com", { ...site.opts, attempts: 2 })).rejects.toThrow("fetch failed");
+    expect(site.waits).toEqual([30_000]);
   });
 });

@@ -397,8 +397,8 @@ empty).
    fold), and "Since you were here". No new section on `/watch`.
 5. **The clip.** `GET /api/story` (public) gives the clip scripts today's lines and the aired public dates the last
    four days' beats are about, each with the logline it played under: `scripts/clips/daily-clip.mjs` prefers one of
-   those over any other date and leads its caption with the logline; `scripts/clips/post-kit.mjs` uses the logline as
-   the hook unless one was written for the post.
+   those over any other date and leads its caption with the logline; the day's episode
+   says it on its "Day N" card in the full format (`EPISODE_FORMAT=full`, `scripts/clips/daily-episode.mjs`).
 6. **What came of it.** Two nights later the beat is settled from rows (`beatOutcome`): whether the vote staged it,
    dates between its people (their ending only once aired), claims from the evidence that came up on a date, "knows you
    said" facts that were settled. `played` or `missed`.

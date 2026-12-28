@@ -135,6 +135,29 @@ export async function launchChromium(chromium, { attempts = 3, timeout = 90_000,
   throw last;
 }
 
+/**
+ * Waits for the site to answer. launchd starts a run it missed as the Mac wakes, before the network is up, and one
+ * connection that timed out cost a day its clip (December 2026). Throws the last failure when the site never answers.
+ */
+export async function waitForSite(base, { attempts = 10, wait = 30_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), send = fetch, log = console.error } = {}) {
+  let last;
+
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      const res = await send(`${base}/api/health`, { signal: AbortSignal.timeout(20_000) });
+      if (res.ok) return;
+      last = new Error(`${base} answered ${res.status}`);
+    } catch (err) {
+      last = err;
+    }
+
+    log(`The site didn't answer (try ${i} of ${attempts}): ${last?.cause?.code ?? last?.message ?? last}`);
+    if (i < attempts) await sleep(wait);
+  }
+
+  throw last;
+}
+
 /* ------------------------------------------------------------------------------------------------------------
  * The home page's web loop (lib/home-clip.ts)
  * ------------------------------------------------------------------------------------------------------------ */
@@ -355,6 +378,7 @@ async function main() {
   const home = process.env.CROWD_HOME || join(homedir(), ".botchelor-crowd");
   mkdirSync(out, { recursive: true });
   mkdirSync(home, { recursive: true });
+  await waitForSite(base);
   // A clip already rendered: only the home page's copy of it (cut, then sent), nothing filmed again.
   const upload = parseUpload(process.argv.slice(2));
   if (upload) {

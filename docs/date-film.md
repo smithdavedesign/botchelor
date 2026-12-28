@@ -3,8 +3,8 @@
 _2026-11-24. David: "make all 3 on the show. I don't want to be drained too much money tho". This is two of the three:
 filmed confessionals and the date as scenes. The third, the weekly recap, is [clips/weekly-recap.md](clips/weekly-recap.md)._
 
-One date a day goes on film: the home clip's date ([flows.md](flows.md), `lib/home-clip.ts`), the one the day's video
-is cut from. The code is `lib/date-film.ts` (making), `lib/date-film-read.ts` (reading), `lib/date-film-shared.ts`
+One date a day goes on film: the home clip's date ([flows.md](flows.md), `lib/home-clip.ts`), the one the day's clip
+and video are cut from. The code is `lib/date-film.ts` (making), `lib/date-film-read.ts` (reading), `lib/date-film-shared.ts`
 (the rules, pure) and `lib/date-film-wav.ts` (the voice's file).
 
 Not to be confused with two later features that share the word: the **confessionals feed** (`lib/confessionals.ts`,
@@ -17,7 +17,7 @@ is a clip of the diary-cam line, on the date's page and in the day's video. Noth
 
 | | What | From | Cost |
 |---|---|---|---|
-| **Scenes** | Up to three pictures of both of them in the date's place, four by five, each at a moment the date's own lines describe (a line's `action`: "sets down a thermos"). Never a moment from the last act: they go into the day's clip, which mustn't show how the date ended. | Both portraits and the venue's backdrop, on the free Workers AI route (`lib/workers-ai.ts`, FLUX.2 klein), checked like every free picture (the show's PG check with the explicit question). | **$0** (about 170 neurons each of the day's free 9,000; it stops while 1,000 are left for people's own pictures) |
+| **Scenes** | Up to three pictures of both of them in the date's place, four by five, each at a moment the date's own lines describe (a line's `action`: "sets down a thermos"). Never a moment from the last act: they go into the day's video and the home page's loop, which mustn't show how the date ended. | Both portraits and the venue's backdrop, on the free Workers AI route (`lib/workers-ai.ts`, FLUX.2 klein), checked like every free picture (the show's PG check with the explicit question). | **$0** (about 170 neurons each of the day's free 9,000; it stops while 1,000 are left for people's own pictures) |
 | **Confessionals** | Each diary-cam line the date shows a stranger, said to camera: about six seconds of the character's confessional still with its lips moving. | The confessional still (`lib/show-shots.ts`), the character's Aura voice (`lib/companion-live.ts`), and Replicate's Wan 2.2 S2V, the reels' talking model: one take. | **About 12¢ each** (2¢ a second of clip, plus a fraction of a cent of voice) |
 
 The words said are the diary line itself when it fits `FILM_LINE_CHARS` (130 characters, about 6.5 s at Aura's pace);
@@ -67,19 +67,23 @@ against the ceilings, and lists the newest dates on film.
 
 ## When
 
-- **When the day's clip is uploaded** (`POST /api/admin/home-clip`, from the 17:00 recorder on the owner's Mac): filming
-  starts after the response.
+- **Before the day's clip is cut:** the 17:00 job on the owner's Mac asks for the date by name (below) and waits for it.
+- **When the day's clip is uploaded** (`POST /api/admin/home-clip`): whatever is still missing, after the response.
 - **Every hour** (the lobby job, `filmDue`): whatever the day's date is still missing, for a day and a half after its
   clip. Cheap when there's nothing to do: no provider is called.
 - **On request** (`POST /api/admin/date-film { episode, only? }`, admin): films a named date and answers when it's
-  done. The day's video asks this before it's cut (`scripts/clips/daily-episode.mjs`).
+  done. The day's clip and the day's video ask this before they're cut (`askForFilm` in
+  `scripts/clips/daily-episode.mjs`); `DATE_FILM_ASK=0` skips it.
 
 ## Where it shows
 
 - **The date's page**: "From the date", the scenes in a row under what they want (a row to swipe on a phone); and in
   the diary cam, a filmed line's still stands where the face would and says the line when pressed (never by itself:
   it has a voice; nothing loads until then).
-- **The date's JSON** (`GET /api/episodes/<id>`): `film: { scenes, confessionals }` once aired, for the day's video.
+- **The day's clip**, on the home page and as the date's short version: the scenes behind the lines, each filmed
+  confessional after the exchange it's about ([house-crowd.md](house-crowd.md), "The daily clip").
+- **The date's JSON** (`GET /api/episodes/<id>`): `film: { scenes, confessionals }` once aired, for the clip and the
+  day's video.
 
 ## Proof
 
