@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { fillNodes } from "@/app/fillNodes";
 import ShareLink from "@/app/ShareLink";
 import {
   CHEMISTRY_TEST_PATH,
@@ -17,6 +18,9 @@ import {
   type ChemistryError,
   type ChemistryForm as FormValues,
 } from "@/lib/chemistry-test";
+import { getMetaLocale, getMetaT, pageWords } from "@/lib/i18n/server";
+import { msg, type T } from "@/lib/i18n/translate";
+import { midSentence, openSentence, type PageWords } from "@/lib/i18n/words";
 import { shortName } from "@/lib/names";
 import { ENDING_LABELS } from "@/lib/rules";
 import { shipPair, shipPath } from "@/lib/ship-names";
@@ -29,20 +33,23 @@ import MoreTools from "../../MoreTools";
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /** The tool's name since 2026-11-23 (lib/tools.ts), at the address the OC chemistry test always had. */
-const TOOL_NAME = "Ship compatibility test";
+const TOOL_NAME = msg("Ship compatibility test");
 
+/** In the reader's language, like the page: a result has one address (lib/tool-paths.ts), and a search engine or a scraper reads it in English. */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const sp = await searchParams;
+  const [t, locale, sp] = await Promise.all([getMetaT(), getMetaLocale(), searchParams]);
   const names = readNamePair(sp);
+
   if (names?.ok) {
     const { a, b } = names;
     const { score } = trueLove(a, b);
-    const title = `${a} × ${b}: ${score}% on the love calculator`;
-    const description = `The playground TRUE LOVE count for ${a} and ${b} comes to ${score}%. Just for fun, from Botchelor's free ship compatibility test.`;
+    const title = t("{a} × {b}: {score}% on the love calculator", { a, b, score });
+    const description = t("The playground TRUE LOVE count for {a} and {b} comes to {score}%. Just for fun, from Botchelor's free ship compatibility test.", { a, b, score });
     const href = namesResultHref(a, b);
-    const card = { url: `/api/og/chemistry?${namesQuery(a, b)}`, width: 1200, height: 630, alt: `${a} × ${b}: ${score}% on Botchelor's love calculator` };
+    const card = { url: `/api/og/chemistry?${namesQuery(a, b)}`, width: 1200, height: 630, alt: t("{a} × {b}: {score}% on Botchelor's love calculator", { a, b, score }) };
+
     return {
-      title: `${title} · Botchelor`,
+      title: t("{title} · Botchelor", { title }),
       description,
       alternates: { canonical: href },
       // A result is a link to share; the names people type stay out of search (the tool is the page to find).
@@ -51,18 +58,26 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
       twitter: { card: "summary_large_image", title, description, images: [card.url] },
     };
   }
+
+  const read = names ? null : readChemistry(sp);
+
   // Refused or incomplete: the tool's title, nothing of what was typed, and kept out of search.
-  if (names) return { title: `${TOOL_NAME} · Botchelor`, robots: { index: false, follow: false } };
-  const read = readChemistry(sp);
-  if (!read.ok) return { title: `${TOOL_NAME} · Botchelor`, robots: { index: false, follow: false } };
+  if (!read?.ok) return { title: t("{title} · Botchelor", { title: t(TOOL_NAME) }), robots: { index: false, follow: false } };
   const { a, b } = read;
-  const { score, ending, reasons } = chemistryTest(a, b);
-  const title = `${a.name} × ${b.name}: ${score}/100 chemistry, ${ENDING_LABELS[ending].toLowerCase()} on paper`;
-  const description = `${reasons.join(" ")} From Botchelor's free ship compatibility test.`;
+  const { score, ending, reasons } = chemistryTest(a, b, { t, locale });
+  const title = t("{a} × {b}: {score}/100 chemistry, {ending} on paper", { a: a.name, b: b.name, score, ending: midSentence(locale, t(ENDING_LABELS[ending])) });
+  const description = t("{reasons} From Botchelor's free ship compatibility test.", { reasons: reasons.join(" ") });
   const href = chemistryResultHref(a, b);
-  const card = { url: `/api/og/chemistry?${chemistryQuery(a, b)}`, width: 1200, height: 630, alt: `${a.name} × ${b.name}: ${score}/100 on Botchelor's ship compatibility test` };
+
+  const card = {
+    url: `/api/og/chemistry?${chemistryQuery(a, b)}`,
+    width: 1200,
+    height: 630,
+    alt: t("{a} × {b}: {score}/100 on Botchelor's ship compatibility test", { a: a.name, b: b.name, score }),
+  };
+
   return {
-    title: `${title} · ${TOOL_NAME} · Botchelor`,
+    title: t("{title} · Botchelor", { title: `${title} · ${t(TOOL_NAME)}` }),
     description,
     alternates: { canonical: href },
     // A result is a link to share; what people typed stays out of search (the tool is the page to find).
@@ -73,62 +88,75 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 /** What's wrong with the two, in words: the filter's own message and where, or a field's shape. */
-function errorText(error: ChemistryError, form: FormValues): string {
-  const place = errorPlace(error, form);
-  return error.kind === "rejected" ? `${error.message} Check ${place}.` : `${place[0].toUpperCase()}${place.slice(1)}: ${error.message}`;
+function errorText(error: ChemistryError, form: FormValues, t: T): string {
+  const place = errorPlace(error, form, t);
+  const { message } = error;
+
+  return error.kind === "rejected" ? t("{message} Check {place}.", { message, place }) : openSentence(t("{place}: {message}", { place, message }));
+}
+
+/** The tool's name over the page, a link back to it. */
+function ToolKicker({ words: { t, to } }: { words: PageWords }) {
+  return (
+    <p className="kicker">
+      <Link href={to(CHEMISTRY_TEST_PATH)}>{t(TOOL_NAME)}</Link>
+    </p>
+  );
 }
 
 /**
  * The pair's ship name, from the ship name generator (a link to their ship page, not for crawlers: what someone typed
  * isn't a page to find), and the random ship generator: the result's links to the ship tools.
  */
-function ShipLinks({ a, b }: { a: string; b: string }) {
+function ShipLinks({ a, b, words: { t, to } }: { a: string; b: string; words: PageWords }) {
   const pair = shipPair(shortName(a), shortName(b));
   const top = pair.ok ? pair.names[0] : undefined;
+
   return (
     <p className="small chem-more">
       {pair.ok && top && (
         <>
-          Their ship name:{" "}
-          <Link href={shipPath(pair.a, pair.b)} rel="nofollow" data-track="chem-ship-names">
-            {top.name}
-          </Link>
+          {fillNodes(t("Their ship name: {name}"), {
+            name: (
+              <Link href={shipPath(pair.a, pair.b)} rel="nofollow" data-track="chem-ship-names">
+                {top.name}
+              </Link>
+            ),
+          })}
           {" · "}
         </>
       )}
-      <Link href={RANDOM_SHIP_TOOL_PATH} data-track="chem-random-ship">
-        Get a random ship
+      <Link href={to(RANDOM_SHIP_TOOL_PATH)} data-track="chem-random-ship">
+        {t("Get a random ship")}
       </Link>
     </p>
   );
 }
 
 /** Two names, read the playground way (lib/true-love.ts), with every row of the working. */
-function NamesResult({ a, b }: { a: string; b: string }) {
+function NamesResult({ a, b, words }: { a: string; b: string; words: PageWords }) {
+  const { t, to } = words;
   const { rows, score } = trueLove(a, b);
-  const first = shortName(a);
-  const second = shortName(b);
+  const working = rows.map((row) => row.join(" ")).reduce((before, row) => t("{before}, then {row}", { before, row }));
+
   return (
     <>
       <section className="card chem-tool chem-result">
-        <p className="kicker">
-          <Link href={CHEMISTRY_TEST_PATH}>{TOOL_NAME}</Link>
-        </p>
+        <ToolKicker words={words} />
         <h1>{`${a} × ${b}`}</h1>
         <div className="chem-score chem-letters" data-score={score} data-mode="names">
           <p className="chem-score-num">
             <strong>{`${score}%`}</strong>
-            <span>by the letters</span>
+            <span>{t("by the letters")}</span>
           </p>
-          <meter min={0} max={100} value={score} aria-label="Love calculator score" />
-          <p className="chem-ending">The playground TRUE LOVE count, just for fun.</p>
+          <meter min={0} max={100} value={score} aria-label={t("Love calculator score")} />
+          <p className="chem-ending">{t("The playground TRUE LOVE count, just for fun.")}</p>
         </div>
-        <h2 className="chem-why">How the letters add up</h2>
+        <h2 className="chem-why">{t("How the letters add up")}</h2>
         <p>
-          Write TRUE LOVE under the two names and count how many times each of its letters turns up in them. Then add each
-          number to the one beside it, row after row, until two digits are left (13 counts as 1 + 3).
+          {t("Write TRUE LOVE under the two names and count how many times each of its letters turns up in them. Then add each number to the one beside it, row after row, until two digits are left (13 counts as 1 + 3).")}
         </p>
-        <div className="true-love" role="img" aria-label={`The working: ${rows.map((r) => r.join(" ")).join(", then ")}. That makes ${score}.`}>
+        <div className="true-love" role="img" aria-label={t("The working: {rows}. That makes {score}.", { rows: working, score })}>
           <p className="true-love-row true-love-head">
             {[...TRUE_LOVE].map((letter, i) => (
               <span key={i}>{letter}</span>
@@ -142,29 +170,31 @@ function NamesResult({ a, b }: { a: string; b: string }) {
             </p>
           ))}
         </div>
-        <p className="muted small">Letters are only letters: they can&apos;t know anything about two people, or two characters.</p>
-        <ShareLink path={namesResultHref(a, b)} label="Link to this result" />
-        <ShipLinks a={a} b={b} />
+        <p className="muted small">{t("Letters are only letters: they can't know anything about two people, or two characters.")}</p>
+        <ShareLink path={namesResultHref(a, b)} label={t("Link to this result")} />
+        <ShipLinks a={a} b={b} words={words} />
       </section>
 
       <section className="card">
-        <h2>Now tell the test who they are</h2>
+        <h2>{t("Now tell the test who they are")}</h2>
         <p>
-          {`Give ${first} and ${second} three traits, a want and a dealbreaker each, and the test reads who they are instead of their letters: their chemistry out of 100, and why.`}
+          {t("Give {first} and {second} three traits, a want and a dealbreaker each, and the test reads who they are instead of their letters: their chemistry out of 100, and why.", {
+            first: shortName(a),
+            second: shortName(b),
+          })}
         </p>
-        <ChemistryForm values={{ a_name: a, b_name: b }} />
+        <ChemistryForm t={t} values={{ a_name: a, b_name: b }} />
       </section>
 
       <section className="card chem-cta">
-        <h2>Want to see a real date?</h2>
+        <h2>{t("Want to see a real date?")}</h2>
         <p>
-          Botchelor is a blind-date show for original characters. Make one, and they go on a date written by AI that nobody
-          can steer, not even you, while friends guess how it ends. Free to start, no sign-up.
+          {t("Botchelor is a blind-date show for original characters. Make one, and they go on a date written by AI that nobody can steer, not even you, while friends guess how it ends. Free to start, no sign-up.")}
         </p>
-        <Link className="button" href="/create">
-          Make your character
+        <Link className="button" href={to("/create")}>
+          {t("Make your character")}
         </Link>
-        <MoreTools current={CHEMISTRY_TEST_PATH} />
+        <MoreTools current={CHEMISTRY_TEST_PATH} words={words} />
       </section>
     </>
   );
@@ -178,63 +208,61 @@ function NamesResult({ a, b }: { a: string; b: string }) {
  */
 export default async function ChemistryResultPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const names = readNamePair(sp);
-  if (names?.ok) return <NamesResult a={names.a} b={names.b} />;
+  const words = await pageWords();
+  const { t, to } = words;
+  const names = readNamePair(sp, t);
+
+  if (names?.ok) return <NamesResult a={names.a} b={names.b} words={words} />;
+
   if (names) {
     return (
       <section className="card chem-tool">
-        <p className="kicker">
-          <Link href={CHEMISTRY_TEST_PATH}>{TOOL_NAME}</Link>
-        </p>
-        <h1>Check those two names</h1>
+        <ToolKicker words={words} />
+        <h1>{t("Check those two names")}</h1>
         <p className="error" role="alert">
-          {errorText(names.error, names.form)}
+          {errorText(names.error, names.form, t)}
         </p>
-        <NamesForm a={names.form.a_name ?? ""} b={names.form.b_name ?? ""} />
+        <NamesForm t={t} a={names.form.a_name ?? ""} b={names.form.b_name ?? ""} />
       </section>
     );
   }
 
-  const read = readChemistry(sp);
+  const read = readChemistry(sp, t);
+
   if (!read.ok && read.empty) redirect(CHEMISTRY_TEST_PATH);
+
   if (!read.ok) {
     return (
       <section className="card chem-tool">
-        <p className="kicker">
-          <Link href={CHEMISTRY_TEST_PATH}>{TOOL_NAME}</Link>
-        </p>
-        <h1>Check those two characters</h1>
+        <ToolKicker words={words} />
+        <h1>{t("Check those two characters")}</h1>
         <p className="error" role="alert">
-          {errorText(read.error, read.form)}
+          {errorText(read.error, read.form, t)}
         </p>
-        <ChemistryForm values={read.form} />
+        <ChemistryForm t={t} values={read.form} />
       </section>
     );
   }
 
   const { a, b } = read;
-  const { score, ending, reasons } = chemistryTest(a, b);
+  const { score, ending, reasons } = chemistryTest(a, b, words);
   const first = shortName(a.name);
-  const second = shortName(b.name);
+
   return (
     <>
       <section className="card chem-tool chem-result">
-        <p className="kicker">
-          <Link href={CHEMISTRY_TEST_PATH}>{TOOL_NAME}</Link>
-        </p>
+        <ToolKicker words={words} />
         <h1>{`${a.name} × ${b.name}`}</h1>
         <div className={`chem-score chem-${ending}`} data-score={score} data-ending={ending}>
           <p className="chem-score-num">
             <strong>{score}</strong>
-            <span>/100 chemistry</span>
+            <span>{t("/100 chemistry")}</span>
           </p>
-          <meter min={0} max={100} low={40} high={65} optimum={100} value={score} aria-label="Chemistry score" />
+          <meter min={0} max={100} low={40} high={65} optimum={100} value={score} aria-label={t("Chemistry score")} />
           {/* "On paper" (2026-11-23, was "Predicted ending"): the test reads five fields; the engine decides a real date. */}
-          <p className="chem-ending">
-            On paper: <strong>{ENDING_LABELS[ending]}</strong>
-          </p>
+          <p className="chem-ending">{fillNodes(t("On paper: {ending}"), { ending: <strong>{t(ENDING_LABELS[ending])}</strong> })}</p>
         </div>
-        <h2 className="chem-why">Why</h2>
+        <h2 className="chem-why">{t("Why")}</h2>
         <ol className="chem-reasons">
           {reasons.map((reason) => (
             <li key={reason} data-reason>
@@ -242,30 +270,33 @@ export default async function ChemistryResultPage({ searchParams }: Props) {
             </li>
           ))}
         </ol>
-        <p className="muted small">For fun: a real date adds luck and secret agendas, and on Botchelor the engine decides how it ends.</p>
-        <ShareLink path={chemistryResultHref(a, b)} label="Link to this result" />
-        <ShipLinks a={a.name} b={b.name} />
+        <p className="muted small">{t("For fun: a real date adds luck and secret agendas, and on Botchelor the engine decides how it ends.")}</p>
+        <ShareLink path={chemistryResultHref(a, b)} label={t("Link to this result")} />
+        <ShipLinks a={a.name} b={b.name} words={words} />
       </section>
 
       <section className="card chem-cta">
-        <h2>That was the test. The date is the show.</h2>
+        <h2>{t("That was the test. The date is the show.")}</h2>
         <p>
-          {`The test reads five fields. On Botchelor, ${first} goes on a real blind date, written by AI and steered by nobody, not even you, while friends guess how it ends. The builder opens with ${first}'s fields in and ${second}'s one click away. Free to start, no sign-up.`}
+          {t("The test reads five fields. On Botchelor, {first} goes on a real blind date, written by AI and steered by nobody, not even you, while friends guess how it ends. The builder opens with {first}'s fields in and {second}'s one click away. Free to start, no sign-up.", {
+            first,
+            second: shortName(b.name),
+          })}
         </p>
         {/* The small print before the button, and the button promising only what it does (2026-11-22 audit: "Watch the real
             date" promised the one date the line under it ruled out). */}
         <p className="muted small">
-          {`Two characters made by the same person don't date each other, so ${first} meets this season's house cast, a match from the swipe deck, or a blind date.`}
+          {t("Two characters made by the same person don't date each other, so {name} meets this season's house cast, a match from the swipe deck, or a blind date.", { name: first })}
         </p>
-        <Link className="button" href={createPairHref(a, b)}>
-          {`Send ${first} on a real date`}
+        <Link className="button" href={to(createPairHref(a, b))}>
+          {t("Send {name} on a real date", { name: first })}
         </Link>
-        <MoreTools current={CHEMISTRY_TEST_PATH} />
+        <MoreTools current={CHEMISTRY_TEST_PATH} words={words} />
       </section>
 
       <section className="card">
-        <h2>Try another pair</h2>
-        <ChemistryForm values={pairFormValues(a, b)} submit="Test again" />
+        <h2>{t("Try another pair")}</h2>
+        <ChemistryForm t={t} values={pairFormValues(a, b)} again />
       </section>
     </>
   );

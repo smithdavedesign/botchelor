@@ -16,6 +16,9 @@
  * Fields are read with /create's limits, and the show's content filter (lib/safety.ts) refuses what /create refuses,
  * with the same messages. The two characters live in the result's address (a plain GET), so a result is a link to
  * share, and nothing is stored.
+ *
+ * What it says, the messages and the reasons, is English unless a page passes its own words (lib/i18n/words.ts). What
+ * it reads is English in every language, as the engine is.
  */
 import {
   cues,
@@ -31,6 +34,8 @@ import {
   type SoulSignals,
   wantMet,
 } from "./engine";
+import { english, msg, type T } from "./i18n/translate";
+import { IN_ENGLISH, listIn, type Words } from "./i18n/words";
 import { shortName } from "./names";
 import { AGENDA_IDS, DATE_VARIABLES, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, type AgendaId, type DateVariable, type Ending } from "./rules";
 import { CHARACTER_REJECTION_MESSAGES, checkFields, type RejectReason } from "./safety";
@@ -39,6 +44,7 @@ import { DEALBREAKER_MAX, NAME_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_M
 import { CHEMISTRY_TEST_PATH } from "./tool-paths";
 
 export { CHEMISTRY_TEST_PATH };
+
 export const CHEMISTRY_RESULT_PATH = `${CHEMISTRY_TEST_PATH}/result`;
 
 /** A character as the test reads it: what /create asks for first, without the age and the bio. */
@@ -51,15 +57,20 @@ export const CHEMISTRY_EXAMPLE: readonly [OcSheet, OcSheet] = [
 ];
 
 export type Side = "a" | "b";
+
 export const SIDES: readonly Side[] = ["a", "b"];
 export const SHEET_FIELDS = ["name", "trait1", "trait2", "trait3", "want", "dealbreaker"] as const;
+
 export type SheetField = (typeof SHEET_FIELDS)[number];
+
 /** A field's name in the form and the address: a_name, b_trait2… */
 export type FieldParam = `${Side}_${SheetField}`;
+
 export type ChemistryForm = Partial<Record<FieldParam, string>>;
 
 /** The longest each field may be: what /create's builder (app/create/CreateWizard.tsx) and its save take. */
 export const SHEET_LIMITS: Record<SheetField, number> = { name: NAME_MAX, trait1: TRAIT_MAX, trait2: TRAIT_MAX, trait3: TRAIT_MAX, want: WANT_MAX, dealbreaker: DEALBREAKER_MAX };
+
 /** The most words a name may have, as on /create (POST /api/characters): lib/field-limits.ts. */
 export { NAME_MAX_WORDS };
 
@@ -70,13 +81,16 @@ export const fieldParam = (side: Side, field: SheetField): FieldParam => `${side
 
 function fieldOf(sheet: OcSheet, field: SheetField): string {
   if (field === "name" || field === "want" || field === "dealbreaker") return sheet[field];
+
   return sheet.traits[Number(field.slice(-1)) - 1];
 }
 
 /** Two characters as the form's fields: the form filled in again, or an address. */
 export function pairFormValues(a: OcSheet, b: OcSheet): Record<FieldParam, string> {
   const out = {} as Record<FieldParam, string>;
+
   for (const [side, sheet] of [["a", a], ["b", b]] as const) for (const f of SHEET_FIELDS) out[fieldParam(side, f)] = fieldOf(sheet, f);
+
   return out;
 }
 
@@ -87,13 +101,16 @@ export function chemistryQuery(a: OcSheet, b: OcSheet): string {
 
 /** The result's own address: the link to share. */
 export const chemistryResultHref = (a: OcSheet, b: OcSheet) => `${CHEMISTRY_RESULT_PATH}?${chemistryQuery(a, b)}`;
+
 /** "Watch the real date": /create with both characters, the first in the builder (app/create/page.tsx). */
 export const createPairHref = (a: OcSheet, b: OcSheet) => `/create?${chemistryQuery(a, b)}`;
 
 /** An address's query as a page gets it, from URLSearchParams (a route handler), keeping a repeated key's first value. */
 export function paramsFrom(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
+
   for (const [k, v] of search) if (!(k in out)) out[k] = v;
+
   return out;
 }
 
@@ -116,46 +133,59 @@ export type ChemistryRead =
   | { ok: false; empty: false; error: ChemistryError; errors?: ChemistryError[]; form: ChemistryForm };
 
 /** A field's shape, by /create's rules (POST /api/characters' schema), with its messages; null when it's fine. */
-function shapeError(field: SheetField, value: string): string | null {
-  if (!value) return "Required.";
-  if (value.length > SHEET_LIMITS[field]) return `At most ${SHEET_LIMITS[field]} characters.`;
-  if (field === "name" && nameWords(value) > NAME_MAX_WORDS) return `At most ${NAME_MAX_WORDS} words.`;
+function shapeError(field: SheetField, value: string, t: T = english): string | null {
+  if (!value) return t("Required.");
+
+  if (value.length > SHEET_LIMITS[field]) return t("At most {count} characters.", { count: SHEET_LIMITS[field] });
+
+  if (field === "name" && nameWords(value) > NAME_MAX_WORDS) return t("At most {count} words.", { count: NAME_MAX_WORDS });
+
   return null;
 }
 
 /** Two characters from the form's fields (a page's searchParams), checked the way /create checks one. */
-export function readChemistry(params: Record<string, string | string[] | undefined>): ChemistryRead {
+export function readChemistry(params: Record<string, string | string[] | undefined>, t: T = english): ChemistryRead {
   const raw = {} as Record<FieldParam, string>;
+
   for (const side of SIDES) {
     for (const f of SHEET_FIELDS) {
       const value = params[fieldParam(side, f)];
       raw[fieldParam(side, f)] = ((Array.isArray(value) ? value[0] : value) ?? "").trim();
     }
   }
+
   if (Object.values(raw).every((v) => !v)) return { ok: false, empty: true };
 
   // Nothing the filter refuses goes back into the form (or anywhere on the page).
   const form: ChemistryForm = {};
+
   for (const side of SIDES) {
     for (const f of SHEET_FIELDS) {
       const value = raw[fieldParam(side, f)];
+
       if (value && checkFields({ [f]: value }).ok) form[fieldParam(side, f)] = value.slice(0, SHEET_LIMITS[f]);
     }
   }
 
   // /create's order: each field's shape first, then the content filter.
   const invalid: ChemistryError[] = [];
+
   for (const side of SIDES) {
     for (const f of SHEET_FIELDS) {
-      const message = shapeError(f, raw[fieldParam(side, f)]);
+      const message = shapeError(f, raw[fieldParam(side, f)], t);
+
       if (message) invalid.push({ kind: "invalid", side, field: f, message });
     }
   }
+
   if (invalid.length) return { ok: false, empty: false, error: invalid[0], errors: invalid, form };
+
   for (const side of SIDES) {
     const verdict = checkFields(Object.fromEntries(SHEET_FIELDS.map((f) => [f, raw[fieldParam(side, f)]])));
+
     if (!verdict.ok) {
-      const error: ChemistryError = { kind: "rejected", side, field: verdict.field as SheetField, reason: verdict.reason, message: CHARACTER_REJECTION_MESSAGES[verdict.reason] };
+      const error: ChemistryError = { kind: "rejected", side, field: verdict.field as SheetField, reason: verdict.reason, message: t(CHARACTER_REJECTION_MESSAGES[verdict.reason]) };
+
       return { ok: false, empty: false, error, form };
     }
   }
@@ -166,6 +196,7 @@ export function readChemistry(params: Record<string, string | string[] | undefin
     want: raw[fieldParam(side, "want")],
     dealbreaker: raw[fieldParam(side, "dealbreaker")],
   });
+
   return { ok: true, a: sheet("a"), b: sheet("b") };
 }
 
@@ -177,6 +208,7 @@ export type NamePairRead = { ok: true; a: string; b: string } | { ok: false; err
 
 /** The quick test's query: the two names alone, the first first. */
 export const namesQuery = (a: string, b: string) => new URLSearchParams({ a_name: a, b_name: b }).toString();
+
 /** The quick test's result: a link to share, like a full one. */
 export const namesResultHref = (a: string, b: string) => `${CHEMISTRY_RESULT_PATH}?${namesQuery(a, b)}`;
 
@@ -185,41 +217,63 @@ export const namesResultHref = (a: string, b: string) => `${CHEMISTRY_RESULT_PAT
  * each on its own, then the two read together, as the ship name generator does ("Taylor" and "Swift" are fine apart).
  * Null when the address carries any other field (the full test reads it) or no name at all (the tool's own address).
  */
-export function readNamePair(params: Record<string, string | string[] | undefined>): NamePairRead | null {
+export function readNamePair(params: Record<string, string | string[] | undefined>, t: T = english): NamePairRead | null {
   const value = (key: FieldParam) => {
     const v = params[key];
+
     return ((Array.isArray(v) ? v[0] : v) ?? "").trim();
   };
+
   for (const side of SIDES) for (const f of SHEET_FIELDS) if (f !== "name" && value(fieldParam(side, f))) return null;
   const names: Record<Side, string> = { a: value("a_name"), b: value("b_name") };
+
   if (!names.a && !names.b) return null;
 
   // Nothing the filter refuses goes back into the form (or anywhere on the page).
   const form: ChemistryForm = {};
+
   for (const side of SIDES) if (names[side] && checkFields({ name: names[side] }).ok) form[fieldParam(side, "name")] = names[side].slice(0, SHEET_LIMITS.name);
+
   for (const side of SIDES) {
-    const message = shapeError("name", names[side]);
+    const message = shapeError("name", names[side], t);
+
     if (message) return { ok: false, error: { kind: "invalid", side, field: "name", message }, form };
   }
+
   for (const side of SIDES) {
     const verdict = checkFields({ name: names[side] });
-    if (!verdict.ok) return { ok: false, error: { kind: "rejected", side, field: "name", reason: verdict.reason, message: CHARACTER_REJECTION_MESSAGES[verdict.reason] }, form };
+
+    if (!verdict.ok) return { ok: false, error: { kind: "rejected", side, field: "name", reason: verdict.reason, message: t(CHARACTER_REJECTION_MESSAGES[verdict.reason]) }, form };
   }
+
   const together = checkFields({ name: `${names.a} ${names.b}` });
+
   if (!together.ok) {
-    const error: ChemistryError = { kind: "rejected", side: "b", field: "name", reason: together.reason, message: CHARACTER_REJECTION_MESSAGES[together.reason] };
+    const error: ChemistryError = { kind: "rejected", side: "b", field: "name", reason: together.reason, message: t(CHARACTER_REJECTION_MESSAGES[together.reason]) };
+
     return { ok: false, error, form: { a_name: form.a_name } };
   }
+
   return { ok: true, a: names.a, b: names.b };
 }
 
-const FIELD_LABELS: Record<SheetField, string> = { name: "name", trait1: "first trait", trait2: "second trait", trait3: "third trait", want: "want", dealbreaker: "dealbreaker" };
+const FIELD_LABELS: Record<SheetField, string> = {
+  name: msg("name"),
+  trait1: msg("first trait"),
+  trait2: msg("second trait"),
+  trait3: msg("third trait"),
+  want: msg("want"),
+  dealbreaker: msg("dealbreaker"),
+};
 
 /** Where an error is, in words: "Dex's want", or "the second character's name" when the name can't be shown. */
-export function errorPlace(error: ChemistryError, form: ChemistryForm): string {
+export function errorPlace(error: ChemistryError, form: ChemistryForm, t: T = english): string {
   const name = error.field === "name" ? undefined : form[fieldParam(error.side, "name")];
-  const whose = name && !shapeError("name", name) ? `${name}'s` : `the ${error.side === "a" ? "first" : "second"} character's`;
-  return `${whose} ${FIELD_LABELS[error.field]}`;
+  const field = t(FIELD_LABELS[error.field]);
+
+  if (name && !shapeError("name", name)) return t("{name}'s {field}", { name, field });
+
+  return error.side === "a" ? t("the first character's {field}", { field }) : t("the second character's {field}", { field });
 }
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -228,19 +282,31 @@ export function errorPlace(error: ChemistryError, form: ChemistryForm): string {
 
 export type ChemistryResult = { score: number; ending: Ending; reasons: [string, string, string] };
 
+/** The trait or the want a quoted word is from, on each side that has it. */
+export type QuotedFrom = Partial<Record<Side, string>>;
+
+/** How a reason quotes one of the two's own words. As typed, unless a page shows them another way (lib/random-ship.ts). */
+export type Quote = (word: string, from: QuotedFrom) => string;
+
 /**
  * The reason a pair gets when neither dealbreaker trips. A page that leaves a dealbreaker out (the random ship
  * generator: a show character's stays private) drops this line, since it can't know.
  */
-export const NO_DEALBREAKER_REASON = "Neither one's dealbreaker comes up.";
+export const NO_DEALBREAKER_REASON = msg("Neither one's dealbreaker comes up.");
 
 /** The margins (the engine's deciding score against an ordinary date) that read as 0 and 100: about the worst and best five fields can do. */
 const MARGIN_FLOOR = -40;
 const MARGIN_CEILING = 32;
+
 /** How far a temperament has to move the margin before it's worth a reason. */
 const TEMPERAMENT_MIN = 1;
+
 /** The longest trait a reason quotes whole when both have it ("rough around the edges"); three fit in a short line. */
 const WHOLE_TRAIT_MAX = 24;
+
+/** How many of the traits they share a reason names; the rest it counts. */
+const SHARED_NAMED = 3;
+
 /** The seed only draws the engine's luck, which the test leaves out. */
 const SEED = 0;
 
@@ -259,50 +325,58 @@ function setup(s: OcSheet, agendaId: AgendaId, signals: SoulSignals): SideSetup 
 
 function traced(a: OcSheet, b: OcSheet, agendas: readonly [AgendaId, AgendaId], signals: readonly [SoulSignals, SoulSignals]): EngineTrace {
   const { trace } = deterministicTraced({ a: setup(a, agendas[0], signals[0]), b: setup(b, agendas[1], signals[1]) }, SEED, CURRENT_ENGINE_VERSION);
+
   if (!trace) throw new Error("the engine gave no trace");
+
   return trace;
 }
 
 /** Where the four variables finish with no luck: every term of the engine's sum but the jitter, clamped as the engine does. */
 function calmFinals(trace: EngineTrace): Record<DateVariable, number> {
   const out = {} as Record<DateVariable, number>;
+
   for (const v of DATE_VARIABLES) {
     const sum = Object.entries(trace.terms[v]).reduce((total, [term, n]) => (term === "jitter" ? total : total + n), 0);
     out[v] = Math.max(0, Math.min(100, Math.round(sum)));
   }
+
   return out;
 }
 
 /** The margin as a score, inside the band of the ending it decides. */
 function scoreFor(margin: number): number {
   const span = (from: number, to: number, lo: number, hi: number) => lo + (hi - lo) * Math.max(0, Math.min(1, (margin - from) / (to - from)));
+
   if (margin >= V2_SECOND_DATE_REL) return Math.round(span(V2_SECOND_DATE_REL, MARGIN_CEILING, ...SCORE_BANDS.second_date));
+
   if (margin >= V2_FRIENDS_REL) return Math.floor(span(V2_FRIENDS_REL, V2_SECOND_DATE_REL, SCORE_BANDS.friends[0], SCORE_BANDS.second_date[0]));
+
   return Math.floor(span(MARGIN_FLOOR, V2_FRIENDS_REL, SCORE_BANDS.disaster[0], SCORE_BANDS.friends[0]));
 }
 
 /** The other's trait that `self`'s dealbreaker names, by the engine's own word matching, or null. */
 function dealbreakerTrait(self: OcSheet, other: OcSheet): string | null {
   const breaks = cues(self.dealbreaker);
+
   return other.traits.find((t) => [...cues(t)].some((w) => breaks.has(w))) ?? null;
 }
 
 /** The first word of `self`'s text that the engine finds in `there`, as the engine reads it, or null. */
 function sharedCue(self: string, there: string): string | null {
   const hay = cues(there);
+
   for (const w of cues(self)) if (hay.has(w)) return w;
+
   return null;
 }
+
+/** The trait of theirs that has a word the engine reads as `cue`. */
+const traitWith = (cue: string, sheet: OcSheet): string | undefined => sheet.traits.find((trait) => cues(trait).has(cue));
 
 /** The word in `text`, as written (lowercased), that the engine reads as `cue`. */
 function wordFor(cue: string, text: string): string {
   return text.toLowerCase().split(/[^a-z0-9]+/).find((w) => cues(w).has(cue)) ?? cue;
 }
-
-const quoted = (words: string[]) => {
-  const q = words.map((w) => `“${w}”`);
-  return q.length > 1 ? `${q.slice(0, -1).join(", ")} and ${q.at(-1)}` : q[0];
-};
 
 /** What an engine term adds to the deciding score, by the default strategy's weights (awkwardness counts against). */
 function worth(trace: EngineTrace, term: string, weights: Record<DateVariable, number>): number {
@@ -311,68 +385,115 @@ function worth(trace: EngineTrace, term: string, weights: Record<DateVariable, n
 
 /** A temperament axis's term in the trace, and its reason when it lifts the score (+) or drags it (-). */
 const TEMPERAMENT: { term: string; up: string; down: string }[] = [
-  { term: "humor", up: "There's plenty to laugh at between them, which takes the edge off.", down: "There isn't much joking between them, so the awkward bits stay awkward." },
-  { term: "warmth", up: "There's a lot of warmth between them, and warmth builds trust.", down: "It's a cool pairing: not much warmth to build trust on." },
-  { term: "guarded", up: "They're easy to read, so trust comes quickly.", down: "Their guard is up, which costs trust and adds awkward pauses." },
-  { term: "openness", up: "They're game for anything, which feeds the attraction.", down: "They're set in their ways, which slows the attraction." },
+  {
+    term: "humor",
+    up: msg("There's plenty to laugh at between them, which takes the edge off."),
+    down: msg("There isn't much joking between them, so the awkward bits stay awkward."),
+  },
+  {
+    term: "warmth",
+    up: msg("There's a lot of warmth between them, and warmth builds trust."),
+    down: msg("It's a cool pairing: not much warmth to build trust on."),
+  },
+  {
+    term: "guarded",
+    up: msg("They're easy to read, so trust comes quickly."),
+    down: msg("Their guard is up, which costs trust and adds awkward pauses."),
+  },
+  {
+    term: "openness",
+    up: msg("They're game for anything, which feeds the attraction."),
+    down: msg("They're set in their ways, which slows the attraction."),
+  },
 ];
 
-/** Two characters in; the score, the predicted ending and three reasons out. */
-export function chemistryTest(a: OcSheet, b: OcSheet): ChemistryResult {
+/** Two characters in; the score, the predicted ending and three reasons out, the reasons in `words`. */
+export function chemistryTest(a: OcSheet, b: OcSheet, words: Words = IN_ENGLISH, quote: Quote = (word) => word): ChemistryResult {
   const signals = [sheetSignals({ traits: a.traits }), sheetSignals({ traits: b.traits })] as const;
   // Every pairing of secret agendas, averaged: the margin an ordinary night of theirs would land on.
   let total = 0;
+
   for (const ga of AGENDA_IDS) {
     for (const gb of AGENDA_IDS) {
       const trace = traced(a, b, [ga, gb], signals);
       total += endingScore(DEFAULT_STRATEGY, calmFinals(trace), trace.counts.dealbreakers).rel;
     }
   }
+
   const margin = total / (AGENDA_IDS.length * AGENDA_IDS.length);
 
   const tripped = [dealbreakerTrait(a, b), dealbreakerTrait(b, a)];
   const ending: Ending = tripped.some(Boolean) ? "disaster" : margin >= V2_SECOND_DATE_REL ? "second_date" : margin >= V2_FRIENDS_REL ? "friends" : "disaster";
   const [lo, hi] = SCORE_BANDS[ending];
   const score = Math.max(lo, Math.min(hi, scoreFor(margin)));
-  return { score, ending, reasons: reasonsFor(a, b, signals, tripped, ending) };
+
+  return { score, ending, reasons: reasonsFor({ a, b, signals, tripped, ending }, words, quote) };
 }
 
 /** The three reasons, by how far each moved the score; what's missing fills in when fewer than three did. */
-function reasonsFor(a: OcSheet, b: OcSheet, signals: readonly [SoulSignals, SoulSignals], tripped: (string | null)[], ending: Ending): [string, string, string] {
+function reasonsFor(
+  { a, b, signals, tripped, ending }: { a: OcSheet; b: OcSheet; signals: readonly [SoulSignals, SoulSignals]; tripped: (string | null)[]; ending: Ending },
+  { t, locale }: Words,
+  quote: Quote,
+): [string, string, string] {
   // The agenda-free terms (traits, wants, dealbreakers, temperament) are the same on every agenda; one trace has them.
   const trace = traced(a, b, [AGENDA_IDS[0], AGENDA_IDS[0]], signals);
   const plain = traced(a, b, [AGENDA_IDS[0], AGENDA_IDS[0]], [UNREMARKABLE_SIGNALS, UNREMARKABLE_SIGNALS]);
   const { weights } = endingScore(DEFAULT_STRATEGY, calmFinals(trace), 0);
   const found: { text: string; weight: number }[] = [];
-  const sides = [[a, b, tripped[0]], [b, a, tripped[1]]] as const;
+  const [nameA, nameB] = [shortName(a.name), shortName(b.name)];
+
+  const sides = [
+    { side: "a", self: a, facing: "b", other: b, trait: tripped[0], who: { name: nameA, other: nameB } },
+    { side: "b", self: b, facing: "a", other: a, trait: tripped[1], who: { name: nameB, other: nameA } },
+  ] as const;
 
   const dealbreakers = trace.counts.dealbreakers;
   const perDealbreaker = dealbreakers ? Math.abs(worth(trace, "dealbreakers", weights) - DEALBREAKER_PENALTY * dealbreakers) / dealbreakers : 0;
-  for (const [self, other, trait] of sides) {
+
+  for (const { self, facing, other, trait, who } of sides) {
     if (trait) {
-      found.push({ text: `${shortName(self.name)}'s dealbreaker is right there in ${shortName(other.name)}'s traits: “${trait}”.`, weight: Number.POSITIVE_INFINITY });
+      const said = quote(trait, { [facing]: trait });
+      found.push({ text: t("{name}'s dealbreaker is right there in {other}'s traits: “{trait}”.", { ...who, trait: said }), weight: Number.POSITIVE_INFINITY });
       continue;
     }
+
     const hit = sharedCue(self.dealbreaker, other.want);
-    if (hit) found.push({ text: `${shortName(self.name)}'s dealbreaker comes up in what ${shortName(other.name)} wants: “${wordFor(hit, other.want)}”.`, weight: perDealbreaker });
+
+    if (hit) {
+      const word = quote(wordFor(hit, other.want), { [facing]: other.want });
+      found.push({ text: t("{name}'s dealbreaker comes up in what {other} wants: “{word}”.", { ...who, word }), weight: perDealbreaker });
+    }
   }
 
   const wants = trace.counts.wants_met;
   const perWant = wants ? worth(trace, "wants", weights) / wants : 0;
   const sameThing = new Set<string>();
-  for (const [self, other] of sides) {
+
+  for (const { side, self, facing, other, who } of sides) {
     const hit = sharedCue(self.want, `${other.traits.join(" ")} ${other.want}`);
+
     if (!hit) {
       // Engine v7 (#2906): a want met on the same kind of thing, not the same word (lib/want-themes.ts), counts half.
       const met = wantMet(self.want, { traits: other.traits, bio: "", want: other.want }, CURRENT_ENGINE_VERSION);
-      if (met?.how === "theme") found.push({ text: `What ${shortName(self.name)} wants goes with ${shortName(other.name)}'s “${wordFor(met.cue, other.traits.join(" "))}”.`, weight: perWant });
+
+      if (met?.how === "theme") {
+        const word = quote(wordFor(met.cue, other.traits.join(" ")), { [facing]: traitWith(met.cue, other) });
+        found.push({ text: t("What {name} wants goes with {other}'s “{word}”.", { ...who, word }), weight: perWant });
+      }
+
       continue;
     }
-    const trait = other.traits.find((t) => cues(t).has(hit));
-    if (trait) found.push({ text: `What ${shortName(self.name)} wants is right there in ${shortName(other.name)}'s traits: “${trait}”.`, weight: perWant });
-    else if (!sameThing.has(hit)) {
+
+    const trait = traitWith(hit, other);
+
+    if (trait) {
+      const said = quote(trait, { [facing]: trait });
+      found.push({ text: t("What {name} wants is right there in {other}'s traits: “{trait}”.", { ...who, trait: said }), weight: perWant });
+    } else if (!sameThing.has(hit)) {
       sameThing.add(hit);
-      found.push({ text: `${shortName(self.name)} and ${shortName(other.name)} want the same thing: “${wordFor(hit, self.want)}”.`, weight: perWant });
+      const word = quote(wordFor(hit, self.want), { [side]: self.want, [facing]: other.want });
+      found.push({ text: t("{name} and {other} want the same thing: “{word}”.", { ...who, word }), weight: perWant });
     }
   }
 
@@ -381,34 +502,44 @@ function reasonsFor(a: OcSheet, b: OcSheet, signals: readonly [SoulSignals, Soul
   // score is the engine's, from the words. A long one keeps the line short with its words.
   const traitsB = cues(b.traits.join(" "));
   const sharedWords = new Set([...cues(a.traits.join(" "))].filter((w) => traitsB.has(w)));
-  const same = (t: string) => t.trim().length <= WHOLE_TRAIT_MAX && b.traits.some((u) => u.trim().toLowerCase() === t.trim().toLowerCase());
+  const same = (trait: string) => trait.trim().length <= WHOLE_TRAIT_MAX && b.traits.some((u) => u.trim().toLowerCase() === trait.trim().toLowerCase());
   const named = new Set<string>();
-  const shared: string[] = [];
-  for (const t of a.traits) {
-    const own = [...cues(t)].filter((w) => sharedWords.has(w) && !named.has(w));
+  // A page that says the whole trait for each of its words says it once.
+  const shared = new Set<string>();
+
+  for (const trait of a.traits) {
+    const own = [...cues(trait)].filter((w) => sharedWords.has(w) && !named.has(w));
     own.forEach((w) => named.add(w));
-    if (own.length && same(t)) shared.push(t.trim().toLowerCase());
-    else shared.push(...own.map((w) => wordFor(w, t)));
+
+    if (own.length && same(trait)) shared.add(quote(trait.trim().toLowerCase(), { a: trait, b: trait }));
+    else own.forEach((w) => shared.add(quote(wordFor(w, trait), { a: trait, b: traitWith(w, b) })));
   }
-  if (shared.length) {
-    const named = shared.length > 3 ? `${quoted(shared.slice(0, 3))} and ${shared.length - 3} more` : quoted(shared);
-    found.push({ text: `They have ${named} in common.`, weight: worth(trace, "traits", weights) });
+
+  if (shared.size) {
+    const traits = listIn(locale, [...shared].slice(0, SHARED_NAMED).map((word) => t("“{word}”", { word })));
+    const more = shared.size - SHARED_NAMED;
+    const text = more > 0 ? t("They have {traits} and {count} more in common.", { traits, count: more }) : t("They have {traits} in common.", { traits });
+    found.push({ text, weight: worth(trace, "traits", weights) });
   }
 
   for (const axis of TEMPERAMENT) {
     const moved = worth(trace, axis.term, weights) - worth(plain, axis.term, weights);
-    if (Math.abs(moved) >= TEMPERAMENT_MIN) found.push({ text: moved > 0 ? axis.up : axis.down, weight: Math.abs(moved) });
+
+    if (Math.abs(moved) >= TEMPERAMENT_MIN) found.push({ text: t(moved > 0 ? axis.up : axis.down), weight: Math.abs(moved) });
   }
 
   // Stable: equal weights keep the order above (dealbreakers, wants, shared traits, temperament).
   const reasons = found.sort((x, y) => y.weight - x.weight).map((r) => r.text);
+
   const missing = [
-    ...(dealbreakers === 0 ? [NO_DEALBREAKER_REASON] : []),
-    ...(wants === 0 ? ["Neither has what the other says they want."] : []),
-    ...(shared.length === 0 ? ["They have no trait in common."] : []),
+    ...(dealbreakers === 0 ? [t(NO_DEALBREAKER_REASON)] : []),
+    ...(wants === 0 ? [t("Neither has what the other says they want.")] : []),
+    ...(shared.size === 0 ? [t("They have no trait in common.")] : []),
   ];
+
   // A good night leads its gaps with the dealbreaker that didn't trip; a disaster, with what's missing.
   if (ending === "disaster" && dealbreakers === 0) missing.push(missing.shift()!);
   const [r1, r2, r3] = [...reasons, ...missing];
+
   return [r1, r2, r3];
 }

@@ -120,7 +120,7 @@ describe("the free tools hub (/tools, lib/tools.ts)", () => {
     expect(existsSync(new URL("../app/tools/opengraph-image.tsx", import.meta.url))).toBe(true);
     // A tool under /tools never takes the hub's card: each draws or names its own.
     for (const t of FREE_TOOLS) {
-      const own = existsSync(new URL(`../app${t.path}/opengraph-image.tsx`, import.meta.url)) || /images: \[CARD\]/.test(source(`app${t.path}/page.tsx`));
+      const own = existsSync(new URL(`../app${t.path}/opengraph-image.tsx`, import.meta.url)) || /image: \{ \.\.\.CARD,/.test(source(`app${t.path}/page.tsx`));
       expect(own, t.path).toBe(true);
     }
   });

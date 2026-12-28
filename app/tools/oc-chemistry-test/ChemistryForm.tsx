@@ -1,11 +1,28 @@
 import { CHEMISTRY_RESULT_PATH, fieldParam, SHEET_LIMITS, SIDES, type ChemistryForm as Values, type Side } from "@/lib/chemistry-test";
+import { msg, type T } from "@/lib/i18n/translate";
 
-// Examples, and they read as examples (2026-11-22: grey words in every box looked like answers already given): each field's
-// starts "e.g." in italics (globals.css .chem-form ::placeholder, as /create's wizard does), and the three traits share one
-// "e.g." line under their heading, since three to a row leaves no room for one in each box.
-const PLACEHOLDERS: Record<Side, { name: string; traits: [string, string, string]; want: string; dealbreaker: string }> = {
-  a: { name: "Juniper", traits: ["curious", "warm", "dry-witted"], want: "Someone who gets lost on purpose", dealbreaker: "People who are always on their phone" },
-  b: { name: "Dex", traits: ["restless", "funny", "loyal"], want: "Someone curious enough to keep up", dealbreaker: "Cynics" },
+/**
+ * Each side's words. The examples read as examples (2026-11-22: grey words in every box looked like answers already
+ * given): each field's starts "e.g." in italics (globals.css .chem-form ::placeholder, as /create's wizard does), and the
+ * three traits share one "e.g." line under their heading, since three to a row leaves no room for one in each box.
+ */
+const SIDE_WORDS: Record<Side, { who: string; threeTraits: string; name: string; traits: string; want: string; dealbreaker: string }> = {
+  a: {
+    who: msg("First character"),
+    threeTraits: msg("First character's three traits"),
+    name: msg("e.g. Juniper"),
+    traits: msg("e.g. curious, warm, dry-witted"),
+    want: msg("e.g. Someone who gets lost on purpose"),
+    dealbreaker: msg("e.g. People who are always on their phone"),
+  },
+  b: {
+    who: msg("Second character"),
+    threeTraits: msg("Second character's three traits"),
+    name: msg("e.g. Dex"),
+    traits: msg("e.g. restless, funny, loyal"),
+    want: msg("e.g. Someone curious enough to keep up"),
+    dealbreaker: msg("e.g. Cynics"),
+  },
 };
 
 /**
@@ -13,33 +30,35 @@ const PLACEHOLDERS: Record<Side, { name: string; traits: [string, string, string
  * A plain GET form to the result, so it works without JavaScript and every result is a link. Filled in again on a
  * result page.
  */
-export default function ChemistryForm({ values = {}, submit = "Test their chemistry" }: { values?: Values; submit?: string }) {
+export default function ChemistryForm({ t, values = {}, again = false }: { t: T; values?: Values; again?: boolean }) {
   return (
     <form action={CHEMISTRY_RESULT_PATH} method="get" className="chem-form">
       {SIDES.map((side) => {
-        const hint = PLACEHOLDERS[side];
-        const input = (field: "name" | "want" | "dealbreaker", placeholder: string) => (
+        const said = SIDE_WORDS[side];
+
+        const input = (field: "name" | "want" | "dealbreaker") => (
           <input
             type="text"
             name={fieldParam(side, field)}
             required
             maxLength={SHEET_LIMITS[field]}
             autoComplete="off"
-            placeholder={`e.g. ${placeholder}`}
+            placeholder={t(said[field])}
             defaultValue={values[fieldParam(side, field)] ?? ""}
           />
         );
+
         return (
           <fieldset key={side} className="chem-side">
-            <legend>{side === "a" ? "First character" : "Second character"}</legend>
+            <legend>{t(said.who)}</legend>
             <label>
-              Name
-              {input("name", hint.name)}
+              {t("Name")}
+              {input("name")}
             </label>
-            <div className="chem-traits" role="group" aria-label={`${side === "a" ? "First" : "Second"} character's three traits`}>
-              <span>Three traits</span>
+            <div className="chem-traits" role="group" aria-label={t(said.threeTraits)}>
+              <span>{t("Three traits")}</span>
               <small className="muted chem-eg" id={`chem-eg-${side}`}>
-                {`e.g. ${hint.traits.join(", ")}`}
+                {t(said.traits)}
               </small>
               {([1, 2, 3] as const).map((i) => (
                 <input
@@ -49,24 +68,24 @@ export default function ChemistryForm({ values = {}, submit = "Test their chemis
                   required
                   maxLength={SHEET_LIMITS[`trait${i}`]}
                   autoComplete="off"
-                  aria-label={`Trait ${i}`}
+                  aria-label={t("Trait {n}", { n: i })}
                   aria-describedby={`chem-eg-${side}`}
                   defaultValue={values[fieldParam(side, `trait${i}`)] ?? ""}
                 />
               ))}
             </div>
             <label>
-              What they want from a date
-              {input("want", hint.want)}
+              {t("What they want from a date")}
+              {input("want")}
             </label>
             <label>
-              Their dealbreaker
-              {input("dealbreaker", hint.dealbreaker)}
+              {t("Their dealbreaker")}
+              {input("dealbreaker")}
             </label>
           </fieldset>
         );
       })}
-      <button type="submit">{submit}</button>
+      <button type="submit">{again ? t("Test again") : t("Test their chemistry")}</button>
     </form>
   );
 }
