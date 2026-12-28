@@ -128,13 +128,17 @@ describe("engine v8: what it costs", () => {
     expect(v8.filter((d) => !d.outcome.sides.some((s) => s.crossed)).every((d) => !d.trace!.reasons.some((r) => r.startsWith("crossed:")))).toBe(true);
   });
 
-  it("and the one it happened to is the one who turns the other down", () => {
-    const badly = crossedDates.filter((d) => d.outcome.ending !== "second_date" && d.outcome.sides.filter(tripped).length === 1);
-    expect(badly.length).toBeGreaterThan(50);
-    for (const d of badly) {
-      expect(d.outcome.drama_question).toBe("rejected");
-      expect(d.outcome.drama_answer).toBe(d.outcome.sides[0].crossed ? "b" : "a");
-    }
+  it("and leaves the bonus question alone, which everybody reads before the date airs", () => {
+    // "Who gets rejected?" is never asked of a second date, so asked of every crossing it would say which ending is out.
+    const done = crossedDates.filter((d) => d.outcome.sides.every((s) => !s.dealbreaker_hit));
+    expect(done.length).toBeGreaterThan(200);
+    expect(new Set(done.map((d) => d.outcome.drama_question))).toEqual(new Set(["leaves_first"]));
+    const rejections = (dates: typeof v8) => dates.filter((d) => d.outcome.drama_question === "rejected").length / dates.length;
+    expect(rejections(v8)).toBeLessThan(0.02);
+    // On a date that goes wrong over it, the one it was done to leaves first more often than the one who did it.
+    const badly = done.filter((d) => d.outcome.ending === "disaster" && d.outcome.drama_answer !== "neither");
+    const wronged = badly.filter((d) => d.outcome.drama_answer === (d.outcome.sides[0].crossed ? "a" : "b")).length;
+    expect(wronged).toBeGreaterThan(3 * (badly.length - wronged));
   });
 });
 

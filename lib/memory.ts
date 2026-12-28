@@ -28,6 +28,7 @@ import { baseOf, MORE_STAGES, shownStageOf, STAGE_LABELS, stagesV2On, stageWords
 import type { Stage } from "./relationships";
 import { contentWords, EVERYDAY_WORDS, tellingCue } from "./quality";
 import { checkFields, contentMessage } from "./safety";
+import { didAndSaid } from "./text";
 import { weekIdOf as seasonIdAt } from "./season-window";
 import { venuePhrase, type PlaceId } from "./venues";
 import { forgetEpisodes, rememberSfw } from "./character-memories";
@@ -423,7 +424,7 @@ export function walkOutCue(transcript: readonly Turn[] | null | undefined, me: "
 /** The other's line that did the one thing this character can't stand (engine v8, Turn.crossed), as a cue; null when they didn't. */
 export function crossedCue(transcript: readonly Turn[] | null | undefined, me: "a" | "b"): string | null {
   const did = (transcript ?? []).find((t) => t.side !== me && t.crossed && t.dialogue);
-  return did ? shortLine(did.dialogue) : null;
+  return did ? shortLine(didAndSaid(did.action, did.dialogue)) : null;
 }
 
 /** Counts items and returns the top `k` by frequency, ties broken by first appearance (deterministic). */

@@ -23,7 +23,7 @@ import { AfterglowError, simulateAfterglow, type AfterglowLine } from "./aftergl
 import { planDate, rulesPlan, type DatePlan } from "./beats";
 import { dateErrandsOn, withErrands } from "./date-errand";
 import { dateInterruptionsOn, withInterruption } from "./date-interruption";
-import { crossedSide, earnedEndingsOn, withTurn } from "./date-turn";
+import { crossedSide, earnedPlan } from "./date-turn";
 import type { Character } from "./character";
 import { bestLine, ConversationError, simulateConversation, type Turn } from "./conversation";
 import type { Outcome } from "./engine";
@@ -239,10 +239,7 @@ export async function generateDate(
         : opts.fast || opts.plan === "rules"
           ? rulesPlan(built.input, decided, characters, producer, venueId)
           : await planDate(director.model, built.input, decided, characters, producer, venueId, opts.formatId, opts.formatCtx);
-    // Earned endings (lib/date-turn.ts, EARNED_ENDINGS): a plan the rules wrote also carries the moment the decided
-    // ending comes from. It reads `decided` and never writes it; a director's or the producer's plan is left as written,
-    // unless one of them does the other's dealbreaker tonight (engine v8): those lines are always the same rule's.
-    if (earnedEndingsOn() && (plan.source === "rules" || crossedSide(decided))) plan = withTurn(plan, built.input, decided, characters);
+    plan = earnedPlan(plan, built.input, decided, characters);
     // The interruption (lib/date-interruption.ts, DATE_INTERRUPTIONS): one thing the place does late in a classic date,
     // dealt from the date's seed. It reads nothing of the outcome and writes nothing to it.
     if (dateInterruptionsOn()) plan = withInterruption(plan, decided.seed, venueId, opts.formatId);

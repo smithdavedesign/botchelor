@@ -55,7 +55,7 @@ const LINES: Record<Beat, [GalleryBotId, string][]> = {
     ["auntie", "{s}! Come back and at least finish your drink"],
   ],
   crossed: [
-    ["flag", "🚩🚩🚩 the ONE thing {o} can't stand"],
+    ["flag", "🚩🚩🚩 my radar just melted"],
     ["popcorn", "nobody warned {s}. nobody."],
     ["auntie", "Oh, {s}. Of all the things to do in front of {o}."],
     ["stats", "Dealbreaker found. Exposure time: one line."],

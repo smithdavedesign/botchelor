@@ -103,7 +103,9 @@ by the show; the recap always runs on the show's model because the narrator sees
 - **Model output is untrusted**: JSON, zod, word cap, content filter, else fail closed (`showrunner.parseEpisode`).
 - **A failed date costs nothing**: reservation released, row deleted (`lib/jobs.ts`, the route's `finally`).
 - **Each actor sees its own full self and the other only as a blind date would** (`lib/character.ts`
-  `characterSelfView` / `characterPublicView`). A `local_only` soul never reaches any model.
+  `characterSelfView` / `characterPublicView`). A `local_only` soul never reaches any model. One exception: on a crossing,
+  the line that does it is handed the other's dealbreaker (`quotesTheOther`), so that line always runs on the show's model.
+- **What's public before a date airs can't depend on its ending**: the bonus question is, so a crossing never picks it.
 - **Bump `PROMPT_VERSION`** (`lib/pipeline.ts`) when any prompt or what it is handed changes.
 - **Private dates**: every lookup by id uses `lib/date-access.ts`; `tests/private-dates-closed.test.ts` sends a private
   and an unknown id through every MCP tool taking `episode_id` and expects identical answers.

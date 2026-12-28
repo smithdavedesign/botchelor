@@ -2776,7 +2776,7 @@ const catalog: Catalog = {
     "Back to your date with {castFirst}": "{castFirst}とのデートに戻る",
     "Who are you on this date?": "このデートでのあなたは?",
     "🙋 Me, as myself": "🙋 ありのままの自分",
-    "🚩 The one thing {name} can't stand": "🚩 {name}がどうしても許せないこと",
+    "🚩 {name} just did the one thing {other} can't stand": "🚩 {other}がどうしても許せないことを、{name}がやってしまいました",
     "Your name on the date": "デートでの名前",
     "A first name or a nickname": "名前かニックネーム",
     "Age": "年齢",

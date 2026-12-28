@@ -30,6 +30,7 @@ import { inBackground } from "./sets";
 import { siteUrl } from "./site";
 import { shortName } from "./names";
 import { logSoft, soft } from "./soft";
+import { didAndSaid } from "./text";
 
 type Env = Record<string, string | undefined>;
 
@@ -201,7 +202,7 @@ function refusalText(r: CompanionFail): string {
 export function telegramLines(view: CompanionThreadView, since: Date): string[] {
   return view.messages
     .filter((m) => m.role !== "user" && new Date(m.at).getTime() >= since.getTime())
-    .map((m) => (m.role === "system" ? `ℹ️ ${m.text}` : m.action ? `(${m.action}) ${m.text}` : m.text))
+    .map((m) => (m.role === "system" ? `ℹ️ ${m.text}` : didAndSaid(m.action, m.text)))
     .filter((s) => s.trim().length > 0);
 }
 

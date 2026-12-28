@@ -1470,14 +1470,18 @@ not to forgive never happened to them.
 - **On the page** it's three lines about a third of the way in (`lib/date-turn.ts`, kind `crossing`): one does it, the
   other says what just happened, the first answers. In a disaster the other goes cold. In a friends ending they know it
   could only ever be friends, and like the other all the same. On the way to a second date they stay.
-- **Afterwards** the line carries `crossed`. The transcript marks it ("🚩 The one thing Rafe can't stand"), the gallery
-  has a remark for it, the quiz's card quotes it once the answer is out, and the why, the debrief, the texts after the
-  date and what each of them remembers all know it happened.
+- **Afterwards** the line carries `crossed`. The transcript marks it ("🚩 Juniper just did the one thing Rafe can't
+  stand"), with the line's action shown when the deed is done and not said. The gallery has a remark for it, the quiz's
+  card quotes it once the answer is out (not on a date with the show's own cast, whose page gives nothing away outside
+  the theater, nor when the owner has rewritten the dealbreaker since), and the why, the debrief, the texts after the date,
+  a peace offering and what each of them remembers all know who did it.
+- **The bonus question** stays "Who leaves first?". It's public before the date airs, and "Who gets rejected?" is never
+  asked of a second date: asked of every crossing it would have told everybody which ending was out on one date in six.
 
 **What it never does.**
 
-- It never touches a date with an agent, a person stepping in, or a creator's own model on either side, nor the bench and
-  the evals. A date where nobody does it is v7's to the decimal, and every older date replays as it was.
+- It never touches a date with an agent, a person stepping in, or a creator's own model on either side (the booking
+  route asks whether either owner has a key for dates), nor the bench and the evals. A date where nobody does it is v7's to the decimal, and every older date replays as it was.
 - The one who does it isn't told that it's a dealbreaker: only what to do, and that it's nothing to them. That line is the
   one place where a side's prompt holds words from the other's sheet, so it's never written on a creator's own key
   (`quotesTheOther`).

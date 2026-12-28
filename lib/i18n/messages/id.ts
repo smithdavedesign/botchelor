@@ -2776,7 +2776,7 @@ const catalog: Catalog = {
     "Back to your date with {castFirst}": "Kembali ke kencanmu dengan {castFirst}",
     "Who are you on this date?": "Siapa kamu di kencan ini?",
     "🙋 Me, as myself": "🙋 Aku, apa adanya",
-    "🚩 The one thing {name} can't stand": "🚩 Satu hal yang tak bisa ditoleransi {name}",
+    "🚩 {name} just did the one thing {other} can't stand": "🚩 {name} baru saja melakukan satu hal yang tak bisa ditoleransi {other}",
     "Your name on the date": "Namamu di kencan",
     "A first name or a nickname": "Nama depan atau panggilan",
     "Age": "Usia",

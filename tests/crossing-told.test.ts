@@ -4,6 +4,8 @@
  * public numbers all say what happened, and a date where it didn't reads as it always has. How it is decided and played:
  * tests/engine-v8.test.ts, tests/date-turn.test.ts.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,12 +46,22 @@ const cast: [CharacterRef, CharacterRef] = [
 ];
 
 describe("on the page", () => {
-  it("the line they did it on is marked, once, with whose it was: never what it was", () => {
+  it("the line they did it on is marked, once, with who did it and whose it was: never what it was", () => {
     const html = renderToStaticMarkup(createElement(ChatThread, { characters: cast, turns: DATE }));
-    expect(html.match(/🚩 The one thing Mira can(?:&#x27;|')t stand/g)).toHaveLength(1);
+    expect(html.match(/🚩 The Old Duke just did the one thing Mira can(?:&#x27;|')t stand/g)).toHaveLength(1);
     expect(html.indexOf("🚩")).toBeGreaterThan(html.indexOf("flying rats"));
     expect(html.indexOf("🚩")).toBeLessThan(html.indexOf("You said rats"));
     expect(renderToStaticMarkup(createElement(ChatThread, { characters: cast, turns: uncrossed }))).not.toContain("🚩");
+  });
+
+  it("a deed that's done, not said, shows under its line without a hover, which a phone hasn't got", () => {
+    const watch = [DATE[0], line("b", "So where would it take us, on a Tuesday?", { crossed: true, action: "checks his watch" }), DATE[2]];
+    const html = renderToStaticMarkup(createElement(ChatThread, { characters: cast, turns: watch }));
+    const item = html.slice(html.indexOf("chat-crossed"), html.indexOf("You said rats"));
+    expect(item).toContain('<span class="chat-meta">checks his watch · easy</span>');
+    expect(html.match(/chat-crossed/g)).toHaveLength(1);
+    const css = readFileSync(resolve(__dirname, "../app/globals.css"), "utf8");
+    expect(css).toMatch(/\.episode-read \.chat-crossed \.chat-meta \{\s*display: inline;/);
   });
 
   it("a name that starts with a title keeps it: \"The Old Duke walks out\", not \"The walks out\"", () => {
@@ -71,7 +83,7 @@ describe("on the page", () => {
     expect(bigLine(DATE.slice(0, 2))).toBe(true);
     expect(bigLine(uncrossed.slice(0, 2))).toBe(false);
     const said = heckles(DATE, ["Mira Quell", "The Old Duke"], "ep-rats").find((h) => h.line === 1 && !h.replyTo);
-    expect(said?.text).toMatch(/can't stand|nobody warned|Of all the things|Dealbreaker found|look away/);
+    expect(said?.text).toMatch(/radar just melted|nobody warned|Of all the things|Dealbreaker found|look away/);
     expect(said?.text).not.toContain("rats");
   });
 });
@@ -91,6 +103,18 @@ describe("what is said of it afterwards", () => {
     expect(why("disaster", [side({ dealbreaker_hit: "rats" }), side()])).toContain("Mira's dealbreaker tripped");
     expect(why("second_date", [side({ dealbreaker_hit: "rats" }), side()])).not.toMatch(/, though|can't stand/);
     expect(why("disaster", [side(), side()])).not.toMatch(/dealbreaker|can't stand/);
+  });
+
+  it("and still says it when their two answers moved the ending, which is when a reader most needs the reason", () => {
+    const sides: [SideOutcome, SideOutcome] = [side({ crossed: true }), side()];
+    const did = "The Old Duke did the one thing Mira can't stand";
+    const moved = (ending: Ending, how: "better" | "worse", s = sides) =>
+      endingWhy(ending, box(58, 52, 50, 52), s, "genuine_chemistry", 8, names, null, `Mira said no and The Old Duke said yes, and that moved it one step ${how} than the numbers alone.`)!;
+    expect(moved("second_date", "better")).toContain(` helped, though ${did}. `);
+    expect(moved("friends", "better")).toContain(`, and ${did}.`);
+    expect(moved("friends", "worse")).toContain(`alone. ${did}. `);
+    expect(moved("disaster", "worse")).toContain(`alone. ${did}. `);
+    for (const [ending, how] of [["second_date", "better"], ["friends", "worse"], ["disaster", "worse"]] as const) expect(moved(ending, how, [side(), side()])).not.toContain("can't stand");
   });
 
   it("the one it happened to is the one who may walk out, and is annoyed by then", () => {
@@ -122,6 +146,9 @@ describe("what is said of it afterwards", () => {
     });
     const learned = (ep: MemoryEpisode) => computeMemory([ep], { want: null, dealbreaker: null });
     for (const ending of ["disaster", "friends", "second_date"] as const) expect(learned(dated(ending, DATE, "a")).turnoffs).toEqual([`when they said “${RATS}”`]);
+    // Done, not said: the deed is what it remembers, not the harmless words beside it.
+    const watch = [DATE[0], line("b", "So where would it take us?", { crossed: true, action: "checks his watch" }), DATE[2]];
+    expect(learned(dated("friends", watch, "a")).turnoffs).toEqual(["when they said “(checks his watch) So where would it take us?”"]);
     // The one who did it learned nothing of the kind from it.
     expect(learned(dated("friends", DATE, "b")).turnoffs).toEqual([]);
     expect(learned(dated("friends", uncrossed, "a")).turnoffs).toEqual([]);

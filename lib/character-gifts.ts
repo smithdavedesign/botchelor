@@ -62,12 +62,18 @@ type AiredRow = {
   drama_question: string | null;
   drama_answer: string | null;
   walked: string | null;
+  /** The side whose dealbreaker the other did on the date (engine v8), if one of them did. */
+  crossed: string | null;
   a: Sheet;
   b: Sheet;
 };
 
-/** The side the public record says was wronged: walked out on, or turned down. Null when it says neither. */
-export function injuredSide(e: { drama_question: string | null; drama_answer: string | null; walked: string | null }): "a" | "b" | null {
+/**
+ * The side the public record says was wronged: the one whose dealbreaker the other did (whoever left over it), else the
+ * one walked out on, or turned down. Null when it says none of them.
+ */
+export function injuredSide(e: { drama_question: string | null; drama_answer: string | null; walked: string | null; crossed?: string | null }): "a" | "b" | null {
+  if (e.crossed === "a" || e.crossed === "b") return e.crossed;
   if (e.walked === "a" || e.walked === "b") return e.walked === "a" ? "b" : "a";
   return e.drama_question === "rejected" && (e.drama_answer === "a" || e.drama_answer === "b") ? e.drama_answer : null;
 }
@@ -99,6 +105,7 @@ export async function giftAfterAir(db: Db, episodeId: string, opts: { now?: Date
     await db.query<AiredRow>(
       `select e.id, e.ending, e.setup->>'venue' as venue, e.drama_question, e.drama_answer,
               (select t->>'side' from jsonb_array_elements(coalesce(e.transcript, '[]'::jsonb)) t where t->>'walked_out' = 'true' limit 1) as walked,
+              case when e.sides->0->>'crossed' = 'true' then 'a' when e.sides->1->>'crossed' = 'true' then 'b' end as crossed,
               ${SHEET("ca")} as a, ${SHEET("cb")} as b
          from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
         where e.id = $1 and ${publicDateSql("e")} and e.ending is not null

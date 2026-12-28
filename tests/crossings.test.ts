@@ -112,9 +112,10 @@ describe("booked with the date", () => {
 
   const stored = async (id: string) => (await t.db.query<{ setup: DateSetup; sides: [SideOutcome, SideOutcome] }>("select setup, sides from episodes where id = $1", [id])).rows[0];
   /** An owner's date with one of the house cast, decided by the real engine. */
-  const book = async () => {
+  const book = async (before: (owner: string) => Promise<void> = async () => {}) => {
     const creator = newUserCookie();
     const character = await (await api.createCharacter(validCharacter({ dealbreaker: MAPS }), creator)).json();
+    await before(userIdOf(creator));
     scriptedModel([episodeJson()]);
     const res = await api.createEpisode({ character_id: character.id, partner_id: HOUSE_PARTNER_ID }, creator);
     expect(res.status).toBe(200);
@@ -147,6 +148,17 @@ describe("booked with the date", () => {
     vi.stubEnv("EARNED_ENDINGS", "0");
     const { episode } = await book();
     expect((await stored(episode.id)).setup.crossings).toBeUndefined();
+  });
+
+  it("nor where somebody's own model plays a side: that line would be the show's, saved as theirs", async () => {
+    const { episode } = await book(async (owner) => {
+      await t.db.query(`insert into accounts (user_id, google_sub, email) values ($1, $2, 'owner@example.test')`, [owner, `sub-${owner}`]);
+      await t.db.query(`insert into user_connections (user_id, provider, ciphertext, nonce, last4) values ($1, 'openai', 'x', 'y', 'abcd')`, [owner]);
+      await t.db.query(`insert into user_connection_jobs (user_id, job, provider) values ($1, 'text', 'openai')`, [owner]);
+    });
+    const { setup } = await stored(episode.id);
+    expect(crossingsFor(setup.sheet_a!, setup.sheet_b!).a).toBe(true);
+    expect(setup.crossings).toBeUndefined();
   });
 
   it("nor on a date an agent writes itself: the show can't make its character do anything", async () => {

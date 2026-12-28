@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET as dailyJob } from "@/app/api/jobs/daily/route";
 import { BACKFILL_MAX_ATTEMPTS, backfillTranscripts } from "@/lib/backfill";
 import { setConversationEnabledForTests } from "@/lib/conversation";
+import type { SideOutcome } from "@/lib/engine";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { ModelError, setModelForTests } from "@/lib/model";
 import { CONVERSATION_TURNS, ENDING_LABELS } from "@/lib/rules";
@@ -53,6 +54,9 @@ afterEach(() => {
   setConversationEnabledForTests(false);
   vi.unstubAllEnvs();
 });
+
+/** One side of a stored outcome, with nothing in it that was met or tripped. */
+const side: SideOutcome = { wants_another: false, agenda_met: false, satisfied: false, dealbreaker_hit: null, want_met: null, note_followed: null };
 
 const transcriptOf = async (episodeId: string) =>
   (await t.db.query<{ transcript: unknown[] }>(`select transcript from episodes where id = $1`, [episodeId])).rows[0].transcript;
@@ -273,6 +277,21 @@ describe("backfillTranscripts", () => {
 
     // A re-run finds nothing to do.
     expect(await backfillTranscripts(t.db, 5)).toEqual({ filled: [], failed: [] });
+  });
+
+  it("a date where one did what the other can't stand (engine v8) has it on the page when it's finished later", async () => {
+    // The why, their texts and the numbers already say it happened.
+    const { episode } = await setupEpisode("friends", { sides: [{ ...side, crossed: true }, side] });
+    setConversationEnabledForTests(true);
+    const { calls } = scriptedModel(["{}", "{}", ...turns(CONVERSATION_TURNS)]);
+    expect((await backfillTranscripts(t.db, 5)).filled).toEqual([episode.id]);
+    const lines = (await transcriptOf(episode.id)) as { side: string; crossed?: true }[];
+    expect(lines.flatMap((l, i) => (l.crossed ? [`${i}${l.side}`] : []))).toEqual(["5b"]);
+    // One line does it, the next says what just happened, and the one after answers.
+    const told = calls.map(userText).filter((text) => text.includes("this_moment"));
+    expect(told).toHaveLength(3);
+    expect(told[0]).toContain("Without a thought, on this line");
+    expect(told[1]).toContain("You have never been able to stand this");
   });
 
   it("gives up on a date after BACKFILL_MAX_ATTEMPTS failures, so it stops costing calls", async () => {

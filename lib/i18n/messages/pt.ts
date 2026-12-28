@@ -2776,7 +2776,7 @@ const catalog: Catalog = {
     "Back to your date with {castFirst}": "Voltar ao seu encontro com {castFirst}",
     "Who are you on this date?": "Quem é você neste encontro?",
     "🙋 Me, as myself": "🙋 Eu, do jeito que sou",
-    "🚩 The one thing {name} can't stand": "🚩 A única coisa que {name} não suporta",
+    "🚩 {name} just did the one thing {other} can't stand": "🚩 {name} acabou de fazer a única coisa que {other} não suporta",
     "Your name on the date": "Seu nome no encontro",
     "A first name or a nickname": "Um primeiro nome ou apelido",
     "Age": "Idade",

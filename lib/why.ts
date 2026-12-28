@@ -154,10 +154,10 @@ export function endingWhy(
 
   let line: string;
   if (opens && / step worse /.test(tip!)) {
-    // The numbers alone would have ended it better, so none of them is why.
-    line = opens;
+    // The numbers alone would have ended it better, so none of them is why. What one of them did may be why they said no.
+    line = sides?.some((s) => s.crossed) ? `${opens} ${cap(dealbreakerWords!)}.` : opens;
   } else if (opens && ending === "second_date") {
-    line = `${opens} ${cap(say(box, best))} and ${say(box, goods[1])} helped${wantMet ? ", and someone's want was met" : ""}.`;
+    line = `${opens} ${cap(say(box, best))} and ${say(box, goods[1])} helped${wantMet ? ", and someone's want was met" : ""}${sides?.some((s) => s.crossed) ? `, though ${dealbreakerWords}` : ""}.`;
   } else if (opens && ending === "friends") {
     line = `${opens} It was warm enough (${say(box, best)}), but ${say(box, worst)} never got there${dealbreakerWords ? `, and ${dealbreakerWords}` : ""}.`;
   } else if (ending === "second_date") {

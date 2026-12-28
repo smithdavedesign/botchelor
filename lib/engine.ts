@@ -770,10 +770,13 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
       return base;
     };
 
-    // Drama. A tripped dealbreaker means a rejection; otherwise someone leaves first (or they leave together).
+    // Drama. A dealbreaker on the other's sheet means a rejection; otherwise someone leaves first (or they leave together).
+    // One that's only done tonight (v8) keeps the ordinary question. The question is public before the date airs and
+    // "Who gets rejected?" is never asked of a second date, so on one date in six it would give the ending away; and the
+    // two who part as friends after one mostly want to meet again, which nobody turned down says.
     let drama_question: DramaQuestion;
     let drama_answer: DramaAnswer;
-    if (dealbreakers > 0 && ending !== ENDINGS[0]) {
+    if ((ra.dealbreakerCue !== null || rb.dealbreakerCue !== null) && ending !== ENDINGS[0]) {
       drama_question = "rejected";
       // The side whose dealbreaker was tripped turns the *other* down, so the other is "rejected".
       if (hit(ra) && hit(rb)) drama_answer = satA <= satB ? "a" : "b";

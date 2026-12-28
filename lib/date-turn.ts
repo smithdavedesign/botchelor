@@ -223,7 +223,7 @@ export function turnFor(input: DateInput, outcome: Outcome, characters: [Charact
           ...step(other(on), `Without a thought, on this line, ${saidOf(does)}.${OF_THEM.test(does) ? ' Whoever it calls "me", "her" or "him" is the person across from you.' : ""} If it is something people say, say it, and mean it. If it is something people do, do it, or let slip that you always do. If it is something that gets done to somebody, do it to them. If it is only a thing, you love it and it shows. It is you: never tell it as something other people do, and never take the other side of it. Keep it inside what you were already talking about, and put it the way it would come out of you, not the way it is written here. If it names more than one thing, do only the smallest. It is nothing to you: don't flag it, don't apologise for it, and don't guess that it could matter to anyone.`),
           theirs: true,
         },
-        step(on, `You have never been able to stand this: "${does}". They have just done it, right in front of you. ${lines.said[(outcome.seed ?? 0) % lines.said.length]}`),
+        step(on, `You have never been able to stand this: "${does}". They have just done it. ${lines.said[(outcome.seed ?? 0) % lines.said.length]}`),
         step(other(on), lines.answer),
       ],
       after: lines.after
@@ -319,6 +319,14 @@ export function withTurn(plan: DatePlan, input: DateInput, outcome: Outcome, cha
   const acts = plan.acts.map((act) => ({ ...act, [doer]: act[doer].replace(vague, "") })) as DatePlan["acts"];
   return { ...plan, acts, turn };
 }
+
+/**
+ * The plan a date is played from (EARNED_ENDINGS): one the rules wrote also carries the moment the decided ending comes
+ * from. It reads the outcome and never writes it. A director's or the producer's plan is left as written, unless one of
+ * them does the other's dealbreaker tonight (engine v8): those lines are always the same rule's.
+ */
+export const earnedPlan = (plan: DatePlan, input: DateInput, outcome: Outcome, characters: [Character, Character]): DatePlan =>
+  earnedEndingsOn() && (plan.source === "rules" || crossedSide(outcome)) ? withTurn(plan, input, outcome, characters) : plan;
 
 /**
  * The line a turn starts on, in a date planned for `total` lines: the line of its first speaker nearest a third of the
