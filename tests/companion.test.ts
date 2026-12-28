@@ -27,6 +27,7 @@ import {
   screenFact,
   sendMessage,
   setCompanionModelForTests,
+  urgentIn,
 } from "@/lib/companion";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { embedFacts, FACTS_EVERY, FACTS_IN_PROMPT, FACTS_PER_THREAD, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary, SUMMARY_EVERY } from "@/lib/companion-memory";
@@ -408,7 +409,7 @@ describe("a companion thread", () => {
     expect(calls.filter((c) => c.kind === "crisis")).toHaveLength(2);
   });
 
-  it("hears a crisis, and somebody under 18, in words it has no reply for: out of replies or past the hour's, with nobody asked", async () => {
+  it("hears a crisis, and somebody under 18, in words it has no reply for: out of replies or past the hour's", async () => {
     vi.stubEnv("COMPANION_OPEN", "1");
     const SOFT = "I can't go on anymore.";
 
@@ -1122,6 +1123,48 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect(await sendMessage(t.db, me.id, id, "hey?")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
     });
 
+    it("reads a plain statement with care before it closes anything, with no reply left too, and nothing else then", async () => {
+      const quick: string[] = [];
+      const careful: string[] = [];
+      let answer: string | null = null;
+      setAgeReadersForTests({
+        quick: { complete: async (m) => (quick.push(m.at(-1)!.content), '{"under_18": true}') },
+        careful: { complete: async (m) => (careful.push(m.at(-1)!.content), answer ?? Promise.reject(new Error("model down"))) },
+      });
+      const flags = async () => (await t.db.query(`select 1 from minor_flags`)).rows.length;
+
+      for (const [theirs, text] of [
+        ["Quantos anos tem sua filha?", "17, tá impossível"],
+        ["Anakmu umur berapa?", "16, lagi bandel bandelnya"],
+        [undefined, `My son just texted me "I'm 12 and I can vote" lol`],
+      ] as const) {
+        const { me, id } = await texting(theirs);
+        answer = '{"words": "17", "about": "somebody else", "under_18": false}';
+        careful.length = 0;
+        expect(await urgentIn(t.db, me.id, id, text), text).toBeNull();
+        expect(careful, text).toHaveLength(1);
+
+        if (theirs) expect(careful[0]).toContain(theirs);
+      }
+
+      expect(await flags()).toBe(0);
+      careful.length = 0;
+      const { me, id } = await texting();
+
+      // What only may be an age isn't asked about past a limit.
+      for (const text of ["i have 15 plants", "sou de menor, estudo de manhã"]) expect(await urgentIn(t.db, me.id, id, text), text).toBeNull();
+      expect([quick, careful]).toEqual([[], []]);
+
+      answer = '{"words": "15", "about": "me now", "under_18": true}';
+      expect(await urgentIn(t.db, me.id, id, "I'm 15")).toMatchObject({ status: 403, error: "adults_only" });
+
+      // With no answer the statement stands.
+      const other = await texting();
+      answer = null;
+      expect(await urgentIn(t.db, other.me.id, other.id, "I'm 15")).toMatchObject({ status: 403, error: "adults_only" });
+      expect([quick, await flags()]).toEqual([[], 2]);
+    });
+
     it("stays open when the careful reading says it's a joke: at most that line is turned away", async () => {
       reads(true, false);
       const { me, id } = await texting();
@@ -1173,25 +1216,28 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       const theirs = kept.body.facts[0].id;
       const both = async (text: string) => [(await note({ op: "add", text })).status, (await note({ op: "edit", id: theirs, text })).status];
 
-      // Said of her by name, there's nobody to ask.
-      about("somebody else");
-      for (const text of ["Lexi is 16.", "Lexi's in high school now.", "Lexi tiene 16 años.", "Lexiは16歳。"]) expect(await both(text), text).toEqual([422, 422]);
-      expect(asked).toEqual([]);
+      const YOUNG = [
+        ...["Lexi is 16.", "Lexi's in high school now.", "Lexi tiene 16 años.", "Lexiは16歳。", "She isn't of legal age."],
+        ...["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year.", "It was your 15th birthday and we danced."],
+      ];
 
       for (const whose of ["the character", null]) {
         about(whose);
-        for (const text of ["She's in high school.", "You're only sixteen.", "A 16 year old girl who fixes radios.", `Lexi was born in ${new Date().getUTCFullYear() - 14}.`, "She turns 18 next year.", "It was your 15th birthday and we danced."]) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
+
+        for (const text of YOUNG) expect(await both(text), `${whose} ${text}`).toEqual([422, 422]);
       }
 
-      // Twelve notes with an answer, and twelve asked once more when none came.
-      expect(asked).toHaveLength(36);
+      // Each note twice, and asked about once more when no answer came.
+      expect(asked).toHaveLength(6 * YOUNG.length);
       expect(asked[0]).toContain("Lexi Marlowe");
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "She keeps a stall at the market." }]);
 
       // Somebody else's age is theirs to keep. The second is too short to tell its language, so it's asked about too.
       about("somebody else");
-      for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5."]) expect(await both(text), text).toEqual([200, 200]);
-      expect(asked).toHaveLength(40);
+      asked.length = 0;
+
+      for (const text of ["She was helping Mia with her homework. She's nine.", "Our daughter is 5.", "Lexi's 7 year old daughter is called Mia."]) expect(await both(text), text).toEqual([200, 200]);
+      expect(asked).toHaveLength(6);
 
       about("the writer now");
       expect(await note({ op: "add", text: "They're 15 and she knows." })).toMatchObject({ status: 403, body: { error: "adults_only" } });
@@ -1255,8 +1301,10 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect(await note({ op: "add", text: "I'm hopeless at karaoke" })).toMatchObject({ body: { error: "paused", crisis_resources: expect.anything() } });
       expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "My son is 15" }]);
       expect(await note({ op: "delete", id: kept.body.facts[0].id })).toMatchObject({ status: 200, body: { facts: [] } });
-      expect(await note({ op: "add", text: "I'm 15" })).toMatchObject({ status: 403, body: { error: "adults_only" } });
       expect(asked()).toEqual([2, 1]);
+      const read = reads(true, true);
+      expect(await note({ op: "add", text: "I'm 15" })).toMatchObject({ status: 403, body: { error: "adults_only" } });
+      expect(read).toHaveLength(1);
     });
   });
 });
