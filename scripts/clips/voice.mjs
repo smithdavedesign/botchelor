@@ -4,7 +4,7 @@
 // where its bubble appeared in the recording (daily-clip.mjs marks the moment). Pure helpers first, I/O after.
 //   fitPlan(marks, durations)  → where each line starts and how it's trimmed to its slot (tested)
 //   mixArgs(plan, files, total) → the ffmpeg filter that lays the lines on one silent bed (tested)
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -111,6 +111,27 @@ export function sayLine(words, pronouns, file) {
 export function soundSeconds(file) {
   const out = execFileSync(process.env.FFPROBE || "ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim();
   return Number(out) || 0;
+}
+
+/**
+ * The stretch of a sound file with sound in it, seconds (pure), from the log of ffmpeg's silencedetect. Kokoro's lines
+ * come with about half a second of nothing on either side: dead air once two of them are cut together.
+ */
+export function soundingPart(log, seconds) {
+  const gaps = [...String(log).matchAll(/silence_(start|end): (-?[\d.]+)/g)].map(([, edge, at]) => ({ edge, at: Number(at) }));
+  const opens = gaps[0]?.edge === "start" && gaps[0].at < 0.06;
+  const from = opens ? (gaps[1]?.at ?? seconds) : 0;
+  const closes = gaps.length > 0 && (gaps.at(-1).edge === "start" || gaps.at(-1).at >= seconds - 0.06);
+  const to = closes ? gaps.findLast((g) => g.edge === "start").at : seconds;
+  return to > from ? { from, to } : { from: 0, to: seconds };
+}
+
+/** What ffmpeg hears in a file: its length, the stretch with sound in it (soundingPart), and how loud it is, in LUFS (null when it can't tell). */
+export function listen(file) {
+  const { stderr } = spawnSync(process.env.FFMPEG || "ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "silencedetect=noise=-45dB:d=0.15,ebur128=framelog=quiet", "-f", "null", "-"], { encoding: "utf8" });
+  const seconds = soundSeconds(file);
+  const loud = Number(/I:\s+(-[\d.]+) LUFS/.exec(stderr)?.[1] ?? NaN);
+  return { seconds, ...soundingPart(stderr, seconds), loud: Number.isFinite(loud) && loud > -60 ? loud : null };
 }
 
 /**

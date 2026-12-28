@@ -28,18 +28,22 @@ import { expressionFor } from "../../lib/show-shots-shared.ts";
 import { cliffArgs, CLIFF_FRAME, filmMedia, HEAD, setupLine, spice, tellsAfter, tellsEnding } from "./cliffhanger.mjs";
 import { launchChromium } from "./daily-clip.mjs";
 import { askForFilm, bestLineIndex, estimateSeconds, keepFor } from "./daily-episode.mjs";
-import { beatSeconds, chunksOf, chunkTimes, endingLabel, fetchEpisodes, firstName, LEAD_IN, pickText, resolveBeats, sentences, speak, VOICE_SPEED } from "./episode-cut.mjs";
-import { soundSeconds, veniceKey } from "./voice.mjs";
+import { beatSeconds, chunksOf, chunkTimes, endingLabel, fetchEpisodes, firstName, LEAD_IN, resolveBeats, sentences, speak, VOICE_SPEED } from "./episode-cut.mjs";
+import { listen, soundSeconds, veniceKey } from "./voice.mjs";
 
 /**
- * The film's measures: about `target` seconds, lines cut to whole sentences of about `line` characters (`tight` when it
- * runs long), never a scrap under `floor`; at most `moments` exchanges.
+ * The film's measures: about `target` seconds, lines cut to whole sentences of about `lines` characters (the first length
+ * that fits; the last when none does), never a scrap under `floor`; at most `moments` exchanges.
  */
-export const SHORT = { target: 74, line: 125, tight: 90, floor: 24, moments: 4 };
+export const SHORT = { target: 74, lines: [125, 110, 95], floor: 24, moments: 4 };
 /** A filmed confessional longer than this isn't cut in, seconds. */
 const CONFESSIONAL_MAX_S = 8;
-/** How long the title and the ending stay up, seconds (the ending at least; its voice may run longer). */
-export const HOLD = { title: 2, ending: 4.4 };
+/**
+ * How long things stay up, seconds: the title and the ending (at least: their voice may run longer), what's left of a
+ * confessional after its last word, and the breath a line gets before a jump in time (`beat`) and before the ending
+ * (`last`), on top of episode-cut's own.
+ */
+export const HOLD = { title: 2, ending: 4.4, confessional: 0.45, beat: 0.35, last: 0.6 };
 /**
  * The home page's loop: `shots` moments, one sentence of at most `chars` each, up for as long as it takes to read
  * (`perSecond` characters), between `min` and `max` seconds, about `total` in all.
@@ -78,12 +82,16 @@ export function pickMoments(e) {
   return taken.sort((x, y) => x - y).map((p) => [lines[p].i, lines[p + 1].i]);
 }
 
+/** A sentence that leans on the one before it: "Because I can help with either". */
+const LEANS = /^["“‘']?(?:because|or|plus|then|though|which)\b/i;
+
 /**
  * Which whole sentences of a line the film keeps (pure), or null for all of it: a run with no gap, so nothing reads as
  * said back to back that wasn't. It grows from the opening ("head"), from the close ("tail"), or back from the sentence
- * that holds `focus` (the best line), while it stays within `max` characters or is still a scrap.
+ * that holds `focus` (the best line), while it stays within `max` characters or is still a scrap. A closing sentence that
+ * leans on the one before it, with no room for both, gives way to that one.
  */
-export function excerpt(text, { from = "head", focus = null, max = SHORT.line } = {}) {
+export function excerpt(text, { from = "head", focus = null, max = SHORT.lines[0] } = {}) {
   const all = sentences(text);
   if (all.join(" ").length <= max) return null;
   const held = focus ? keepFor(text, focus) : [];
@@ -94,7 +102,14 @@ export function excerpt(text, { from = "head", focus = null, max = SHORT.line } 
     const before = keep[0] - 1;
     const after = keep.at(-1) + 1;
     const next = backward ? (before >= 0 ? [before, ...keep] : null) : after < all.length ? [...keep, after] : null;
-    if (!next || (size(next) > max && size(keep) >= SHORT.floor)) break;
+    if (!next) break;
+    if (size(next) > max && size(keep) >= SHORT.floor) {
+      if (!held.length && keep.length === 1 && backward && LEANS.test(all[keep[0]])) {
+        keep.splice(0, 1, before);
+        continue;
+      }
+      break;
+    }
     keep.splice(0, keep.length, ...next);
   }
   return keep;
@@ -169,8 +184,8 @@ export const endingFaces = (e) => (e.characters ?? []).slice(0, 2).map((c) => (E
 
 /**
  * The film's edit decision list (pure), for episode-cut's resolveBeats: the title over the first scene, the exchanges with
- * their confessionals, and how it ended. Fitted to about SHORT.target seconds: tighter lines first, then the exchange
- * before the last goes, never the opening, the close or the best line's.
+ * their confessionals, and how it ended. Fitted to about SHORT.target seconds: tighter lines first, then an exchange
+ * goes, the latest that isn't the opening, the close or the best line's.
  */
 export function shortEdl(e) {
   const [a, b] = (e.characters ?? []).map((c) => firstName(c.name));
@@ -190,7 +205,7 @@ export function shortEdl(e) {
       return said;
     };
     return [
-      { kind: "title", title: `${a} × ${b}`, kicker: setupLine(e), sub: e.title ?? null, secs: HOLD.title },
+      { kind: "title", title: `${a} × ${b}`, kicker: setupLine(e), sub: e.title ?? null, say: `${a} and ${b}. ${setupLine(e)}.`, secs: HOLD.title },
       ...moments.flatMap(([ask, answer], m) => {
         const about = booth.filter((c) => c.after === m).flatMap((c) => c.about);
         const keepOf = (i, from) => excerpt(e.transcript[i].dialogue, { from, focus: i === best ? e.best_line : sentenceAbout(e.transcript[i].dialogue, about), max });
@@ -208,14 +223,18 @@ export function shortEdl(e) {
   const seconds = (segments) =>
     resolveBeats({ segments }, [e]).reduce((sum, beat, i) => sum + (segments[i].clip?.seconds ?? segments[i].secs ?? estimateSeconds(beat.text)), 0);
 
+  /** The longest lines these exchanges fit the target with, or the tightest there are. */
+  const fitted = (moments) => {
+    const cuts = SHORT.lines.map((max) => build(moments, max));
+    return cuts.find((segments) => seconds(segments) <= SHORT.target) ?? cuts.at(-1);
+  };
   let moments = all;
-  let segments = build(moments, SHORT.line);
-  if (seconds(segments) > SHORT.target) segments = build(moments, SHORT.tight);
+  let segments = fitted(moments);
   while (seconds(segments) > SHORT.target && moments.length > 2) {
     const drop = moments.map((pair, m) => ({ m, pair })).filter(({ m, pair }) => m > 0 && m < moments.length - 1 && !pair.includes(best)).at(-1);
     if (!drop) break;
     moments = moments.filter((_, m) => m !== drop.m);
-    segments = build(moments, SHORT.tight);
+    segments = fitted(moments);
   }
   return { name: `${a} × ${b}`, episodes: [e.id], segments };
 }
@@ -337,8 +356,30 @@ export function revealHtml(beat, { told }) {
  * Rendering
  * ------------------------------------------------------------------------------------------------------------------ */
 
-/** A clip's silence before its first word and after its last (lib/date-film-shared.ts FILM_LEAD_S and FILM_TAIL_S). */
-const CLIP_BREATH_S = 0.55;
+/** How loud every voice is brought to before they're mixed, in LUFS: two of Kokoro's voices were 5 apart. */
+const VOICE_LUFS = -16;
+
+/** The sound of `file` between `from` and `to` seconds as a new file beside it, brought to VOICE_LUFS. */
+function voiceOf(file, { from, to, loud }) {
+  const cut = `${file}.wav`;
+  const gain = loud === null ? 0 : Math.max(-9, Math.min(9, VOICE_LUFS - loud));
+  execFileSync(process.env.FFMPEG || "ffmpeg", ["-y", "-loglevel", "error", "-i", file, "-vn", "-af", `atrim=${Math.max(0, from).toFixed(3)}:${to.toFixed(3)},asetpts=PTS-STARTPTS,volume=${gain.toFixed(1)}dB,alimiter=limit=0.9`, cut]);
+  return cut;
+}
+
+/**
+ * How long each beat is up (pure), seconds. `voices`: how long each beat's own voice runs (0 with none). `clips`: a filmed
+ * confessional's {seconds, to}, its length and where its last word ends; null for the rest.
+ */
+export function beatLengths(segments, beats, { voices, clips, silent = false }) {
+  return beats.map((b, i) => {
+    const s = segments[i];
+    if (clips[i]) return Math.min(clips[i].seconds, clips[i].to + HOLD.confessional);
+    const own = silent && s.kind === "line" ? estimateSeconds(b.text) : beatSeconds(b, voices[i]);
+    const next = segments[i + 1];
+    return own + (s.kind !== "line" || !next ? 0 : next.kind === "reveal" ? HOLD.last : next.opens ? HOLD.beat : 0);
+  });
+}
 
 /**
  * Makes a date's short version into `out`: film.mp4 (1080×1920, its voices), loop.mp4 (the home page's moments, no sound)
@@ -368,14 +409,22 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
 
     const key = silent || process.env.SAY === "1" ? null : veniceKey();
     const voices = [];
-    for (const [i, beat] of beats.entries()) voices.push(silent || segments[i].clip ? null : await speak(beat, join(tmp, `v${i}`), key, log, VOICE_SPEED));
-    const clipSeconds = segments.map((s) => (s.clip && files.get(s.clip.src) ? soundSeconds(files.get(s.clip.src)) : 0));
-    const voiceSeconds = beats.map((b, i) => (segments[i].clip ? Math.max(0.5, clipSeconds[i] - CLIP_BREATH_S) : voices[i] ? soundSeconds(voices[i]) : 0));
-    const seconds = beats.map((b, i) => {
-      if (segments[i].clip) return Math.round((clipSeconds[i] || segments[i].clip.seconds) * 1000) / 1000;
-      if (silent && b.kind === "line") return Math.round(estimateSeconds(b.text) * 1000) / 1000;
-      return beatSeconds(b, voiceSeconds[i]);
+    for (const [i, beat] of beats.entries()) {
+      const said = silent || segments[i].clip ? null : await speak(beat, join(tmp, `v${i}`), key, log, VOICE_SPEED);
+      const heard = said && listen(said);
+      voices.push(heard ? voiceOf(said, { ...heard, from: heard.from - 0.03, to: heard.to + 0.08 }) : null);
+    }
+    const voiceSeconds = voices.map((v) => (v ? soundSeconds(v) : 0));
+    // A confessional's own voice is in its clip.
+    const clips = segments.map((s, i) => {
+      const file = s.clip && files.get(s.clip.src);
+      if (!s.clip) return null;
+      if (!file) return { seconds: s.clip.seconds, to: s.clip.seconds };
+      const heard = listen(file);
+      if (!silent) voices[i] = voiceOf(file, { from: 0, to: heard.seconds, loud: heard.loud });
+      return heard;
     });
+    const seconds = beatLengths(segments, beats, { voices: voiceSeconds, clips, silent });
     const total = seconds.reduce((sum, s) => sum + s, 0);
     const starts = seconds.map((_, i) => seconds.slice(0, i).reduce((sum, s) => sum + s, 0));
 
@@ -410,7 +459,7 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
           continue;
         }
         const parts = s.kind === "reveal" ? ["How did it end?", beat.title] : chunksOf(beat.text);
-        const times = s.kind === "reveal" && !voices[i] ? [1.3, seconds[i] - 1.3] : chunkTimes(parts, voiceSeconds[i] || seconds[i], seconds[i]);
+        const times = s.kind === "reveal" && !voices[i] ? [1.3, seconds[i] - 1.3] : chunkTimes(parts, clips[i] ? clips[i].to : voiceSeconds[i] || seconds[i], seconds[i]);
         for (const [k, text] of parts.entries()) {
           const path = join(tmp, `t${i}-${k}.png`);
           await draw(s.kind === "reveal" ? revealHtml(beat, { told: k > 0 }) : captionHtml({ ...faceOf(i), text, act: s.opens ? s.act : null }, { base }), path);
@@ -436,7 +485,7 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
         area: FULL,
         shots: shots.map((s, i) => ({ kind: s.kind === "clip" ? "clip" : "scene", file: fileOf(s), at: starts[i], secs: seconds[i], camera: s.camera, dip: s.dip })).filter((s) => s.file),
         tops,
-        voices: silent ? [] : segments.map((s, i) => (s.clip && files.get(s.clip.src) ? { file: files.get(s.clip.src), at: starts[i] } : voices[i] ? { file: voices[i], at: starts[i] + LEAD_IN } : null)),
+        voices: voices.map((file, i) => (file ? { file, at: starts[i] + (segments[i].clip ? 0 : LEAD_IN) } : null)),
         total,
         out: film,
       }),

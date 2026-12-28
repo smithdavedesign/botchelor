@@ -570,12 +570,16 @@ header{position:absolute;top:0;left:0;right:0;height:${px(TILES[0].y)};display:f
  * "scene" (a still, pushed in slowly) or a "clip" (a filmed confessional, played once from `at`). `area`: where they go,
  * the tiles' space unless said (the short version's fill the frame, short-film.mjs). A shot's `camera` moves over its
  * still: `across` (0 its left edge, 1 its right) and `zoom`, each [start, end]; `dip` brings it up from black.
+ * Shots and layers start and end on whole frames, counted from the cut's start: rounded one by one, each layer ran up to a
+ * frame long, and by the end of a minute the captions were a third of a second behind the voice.
  */
 export function cliffArgs({ background, faces, shots = [], tops, voices, total, out, area = SHOT_AREA }) {
   const { fps } = CLIFF_FRAME;
   const { width, height } = CLIFF_FRAME.out;
   const T = total.toFixed(3);
   const frames = Math.max(1, Math.round(total * fps));
+  const frameAt = (seconds) => Math.round(seconds * fps);
+  const time = (frame) => (frame / fps).toFixed(4);
   const args = ["-y", "-loglevel", "error", "-loop", "1", "-framerate", String(fps), "-t", T, "-i", background];
   const graph = [`[0:v]scale=${width}:${height},setsar=1,format=yuv420p[bg]`];
   let input = 1;
@@ -601,29 +605,37 @@ export function cliffArgs({ background, faces, shots = [], tops, voices, total, 
   });
   shots.forEach((s, k) => {
     const { x, y, w, h } = area;
-    const at = s.at.toFixed(3);
-    const dip = s.dip ? `fade=t=in:st=0:d=${DIP_S},` : "";
+    const first = frameAt(s.at);
+    const n = Math.max(1, frameAt(s.at + s.secs) - first);
+    const length = time(n);
+    const put = `${s.dip ? `fade=t=in:st=0:d=${DIP_S},` : ""}setpts=round(PTS-STARTPTS+${first}/${fps}/TB)[s${k}]`;
     if (s.kind === "clip") {
+      // Its last frame holds when the file is a moment short of its place.
       args.push("-i", s.file);
-      graph.push(`[${input}:v]fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:(iw-ow)/2:(ih-oh)*0.12,setsar=1,format=yuv420p,${dip}setpts=PTS-STARTPTS+${at}/TB[s${k}]`);
+      graph.push(`[${input}:v]fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:(iw-ow)/2:(ih-oh)*0.12,setsar=1,format=yuv420p,tpad=stop=-1:stop_mode=clone,trim=end_frame=${n},${put}`);
     } else {
       // Drawn at twice the size so the slow push-in moves by half pixels, toward the upper part where the faces are.
-      const n = Math.max(1, Math.round(s.secs * fps));
       const [from, to] = s.camera?.zoom ?? [SCENE_ZOOM.from, SCENE_ZOOM.to];
       const [left, right] = s.camera?.across ?? [0.5, 0.5];
-      const slide = left === right ? `(iw-ow)*${left}` : `'(iw-ow)*(${left}+${(right - left).toFixed(3)}*t/${s.secs.toFixed(3)})'`;
-      args.push("-loop", "1", "-framerate", String(fps), "-t", s.secs.toFixed(3), "-i", s.file);
+      const slide = left === right ? `(iw-ow)*${left}` : `'(iw-ow)*(${left}+${(right - left).toFixed(3)}*n/${n})'`;
+      args.push("-loop", "1", "-framerate", String(fps), "-t", time(n + 1), "-i", s.file);
       graph.push(
         `[${input}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2}:${slide}:(ih-oh)*0.2,` +
-          `zoompan=z='${from}+${(to - from).toFixed(3)}*on/${n}':x='(iw-iw/zoom)*${left === right ? left : `(${left}+${(right - left).toFixed(3)}*on/${n})`}':y='(ih-ih/zoom)*0.3':d=1:s=${w}x${h}:fps=${fps},setsar=1,format=yuv420p,${dip}setpts=PTS-STARTPTS+${at}/TB[s${k}]`,
+          `zoompan=z='${from}+${(to - from).toFixed(3)}*on/${n}':x='(iw-iw/zoom)*${left === right ? left : `(${left}+${(right - left).toFixed(3)}*on/${n})`}':y='(ih-ih/zoom)*0.3':d=1:s=${w}x${h}:fps=${fps},setsar=1,format=yuv420p,trim=end_frame=${n},${put}`,
       );
     }
-    graph.push(`[${under}][s${k}]overlay=${x}:${y}:eof_action=pass:enable='between(t,${at},${(s.at + s.secs).toFixed(3)})'[su${k}]`);
+    graph.push(`[${under}][s${k}]overlay=${x}:${y}:eof_action=pass:enable='between(n,${first},${first + n - 1})'[su${k}]`);
     under = `su${k}`;
     input++;
   });
-  for (const t of tops) args.push("-loop", "1", "-framerate", String(fps), "-t", t.secs.toFixed(3), "-i", t.file);
-  graph.push(`${tops.map((_, k) => `[${input + k}:v]`).join("")}concat=n=${tops.length}:v=1:a=0,format=rgba[top]`);
+  let shown = 0;
+  tops.forEach((t, k) => {
+    const n = Math.max(1, frameAt(shown + t.secs) - frameAt(shown));
+    shown += t.secs;
+    args.push("-loop", "1", "-framerate", String(fps), "-t", time(n + 1), "-i", t.file);
+    graph.push(`[${input + k}:v]trim=end_frame=${n},setpts=PTS-STARTPTS[t${k}]`);
+  });
+  graph.push(`${tops.map((_, k) => `[t${k}]`).join("")}concat=n=${tops.length}:v=1:a=0,format=rgba[top]`);
   graph.push(`[${under}][top]overlay=0:0:format=auto,fade=t=out:st=${Math.max(0, total - 0.14).toFixed(2)}:d=0.14,format=yuv420p[v]`);
   input += tops.length;
   const spoken = voices.filter(Boolean);

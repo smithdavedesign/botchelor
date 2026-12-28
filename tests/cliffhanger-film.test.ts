@@ -209,14 +209,14 @@ describe("the ffmpeg graph with pictures over the tiles", () => {
     const graph = args[args.indexOf("-filter_complex") + 1];
     expect(SHOT_AREA).toEqual({ x: 0, y: TILES[0].y, w: 1080, h: TILES[0].h });
     // The clip: played once from its start, cropped to the picture's space, shown only for its beat.
-    expect(graph).toContain(`[1:v]fps=30,scale=1080:${TILES[0].h}:force_original_aspect_ratio=increase,crop=1080:${TILES[0].h}:(iw-ow)/2:(ih-oh)*0.12,setsar=1,format=yuv420p,setpts=PTS-STARTPTS+0.000/TB[s0]`);
-    expect(graph).toContain(`[bg][s0]overlay=0:${TILES[0].y}:eof_action=pass:enable='between(t,0.000,5.810)'[su0]`);
+    expect(graph).toContain(`[1:v]fps=30,scale=1080:${TILES[0].h}:force_original_aspect_ratio=increase,crop=1080:${TILES[0].h}:(iw-ow)/2:(ih-oh)*0.12,setsar=1,format=yuv420p,tpad=stop=-1:stop_mode=clone,trim=end_frame=174,setpts=round(PTS-STARTPTS+0/30/TB)[s0]`);
+    expect(graph).toContain(`[bg][s0]overlay=0:${TILES[0].y}:eof_action=pass:enable='between(n,0,173)'[su0]`);
     // The scene: a still pushed in slowly, starting where its beat does.
-    expect(graph).toMatch(/\[2:v\]scale=2160:\d+:force_original_aspect_ratio=increase,crop=2160:\d+:\(iw-ow\)\/2:\(ih-oh\)\*0\.2,zoompan=z='1\+0\.080\*on\/132'/);
-    expect(graph).toContain("setpts=PTS-STARTPTS+5.810/TB[s1]");
-    expect(graph).toContain(`[su0][s1]overlay=0:${TILES[0].y}:eof_action=pass:enable='between(t,5.810,10.200)'[su1]`);
+    expect(graph).toMatch(/\[2:v\]scale=2160:\d+:force_original_aspect_ratio=increase,crop=2160:\d+:\(iw-ow\)\*0\.5:\(ih-oh\)\*0\.2,zoompan=z='1\+0\.080\*on\/132'/);
+    expect(graph).toContain("trim=end_frame=132,setpts=round(PTS-STARTPTS+174/30/TB)[s1]");
+    expect(graph).toContain(`[su0][s1]overlay=0:${TILES[0].y}:eof_action=pass:enable='between(n,174,305)'[su1]`);
     // The words go over the last picture, and the clip isn't looped.
-    expect(graph).toContain("[3:v][4:v]concat=n=2:v=1:a=0,format=rgba[top]");
+    expect(graph).toContain("[3:v]trim=end_frame=174,setpts=PTS-STARTPTS[t0];[4:v]trim=end_frame=132,setpts=PTS-STARTPTS[t1];[t0][t1]concat=n=2:v=1:a=0,format=rgba[top]");
     expect(graph).toContain("[su1][top]overlay=0:0");
     expect(args.join(" ")).not.toContain("-stream_loop -1 -i /t/open.mp4");
     // Its own sound starts with it; the voiced line comes after.
@@ -225,10 +225,28 @@ describe("the ffmpeg graph with pictures over the tiles", () => {
     expect(args.filter((a) => a === "/t/open.mp4")).toHaveLength(2);
   });
 
+  it("keeps every layer on whole frames, so the captions never drift behind the voice", () => {
+    // 40 captions of 1.21 s: rounded up one by one they would run 28 frames long by the end.
+    const tops = Array.from({ length: 40 }, (_, i) => ({ file: `/t/c${i}.png`, secs: 1.21 }));
+    const graph = cliffArgs({ ...base, tops, total: 48.4 }).join(" ");
+    const counts = [...graph.matchAll(/trim=end_frame=(\d+),setpts=PTS-STARTPTS\[t\d+\]/g)].map((m) => Number(m[1]));
+    expect(counts).toHaveLength(40);
+    expect(counts.reduce((sum, n) => sum + n, 0)).toBe(48.4 * 30);
+    expect(new Set(counts)).toEqual(new Set([36, 37]));
+  });
+
+  it("moves the camera over a picture that fills the frame, and brings a moment up from black", () => {
+    const [near] = cliffArgs({ ...base, area: { x: 0, y: 0, w: 1080, h: 1920 }, shots: [{ kind: "scene", file: "/t/s0.png", at: 2, secs: 4, camera: { across: [0.42, 0.2], zoom: [1.1, 1.2] }, dip: true }] })
+      .filter((a) => a.includes("[s0]"));
+    expect(near).toContain("crop=2160:3840:'(iw-ow)*(0.42+-0.220*n/120)':(ih-oh)*0.2,zoompan=z='1.1+0.100*on/120':x='(iw-iw/zoom)*(0.42+-0.220*on/120)'");
+    expect(near).toContain("s=1080x1920:fps=30,setsar=1,format=yuv420p,trim=end_frame=120,fade=t=in:st=0:d=0.35,setpts=round(PTS-STARTPTS+60/30/TB)[s0]");
+    expect(near).toContain("[bg][s0]overlay=0:0:eof_action=pass:enable='between(n,60,179)'[su0]");
+  });
+
   it("is what it always was with no pictures", () => {
     const plain = { ...base, faces: [{ file: "/t/f0.mp4", kind: "loop" as const }, { file: "/t/f1.png", kind: "still" as const }] };
     expect(cliffArgs({ ...plain, shots: [] })).toEqual(cliffArgs(plain));
-    expect(cliffArgs(plain).join(" ")).not.toContain("between(t,");
+    expect(cliffArgs(plain).join(" ")).not.toContain("between(n,");
   });
 });
 
