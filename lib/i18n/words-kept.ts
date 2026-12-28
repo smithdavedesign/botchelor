@@ -7,9 +7,11 @@
  */
 import type { Messages } from "./translate";
 
-const KEY = Symbol.for("botchelor.words");
-// SAFETY: only this module writes under KEY, and only this map.
-const kept = ((globalThis as Record<symbol, unknown>)[KEY] ??= new Map()) as Map<string, Messages | Promise<Messages>>;
+type Kept = Map<string, Messages | Promise<Messages>>;
+
+// SAFETY: only this module writes this name, and only this map.
+const shared = globalThis as typeof globalThis & { __botchelorWords?: Kept };
+const kept: Kept = (shared.__botchelorWords ??= new Map());
 
 /** On the server, once a language: `words` are what the page names as `path`. */
 export function keepWords(path: string, words: Messages): void {
