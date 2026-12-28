@@ -40,6 +40,9 @@ export const offShowAmongSql = (...ids: string[]): string => `exists (select 1 f
 /** SQL: one of the two on the episode in `e` is off the show. Its date is the people's on it, and in no list or count. */
 export const offShowDateSql = (e: string): string => offShowAmongSql(`${e}.character_a`, `${e}.character_b`);
 
+/** SQL: the companion chat in `t` is there for whoever began it: not one with somebody else's character that's gone back off the show. */
+export const knownThreadSql = (t: string): string => `exists (select 1 from characters kept where kept.id = ${t}.character_id and ${knownToSql("kept", `${t}.user_id`)})`;
+
 /** companion_threads.brought: where it came from, and how the first text got written. Never any of their words. */
 export type ThreadBrought = {
   v: 1;

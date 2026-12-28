@@ -24,6 +24,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { afterDarkOnly } from "./after-dark-host";
 import { track } from "./analytics";
+import { knownToSql } from "./brought";
 import { companionFreePerDay } from "./companion-plan";
 import { newestThreads, relayLine, type RelayLine } from "./companion-relay";
 import { companionNotice } from "./companion-shared";
@@ -135,7 +136,7 @@ type Speaker = { id: string; name: string; portrait: string | null };
 const speakerIn = async (db: Db, userId: string, threadId: string): Promise<Speaker | null> =>
   (
     await db.query<Speaker>(
-      `select c.id, c.name, ${portraitPathSql("c")} as portrait from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2`,
+      `select c.id, c.name, ${portraitPathSql("c")} as portrait from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2 and ${knownToSql("c", "$2")}`,
       [threadId, userId],
     )
   ).rows[0] ?? null;

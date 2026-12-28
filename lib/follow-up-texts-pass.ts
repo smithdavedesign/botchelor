@@ -13,6 +13,7 @@
  * A try that wrote nothing keeps its claim for CLAIM_HOURS. Bounded by READ_MAX and SEND_MAX a pass, and RUN_MS of
  * starting new work, since the lobby job has the rest of the show to run.
  */
+import { knownThreadSql } from "./brought";
 import { companionAllowance } from "./companion-plan";
 import { SESSION_GAP_HOURS } from "./companion-prompt";
 import { updateRecaps } from "./companion-recaps";
@@ -35,9 +36,9 @@ const RUN_MS = 45_000;
 const READ_MIN_MESSAGES = 2;
 const CLAIM_HOURS = 6;
 
-/** The threads that may be asked: both switches on, not paused, and texts not muted as a kind of notification. */
+/** The threads that may be asked: both switches on, not paused, texts not muted as a kind of notification, and the character still there for them. */
 const MAY_ASK = `t.follow_up_texts and not t.muted_proactive and t.paused_at is null
-  and not exists (select 1 from notification_mutes nm where nm.user_id = t.user_id and nm.type = 'texts')`;
+  and not exists (select 1 from notification_mutes nm where nm.user_id = t.user_id and nm.type = 'texts') and ${knownThreadSql("t")}`;
 
 /** Something they said that no draw has read yet. */
 const UNREAD = `exists (select 1 from companion_messages m where m.thread_id = t.id and m.role = 'user' and m.replaced_by is null

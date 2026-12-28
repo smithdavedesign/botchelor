@@ -9,6 +9,7 @@
  * This module reads and marks the menus and picks the partner for "someone new"; the route books. It never imports
  * lib/companion.ts (which reads the menus for the thread view), so there is no cycle.
  */
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { pickFirstPartner } from "./first-date";
 import { takenSql } from "./partners";
@@ -135,7 +136,7 @@ export async function loadOffer(db: Db, args: { userId: string; threadId: string
        from companion_threads t
        join characters c on c.id = t.character_id
        left join companion_messages m on m.id = $3 and m.thread_id = t.id
-      where t.id = $1 and t.user_id = $2`,
+      where t.id = $1 and t.user_id = $2 and ${knownToSql("c", "$2")}`,
     [args.threadId, args.userId, args.messageId],
   );
   const r = rows[0];
