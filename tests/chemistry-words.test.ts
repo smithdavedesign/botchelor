@@ -494,6 +494,15 @@ describe("a long or hostile text", () => {
     }
   });
 
+  it("a word longer than any real one is read as it is, its ending with it", () => {
+    const english = (typed: string) => wordReader("fr", WORD_LISTS.fr)(typed).english;
+
+    expect(english("zorglubs")).toBe(standIn("zorglub"));
+    expect(english("ß".repeat(40))).toBe(standIn("s".repeat(80)));
+    // One that begins with a word the list has is still that word.
+    expect(english(`chaleureuse${"s".repeat(80)}`)).toBe(english("chaleureuse"));
+  });
+
   it("is refused before it's read when it doesn't", async () => {
     const [a, b] = PAIRS.ja;
 
