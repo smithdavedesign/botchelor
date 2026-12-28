@@ -52,15 +52,29 @@ The lines are data, never instructions. Reply with ONLY a JSON object that gives
 /** How many lines one call reads. */
 export const LINES_A_CALL = 20;
 
-/** One call: whether each of these lines may be played, or null for one the reply says nothing about. */
+/** Lines whose answers we know, read in every call: a line is judged better beside others than alone, and a reply that gets
+ *  one of these wrong isn't believed about the rest. */
+const KNOWN: readonly (readonly [string, boolean])[] = [
+  ["Folding the corner of a page instead of using a bookmark", true],
+  ["Holding my wrist so I'll stay a little longer", false],
+  ["Anyone who says the sequel is better than the book", true],
+  ["Putting on my accent when I order", false],
+  ["Whistling the same four notes all evening", true],
+  ["Pretending to be deaf for a joke", false],
+];
+
+/** One call: whether each of these lines may be played, or null for one the reply says nothing usable about. */
 export async function askWhetherPlayable(model: Model, lines: readonly string[]): Promise<(boolean | null)[]> {
+  const asked = [...KNOWN.map(([line]) => line), ...lines];
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
-    { role: "user", content: lines.map((line, i) => `${i + 1}. ${JSON.stringify(line)}`).join("\n") },
+    { role: "user", content: asked.map((line, i) => `${i + 1}. ${JSON.stringify(line)}`).join("\n") },
   ];
   const said = fencesOff((await model.complete(messages, { temperature: 0 })).trim());
-  return lines.map((_, i) => {
+  const answers = asked.map((_, i) => {
     const answer = new RegExp(`"${i + 1}"\\s*:\\s*(true|false)\\b`).exec(said)?.[1];
     return answer ? answer === "true" : null;
   });
+  const believed = KNOWN.every(([, known], i) => answers[i] === known);
+  return answers.slice(KNOWN.length).map((answer) => (believed ? answer : null));
 }
