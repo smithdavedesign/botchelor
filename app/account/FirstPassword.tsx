@@ -1,11 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
 import type { RecoveryStatus } from "@/lib/account-recovery";
 import { okJson } from "@/lib/ok-json";
 import { requestJson } from "../request";
+
+/** How this account signs in, or null when that can't be read: the rest of the page works without this card. */
+async function howItSignsIn(): Promise<RecoveryStatus | null> {
+  try {
+    // SAFETY: what our own route answers a GET with (lib/account-recovery.ts recoveryStatus), or null.
+    return (await fetch("/api/auth/recovery").then(okJson)) as RecoveryStatus | null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * For an account an email's link made (lib/link-sign-in.ts), which signs in with a link to its address and nothing else:
@@ -18,18 +28,9 @@ export default function FirstPassword({ onChosen }: { onChosen: () => Promise<vo
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      // SAFETY: what our own route answers a GET with (lib/account-recovery.ts recoveryStatus), or null.
-      setStatus((await fetch("/api/auth/recovery").then(okJson)) as RecoveryStatus | null);
-    } catch {
-      // The rest of the page works without this card.
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    void howItSignsIn().then(setStatus);
+  }, []);
 
   if (!status?.first_password || !status.email) return null;
   const { email, first_password: first } = status;
@@ -59,7 +60,7 @@ export default function FirstPassword({ onChosen }: { onChosen: () => Promise<vo
     if (r) setNote({ text: r.message, error: true });
 
     // The half hour ran out while the form was open: back to sending a link.
-    if (r?.data.error === "open_link_first") await load();
+    if (r?.data.error === "open_link_first") setStatus(await howItSignsIn());
   }
 
   async function sendLink() {

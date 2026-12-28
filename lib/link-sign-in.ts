@@ -12,7 +12,8 @@
  *  - **Used up together with all of it.** The link's use, the account or the claim, the email being turned on and the end
  *    of the visitor's old sessions are one transaction (lib/email-links.ts useUpSql, lib/account-claim.ts). When something
  *    changed since the plan was read, the batch stops with the link unused and the plan is read again.
- *  - **The browser the chat began in is out** once it's opened: it may be a stranger's, who typed somebody else's address.
+ *  - **The browser the chat began in is out** once it's opened, unless it's the one that pressed: it may be a stranger's,
+ *    who typed somebody else's address. Its session ends, and so do the notifications it asked for.
  *  - **Somebody who said they're under 18** is sent nothing and opens nothing (lib/minor-flags.ts).
  */
 import { claimIdentity, claimRefusal } from "./account-claim";
@@ -163,14 +164,20 @@ const accountSql = (link: EmailLink) => `do $$ begin
       if not found then raise exception '${CHANGED}'; end if;
     end $$`;
 
-/** Does what the plan says, all or nothing. False: nothing was done, the link is as it was, and the plan is out of date. */
-async function carryOut(db: Db, link: EmailLink, plan: Acts, now: Date): Promise<boolean | "failed"> {
+/**
+ * Does what the plan says, all or nothing. `inItsOwnBrowser`: pressed by the visitor whose chat it is, in the browser they
+ * had it in. False: nothing was done, the link is as it was, and the plan is out of date.
+ */
+async function carryOut(db: Db, link: EmailLink, plan: Acts, inItsOwnBrowser: boolean, now: Date): Promise<boolean | "failed"> {
   const use = useUpSql(link, now);
   const visitorOut = sessionVersionUpSql(idSql(link.user_id));
 
   try {
     if (plan.does === "account_made") {
-      await db.exec([use, accountSql(link), emailOnSql(link, link.user_id), visitorOut].join(";\n"));
+      // The visitor's id becomes the account, so what the first browser is notified of would be the account's (a claim
+      // leaves its subscription behind: lib/person-columns.ts).
+      const quiet = inItsOwnBrowser ? [] : [`delete from push_subscriptions where user_id = ${idSql(link.user_id)}`];
+      await db.exec([use, accountSql(link), emailOnSql(link, link.user_id), visitorOut, ...quiet].join(";\n"));
     } else if (plan.chat === "comes") {
       const claimed = await claimIdentity(db, link.user_id, plan.account, [use, emailOnSql(link, plan.account), visitorOut]);
 
@@ -223,7 +230,7 @@ export async function pressLink(db: Db, secret: string, auth: { userId: string; 
     }
 
     if (plan.does === "closed" || plan.does === "cannot_join") return { does: plan.does };
-    const done = await carryOut(db, link, plan, now);
+    const done = await carryOut(db, link, plan, auth !== null && !auth.authenticated && auth.userId === link.user_id, now);
 
     if (done === "failed") return { does: "not_now" };
 

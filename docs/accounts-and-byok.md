@@ -244,9 +244,10 @@ in here (claims are switched off, or the id is an agent's) says so and keeps its
 - **Once, for its time, and only the newest.** A new link replaces the one before it. A dead link gets one answer, 400
   `invalid_link`, whether it was used, ran out, was replaced or never existed. A program that says it's a bot can read
   what a link is and never press it.
-- **The browser the chat began in is signed out** once the chat is opened from the email: it may be a stranger's, who
-  typed somebody else's address. There the chat answers 409 `opened_elsewhere` in place of a "not found"
-  (`lib/way-back.ts openedElsewhere`), and only to a browser that still holds that visitor's own ended session.
+- **The browser the chat began in is signed out** once the chat is opened from the email, unless that's where the button
+  was pressed: it may be a stranger's, who typed somebody else's address. Notifications it had turned on stop too. There
+  the chat answers 409 `opened_elsewhere` in place of a "not found" (`lib/way-back.ts openedElsewhere`), and only to a
+  browser that still holds that visitor's own ended session.
 - **Somebody who said they're under 18** is sent no email and no link of theirs works (403 `adults_only`), a sign-in link
   included.
 - **An address whose owner turned our email off** (`email_prefs.status = 'off'`, on any account) is never written to
