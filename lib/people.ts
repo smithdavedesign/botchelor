@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mayOpenDateSql } from "./date-access";
 import type { Db } from "./db";
 import { ApiError } from "./http";
 import { HARM_MESSAGES, checkFields, type RejectReason } from "./safety";
@@ -56,15 +57,19 @@ export async function requireProfileName(db: Db, userId: string): Promise<string
   return name;
 }
 
-/** The user ids that own the episode's characters (one for a house date, two for a blind date). */
-export async function episodeCreatorIds(db: Db, episodeId: string): Promise<string[] | null> {
+/**
+ * The user ids that own the episode's characters (one for a house date, two for a blind date), or null when there's no
+ * such date. With `asking`, a private date that isn't that person's is no such date (lib/date-access.ts). Blocks leave it
+ * out: somebody may block from a date they saw before it went private.
+ */
+export async function episodeCreatorIds(db: Db, episodeId: string, asking?: string): Promise<string[] | null> {
   const { rows } = await db.query<{ a_owner: string | null; b_owner: string | null }>(
     `select a.owner_id as a_owner, b.owner_id as b_owner
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
-      where e.id = $1`,
-    [episodeId],
+      where e.id = $1 and ($2::text is null or ${mayOpenDateSql("e", "$2::text")})`,
+    [episodeId, asking ?? null],
   );
   const row = rows[0];
   if (!row) return null;
