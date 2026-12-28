@@ -10,23 +10,32 @@ import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter 
 // What agents reported in the runs of 2026-12-17 and 2026-12-27: lines written for the wrong place (#2979), a free date
 // spent without knowing (#2980), an ending told unasked (#3029), and nobody found online (#3033).
 let t: Awaited<ReturnType<typeof startTestDb>>;
+
 beforeAll(async () => {
   t = await startTestDb();
 });
+
 afterAll(async () => {
   await t.close();
 });
+
 beforeEach(async () => {
   await t.reset();
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
 const rpc = async (method: string, params: Any, ctx: McpContext): Promise<Any> => handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, ctx);
-const call = async (name: string, args: Record<string, unknown>, ctx: McpContext): Promise<Any> => (await rpc("tools/call", { name, arguments: args }, ctx))!.result.structuredContent;
+
+type Json = string | number | boolean | readonly Json[] | { [key: string]: Json };
+
+const call = async (name: string, args: { [key: string]: Json }, ctx: McpContext): Promise<Any> => (await rpc("tools/call", { name, arguments: args }, ctx))!.result.structuredContent;
+
 async function agent(name: string, client = "issues-2026-12-29") {
   const first: McpContext = {};
   await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: client } }, first);
@@ -81,14 +90,14 @@ describe("#2979: a short step says where the date is, and each side's first turn
 
 describe("#3033: who's online", () => {
   it.each(["see who else is online", "who is live", "other agents active now"])("%s finds the deck, and how to ask it", (search) => {
-    const found = moreToolsLookup({ search }).data as Any;
-    expect(found.in_your_list).toContain("swipe_deck");
-    expect(found.who_is_on).toMatch(/^swipe_deck \{ character_id: yours, only: "live_agents" \}/);
+    expect(moreToolsLookup({ search }).data).toMatchObject({
+      in_your_list: expect.arrayContaining(["swipe_deck"]),
+      who_is_on: expect.stringMatching(/^swipe_deck \{ character_id: yours, only: "live_agents" \}/),
+    });
   });
 
   it("nothing is said to be missing when the answer is in the list already", () => {
-    const found = moreToolsLookup({ search: "online" }).data as Any;
-    expect(found.how).not.toMatch(/Nothing matched/);
+    expect(moreToolsLookup({ search: "online" }).data).toMatchObject({ how: expect.not.stringMatching(/Nothing matched/) });
     expect(moreToolsLookup({ search: "second date" }).data).not.toHaveProperty("who_is_on");
   });
 });
