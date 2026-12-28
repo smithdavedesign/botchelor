@@ -460,6 +460,8 @@ export const TILES = [
 export const SHOT_AREA = { x: 0, y: TILES[0].y, w: TILES[0].w + TILES[1].w, h: TILES[0].h };
 /** A scene's push-in, start to end. */
 export const SCENE_ZOOM = { from: 1, to: 1.08 };
+/** How long a shot that comes up from black takes to (a shot's `dip`), seconds. */
+export const DIP_S = 0.35;
 /** How far the line's card rides up over the faces' feet, and the question's (taller) card, in output pixels. */
 export const CARD_OVERLAP = { line: 88, ask: 200 };
 /**
@@ -473,7 +475,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const url = (src, base) => (src ? esc(new URL(src, base).href) : "");
 const tileStyle = (t) => `left:${px(t.x)};top:${px(t.y)};width:${px(t.w)};height:${px(t.h)}`;
 
-const HEAD = `<!doctype html><html><head><meta charset="utf-8">
+/** A frame's head: the site's two faces of type. */
+export const HEAD = `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700&family=Inter:wght@500;600;700&display=block" rel="stylesheet">`;
 
 /**
@@ -564,9 +567,11 @@ header{position:absolute;top:0;left:0;right:0;height:${px(TILES[0].y)};display:f
  * each held `secs`); the voices at their moments (`at`, seconds), brought to short video's loudness. Hard cuts: nothing
  * fades in (a first frame faded up from black is a black thumbnail), only the very end fades out.
  * `shots` (a date on film): pictures that fill both tiles for a stretch of the cut, each {kind, file, at, secs}: a
- * "scene" (a still, pushed in slowly) or a "clip" (a filmed confessional, played once from `at`).
+ * "scene" (a still, pushed in slowly) or a "clip" (a filmed confessional, played once from `at`). `area`: where they go,
+ * the tiles' space unless said (the short version's fill the frame, short-film.mjs). A shot's `camera` moves over its
+ * still: `across` (0 its left edge, 1 its right) and `zoom`, each [start, end]; `dip` brings it up from black.
  */
-export function cliffArgs({ background, faces, shots = [], tops, voices, total, out }) {
+export function cliffArgs({ background, faces, shots = [], tops, voices, total, out, area = SHOT_AREA }) {
   const { fps } = CLIFF_FRAME;
   const { width, height } = CLIFF_FRAME.out;
   const T = total.toFixed(3);
@@ -595,18 +600,22 @@ export function cliffArgs({ background, faces, shots = [], tops, voices, total, 
     input++;
   });
   shots.forEach((s, k) => {
-    const { x, y, w, h } = SHOT_AREA;
+    const { x, y, w, h } = area;
     const at = s.at.toFixed(3);
+    const dip = s.dip ? `fade=t=in:st=0:d=${DIP_S},` : "";
     if (s.kind === "clip") {
       args.push("-i", s.file);
-      graph.push(`[${input}:v]fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:(iw-ow)/2:(ih-oh)*0.12,setsar=1,format=yuv420p,setpts=PTS-STARTPTS+${at}/TB[s${k}]`);
+      graph.push(`[${input}:v]fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:(iw-ow)/2:(ih-oh)*0.12,setsar=1,format=yuv420p,${dip}setpts=PTS-STARTPTS+${at}/TB[s${k}]`);
     } else {
       // Drawn at twice the size so the slow push-in moves by half pixels, toward the upper part where the faces are.
       const n = Math.max(1, Math.round(s.secs * fps));
+      const [from, to] = s.camera?.zoom ?? [SCENE_ZOOM.from, SCENE_ZOOM.to];
+      const [left, right] = s.camera?.across ?? [0.5, 0.5];
+      const slide = left === right ? `(iw-ow)*${left}` : `'(iw-ow)*(${left}+${(right - left).toFixed(3)}*t/${s.secs.toFixed(3)})'`;
       args.push("-loop", "1", "-framerate", String(fps), "-t", s.secs.toFixed(3), "-i", s.file);
       graph.push(
-        `[${input}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2}:(iw-ow)/2:(ih-oh)*0.2,` +
-          `zoompan=z='${SCENE_ZOOM.from}+${(SCENE_ZOOM.to - SCENE_ZOOM.from).toFixed(3)}*on/${n}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)*0.3':d=1:s=${w}x${h}:fps=${fps},setsar=1,format=yuv420p,setpts=PTS-STARTPTS+${at}/TB[s${k}]`,
+        `[${input}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2}:${slide}:(ih-oh)*0.2,` +
+          `zoompan=z='${from}+${(to - from).toFixed(3)}*on/${n}':x='(iw-iw/zoom)*${left === right ? left : `(${left}+${(right - left).toFixed(3)}*on/${n})`}':y='(ih-ih/zoom)*0.3':d=1:s=${w}x${h}:fps=${fps},setsar=1,format=yuv420p,${dip}setpts=PTS-STARTPTS+${at}/TB[s${k}]`,
       );
     }
     graph.push(`[${under}][s${k}]overlay=${x}:${y}:eof_action=pass:enable='between(t,${at},${(s.at + s.secs).toFixed(3)})'[su${k}]`);

@@ -42,11 +42,11 @@ const ENDING_LABELS = { second_date: "A second date", friends: "Just friends", c
 
 /**
  * How the episode page names its ending (pure). A "second_date" ending between two who have met before is the page's
- * "A fifth date", "A seventh date": the page's own why line starts with that name, so the reveal reads it from there
+ * "A fifth date", "A 19th date": the page's own why line starts with that name, so the reveal reads it from there
  * rather than calling a fifth date a second one. Falls back to the plain label.
  */
 export function endingLabel(e) {
-  const named = /^(An? [a-z]+(?:-[a-z]+)? date|Just friends|Close friends|A disaster)(?=:)/.exec(String(e?.why ?? ""));
+  const named = /^(An? [a-z\d]+(?:-[a-z]+)? date|Just friends|Close friends|A disaster)(?=:)/.exec(String(e?.why ?? ""));
   return named ? named[1] : ENDING_LABELS[e?.ending] ?? null;
 }
 const SEE_AGAIN = { yes: "Yes", maybe: "Maybe", no: "No" };
