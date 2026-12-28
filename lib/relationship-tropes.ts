@@ -16,6 +16,7 @@
 import { seeded } from "./oc-name-pools";
 import { checkFields } from "./safety";
 import { readName, SHIP_NAME_MAX, shipHref } from "./ship-names";
+import { normalized } from "./text";
 
 export const TROPES_PATH = "/tools/relationship-trope-generator";
 /** How many tropes one page shows. */
@@ -218,7 +219,7 @@ export type TropeNames = { a: string; b: string; typedA: string; typedB: string 
 export function readTropeNames(rawA: unknown, rawB: unknown): TropeNames {
   const clean = (raw: unknown) => {
     if (typeof raw !== "string") return "";
-    const text = raw.normalize("NFC").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+    const text = normalized(raw, "NFC").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
     if (!text || text.length > TROPE_NAME_MAX || !readName(text)) return "";
     return checkFields({ name: text }).ok ? text : "";
   };

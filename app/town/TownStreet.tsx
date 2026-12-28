@@ -15,6 +15,8 @@ import type { TownWorldView, WorldFigure, WorldPlaceView } from "@/lib/town-now"
 import { aboutDot, foldLater, listedInAbout, nextHi, type Hi, type News } from "@/lib/town-news";
 import { okJson } from "@/lib/ok-json";
 import { TOWN_SIGNS, doorLabel, layNames, placeWords, signLetter, wordsBetween, type ScreenBox } from "@/lib/town-signs";
+import { JOURNAL_KEY, journalForget, journalMeet, readJournal, type JournalEntry } from "@/lib/town-journal";
+import { TELESCOPE, TOKEN_KEY, TOKEN_STORY, readToken, tokenDone, tokenLook, tokenMeet, tokenNext, tokenSpeaker, type TokenState } from "@/lib/town-last-token";
 import { roomOfVenue, roomSize } from "@/lib/town-rooms";
 import type { Look } from "@/lib/town-sprite";
 import { HALF_BODY, TILE, UNDER_FEET, centreOf, districtAt, letterScale, padLift, padPoints, padPress, tileOf, viewScale, type Front, type Over, type PadHold } from "@/lib/town-walk";
@@ -22,6 +24,7 @@ import { createGame, type GameHandle, type GameWorld, type Reach, type Speech } 
 import type { Board, Picture, WorldSceneHandle, YouLook } from "./TownWorldScene";
 import Cabinet from "./Cabinet";
 import TownChat from "./TownChat";
+import TownJournal from "./TownJournal";
 import TownLooks, { TownPerson } from "./TownLooks";
 import TownPanel from "./TownPanel";
 
@@ -35,10 +38,24 @@ const HI_KEY = "bz_town_hi";
 
 /** Where you last stood, kept on this device only, so coming back to a neighbourhood puts you where you were. */
 const AT_KEY = "bz_town_at";
+
 /** A room's mat as a door (TownGame's doors): standing on it, the action button takes you back out onto the street. */
 const ROOM_OUT = "room:out";
+
 /** The floor in front of a room's lit cabinet, as a door: standing there, the action button plays it. */
 const ROOM_CABINET = "room:cabinet";
+
+/** The floor in front of the coin telescope on the Heights, as a door: standing there, the action button looks through it. */
+const THING_TELESCOPE = "thing:telescope";
+
+/** Kept on this device only (the journal, The Last Token): nothing of it is posted. */
+const keep = (key: string, value: unknown): void => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage blocked: kept for this page only */
+  }
+};
 
 /**
  * A screen with room beside the map: the chat stands there instead of over it. Room is height too: a phone on its side
@@ -120,6 +137,9 @@ type Open =
   | { kind: "paper" }
   | { kind: "you" }
   | { kind: "cabinet" }
+  | { kind: "journal" }
+  // What you see through the coin telescope (lib/town-last-token.ts): the show's English, like what people say.
+  | { kind: "note"; title: string; text: string }
   | null;
 
 /** A plain standing figure in one colour: you, the locals, and anyone without a picture, when the map can't be drawn. Decorative. */
@@ -154,6 +174,7 @@ const GLYPHS = {
   figure: ["....####....", "...######...", "...######...", "...######...", "....####....", "............", "...######...", "..########..", ".##########.", ".##########.", ".##########."],
   about: ["..########..", ".#........#.", "#....##....#", "#....##....#", "#..........#", "#...###....#", "#....##....#", "#....##....#", "#...####...#", ".#........#.", "..########.."],
   full: ["####....####", "#..........#", "#..........#", "#..........#", "............", "............", "............", "............", "#..........#", "#..........#", "#..........#", "####....####"],
+  journal: [".##########.", ".#..#.....#.", ".#..#.###.#.", ".#..#.....#.", ".#..#.###.#.", ".#..#.....#.", ".#..#.###.#.", ".#..#.....#.", ".#..#.....#.", ".##########.", "............"],
   window: ["...#....#...", "...#....#...", "...#....#...", "####....####", "............", "............", "............", "............", "####....####", "...#....#...", "...#....#...", "...#....#..."],
 } as const;
 
@@ -234,13 +255,20 @@ const sightOf = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>):
  * up at; `arrived`, whether you came in by the street's way in, not back where you last stood: only then does the first
  * camera look up at what the street is about.
  */
-const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>> = {}, arrived = false): GameWorld => ({
+/**
+ * The town as the loop has it. `scope`: The Last Token is on its telescope step, so the floor in front of the telescope
+ * is a door to stand on; any other time it is road like the rest, with no doorstep camera (TownGame doorCamera) on it.
+ */
+const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>> = {}, arrived = false, scope = false): GameWorld => ({
   map: v.map,
   people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside, stroll: f.stroll })),
   mood: { phase: v.phase, weather: v.weather },
   doors: v.room
     ? [{ key: ROOM_OUT, tx: v.room.mat.tx, ty: v.room.mat.ty, front: null }, ...(v.room.cabinet ? [{ key: ROOM_CABINET, tx: v.room.cabinet.front.tx, ty: v.room.cabinet.front.ty, front: null }] : [])]
-    : v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
+    : [
+        ...v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
+        ...(scope ? v.map.decor.filter((d) => d.kind === TELESCOPE).map((d) => ({ key: THING_TELESCOPE, tx: d.tx, ty: d.ty + d.h, front: null })) : []),
+      ],
   greeter: greeterOf(v),
   sight: arrived ? sightOf(v, pictures) : null,
 });
@@ -351,6 +379,16 @@ export default function TownStreet({
   const view = useMemo(() => withoutYou(laidOut, walkingAs), [laidOut, walkingAs]);
   const [readPaper, setReadPaper] = useState(false);
   const [talked, setTalked] = useState<string[]>([]);
+  /** Everyone you have walked up to (lib/town-journal.ts), and how far The Last Token has gone (lib/town-last-token.ts): this device only. */
+  const [journal, setJournal] = useState<readonly JournalEntry[]>([]);
+  const [token, setToken] = useState<TokenState>({ done: 0 });
+  /** The Last Token's step as somebody just said it, over their head while you stand by them. */
+  const [tokenSaid, setTokenSaid] = useState<{ id: string; line: string } | null>(null);
+  const reached = useRef<string | null>(null);
+  /** Whether The Last Token is on its telescope step, for the loop's doors (gameWorld). */
+  const scope = tokenNext(token)?.who === TELESCOPE;
+  const scopeNow = useRef(scope);
+  scopeNow.current = scope;
   /** Whether the town is at the visitor's own hour by now, or as near as it will get. */
   const [settled, setSettled] = useState(false);
   const [line, setLine] = useState(0);
@@ -412,6 +450,8 @@ export default function TownStreet({
       const as = localStorage.getItem(AS_KEY);
 
       if (as && mine.some((c) => c.id === as)) setWalkingAs(as);
+      setJournal(readJournal(localStorage.getItem(JOURNAL_KEY)));
+      setToken(readToken(localStorage.getItem(TOKEN_KEY)));
     } catch {
       /* storage blocked: the default look */
     }
@@ -664,7 +704,7 @@ export default function TownStreet({
     const g = createGame({
       stage: scroller,
       you: me,
-      world: gameWorld(viewNow.current, picturesNow.current, arrivedNow.current),
+      world: gameWorld(viewNow.current, picturesNow.current, arrivedNow.current, scopeNow.current),
       // The scale the page's elements have right now: the loop and the map's box always agree.
       scale: kNow.current,
       start,
@@ -745,7 +785,7 @@ export default function TownStreet({
         setBoards(handle.boards());
         // The buildings' pictures, for the camera to look up at: the street's best one as you arrive, a front on its doorstep.
         picturesNow.current = handle.fronts();
-        game.current?.setWorld(gameWorld(viewNow.current, picturesNow.current, arrivedNow.current));
+        game.current?.setWorld(gameWorld(viewNow.current, picturesNow.current, arrivedNow.current, scopeNow.current));
         game.current?.setDrawer(handle);
       } catch (e) {
         if (process.env.NODE_ENV !== "production") console.warn("[town] the picture didn't start", e);
@@ -833,7 +873,7 @@ export default function TownStreet({
     scene.current?.setLook(myLook);
   }, [myLook]);
   useEffect(() => {
-    game.current?.setWorld(gameWorld(view, picturesNow.current, arrivedNow.current));
+    game.current?.setWorld(gameWorld(view, picturesNow.current, arrivedNow.current, scopeNow.current));
 
     if (!scene.current) return;
     scene.current.setView(view);
@@ -874,6 +914,44 @@ export default function TownStreet({
     setHi(next);
   }, [hi, member, me, reachFigure]);
 
+  // The telescope's floor becomes a door to stand on, or stops being one, as The Last Token reaches its step or leaves it.
+  useEffect(() => {
+    game.current?.setWorld(gameWorld(viewNow.current, picturesNow.current, arrivedNow.current, scope));
+  }, [scope]);
+
+  // Walking up to someone, once each time: they go in your journal with the first thing they said, and say The Last
+  // Token's next step when it's theirs to say.
+  useEffect(() => {
+    const f = reachFigure;
+
+    if (!f) {
+      reached.current = null;
+      setTokenSaid(null);
+
+      return;
+    }
+
+    if (reached.current === f.id) return;
+    reached.current = f.id;
+    // Read mid-sentence: "the loud retro arcade", not "A loud retro arcade".
+    const where = (view.room ? view.room.name : (view.places.find((p) => p.id === f.place && p.slug === f.slug)?.name ?? "")).replace(/^An? /, "the ");
+    const kept = journalMeet(journal, { id: f.id, name: f.name, kind: f.kind === "local" ? "local" : "cast", where, day: new Date().toLocaleDateString("en-CA"), line: f.bubble ?? "", portrait: f.kind === "local" ? null : f.portrait, hue: f.hue ?? 300 });
+
+    if (kept !== journal) {
+      setJournal(kept);
+      keep(JOURNAL_KEY, kept);
+    }
+
+    const step = tokenMeet(token, f.id, view.room?.id ?? null, view.phase);
+
+    if (step) {
+      setToken(step.state);
+      keep(TOKEN_KEY, step.state);
+      setTokenSaid({ id: f.id, line: step.line });
+      queueEvent("town_quest_step", { step: step.n });
+    }
+  }, [reachFigure, journal, token, view]);
+
   /** What the local says: about tonight when the town is thinking of a show night, else the time of day's hello. */
   const hiLine = (name: string): string => {
     const n = view.night;
@@ -894,11 +972,13 @@ export default function TownStreet({
   const reachCabinet = reach?.kind === "door" && reach.key === ROOM_CABINET && view.room?.cabinet ? view.room.cabinet : null;
   /** At the door of a place you can walk into (lib/town-rooms.ts): the action button takes you in. */
   const reachRoom = reachPlace && reachPlace.kind === "venue" ? roomOfVenue(reachPlace.id) : null;
+  /** In front of the coin telescope on the Heights, on The Last Token's step for it: the only time it is offered. */
+  const reachTelescope = reach?.kind === "door" && reach.key === THING_TELESCOPE && !view.room && scope;
   const chat = open?.kind === "chat" ? open : null;
   // With the chat beside the map the map is still live, so there is still something to do where you stand. Nobody is
   // offered "Talk to" the one they are already talking to.
   const beside = chat !== null && chat.beside;
-  const canAct = (reachFigure !== null || reachPlace !== null || reachOut !== null || reachCabinet !== null) && (!open || beside) && !(chat !== null && reachFigure?.id === chat.figure.id);
+  const canAct = (reachFigure !== null || reachPlace !== null || reachOut !== null || reachCabinet !== null || reachTelescope) && (!open || beside) && !(chat !== null && reachFigure?.id === chat.figure.id);
   // What the action key does where you stand.
   act.current = () => {
     if (!canAct) return;
@@ -906,12 +986,27 @@ export default function TownStreet({
     if (reachFigure) meet(reachFigure);
     else if (reachOut) window.location.assign(`/town/${view.slug}?at=${reachOut.venue}`);
     else if (reachCabinet) setOpen({ kind: "cabinet" });
+    else if (reachTelescope) lookThrough();
     else if (reachPlace && reachRoom) {
       queueEvent("town_room_enter", { room: reachRoom });
       window.location.assign(`/town/${reachPlace.slug}/in/${reachRoom}`);
     } else if (reachPlace) enter(reachPlace);
   };
 
+  /** The coin telescope, on The Last Token's third step: the token drops into your hand. */
+  function lookThrough() {
+    const seen = tokenLook(token);
+
+    if (!seen) return;
+    setToken(seen.state);
+    keep(TOKEN_KEY, seen.state);
+    queueEvent("town_quest_step", { step: seen.n });
+    setOpen({ kind: "note", title: t("The coin telescope"), text: seen.line });
+  }
+
+  /** Whoever says The Last Token's next step, where you are, and the telescope when it's the telescope's: a token over them. */
+  const tokenFor = tokenSpeaker(token, view.figures.map((f) => f.id), view.room?.id ?? null);
+  const telescope = !view.room && scope ? (view.map.decor.find((d) => d.kind === TELESCOPE) ?? null) : null;
   const quest = view.quest;
   const questFigure = quest ? view.figures.find((f) => f.id === quest.character_id && f.talk) : null;
   const questTalked = quest ? talked.includes(quest.character_id) : false;
@@ -919,14 +1014,15 @@ export default function TownStreet({
   const phaseWords: Record<string, string> = { morning: t("Morning"), afternoon: t("Afternoon"), evening: t("Evening"), late: t("Late") };
   // One bubble at a time: whoever you've walked up to, or (before you move) the one who greets you. Not the one you are
   // talking to: with the chat beside the map, what they have to say is in there.
-  const saying = (reachFigure?.bubble ? reachFigure : !moved ? greeterOf(view) : null)?.id ?? null;
-  const speaker = saying === chat?.figure.id ? null : saying;
+  const saying = (reachFigure && (reachFigure.bubble || tokenSaid?.id === reachFigure.id) ? reachFigure : !moved ? greeterOf(view) : null)?.id ?? null;
+  // The Last Token's step is said over their head all the same: it isn't in the chat.
+  const speaker = saying === chat?.figure.id && tokenSaid?.id !== saying ? null : saying;
   /**
    * What somebody says over their head. Whoever greets you says the time of day's line in the visitor's language
    * (lib/town-now.ts HELLOS); in another language they say it instead of their own line, which is the show's English,
    * until your first step. A plan member's hello by name (hiLine) comes before both, while they're beside that local.
    */
-  const bubbleOf = (f: WorldFigure): string | null => (f.id === hi?.id && hi.live && me ? hiLine(shortName(me.name)) : f.greets && view.hello && (f.bubble === view.hello || (!moved && locale !== DEFAULT_LOCALE)) ? t(view.hello) : f.bubble);
+  const bubbleOf = (f: WorldFigure): string | null => (tokenSaid?.id === f.id ? tokenSaid.line : f.id === hi?.id && hi.live && me ? hiLine(shortName(me.name)) : f.greets && view.hello && (f.bubble === view.hello || (!moved && locale !== DEFAULT_LOCALE)) ? t(view.hello) : f.bubble);
   const speaking = speaker ? view.figures.find((f) => f.id === speaker) : undefined;
   const speakerX = speaking?.x ?? null;
   const speakerY = speaking?.y ?? null;
@@ -1380,11 +1476,14 @@ export default function TownStreet({
         ? t("Leave")
         : reachCabinet
           ? t("Play")
+        : reachTelescope
+          ? t("Look through the telescope")
         : reachRoom
           ? t("Go in")
           : reachPlace!.kind === "newsstand"
             ? t("Read the paper")
             : doorWords(reachPlace!);
+
   // Under "Go in", the words on the place's sign: which door it is.
   const actJoke = canAct && reachCabinet && !reachFigure ? t("Keep the Light") : !canAct || reachFigure || !reachPlace || reachPlace.kind === "newsstand" ? null : reachRoom ? signText(reachPlace) : doorJoke(reachPlace);
   /** Those words in this window: a word wider than the button's corner beside a phone's pad gives it a row of its own (town.css). */
@@ -1467,6 +1566,10 @@ export default function TownStreet({
                 {storyDot && <span className="town-dot" aria-hidden="true" />}
               </button>
             )}
+            <button type="button" className="town-hud-btn" aria-label={t("Journal")} title={t("Journal")} aria-haspopup="dialog" onClick={() => setOpen({ kind: "journal" })} data-track="town-journal">
+              <Glyph name="journal" />
+              <span className="town-hud-label">{t("Journal")}</span>
+            </button>
             <button type="button" className="town-hud-btn" aria-label={figureLabel} title={figureLabel} aria-haspopup="dialog" onClick={() => setOpen({ kind: "you" })} data-track="town-you">
               <Glyph name="figure" />
               <span className="town-hud-label">{figureLabel}</span>
@@ -1692,7 +1795,7 @@ export default function TownStreet({
               );
             })}
             {view.figures.map((f) => {
-              const says = f.bubble && f.id === speaker;
+              const says = (f.bubble || tokenSaid?.id === f.id) && f.id === speaker;
 
               return (
                 <button
@@ -1721,11 +1824,13 @@ export default function TownStreet({
                     </span>
                   )}
                   {f.marker && <span className={`town-pin town-pin-${f.marker}`} aria-hidden="true" />}
+                  {tokenFor === f.id && <span className="town-token" aria-hidden="true" data-testid="town-token" />}
                   <Body hue={f.hue ?? 300} portrait={f.kind !== "local" ? f.portrait : null} />
                   <span className="town-name">{f.short}</span>
                 </button>
               );
             })}
+            {telescope && <span className="town-token is-thing" style={{ left: onMap((telescope.tx + 1.25) * TILE), top: onMap((telescope.ty - 0.75) * TILE) }} aria-hidden="true" data-testid="town-token" />}
             <div ref={you} className="town-you" data-testid="town-you">
               <Body hue={myHue} portrait={me?.portrait ?? null} />
             </div>
@@ -1823,6 +1928,7 @@ export default function TownStreet({
         {localOpen && localLine && (
           <div ref={dress} className="town-sheet town-local">
             <p className="muted small">{localOpen.doing}</p>
+            {tokenSaid?.id === localOpen.id && <p className="town-local-line">{tokenSaid.line}</p>}
             <p className="town-local-line">{localLine.text}</p>
             <p className="town-sheet-actions">
               {pointed && (
@@ -1865,7 +1971,34 @@ export default function TownStreet({
 
       <Sheet open={open?.kind === "cabinet"} onClose={() => setOpen(null)} title={t("Keep the Light")}>
         <div ref={dress} className="town-sheet town-cabinet-sheet">
-          <Cabinet />
+          <Cabinet story={tokenDone(token) ? TOKEN_STORY : undefined} />
+        </div>
+      </Sheet>
+      <Sheet open={open?.kind === "journal"} onClose={() => setOpen(null)} title={t("Journal")}>
+        <div ref={dress} className="town-sheet town-journal-sheet">
+          <TownJournal
+            entries={journal}
+            token={token}
+            phase={view.phase}
+            talk={(id) => {
+              const f = view.figures.find((x) => x.id === id && x.talk);
+
+              return f ? () => walkUp(f) : null;
+            }}
+            onForget={() => {
+              setJournal(journalForget());
+              keep(JOURNAL_KEY, []);
+            }}
+            onRestart={() => {
+              setToken({ done: 0 });
+              keep(TOKEN_KEY, { done: 0 });
+            }}
+          />
+        </div>
+      </Sheet>
+      <Sheet open={open?.kind === "note"} onClose={() => setOpen(null)} title={open?.kind === "note" ? open.title : ""}>
+        <div ref={dress} className="town-sheet town-note">
+          <p className="town-local-line">{open?.kind === "note" ? open.text : null}</p>
         </div>
       </Sheet>
       <Sheet open={placeOpen !== null} onClose={() => setOpen(null)} title={placeOpen ? (placeOpen.kind === "house" ? t("The house") : placeOpen.kind === "villa" ? t("The villa") : placeOpen.name) : ""}>

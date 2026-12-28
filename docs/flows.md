@@ -386,13 +386,15 @@ fields. The first screen for someone making their **first** character is now one
   date, as before. Back from Look opens the whole Identity form, filled, and every line is editable. The dating profile
   is still written from the sheet at Create (`lib/profile-fill.ts`). The save (`POST /api/characters`) judges the
   character exactly as it judges a typed one.
-- **Failure is ordinary.** The model is down, slow (12 s) or answers something unreadable; a limit is hit; the words are
+- **Failure is ordinary.** The model is down, slow (12 s) or twice answers something unreadable; a limit is hit; the words are
   refused: the usual form opens with what they typed in the bio (and the name) and one sentence saying why. A draft
   that comes back short opens the form with what came in and the list still to add; a typed name someone already has
   opens it on the name with the free ones to pick. **Fill it in myself** and **Use a sample character** are under the
   button, and the form has "describe them in a sentence" to come back.
 - **Limits and cost.** One call is about 330 tokens in and at most 700 out: $0 on the free tier, under 0.2¢ at
-  gemini-3.5-flash-lite's list price. Capped with `lib/limits.ts`, guests included: 5 an hour and 10 a day per visitor
+  gemini-3.5-flash-lite's list price. It asks for the least thinking (`minimal`): on 2026-12-27 the thinking at `low` took
+  most of those 700 tokens in 4 drafts of 12, and the character came cut off. Thinking now has its own room in every call
+  (`THINKING_ROOM`, `lib/model.ts`). Capped with `lib/limits.ts`, guests included: 5 an hour and 10 a day per visitor
   (the session), 10 an hour and 30 a day per address, 60 an hour and 300 a day across everyone (about 60¢ a day at
   list price, and the live show keeps its quota).
 - **Switch.** `EXPRESS_CREATE` (the show's app; on unless `0`): `0` restores today's first step and the route answers 404.

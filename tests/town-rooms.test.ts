@@ -116,7 +116,8 @@ describe("a room's view (lib/town-room.ts)", () => {
     for (const phase of ["morning", "afternoon", "evening", "late"] as const) {
       const room = buildRoom(id);
       const v = townRoom(facts(), id, phase)!;
-      const street = townWorld(facts(), "neon-mile", phase)!;
+      // The street as the hour has it, with nobody stepped over to the newsstand to meet you: you come into a room by its door.
+      const street = townWorld(facts(), "neon-mile", phase, false)!;
       expect(v.room).toMatchObject({ id, venue: room.venue, mat: room.mat });
       expect([v.map.cols, v.map.rows, v.places, v.spawn, v.event]).toEqual([ROOM_FIELD.cols, ROOM_FIELD.rows, [], room.mat, null]);
       expect(v.map.decor.some((d) => d.kind === "doorway")).toBe(false);
@@ -133,8 +134,10 @@ describe("a room's view (lib/town-room.ts)", () => {
     }
   });
 
-  it("finds the arcade's regular in it at some hour", () => {
-    const seen = (["morning", "afternoon", "evening", "late"] as const).flatMap((p) => townRoom(facts(), "arcade", p)!.figures.map((g) => g.id));
-    expect(seen.length).toBeGreaterThan(0);
+  it("finds the arcade's keeper in it at every hour, even when the street would send him to meet you at the newsstand", () => {
+    for (const p of ["morning", "afternoon", "evening", "late"] as const) {
+      expect(townRoom(facts(), "arcade", p)!.figures.map((g) => g.id)).toContain("house-wally");
+    }
+    expect(townWorld(facts(), "neon-mile", "morning")!.figures.find((g) => g.id === "house-wally")?.place).toBe("newsstand:neon-mile");
   });
 });

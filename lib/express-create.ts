@@ -22,6 +22,7 @@ import { importFromFields, readyToDate, statedAge, stillMissing, SOURCE_KEYS, ty
 import { DRAWN_MAX_AGE, hasWorkOutfit, LOOK_STEPS, optionsFor, type Gender, type Looks } from "./looks";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, isPastPg, type RejectReason } from "./safety";
 import type { ExpressFailure } from "./express-text";
+import { fencesOff } from "./text";
 
 // The box's own half (its limits, examples, failure lines and events) is lib/express-text.ts, which the browser loads
 // without this file's checks (2026-11-22 audit); it's all here too, for the route and the tests.
@@ -119,11 +120,13 @@ export function adultAge(text: string, modelAge: string | undefined): { age: num
 export function fieldsFromReply(raw: string): SourceFields | null {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    parsed = JSON.parse(fencesOff(raw.trim()));
   } catch {
     return null;
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  // Asked for one object, it now and then sends a list of one.
+  if (Array.isArray(parsed)) parsed = parsed[0];
+  if (!parsed || typeof parsed !== "object") return null;
   const fields: SourceFields = {};
   for (const k of SOURCE_KEYS) {
     const v = (parsed as Record<string, unknown>)[k];
@@ -264,7 +267,9 @@ export type ExpressRefusal = { ok: false; reason: ExpressFailure; message: strin
 
 /** Surname particles that stay lower case inside a name ("Anouk van der Berg"), longest first. */
 const NAME_PARTICLES = ["della", "van", "von", "der", "den", "del", "ter", "ten", "de", "di", "da", "du", "le", "la"];
-const GLUED_PARTICLES = new RegExp(`^((?:${NAME_PARTICLES.join("|")})+)(\\p{Lu}.*)$`, "u");
+
+/** "della" is "del" and "la": with it here too, each one in a run doubled the ways to read it, 2 s for 26 of them (2026-12-27). */
+const GLUED_PARTICLES = new RegExp(`^((?:${NAME_PARTICLES.filter((p) => p !== "della").join("|")})+)(\\p{Lu}.*)$`, "u");
 
 /** "vanden" → ["van", "den"], or the run whole when it doesn't split into particles. */
 function splitParticles(run: string): string[] {

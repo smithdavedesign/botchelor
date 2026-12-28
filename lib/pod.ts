@@ -33,6 +33,7 @@ import { checkShowText } from "./safety";
 import { seasonPreviously, teaBoard } from "./season-story";
 import { seasonAt } from "./seasons";
 import { soft } from "./soft";
+import { unfenced } from "./text";
 import { weekBest, weekLabel, weekOfId, type RecapWeek } from "./week-recap";
 
 export const POD_PATH = "/pod";
@@ -150,7 +151,6 @@ export function podMessages(hosts: Record<PodChair, PodHost>, material: PodMater
 }
 
 const Output = z.object({ title: z.string(), summary: z.string(), turns: z.array(z.object({ host: z.string(), text: z.string() })) });
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
 const clean = (s: string) => checkShowText({ line: s }).ok && !crisisIntent(s);
 /** Marks a model leaves in "spoken" text that a voice would read out or trip on. */
@@ -161,7 +161,7 @@ export function parsePodScript(raw: string): { ok: true; script: PodScript } | {
   const t = raw.trim();
   let json: unknown;
   try {
-    json = JSON.parse(CODE_FENCE.exec(t)?.[1] ?? t);
+    json = JSON.parse(unfenced(t));
   } catch {
     return { ok: false, why: "not_json" };
   }

@@ -351,13 +351,27 @@ export function cutTo(text: string, max: number): string {
   return (space > 0 ? head.slice(0, space) : head.slice(0, max)).replace(/[,;:\-–—]+$/, "").trim();
 }
 
+/**
+ * "(…)" and "[…]", each to its closing bracket or the text's end. Written to need the closing one, every opening bracket
+ * after the last of those was read to the end of the text again: 11 s for a card of nothing but "[" (2026-12-27).
+ */
+const ROUND = /\([^)]*(\)|$)/g;
+const SQUARE = /\[[^\]]*(\]|$)/g;
+
+/** What to put for one of those: a space, or the same words when it never closes. */
+const ifClosed = (aside: string, closing: string): string => (closing ? " " : aside);
+
 /** Roleplay actions (*smiles*, (waves)) out of a line, leaving what's said. */
 function speechOnly(line: string): string {
-  const quoted = /["“]([^"”]{2,})["”]/.exec(line)?.[1];
+  // Only as far as the last closing quote, for the same reason.
+  const quotes = line.slice(0, Math.max(line.lastIndexOf('"'), line.lastIndexOf("”")) + 1);
+  const quoted = /["“]([^"”]{2,})["”]/.exec(quotes)?.[1];
+
   if (quoted) return quoted.trim();
+
   return line
     .replace(/\*[^*]*\*/g, " ")
-    .replace(/\([^)]*\)/g, " ")
+    .replace(ROUND, ifClosed)
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -411,15 +425,16 @@ export function readAttributes(text: string): { attrs: Partial<Record<keyof Sour
     if (k) put(k, list.join(", "));
     return " ";
   });
+
   // Boostyle and friends: [Personality= "a" + "b"] / Likes = [a, b]
-  body = body.replace(/^[ \t]*[-*•[]?[ \t]*([A-Za-z][A-Za-z' ]{1,30}?)[ \t]*[:=：][ \t]*(.+)$/gm, (all, key: string, value: string) => {
+  body = body.replace(/^[ \t]*(?:[-*•[][ \t]*)?([A-Za-z][A-Za-z' ]{1,30}?)[ \t]*[:=：][ \t]*(.+)$/gm, (all, key: string, value: string) => {
     const k = attributeKey(key);
     if (!k) return all;
-    put(k, value.replace(/[[\]{}"]/g, "").replace(/\s*\+\s*/g, ", "));
+    put(k, value.replace(/[[\]{}"]/g, "").split("+").map((v) => v.trim()).join(", "));
     return "";
   });
   const prose = body
-    .replace(/\[[^\]]*\]/g, " ")
+    .replace(SQUARE, ifClosed)
     .replace(/[“”]/g, '"')
     .replace(/[{}]/g, " ")
     .split(/\r?\n/)
@@ -429,12 +444,19 @@ export function readAttributes(text: string): { attrs: Partial<Record<keyof Sour
   return { attrs, prose };
 }
 
+/** An item of a list without its bullet, quotes and brackets, or the full stop after it. */
+const listItem = (s: string): string =>
+  s
+    .replace(/^[\s\-*"'([]+/, "")
+    .replace(/(?<![\s"')\].!])[\s"')\].!]+$/, "")
+    .trim();
+
 /** Short traits from a list ("shy, kind + curious", "Shy. Kind."), or none when it's prose. */
 export function traitsFrom(list: string | undefined): string[] {
   if (!list) return [];
   const items = list
     .split(/[,;+|\n•/]|\s-\s|\.\s+|\band\b/i)
-    .map((s) => s.replace(/^[\s\-*"'([]+|[\s"')\].!]+$/g, "").trim())
+    .map(listItem)
     .filter((s) => s && s.length <= TRAIT_MAX && s.split(/\s+/).length <= 3 && /^[\p{L}][\p{L}' -]*$/u.test(s));
   const seen = new Set<string>();
   const out: string[] = [];
@@ -454,7 +476,7 @@ function listItems(list: string | undefined, max: number, each: number): string[
     ...new Set(
       list
         .split(/[,;+|\n•]|\.\s+/)
-        .map((s) => s.replace(/^[\s\-*"'([]+|[\s"')\].!]+$/g, "").trim())
+        .map(listItem)
         .filter((s) => s && s.length <= each),
     ),
   ].slice(0, max);
@@ -491,7 +513,7 @@ function pronounsFrom(gender: string | undefined, prose: string): string {
 function firstExampleLine(examples: string, name: string): string {
   const who = [name, name.split(/\s+/)[0], "{{char}}", "<bot>", "char"].filter(Boolean).map((n) => n.toLowerCase());
   for (const line of examples.split(/\r?\n/)) {
-    const m = /^\s*([^:]{1,40}):\s*(.+)$/.exec(line);
+    const m = /^\s*([^:]{1,40}):\s*(\S.*)$/.exec(line);
     if (m && who.includes(m[1].trim().toLowerCase())) {
       const said = speechOnly(clean(m[2], name));
       if (said.length >= 8) return said;
@@ -503,8 +525,12 @@ function firstExampleLine(examples: string, name: string): string {
 /** A name fit for the builder: no "(from Some Show)" or emoji, five words at most. */
 function cleanName(raw: string | undefined): string {
   if (!raw) return "";
-  const n = raw
-    .split(/\r?\n/)[0]
+  const line = raw.split(/\r?\n/)[0];
+  const [round, square] = [line.lastIndexOf(")"), line.lastIndexOf("]")];
+
+  const n = line
+    // A bracket that never closes is a space first, as every other sign is below.
+    .replace(/[([]/g, (open: string, at: number) => (at < (open === "(" ? round : square) ? open : " "))
     .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
     .replace(/[^\p{L}\p{N}' .-]/gu, " ")
     .replace(/\s+/g, " ")
@@ -532,7 +558,9 @@ export function mapSource(fields: SourceFields): { draft: ImportedDraft; filled:
   const defProse = readAttributes(clean(fields.definition, name)).prose;
   const persProse = readAttributes(clean(fields.personality, name)).prose;
   const body = [descProse, defProse, traitsFrom(persProse).length ? "" : persProse].find((t) => t.trim()) ?? "";
-  const bioParts = [tagline, body && !(tagline && body.toLowerCase().includes(tagline.toLowerCase())) ? body : ""].filter(Boolean);
+  // A tagline longer than a bio fills it whatever the body says, so it isn't looked for: a near miss takes the square of its length.
+  const inBody = tagline && (tagline.replace(/\s+/g, " ").length > BIO_MAX || body.toLowerCase().includes(tagline.toLowerCase()));
+  const bioParts = [tagline, inBody ? "" : body].filter(Boolean);
   const bio = cutTo(bioParts.map((p) => p.replace(/\s+/g, " ").trim().replace(/([^.!?])$/, "$1.")).join(" "), BIO_MAX);
 
   const traits = traitsFrom(ownPersonality).length ? traitsFrom(ownPersonality) : traitsFrom(attrs.personality);

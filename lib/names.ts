@@ -1,5 +1,4 @@
 import { escapeRegExp } from "./text";
-import { editDistance } from "./mcp/edit-distance";
 
 /**
  * The short name the show calls a character by ("Mira" for "Mira Quell"). Usually the first word, but not when the
@@ -38,48 +37,6 @@ export function pairNames(a: string | null | undefined, b: string | null | undef
   const x = shortName(a);
   const y = shortName(b);
   return x.toLowerCase() === y.toLowerCase() ? [(a ?? "").trim() || x, (b ?? "").trim() || y] : [x, y];
-}
-
-/** First names the show hands out when a name is taken (#477): distinctive, and not one of the house cast's. */
-export const SPARE_FIRST_NAMES = [
-  "Odalys", "Thaddeus", "Winifred", "Caspian", "Marisol", "Ignatius", "Philippa", "Leopold", "Henrietta", "Rafferty",
-  "Clementine", "Barnaby", "Imogen", "Cornelius", "Rosalind", "Fitzgerald", "Seraphina", "Ambrose", "Theodora", "Lysander",
-  "Juniper", "Montgomery", "Wilhelmina", "Octavian", "Perpetua", "Ludovic", "Isadora", "Bartholomew", "Marguerite", "Evander",
-] as const;
-
-/**
- * A few names like `wanted` that aren't in `taken` (lower-cased full names): the same surname with another first name,
- * so "Barnaby Quill" taken suggests "Thaddeus Quill" and "Winifred Quill" (#477: agents picking stock names collided
- * and could only find out by trying). The first name decides which spares come first, so two agents get different ones.
- * #852 (the 2026-10-25 runs: a suggested Odalys met another agent's Odalys Ibarra-Penn): a first name anyone on the
- * show already has isn't offered, since a shared first name is itself a look-alike.
- */
-export function suggestFreeNames(wanted: string, taken: ReadonlySet<string>, count = 3): string[] {
-  const words = wanted.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  const surname = words.length > 1 ? words.slice(1).join(" ") : "";
-  const first = words[0].toLowerCase();
-  const takenFirst = new Set([...taken].map((n) => n.trim().split(/\s+/)[0]));
-  const start = [...first].reduce((n, ch) => n + ch.charCodeAt(0), 0) % SPARE_FIRST_NAMES.length;
-  const out: string[] = [];
-  for (let i = 0; i < SPARE_FIRST_NAMES.length && out.length < count; i++) {
-    const given = SPARE_FIRST_NAMES[(start + i) % SPARE_FIRST_NAMES.length];
-    const g = given.toLowerCase();
-    if (g === first || takenFirst.has(g) || [...takenFirst].some((t) => spareCloseTo(g, t))) continue;
-    const name = surname ? `${given} ${surname}` : given;
-    if (!taken.has(name.toLowerCase())) out.push(name);
-  }
-  return out;
-}
-
-/**
- * #2909: a spare a letter or two off a first name on the show ("Winifred" with a "Winnifred" there) reads as the same
- * person on a date, so it isn't offered either. Same rule as lib/originality.ts firstNamesClose, on lower-cased words.
- */
-function spareCloseTo(spare: string, other: string): boolean {
-  if (other.length < 4 || spare[0] !== other[0]) return false;
-  const n = Math.min(spare.length, other.length);
-  return n >= 4 && editDistance(spare, other) <= (n >= 6 ? 2 : 1);
 }
 
 /** First words that make a label, not a name: "Unit 9", "Model Seven", "Subject Zero". */

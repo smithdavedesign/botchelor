@@ -69,7 +69,9 @@ export function normalizePath(raw: string): string {
     if (UUID.test(s) || /^\d+$/.test(s) || /^[A-Za-z0-9_-]{20,}$/.test(s) || /-[0-9a-f]{6,}$/i.test(s)) return ":id";
     return s.toLowerCase().replace(/[^a-z0-9._~-]/g, "").slice(0, 40) || ":id";
   });
-  const out = parts.join("/").replace(/\/+$/, "") || "/";
+
+  // From the first closing slash alone: 32 KB of them with a letter after took 2 s, on a route that needs no session (2026-12-27).
+  const out = parts.join("/").replace(/(?<!\/)\/+$/, "") || "/";
   return out.slice(0, 120);
 }
 

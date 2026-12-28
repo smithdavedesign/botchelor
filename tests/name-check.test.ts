@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GET } from "@/app/api/characters/name/route";
+import { suggestFreeNames } from "@/lib/free-names";
+import { firstNameKind, listedFirstNames } from "@/lib/oc-name-pools";
+import { checkFields } from "@/lib/safety";
 import { BASE_URL, api, newUserCookie, startTestDb, validCharacter } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -27,10 +30,11 @@ describe("GET /api/characters/name (the /create name check)", () => {
     expect(status).toBe(200);
     expect(body.taken).toBe(true);
     expect(body.free_names.length).toBeGreaterThan(0);
-    for (const n of body.free_names) {
-      expect(n).toMatch(/ Marlowe$/);
-      expect(n.toLowerCase()).not.toBe("juno marlowe");
-    }
+    // The first name they chose comes first, with another surname; then their surname with another first name.
+    expect(body.free_names).toHaveLength(3);
+    expect(body.free_names[0]).toMatch(/^Juno (?!Marlowe)\S+$/);
+    expect(body.free_names[1]).toMatch(/^Juno (?!Marlowe)\S+$/);
+    expect(body.free_names[2]).toMatch(/^(?!Juno)\S+ Marlowe$/);
     expect(JSON.stringify(body)).not.toContain(id);
   });
 
@@ -66,9 +70,7 @@ describe("POST /api/characters refuses a name already on the show", () => {
   });
 });
 
-// 2026-11-29: the name check looks a name up by the characters_name_lower_idx index, and the free names read only the
-// names holding a spare first name, not every character's.
-describe("nameCheck reads only the names it needs", () => {
+describe("nameCheck", () => {
   let t: Awaited<ReturnType<typeof startTestDb>>;
   beforeAll(async () => {
     t = await startTestDb();
@@ -77,24 +79,68 @@ describe("nameCheck reads only the names it needs", () => {
     await t.close();
   });
 
-  it("finds a twin case-blind and trimmed, and offers the same free names as over every name", async () => {
-    const { nameCheck, takenNamesWith } = await import("@/lib/name-check");
-    const { SPARE_FIRST_NAMES, suggestFreeNames } = await import("@/lib/names");
+  it("finds a twin case-blind and trimmed, and never offers a first name somebody has, unless it's the one they chose", async () => {
+    const { nameCheck, namesInUse } = await import("@/lib/name-check");
     const cookie = newUserCookie();
-    // A spare first name already on the show (and one as a whole name) is never offered; an unrelated name changes nothing.
-    for (const name of ["Odalys Brandt", "Thaddeus", "Wren Quill", "Pip Hartley"]) expect((await api.createCharacter(validCharacter({ name }), cookie)).status).toBe(201);
+    for (const name of ["Ambrose Brandt", "Hazel", "Wren Quill", "Wren Ashcombe"]) expect((await api.createCharacter(validCharacter({ name }), cookie)).status).toBe(201);
     const { twin, freeNames } = await nameCheck(t.db, "  wREN quill ");
     expect(twin?.name).toBe("Wren Quill");
     expect((await nameCheck(t.db, "\tWREN QUILL  ")).twin?.name).toBe("Wren Quill");
-    const every = new Set((await t.db.query<{ name: string }>(`select lower(trim(name)) as name from characters`)).rows.map((r) => r.name));
-    const free = await freeNames();
-    expect(free).toEqual(suggestFreeNames("Wren Quill", every));
-    expect(free.join(" ")).not.toMatch(/Odalys|Thaddeus/);
-    const read = await takenNamesWith(t.db, SPARE_FIRST_NAMES, { personas: true });
-    expect(read).toContain("odalys brandt");
-    expect(read).toContain("thaddeus");
-    expect(read.has("wren quill") || read.has("pip hartley")).toBe(false);
-    // Whole names only where they hold a spare; first words come along for the near-miss check (#2909).
-    expect([...read].filter((n) => n.includes(" ")).length).toBeLessThan(every.size);
+    const read = await namesInUse(t.db, "Wren Quill");
+    expect([...read.firsts]).toEqual(expect.arrayContaining(["ambrose", "hazel", "wren"]));
+    expect([...read.sharing].sort()).toEqual(["wren ashcombe", "wren quill"]);
+    // An agent's: another first name each time.
+    const agents = await freeNames({ count: 20 });
+    expect(agents).toHaveLength(20);
+    for (const n of agents) expect(n).toMatch(/^(?!Ambrose|Hazel|Wren)\S+ Quill$/);
+    // A person's: the one they chose, never with a surname it already goes by.
+    const persons = await freeNames({ count: 20, keepFirst: true });
+    expect(persons.filter((n) => n.startsWith("Wren "))).toHaveLength(19);
+    expect(persons).not.toContain("Wren Ashcombe");
+    expect(new Set(persons).size).toBe(20);
+  });
+});
+
+// 2026-12-27: the show had thirty first names to offer and by 2026-11-13 all of them were on it, so "free right now" was
+// empty for six weeks.
+describe("free names don't run out", () => {
+  const none = { firsts: new Set<string>(), sharing: new Set<string>() };
+
+  it("with every listed first name on the show, three more come, and they lean the way the character does", () => {
+    const listed = (["feminine", "masculine", "neutral"] as const).flatMap((k) => listedFirstNames(k));
+    const firsts = new Set(listed.map((n) => n.toLowerCase()));
+    for (const pronouns of ["she/her", "he/him", "they/them", null]) {
+      const out = suggestFreeNames("Silas Thorne", { firsts, sharing: new Set(["silas thorne"]) }, { pronouns });
+      expect(out).toHaveLength(3);
+      for (const n of out) expect(firsts.has(n.split(" ")[0].toLowerCase())).toBe(false);
+    }
+  });
+
+  it("asked again and again, each answer taken, there's always another", () => {
+    const firsts = new Set<string>();
+    for (let i = 0; i < 700; i++) {
+      const [name] = suggestFreeNames("", { firsts, sharing: new Set() }, { count: 1, pronouns: ["she/her", "he/him", "they/them"][i % 3], seed: `draft ${i}` });
+      expect(name, `after ${i}`).toMatch(/^\S+ \S+/);
+      firsts.add(name.split(" ")[0].toLowerCase());
+    }
+  });
+
+  it("leans by the pronouns, else by the wanted first name", () => {
+    const kinds = (names: string[]) => [...new Set(names.map((n) => firstNameKind(n.split(" ")[0])))];
+    expect(kinds(suggestFreeNames("Elara Vance", none, { count: 10, pronouns: "she/her" }))).toEqual(["feminine"]);
+    expect(kinds(suggestFreeNames("Elara Vance", none, { count: 10, pronouns: "he/him" }))).toEqual(["masculine"]);
+    expect(kinds(suggestFreeNames("Silas Thorne", none, { count: 10 }))).toEqual(["masculine"]);
+  });
+
+  it("a name that isn't a person's gets whole new ones, and none is a real person's", () => {
+    for (const wanted of ["Duke of Brine", "Unit 9", ""]) {
+      const out = suggestFreeNames(wanted, none, { seed: "a seed" });
+      expect(out).toHaveLength(3);
+      for (const n of out) expect(n).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+    }
+    const swifts = suggestFreeNames("Elias Swift", none, { count: 80, pronouns: "they/them" });
+    expect(swifts).toHaveLength(80);
+    expect(swifts).not.toContain("Taylor Swift");
+    for (const n of swifts) expect(checkFields({ name: n }).ok, n).toBe(true);
   });
 });

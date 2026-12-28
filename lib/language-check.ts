@@ -11,6 +11,7 @@ import { detectLanguage, languageName } from "./language";
 import { overLimit, uncountHit } from "./limits";
 import { getModel, type Model } from "./model";
 import { checkFields, type SafetyResult } from "./safety";
+import { fencesOff } from "./text";
 
 type Fields = Record<string, string | readonly string[] | undefined>;
 
@@ -168,7 +169,8 @@ export async function inEnglish(texts: Record<string, string>, model?: Model, wh
       ],
       { temperature: 0 },
     );
-    const json = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "")) as Record<string, unknown>;
+
+    const json = JSON.parse(fencesOff(raw.trim())) as Record<string, unknown>;
     for (const [k, v] of Object.entries(todo)) {
       const got = json[k];
       const english = typeof got === "string" ? got : Array.isArray(got) ? got.filter((x) => typeof x === "string").join(" ") : null;

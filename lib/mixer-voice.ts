@@ -19,11 +19,11 @@ import { duoArrival, duoNamesOf, roomClosing, roomOpening, type Duo } from "./mi
 import { shortName } from "./names";
 import type { Ending } from "./rules";
 import { checkFields } from "./safety";
+import { unfenced } from "./text";
 import { venuePhrase } from "./venues";
 
 /** The longest a room beat may be (a short paragraph on the night page). */
 export const ROOM_TEXT_MAX = 420;
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 // On in production; the shared test harness turns it off so tests that script the date's model aren't also asked for
 // the room. Tests of this file turn it back on.
@@ -53,10 +53,9 @@ export async function writeBeat(model: Model, ask: string, mustName: readonly st
     return null;
   }
   const body = raw.trim();
-  const unfenced = CODE_FENCE.exec(body)?.[1] ?? body;
   let text: unknown;
   try {
-    text = (JSON.parse(unfenced) as { text?: unknown }).text;
+    text = (JSON.parse(unfenced(body)) as { text?: unknown }).text;
   } catch {
     return null;
   }
