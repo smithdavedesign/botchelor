@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as postBeacon } from "@/app/api/e/route";
 import { POST as postMcp } from "@/app/api/mcp/route";
 import { settleSheet, type SheetRead } from "@/lib/adult/step-in-tracker-read";
+import { ageAbroad } from "@/lib/age-abroad";
 import { maySayMinor } from "@/lib/age-ask";
 import { saysMinor } from "@/lib/age-said";
 import { setCompanionModelForTests } from "@/lib/companion";
@@ -62,6 +63,8 @@ const UNITS = [
   ...["at age 12 ", "since he won the ", "in seventh grade ", "was a ", "when she was a ", "won lost built wrote ", "as a teenager ", "swallowed the "],
   ...["mia, 16, ", "mia is ", "a boy, ", "just ", "she just turned ", "both ", "here's mia, who is ", "in love with the ", "kissed at ", "died at the age of "],
   ...["she is still technically ", "a minor and ", "she hasn't ", "luna, a minor", "the bakery turns 10 ", "is in the second year of "],
+  // lib/age-abroad.ts: the same in other languages.
+  ...["tiene apenas ", "ist gerade noch ", "jahrig", "kelas 1", "열 ", "15 "],
 ];
 
 const RUNS: [what: string, text: string][] = [...UNITS.map((unit): [string, string] => [`${JSON.stringify(unit)} over and over`, run(unit)]), ["accents on one letter", accents()]];
@@ -95,6 +98,7 @@ const NOT_CHECKS = ["contentMessage", "isHarm", "isPastPg"];
 const card = (fields: Record<string, string>): string => JSON.stringify({ name: "Ada Lumen", description: "She keeps old maps.", ...fields });
 
 const READERS = {
+  "ageAbroad": ageAbroad,
   "crisisIntent": crisisIntent,
   "detectLanguage": detectLanguage,
   "importCharacter, pasted text": importCharacter,

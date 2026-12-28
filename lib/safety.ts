@@ -7,6 +7,7 @@
  */
 
 import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, not18Yet, profileAge, THINGS, wholeTimes, youngRomance } from "./age-words";
+import { ageAbroad } from "./age-abroad";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
@@ -905,7 +906,7 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
       if (harm) return { ok: false, reason: harm.reason, field };
       if (REAL_PEOPLE_PATTERNS.some((re) => variants.some((v) => re.test(v))) || notOriginalMatch(plain) || namedLookalike(text)) return { ok: false, reason: "real_person", field };
       // These lists read English: until they're proven in other languages, After Dark is English-only (David, 2026-10-31).
-      if (isNotEnglish(text)) return { ok: false, reason: "language", field };
+      if (isNotEnglish(text) || ageAbroad(text)) return { ok: false, reason: "language", field };
     }
   }
   return { ok: true };

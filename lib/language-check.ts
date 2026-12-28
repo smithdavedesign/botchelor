@@ -4,8 +4,10 @@
  * English by the show's model, faithfully, and the same filter reads the translation. When the model can't translate
  * it (out of quota, down), the text is refused with a try-again: an unread text never reaches the show.
  *
- * English, and text too short to name whose letters are all plain ASCII, costs nothing: the filter alone, as before.
+ * English costs nothing: the filter alone, as before. So does text too short to name whose letters are all plain ASCII,
+ * unless it has a word about age or school in another language (lib/age-abroad.ts: "Elle a 15 ans").
  */
+import { ageAbroad } from "./age-abroad";
 import { getDb, type Db } from "./db";
 import { detectLanguage, languageName } from "./language";
 import { overLimit, uncountHit } from "./limits";
@@ -18,13 +20,16 @@ type Fields = Record<string, string | readonly string[] | undefined>;
 /** What an `unread` refusal tells whoever sent the text. */
 export const UNREAD_MESSAGE = "The show couldn't check text in that language just now. Try again in a minute.";
 
-/** Whether a text needs reading in English: it's in another language, or too short to name and not plain ASCII. */
-export function needsTranslation(text: string): boolean {
+/** Whether a text is in another language, or too short to name and not plain ASCII. */
+function inAnotherLanguage(text: string): boolean {
   const lang = detectLanguage(text);
   if (lang) return lang !== "en";
   // eslint-disable-next-line no-control-regex -- the ASCII range, \x00 included
   return /[^\x00-\x7F]/.test(text) && /\p{L}{2}/u.test(text.replace(/[\x00-\x7F]/g, ""));
 }
+
+/** Whether a text needs reading in English: it isn't in it, or it has a few words about age or school that aren't. */
+export const needsTranslation = (text: string): boolean => inAnotherLanguage(text) || ageAbroad(text);
 
 const TRANSLATE_PROMPT =
   "You translate text into English for a content check. Translate every value faithfully and literally: keep every age, " +
@@ -203,7 +208,7 @@ export async function checkFieldsAnyLanguage(
     const list = value === undefined ? [] : typeof value === "string" ? [value] : value;
     return list.map((text, i) => [typeof value === "string" ? field : `${field}.${i}`, text] as const);
   });
-  const whole = needsTranslation(entries.map(([, text]) => text).join("\n"));
+  const whole = inAnotherLanguage(entries.map(([, text]) => text).join("\n"));
   const texts: Record<string, string> = {};
   for (const [key, text] of entries) if (text && (needsTranslation(text) || (whole && /\p{L}{2}/u.test(text)))) texts[key] = text;
   if (Object.keys(texts).length === 0) return first;
