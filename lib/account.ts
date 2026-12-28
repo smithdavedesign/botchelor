@@ -122,6 +122,8 @@ export type AccountExport = {
   discord: Record<string, unknown>[];
   /** Email notifications: the address, whether it's on, and how many emails were sent (lib/email.ts). */
   email: Record<string, unknown>[];
+  /** Links sent to an address they typed (lib/email-links.ts): where, for which chat, and whether it was opened; never the secret. */
+  email_links: Record<string, unknown>[];
   /** Feedback they sent from the site (lib/user-feedback.ts): what they wrote and what was captured with it. */
   feedback: Record<string, unknown>[];
   /** Complaints and takedown requests they sent from /report (lib/content-reports.ts), and what became of them. */
@@ -571,6 +573,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
          from email_prefs p where p.user_id = $1`,
       [userId],
     ),
+    email_links: await q("select kind, email, thread_id, created_at, expires_at, replaced_at, used_at from email_links where user_id = $1 order by created_at", [userId]),
     feedback: await q(
       "select created_at, category, rating, message, email, page, viewport, version, user_agent from user_feedback where user_id = $1 order by created_at",
       [userId],
@@ -1217,6 +1220,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from your_seasons where user_id = $1", [userId]);
   await run("delete from email_prefs where user_id = $1", [userId]);
   await run("delete from email_sends where user_id = $1", [userId]);
+  await run("delete from email_links where user_id = $1", [userId]);
   await run("delete from couple_follows where user_id = $1", [userId]);
   await run("delete from character_follows where user_id = $1", [userId]);
   await run("delete from arc_predictions where user_id = $1", [userId]);

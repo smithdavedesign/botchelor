@@ -3,7 +3,9 @@
  * and the account's deletion). A session is a signed token (lib/auth.ts) and nothing is stored per session, so an
  * account has a session version instead: each token carries the version it was signed with (none: 0), and a token below
  * its account's version is refused. Changing the password (lib/account-recovery.ts), deleting the account (app/api/me)
- * and "Sign out everywhere" (app/api/auth/logout) move it up by one; an ordinary sign-out ends only this browser's.
+ * and "Sign out everywhere" (app/api/auth/logout) move it up by one; an ordinary sign-out ends only this browser's. So
+ * does the link that takes a visitor's chat into an account (lib/link-sign-in.ts), for the visitor's id: the browser the
+ * chat began in may not be its owner's.
  *
  * Checking a token reads no database. Only an account that ever moved its version has a row, and each process keeps
  * them in memory: loaded with getDb (lib/db.ts) at most once a minute, and moved here at once when this process moves
@@ -72,14 +74,17 @@ export async function freshSessionVersion(db: Db, userId: string): Promise<numbe
   return knownSessionVersion(userId);
 }
 
+/**
+ * The statement that moves an id's version up by one (`id`: SQL for it), for a batch that ends its sessions together with
+ * something else (lib/link-sign-in.ts). This process learns of it from freshSessionVersion, once the batch is in.
+ */
+export const sessionVersionUpSql = (id: string): string =>
+  `insert into session_versions (user_id, version, changed_at) values (${id}, 1, now())
+       on conflict (user_id) do update set version = session_versions.version + 1, changed_at = now()`;
+
 /** Ends every session this account has handed out: its version moves up by one, here at once. Returns the new version. */
 export async function bumpSessionVersion(db: Db, userId: string): Promise<number> {
-  const { rows } = await db.query<{ version: number }>(
-    `insert into session_versions (user_id, version, changed_at) values ($1, 1, now())
-       on conflict (user_id) do update set version = session_versions.version + 1, changed_at = now()
-     returning version`,
-    [userId],
-  );
+  const { rows } = await db.query<{ version: number }>(`${sessionVersionUpSql("$1")} returning version`, [userId]);
   note(userId, Number(rows[0]?.version ?? 0));
   return knownSessionVersion(userId);
 }

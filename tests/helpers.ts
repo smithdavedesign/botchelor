@@ -427,6 +427,7 @@ export async function startTestDb() {
         "account_aliases",
         // Sessions an account ended (lib/session-versions.ts); this process's copy is forgotten below.
         "session_versions",
+        "email_links",
         "agent_status_cursors",
         "thread_reads",
         // While they're away (lib/activity.ts): when owners were last here, and what their agents were told.
