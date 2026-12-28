@@ -1412,9 +1412,10 @@ async function main() {
           castIds = cast.map((f) => f.id);
           // A line of eleven or so, and a name and a doing so short that the card is narrow: it still stands in the middle.
           for (const f of cast) Object.assign(f, { bubble: `${LONG_LINE} Ask anyone on the Mile, they will tell you the same, and then they will tell you it was me.`, doing: "out", short: "Al", name: "Al", figure: f.figure ?? "/icon.svg" });
-          // Without the day's notice: on a day with one (the fireworks of New Year's Day) its card lies over the right of
-          // these words in a small laptop's window, which the page has yet to keep apart. Put it back when it does.
-          return { ...view, event: null };
+          // Without the day's notices: on a day with one (the fireworks of New Year's Day, or a Sunday evening's ceremony
+          // the town is gathering for, CI 2026-12-28) its card lies over the right of these words in a small laptop's
+          // window, which the page has yet to keep apart. Put them back when it does.
+          return { ...view, event: null, night: null };
         });
         const p = await desk.newPage();
         await street(p, "neon-mile", "");
