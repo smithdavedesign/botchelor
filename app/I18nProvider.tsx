@@ -8,7 +8,8 @@ import { wordsAt } from "@/lib/i18n/words-kept";
 /**
  * The page's language in the browser (docs/i18n.md). The root layout passes this request's language and the address of
  * its words (lib/i18n/words-file.ts): only the strings client components show, in one language. Until they're here the
- * page stays as the server drew it, and nothing in it answers yet: React waits, as it does for the page's own data.
+ * page stays as the server drew it, and nothing in it answers yet: React waits, as it does for the page's own data. (A
+ * page the server couldn't draw, such as a character that isn't there, is drawn by the browser once they are.)
  */
 const I18nContext = createContext<{ locale: Locale; t: T }>({ locale: DEFAULT_LOCALE, t: english });
 

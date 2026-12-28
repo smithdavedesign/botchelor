@@ -39,12 +39,12 @@ describe("a language's words, as a file", () => {
     expect(paths.size).toBe(LOCALES.length - 1);
   });
 
-  it("gives a page from before the last deploy today's words, and doesn't keep them under its address", async () => {
+  it("sends a page from before the last deploy on to today's words", async () => {
     const res = await get("de-0123456789ab.json");
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(wordsFile("de")!.path);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual(catalogFor("de")!.client);
   });
 
   it("has nothing else", async () => {
@@ -65,11 +65,11 @@ describe("a client component's words", () => {
   });
 
   it("are asked for once, however many ask", async () => {
-    const asks = vi.fn(async () => Response.json({ Watch: "Ansehen" }));
+    const asks = vi.fn(async (_path: string) => Response.json({ Watch: "Ansehen" }));
     vi.stubGlobal("fetch", asks);
 
     expect(await Promise.all([wordsAt("/i18n/once.json"), wordsAt("/i18n/once.json")])).toEqual([{ Watch: "Ansehen" }, { Watch: "Ansehen" }]);
-    expect(asks.mock.calls).toEqual([["/i18n/once.json"]]);
+    expect(asks.mock.calls.map(([path]) => path)).toEqual(["/i18n/once.json"]);
   });
 
   it("are asked for again when the first answer never came", async () => {
@@ -91,5 +91,26 @@ describe("a client component's words", () => {
 
     expect(await words).toEqual({});
     expect(asks).toHaveBeenCalledTimes(3);
+  });
+
+  it("are given up on when an answer never comes, or stops half way", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const cut = (signal: AbortSignal) => new Promise<never>((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+    const began = Date.now();
+    const never = vi.fn((_path: string, { signal }: { signal: AbortSignal }) => cut(signal));
+    vi.stubGlobal("fetch", never);
+    const silent = wordsAt("/i18n/silent.json");
+    await vi.runAllTimersAsync();
+
+    expect(await silent).toEqual({});
+    expect(never).toHaveBeenCalledTimes(3);
+    expect(Date.now() - began).toBeLessThan(25_000);
+
+    const answers = [(signal: AbortSignal) => ({ ok: true, json: () => cut(signal) }), () => ({ ok: true, json: async () => ({ Watch: "Ansehen" }) })];
+    vi.stubGlobal("fetch", async (_path: string, { signal }: { signal: AbortSignal }) => answers.shift()!(signal));
+    const half = wordsAt("/i18n/half.json");
+    await vi.runAllTimersAsync();
+
+    expect(await half).toEqual({ Watch: "Ansehen" });
   });
 });

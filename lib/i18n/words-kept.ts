@@ -19,20 +19,40 @@ export function keepWords(path: string, words: Messages): void {
 }
 
 const TRIES = 3;
+/** Nothing on the page answers until its words are here, so an answer that hasn't begun by then isn't waited for. */
+const ANSWER_MS = 6_000;
+/** One that has begun gets longer: a slow phone reads it at its own pace. */
+const READ_MS = 25_000;
 
-/** With none after three tries, what client components show is in English. The rest of the page stays as it came. */
+/** One try at the words: null when the answer never comes, stops half way or isn't the words. */
+async function ask(path: string): Promise<Messages | null> {
+  const stop = new AbortController();
+  let limit = setTimeout(() => stop.abort(), ANSWER_MS);
+
+  try {
+    // As the page's head asked for it (app/layout.tsx), so this is that same request.
+    const res = await fetch(path, { signal: stop.signal });
+    clearTimeout(limit);
+    limit = setTimeout(() => stop.abort(), READ_MS);
+
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
+/**
+ * With none after three tries, what client components show is in English. It isn't what the server drew, so React draws
+ * the page again; what server components say is still in the page's language.
+ */
 async function fetchWords(path: string): Promise<Messages> {
   for (let i = 0; i < TRIES; i++) {
     if (i) await new Promise((ok) => setTimeout(ok, i * 1_000));
+    const words = await ask(path);
 
-    try {
-      // As the page's head asked for it (app/layout.tsx), so this is that same request.
-      const res = await fetch(path);
-
-      if (res.ok) return await res.json();
-    } catch {
-      // Offline, or cut off: asked again.
-    }
+    if (words) return words;
   }
 
   return {};
