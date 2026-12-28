@@ -53,7 +53,7 @@
     "shy": "schüchtern =scheu =scheue =scheuer menschenscheu",
     "afraid": "=angst =ängste angsthase furchtsam fürchtet",
     "controlling": "kontroll herrisch dominant bevormund manipulativ besitzergreif",
-    "trusting": "vertrauen vertrauensvoll gutgläubig naiv",
+    "trusting": "vertrauen vertrauensvoll gutgläubig naiv =vertraut =vertraue",
     "candid": "freimütig offenherz",
     "chatty": "plauder geschwätzig schwätz",
     "talkative": "gesprächig redselig redefreud quassel",
@@ -110,7 +110,7 @@
     "quiet": "=still =stille =stiller leise schweigsam wortkarg introvertiert schweigen",
     "loud": "=laut =laute =lauter lautstark",
     "laugh": "lacht lachen gelächter",
-    "listen": "zuhör zugehört lausch",
+    "listen": "zuhör zugehört lausch hört-zu hört-gern-zu hört-gut-zu hört-immer-zu hör-zu",
     "question": "frage fragt gefragt nachfrag zurückfrag",
     "dance": "tanz tänz getanzt mittanz",
     "sing": "singt singen gesungen gesang sänger karaoke",
@@ -148,7 +148,7 @@
     "phone": "handy telefon smartphone",
     "lie": "=lügt =lüge lügen lügner gelogen verlogen unehrlich",
     "money": "geld reichtum",
-    "work": "arbeit =job beruf karriere workaholic",
+    "work": "arbeit =job beruf karriere workaholic fleißig fleiß",
     "family": "famili eltern geschwister",
     "surprise": "überrasch",
     "adventure": "abenteuer",
@@ -156,6 +156,6 @@
     "score": "aufrechn aufgerechnet nachtragend punktestand",
     "snob": "snob versnobt"
   },
-  "little": "der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner nicht nichts nie niemals immer ständig oft manchmal auch noch nur mal sehr so ganz zu und oder aber wenn weil dass als wie was wer wen wem warum ich du er sie es wir ihr mich mir dich dir mein meine sich ihn ihm ihnen uns sein seine seinen seiner ihre ihren ihrem ihrer jemand jemanden jemandem niemand niemanden alle alles andere anderen anderer man mensch menschen leute person personen figur einfach mehr viel viele wenig genug bisschen etwas gern gerne wirklich mit ohne für von vom zum zur im in am an ans ins auf aus bei beim über unter nach vor durch um hier da dort ist sind war bin bist hat habe haben hatte wird werden kann können will wollen möchte mag mögen muss müssen soll macht machen gemacht tun tut geht gehen wünscht wünsche sucht liebt gut gute guter guten gutem gutes dieselbe dieselben dasselbe dieser diese dieses endlich selbst sonst schon dann denn doch damit sagen sagt zeit tag nacht dinge sachen große großen kleine kleinen neue alte richtig echt erste ganze ganzen egal kommt kommen lange total leben lebt großer gibt geben lässt lassen",
+  "little": "der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner nicht nichts nie niemals immer ständig oft manchmal auch noch nur mal sehr so ganz zu und oder aber wenn weil dass als wie was wer wen wem warum ich du er sie es wir ihr mich mir dich dir mein meine sich ihn ihm ihnen uns sein seine seinen seiner ihre ihren ihrem ihrer jemand jemanden jemandem niemand niemanden alle alles andere anderen anderer man mensch menschen leute person personen figur einfach mehr viel viele wenig genug bisschen etwas gern gerne wirklich mit ohne für von vom zum zur im in am an ans ins auf aus bei beim über unter nach vor durch um hier da dort ist sind war bin bist hat habe haben hatte wird werden kann können will wollen möchte mag mögen muss müssen soll macht machen gemacht tun tut geht gehen wünscht wünsche sucht liebt gut gute guter guten gutem gutes dieselbe dieselben dasselbe dieser diese dieses endlich selbst sonst schon dann denn doch damit sagen sagt zeit tag nacht dinge sachen große großen kleine kleinen neue alte richtig echt erste ganze ganzen egal kommt kommen lange total leben lebt großer gibt geben lässt lassen hasse hasst hassen hassen",
   "theirs": "kind art stern star brave plant patient patienten listen tender chef chefin fern fernbeziehung fernbeziehungen top fix list devot devote restauriert restaurieren frankreich"
 }

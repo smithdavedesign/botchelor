@@ -50,10 +50,10 @@ export const plain = (lang: TypedLanguage, text: string): string => (lang === "j
 export const standIn = (word: string): string => `x${word.replace(/[^a-z]/gu, (sign) => String(sign.codePointAt(0)).replace(/\d/g, (digit) => "abcdefghij"[Number(digit)]))}`;
 
 /** What a word is with a "not": another word. */
-const turned = (english: string): string => standIn(`not${english}`);
+export const turned = (english: string): string => standIn(`not${english}`);
 
 /** One of a list's English words as the engine gets it. The engine skips "loud" (as in "out loud"), so two loud characters meet on a stand-in. */
-const held = (english: string): string => (cues(english).size ? english : standIn(english));
+export const held = (english: string): string => (cues(english).size ? english : standIn(english));
 
 /** Whether an English word means something to the engine: in a temperament, in a theme, or as one that says little ("good"). */
 const engineKnows = (word: string): boolean => strongCues(word).size === 0 || temperamentWords({ traits: [word] }).length > 0 || themesOf(cues(word)).size > 0;
@@ -171,7 +171,7 @@ const A_BIT = /^(?:un poc[oa]|um pouco|(?:un|petit) peu|ein wenig)$/;
 const JA_HOLLOW = /の(?:センス|感覚|能力|気持ち|心)/y;
 
 /** What turns the word before it (料理しない, 連絡なし), though not over an "and" (やさしくてせつない), and the list's words it belongs to (じっとしていられない is restless). */
-const JA_NOT = /(?:(?:(?!(?<=く)て)[ぁ-ゖ])*?(?:な(?:い(?!と)|く|かっ|し(?!では|じゃ))|ません|ずに?(?![ぁ-ゖ])|足りな)|に欠け|不足)/y;
+const JA_NOT = /(?:(?:(?!(?<=く)て)[ぁ-ゖ])*?(?:な(?:い(?!と)|く|かっ|し(?!では|じゃ))|ません|ずに?(?![ぁ-ゖ])|足りな)|が好き(?:じゃ|では)ない(?=人|ひと|方|タイプ|やつ|奴|子)|に欠け|不足)/y;
 const JA_WITH_NOT = new Set(["じっとして", "融通が", "物怖じ", "包み隠さ"]);
 
 /** The list's words that are half of what's typed: the 堅い of ガードが堅い goes with it. */

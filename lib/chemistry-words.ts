@@ -17,7 +17,7 @@ import id from "./chemistry-lists/id.json";
 import ja from "./chemistry-lists/ja.json";
 import ko from "./chemistry-lists/ko.json";
 import pt from "./chemistry-lists/pt.json";
-import { plain, standIn, wordReader, type Reading, type TypedLanguage, type WordList } from "./chemistry-reader";
+import { held, plain, standIn, turned, wordReader, type Reading, type TypedLanguage, type WordList } from "./chemistry-reader";
 import { CHEMISTRY_EXAMPLE, chemistryTest, SIDES, type ChemistryResult, type OcSheet, type Quote, type Side } from "./chemistry-test";
 import { cues } from "./engine";
 import type { Locale } from "./i18n/locales";
@@ -27,6 +27,24 @@ import { GENDERED } from "./random-oc";
 
 /** Each language's words, as its translator wrote them. */
 export const WORD_LISTS: Record<TypedLanguage, WordList> = { es, pt, fr, de, ja, ko, id };
+
+/**
+ * How a dealbreaker begins that says "I don't like", which every dealbreaker does: "Je n'aime pas les gens sans humour" is
+ * about people without humour. Only where it's their own dislike, by the "I" or by the people after it: "quien no gusta de
+ * los perros" is about somebody who doesn't like dogs.
+ */
+const I_DONT_LIKE: Partial<Record<TypedLanguage, RegExp>> = {
+  es: /^(?:a m[ií] )?no (?:me (?:gustan?|agradan?|van?)|soporto|aguanto|tolero|trago|(?:les? )?(?:gusta|soporta|aguanta|tolera)(?= (?:a )?(?:la gente|las personas))) /i,
+  pt: /^(?:eu )?n[ãa]o (?:(?:gosto|suporto|aguento|tolero|curto)|(?:gosta|suporta|aguenta|tolera|curte)(?= (?:de |das )?(?:gente|pessoas))) /i,
+  fr: /^(?:moi,? )?(?:(?:je n|j)['’]aime pas|je (?:ne )?(?:supporte|tol[èe]re) pas|n['’]aime pas(?= les (?:gens|personnes))|ne (?:supporte|tol[èe]re) pas(?= les (?:gens|personnes))) /i,
+  de: /^(?:ich (?:mag|ertrage) (?:keine?[nrms]?|nicht)|ich kann keine?[nrms]?(?= .*(?:leiden|ausstehen|ertragen))|(?:mag|ertr[äa]gt) keine(?= (?:leute|menschen|personen))) /i,
+  id: /^(?:(?:aku|saya|gue|gua|gw) (?:tidak|tak|ng?gak?|enggak?|gak?|gk) (?:suka|tahan)|(?:tidak|tak|ng?gak?|enggak?|gak?|gk) (?:suka|tahan)(?= (?:sama |dengan )?(?:orang|cowok|cewek|yang))) /i,
+};
+
+/** What nobody holds the lack of against anyone: a dealbreaker of "no liars" is about liars ("Mag keine Lügner"). */
+const FAULTS =
+  "cold aloof grumpy stern brusque distant cynical suspicious controlling jealous possessive arrogant lazy messy pessimistic rude selfish loud lie late snob nosy moody rigid insecure impulsive secretive sarcastic".split(" ");
+const LACKED = new Map(FAULTS.map((fault) => [turned(held(fault)), held(fault)]));
 
 /** The random character's lines and the example's, as `lang` says them and in English, each with its English. */
 function linesIn(lang: TypedLanguage): Map<string, string> {
@@ -54,6 +72,13 @@ function readerFor(lang: TypedLanguage): (typed: string) => Reading {
   return reader;
 }
 
+/** A dealbreaker typed in `lang`, in the engine's words: what they can't stand, however they say that they can't. */
+export const dealbreakerIn = (lang: TypedLanguage, typed: string): string =>
+  readerFor(lang)(typed.normalize("NFC").trim().replace(I_DONT_LIKE[lang] ?? "", ""))
+    .english.split(" ")
+    .map((word) => LACKED.get(word) ?? word)
+    .join(" ");
+
 /** Two sheets typed in `lang`: the engine's answer, with the reasons in `words` and the two's own words as they typed them. */
 export function chemistryTypedIn(lang: Locale, a: OcSheet, b: OcSheet, words: Words = IN_ENGLISH): ChemistryResult {
   if (lang === "en") return chemistryTest(a, b, words);
@@ -73,7 +98,7 @@ export function chemistryTypedIn(lang: Locale, a: OcSheet, b: OcSheet, words: Wo
     name: sheet.name,
     traits: [one.english, two.english, three.english],
     want: want.english,
-    dealbreaker: read(sheet.dealbreaker).english,
+    dealbreaker: dealbreakerIn(lang, sheet.dealbreaker),
   });
 
   return chemistryTest(inEnglish(a, said.a), inEnglish(b, said.b), words, quoting(lang, said));

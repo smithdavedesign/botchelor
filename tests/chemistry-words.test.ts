@@ -34,13 +34,13 @@ import ToolPage from "@/app/tools/oc-chemistry-test/page";
 import ResultPage, { generateMetadata } from "@/app/tools/oc-chemistry-test/result/page";
 import { standIn, wordReader, type TypedLanguage, type WordList } from "@/lib/chemistry-reader";
 import { CHEMISTRY_EXAMPLE, chemistryQuery, chemistryResultHref, chemistryTest, createPairHref, namesResultHref, readChemistry, typedIn, type OcSheet } from "@/lib/chemistry-test";
-import { chemistryTypedIn, WORD_LISTS } from "@/lib/chemistry-words";
+import { chemistryTypedIn, dealbreakerIn, WORD_LISTS } from "@/lib/chemistry-words";
 import { cues, dealbreakerTrip, LEXICON } from "@/lib/engine";
 import { catalogFor } from "@/lib/i18n/catalogs";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { tFor } from "@/lib/i18n/server";
 import { formFor, GENDERS, type Words } from "@/lib/i18n/words";
-import { randomOcs, tellOc, tellSheet } from "@/lib/random-oc";
+import { GENDERED, randomOcs, tellOc, tellSheet } from "@/lib/random-oc";
 import { temperamentWords } from "@/lib/temperament";
 import { themesOf, WANT_THEMES } from "@/lib/want-themes";
 
@@ -149,6 +149,23 @@ describe("a word in another language, by its list", () => {
     }
   });
 
+  it.each<[TypedLanguage, string, string]>([
+    ["es", "cabeza dura", "stubborn"],
+    ["es", "confiable", "loyal"],
+    ["pt", "nunca mente", "honest"],
+    ["pt", "falta de pontualidade", "late"],
+    ["fr", "tête dure", "stubborn"],
+    ["fr", "le manque de ponctualité", "late"],
+    ["de", "hört gern zu", "listen"],
+    ["de", "fleißig", "work"],
+    ["ja", "可愛い", "sweet"],
+    ["ja", "信頼できる", "loyal"],
+    ["ko", "약속에 늦지 않는 사람", "-late"],
+    ["ko", "믿을 수 있는", "loyal"],
+  ])("is one people often type: %s %s", (lang, typed, wanted) => {
+    expect(says(lang, typed)).toBe(wanted);
+  });
+
   it("is one word where people write the list's word apart", () => {
     expect([reads("ko", "말 많은"), reads("ko", "말이 많은")]).toEqual(["talkative", "talkative"]);
     expect([says("pt", "cabeça dura"), says("fr", "terre à terre"), says("ko", "예의가 없는 사람")]).toEqual(["stubborn", "practical", "rude"]);
@@ -222,6 +239,49 @@ describe("a not", () => {
     const answer = chemistryTypedIn(lang, { ...a, traits: [trait, a.traits[0], a.traits[1]] }, { ...b, dealbreaker });
     expect(answer).toMatchObject({ ending: "disaster" });
     expect(answer.reasons[0]).toContain(`“${trait}”`);
+  });
+});
+
+describe("a dealbreaker that says \"I don't like\"", () => {
+  /** What the dealbreaker comes to: what they can't stand, or with a "-" somebody who isn't or doesn't. */
+  const SAID: Record<TypedLanguage, Record<string, string>> = {
+    es: {
+      "No me gustan los mentirosos": "lie", "no me gusta la impuntualidad": "late", "No soporto a la gente celosa": "jealous", "No me gusta la gente sin humor": "-humor", "A mí no me gustan los perros": "dog",
+      "Gente a la que no le gustan los perros": "-dog", "Que no le guste el café": "-coffee", "Gente que no lee": "-read",
+    },
+    pt: { "Não gosto de mentirosos": "lie", "Quem mente": "lie", "Não suporto gente sem humor": "-humor", "Quem não gosta de cachorro": "-dog", "Não gosta de gente ciumenta": "jealous" },
+    fr: { "Je n'aime pas les menteurs": "lie", "J’aime pas les retards": "late", "Je n'aime pas les gens sans humour": "-humor", "Je n'aime pas les chiens": "dog", "Quelqu'un qui n'aime pas les chiens": "-dog" },
+    de: { "Ich mag keine Lügner": "lie", "Mag keine Unpünktlichkeit": "late", "Ich mag keine Leute ohne Humor": "-humor", "Ich mag keine Hunde": "dog", "Jemand, der keine Hunde mag": "-dog", "ich kann Lügner nicht leiden": "lie" },
+    ja: { "嘘つきは嫌い": "lie", "遅刻する人は好きじゃない": "late", "犬が好きじゃない人": "-dog" },
+    ko: { "거짓말쟁이는 싫어요": "lie", "유머 없는 사람은 싫어요": "-humor", "강아지를 안 좋아하는 사람": "-dog" },
+    id: { "tidak suka pembohong": "lie", "gak suka orang yang telat": "late", "tidak suka orang yang tidak punya humor": "-humor", "aku tidak suka anjing": "dog", "orang yang tidak suka anjing": "-dog", "bukan orang yang sabar": "-patient" },
+  };
+
+  const comesTo = (lang: TypedLanguage, typed: string) =>
+    dealbreakerIn(lang, typed)
+      .split(" ")
+      .map((english) => english.replace(/^xnot/, "-"))
+      .filter((english) => !/^-?x/.test(english))
+      .join(" ");
+
+  it.each(TYPED)("is about what they don't like, and one about somebody else's dislike isn't: %s", (lang) => {
+    expect(Object.fromEntries(Object.keys(SAID[lang]).map((typed) => [typed, comesTo(lang, typed)]))).toEqual(SAID[lang]);
+  });
+
+  it("goes wrong with a liar, and not with somebody who never lies", () => {
+    const [ana, leo] = PAIRS.fr;
+    const hers = { ...ana, dealbreaker: "Je n'aime pas les menteurs" };
+    const his = (trait: string): OcSheet => ({ ...leo, traits: [trait, "loyal", "chaleureux"] });
+    expect(chemistryTypedIn("fr", hers, his("menteur")).ending).toBe("disaster");
+    expect(chemistryTypedIn("fr", hers, his("ne ment jamais")).ending).toBe("second_date");
+  });
+
+  it("is still the random character's line when it is one, word for word", () => {
+    for (const lang of TYPED) {
+      const lines = [...GENDERED, ...CHEMISTRY_EXAMPLE.map(({ dealbreaker }) => dealbreaker)];
+      const changed = lines.filter((line) => GENDERS.some((gender) => dealbreakerIn(lang, formFor(gender, tFor(lang)(line))) !== line));
+      expect(changed, lang).toEqual([]);
+    }
   });
 });
 
