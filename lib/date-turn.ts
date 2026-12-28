@@ -156,6 +156,19 @@ const CROSSED: Record<Outcome["ending"], { said: string; answer: string; after?:
   },
 };
 
+/**
+ * A dealbreaker as something said of the one who does it. Nearly half of them start "anyone who …" or "people who …", and
+ * a line written from that is about other people ("anyone who calls cake just sugar has never watched it rise").
+ */
+function saidOf(dealbreaker: string): string {
+  const someone = /^(?:any|some)(?:one|body) (who\b.*)$/is.exec(dealbreaker);
+
+  if (someone) return `you are someone "${someone[1]}"`;
+  const people = /^people who (.*)$/is.exec(dealbreaker);
+
+  return people ? `you "${people[1]}"` : `you are the one this describes: "${dealbreaker}"`;
+}
+
 /** A dealbreaker that says "me", "her" or "him" means whoever's it is: on this date, the one across the table. */
 const OF_THEM = /\b(?:me|my|mine|myself|her|him)\b/i;
 
@@ -193,7 +206,7 @@ export function turnFor(input: DateInput, outcome: Outcome, characters: [Charact
       on: crossed,
       steps: [
         {
-          ...step(other(on), `Without a thought, on this line, you are the one this describes: "${does}".${OF_THEM.test(does) ? ' Whoever it calls "me", "her" or "him" is the person across from you.' : ""} If it is something people say, say it, and mean it. If it is something people do, do it, or let slip that you always do. If it is something that gets done to somebody, do it to them. If it is only a thing, you love it and it shows. It is you: never tell it as something other people do, and never take the other side of it. Keep it inside what you were already talking about, and put it the way it would come out of you, not the way it is written here. If it names more than one thing, do only the smallest. It is nothing to you: don't flag it, don't apologise for it, and don't guess that it could matter to anyone.`),
+          ...step(other(on), `Without a thought, on this line, ${saidOf(does)}.${OF_THEM.test(does) ? ' Whoever it calls "me", "her" or "him" is the person across from you.' : ""} If it is something people say, say it, and mean it. If it is something people do, do it, or let slip that you always do. If it is something that gets done to somebody, do it to them. If it is only a thing, you love it and it shows. It is you: never tell it as something other people do, and never take the other side of it. Keep it inside what you were already talking about, and put it the way it would come out of you, not the way it is written here. If it names more than one thing, do only the smallest. It is nothing to you: don't flag it, don't apologise for it, and don't guess that it could matter to anyone.`),
           theirs: true,
         },
         step(on, `They have just done the one thing you can't stand ("${does}"), right in front of you. ${lines.said}`),

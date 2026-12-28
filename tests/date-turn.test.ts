@@ -179,7 +179,7 @@ describe("which turn a date gets", () => {
       expect(t.steps.map((s) => s.side)).toEqual(["b", "a", "b"]);
       // The one who does it is told what to do, and nothing that says it matters to anybody.
       expect(t.steps[0].theirs).toBe(true);
-      expect(t.steps[0].note).toContain(`"${characters[0].dealbreaker}"`);
+      expect(t.steps[0].note).toContain(characters[0].dealbreaker.replace(/^People who /, ""));
       expect(t.steps[0].note).not.toMatch(/dealbreaker|can't stand|\bhates?\b/i);
       expect(t.steps[0].note).toContain("don't flag it");
       // The one it happens to knows exactly what it was.
@@ -205,6 +205,18 @@ describe("which turn a date gets", () => {
     expect(on("second_date").after!.a).toContain("that they stayed");
     // Told in words worth repeating, these were repeated, on date after date.
     for (const ending of ["friends", "second_date"] as const) for (const { note } of on(ending).steps.slice(1)) expect(note).toContain("Every phrase of it your own");
+  });
+
+  it("engine v8: whoever does it is told it's them, not what other people do", () => {
+    const { built, decided, characters } = date("disaster", [side({ crossed: true }), side()]);
+    const told = (dealbreaker: string) => {
+      characters[0].dealbreaker = dealbreaker;
+      return turnFor(built.input, decided, characters)!.steps[0].note;
+    };
+    expect(told("People who call cake 'just sugar'")).toContain(`on this line, you "call cake 'just sugar'".`);
+    expect(told("Anyone who kicks a meter to make it work")).toContain('on this line, you are someone "who kicks a meter to make it work".');
+    expect(told("Someone who's rude to waiters")).toContain('on this line, you are someone "who\'s rude to waiters".');
+    expect(told("Surprise parties")).toContain('on this line, you are the one this describes: "Surprise parties".');
   });
 
   it('engine v8: a dealbreaker that says "me" or "her" is about whoever\'s it is, and the note says who that is', () => {
@@ -436,7 +448,7 @@ describe("generateDate: both switch states", () => {
     expect(gen.plan!.acts.map((act) => `${act.a} ${act.b}`).join(" ")).not.toContain("the one thing you can't stand");
     const secret = built.characters[0].dealbreaker;
     const lines = lineData(model);
-    expect(lines[5].this_moment).toContain(secret);
+    expect(lines[5].this_moment).toContain(secret.replace("People who ", ""));
     expect(lines[6].this_moment).toContain(secret);
     expect(JSON.stringify([lines[7].this_moment, lines[7].since_then, lines[9].since_then])).not.toContain(secret);
     // Said out loud on its own line or after it, it isn't a private note read out.
