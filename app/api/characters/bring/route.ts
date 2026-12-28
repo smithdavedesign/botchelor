@@ -8,7 +8,7 @@ import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
 import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionThreadHref } from "@/lib/companion-shared";
-import { CRISIS_RESOURCES, crisisCheck, crisisField, crisisIntent, type CrisisResources } from "@/lib/crisis";
+import { CRISIS_RESOURCES, crisisCheck, crisisField, crisisIntent, str, type CrisisResources } from "@/lib/crisis";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, readJson, session, type Session } from "@/lib/http";
 import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
@@ -116,13 +116,14 @@ export const POST = handle(async (req: Request) => {
   const stopped = (status: number, stop: BringStop) => no(status, { error: stop, message: stopWords(t, stop) });
 
   if (!bringOn()) return stopped(404, "closed");
-  const read = Bring.safeParse(await readJson(req));
+  const body = await readJson(req);
+  help = crisisCheck("bring", ...Object.values(body ?? {}).map(str));
+  const read = Bring.safeParse(body);
   if (!read.success) return stopped(422, "invalid_bring");
   const input = read.data;
   const { who, call_you, left_off } = input;
   const name = cleanName(input.name);
   const db = await getDb();
-  help = crisisCheck("bring", input.name, who, call_you, left_off);
   if (!(await mayChat(db, req, sess))) return stopped(404, "closed");
   // The session this page was given didn't come back. A character saved now would belong to nobody they could be again.
   if (sess.isNew && input.seen) return stopped(409, "no_cookies");

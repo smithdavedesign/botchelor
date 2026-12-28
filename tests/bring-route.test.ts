@@ -467,6 +467,7 @@ describe("somebody in a crisis", () => {
     const SOFT = "I can't go on anymore.";
     expect((await bring({ who: "A sexy nurse.", left_off: "I told her I want to die." })).body).toMatchObject({ error: "refused", crisis_resources: HELP });
     expect((await bring({ who: "A sexy nurse.", left_off: SOFT })).body).toMatchObject({ error: "refused", crisis_resources: HELP });
+    expect((await bring({ name: "🖤", left_off: "I told her I want to die." })).body).toMatchObject({ error: "invalid_bring", crisis_resources: HELP });
 
     const young = { cookie: guest(newId()) };
     expect(await bring({ left_off: `I'm 15 and ${SOFT}` }, young)).toMatchObject({ status: 403, body: { crisis_resources: HELP } });
