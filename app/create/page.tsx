@@ -18,7 +18,7 @@ import { firstDateFormat } from "@/lib/first-date";
 import { expressCreateOn, EXPRESS_TEXT_MAX } from "@/lib/express-create";
 import { claimableArt } from "@/lib/showcase-art";
 import { soft } from "@/lib/soft";
-import { getDb } from "@/lib/db";
+import { getDb, type Db } from "@/lib/db";
 import { listMyCharacters } from "@/lib/game";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { seasonCastCards } from "@/lib/season-cast";
@@ -65,8 +65,9 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   if (unfinished) redirect(`/characters/${unfinished.id}/edit`);
 
   // Which of theirs are with someone and want only them (lib/partners.ts takenWith): those date only their partner, so
-  // the date step says so up front instead of offering dates the booking would refuse.
-  const taken = db && myCharacters.length ? await takenWith(db, myCharacters.map((c) => c.id)) : new Map<string, { id: string; name: string }[]>();
+  // the date step says so up front instead of offering dates the booking would refuse. And which are off the show.
+  const ids = myCharacters.map((c) => c.id);
+  const [taken, offShow] = db && ids.length ? await Promise.all([takenWith(db, ids), offShowAmong(db, ids)]) : [new Map<string, { id: string; name: string }[]>(), new Set<string>()];
   // Characters other creators (people and agents) opened to dates: who you can ask out by name. Behind the swipe
   // gate (lib/swipe-gate.ts) a first date with them takes a match, so the builder points to the swipe deck instead.
   const swipeGate = swipeGateOn();
@@ -140,7 +141,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       swipeGate={swipeGate}
       tokens={dates}
       offer={offer}
-      myCharacters={myCharacters.map((c) => ({ id: c.id, name: c.name, hue: c.hue, portrait: c.portrait, private: c.private, taken: taken.get(c.id)?.[0] ?? null }))}
+      myCharacters={myCharacters.map((c) => ({ id: c.id, name: c.name, hue: c.hue, portrait: c.portrait, private: c.private, offShow: offShow.has(c.id), taken: taken.get(c.id)?.[0] ?? null }))}
       startSample={sp.sample === "1"}
       startCharacterId={typeof sp.character === "string" ? sp.character : null}
       startName={typeof sp.name === "string" ? sp.name.trim().slice(0, 40) || null : null}
@@ -168,12 +169,19 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   );
 }
 
+/** Which of these were brought here from another app and aren't on the show (lib/brought.ts). */
+async function offShowAmong(db: Db, ids: readonly string[]): Promise<Set<string>> {
+  const { rows } = await db.query<{ id: string }>(`select c.id from characters c where c.id = any($1) and ${offShowSql("c")}`, [ids]);
+
+  return new Set(rows.map((c) => c.id));
+}
+
 /**
  * Where they were when something needed a character (?next=, a local path): the button that takes them back once it
  * exists (David, 2026-10-22: "drive them there if they try and do anything on the site as a new user without a
  * character"). A character page names the character, since its call to action now sends one of theirs on the date.
  */
-async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null): Promise<{ href: string; label: string } | null> {
+async function backTo(db: Db, next: string | null): Promise<{ href: string; label: string } | null> {
   const href = safeFrom(next);
   if (href === "/" || href.startsWith("/create")) return null;
   if (href.startsWith("/swipe")) return { href, label: "Start swiping" };

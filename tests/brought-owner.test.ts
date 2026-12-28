@@ -29,6 +29,7 @@ import CreatePage from "@/app/create/page";
 import I18nProvider from "@/app/I18nProvider";
 import { whoLines } from "@/lib/adult/voice";
 import { saveBrought } from "@/lib/bring";
+import { unfinished } from "@/lib/brought-gate";
 import { characterPublicView, characterSelfView, loadCharacter } from "@/lib/character";
 import { sendCharacterWeeks, weekOf } from "@/lib/character-life";
 import { characterPhone } from "@/lib/character-phone";
@@ -282,6 +283,45 @@ it("the page that sends them on a date is the one that finishes them, until ther
   await expect(send()).rejects.toMatchObject(finishing);
   await edit(id, { bio: "He mends clocks." }, me);
   expect(await send()).toContain("Quillon Thistlewood");
+});
+
+describe("making another, for somebody who has only brought one", () => {
+  const steps = (html: string) => [...html.matchAll(/aria-label="Step \d+: ([^"(]+)/g)].map((m) => m[1].trim());
+
+  it("is their first here until the one they brought is on the show: one sentence, and nothing between a paste and its first date", async () => {
+    const me = someone();
+    const id = await brought(me);
+    const create = (query: Record<string, string>) => page(() => CreatePage({ searchParams: Promise.resolve(query) }), id, me);
+
+    expect(await create({})).toContain("Describe them in a sentence or two");
+    expect(steps(await create({ imported: "1" }))).toEqual(["Identity", "Look", "Review"]);
+
+    await edit(id, { ...SHEET, visibility: "public" }, me);
+    expect(await create({})).not.toContain("Describe them in a sentence or two");
+    expect(steps(await create({ imported: "1" }))).toEqual(["Identity", "Look", "Dating profile", "Review"]);
+  });
+
+  it("the browser hears that it's off the show, and nothing on its sheet", async () => {
+    const me = someone();
+    const id = await brought(me);
+    let given: unknown;
+
+    await page(async () => {
+      const made = await CreatePage({ searchParams: Promise.resolve({}) });
+      given = made.props.children.props.myCharacters;
+
+      return made;
+    }, id, me);
+    expect(given).toEqual([{ id, name: "Quillon Thistlewood", hue: null, portrait: null, private: true, offShow: true, taken: null }]);
+  });
+});
+
+it("a refusal names everything that's missing, and joins it as its reader's language does", async () => {
+  const nothing = { id: "c1", name: "Quillon Thistlewood", bio: "", traits: [], want: null, dealbreaker: null };
+
+  expect((await unfinished(nothing))?.message).toBe("Give Quillon a bio, three traits, something to want and a dealbreaker first.");
+  jar.cookies.set("bz_lang", "ko");
+  expect((await unfinished({ ...nothing, bio: "He mends clocks.", traits: SHEET.traits }))?.message).toBe("먼저 Quillon에게 원하는 것 및 절대 안 되는 것을 정해 주세요.");
 });
 
 describe("wherever its sheet is read", () => {
