@@ -123,7 +123,9 @@ export function fieldsFromReply(raw: string): SourceFields | null {
   } catch {
     return null;
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  // Asked for one object, it now and then sends a list of one.
+  if (Array.isArray(parsed)) parsed = parsed[0];
+  if (!parsed || typeof parsed !== "object") return null;
   const fields: SourceFields = {};
   for (const k of SOURCE_KEYS) {
     const v = (parsed as Record<string, unknown>)[k];

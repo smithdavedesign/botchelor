@@ -24,6 +24,13 @@ export const REASONING_EFFORTS = ["minimal", "low", "medium", "high"] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 /**
+ * Room for the thinking itself, on top of a call's maxTokens: providers count both against one limit. Until 2026-12-27
+ * nothing was added, and at "low" the thinking took about 670 of a drafted character's 700 tokens, so 4 replies in 12
+ * came cut off in the middle (at "minimal": none in 42, and it never thought).
+ */
+const THINKING_ROOM: Record<ReasoningEffort, number> = { minimal: 0, low: 1500, medium: 4000, high: 8000 };
+
+/**
  * One call's token usage, as the provider billed it (output includes thinking). `cost` is what the provider itself says
  * the call cost in USD, when it says (OpenRouter's usage accounting); lib/pricing.ts prices the rest from the tokens.
  */
@@ -42,8 +49,9 @@ export type ModelOptions = {
   /** Open models' multiplicative repetition_penalty (1 is off). Most providers count the prompt's tokens in it too. */
   repetitionPenalty?: number;
   /**
-   * A ceiling on the reply's length. Some providers (OpenRouter) reserve credit for the model's whole maximum when
-   * none is sent, and refuse a call a small key could easily afford.
+   * A ceiling on the reply's length; what the model thinks first has its own room (THINKING_ROOM). Some providers
+   * (OpenRouter) reserve credit for the model's whole maximum when none is sent, and refuse a call a small key could
+   * easily afford.
    */
   maxTokens?: number;
   /** Called with the call's token usage when the provider reports it (lib/pricing.ts turns it into a cost). */
@@ -244,7 +252,7 @@ export function openAICompatibleModel(opts: {
         if (options?.frequencyPenalty !== undefined) body.frequency_penalty = options.frequencyPenalty;
         if (options?.presencePenalty !== undefined) body.presence_penalty = options.presencePenalty;
         if (options?.repetitionPenalty !== undefined) body.repetition_penalty = options.repetitionPenalty;
-        if (options?.maxTokens !== undefined) body.max_tokens = options.maxTokens;
+        if (options?.maxTokens !== undefined) body.max_tokens = options.maxTokens + (useReasoning ? THINKING_ROOM[opts.reasoning!] : 0);
         if (useReasoning) body.reasoning_effort = opts.reasoning;
         // A free tier answers 429 when a burst of calls (a date is ~13 in a row) crosses its per-minute quota;
         // a short, bounded backoff rides that out instead of losing the whole conversation to one refusal.
@@ -305,8 +313,9 @@ export function openAICompatibleModel(opts: {
       if (options?.frequencyPenalty !== undefined) body.frequency_penalty = options.frequencyPenalty;
       if (options?.presencePenalty !== undefined) body.presence_penalty = options.presencePenalty;
       if (options?.repetitionPenalty !== undefined) body.repetition_penalty = options.repetitionPenalty;
-      if (options?.maxTokens !== undefined) body.max_tokens = options.maxTokens;
-      if (opts.reasoning !== undefined && !noReasoning.has(opts.model)) body.reasoning_effort = opts.reasoning;
+      const useReasoning = opts.reasoning !== undefined && !noReasoning.has(opts.model);
+      if (options?.maxTokens !== undefined) body.max_tokens = options.maxTokens + (useReasoning ? THINKING_ROOM[opts.reasoning!] : 0);
+      if (useReasoning) body.reasoning_effort = opts.reasoning;
       // A live call can't wait out a retry: one try, and the caller falls back.
       const timeout = AbortSignal.timeout(opts.timeoutMs ?? MODEL_TIMEOUT_MS);
       const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;

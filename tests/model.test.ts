@@ -194,6 +194,17 @@ describe("openAICompatibleModel", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("gives thinking room of its own, on top of the reply's (2026-12-27: it took 670 of a draft's 700 tokens)", async () => {
+    const asked = async (reasoning: "minimal" | "low" | undefined) => {
+      const { calls, fetchImpl } = fakeFetch({ body: completion('{"ok":true}') });
+      await openAICompatibleModel({ baseUrl: "https://llm.example.test/v1", apiKey: fakeKey(), model: `room-${reasoning}`, fetchImpl, reasoning }).complete(messages, { maxTokens: 700 });
+      return JSON.parse(String(calls[0].init.body)).max_tokens as number;
+    };
+    expect(await asked("low")).toBeGreaterThanOrEqual(700 + 1200);
+    expect(await asked("minimal")).toBe(700);
+    expect(await asked(undefined)).toBe(700);
+  });
+
   it("gives the actor and director a little thinking by default, overridable per role", () => {
     // Actors used to think as little as possible ("minimal"); they now get "low" too, so they actually follow
     // the grounded-first-date instructions instead of reaching for flowery filler.

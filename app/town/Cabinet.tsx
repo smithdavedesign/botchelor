@@ -109,8 +109,11 @@ function draw(g: CanvasRenderingContext2D, game: CabinetGame, beamX: number) {
  * A and D, or a tap on either half swing the beam. It stops while the tab is hidden or the window has lost focus, goes
  * at the slow pace for a visitor who asked for less motion (and the beam slides there instead of jumping), and a polite
  * live region says each boat's lane and how it ended, so it can be played by keyboard and a screen reader.
+ *
+ * `story`: once The Last Token is in the slot (lib/town-last-token.ts), the cabinet's attract mode tells its story, a
+ * screen at a time, before a game. Nothing is unlocked by it: the game was free before.
  */
-export default function Cabinet() {
+export default function Cabinet({ story }: { story?: readonly string[] }) {
   const t = useT();
   // Only ever drawn in the browser, once the cabinet is opened.
   const [slow] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -122,6 +125,8 @@ export default function Cabinet() {
   const [rocks, setRocks] = useState(0);
   const [best, setBest] = useState(0);
   const [said, setSaid] = useState("");
+  const [page, setPage] = useState(0);
+  const telling = phase === "ready" && story !== undefined && page < story.length;
 
   useEffect(() => {
     try {
@@ -235,6 +240,14 @@ export default function Cabinet() {
         </span>
       </p>
       <canvas ref={canvas} width={W} height={H} className="town-cabinet-screen" onPointerDown={onTap} aria-hidden="true" />
+      {telling && (
+        <div className="town-cabinet-story" data-testid="town-cabinet-story">
+          <p>{story[page]}</p>
+          <button type="button" className="town-link" onClick={() => setPage(page + 1)}>
+            {page + 1 < story.length ? t("Go on") : t("Back to the game")}
+          </button>
+        </div>
+      )}
       <p className="town-cabinet-say">{phase === "playing" ? t("Swing the beam with the arrow keys, or tap either side.") : t("Press Space to start, or tap the screen.")}</p>
       {best > 0 && <p className="muted small">{t("Best on this browser: {n}", { n: best })}</p>}
       <p className="sr-only" aria-live="polite">
