@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { rulesPlan, type DatePlan, type DateTurn } from "@/lib/beats";
 import type { Character } from "@/lib/character";
 import { buildTurnMessages } from "@/lib/conversation";
-import { EARNED_ENDINGS_DEFAULT, earnedEndingsOn, turnFor, turnNote, turnStart, withTurn } from "@/lib/date-turn";
+import { crossedSide, EARNED_ENDINGS_DEFAULT, earnedEndingsOn, quotesTheOther, turnFor, turnNote, turnStart, withTurn } from "@/lib/date-turn";
 import { fixedEngine, type Outcome, type SideOutcome } from "@/lib/engine";
 import { buildEvalDate, EVAL_CASES } from "@/lib/eval";
 import type { ChatMessage } from "@/lib/model";
@@ -168,6 +168,55 @@ describe("which turn a date gets", () => {
     expect(w.steps[4].note).toContain("Let the doubt go");
   });
 
+  it("engine v8, whatever the ending: one does the thing the other can't stand, is told of it, and answers for it", () => {
+    for (const ending of ["disaster", "friends", "second_date"] as const) {
+      const { built, decided, characters } = date(ending, [side({ crossed: true, agenda_met: false }), side({ agenda_met: false })]);
+      expect(crossedSide(decided)).toBe("a");
+      const t = turnFor(built.input, decided, characters)!;
+      // It comes before anything else the date could turn on, a missed agenda included.
+      expect(t.kind).toBe("crossing");
+      expect(t.on).toBe("a");
+      expect(t.steps.map((s) => s.side)).toEqual(["b", "a", "b"]);
+      // The one who does it is told what to do, and nothing that says it matters to anybody.
+      expect(t.steps[0].theirs).toBe(true);
+      expect(t.steps[0].note).toContain(`"${characters[0].dealbreaker}"`);
+      expect(t.steps[0].note).not.toMatch(/dealbreaker|can't stand|\bhates?\b/i);
+      expect(t.steps[0].note).toContain("don't flag it");
+      // The one it happens to knows exactly what it was.
+      expect(t.steps[1].note).toContain(`the one thing you can't stand ("${characters[0].dealbreaker}")`);
+      // Only that first line quotes the other's sheet: what comes after answers what was said at the table.
+      expect(`${t.steps[2].note} ${t.after!.b}`).not.toContain(characters[0].dealbreaker);
+      expect(t.steps.slice(1).some((s) => s.theirs)).toBe(false);
+    }
+  });
+
+  it("engine v8: how it is taken is the ending's: cold, kindly, or forgiven", () => {
+    const on = (ending: Outcome["ending"]) => {
+      const { built, decided, characters } = date(ending, [side(), side({ crossed: true, wants_another: ending !== "disaster" })]);
+      return turnFor(built.input, decided, characters)!;
+    };
+    expect(on("disaster").steps.map((s) => s.side)).toEqual(["a", "b", "a"]);
+    expect(on("disaster").steps[1].note).toContain("don't let it go");
+    expect(on("disaster").after!.b).toContain("you've cooled toward them");
+    expect(on("friends").steps[1].note).toContain("you could never come home to it");
+    expect(on("friends").after!.b).toContain("this is a friendship, not a romance");
+    expect(on("second_date").steps[1].note).toContain("letting it go, this once");
+    expect(on("second_date").after!.b).toContain("more than the thing you can't stand");
+    expect(on("second_date").after!.a).toContain("they let it go");
+  });
+
+  it('engine v8: a dealbreaker that says "me" or "her" is about whoever\'s it is, and the note says who that is', () => {
+    const { built, decided, characters } = date("disaster", [side({ crossed: true }), side()]);
+    const about = (dealbreaker: string) => {
+      characters[0].dealbreaker = dealbreaker;
+      return turnFor(built.input, decided, characters)!.steps[0].note;
+    };
+    const who = "is the person across from you";
+    expect(about("People who finish my sentences")).toContain(who);
+    expect(about("Anyone who calls her work a hobby")).toContain(who);
+    expect(about("Clapping when the plane lands")).not.toContain(who);
+  });
+
   it("no note ever carries the other side's private words: its want, its dealbreaker, its secret agenda", () => {
     const outcomes: [Outcome["ending"], [SideOutcome, SideOutcome]][] = [
       ["disaster", [side({ agenda_met: false }), side({ agenda_met: false })]],
@@ -224,6 +273,15 @@ describe("where the turn sits", () => {
     expect(turnStart(five("b"), 12)).toBe(5);
     expect(turnStart(five("a"), 6)).toBeNull();
     expect(turnNote(five("a"), 3, 6, "a")).toEqual({});
+  });
+
+  it("only the line that does it quotes the other's sheet", () => {
+    const t: DateTurn = { ...three("b"), kind: "crossing", steps: three("b").steps.map((s, i) => (i === 0 ? { ...s, theirs: true } : s)) };
+    expect([...Array(12).keys()].filter((i) => quotesTheOther(t, i, 12))).toEqual([5]);
+    expect([...Array(12).keys()].some((i) => quotesTheOther(three("b"), i, 12))).toBe(false);
+    expect(quotesTheOther(undefined, 5, 12)).toBe(false);
+    // A date too short to hold the moment: nobody does it.
+    expect([...Array(3).keys()].some((i) => quotesTheOther(t, i, 3))).toBe(false);
   });
 
   it("each line gets its own note and nothing else: nothing before, the speaker's on the moment, where it left them after", () => {
@@ -363,6 +421,61 @@ describe("generateDate: both switch states", () => {
     expect(gen.plan?.source).toBe("producer");
     expect(gen.plan?.turn).toBeUndefined();
     expect(lineData(model).some((d) => "this_moment" in d)).toBe(false);
+  });
+
+  it("engine v8: the line that does it is marked, on that line only, and the critic lets them both talk about it", async () => {
+    vi.stubEnv("EARNED_ENDINGS", "1");
+    const { built, decided } = date("friends", [side({ crossed: true }), side()]);
+    const model = promptModel();
+    const gen = await generateDate({ actor: model, director: model }, built, decided, options());
+    expect(gen.plan?.turn?.kind).toBe("crossing");
+    expect(gen.transcript.flatMap((l, i) => (l.crossed ? [`${i}${l.side}`] : []))).toEqual(["5b"]);
+    // The rest of the plan says nothing of a dealbreaker: those lines are the only place it is asked for.
+    expect(gen.plan!.acts.map((act) => `${act.a} ${act.b}`).join(" ")).not.toContain("the one thing you can't stand");
+    const secret = built.characters[0].dealbreaker;
+    const lines = lineData(model);
+    expect(lines[5].this_moment).toContain(secret);
+    expect(lines[6].this_moment).toContain(secret);
+    expect(JSON.stringify([lines[7].this_moment, lines[7].since_then, lines[9].since_then])).not.toContain(secret);
+    // Said out loud on its own line or after it, it isn't a private note read out.
+    const { lineIssues } = await import("@/lib/quality");
+    const said = { ...gen.transcript[6], dialogue: `You did it. ${secret}. That is the one thing.` };
+    const before = gen.transcript.slice(0, 6);
+    expect(lineIssues(before, said, built.characters, { crossed: null }).self_quote).toBe(true);
+    expect(lineIssues(before, said, built.characters, { crossed: "a" }).self_quote).toBe(false);
+  });
+
+  it("engine v8: it is on the producer's plan and the director's too, and with the switch off on none", async () => {
+    vi.stubEnv("EARNED_ENDINGS", "1");
+    const { built, decided } = date("disaster", [side({ crossed: true }), side()]);
+    const { parsePlan } = await import("@/lib/beats");
+    const stored = parsePlan(planJson(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, { source: "producer" })!;
+    const night = await generateDate({ actor: promptModel(), director: promptModel() }, built, decided, options({ plan: stored }));
+    expect(night.plan).toEqual({ ...stored, turn: night.plan!.turn });
+    expect(night.plan!.turn?.kind).toBe("crossing");
+    // The director is told those lines are written, so it plans around them.
+    const director = promptModel();
+    await generateDate({ actor: promptModel(), director }, built, decided, options({ plan: undefined }));
+    const asked = director.seen.find((x) => x.kind === "plan")!.messages.map((m) => m.content).join(" ");
+    expect(asked).toContain("Those lines are already written");
+    expect(asked).not.toContain("side trips");
+    vi.stubEnv("EARNED_ENDINGS", "0");
+    const off = await generateDate({ actor: promptModel(), director: promptModel() }, built, decided, options());
+    expect(off.plan?.turn).toBeUndefined();
+    expect(off.transcript.some((l) => l.crossed)).toBe(false);
+  });
+
+  it("engine v8: on a creator's own key, the one line that quotes the other's sheet is still the show's to write", async () => {
+    vi.stubEnv("EARNED_ENDINGS", "1");
+    const { built, decided } = date("disaster", [side({ crossed: true }), side()]);
+    const [show, bKey] = [promptModel(), promptModel()];
+    await generateDate({ actor: show, director: show }, built, decided, options({ keyForSide: (s) => (s === "b" ? bKey : null) }));
+    const secret = built.characters[0].dealbreaker;
+    expect(bKey.count("line")).toBeGreaterThan(3);
+    // B's key wrote the rest of B's lines and never saw A's words in a note of its own.
+    expect(bKey.seen.every((x) => !x.messages.some((m) => m.content.includes(secret)))).toBe(true);
+    const wrote = show.seen.filter((x) => x.kind === "line" && String(dataOf(x.messages).this_moment ?? "").startsWith("Without a thought"));
+    expect(wrote.length).toBeGreaterThan(0);
   });
 
   it("on: a speed date's six lines still turn before the last one", async () => {

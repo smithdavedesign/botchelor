@@ -4,6 +4,7 @@ import { textPhoto } from "./date-photo";
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
 import type { SideOutcome } from "./engine";
+import { shortName } from "./names";
 import { loadOurIds } from "./our-traffic";
 import { overnightOnOffer } from "./overnight";
 import { overnightOfferLine } from "./overnight-shared";
@@ -47,7 +48,7 @@ export type AfterDateEpisode = {
   sides: readonly [SideOutcome, SideOutcome] | null;
 };
 
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+const firstNameOf = (name: string) => shortName(name) || name;
 /** The date's cue worth quoting in a text (#2724: never a bare "sit"), or null. */
 const cueOf = (cue: string | null | undefined) => (cue && tellingCue(cue) ? cue.trim() : null);
 const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 80)}"`;

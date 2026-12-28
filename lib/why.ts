@@ -7,6 +7,7 @@
  */
 import { CURRENT_ENGINE_VERSION, dealbreakerPenalty, endingScore, marks, NEUTRAL_START, tripped, type SideOutcome } from "./engine";
 import { costly, weakest, weakSpotLine } from "./heading";
+import { shortName } from "./names";
 import { DATE_VARIABLES, endingLabel, STRATEGY_LABELS, type DateVariable, type Ending, type Strategy } from "./rules";
 
 type Box = Partial<Record<DateVariable, { final: number }>>;
@@ -118,9 +119,8 @@ function dealbreakerSaid(sides: readonly SideOutcome[] | null | undefined, names
   if (!came.length) return null;
   if (!names) return "a dealbreaker tripped";
   if (came.length === 2) return "both their dealbreakers tripped";
-  const first = (i: number) => names[i].split(/\s+/)[0];
   const [side] = came;
-  return sides?.[side].crossed ? `${first(1 - side)} did the one thing ${first(side)} can't stand` : `${first(side)}'s dealbreaker tripped`;
+  return sides?.[side].crossed ? `${shortName(names[1 - side])} did the one thing ${shortName(names[side])} can't stand` : `${shortName(names[side])}'s dealbreaker tripped`;
 }
 
 export function endingWhy(

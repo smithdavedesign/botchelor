@@ -35,6 +35,7 @@ import { firstDateFormat, pickFirstPartner } from "./first-date";
 import { PREMIUM_HOUSE_CHARACTERS, type HouseCharacter } from "./house";
 import { internalRequest } from "./http";
 import { paidDatesPerDay, paidDatesToday } from "./limits";
+import { shortName } from "./names";
 import { notify } from "./notifications";
 import { loadOurIds } from "./our-traffic";
 import { takenSql } from "./partners";
@@ -61,7 +62,7 @@ export const WEEK_DAYS = 7;
 export const WEEK_BATCH = 50;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+const firstNameOf = (name: string) => shortName(name) || name;
 
 /** Today's cap on life dates: LIFE_DATES_PER_DAY (0 turns them off), else the default. */
 export function lifeDatesPerDay(env: Record<string, string | undefined> = process.env): number {
