@@ -58,6 +58,7 @@ import { CHEMISTRY_EXAMPLE, CHEMISTRY_RESULT_PATH, chemistryResultHref, namesRes
 import { EXPRESS_TEXT_MAX } from "@/lib/express-create";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { isLocalizedPath, languageAlternates, localizedPath } from "@/lib/i18n/paths";
+import { tFor } from "@/lib/i18n/server";
 import { translator, type Messages } from "@/lib/i18n/translate";
 import { formFor, GENDERS, type Words } from "@/lib/i18n/words";
 import { OC_NAME_STYLES, ocNamesHref } from "@/lib/oc-names";
@@ -372,6 +373,14 @@ describe("a random character's words fit whoever they're about (lib/i18n/words.t
     for (const kind of GENDERS) {
       const { html } = await read(`${RANDOM_OC_PATH}?kind=${kind}`, { address: "es" });
       expect(signsIn(decodeURIComponent(html)), kind).toEqual(new Set([SIGNS[kind]]));
+    }
+  });
+
+  it("fits every character whole in the box on /create, their secret included, in every language", () => {
+    for (const locale of LOCALES) {
+      const words: Words = { locale, t: tFor(locale) };
+
+      for (const oc of everyone) expect(ocSentence(oc, words).endsWith(words.t("Secret: {secret}.", { secret: tellOc(oc, words).secret })), `${locale} ${oc.name}`).toBe(true);
     }
   });
 
