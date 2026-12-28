@@ -62,6 +62,7 @@ const WANTED: readonly Wanted[] = [
 
 const decided = (c: EvalCase) => {
   const built = buildEvalDate(c);
+  // SAFETY: a date is always two people (lib/eval.ts buildEvalDate).
   const [a, b] = built.characters as [Character, Character];
 
   return { built, a, b, outcome: deterministicEngine.decide(built.input, built.seed) };
@@ -106,6 +107,7 @@ const Found = z.object({
 
 async function find(doer: Character, owner: Character, transcript: Turn[]): Promise<z.infer<typeof Found> | null> {
   const lines = transcript.map((t, i) => `${i + 1}. ${t.side === "a" ? "A" : "B"} (${t.side === "a" ? (doer.id === transcriptA ? doer.name : owner.name) : doer.id === transcriptA ? owner.name : doer.name}): ${t.dialogue}${t.action ? ` [${t.action}]` : ""}`);
+
   const raw = await paid().complete(
     [
       {
@@ -181,7 +183,7 @@ it.skipIf(!KEY || !OUT)("crossings: the same dates with and without one", async 
         results.push({
           case: c.id, seed: c.seed, arm, ending: outcome.ending, index: metrics.index, judge: verdict, judge_mean: verdict ? judgeMean(verdict) : null, cost_usd: Math.round(cost * 1e5) / 1e5,
           crossing: on ? { does: on === "a" ? b.name : a.name, dealbreaker: on === "a" ? a.dealbreaker : b.dealbreaker, marked, found } : null,
-          transcript: gen.transcript.map((t, i) => ({ n: i + 1, who: t.side === "a" ? a.name : b.name, said: t.dialogue, ...(t.action ? { did: t.action } : {}), ...(t.crossed ? { crossed: true } : {}) })),
+          transcript: gen.transcript.map((t, i) => ({ n: i + 1, who: t.side === "a" ? a.name : b.name, said: t.dialogue, did: t.action || undefined, crossed: t.crossed || undefined })),
         });
         save();
       } catch (err) {

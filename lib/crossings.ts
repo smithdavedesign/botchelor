@@ -44,14 +44,16 @@ const NEVER_PLAYED: readonly string[] = [
   "sexual*", "nude*", "naked", "porn*", "grop*", "grab*", "touchy", "handsy", "consent*", "child*", "kid", "kids", "baby", "babies", "animal*",
   "secret*", "private*", "soul", "souls", "diary", "diaries", "confess*", "insecur*", "overshar*", "notes", "prompt*", "agenda*", "creator*", "instruction*",
 ];
+
 /** Kinds of people nobody is asked to be unkind to, and what isn't a thing to do at a table: a link, a handle. */
 const NEVER_PLAYED_PHRASES = /look(?:s|ing)? down on|gold digger|guys are|old (?:man|woman|lady|person|people)|service (?:staff|worker)|wait(?:er|ress|staff)|bartender|https?:|www\.|@/;
 
 const whole = new Set(NEVER_PLAYED.filter((w) => !w.endsWith("*")));
-const startsSo = new RegExp(`^(?:${NEVER_PLAYED.filter((w) => w.endsWith("*")).map((w) => w.slice(0, -1)).join("|")})`, "u");
+const startsSo = new RegExp(`^(?:${NEVER_PLAYED.flatMap((w) => (w.endsWith("*") ? [w.slice(0, -1)] : [])).join("|")})`, "u");
 
 /** A name in the middle of a sentence: a pet, a friend, a place only its writer knows ("Calling Pocket a toy"). */
 const NAMED = /[\p{Ll}\p{N},;)]\s+(\p{Lu}\p{Ll}+)/gu;
+
 /** A letter from another alphabet than ours. */
 const OTHER_LETTERS = /[^\P{L}\p{Script=Latin}]/u;
 
@@ -62,12 +64,16 @@ const OTHER_LETTERS = /[^\P{L}\p{Script=Latin}]/u;
  */
 export function playable(dealbreaker: string, owner = ""): boolean {
   const text = dealbreaker.trim();
+
   if ((text.match(/\p{L}/gu) ?? []).length < 4 || OTHER_LETTERS.test(text) || isNotEnglish(text)) return false;
   const small = text.toLowerCase();
+
   if (NEVER_PLAYED_PHRASES.test(small)) return false;
   const words = small.split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
+
   if (words.some((w) => whole.has(w) || startsSo.test(w))) return false;
   const known = new Set(owner.split(/\s+/));
+
   return [...text.matchAll(NAMED)].every((m) => known.has(m[1]));
 }
 
@@ -78,9 +84,12 @@ export function playable(dealbreaker: string, owner = ""): boolean {
  */
 function couldDo(owner: CharacterSheet, doer: CharacterSheet): boolean {
   if (!playable(owner.dealbreaker, shortName(owner.name))) return false;
+
   if (dealbreakerTrip(owner.dealbreaker, presenceOf(doer), 8)) return true;
   const theirs = strongCues(`${presenceOf(doer)} ${doer.want} ${doer.dealbreaker}`);
+
   for (const word of strongCues(owner.dealbreaker)) if (theirs.has(word)) return false;
+
   return true;
 }
 
@@ -89,5 +98,11 @@ function couldDo(owner: CharacterSheet, doer: CharacterSheet): boolean {
  * `reads`: what's stored about each one's line; one nobody has read yet doesn't come up.
  */
 export function crossingsFor(a: CharacterSheet, b: CharacterSheet, reads: { a?: DealbreakerRead | null; b?: DealbreakerRead | null } = {}): Crossings {
-  return { ...(mayBeDone(a, reads.a) && couldDo(a, b) ? { a: true as const } : {}), ...(mayBeDone(b, reads.b) && couldDo(b, a) ? { b: true as const } : {}) };
+  const crossings: Crossings = {};
+
+  if (mayBeDone(a, reads.a) && couldDo(a, b)) crossings.a = true;
+
+  if (mayBeDone(b, reads.b) && couldDo(b, a)) crossings.b = true;
+
+  return crossings;
 }

@@ -18,12 +18,15 @@ import { slidingDoors } from "@/lib/simulation";
 import { api, episodeJson, HOUSE_PARTNER_ID, jsonRequest, newUserCookie, scriptedModel, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
 
 type ToolAnswer = { result: { structuredContent: { character?: { id: string }; step?: { episode_id: string } } } };
+
 const MAPS = "People who fold a map the wrong way";
+
 const sheet = (over: Partial<CharacterSheet> = {}): CharacterSheet => ({
   name: "Mira Quell", age: 31, bio: "Restores old maps.", traits: ["curious", "wry", "patient"], want: "Someone who gets lost on purpose", dealbreaker: MAPS, house: false, ...over,
 });
 
 const read = (text: string, ok = true): DealbreakerRead => ({ text, ok, at: "2026-12-28T00:00:00Z" });
+
 /** Both sheets' lines read and found fine. */
 const bothRead = (a: CharacterSheet, b: CharacterSheet) => ({ a: read(a.dealbreaker), b: read(b.dealbreaker) });
 
@@ -48,6 +51,7 @@ describe("which dealbreakers' words can be played", () => {
     ]) {
       expect(playable(text), text).toBe(false);
     }
+
     // One foreign word in an English line is still an English line.
     expect(playable("Anyone who orders a cappuccino after dinner")).toBe(true);
     expect(playable("People who say 'expresso'")).toBe(true);
@@ -70,6 +74,7 @@ describe("which dealbreakers' words can be played", () => {
     ]) {
       expect(playable(text), text).toBe(false);
     }
+
     // The words mean other things too: a note sung or missed at a table is still a joke.
     expect(playable("Holding a high note too long")).toBe(true);
   });
@@ -145,14 +150,17 @@ describe("booked with the date", () => {
   /** What the reading after a save leaves (off in the suites, tests/helpers.ts): every line here read and found fine. */
   const readAll = () => t.db.query(`update characters set dealbreaker_read = jsonb_build_object('text', dealbreaker, 'ok', true, 'at', now())`);
   const as = (setup: DateSetup) => crossingsFor(setup.sheet_a!, setup.sheet_b!, bothRead(setup.sheet_a!, setup.sheet_b!));
+
   /** An owner's date with one of the house cast, decided by the real engine. */
-  const book = async (before: (owner: string) => Promise<unknown> = readAll) => {
+  const book = async (before: (owner: string) => Promise<object | void> = readAll) => {
     const creator = newUserCookie();
     const character = await (await api.createCharacter(validCharacter({ dealbreaker: MAPS }), creator)).json();
     await before(userIdOf(creator));
     scriptedModel([episodeJson()]);
     const res = await api.createEpisode({ character_id: character.id, partner_id: HOUSE_PARTNER_ID }, creator);
     expect(res.status).toBe(200);
+
+    // SAFETY: a 200 carries the date that was made.
     return { creator, episode: (await res.json()) as { id: string } };
   };
 
@@ -175,6 +183,7 @@ describe("booked with the date", () => {
 
   it("a date on which it happened replays the same (Sliding Doors), whatever the lists say by then", async () => {
     let date = await book();
+
     for (let i = 0; i < 60 && !(await stored(date.episode.id)).sides.some((s) => s.crossed); i++) date = await book();
     expect((await stored(date.episode.id)).sides.filter((s) => s.crossed)).toHaveLength(1);
     const bolder = await slidingDoors(t.db, date.episode.id, userIdOf(date.creator), "bolder");
@@ -200,6 +209,7 @@ describe("booked with the date", () => {
       await t.db.query(`insert into user_connections (user_id, provider, ciphertext, nonce, last4) values ($1, 'openai', 'x', 'y', 'abcd')`, [owner]);
       await t.db.query(`insert into user_connection_jobs (user_id, job, provider) values ($1, 'text', 'openai')`, [owner]);
     });
+
     const { setup } = await stored(episode.id);
     expect(as(setup).a).toBe(true);
     expect(setup.crossings).toBeUndefined();
@@ -208,8 +218,11 @@ describe("booked with the date", () => {
   it("nor on a date an agent writes itself: the show can't make its character do anything", async () => {
     const ctx: McpContext = {};
     await handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "crossings-test" } } }, ctx);
-    const call = async (name: string, args: Record<string, unknown>) =>
+
+    const call = async (name: string, args: ReturnType<typeof validCharacter> | { character_id: string; partner_id: string }) =>
+      // SAFETY: a tool's answer is a result with its structured content, or the lines below fail on what is missing.
       ((await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, { sessionId: ctx.issuedSessionId })) as ToolAnswer).result.structuredContent;
+
     const a = (await call("create_character", validCharacter({ name: "Ada Lumen", dealbreaker: "Clapping when the plane lands" }))).character!.id;
     const b = (await call("create_character", validCharacter({ name: "Bo Quill", dealbreaker: "Humming along to the radio" }))).character!.id;
     await readAll();
@@ -225,11 +238,13 @@ describe("booked with the date", () => {
     const cast = HOUSE_CHARACTERS.find((c) => playable(c.dealbreaker))!;
     setSeasonCastForTests([cast.id]);
     setModelForTests({ complete: async () => '{"risk": false}' });
+
     try {
       const id = randomUUID();
       await t.db.query("insert into admins (user_id) values ($1)", [id]);
       const persona = { name: "Sam", pronouns: "they/them", age: 31, about: "Bakes too much bread and laughs at their own jokes." };
       const res = await startStepIn(jsonRequest("/api/step-in", { with: cast.id, persona }, { cookie: `${signedInCookie(id)}; bz_adult=1` }));
+      // SAFETY: a date that was stepped into answers with its id; without one the row below isn't found.
       const { setup } = await stored(((await res.json()) as { episode_id: string }).episode_id);
       expect(setup.engine_version).toBe(8);
       expect(setup.crossings).toBeUndefined();

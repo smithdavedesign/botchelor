@@ -36,6 +36,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} 
 const side = (over: Partial<SideOutcome> = {}): SideOutcome => ({ wants_another: false, agenda_met: true, satisfied: false, dealbreaker_hit: null, want_met: null, note_followed: null, ...over });
 const line = (who: "a" | "b", dialogue: string, over: Partial<Turn> = {}): Turn => ({ side: who, act: 1, dialogue, action: "", emotion: "easy", interest: 0.6, ...over });
 const RATS = "Oh, the flying rats? I shoo them off my car.";
+
 /** B did the thing A can't stand, on the second line. */
 const DATE: Turn[] = [
   line("a", "I race pigeons. Forty of them, on my roof."),
@@ -43,7 +44,9 @@ const DATE: Turn[] = [
   line("a", "Rats. You said rats."),
   line("b", "I said what I said.", { interest: 0.5 }),
 ];
+
 const uncrossed = DATE.map(({ crossed: _crossed, ...rest }) => rest);
+
 const cast: [CharacterRef, CharacterRef] = [
   { id: "a", name: "Mira Quell", house: false, hue: 30, portrait: null },
   { id: "b", name: "The Old Duke", house: true, hue: 75, portrait: null },
@@ -76,6 +79,7 @@ describe("on the page", () => {
   it("the quiz's answer says it happened, to those who guessed and those who didn't, and only once it's told", () => {
     const quiz = (over: Partial<Parameters<typeof DealbreakerQuiz>[0]>) =>
       renderToStaticMarkup(createElement(DealbreakerQuiz, { episodeId: "e1", characterName: "Mira", options: ["Calling pigeons rats", "Liars"], myPick: null, revealed: true, answer: "Calling pigeons rats", correct: false, done: { by: "The Old Duke", line: RATS }, ...over }));
+
     const told = `The Old Duke did it on this date: “${RATS}”`;
     expect(quiz({})).toContain(told);
     expect(quiz({ myPick: "Liars" })).toContain(told);
@@ -94,7 +98,9 @@ describe("on the page", () => {
 
 describe("what is said of it afterwards", () => {
   const box = (chemistry: number, attraction: number, trust: number, awkwardness: number) =>
+    // SAFETY: built from all four of a date's numbers, one line up.
     Object.fromEntries(Object.entries({ chemistry, attraction, trust, awkwardness }).map(([k, final]) => [k, { start: 40, delta: final - 40, final }])) as Record<DateVariable, { start: number; delta: number; final: number }>;
+
   const names = ["Mira Quell", "The Old Duke"] as const;
   const why = (ending: Ending, sides: [SideOutcome, SideOutcome]) => endingWhy(ending, box(58, 52, 50, 52), sides, "genuine_chemistry", 8, names)!;
 
@@ -112,12 +118,15 @@ describe("what is said of it afterwards", () => {
   it("and still says it when their two answers moved the ending, which is when a reader most needs the reason", () => {
     const sides: [SideOutcome, SideOutcome] = [side({ crossed: true }), side()];
     const did = "The Old Duke did the one thing Mira can't stand";
+
     const moved = (ending: Ending, how: "better" | "worse", s = sides) =>
       endingWhy(ending, box(58, 52, 50, 52), s, "genuine_chemistry", 8, names, null, `Mira said no and The Old Duke said yes, and that moved it one step ${how} than the numbers alone.`)!;
+
     expect(moved("second_date", "better")).toContain(` helped, though ${did}. `);
     expect(moved("friends", "better")).toContain(`, and ${did}.`);
     expect(moved("friends", "worse")).toContain(`alone. ${did}. `);
     expect(moved("disaster", "worse")).toContain(`alone. ${did}. `);
+
     for (const [ending, how] of [["second_date", "better"], ["friends", "worse"], ["disaster", "worse"]] as const) expect(moved(ending, how, [side(), side()])).not.toContain("can't stand");
   });
 
@@ -125,6 +134,7 @@ describe("what is said of it afterwards", () => {
     const sides: [SideOutcome, SideOutcome] = [side(), side({ crossed: true })];
     const seeds = Array.from({ length: 400 }, (_, seed) => walkOutSide({ ending: "disaster", seed, sides })).filter(Boolean);
     expect(new Set(seeds)).toEqual(new Set(["b"]));
+    // SAFETY: the ending and the two sides are all it reads.
     const outcome = { ending: "friends", sides } as Parameters<typeof tellMoment>[0];
     expect(tellMoment(outcome, 1, 1)).toBe("annoyed");
     expect(tellMoment(outcome, 0, 1)).toBe("bored");
@@ -148,7 +158,9 @@ describe("what is said of it afterwards", () => {
       id: "ep-rats", ending, sides: [side({ crossed: true }), side()], transcript, reflections: null, is_a: me === "a",
       revealed_at: "2026-12-28T12:00:00Z", drama_question: null, drama_answer: null, venue: null, other_id: "house-duke", other_name: "Otto Duke", other_house: true,
     });
+
     const learned = (ep: MemoryEpisode) => computeMemory([ep], { want: null, dealbreaker: null });
+
     for (const ending of ["disaster", "friends", "second_date"] as const) expect(learned(dated(ending, DATE, "a")).turnoffs).toEqual([`when they said “${RATS}”`]);
     // Done, not said: the deed is what it remembers, not the harmless words beside it.
     const watch = [DATE[0], line("b", "So where would it take us?", { crossed: true, action: "checks his watch" }), DATE[2]];
@@ -185,6 +197,7 @@ describe("to its owner, and in the numbers", () => {
          select $1, 'u', (select id from characters order by id limit 1), (select id from characters order by id offset 1 limit 1), 's', '[]', '[]', 't', 'f', 'disaster', $2::jsonb, 'public', now()`,
         [id, JSON.stringify(sides)],
       );
+
     await add("cn1", [side({ crossed: true }), side()]);
     await add("cn2", [side({ dealbreaker_hit: "rats" }), side()]);
     await add("cn3", [side(), side()]);
@@ -206,20 +219,25 @@ describe("to a room that is watching it", () => {
 
   it("a room playing the date doesn't mark the line that answers its quiz until it has aired; the other side's it does", async () => {
     setConversationEnabledForTests(true);
+
     try {
       const [a, b] = HOUSE_CHARACTERS.slice(0, 2).map((c) => c.id);
+
       const marks = async (sides: [SideOutcome, SideOutcome]) => {
         scriptOutcome({ ending: "friends", sides });
         setModelForTests(promptModel());
         const made = await createTemplateParty(t.db, a, b, {});
+
         if (!made?.ok) throw new Error("no room");
         const now = new Date();
         await t.db.query("update watch_parties set starts_at = $2 where id = $1", [made.id, new Date(now.getTime() - 20 * 60_000).toISOString()]);
         const marked = async () => (await getRoomState(t.db, made.id, null, now))!.turns.flatMap((l) => (l.crossed ? [l.side] : []));
         const before = await marked();
         await t.db.query("update episodes set revealed_at = now() where id = (select episode_id from watch_parties where id = $1)", [made.id]);
+
         return [before, await marked()];
       };
+
       // The quiz is about the first of the two (a): the line is b's.
       expect(await marks([side({ crossed: true }), side()])).toEqual([[], ["b"]]);
       expect(await marks([side(), side({ crossed: true })])).toEqual([["a"], ["a"]]);

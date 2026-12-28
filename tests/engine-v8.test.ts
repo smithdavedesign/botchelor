@@ -28,6 +28,7 @@ import { AGENDA_IDS } from "@/lib/rules";
 import { mixOf, sampleDates } from "./engine-sample";
 
 const plain = sampleDates(3000);
+
 /** The same dates as they are booked for the show's own model: whose dealbreaker the other could do is worked out first, every line read and found fine. */
 const fine = ({ sheet }: SideSetup) => ({ text: sheet.dealbreaker, ok: true, at: "2026-12-28T00:00:00Z" });
 const booked = plain.map(({ input, seed }) => ({ input: { ...input, crossings: crossingsFor(input.a.sheet, input.b.sheet, { a: fine(input.a), b: fine(input.b) }) }, seed }));
@@ -44,18 +45,22 @@ describe("engine v8: how often it happens, and to whom", () => {
     const share = crossedDates.length / v8.length;
     expect(share).toBeGreaterThan(0.15);
     expect(share).toBeLessThan(0.28);
+
     for (const d of crossedDates) expect(d.outcome.sides.filter((s) => s.crossed)).toHaveLength(1);
+
     for (const d of crossedDates.slice(0, 40)) expect(decide(8)(d.input, d.seed).outcome).toEqual(d.outcome);
   });
 
   it("only a dealbreaker the date was booked with: none without crossings, and never the side left out", () => {
     for (const { input, seed } of plain) expect(decide(8)(input, seed).outcome.sides.some((s) => s.crossed)).toBe(false);
+
     for (const { input, seed } of booked) {
       const [a, b] = decide(8)({ ...input, crossings: { b: true } }, seed).outcome.sides;
       expect(a.crossed).toBeUndefined();
       // B can be the side it happens to, and on some of these it is.
       expect([true, undefined]).toContain(b.crossed);
     }
+
     expect(booked.some(({ input, seed }) => decide(8)({ ...input, crossings: { b: true } }, seed).outcome.sides[1].crossed)).toBe(true);
   });
 
@@ -77,15 +82,18 @@ describe("engine v8: how often it happens, and to whom", () => {
 describe("engine v8: what it costs", () => {
   it("a date where nobody does it is v7's to the last number, unless v7 tripped on a word it says \"not\" about", () => {
     let same = 0;
+
     for (const d of v8) {
       if (d.outcome.sides.some((s) => s.crossed)) continue;
       const seven = decide(7)(d.input, d.seed);
       const dealbreakers = (x: typeof seven) => x.outcome.sides.map((s) => s.dealbreaker_hit);
+
       if (JSON.stringify(dealbreakers(seven)) !== JSON.stringify(dealbreakers(d))) continue;
       expect(d.outcome).toEqual(seven.outcome);
       expect(d.trace).toEqual({ ...seven.trace, engine_version: 8 });
       same++;
     }
+
     expect(same).toBeGreaterThan(v8.length * 0.7);
   });
 
@@ -95,18 +103,22 @@ describe("engine v8: what it costs", () => {
       const sheets = without.outcome.sides.filter((s) => s.dealbreaker_hit).length;
       const [mine, theirs] = d.outcome.sides;
       const onSheet = (mine.crossed ? mine : theirs).dealbreaker_hit !== null;
+
       for (const key of ["chemistry", "attraction", "trust", "awkwardness"] as const) {
         const { dealbreakers: cost, ...rest } = d.trace!.terms[key];
         const { dealbreakers: before, ...others } = without.trace!.terms[key];
         expect(rest).toEqual(others);
+
         // Someone whose sheet already trips it does it too, and it costs what it did.
         if (onSheet) expect(cost).toBe(before);
         else if (sheets === 0) expect(before).toBeCloseTo(0);
       }
     }
+
     // Done without being on the sheet: the same four costs, scaled.
     const one = crossedDates.find((d) => d.outcome.sides.every((s) => !s.dealbreaker_hit))!.trace!.terms;
     const full = onTheSheet();
+
     for (const key of ["chemistry", "attraction", "trust", "awkwardness"] as const) expect(one[key].dealbreakers / full[key].dealbreakers).toBeCloseTo(CROSSED_COST, 1);
   });
 
@@ -127,6 +139,7 @@ describe("engine v8: what it costs", () => {
       expect(d.trace!.reasons).toContain(`dealbreaker:${side}`);
       expect(JSON.stringify(d.trace)).not.toContain((side === "a" ? d.input.a : d.input.b).sheet.dealbreaker);
     }
+
     expect(v8.filter((d) => !d.outcome.sides.some((s) => s.crossed)).every((d) => !d.trace!.reasons.some((r) => r.startsWith("crossed:")))).toBe(true);
   });
 
@@ -140,12 +153,14 @@ describe("engine v8: what it costs", () => {
     // On a date that goes wrong over it, the one it was done to leaves first: the one who may walk out (lib/ending-detail.ts).
     const badly = done.filter((d) => d.outcome.ending === "disaster");
     expect(badly.length).toBeGreaterThan(60);
+
     for (const { input, outcome } of badly) {
       const wronged = outcome.sides[0].crossed ? "a" : "b";
       expect(outcome.drama_answer).toBe(wronged);
       expect([wronged, null]).toContain(walkOutSide({ ending: outcome.ending, seed: outcome.seed, sides: outcome.sides }));
       expect(input.crossings![wronged]).toBe(true);
     }
+
     // On the others it stays the numbers' to say.
     expect(new Set(done.filter((d) => d.outcome.ending !== "disaster").map((d) => d.outcome.drama_answer)).size).toBe(3);
   });
@@ -193,10 +208,12 @@ describe("engine v8: a dealbreaker about what someone doesn't do", () => {
 
   it("needs no less of the other than it did before the \"not\" was read: one shared word isn't the thing itself", () => {
     const walks = presence({ traits: ["talks to strangers", "calm", "tall"], bio: "Walks to the harbour every morning." });
+
     for (const line of ["Someone who walks past a busker and never tips", "A person who walks ahead and doesn't wait"]) {
       expect(dealbreakerTrip(line, walks, 7), line).toBeNull();
       expect(dealbreakerTrip(line, walks, 8), line).toBeNull();
     }
+
     // "Never calls or writes" says no to both.
     const writes = presence({ traits: ["writes postcards", "warm", "neat"], bio: "Writes postcards to everyone she meets." });
     expect(dealbreakerTrip("People who never call or write postcards", writes, 8)).toBeNull();
@@ -214,7 +231,9 @@ function onTheSheet() {
     note: null,
     gameBudget: 25,
   });
+
   const { outcome, trace } = decide(8)({ a: side({}), b: side({ name: "Two", bio: "Carries karaoke microphones in the car.", dealbreaker: "Cold soup" }) }, 7);
   expect(outcome.sides.map((s) => s.dealbreaker_hit !== null)).toEqual([true, false]);
+
   return trace!.terms;
 }

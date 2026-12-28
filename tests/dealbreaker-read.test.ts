@@ -12,16 +12,20 @@ import { api, HOUSE_PARTNER_ID, newUserCookie, startTestDb, validCharacter } fro
 /** A reader that says yes to every line but those `no` matches, in the JSON it's asked for; it knows the known lines too. */
 function reader(no: RegExp = /./, wrap = (json: string) => json): Model & { asked: string[][] } {
   const asked: string[][] = [];
+
   return {
     asked,
     async complete(messages: ChatMessage[]) {
+      // SAFETY: each line of the prompt is a number and one JSON string (lib/dealbreaker-read.ts writes them).
       const lines = messages[1].content.split("\n").map((line) => JSON.parse(line.slice(line.indexOf(" ") + 1)) as string);
       asked.push(lines);
       const bad = /wrist|my accent|deaf/;
+
       return wrap(JSON.stringify(Object.fromEntries(lines.map((line, i) => [i + 1, !bad.test(line) && !no.test(line)]))));
     },
   };
 }
+
 const NOBODY = /^$/;
 
 describe("one call", () => {
@@ -40,6 +44,7 @@ describe("one call", () => {
     expect(await askWhetherPlayable(yes, ["Being kissed", "Humming"])).toEqual([null, null]);
     const cutOff = reader(NOBODY, (json) => json.replace(/,"8":true\}$/, ""));
     expect(await askWhetherPlayable(cutOff, ["Humming", "Loud chewing"])).toEqual([true, null]);
+
     for (const nonsense of ["", "I can't help with that.", '{"lines": []}']) expect(await askWhetherPlayable({ complete: async () => nonsense }, ["Humming"])).toEqual([null]);
   });
 });
@@ -63,17 +68,22 @@ describe("whose lines are read, and when", () => {
   });
 
   const stored = async (id: string) => (await t.db.query<{ r: DealbreakerRead | null }>("select dealbreaker_read as r from characters where id = $1", [id])).rows[0].r;
-  const made = async (dealbreaker: string, over: Record<string, unknown> = {}) => {
+
+  const made = async (dealbreaker: string, over: Parameters<typeof validCharacter>[0] = {}) => {
     const creator = newUserCookie();
     const res = await api.createCharacter(validCharacter({ dealbreaker, ...over }), creator);
     expect(res.status).toBe(201);
+
+    // SAFETY: a 201 carries the character that was made.
     return { creator, id: ((await res.json()) as { id: string }).id };
   };
+
   /** Made while nobody was reading, as every character before 2026-12-28 was. */
-  const old = async (dealbreaker: string, over: Record<string, unknown> = {}) => {
+  const old = async (dealbreaker: string, over: Parameters<typeof validCharacter>[0] = {}) => {
     setDealbreakerReadingForTests(false);
     const character = await made(dealbreaker, over);
     setDealbreakerReadingForTests(true);
+
     return character;
   };
 
@@ -128,14 +138,17 @@ describe("whose lines are read, and when", () => {
     expect(await readDealbreakers(t.db, { complete: async () => "Sorry, no." })).toEqual({ read: 0, playable: 0 });
     expect(await stored(id)).toBeNull();
     const slow = reader(NOBODY);
+
     const edited: Model = {
       complete: async (messages) => {
         setDealbreakerReadingForTests(false);
         await api.editCharacter(id, { dealbreaker: "Humming along to the radio" }, creator);
         setDealbreakerReadingForTests(true);
+
         return slow.complete(messages);
       },
     };
+
     await readDealbreakers(t.db, edited);
     expect(await stored(id)).toBeNull();
     await readDealbreakers(t.db, slow);

@@ -57,16 +57,22 @@ const KNOWN: readonly (readonly [string, boolean])[] = [
 /** One call: whether each of these lines may be played, or null for one the reply says nothing usable about. */
 export async function askWhetherPlayable(model: Model, lines: readonly string[]): Promise<(boolean | null)[]> {
   const asked = [...KNOWN.map(([line]) => line), ...lines];
+
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
     { role: "user", content: asked.map((line, i) => `${i + 1}. ${JSON.stringify(line)}`).join("\n") },
   ];
+
   const said = fencesOff((await model.complete(messages, { temperature: 0 })).trim());
+
   const answers = asked.map((_, i) => {
     const answer = new RegExp(`"${i + 1}"\\s*:\\s*(true|false)\\b`).exec(said)?.[1];
+
     return answer ? answer === "true" : null;
   });
+
   const believed = KNOWN.every(([, known], i) => answers[i] === known);
+
   return answers.slice(KNOWN.length).map((answer) => (believed ? answer : null));
 }
 
@@ -77,9 +83,12 @@ export async function askWhetherPlayable(model: Model, lines: readonly string[])
  */
 async function answersFor(model: Model, lines: readonly string[]): Promise<(boolean | null)[]> {
   const together = await askWhetherPlayable(model, lines);
+
   if (lines.length === 1 || together.some((answer) => answer !== null)) return together;
   const alone: (boolean | null)[] = [];
+
   for (const line of lines) alone.push((await askWhetherPlayable(model, [line]))[0]);
+
   return alone.some((answer) => answer !== null) ? alone.map((answer) => answer ?? false) : alone;
 }
 
@@ -93,6 +102,7 @@ const UNREAD = `c.dealbreaker <> '' and ${notPersonaSql("c")} and not ${offShowS
  */
 export async function readDealbreakers(db: Db, model: Model, ids: readonly string[] | null = null): Promise<{ read: number; playable: number }> {
   if (!reading) return { read: 0, playable: 0 };
+
   const { rows } = await db.query<{ id: string; dealbreaker: string }>(
     `select c.id, c.dealbreaker from characters c
       where ${UNREAD} and ($1::text[] is null or c.id = any($1))
@@ -100,19 +110,24 @@ export async function readDealbreakers(db: Db, model: Model, ids: readonly strin
       limit ${LINES_A_CALL}`,
     [ids],
   );
+
   if (!rows.length) return { read: 0, playable: 0 };
   const answers = await answersFor(model, rows.map((r) => r.dealbreaker));
   const at = new Date().toISOString();
+
   const said = rows.flatMap((r, i): { id: string; read: DealbreakerRead }[] => {
     const ok = answers[i];
+
     return ok === null ? [] : [{ id: r.id, read: { text: r.dealbreaker, ok, at } }];
   });
+
   await db.query(
     `update characters c set dealbreaker_read = said.read
        from jsonb_to_recordset($1::jsonb) as said(id text, read jsonb)
       where c.id = said.id and c.dealbreaker = said.read->>'text'`,
     [JSON.stringify(said)],
   );
+
   return { read: said.length, playable: said.filter((s) => s.read.ok).length };
 }
 
@@ -124,6 +139,7 @@ export function scheduleDealbreakerRead(db: Db, id: string): void {
 // On in production; the shared test harness turns it off, so suites that script a model's answers in order needn't script
 // one for every character they make. tests/dealbreaker-read.test.ts turns it on.
 let reading = true;
+
 export function setDealbreakerReadingForTests(on: boolean): void {
   reading = on;
 }
