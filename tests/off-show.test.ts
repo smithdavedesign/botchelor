@@ -15,25 +15,30 @@ vi.mock("@/lib/graph-cache", async (original) => {
 });
 
 import { exportAccount } from "@/lib/account";
+import { notifyOwnersAired } from "@/lib/air";
 import { auditionSeasonId, castingBoard, voteAudition } from "@/lib/auditions";
 import { boothLines } from "@/lib/booth";
 import { ceremonyBoard, ceremonyResult, ceremonySummary, finalRoseAward, resultHeadline, runCeremony } from "@/lib/ceremony";
 import { ceremonyShotList } from "@/lib/ceremony-film";
 import { revealSteps } from "@/lib/ceremony-night";
 import { recallSfw, rememberSfw } from "@/lib/character-memories";
+import { threadDates } from "@/lib/chat-date-links";
 import { listConfessionals } from "@/lib/confessionals";
 import { DARES, dareBoard } from "@/lib/dares";
+import { datePhotoFacts } from "@/lib/date-photo";
 import type { Db } from "@/lib/db";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
 import { getEpisodeView, listMyEpisodeCards } from "@/lib/game";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
+import { lastDateOf } from "@/lib/last-date";
 import { loadLifeAll } from "@/lib/life-record";
 import { getDealbreakerQuiz } from "@/lib/mechanics";
 import { ensureIssue } from "@/lib/newsletter-issue";
 import { ENDED_MATCH_BODY, listNotifications } from "@/lib/notifications";
 import { takeOffShow } from "@/lib/off-show";
+import { postcardsFor } from "@/lib/postcard";
 import { examplesForTag } from "@/lib/prompt-examples";
 import { AGENDA_IDS, PRODUCER_IDS } from "@/lib/rules";
 import { seasonEpisode } from "@/lib/season-episode";
@@ -373,6 +378,32 @@ describe("a date it was filmed on, once its owner has changed it", () => {
     await becomes(ITS, { ...SINCE, dealbreaker: "" });
     expect((await read(`owner-of-${ITS}`)).quiz).toBeNull();
     expect((await read(null)).quiz?.options).toContain(THEN.dealbreaker);
+  });
+
+  it("is with who it was then in what reaches the other one's person unasked: the notice, the snapshot, the postcard, their texts and what theirs thinks back on", async () => {
+    const hers = `owner-of-${ADA}`;
+    await put("companion_threads", { id: "chat-2", user_id: hers, character_id: ADA });
+    await put("companion_messages", { id: "text-1", thread_id: "chat-2", role: "character", text: "Well. That happened.", episode_id: "with-ada" });
+    await notifyOwnersAired(t.db, "with-ada", [`owner-of-${ITS}`]);
+
+    const reached = {
+      notice: await listNotifications(t.db, hers, 5, 0, { kinds: ["date_aired"] }),
+      snapshot: await datePhotoFacts(t.db, "with-ada", hers),
+      postcard: [...(await postcardsFor(t.db, hers, ["with-ada"])).values()],
+      texts: [...(await threadDates(t.db, { threadId: "chat-2", characterId: ADA, viewer: hers })).values()],
+      last: await lastDateOf(t.db, ADA),
+    };
+
+    for (const [where, said] of Object.entries(reached)) {
+      expect(JSON.stringify(said), where).toContain("Quillon");
+      expect(JSON.stringify(said), where).not.toContain("Bramwell");
+    }
+
+    // Its own person reads who it is now there too.
+    const its = `owner-of-${ITS}`;
+    expect((await datePhotoFacts(t.db, "with-ada", its))?.sides[0].name).toBe(SINCE.name);
+    expect(JSON.stringify([...(await postcardsFor(t.db, its, ["with-ada"])).values()])).toContain("Bramwell");
+    expect((await lastDateOf(t.db, ITS))?.names).toEqual([SINCE.name, ADAS.name]);
   });
 
   it("the other one is on the show, so it's who they are now for everybody; and so is it, once it's back", async () => {

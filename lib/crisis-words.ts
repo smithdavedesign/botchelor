@@ -169,9 +169,9 @@ const STATED: RegExp[] = [
 
 /** What makes a phrase something else as often: "no quiero vivir en Madrid", "je veux mourir dans ses bras", "ich bring mich um, wenn…". */
 const GOES_ON: Record<(typeof SPACED)[number], string> = {
-  es: "si|cuando|en|con|sin|aquí|allí|allá|ahí|lejos|cerca|junto|de|\\p{L}+ndo",
-  pt: "se|quando|em|no|na|nos|nas|com|sem|aqui|ali|lá|longe|perto|de|\\p{L}+ndo",
-  fr: "si|quand|dans|avec|sans|à|au|aux|en|ici|là|loin|près|chez|de|pour",
+  es: "si|cuando|en|con|contigo|conmigo|sin|aquí|allí|allá|ahí|lejos|cerca|junto|de|\\p{L}+ndo",
+  pt: "se|quando|em|no|na|nos|nas|n(?:ess|est)[ea]|numa?|com|contigo|comigo|sem|aqui|ali|lá|longe|perto|de|\\p{L}+ndo",
+  fr: "si|quand|dans|avec|sans|sous|à|au|aux|en|ici|là|loin|près|chez|de|pour",
   de: "wenn|in|mit|ohne|hier|dort|bei|vor|für",
   id: "kalau|kalo|di|sama|dengan|tanpa|bareng|karena|saking|buat|demi",
   ru: "если|когда|в|с|без|здесь|там|на|у|от|со|за",

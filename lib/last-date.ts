@@ -1,6 +1,6 @@
 import type { StoredInner } from "./inner-life";
 import { isShowDate } from "./show-spoilers";
-import { filmedSql, ownerOnDateSql } from "./brought";
+import { filmedSql } from "./brought";
 import type { Db } from "./db";
 import type { Reflections } from "./reflection";
 import { dateNumberSql } from "./date-number";
@@ -78,7 +78,7 @@ export async function hasWatched(db: Db, userId: string, episodeId: string): Pro
 type Row = { id: string; ending: Ending; venue: string | null; reflections: Reflections | null; side: "a" | "b"; partner: string; partner_id: string; a_name: string; b_name: string; a_house: boolean; b_house: boolean; date_number: number | null; created_at: Date | string };
 
 /** Whose text or prompt it goes in: the owner of the character whose last date it is. */
-const READER = ownerOnDateSql("$1");
+const READER = "case when e.character_a = $1 then a.owner_id else b.owner_id end";
 
 const select = (where: string) => `select e.id, e.ending, e.setup->>'venue' as venue, e.reflections, e.created_at,
             case when e.character_a = $1 then 'a' else 'b' end as side,

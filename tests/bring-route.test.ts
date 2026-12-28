@@ -422,7 +422,7 @@ describe("what it won't take", () => {
       expect(await refusal({ left_off }), left_off).toEqual(["left_off", "minor", undefined]);
     }
 
-    for (const about of ["the character", null]) {
+    for (const about of ["somebody else", "the character", null]) {
       ageIs(about);
 
       for (const left_off of ["Kai is 16 and we were at the pool.", "Kai tiene 16 años y no me lo dijo."]) expect(await refusal({ left_off }), `${about}: ${left_off}`).toEqual(["left_off", "minor", undefined]);

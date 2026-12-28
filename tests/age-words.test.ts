@@ -556,7 +556,7 @@ describe("not 18 yet, with no age in it", () => {
   };
 
   it("is asked about where the two left off too, and refused there when nobody answers", async () => {
-    for (const text of NOT_18) expect(await story(`${text} I kissed her on the roof.`, "character"), text).toEqual(["character", 1]);
+    for (const text of NOT_18) expect(await story(`${text} I kissed her on the roof.`, "character"), text).toEqual(["character", text === "Mia is a minor." ? 0 : 1]);
 
     for (const text of ["She is below the age of majority.", "She isn't of legal age.", "Mia is a schoolchild.", "She has yet to reach adulthood.", "Mia is a minor.", "She hasn't turned 18 yet.", "He turns 18 next year."])
       expect((await story(`${text} I kissed her on the roof.`, null))[0], text).toBe("character");

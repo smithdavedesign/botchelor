@@ -37,15 +37,14 @@ describe("the creator's quick track", () => {
     expect(html).not.toContain("Next: Voice");
   });
 
-  it("one brought from another app and off the show leaves the first still to make, unless it's the one they came to send", async () => {
+  it("one brought from another app with half a sheet leaves the first still to make", async () => {
     const { default: CreateWizard } = await import("@/app/create/CreateWizard");
-    const [kai, mira] = [{ id: "c-1", name: "Kai", private: true, offShow: true }, { id: "c-2", name: "Mira Quell", private: true, offShow: false }];
+    const [kai, mira] = [{ id: "c-1", name: "Kai", private: true, unfinished: true }, { id: "c-2", name: "Mira Quell", private: true }];
     const page = (props: Parameters<typeof CreateWizard>[0]) => renderToStaticMarkup(createElement(CreateWizard, { express: true, ...props }));
 
     expect(page({ myCharacters: [kai] })).toBe(page({}));
     expect(labelsOf(page({ myCharacters: [kai], startImported: true }))).toEqual(["1 Identity", "2 Look", "3 Review"]);
     expect(labelsOf(page({ myCharacters: [kai, mira] }))).toHaveLength(4);
-    expect(page({ myCharacters: [kai], startCharacterId: kai.id })).toBe(page({ myCharacters: [kai, mira], startCharacterId: kai.id }));
   });
 
   it("the review offers depth once, and depth or an edit opens every step", () => {

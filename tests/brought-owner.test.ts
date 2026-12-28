@@ -288,7 +288,7 @@ it("the page that sends them on a date is the one that finishes them, until ther
 describe("making another, for somebody who has only brought one", () => {
   const steps = (html: string) => [...html.matchAll(/aria-label="Step \d+: ([^"(]+)/g)].map((m) => m[1].trim());
 
-  it("is their first here until the one they brought is on the show: one sentence, and nothing between a paste and its first date", async () => {
+  it("is their first here until the one they brought has all of its sheet: one sentence, and nothing between a paste and its first date", async () => {
     const me = someone();
     const id = await brought(me);
     const create = (query: Record<string, string>) => page(() => CreatePage({ searchParams: Promise.resolve(query) }), id, me);
@@ -296,12 +296,12 @@ describe("making another, for somebody who has only brought one", () => {
     expect(await create({})).toContain("Describe them in a sentence or two");
     expect(steps(await create({ imported: "1" }))).toEqual(["Identity", "Look", "Review"]);
 
-    await edit(id, { ...SHEET, visibility: "public" }, me);
+    await edit(id, SHEET, me);
     expect(await create({})).not.toContain("Describe them in a sentence or two");
     expect(steps(await create({ imported: "1" }))).toEqual(["Identity", "Look", "Dating profile", "Review"]);
   });
 
-  it("the browser hears that it's off the show, and nothing on its sheet", async () => {
+  it("the browser hears that it's unfinished, and nothing on its sheet", async () => {
     const me = someone();
     const id = await brought(me);
     let given: unknown;
@@ -312,7 +312,7 @@ describe("making another, for somebody who has only brought one", () => {
 
       return made;
     }, id, me);
-    expect(given).toEqual([{ id, name: "Quillon Thistlewood", hue: null, portrait: null, private: true, offShow: true, taken: null }]);
+    expect(given).toEqual([{ id, name: "Quillon Thistlewood", hue: null, portrait: null, private: true, unfinished: true, taken: null }]);
   });
 });
 

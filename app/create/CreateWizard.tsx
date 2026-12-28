@@ -489,9 +489,8 @@ export default function CreateWizard({
   // Their first character (none before this page): three steps, and the date step leads with a date that plays at once.
   // Latched when the page opens (2026-11-14 feedback): creating the character refreshes the page, after which they have
   // one, and the instant first date's card unmounted ~2 s after it showed ("3 dates left" in the nav was the refresh).
-  // One off the show was brought here to text with (lib/brought.ts), so their first is still to be made, unless it's the
-  // one this page was opened to send on a date.
-  const [firstCharacter] = useState(() => !edit && myCharacters.every((c) => c.offShow && c.id !== startCharacterId));
+  // One brought here to text with, with half a sheet (lib/brought.ts), can't go on a date: their first is still to be made.
+  const [firstCharacter] = useState(() => !edit && myCharacters.every((c) => c.unfinished));
   const track = depth ? ALL_STEPS : quickTrack(firstCharacter);
   const [sheet, setSheet] = useState<Sheet>(
     init
@@ -2454,10 +2453,9 @@ function reviewExtras(extras: CharacterExtras): Record<"voice" | "look" | "profi
 type SendProps = {
   /**
    * `taken`: their partner when they're with someone and want only them; then only that date is on offer. `private`: its
-   * dates are for whoever has the link unless asked otherwise (app/AirChoice.tsx). `offShow`: brought here from another
-   * app, and nobody else's to see yet (lib/brought.ts).
+   * dates are for whoever has the link unless asked otherwise (app/AirChoice.tsx). `unfinished`: lib/game.ts MyCharacter.
    */
-  character: { id: string; name: string; hue?: number | null; portrait?: string | null; taken?: { id: string; name: string } | null; private?: boolean; offShow?: boolean };
+  character: { id: string; name: string; hue?: number | null; portrait?: string | null; taken?: { id: string; name: string } | null; private?: boolean; unfinished?: boolean };
   partners: Partner[];
   openCharacters: OpenCharacter[];
   swipeGate: boolean;

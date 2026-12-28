@@ -185,7 +185,7 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `create_opened` | /create opens | — |
 | `import_opened` | /import opens (the Character.AI rescue door; 2026-11-14) | — |
 | `bring_sent` | The short form on /import made a character and its chat (`app/import/BringForm.tsx`; 2026-12-28) | `from` (`cai`, `file` from the export reader, `other`), `left_off`, `call_you` (whether they filled those in); never the words |
-| `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
+| `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `long`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
 | `bring_first_text` | The character's first text there (`lib/brought-hello.ts`; the server's own event) | `how` (`model`, `written`), `ms`, `cost` |
 | `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (the door it was opened by: `cai`, `cai-paste`, `builder`, `casting`, `switching`; absent when none is said) |
 | `import_failed` | /import refused a paste or couldn't hand it over | `reason` (`empty`, `minor`, `real_person`, `unreadable`, `storage`), `from` |

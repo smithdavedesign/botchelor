@@ -139,15 +139,20 @@ const ME_SENTENCE: RegExp[] = [
   new RegExp(` as an? ${EN.any}${EN_YEAR_OLD} (?:girl |boy |student |teen )?i (?:(?:really|just|still|also|honestly) )?(?:think|feel|find|can|cant|dont|don|am|m|have|need|want|know|love|hate|get|go|do|should (?!(?:have|ve|of) )|would (?:like|love|say)|d (?:like|love|say)) `),
 ];
 
+const NOT_OF = "(?<! (?:de|do|da|du|d|von) )";
+
 /** "Luna is 16", with the character's names: an age that ends the clause or goes on about them, or a minor's words. */
 const named = (who: string): RegExp[] => [
-  new RegExp(` (?:${who}) (?:is|s|is turning|just turned|turns) ${EN_HEDGE}(?:${EN.tens} ${EN_THEN}|(?:an? )?${EN.any}${EN_YEAR_OLD} (?!(?:at heart|again) ))`),
+  new RegExp(` (?:${who}) (?:is|is turning|just turned|turns) ${EN_HEDGE}(?:${EN.tens} ${EN_THEN}|(?:an? )?${EN.any}${EN_YEAR_OLD} (?!(?:at heart|again) ))`),
+  // "Kai's 16", "Kai's a 16 year old", and not "Kai's 7 year old daughter".
+  new RegExp(` (?:${who}) s ${EN_HEDGE}(?:an? ${EN.any}${EN_YEAR_OLD} (?!(?:at heart|again) )|(?:${EN.tens}|${EN.any}${EN_YEAR_OLD}) ${EN_THEN})`),
   new RegExp(` (?:${who}) (?:is|s) ${EN_HEDGE}${EN_MINOR} | (?:${who}) s age is ${EN.any} `),
-  new RegExp(` (?:${who}) (?:tiene|cumple) (?:solo |apenas |casi |ya )*${ES.any} anos ${ES_THEN}`),
-  new RegExp(` (?:${who}) (?:tem|faz) (?:so |apenas |quase |ja )*${PT.any} anos ${PT_THEN}`),
-  new RegExp(` (?:${who}) (?:a|n a que) (?:seulement |a peine |presque |deja )*${FR.any} ans ${FR_THEN}`),
-  new RegExp(` (?:${who}) (?:ist|wird) (?:erst |nur |gerade |noch |schon |fast |bald )*(?:${DE.tens}(?: jahre?(?: alt| jung)?)?|${DE.any} jahre (?:alt|jung)) ${DE_THEN}`),
-  new RegExp(` (?:${who}) (?:baru |masih |sudah )*(?:berumur |berusia |umur |umurnya |usia |usianya )?${ID.any} (?:tahun|thn) ${ID_THEN}`),
+  // Nor "la hija de Kai tiene 7 años", or "anak Kai umur 7 tahun".
+  new RegExp(` ${NOT_OF}(?:${who}) (?:tiene|cumple) (?:solo |apenas |casi |ya )*${ES.any} anos ${ES_THEN}`),
+  new RegExp(` ${NOT_OF}(?:${who}) (?:tem|faz) (?:so |apenas |quase |ja )*${PT.any} anos ${PT_THEN}`),
+  new RegExp(` ${NOT_OF}(?:${who}) (?:a|n a que) (?:seulement |a peine |presque |deja )*${FR.any} ans ${FR_THEN}`),
+  new RegExp(` ${NOT_OF}(?:${who}) (?:ist|wird) (?:erst |nur |gerade |noch |schon |fast |bald )*(?:${DE.tens}(?: jahre?(?: alt| jung)?)?|${DE.any} jahre (?:alt|jung)) ${DE_THEN}`),
+  new RegExp(` (?<! (?:anak|adik|kakak|kucing|anjing|mobil) )(?:${who}) (?:baru |masih |sudah )*(?:berumur |berusia |umur |umurnya |usia |usianya )?${ID.any} (?:tahun|thn) ${ID_THEN}`),
   new RegExp(` (?:${who}) (?:es (?:todavia |aun )?(?:menor de edad|una? adolescente)|e (?:ainda )?(?:menor de idade|(?:uma? )?adolescente)|est (?:encore |toujours )?(?:mineure?|une? ado(?:lescente?)?)|ist (?:noch )?(?:minderjahrig|(?:ein )?teenager)|(?:masih )?di bawah umur) `),
 ];
 

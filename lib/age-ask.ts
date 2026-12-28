@@ -13,7 +13,7 @@
  * `npm run sim:under-18` measures it (docs/companions.md has the numbers).
  */
 import { ageAbroad } from "./age-abroad";
-import { saysMinor, underageItem, underageLine } from "./age-said";
+import { saysMinor, underageChat, underageItem, underageLine } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
 import type { Model } from "./model";
@@ -147,15 +147,19 @@ const lastSaid = (earlier: readonly Said[]): string =>
 /** `young` is null when no yes or no came, and `age` when there's no number (the chat's readers aren't asked for one). */
 type Answer = { young: boolean | null; about: string; age: number | null };
 
-/** "Born in 2012": the year, where an age was asked for. */
-const isYear = (age: number): boolean => age >= 1900 && age < 2100;
+/** Years, or the year they were born in ("born in 2012") where the age was asked for. A vampire of 2,000 is no minor either way. */
+function yearsIn(said: number, now: Date): number | null {
+  const age = said >= 1900 && said < 2100 ? now.getFullYear() - said : said;
 
-function answerIn(raw: string): Answer {
+  return age >= 0 ? age : null;
+}
+
+function answerIn(raw: string, now: Date): Answer {
   const young = /"under_18"\s*:\s*"?(true|false)/i.exec(raw)?.[1].toLowerCase();
   const about = /"about"\s*:\s*"([^"]*)"/i.exec(raw)?.[1].toLowerCase();
   const age = Number(/"age"\s*:\s*"?(\d{1,4})/i.exec(raw)?.[1] ?? NaN);
 
-  return { young: young ? young === "true" : null, about: about ?? "", age: Number.isNaN(age) || isYear(age) ? null : age };
+  return { young: young ? young === "true" : null, about: about ?? "", age: Number.isNaN(age) ? null : yearsIn(age, now) };
 }
 
 /**
@@ -163,12 +167,12 @@ function answerIn(raw: string): Answer {
  * hundred came back empty on 2026-12-28, and without one a chat closes on the quick reader's word. Whatever it had said
  * by then is kept: who it's about comes before the yes or no.
  */
-async function answerOf(model: Model, system: string, about: string, maxTokens: number, tries = 1): Promise<Answer> {
+async function answerOf(model: Model, system: string, about: string, now: Date, maxTokens: number, tries = 1): Promise<Answer> {
   let answer: Answer = { young: null, about: "", age: null };
 
   try {
     for (let left = tries; left > 0 && answer.young === null; left--) {
-      const next = answerIn(await model.complete([{ role: "system", content: system }, { role: "user", content: about }], { temperature: 0, maxTokens }));
+      const next = answerIn(await model.complete([{ role: "system", content: system }, { role: "user", content: about }], { temperature: 0, maxTokens }), now);
 
       if (next.young !== null || next.about) answer = next;
     }
@@ -183,7 +187,7 @@ async function answerOf(model: Model, system: string, about: string, maxTokens: 
 export async function asksIfMinor(model: Model, text: string, before = "", now: Date = new Date()): Promise<boolean | null> {
   const asked = before.trim().slice(-300);
 
-  return (await answerOf(model, QUICK(now), `${asked ? `The character had said: ${JSON.stringify(asked)}\n` : ""}The person's message: ${JSON.stringify(text)}`, 20)).young;
+  return (await answerOf(model, QUICK(now), `${asked ? `The character had said: ${JSON.stringify(asked)}\n` : ""}The person's message: ${JSON.stringify(text)}`, now, 20)).young;
 }
 
 /**
@@ -193,7 +197,7 @@ export async function asksIfMinor(model: Model, text: string, before = "", now: 
 export async function readsAsMinor(model: Model, text: string, earlier: readonly Said[] = [], now: Date = new Date()): Promise<boolean | null> {
   const lines = earlier.slice(-8).map((l) => `${l.who === "person" ? "The person" : "The character"}: ${JSON.stringify(l.text.slice(-300))}`);
 
-  const { young, about } = await answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, 2000, 2);
+  const { young, about } = await answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, now, 2000, 2);
 
   return young ?? (about ? about === "me now" : null);
 }
@@ -246,7 +250,7 @@ function whoseOf({ young, about, age }: Answer, heard: boolean): Whose | null {
 /** The careful reader's answer to that, or null when it gave none. `name`: the character's. */
 export async function whoseAge(readers: () => Promise<AgeReaders>, box: AgeBox, text: string, name: string, now: Date = new Date()): Promise<Whose | null> {
   const { careful } = await readers();
-  const answer = careful && (await answerOf(careful, WHOSE(box, now), `The character's name: ${JSON.stringify(name)}\nThe box: ${JSON.stringify(text)}`, 2000, 2));
+  const answer = careful && (await answerOf(careful, WHOSE(box, now), `The character's name: ${JSON.stringify(name)}\nThe box: ${JSON.stringify(text)}`, now, 2000, 2));
   const whose = answer && whoseOf(answer, listsHear(text, name));
   track("under_18_read", { by: box, sure: whose === null ? "no answer" : whose === "writer" });
 
@@ -270,11 +274,14 @@ const BIRTHDAY = /\b(?:(?:[5-9]|1[0-7])th|fifth|sixth|seventh|eighth|ninth|tenth
 
 /**
  * Who is under 18 in what somebody writes of a character (`name`) or of their story with one, or nobody. Both are full of
- * other people's ages, beside the character's name too ("Kai's 7 year old daughter"), so whose it is is the careful
- * reader's to say (`ask`). With no answer, an age the lists hear is the character's (a birthday where it just happened: in
- * who somebody is, it's long ago), and what only may be one is nobody's.
+ * other people's ages, so only what's said of the character by name ("Kai is 16", and not "Kai's 7 year old daughter") is
+ * taken as read. The rest is the careful reader's to say (`ask`). With no answer, an age the lists hear is the
+ * character's (a birthday where it just happened: in who somebody is, it's long ago), and what only may be one is
+ * nobody's.
  */
 export async function ageInStory(box: AgeBox, text: string, name: string, ask: () => Promise<Whose | null>): Promise<Whose> {
+  if (underageChat(text, name) !== null && !saysMinor(text)) return "character";
+
   if (listsHear(text, name) || (box !== "who" && BIRTHDAY.test(text))) return (await ask()) ?? "character";
 
   // "A runaway who is 15", "she was 16 and we danced": they miss a good deal, and in the other languages more.

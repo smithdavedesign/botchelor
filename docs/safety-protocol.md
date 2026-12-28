@@ -36,7 +36,7 @@ call your local emergency number.
 | The "about you" line before a step-in date (`POST /api/step-in`) | `step_in_about` | The date doesn't start; the resources show |
 | A message to a companion (`POST /api/companion/:id`, `send` / `edit`, a text or a line in a scene) | `companion` | The thread **pauses** (nothing in character, the message not kept) until they carry on ([companions.md](companions.md)). With no reply left for them (402), or past a limit (429), it's read as well: no model is asked, and a maybe pauses too. Discord and Telegram the same |
 | A fact the person adds or edits on a companion's memory page (`POST /api/companion/:id/memory`) | `companion` | The same pause; nothing kept. Past the hour's or the day's limit no model is asked, and a maybe pauses too |
-| What somebody writes to bring a character from another app (`POST /api/characters/bring`, /import's short form), every box of it and what each says in English | `bring` | The character is kept, the sentences that say so aren't, and the chat opens **paused** on the resources; the character's first text comes only after they carry on ([flows.md](flows.md)). Every refusal carries the resources, whatever it's for; a name that says it, or a description with nothing else in it, is asked for again. A dark word that may only be the character's is asked about, and stays when it is |
+| What somebody writes to bring a character from another app (`POST /api/characters/bring`, /import's short form), every box of it and what each says in English | `bring` | The character is kept, but nothing of where the two left off is, and of who they are only what comes before the first sentence that says so. The chat opens **paused** on the resources; the character's first text comes only after they carry on ([flows.md](flows.md)). Every refusal carries the resources, whatever it's for; a name that says it, or a description with nothing before it, is asked for again. A dark word that may only be the character's is asked about, and stays when it is |
 | MCP `companion` `send` / `edit` / `remember` | `mcp_companion` | The same pause; `crisis_resources` in the error's `details`, and on every read until `carry_on` |
 | A public confessional (MCP `post_confessional`) | `confessional` | Not posted (the booth is public); the help lines in the error, `crisis_resources` in its `details` |
 | A line in an After Dark Step in scene, or the opening written for one (`POST /api/admin/after-dark/step-in`, `…/step-in/:id` `send`; closed, admins only) | `after_dark_step_in` | The scene **pauses** (nothing in character, the line not kept) until they carry on; a written opening starts no scene ([after-dark.md](after-dark.md), "Step in") |
@@ -113,10 +113,10 @@ written to After Dark's step log, which is keyed to the viewer.
   chat, on /import's short form, on a Step in date or in After Dark that they're under 18, in any of the site's eight
   languages (on the form in any other too, once it's read in English), is out of all of them from that line on, until an
   admin clears it ([companions.md](companions.md), "Someone who says they're under 18"). A character under 18 is refused
-  on that form, on the memory page and in the lines kept from an old chat when the careful reader says the age is theirs
-  (`lib/age-ask.ts` `ageInStory`), today: one who turns 18 next month is 17. It's asked about whatever may be an age, in
-  any language, and beside the character's name too, where it's as often a child's ("Kai's 7 year old daughter"). With no
-  answer, only what the lists know is refused. Somebody else's age may stay, and so may how old the character was long
+  on that form, on the memory page and in the lines kept from an old chat (`lib/age-ask.ts` `ageInStory`): at once when
+  the age is said of them by name ("Kai is 16"), and otherwise when the careful reader says it's theirs, today: one who
+  turns 18 next month is 17. It's asked about whatever may be an age, in any language, and beside the character's name
+  too ("Kai's 7 year old daughter"). With no answer, only what the lists know is refused. Somebody else's age may stay, and so may how old the character was long
   ago. In a companion chat past a limit, the careful reader is still asked about a plain "I'm 17" before it closes
   anything, and with no answer it does. On the live model on 2026-12-28, with the prompt as it is: the writer's own age 64
   of 64 right, whose age it is 338 of 344 (no character under 18 let through), and none of 344 ordinary lines refused; all

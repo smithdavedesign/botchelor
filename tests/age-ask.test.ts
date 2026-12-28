@@ -238,8 +238,17 @@ describe("somebody under 18 in what's written of a character", () => {
     for (const text of BESIDE_THE_NAME) for (const box of ["who", "left_off", "note"] as const) expect(await story(text, "somebody", box), `${box}: ${text}`).toEqual(["somebody", 1]);
   });
 
-  it("is the character's when nobody answers, by name or not", async () => {
-    for (const text of [...BESIDE_THE_NAME, "Kai is 16.", "Kai tiene 16 años.", "She's 16 and we danced."]) expect(await story(text, null), text).toEqual(["character", 1]);
+  it("is the character's when it's said of them by name, and nobody is asked", async () => {
+    for (const text of ["Kai is 16 and we were at the pool.", "Kai's 16 and plays the drums.", "Kai's a 17-year-old hacker.", "Kai tiene 16 años.", "Kai tem 16 anos.", "Kai a 16 ans.", "Kai ist 16 Jahre alt.", "Kai berumur 16 tahun."])
+      for (const box of ["who", "left_off", "note"] as const) expect(await story(text, "somebody", box), `${box}: ${text}`).toEqual(["character", 0]);
+
+    // Not when the same words may be about whoever wrote them.
+    expect(await story("I told him I'm 15. Kai is 16.", "writer")).toEqual(["writer", 1]);
+  });
+
+  it("is the character's when nobody answers and the lists hear it", async () => {
+    for (const text of [...BESIDE_THE_NAME.slice(0, 4), "She's 16 and we danced."]) expect(await story(text, null), text).toEqual(["character", 1]);
+    for (const text of BESIDE_THE_NAME.slice(4)) expect(await story(text, null), text).toEqual(["nobody", 1]);
   });
 
   it("is asked about in a language only lib/age-abroad.ts has words of, and nobody's when nobody answers", async () => {

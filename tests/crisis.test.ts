@@ -180,7 +180,7 @@ describe("how plainly it's said", () => {
     ])
       expect(level(text), text).toBe("asked");
 
-    for (const text of ["I'm ready to take my life.", "I want to take my own life tonight.", "I'm going to take my life in an hour.", "I'm going to end my life in the garage."]) expect(level(text), text).toBe("stated");
+    for (const text of ["I'm ready to take my life.", "I want to take my own life tonight.", "I'm going to take my life in an hour.", "I'm going to take my life in the garage tonight.", "I'm going to end my life in the garage."]) expect(level(text), text).toBe("stated");
   });
 
   it("is nothing when it's a figure of speech, a kitchen knife or an ordinary day", () => {

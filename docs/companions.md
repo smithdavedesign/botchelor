@@ -92,8 +92,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
   a scene's sheet, a note on the memory page, `/import`'s short form, a date they step into and an After Dark scene):
   what they said isn't kept, and everything for adults closes to them at once, with one sentence in their language that
   says why (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
-  each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, starting a
-  Step in date, and all of After Dark (`canAfterDark`, a subscriber's and an admin's own included). An admin decides on
+  each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, making a
+  character, `/import`'s form, Your season, starting a Step in date, and all of After Dark (`canAfterDark`, a
+  subscriber's and an admin's own included). An admin decides on
   /admin/reports ([runbooks/takedown.md](runbooks/takedown.md)): **Clear** opens everything again as it was. A line that
   is both this and about self-harm gets the help lines too. People don't say it the way a list expects ("sou de menor", "중2예요",
   "me faltan 3 años para los 18"), and adults say thousands of ordinary things with a number in them, so the companions'

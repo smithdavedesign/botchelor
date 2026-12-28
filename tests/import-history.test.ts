@@ -771,7 +771,7 @@ describe("after Create: the kept lines land where they belong", () => {
     // An age beside the character's name is as often their child's.
     const others = ["Marisol's 7 year old daughter is called Maya.", "Their daughter Maya is six.", "They danced at Odile's 15th birthday."];
     ageIs("somebody else");
-    expect(await (await remember(id, others, me.cookie)).json()).toMatchObject({ kept: 3, dropped: 0 });
+    expect(await (await remember(id, [...others, "Marisol is 16."], me.cookie)).json()).toMatchObject({ kept: 3, dropped: 1 });
     expect((await t.db.query<{ text: string }>(`select text from companion_facts order by created_at`)).rows.map((f) => f.text).sort()).toEqual(others);
   });
 
