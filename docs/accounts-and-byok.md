@@ -219,7 +219,8 @@ A creator may change their own character's characteristics any time, and may not
   fields change; the sheet is content-filtered exactly like creation.
 - **`DELETE /api/characters/[id]`** (owner-only): `deleteCharacter()` hard-deletes a character that never
   aired (cascading soul/assets/relationships), and **tombstones** one that already aired (drops the soul,
-  detaches the owner to `deleted`) so the shared episode still renders.
+  detaches the owner to `deleted`) so the shared episode still renders. Either way the owner's conversation with it,
+  and what was kept from that, goes too.
 - Past episodes keep the outcome the engine already snapshotted, so an edit shapes the living profile and
   future dates — never a settled result or a resolved prediction.
 - UI: owner-only edit/delete on the contestant card (`OwnerControls`), shown only when `owner_id` matches.

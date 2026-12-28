@@ -144,7 +144,7 @@ const HELP = { lines: expect.any(Array) };
 /** So many uses of a limit, at once. */
 const used = (bucket: string, n: number, key: string | null = "all") => t.db.query(`insert into rate_hits (bucket, key, at) select $1, $2, now() from generate_series(1, $3::int)`, [bucket, key, n]);
 
-/** What a character brought in these words is called. */
+/** The pronouns a character brought in these words has. */
 const pronounsKept = async (words: Parameters<typeof bring>[0]) => {
   const { status, body } = await bring(words);
   expect(status, JSON.stringify([words, body])).toBe(201);
