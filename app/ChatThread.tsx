@@ -6,6 +6,7 @@ import { useLineVotes, type LineFeedbackRef } from "./useLineVotes";
 import { DATE_ACTS } from "@/lib/rules";
 import type { Turn } from "@/lib/conversation";
 import type { CharacterRef } from "@/lib/game";
+import { shortName } from "@/lib/names";
 import { venuePhrase } from "@/lib/venues";
 import { faceForTurn } from "@/lib/show-shots-shared";
 import { useT } from "@/app/I18nProvider";
@@ -199,7 +200,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
                 )}
                 {thoughts?.[i] && (
                   <details className="chat-thought">
-                    <summary aria-label={tr("What {name} was thinking", { name: c.name.split(/\s+/)[0] })} title={tr("What they were thinking")}>
+                    <summary aria-label={tr("What {name} was thinking", { name: shortName(c.name) })} title={tr("What they were thinking")}>
                       💭
                     </summary>
                     <p>{thoughts[i]}</p>
@@ -209,8 +210,10 @@ export default function ChatThread({ characters, turns, typing = null, challenge
             </div>
             {/* Both said yes to going somewhere else (lib/moves.ts): the date moves there after this line. */}
             {t.moved_to && <p className="chat-note chat-move">{tr("📍 They head to {place}", { place: venuePhrase(t.moved_to) })}</p>}
+            {/* Engine v8 (lib/date-turn.ts): the speaker just did the one thing the other can't stand. */}
+            {t.crossed && <p className="chat-note chat-move">{tr("🚩 The one thing {name} can't stand", { name: shortName(who(t.side === "a" ? "b" : "a").name) })}</p>}
             {/* More endings (lib/ending-detail.ts): the speaker walked out, and the date ended on this line. */}
-            {t.walked_out && <p className="chat-note chat-move chat-walkout">{tr("🚪 {name} walks out", { name: c.name.split(/\s+/)[0] })}</p>}
+            {t.walked_out && <p className="chat-note chat-move chat-walkout">{tr("🚪 {name} walks out", { name: shortName(c.name) })}</p>}
             {pictures
               ?.filter((p) => p.at === i)
               .map((p) => (

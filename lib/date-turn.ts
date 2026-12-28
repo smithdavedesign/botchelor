@@ -153,6 +153,9 @@ const CROSSED: Record<Outcome["ending"], { said: string; answer: string; after?:
   },
 };
 
+/** A dealbreaker that says "me", "her" or "him" means whoever's it is: on this date, the one across the table. */
+const OF_THEM = /\b(?:me|my|mine|myself|her|him)\b/i;
+
 /** The side whose dealbreaker the other does tonight (v8), or null. */
 export const crossedSide = (outcome: Pick<Outcome, "sides">): "a" | "b" | null => (outcome.sides[0].crossed ? "a" : outcome.sides[1].crossed ? "b" : null);
 
@@ -187,7 +190,7 @@ export function turnFor(input: DateInput, outcome: Outcome, characters: [Charact
       on: crossed,
       steps: [
         {
-          ...step(other(on), `Without a thought, on this line, you do the thing this describes: "${does}". Do it, or say it and mean it, your own way, inside whatever you were already talking about (or let slip that you always do). Put it the way it would come out of you, not the way it is written here, and if it names more than one thing, do only the smallest. It is nothing to you: don't flag it, don't apologise for it, and don't guess that it could matter to anyone.`),
+          ...step(other(on), `Without a thought, on this line, you do the thing this describes: "${does}".${OF_THEM.test(does) ? ' Whoever it calls "me", "her" or "him" is the person across from you.' : ""} Do it, or say it and mean it, your own way, inside whatever you were already talking about (or let slip that you always do). Put it the way it would come out of you, not the way it is written here, and if it names more than one thing, do only the smallest. It is nothing to you: don't flag it, don't apologise for it, and don't guess that it could matter to anyone.`),
           theirs: true,
         },
         step(on, `They have just done the one thing you can't stand ("${does}"), right in front of you. ${lines.said}`),
