@@ -13,7 +13,7 @@ import robots from "@/app/robots";
 import MoreTools from "@/app/tools/MoreTools";
 import NamesPage from "@/app/tools/oc-name-generator/page";
 import QuestionsPage from "@/app/tools/oc-questions/page";
-import ToolsPage, { metadata } from "@/app/tools/page";
+import ToolsPage, { generateMetadata } from "@/app/tools/page";
 import { RSC_PREFETCH } from "@/lib/bots";
 import { CHEMISTRY_TEST_PATH } from "@/lib/chemistry-test";
 import { OC_NAME_STYLES, OC_NAMES_PATH, ocNamesHref } from "@/lib/oc-names";
@@ -112,7 +112,8 @@ describe("the free tools hub (/tools, lib/tools.ts)", () => {
     expect(ld.find((d) => d["@type"] === "BreadcrumbList")).toBeTruthy();
   });
 
-  it("has its own title, canonical and share card, and says what's true of all of them (no sign-up, no AI)", () => {
+  it("has its own title, canonical and share card, and says what's true of all of them (no sign-up, no AI)", async () => {
+    const metadata = await generateMetadata();
     expect(String(metadata.title)).toMatch(/^Free OC tools: /);
     expect(String(metadata.description)).toContain("No sign-up, no AI");
     expect(metadata.alternates?.canonical).toBe(TOOLS_PATH);
@@ -154,7 +155,7 @@ describe("each tool links the others and the hub (app/tools/MoreTools.tsx)", () 
       ["app/tools/oc-name-generator/NamesView.tsx", "OC_NAMES_PATH"],
       ["app/ship/[a]/[b]/page.tsx", "SHIP_TOOL_PATH"],
     ]) {
-      expect(source(file), file).toContain(`<MoreTools current={${current}} />`);
+      expect(source(file), file).toContain(`<MoreTools current={${current}} words={words} />`);
     }
     for (const html of [renderToStaticMarkup(await QuestionsPage(sp())), renderToStaticMarkup(await NamesPage(sp()))]) {
       expect(html).toContain('<p class="muted small more-tools">');

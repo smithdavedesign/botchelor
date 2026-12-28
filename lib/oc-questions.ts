@@ -6,7 +6,9 @@
  * one Botchelor's dates answer by themselves; the page says so.
  */
 
-export const OC_QUESTIONS_PATH = "/tools/oc-questions";
+import { OC_QUESTIONS_PATH } from "./tool-paths";
+
+export { OC_QUESTIONS_PATH };
 
 export type OcQuestionTheme = { id: string; title: string; blurb: string; questions: readonly string[] };
 

@@ -35,7 +35,8 @@ import { paymentLinkFromEnv } from "./stripe";
 import { FREE_TOOLS, TOOLS_PATH } from "./tools";
 import { OG_LOCALE, type Locale } from "./i18n/locales";
 import { msg } from "./i18n/translate";
-import { isLocalizedPath, languageAlternates, localizedPath } from "./i18n/paths";
+import { addressIn, languageAlternates } from "./i18n/paths";
+import { IN_ENGLISH, type PageWords } from "./i18n/words";
 
 /**
  * The language every page's title, description and share tags are written in. The body follows the visitor's pick or
@@ -100,12 +101,13 @@ export function fitDescription(text: string, max: number = DESCRIPTION_MAX): str
  * Twitter tags that say the same. Next replaces the root layout's openGraph and twitter whole when a page sets them, so
  * the site's fields and the share card are repeated here. A page that draws its own card (an opengraph-image file
  * beside it) passes `image: null`, so that file is the one used. The search description fits a result
- * (fitDescription); the share cards keep the whole of it.
+ * (fitDescription); the share cards keep the whole of it, or say what `share` says.
  */
 export function pageMetadata({
   title,
   description,
   path,
+  share: { title: shareTitle = title, description: shareDescription = description } = {},
   image = SHARE_IMAGE,
   locale = METADATA_LOCALE,
   lang = METADATA_LOCALE,
@@ -113,6 +115,8 @@ export function pageMetadata({
   title: string;
   description: string;
   path: string;
+  /** What the share cards say where it isn't what a search result does: a shorter title, a fuller line. */
+  share?: { title?: string; description?: string };
   image?: ShareImage | null;
   /** The language the title and description are written in, when a page translates them (og:locale follows it). */
   locale?: Locale;
@@ -122,15 +126,15 @@ export function pageMetadata({
    */
   lang?: Locale;
 }): Metadata {
-  const own = isLocalizedPath(path) ? localizedPath(lang, path) : path;
+  const own = addressIn(lang, path);
   const languages = languageAlternates(path);
   return {
     title,
     description: fitDescription(description),
     alternates: { canonical: own, ...(Object.keys(languages).length ? { languages } : {}) },
-    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(locale), url: own, title, description, ...(image ? { images: [image] } : {}) },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(locale), url: own, title: shareTitle, description: shareDescription, ...(image ? { images: [image] } : {}) },
     // twitter:image follows og:image when it isn't set here (Next fills it in), the page's own card included.
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", title: shareTitle, description: shareDescription },
   };
 }
 
@@ -459,18 +463,19 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[], base: 
 
 /**
  * A free tool's page (lib/tools.ts): a web app anyone can use for free, and its place under the tools hub (the
- * 2026-11-22 audit found four of the five with no page-level data at all).
+ * 2026-11-22 audit found four of the five with no page-level data at all). In the page's words, at the addresses its
+ * links go to (lib/i18n/server.ts pageWords).
  */
-export function toolJsonLd(path: string, base: string = siteUrl()): Record<string, unknown>[] {
-  const tool = FREE_TOOLS.find((t) => t.path === path);
+export function toolJsonLd(path: string, { t, to }: PageWords = IN_ENGLISH, base: string = siteUrl()): Record<string, unknown>[] {
+  const tool = FREE_TOOLS.find((f) => f.path === path);
   if (!tool) return [];
   return [
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      name: tool.name,
-      url: `${base}${tool.path}`,
-      description: tool.blurb,
+      name: t(tool.name),
+      url: `${base}${to(tool.path)}`,
+      description: t(tool.blurb, tool.vars),
       applicationCategory: "EntertainmentApplication",
       operatingSystem: "Any",
       isAccessibleForFree: true,
@@ -480,9 +485,9 @@ export function toolJsonLd(path: string, base: string = siteUrl()): Record<strin
     },
     breadcrumbJsonLd(
       [
-        { name: "Botchelor", path: "/" },
-        { name: "Free OC tools", path: TOOLS_PATH },
-        { name: tool.name, path: tool.path },
+        { name: "Botchelor", path: to("/") },
+        { name: t("Free OC tools"), path: to(TOOLS_PATH) },
+        { name: t(tool.name), path: to(tool.path) },
       ],
       base,
     ),

@@ -10,6 +10,7 @@
  *
  * Shared by the proxy, the server and the browser: nothing here reads a request.
  */
+import { LOCALIZED_TOOL_PATHS } from "../tool-paths";
 import { DEFAULT_LOCALE, HTML_LANG, isLocale, LOCALES, type Locale } from "./locales";
 
 /** The request header the proxy sets on a /xx/… page: that URL's language. Never trusted from outside (proxy.ts drops it). */
@@ -19,7 +20,7 @@ export const LOCALE_HEADER = "x-bz-locale";
  * The pages with an address per language: the ones whose own words are translated (docs/i18n.md). Add a page here once
  * its words are; a page that's mostly English would only be a copy of itself at a second address.
  */
-export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export"]);
+export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export", ...LOCALIZED_TOOL_PATHS]);
 
 const pathnameOf = (path: string): string => path.split(/[?#]/)[0] || "/";
 
@@ -31,6 +32,9 @@ export function localizedPath(locale: Locale, path: string): string {
   if (locale === DEFAULT_LOCALE) return path;
   return path === "/" || path.startsWith("/?") ? `/${locale}${path.slice(1)}` : `/${locale}${path}`;
 }
+
+/** Where a page is for someone reading in `locale`: its version in that language where it has one, else its only address. */
+export const addressIn = (locale: Locale, path: string): string => (isLocalizedPath(path) ? localizedPath(locale, path) : path);
 
 /** A path that starts with a language ("/es", "/es/watch"): that language and the path without it. Null for any other. */
 export function splitLocalePath(pathname: string): { locale: Locale; path: string } | null {

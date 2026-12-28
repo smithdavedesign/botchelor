@@ -36,8 +36,9 @@ import { AGENDA_IDS, DATE_VARIABLES, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, type
 import { CHARACTER_REJECTION_MESSAGES, checkFields, type RejectReason } from "./safety";
 import { sheetSignals } from "./temperament";
 import { DEALBREAKER_MAX, NAME_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "./field-limits";
+import { CHEMISTRY_TEST_PATH } from "./tool-paths";
 
-export const CHEMISTRY_TEST_PATH = "/tools/oc-chemistry-test";
+export { CHEMISTRY_TEST_PATH };
 export const CHEMISTRY_RESULT_PATH = `${CHEMISTRY_TEST_PATH}/result`;
 
 /** A character as the test reads it: what /create asks for first, without the age and the bio. */

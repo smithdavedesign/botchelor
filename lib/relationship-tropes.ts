@@ -17,17 +17,17 @@ import { seeded } from "./oc-name-pools";
 import { checkFields } from "./safety";
 import { readName, SHIP_NAME_MAX, shipHref } from "./ship-names";
 import { normalized } from "./text";
+import { TROPE_MOODS, TROPES_PATH, type TropeMood } from "./tool-paths";
 
-export const TROPES_PATH = "/tools/relationship-trope-generator";
+export { TROPE_MOODS, TROPES_PATH };
+export type { TropeMood };
+
 /** How many tropes one page shows. */
 export const TROPES_SHOWN = 6;
 /** The highest batch an address takes; past it the batch number wraps around. */
 export const TROPES_MAX_BATCH = 999;
 /** The longest name the form takes (the ship name generator's, so a name carries over to its ship names). */
 export const TROPE_NAME_MAX = SHIP_NAME_MAX;
-
-export const TROPE_MOODS = ["sweet", "slow-burn", "angsty", "funny", "flirty"] as const;
-export type TropeMood = (typeof TROPE_MOODS)[number];
 
 export type Trope = {
   /** Its address-safe name, unique across the pool. */

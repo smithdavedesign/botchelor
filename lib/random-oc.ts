@@ -17,8 +17,9 @@ import { DEALBREAKER_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { EXPRESS_TEXT_MAX } from "./express-create";
 import { drawOcName, OC_NAME_STYLES, pick, seeded, type OcNameKind, type OcNameStyle } from "./oc-names";
 import { checkSheetText } from "./safety";
+import { RANDOM_OC_PATH } from "./tool-paths";
 
-export const RANDOM_OC_PATH = "/tools/random-oc-generator";
+export { RANDOM_OC_PATH };
 /** How many characters one page shows. */
 export const RANDOM_OCS_SHOWN = 6;
 /** The highest batch an address takes; past it the batch number wraps around. */

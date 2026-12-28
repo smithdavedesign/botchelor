@@ -160,14 +160,14 @@ describe("every page of the show: the RSS feed and llms.txt in its head, every f
 describe("structured data", () => {
   it("each free tool is a free web app under the tools hub, and each tool's page carries it", () => {
     for (const tool of FREE_TOOLS) {
-      const [app, crumbs] = toolJsonLd(tool.path, "https://b.test") as Ld[];
+      const [app, crumbs] = toolJsonLd(tool.path, undefined, "https://b.test") as Ld[];
       expect(app).toMatchObject({ "@type": "WebApplication", name: tool.name, url: `https://b.test${tool.path}`, isAccessibleForFree: true, offers: { price: "0" } });
       expect(crumbs["@type"]).toBe("BreadcrumbList");
       expect(crumbs.itemListElement?.map((i) => new URL(i.item).pathname)).toEqual(["/", TOOLS_PATH, tool.path]);
     }
     expect(toolJsonLd("/not-a-tool")).toEqual([]);
     for (const page of ["app/tools/random-oc-generator/page.tsx", "app/tools/oc-name-generator/page.tsx", "app/tools/oc-questions/page.tsx", "app/tools/ship-name-generator/page.tsx", "app/tools/random-ship-generator/page.tsx", "app/tools/oc-chemistry-test/page.tsx"]) {
-      expect(source(page), page).toMatch(/<JsonLd data=\{toolJsonLd\([A-Z_]+\)\} \/>/);
+      expect(source(page), page).toMatch(/<JsonLd data=\{toolJsonLd\([A-Z_]+, words\)\} \/>/);
     }
   });
 

@@ -26,8 +26,9 @@ import { checkFields } from "./safety";
 import { authoredCharacterSql, authoredDateSql } from "./seo";
 import { shared } from "./shared-cache";
 import { readName, shipPair, shipPath, type ShipBlend } from "./ship-names";
+import { RANDOM_SHIP_PATH } from "./tool-paths";
 
-export const RANDOM_SHIP_PATH = "/tools/random-ship-generator";
+export { RANDOM_SHIP_PATH };
 /** The highest pair an address takes; past it the number wraps around. */
 export const RANDOM_SHIP_MAX = 999;
 /** The most of the cast one read takes. */
