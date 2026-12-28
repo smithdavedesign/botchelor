@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { okJson } from "@/lib/ok-json";
 
 /** How often, and how many times, a page asks whether a new character's face is drawn: two minutes in all. */
 const ASK_EVERY_MS = 4000;
@@ -23,9 +24,8 @@ export function useNewFace(characterId: string, had: string | null, coming = tru
     const timer = setInterval(async () => {
       if (++tries > ASK_TIMES) return clearInterval(timer);
       try {
-        const res = await fetch(`/api/characters/${encodeURIComponent(characterId)}/portrait`, { cache: "no-store" });
-        if (!res.ok) return clearInterval(timer);
-        const data = (await res.json()) as { portrait?: unknown };
+        const data = await fetch(`/api/characters/${encodeURIComponent(characterId)}/portrait`, { cache: "no-store" }).then(okJson);
+        if (!data) return clearInterval(timer);
         if (!done && typeof data.portrait === "string" && data.portrait) setLanded({ of: characterId, src: data.portrait });
       } catch {
         // A dropped request: the next try asks again.
