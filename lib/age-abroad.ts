@@ -2,7 +2,7 @@
  * Whether a text has a word about age or school in a language other than English: "Tiene 15 años", "Elle a 15 ans",
  * "masih SMP", "15歳です".
  *
- * Lines that short name no language (lib/language.ts wants a dozen letters and two everyday words), so until 2026-12-29
+ * Lines that short name no language (lib/language.ts wants a dozen letters and two everyday words), so until 2026-12-28
  * nobody read them: the show translated only what it could name, and After Dark, which takes English only, let them in.
  * This doesn't say whose age it is or whether it's under 18. The show has the line translated and reads that
  * (lib/language-check.ts), and After Dark asks for it in English (lib/safety.ts checkAdultText).

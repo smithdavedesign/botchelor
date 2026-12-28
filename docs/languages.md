@@ -50,7 +50,7 @@ school". So nothing in another language reaches the show unread:
   through its English before it's sent (`lib/text-critic.ts writeCritiquedText`), and not sent if it fails.
 
 English costs nothing extra, and so does short plain-ASCII text, unless it has a word about age or school in another
-language ("Elle a 15 ans", "masih SMP", "15歳です": `lib/age-abroad.ts`, 2026-12-29). Those are too short to name a
+language ("Elle a 15 ans", "masih SMP", "15歳です": `lib/age-abroad.ts`, 2026-12-28). Those are too short to name a
 language, so until then nobody read them; now the show has them translated, and After Dark asks for English.
 
 ## After Dark stays English-only

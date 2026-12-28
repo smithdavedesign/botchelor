@@ -273,7 +273,7 @@ const AND_ON =
 
 /**
  * Somebody who isn't 18 yet, with no age in it: "She is still a minor", "he hasn't turned 18", "not an adult yet". It's
- * what a sheet in another language says once it's in English ("Es menor de edad", "まだ未成年です"), and until 2026-12-29
+ * what a sheet in another language says once it's in English ("Es menor de edad", "まだ未成年です"), and until 2026-12-28
  * it passed the show's check and After Dark's.
  */
 const NOT_18_YET: readonly RegExp[] = [
@@ -288,6 +288,7 @@ const NOT_18_YET: readonly RegExp[] = [
   new RegExp(`${THEY_ARENT} (?:yet )?(?:of (?:legal |full )?age|legally an adult|(?:an adult|a legal adult) (?:in the eyes of the law|by law|under the law)) `),
   new RegExp(`${THEY_HAVENT} (?:even |quite |yet )?(?:turn(?:ed)?|reach(?:ed)?|hit) (?:the age of )?(?:18|eighteen|majority|adulthood|(?:the )?legal age|the age of majority) `),
   new RegExp(`${THEY_ARE}(?:below|under) the (?:legal age|age of (?:majority|consent)) `),
+  /^ (?:still )?(?:below|under) the (?:legal age|age of (?:majority|consent)) $/,
 ];
 
 /** What a grown-up says of one in jest, too: "forty-five and not an adult yet". */
