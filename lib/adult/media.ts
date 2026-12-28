@@ -19,11 +19,12 @@ import type { Db } from "../db";
 import { ALL_HOUSE_CHARACTERS } from "../house";
 import { HOUSE_LOOK_VERSION, styledPrompt } from "../art-style";
 import { afterDarkPortrait } from "../portraits";
+import { handedOut } from "../kept-files";
+import { signatureHolds, signedQuery } from "../signed-link";
 import { siteUrl } from "../site";
 import { afterDarkBase } from "../after-dark-host";
 import { IMAGE_MIN_AGE, LOOK_STEPS, looksPictureWords, optionPrompt, optionsFor, withoutLooksNoun, type Gender } from "../looks";
 import { crossesTaboo } from "./acts";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { dataColumn, keepBytes, objectStore, readBytes } from "../object-store";
 import { checkAdultText, withoutLookalikes } from "../safety";
 import { checkMedia, checkReady, mediaGate } from "./moderation";
@@ -739,7 +740,8 @@ async function portraitOrWords(db: Db, ownerId: string, c: Character, edit: Port
   const editor = portrait ? (edit === undefined ? await defaultPortraitEdit(db) : edit) : null;
   if (portrait && editor) {
     try {
-      return await withRequestLog(() => baselineFromPortrait(db, ownerId, c, new URL(portrait, siteUrl()).toString(), editor, preset)).then((r) => r.value);
+      const url = new URL(handedOut(portrait, c.offShow === true), siteUrl()).toString();
+      return await withRequestLog(() => baselineFromPortrait(db, ownerId, c, url, editor, preset)).then((r) => r.value);
     } catch (e) {
       if (e instanceof HivePausedError) throw e;
     }
@@ -1143,40 +1145,28 @@ export async function ownMedia(
 
 /**
  * A link to one picture that works without a session for a few minutes, for a provider to fetch as a video's start
- * frame (lib/adult/reels.ts). HMAC over the id and the expiry with SESSION_SECRET; pictures only, never clips.
+ * frame (lib/adult/reels.ts), signed by lib/signed-link.ts; pictures only, never clips.
  * On After Dark's own address when it has one (lib/after-dark-host.ts afterDarkBase), whatever `baseUrl` the caller had:
  * a link on the show's address reached the picture through a redirect to After Dark's host, and providers' 10 s fetch
  * timed out on it (the 2026-11-22 audit; 4 pictures and a clip on 11-16).
  */
 export const MEDIA_LINK_MS = 30 * 60 * 1000;
-const mediaMac = (id: string, until: number, secret: string) => createHmac("sha256", secret).update(`after-dark-media:${id}:${until}`).digest("base64url");
+const mediaName = (id: string) => `after-dark-media:${id}`;
 export function signedMediaUrl(id: string, baseUrl: string, now = Date.now(), env: Record<string, string | undefined> = process.env): string {
-  const secret = env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET is not set");
-  const until = now + MEDIA_LINK_MS;
   // Named .png (every After Dark picture is one): Replicate's Wan 2.6 refuses a link with no extension ("Invalid image
   // format ''"), so every talking shot fell back to silent (2026-11-04). The route takes the id with or without it.
-  return `${afterDarkBase(baseUrl, env).replace(/\/$/, "")}/api/admin/after-dark/media/${encodeURIComponent(id)}.png?until=${until}&sig=${mediaMac(id, until, secret)}`;
+  return `${afterDarkBase(baseUrl, env).replace(/\/$/, "")}/api/admin/after-dark/media/${encodeURIComponent(id)}.png?${signedQuery(mediaName(id), MEDIA_LINK_MS, now, env)}`;
 }
 /** The id a media link names: without the file extension a signed link carries (signedMediaUrl). */
 export const mediaIdOf = (param: string) => param.replace(/\.(?:png|jpe?g|webp)$/i, "");
 /** The same short-lived link for a presence file (lib/adult/presence.ts), scoped so one can't stand in for the other. */
 export function signedPresenceUrl(id: string, baseUrl: string, now = Date.now(), env: Record<string, string | undefined> = process.env): string {
-  const secret = env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET is not set");
-  const until = now + MEDIA_LINK_MS;
-  return `${afterDarkBase(baseUrl, env).replace(/\/$/, "")}/api/admin/after-dark/presence/${encodeURIComponent(id)}?until=${until}&sig=${mediaMac(`presence:${id}`, until, secret)}`;
+  return `${afterDarkBase(baseUrl, env).replace(/\/$/, "")}/api/admin/after-dark/presence/${encodeURIComponent(id)}?${signedQuery(mediaName(`presence:${id}`), MEDIA_LINK_MS, now, env)}`;
 }
 export const presenceLinkValid = (id: string, until: string | null, sig: string | null, now = Date.now(), env: Record<string, string | undefined> = process.env) =>
   mediaLinkValid(`presence:${id}`, until, sig, now, env);
-export function mediaLinkValid(id: string, until: string | null, sig: string | null, now = Date.now(), env: Record<string, string | undefined> = process.env): boolean {
-  const secret = env.SESSION_SECRET;
-  const t = Number(until);
-  if (!secret || !sig || !Number.isFinite(t) || t < now || t > now + MEDIA_LINK_MS) return false;
-  const want = Buffer.from(mediaMac(id, t, secret));
-  const got = Buffer.from(sig);
-  return want.length === got.length && timingSafeEqual(want, got);
-}
+export const mediaLinkValid = (id: string, until: string | null, sig: string | null, now = Date.now(), env: Record<string, string | undefined> = process.env): boolean =>
+  signatureHolds(mediaName(id), until, sig, MEDIA_LINK_MS, now, env);
 
 /**
  * A video's keyframe (a 'frame') passed only Hive's age question (lib/adult/check.ts "keyframe"): its moderation is its

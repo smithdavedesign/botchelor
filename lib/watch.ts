@@ -29,7 +29,7 @@ import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
 import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
 import { SHOW_ID } from "./show-id";
-import { portraitPathSql } from "./assets";
+import { portraitForSql, portraitPathSql } from "./portrait-sql";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
 import { getDirectorModel, getModel, paidDefaultOn } from "./model";
@@ -371,15 +371,15 @@ const ROOM_SELECT = `
   select w.kind, w.host_id, w.starts_at, e.id as episode_id, e.setting, e.goals, e.scenes, e.twist,
          e.finale, e.ending, e.drama_question, e.drama_answer, e.best_line, e.setup, e.transcript,
          e.revealed_at is not null as revealed,
-         a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, ${portraitPathSql("a")} as a_portrait,
+         a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, ${portraitForSql("a", "$2::text")} as a_portrait,
          a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance,
-         b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, ${portraitPathSql("b")} as b_portrait,
+         b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, ${portraitForSql("b", "$2::text")} as b_portrait,
          b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance,
          coalesce($2::text in (a.owner_id, b.owner_id), false) as is_creator,
          ${dateNumberSql("e")} as date_number,
          (a.visibility = 'private' and a.owner_id is distinct from $2::text) as a_private,
          (b.visibility = 'private' and b.owner_id is distinct from $2::text) as b_private,
-         ${shotsJsonSql("a.id")} as a_shots, ${shotsJsonSql("b.id")} as b_shots
+         ${shotsJsonSql("a.id", "$2::text")} as a_shots, ${shotsJsonSql("b.id", "$2::text")} as b_shots
     from watch_parties w
     join episodes e on e.id = w.episode_id
     join characters a on a.id = e.character_a

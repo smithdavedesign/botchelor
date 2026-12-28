@@ -6,7 +6,7 @@ import type { StoredWishes } from "./wishes";
 import { tipLine } from "./choices";
 import { innerForViewer, type SeeAgain, type StoredInner } from "./inner-life";
 import type { CharacterSheet, DateHistory, EngineVersion, SideOutcome, SoulSignals, VariableArc } from "./engine";
-import { approvedPortraitSelect, portraitPathSql } from "./portrait-sql";
+import { approvedPortraitSelect, portraitForSql, portraitPathSql } from "./portrait-sql";
 import { knownToSql, offShowSql, unsaidOf, type Unsaid } from "./brought";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
@@ -677,9 +677,9 @@ select e.id, e.setting, e.goals, e.scenes, e.twist, e.finale, e.ending, e.drama_
        e.best_line, e.box_score, e.confessionals, e.confessionals_shared, e.sides, e.setup, e.transcript, e.afterglow, e.status, e.wishes, e.inner_life, e.ending_detail,
        coalesce((e.generated_with->>'transcript_partial')::boolean, false) as transcript_partial,
        e.performed_by = 'agent' as agent_recap,
-       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance, ${portraitPathSql("a")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
+       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance, ${portraitForSql("a", "$1::text")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
        (a.visibility = 'private' and a.owner_id is distinct from $1::text) as a_private,
-       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance, ${portraitPathSql("b")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
+       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance, ${portraitForSql("b", "$1::text")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
        (b.visibility = 'private' and b.owner_id is distinct from $1::text) as b_private,
        cra.handle as a_credit_handle, cra.display_name as a_credit_name, crb.handle as b_credit_handle, crb.display_name as b_credit_name,
        coalesce($1::text in (a.owner_id, b.owner_id), false) as is_creator,
@@ -836,7 +836,7 @@ function toView(row: EpisodeRow): EpisodeView {
 export async function getEpisodeView(db: Db, id: string, viewerId: string | null): Promise<EpisodeView | null> {
   // With each side's show-kit faces (lib/show-shots.ts) in the same round trip: a line shows its speaker's expression.
   const { rows } = await db.query<EpisodeRow & { a_shots: Record<string, string> | null; b_shots: Record<string, string> | null }>(
-    `select q.*, ${shotsJsonSql("q.a_id")} as a_shots, ${shotsJsonSql("q.b_id")} as b_shots from (${EPISODE_SELECT} where e.id = $3) q`,
+    `select q.*, ${shotsJsonSql("q.a_id", "$1::text")} as a_shots, ${shotsJsonSql("q.b_id", "$1::text")} as b_shots from (${EPISODE_SELECT} where e.id = $3) q`,
     [viewerId, REPORT_HIDE_THRESHOLD, id],
   );
   const row = rows[0];
@@ -1150,8 +1150,8 @@ export async function listMyEpisodeCards(
   }>(
     `select e.id, e.ending, e.revealed_at is not null as revealed, e.status, e.visibility,
             e.creator_id = $1 as is_host,
-            a.id as a_id, a.name as a_name, a.avatar_hue as a_hue, a.is_house as a_house, ${portraitPathSql("a")} as a_portrait,
-            b.id as b_id, b.name as b_name, b.avatar_hue as b_hue, b.is_house as b_house, ${portraitPathSql("b")} as b_portrait
+            a.id as a_id, a.name as a_name, a.avatar_hue as a_hue, a.is_house as a_house, ${portraitForSql("a", "$1::text")} as a_portrait,
+            b.id as b_id, b.name as b_name, b.avatar_hue as b_hue, b.is_house as b_house, ${portraitForSql("b", "$1::text")} as b_portrait
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b

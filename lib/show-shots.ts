@@ -20,6 +20,7 @@ import { showStyleSql } from "./portrait-sql";
 import { checkMedia, checkReady, isVerdict, samePerson } from "./adult/moderation";
 import { offShowSql } from "./brought";
 import type { Db } from "./db";
+import { keptForSql, type KeptFile, type Opens } from "./kept-files";
 import { dataColumn, keepBytes, readBytes } from "./object-store";
 import { characterPortrait, HOUSE_PORTRAIT_IDS } from "./portraits";
 import { EXPRESSIONS, MOMENTS, SHOTS, type Expression, type Shot } from "./show-shots-shared";
@@ -160,16 +161,16 @@ export async function shotSource(db: Db, characterId: string, baseUrl: string): 
   return house ? { portraitKey: `static:${house}`, url: new URL(house, baseUrl).toString(), style } : null;
 }
 
-/** A ready shot's file, for the route. */
-export async function shotFile(db: Db, id: string): Promise<{ bytes: Buffer; mime: string } | null> {
-  const { rows } = await db.query<{ mime: string; data: Buffer | null; object_key: string | null }>(
-    `select mime, ${dataColumn()}, object_key from show_shots where id = $1 and status = 'ready'`,
+/** A ready shot's file, for whoever `opens` lets have it: the show's own jobs read any. */
+export async function shotFile(db: Db, id: string, opens: Opens = () => true): Promise<KeptFile | null> {
+  const { rows } = await db.query<{ mime: string; data: Buffer | null; object_key: string | null; kept_for: string | null }>(
+    `select mime, ${dataColumn()}, object_key, ${keptForSql("show_shots.character_id")} as kept_for from show_shots where id = $1 and status = 'ready'`,
     [id],
   );
   const r = rows[0];
-  if (!r) return null;
+  if (!r || !opens(r.kept_for)) return null;
   const bytes = await readBytes(r);
-  return bytes ? { bytes, mime: r.mime || "image/webp" } : null;
+  return bytes ? { bytes, mime: r.mime || "image/webp", kept_for: r.kept_for } : null;
 }
 
 type Row = { id: string; shot: Shot; status: "making" | "ready" | "refused" | "failed"; attempts: number; take: number; updated_at: Date | string; same_checked?: boolean };

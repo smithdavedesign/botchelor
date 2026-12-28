@@ -30,6 +30,7 @@ import { postFromCharacter } from "../companion";
 import { datePhotoPath, datePhotoTexts } from "../companion-shared";
 import { datePhotoAlt, datePhotoInChain, realPhotoLines } from "../date-photo";
 import { publicDateSql } from "../date-number";
+import { knownToSql } from "../brought";
 import type { Db } from "../db";
 import { notify } from "../notifications";
 import { pairKey } from "../relationships";
@@ -253,11 +254,13 @@ export type ShownDatePhoto = DatePhoto & { episode_id: string; with_id: string; 
 /**
  * Who may see a date's photos (`e` an episodes row, `$viewer` the viewer's id or null): the people who see it in the
  * pair's texts (the header). Anyone once the date aired publicly between two public characters; else the owner of
- * either character.
+ * either character. One made for a character that's off the show opens for its owner alone (lib/kept-files.ts), so
+ * nobody else is shown it (`a` the photo's own row).
  */
 const seenBy = (viewer: string) => `(
   (${publicDateSql("e")} and not exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.visibility <> 'public'))
-  or (${viewer}::text is not null and exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.owner_id = ${viewer}::text)))`;
+  or (${viewer}::text is not null and exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.owner_id = ${viewer}::text)
+    and not exists (select 1 from characters kept where kept.id = a.character_id and not ${knownToSql("kept", `${viewer}::text`)})))`;
 
 const SHOWN_COLUMNS = `d.asset_id, d.style, d.created_at, e.id as episode_id`;
 const SHOWN_JOIN = `from date_photos d

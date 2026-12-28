@@ -492,6 +492,11 @@ they are. Cloudflare's "Add visitor location headers" managed transform is on (R
   every visit missed (`cf-cache-status: BYPASS`) and the app read the whole file from the store. The route reads no
   session. A date taken down keeps its clip at those addresses for up to an hour, the same as a share picture; purge
   them in Caching → Configuration if that matters. The whole cut (`cut.mp4`) is a redirect and isn't kept.
+- The pictures, clips and show shots of a character on the show have no rule: browsers and Cloudflare keep them by the
+  app's own header, up to a year (`PUBLIC_CACHE`, `lib/asset-gate.ts`; an intro's audio, a day). Once a character is
+  taken off the show those addresses answer 404 to anyone but its owner (`lib/kept-files.ts`), but a copy somebody already
+  loaded can stay in their browser, and one at Cloudflare until it's purged ([how](runbooks/takedown.md)). The sitemap
+  can name its page for up to an hour more.
 - Since 2026-12-10 the PG show's pages are kept too, for first-time visitors with no cookie of ours, 5 minutes, one
   copy per language and place: a Request Header Transform Rule (`x-bz-place`), a Cache Rule and two Cache Response
   Rules, all in [edge-cache.md](edge-cache.md), with what the app marks (`lib/edge-cache.ts`, `proxy.ts`).

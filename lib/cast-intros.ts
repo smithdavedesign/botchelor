@@ -12,6 +12,7 @@ import { type Character, loadCharacter } from "./character";
 import { auraVoiceFor, speakAura } from "./companion-live";
 import { LIVE_AUDIO_RATE } from "./companion-live-shared";
 import type { Db } from "./db";
+import { keptForSql, type KeptFile, type Opens } from "./kept-files";
 import { pcmOfWav } from "./live-face/compare";
 import { rendererById } from "./live-face/renderers";
 import { keepBytes, readBytes } from "./object-store";
@@ -102,13 +103,15 @@ export const introUrl = (id: string, version?: string): string => `/api/cast-int
 export const isIntroClipFile = (file: string): boolean => /^intro(-\d+)?\.mp4$/.test(file);
 export const introAudioUrl = (id: string): string => `/api/cast-intro/${encodeURIComponent(id)}/audio.wav`;
 
+const KEPT_FOR = `${keptForSql("character_intros.character_id")} as kept_for`;
+
 /**
  * Where a ready clip is kept (its store key; null when only Postgres has it) and its type, without reading it: the
  * route sends a clip kept on Bunny's CDN straight there (lib/object-store.ts cdnLink), with byte ranges from the edge.
  */
-export async function introKey(db: Db, id: string): Promise<{ key: string | null; mime: string } | null> {
-  const row = (await db.query<{ object_key: string | null; mime: string | null }>(`select object_key, mime from character_intros where id = $1 and status = 'ready'`, [id])).rows[0];
-  return row ? { key: row.object_key, mime: row.mime ?? "video/mp4" } : null;
+export async function introKey(db: Db, id: string): Promise<{ key: string | null; mime: string; kept_for: string | null } | null> {
+  const row = (await db.query<{ object_key: string | null; mime: string | null; kept_for: string | null }>(`select object_key, mime, ${KEPT_FOR} from character_intros where id = $1 and status = 'ready'`, [id])).rows[0];
+  return row ? { key: row.object_key, mime: row.mime ?? "video/mp4", kept_for: row.kept_for } : null;
 }
 
 /** The clip's bytes, when it's ready. */
@@ -119,10 +122,13 @@ export async function introFile(db: Db, id: string): Promise<{ bytes: Buffer; mi
   return bytes ? { bytes, mime: row.mime ?? "video/mp4" } : null;
 }
 
-/** The voiced line as a WAV (fal fetches it while rendering; it stays for the record). */
-export async function introAudio(db: Db, id: string): Promise<Buffer | null> {
-  const row = (await db.query<Pick<IntroRow, "audio_key" | "audio_data">>(`select audio_key, audio_data from character_intros where id = $1`, [id])).rows[0];
-  return row ? readBytes({ object_key: row.audio_key, data: row.audio_data }) : null;
+/** The voiced line as a WAV (fal fetches it while rendering; it stays for the record), for whoever `opens` lets have it. */
+export async function introAudio(db: Db, id: string, opens: Opens): Promise<KeptFile | null> {
+  const row = (await db.query<Pick<IntroRow, "audio_key" | "audio_data"> & { kept_for: string | null }>(`select audio_key, audio_data, ${KEPT_FOR} from character_intros where id = $1`, [id])).rows[0];
+  if (!row || !opens(row.kept_for)) return null;
+  const bytes = await readBytes({ object_key: row.audio_key, data: row.audio_data });
+
+  return bytes ? { bytes, mime: "audio/wav", kept_for: row.kept_for } : null;
 }
 
 async function collect(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
