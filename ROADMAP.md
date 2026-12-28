@@ -17,8 +17,9 @@ What shipped since 2026-11-28, from 463 merged pull requests. November is in
 - **Shows, with their seasons under them** (#2766, #2774, #2793). The front pages show the show; everyone's own dates
   are at `/dates` (#2759, #2763). The second show, Bot Island, with couples and recouplings, is built and off until
   `BOT_ISLAND=1` (#3017, #3021, #3037; [docs/shows-plan.md](docs/shows-plan.md)).
-- **The engine, v7** (#2947): a want counts as met when the date meets its meaning, not only its words. A character can
-  be blocked before any date.
+- **The engine, v7** (#2947): a want counts as met when the date meets its meaning, not only its words. **v8:** the one
+  thing a character can't stand can happen on the date, done by the other one and marked on its line
+  ([docs/date-quality.md](docs/date-quality.md)). A character can be blocked before any date.
 - **Heard and filmed:** dates narrated and read aloud (#2414, #2449, #2872, #2875), live votes on a date (#2877), the
   day's clip as a one-minute film with an ending (#3052), the season as a novella and a weekly podcast (#2948, #2949).
 - **Audition tapes and open casting**, with a $10 prize for January (#2320, #2408).

@@ -474,15 +474,15 @@ describe("generateDate: both switch states", () => {
     const theirs = ["private", "dealbreaker", "things_only_you_know", "your_secrets", "your_creator_asked_you", "your_story", "your_last_relationship", "what_really_wins_you_over"];
     built.characters[0] = {
       ...mira,
-      soul: { ...mira.soul!, content: soul },
-      extras: { ...mira.extras, baggage, wins_them_over: "Being early.", facts: [{ text: fact, private: true }] },
+      soul: { ...mira.soul!, insecurities: soul },
+      extras: { ...mira.extras, baggage, wins_them_over: "Being early.", facts: [{ label: "Family", value: fact, private: true }] },
       nudge,
       secrets: [{ season_id: "2026-12-01", idx: 0, secret }],
       story: heardOf(mira, built.characters[1], "He sold the boat.", "Sable"),
-    } as Character;
+    };
     const model = promptModel();
     await generateDate({ actor: model, director: model }, built, decided, options());
-    const lines = lineData(model) as { you: { name: string; bio: string; voice?: string; private?: unknown }; this_moment?: string }[];
+    const lines = lineData(model) as { you: { name: string; bio: string; private?: unknown }; this_moment?: string }[];
     const keysOf = (value: unknown): string[] => (value && typeof value === "object" ? Object.entries(value).flatMap(([key, inner]) => [key, ...keysOf(inner)]) : []);
     // Mira's own lines are the even ones: line 4 does it, and every other one has all of it.
     const kept = (line: unknown) => theirs.filter((key) => keysOf(line).includes(key));
@@ -491,6 +491,8 @@ describe("generateDate: both switch states", () => {
     expect(lines[4].this_moment).toContain("Without a thought");
     expect(lines.flatMap((l, i) => (l.you.private === undefined ? [i] : []))).toEqual([4]);
     expect(kept(lines[6])).toEqual(expect.arrayContaining(["private", "dealbreaker", "your_secrets", "your_creator_asked_you", "your_last_relationship", "what_really_wins_you_over"]));
+    // (A few facts an act: this one comes up on some of its other lines.)
+    expect(lines.some((line) => kept(line).includes("things_only_you_know"))).toBe(true);
     // Who it is stays: its name, its own words about itself.
     expect(lines[4].you).toMatchObject({ name: mira.name, bio: mira.bio });
     // A house character keeps its notes: they are the show's own, and public.

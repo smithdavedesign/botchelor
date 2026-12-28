@@ -42,7 +42,7 @@ const SEEDS = 400;
 
 type Wanted = { a: string; b: string; on: "a" | "b"; ending: Outcome["ending"] };
 
-/** The house pairs, whose dealbreaker is done (`on`) and how the date should end: the first seed that gives it is the case. */
+/** Who dates whom, whose dealbreaker is done (`on`) and how the date should end: the first seed that gives it is the case. */
 const WANTED: readonly Wanted[] = [
   { a: "house-rafe", b: "house-juniper", on: "a", ending: "disaster" },
   { a: "house-wally", b: "house-perpetua", on: "a", ending: "disaster" },
@@ -54,6 +54,10 @@ const WANTED: readonly Wanted[] = [
   { a: "house-rafe", b: "house-imogen", on: "b", ending: "second_date" },
   { a: "house-marisol", b: "house-teo", on: "b", ending: "second_date" },
   { a: "house-sable", b: "house-marisol", on: "b", ending: "second_date" },
+  // A person's own character does it: that line goes out without its private side (lib/conversation.ts KEPT_TO_ITSELF).
+  { a: "eval-rich-oc", b: "house-wally", on: "b", ending: "disaster" },
+  { a: "eval-rich-oc", b: "house-juniper", on: "b", ending: "friends" },
+  { a: "eval-thin-oc", b: "house-rafe", on: "b", ending: "second_date" },
 ];
 
 const decided = (c: EvalCase) => {
