@@ -18,6 +18,7 @@ import { companionNotice } from "@/lib/companion-shared";
 import { DISCORD_LINK_MINUTES, DISCORD_TEXT_MAX, discordAppOn, discordLinkEnd, discordLinkState, discordTextFromCharacter, finishDiscordLink, handleDiscordEvent, startDiscordApp, startDiscordLink, stopDiscordApp } from "@/lib/discord-app";
 import { setDiscordFetchForTests, type DiscordRequest, type Json } from "@/lib/discord-api";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { FACE_LINK_MS, wasHandedOut } from "@/lib/kept-files";
 import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { characterPortrait, portraitAt } from "@/lib/portraits";
 import { botToken, DISCORD_COMMANDS, DISCORD_REDIRECT_PATH, missing, setupCalls } from "@/scripts/discord-app/setup.mjs";
@@ -311,6 +312,25 @@ describe("linking", () => {
 /** The cast member's own file, at the size the card draws it. */
 const FACE = `${BASE_URL}${portraitAt(characterPortrait(CAST.id), 24)}`;
 
+/** A character of theirs, a thread with it, what it texts there and the portraits it's given. */
+async function theirOwn(owner: string) {
+  const [id, threadId] = [crypto.randomUUID(), crypto.randomUUID()];
+  await t.db.query(`insert into characters (id, owner_id, name, age, bio, traits, want, dealbreaker) values ($1, $2, 'Ada Quill', 30, 'b', '[]', 'w', 'd')`, [id, owner]);
+  await t.db.query(`insert into companion_threads (id, user_id, character_id) values ($1, $2, $3)`, [threadId, owner, id]);
+
+  return {
+    id,
+    heading: async () => {
+      calls = [];
+      expect(await discordTextFromCharacter(t.db, { userId: owner, threadId, name: "Ada Quill", lines: ["Hello."], notice: false, photo: false, kind: "day" })).toBe(true);
+
+      return said()[0].embeds[0].author;
+    },
+    portrait: (asset: string, rating = "pg", status = "approved") =>
+      t.db.query(`insert into character_assets (id, character_id, kind, source_type, url, review_status, content_rating) values ($1, $2, 'portrait', 'uploaded', $3, $4, $5)`, [asset, id, `data:image/png;base64,${"A".repeat(300)}`, status, rating]),
+  };
+}
+
 describe("a character's face", () => {
   it("heads what they say, and shows who Discord talks with from now on", async () => {
     const me = await linked();
@@ -325,25 +345,24 @@ describe("a character's face", () => {
   });
 
   it("is an approved PG portrait or none: only the name without one", async () => {
-    const me = await linked();
-    const id = crypto.randomUUID();
-    await t.db.query(`insert into characters (id, owner_id, name, age, bio, traits, want, dealbreaker) values ($1, $2, 'Ada Quill', 30, 'b', '[]', 'w', 'd')`, [id, me.id]);
-    const threadId = crypto.randomUUID();
-    await t.db.query(`insert into companion_threads (id, user_id, character_id) values ($1, $2, $3)`, [threadId, me.id, id]);
-    const text = () => discordTextFromCharacter(t.db, { userId: me.id, threadId, name: "Ada Quill", lines: ["Hello."], notice: false, photo: false, kind: "day" });
+    const ada = await theirOwn((await linked()).id);
+    await ada.portrait("a-waiting", "pg", "pending");
+    await ada.portrait("a-nsfw", "nsfw");
+    expect(await ada.heading()).toEqual({ name: "Ada Quill" });
+    await ada.portrait("a-face");
+    expect(await ada.heading()).toEqual({ name: "Ada Quill", icon_url: `${BASE_URL}/api/assets/a-face.webp?w=48` });
+  });
 
-    const portrait = (asset: string, rating: string, status: string) =>
-      t.db.query(`insert into character_assets (id, character_id, kind, source_type, url, review_status, content_rating) values ($1, $2, 'portrait', 'uploaded', $3, $4, $5)`, [asset, id, `data:image/png;base64,${"A".repeat(300)}`, status, rating]);
+  it("goes by an address signed for it when the character is off the show: Discord isn't its owner, and fetches it again later", async () => {
+    const ada = await theirOwn((await linked()).id);
+    await ada.portrait("a-face");
+    await t.db.query(`update characters set visibility = 'private', brought_at = now() where id = $1`, [ada.id]);
+    const asked = Date.now();
+    const face = new URL((await ada.heading()).icon_url);
 
-    await portrait("a-waiting", "pg", "pending");
-    await portrait("a-nsfw", "nsfw", "approved");
-    calls = [];
-    expect(await text()).toBe(true);
-    expect(said()[0].embeds[0].author).toEqual({ name: "Ada Quill" });
-    await portrait("a-face", "pg", "approved");
-    calls = [];
-    expect(await text()).toBe(true);
-    expect(said()[0].embeds[0].author).toEqual({ name: "Ada Quill", icon_url: `${BASE_URL}/api/assets/a-face.webp?w=48` });
+    expect([face.origin + face.pathname, face.searchParams.get("w")]).toEqual([`${BASE_URL}/api/assets/a-face.webp`, "48"]);
+    expect(wasHandedOut(face)).toBe(true);
+    expect(Number(face.searchParams.get("until"))).toBeGreaterThanOrEqual(asked + FACE_LINK_MS);
   });
 });
 

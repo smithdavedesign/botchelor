@@ -359,8 +359,8 @@ export function cachedContentSitemap(db: Db, base: string = siteUrl(), now: numb
   return entry.urls;
 }
 
-/** Tests: the next sitemap is built afresh (tests/helpers.ts reset). */
-export function forgetContentSitemapForTests(): void {
+/** The next sitemap is built afresh: a character went off the show (lib/off-show.ts). */
+export function forgetContentSitemap(): void {
   keptContent = null;
 }
 

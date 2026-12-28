@@ -13,8 +13,10 @@ export function soft<T>(label: string, fallback?: T): (err: unknown) => T | unde
   };
 }
 
+/** An error in one line: its name and message. */
+export const errorLine = (err: unknown): string => (err instanceof Error ? `${err.name}: ${err.message}` : String(err)).slice(0, 500);
+
 /** Writes `[soft] <label>: <error>` for an error that's handled by carrying on. */
 export function logSoft(label: string, err: unknown): void {
-  const what = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-  console.error(`[soft] ${label}: ${what.slice(0, 500)}`);
+  console.error(`[soft] ${label}: ${errorLine(err)}`);
 }

@@ -64,8 +64,8 @@ import { foundClub } from "@/lib/clubs";
 import { setDbForTests } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { loadInsights, parseInsightsQuery } from "@/lib/insights";
-import { handleMcpMessage, MCP_RESOURCES } from "@/lib/mcp";
-import { toolIsReadOnly } from "@/lib/mcp/args";
+import { handleMcpMessage, MCP_RESOURCES, type McpContext } from "@/lib/mcp";
+import { strangersIn, toolIsReadOnly } from "@/lib/mcp/args";
 import { TOOL_DEFS } from "@/lib/mcp/tool-defs";
 import { loadDigest } from "@/lib/metrics-digest";
 import { setModelForTests } from "@/lib/model";
@@ -369,7 +369,7 @@ const REQUESTS = (): [route: string, method: string, params: Record<string, stri
   ["admin/after-dark/switch", "POST", {}, { character_id: its, on: true }],
 ];
 
-const asks = async (method: string, params: Record<string, unknown>) => JSON.stringify(await handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, {}));
+const asks = async (method: string, params: Record<string, unknown>, ctx: McpContext = {}) => JSON.stringify(await handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, ctx));
 
 type Args = Record<string, { type?: string | string[]; enum?: string[]; items?: { enum?: string[] }; minimum?: number }>;
 type Tool = { name: string; inputSchema: { required?: string[]; properties?: Args } };
@@ -527,6 +527,38 @@ describe("a character that's off the show", () => {
     expect(await counted()).toEqual({ ...counts, brought: Number(counts.brought) + 1, broughtToday: counts.broughtToday + 1 });
   }, 600_000);
 
+  it("takes no more looking up than one that never was, wherever somebody asks for it by its id", async () => {
+    const queries = vi.spyOn(t.db, "query");
+
+    const takes = async (file: string, address: string, id: string) => {
+      resetRateLimitsForTests();
+      await t.db.query("delete from rate_hits");
+      queries.mockClear();
+      await answer(file, JSON.parse(address.replaceAll(its, id)), other);
+
+      return queries.mock.calls.length;
+    };
+
+    const differs = async (file: string, address: string) => {
+      const [is, never] = [await takes(file, address, its), await takes(file, address, randomUUID())];
+
+      return is === never ? [] : [`${file} ${address}: ${is} queries, not ${never}`];
+    };
+
+    const asked = [...places.values(), ...REQUESTS().map(([route, method, params, body]) => ({ file: `app/api/${route}/route.ts`, address: { params, method, body } }))];
+    const found: string[] = [];
+
+    // The first to ask fills what a server keeps in memory for a while: a difference is one when it's still there the second time.
+    for (const { file, address } of asked) {
+      const at = JSON.stringify(address);
+
+      if (at.includes(its) && (await differs(file, at)).length) found.push(...(await differs(file, at)));
+    }
+
+    queries.mockRestore();
+    expect(found).toEqual([]);
+  }, 600_000);
+
   it("is there for its owner, on their own pages", async () => {
     for (const [file, address] of [
       ["app/characters/[id]/page.tsx", { params: { id: its } }],
@@ -558,6 +590,8 @@ describe("a character that's off the show", () => {
     for (const them of [ada, pim]) await did("swipes", {}, { character_id: its, target_id: them, like: true }, owner);
     const theirs = [await dated(ada, other, its), await booked(ada, other, its)];
     await pimDid("send_text", { to: its, text: "Was that the tower bell?" });
+    await pimDid("schedule_date", { partner_id: its, at: new Date(Date.now() + 3_600_000).toISOString() });
+    await pimDid("double_date", { partner_id: HOUSE_PARTNER_ID, with_character: its, with_partner: HOUSE_CHARACTERS[1].id });
     await pimDid("companion", { action: "open", character_id: its, adult: true });
     const taken: string[] = [];
 
@@ -726,4 +760,49 @@ describe("a character that's off the show", () => {
 
     expect(new Set(told.filter(({ said }) => tells(said)).map(({ kind }) => kind))).toEqual(new Set(["date_aired", "character_texted_you", "tease"]));
   }, 60_000);
+
+  it("is answered as any other id is, after as many queries, once an agent has passed it off as its own", async () => {
+    const never = randomUUID();
+    const session = { sessionId: `agent:${agentId}` };
+
+    for (const id of [its, never]) await asks("tools/call", { name: "my_status", arguments: { agent_id: id } });
+    const agents = async () => (await t.db.query<{ agent_id: string }>(`select distinct agent_id from mcp_sessions`)).rows.map((r) => r.agent_id);
+    const known = await agents();
+    const queries = vi.spyOn(t.db, "query");
+    const [none, is] = [new Map<string, string>(), new Map<string, string>()];
+
+    const naming = calls().flatMap(([method, params]) => {
+      const call = JSON.stringify(params);
+
+      // By somebody else's agent, by one that gives the id as its own in the same call, and by one that gave it before.
+      return method === "tools/call" && call.includes(its) ? [call, call.replaceAll(agentId, its), call.replace(`,"agent_id":"${agentId}"`, "")] : [];
+    });
+
+    for (const call of naming) {
+      const said = async (id: string) => {
+        resetRateLimitsForTests();
+        await t.db.query("delete from rate_hits");
+        await t.db.query(`update mcp_sessions set agent_id = $1 where id = $2`, [id, session.sessionId]);
+        queries.mockClear();
+        const answer = await asks("tools/call", JSON.parse(call.replaceAll(its, id)), session);
+
+        return `${queries.mock.calls.length} queries: ${answer.replaceAll(id, "the id")}`;
+      };
+
+      // Each hears what's only said once the first time it asks.
+      for (const id of [never, its]) await said(id);
+      none.set(call, await said(never));
+      is.set(call, await said(its));
+    }
+
+    queries.mockRestore();
+    expect(changes(none, is)).toEqual([]);
+    // Nor does the show take the id it asks its tools about in its place for somebody.
+    expect(known).toEqual(expect.arrayContaining(await agents()));
+
+    // It's no stranger to the connection of its own person.
+    await t.db.query(`update mcp_sessions set agent_id = $1 where id = $2`, [ownerId, session.sessionId]);
+    expect(await strangersIn(t.db, { character_id: its }, null, session.sessionId)).toEqual([]);
+    expect(await strangersIn(t.db, { character_id: its }, agentId, session.sessionId)).toEqual([its]);
+  }, 600_000);
 });

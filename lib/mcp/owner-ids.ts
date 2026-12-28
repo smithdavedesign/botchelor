@@ -16,7 +16,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 export const OTHER_OWNER = "another-owner";
 
 /** Which of these ids are somebody's identity, other than `self`. */
-export async function otherOwnerIds(db: Db, ids: readonly string[], self: string | null): Promise<Set<string>> {
+async function otherOwnerIds(db: Db, ids: readonly string[], self: string | null): Promise<Set<string>> {
   const candidates = [...new Set(ids)].filter((id) => id !== self);
   if (!candidates.length) return new Set();
   const { rows } = await db.query<{ id: string }>(
@@ -31,15 +31,17 @@ export async function otherOwnerIds(db: Db, ids: readonly string[], self: string
 
 /**
  * `value` with every other owner's id replaced by OTHER_OWNER: as a whole value, inside a longer string, or as a key.
- * `hidden` counts them, so the caller can log a tool that let one through.
+ * `hidden` counts them, so the caller can log a tool that let one through. An id that stands for another one
+ * (McpContext.standIns) is hidden where that one would be: an agent can have passed any id off as its own.
  */
-export async function hideOtherOwners<T>(db: Db, value: T, self: string | null): Promise<{ value: T; hidden: number }> {
+export async function hideOtherOwners<T>(db: Db, value: T, self: string | null, standIns: ReadonlyMap<string, string> = new Map()): Promise<{ value: T; hidden: number }> {
   const found = (JSON.stringify(value) ?? "").match(UUID);
   if (!found) return { value, hidden: 0 };
-  const others = await otherOwnerIds(db, found, self);
+  const real = (id: string): string => standIns.get(id) ?? id;
+  const others = await otherOwnerIds(db, found.map(real), self);
   if (!others.size) return { value, hidden: 0 };
   let hidden = 0;
-  const text = (s: string): string => s.replace(UUID, (id) => (others.has(id) ? (hidden++, OTHER_OWNER) : id));
+  const text = (s: string): string => s.replace(UUID, (id) => (others.has(real(id)) ? (hidden++, OTHER_OWNER) : id));
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") return text(v);
     if (Array.isArray(v)) return v.map(walk);

@@ -363,10 +363,7 @@ describe("the gate", () => {
 
     if (!link.ok || !friends.ok) throw new Error("no links");
     [dateLink, doubleLink] = [link.code, friends.code];
-    invited = randomUUID();
-    await t.db.query(`insert into group_nights (id, kind, venue, created_by, status, invite_to, couple_a, couple_b) values ($1, 'double', 'double_date', $2, 'invited', $3, $4::jsonb, $5::jsonb)`, [
-      invited, them.id, me.id, JSON.stringify({ character_id: ada, partner_id: HOUSE_3 }), JSON.stringify({ character_id: its, partner_id: HOUSE }),
-    ]);
+    invited = await doubled(them, [ada, HOUSE_3], me, [its, HOUSE]);
   }
 
   it.each(WAYS)("%s waits for a finished sheet, and says what's missing and where", async (_, __, ask) => {
@@ -393,10 +390,80 @@ describe("the gate", () => {
     expect((await tool("go_on_date", me, { character_id: its, partner_id: HOUSE, preview: true })).body).toMatchObject({ can_book: false, problems: ["Give Quillon a dealbreaker first."] });
   });
 
+  it("an agent's preview of a second date says it too, before it asks", async () => {
+    const its = await finished(me);
+    const id = await dated(its, HOUSE, "unlisted");
+    const preview = async () => (await tool("plan_second_date", me, { episode_id: id, preview: true })).body;
+    expect(await preview()).toMatchObject({ second_date: { can_plan: true }, next_calls: [{ args: { name: "plan_second_date" } }] });
+
+    await t.db.query(`update characters set dealbreaker = '' where id = $1`, [its]);
+    const missing = "Give Quillon a dealbreaker first.";
+    expect(await preview()).toMatchObject({ second_date: { can_plan: false, reason: "unfinished", note: missing } });
+    expect(await preview()).not.toHaveProperty("next_calls");
+    expect(await tool("plan_second_date", me, { episode_id: id })).toMatchObject({ status: 409, body: { message: missing } });
+  });
+
   it("gives the prize back when it refuses", async () => {
     const its = await brought(me);
     expect((await post(takePrize, me, { character_id: its, cast_id: HOUSE })).status).toBe(409);
     expect(await post(takePrize, me, { character_id: wren, cast_id: HOUSE })).toMatchObject({ status: 201 });
+  });
+
+  /** A double date it was asked to, or asks for, while it was on the show: its own couple's `created_by`, the other's `invite_to`. */
+  async function doubled(by: Someone, couple: [string, string], to: Someone, other: [string, string]): Promise<string> {
+    const id = randomUUID();
+    const [a, b] = [couple, other].map(([character_id, partner_id]) => JSON.stringify({ character_id, partner_id }));
+    await t.db.query(`insert into group_nights (id, kind, venue, created_by, status, invite_to, couple_a, couple_b) values ($1, 'double', 'double_date', $2, 'invited', $3, $4::jsonb, $5::jsonb)`, [id, by.id, to.id, a, b]);
+
+    return id;
+  }
+
+  it.each([
+    ["on the site", (id: string) => post(answerDouble, them, { action: "accept" }, { id })],
+    ["over MCP", (id: string) => tool("double_date", them, { accept: id })],
+  ])("a double date it asked for, accepted once it's gone, is off without a word of who's gone: %s", async (_, accept) => {
+    const its = await finished(me);
+    const bea = await made(someone(), { name: "Bea Orchard", open_to_dates: true });
+    const invites = [await doubled(me, [its, HOUSE], them, [ada, HOUSE_3]), await doubled(me, [wren, HOUSE], them, [ada, its]), await doubled(me, [its, bea], them, [ada, HOUSE_3])];
+    // Its own person's refusal would say what it lacks, by name.
+    await t.db.query(`update characters set dealbreaker = '' where id = $1`, [its]);
+
+    for (const id of invites) {
+      const answer = await accept(id);
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+      expect(answer.body.message).toBe("This double date is cancelled, so its tables can't be booked. Nothing was booked, and nothing was spent.");
+      expect(JSON.stringify(answer.body)).not.toMatch(new RegExp(`Quillon|${its}`));
+    }
+
+    expect((await t.db.query(`select 1 from episodes`)).rows).toEqual([]);
+  });
+
+  it("what an agent has waiting with it is in no list of theirs, takes none of their places, and is there again once it's back", async () => {
+    const its = await finished(me);
+    await t.db.query(`update characters set visibility = 'public', open_to_dates = true where id = $1`, [its]);
+    const later = (partner_id: string, minutes: number) => tool("schedule_date", them, { character_id: ada, partner_id, at: new Date(Date.now() + minutes * 60_000).toISOString() });
+
+    for (const [partner, minutes] of [[its, 60], [its, 70], [HOUSE, 80]] as const) expect((await later(partner, minutes)).status).toBe(200);
+    const [{ id: booking }] = (await t.db.query<{ id: string }>(`select id from scheduled_dates where partner_id = $1`, [its])).rows;
+    await doubled(them, [ada, HOUSE], me, [its, HOUSE_2]);
+    const other = await doubled(them, [ada, HOUSE], me, [wren, HOUSE_2]);
+
+    const lists = async () => {
+      const said = [await tool("schedule_date", them, { list: true }), await tool("double_date", them, { list: true }), await tool("my_status", them, { compact: false })];
+
+      return { ...said[0].body, ...said[1].body, names_it: JSON.stringify(said).includes(its) };
+    };
+
+    expect(await lists()).toMatchObject({ scheduled: { length: 3 }, nights: { length: 2 }, names_it: true });
+    expect((await later(HOUSE, 90)).status).toBe(409);
+
+    expect((await api.editCharacter(its, { visibility: "private" }, me.cookie)).status).toBe(200);
+    expect(await lists()).toMatchObject({ scheduled: { length: 1 }, nights: [{ id: other }], names_it: false });
+    expect(await tool("schedule_date", them, { cancel: booking })).toEqual(await tool("schedule_date", them, { cancel: randomUUID() }));
+    expect((await later(HOUSE, 90)).status).toBe(200);
+
+    expect((await api.editCharacter(its, { visibility: "public", open_to_dates: true }, me.cookie)).status).toBe(200);
+    expect(await lists()).toMatchObject({ scheduled: { length: 4 }, nights: { length: 2 }, names_it: true });
   });
 
   it("the other one's person can't plan a second date with it either, and isn't told why by name", async () => {

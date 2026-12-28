@@ -1204,7 +1204,15 @@ export async function handlePlanSecondDate(args: Record<string, unknown>, sessio
     const timing = notAired ? (await airTimings(db, [params.id]).catch(() => new Map<string, AirTiming>())).get(params.id) : undefined;
     // 2.10.1 (#673, the 2026-10-22-0936 run: "minutes_left: 1 was shown when about 10 seconds were left"): to the second.
     const when = timing?.airs_at ? ` This one airs ${timing.airs === "when_ready" ? "once it's finished, no sooner than" : "on its own at"} ${timing.airs_at}${typeof timing.seconds_left === "number" ? ` (in about ${aboutTime(timing.seconds_left)})` : ""}; can_plan turns true then.` : "";
-    const state = r.data as { can_plan?: boolean; needs_their_yes?: boolean; they_asked?: boolean; you_asked?: boolean; partner_name?: string; mutual?: boolean; reason?: string | null; ending?: Ending | null };
+    // The booking's own check of the two (lib/brought-gate.ts), which the page leaves to its button.
+    const two = r.data.can_plan ? await loadDaters(db, [pair.my_character_id ?? null, pair.partner_character_id ?? null]) : null;
+    const [mine, theirs] = [two?.get(pair.my_character_id ?? ""), two?.get(pair.partner_character_id ?? "")];
+    const held = mine && theirs ? await cantDate(mine, theirs) : null;
+
+    const state = { ...(r.data as { can_plan?: boolean; needs_their_yes?: boolean; they_asked?: boolean; you_asked?: boolean; partner_name?: string; mutual?: boolean; reason?: string | null; ending?: Ending | null }) };
+
+    if (held) Object.assign(state, { can_plan: false, reason: held.error, note: held.message });
+
     // 2.10.0 (#619's comment, the 2026-10-22-0800 run: "returned after ~50s though it airs in 4 min, and didn't say it had
     // given up"): a wait that ran out before the airing says so first, and when to call again.
     const ranOut = airWait && notAired && !woke ? airWaitNote(timing, airWait) : null;
@@ -1239,7 +1247,7 @@ export async function handlePlanSecondDate(args: Record<string, unknown>, sessio
       .then((r) => r.rows[0]?.performed_by === "agent")
       .catch(soft("plan_second_date performed", false));
     const nextNumber = typeof nextN === "number" ? nextN : null;
-    const writtenBy = performed && !planned && pair.my_character_id && pair.partner_character_id
+    const writtenBy = performed && !planned && !held && pair.my_character_id && pair.partner_character_id
       ? {
           who_writes: "show_model" as const,
           who_writes_note:
@@ -1299,7 +1307,7 @@ export async function handlePlanSecondDate(args: Record<string, unknown>, sessio
               ...(agreed ? { mutual_note: agreed } : {}),
               ...mutualEndingNote(state),
             }
-          : { ...r.data, ...yesState({ ...state, you_asked: state.you_asked && !outOfDates }), ...(agreed ? { mutual_note: agreed } : {}), ...mutualEndingNote(state), ...numberNote },
+          : { ...state, ...yesState({ ...state, you_asked: state.you_asked && !outOfDates }), ...(agreed ? { mutual_note: agreed } : {}), ...mutualEndingNote(state), ...numberNote },
         ...(ownInstead ? { no_dates_note: ownInstead.no_dates_note } : {}),
         ...(await costFor()),
         agents_date_budget_today: await sharedBudget(db, who.id),

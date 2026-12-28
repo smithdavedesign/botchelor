@@ -176,18 +176,25 @@ export async function audition(db: Db, auth: { userId: string; authenticated: bo
   return { ok: true, season_id: season };
 }
 
+/** These characters out of next month's auditions, their votes with them; with `ownerId`, only that person's. True when one was in. */
+export async function withdrawFromAuditions(db: Db, characterIds: readonly string[], ownerId: string | null = null, now: Date = new Date()): Promise<boolean> {
+  const { rows } = await db.query(
+    `with gone as (
+       update cast_auditions set status = 'withdrawn', decided_at = now()
+        where season_id = $1 and character_id = any($2) and ($3::text is null or owner_id = $3) and status in ('open', 'approved') returning character_id
+     ), votes as (delete from audition_votes where season_id = $1 and character_id in (select character_id from gone))
+     select character_id from gone`,
+    [auditionSeasonId(now), characterIds, ownerId],
+  );
+  return rows.length > 0;
+}
+
 /**
  * Takes a character out: out of next month's auditions (its votes go with it), and off this month's cast if it's on
  * it (off at once, its sheet unlocked). False when it was in neither.
  */
 export async function withdrawAudition(db: Db, userId: string, characterId: string, now: Date = new Date()): Promise<boolean> {
-  const season = auditionSeasonId(now);
-  const { rows } = await db.query(
-    `update cast_auditions set status = 'withdrawn', decided_at = now()
-      where season_id = $1 and character_id = $2 and owner_id = $3 and status in ('open', 'approved') returning character_id`,
-    [season, characterId, userId],
-  );
-  if (rows.length) await db.query(`delete from audition_votes where season_id = $1 and character_id = $2`, [season, characterId]);
+  const auditioned = await withdrawFromAuditions(db, [characterId], userId, now);
   const left = await db.query(
     `update season_casts s set withdrawn_at = now()
        from characters c
@@ -196,7 +203,7 @@ export async function withdrawAudition(db: Db, userId: string, characterId: stri
     [seasonIdOf(now), characterId, userId],
   );
   if (left.rows.length) forgetLoadedSeasonCast();
-  return rows.length > 0 || left.rows.length > 0;
+  return auditioned || left.rows.length > 0;
 }
 
 /** Whether this character is on this month's show as a fan pick (and not withdrawn): its sheet is locked meanwhile. */
@@ -344,7 +351,10 @@ export async function castingBoard(db: Db, viewerId: string | null, now: Date = 
     ? ((await db.query<{ character_id: string }>(`select character_id from audition_votes where season_id = $1 and voter_id = $2`, [season, viewerId])).rows[0]?.character_id ?? null)
     : null;
   const auditions = rows.map(({ tape_id, ...r }) => ({ ...r, tape_url: tape_id ? tapeUrl(tape_id) : null }));
-  return { season_id: season, label: seasonLabel(season), closes_at: nextSeasonStart(now).toISOString(), auditions, my_vote: mine, prize: castingPrize(season) };
+  // A vote for one that has left the board is no vote to anybody: its id isn't said.
+  const my_vote = auditions.some((a) => a.character_id === mine) ? mine : null;
+
+  return { season_id: season, label: seasonLabel(season), closes_at: nextSeasonStart(now).toISOString(), auditions, my_vote, prize: castingPrize(season) };
 }
 
 /**

@@ -48,10 +48,10 @@ export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; s
     <ul className="base-age-grid" {...{ [OWN_VEIL_ATTR]: "review" }} style={{ listStyle: "none", padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))", gap: "1rem" }}>
       {waiting.map((w) => (
         <li key={w.id} style={{ border: "1px solid var(--line, #ddd)", borderRadius: 8, padding: "0.5rem" }}>
-          {w.portrait ? (
+          {w.face ? (
             <div style={{ position: "relative" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/assets/${w.portrait}`} alt={`${w.name}'s portrait`} style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 6, display: "block" }} />
+              <img src={w.face} alt={`${w.name}'s portrait`} style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 6, display: "block" }} />
               {w.blurred && (
                 <p className="base-age-blur-note" style={{ position: "absolute", inset: "auto 0 0 0", margin: 0, padding: "0.4rem", fontSize: "0.85em", background: "rgba(0, 0, 0, 0.7)", color: "#fff", borderRadius: "0 0 6px 6px" }}>
                   A blur, not a picture: the picture model&apos;s safe mode blurred it. Redraw it to see their face.

@@ -13,6 +13,7 @@ import { markAiDataUrl } from "./ai-mark";
 import { compactImageDataUrl } from "./compact-image";
 import { ratingOf, type ContentRating } from "./content-rating";
 import type { Db } from "./db";
+import { keptForSql } from "./kept-files";
 import { baseImageChanged } from "./adult/base-age";
 
 export const ASSET_KINDS = ["portrait", "expression", "background", "decoration", "clip", "photo"] as const;
@@ -175,7 +176,11 @@ export async function listApprovedAssets(
  * Which kind of url it is comes from its first 16 characters: Postgres reads only the start of a stored value for
  * `left()`, but a `like` on the whole column unpacks all of it, every lookup (2026-11-22 audit: 77 buffers against 11).
  */
-export type AssetHead = { id: string; character_id: string | null; content_rating: ContentRating; path: string | null; is_data: boolean };
+export type AssetHead = { id: string; character_id: string | null; content_rating: ContentRating; path: string | null; is_data: boolean } & KeptFor;
+
+/** Who alone may open it, or null: everybody (lib/kept-files.ts). An account's id: for the gate, never in an answer. */
+type KeptFor = { kept_for: string | null };
+
 /**
  * With `width`, the small copy kept at that width rides along (`thumb`, null when there's none yet): one read where an
  * image request used to make two in a row, each a trip to the database (2026-11-22 audit: a page of faces with the CDN's
@@ -183,7 +188,7 @@ export type AssetHead = { id: string; character_id: string | null; content_ratin
  */
 export async function getApprovedAssetHead(db: Db, id: string, width: number | null = null): Promise<(AssetHead & { thumb: Buffer | null }) | null> {
   const { rows } = await db.query<AssetHead & { thumb: Buffer | Uint8Array | null }>(
-    `select a.id, a.character_id, a.content_rating, case when left(a.url, 16) like 'data:%' then null else a.url end as path,
+    `select a.id, a.character_id, a.content_rating, ${keptForSql("a.character_id")} as kept_for, case when left(a.url, 16) like 'data:%' then null else a.url end as path,
             (left(a.url, 16) like 'data:image/%') as is_data,
             case when $2::int is null then null else (select t.data from character_asset_thumbs t where t.asset_id = a.id and t.width = $2::int) end as thumb
        from character_assets a where a.id = $1 and a.review_status = 'approved'`,
@@ -198,9 +203,9 @@ export async function keepAssetThumb(db: Db, id: string, width: number, data: Bu
   await db.query(`insert into character_asset_thumbs (asset_id, width, data) values ($1, $2, $3) on conflict (asset_id, width) do nothing`, [id, width, data]);
 }
 
-export async function getApprovedAsset(db: Db, id: string): Promise<CharacterAsset | null> {
-  const { rows } = await db.query<CharacterAsset>(
-    `select ${COLUMNS} from character_assets where id = $1 and review_status = 'approved'`,
+export async function getApprovedAsset(db: Db, id: string): Promise<(CharacterAsset & KeptFor) | null> {
+  const { rows } = await db.query<CharacterAsset & KeptFor>(
+    `select ${COLUMNS}, ${keptForSql("character_assets.character_id")} as kept_for from character_assets where id = $1 and review_status = 'approved'`,
     [id],
   );
   return rows[0] ?? null;
@@ -215,12 +220,13 @@ export async function approvedPortraitId(db: Db, characterId: string): Promise<s
 /**
  * A character's newest approved portrait as a data URL a share card (next/og) can embed, or null. Only PNG or
  * JPEG: the card's rasterizer draws a webp as nothing at all, so the card keeps the gradient tile for those (and
- * for the house cast, whose ledger rows point at /cast files).
+ * for the house cast, whose ledger rows point at /cast files). Never one that only its owner may open: a card is
+ * anybody's.
  */
 export async function approvedPortraitDataUrl(db: Db, characterId: string): Promise<string | null> {
   const id = await approvedPortraitId(db, characterId);
-  const url = id ? (await getApprovedAsset(db, id))?.url : null;
-  return url && /^data:image\/(png|jpeg);base64,/.test(url) ? url : null;
+  const asset = id ? await getApprovedAsset(db, id) : null;
+  return asset?.url && asset.kept_for === null && /^data:image\/(png|jpeg);base64,/.test(asset.url) ? asset.url : null;
 }
 
 /** A character's newest clip asset in ANY state (for the owner's status poll), or null. */

@@ -54,7 +54,8 @@
  *   tensions(db, seasonId, { now?, holders? })           ranked conflicts with their evidence ids
  *   storyView(db, characterId, now?)                     the owner/self view, with what was forgotten
  *   forgetStory / rememberStory(db, characterId, kind, item)
- *   dropFromStories(db, characterIds)                    what everybody else holds about somebody who went off the show
+ *   forgetAired(db, episodeIds)                          these dates are off the public record: what each alone left behind
+ *   dropFromStories(db, characters)                      what everybody else holds about somebody who went off the show
  *   storyUpkeep(db, now)                                 the hourly job: the one-off backfill, wants, pruning
  */
 import { slipped } from "./cast-secrets";
@@ -545,6 +546,16 @@ function factsOf(ep: AiredRow, side: "a" | "b", status: ShownPairStatus): Firsth
 
 export type AfterAired = { opinions: number; watched: number; used: number };
 
+/** These dates are not (or no longer) on the public record: what each alone left behind goes with it. */
+export async function forgetAired(db: Db, episodeIds: readonly string[]): Promise<void> {
+  if (!episodeIds.length || !storyStateOn()) return;
+  await db.query(`delete from character_knows_said where source = any($1)`, [episodeIds]);
+  await db.query(`update character_heard set used_at = null, used_in = null where used_in = any($1)`, [episodeIds]);
+  await db.query(`delete from character_heard where source = any($1)`, [episodeIds]);
+  // A forgotten opinion stays (so the date before it can't bring it back).
+  await db.query(`delete from character_opinions where source = any($1) and forgotten_at is null`, [episodeIds]);
+}
+
 /**
  * A date aired, or stopped being public. Call it wherever memory is recomputed on airing (lib/air.ts, the watch room,
  * the visibility route, a step-in date going on air). Idempotent: it rebuilds from what is true now.
@@ -567,14 +578,7 @@ export async function afterAired(db: Db, episodeId: string, opts: { now?: Date }
   const latest = aired[aired.length - 1];
   const here = aired.find((r) => r.id === episodeId);
 
-  if (!here) {
-    // Not (or no longer) part of the public record: what it alone left behind goes with it.
-    await db.query(`delete from character_knows_said where source = $1`, [episodeId]);
-    await db.query(`update character_heard set used_at = null, used_in = null where used_in = $1`, [episodeId]);
-    await db.query(`delete from character_heard where source = $1`, [episodeId]);
-    // A forgotten opinion stays (so the date before it can't bring it back).
-    await db.query(`delete from character_opinions where source = $1 and forgotten_at is null`, [episodeId]);
-  }
+  if (!here) await forgetAired(db, [episodeId]);
   if (!latest) {
     await db.query(
       `delete from character_opinions where basis = 'firsthand' and forgotten_at is null and ((holder_id = $1 and about_id = $2) or (holder_id = $2 and about_id = $1))
@@ -1083,20 +1087,23 @@ export async function rememberStory(db: Db, characterId: string, kind: StoryForg
  * Somebody went off the show (lib/brought.ts): what everybody else holds about them goes, forgotten rows too, since an
  * owner's list of those still says who they were about. What they hold themselves stays theirs.
  */
-export async function dropFromStories(db: Db, characterIds: readonly string[]): Promise<void> {
-  const names = (await db.query<{ name: string }>(`select name from characters where id = any($1)`, [characterIds])).rows.map((c) => escapeRegExp(shortName(c.name)));
+export async function dropFromStories(db: Db, characters: readonly { id: string; name: string }[]): Promise<void> {
+  const ids = characters.map((c) => c.id);
   const ofThem = `(h.about_id = any($1) or h.about_b_id = any($1) or h.told_by = any($1))`;
 
-  // The opinions first: one made from hearing about them, or from them, is found by the row it came with.
-  for (const gone of [
-    `character_opinions o where o.holder_id <> all($1)
-       and (o.about_id = any($1) or exists (select 1 from character_heard h where h.holder_id = o.holder_id and h.source = o.source and ${ofThem}))`,
-    `character_heard h where h.holder_id <> all($1) and ${ofThem}`,
-    `character_knows_said where knower_id <> all($1) and (said_by_id = any($1) or repeated_by_id = any($1))`,
-  ])
-    await db.query(`delete from ${gone}`, [characterIds]);
-  // A want can name a rival who isn't the one it's about.
-  await db.query(`delete from character_wants where holder_id <> all($1) and (about_id = any($1) or want ~ $2)`, [characterIds, `\\m(${names.join("|")})\\M`]);
+  await Promise.all([
+    // The opinions first: one made from hearing about them, or from them, is found by the row it came with.
+    db
+      .query(
+        `delete from character_opinions o where o.holder_id <> all($1)
+            and (o.about_id = any($1) or exists (select 1 from character_heard h where h.holder_id = o.holder_id and h.source = o.source and ${ofThem}))`,
+        [ids],
+      )
+      .then(() => db.query(`delete from character_heard h where h.holder_id <> all($1) and ${ofThem}`, [ids])),
+    db.query(`delete from character_knows_said where knower_id <> all($1) and (said_by_id = any($1) or repeated_by_id = any($1))`, [ids]),
+    // A want can name a rival who isn't the one it's about.
+    db.query(`delete from character_wants where holder_id <> all($1) and (about_id = any($1) or want ~ $2)`, [ids, `\\m(${characters.map((c) => escapeRegExp(shortName(c.name))).join("|")})\\M`]),
+  ]);
 }
 
 /* ------------------------------------------------ the hourly job ------------------------------------------------ */

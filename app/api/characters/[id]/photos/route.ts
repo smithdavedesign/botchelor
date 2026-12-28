@@ -12,8 +12,9 @@ const viewerOf = (req: Request) => {
 
 /** A character's profile photos (lib/studio/profile-photos.ts) as `viewer` may see them: a private character's to its owner only. */
 async function visiblePhotos(db: Db, id: string, viewer: string | null) {
-  const hidden = await db.query(`select 1 from characters where id = $1 and visibility = 'private' and owner_id is distinct from $2::text`, [id, viewer]);
-  return hidden.rows.length ? [] : profilePhotos(db, id);
+  const shown = await db.query(`select 1 from characters where id = $1 and (visibility <> 'private' or owner_id = $2::text)`, [id, viewer]);
+
+  return shown.rows.length ? profilePhotos(db, id) : [];
 }
 
 /** A character's profile photos; a private character's to its owner only. */

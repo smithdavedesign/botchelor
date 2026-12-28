@@ -84,7 +84,7 @@ export async function pgShowCast(db: Db): Promise<PgShowCastMember[]> {
 export async function pgAccess(db: Db, viewer: string | null, characterId: string): Promise<PgAccess> {
   if (!viewer) return fail(401, "sign_in", "Sign in to use the Studio.");
   // All at once (2026-11-04 performance audit): the character is read even when the Studio turns out closed.
-  const [settings, admin, c, shows] = await Promise.all([getAdultSettings(db), isAdmin(db, viewer), loadCharacter(db, characterId), isPgShowsOwn(db, characterId)]);
+  const [settings, admin, c, shows] = await Promise.all([getAdultSettings(db), isAdmin(db, viewer), loadCharacter(db, characterId, viewer), isPgShowsOwn(db, characterId)]);
   return pgAccessFor(viewer, settings.studio.pg, admin, c, shows);
 }
 

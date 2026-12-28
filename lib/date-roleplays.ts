@@ -189,7 +189,8 @@ async function viewOf(db: Db, row: Row, viewerId: string | null, cast: Map<strin
 export async function pairRoleplay(db: Db, viewerId: string | null, x: string, y: string): Promise<RoleplayView | null> {
   if (!viewerId) return null;
   const cast = await loadDaters(db, [x, y]);
-  if (![...cast.values()].some((c) => c.owner_id === viewerId && !c.is_house) || ![...cast.values()].every((c) => knownTo(c, viewerId))) return null;
+
+  if (cast.size < 2 || ![...cast.values()].some((c) => c.owner_id === viewerId && !c.is_house) || ![...cast.values()].every((c) => knownTo(c, viewerId))) return null;
   const row = await liveRow(db, x, y);
   return row ? viewOf(db, row, viewerId, cast) : null;
 }
