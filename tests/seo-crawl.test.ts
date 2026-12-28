@@ -13,7 +13,7 @@ import robots from "@/app/robots";
 import MoreTools from "@/app/tools/MoreTools";
 import NamesPage from "@/app/tools/oc-name-generator/page";
 import QuestionsPage from "@/app/tools/oc-questions/page";
-import ToolsPage, { metadata } from "@/app/tools/page";
+import ToolsPage, { generateMetadata } from "@/app/tools/page";
 import { RSC_PREFETCH } from "@/lib/bots";
 import { CHEMISTRY_TEST_PATH } from "@/lib/chemistry-test";
 import { OC_NAME_STYLES, OC_NAMES_PATH, ocNamesHref } from "@/lib/oc-names";
@@ -60,10 +60,10 @@ describe("robots.txt and the framework's prefetch requests", () => {
       }
       // /create's pre-filled addresses are one form, endlessly (a crawler fetched about 235 in 47 minutes, 2026-11-22);
       // /create itself, and every page beside it, stays open.
-      for (const url of ["/create?say=A%20hedge%20witch", "/create?name=Juniper", "/create?meet=house-nell", "/create?next=%2Fchat"]) {
+      for (const url of ["/create?say=A%20hedge%20witch", "/create?name=Juniper", "/create?meet=house-nell", "/create?next=%2Fchat", "/es/create?say=Una%20bruja", "/ja/create?name=Juniper"]) {
         expect(crawlable(url, allow, disallow), url).toBe(false);
       }
-      for (const url of ["/create", "/creators/botchelor", "/characters/house-nell", "/characters?tab=people", "/tools/random-oc-generator"]) {
+      for (const url of ["/create", "/es/create", "/creators/botchelor", "/characters/house-nell", "/characters?tab=people", "/tools/random-oc-generator", "/es/tools/random-oc-generator"]) {
         expect(crawlable(url, allow, disallow), url).toBe(true);
       }
       // The show's PG media on public pages (2026-11-22 audit: Google rendered them blank): character photos, the home
@@ -112,14 +112,15 @@ describe("the free tools hub (/tools, lib/tools.ts)", () => {
     expect(ld.find((d) => d["@type"] === "BreadcrumbList")).toBeTruthy();
   });
 
-  it("has its own title, canonical and share card, and says what's true of all of them (no sign-up, no AI)", () => {
+  it("has its own title, canonical and share card, and says what's true of all of them (no sign-up, no AI)", async () => {
+    const metadata = await generateMetadata();
     expect(String(metadata.title)).toMatch(/^Free OC tools: /);
     expect(String(metadata.description)).toContain("No sign-up, no AI");
     expect(metadata.alternates?.canonical).toBe(TOOLS_PATH);
     expect(existsSync(new URL("../app/tools/opengraph-image.tsx", import.meta.url))).toBe(true);
     // A tool under /tools never takes the hub's card: each draws or names its own.
     for (const t of FREE_TOOLS) {
-      const own = existsSync(new URL(`../app${t.path}/opengraph-image.tsx`, import.meta.url)) || /images: \[CARD\]/.test(source(`app${t.path}/page.tsx`));
+      const own = existsSync(new URL(`../app${t.path}/opengraph-image.tsx`, import.meta.url)) || /image: \{ \.\.\.CARD,/.test(source(`app${t.path}/page.tsx`));
       expect(own, t.path).toBe(true);
     }
   });
@@ -154,7 +155,7 @@ describe("each tool links the others and the hub (app/tools/MoreTools.tsx)", () 
       ["app/tools/oc-name-generator/NamesView.tsx", "OC_NAMES_PATH"],
       ["app/ship/[a]/[b]/page.tsx", "SHIP_TOOL_PATH"],
     ]) {
-      expect(source(file), file).toContain(`<MoreTools current={${current}} />`);
+      expect(source(file), file).toContain(`<MoreTools current={${current}} words={words} />`);
     }
     for (const html of [renderToStaticMarkup(await QuestionsPage(sp())), renderToStaticMarkup(await NamesPage(sp()))]) {
       expect(html).toContain('<p class="muted small more-tools">');

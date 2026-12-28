@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +23,7 @@ import { beaconPath, configureFunnel, sendFunnel, SIGNAL_URL } from "@/app/funne
 import RootLayout from "@/app/layout";
 import Home from "@/app/page";
 import sitemap from "@/app/sitemap";
-import ToolPage, { metadata as toolMetadata } from "@/app/tools/oc-chemistry-test/page";
+import ToolPage, { generateMetadata as toolMeta } from "@/app/tools/oc-chemistry-test/page";
 import ResultPage, { generateMetadata as resultMetadata } from "@/app/tools/oc-chemistry-test/result/page";
 import {
   CHEMISTRY_RESULT_PATH,
@@ -33,6 +33,7 @@ import {
   chemistryTest,
   createPairHref,
   namesQuery,
+  NO_DEALBREAKER_REASON,
   readChemistry,
   SCORE_BANDS,
   SHEET_FIELDS,
@@ -81,7 +82,7 @@ function searchRecord(query: string): Record<string, string | string[]> {
   return out;
 }
 const sp = (query: string) => ({ searchParams: Promise.resolve(searchRecord(query)) });
-const renderTool = () => text(renderToStaticMarkup(createElement(ToolPage)));
+const renderTool = async () => text(renderToStaticMarkup(await ToolPage()));
 const renderResult = async (query: string) => text(renderToStaticMarkup(await ResultPage(sp(query))));
 const renderCreate = async (query: string) => text(renderToStaticMarkup(await CreatePage(sp(query))));
 /** /create's form with nothing carried in. A first character's /create opens on the one box since 2026-11-15
@@ -141,7 +142,8 @@ afterEach(() => {
 });
 
 describe("1. the tool page: /tools/oc-chemistry-test", () => {
-  it("has a <title> naming the ship compatibility test and the love calculator, a description and a canonical link to itself, and is indexable", () => {
+  it("has a <title> naming the ship compatibility test and the love calculator, a description and a canonical link to itself, and is indexable", async () => {
+    const toolMetadata = await toolMeta();
     // Re-aimed 2026-11-23 at what people search ("ship compatibility test", "love calculator"), at the same address.
     expect(String(toolMetadata.title)).toMatch(/^Ship compatibility test: a love calculator/);
     expect(toolMetadata.description).toBeTruthy();
@@ -150,8 +152,8 @@ describe("1. the tool page: /tools/oc-chemistry-test", () => {
     expect(toolMetadata.robots).toBeUndefined();
   });
 
-  it("renders an h1 and two GET forms: two names for the quick test, then two characters with a name, three traits, a want and a dealbreaker", () => {
-    const html = renderTool();
+  it("renders an h1 and two GET forms: two names for the quick test, then two characters with a name, three traits, a want and a dealbreaker", async () => {
+    const html = await renderTool();
     expect(html).toMatch(/<h1[^>]*>Ship compatibility test<\/h1>/);
     const forms = [...html.matchAll(/<form[^>]*>/g)].map((m) => m[0]);
     expect(forms).toHaveLength(2);
@@ -169,8 +171,8 @@ describe("1. the tool page: /tools/oc-chemistry-test", () => {
     }
   });
 
-  it("shows its examples as examples, never as answers already given (2026-11-22)", () => {
-    const html = renderTool();
+  it("shows its examples as examples, never as answers already given (2026-11-22)", async () => {
+    const html = await renderTool();
     // Each box's own example starts "e.g." (the quick form's two names, then the full form's six boxes); the three
     // traits share one "e.g." line, which each trait box points to.
     const shown = inputs(html).map((i) => attr(i, "placeholder"));
@@ -191,7 +193,7 @@ describe("1. the tool page: /tools/oc-chemistry-test", () => {
   });
 
   it("takes each field with the same limit /create's builder does", async () => {
-    const tool = renderTool();
+    const tool = await renderTool();
     const create = await renderCreateForm();
     for (const field of SHEET_FIELDS) {
       const builderMax = attr(inputNamed(create, field), "maxLength");
@@ -215,7 +217,7 @@ describe("1. the tool page: /tools/oc-chemistry-test", () => {
   });
 
   it("links an example result that really is a result", async () => {
-    const example = hrefsTo(renderTool(), CHEMISTRY_RESULT_PATH);
+    const example = hrefsTo(await renderTool(), CHEMISTRY_RESULT_PATH);
     expect(example).toHaveLength(1);
     const html = await renderResult(example[0].split("?")[1]);
     expect(reasonsIn(html)).toHaveLength(3);
@@ -328,6 +330,23 @@ describe("2. the score: deterministic, 0–100, one of three endings, no model",
     const line = both.reasons.find((r) => r.endsWith("in common.")) ?? "";
     expect(line).toContain("“long”");
     expect(line).not.toContain(`“${long}”`);
+  });
+
+  it("gives a dealbreaker as a reason only when it counted, and then never says that neither one comes up (2026-12-27)", () => {
+    const teo: OcSheet = { name: "Teo", traits: ["tall", "neat", "quiet"], want: "Tea", dealbreaker: "Karaoke" };
+    const wren: OcSheet = { name: "Wren", traits: ["short", "tidy", "calm"], want: "Someone to sing karaoke with", dealbreaker: "Rudeness" };
+    const about = ({ reasons }: { reasons: readonly string[] }) => reasons.filter((r) => r.includes("dealbreaker"));
+    // It comes up in what Wren wants, and the engine only holds what somebody is against them.
+    const wanted = chemistryTest(teo, wren);
+    expect(about(wanted)).toEqual([NO_DEALBREAKER_REASON]);
+    expect(wanted.score).toBe(chemistryTest({ ...teo, dealbreaker: "Smokers" }, wren).score);
+    // One word of the two is enough for the test, though not for the engine; "so-so" is a word only when it's whole.
+    for (const [dealbreaker, trait] of [["Food snobs", "snob"], ["Karaoke", "karaoke fan"], ["so-so", "so-so"]]) {
+      const tripped = chemistryTest({ ...teo, dealbreaker }, { ...wren, traits: ["short", trait, "calm"] });
+      expect(tripped.ending, dealbreaker).toBe("disaster");
+      expect(about(tripped), dealbreaker).toEqual([`Teo's dealbreaker is right there in Wren's traits: “${trait}”.`]);
+      expect(tripped.reasons.filter(Boolean), dealbreaker).toHaveLength(3);
+    }
   });
 
   it("renders the result with every model variable unset, no model and no network call", async () => {

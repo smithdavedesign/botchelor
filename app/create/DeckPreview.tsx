@@ -29,7 +29,8 @@ type Props = {
 /**
  * The example character (2026-11-14 design audit: every field was empty with no hint, and the preview was a "?"). Its
  * words are the form's placeholders ("e.g. …", SHEET_EXAMPLE) and the preview's sample card while the form is empty.
- * Never a value: nothing here is put in a field.
+ * Never a value: nothing here is put in a field. She's a woman: where a trait's translation has a form for each
+ * (lib/random-oc.ts GENDERED), the form shows hers.
  */
 export const EXAMPLE = {
   name: "Marisol Vane",

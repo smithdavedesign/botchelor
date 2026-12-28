@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import MoodPage, { generateMetadata as moodMetadata, generateStaticParams } from "@/app/tools/relationship-trope-generator/[mood]/page";
 import TropesPage, { generateMetadata as tropesMetadata } from "@/app/tools/relationship-trope-generator/page";
 import ToolPreview from "@/app/tools/ToolPreview";
+import { IN_ENGLISH } from "@/lib/i18n/words";
 import { checkFields } from "@/lib/safety";
 import { DESCRIPTION_MAX, staticSitemap } from "@/lib/seo";
 import { PUBLIC_PATHS } from "@/lib/site";
@@ -20,8 +21,8 @@ import {
   readTropeMood,
   readTropeNames,
   shipHrefFor,
-  TROPE_FAQ,
   TROPE_MOODS,
+  tropeFaq,
   TROPES,
   TROPES_MAX_BATCH,
   TROPES_PATH,
@@ -33,6 +34,7 @@ import {
 const sp = (q: Record<string, string> = {}) => ({ searchParams: Promise.resolve(q) });
 const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const ANON = { a: "A", b: "B", typedA: "", typedB: "" };
+const TROPE_FAQ = tropeFaq(IN_ENGLISH);
 
 describe("the tropes (lib/relationship-tropes.ts)", () => {
   it("has about sixty, twelve a mood, each with a line, a first scene for both, and nothing the filter refuses", () => {

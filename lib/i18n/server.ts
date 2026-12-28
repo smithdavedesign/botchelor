@@ -10,8 +10,9 @@ import { cache } from "react";
 import { afterDarkOnly } from "@/lib/after-dark-host";
 import { catalogFor } from "./catalogs";
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, pickLocale, type Locale } from "./locales";
-import { LOCALE_HEADER } from "./paths";
+import { addressIn, LOCALE_HEADER } from "./paths";
 import { english, translator, type T } from "./translate";
+import type { PageWords } from "./words";
 
 /**
  * After Dark stays in English (docs/languages.md: its checks read English until they're proven in other languages), so
@@ -92,3 +93,13 @@ export const getMetaT = (): Promise<T> => orOutside(getT, english);
 
 /** The language getMetaT's translator is in, for a date or a number beside its words. */
 export const getMetaLocale = (): Promise<Locale> => orOutside(getLocale, DEFAULT_LOCALE);
+
+/**
+ * A page's words, for itself and the parts it hands them to: the reader's language, and links that keep the language of
+ * the address (from /es/tools to /es/create; plain from a plain address, whoever reads it). English outside a request.
+ */
+export async function pageWords(): Promise<PageWords> {
+  const [t, locale, lang] = await Promise.all([getMetaT(), getMetaLocale(), urlLocale()]);
+
+  return { t, locale, to: (path) => addressIn(lang, path) };
+}

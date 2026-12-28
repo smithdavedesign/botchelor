@@ -6,7 +6,7 @@ import { english, type T } from "@/lib/i18n/translate";
  * result's own address, so it works without JavaScript and every result is a link. Prefilled on a result page, where
  * it's `secondary` (outlined): the page's one filled button is the blind date.
  */
-export default function ShipForm({ a = "", b = "", submit = "Make ship names", secondary = false, t = english }: { a?: string; b?: string; submit?: string; secondary?: boolean; t?: T }) {
+export default function ShipForm({ a = "", b = "", secondary = false, t = english }: { a?: string; b?: string; secondary?: boolean; t?: T }) {
   return (
     <form action="/ship" method="get" className="ship-form">
       <label>
@@ -21,7 +21,7 @@ export default function ShipForm({ a = "", b = "", submit = "Make ship names", s
         <input type="text" name="b" required maxLength={SHIP_NAME_MAX} autoComplete="off" spellCheck={false} placeholder={t("e.g. Dex")} defaultValue={b} />
       </label>
       <button type="submit" className={secondary ? "secondary" : undefined}>
-        {submit}
+        {t("Make ship names")}
       </button>
     </form>
   );
