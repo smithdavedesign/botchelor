@@ -6,6 +6,7 @@ import { ceremonyShotList } from "@/lib/ceremony-film";
 import { revealSteps } from "@/lib/ceremony-night";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
 import { ensureIssue } from "@/lib/newsletter-issue";
 import { ENDED_MATCH_BODY, listNotifications } from "@/lib/notifications";
 import { takeOffShow } from "@/lib/off-show";
@@ -112,6 +113,21 @@ describe("what the show printed about it", () => {
     expect(await column(`select lines as x from cast_chats order by day`)).toEqual([[snacks], [snacks], [another]]);
     expect(await column(`select lines as x from show_chats`)).toEqual([[snacks]]);
     expect(await column(`select choices as x from recoupling_nights`)).toEqual([[{ id: `${ADA}|${BEA}`, label: "Ada × Bea", a: ADA, b: BEA }]]);
+  });
+
+  it("a scene in the house keeps its other lines, under their own numbers; another season's isn't touched", async () => {
+    const scene = (day: string, season_id: string, about: string | null, lines: string[]) =>
+      put("house_scenes", { id: `${day}-confrontation`, day, season_id, kind: "confrontation", place: "kitchen", cast_ids: [ADA, BEA], lines: lines.map((text, i) => said([ADA, BEA][i % 2], text)), tension: { kind: "rivals", a: ADA, b: BEA, about }, source: "model", written_at: `${day}T19:00:00Z` });
+    await scene("2026-10-09", "2026-10-01", NAMESAKE, ["Quillon asked me first.", "He asked everyone first."]);
+    await scene("2026-11-09", SEASON, ITS, ["You knew.", "About Quillon? The whole house knew.", "I didn't.", "Now you do."]);
+    expect((await latestHouseScene(t.db, NOV(9, 20)))?.lines).toHaveLength(4);
+    await goesOff();
+
+    expect((await listHouseScenes(t.db)).scenes.map((s) => s.lines.map((l) => `${l.n} ${l.text}`))).toEqual([
+      ["1 You knew.", "3 I didn't.", "4 Now you do."],
+      ["1 Quillon asked me first.", "2 He asked everyone first."],
+    ]);
+    expect(JSON.stringify(await latestHouseScene(t.db, NOV(9, 20)))).not.toMatch(TELLS);
   });
 
   it("its place on a ballot, a ceremony's words, its film, and what the Tell All was going to ask from", async () => {

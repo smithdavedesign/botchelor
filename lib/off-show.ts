@@ -7,6 +7,7 @@ import { offShowSql } from "./brought";
 import { forgetDates } from "./character-memories";
 import { visibilityChanged } from "./date-visibility";
 import type { Db } from "./db";
+import { forgetLatestHouseScene } from "./house-scenes";
 import { shortName } from "./names";
 import { SEND_DAYS } from "./newsletter-issue";
 import { recapWithout, templateNarrative, type SeasonRecapData } from "./season-recap";
@@ -75,6 +76,15 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
     ["the tabloid that season", `update tabloid_issues set ${cut("stories")} where stories::text ~ $1 and left(day, 7) = any($2)`, [byName, months]],
     ["the cast's chat", `update cast_chats set ${cut("lines")} where lines::text ~ $1 and day = any($2)`, [byName, days]],
     ["another show's chat", `update show_chats set ${cut("lines")} where lines::text ~ $1 and day = any($2)`, [byName, days]],
+    // A line keeps its number, which reports and what was heard in it go by: it's marked, as one a moderator takes down.
+    [
+      "the house's scenes",
+      `update house_scenes set lines = (
+         select jsonb_agg(case when said ->> 'text' ~ $1 then said || '{"removed": true}' else said end order by n)
+           from jsonb_array_elements(lines) with ordinality as spoken (said, n))
+        where lines::text ~ $1 and (season_id = any($2) or day = any($3) or concat(cast_ids, told, tension, result) ~ $4)`,
+      [byName, seasons, days, byId],
+    ],
     ["the bombshell's ballot", `update bombshells set ${cut("choices")} where choices::text ~ $1`, [byId]],
     ["the recoupling's ballot", `update recoupling_nights set ${cut("choices")} where choices::text ~ $1`, [byId]],
     ["the ceremonies", `update ceremonies set ${cut("lines")} where lines::text ~ $1 and season_id = any($2)`, [byName, seasons]],
@@ -123,6 +133,7 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
   ];
 
   for (const [what, sql, values] of printed) await db.query(sql, values).catch(soft(`off the show: ${what}`));
+  forgetLatestHouseScene();
 }
 
 /** The finished seasons' recaps, frozen while they were on the show. */
