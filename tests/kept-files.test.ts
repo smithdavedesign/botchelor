@@ -21,15 +21,19 @@ import { GET as teaserGet } from "@/app/api/assets/[id]/teaser/route";
 import { GET as videoGet } from "@/app/api/assets/[id]/video/route";
 import { GET as introGet } from "@/app/api/cast-intro/[id]/[file]/route";
 import { GET as episodeGet } from "@/app/api/episodes/[id]/route";
+import { GET as snapshotGet } from "@/app/api/episodes/[id]/snapshot/route";
 import { GET as kitGet } from "@/app/api/face-kit/[id]/route";
 import { GET as clipGet } from "@/app/api/live-face/clip/[id]/route";
+import { GET as tileGet } from "@/app/api/locked-picture/[id]/route";
+import { GET as cardGet } from "@/app/api/og/episode/[id]/route";
+import { GET as reportGet } from "@/app/api/og/report-card/[id]/route";
 import { GET as shotGet } from "@/app/api/shots/[id]/route";
+import boxScoreCard from "@/app/episodes/[id]/opengraph-image";
 import { baseAgeWaiting } from "@/lib/adult/base-age";
 import { ensureBaseline } from "@/lib/adult/media";
 import { setReplicateFetchForTests, setReplicatePausesForTests } from "@/lib/adult/replicate";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { setSwitchCheckModelForTests, switchAgeCheck } from "@/lib/adult/switch-check";
-import { approvedPortraitDataUrl } from "@/lib/assets";
 import { loadCharacter } from "@/lib/character";
 import { setDbForTests } from "@/lib/db";
 import { makeFaceKit } from "@/lib/face-kit";
@@ -37,6 +41,7 @@ import { getEpisodeView, listMyEpisodeCards } from "@/lib/game";
 import { handedOut } from "@/lib/kept-files";
 import { dittoSource } from "@/lib/live-face/ditto-clips";
 import { setObjectStoreForTests } from "@/lib/object-store";
+import { DATE_VARIABLES } from "@/lib/rules";
 import { characterDatePhotos, episodeDatePhotos } from "@/lib/studio/date-photos";
 import { getRoomState } from "@/lib/watch";
 import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -90,6 +95,11 @@ const ROUTES: [RegExp, Get][] = [
   [/^\/api\/face-kit\/([^/]+)$/, kitGet],
   [/^\/api\/live-face\/clip\/([^/]+)$/, clipGet],
   [/^\/api\/episodes\/([^/]+)$/, episodeGet],
+  [/^\/api\/episodes\/([^/]+)\/snapshot$/, snapshotGet],
+  [/^\/api\/locked-picture\/([^/]+)$/, tileGet],
+  [/^\/api\/og\/episode\/([^/]+)$/, cardGet],
+  [/^\/api\/og\/report-card\/([^/]+)$/, reportGet],
+  [/^\/episodes\/([^/]+)\/opengraph-image$/, (_req, ctx) => boxScoreCard(ctx)],
 ];
 
 async function open(address: string, cookie?: string, headers: Record<string, string> = {}): Promise<Response> {
@@ -321,13 +331,35 @@ describe("where somebody else on its date still sees the date", () => {
     expect(its).toContain("/api/shots/its-shot.webp");
   });
 
-  it("nor their list of dates, nor a picture anybody can ask for", async () => {
+  it("nor their list of dates", async () => {
     const faces = async (viewer: string) => (await listMyEpisodeCards(t.db, viewer)).episodes.map((e) => [e.a.portrait, e.b.portrait]);
 
     expect(await faces(OTHER)).toEqual([[null, "/api/assets/ada-face"]]);
     expect(await faces(OWNER)).toEqual([["/api/assets/its-face", "/api/assets/ada-face"]]);
-    // The faces on a date's share card, drawn into it for whoever asks.
-    expect(await Promise.all([ITS, ADA].map((id) => approvedPortraitDataUrl(t.db, id)))).toEqual([null, dataUrl("image/png", PNG)]);
+  });
+
+  it.each(["/api/og/episode/with-ada", "/api/og/report-card/with-ada", "/episodes/with-ada/opengraph-image"])("%s, which draws them for whoever asks, leaves its face out", async (card) => {
+    const box = { start: 50, final: 60, delta: 10, peak: 1 };
+    await t.db.query(`update episodes set box_score = $1`, [JSON.stringify(Object.fromEntries(DATE_VARIABLES.map((v) => [v, box])))]);
+    await t.db.query(`delete from character_assets where character_id = $1`, [ADA]);
+    // A card with a face in it is marked as AI-generated.
+    const drawn = async () => ((res) => [res.status, res.headers.get("x-ai-generated")])(await open(card));
+
+    expect(await drawn()).toEqual([200, null]);
+    await onTheShow();
+    expect(await drawn()).toEqual([200, "true"]);
+  });
+
+  it("its owner's own photo of the date and locked tile keep its face", async () => {
+    const picture = async (address: string, viewer = OWNER) => Buffer.from(await (await open(address, signedInCookie(viewer))).arrayBuffer()).toString("base64");
+    const [photo, tile] = ["/api/episodes/with-ada/snapshot", `/api/locked-picture/${ITS}`];
+    const [itsPhoto, itsTile] = [await picture(photo), await picture(tile)];
+    const theirs = await picture(photo, OTHER);
+
+    await t.db.query(`delete from character_assets where character_id = $1`, [ITS]);
+    expect(await picture(photo)).not.toBe(itsPhoto);
+    expect(await picture(photo)).toBe(theirs);
+    expect(await picture(tile)).not.toBe(itsTile);
   });
 
   it("a photo from the date that its owner made is its owner's; one the other's owner made is both of theirs", async () => {

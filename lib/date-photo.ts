@@ -28,6 +28,7 @@ import { approvedPortraitId, getApprovedAsset } from "./assets";
 import { datePhotoPath, datePhotoTexts } from "./companion-shared";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
+import type { Opens } from "./kept-files";
 import { characterPortrait, venueBackdrop } from "./portraits";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { toneOf, type Tone, type ToneSheet } from "./sheet-tone";
@@ -212,14 +213,18 @@ export const backdropJpeg = (venueId: string | null, size: { width: number; heig
 
 /**
  * A character's face as a small JPEG: the house cast's reviewed portrait, else its newest approved portrait from the
- * ledger (lib/assets.ts). Null when it has none or it can't be read: the snapshot paints its gradient tile.
+ * ledger (lib/assets.ts). Null when it has none or it can't be read: the snapshot paints its gradient tile. One only its
+ * owner may open is drawn for whoever `opens` lets have it: nobody, unless the caller has looked at who's asking.
  */
-export async function portraitJpeg(db: Db, characterId: string, size: { width: number; height: number }): Promise<string | null> {
+export async function portraitJpeg(db: Db, characterId: string, size: { width: number; height: number }, opens: Opens = (keptFor) => keptFor === null): Promise<string | null> {
   const house = characterPortrait(characterId);
   if (house) return castJpeg(house, size);
   const id = await approvedPortraitId(db, characterId).catch(() => null);
-  const url = id ? ((await getApprovedAsset(db, id).catch(() => null))?.url ?? null) : null;
-  if (!url) return null;
+  const asset = id ? await getApprovedAsset(db, id).catch(() => null) : null;
+
+  if (!asset?.url || !opens(asset.kept_for)) return null;
+  const { url } = asset;
+
   if (url.startsWith("/cast/")) return castJpeg(url, size);
   const data = /^data:image\/(?:png|jpeg|webp);base64,/.exec(url);
   return data ? smallJpeg(Buffer.from(url.slice(data[0].length), "base64"), size) : null;
