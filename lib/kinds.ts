@@ -7,7 +7,7 @@
  * the order of a swipe deck (lib/swipes.ts deckFor), never who's in it.
  */
 import { clientMsg, english, type T } from "./i18n/translate";
-import { labelIn } from "./i18n/words";
+import { labelIn, type Label } from "./i18n/words";
 
 /** What a character is. "other" takes a short label of the owner's own (extras.kind_label). */
 export const KINDS = [
@@ -71,6 +71,9 @@ export const GOALS = [
 ] as const;
 export type GoalId = (typeof GOALS)[number]["id"];
 export const GOAL_IDS = GOALS.map((g) => g.id) as unknown as readonly [GoalId, ...GoalId[]];
+
+/** What the builder calls the kind. "What they are" is already the graph's word for everybody's; this is one character's. */
+export const KIND_FIELD: Label = { label: "What they are", whole: clientMsg("What this character is") }; // i18n-ok: its `whole` is translated
 
 const KIND_BY_ID = new Map<string, (typeof KINDS)[number]>(KINDS.map((k) => [k.id, k]));
 const ARCHETYPE_BY_ID = new Map<string, string>(ARCHETYPES.map((a) => [a.id, a.label]));

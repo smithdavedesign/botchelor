@@ -24,7 +24,7 @@ import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX
 import { VOICE_MAX } from "./rules";
 import { characterCopy } from "./franchises";
 import { underageChat, underageItem, underageLine } from "./age-said";
-import { clientMsg } from "./i18n/translate";
+import { clientMsg, english } from "./i18n/translate";
 import { checkFields, saidOfThemNow, sheetPgIssue, sheetSaysMinor, CHARACTER_REJECTION_MESSAGES } from "./safety";
 import { betweenLetters, normalized } from "./text";
 
@@ -623,7 +623,7 @@ export function mapSource(fields: SourceFields): { draft: ImportedDraft; filled:
   return { draft, filled: filledFields(draft) };
 }
 
-/** What a draft has, in words ("name", "bio", "3 traits"…). */
+/** What a draft has, in words ("name", "bio", "3 traits"…), in English: the builder translates them. */
 export function filledFields(d: ImportedDraft): string[] {
   const traits = d.traits.filter(Boolean).length;
   const e = d.extras;
@@ -632,7 +632,7 @@ export function filledFields(d: ImportedDraft): string[] {
     d.sheet.age && clientMsg("age"),
     d.pronouns && clientMsg("pronouns"),
     d.sheet.bio && clientMsg("bio"),
-    traits > 0 && `${traits} trait${traits === 1 ? "" : "s"}`,
+    traits > 0 && english(traits === 1 ? clientMsg("{n} trait") : clientMsg("{n} traits"), { n: traits }),
     d.sheet.want && clientMsg("what they want"),
     d.sheet.dealbreaker && clientMsg("a dealbreaker"),
     d.voice && clientMsg("voice"),
@@ -687,7 +687,7 @@ export function screenDraft(draft: ImportedDraft, sourceText: string): { ok: tru
   }
   if (age !== null && age > MAX_AGE) {
     out.sheet.age = "";
-    dropped.push({ field: clientMsg("age"), why: `over ${MAX_AGE}` });
+    dropped.push({ field: clientMsg("age"), why: english(clientMsg("over {n}"), { n: MAX_AGE }) });
   }
   for (const [field, value, clear] of draftFields(out)) {
     if (!value) continue;

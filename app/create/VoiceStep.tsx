@@ -24,7 +24,7 @@ import type { SetExtras } from "./DetailsStep";
 import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 import SpokenVoicePicker from "./SpokenVoicePicker";
 
-/** Voices to start from. Each fills the box in English in every language: the sheet's reader knows those words (lib/engine.ts sheetSignals). */
+/** Voices to start from. Each fills the box in English in every language: the sheet's reader knows those words (lib/temperament.ts sheetSignals). */
 const VOICE_PICKS = [
   { label: msg("Dry & deadpan"), voice: "Dry and deadpan: short sentences, long pauses, never laughs at their own jokes." },
   { label: msg("Bubbly & fast"), voice: "Bubbly and fast: exclamation marks, happy tangents, says yes before hearing the plan." },

@@ -12,6 +12,7 @@
  *
  * Pure; the server's: the pickers send their choice with lib/opening-choice.ts.
  */
+import { english, type T } from "./i18n/translate";
 import { CARD_OPENING_MAX } from "./scene-cards";
 import { showCardTextIssue } from "./scene-card-check";
 import { tidyOpening } from "./opening-choice";
@@ -25,15 +26,15 @@ export type OpeningResult = { ok: true; opening: string | null } | { ok: false; 
 const refuse = (error: "invalid_opening" | "opening_not_allowed", message: string): OpeningResult => ({ ok: false, status: 422, error, message });
 
 /** Why a written opening can't be used, in the show's usual words (as a written roleplay is told), or null. */
-export function writtenOpeningIssue(text: string): string | null {
+export function writtenOpeningIssue(text: string, t: T = english): string | null {
   const issue = showCardTextIssue(text);
   if (!issue) return null;
-  if (issue === "minor") return "That opening can't be used: everyone in it is an adult, with nothing suggesting otherwise.";
-  if (issue === "real_person") return "That opening can't be used: no real or famous people (made-up ones are fine).";
+  if (issue === "minor") return t("That opening can't be used: everyone in it is an adult, with nothing suggesting otherwise.");
+  if (issue === "real_person") return t("That opening can't be used: no real or famous people (made-up ones are fine).");
   if (issue.startsWith("theme") || issue.startsWith("never")) {
-    return "That opening can't be used: two adults who both want to be there, never family, school or a babysitter, nobody with a say over the other's job, and nobody drunk, trapped or kept from saying no.";
+    return t("That opening can't be used: two adults who both want to be there, never family, school or a babysitter, nobody with a say over the other's job, and nobody drunk, trapped or kept from saying no.");
   }
-  return "That opening can't be used: the show is PG, so nothing sexual and no innuendo.";
+  return t("That opening can't be used: the show is PG, so nothing sexual and no innuendo.");
 }
 
 /**
@@ -41,7 +42,7 @@ export function writtenOpeningIssue(text: string): string | null {
  * they wrote, checked. `openings` is the roleplay's card's three, the generic three for a scene with no roleplay, or
  * null where there are none to pick from (a roleplay someone wrote): then only a written one can be chosen.
  */
-export function resolveOpening(raw: unknown, openings: readonly string[] | null): OpeningResult {
+export function resolveOpening(raw: unknown, openings: readonly string[] | null, t: T = english): OpeningResult {
   if (raw === undefined || raw === null || raw === "") return { ok: true, opening: null };
   const index = typeof raw === "number" ? raw : typeof raw === "string" && /^[0-2]$/.test(raw.trim()) ? Number(raw.trim()) : null;
   if (index !== null) {
@@ -53,7 +54,7 @@ export function resolveOpening(raw: unknown, openings: readonly string[] | null)
   const text = tidyOpening(raw);
   if (!text) return { ok: true, opening: null };
   if (text.length > CARD_OPENING_MAX) return refuse("invalid_opening", `Keep the opening to one sentence, up to ${CARD_OPENING_MAX} characters.`);
-  const wrong = writtenOpeningIssue(text);
+  const wrong = writtenOpeningIssue(text, t);
   if (wrong) return refuse("opening_not_allowed", wrong);
   return { ok: true, opening: text };
 }

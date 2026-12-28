@@ -24,7 +24,7 @@ import {
   type PromptId,
   type TextDetail,
 } from "@/lib/extras";
-import { ARCHETYPES, DRAWN_TO_MAX, GOALS, KIND_LABEL_MAX, KINDS } from "@/lib/kinds";
+import { ARCHETYPES, DRAWN_TO_MAX, GOALS, KIND_FIELD, KIND_LABEL_MAX, KINDS } from "@/lib/kinds";
 import { PROMPT_ANSWER_MAX } from "@/lib/field-limits";
 import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 
@@ -393,7 +393,7 @@ export default function DetailsStep({ extras, setExtras, name }: { extras: Chara
       <Group title={t("Type and what they want")} filled={filledOf(extras, ["kind", "archetype", "here_for", "drawn_to"])} issues={toFix(["extra_kind_label"])}>
         <div className="detail-pair">
           <label>
-            {t("What they are")}
+            {labelIn(t, KIND_FIELD)}
             <select
               name="extra_kind"
               value={extras.kind ?? ""}

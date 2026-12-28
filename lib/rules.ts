@@ -4,6 +4,7 @@
  */
 import { offShow } from "./brought";
 import { clientMsg, english, msg, type T } from "./i18n/translate";
+import { labelIn, openSentence } from "./i18n/words";
 
 export const ENDINGS = ["second_date", "friends", "disaster"] as const;
 export type Ending = (typeof ENDINGS)[number];
@@ -268,6 +269,8 @@ export const agendaLabel = (id: AgendaId): string => agenda(id).label;
 /** How a character is referred to (M15). The DB CHECK on characters.pronouns mirrors this list. */
 export const PRONOUNS = ["she/her", "he/him", "they/them"] as const;
 export type Pronouns = (typeof PRONOUNS)[number];
+/** Pronouns as the reader's language writes them ("Sie/ihr"). They're saved in English, and read so in it. */
+export const pronounsIn = (t: T, pronouns: string): string => labelIn(t, { label: pronouns, whole: openSentence(pronouns) });
 /** A character's "how they talk" line: long enough for a real voice, short enough to stay a voice. */
 export const VOICE_MAX = 200;
 

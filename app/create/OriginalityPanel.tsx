@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fillNodes } from "@/app/fillNodes";
-import { useLocale, useT } from "@/app/I18nProvider";
+import { useWords } from "@/app/I18nProvider";
 import { requestJson } from "../request";
 import CharacterName from "../CharacterName";
-import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import type { OriginalityReport, SheetDraft } from "@/lib/originality";
 
 /**
@@ -17,15 +16,15 @@ import type { OriginalityReport, SheetDraft } from "@/lib/originality";
  * there's nothing to change (the character page), rather than "nobody is quite like them".
  */
 export default function OriginalityPanel({ draft, characterId, quiet = false, title }: { draft: SheetDraft; characterId?: string; quiet?: boolean; title?: string }) {
-  const t = useT();
-  const locale = useLocale();
+  const reader = useWords();
+  const { t } = reader;
   const [report, setReport] = useState<OriginalityReport | null>(null);
   const key = JSON.stringify(draft);
 
   // Read again when the sheet's words change (`key`), not each time a new copy of the same sheet comes in.
   useEffect(() => {
     let live = true;
-    requestJson("/api/characters/originality", { ...(JSON.parse(key) as SheetDraft), ...(characterId ? { character_id: characterId } : {}) }, "POST", { headers: { [LOCALE_HEADER]: locale } })
+    requestJson("/api/characters/originality", { ...(JSON.parse(key) as SheetDraft), ...(characterId ? { character_id: characterId } : {}) }, "POST", { reader })
       .then(({ ok, data }) => {
         if (live && ok) setReport(data as unknown as OriginalityReport);
       })
@@ -34,7 +33,7 @@ export default function OriginalityPanel({ draft, characterId, quiet = false, ti
     return () => {
       live = false;
     };
-  }, [key, characterId, locale]);
+  }, [key, characterId, reader]);
 
   if (!report) return null;
 

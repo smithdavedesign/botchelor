@@ -3,17 +3,18 @@ import { knownToSql } from "./brought";
 import { mayOpenDateSql } from "./date-access";
 import type { Db } from "./db";
 import { ApiError } from "./http";
+import { msg } from "./i18n/translate";
 import { HARM_MESSAGES, checkFields, type RejectReason } from "./safety";
 
 export const PROFILE_NAME_MAX = 30;
 
 /** Display names (profiles) and league names go through the same content filter as character sheets. */
 export const REJECTION_MESSAGES: Record<RejectReason, string> = {
-  minor: "Nothing suggesting anyone is under 18, please.",
-  sexual: "Keep it free of sexual content.",
-  real_person: "No real people's names.",
-  innuendo: "Keep it free of innuendo.",
-  unread: "We couldn't check that language just now. Try again in a minute.",
+  minor: msg("Nothing suggesting anyone is under 18, please."),
+  sexual: msg("Keep it free of sexual content."),
+  real_person: msg("No real people's names."),
+  innuendo: msg("Keep it free of innuendo."),
+  unread: msg("We couldn't check that language just now. Try again in a minute."),
   language: "That has to be in English for now.",
   ...HARM_MESSAGES,
 };

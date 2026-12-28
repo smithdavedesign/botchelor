@@ -168,7 +168,7 @@ describe("what they're hiding, as their own secrets", () => {
     expect(readFileSync("app/characters/[id]/edit/page.tsx", "utf8")).toContain("hidingOut: hiding.filter((h) => h.slipped)");
     const step = readFileSync("app/create/DeeperStep.tsx", "utf8");
     expect(step).toContain("can't be taken back: it stays out, even if you change or remove it here.");
-    expect(step).toContain("readOnly={isLocked(t)}");
+    expect(step).toContain("readOnly={isLocked(item)}");
   });
 
   it("one that slips shows in Since you were here, only to viewers who may see that date", async () => {

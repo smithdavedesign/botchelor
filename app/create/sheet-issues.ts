@@ -10,6 +10,7 @@
 import { promptLabel, sampleLineLabel, tellLabel, TEXT_DETAILS, TEXT_DETAIL_KEYS, type CharacterExtras, type TextDetail } from "@/lib/extras";
 import { clientMsg, english, type T } from "@/lib/i18n/translate";
 import { labelIn, type Label } from "@/lib/i18n/words";
+import { KIND_FIELD } from "@/lib/kinds";
 import { sheetPgMatch, type RejectReason } from "@/lib/safety";
 import { CHARACTER_REJECTION_MESSAGES } from "@/lib/safety-reasons";
 
@@ -52,7 +53,7 @@ export const selectorOf = (key: string) => `[name="${key}"], [data-issue="${key}
 /** Boxes whose name is another thing elsewhere on the site: what a pair wants, a voice out loud, light or dark mode. */
 const WANT: Label = { label: "What they want", whole: clientMsg("What they want from a date") }; // i18n-ok: its `whole` is translated
 const THEIR_VOICE: Label = { label: "Their voice", whole: clientMsg("How they talk") }; // i18n-ok: its `whole` is translated
-const APPEARANCE: Label = { label: "Appearance", whole: clientMsg("Their appearance") }; // i18n-ok: its `whole` is translated
+export const APPEARANCE: Label = { label: "Appearance", whole: clientMsg("Their appearance") }; // i18n-ok: its `whole` is translated
 
 /** Every text on the draft with its place, in the order the form shows them. Blank texts are left out. */
 export function placedTexts(d: SheetDraft, t: T = english): (FieldPlace & { text: string })[] {
@@ -77,7 +78,7 @@ export function placedTexts(d: SheetDraft, t: T = english): (FieldPlace & { text
   for (const k of ON_LOOK) put(`extra_${k}`, k, "look", labelIn(t, TEXT_DETAILS[k]), e[k]);
   (e.prompts ?? []).forEach((p, i) => put(`extra_prompt_${i}`, "prompts", "details", t(promptLabel(p.id)).replace(/…$/, ""), p.answer));
   (e.hobbies ?? []).forEach((h, i) => put(`hobby_${i}`, "hobbies", "details", t(clientMsg("Interest")), h));
-  put("extra_kind_label", "kind_label", "details", t(clientMsg("What they are")), e.kind_label);
+  put("extra_kind_label", "kind_label", "details", labelIn(t, KIND_FIELD), e.kind_label);
 
   for (const k of TEXT_DETAIL_KEYS) if (!ON_LOOK.includes(k)) put(`extra_${k}`, k, "details", labelIn(t, TEXT_DETAILS[k]), e[k]);
   put("this_week", "this_week", "details", t(clientMsg("What's new this week")), d.week);

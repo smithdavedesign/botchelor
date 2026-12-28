@@ -4,6 +4,8 @@ import { adultCookie, hasAdultCookie } from "@/lib/age";
 import { AUDIENCES } from "@/lib/audience";
 import { getDb } from "@/lib/db";
 import { handle, isMcpCall, json, parseBody, readJson, session } from "@/lib/http";
+import { askedT } from "@/lib/i18n/server";
+import { clientMsg } from "@/lib/i18n/translate";
 import { PRONOUNS, VOICE_MAX } from "@/lib/rules";
 import { ExtrasInput, normaliseExtras } from "@/lib/extras";
 import { socialHook } from "@/lib/social/hook";
@@ -34,9 +36,9 @@ const CharacterInput = z.object({
   name: text(40).refine((s) => nameWords(s) <= NAME_MAX_WORDS, `At most ${NAME_MAX_WORDS} words.`),
   age: z
     .number("Age must be a number.")
-    .int("Age must be a whole number.")
+    .int(clientMsg("Age must be a whole number."))
     .min(MIN_AGE, "Characters must be adults (18+).")
-    .max(MAX_AGE, `At most ${MAX_AGE}.`),
+    .max(MAX_AGE, clientMsg("At most 1000.")),
   bio: text(500),
   traits: z.array(text(TRAIT_MAX)).length(3, "Give exactly three traits."),
   want: text(WANT_MAX),
@@ -116,19 +118,21 @@ export const POST = handle(async (req) => {
   if (await declaredMinor(db, sess.userId)) return json({ error: "adults_only", message: UNDER_18_MESSAGE }, 403, sess);
   // Caps on making characters, before anything that can spend (lib/create-limits.ts): per address, per agent, everyone.
   const capped = await createRefusal(db, req, sess, checkOnly);
-  if (capped) return json(capped.body, capped.status, sess);
+  const t = askedT(req);
+  if (capped) return json({ ...capped.body, message: t(capped.body.message) }, capped.status, sess);
+
   const extras = await gateAfterDarkLooks(db, sess, normaliseExtras(input.extras));
   // Which language a person writes their character in (lib/language-seen.ts; an agent's call is counted as MCP).
   if (!isMcpCall(req)) {
     await recordLanguage(db, sess.userId, "web_create", [input.bio, input.want, input.dealbreaker, input.voice, input.this_week, ...(input.traits ?? [])]);
   }
 
-  const rejected = await sheetRejection({ ...input, extras }, sess.userId);
+  const rejected = await sheetRejection({ ...input, extras }, sess.userId, t);
   if (rejected) return json(rejected, 422, sess);
 
   // Validate and filter the soul before writing anything, so a rejected soul stores no character.
   const soul = input.soul ? normaliseSoul(input.soul) : null;
-  if (soul && !isEmptySoul(soul)) await assertSafeSoul(soul);
+  if (soul && !isEmptySoul(soul)) await assertSafeSoul(soul, t);
 
   // Unknown tags are refused before anything is written (an agent learns the vocabulary instead of losing one).
   const tagCheck = input.tags === undefined ? null : parseOwnerTags(input.tags);

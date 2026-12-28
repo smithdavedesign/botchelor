@@ -29,7 +29,7 @@ import { sheetSignals } from "@/lib/temperament";
 import SpokenVoicePicker from "./SpokenVoicePicker";
 import VoiceStep from "./VoiceStep";
 import LooksBuilder from "./LooksBuilder";
-import { isLooksLine, looksAppearance } from "@/lib/looks";
+import { isLooksLine, looksAppearance, looksInWords } from "@/lib/looks";
 import FactsStep from "./FactsStep";
 import DeeperStep from "./DeeperStep";
 import DepthMeter from "./DepthMeter";
@@ -40,16 +40,17 @@ import DeckPreview, { EXAMPLE } from "./DeckPreview";
 import { HouseStrip } from "./HouseDeck";
 import type { DeckCard } from "@/lib/house-deck";
 import { findCliches } from "@/lib/originality";
-import { AVATAR_HUES, imageTraits, type ImageSignals } from "@/lib/avatar";
-import { languageName } from "@/lib/language";
-import { useLocale, useT } from "@/app/I18nProvider";
+import { AVATAR_HUES, imageTraits, paletteIn, type ImageSignals } from "@/lib/avatar";
+import { languageName, languageNameIn } from "@/lib/language";
+import { useT, useWords } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 import { NotInStoreApp } from "@/app/StoreApp";
-import { msg } from "@/lib/i18n/translate";
-import { newCharacterLanguage } from "@/lib/i18n/locales";
-import { formFor } from "@/lib/i18n/words";
+import { msg, type T } from "@/lib/i18n/translate";
+import { DEFAULT_LOCALE, newCharacterLanguage } from "@/lib/i18n/locales";
+import { formFor, labelIn, listIn, midSentence, type Label, type Words } from "@/lib/i18n/words";
 import {
   hasExtras,
+  hobbyIn,
   LOVE_LANGUAGES,
   moodLabel,
   normaliseExtras,
@@ -63,7 +64,7 @@ import {
   type CharacterExtras,
   profileComplete,
 } from "@/lib/extras";
-import { archetypeLabel, goalLabel, kindLabel, kindName } from "@/lib/kinds";
+import { archetypeLabel, goalLabel, KIND_FIELD, kindLabel, kindName } from "@/lib/kinds";
 import { LOOK_GALLERY, type ResolvedLook } from "@/lib/presets";
 import { DEFAULT_FORMAT, FORMATS, format as showFormat, type FormatId } from "@/lib/formats";
 import { trackConversion } from "@/app/conversion";
@@ -78,10 +79,12 @@ import {
   ENDING_LABELS,
   ENDINGS,
   GAME_BUDGETS,
+  PRONOUNS,
   STRATEGIES,
   STRATEGY_LABELS,
   WRITE_TIME_SPEED,
   formatGameBudget,
+  pronounsIn,
   type Autonomy,
   type Ending,
   type GameBudget,
@@ -122,7 +125,7 @@ import NameTaken from "./NameTaken";
 import Appear from "./Appear";
 import { faceFor, useDraftFace } from "./useDraftFace";
 import { FieldIssue, IssueContext, invalidProps } from "./FieldIssue";
-import { placedTexts, placeServerIssues, selectorOf, sheetIssues, type FormIssue, type IssueStep, type SheetDraft } from "./sheet-issues";
+import { APPEARANCE, placedTexts, placeServerIssues, selectorOf, sheetIssues, type FormIssue, type IssueStep, type SheetDraft } from "./sheet-issues";
 
 export type Partner = {
   id: string;
@@ -185,13 +188,17 @@ export type EditInitial = {
 const EMPTY_SHEET: Sheet = { name: "", age: "", bio: "", want: "", dealbreaker: "" };
 const EMPTY_SOUL: Soul = { values: "", insecurities: "", humor: "", boundaries: "", romantic: "", communication: "", local_only: false };
 
+/**
+ * In English for every reader, like the sparks (lib/sparks.ts): a sheet is in one language, and the engine, the type tags
+ * and the portraits read its traits, voice and colour line by their English words (lib/temperament.ts,
+ * lib/character-tags-shared.ts, lib/agent-portraits.ts).
+ */
 export const SAMPLES: { name: string; age: string; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string; hue: number; pronouns: string; voice: string; extras: CharacterExtras }[] = [
-  { name: "Juno Marlowe", age: "28", bio: "A tarot reader who only predicts the weather, and is weirdly accurate.", traits: ["mystic", "cheeky", "kind"], want: "Someone who'll dance in the rain she forecast", dealbreaker: "People who check their phone for the forecast", appearance: "a cool violet palette, soft and vivid", hue: 275, pronouns: "she/her", voice: "Cheeky and cryptic: answers questions with forecasts, teases gently, then says something unexpectedly sincere.", extras: { prompts: [{ id: "geek_out", answer: "Cloud types, old almanacs, and why the forecast is always wrong on Tuesdays." }, { id: "together_we_could", answer: "Dance in the rain I predicted. Bring a coat you don't mind ruining." }], hobbies: ["Tarot", "Weather watching", "Dancing in the rain"], lines: { hello: "Clear skies, light breeze, and you. My forecast was right.", dodge: "Ask me again when the fog lifts." }, tells: { nervous: "check the sky through the nearest window", smitten: "forecast the other person's week instead of the sky" }, never_says: ["no worries"] } },
-  { name: "Cass Vega", age: "33", bio: "A demolition expert turned florist. Still flinches at loud bouquets.", traits: ["bold", "gentle", "precise"], want: "A quiet evening that doesn't blow up", dealbreaker: "Surprise fireworks", appearance: "a warm amber palette, bright and bold", hue: 30, pronouns: "she/her", voice: "Calm and exact: short sentences, a quiet laugh, explains flowers like explosives and explosives like flowers.", extras: { prompts: [{ id: "simple_pleasures", answer: "A bouquet that stays exactly where I put it." }, { id: "irrational_fear", answer: "Party poppers. Small, unpredictable, loud." }], hobbies: ["Flower arranging", "Quiet evenings", "Puzzles"], lines: { hello: "Hi. You're on time. I like that.", upset: "Okay. Nobody move. It's fine." }, tells: { nervous: "straighten everything on the table to right angles", annoyed: "go very still and very quiet" } } },
-  { name: "Ira Fenn", age: "26", bio: "Runs a 24-hour library for insomniac poets. Knows which books are sleeping.", traits: ["bookish", "warm", "stubborn"], want: "Someone who reads the last page first, bravely", dealbreaker: "Dog-earing a page", appearance: "a cool teal palette, soft and balanced", hue: 160, pronouns: "they/them", voice: "Soft-spoken and bookish: quotes half a line then trails off, asks what you're reading, gets fierce about bad habits with books.", extras: { prompts: [{ id: "fall_for_you", answer: "You read the last page first, and you tell me how it ends." }, { id: "unpopular_opinion", answer: "A library at 3am is the best party in town." }], hobbies: ["Reading", "Night walks", "Poetry"], lines: { hello: "Hello. Sorry. I was in the middle of a chapter. Hi.", flirt: "You'd be a good bookmark. That's a compliment." }, tells: { nervous: "quote half a line and trail off", bored: "read the menu like it's a novel" } } },
-  { name: "Dorian Sol", age: "31", bio: "A retired game-show host who still announces his own breakfast.", traits: ["dramatic", "generous", "loud"], want: "An audience of one who claps anyway", dealbreaker: "Silence during the big reveal", appearance: "a warm red palette, bright and vivid", hue: 340, pronouns: "he/him", voice: "Booming game-show patter: narrates his own life, counts down to everything, and keeps checking if you're having fun.", extras: { prompts: [{ id: "dating_me_is_like", answer: "A game show where everyone wins a little and I narrate it all." }, { id: "win_me_over", answer: "Clap at the reveal. Even if the reveal is breakfast." }], hobbies: ["Game shows", "Karaoke", "Applause"], lines: { hello: "And here they are, folks! Give it up for my date!", upset: "Ladies and gentlemen, a brief technical difficulty." }, tells: { nervous: "count down to things that don't need counting", smitten: "drop to an actual human volume" }, never_says: ["no comment"] } },
+  { name: "Juno Marlowe", age: "28", bio: "A tarot reader who only predicts the weather, and is weirdly accurate.", traits: ["mystic", "cheeky", "kind"], want: "Someone who'll dance in the rain she forecast", dealbreaker: "People who check their phone for the forecast", appearance: "a cool violet palette, soft and vivid", hue: 275, pronouns: "she/her", voice: "Cheeky and cryptic: answers questions with forecasts, teases gently, then says something unexpectedly sincere.", extras: { prompts: [{ id: "geek_out", answer: "Cloud types, old almanacs, and why the forecast is always wrong on Tuesdays." }, { id: "together_we_could", answer: "Dance in the rain I predicted. Bring a coat you don't mind ruining." }], hobbies: ["Tarot", "Weather watching", "Dancing in the rain"], lines: { hello: "Clear skies, light breeze, and you. My forecast was right.", dodge: "Ask me again when the fog lifts." }, tells: { nervous: "check the sky through the nearest window", smitten: "forecast the other person's week instead of the sky" }, never_says: ["no worries"] } }, // i18n-ok
+  { name: "Cass Vega", age: "33", bio: "A demolition expert turned florist. Still flinches at loud bouquets.", traits: ["bold", "gentle", "precise"], want: "A quiet evening that doesn't blow up", dealbreaker: "Surprise fireworks", appearance: "a warm amber palette, bright and bold", hue: 30, pronouns: "she/her", voice: "Calm and exact: short sentences, a quiet laugh, explains flowers like explosives and explosives like flowers.", extras: { prompts: [{ id: "simple_pleasures", answer: "A bouquet that stays exactly where I put it." }, { id: "irrational_fear", answer: "Party poppers. Small, unpredictable, loud." }], hobbies: ["Flower arranging", "Quiet evenings", "Puzzles"], lines: { hello: "Hi. You're on time. I like that.", upset: "Okay. Nobody move. It's fine." }, tells: { nervous: "straighten everything on the table to right angles", annoyed: "go very still and very quiet" } } }, // i18n-ok
+  { name: "Ira Fenn", age: "26", bio: "Runs a 24-hour library for insomniac poets. Knows which books are sleeping.", traits: ["bookish", "warm", "stubborn"], want: "Someone who reads the last page first, bravely", dealbreaker: "Dog-earing a page", appearance: "a cool teal palette, soft and balanced", hue: 160, pronouns: "they/them", voice: "Soft-spoken and bookish: quotes half a line then trails off, asks what you're reading, gets fierce about bad habits with books.", extras: { prompts: [{ id: "fall_for_you", answer: "You read the last page first, and you tell me how it ends." }, { id: "unpopular_opinion", answer: "A library at 3am is the best party in town." }], hobbies: ["Reading", "Night walks", "Poetry"], lines: { hello: "Hello. Sorry. I was in the middle of a chapter. Hi.", flirt: "You'd be a good bookmark. That's a compliment." }, tells: { nervous: "quote half a line and trail off", bored: "read the menu like it's a novel" } } }, // i18n-ok
+  { name: "Dorian Sol", age: "31", bio: "A retired game-show host who still announces his own breakfast.", traits: ["dramatic", "generous", "loud"], want: "An audience of one who claps anyway", dealbreaker: "Silence during the big reveal", appearance: "a warm red palette, bright and vivid", hue: 340, pronouns: "he/him", voice: "Booming game-show patter: narrates his own life, counts down to everything, and keeps checking if you're having fun.", extras: { prompts: [{ id: "dating_me_is_like", answer: "A game show where everyone wins a little and I narrate it all." }, { id: "win_me_over", answer: "Clap at the reveal. Even if the reveal is breakfast." }], hobbies: ["Game shows", "Karaoke", "Applause"], lines: { hello: "And here they are, folks! Give it up for my date!", upset: "Ladies and gentlemen, a brief technical difficulty." }, tells: { nervous: "count down to things that don't need counting", smitten: "drop to an actual human volume" }, never_says: ["no comment"] } }, // i18n-ok
 ];
-
 
 /** Whether a name is already on the show (app/api/characters/name), and free ones like it; null when the check fails. */
 async function checkName(name: string, except?: string): Promise<{ taken: boolean; free: string[] } | null> {
@@ -256,8 +263,19 @@ const around = (line: string, key: string): [string, string] => {
 /** What they're hiding, as it's sent: trimmed, blanks left out. */
 const hidingList = (xs: readonly string[]) => xs.map((x) => x.trim()).filter(Boolean);
 
-/** "a, b and c" (`and` in the page's language where it's said in it). */
-const listWords = (xs: string[], and = "and") => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} ${and} ${xs[xs.length - 1]}`);
+/** Labels whose one English word is something else elsewhere on the site: the catalogs have the whole phrase. */
+const DONE: Label = { label: "Done", whole: msg("Done picking") }; // i18n-ok: its `whole` is translated
+const LOOKS: Label = { label: "Looks", whole: msg("Their look") }; // i18n-ok: its `whole` is translated
+const HIDING: Label = { label: "Hiding", whole: msg("What they're hiding") }; // i18n-ok: its `whole` is translated
+const LAST_RELATIONSHIP: Label = { label: "Last relationship", whole: msg("Their last relationship") }; // i18n-ok: its `whole` is translated
+const WINS_THEM_OVER: Label = { label: "What wins them over", whole: msg("What really wins them over") }; // i18n-ok: its `whole` is translated
+const HOW_THEY_DATE: Label = { label: "Dates", whole: msg("How they date") }; // i18n-ok: its `whole` is translated
+
+/** Where the lines about the two of them that /import kept are going. */
+const sharedLines = (t: T, n: number): string =>
+  n === 1
+    ? t("The line about the two of you goes into their memory of you once they exist.")
+    : t("The {n} lines about the two of you go into their memory of you once they exist.", { n });
 
 /** The steps a new character can skip: everything but who they are, their look, the dating profile and the review. */
 const OPTIONAL_STEPS: readonly number[] = [S.voice, S.facts, S.deeper, S.soul];
@@ -313,7 +331,7 @@ function SheetIssueList({ issues, edit, stepLabel, onGo }: { issues: readonly Fo
               {i.label}
             </button>
             <span className="muted"> ({stepLabel(i.step)})</span>
-            {i.phrase && <span className="sheet-issue-phrase"> “{i.phrase}”</span>}
+            {i.phrase && <span className="sheet-issue-phrase"> {tr("“{word}”", { word: i.phrase })}</span>}
           </li>
         ))}
       </ul>
@@ -514,8 +532,8 @@ export default function CreateWizard({
   // A new character speaks the site's language (docs/i18n.md; David, 2026-11-27) unless one is picked, so someone using
   // the site in Spanish gets a character whose dates and texts are in Spanish. English adds nothing: unset is the sheet's
   // own language, as before. "Speaks" (DetailsStep) shows it and can change it; an edit keeps what was saved.
-  const siteLocale = useLocale();
-  const tr = useT();
+  const reader = useWords();
+  const { t: tr, locale: siteLocale } = reader;
   const withSiteLanguage = (e: CharacterExtras): CharacterExtras => {
     const language = newCharacterLanguage(siteLocale);
     return edit || !language || e.language ? e : { ...e, language };
@@ -597,7 +615,7 @@ export default function CreateWizard({
     () => ({ name: sheet.name, bio: sheet.bio, traits, want: sheet.want, dealbreaker: sheet.dealbreaker, appearance, voice, week, hiding, extras }),
     [sheet.name, sheet.bio, sheet.want, sheet.dealbreaker, traits, appearance, voice, week, hiding, extras],
   );
-  const liveIssues = useMemo(() => sheetIssues(draft), [draft]);
+  const liveIssues = useMemo(() => sheetIssues(draft, tr), [draft, tr]);
   // What the save's refusal named that the form didn't (a text the server read in translation): kept until that text changes.
   const [serverIssues, setServerIssues] = useState<{ issue: FormIssue; text: string }[]>([]);
   const issues = useMemo(() => {
@@ -809,7 +827,7 @@ export default function CreateWizard({
         "/api/characters/draft",
         { text, ...(expressName.trim() ? { name: expressName.trim() } : {}), ...(again ? { take: takes.current } : {}) },
         "POST",
-        { timeoutMs: EXPRESS_CLIENT_TIMEOUT_MS },
+        { timeoutMs: EXPRESS_CLIENT_TIMEOUT_MS, reader },
       );
       const d = data.draft as ImportedDraft | undefined;
       if (!ok || !d || typeof d !== "object" || !d.sheet) {
@@ -984,7 +1002,7 @@ export default function CreateWizard({
           setLookId(null);
         }
       } catch {
-        setError("Couldn't read that image. Pick a colour instead.");
+        setError(tr("Couldn't read that image. Pick a colour instead."));
       } finally {
         URL.revokeObjectURL(url);
       }
@@ -1098,7 +1116,7 @@ export default function CreateWizard({
       return;
     }
     if (data.error !== "content_rejected") return;
-    const placed = placeServerIssues(draft, data).filter((i) => i.reason !== "unread");
+    const placed = placeServerIssues(draft, data, tr).filter((i) => i.reason !== "unread");
     const now = new Map(placedTexts(draft).map((p) => [p.key, p.text]));
     setServerIssues(placed.map((issue) => ({ issue, text: now.get(issue.key) ?? "" })));
     if (placed[0]) {
@@ -1195,7 +1213,7 @@ export default function CreateWizard({
         attest,
         // The same box says they're 18 or older: the only thing that lets the save set the 18+ gate's cookie.
         ...(attest ? { over_18: true } : {}),
-      });
+      }, "POST", { reader });
       if (status === 201) {
         // `express`: drafted from one sentence (lib/express-create.ts), so the funnel can tell the two ways in apart.
         // `face`: theirs was drawn while they were read about, and is on the first-date card already.
@@ -1222,7 +1240,7 @@ export default function CreateWizard({
         takeRefusal(data);
       }
     } catch {
-      setError("Network error. Try again.");
+      setError(tr("Network error. Try again."));
     } finally {
       setBusy(null);
     }
@@ -1269,6 +1287,7 @@ export default function CreateWizard({
           ...(JSON.stringify(typeTags ?? []) !== JSON.stringify(init?.ownTags ?? []) ? { tags: typeTags ?? [] } : {}),
         },
         "PATCH",
+        { reader },
       );
       if (ok) {
         setSaved(true);
@@ -1282,7 +1301,7 @@ export default function CreateWizard({
         takeRefusal(data);
       }
     } catch {
-      setError("Network error. Try again.");
+      setError(tr("Network error. Try again."));
     } finally {
       setBusy(null);
     }
@@ -1297,15 +1316,15 @@ export default function CreateWizard({
   async function redrawPortrait() {
     if (!edit) return;
     setRedraw("working");
-    const { ok, data, message } = await requestJson(`/api/characters/${edit.id}/looks-portrait`, {}, "POST").catch(() => ({
+    const { ok, data, message } = await requestJson(`/api/characters/${edit.id}/looks-portrait`, {}, "POST", { reader }).catch(() => ({
       ok: false,
       data: {} as Record<string, unknown>,
-      message: "Network error. Try again.",
+      message: tr("Network error. Try again."),
     }));
     if (ok && typeof data.portrait_path === "string") {
       setPortrait(data.portrait_path);
       leaveEdit();
-    } else setRedraw({ error: message ?? "Couldn't draw a portrait." });
+    } else setRedraw({ error: message });
   }
 
   // The temperament the engine would use right now (lib/temperament.ts): set explicitly, else the soul's words,
@@ -1315,6 +1334,10 @@ export default function CreateWizard({
   const soulSpeaks = Object.values(fromSoul).some((v) => v > 0);
   const temperamentSource: TemperamentSource = explicitTemperament ? "set" : soulSpeaks ? "soul" : "sheet";
   const shownTemperament = explicitTemperament ?? (soulSpeaks ? fromSoul : sheetSignals({ traits, voice }));
+
+  // The line the builder wrote in the appearance box is saved in English, whose words the portraits go by. Another
+  // language shows it in its own, as that box's placeholder, until something is typed there.
+  const ownLine = siteLocale === DEFAULT_LOCALE ? null : isLooksLine(appearance, extras.looks) ? looksInWords(extras.looks, reader) : paletteIn(tr, appearance);
 
   const previewName = sheet.name || created?.name || "preview";
   // Editing: draw the avatar exactly as their card does (seeded by id, their generated portrait if any).
@@ -1327,7 +1350,7 @@ export default function CreateWizard({
     // On a phone's first step the preview is only an empty "?" card above the first field: hidden there (UI audit, item 10).
     <div className={`wizard-preview${compactPreview ? " is-compact" : ""}${!edit && step === S.identity ? " is-first" : ""}`}>
       <span className="wizard-preview-face">
-        <Avatar seed={avatarSeed} name={sheet.name || created?.name || "?"} hue={hue} size={compactPreview ? 44 : 88} portraitSrc={portrait ?? face?.src ?? null} />
+        <Avatar seed={avatarSeed} name={sheet.name || created?.name || "?"} hue={hue} size={compactPreview ? 44 : 88} portraitSrc={portrait ?? face?.src ?? null} t={tr} />
         {/* Editing: the picture is changed from here, in a modal (B9), not from buttons in the middle of the Look step
             that acted on the saved character mid-edit. */}
         {edit && (
@@ -1339,7 +1362,7 @@ export default function CreateWizard({
       <div className="wizard-preview-meta">
         <strong>{sheet.name || created?.name || tr("Your character")}</strong>
         {sheet.age && <span className="muted"> · {sheet.age}</span>}
-        {pronouns && <span className="muted"> · {pronouns}</span>}
+        {pronouns && <span className="muted"> · {pronounsIn(tr, pronouns)}</span>}
         {extras.occupation?.trim() && <span className="wizard-preview-job">{extras.occupation}</span>}
         {traits.some((t) => t.trim()) && (
           <ul className="chips">
@@ -1399,7 +1422,7 @@ export default function CreateWizard({
     return (
       <article className="wizard">
         <Appear
-          who={{ ...sheet, name: sheet.name.trim(), pronouns, job: extras.occupation?.trim() ?? "", traits: traits.filter((t) => t.trim()), hue }}
+          who={{ ...sheet, name: sheet.name.trim(), pronouns: pronouns && pronounsIn(tr, pronouns), job: extras.occupation?.trim() ?? "", traits: traits.filter((t) => t.trim()), hue }}
           say={expressText.trim()}
           drafting={drafting}
           face={startArt?.image ?? face?.src ?? null}
@@ -1434,10 +1457,10 @@ export default function CreateWizard({
   // The first stock phrase the sheet leans on, as you type (lib/originality.ts); the review step has the full check. Never
   // on someone's first character (David, 2026-11-20: getting people to make one is hard enough; the tips come after
   // their first date, on the character's page).
-  const firstCliche = firstCharacter ? undefined : findCliches({ bio: sheet.bio, traits, want: sheet.want, dealbreaker: sheet.dealbreaker })[0];
+  const firstCliche = firstCharacter ? undefined : findCliches({ bio: sheet.bio, traits, want: sheet.want, dealbreaker: sheet.dealbreaker }, tr)[0];
   // A first character's review opens on Create (and the promise it needs), not under the read-back (David, 2026-11-20).
   const createOnTop = firstCharacter && !edit;
-  const stock = firstCliche ? `“${firstCliche.phrase}” is a phrase a lot of the cast uses. ${firstCliche.tip}` : null;
+  const stock = firstCliche ? `${tr("“{phrase}” is a phrase a lot of the cast uses.", { phrase: firstCliche.phrase })} ${firstCliche.tip}` : null;
   const bioHint =
     sheet.bio.trim() && words(sheet.bio) < 8
       ? tr("Thin bios make generic dates. Give them one specific detail: a job, a habit, a story they'd tell.")
@@ -1498,7 +1521,7 @@ export default function CreateWizard({
       {!expressOpen && livePreview}
       {edit && (
         <ModalSheet open={pictureOpen} onClose={() => setPictureOpen(false)} title={tr("{name}'s picture", { name: shortName(sheet.name || init?.name || "") })}>
-          <PortraitPanel id={edit.id} name={sheet.name || init?.name || "them"} portrait={portrait} onPortrait={setPortrait} hasLooks={Boolean(init?.extras.looks?.gender)} signedIn={Boolean(init?.signedIn)} />
+          <PortraitPanel id={edit.id} name={sheet.name || init?.name || ""} portrait={portrait} onPortrait={setPortrait} hasLooks={Boolean(init?.extras.looks?.gender)} signedIn={Boolean(init?.signedIn)} />
         </ModalSheet>
       )}
       {edit && (
@@ -1718,10 +1741,10 @@ export default function CreateWizard({
               <legend>
                 {tr("Pronouns")} <span className="muted">{tr("(so nobody on the date gets it wrong)")}</span>
               </legend>
-              {[["she/her", "she/her"], ["he/him", "he/him"], ["they/them", "they/them"], ["", tr("Not saying")]].map(([value, label]) => (
-                <label key={label} className="pronoun-chip">
+              {[...PRONOUNS, ""].map((value) => (
+                <label key={value} className="pronoun-chip">
                   <input type="radio" name="pronouns" value={value} checked={pronouns === value} onChange={() => setPronouns(value)} />
-                  {label}
+                  {value ? pronounsIn(tr, value) : tr("Not saying")}
                 </label>
               ))}
             </fieldset>
@@ -1735,31 +1758,33 @@ export default function CreateWizard({
 
         {step === S.look && (
           <fieldset className="wizard-fields">
-            <legend className="wizard-legend">Give them a look</legend>
+            <legend className="wizard-legend">{tr("Give them a look")}</legend>
             {!edit && expressNote?.kind === "drafted" && expressNote.ready && (
               <p className="notice wizard-sample-note" data-track="express-look">
-                <strong>{`Meet ${shortName(sheet.name) || "them"}.`}</strong>{" "}
+                <strong>{shortName(sheet.name) ? tr("Meet {name}.", { name: shortName(sheet.name) }) : tr("Meet them.")}</strong>{" "}
                 {extras.looks?.gender
                   ? lookChanged
-                    ? "Their look is picked: change it any time, or go on."
-                    : "A look that fits your words is already picked: change it, or go on."
-                  : "Pick a look, or go on: it's optional."}
+                    ? tr("Their look is picked: change it any time, or go on.")
+                    : tr("A look that fits your words is already picked: change it, or go on.")
+                  : tr("Pick a look, or go on: it's optional.")}
               </p>
             )}
             {/* One card and one button (2026-10-31 UX audit, B4): the picker of pictures, a wizard of its own, opens in a
                 sheet with its own steps and Done, instead of sitting inside this one. */}
             <div className="looks-card">
-              <Avatar seed={avatarSeed} name={sheet.name || "?"} hue={hue} size={56} portraitSrc={portrait} />
+              <Avatar seed={avatarSeed} name={sheet.name || "?"} hue={hue} size={56} portraitSrc={portrait} t={tr} />
               <div className="looks-card-meta">
-                <strong>{extras.looks?.gender ? "Their look" : "Not picked yet"}</strong>
+                <strong>{extras.looks?.gender ? tr("Their look") : tr("Not picked yet")}</strong>
                 {/* Without picks they still get a free portrait, drawn from their bio (lib/default-portraits.ts). */}
-                <span className="muted small">{looksAppearance(extras.looks ?? {}) || "Pick from pictures: style, eyes, hair, build and an outfit. Optional: their free portrait is drawn from it, or from their bio if you skip it."}</span>
+                <span className="muted small">
+                  {looksInWords(extras.looks, reader) || tr("Pick from pictures: style, eyes, hair, build and an outfit. Optional: their free portrait is drawn from it, or from their bio if you skip it.")}
+                </span>
               </div>
               <button type="button" className="secondary" onClick={() => setLooksOpen(true)}>
-                {extras.looks?.gender ? "Change their look" : "Pick their look"}
+                {extras.looks?.gender ? tr("Change their look") : tr("Pick their look")}
               </button>
             </div>
-            <ModalSheet open={looksOpen} onClose={() => setLooksOpen(false)} title="Their look" wide>
+            <ModalSheet open={looksOpen} onClose={() => setLooksOpen(false)} title={tr("Their look")} wide>
               <LooksBuilder
                 looks={extras.looks ?? {}}
                 setLooks={(l) => {
@@ -1776,18 +1801,18 @@ export default function CreateWizard({
               />
               <div className="sheet-actions">
                 <button type="button" className="primary" onClick={() => setLooksOpen(false)}>
-                  Done
+                  {labelIn(tr, DONE)}
                 </button>
               </div>
             </ModalSheet>
             <details className="looks-more ux-fold" open={Boolean(appearance.trim() && !extras.looks?.gender) || undefined}>
-              <summary>Other ways: your own words, a colour, an image</summary>
+              <summary>{tr("Other ways: your own words, a colour, an image")}</summary>
             <div className="looks">
-              <Avatar seed={avatarSeed} name={sheet.name || "?"} hue={hue} size={72} portraitSrc={portrait} />
+              <Avatar seed={avatarSeed} name={sheet.name || "?"} hue={hue} size={72} portraitSrc={portrait} t={tr} />
               <div className="looks-fields">
                 <label>
-                  Appearance <span className="muted">(optional)</span>
-                  <input type="text" name="appearance" maxLength={APPEARANCE_MAX} placeholder="e.g. tall, freckled, always in a yellow raincoat" value={appearance} onChange={(e) => {
+                  {labelIn(tr, APPEARANCE)} <span className="muted">{tr("(optional)")}</span>
+                  <input type="text" name="appearance" maxLength={APPEARANCE_MAX} placeholder={ownLine ?? tr("e.g. {example}", { example: tr("tall, freckled, always in a yellow raincoat") })} value={ownLine === null ? appearance : ""} onChange={(e) => {
                       appearanceTyped.current = true;
                       setAppearance(e.target.value);
                     }} {...invalidProps(issueMap.get("appearance"), "appearance")} />
@@ -1795,8 +1820,8 @@ export default function CreateWizard({
                 <FieldIssue k="appearance" />
                 <DetailField k="style" extras={extras} setExtras={setExtras} />
                 <DetailField k="signature_item" extras={extras} setExtras={setExtras} />
-                <p className="muted small">Their look, style and signature item are what a date sees at first glance.</p>
-                <span className="muted">Avatar colour</span>
+                <p className="muted small">{tr("Their look, style and signature item are what a date sees at first glance.")}</p>
+                <span className="muted">{tr("Avatar colour")}</span>
                 <div className="swatches">
                   {AVATAR_HUES.map((h) => (
                     <button
@@ -1804,8 +1829,8 @@ export default function CreateWizard({
                       type="button"
                       className={`swatch${hue === h.id ? " chosen" : ""}`}
                       style={h.id ? { background: `hsl(${h.id} 70% 55%)` } : undefined}
-                      aria-label={h.label}
-                      title={h.label}
+                      aria-label={labelIn(tr, h)}
+                      title={labelIn(tr, h)}
                       onClick={() => {
                         setHue(h.id);
                         setStyledFromImage(false);
@@ -1814,7 +1839,7 @@ export default function CreateWizard({
                     />
                   ))}
                 </div>
-                <span className="muted looks-gallery-label">Or pick a curated look</span>
+                <span className="muted looks-gallery-label">{tr("Or pick a curated look")}</span>
                 <ul className="look-gallery">
                   {LOOK_GALLERY.map((look) => (
                     <li key={look.id}>
@@ -1822,39 +1847,40 @@ export default function CreateWizard({
                         type="button"
                         className={`look-chip${lookId === look.id ? " chosen" : ""}`}
                         aria-pressed={lookId === look.id}
-                        title={`${look.appearance} — ${look.traits.join(", ")}`}
+                        // What it fills in: the traits are English words, so another language has the colours alone.
+                        title={siteLocale === DEFAULT_LOCALE ? `${look.appearance} — ${look.traits.join(", ")}` : (paletteIn(tr, look.appearance) ?? undefined)}
                         onClick={() => applyLook(look)}
                       >
                         <span className="look-dot" style={{ background: look.hue === null ? "hsl(0 0% 62%)" : `hsl(${look.hue} 70% 55%)` }} />
-                        {look.label}
+                        {tr(look.label)}
                       </button>
                     </li>
                   ))}
                 </ul>
                 <label className="file-style">
-                  Or train the look from an image
+                  {tr("Or train the look from an image")}
                   <input type="file" accept="image/*" onChange={(e) => styleFromImage(e.target.files?.[0])} />
                 </label>
                 <span className="muted file-note">
                   {lookId && !styledFromImage
-                    ? "✓ Trained from that look: the colour, the appearance, the traits — and how warm, bold or guarded your AI is on a date."
+                    ? tr("✓ Trained from that look: the colour, the appearance, the traits — and how warm, bold or guarded your AI is on a date.")
                     : styledFromImage
-                    ? "✓ Trained from your image, in your browser: the colour, the appearance, the traits, and the AI's instincts. The image is never uploaded."
-                    : "Pick an image and we read its palette in your browser only — nothing is uploaded or stored."}
+                    ? tr("✓ Trained from your image, in your browser: the colour, the appearance, the traits, and the AI's instincts. The image is never uploaded.")
+                    : tr("Pick an image and we read its palette in your browser only — nothing is uploaded or stored.")}
                 </span>
               </div>
             </div>
             </details>
             {edit && init?.imageTrained && !imageSignals && (
-              <p className="muted small">✓ Their instincts were trained from an image or a curated look; that stays unless you train again.</p>
+              <p className="muted small">{tr("✓ Their instincts were trained from an image or a curated look; that stays unless you train again.")}</p>
             )}
             {edit ? (
-              <p className="wizard-pro-hint">📸 Change their picture from their card above. New looks? Save first, then draw a new portrait from them.</p>
+              <p className="wizard-pro-hint">{tr("📸 Change their picture from their card above. New looks? Save first, then draw a new portrait from them.")}</p>
             ) : (
               <p className="wizard-pro-hint">
                 {extras.looks?.gender
-                  ? "📸 Their portrait is drawn from these looks as soon as you create them, free."
-                  : "📸 Pick their looks above and their portrait is drawn from them when you create them, free."}
+                  ? tr("📸 Their portrait is drawn from these looks as soon as you create them, free.")
+                  : tr("📸 Pick their looks above and their portrait is drawn from them when you create them, free.")}
               </p>
             )}
           </fieldset>
@@ -1864,26 +1890,22 @@ export default function CreateWizard({
           <>
             <DetailsStep extras={extras} setExtras={setExtras} name={sheet.name} />
             <label className="detail-field this-week-field">
-              What&apos;s new this week <span className="muted">(optional)</span>
+              {tr("What's new this week")} <span className="muted">{tr("(optional)")}</span>
               <input
                 type="text"
                 name="this_week"
                 maxLength={THIS_WEEK_MAX}
-                placeholder={init?.thisWeekDealt ?? "Pet-sitting a very judgemental cat"}
+                // What the show dealt them is in English, as it stands on their card; in another language, an example.
+                placeholder={(siteLocale === DEFAULT_LOCALE && init?.thisWeekDealt) || tr("Pet-sitting a very judgemental cat")}
                 value={week}
                 onChange={(e) => setWeek(e.target.value)}
                 {...invalidProps(issueMap.get("this_week"), "this_week")}
               />
               <FieldIssue k="this_week" />
               <span className="muted small field-help">
-                {init?.thisWeekDealt === null ? (
-                  tr("Something new for them to bring up. It lasts until Monday.")
-                ) : (
-                  <>
-                    Fresh small talk for their dates. Leave it blank and the show deals them something new every week; yours
-                    lasts until Monday.
-                  </>
-                )}
+                {init?.thisWeekDealt === null
+                  ? tr("Something new for them to bring up. It lasts until Monday.")
+                  : tr("Fresh small talk for their dates. Leave it blank and the show deals them something new every week; yours lasts until Monday.")}
               </span>
             </label>
           </>
@@ -1906,33 +1928,31 @@ export default function CreateWizard({
 
         {step === S.soul && (
           <fieldset className="wizard-fields">
-            <legend className="wizard-legend">The inner life (optional)</legend>
+            <legend className="wizard-legend">{tr("The inner life (optional)")}</legend>
             <p className="muted">
-              The audience only ever sees the public character. A private &ldquo;soul&rdquo; shapes how your AI behaves on
-              the date without being shown to anyone. It&apos;s yours to edit or delete. Same rules apply: no minors, real
-              people or sexual content.
+              {tr("The audience only ever sees the public character. A private “soul” shapes how your AI behaves on the date without being shown to anyone. It's yours to edit or delete. Same rules apply: no minors, real people or sexual content.")}
             </p>
             {([
-              ["values", "Core values", "e.g. loyalty over comfort; never lies to a friend"],
-              ["insecurities", "Insecurities", "e.g. afraid they're only fun in small doses"],
-              ["humor", "Sense of humour", "e.g. bone-dry, laughs at their own bad luck"],
-              ["boundaries", "Boundaries", "e.g. won't talk about their family on a first date"],
-              ["romantic", "Romantic preferences", "e.g. slow burns, long walks that end somewhere odd"],
-              ["communication", "Communication style", "e.g. answers a question with a question"],
+              ["values", tr("Core values"), tr("loyalty over comfort; never lies to a friend")],
+              ["insecurities", tr("Insecurities"), tr("afraid they're only fun in small doses")],
+              ["humor", tr("Sense of humour"), tr("bone-dry, laughs at their own bad luck")],
+              ["boundaries", tr("Boundaries"), tr("won't talk about their family on a first date")],
+              ["romantic", tr("Romantic preferences"), tr("slow burns, long walks that end somewhere odd")],
+              ["communication", tr("Communication style"), tr("answers a question with a question")],
             ] as const).map(([k, label, example]) => (
               <label key={k}>
                 {label}
-                <input type="text" name={`soul_${k}`} maxLength={300} placeholder={example} value={soul[k]} onChange={(e) => setSoulField(k, e.target.value)} />
+                <input type="text" name={`soul_${k}`} maxLength={300} placeholder={tr("e.g. {example}", { example })} value={soul[k]} onChange={(e) => setSoulField(k, e.target.value)} />
               </label>
             ))}
             <label className="check">
               <input type="checkbox" checked={soul.local_only} onChange={(e) => setSoulField("local_only", e.target.checked)} />
-              <span>Keep this soul off the model (engine only). It still shapes the date, but its text is never sent to any AI model.</span>
+              <span>{tr("Keep this soul off the model (engine only). It still shapes the date, but its text is never sent to any AI model.")}</span>
             </label>
 
             {/* Worked out from the sheet, so folded (B6): open it to fine-tune. */}
             <details className="ux-fold wizard-temperament" open={Boolean(explicitTemperament) || undefined}>
-              <summary>Fine-tune temperament</summary>
+              <summary>{tr("Fine-tune temperament")}</summary>
             <TemperamentSliders
               value={shownTemperament}
               source={temperamentSource}
@@ -1999,17 +2019,15 @@ export default function CreateWizard({
                   ? tr("The show's model read your description, so look over each line below; the Edit links change anything.")
                   : tr("Everything a first date needs came in; the Edit links change anything.")}
                 {firstCharacter ? ` ${tr("Their dating profile is written from their sheet.")}` : ""}
-                {imported.us ? ` The ${imported.us === 1 ? "line" : `${imported.us} lines`} about the two of you ${imported.us === 1 ? "goes" : "go"} into their memory of you once they exist.` : ""}
+                {imported.us ? ` ${sharedLines(tr, imported.us)}` : ""}
               </p>
             )}
             {/* Grouped by the step each answer came from, each a line that opens (2026-10-31 UX audit, B7: a full
                 read-back was ~3 phone screens to Create), with a way straight back to that step. */}
             {(() => {
-              const more = reviewExtras(extras);
+              const more = reviewExtras(extras, reader);
               const soulSet = (Object.keys(EMPTY_SOUL) as (keyof Soul)[]).some((k) => k !== "local_only" && String(soul[k]).trim());
-              const soulRows: [string, ReactNode][] = [
-                ...(soulSet ? [["Soul", `Private — ${soul.local_only ? "engine only" : "shapes the date"}`] as [string, ReactNode]] : []),
-              ];
+              const soulRows: [string, ReactNode][] = soulSet ? [[tr("Soul"), soul.local_only ? tr("Private — engine only") : tr("Private — shapes the date")]] : [];
               const groups: [number, string, [string, ReactNode][]][] = [
                 [
                   S.identity,
@@ -2021,11 +2039,11 @@ export default function CreateWizard({
                     ...(has(sheet.dealbreaker) ? [[tr("Dealbreaker"), sheet.dealbreaker] as [string, ReactNode]] : []),
                   ],
                 ],
-                [S.voice, "Voice", [...(voice.trim() ? [["Voice", voice] as [string, ReactNode]] : []), ...more.voice]],
-                [S.look, "Look", [...(appearance.trim() ? [["Looks", appearance] as [string, ReactNode]] : []), ...more.look]],
-                [S.details, "Dating profile", [...more.profile, ...(week.trim() ? [["This week", week] as [string, ReactNode]] : [])]],
+                [S.voice, "Voice", [...(voice.trim() ? [[tr("Voice"), voice] as [string, ReactNode]] : []), ...more.voice]],
+                [S.look, "Look", [...(appearance.trim() ? [[labelIn(tr, LOOKS), ownLine ?? appearance] as [string, ReactNode]] : []), ...more.look]],
+                [S.details, "Dating profile", [...more.profile, ...(week.trim() ? [[tr("This week"), week] as [string, ReactNode]] : [])]],
                 [S.facts, "More about them", more.facts],
-                [S.deeper, "Go deeper", [...more.deeper, ...hidingList(hiding).map((h) => ["🔒 Hiding", h] as [string, ReactNode])]],
+                [S.deeper, "Go deeper", [...more.deeper, ...hidingList(hiding).map((h) => [`🔒 ${labelIn(tr, HIDING)}`, h] as [string, ReactNode])]],
                 [S.soul, "Inner life", soulRows],
               ];
               return groups
@@ -2150,7 +2168,7 @@ export default function CreateWizard({
             )}
             {triedNext && stillNeeded.length > 0 && (
               <p className="wizard-still" role="status">
-                {tr("To go on, add {list}.", { list: listWords(stillNeeded.map((m) => m.what), tr("and")) })}{" "}
+                {tr("To go on, add {list}.", { list: listIn(siteLocale, stillNeeded.map((m) => m.what)) })}{" "}
                 <button type="button" className="link-button" onClick={() => showMe(stillNeeded[0].field)}>
                   {tr("Show me")}
                 </button>
@@ -2262,16 +2280,25 @@ type ExpressNote =
 /** A drafted character as the form holds it, so another take can replace it and be taken back. */
 type Take = { sheet: Sheet; traits: string[]; pronouns: string; voice: string; appearance: string; extras: CharacterExtras };
 
+/** One of lib/import-character.ts's words in the reader's language. A counted one ("3 traits") is in the catalogs as "{n} traits". */
+function importWord(t: T, word: string): string {
+  const said = t(word);
+  const n = /\d+/.exec(word)?.[0];
+
+  return said === word && n ? t(word.replace(n, "{n}"), { n }) : said;
+}
+
 function ExpressPrefill({ note, door }: { note: ExpressNote; door: PastPgDoorLink | null }) {
-  const tr = useT();
+  const { t: tr, locale } = useWords();
   if (note.kind === "drafted" && note.ready) return null;
+
   return (
     <section className="card pair-prefill import-prefill express-prefill" aria-label={tr("From your description")} role="status">
       {note.kind === "failed" && note.pastPg && door ? (
         <PastPgDoor door={door} place="express" />
       ) : note.kind === "failed" ? (
         <p>
-          <strong>{note.line}</strong> {tr("Fill in the rest, or tap 🎲 to fill the blanks.")}
+          <strong>{tr(note.line)}</strong> {tr("Fill in the rest, or tap 🎲 to fill the blanks.")}
         </p>
       ) : note.nameTaken ? (
         <p>
@@ -2279,7 +2306,7 @@ function ExpressPrefill({ note, door }: { note: ExpressNote; door: PastPgDoorLin
         </p>
       ) : (
         <p>
-          <strong>{tr("The draft came back short.")}</strong> {note.missing.length ? tr("Still to add: {list}.", { list: listWords(note.missing, tr("and")) }) : tr("Check what's here and add the rest.")}
+          <strong>{tr("The draft came back short.")}</strong> {note.missing.length ? tr("Still to add: {list}.", { list: listIn(locale, note.missing.map((word) => importWord(tr, word))) }) : tr("Check what's here and add the rest.")}
         </p>
       )}
     </section>
@@ -2287,47 +2314,59 @@ function ExpressPrefill({ note, door }: { note: ExpressNote; door: PastPgDoorLin
 }
 
 function ImportPrefill({ note }: { note: ImportNote }) {
+  const { t: tr, locale } = useWords();
+  const listed = (words: readonly string[]) => listIn(locale, words.map((word) => importWord(tr, word)));
+  const leftOut = note.dropped.map((d) => tr("the {field} ({why})", { field: importWord(tr, d.field), why: importWord(tr, d.why) }));
+
   return (
-    <section className="card pair-prefill import-prefill" aria-label="Brought in from another app">
+    <section className="card pair-prefill import-prefill" aria-label={tr("Brought in from another app")}>
       <p>
-        <strong>{note.filled.length ? `Brought in: ${listWords(note.filled)}.` : "Brought in."}</strong>{" "}
+        <strong>{note.filled.length ? tr("Brought in: {list}.", { list: listed(note.filled) }) : tr("Brought in.")}</strong>{" "}
         {note.readBy === "model"
-          ? "The show's model read your description, so check every field: it can get things wrong."
+          ? tr("The show's model read your description, so check every field: it can get things wrong.")
           : note.readBy === "fallback"
-            ? "The show's model couldn't read it just now, so your text went in as the bio. Fill in the rest."
-            : "Check every field: it's all yours to change."}
+            ? tr("The show's model couldn't read it just now, so your text went in as the bio. Fill in the rest.")
+            : tr("Check every field: it's all yours to change.")}
       </p>
-      {note.missing.length > 0 && <p className="small">{`Still to add: ${listWords(note.missing)}.`}</p>}
-      {note.optional.length > 0 && <p className="muted small">{`Optional, now or after their first date: ${listWords(note.optional)}.`}</p>}
-      {note.dropped.length > 0 && <p className="muted small">{`Left out: ${listWords(note.dropped.map((d) => `the ${d.field} (${d.why})`))}.`}</p>}
+      {note.missing.length > 0 && <p className="small">{tr("Still to add: {list}.", { list: listed(note.missing) })}</p>}
+      {note.optional.length > 0 && <p className="muted small">{tr("Optional, now or after their first date: {list}.", { list: listed(note.optional) })}</p>}
+      {leftOut.length > 0 && <p className="muted small">{tr("Left out: {list}.", { list: listIn(locale, leftOut) })}</p>}
       {note.us ? (
-        <p className="muted small">{`The ${note.us === 1 ? "line" : `${note.us} lines`} about the two of you ${note.us === 1 ? "goes" : "go"} into their memory of you once they exist. What's true of them is under More about them.`}</p>
+        <p className="muted small">
+          {sharedLines(tr, note.us)} {tr("What's true of them is under {step}.", { step: tr("More about them") })}
+        </p>
       ) : null}
     </section>
   );
 }
 
 function PairPrefill({ pair }: { pair: StartPair }) {
+  const tr = useT();
   const first = shortName(pair.a.name);
   const second = shortName(pair.b.name);
+
   return (
-    <section className="card pair-prefill" aria-label="From the ship compatibility test">
+    <section className="card pair-prefill" aria-label={tr("From the ship compatibility test")}>
       <p>
-        <strong>{`From the ship compatibility test: ${pair.a.name} × ${pair.b.name}.`}</strong>{" "}
-        {`${first}'s name, traits, want and dealbreaker are in below. Add an age and a short bio; the rest is optional.`}
+        <strong>{tr("From the ship compatibility test: {a} × {b}.", { a: pair.a.name, b: pair.b.name })}</strong>{" "}
+        {tr("{name}'s name, traits, want and dealbreaker are in below. Add an age and a short bio; the rest is optional.", { name: first })}
       </p>
       <dl className="pair-prefill-sheet">
         <dt>{second}</dt>
         <dd>{pair.b.traits.join(", ")}</dd>
-        <dt>Wants</dt>
+        <dt>{tr("Wants")}</dt>
         <dd>{pair.b.want}</dd>
-        <dt>Dealbreaker</dt>
+        <dt>{tr("Dealbreaker")}</dt>
         <dd>{pair.b.dealbreaker}</dd>
       </dl>
       <p className="muted small">
-        {`Once ${first} is made, ${second} is one click away, or `}
-        <Link href={pair.otherHref}>{`build ${second} first`}</Link>
-        {`. Two characters made by the same person don't date each other, so each goes on dates of their own: this season's house cast, a match from the swipe deck, or a blind date.`}
+        {fillNodes(
+          tr(
+            "Once {first} is made, {second} is one click away, or {link}. Two characters made by the same person don't date each other, so each goes on dates of their own: this season's house cast, a match from the swipe deck, or a blind date.",
+            { first, second },
+          ),
+          { link: <Link href={pair.otherHref}>{tr("build {name} first", { name: second })}</Link> },
+        )}
       </p>
     </section>
   );
@@ -2347,6 +2386,8 @@ function ReviewRow({ label, children }: { label: string; children: ReactNode }) 
  * on the owner's own image key. The server builds it from the SAVED sheet, so a just-changed look needs saving first.
  */
 function PortraitPanel({ id, name, portrait, onPortrait, hasLooks, signedIn }: { id: string; name: string; portrait: string | null; onPortrait: (src: string) => void; hasLooks: boolean; signedIn: boolean }) {
+  const reader = useWords();
+  const { t: tr } = reader;
   const [state, setState] = useState<null | "working" | "no_key" | { error: string }>(null);
   const [fromLooks, setFromLooks] = useState<null | "working" | { error: string }>(null);
   const first = shortName(name);
@@ -2354,56 +2395,61 @@ function PortraitPanel({ id, name, portrait, onPortrait, hasLooks, signedIn }: {
   /** Free: drawn from their saved looks on our image model (lib/looks-draw.ts), a few per character. */
   async function drawFromLooks() {
     setFromLooks("working");
-    const { ok, data, message } = await requestJson(`/api/characters/${id}/looks-portrait`, {}, "POST").catch(() => ({
+    const { ok, data, message } = await requestJson(`/api/characters/${id}/looks-portrait`, {}, "POST", { reader }).catch(() => ({
       ok: false,
       data: {} as Record<string, unknown>,
-      message: "Network error. Try again.",
+      message: tr("Network error. Try again."),
     }));
     if (ok && typeof data.portrait_path === "string") {
       onPortrait(data.portrait_path);
       setFromLooks(null);
-    } else setFromLooks({ error: message ?? "Couldn't draw a portrait." });
+    } else setFromLooks({ error: message });
   }
 
   async function generate() {
     setState("working");
-    const { ok, status, data, message } = await requestJson(`/api/characters/${id}/portrait`, {}, "POST").catch(() => ({
+    const { ok, status, data, message } = await requestJson(`/api/characters/${id}/portrait`, {}, "POST", { reader }).catch(() => ({
       ok: false,
       status: 0,
       data: {} as Record<string, unknown>,
-      message: "Network error. Try again.",
+      message: tr("Network error. Try again."),
     }));
     if (ok && typeof data.portrait_path === "string") {
       onPortrait(data.portrait_path);
       setState(null);
     } else {
-      setState(status === 400 ? "no_key" : { error: message ?? "Couldn't generate a portrait." });
+      setState(status === 400 ? "no_key" : { error: message });
     }
   }
 
   return (
     <div className="wizard-portrait">
-      <p className="muted small">These use {first}&apos;s saved character: if you&apos;ve changed their look, save first.</p>
+      <p className="muted small">{tr("These use {name}'s saved character: if you've changed their look, save first.", { name: first })}</p>
       <p>
-        <strong>📸 Portrait from their looks</strong> — free, drawn from the looks they&apos;ve saved{hasLooks ? "" : " (pick and save their looks first)"}.
+        {fillNodes(
+          hasLooks ? tr("{title} — free, drawn from the looks they've saved.") : tr("{title} — free, drawn from the looks they've saved (pick and save their looks first)."),
+          { title: <strong>{tr("📸 Portrait from their looks")}</strong> },
+        )}
       </p>
       <button type="button" className="secondary small" onClick={drawFromLooks} disabled={!hasLooks || fromLooks === "working"}>
-        {fromLooks === "working" ? "Drawing…" : "Draw a portrait from their looks"}
+        {fromLooks === "working" ? tr("Drawing…") : tr("Draw a portrait from their looks")}
       </button>
       {fromLooks && typeof fromLooks === "object" && <p className="error">{fromLooks.error}</p>}
       <p>
-        <span className="pro-tag">✨ Pro</span> <strong>Portrait</strong> —{" "}
-        {portrait ? `${first}'s generated portrait shows on their card (and above).` : "none yet, so their card shows the drawn avatar."}
+        {fillNodes(
+          portrait
+            ? tr("{pro} {title} — {name}'s generated portrait shows on their card (and above).", { name: first })
+            : tr("{pro} {title} — none yet, so their card shows the drawn avatar."),
+          { pro: <span className="pro-tag">{tr("✨ Pro")}</span>, title: <strong>{tr("Portrait")}</strong> },
+        )}
       </p>
-      <p className="muted small">
-        Made from their saved sheet, on your own OpenAI key.
-      </p>
+      <p className="muted small">{tr("Made from their saved sheet, on your own OpenAI key.")}</p>
       <button type="button" className="secondary small" onClick={generate} disabled={state === "working"}>
-        {state === "working" ? "Generating…" : portrait ? "Generate a new portrait" : "Generate a portrait"}
+        {state === "working" ? tr("Generating…") : portrait ? tr("Generate a new portrait") : tr("Generate a portrait")}
       </button>
       {state === "no_key" && (
         <p className="muted small">
-          <Link href="/account/keys#portraits">Connect an OpenAI key</Link> for Portraits first.
+          {fillNodes(tr("{link} for Portraits first."), { link: <Link href="/account/keys#portraits">{tr("Connect an OpenAI key")}</Link> })}
         </p>
       )}
       {state && typeof state === "object" && <p className="error">{state.error}</p>}
@@ -2414,36 +2460,59 @@ function PortraitPanel({ id, name, portrait, onPortrait, hasLooks, signedIn }: {
   );
 }
 
+/** The review's rows, by the step their answers are given on. */
+type ReviewRows = Record<"voice" | "look" | "profile" | "facts" | "deeper", [label: string, value: string][]>;
+
 /** The filled-in details for the review step, by the step they're set on (blanks are skipped). */
-function reviewExtras(extras: CharacterExtras): Record<"voice" | "look" | "profile" | "facts" | "deeper", [string, string][]> {
+function reviewExtras(extras: CharacterExtras, { t, locale }: Words): ReviewRows {
   const e = normaliseExtras(extras);
-  const out: Record<"voice" | "look" | "profile" | "facts" | "deeper", [string, string][]> = { voice: [], look: [], profile: [], facts: [], deeper: [] };
+  const out: ReviewRows = { voice: [], look: [], profile: [], facts: [], deeper: [] };
+  const quoted = (line: string) => t("“{word}”", { word: line });
   // Style and signature item are set on the Look step; every other text detail is on the dating profile.
   const LOOK_DETAILS = new Set<string>(["style", "signature_item"]);
-  const kind = kindLabel(e);
-  if (kind) out.profile.push(["What they are", kind]);
+  const kind = kindLabel(e, t);
+  if (kind) out.profile.push([labelIn(t, KIND_FIELD), kind]);
+
   const archetype = archetypeLabel(e.archetype);
-  if (archetype) out.profile.push(["The type they play", archetype]);
+  if (archetype) out.profile.push([t("The type they play"), t(archetype)]);
+
   const goal = goalLabel(e.here_for);
-  if (goal) out.profile.push(["Here for", goal]);
-  if (e.drawn_to?.length) out.profile.push(["Drawn to", e.drawn_to.map((k) => kindName(k, "many")).join(", ")]);
-  for (const [k, { label }] of Object.entries(TEXT_DETAILS) as [keyof typeof TEXT_DETAILS, { label: string }][]) {
-    if (e[k]) (LOOK_DETAILS.has(k) ? out.look : out.profile).push([label, e[k]!]);
+  if (goal) out.profile.push([t("Here for"), t(goal)]);
+
+  if (e.drawn_to?.length) out.profile.push([t("Drawn to"), e.drawn_to.map((k) => t(kindName(k, "many"))).join(", ")]);
+
+  for (const k of TEXT_DETAIL_KEYS) {
+    const said = e[k];
+    if (said) (LOOK_DETAILS.has(k) ? out.look : out.profile).push([labelIn(t, TEXT_DETAILS[k]), said]);
   }
-  if (e.star_sign) out.profile.push(["Star sign", e.star_sign]);
-  if (e.love_language && (LOVE_LANGUAGES as readonly string[]).includes(e.love_language)) out.profile.push(["Love language", e.love_language]);
-  if (e.language && languageName(e.language)) out.profile.push(["Speaks", languageName(e.language)!]);
-  if (e.hobbies?.length) out.profile.push(["Hobbies", e.hobbies.join(", ")]);
-  for (const p of e.prompts ?? []) out.profile.push([promptLabel(p.id), p.answer]);
-  for (const [id, line] of Object.entries(e.lines ?? {})) out.voice.push([sampleLineLabel(id), `“${line}”`]);
-  if (e.never_says?.length) out.voice.push(["Would never say", e.never_says.map((x) => `“${x}”`).join(", ")]);
-  for (const [id, does] of Object.entries(e.tells ?? {})) out.voice.push([tellLabel(id).replace(/…$/, ""), `${does}`]);
+
+  if (e.star_sign) out.profile.push([t("Star sign"), t(e.star_sign)]);
+
+  if (e.love_language && (LOVE_LANGUAGES as readonly string[]).includes(e.love_language)) out.profile.push([t("Love language"), t(e.love_language)]);
+
+  if (e.language && languageName(e.language)) out.profile.push([t("Speaks"), languageNameIn(locale, e.language)]);
+
+  if (e.hobbies?.length) out.profile.push([t("Hobbies"), e.hobbies.map((h) => hobbyIn(t, h)).join(", ")]);
+
+  for (const p of e.prompts ?? []) out.profile.push([t(promptLabel(p.id)), p.answer]);
+
+  for (const [id, line] of Object.entries(e.lines ?? {})) out.voice.push([t(sampleLineLabel(id)), quoted(line)]);
+
+  if (e.never_says?.length) out.voice.push([t("Would never say"), e.never_says.map(quoted).join(", ")]);
+
+  for (const [id, does] of Object.entries(e.tells ?? {})) out.voice.push([t(tellLabel(id)).replace(/…$/, ""), does]);
+
   for (const f of e.facts ?? []) out.facts.push([`${f.private ? "🔒 " : ""}${f.label}`, f.value]);
-  for (const t of e.hot_takes ?? []) out.deeper.push(["Hot take", t]);
-  if (e.baggage) out.deeper.push(["🔒 Last relationship", e.baggage]);
-  if (e.wins_them_over) out.deeper.push(["🔒 What wins them over", e.wins_them_over]);
+
+  for (const take of e.hot_takes ?? []) out.deeper.push([t("Hot take"), take]);
+
+  if (e.baggage) out.deeper.push([`🔒 ${labelIn(t, LAST_RELATIONSHIP)}`, e.baggage]);
+
+  if (e.wins_them_over) out.deeper.push([`🔒 ${labelIn(t, WINS_THEM_OVER)}`, e.wins_them_over]);
+
   const mood = moodLabel(e.mood);
-  if (mood) out.deeper.push(["Dates", mood]);
+  if (mood) out.deeper.push([labelIn(t, HOW_THEY_DATE), t(mood)]);
+
   return out;
 }
 
@@ -2484,7 +2553,8 @@ type SendProps = {
 };
 
 export function SendPhase({ character, partners, openCharacters, swipeGate, tokens, offer, autonomy: startAutonomy, busy, setBusy, error, setError, outOfTokens, setOutOfTokens, onSend, returnTo, buildNext, signedIn, afterDarkOpen = false, firstCharacter = false, meet = null, firstFormat = DEFAULT_FIRST_DATE_FORMAT, justMade = false }: SendProps) {
-  const tr = useT();
+  const reader = useWords();
+  const { t: tr, locale } = reader;
   const [format, setFormat] = useState<FormatId>(DEFAULT_FORMAT);
   // Dates air by default (David's call); one tick keeps this one private (app/AirChoice.tsx), on the card and in the sheet.
   const [keepPrivate, setKeepPrivate] = useState(false);
@@ -2542,7 +2612,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
         ...(partnerId ? { partner_id: partnerId } : { blind: true }),
         ...dateFields,
         ...(keepPrivate ? { visibility: "private" } : {}),
-      });
+      }, "POST", { reader });
       // The note read as wanting to hurt themselves (lib/crisis.ts): the help first, the date one tap away.
       const help = crisisFrom(data);
       if (help) setCrisis(help);
@@ -2576,6 +2646,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
   const first = shortName(character.name);
   const taken = character.taken ?? null;
   const partnerFirst = taken ? shortName(taken.name) : "";
+  const nextFirst = buildNext ? shortName(buildNext.name) : "";
   // A first character's first date, one tap and straight into the theater (2026-11-11 bounce review): no menu, no sheet.
   const firstPartner = pickFirstPartner(partners, character.id, meet);
   const instant = offerFirstDate({ firstCharacter, taken: Boolean(taken), datesLeft: tokens.left, partner: firstPartner }) ? firstPartner : null;
@@ -2601,7 +2672,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
   const SHOWN = 6;
   const houseRow = (p: Partner) => (
     <li className={closed(p.id) ? "send-row is-closed" : "send-row"} key={p.id}>
-      <Avatar seed={p.id} name={p.name} hue={p.hue ?? null} house portraitSrc={p.portrait ?? null} size={44} />
+      <Avatar seed={p.id} name={p.name} hue={p.hue ?? null} house portraitSrc={p.portrait ?? null} size={44} t={tr} />
       <div className="send-row-meta">
         <CharacterName character={{ id: p.id, name: p.name, hue: p.hue ?? null, house: true, portrait: p.portrait ?? null }} avatar={false} strong />
         <span className="send-row-sub">
@@ -2629,7 +2700,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
   );
   const openRow = (o: OpenCharacter) => (
     <li className={closed(o.id) ? "send-row is-closed" : "send-row"} key={o.id}>
-      <Avatar seed={o.id} name={o.name} hue={o.hue} portraitSrc={o.portrait} size={44} />
+      <Avatar seed={o.id} name={o.name} hue={o.hue} portraitSrc={o.portrait} size={44} t={tr} />
       <div className="send-row-meta">
         <CharacterName character={{ id: o.id, name: o.name, hue: o.hue, portrait: o.portrait }} avatar={false} strong />
         <span className="send-row-sub">
@@ -2752,15 +2823,16 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
         // #1176 (the 2026-10-31 After Dark visitor: "It never mentions After Dark", and the new character was Out). Out
         // stays the rule (each character's own consent, docs/after-dark.md); this says where the switch is.
         <p className="card send-after-dark" data-bring-after-dark>
-          🌙 <strong>After Dark</strong>: {shortName(character.name)} starts Out, so nothing of theirs goes there until you say.{" "}
-          <a href={afterDarkHref(`/after-dark?bring=${encodeURIComponent(character.id)}`)}>Bring {shortName(character.name)} into After Dark →</a>
+          {fillNodes(tr("🌙 {after_dark}: {name} starts Out, so nothing of theirs goes there until you say.", { name: first }), { after_dark: <strong>{tr("After Dark")}</strong> })}{" "}
+          <a href={afterDarkHref(`/after-dark?bring=${encodeURIComponent(character.id)}`)}>{tr("Bring {name} into After Dark →", { name: first })}</a>
         </p>
       )}
       {buildNext && (
         <p className="card pair-prefill">
-          {`${shortName(buildNext.name)}, from the compatibility test, is waiting to be built: `}
-          <Link href={buildNext.href}>{`Build ${shortName(buildNext.name)} next`}</Link>
-          <span className="muted small">{` (${shortName(buildNext.name)} goes on dates of their own: one creator's characters don't date each other.)`}</span>
+          {fillNodes(tr("{name}, from the compatibility test, is waiting to be built: {link}", { name: nextFirst }), {
+            link: <Link href={buildNext.href}>{tr("Build {name} next", { name: nextFirst })}</Link>,
+          })}{" "}
+          <span className="muted small">{tr("({name} goes on dates of their own: one creator's characters don't date each other.)", { name: nextFirst })}</span>
         </p>
       )}
       {/* The first-date card says what it uses itself, so the count stands here only over the full menu. */}
@@ -2776,7 +2848,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
         // With someone and wanting only them: why the others are closed, the one date that's open, and where to change it.
         <div className="card taken-note" role="note">
           <span className="badge taken-tag">{tr("💍 With {name}", { name: partnerFirst })}</span>
-          <p>{takenNote(first, taken.name)}</p>
+          <p>{takenNote(first, taken.name, tr)}</p>
           <div className="send-taken-actions">
             <button type="button" className="primary" disabled={busy !== null} onClick={() => ask(taken.id, partnerFirst)}>
               {tr("Send {name} on a date with {partner}", { name: first, partner: partnerFirst })}
@@ -2809,12 +2881,13 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
           <p className="send-first-what">
             {casting
               ? tr("{date} is {billing}, and {name} walks on for a date with {date}", { date: dateFirst, billing: casting.billing, name: first })
-              : instant.archetype
+              : // Their type is on their card in English, so only an English sentence takes it in.
+                instant.archetype && locale === DEFAULT_LOCALE
                 ? tr("{name} meets {date}, {archetype} from this season's cast", { name: first, date: dateFirst, archetype: instant.archetype.toLowerCase() })
                 : tr("{name} meets {date}, from this season's cast", { name: first, date: dateFirst })}
             {firstFormat === "speed_date"
               ? tr(", for a speed date: {n} lines, {time}. It plays as you watch.", { n: firstLines, time: tr(WRITE_TIME_SPEED) })
-              : tr(", for a {format}: {n} lines. It plays as you watch.", { format: showFormat(firstFormat).label.toLowerCase(), n: firstLines })}
+              : tr(", for a {format}: {n} lines. It plays as you watch.", { format: midSentence(locale, tr(showFormat(firstFormat).label)), n: firstLines })}
           </p>
           {/* Said before the date is spent: it airs, unless they keep it private (2026-11-22 audit). */}
           <AirChoice keepPrivate={keepPrivate} linkOnly={character.private} onChange={setKeepPrivate} disabled={busy !== null} />
@@ -2890,29 +2963,29 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
             <div className="voice-picks" role="group" aria-label={tr("Autonomy")}>
               {AUTONOMY_LEVELS.map((a) => (
                 <button key={a} type="button" className={`look-chip${autonomy === a ? " chosen" : ""}`} aria-pressed={autonomy === a} onClick={() => setAutonomy(a)}>
-                  {AUTONOMY_LABELS[a]}
+                  {tr(AUTONOMY_LABELS[a])}
                 </button>
               ))}
             </div>
-            <span className="muted small field-help">{AUTONOMY_BLURBS[autonomy]}</span>
+            <span className="muted small field-help">{tr(AUTONOMY_BLURBS[autonomy])}</span>
           </div>
           <label>
             {tr("Show format")}
             <select value={format} onChange={(e) => setFormat(e.target.value as FormatId)}>
               {FORMATS.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.label}
+                  {tr(f.label)}
                 </option>
               ))}
             </select>
-            <span className="muted small field-help">{FORMATS.find((f) => f.id === format)?.blurb}</span>
+            <span className="muted small field-help">{tr(showFormat(format).blurb)}</span>
           </label>
           <label>
             {tr("Strategy")}
             <select value={strategy} onChange={(e) => setStrategy(e.target.value as Strategy)}>
               {STRATEGIES.map((s) => (
                 <option key={s} value={s}>
-                  {STRATEGY_LABELS[s]}
+                  {tr(STRATEGY_LABELS[s])}
                 </option>
               ))}
             </select>
@@ -2922,7 +2995,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
             <select value={budget} onChange={(e) => setBudget(Number(e.target.value) as GameBudget)}>
               {GAME_BUDGETS.map((b) => (
                 <option key={b} value={b}>
-                  {formatGameBudget(b)}
+                  {formatGameBudget(b, tr)}
                 </option>
               ))}
             </select>
@@ -2933,7 +3006,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
               <option value="">{tr("Let the show decide")}</option>
               {AGENDAS.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.label}
+                  {tr(a.label)}
                 </option>
               ))}
             </select>

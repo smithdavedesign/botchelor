@@ -1,11 +1,12 @@
 import { recordAsset, reviewAsset } from "@/lib/assets";
-import { jobUsability, recordJobFailure, recordJobSpend } from "@/lib/connections";
+import { jobUsability, keyStoppedLine, recordJobFailure, recordJobSpend } from "@/lib/connections";
 import { PORTRAIT_ESTIMATE_USD } from "@/lib/connections-shared";
 import { getDb } from "@/lib/db";
 import { handle, json, readJson, session, userIdFromRequest } from "@/lib/http";
+import { askedT } from "@/lib/i18n/server";
 import { DEFAULT_PORTRAIT_STYLE, imageModelFor, isPortraitStyle, PROMPT_VERSION, generatePortrait } from "@/lib/image";
 import { IMAGE_PROVIDERS, userImageKey } from "@/lib/keys";
-import { ownKeyPortraitCheck } from "@/lib/looks-draw";
+import { checkPausedLine, ownKeyPortraitCheck } from "@/lib/looks-draw";
 import { withPortraits } from "@/lib/portrait-sql";
 import { ownsCharacter } from "@/lib/souls";
 
@@ -38,13 +39,14 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
+  const t = askedT(req);
   const db = await getDb();
   if (!(await ownsCharacter(db, id, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
 
   // At the month's cap (Connections M3), portraits wait: there's no free model to stand in for them.
   const usable = await jobUsability(db, sess.userId, "image");
   if (usable.state === "over_cap" || usable.state === "failing") {
-    return json({ error: usable.state === "over_cap" ? "over_cap" : "key_paused", message: usable.message, connect: "/account/keys#portraits" }, 409, sess);
+    return json({ error: usable.state === "over_cap" ? "over_cap" : "key_paused", message: keyStoppedLine(usable.message, t), connect: "/account/keys#portraits" }, 409, sess);
   }
   const key = await userImageKey(db, sess.userId);
   const generates = key && key.provider in IMAGE_PROVIDERS && IMAGE_PROVIDERS[key.provider as keyof typeof IMAGE_PROVIDERS].generates;
@@ -58,7 +60,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
 
   // The picture check is paused or not set up: nothing is drawn on their key, since nothing unchecked is kept.
   const gate = await ownKeyPortraitCheck.gate(db);
-  if (!gate.ok) return json({ error: "check_paused", message: gate.message }, 503, sess);
+  if (!gate.ok) return json({ error: "check_paused", message: checkPausedLine(gate.message, t) }, 503, sess);
 
   const character = (await db.query<Row>(`select name, age, bio, traits, appearance, pronouns from characters where id = $1`, [id])).rows[0];
   if (!character) return json({ error: "character_not_found" }, 404, sess);
@@ -79,8 +81,8 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   await recordJobSpend(db, sess.userId, "image", key.provider, PORTRAIT_ESTIMATE_USD);
 
   const screened = await ownKeyPortraitCheck.screen(db, portrait.dataUrl);
-  if ("refused" in screened) return json({ error: "portrait_refused", message: "The picture didn't pass our check, so it wasn't kept. Try again, or change their look." }, 422, sess);
-  if ("unchecked" in screened) return json({ error: "check_unavailable", message: "The picture couldn't be checked right now, so it wasn't kept. Try again in a bit." }, 503, sess);
+  if ("refused" in screened) return json({ error: "portrait_refused", message: t("The picture didn't pass our check, so it wasn't kept. Try again, or change their look.") }, 422, sess);
+  if ("unchecked" in screened) return json({ error: "check_unavailable", message: t("The picture couldn't be checked right now, so it wasn't kept. Try again in a bit.") }, 503, sess);
 
   const assetId = await recordAsset(db, {
     character_id: id,

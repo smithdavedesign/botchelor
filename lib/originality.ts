@@ -10,11 +10,15 @@
  *
  * One exception to "never a gate" (#1154, 2026-11-01): an agent's create_character refuses a sheet that reads a lot like
  * someone else's character unless it passes keep_look_alike: true (lib/mcp/dispatcher.ts). The web builder isn't gated.
+ *
+ * Its tips and whys are in the words of the `tr` a caller passes (the builder's route, for its reader), English without
+ * one: agents read English. The two sheets are compared by their English words whoever reads.
  */
 import { withPortraits } from "./portrait-sql";
 import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
+import { clientMsg, english, msg, type T as Translate } from "./i18n/translate";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
 import { DELETED_OWNER } from "./rules";
 
@@ -84,18 +88,18 @@ const PHRASES: { field: Cliche["field"]; phrases: string[]; tip: string }[] = [
     phrases: ["love to travel", "loves to travel", "wanderlust", "partner in crime", "work hard play hard", "fluent in sarcasm", "coffee addict", "foodie",
       "netflix", "dog mom", "dog dad", "good vibes", "no drama", "live laugh love", "looking for my person", "just ask", "here for a good time",
       "life of the party", "hopeless romantic", "lover of life", "down to earth", "laid back", "the gym"],
-    tip: "Swap the stock phrase for one specific thing: a job, a habit, a story they'd actually tell.",
+    tip: clientMsg("Swap the stock phrase for one specific thing: a job, a habit, a story they'd actually tell."),
   },
   {
     field: "want",
     phrases: ["makes me laugh", "make me laugh", "someone kind", "someone nice", "someone honest", "partner in crime", "good vibes", "my other half",
       "someone to share", "adventures with", "someone genuine", "real connection"],
-    tip: "A specific want comes up on the date: what would they actually be hoping to see someone do?",
+    tip: clientMsg("A specific want comes up on the date: what would they actually be hoping to see someone do?"),
   },
   {
     field: "dealbreaker",
     phrases: ["liars", "lying", "rudeness", "rude to waiters", "bad hygiene", "smoking", "dishonesty", "arrogance", "fake people", "drama"],
-    tip: "Make the dealbreaker theirs: an odd, specific thing the audience would never guess.",
+    tip: clientMsg("Make the dealbreaker theirs: an odd, specific thing the audience would never guess."),
   },
 ];
 
@@ -108,13 +112,13 @@ const GENERIC_TRAITS = new Set([
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
 
 /** The stock phrases and generic traits a sheet leans on. Pure: the builder runs it as you type. */
-export function findCliches(sheet: SheetDraft): Cliche[] {
+export function findCliches(sheet: SheetDraft, tr: Translate = english): Cliche[] {
   const out: Cliche[] = [];
   for (const group of PHRASES) {
     const text = norm(String(sheet[group.field] ?? ""));
     for (const phrase of group.phrases) {
       if (text.includes(norm(phrase))) {
-        out.push({ field: group.field, phrase, tip: group.tip });
+        out.push({ field: group.field, phrase, tip: tr(group.tip) });
         break; // one nudge per field is plenty
       }
     }
@@ -124,7 +128,7 @@ export function findCliches(sheet: SheetDraft): Cliche[] {
     out.push({
       field: "traits",
       phrase: generic.join(", "),
-      tip: `“${generic[0]}” is how half the cast describes itself. Try a trait only they would have: “collects bad puns”, “allergic to small talk”.`,
+      tip: tr(clientMsg("“{trait}” is how half the cast describes itself. Try a trait only they would have: “collects bad puns”, “allergic to small talk”."), { trait: generic[0] }),
     });
   }
   return out;
@@ -188,14 +192,14 @@ const BIO_LOOKALIKE_AT = 0.22;
 const SAME_JOB_BIO_AT = 0.1;
 
 /** Why two sheets read as near-twins, or null. Pure. */
-export function lookalikeWhy(a: SheetDraft, b: SheetDraft, bName: string): { why: string; score: number } | null {
+export function lookalikeWhy(a: SheetDraft, b: SheetDraft, name: string, tr: Translate = english): { why: string; score: number } | null {
   const whole = likeness(a, b);
-  if (whole >= LOOKALIKE_AT) return { why: `${bName} reads a lot like this one.`, score: whole };
+  if (whole >= LOOKALIKE_AT) return { why: tr("{name} reads a lot like this one.", { name }), score: whole };
   const bio = jaccard(bioWords(a), bioWords(b));
-  if (bio >= BIO_LOOKALIKE_AT) return { why: `${bName}'s bio is close to this one's.`, score: bio };
+  if (bio >= BIO_LOOKALIKE_AT) return { why: tr("{name}'s bio is close to this one's.", { name }), score: bio };
   const jobA = workWords(a), jobB = workWords(b);
   const sharedJob = [...jobA].some((w) => jobB.has(w) || bioWords(b).has(w)) || [...jobB].some((w) => bioWords(a).has(w));
-  if (sharedJob && bio >= SAME_JOB_BIO_AT) return { why: `${bName} does the same kind of work and has a similar story.`, score: bio + 0.1 };
+  if (sharedJob && bio >= SAME_JOB_BIO_AT) return { why: tr("{name} does the same kind of work and has a similar story.", { name }), score: bio + 0.1 };
   return null;
 }
 
@@ -634,33 +638,33 @@ export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
   return twinTells(a, b).tells;
 }
 
-function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: number } {
+function twinTells(a: SheetDraft, b: SheetDraft, tr: Translate = english): { tells: string[]; strong: number } {
   const out: string[] = [];
   const temperament = sameTemperamentWant(a, b);
-  if (temperament) out.push(`the same traits (${temperament.join(", ")}) and a near-identical want`);
+  if (temperament) out.push(tr("the same traits ({traits}) and a near-identical want", { traits: temperament.join(", ") }));
   const theirNumbers = oddNumbersIn(b);
   const number = [...oddNumbersIn(a)].find((n) => theirNumbers.has(n));
-  if (number) out.push(`the number ${number}`);
+  if (number) out.push(tr("the number {n}", { n: number }));
   const phrase = sharedTraitPhrase(a, b);
   if (phrase) out.push(`"${phrase}"`);
   const opener = voiceOpener(a);
-  if (opener && opener === voiceOpener(b)) out.push(`a voice that starts "${opener}"`);
+  if (opener && opener === voiceOpener(b)) out.push(tr("a voice that starts \"{word}\"", { word: opener }));
   const theirYears = yearsIn(b);
   const year = [...yearsIn(a)].find((y) => theirYears.has(y));
-  if (year) out.push(`the year ${year}`);
+  if (year) out.push(tr("the year {year}", { year }));
   const age = ageOf(a);
-  if (age && age === ageOf(b)) out.push(`age ${age}`);
+  if (age && age === ageOf(b)) out.push(tr("age {n}", { n: age }));
   const phrase3 = sharedPhrase(a, b);
   if (phrase3) out.push(`"${phrase3.phrase}"`);
   // #2671: a counted detail the shared phrase doesn't already name.
   const detail = sharedCountedDetail(a, b);
   if (detail && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${detail.count} `))) out.push(`"${detail.phrase}"`);
   const craft = sameCraft(a, b);
-  if (craft && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${craft} `))) out.push(`the same craft (${craft})`);
+  if (craft && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${craft} `))) out.push(tr("the same craft ({thing})", { thing: craft }));
   const theirAges = ageEvents(b);
   const event = [...ageEvents(a)].find((e) => theirAges.has(e));
-  if (event) out.push(`something that happened at ${event}`);
-  if (sameDealbreaker(a, b)) out.push("a near-identical dealbreaker");
+  if (event) out.push(tr("something that happened at {age}", { age: event }));
+  if (sameDealbreaker(a, b)) out.push(tr("a near-identical dealbreaker"));
   return { tells: out, strong: (phrase3?.strong === true ? 1 : 0) + (temperament ? 1 : 0) };
 }
 
@@ -670,8 +674,8 @@ function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: num
  * flag it. So the same multi-word trait and the same whole want frame are a twin ("secretly sentimental" and "someone
  * who will sit through a"), where the trait and three words in common are still two.
  */
-export function profileTwin(a: SheetDraft, b: SheetDraft): { tells: string[]; points: number; twin: boolean } {
-  const { tells, strong } = twinTells(a, b);
+export function profileTwin(a: SheetDraft, b: SheetDraft, tr: Translate = english): { tells: string[]; points: number; twin: boolean } {
+  const { tells, strong } = twinTells(a, b, tr);
   const points = tells.length + strong;
   return { tells, points, twin: points >= PROFILE_TWIN_SIGNALS };
 }
@@ -1100,7 +1104,7 @@ export async function dealJobs(db: Db, sheet: SheetDraft, others: SheetDraft[], 
 }
 
 /** The concrete suggestion: free names (keeping nothing that's close to the twin's) and jobs nobody recent has. */
-async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], recent: Compared[], rows: Compared[], by: string | null, fits: Fits): Promise<RenameSuggestion> {
+async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], recent: Compared[], rows: Compared[], by: string | null, fits: Fits, tr: Translate): Promise<RenameSuggestion> {
   const seed = [...(sheet.name ?? "x")].reduce((n, ch) => n + ch.charCodeAt(0), 0);
   const rotate = <T,>(xs: T[]) => xs.map((_, i) => xs[(seed + i) % xs.length]);
   const surnameOf = surname(sheet.name);
@@ -1114,14 +1118,21 @@ async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], re
     : new Set<string>();
   const names = candidates.filter((n) => !taken.has(n.toLowerCase())).slice(0, 3);
   const jobs = await dealJobs(db, sheet, [...recent, ...twins, ...jobsOnly(rows)], 3, by, fits);
-  const who = twins.map((t) => t.name).join(", ");
-  return {
-    names,
-    jobs,
-    text:
-      `Too close to ${who} (made in the last ${RECENT_HOURS} hours): a close name and the same job. Pick a different job or name before saving` +
-      `${names.length ? `: a name like ${names.join(", ")}` : ""}${jobs.length ? `${names.length ? ", or" : ":"} a job like ${jobs.join(", ")}` : ""}.`,
-  };
+
+  return { names, jobs, text: renameLine(twins.map((t) => t.name).join(", "), names.join(", "), jobs.join(", "), tr) };
+}
+
+/** The suggestion in a sentence. The jobs are the show's own list, in English: another language hears of the names alone. */
+function renameLine(who: string, names: string, jobs: string, tr: Translate): string {
+  if (tr === english && jobs) {
+    const free = names ? `a name like ${names}, or a job like ${jobs}` : `a job like ${jobs}`;
+
+    return `Too close to ${who} (made in the last ${RECENT_HOURS} hours): a close name and the same job. Pick a different job or name before saving: ${free}.`;
+  }
+
+  return names
+    ? tr("Too close to {who} (made in the last {n} hours): a close name and the same job. Pick a different job or name before saving: a name like {names}.", { who, n: RECENT_HOURS, names })
+    : tr("Too close to {who} (made in the last {n} hours): a close name and the same job. Pick a different job or name before saving.", { who, n: RECENT_HOURS });
 }
 
 /** Both sheets' hookSentences and the hook terms' weights, for twinWhy's hook signal (#1177). */
@@ -1131,38 +1142,43 @@ export type HookPair = { mine: Set<string>[]; theirs: Set<string>[]; weight: (te
  * Why `sheet` reads like `other`, from every signal, with a score for ordering; or null. Pure, given the term weights.
  * `hooks`: both sheets' sentences and their weights, for a shared hook (#1177); left out, that signal isn't read.
  */
-export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, otherTerms: Set<string>, weight: (term: string) => number, hooks?: HookPair): (Lookalike & { score: number }) | null {
-  const base = { id: other.id, name: other.name };
+export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, otherTerms: Set<string>, weight: (term: string) => number, hooks?: HookPair, tr: Translate = english): (Lookalike & { score: number }) | null {
+  const { id, name } = other;
+  const base = { id, name };
   const concept = conceptSimilarity(terms, otherTerms, weight);
-  const both = concept.shared.length ? ` (both: ${concept.shared.map((t) => asWritten(t, sheet)).join(", ")})` : "";
+  const words = concept.shared.map((t) => asWritten(t, sheet)).join(", ");
   if (concept.score >= CONCEPT_TWIN_AT && concept.count >= CONCEPT_TWIN_TERMS) {
-    return { ...base, kind: "concept", why: `${other.name} reads a lot like this one${both}.`, score: 1 + concept.score };
+    return { ...base, kind: "concept", why: tr("{name} reads a lot like this one (both: {words}).", { name, words }), score: 1 + concept.score };
   }
-  const alike = lookalikeWhy(sheet, other, other.name);
+  const alike = lookalikeWhy(sheet, other, name, tr);
   if (alike) return { ...base, kind: "concept", why: alike.why, score: 1 + alike.score };
   const hook = hooks ? sharedHook(hooks.mine, hooks.theirs, hooks.weight) : null;
   if (hook) {
     const yours = hookAsWritten(sheet, hook.mine, hook.terms);
     const theirs = hookAsWritten(other, hook.theirs, hook.terms);
-    return { ...base, kind: "concept", why: `${other.name} has the same hook as this one (yours: "${yours}"; theirs: "${theirs}").`, score: 0.9 + hook.score / 10 };
+    return { ...base, kind: "concept", why: tr("{name} has the same hook as this one (yours: \"{yours}\"; theirs: \"{theirs}\").", { name, yours, theirs }), score: 0.9 + hook.score / 10 };
   }
   const traits = sharedTraits(sheet, other);
   if (traits.length >= SAME_TEMPERAMENT_TRAITS && concept.count >= SAME_TEMPERAMENT_TERMS) {
-    return { ...base, kind: "concept", why: `${other.name} has the same temperament (${traits.join(", ")}) and a similar story${both}.`, score: 0.8 + concept.score };
+    return { ...base, kind: "concept", why: tr("{name} has the same temperament ({traits}) and a similar story (both: {words}).", { name, traits: traits.join(", "), words }), score: 0.8 + concept.score };
   }
-  const { tells, points, twin } = profileTwin(sheet, other);
+  const { tells, points, twin } = profileTwin(sheet, other, tr);
   if (twin) {
-    return { ...base, kind: "concept", why: `${other.name} reads like the same character made twice (both: ${tells.join(", ")}).`, score: 0.7 + points / 10 };
+    return { ...base, kind: "concept", why: tr("{name} reads like the same character made twice (both: {tells}).", { name, tells: tells.join(", ") }), score: 0.7 + points / 10 };
   }
   const first = firstName(sheet.name);
   const sameFirst = first.length >= 3 && first === firstName(other.name);
   const closeSurname = surnamesClose(sheet.name, other.name);
   if ((sameFirst || closeSurname) && concept.count >= NAMED_TWIN_TERMS) {
-    return { ...base, kind: "concept", why: `${other.name} has a name and a story close to this one's${both}.`, score: 1 + concept.score };
+    return { ...base, kind: "concept", why: tr("{name} has a name and a story close to this one's (both: {words}).", { name, words }), score: 1 + concept.score };
   }
   if (sameFirst) {
-    const cap = first[0].toUpperCase() + first.slice(1);
-    return { ...base, kind: "name", why: `There's already someone called ${cap} on the show (${other.name}). Two on one date blur together: a different first name keeps them apart.`, score: 0.5 };
+    const why = tr("There's already someone called {first} on the show ({name}). Two on one date blur together: a different first name keeps them apart.", {
+      first: first[0].toUpperCase() + first.slice(1),
+      name,
+    });
+
+    return { ...base, kind: "name", why, score: 0.5 };
   }
   return null;
 }
@@ -1183,6 +1199,7 @@ async function lookalikesWithRecent(
   sheet: SheetDraft,
   excludeId: string | null,
   limit: number,
+  tr: Translate = english,
 ): Promise<{ found: Lookalike[]; recent: Compared[]; rows: Compared[]; all: Found[]; fits: Fits }> {
   const recentSql = `created_at > now() - interval '${RECENT_HOURS} hours'`;
   const extra = `created_via = 'mcp' and not is_house as agent, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as made_at`;
@@ -1227,16 +1244,17 @@ async function lookalikesWithRecent(
     // The concepts the two share (the rarest first), kept for the archetype a recent-twin warning names (2.6.0).
     const shared = () => conceptSimilarity(terms, rowTerms[i], weight).shared;
     if (name && r.name.trim().toLowerCase() === name) {
-      found.push({ id: r.id, name: r.name, kind: "concept", why: `There's already someone called ${r.name} on the show.`, score: 3, shared: shared(), row: r });
+      found.push({ id: r.id, name: r.name, kind: "concept", why: tr("There's already someone called {name} on the show.", { name: r.name }), score: 3, shared: shared(), row: r });
       continue;
     }
     // 2.4.3: a recent character with a close name doing the same job reads as the same one, whatever else differs.
     const job = r.recent ? nameAndJobClose(sheet, r) : null;
     if (job) {
-      found.push({ id: r.id, name: r.name, kind: "concept", recent: true, name_and_job: true, why: `${r.name}, made in the last ${RECENT_HOURS} hours, has a close name and the same job (${job.slice(0, 2).join(", ")}).`, score: 2.5, shared: shared(), row: r });
+      const why = tr("{name}, made in the last {n} hours, has a close name and the same job ({words}).", { name: r.name, n: RECENT_HOURS, words: job.slice(0, 2).join(", ") });
+      found.push({ id: r.id, name: r.name, kind: "concept", recent: true, name_and_job: true, why, score: 2.5, shared: shared(), row: r });
       continue;
     }
-    const twin = twinWhy(sheet, r, terms, rowTerms[i], weight, { mine: hooks, theirs: rowHooks[i], weight: hookWeight });
+    const twin = twinWhy(sheet, r, terms, rowTerms[i], weight, { mine: hooks, theirs: rowHooks[i], weight: hookWeight }, tr);
     if (twin) found.push({ ...twin, shared: shared(), row: r });
   }
   const sorted = found.sort((x, y) => y.score - x.score);
@@ -1308,9 +1326,9 @@ export async function recentAgentTwins(
 const words = (s: string | undefined) => (s ?? "").trim().split(/\s+/).filter(Boolean).length;
 
 /** The voice tips as the web builder words them (its steps by name). */
-const TIP_VOICE = "Write how they talk (the Voice step). It's the biggest lever for a date that sounds like them.";
-const TIP_LINES = "Add a couple of lines exactly as they'd say them (Sound like them).";
-const TIP_TELLS = "Give them a tell or two: what they do when they're nervous, or smitten.";
+const TIP_VOICE = msg("Write how they talk (the Voice step). It's the biggest lever for a date that sounds like them.");
+const TIP_LINES = msg("Add a couple of lines exactly as they'd say them (Sound like them).");
+const TIP_TELLS = msg("Give them a tell or two: what they do when they're nervous, or smitten.");
 /**
  * #2666 (the 2026-12-04-0758 run: "the tips still say 'give them a tell' though my voice field describes two tells"): the
  * same tips for an agent, naming the field each one counts (scoreSheet reads only extras.lines and extras.tells), since an
@@ -1330,7 +1348,7 @@ export function originalityForAgents<T extends object>(report: T): T {
 }
 
 /** The score and the nudges, from the clichés and lookalikes already found. Pure. */
-export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookalike[]): OriginalityReport {
+export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookalike[], tr: Translate = english): OriginalityReport {
   const e = sheet.extras ?? {};
   const lines = Object.values(e.lines ?? {}).filter(Boolean).length;
   const tells = Object.values(e.tells ?? {}).filter(Boolean).length;
@@ -1341,23 +1359,24 @@ export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookal
   let score = 50;
   const tips: string[] = [];
   if (words(sheet.bio) >= 15) score += 10;
-  else tips.push("Give the bio one specific detail — a job, a habit, a story they'd tell. Thin bios make generic dates.");
+  else tips.push(tr("Give the bio one specific detail — a job, a habit, a story they'd tell. Thin bios make generic dates."));
   if (sheet.voice?.trim()) score += 10;
-  else tips.push(TIP_VOICE);
+  else tips.push(tr(TIP_VOICE));
   if (lines >= 2) score += 10;
-  else tips.push(TIP_LINES);
+  else tips.push(tr(TIP_LINES));
   if (tells >= 2) score += 5;
-  else tips.push(TIP_TELLS);
+  else tips.push(tr(TIP_TELLS));
   if (details >= 3) score += 5;
-  else if (details === 0) tips.push("A few details (a job, a quirk, a profile prompt) give their dates something real to talk about.");
-  else tips.push(`${3 - details === 1 ? "One more detail" : "Two more details"} (a hometown, a hidden talent, a profile prompt) would give their dates more to talk about.`);
+  else if (details === 0) tips.push(tr("A few details (a job, a quirk, a profile prompt) give their dates something real to talk about."));
+  else if (details === 1) tips.push(tr("Two more details (a hometown, a hidden talent, a profile prompt) would give their dates more to talk about."));
+  else tips.push(tr("One more detail (a hometown, a hidden talent, a profile prompt) would give their dates more to talk about."));
   score += (e.never_says?.length ? 5 : 0) + (words(sheet.want) >= 6 ? 5 : 0);
   score -= Math.min(30, cliches.length * 10);
   // A character that reads like another costs more than one that only shares a first name.
   if (similar.some((s) => s.kind !== "name")) score -= 20;
   else if (similar.length) score -= 10;
   for (const c of cliches) tips.unshift(c.tip);
-  for (const s of similar) tips.unshift(s.kind === "name" ? s.why : `${s.why} What makes yours different?`);
+  for (const s of similar) tips.unshift(s.kind === "name" ? s.why : tr("{why} What makes yours different?", { why: s.why }));
   const final = Math.max(0, Math.min(100, score));
   const twin = similar.some((s) => s.kind !== "name");
   const verdict = twin || final < ORIGINALITY_FINE_FROM ? "consider changing" : final >= ORIGINALITY_STANDS_OUT_FROM ? "stands out" : "fine to create";
@@ -1392,13 +1411,14 @@ export async function originality(
   excludeId: string | null = null,
   also: Lookalike[] | Promise<Lookalike[]> = [],
   by: string | null = null,
+  tr: Translate = english,
 ): Promise<OriginalityReport> {
-  const [words, more] = await Promise.all([lookalikesWithRecent(db, sheet, excludeId, 3), Promise.resolve(also).catch(() => [])]);
+  const [words, more] = await Promise.all([lookalikesWithRecent(db, sheet, excludeId, 3, tr), Promise.resolve(also).catch(() => [])]);
   const { recent, rows } = words;
   const found = [...words.found, ...more.filter((c) => !words.found.some((f) => f.id === c.id))].slice(0, 3);
-  const report = scoreSheet(sheet, findCliches(sheet), found);
+  const report = scoreSheet(sheet, findCliches(sheet, tr), found, tr);
   const close = found.filter((f) => f.name_and_job).flatMap((f) => rows.filter((r) => r.id === f.id));
   if (!close.length) return report;
-  const suggestion = await renameSuggestion(db, sheet, close, recent, rows, by, words.fits);
+  const suggestion = await renameSuggestion(db, sheet, close, recent, rows, by, words.fits, tr);
   return { ...report, suggestion, tips: [suggestion.text, ...report.tips.filter((t) => t !== suggestion.text)].slice(0, 5) };
 }

@@ -17,11 +17,13 @@ import { threadIdFor } from "@/lib/companion";
 import { newsletterOpen } from "@/lib/newsletter";
 import { planLink } from "@/lib/paid-plans";
 import { paymentLinkFromEnv } from "@/lib/stripe";
-import { jobUsability } from "@/lib/connections";
+import { jobUsability, keyStoppedLine } from "@/lib/connections";
 import { getDb, type Db } from "@/lib/db";
 import { decideTraced } from "@/lib/engine";
 import { getEpisodeView, listFeed, toEpisodeJson, type CharacterRef, type StoredEpisode } from "@/lib/game";
 import { handle, json, parseBody, readJson, session, userIdFromRequest, type Session } from "@/lib/http";
+import { askedT } from "@/lib/i18n/server";
+import { clientMsg, english, msg } from "@/lib/i18n/translate";
 import { inStoreApp } from "@/lib/store-app";
 import { crisisAware, str } from "@/lib/crisis";
 import { frontierAuthorized } from "@/lib/model";
@@ -51,7 +53,7 @@ import {
 } from "@/lib/rules";
 import { checkFields, contentMessage } from "@/lib/safety";
 import { coupledSql, currentPartners, settleCharacter, takenSql } from "@/lib/partners";
-import { takenMessage } from "@/lib/partners-shared";
+import { takenMessage, takenNote } from "@/lib/partners-shared";
 import { seasonCastIds, seasonFanCastIds } from "@/lib/season-cast";
 import { weekAt } from "@/lib/seasons";
 import { checkSecondDate } from "@/lib/second-date";
@@ -240,6 +242,7 @@ async function blindMatch(db: Db, userId: string, own: CharacterRow): Promise<Ch
 // crisis_resources whatever else it says.
 export const POST = crisisAware("date_note", (body) => [str(body.note), str(body.opening)], handle(async (req) => {
   const sess = session(req);
+  const t = askedT(req);
   // M10 kill switch: a paused system takes no date and spends nothing (PRD: an episode fails closed).
   if (generationPaused()) return json({ error: "generation_paused", message: PAUSED_MESSAGE }, 503, sess);
   const input = parseBody(EpisodeInput, await readJson(req), "invalid_request");
@@ -247,7 +250,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
   if (input.note) {
     const verdict = checkFields({ note: input.note });
     if (!verdict.ok) {
-      return json({ error: "content_rejected", reason: verdict.reason, field: "note", message: contentMessage(verdict.reason, "Keep the note clean: no real people, minors or sexual content.") }, 422, sess);
+      return json({ error: "content_rejected", reason: verdict.reason, field: "note", message: t(contentMessage(verdict.reason, msg("Keep the note clean: no real people, minors or sexual content."))) }, 422, sess);
     }
   }
 
@@ -273,7 +276,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
   // happen, on the show's model.
   const usable = await jobUsability(db, sess.userId, "text");
   if ((usable.state === "over_cap" && usable.cap.on_cap === "pause") || usable.state === "failing") {
-    return json({ error: "key_paused", message: usable.message, connect: "/account/keys#dates" }, 409, sess);
+    return json({ error: "key_paused", message: keyStoppedLine(usable.message, t), connect: "/account/keys#dates" }, 409, sess);
   }
 
   // One partner (lib/partners.ts): a character that's with someone dates only them until it cools off. One left to
@@ -284,16 +287,12 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
   ).rows[0]?.taken;
   if (ownTaken) {
     const [with_] = await currentPartners(db, own.id, sess.userId);
-    return json(
-      {
-        error: "taken",
-        field: "partner_id",
-        // #514: name the rule and the exact fields that reopen them (the card, for people; update_character, for agents).
-        message: takenMessage(shortName(own.name), { mine: true, partner: with_?.name ?? null }),
-      },
-      409,
-      sess,
-    );
+    const name = shortName(own.name);
+    const partner = with_?.name ?? null;
+
+    // #514: name the rule and the exact fields that reopen them (the card, for people; update_character, for agents, who
+    // read English).
+    return json({ error: "taken", field: "partner_id", message: t === english ? takenMessage(name, { mine: true, partner }) : takenNote(name, partner, t) }, 409, sess);
   }
 
   // A group night's table (lib/group-dates.ts): resolved before the partner, because a mixer rotation's partner is
@@ -352,7 +351,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
       casting = Boolean(partner);
     }
     partner ??= await blindMatch(db, sess.userId, own);
-    if (!partner) return json({ error: "partner_not_available", message: "There's nobody left for a blind date with them right now: pick someone from the deck." }, 422, sess);
+    if (!partner) return json({ error: "partner_not_available", message: t("There's nobody left for a blind date with them right now: pick someone from the deck.") }, 422, sess);
   } else {
     if (input.proposal_id && !(await acceptableProposal(db, sess.userId, input.proposal_id, own.id, input.partner_id ?? ""))) {
       return json({ error: "proposal_unavailable", message: "That proposal isn't open any more." }, 409, sess);
@@ -397,19 +396,16 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     if (!partner && input.partner_id && (await areUnmatched(db, own.id, input.partner_id))) {
       const them = (await db.query<{ name: string }>(`select name from characters where id::text = $1`, [input.partner_id])).rows[0];
       const [x, y] = pairNames(own.name, them?.name);
-      return json({ error: "unmatched", message: unmatchedMessage(x, y) }, 409, sess);
+      return json({ error: "unmatched", message: unmatchedMessage(x, y, t) }, 409, sess);
     }
     if (!partner) {
-      return json(
-        {
-          error: "partner_not_available",
-          message: swipeGateOn()
-            ? `That character can't be asked out yet. ${MATCH_FIRST}`
-            : "That character can't be asked out: pick one of this season's house cast or a character that's open to dates (and to characters like yours: some are open only to people's characters, some only to agents'), or ask for a blind date with blind: true.",
-        },
-        422,
-        sess,
-      );
+      // Said for agents too, who read English: anyone else is told the short of it.
+      const why = swipeGateOn()
+        ? `That character can't be asked out yet. ${MATCH_FIRST}`
+        : "That character can't be asked out: pick one of this season's house cast or a character that's open to dates (and to characters like yours: some are open only to people's characters, some only to agents'), or ask for a blind date with blind: true.";
+      const message = t === english ? why : t("That character can't be asked out right now: pick someone else, or send yours on a blind date.");
+
+      return json({ error: "partner_not_available", message }, 422, sess);
     }
     // Premium house characters date only their buyers. Checked before the model call, so it costs nothing.
     if (partner.premium_sku && !(await ownsSku(db, sess.userId, partner.premium_sku))) {
@@ -461,7 +457,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     );
   }
   if (!group) {
-    const r = await roleplayForBooking(db, sess.userId, own, partner, bookingAsk(input.roleplay, input.my_role, input.opening));
+    const r = await roleplayForBooking(db, sess.userId, own, partner, bookingAsk(input.roleplay, input.my_role, input.opening), t);
     if (!r.ok) return json({ error: r.error, field: "roleplay", message: r.message }, r.status, sess);
     roleplay = r.roleplay;
   }
@@ -497,8 +493,8 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
         error: "too_many_dates",
         message:
           over === "self"
-            ? "That's a lot of dates in a short time. Nothing was used up: you can start another within the hour."
-            : "Lots of people on your network are starting dates right now. Nothing was used up: try again in a few minutes.",
+            ? t("That's a lot of dates in a short time. Nothing was used up: you can start another within the hour.")
+            : t("Lots of people on your network are starting dates right now. Nothing was used up: try again in a few minutes."),
         retry_after_seconds: over === "self" ? 3600 : 600,
       },
       429,
@@ -508,7 +504,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
   // And across everyone (lib/limits.ts dateStartAllLimits): a crowd of fresh cookies and addresses stops at a day's worth.
   // Same exemptions as above: the owner's key, and in-process calls with no address.
   if (!useFrontier && visitorKey(req.headers) && (await overLimit(db, "date_start_all", "all", dateStartAllLimits()))) {
-    return json(SHOW_FULL_TODAY, 429, sess);
+    return json({ ...SHOW_FULL_TODAY, message: t(SHOW_FULL_TODAY.message) }, 429, sess);
   }
 
   // One of this week's free dates, or a pack date (M4). Taken before the model call, so parallel requests
@@ -693,7 +689,7 @@ async function writeAndSave(
   }
   if (!saved.rows.length) {
     return json(
-      { error: "match_unavailable", message: "That match is no longer available. Nothing was saved; try another date." },
+      { error: "match_unavailable", message: clientMsg("That match is no longer available. Nothing was saved; try another date.") },
       409,
       sess,
     );

@@ -5,9 +5,12 @@ import { useState, type FormEvent } from "react";
 import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
 import { requestJson } from "@/app/request";
-import { useT } from "@/app/I18nProvider";
+import { useWords } from "@/app/I18nProvider";
+import { wordsLocale } from "@/app/weekly-time";
 import { useStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
+import { msg } from "@/lib/i18n/translate";
+import type { Words } from "@/lib/i18n/words";
 
 /** One pack on sale, as the 429 lists it (lib/catalog.ts onSale). */
 export type WallPack = { sku: string; name: string; price_cents: number; episodes: number };
@@ -47,9 +50,10 @@ export function outOfDatesFrom(data: Record<string, unknown>): OutOfDatesData | 
 const price = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`);
 
 /** "Monday" (the week resets Monday 00:00 UTC, which is Sunday evening in the Americas: the viewer's own day). */
-function resetDay(iso: string): string {
+function resetDay(iso: string, { t, locale }: Words): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "Monday" : d.toLocaleDateString(undefined, { weekday: "long" });
+
+  return Number.isNaN(d.getTime()) ? t("Monday") : d.toLocaleDateString(wordsLocale(locale), { weekday: "long" });
 }
 
 /**
@@ -60,7 +64,8 @@ function resetDay(iso: string): string {
  * Nothing here changes points, pairings or endings.
  */
 export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData; first: string }) {
-  const t = useT();
+  const words = useWords();
+  const { t } = words;
   // In the Google Play app nothing is sold (lib/store-app.ts): the wall says when the free ones come back, and no more.
   const storeApp = useStoreApp();
   const data: OutOfDatesData = storeApp ? { ...wall, packs: [], plan: undefined } : wall;
@@ -68,7 +73,7 @@ export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData
   const [error, setError] = useState<string | null>(null);
   const [signin, setSignin] = useState<string | null>(null);
   const packs = [...data.packs].sort((a, b) => b.episodes - a.episodes);
-  const offer = packs.map((p, i) => (i === 0 ? `${p.episodes} more dates ${price(p.price_cents)}` : `${p.episodes} more ${price(p.price_cents)}`)).join(" · ");
+  const offer = packs.map((p, i) => t(i === 0 ? msg("{n} more dates {price}") : msg("{n} more {price}"), { n: p.episodes, price: price(p.price_cents) })).join(" · ");
 
   async function buy(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +106,7 @@ export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData
   return (
     <div className="out-of-dates card" role="alert" data-out-of-dates>
       <p className="out-of-dates-head">
-        <strong>{fillNodes(t("Out of free dates until {resetDay}."), { resetDay: resetDay(data.resets_at) })}</strong>
+        <strong>{fillNodes(t("Out of free dates until {resetDay}."), { resetDay: resetDay(data.resets_at, words) })}</strong>
       </p>
       <p className="out-of-dates-offer">
         {offer && <span>{offer}</span>}
@@ -113,7 +118,7 @@ export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData
         )}
         {!offer && !data.thread && (
           <>
-            {fillNodes(t("Free dates come back {resetDay}. {link}"), { resetDay: resetDay(data.resets_at), link: storeApp ? null : <Link href={data.shop}>{t("The shop")}</Link> })}
+            {fillNodes(t("Free dates come back {resetDay}. {link}"), { resetDay: resetDay(data.resets_at, words), link: storeApp ? null : <Link href={data.shop}>{t("The shop")}</Link> })}
           </>
         )}
       </p>
@@ -129,7 +134,7 @@ export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData
           <div className="out-of-dates-packs">
             {packs.map((p, i) => (
               <button key={p.sku} type="submit" name="sku" value={p.sku} className={i === 0 ? "primary" : "secondary"} disabled={busy !== null} data-wall-sku={p.sku}>
-                {busy === p.sku ? t("Opening Stripe…") : `${p.name} · ${price(p.price_cents)}`}
+                {busy === p.sku ? t("Opening Stripe…") : `${t("{n} more dates", { n: p.episodes })} · ${price(p.price_cents)}`}
               </button>
             ))}
           </div>

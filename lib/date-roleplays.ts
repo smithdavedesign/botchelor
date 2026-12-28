@@ -22,6 +22,7 @@ import { knownTo } from "./brought";
 import { cantDate, loadDaters, refuseIf, type Dater } from "./brought-gate";
 import type { Db } from "./db";
 import { isHouseBotAgent } from "./house-bots";
+import { english, type T } from "./i18n/translate";
 import { pairNames, shortName } from "./names";
 import { notify } from "./notifications";
 import { DELETED_OWNER } from "./rules";
@@ -216,7 +217,7 @@ export { checkCustomRoleplay };
 type TermsResult = { ok: true; terms: RoleplayTerms } | { ok: false; status: number; error: string; message: string };
 
 /** The terms an input names, from `meId`'s side (my_role is theirs); a refusal says what was wrong. */
-export function resolveTerms(input: TermsInput, meId: string, themId: string): TermsResult {
+export function resolveTerms(input: TermsInput, meId: string, themId: string, t: T = english): TermsResult {
   const no = (status: number, error: string, message: string): TermsResult => ({ ok: false, status, error, message });
   const firstOf = (roles: readonly [string, string] | null): string | null => {
     if (!roles) return meId;
@@ -232,12 +233,12 @@ export function resolveTerms(input: TermsInput, meId: string, themId: string): T
     const raw = Array.isArray(input.custom.roles) ? input.custom.roles : null;
     const roles = raw && clean(raw[0], ROLEPLAY_ROLE_MAX) && clean(raw[1], ROLEPLAY_ROLE_MAX) ? ([clean(raw[0], ROLEPLAY_ROLE_MAX), clean(raw[1], ROLEPLAY_ROLE_MAX)] as [string, string]) : null;
     if (!title || premise.length < 20) return no(422, "invalid_roleplay", `A roleplay of your own needs a title and a premise of at least 20 characters (who the two of them are to each other tonight; up to ${ROLEPLAY_PREMISE_MAX}).`);
-    const wrong = checkCustomRoleplay({ title, premise, roles });
+    const wrong = checkCustomRoleplay({ title, premise, roles }, t);
     if (wrong) return no(422, "roleplay_not_allowed", wrong);
     const first = firstOf(roles);
     if (!first) return no(422, "invalid_role", `my_role names neither role: "${roles![0]}" or "${roles![1]}" (or 0/1).`);
     // One written for the date has no card, so its opening can only be one they wrote too.
-    const opens = resolveOpening(input.opening, null);
+    const opens = resolveOpening(input.opening, null, t);
     if (!opens.ok) return no(opens.status, opens.error, opens.message);
     return { ok: true, terms: { id: "custom", title, icon: "✨", premise, roles, first, ...(opens.opening ? { opening: opens.opening } : {}) } };
   }
@@ -245,7 +246,7 @@ export function resolveTerms(input: TermsInput, meId: string, themId: string): T
   if (!def) return no(422, "unknown_roleplay", "Name one of the show's roleplays by its id (my_roleplays with catalog: true lists them), or write your own with custom: { title, premise, roles? }.");
   const first = firstOf(def.roles);
   if (!first) return no(422, "invalid_role", `my_role names neither role in "${def.title}": "${def.roles![0]}" or "${def.roles![1]}" (or 0/1).`);
-  const opens = resolveOpening(input.opening, def.card.openings);
+  const opens = resolveOpening(input.opening, def.card.openings, t);
   if (!opens.ok) return no(opens.status, opens.error, opens.message);
   return { ok: true, terms: { ...termsFor(def, first), ...(opens.opening ? { opening: opens.opening } : {}) } };
 }
@@ -500,6 +501,7 @@ export async function roleplayForBooking(
   own: { id: string; name: string },
   partner: { id: string; name: string; owner_id: string | null; is_house: boolean },
   ask: BookingAsk,
+  t: T = english,
 ): Promise<BookingRoleplay> {
   if (ask?.skip) return { ok: true, roleplay: null };
   const named = Boolean(ask && (ask.roleplay_id || ask.custom));
@@ -507,7 +509,7 @@ export async function roleplayForBooking(
   const agreed = live?.status === "agreed" ? live : null;
   const fromRow = (r: Row): DateRoleplay => ({ ...r.terms, agreed: r.answerer_user === null ? "auto" : "both", agreed_id: r.id });
   if (!named) return { ok: true, roleplay: agreed ? fromRow(agreed) : null };
-  const terms = resolveTerms(ask!, own.id, partner.id);
+  const terms = resolveTerms(ask!, own.id, partner.id, t);
   if (!terms.ok) return terms;
   if (agreed && sameTerms(terms.terms, agreed.terms)) return { ok: true, roleplay: fromRow(agreed) };
   if (await agreesAtOnce(db, userId, partner)) return { ok: true, roleplay: { ...terms.terms, agreed: "auto" } };

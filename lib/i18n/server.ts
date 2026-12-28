@@ -60,6 +60,17 @@ export async function urlMetaT(): Promise<{ lang: Locale; t: T }> {
 /** A translator for this request's language, over both halves of its catalog. */
 export const getT = cache(async (): Promise<T> => tFor(await getLocale()));
 
+/**
+ * A route's answer in its asker's language: the one a page of ours sends with the call (app/request.ts `reader`), and
+ * English for anyone who sends none. An agent's call over MCP never does (lib/http.ts internalRequest), so it's told in
+ * English, where getMetaT would go by whatever its client accepts.
+ */
+export function askedT(req: Request): T {
+  const asked = req.headers.get(LOCALE_HEADER);
+
+  return isLocale(asked) ? tFor(asked) : english;
+}
+
 /** Each language's translator, made once: its catalog's two halves are some seven thousand sentences to put together. */
 const TRANSLATORS = new Map<Locale, T>();
 
