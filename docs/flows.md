@@ -371,7 +371,9 @@ fields. The first screen for someone making their **first** character is now one
   (`?sample=1`), a name (`?name=`), the chemistry test's pair or a character to send (`?character=`), and not when this
   browser has a half-filled draft of the form (that draft comes back instead).
 - **The draft** (`POST /api/characters/draft { text, name? }`). The words are held to the sheet's own check first
-  (`checkSheetText`: a minor, a real person or anything past PG is refused before any model reads them). Then one call
+  (`checkSheetText`: a minor, a real person or anything past PG is refused before any model reads them). It reads whose
+  age it is (`lib/age-words.ts`, 2026-12-28): "a widowed detective raising her brother's 9-year-old daughter" and "won a
+  chess cup at age 12" go on, "Mia, 16, plays the trumpet" doesn't. Then one call
   on the show's **free** model (never the paid one) with a prompt that asks for the import reader's labelled fields,
   and the answer goes through that reader (`lib/import-character.ts` `importFromFields`: cut to the builder's limits,
   screened field by field). It comes back as the builder's fields: a name (theirs when they typed one; otherwise
@@ -453,7 +455,9 @@ as a short list the person edits, never as a transcript:
   (`underageChat`, `lib/age-said.ts`; the route looks again). The reader then answers whether either of them is
   (`under_18`, `readerSaysMinor`), for what only the lines around it can tell ("*She's sixteen now*"). Somebody else's
   age ("my son is 12") stops nothing. What describes a character, a card's fields and each kept line, is held to more:
-  no age under 18 there at all (`underageLine`). `tests/fixtures/ages-in-chats.json` holds the lines both are measured on.
+  any age under 18 there is read as the character's (`underageLine`) unless the words say whose it is (their child's) or
+  when it was (their own childhood): `lib/age-words.ts`. `tests/fixtures/ages-in-chats.json` holds the lines both are
+  measured on, and `tests/age-words.test.ts` the ones about whose age it is.
 - **Failure is ordinary.** The reader is down, slow (20 s) or unreadable, a limit is hit, or nothing worth keeping was
   found: the checklist's place shows one sentence and **Open the builder** (and **Try once more** when that could help).
   The identity import is never stopped by its history.
