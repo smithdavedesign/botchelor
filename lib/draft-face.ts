@@ -10,7 +10,7 @@
  * nobody but the person who asked. The save adopts it when it was drawn from exactly the look being saved (the same
  * prompt), and one nobody adopted goes after a day with the hourly portrait sweep. DRAFT_FACE=0 turns it off.
  */
-import { baseImageChanged } from "./adult/base-age";
+import { adoptPortrait } from "./assets";
 import type { Db } from "./db";
 import { drawPortrait, LOOKS_PORTRAIT_VERSION, portraitPromptOf, type PortraitResult, type PortraitSheet } from "./looks-draw";
 
@@ -32,13 +32,7 @@ export async function drawDraftFace(db: Db, sheet: PortraitSheet): Promise<Portr
 export async function adoptDraftFace(db: Db, characterId: string, faceId: string): Promise<boolean> {
   const prompt = portraitPromptOf((await db.query<PortraitSheet>(`select age, extras from characters where id = $1`, [characterId])).rows[0]);
 
-  if (!prompt) return false;
-  const { rows } = await db.query(`update character_assets set character_id = $1 where id = $2 and prompt = $3 and review_status = 'approved' and ${WAITING} returning id`, [characterId, faceId, prompt]);
-
-  if (!rows.length) return false;
-  await baseImageChanged(db, characterId);
-
-  return true;
+  return prompt ? adoptPortrait(db, faceId, characterId, { prompt, promptVersion: LOOKS_PORTRAIT_VERSION }) : false;
 }
 
 /** Drops the faces nobody saved a character for. */
