@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { trackConversion } from "../conversion";
 import { requestJson } from "../request";
 import EmailNotifications from "./EmailNotifications";
+import FirstPassword from "./FirstPassword";
 import ForgotPassword from "./ForgotPassword";
 import MlConsent from "./MlConsent";
 import PasswordSettings from "./PasswordSettings";
@@ -20,7 +21,9 @@ import { msg } from "@/lib/i18n/translate";
 import { COMPANION_FREE_PER_DAY } from "@/lib/companion-shared";
 import { shortName } from "@/lib/names";
 
-type Account = { handle: string | null; has_password: boolean; has_google: boolean };
+/** `name`: what to call it back to its owner, its handle or else its address, masked (lib/auth.ts accountName). */
+type Account = { handle: string | null; name: string | null; has_password: boolean; has_google: boolean };
+
 type Me = {
   points: number;
   authenticated: boolean;
@@ -199,7 +202,7 @@ export default function AccountPanel({
   const authCard =
     me.authenticated && me.account ? (
       <section className="card" id="signed-in">
-        <h2>{me.account.handle ? t("Signed in as {handle}", { handle: me.account.handle }) : t("Signed in")}</h2>
+        <h2>{me.account.name ? t("Signed in as {handle}", { handle: me.account.name }) : t("Signed in")}</h2>
         <p className="muted">
           {t("Your characters and dates follow you across devices.")} {me.points === 1 ? t("1 point so far.") : t("{n} points so far.", { n: me.points })}
         </p>
@@ -332,11 +335,14 @@ export default function AccountPanel({
       </section>
     );
 
+  // An account an email's link made, which signs in with a link and nothing else (lib/link-sign-in.ts).
+  const byLink = me.account !== null && !me.account.has_password && !me.account.has_google;
+
   // Jump links for a signed-in account (the 2026-11-20 mobile audit, C15): the page runs about five phone screens of
   // separate cards, so finding Appearance or Sign out again meant scrolling. Only to cards that are always there for
   // them (email and training cards hide themselves when unavailable, so they're reached through their neighbours).
   const jumps = me.authenticated
-    ? accountJumps({ characters: characters.length, password: Boolean(me.account?.has_password), persona })
+    ? accountJumps({ characters: characters.length, password: Boolean(me.account?.has_password) || byLink, persona })
     : [];
 
   return (
@@ -373,6 +379,7 @@ export default function AccountPanel({
 
       {/* The settings below what's theirs (2026-10-31 UX audit, D8: a signed-in page opened on email and training). */}
       {me.authenticated && me.account?.has_password && <PasswordSettings handle={me.account.handle} />}
+      {me.authenticated && byLink && <FirstPassword onChosen={load} />}
       {me.authenticated && <EmailNotifications confirmed={emailConfirmed} />}
       {me.authenticated && <MlConsent />}
 

@@ -21,6 +21,7 @@ import { readUserId } from "./http";
 import { deleteInBatches } from "./retention";
 
 export type LinkKind = "way_back" | "sign_in";
+
 /** `user_id`: the visitor whose chat it opens, or the account it signs in to. `email`: lower case. */
 export type EmailLink = { id: string; user_id: string; kind: LinkKind; email: string; thread_id: string | null };
 
@@ -33,15 +34,18 @@ const LIFE: Record<LinkKind, number> = { way_back: WAY_BACK_LINK_DAYS * DAY, sig
 
 /** Links one person can be sent: a visitor, or an account asking for its own way in. */
 const PER_PERSON = { minute: 1, day: 5 };
+
 /**
  * Links visitors can have sent to one address, which may be anybody's: `unopened` in all until one of them is opened. A
  * sign-in link only ever goes to an account's own address and may be that account's one way in, so it's held to
  * PER_PERSON alone: with these too, a stranger typing the address could lock its owner out for good.
  */
 const PER_ADDRESS = { hour: 1, day: 3, unopened: 6 };
+
 /** Links asked for from one connection, of both kinds together (lib/limits.ts overLimit, bucket LINK_BUCKET). */
 export const LINK_CONNECTION_LIMITS = { perHour: 5, perDay: 20 };
 export const LINK_BUCKET = "email_link";
+
 /** Days a row is kept after its link was used, or made if it never was (the privacy notice says so). */
 export const LINK_ROWS_KEPT_DAYS = 30;
 
@@ -49,14 +53,15 @@ const ENOUGH = "email_link: enough";
 const GONE = "email_link: gone";
 
 const hashOf = (secret: string): string => createHash("sha256").update(secret).digest("hex");
-const messageOf = (err: unknown): string => (err instanceof Error ? err.message : "");
 
 /* A batch takes no parameters, so what goes into one is written so that it can be nothing but itself: an id checked to be a
    UUID, a text as hex, a time as ISO. */
-const idSql = (id: string): string => {
+export const idSql = (id: string): string => {
   if (!readUserId(id)) throw new Error("email link: not an id");
+
   return `'${id}'`;
 };
+
 const textSql = (text: string): string => `convert_from(decode('${Buffer.from(text, "utf8").toString("hex")}', 'hex'), 'UTF8')`;
 const timeSql = (at: Date): string => `'${at.toISOString()}'::timestamptz`;
 
@@ -75,6 +80,7 @@ export async function makeLink(
   const user = idSql(ask.userId);
   const at = timeSql(now);
   const mine = `user_id = ${user} and kind = '${ask.kind}'`;
+
   const visitors = `
       if (select count(*) filter (where created_at > ${at} - interval '1 hour') >= ${PER_ADDRESS.hour}
               or count(*) filter (where created_at > ${at} - interval '1 day') >= ${PER_ADDRESS.day}
@@ -97,7 +103,7 @@ export async function makeLink(
         values (${idSql(id)}, ${user}, '${ask.kind}', ${email}, '${hashOf(secret)}', ${ask.threadId ? textSql(ask.threadId) : "null"}, ${at}, ${timeSql(new Date(now.getTime() + LIFE[ask.kind]))});
     end $$`);
   } catch (err) {
-    if (messageOf(err).includes(ENOUGH)) return null;
+    if (err instanceof Error && err.message.includes(ENOUGH)) return null;
     throw err;
   }
 
@@ -127,6 +133,7 @@ export async function readLink(db: Db, secret: string, now: Date = new Date()): 
     `select id, user_id, kind, email, thread_id, (used_at is null and replaced_at is null and expires_at > $2) as live from email_links where token_hash = $1`,
     [hashOf(secret), now.toISOString()],
   );
+
   return rows[0] ?? null;
 }
 
@@ -137,7 +144,7 @@ export const useUpSql = (link: Pick<EmailLink, "id">, now: Date = new Date()): s
     end $$`;
 
 /** Whether a batch stopped because its link had been used or replaced by then. */
-export const linkIsGone = (err: unknown): boolean => messageOf(err).includes(GONE);
+export const linkIsGone = (err: Error): boolean => err.message.includes(GONE);
 
 /** Rows past their time go (the daily job): 30 days after the link was used, or made if it never was. */
 export async function pruneEmailLinks(db: Db, now: Date = new Date()): Promise<number> {

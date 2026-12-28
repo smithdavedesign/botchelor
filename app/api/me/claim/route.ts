@@ -1,7 +1,5 @@
 import { accountClaimOn, CLAIM_LIMITS, claimCookie, claimIdentity, offerFromRequest } from "@/lib/account-claim";
-import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
-import { invalidateGraph } from "@/lib/graph-cache";
 import { authFromRequest, handle, json, readJson } from "@/lib/http";
 import { overLimit } from "@/lib/limits";
 
@@ -48,8 +46,5 @@ export const POST = handle(async (req) => {
     if (result.refused === "failed") return json({ error: "claim_failed", message: "That didn't go through, and nothing was moved. Try again." }, 500);
     return answered({ error: "no_offer", message: NOTHING }, result.refused === "off" ? 404 : 403);
   }
-  // Counts only: nothing here says who (the two ids are in account_aliases, and nowhere else).
-  track("identity_claimed", { characters: result.moved.characters.length, dates: result.moved.dates, conversations: result.moved.conversations, pictures: result.moved.pictures });
-  invalidateGraph({ soft: true }); // their characters' pages and lists show the new owner's view on the next refresh (nothing left the public pages)
   return answered({ claimed: true, characters: result.moved.characters.length, dates: result.moved.dates, conversations: result.moved.conversations, pictures: result.moved.pictures });
 });

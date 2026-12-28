@@ -5,10 +5,10 @@ import { requestJson } from "../request";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
-type Status = { status: "off" | "pending" | "on"; email: string | null; google_email: string | null; available: boolean };
+type Status = { status: "off" | "pending" | "on"; email: string | null; own_email: string | null; available: boolean };
 
 /**
- * Email notifications (lib/email.ts) for a signed-in player: on with their Google address in one click, or with
+ * Email notifications (lib/email.ts) for a signed-in player: on with the account's own address in one click, or with
  * another address after its confirmation link. Only what's waiting on them comes at once; the rest is one daily digest.
  */
 export default function EmailNotifications({ confirmed }: { confirmed?: "confirmed" | "invalid" | null }) {
@@ -78,16 +78,16 @@ export default function EmailNotifications({ confirmed }: { confirmed?: "confirm
               {fillNodes(t("Waiting for you to confirm {b}: check its inbox for the link."), { b: <strong>{s.email}</strong> })}
             </p>
           )}
-          {s.google_email && (
+          {s.own_email && (
             <p>
               <button type="button" className="primary" onClick={() => turnOn(null)} disabled={busy}>
-                {fillNodes(t("Email me at {google_email}"), { google_email: s.google_email })}
+                {fillNodes(t("Email me at {google_email}"), { google_email: s.own_email })}
               </button>
             </p>
           )}
           <form onSubmit={submit}>
             <label>
-              {s.google_email ? t("Or another address") : t("Your email")}
+              {s.own_email ? t("Or another address") : t("Your email")}
               <input type="email" name="email" required maxLength={254} autoComplete="email" placeholder={t("you@example.com")} />
             </label>
             <button type="submit" disabled={busy}>

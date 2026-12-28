@@ -380,7 +380,8 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     ? {
         handle: accountRow.handle,
         email: accountRow.email,
-        signs_in_with: [...(accountRow.password ? ["password"] : []), ...(accountRow.google ? ["google"] : [])],
+        // "Email me a link" works for any address on an account (lib/link-sign-in.ts), and is some accounts' only way in.
+        signs_in_with: [...(accountRow.password ? ["password"] : []), ...(accountRow.google ? ["google"] : []), ...(accountRow.email ? ["email_link"] : [])],
         created_at: new Date(accountRow.created_at).toISOString(),
       }
     : null;

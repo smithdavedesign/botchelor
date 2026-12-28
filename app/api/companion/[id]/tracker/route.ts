@@ -25,7 +25,8 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
-  const refused = await companionRefusal(db, req, sess);
+  const refused = await companionRefusal(db, req, sess, id);
+
   if (refused) return refused;
   const r = await getCompanionTracker(db, sess.userId, id);
   if (!r.ok) {
@@ -39,7 +40,8 @@ export const PUT = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
-  const refused = await companionRefusal(db, req, sess);
+  const refused = await companionRefusal(db, req, sess, id);
+
   if (refused) return refused;
   const input = parseBody(Input, await readJson(req), "invalid_request");
   const r = await saveCompanionTracker(db, sess.userId, id, input, () => typedTooMuch(db, req, sess));

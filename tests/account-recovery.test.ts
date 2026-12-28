@@ -212,7 +212,7 @@ describe("the recovery email", () => {
 
   it("is in the account's data export", async () => {
     const user = await account("ann_reads", MAIL);
-    expect((await exportAccount(t.db, user)).account).toEqual({ handle: "ann_reads", email: MAIL, signs_in_with: ["password"], created_at: expect.any(String) });
+    expect((await exportAccount(t.db, user)).account).toEqual({ handle: "ann_reads", email: MAIL, signs_in_with: ["password", "email_link"], created_at: expect.any(String) });
   });
 });
 

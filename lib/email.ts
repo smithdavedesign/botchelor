@@ -3,8 +3,9 @@
  * the in-app inbox and browser push (lib/notifications.ts, lib/push.ts), for players who'd rather hear by email.
  *
  * Built the way email should be:
- *  - **Opt-in only, and confirmed.** Signed-in players choose it on their account page. Their Google sign-in address
- *    is already verified by Google; any other address gets a confirmation link first (double opt-in).
+ *  - **Opt-in only, and confirmed.** Signed-in players choose it on their account page. The account's own address is one
+ *    they've proved already (Google did, or they opened a link sent to it); any other address gets a confirmation link
+ *    first (double opt-in).
  *  - **Few emails.** Only the moments that need you send at once ("Cass's creator said yes to a second date", "a
  *    second date was booked"), at most 3 a day per person; everything else waits for one daily digest.
  *  - **One click out.** Every email carries a signed unsubscribe link and the List-Unsubscribe headers (RFC 8058),
@@ -70,12 +71,12 @@ export function emailAlertReserve(env: Record<string, string | undefined> = proc
 
 /**
  * Mail about the account's own sign-in that the person just asked for: a password reset link, a recovery address to
- * confirm, the notice that the password or that address changed (lib/account-recovery.ts RECOVERY_KINDS), After Dark's
- * PIN reset code (lib/adult/privacy.ts). It has its own reserve beside the cap, as the alerts do, so newsletter
- * sign-ups, confirmations and notifications can never use up the day and lock someone out: it takes the reserve first,
- * then any everyday room left. Cap + alerts + this stay within cap + both reserves: 75 + 15 + 5 = 95, under Resend's free 100 a day.
+ * confirm, the notice that the password or that address changed (lib/account-recovery.ts RECOVERY_KINDS), a link to sign
+ * in with (lib/link-sign-in.ts), After Dark's PIN reset code (lib/adult/privacy.ts). It has its own reserve beside the
+ * cap, as the alerts do, so newsletter sign-ups, confirmations and notifications can never use up the day and lock
+ * someone out: it takes the reserve first, then any everyday room left. Cap + alerts + this stay within cap + both reserves: 75 + 15 + 5 = 95, under Resend's free 100 a day.
  */
-export const ACCOUNT_EMAIL_KINDS: readonly string[] = ["password_reset", "recovery_confirm", "password_changed", "recovery_changed", "pin_reset"];
+export const ACCOUNT_EMAIL_KINDS: readonly string[] = ["password_reset", "recovery_confirm", "password_changed", "recovery_changed", "pin_reset", "sign_in_link"];
 
 export function emailAccountReserve(env: Record<string, string | undefined> = process.env): number {
   const n = Number(env.EMAIL_ACCOUNT_RESERVE?.trim() || 5);
@@ -242,19 +243,19 @@ async function deliver(db: Db, userId: string, kind: string, to: string, subject
 
 /* ------------------------------------------------------ opt-in ------------------------------------------------------ */
 
-export type EmailStatus = { status: "off" | "pending" | "on"; email: string | null; google_email: string | null; available: boolean };
+/** `own_email`: the account's own address, which it can have email at without confirming it again (startEmailOptIn). */
+export type EmailStatus = { status: "off" | "pending" | "on"; email: string | null; own_email: string | null; available: boolean };
 
 export async function emailStatus(db: Db, userId: string): Promise<EmailStatus> {
   const [prefs, account] = await Promise.all([
     db.query<{ email: string; status: "pending" | "on" | "off" }>(`select email, status from email_prefs where user_id = $1`, [userId]),
-    db.query<{ email: string | null; google_sub: string | null }>(`select email, google_sub from accounts where user_id = $1`, [userId]),
+    db.query<{ email: string | null }>(`select email from accounts where user_id = $1`, [userId]),
   ]);
   const p = prefs.rows[0];
-  const a = account.rows[0];
   return {
     status: p?.status ?? "off",
     email: p?.email ?? null,
-    google_email: a?.google_sub && a.email ? a.email : null,
+    own_email: account.rows[0]?.email ?? null,
     available: emailConfig() !== null,
   };
 }
@@ -265,17 +266,27 @@ export const looksLikeEmail = (email: string): boolean => EMAIL.test(email.trim(
 export type OptInResult = { ok: true; status: "on" | "pending" } | { ok: false; status: number; error: string; message: string };
 
 /**
- * Turns email on for a signed-in player. Their Google sign-in address is on at once (Google verified it); any other
- * address is pending until they click the confirmation link we send it.
+ * SQL that's true for an address (`address`: SQL for it, lower case) whose owner turned our email off, from an email's
+ * unsubscribe link or their settings. It stays off until they turn it on themselves: typed into a box by whoever, it is
+ * neither written to nor turned on (lib/way-back.ts, lib/link-sign-in.ts). Mail about signing in still goes (ACCOUNT_EMAIL_KINDS).
+ */
+export const addressOffSql = (address: string): string => `exists (select 1 from email_prefs quiet where lower(quiet.email) = ${address} and quiet.status = 'off')`;
+
+/**
+ * Turns email on for a signed-in player. The account's own address (accounts.email) is on at once: whichever way it got
+ * there, its owner proved it (Google verified it, or they opened a link sent to it). Any other address is pending until
+ * they click the confirmation link we send it.
  */
 export async function startEmailOptIn(db: Db, userId: string, requested: string | null, env: Env = process.env, now = Date.now()): Promise<OptInResult> {
   if (!emailConfig(env)) return { ok: false, status: 503, error: "email_unavailable", message: "Email isn't set up here yet." };
-  const account = (await db.query<{ email: string | null; google_sub: string | null }>(`select email, google_sub from accounts where user_id = $1`, [userId])).rows[0];
+  const account = (await db.query<{ email: string | null }>(`select email from accounts where user_id = $1`, [userId])).rows[0];
+
   if (!account) return { ok: false, status: 403, error: "account_required", message: "Sign in or create an account to get email." };
-  const googleEmail = account.google_sub && account.email ? account.email.toLowerCase() : null;
-  const email = (requested ?? googleEmail ?? "").trim().toLowerCase();
+  const own = account.email?.toLowerCase() ?? null;
+  const email = (requested ?? own ?? "").trim().toLowerCase();
+
   if (!EMAIL.test(email)) return { ok: false, status: 422, error: "invalid_email", message: "That doesn't look like an email address." };
-  const verified = email === googleEmail;
+  const verified = email === own;
   await db.query(
     `insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, $3, $4)
      on conflict (user_id) do update set email = excluded.email, status = excluded.status, confirmed_at = excluded.confirmed_at, updated_at = now()`,
@@ -342,6 +353,12 @@ export async function turnOffEmail(db: Db, userId: string): Promise<void> {
 
 /* ------------------------------------------------- what gets emailed ------------------------------------------------- */
 
+/**
+ * What IMMEDIATE_PER_USER_PER_DAY doesn't count: mail the person asked for (a link, a confirmation, a changed password) and
+ * the digest. Counting it, the links somebody had sent for a chat took the place of that character's own texts.
+ */
+const ASKED_FOR_KINDS: readonly string[] = ["digest", "confirm", "way_back", ...ACCOUNT_EMAIL_KINDS];
+
 /** Called for every notification (lib/notifications.ts): emails at once only the kinds that are waiting on you. */
 export async function emailNow(
   db: Db,
@@ -353,8 +370,8 @@ export async function emailNow(
   const p = (await db.query<{ email: string }>(`select email from email_prefs where user_id = $1 and status = 'on'`, [userId])).rows[0];
   if (!p) return false;
   const sentToday = (await db.query<{ n: number }>(
-    `select count(*)::int as n from email_sends where user_id = $1 and kind <> 'digest' and kind <> 'confirm' and created_at > now() - interval '1 day'`,
-    [userId],
+    `select count(*)::int as n from email_sends where user_id = $1 and kind <> all($2::text[]) and created_at > now() - interval '1 day'`,
+    [userId, ASKED_FOR_KINDS],
   )).rows[0]?.n ?? 0;
   if (sentToday >= IMMEDIATE_PER_USER_PER_DAY) return false;
   const ok = await deliver(db, userId, n.kind, p.email, n.title.replace(/^\S+\s/, ""), [{ title: n.title, body: n.body ?? null, link: n.link ?? null }], "Something on Botchelor is waiting on you:", env);
@@ -407,7 +424,8 @@ export type AccountEmailResult = "sent" | "unavailable" | "capped" | "failed";
 
 /**
  * One email about the account itself that the person just asked for (After Dark's PIN reset code, lib/adult/privacy.ts),
- * to an address the account has already confirmed. Not a notification: no opt-in, and not counted against the
+ * to an address the account has already confirmed; or the link a guest asked for to their own chat, to an address nobody
+ * has (lib/way-back.ts, which holds it to its own limits). Not a notification: no opt-in, and not counted against the
  * per-person notification cap, but it stays inside the show's daily total and is logged with the rest. The house's
  * alerts (ALERT_EMAIL_KINDS) and sign-in mail (ACCOUNT_EMAIL_KINDS) take their own reserves first, then any everyday room
  * left.

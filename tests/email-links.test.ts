@@ -6,12 +6,15 @@ import { linkIsGone, linkNotSent, makeLink, pruneEmailLinks, readLink, useUpSql,
 import { startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
+
 beforeAll(async () => {
   t = await startTestDb();
 });
+
 afterAll(async () => {
   await t.close();
 });
+
 beforeEach(async () => {
   await t.reset();
 });
@@ -80,16 +83,16 @@ describe("using one up", () => {
     const act = [useUpSql(made, later(HOUR)), `insert into account_aliases (alias_id, user_id) values ('${randomUUID()}', '${randomUUID()}')`].join(";\n");
     await t.db.exec(act);
     expect((await readLink(t.db, made.secret, later(HOUR)))?.live).toBe(false);
-    const again = await t.db.exec(act.replace(/values \('[^']+'/, `values ('${randomUUID()}'`)).then(() => null, (e: unknown) => e);
-    expect(linkIsGone(again)).toBe(true);
-    expect(await t.count("account_aliases")).toBe(1);
+    const again = await t.db.exec(act.replace(/values \('[^']+'/, `values ('${randomUUID()}'`)).then(() => null, (e: Error) => e);
+    expect(linkIsGone(again!)).toBe(true);
+    expect((await t.db.query("select 1 from account_aliases")).rows).toHaveLength(1);
   });
 
   it("doesn't happen when the rest fails: the link still works", async () => {
     const made = (await ask())!;
-    const failed = await t.db.exec([useUpSql(made, later(HOUR)), "select 1/0"].join(";\n")).then(() => null, (e: unknown) => e);
+    const failed = await t.db.exec([useUpSql(made, later(HOUR)), "select 1/0"].join(";\n")).then(() => null, (e: Error) => e);
     expect(failed).toBeInstanceOf(Error);
-    expect(linkIsGone(failed)).toBe(false);
+    expect(linkIsGone(failed!)).toBe(false);
     expect((await readLink(t.db, made.secret, later(HOUR)))?.live).toBe(true);
   });
 
@@ -97,8 +100,10 @@ describe("using one up", () => {
     const userId = randomUUID();
     const first = (await ask({ userId }))!;
     const second = (await ask({ userId, email: "b@example.com" }, later(2 * MINUTE)))!;
+
     for (const [link, at] of [[first, later(3 * MINUTE)], [second, later(4 * DAY)]] as const) {
-      expect(linkIsGone(await t.db.exec(useUpSql(link, at)).then(() => null, (e: unknown) => e))).toBe(true);
+      const refused = await t.db.exec(useUpSql(link, at)).then(() => null, (e: Error) => e);
+      expect(linkIsGone(refused!)).toBe(true);
     }
   });
 });
@@ -110,6 +115,7 @@ describe("enough emails", () => {
     const next = (gap: number) => ask({ userId, email: `a${at}@example.com` }, later((at += gap)));
     expect(await next(0)).not.toBeNull();
     expect(await next(30_000)).toBeNull();
+
     for (let i = 0; i < 4; i++) expect(await next(2 * MINUTE)).not.toBeNull();
     expect(await next(2 * HOUR)).toBeNull();
     expect(await next(DAY)).not.toBeNull();
@@ -128,6 +134,7 @@ describe("enough emails", () => {
 
   it("is six in all to an address that never opens one, and starts again once it does", async () => {
     let last: { id: string; secret: string } | null = null;
+
     for (let i = 0; i < 6; i++) expect((last = await ask({}, later(i * DAY * 0.6)))).not.toBeNull();
     expect(await ask({}, later(6 * DAY))).toBeNull();
     expect(await ask({}, later(9 * DAY))).toBeNull();
@@ -137,9 +144,11 @@ describe("enough emails", () => {
 
   it("never keeps an account's owner from their own way in: a stranger's links to that address don't count against it", async () => {
     const account = randomUUID();
+
     for (let i = 0; i < 6; i++) await ask({}, later(i * DAY * 0.6));
     const at = 6 * DAY;
     expect(await ask({}, later(at))).toBeNull();
+
     for (let i = 0; i < 5; i++) expect(await ask({ kind: "sign_in", userId: account }, later(at + i * 2 * MINUTE))).not.toBeNull();
     expect(await ask({ kind: "sign_in", userId: account }, later(at + HOUR))).toBeNull();
   });

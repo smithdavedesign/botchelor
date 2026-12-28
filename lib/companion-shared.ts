@@ -35,9 +35,28 @@ export function companionThreadHref(threadId: string): string {
   return `/companion/${threadId}`;
 }
 
+/** The thread a path of ours opens (companionThreadHref), or null: its page, whatever comes after the id. */
+export const companionThreadIn = (path: string | null | undefined): string | null => /^\/companion\/([0-9a-f-]{36})(?:[/?#]|$)/.exec(path ?? "")?.[1] ?? null;
+
 export const COMPANION_GUEST_REPLIES = 5;
 /** The conversations a guest may open (each starts with a free opener from the character). */
 export const COMPANION_GUEST_THREADS = 3;
+
+/**
+ * What a guest gets on top, once, for an address their character can text them at (lib/way-back.ts): at once, so nobody
+ * has to leave the chat for their inbox to carry on.
+ */
+export const COMPANION_WAY_BACK_REPLIES = 5;
+
+/**
+ * WAY_BACK, on unless "0" (docs/companions.md, "The way back"): the question whether the character should text tomorrow
+ * evening, the box for an address and the email to a guest's. Off, all of that goes and the end of a guest's replies is
+ * what it was; links already sent still work, and so does "Email me a link" on the sign-in card.
+ */
+export const wayBackOn = (env: Record<string, string | undefined> = process.env): boolean => env.WAY_BACK?.trim() !== "0";
+
+/** What the chat says in the browser it began in, once its email's button was pressed in another (lib/way-back.ts openedElsewhere). */
+export const OPENED_ELSEWHERE_MESSAGE = clientMsg("This chat is open where you pressed the email's button. To carry on here, get a link on the account page.");
 
 export function companionGuestReplies(env: Record<string, string | undefined> = process.env): number {
   const n = Number.parseInt((env.COMPANION_GUEST_REPLIES ?? "").trim(), 10);

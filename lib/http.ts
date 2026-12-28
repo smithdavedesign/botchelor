@@ -2,7 +2,7 @@ import { PAUSED_MESSAGE } from "./compute";
 import type { z } from "zod";
 import { afterDarkOnly, afterDarkOrigin } from "./after-dark-host";
 import { clearAdultCookie } from "./age";
-import { readSession, SESSION_RENEW_AFTER_SECONDS, sessionsSignable, signSession, verifySession, type SessionToken } from "./auth";
+import { endedVisitor, readSession, SESSION_RENEW_AFTER_SECONDS, sessionsSignable, signSession, verifySession, type SessionToken } from "./auth";
 import { currentAddress, requestAddress } from "./call-address";
 import { requestLabel, withDbLabel } from "./db-watch";
 import { visitorKey } from "./limits";
@@ -134,6 +134,12 @@ export function signedSession(req: Request): SessionToken | null {
 export function signedIdentityFromCookieStore(store: { get(name: string): { value: string } | undefined }): boolean {
   return verifySession(store.get(SESSION_COOKIE)?.value) !== null;
 }
+
+/** The visitor this browser was until its session was ended (lib/auth.ts endedVisitor), or null: who it was, never who it is. */
+export const endedVisitorFromRequest = (req: Request): string | null => endedVisitor(cookies(req).get(SESSION_COOKIE));
+
+/** endedVisitorFromRequest, from a Next.js server cookie store. */
+export const endedVisitorFromCookieStore = (store: { get(name: string): { value: string } | undefined }): string | null => endedVisitor(store.get(SESSION_COOKIE)?.value);
 
 export function userIdFromRequest(req: Request): string | null {
   return authFromRequest(req)?.userId ?? null;

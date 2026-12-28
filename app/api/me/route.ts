@@ -1,6 +1,6 @@
 import { deleteAccount } from "@/lib/account";
 import { deleteLinkedAgents } from "@/lib/agent-links";
-import { accountForUser, googleConfigured, needsSignIn, sessionsSignable } from "@/lib/auth";
+import { accountForUser, accountName, googleConfigured, needsSignIn, sessionsSignable } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { PLANS, planPrice, portalLink, renewingPlans } from "@/lib/paid-plans";
 import { invalidateGraph } from "@/lib/graph-cache";
@@ -33,7 +33,7 @@ export const GET = handle(async (req) => {
     // Signed in means a session signed in to an account that still exists, not just what the cookie says.
     authenticated: account !== null,
     account: account
-      ? { handle: account.handle_display, has_password: Boolean(account.password_hash), has_google: Boolean(account.google_sub) }
+      ? { handle: account.handle_display, name: accountName(account), has_password: Boolean(account.password_hash), has_google: Boolean(account.google_sub) }
       : null,
     accounts_available: accountsAvailable,
     google_available: googleConfigured(),

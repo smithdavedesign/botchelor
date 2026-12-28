@@ -51,8 +51,8 @@ export const GET = handle(async (req) => {
     const identity = await exchangeGoogleCode(code, oauthRedirectUri(req));
     const current = authFromRequest(req)?.userId ?? crypto.randomUUID();
     const db = await getDb();
-    const isNew = !(await googleAccountExists(db, identity.sub));
-    const userId = await loginWithGoogle(db, current, identity.sub, identity.email);
+    const isNew = !(await googleAccountExists(db, identity));
+    const userId = await loginWithGoogle(db, current, identity);
     // The account's first notice (lib/notifications.ts welcome): never in the way of the sign-in itself.
     if (isNew) await welcome(db, userId).catch(soft("auth: welcome after a Google sign-up"));
     // A one-shot, readable cookie so the next page sends GA4's sign_up event (app/FunnelBeacon.tsx).

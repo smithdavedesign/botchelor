@@ -1,6 +1,8 @@
 import { isAdmin } from "./admins";
 import type { Db } from "./db";
+import { maskEmail } from "./mask-email";
 import { planLink, planPrice, planState, portalLink, type PlanStatus } from "./paid-plans";
+import { wayBackOpen } from "./way-back";
 
 /**
  * What talking with companions costs a person (docs/companions.md, P2): a free tier of replies a day across every
@@ -12,7 +14,7 @@ import { planLink, planPrice, planState, portalLink, type PlanStatus } from "./p
 
 type Env = Record<string, string | undefined>;
 
-import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, companionGuestReplies } from "./companion-shared";
+import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, COMPANION_WAY_BACK_REPLIES, companionGuestReplies } from "./companion-shared";
 
 export { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY };
 /** Every free reply in a UTC day, across everyone: about $3 on DeepSeek at the most. */
@@ -52,20 +54,36 @@ export type CompanionAllowance = {
    * what's left of them, never coming back; a free account keeps the conversation going.
    */
   guest?: boolean;
+  /**
+   * A guest's way back to the chat (lib/way-back.ts), while it can be asked for or a link is waiting to be opened. `open`:
+   * they may give an address here. `more`: the replies that brings at once, 0 once they've had them. `sent_to`: where
+   * the link that still works went, masked, or null.
+   */
+  way_back?: { open: boolean; more: number; sent_to: string | null };
 };
 
 async function used(db: Db, userId: string, day: string): Promise<number> {
   return (await db.query<{ replies: number }>(`select replies from companion_usage where user_id = $1 and day = $2`, [userId, day])).rows[0]?.replies ?? 0;
 }
 
-/** A guest's replies so far, every day counted (the counts are kept through last month, pruneCompanionUsage). */
-async function guestUsed(db: Db, userId: string): Promise<number> {
-  return (await db.query<{ n: number }>(`select coalesce(sum(replies), 0)::int as n from companion_usage where user_id = $1`, [userId])).rows[0]?.n ?? 0;
+/**
+ * A guest's replies so far, every day counted (the counts are kept through last month, pruneCompanionUsage), whether
+ * they've given an address for their character's texts, and where the link that still works went.
+ */
+async function guestSoFar(db: Db, userId: string, now: Date): Promise<{ used: number; asked: boolean; sent_to: string | null }> {
+  const { rows } = await db.query<{ used: number; asked: boolean; sent_to: string | null }>(
+    `select (select coalesce(sum(replies), 0)::int from companion_usage where user_id = $1) as used,
+            exists (select 1 from email_links where user_id = $1 and kind = 'way_back') as asked,
+            (select email from email_links where user_id = $1 and kind = 'way_back' and used_at is null and replaced_at is null and expires_at > $2) as sent_to`,
+    [userId, now.toISOString()],
+  );
+
+  return rows[0] ?? { used: 0, asked: false, sent_to: null };
 }
 
 /**
  * Where a person stands: unlimited, or how many free replies are left today, and the plan on offer. A guest (no account,
- * `opts.guest`) has a handful of replies in all instead.
+ * `opts.guest`) has a handful of replies in all instead, and a few more once they've said where they can be texted.
  */
 export async function companionAllowance(
   db: Db,
@@ -75,20 +93,27 @@ export async function companionAllowance(
   opts: { guest?: boolean } = {},
 ): Promise<CompanionAllowance> {
   if (opts.guest) {
-    const cap = companionGuestReplies(env);
-    return {
+    const { used, asked, sent_to } = await guestSoFar(db, userId, now);
+    const cap = companionGuestReplies(env) + (asked ? COMPANION_WAY_BACK_REPLIES : 0);
+    const open = wayBackOpen(env);
+
+    const allowance: CompanionAllowance = {
       unlimited: false,
       admin: false,
       plan: "none",
       plan_ends: null,
       per_day: cap,
-      left: Math.max(0, cap - (await guestUsed(db, userId))),
+      left: Math.max(0, cap - used),
       resets_at: nextDay(now),
       price: planPrice("companion", env),
       on_sale: planLink("companion", env) !== null,
       manage: null,
       guest: true,
     };
+
+    if (open || sent_to) allowance.way_back = { open, more: asked ? 0 : COMPANION_WAY_BACK_REPLIES, sent_to: sent_to && maskEmail(sent_to) };
+
+    return allowance;
   }
   const [plan, admin] = await Promise.all([planState(db, userId, "companion", now), isAdmin(db, userId)]);
   const perDay = companionFreePerDay(env);

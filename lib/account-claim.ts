@@ -16,6 +16,9 @@
  *    {old id, account id} into a signed, HttpOnly, half-hour cookie (lib/auth.ts signClaim). The claim reads the old id
  *    from that cookie and from nowhere else: no body field, query string or header names an id.
  *  - EXPLICIT. Nothing moves at sign-in. The account page shows one card; the person presses the button or declines.
+ *  - OR A LINK. The one other proof is a link by email (lib/link-sign-in.ts): the visitor asked for it from the chat it opens,
+ *    and it's pressed by whoever reads the address it went to. Nothing about an id is in that request either: it's read
+ *    from the link's own row, which the same transaction uses up.
  *  - ONE TRANSACTION. claimIdentity sends every statement as one simple-protocol batch, which Postgres runs as a single
  *    implicit transaction (as the schema script is run): any failing statement undoes all of it. Its first statements
  *    re-check, inside that transaction, everything the route checked before it.
@@ -31,8 +34,10 @@
  * After Dark is never read or written here: all of its tables are `skip` (lib/adult/person-columns.ts), and this module
  * reads only the show's registry.
  */
+import { track } from "./analytics";
 import { CLAIM_TTL_SECONDS, signClaim, verifyClaim, verifySession, type ClaimOffer } from "./auth";
 import type { Db } from "./db";
+import { invalidateGraph } from "./graph-cache";
 import { readUserId, SESSION_COOKIE } from "./http";
 import { PERSON_COLUMNS, type PersonColumn } from "./person-columns";
 import { PERSONA_OWNER_PREFIX } from "./step-in-shared";
@@ -256,24 +261,39 @@ export function claimStatements(fromId: string, toId: string): string[] {
 
 export type ClaimResult = { ok: true; moved: ClaimPreview } | { ok: false; refused: Refusal | "failed" };
 
+/** Whether a statement stopped its batch on purpose (`raise exception` in a do block: SQLSTATE P0001). */
+const raisedSql = (err: Error): boolean => "code" in err && err.code === "P0001";
+
 /**
  * Brings what `from` made into the account `to`, all or nothing. The caller has proved the browser held `from` (the
- * signed offer) and is signed in as `to`. Returns what moved, or why nothing did.
+ * signed offer, or a link its owner asked for) and is signed in, or being signed in, as `to`. Returns what moved, or why
+ * nothing did.
+ *
+ * `first`: statements of the caller's own, run before the rest in the same transaction (the link's use). If one of them
+ * stops it, nothing has moved and its error is the caller's: it's thrown.
  */
-export async function claimIdentity(db: Db, from: string, to: string): Promise<ClaimResult> {
+export async function claimIdentity(db: Db, from: string, to: string, first: readonly string[] = []): Promise<ClaimResult> {
   const refused = await claimRefusal(db, from, to);
   if (refused) return { ok: false, refused };
   const moved = await claimPreview(db, from);
   try {
     // One simple-protocol batch: Postgres runs it as a single implicit transaction, so a failure anywhere undoes it all.
-    await db.exec(claimStatements(from, to).join(";\n"));
+    await db.exec([...first, ...claimStatements(from, to)].join(";\n"));
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
+
+    if (first.length && err instanceof Error && raisedSql(err) && !/claim_refused/.test(message)) throw err;
     // Lost a race with another claim of the same identity (the alias is taken), or a check that changed under us.
     if (/account_aliases_pkey|duplicate key/.test(message)) return { ok: false, refused: "claimed" };
     if (/claim_refused/.test(message)) return { ok: false, refused: /own account/.test(message) ? "has_account" : /admin/.test(message) ? "admin" : /agent/.test(message) ? "agent" : /no account/.test(message) ? "no_account" : "claimed" };
     console.error("[claim] failed and was rolled back:", message.slice(0, 200));
     return { ok: false, refused: "failed" };
   }
+
+  // Counts only: nothing here says who (the two ids are in account_aliases, and nowhere else).
+  track("identity_claimed", { characters: moved.characters.length, dates: moved.dates, conversations: moved.conversations, pictures: moved.pictures });
+  // Their characters' pages and lists show the new owner's view on the next refresh (nothing left the public pages).
+  invalidateGraph({ soft: true });
+
   return { ok: true, moved };
 }

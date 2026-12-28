@@ -568,7 +568,8 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
 - **Before an account (guests, 2026-11-07 audit item 6):** "Sign in to talk" used to come before a single line. Now a
   visitor without an account gets 5 replies in all (`COMPANION_GUEST_REPLIES`, 0 turns guests off) in up to 3
   conversations (`COMPANION_GUEST_THREADS`), then a free account keeps going: registering adopts the visitor's id, so
-  the conversation and what the character remembers carry over. Only on a signed session (`bz_sess`, or a new one the
+  the conversation and what the character remembers carry over. An address for the character to text them at brings 5
+  more, one time ("The way back", below). Only on a signed session (`bz_sess`, or a new one the
   first Talk signs), never a bare `bz_uid` that anyone could type in to read someone else's thread
   (`app/api/companion/access.ts`, `lib/companion-access.ts`). One address (an HMAC of the IP) holds back a script that
   throws cookies away: 25 replies an hour and 60 a day, 8 new conversations an hour and 20 a day. Guest replies count
@@ -615,6 +616,34 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
   it); the reply counts and Subscribe clicks go. The daily job prunes counts past last month and clicks past a week.
 - `plan_entitlements` is generic (user, plan): the next plan (After Dark's companion add-on goes on the adult processors,
   not here) adds an id to `PLAN_IDS` and a link env.
+
+### The way back (built 2026-12-28)
+
+A guest's chat hung on one browser's cookie, and nothing the character said could reach them: of the 13 guests who wrote
+to a companion in the 45 days to 2026-12-27, none wrote on a second day. Now a guest can say where the character should
+text them, without leaving the chat (`lib/way-back.ts`, `POST /api/companion/:id/way-back`):
+
+- **One address, one email.** `{ "email": "…" }` keeps a link (`email_links`) and sends it after the answer: "Your chat
+  with Sable", one button, works once and for 3 days on any device. `{ "again": true }` sends another to the same
+  address, which the page only has masked (`d•••@gmail.com`) once it has been reloaded. What the link does, its limits
+  and who it signs out: [accounts-and-byok.md](accounts-and-byok.md), "Links by email".
+- **5 more replies at once, one time** (`COMPANION_WAY_BACK_REPLIES`), so the evening isn't cut off while the email is on
+  its way. `companionAllowance` says where a guest stands: `way_back: { open, more, sent_to }`: whether an address can be
+  given, how many replies it still brings, and where the link that works now went, masked.
+- **The address may be a stranger's.** The email says that somebody asked for it and never quotes the chat. It names the
+  character only when that is one of the show's own or public: any other name is whatever somebody typed, so it's "your
+  character". It says "texts you tomorrow evening" only when a text is set.
+- **The page that asked learns nothing** about the address: the answer and the time it takes are the same when it's on an
+  account already, and when its owner turned our email off (then no email goes).
+- **Once the link is opened somewhere else**, this browser is out of the chat, and every route of the chat says so: 409
+  `opened_elsewhere`, with the sign-in page's address.
+- **Somebody signed in** turns their account's email on with the same call, at their own address at once, at any other
+  once they press the button in the confirmation email. No link of these, no extra replies.
+- **Not for** agents and bots (403 `people_only`), somebody who said they're under 18 (403 `adults_only`) or a chat
+  paused on the help lines (409 `paused`).
+- **Switch:** `WAY_BACK=0` takes the question, the box and the email away (the route answers 404) and the guest's wall is
+  what it was. Links already sent still work, and replies already given stay.
+- **Events:** `way_back_sent`, `way_back_opened` ([analytics.md](analytics.md)). Tests: `tests/way-back-ask.test.ts`.
 
 ## Scenes (built 2026-11-04)
 
