@@ -13,6 +13,7 @@ import type { ImportHandoff } from "@/lib/cai-export";
 import type { CrisisResources } from "@/lib/crisis";
 import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
+import { okJson } from "@/lib/ok-json";
 import { useHanded } from "./Handed";
 import { BLANK, keep, kept, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
 
@@ -133,8 +134,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   async function look() {
     if (looked.current !== "no") return;
     looked.current = "asked";
-    // SAFETY: our own route's answer (app/api/characters/bring/route.ts).
-    const said = await fetch(BRING, { headers }).then((r) => (r.ok ? (r.json() as Promise<{ stop: No | null }>) : null), () => null);
+    // SAFETY: our own route's answer (app/api/characters/bring/route.ts), or null.
+    const said: { stop: No | null } | null = await fetch(BRING, { headers }).then(okJson, () => null);
 
     if (!said) return;
     looked.current = "answered";
