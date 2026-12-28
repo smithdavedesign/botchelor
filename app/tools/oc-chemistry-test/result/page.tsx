@@ -20,7 +20,8 @@ import {
 } from "@/lib/chemistry-test";
 import { getMetaLocale, getMetaT, pageWords } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
-import { midSentence, openSentence, type PageWords } from "@/lib/i18n/words";
+import { listIn, midSentence, openSentence, type PageWords } from "@/lib/i18n/words";
+import { spelledOut } from "@/lib/latin-letters";
 import { shortName } from "@/lib/names";
 import { ENDING_LABELS } from "@/lib/rules";
 import { shipPair, shipPath } from "@/lib/ship-names";
@@ -135,8 +136,9 @@ function ShipLinks({ a, b, words: { t, to } }: { a: string; b: string; words: Pa
 
 /** Two names, read the playground way (lib/true-love.ts), with every row of the working. */
 function NamesResult({ a, b, words }: { a: string; b: string; words: PageWords }) {
-  const { t, to } = words;
+  const { t, locale, to } = words;
   const { rows, score } = trueLove(a, b);
+  const spelled = spelledOut([a, b]);
   const working = rows.map((row) => row.join(" ")).reduce((before, row) => t("{before}, then {row}", { before, row }));
 
   return (
@@ -155,6 +157,7 @@ function NamesResult({ a, b, words }: { a: string; b: string; words: PageWords }
         <h2 className="chem-why">{t("How the letters add up")}</h2>
         <p>
           {t("Write TRUE LOVE under the two names and count how many times each of its letters turns up in them. Then add each number to the one beside it, row after row, until two digits are left (13 counts as 1 + 3).")}
+          {spelled.length > 0 && ` ${t("Names in other alphabets are spelled in Latin letters first: {names}.", { names: listIn(locale, spelled) })}`}
         </p>
         <div className="true-love" role="img" aria-label={t("The working: {rows}. That makes {score}.", { rows: working, score })}>
           <p className="true-love-row true-love-head">

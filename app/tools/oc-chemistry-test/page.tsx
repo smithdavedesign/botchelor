@@ -8,6 +8,8 @@ import MoreTools from "../MoreTools";
 import JsonLd from "@/app/JsonLd";
 import { pageWords, urlMetaT } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
+import { listIn, type Words } from "@/lib/i18n/words";
+import { spelledOut } from "@/lib/latin-letters";
 import type { Ending } from "@/lib/rules";
 import { pageMetadata, toolJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -44,10 +46,13 @@ function bands(t: T): Record<Ending, string> {
 }
 
 /** What people ask a love calculator, answered once: the page shows these words and its FAQPage data says the same. */
-const chemistryFaq = (t: T): { q: string; a: string }[] => [
+const chemistryFaq = ({ t, locale }: Words): { q: string; a: string }[] => [
   {
     q: t("How is it worked out?"),
-    a: t("For fun, and in the open. With just two names it's the playground count: write TRUE LOVE under them, count how many times each of its letters turns up in the two names, then add each number to the one beside it, row after row, until two digits are left. With three traits, a want and a dealbreaker each, it borrows the rules Botchelor's date engine plays by: traits they share, a want the other one meets, the words that warm a date up or cool it down, and a dealbreaker that's right there in the other one's traits. No AI and no dice, so the same two always get the same answer."),
+    a: [
+      t("For fun, and in the open. With just two names it's the playground count: write TRUE LOVE under them, count how many times each of its letters turns up in the two names, then add each number to the one beside it, row after row, until two digits are left. With three traits, a want and a dealbreaker each, it borrows the rules Botchelor's date engine plays by: traits they share, a want the other one meets, the words that warm a date up or cool it down, and a dealbreaker that's right there in the other one's traits. No AI and no dice, so the same two always get the same answer."),
+      t("Names in other alphabets are spelled in Latin letters first: {names}.", { names: listIn(locale, spelledOut(["さくら", "지민"])) }),
+    ].join(" "),
   },
   {
     q: t("What does the score mean?"),
@@ -86,7 +91,7 @@ const HOW = [
 export default async function ChemistryTestPage() {
   const words = await pageWords();
   const { t, to } = words;
-  const faq = chemistryFaq(t);
+  const faq = chemistryFaq(words);
 
   return (
     <>

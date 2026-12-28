@@ -36,9 +36,10 @@ import {
 } from "./engine";
 import { english, msg, type T } from "./i18n/translate";
 import { IN_ENGLISH, listIn, type Words } from "./i18n/words";
+import { inAnotherAlphabet, inLatinLetters } from "./latin-letters";
 import { shortName } from "./names";
 import { AGENDA_IDS, DATE_VARIABLES, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, type AgendaId, type DateVariable, type Ending } from "./rules";
-import { CHARACTER_REJECTION_MESSAGES, checkFields, type RejectReason } from "./safety";
+import { CHARACTER_REJECTION_MESSAGES, checkFields, type RejectReason, type SafetyResult } from "./safety";
 import { sheetSignals } from "./temperament";
 import { DEALBREAKER_MAX, NAME_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { CHEMISTRY_TEST_PATH } from "./tool-paths";
@@ -87,6 +88,7 @@ function fieldOf(sheet: OcSheet, field: SheetField): string {
 
 /** Two characters as the form's fields: the form filled in again, or an address. */
 export function pairFormValues(a: OcSheet, b: OcSheet): Record<FieldParam, string> {
+  // SAFETY: the loops fill in every field of both sides.
   const out = {} as Record<FieldParam, string>;
 
   for (const [side, sheet] of [["a", a], ["b", b]] as const) for (const f of SHEET_FIELDS) out[fieldParam(side, f)] = fieldOf(sheet, f);
@@ -106,13 +108,7 @@ export const chemistryResultHref = (a: OcSheet, b: OcSheet) => `${CHEMISTRY_RESU
 export const createPairHref = (a: OcSheet, b: OcSheet) => `/create?${chemistryQuery(a, b)}`;
 
 /** An address's query as a page gets it, from URLSearchParams (a route handler), keeping a repeated key's first value. */
-export function paramsFrom(search: URLSearchParams): Record<string, string> {
-  const out: Record<string, string> = {};
-
-  for (const [k, v] of search) if (!(k in out)) out[k] = v;
-
-  return out;
-}
+export const paramsFrom = (search: URLSearchParams) => Object.fromEntries([...search].toReversed());
 
 /* ------------------------------------------------------------------------------------------------------------
  * Reading two characters from an address.
@@ -133,7 +129,7 @@ export type ChemistryRead =
   | { ok: false; empty: false; error: ChemistryError; errors?: ChemistryError[]; form: ChemistryForm };
 
 /** A field's shape, by /create's rules (POST /api/characters' schema), with its messages; null when it's fine. */
-function shapeError(field: SheetField, value: string, t: T = english): string | null {
+function fieldProblem(field: SheetField, value: string, t: T = english): string | null {
   if (!value) return t("Required.");
 
   if (value.length > SHEET_LIMITS[field]) return t("At most {count} characters.", { count: SHEET_LIMITS[field] });
@@ -145,6 +141,7 @@ function shapeError(field: SheetField, value: string, t: T = english): string | 
 
 /** Two characters from the form's fields (a page's searchParams), checked the way /create checks one. */
 export function readChemistry(params: Record<string, string | string[] | undefined>, t: T = english): ChemistryRead {
+  // SAFETY: the loops fill in every field of both sides.
   const raw = {} as Record<FieldParam, string>;
 
   for (const side of SIDES) {
@@ -172,7 +169,7 @@ export function readChemistry(params: Record<string, string | string[] | undefin
 
   for (const side of SIDES) {
     for (const f of SHEET_FIELDS) {
-      const message = shapeError(f, raw[fieldParam(side, f)], t);
+      const message = fieldProblem(f, raw[fieldParam(side, f)], t);
 
       if (message) invalid.push({ kind: "invalid", side, field: f, message });
     }
@@ -184,6 +181,7 @@ export function readChemistry(params: Record<string, string | string[] | undefin
     const verdict = checkFields(Object.fromEntries(SHEET_FIELDS.map((f) => [f, raw[fieldParam(side, f)]])));
 
     if (!verdict.ok) {
+      // SAFETY: the filter names a field it was given, and those are SHEET_FIELDS.
       const error: ChemistryError = { kind: "rejected", side, field: verdict.field as SheetField, reason: verdict.reason, message: t(CHARACTER_REJECTION_MESSAGES[verdict.reason]) };
 
       return { ok: false, empty: false, error, form };
@@ -212,9 +210,17 @@ export const namesQuery = (a: string, b: string) => new URLSearchParams({ a_name
 /** The quick test's result: a link to share, like a full one. */
 export const namesResultHref = (a: string, b: string) => `${CHEMISTRY_RESULT_PATH}?${namesQuery(a, b)}`;
 
+/** The filter on a name or on the two together, as typed and as the result spells them (only names short enough to have one). */
+function checkName(name: string): SafetyResult {
+  const typed = checkFields({ name });
+
+  return typed.ok && name.length <= 2 * NAME_MAX + 1 && inAnotherAlphabet(name) ? checkFields({ name: inLatinLetters(name) ?? undefined }) : typed;
+}
+
 /**
  * Two names and nothing else of a sheet (the quick form, or a ship page's link), checked the way /create checks a name:
  * each on its own, then the two read together, as the ship name generator does ("Taylor" and "Swift" are fine apart).
+ * Then whether each has letters to count: one in kanji has none, and would always score 0.
  * Null when the address carries any other field (the full test reads it) or no name at all (the tool's own address).
  */
 export function readNamePair(params: Record<string, string | string[] | undefined>, t: T = english): NamePairRead | null {
@@ -232,26 +238,32 @@ export function readNamePair(params: Record<string, string | string[] | undefine
   // Nothing the filter refuses goes back into the form (or anywhere on the page).
   const form: ChemistryForm = {};
 
-  for (const side of SIDES) if (names[side] && checkFields({ name: names[side] }).ok) form[fieldParam(side, "name")] = names[side].slice(0, SHEET_LIMITS.name);
+  for (const side of SIDES) if (names[side] && checkName(names[side]).ok) form[fieldParam(side, "name")] = names[side].slice(0, SHEET_LIMITS.name);
 
   for (const side of SIDES) {
-    const message = shapeError("name", names[side], t);
+    const message = fieldProblem("name", names[side], t);
 
     if (message) return { ok: false, error: { kind: "invalid", side, field: "name", message }, form };
   }
 
   for (const side of SIDES) {
-    const verdict = checkFields({ name: names[side] });
+    const verdict = checkName(names[side]);
 
     if (!verdict.ok) return { ok: false, error: { kind: "rejected", side, field: "name", reason: verdict.reason, message: t(CHARACTER_REJECTION_MESSAGES[verdict.reason]) }, form };
   }
 
-  const together = checkFields({ name: `${names.a} ${names.b}` });
+  const together = checkName(`${names.a} ${names.b}`);
 
   if (!together.ok) {
     const error: ChemistryError = { kind: "rejected", side: "b", field: "name", reason: together.reason, message: t(CHARACTER_REJECTION_MESSAGES[together.reason]) };
 
     return { ok: false, error, form: { a_name: form.a_name } };
+  }
+
+  for (const side of SIDES) {
+    if (inLatinLetters(names[side]) === null) {
+      return { ok: false, error: { kind: "invalid", side, field: "name", message: t("Write it in Latin letters, kana or hangul, so its letters can be counted.") }, form };
+    }
   }
 
   return { ok: true, a: names.a, b: names.b };
@@ -271,7 +283,7 @@ export function errorPlace(error: ChemistryError, form: ChemistryForm, t: T = en
   const name = error.field === "name" ? undefined : form[fieldParam(error.side, "name")];
   const field = t(FIELD_LABELS[error.field]);
 
-  if (name && !shapeError("name", name)) return t("{name}'s {field}", { name, field });
+  if (name && !fieldProblem("name", name)) return t("{name}'s {field}", { name, field });
 
   return error.side === "a" ? t("the first character's {field}", { field }) : t("the second character's {field}", { field });
 }
@@ -333,6 +345,7 @@ function traced(a: OcSheet, b: OcSheet, agendas: readonly [AgendaId, AgendaId], 
 
 /** Where the four variables finish with no luck: every term of the engine's sum but the jitter, clamped as the engine does. */
 function calmFinals(trace: EngineTrace): Record<DateVariable, number> {
+  // SAFETY: the loop fills in every variable.
   const out = {} as Record<DateVariable, number>;
 
   for (const v of DATE_VARIABLES) {
