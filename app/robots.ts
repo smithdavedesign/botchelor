@@ -27,11 +27,12 @@ export const dynamic = "force-dynamic";
  * So are /create's pre-filled addresses (`/create?say=…`, `?name=…`, `?meet=…`: one for every character the free tools
  * make up and one for every character on the site, so there's no end to them). Each is the same form with a box filled
  * in, and each was a full render: ClaudeBot fetched about 235 of them in 47 minutes on 2026-11-22. /create stays open.
+ * The same holds for the form in each language (`/es/create?say=…`), which the tools' translated pages link.
  */
 export default function robots(): MetadataRoute.Robots {
   const base = siteUrl();
   const allow = ["/", "/api/mcp", "/api/episodes", "/api/og/", "/api/assets/", "/api/shots/", "/api/home-clip/", "/api/week-recap/", "/api/cast-intro/", "/api/date-film/*/scene.webp", "/api/date-film/*/clip.mp4", "/api/showcase/*/media"];
-  const disallow = ["/api/", "/api/assets/*/teaser", "/account", "/admin", RSC_PREFETCH, "/create?"];
+  const disallow = ["/api/", "/api/assets/*/teaser", "/account", "/admin", RSC_PREFETCH, "/create?", "/*/create?"];
   return {
     rules: [
       { userAgent: "*", allow, disallow },

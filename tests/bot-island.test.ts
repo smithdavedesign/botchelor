@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { bombshellCanJoin, ensureBotIsland } from "@/lib/bot-island";
+import { bombshellCanJoin, ensureBotIsland, heldForIsland } from "@/lib/bot-island";
 import { english } from "@/lib/i18n/translate";
 import { llmsText } from "@/lib/agents";
 import { formatsTakenIn, seasonBallot, seasonBallotTally, voteSeasonFormat } from "@/lib/season-vote";
@@ -8,6 +8,7 @@ import { storyLines } from "@/lib/show-story";
 import { tabloidFacts } from "@/lib/tabloid";
 import { BOT_ISLAND, botIslandOn, showDefaultDayUsd } from "@/lib/bot-island-config";
 import type { Db } from "@/lib/db";
+import { showCalendar } from "@/lib/events-calendar";
 import { recouplingNightDays, seasonFormat } from "@/lib/season-format";
 import { holdShowBudget, openShowSeason, secondShows, showDayUsd } from "@/lib/show-run";
 import { showRows } from "@/lib/show-rows";
@@ -209,4 +210,68 @@ it("words the show's story in the visitor's language, and lists the show's page 
   vi.stubEnv("BOT_ISLAND", "1");
   expect(listed()).toBe(true);
   expect(llmsText("https://botchelor.com", null, null)).toContain("/shows/bot-island");
+});
+
+// 2026-12-26: four of the eight had settled on one partner in December, so they were closed to dates and taken.
+it("opens its own house-run bots to dates, so one who settled down is still cast, and nobody else's character", async () => {
+  await seedCast(t.db);
+  const carson = BOT_ISLAND.cast.find((p) => p.name === "Carson Vallis")!;
+  const callan = BOT_ISLAND.cast.find((p) => p.name === "Callan Skye")!;
+  const settled = `is_house = false, open_to_dates = false, partner_style = 'decide', partner_style_decided = 'one'`;
+  await t.db.query(`update characters set ${settled}, owner_id = 'crowd-carson' where id = $1`, [carson.id]);
+  await t.db.query(`update characters set ${settled}, owner_id = 'a-person' where id = $1`, [callan.id]);
+  await t.db.query(`insert into mcp_sessions (id, agent_id, client_name) values ('s-carson', 'crowd-carson', 'botchelor-loop-crowd-carson')`);
+  const done = await ensureBotIsland(t.db, DEC, ON);
+  const cast = done.state === "ready" ? done.cast : [];
+  expect(cast).toContain(carson.id);
+  expect(cast).not.toContain(callan.id);
+  const { rows } = await t.db.query<{ id: string; partner_style: string; open_to_dates: boolean }>(`select id, partner_style, open_to_dates from characters where id = any($1)`, [[carson.id, callan.id]]);
+  expect(rows.find((r) => r.id === carson.id)).toMatchObject({ partner_style: "open", open_to_dates: true });
+  expect(rows.find((r) => r.id === callan.id)).toMatchObject({ partner_style: "decide", open_to_dates: false });
+});
+
+// 2026-12-28: the switch went on before the islanders were opened to dates, so the season was cast with stand-ins.
+it("gives the eight their places back from the stand-ins before the start, and never after it", async () => {
+  await seedCast(t.db);
+  const eight = BOT_ISLAND.cast.map((p) => p.id);
+  const away = BOT_ISLAND.cast.filter((p) => ["Genevieve Tiercel", "Brig Ransom", "Callan Skye", "Carson Vallis"].includes(p.name)).map((p) => p.id);
+  const close = () => t.db.query(`update characters set is_house = false, owner_id = 'island-test-owner', open_to_dates = false where id = any($1::text[])`, [away]);
+  await close();
+  const first = await ensureBotIsland(t.db, DEC, ON);
+  const standIns = first.state === "ready" ? first.cast : [];
+  expect(standIns).toHaveLength(8);
+  expect(standIns.filter((id) => away.includes(id))).toEqual([]);
+  // Still away: nothing moves.
+  expect(await ensureBotIsland(t.db, DEC, ON)).toEqual(first);
+  // The house runs them, as on the site. Once the season has started, a pass opens them and leaves the cast alone.
+  await t.db.query(`insert into mcp_sessions (id, agent_id, client_name) values ('s-island', 'island-test-owner', 'botchelor-loop-crowd-island')`);
+  expect(await ensureBotIsland(t.db, BOT_ISLAND.starts, ON)).toEqual(first);
+  // Before it, the same pass opens and seats them, in billing order, and the next one changes nothing.
+  await close();
+  expect(await ensureBotIsland(t.db, DEC, ON)).toEqual({ state: "ready", season: "bot-island-s1", cast: eight });
+  expect(await ensureBotIsland(t.db, DEC, ON)).toEqual({ state: "ready", season: "bot-island-s1", cast: eight });
+});
+
+it("keeps the bombshell off Botchelor's January once its season is open, and only that month", async () => {
+  await seedCast(t.db);
+  const [jan, feb, mar] = [0, 1, 2].map((m) => new Date(Date.UTC(2027, m, 1)));
+  expect(await heldForIsland(t.db, jan, feb)).toEqual([]);
+  await ensureBotIsland(t.db, DEC, ON);
+  expect(await heldForIsland(t.db, jan, feb)).toEqual([BOT_ISLAND.bombshell!.id]);
+  expect(await heldForIsland(t.db, feb, mar)).toEqual([]);
+});
+
+it("puts its premiere and its four recouplings on the calendar while it's on", async () => {
+  await seedCast(t.db);
+  await ensureBotIsland(t.db, DEC, ON);
+  const mine = (cal: Awaited<ReturnType<typeof showCalendar>>) => cal.events.filter((e) => e.path === "/shows/bot-island");
+  const on = mine(await showCalendar(t.db, DEC, 60, ON));
+  expect(on.map((e) => [e.kind, e.starts_at])).toEqual([
+    ["season", "2027-01-03T00:00:00.000Z"],
+    ["recoupling", "2027-01-09T20:20:00.000Z"],
+    ["recoupling", "2027-01-16T20:20:00.000Z"],
+    ["recoupling", "2027-01-23T20:20:00.000Z"],
+    ["recoupling", "2027-01-30T20:20:00.000Z"],
+  ]);
+  expect(mine(await showCalendar(t.db, DEC, 60, {}))).toEqual([]);
 });

@@ -61,6 +61,13 @@ describe("descriptions fit a search result (fitDescription)", () => {
     expect(fitDescription(`${"a".repeat(150)}, ${"b".repeat(20)}`)).toBe(`${"a".repeat(150)}…`);
   });
 
+  it("cuts a language written without spaces at its own full stop, else where the limit falls", () => {
+    const sentence = "オリジナルキャラクターのための無料ツールです。";
+    expect(fitDescription(sentence.repeat(9))).toBe(sentence.repeat(6));
+    const unbroken = `AI ${"名前".repeat(100)}`;
+    expect(fitDescription(unbroken)).toBe(`${unbroken.slice(0, DESCRIPTION_MAX)}…`);
+  });
+
   it("is what pageMetadata puts in the description tag; the share cards keep the whole text", () => {
     const long = `${"Every price on one page, from the free dates to the packs and the plan, and what each one buys you here. ".repeat(3)}`.trim();
     const m = pageMetadata({ title: "Pricing · Botchelor", description: long, path: "/pricing" });
@@ -160,14 +167,14 @@ describe("every page of the show: the RSS feed and llms.txt in its head, every f
 describe("structured data", () => {
   it("each free tool is a free web app under the tools hub, and each tool's page carries it", () => {
     for (const tool of FREE_TOOLS) {
-      const [app, crumbs] = toolJsonLd(tool.path, "https://b.test") as Ld[];
+      const [app, crumbs] = toolJsonLd(tool.path, undefined, "https://b.test") as Ld[];
       expect(app).toMatchObject({ "@type": "WebApplication", name: tool.name, url: `https://b.test${tool.path}`, isAccessibleForFree: true, offers: { price: "0" } });
       expect(crumbs["@type"]).toBe("BreadcrumbList");
       expect(crumbs.itemListElement?.map((i) => new URL(i.item).pathname)).toEqual(["/", TOOLS_PATH, tool.path]);
     }
     expect(toolJsonLd("/not-a-tool")).toEqual([]);
     for (const page of ["app/tools/random-oc-generator/page.tsx", "app/tools/oc-name-generator/page.tsx", "app/tools/oc-questions/page.tsx", "app/tools/ship-name-generator/page.tsx", "app/tools/random-ship-generator/page.tsx", "app/tools/oc-chemistry-test/page.tsx"]) {
-      expect(source(page), page).toMatch(/<JsonLd data=\{toolJsonLd\([A-Z_]+\)\} \/>/);
+      expect(source(page), page).toMatch(/<JsonLd data=\{toolJsonLd\([A-Z_]+, words\)\} \/>/);
     }
   });
 

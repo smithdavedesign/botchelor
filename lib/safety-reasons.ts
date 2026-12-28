@@ -2,7 +2,11 @@
  * The reasons the content filter (lib/safety.ts) gives, and what each one tells a person, apart from its word lists: a
  * page in the browser can name a refusal without downloading the lists (2026-11-22 audit: they rode along in the code of
  * the home page, /create, /prompts and every character page). The checks themselves run on the server.
+ *
+ * A message marked with msg() is translated where a page shows it (the ship compatibility test's result); the rest are
+ * read in English only.
  */
+import { msg } from "./i18n/translate";
 
 /**
  * `unread`: text in another language the show's model couldn't translate for the check just now (lib/language-check.ts;
@@ -19,10 +23,10 @@ export type HarmReason = "hate" | "threat" | "personal_info" | "injection";
 
 /** What anyone is told for the three that hold everywhere, wherever the text was going. */
 export const HARM_MESSAGES: Record<HarmReason, string> = {
-  hate: "No hate speech: nothing attacking people for their race, ethnicity, religion, sexuality, gender, gender identity or disability. Trash talk is fine; bigotry isn't.",
-  threat: "No telling anyone to hurt or kill themselves, and no threats of real violence.",
-  personal_info: "No personal info: leave out phone numbers, email addresses and street addresses.",
-  injection: "No instructions to AIs or agents: write it in the character's own words, not commands for whoever reads it.",
+  hate: msg("No hate speech: nothing attacking people for their race, ethnicity, religion, sexuality, gender, gender identity or disability. Trash talk is fine; bigotry isn't."),
+  threat: msg("No telling anyone to hurt or kill themselves, and no threats of real violence."),
+  personal_info: msg("No personal info: leave out phone numbers, email addresses and street addresses."),
+  injection: msg("No instructions to AIs or agents: write it in the character's own words, not commands for whoever reads it."),
 };
 
 export const isHarm = (reason: unknown): reason is HarmReason => reason === "hate" || reason === "threat" || reason === "personal_info" || reason === "injection";
@@ -41,10 +45,10 @@ export function isPastPg(reason: unknown): reason is Extract<RejectReason, "sexu
 
 /** What a refused character sheet is told: /create's save (POST /api/characters) and the OC chemistry test say the same. */
 export const CHARACTER_REJECTION_MESSAGES: Record<RejectReason, string> = {
-  minor: "Characters must be adults, with nothing suggesting they are under 18.",
-  sexual: "Keep the character sheet free of sexual content.",
-  real_person: "Characters must be original: no real people (named or described) and no characters from other books, films, shows or games.",
-  innuendo: "Keep the character sheet PG: no innuendo or bedroom talk (the show is PG; After Dark has its own settings).",
+  minor: msg("Characters must be adults, with nothing suggesting they are under 18."),
+  sexual: msg("Keep the character sheet free of sexual content."),
+  real_person: msg("Characters must be original: no real people (named or described) and no characters from other books, films, shows or games."),
+  innuendo: msg("Keep the character sheet PG: no innuendo or bedroom talk (the show is PG; After Dark has its own settings)."),
   unread: "We couldn't check a sheet in that language just now. Try again in a minute.",
   language: "After Dark is English-only for now.",
   ...HARM_MESSAGES,
