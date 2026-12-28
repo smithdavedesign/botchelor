@@ -217,7 +217,8 @@ async function attendees(db: Db, now: Date, on: NightSeason): Promise<{ id: stri
     const { rows } = await db.query<{ id: string; booker: string }>(
       `select c.id, case when c.is_house then $2 else c.owner_id end as booker from characters c
         where c.id = any($1::text[]) and (c.is_house or ${isHouseBotSql("c.owner_id")}) order by array_position($1::text[], c.id) limit $3`,
-      [ids, HOUSE_BOOKER, MIXER_MAX],
+      // Everyone still in chooses, not the mixer's first MIXER_MAX: a date each, about a cent, inside SHOW_NIGHT_USD.
+      [ids, HOUSE_BOOKER, ids.length],
     );
     return rows;
   }

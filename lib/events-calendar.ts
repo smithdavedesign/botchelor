@@ -13,15 +13,18 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ceremonyRunsAt, ceremonyVoteOpensAt } from "./ceremony";
+import { showSwitchedOn } from "./bot-island-config";
 import type { Db } from "./db";
 import { MIXER_FILL_HOUR_UTC } from "./group-dates";
 import { mixerFillOn } from "./mixer-fill";
 import { nightRunsAt } from "./recoupling";
-import { ceremonySundays, recouplingNightDays, seasonFormat, type SeasonFormatDef } from "./season-format";
+import { ceremonySundays, recouplingNightDays, seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatDef } from "./season-format";
 import { seasonFormatNow, seasonFormatSlug } from "./season-format-store";
 import { GENERATE_FROM_DAY } from "./season-gen";
 import { seasonRef } from "./season-ref";
 import { nextSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
+import { SHOW_ID } from "./show-id";
+import { soft } from "./soft";
 import { premiereSlots } from "./sunday-premiere";
 // The show's fixed titles and blurbs are marked for /calendar to translate (docs/i18n.md); agents and the .ics read English.
 import { msg } from "./i18n/translate";
@@ -143,6 +146,38 @@ function seasonEvents(def: SeasonFormatDef, inSeason: Date, env: Env): ShowEvent
   return out;
 }
 
+/**
+ * The nights of each show beside Botchelor (docs/shows-plan.md): its premiere and its recouplings, from its season's own
+ * dates, while its switch is on. Without them the calendar said nothing of Bot Island's January.
+ */
+async function otherShowEvents(db: Db, now: Date, env: Env): Promise<ShowEvent[]> {
+  const { rows } = await db.query<{ id: string; show_id: string; title: string; starts_at: Date | string; ends_at: Date | string; format: string | null }>(
+    `select s.id, s.show_id, w.title, s.starts_at, s.ends_at, s.format from show_seasons s join shows w on w.id = s.show_id
+      where s.show_id <> $1 and w.status = 'on_air' and s.ends_at > $2 order by s.starts_at`,
+    [SHOW_ID, now.toISOString()],
+  );
+  return rows
+    .filter((r) => showSwitchedOn(r.show_id, env))
+    .flatMap((r): ShowEvent[] => {
+      const def = seasonFormat(SEASON_FORMAT_SLUGS.find((s) => s === r.format) ?? "classic");
+      const window = { start: new Date(r.starts_at), end: new Date(r.ends_at) };
+      const base = { ends_at: null, path: `/shows/${r.show_id}`, source: "show" as const };
+      return [
+        { ...base, id: `season:${r.id}`, kind: "season", title: `${r.title} premieres`, blurb: def.pitch, starts_at: window.start.toISOString() },
+        ...recouplingNightDays(def, window.start, window).map(
+          (night): ShowEvent => ({
+            ...base,
+            id: `recoupling:${r.id}:${night}`,
+            kind: "recoupling",
+            title: `${r.title}: recoupling night`,
+            blurb: msg("Couples are tested, and the audience votes on who's in trouble."),
+            starts_at: nightRunsAt(night).toISOString(),
+          }),
+        ),
+      ];
+    });
+}
+
 const AdminRow = z.object({
   id: z.string(),
   kind: z.enum(EVENT_KINDS),
@@ -159,10 +194,11 @@ export async function showCalendar(db: Db, now: Date = new Date(), days: number 
   const span = Math.max(1, Math.min(CALENDAR_MAX_DAYS, Math.round(days) || CALENDAR_DAYS));
   const until = new Date(now.getTime() + span * DAY_MS);
   const nextStart = nextSeasonStart(now);
-  const [thisDef, nextSlug, premieres, admin] = await Promise.all([
+  const [thisDef, nextSlug, premieres, others, admin] = await Promise.all([
     seasonFormatNow(db, now),
     seasonFormatSlug(db, seasonIdOf(nextStart)).catch(() => null),
     premiereSlots(db, now, env).catch(() => []),
+    otherShowEvents(db, now, env).catch(soft("calendar: other shows", [])),
     db.query(
       `select id, kind, title, blurb, starts_at, ends_at, path from show_events
         where cancelled_at is null and coalesce(ends_at, starts_at) >= $1 and starts_at < $2 order by starts_at, id`,
@@ -171,6 +207,7 @@ export async function showCalendar(db: Db, now: Date = new Date(), days: number 
   ]);
   const events: ShowEvent[] = [...seasonEvents(thisDef, now, env)];
   if (until > nextStart) events.push(...seasonEvents(seasonFormat(nextSlug), nextStart, env));
+  events.push(...others);
   for (const p of premieres) {
     events.push({
       id: `premiere:${p.sunday}`,

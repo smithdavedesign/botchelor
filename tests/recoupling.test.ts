@@ -312,4 +312,22 @@ describe("a second show's night (lib/show-run.ts)", () => {
     const filed = (await t.db.query<{ made_for: string }>(`select distinct made_for from episodes where group_id = $1`, [id])).rows;
     expect(filed).toEqual([{ made_for: "bot-island" }]);
   });
+
+  // The mixer seats six; with eight islanders two would have sat out every recoupling.
+  it("seats a second show's whole cast, past the mixer's six", async () => {
+    await ensureShowSeasons(t.db, NOV(8));
+    await openShowSeason(t.db, { show: "bot-island", title: "Bot Island", format: "island", starts: NOV(16, 0), ends: new Date(Date.UTC(2026, 11, 1)) }, NOV(16));
+    const eight = HOUSE_CHARACTERS.slice(4, 12).map((c) => c.id);
+    expect(eight).toHaveLength(8);
+    await t.db.query(`update characters set visibility = 'public' where id = any($1)`, [eight]);
+    expect(await castShowSeason(t.db, "bot-island-s1", eight.map((id) => ({ id, part: "new" as const })))).toEqual({ ok: true });
+    vi.stubEnv("SHOW_DAY_USD", "0.35");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel(Array.from({ length: 8 }, () => episodeJson()));
+    const [night] = await runDueShowRecouplings(t.db, NOV(30, 20));
+    expect(night).toMatchObject({ show: "bot-island", run: { ran: true, booked: 8 } });
+    const id = (night.run as { night_id: string }).night_id;
+    const seats = (await t.db.query<{ character_id: string }>(`select character_id from group_night_seats where night_id = $1`, [id])).rows.map((r) => r.character_id);
+    expect(seats.sort()).toEqual([...eight].sort());
+  });
 });
