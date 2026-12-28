@@ -40,7 +40,7 @@ import { type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { soft } from "../soft";
-import { bareIdsAllowed, readUserId } from "../http";
+import { ApiError, bareIdsAllowed, readUserId } from "../http";
 import { ADULT_TOOL_NAMES, runAdultTool } from "../adult/mcp";
 import { advanceQuietDatesFor, type OwnDateStep } from "../own-date";
 import { hasAccount, isWebIdentity } from "../auth";
@@ -50,13 +50,13 @@ import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { airDueDates } from "../air";
 import { decodeEntitiesDeep } from "../text";
-import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs } from "./args";
+import { includes, SAFETY_FLAGS, truthy, toolIsReadOnly, unknownToolMessage, toolArgNames, toolRequired, missingText, BY_HANDLE_ONLY, PREVIEW_SKIPS, sentAsOf, typeProblem, enumProblem, NOT_YOURS, argHints, idHint, normaliseArgs, renamed, strangersIn } from "./args";
 import { PUBLIC_MCP_TOOLS, CORE_TOOL_ORDER, TOOL_NAMES } from "./catalog";
 import { otherAgentsOn, quickstart, readResource, logSlowCall } from "./guide";
 import { headsUpKey, liveTwoAgentHeadsUp, headsUpNotices } from "./heads-up";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_INFO, FULL_INSTRUCTIONS_URI, CHEATSHEET_URI, LIVE_MINUTES } from "./instructions";
 import { ACTS_ON_OWN_DATE, waitingFor, stayOpenNext, withHeadsUp, onlyOpenOwnDate, STEP_TOOLS, withStepTop, withTranscript, ENTITY_TOOLS, ENTITIES_NOTE, MIN_REPLY_TOOLS, UNLISTED_ARGS, minReply, START_MIN_EXTRA, minPreviewReply, MIN_STEP_TOOLS, withTheirLine, minStepReply, withMinTip, withStepNext, OWN_DATE_TOOLS, writeRisk, readAsOf, writeRiskRefusal, reviewTarget, CARD_TOOLS, compactCards, dropPrivateLinks, hideUnwrittenEndings, droppedCounts, lastWaiting, lastStatusWaiting, AI_GENERATED_META, NO_IDENTITY_LEAD, NO_IDENTITY_ERROR_NOTE, toToolResult, firstIdNote, dropSentNotes, markVia } from "./replies";
-import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, agentIdNote, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, plainObject } from "./session";
+import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, agentIdNote, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, errorOf, plainObject } from "./session";
 import { type RpcMessage, unwrapMoreTools, DIRECTORY_RULE, directoryOnly, directoryRefusal, toolsListResult, reusableAgent } from "./tool-list";
 import { handleLinkAccount, handleExportMe, handleDeleteMe, handleSetModel, handleMyModel, handleClearModel, handleSetWebhook, handleMyWebhook, handleDeleteWebhook, handleGetAgent, handleRunBenchScenario, handleBenchResults, handleBenchLeaderboard, handleTopAgents, handleSetProfile, handleProposeMatch } from "./tools/account";
 import { handleRequestAfterDark, handleCompanion, handleCharacterLife } from "./tools/after-dark";
@@ -370,6 +370,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
   }
 }
 
+/** A refusal thrown in a library a tool calls without its route (lib/brought-gate.ts refuseIf), said as that route's own answer is. */
+function asRefusal(err: unknown): ToolOutcome {
+  if (!(err instanceof ApiError) || err.status >= 500) throw err;
+  const { error, ...details } = err.body;
+
+  return { error: errorOf({ data: err.body, status: err.status }), code: String(error), details };
+}
+
 export async function handleMcpMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Record<string, unknown> | null> {
   const method = typeof msg?.method === "string" ? msg.method : "";
   const clientName = method === "initialize" ? clip((msg.params?.clientInfo as Record<string, unknown> | undefined)?.name, 80) : null;
@@ -672,6 +680,14 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const passed = (msg.params?.arguments ?? {}) as Record<string, unknown>;
       // 2.52.0: the Bearer header's agent_id, for a tool that takes one and a call that didn't pass its own.
       const given = ctx.bearerAgentId && passed.agent_id === undefined && toolArgNames(name).has("agent_id") ? { ...passed, agent_id: ctx.bearerAgentId } : passed;
+      const strangers = await strangersIn(await getDb(), passed, async () => resolveIdentity(given, await loadSession(await getDb(), ctx), false)?.id ?? null);
+      if (strangers.length) {
+        // The tool is asked about ids that never were, and its answer given back with the ones sent: no tool, and no note
+        // about its arguments, can look a character off the show up and say its name, or that it's there.
+        const nobody = strangers.map((id) => [id, crypto.randomUUID()] as const);
+        const answered = await handleMessage({ ...msg, params: renamed(msg.params, nobody) }, ctx);
+        return renamed(answered, nobody.map(([id, never]) => [never, id] as const));
+      }
       const normalised = normaliseArgs(name, given);
       let args = normalised.args;
       const aliased = normalised.aliased;
@@ -968,7 +984,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
           entitiesDecoded = d.decoded;
         }
       }
-      let ran = await callVisitor.run(ctx.visitor ?? null, () => charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx)));
+      let ran = await callVisitor.run(ctx.visitor ?? null, () => charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx).catch(asRefusal)));
       if (entitiesDecoded.length && !("error" in ran)) ran = { ...ran, data: { ...ran.data, entities_decoded: entitiesDecoded, entities_decoded_note: ENTITIES_NOTE } };
       if ("error" in ran && ran.code !== "rate_limited") for (const c of counted) await refundRateLimit(c.userId, c.kind, c.at, db).catch(() => undefined);
       // #1870 (the 2026-11-19-2052 run: "my_status took 15 s once"): a slow call says which tool it was, waits aside.

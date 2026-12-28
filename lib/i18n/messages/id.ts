@@ -3235,6 +3235,11 @@ const catalog: Catalog = {
     "Opening your chat…": "Membuka obrolanmu…",
     "{name} said: “{words}”": "{name} berkata: “{words}”",
     "I said: “{words}”": "Aku berkata: “{words}”",
+    "🔗 Only people with the link can watch it.": "🔗 Hanya orang yang punya tautannya yang bisa menonton.",
+    "🔒 Only you can see {name}. They're on no list, and nobody else can open this page.": "🔒 Hanya kamu yang bisa melihat {name}. Tidak ada di daftar mana pun, dan orang lain tidak bisa membuka halaman ini.",
+    "Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.": "Sifat, apa yang dicari, dan hal yang tak bisa ditoleransi dipakai untuk kencan. Biarkan kosong sampai kamu mau mengirim {name} ke kencan.",
+    "Something new for them to bring up. It lasts until Monday.": "Sesuatu yang baru untuk diceritakan. Berlaku sampai Senin.",
+    "They need a name, an adult age and a bio to save.": "Untuk menyimpan, perlu nama, usia dewasa, dan bio.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6470,6 +6475,12 @@ const catalog: Catalog = {
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "Yang kamu salin adalah teks biasa: bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di sini, di {link}, kamu ceritakan siapa karaktermu dan sampai di mana cerita kalian berdua, lalu dia mengirim pesan lebih dulu.",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "Saat kamu membawa karakter dari aplikasi lain, yang kamu tulis tentang dia dan kalian berdua diperiksa dengan cara yang sama. Jika pemeriksaan cocok, karakternya disimpan tetapi kata-kata itu tidak, dan percakapanmu dengannya terbuka dalam keadaan dijeda, dengan sumber bantuan krisis.",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Bisa. Yang kamu salin adalah teks biasa, dan bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di Botchelor, buka {path}, ceritakan siapa karaktermu dan sampai di mana cerita kalian berdua, lalu dia mengirim pesan lebih dulu. Kamu juga bisa menempel seluruh karakternya di sana, dan pembuat karakter terbuka dengan isian lengkap.",
+    "Only you can see them": "Hanya kamu yang bisa lihat",
+    "Finish {name}'s profile to send them on dates": "Lengkapi profil {name} supaya bisa pergi kencan",
+    "something they want": "sesuatu yang dicari",
+    "Give {name} {things} first.": "Lengkapi dulu {name} dengan {things}.",
+    "Only you can see {name}. Put them on the show first.": "Hanya kamu yang bisa melihat {name}. Masukkan karaktermu ke acara dulu.",
+    "One of the two isn't on the show any more, so this can't be shown to everyone.": "Salah satu dari keduanya sudah tidak di acara, jadi ini tidak bisa ditampilkan ke semua orang.",
   },
 };
 

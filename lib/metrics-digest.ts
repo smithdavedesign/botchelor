@@ -42,6 +42,8 @@ export type Digest = {
   new_visitors: number;
   returned: number;
   created: number;
+  /** Characters brought here from another app (/import), which nobody made here: never in `created`. */
+  brought: number;
   started: number;
   watched: number;
   signups: number;
@@ -320,7 +322,7 @@ export async function loadBusiness(db: Db, day: string, ours: string[], env: Env
 }
 
 /** The digest's numbers from the engagement report the admin page reads (lib/engagement.ts), so the two always agree. */
-export function digestFrom(e: Engagement, money: MoneyDay, health: Health, business: Business): Digest {
+export function digestFrom(e: Engagement, money: MoneyDay, health: Health, business: Business, brought: number): Digest {
   const step = (key: string) => e.funnel.find((f) => f.key === key)?.visitors ?? 0;
   return {
     day: e.query.from,
@@ -329,6 +331,7 @@ export function digestFrom(e: Engagement, money: MoneyDay, health: Health, busin
     new_visitors: e.returning.new_visitors,
     returned: e.returning.returned,
     created: step("character_created"),
+    brought,
     started: step("date_started"),
     watched: step("date_watched"),
     signups: step("sign_up"),
@@ -350,8 +353,13 @@ export async function loadDigest(db: Db, day: string, now = new Date()): Promise
     loadEngagement(db, { from: day, to: day, includeOurs: false, host: "show" }, now),
     loadOurIds(db),
   ]);
-  const [money, health, business] = await Promise.all([moneyOn(db, day, ours), loadHealth(db, day, ours, engagement.totals.engaged_visitors), loadBusiness(db, day, ours)]);
-  return digestFrom(engagement, money, health, business);
+  const [money, health, business, brought] = await Promise.all([
+    moneyOn(db, day, ours),
+    loadHealth(db, day, ours, engagement.totals.engaged_visitors),
+    loadBusiness(db, day, ours),
+    db.query<{ n: number }>(`select count(*)::int as n from characters where brought_at >= $1 and brought_at < $2 and not (owner_id = any($3::text[]))`, [dayStart(day), dayStart(day, 1), ours]),
+  ]);
+  return digestFrom(engagement, money, health, business, Number(brought.rows[0]?.n ?? 0));
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
@@ -400,7 +408,7 @@ export function formatDigest(d: Digest, site: string): string {
   return [
     `*Botchelor, ${d.day} (UTC day)*`,
     `*Visitors:* ${d.visitors} (${change(d.visitors, d.previous_visitors)}). ${d.new_visitors} new, ${d.returned} of them came back on a later day so far.`,
-    `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy · ${d.money.checkouts} opened a checkout`,
+    `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy · ${d.money.checkouts} opened a checkout · ${d.brought} character${d.brought === 1 ? "" : "s"} brought from another app`,
     `*Money in:* ${money}`,
     `*Activation:* ${shareText(d.health.activation_7d)} of the last 7 days' new visitors made a character`,
     `*Engagement:* ${d.health.engaged_visitors} of ${d.visitors} visitors did something beyond reading · ${d.health.companion.messages} Companion message${d.health.companion.messages === 1 ? "" : "s"} from ${d.health.companion.people} ${d.health.companion.people === 1 ? "person" : "people"}`,

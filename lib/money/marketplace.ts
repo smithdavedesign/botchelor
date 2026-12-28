@@ -18,6 +18,7 @@
  *  - the creator's share is a decision still open (docs/money-decisions.md): salesOf reports gross sales only.
  */
 import { randomUUID } from "node:crypto";
+import { knownToSql } from "../brought";
 import { catalogItem, MARKET_ITEMS } from "../catalog";
 import type { Db } from "../db";
 import { schedulePortrait } from "../default-portraits";
@@ -41,9 +42,7 @@ const LINKISH = /(https?:\/\/|www\.|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|ai|xyz
 
 type CharRow = { id: string; name: string; owner_id: string | null; is_house: boolean; visibility: string };
 const charOf = async (db: Db, id: string): Promise<CharRow | null> =>
-  (
-    await db.query<CharRow>(`select id, name, owner_id, is_house, visibility from characters c where c.id::text = $1 and ${listedCharacterSql("c")}`, [id])
-  ).rows[0] ?? null;
+  (await db.query<CharRow>(`select id, name, owner_id, is_house, visibility from characters where id::text = $1`, [id])).rows[0] ?? null;
 
 /** Lists one of your characters as a template. */
 export async function listTemplate(
@@ -166,17 +165,19 @@ export async function buyTemplate(db: Db, buyerUser: string, listingId: string, 
   return { ok: true, url: paymentLinkUrl(link, orderId), order_id: orderId };
 }
 
-export type Purchase = { order_id: string; status: "pending" | "paid" | "refunded"; claimed: boolean; copy_id: string | null; template: { id: string; name: string } };
+/** `template`: null once the original has gone back off the show (lib/brought.ts). The copy they paid for is theirs all the same. */
+export type Purchase = { order_id: string; status: "pending" | "paid" | "refunded"; claimed: boolean; copy_id: string | null; template: { id: string; name: string } | null };
 
 /** A buyer's purchases: what's paid and waiting to be claimed, and what they've already made from. */
 export async function purchasesOf(db: Db, buyerUser: string): Promise<Purchase[]> {
-  const { rows } = await db.query<{ order_id: string; status: Purchase["status"]; claimed_at: Date | null; copy_id: string | null; character_id: string; name: string }>(
-    `select p.order_id, o.status, p.claimed_at, p.copy_id, c.id as character_id, c.name
+  const { rows } = await db.query<Purchase>(
+    `select p.order_id, o.status, p.claimed_at is not null as claimed, p.copy_id,
+            case when ${knownToSql("c", "$1")} then json_build_object('id', c.id, 'name', c.name) end as template
        from market_purchases p join orders o on o.id = p.order_id join market_listings l on l.id = p.listing_id join characters c on c.id = l.character_id
       where p.buyer_user = $1 and o.status <> 'pending' order by p.created_at desc`,
     [buyerUser],
   );
-  return rows.map((r) => ({ order_id: r.order_id, status: r.status, claimed: r.claimed_at !== null, copy_id: r.copy_id, template: { id: r.character_id, name: r.name } }));
+  return rows;
 }
 
 /**
@@ -198,7 +199,7 @@ export async function claimTemplate(db: Db, buyerUser: string, orderId: string, 
   if (!p) return fail("not_found", "No such purchase of yours.");
   if (p.status !== "paid") return fail("not_paid", p.status === "refunded" ? "That purchase was refunded." : "That purchase hasn't been paid yet.");
   if (p.claimed_at) return fail("claimed", "You've already made your copy from this one.");
-  const { twin } = await nameCheck(db, name);
+  const { twin } = await nameCheck(db, name, { asker: buyerUser });
   if (twin) return fail("name_taken", `There's already a ${twin.name} on the show. Pick another name.`);
   const taken = await db.query(`update market_purchases set claimed_at = now() where order_id = $1 and claimed_at is null returning order_id`, [orderId]);
   if (!taken.rows.length) return fail("claimed", "You've already made your copy from this one.");

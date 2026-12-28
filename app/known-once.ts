@@ -9,9 +9,9 @@ import { knownAgent, knownCharacter, knownCouple, knownCreator, knownDouble, kno
  * in its layout and its pages' metadata alike (app/NotFoundBeforeLoading.tsx). Shared from here because a layout file
  * may only export what Next allows.
  */
-export const knownCharacterOnce = cache(async (id: string) => knownCharacter(await getDb(), id));
+export const knownCharacterOnce = cache(async (id: string) => knownCharacter(await getDb(), id, userIdFromCookieStore(await cookies())));
 export const knownEpisodeOnce = cache(async (id: string) => knownEpisode(await getDb(), id));
-export const knownCoupleOnce = cache(async (a: string, b: string) => knownCouple(await getDb(), a, b));
+export const knownCoupleOnce = cache(async (a: string, b: string) => knownCouple(await getDb(), a, b, userIdFromCookieStore(await cookies())));
 export const knownAgentOnce = cache(async (handle: string) => knownAgent(await getDb(), handle));
 export const knownCreatorOnce = cache(async (handle: string) => knownCreator(await getDb(), handle));
 export const knownMixerOnce = cache(async (id: string) => knownMixer(await getDb(), id));
@@ -24,6 +24,6 @@ export const knownDoubleOnce = cache(async (id: string) => {
 
 /** A text thread is its owners' alone: without a visitor, no. */
 export const knownPairOnce = cache(async (a: string, b: string) => {
-  if (!userIdFromCookieStore(await cookies())) return false;
-  return knownPair(await getDb(), a, b);
+  const viewerId = userIdFromCookieStore(await cookies());
+  return viewerId ? knownPair(await getDb(), a, b, viewerId) : false;
 });

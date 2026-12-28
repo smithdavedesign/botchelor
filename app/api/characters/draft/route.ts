@@ -58,17 +58,17 @@ async function ask(text: string): Promise<string | "timeout" | null> {
  * name picked by the words. Never one the PG screen would drop, and never a house cast member's first name: those are the
  * show's regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne).
  */
-async function freeName(db: Db, wanted: string, seedText: string): Promise<string> {
+async function freeName(db: Db, wanted: string, seedText: string, asker: string): Promise<string> {
   const firstOf = (n: string) => n.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
   const house = new Set((await db.query<{ first: string }>(`select distinct lower(split_part(trim(name), ' ', 1)) as first from characters where is_house`)).rows.map((r) => r.first));
   if (wanted) {
-    const { twin, freeNames } = await nameCheck(db, wanted);
+    const { twin, freeNames } = await nameCheck(db, wanted, { asker });
     if (!twin && !house.has(firstOf(wanted))) return wanted;
     const free = (await freeNames()).find((n) => !sheetPgIssue(n) && !house.has(firstOf(n)));
     if (free) return free;
   }
   // Only the names holding a spare first name can rule one out (lib/name-check.ts takenNamesWith); a "you" counts here.
-  const taken = await takenNamesWith(db, SPARE_FIRST_NAMES, { personas: true });
+  const taken = await takenNamesWith(db, SPARE_FIRST_NAMES, { personas: true, asker });
   const firsts = new Set([...taken].map((n) => n.split(/\s+/)[0]));
   let seed = 0;
   for (const ch of seedText) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
@@ -124,13 +124,13 @@ export const POST = handle(async (req: Request) => {
   let nameTaken = false;
   let freeNames: string[] = [];
   if (name.trim() && draft.sheet.name) {
-    const check = await nameCheck(db, draft.sheet.name);
+    const check = await nameCheck(db, draft.sheet.name, { asker: sess.userId });
     if (check.twin) {
       nameTaken = true;
       freeNames = await check.freeNames();
     }
   } else {
-    draft.sheet.name = await freeName(db, draft.sheet.name, text);
+    draft.sheet.name = await freeName(db, draft.sheet.name, text, sess.userId);
     invented.name = Boolean(draft.sheet.name);
   }
   const missing = stillMissing(draft);

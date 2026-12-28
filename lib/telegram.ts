@@ -16,8 +16,10 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
+import { knownToSql } from "./brought";
 import { COMPANION_LIMITS, companionAllowed, sendMessage, type CompanionFail } from "./companion";
 import { giveBackReply, takeReply } from "./companion-plan";
+import { newestThreads } from "./companion-relay";
 import { companionAfterReply } from "./companion-scene-reads";
 import { companionNotice, type CompanionThreadView } from "./companion-shared";
 import type { Db } from "./db";
@@ -139,7 +141,7 @@ export type TelegramLinkStart = { ok: true; linked: true } | { ok: true; linked:
 export async function startTelegramLink(db: Db, userId: string, threadId: string, env: Env = process.env, now: Date = new Date()): Promise<TelegramLinkStart> {
   if (!telegramOn(env)) return { ok: false, status: 404, error: "not_found", message: "Not found." };
   const thread = (
-    await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2`, [threadId, userId])
+    await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and t.user_id = $2 and ${knownToSql("c", "$2")}`, [threadId, userId])
   ).rows[0];
   if (!thread) return { ok: false, status: 404, error: "not_found", message: "That conversation isn't yours." };
   const row = (await db.query<LinkRow>(`select user_id, chat_id, thread_id, last_update_id from telegram_links where user_id = $1`, [userId])).rows[0];
@@ -270,7 +272,7 @@ async function startChat(db: Db, chatId: number, code: string, env: Env, now: Da
     chatId,
     now.toISOString(),
   ]);
-  const name = mine.thread_id ? ((await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1`, [mine.thread_id])).rows[0]?.name ?? null) : null;
+  const name = mine.thread_id ? ((await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and ${knownToSql("c", "t.user_id")}`, [mine.thread_id])).rows[0]?.name ?? null) : null;
   track("telegram_linked");
   await say(
     chatId,
@@ -280,18 +282,9 @@ async function startChat(db: Db, chatId: number, code: string, env: Env, now: Da
   );
 }
 
-type ThreadPick = { id: string; name: string };
-const threadsOf = async (db: Db, userId: string): Promise<ThreadPick[]> =>
-  (
-    await db.query<ThreadPick>(
-      `select t.id, c.name from companion_threads t join characters c on c.id = t.character_id where t.user_id = $1 order by t.last_at desc limit $2`,
-      [userId, TELEGRAM_WHO_MAX],
-    )
-  ).rows;
-
 /** `/who`: the person's newest conversations, one button each. */
 async function offerThreads(db: Db, row: LinkRow, chatId: number, env: Env): Promise<void> {
-  const threads = await threadsOf(db, row.user_id);
+  const threads = await newestThreads(db, row.user_id, TELEGRAM_WHO_MAX);
   if (!threads.length) return void (await say(chatId, "You haven't started a conversation yet. Pick a companion on the site first.", siteButton("Meet the companions", "/companion"), env));
   await say(
     chatId,
@@ -306,7 +299,7 @@ async function pickThread(db: Db, row: LinkRow | null, chatId: number, press: No
   if (press.id) await telegramCall("answerCallbackQuery", { callback_query_id: press.id }, env);
   const id = press.data?.startsWith("t:") ? press.data.slice(2) : null;
   if (!row || !id) return;
-  const picked = (await threadsOf(db, row.user_id)).find((t) => t.id === id);
+  const picked = (await newestThreads(db, row.user_id, TELEGRAM_WHO_MAX)).find((t) => t.id === id);
   if (!picked) return void (await say(chatId, "That conversation is gone. Try /who again.", [], env));
   await db.query(`update telegram_links set thread_id = $2 where user_id = $1`, [row.user_id, picked.id]);
   await say(chatId, `You're talking with ${picked.name} now.`, [], env);

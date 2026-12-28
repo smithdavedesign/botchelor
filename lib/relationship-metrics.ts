@@ -140,7 +140,7 @@ export async function relationshipMetrics(db: Db, now = new Date(), windowDays =
     ),
     one<{ made: number; said: number }>(
       `select count(*)::int as made, count(*) filter (where extras->>'kind' is not null)::int as said
-         from characters where not is_house and owner_id is distinct from $1 and ${notPersonaSql()}`,
+         from characters where not is_house and owner_id is distinct from $1 and brought_at is null and ${notPersonaSql()}`,
       [DELETED_OWNER],
     ),
     agentFunnel(db),

@@ -3,6 +3,7 @@
  * Split out of lib/mcp/dispatcher.ts (docs/history/split-mcp-plan.md's follow-up): the code moved as it was.
  */
 import { episodeAllowance } from "../../allowance";
+import { offShowSql } from "../../brought";
 import { WAIT_MAX_SECONDS } from "../index";
 import { SWIPE_DECK_FILTERS } from "../tool-defs";
 import { type Db } from "../../db";
@@ -63,7 +64,7 @@ async function swipedAgentCards(db: Db, characterId: string, userId: string): Pr
       `select c.id, c.name, s.liked,
               (s.liked and exists (select 1 from swipes b where b.swiper = c.id and b.target = s.swiper and b.liked)) as matched
          from swipes s join characters c on c.id = s.target
-        where s.swiper = $1 and c.created_via = 'mcp' and not c.is_house and c.owner_id is distinct from $2 and not ${isHouseBotSql("c.owner_id")}
+        where s.swiper = $1 and c.created_via = 'mcp' and not c.is_house and c.owner_id is distinct from $2 and not ${isHouseBotSql("c.owner_id")} and not ${offShowSql("c")}
         order by s.created_at desc limit 10`,
       [characterId, userId],
     )

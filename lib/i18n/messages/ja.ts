@@ -3235,6 +3235,11 @@ const catalog: Catalog = {
     "Opening your chat…": "チャットを開いています…",
     "{name} said: “{words}”": "{name}「{words}」",
     "I said: “{words}”": "私「{words}」",
+    "🔗 Only people with the link can watch it.": "🔗 リンクを知っている人だけが見られます。",
+    "🔒 Only you can see {name}. They're on no list, and nobody else can open this page.": "🔒 {name}を見られるのはあなただけです。どの一覧にも載らず、ほかの人はこのページを開けません。",
+    "Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.": "特徴、求めているもの、絶対に無理なことはデートのためのものです。{name}をデートに送るまでは空欄でかまいません。",
+    "Something new for them to bring up. It lasts until Monday.": "話のたねになる新しいこと。月曜日まで有効です。",
+    "They need a name, an adult age and a bio to save.": "保存するには、名前、成人の年齢、自己紹介が必要です。",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6470,6 +6475,12 @@ const catalog: Catalog = {
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "コピーしたのはただのテキストなので、キャラクターを取り込める任意のアプリに貼り付けられます。ここでは{link}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "ほかのアプリからキャラクターを連れてくるときに、そのキャラクターやふたりについて書いた内容も、同じように確認します。一致した場合、キャラクターは保存されますがその文章は保存されず、会話は相談窓口を表示して一時停止した状態で開きます。",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "はい。コピーしたのはただのテキストなので、キャラクターを取り込めるどのアプリにも貼り付けられます。Botchelorでは{path}で、どんなキャラクターか、ふたりの話がどこで止まったかを書くと、相手から先にメッセージが届きます。そこにキャラクター全体を貼り付けることもでき、入力済みの状態で作成画面が開きます。",
+    "Only you can see them": "あなただけに見えます",
+    "Finish {name}'s profile to send them on dates": "{name}のプロフィールを仕上げると、デートに送り出せます",
+    "something they want": "求めているもの",
+    "Give {name} {things} first.": "先に{name}に{things}を設定してください。",
+    "Only you can see {name}. Put them on the show first.": "{name}を見られるのはあなただけです。先に番組に出してください。",
+    "One of the two isn't on the show any more, so this can't be shown to everyone.": "ふたりのうち1人がもう番組に出ていないため、みんなに公開することはできません。",
   },
 };
 

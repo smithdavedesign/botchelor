@@ -11,6 +11,8 @@
  * Every booking still goes through POST /api/episodes, so tokens, rate limits, blocks and the one-partner rule hold.
  */
 import { randomUUID } from "node:crypto";
+import { knownTo } from "./brought";
+import { cantDate, loadDaters, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
 import { pairNames, shortName } from "./names";
 import { notify } from "./notifications";
@@ -24,13 +26,6 @@ import { secondDateState, type SecondDateState } from "./second-date";
 
 export const PROPOSAL_DAYS = 7;
 const FRESH = `created_at > now() - interval '${PROPOSAL_DAYS} days'`;
-
-type Char = { id: string; name: string; owner_id: string | null; is_house: boolean; open_to_dates: boolean };
-
-async function chars(db: Db, ids: string[]): Promise<Map<string, Char>> {
-  const { rows } = await db.query<Char>(`select id, name, owner_id, is_house, open_to_dates from characters where id = any($1)`, [ids]);
-  return new Map(rows.map((r) => [r.id, r]));
-}
 
 async function blockedBetween(db: Db, x: string | null, y: string | null): Promise<boolean> {
   if (!x || !y) return false;
@@ -71,11 +66,12 @@ export type ProposalResult = { ok: true; proposal: Proposal } | { ok: false; sta
 /** Proposes a date between the user's character and another owner's character that isn't open to dates. */
 export async function proposeDate(db: Db, userId: string, fromId: string, toId: string): Promise<ProposalResult> {
   const no = (status: number, error: string, message: string): ProposalResult => ({ ok: false, status, error, message });
-  const cs = await chars(db, [fromId, toId]);
+  const cs = await loadDaters(db, [fromId, toId]);
   const from = cs.get(fromId);
   const to = cs.get(toId);
   if (!from || from.owner_id !== userId || from.is_house) return no(404, "character_not_found", "Pick one of your own characters.");
-  if (!to) return no(404, "partner_not_found", "That character isn't here any more.");
+  if (!to || !knownTo(to, userId)) return no(404, "partner_not_found", "That character isn't here any more.");
+  refuseIf(await cantDate(from, to));
   if (await areUnmatched(db, fromId, toId)) return no(409, "unmatched", unmatchedMessage(...pairNames(from.name, to.name)));
   // Behind the swipe gate (lib/swipe-gate.ts), a proposal is for a couple who've dated: a first date starts with a match.
   if (!to.is_house && swipeGateOn() && !(await haveDated(db, fromId, toId))) {
@@ -125,7 +121,7 @@ export async function closeProposal(db: Db, userId: string, proposalId: string):
   const r = rows[0];
   if (!r) return null;
   if (r.status === "declined") {
-    const cs = await chars(db, [r.from_character, r.to_character]);
+    const cs = await loadDaters(db, [r.from_character, r.to_character]);
     const [lo, hi] = r.from_character < r.to_character ? [r.from_character, r.to_character] : [r.to_character, r.from_character];
     await notify(db, r.from_user, {
       kind: "date_proposal_declined",
@@ -146,7 +142,7 @@ export async function acceptableProposal(db: Db, userId: string, proposalId: str
 /** Marks a proposal accepted once its date is booked, and tells the proposing owner. */
 export async function markAccepted(db: Db, proposal: Proposal, episodeId: string): Promise<void> {
   await db.query(`update date_proposals set status = 'accepted', decided_at = now(), episode_id = $2 where id = $1 and status = 'pending'`, [proposal.id, episodeId]);
-  const cs = await chars(db, [proposal.from_character, proposal.to_character]);
+  const cs = await loadDaters(db, [proposal.from_character, proposal.to_character]);
   await notify(db, proposal.from_user, {
     kind: "date_accepted",
     title: `💞 ${shortName(cs.get(proposal.to_character)?.name)}'s creator said yes: the date with ${shortName(cs.get(proposal.from_character)?.name)} is on`,
@@ -171,7 +167,15 @@ export type NextDate = {
     | { kind: "planned"; episode_id: string }
     | { kind: "date"; after: "not_mutual" | "not_ready" | "none" }
     | { kind: "propose"; mine_pending: ProposalView | null; theirs_pending: ProposalView | null }
-    | { kind: "unavailable"; message: string; /** One of the viewer's own is with someone else: whose page changes it. */ taken?: { id: string; partner: { id: string; name: string } | null } };
+    | {
+        kind: "unavailable";
+        message: string;
+        /** One of the viewer's own is with someone else: whose page changes it. */
+        taken?: { id: string; partner: { id: string; name: string } | null };
+        /** The page that settles it, and its words: theirs isn't finished, or isn't on the show (lib/brought-gate.ts). */
+        href?: string;
+        link?: string;
+      };
 };
 
 /**
@@ -188,18 +192,21 @@ export async function nextDate(
   planPlace: string | null = null,
 ): Promise<NextDate | null> {
   if (!viewerId) return null;
-  const cs = await chars(db, [x, y]);
+  const cs = await loadDaters(db, [x, y]);
   const [cx, cy] = [cs.get(x), cs.get(y)];
   if (!cx || !cy) return null;
   const mine = cx.owner_id === viewerId && !cx.is_house ? cx : cy.owner_id === viewerId && !cy.is_house ? cy : null;
   if (!mine) return null;
   const them = mine === cx ? cy : cx;
+  if (!knownTo(them, viewerId)) return null;
   const base = { mine: { id: mine.id, name: mine.name }, them: { id: them.id, name: them.name, house: them.is_house }, last_episode_id: lastEpisodeId, plan, plan_place: planPlace };
 
+  const held = await cantDate(mine, them);
+  if (held) return { ...base, option: { kind: "unavailable", message: held.message, href: held.href, link: held.link } };
   // Theirs to book is with someone else and wants only them (lib/partners.ts): no date with this one until it cools
   // off, or until its owner opens it to more than one. Said first: any date here would be refused.
   if (await takenElsewhere(db, mine.id, them.id)) {
-    const [withWhom] = await currentPartners(db, mine.id);
+    const [withWhom] = await currentPartners(db, mine.id, viewerId);
     return { ...base, option: { kind: "unavailable", message: takenNote(shortName(mine.name), withWhom?.name ?? null), taken: { id: mine.id, partner: withWhom ?? null } } };
   }
 

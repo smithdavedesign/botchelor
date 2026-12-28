@@ -4,27 +4,23 @@ import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { useT } from "@/app/I18nProvider";
 import { english, type T } from "@/lib/i18n/translate";
+import { andWords } from "@/lib/names";
 
 export type ClaimCardProps = { names: string[]; dates: number; conversations: number; pictures: number };
 
 /** "Nell", "Nell and Sable", "Nell, Sable and 3 more". */
 export function namesLine(names: string[], t: T = english): string {
-  if (names.length <= 1) return names[0] ?? "";
-  if (names.length === 2) return t("{a} and {b}", { a: names[0], b: names[1] });
-  if (names.length === 3) return t("{a}, {b} and {c}", { a: names[0], b: names[1], c: names[2] });
-  return t("{a}, {b} and {n} more", { a: names[0], b: names[1], n: names.length - 2 });
+  return names.length <= 3 ? andWords(names, t) : t("{a}, {b} and {n} more", { a: names[0], b: names[1], n: names.length - 2 });
 }
 
 /** What comes with the characters, in words: only the kinds there are any of. */
 export function comesWith(p: Pick<ClaimCardProps, "dates" | "conversations" | "pictures">, t: T = english): string {
-  const parts = [
+  const kinds = [
     p.dates ? (p.dates === 1 ? t("1 date") : t("{n} dates", { n: p.dates })) : "",
     p.conversations ? (p.conversations === 1 ? t("1 conversation") : t("{n} conversations", { n: p.conversations })) : "",
     p.pictures ? (p.pictures === 1 ? t("1 Studio picture") : t("{n} Studio pictures", { n: p.pictures })) : "",
-  ].filter(Boolean);
-  if (parts.length <= 1) return parts[0] ?? "";
-  if (parts.length === 2) return t("{a} and {b}", { a: parts[0], b: parts[1] });
-  return t("{a}, {b} and {c}", { a: parts[0], b: parts[1], c: parts[2] });
+  ];
+  return andWords(kinds.filter(Boolean), t);
 }
 
 /** Where they go once the characters are in: the page that sent them here, or this one again with a line saying so (?claimed=). */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knownToSql } from "@/lib/brought";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { episodeCreatorIds } from "@/lib/people";
@@ -8,8 +9,8 @@ const BlockInput = z
   .refine((x) => Boolean(x.episode_id) !== Boolean(x.character_id), { message: "episode_id or character_id, one of them" });
 
 /** The creator behind a character, for a block made before any date exists (#2935); null when there's none to block. */
-async function characterCreator(db: Db, characterId: string): Promise<{ owner: string | null; house: boolean } | null> {
-  const { rows } = await db.query<{ owner_id: string | null; is_house: boolean }>(`select owner_id, is_house from characters where id = $1`, [characterId]);
+async function characterCreator(db: Db, characterId: string, viewer: string): Promise<{ owner: string | null; house: boolean } | null> {
+  const { rows } = await db.query<{ owner_id: string | null; is_house: boolean }>(`select owner_id, is_house from characters c where id = $1 and ${knownToSql("c", "$2::text")}`, [characterId, viewer]);
   return rows[0] ? { owner: rows[0].owner_id, house: rows[0].is_house } : null;
 }
 
@@ -17,7 +18,7 @@ async function characterCreator(db: Db, characterId: string): Promise<{ owner: s
 async function byCharacter(req: Request, characterId: string, undo: boolean) {
   const sess = session(req);
   const db = await getDb();
-  const who = await characterCreator(db, characterId);
+  const who = await characterCreator(db, characterId, sess.userId);
   if (!who) return json({ error: "character_not_found" }, 404, sess);
   if (undo) {
     await db.query(`delete from blocks where blocker_id = $1 and via_character_id = $2`, [sess.userId, characterId]);

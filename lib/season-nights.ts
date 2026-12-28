@@ -3,7 +3,7 @@
  * only the last one the Watch card shows: for the week's episode, the ceremony's film and the Tell All. Reads only.
  */
 import { emptyVoteExits, type ExitInterview, type NightFace, type RevealInput } from "./ceremony-night";
-import { facesOf } from "./ceremony";
+import { faceIn, facesOf } from "./ceremony";
 import type { Db } from "./db";
 import { shortName } from "./names";
 
@@ -41,12 +41,13 @@ export async function heldNights(db: Db, seasonId: string): Promise<HeldNight[]>
     db.query<{ id: string }>(`select id from characters where id = any($1) and visibility = 'public' and owner_id is distinct from 'deleted'`, [ids]),
   ]);
   const shown = new Set(open.rows.map((r) => r.id));
-  const hidden = new Set(ids.filter((id) => !shown.has(id)));
+  // With "", which is all the id a face off the show has (lib/ceremony.ts faceIn).
+  const hidden = new Set(["", ...ids.filter((id) => !shown.has(id))]);
   return rows.map((r) => {
     const face = (id: string): NightFace => {
-      const f = faces.get(id);
-      // A character gone private keeps the name the ceremony was held under, with no face.
-      return f && !hidden.has(id) ? f : { id, name: r.choices.find((c) => c.id === id)?.name ?? f?.name ?? "A suitor", hue: null, portrait: null, house: false };
+      const f = faceIn(faces)(id);
+      // A character gone private keeps the name the ceremony was held under, with no face. One off the show, neither.
+      return f.id && hidden.has(id) ? { id, name: r.choices.find((c) => c.id === id)?.name ?? f.name, hue: null, portrait: null, house: false } : f;
     };
     const opt = (id: string | null) => (id ? face(id) : null);
     const save = r.vote_mode === "save";

@@ -544,7 +544,8 @@ export async function startTestDb() {
       setDbForTests(null);
       setModelForTests(null);
       setEngineForTests(null);
-      await pg.close();
+      // Under its lock: closed between the steps of a query some background work is still at, PGlite spins forever.
+      await pg.runExclusive(() => pg.close());
     },
     async count(table: Table, where = "true") {
       const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from ${table} where ${where}`);

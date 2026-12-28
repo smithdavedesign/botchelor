@@ -30,6 +30,7 @@
 import { randomUUID } from "node:crypto";
 import { track } from "./analytics";
 import { STYLE_WORDS } from "./art-style";
+import { knownThreadSql } from "./brought";
 import { loadCharacter, type Character } from "./character";
 import { giveBackExtra, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
 import { companionReaderForTests } from "./companion-reader";
@@ -96,7 +97,7 @@ export async function companionPictures(db: Db, userId: string, threadId: string
                     where thread_id = t.id and status = 'ready' order by message_id, created_at desc, id desc) k) as kept,
                 (select json_agg(m.id) from companion_messages m
                   where m.thread_id = t.id and m.picture_at > now() - interval '${MOMENT_PICTURE_CLAIM_MINUTES} minutes') as drawing
-           from companion_threads t where t.id = $1 and t.user_id = $2`,
+           from companion_threads t where t.id = $1 and t.user_id = $2 and ${knownThreadSql("t")}`,
         [threadId, userId],
       )
       .then((r) => r.rows[0] ?? null),
@@ -119,7 +120,7 @@ async function newestOn(db: Db, userId: string): Promise<boolean> {
  * their portrait is back. Only among pictures already made and checked: free, nothing is drawn.
  */
 export async function setPictureBeside(db: Db, userId: string, threadId: string, messageId: string | null): Promise<{ ok: true } | CompanionPictureFail> {
-  const own = await db.query(`select 1 from companion_threads where id = $1 and user_id = $2`, [threadId, userId]);
+  const own = await db.query(`select 1 from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`, [threadId, userId]);
   if (!own.rows.length) return fail(404, "not_found", "Not found.");
   if (messageId !== null) {
     const kept = await db.query(`select 1 from companion_pictures where thread_id = $1 and message_id = $2 and status = 'ready' limit 1`, [threadId, messageId]);
@@ -136,7 +137,7 @@ export async function setPictureBeside(db: Db, userId: string, threadId: string,
  * stands there stays. Nothing is drawn or spent.
  */
 export async function setPictureNewest(db: Db, userId: string, threadId: string, on: boolean): Promise<{ ok: true } | CompanionPictureFail> {
-  const own = await db.query(`select 1 from companion_threads where id = $1 and user_id = $2`, [threadId, userId]);
+  const own = await db.query(`select 1 from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`, [threadId, userId]);
   if (!own.rows.length) return fail(404, "not_found", "Not found.");
   await db.query(`insert into companion_prefs (user_id, picture_newest) values ($1, $2) on conflict (user_id) do update set picture_newest = excluded.picture_newest, updated_at = now()`, [userId, on]);
   if (on) {
@@ -342,7 +343,7 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
     await db.query<ReplyRow>(
       `select m.id, m.role, m.text, m.replaced_by, m.via, m.scene, m.action, m.form, t.character_id, t.paused_at
          from companion_messages m join companion_threads t on t.id = m.thread_id
-        where m.id = $1 and t.id = $2 and t.user_id = $3`,
+        where m.id = $1 and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}`,
       [messageId, threadId, userId],
     )
   ).rows[0];
@@ -426,7 +427,7 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
 export async function companionPictureFile(db: Db, threadId: string, pictureId: string, userId: string): Promise<{ mime: string; data: Buffer | null; object_key: string | null } | null> {
   const { rows } = await db.query<{ mime: string; data: Buffer | null; object_key: string | null }>(
     `select p.mime, p.data, p.object_key from companion_pictures p join companion_threads t on t.id = p.thread_id
-      where p.id = $1 and t.id = $2 and t.user_id = $3 and p.status = 'ready'`,
+      where p.id = $1 and t.id = $2 and t.user_id = $3 and p.status = 'ready' and ${knownThreadSql("t")}`,
     [pictureId, threadId, userId],
   );
   return rows[0] ?? null;

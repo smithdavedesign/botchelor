@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { trackConversion } from "@/app/conversion";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { refusedBy, type Refused } from "@/app/request";
 
 type Option ={ character_id: string; name: string; partner_id: string; partner_name: string };
 
@@ -19,7 +21,7 @@ export default function TakeDoubleLink({ code, options, datesLeft }: { code: str
   const router = useRouter();
   const [pick, setPick] = useState(options[0]?.character_id ?? "");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
   const chosen = options.find((o) => o.character_id === pick) ?? options[0];
 
   async function take() {
@@ -31,17 +33,17 @@ export default function TakeDoubleLink({ code, options, datesLeft }: { code: str
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ character_id: pick }),
       });
-      const body = (await res.json().catch(() => ({}))) as { watch?: string; message?: string; episode_a?: string };
+      const body = (await res.json().catch(() => ({}))) as { watch?: string };
       if (res.ok && body.watch) {
         // A double date taken through a friend's link is a date started, for the funnel and its by-source table.
         trackConversion("date_started", { mode: "double_link" });
         router.push(body.watch);
         return;
       }
-      setError(body.message ?? t("That didn't work; try again in a moment."));
+      setError(refusedBy(body, t));
       setBusy(false);
     } catch {
-      setError(t("That didn't work; try again in a moment."));
+      setError(refusedBy({}, t));
       setBusy(false);
     }
   }
@@ -77,7 +79,7 @@ export default function TakeDoubleLink({ code, options, datesLeft }: { code: str
       </p>
       {error && (
         <p className="thread-action-error" role="alert">
-          {error}
+          {error.text} {error.link && <Link href={error.link.href}>{error.link.label}</Link>}
         </p>
       )}
     </form>

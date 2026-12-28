@@ -6,6 +6,7 @@ import { WAIT_MAX_SECONDS, editDistance } from "./index";
 import { SHEET_PROPS } from "./constants";
 import { MY_STATUS_INCLUDES } from "./tool-defs";
 import { type Db } from "../db";
+import { offShowSql } from "../brought";
 import { TURN_FIELDS, foldTurnFields } from "../own-date";
 import { extrasJsonSchema } from "../extras";
 import { ROLEPLAY_ANSWERS } from "../roleplays";
@@ -480,6 +481,26 @@ export async function idHint(db: Db, args: Record<string, unknown>, error: strin
   }
   return parts.length ? { text: parts.join(" "), expected, got } : null;
 }
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const idsIn = (v: unknown): string[] => (typeof v === "string" ? (UUID.test(v.trim()) ? [v.trim()] : []) : v && typeof v === "object" ? Object.values(v).flatMap(idsIn) : []);
+
+/**
+ * The ids in a call that name a character off the show (lib/brought.ts) that somebody else brought: ids of nothing to this
+ * caller, whichever argument they come in.
+ */
+export async function strangersIn(db: Db, args: Record<string, unknown>, caller: () => Promise<string | null>): Promise<string[]> {
+  const ids = Object.entries(args).flatMap(([arg, v]) => (arg === "agent_id" ? [] : idsIn(v)));
+  if (!ids.length) return [];
+  const { rows } = await db.query<{ id: string; owner_id: string | null }>(`select id, owner_id from characters c where id = any($1) and ${offShowSql("c")}`, [ids]);
+  const me = rows.length ? await caller() : null;
+
+  return rows.filter((r) => r.owner_id !== me).map((r) => r.id);
+}
+
+/** The same JSON, each id in it written as the one it's paired with. */
+export const renamed = <V>(value: V, ids: readonly (readonly [string, string])[]): V =>
+  JSON.parse(ids.reduce((text, [from, to]) => text.replaceAll(from, to), JSON.stringify(value))) as V;
 
 /** The names agents give a date's id (2.8.0): read as episode_id wherever a tool takes one. */
 export const EPISODE_ALIASES = ["date_id", "episode", "episodeId", "dateId", "date"] as const;

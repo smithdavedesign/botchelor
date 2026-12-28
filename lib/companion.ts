@@ -21,7 +21,7 @@ import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type Red
 import { bibleFor, offCameraLines } from "./character-bible";
 import { townTalkLines } from "./town-talk";
 import { dueTownOpener, recordTownMeeting, townMeetLines, townMeetingFor, type TownMeeting } from "./town-meet";
-import { broughtCue, helloOf, type ThreadBrought } from "./brought";
+import { broughtCue, helloOf, knownThreadSql, knownToSql, type ThreadBrought } from "./brought";
 import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
 import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, jsonOf, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptBrought, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
@@ -137,7 +137,7 @@ export const COMPANION_GUEST_OPEN_IP_LIMITS = { perHour: 8 * 4, perDay: 20 * 4 }
  */
 export async function guestOpening(db: Db, userId: string, characterId: string, left: number): Promise<{ fresh: boolean; block: string | null; out: "replies" | "characters" | null }> {
   const { rows } = await db.query<{ mine: boolean; n: number }>(
-    `select coalesce(bool_or(character_id = $2), false) as mine, count(*)::int as n from companion_threads where user_id = $1`,
+    `select coalesce(bool_or(character_id = $2), false) as mine, count(*)::int as n from companion_threads t where user_id = $1 and ${knownThreadSql("t")}`,
     [userId, characterId],
   );
   const r = rows[0] ?? { mine: false, n: 0 };
@@ -295,7 +295,7 @@ const NOT_FOUND = fail(404, "not_found", "Not found.");
 
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
-    `select id, user_id, character_id, last_at, notice_at, paused_at, ${saidUnder18Sql("$2::text")} as closed, reply_length, muted_proactive, follow_up_texts, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice, brought, hello_at from companion_threads where id = $1 and user_id = $2`,
+    `select id, user_id, character_id, last_at, notice_at, paused_at, ${saidUnder18Sql("$2::text")} as closed, reply_length, muted_proactive, follow_up_texts, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice, brought, hello_at from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`,
     [threadId, userId],
   );
   return rows[0] ?? null;
@@ -971,7 +971,7 @@ export async function listCompanions(
       `select ${cols}, t.id as thread_id, t.last_at,
               (select m.text from companion_messages m where m.thread_id = t.id and m.role <> 'system' and m.replaced_by is null order by m.created_at desc limit 1) as last
          from companion_threads t join characters c on c.id = t.character_id
-        where t.user_id = $1 order by t.last_at desc limit 50`,
+        where t.user_id = $1 and ${knownToSql("c", "$1")} order by t.last_at desc limit 50`,
       [userId],
     ),
     opts.others === false

@@ -23,7 +23,7 @@ export const CLIP_PROMPT_VERSION_VEO = "clip-veo-v1";
 export const CLIP_PROVIDER_COST_USD = 0.05 * CLIP_SECONDS;
 
 /** The clip prompt, from filtered sheet fields only; written to animate the portrait when there is one. */
-import { DEFAULT_PORTRAIT_STYLE, type PortraitStyle } from "./image";
+import { DEFAULT_PORTRAIT_STYLE, sitterLine, type PortraitStyle } from "./image";
 import { assertGenerating } from "./compute";
 
 const CLIP_STYLE_LEAD: Record<PortraitStyle, string> = {
@@ -40,8 +40,6 @@ const CLIP_STYLE_LEAD: Record<PortraitStyle, string> = {
  * chosen style word.
  */
 export function veoClipPrompt(c: PortraitInput, fromPortrait: boolean, style: PortraitStyle = DEFAULT_PORTRAIT_STYLE): string {
-  const who = c.pronouns ? ` (${c.pronouns})` : "";
-  const look = c.appearance ? ` They look like: ${c.appearance}.` : "";
   const lead = fromPortrait
     ? `Bring this portrait to life as a short intro for a dating-show contestant — stay on the first frame's identity, style, outfit, hair and face: `
     : CLIP_STYLE_LEAD[style];
@@ -49,7 +47,7 @@ export function veoClipPrompt(c: PortraitInput, fromPortrait: boolean, style: Po
     ? "Keep the first frame's exact style and features throughout; no restyling, no identity drift."
     : `Keep the same ${style === "illustrated" ? "illustrated" : style === "anime" ? "anime" : style === "semi_real" ? "semi-realistic" : "photorealistic"} style throughout.`;
   return (
-    `${lead}${c.name}${who}, an adult around ${Math.max(18, c.age)}, described as ${c.traits.join(", ")}.${look} ` +
+    `${lead}${sitterLine(c)} ` +
     `They look at the camera, smile and give a small friendly wave; gentle camera push-in; warm studio light. ` +
     `${styleHold} No text, no captions, no watermark, ${NO_FRANCHISE_WORDS}, fully clothed, suitable for all audiences.`
   );

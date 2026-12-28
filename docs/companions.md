@@ -361,7 +361,8 @@ text about it is the reason to come back.
 - **The house takes your character out once a week** (`weeklyLifeDates`, the daily job's people part, step
   `life_dates`). Whose turn: an owned character (a real person's, never the house's; one made over MCP only when its
   owner has an account; never our own identities, `lib/our-traffic.ts loadOurIds`), public or at least open to dates (a
-  private character that may be asked out by name is taken out too, on an unlisted date), with an approved portrait,
+  private character that may be asked out by name is taken out too, on an unlisted date; one brought from another app
+  only once it's on the show), with an approved portrait,
   with at least one date already (the first date is the person's own), none
   being filmed, not taken (one partner, `lib/partners.ts takenSql`), and no life date in the last 6 days
   (`LIFE_GAP_DAYS`). Longest since the last life date first. The partner is one of this season's free house cast it
@@ -1844,3 +1845,40 @@ the fix for a slip they made, or one word the character just used. The explainer
   thread that had it on keeps it if the plan ends, under the free replies' daily limit.
 - **What it isn't:** a course. The PG and crisis checks that read words are written for English, as they were before for
   anyone texting in another language; the prompt's own PG rule is what holds there.
+
+## Brought from another app: off the show until its person puts it there (2026-12-27)
+
+Somebody leaving another app writes who their character is and where the two of them left off, and it texts them. People
+spent months with these characters in private, so one arrives **off the show**: `characters.brought_at` is set and it's
+private. To anyone but its owner it doesn't exist: no name, id, age, picture or count, in any list, page, tool or job.
+Every other private character keeps the rule of 2026-10-19 and is listed by name ([seasons.md](seasons.md)).
+
+- **The rule** is in `lib/brought.ts`: `offShow` / `offShowSql`, and for a given reader `knownTo` / `knownToSql`. A public
+  list or board has it from `listedCharacterSql` (`lib/public-cast.ts`); its page, card and couple page answer as they do
+  for an id that never existed. Over MCP such an id is swapped for one that doesn't exist before the tool runs
+  (`lib/mcp/args.ts strangersIn`).
+- **The test asks everything.** `tests/brought-private.test.ts` reads every page, GET route, share picture, MCP resource
+  and tool there is before one is saved and again after, as a visitor, as somebody else and as an agent, and the two have
+  to match. Then it runs the daily and the hourly job. A new page, tool or job is covered without a line there.
+- **Its words** go to the companion's writer, the portrait maker, and the writer of a date its owner books. It gets no
+  tags, embedding, originality score, world words or day of its own. Its chat is kept and recalled like any other.
+- **What the form didn't ask is empty, never made up** (`unsaidOf`: three traits, something they want, a dealbreaker). A
+  date is played from those, so until they're written it can't go on one, swipe, or be open to dates: 409 `unfinished`,
+  a sentence that names what's missing, and `href` to the edit page. Every booking path asks `lib/brought-gate.ts`.
+- **Finished, and still off the show,** it dates the house cast and its owner's other characters; anybody else's is 409
+  `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most.
+- **Putting it on the show** is "Make public" on its page (`PATCH /api/characters/<id>`). The whole sheet is read the way a
+  new character's is (`lib/sheet-check.ts`), its name is checked against everyone's, and what its save left out starts:
+  tags, originality, the portrait if it has none. From then on it's a character like any other.
+- **Taking it back** ("Make private", or deleting it) makes its public dates unlisted and takes down for good what the
+  show printed about it (`lib/off-show.ts takeOffShow`): storylines, tabloid stories, the cast's chat, a line said in the
+  house, a ceremony's or a Tell All's words, a day in the life of somebody who dated it, its part of a finished season's
+  recap. A podcast that says its name is a draft again, a Sunday letter still going out is written again without it, and
+  other characters' memories of it go. By its id, and by its name only on the days its dates aired and in the seasons it
+  was cast in, so a namesake's stay up. Until it's public again it's out of other people's lists, threads and notices,
+  its rooms and premiere are linked nowhere, and a ceremony it was in says "A suitor". What stays theirs: the dates their
+  own characters had with it, and what they were told at the time. A new table the show prints names in needs a line in
+  `takeDown`.
+- **Its owner sees nothing blank:** no "Wants:" with nothing after it, on a page or in a prompt, and one line that links to
+  finishing the profile. The edit page saves with those three still empty while it's off the show.
+- **We count them apart**, as `brought` ([analytics.md](analytics.md)), never as characters made.

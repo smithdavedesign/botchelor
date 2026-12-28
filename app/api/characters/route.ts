@@ -6,7 +6,7 @@ import { AUDIENCES } from "@/lib/audience";
 import { getDb } from "@/lib/db";
 import { handle, isMcpCall, json, parseBody, readJson, session } from "@/lib/http";
 import { PRONOUNS, VOICE_MAX } from "@/lib/rules";
-import { ExtrasInput, extrasFields, normaliseExtras } from "@/lib/extras";
+import { ExtrasInput, normaliseExtras } from "@/lib/extras";
 import { socialHook } from "@/lib/social/hook";
 import { cleanOwnSecrets, HidingInput, setOwnSecrets } from "@/lib/cast-secrets";
 import { scheduleWelcome } from "@/lib/welcome";
@@ -16,9 +16,8 @@ import { recordLanguage } from "@/lib/language-seen";
 import { scheduleConceptEmbedding, scheduleOriginalityRecord } from "@/lib/originality-concept";
 import { gateAfterDarkLooks } from "@/lib/looks-draw";
 import { stampThisWeek, thisWeek, THIS_WEEK_MAX } from "@/lib/life";
-import { CHARACTER_REJECTION_MESSAGES, checkSheetText, sheetPgIssues } from "@/lib/safety";
-import { checkFieldsAnyLanguage } from "@/lib/language-check";
-import { nameCheck } from "@/lib/name-check";
+import { sheetRejection } from "@/lib/sheet-check";
+import { nameTaken } from "@/lib/name-check";
 import { assertSafeSoul, isEmptySoul, normaliseSoul, saveSoul, SoulInput, unknownSoulKeys } from "@/lib/souls";
 import { WHILE_AWAY_MODES } from "@/lib/activity";
 import { APPEARANCE_MAX, DEALBREAKER_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
@@ -122,40 +121,8 @@ export const POST = handle(async (req) => {
     await recordLanguage(db, sess.userId, "web_create", [input.bio, input.want, input.dealbreaker, input.voice, input.this_week, ...(input.traits ?? [])]);
   }
 
-  // In any language (lib/language-check.ts): a sheet in Spanish is read in English too.
-  // Held to the PG show's sheet check (lib/safety.ts checkSheetText, 2026-11-02): the explicit words plus innuendo
-  // ("exploring in the bedroom"), which checkFields alone let onto public profiles. After Dark's words aren't sheet fields.
-  const sheetFields = {
-    name: input.name,
-    bio: input.bio,
-    traits: input.traits,
-    want: input.want,
-    dealbreaker: input.dealbreaker,
-    appearance: input.appearance,
-    voice: input.voice,
-    this_week: input.this_week,
-    hiding: input.hiding,
-    ...extrasFields(extras),
-  };
-  // Originals only (lib/franchises.ts, 2026-11-28): a character from someone else's book, film, show or game is refused.
-  const copy = characterCopy(sheetFields);
-  if (copy) {
-    return json(
-      { error: "content_rejected", reason: "real_person", field: copy.field, message: copy.message, issues: [{ reason: "real_person", phrase: copy.phrase, field: copy.field, index: 0 }] },
-      422,
-      sess,
-    );
-  }
-  const verdict = await checkFieldsAnyLanguage(sheetFields, { check: checkSheetText, who: sess.userId });
-  if (!verdict.ok) {
-    // `issues`: every refused text with the words that did it (lib/safety.ts sheetPgIssues), so a form or an agent
-    // fixes them all in one go; `field` stays the first, as before.
-    return json(
-      { error: "content_rejected", reason: verdict.reason, field: verdict.field, message: CHARACTER_REJECTION_MESSAGES[verdict.reason], issues: sheetPgIssues(sheetFields) },
-      422,
-      sess,
-    );
-  }
+  const rejected = await sheetRejection({ ...input, extras }, sess.userId);
+  if (rejected) return json(rejected, 422, sess);
 
   // Validate and filter the soul before writing anything, so a rejected soul stores no character.
   const soul = input.soul ? normaliseSoul(input.soul) : null;
@@ -170,21 +137,8 @@ export const POST = handle(async (req) => {
     await countCreate(db, req, sess, true);
     return json({ checked: true, saved: false, content_ok: true, content_note: "Passes the show's content rules (fictional adults, no real people, nothing sexual)." }, 200, sess);
   }
-  if (input.name && input.keep_name !== true) {
-    const { twin, freeNames } = await nameCheck(db, input.name);
-    if (twin) {
-      const free = await freeNames();
-      return json(
-        {
-          error: "name_taken",
-          message: `There's already a ${twin.name} on the show. Pick another name${free.length ? ` (free right now: ${free.join(", ")})` : ""}.`,
-          free_names: free,
-        },
-        409,
-        sess,
-      );
-    }
-  }
+  const taken = input.name && input.keep_name !== true ? await nameTaken(db, input.name, { asker: sess.userId }) : null;
+  if (taken) return json(taken, 409, sess);
   if (!input.name || input.age === undefined || !input.bio || !input.traits || !input.want || !input.dealbreaker || input.attest !== true) {
     return json({ error: "invalid_character", message: "A save needs name, age, bio, traits, want, dealbreaker and attest." }, 400, sess);
   }

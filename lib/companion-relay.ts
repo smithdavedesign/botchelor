@@ -5,6 +5,7 @@
  * keeps the PG line, the self-harm protocol, the 18+ rule and the AI notice. Nothing here knows which app it's for.
  */
 import { liveBan } from "./bans";
+import { knownToSql } from "./brought";
 import { COMPANION_LIMITS, companionAllowed, sendMessage, type CompanionFail } from "./companion";
 import { giveBackReply, takeReply, type ReplyTicket } from "./companion-plan";
 import { companionAfterReply } from "./companion-scene-reads";
@@ -92,7 +93,7 @@ export type ThreadPick = { id: string; name: string };
 export const newestThreads = async (db: Db, userId: string, limit: number): Promise<ThreadPick[]> =>
   (
     await db.query<ThreadPick>(
-      `select t.id, c.name from companion_threads t join characters c on c.id = t.character_id where t.user_id = $1 order by t.last_at desc limit $2`,
+      `select t.id, c.name from companion_threads t join characters c on c.id = t.character_id where t.user_id = $1 and ${knownToSql("c", "$1")} order by t.last_at desc limit $2`,
       [userId, limit],
     )
   ).rows;

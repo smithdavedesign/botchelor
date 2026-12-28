@@ -96,8 +96,8 @@ export async function pgAccess(db: Db, viewer: string | null, characterId: strin
  */
 export function pgAccessFor(viewer: string, config: PgConfig, admin: boolean, c: Character | null, showsOwn = false): PgAccess {
   if (config.open_to === "admins" && !admin) return fail(404, "not_found", "The Studio isn't open yet.");
-  if (!c) return fail(404, "not_found", "No character with that id.");
-  const own = c.ownerId === viewer;
+  const own = c?.ownerId === viewer;
+  if (!c || (c.offShow && !own)) return fail(404, "not_found", "No character with that id.");
   if (!own && !(admin && c.house) && !showsOwn) return fail(404, "not_found", "The Studio is for your own characters and the show's.");
   return { ok: true, character: c, admin, config, own };
 }

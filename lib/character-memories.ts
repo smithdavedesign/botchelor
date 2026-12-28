@@ -33,7 +33,7 @@
  * rows stay but leave recall. Forgetting a row also removes any chapter folded from it, so a forget is total.
  */
 import { randomUUID } from "node:crypto";
-import { LEFT_OFF_KIND } from "./brought";
+import { LEFT_OFF_KIND, offShowSql } from "./brought";
 import type { Db } from "./db";
 import type { Model } from "./model";
 import { cosine, embed, embedModel } from "./originality-concept";
@@ -129,6 +129,16 @@ export async function forgetEpisodes(db: Db, characterId: string, source: Episod
   } catch {
     return 0;
   }
+}
+
+/** What everybody but these characters took from these dates of theirs: each one's reflection, and any chapter it was folded into. */
+export async function forgetDates(db: Db, characterIds: readonly string[], dateIds: readonly string[]): Promise<void> {
+  const { rows } = await db.query<{ holder: string; refs: string[] }>(
+    `select character_id as holder, array_agg(source_ref) as refs from character_episodes
+      where source = 'reflection' and source_ref = any($1) and character_id <> all($2) group by character_id`,
+    [dateIds, characterIds],
+  );
+  for (const r of rows) await forgetEpisodes(db, r.holder, "reflection", null, r.refs);
 }
 
 /** Every row of a companion thread's talk (forget everything, the thread deleted). */
@@ -286,13 +296,14 @@ export async function foldCharacter(db: Db, characterId: string, model: Model | 
     [characterId, new Date(now.getTime() - FOLD_MIN_AGE_DAYS * DAY_MS).toISOString(), Math.min(FOLD_BATCH, Math.max(over, 2))],
   );
   if (rows.length < 2) return 0;
-  const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [characterId])).rows[0]?.name ?? "the character";
+  const who = (await db.query<{ name: string; off_show: boolean }>(`select name, ${offShowSql("c")} as off_show from characters c where id = $1`, [characterId])).rows[0];
   let chapter: string | null = null;
-  if (model) {
+  // One off the show (lib/brought.ts) keeps its own words: its life goes to no model it isn't talking through.
+  if (model && !who?.off_show) {
     try {
       const raw = await model.complete(
         [
-          { role: "system", content: FOLD_PROMPT(name) },
+          { role: "system", content: FOLD_PROMPT(who?.name ?? "the character") },
           { role: "user", content: rows.map((r) => `- ${r.text}`).join("\n") },
         ],
         { temperature: 0.4, maxTokens: 400 },

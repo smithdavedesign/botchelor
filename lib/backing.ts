@@ -14,6 +14,7 @@
  *  - $0: rows the show already has, no model call. Counts are public ("most backed"); who backed whom never is.
  */
 import { portraitPathSql } from "./assets";
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { leftTogether } from "./mixer-room";
 import { notify } from "./notifications";
@@ -85,7 +86,7 @@ export async function backingBoard(db: Db, viewerId: string | null, now: Date = 
     ),
     db.query<{ character_id: string; n: number }>(`select character_id, count(*)::int as n from cast_backings where season_id = $1 group by character_id`, [season]),
     viewerId
-      ? db.query<{ character_id: string }>(`select character_id from cast_backings where season_id = $1 and user_id = $2`, [season, viewerId])
+      ? db.query<{ character_id: string }>(`select b.character_id from cast_backings b join characters c on c.id = b.character_id where b.season_id = $1 and b.user_id = $2 and ${knownToSql("c", "$2")}`, [season, viewerId])
       : Promise.resolve({ rows: [] as { character_id: string }[] }),
   ]);
   const byId = new Map(chars.rows.map((c) => [c.id, c]));
@@ -148,13 +149,14 @@ export async function recouplingOutcome(db: Db, seasonId: string): Promise<Recou
  * Settles a closed season's backings, once. A pick won when its cast member ends the season coupled: on a season with
  * a recoupling night, coupled means they left its last night together (recouplingOutcome); otherwise — no night, the
  * night not fully aired, or the pick wasn't seated — the public record: a Dating or Going steady couple in the
- * relationship graph (the recap's "who stayed"). Every backer is told how their stake landed. Idempotent: only
- * unsettled rows settle, so running it again does nothing.
+ * relationship graph (the recap's "who stayed"). Every backer is told how their stake landed, but for a pick that has
+ * left the show since (lib/brought.ts): the notice would name it. Idempotent: only unsettled rows settle, so running it
+ * again does nothing.
  */
 export async function settleSeasonBackings(db: Db, seasonId: string): Promise<SettledBackings> {
   const pending = (
-    await db.query<{ user_id: string; character_id: string; name: string; graph_coupled: boolean }>(
-      `select b.user_id, b.character_id, c.name,
+    await db.query<{ user_id: string; character_id: string; name: string; known: boolean; graph_coupled: boolean }>(
+      `select b.user_id, b.character_id, c.name, ${knownToSql("c", "b.user_id")} as known,
               exists (select 1 from relationships r
                        where b.character_id in (r.character_a, r.character_b)
                          and r.public_stage in ('dating', 'going_steady')) as graph_coupled
@@ -165,7 +167,7 @@ export async function settleSeasonBackings(db: Db, seasonId: string): Promise<Se
   ).rows;
   if (!pending.length) return { season_id: seasonId, settled: 0, won: 0 };
   const night = await recouplingOutcome(db, seasonId).catch(() => null);
-  const rows: { user_id: string; name: string; won: boolean }[] = [];
+  const rows: { user_id: string; name: string; known: boolean; won: boolean }[] = [];
   for (const p of pending) {
     const won = night && night.seated.has(p.character_id) ? night.coupled.has(p.character_id) : p.graph_coupled;
     // Only an unsettled row settles: two runs racing settle (and notify) each backer once.
@@ -173,10 +175,11 @@ export async function settleSeasonBackings(db: Db, seasonId: string): Promise<Se
       `update cast_backings set won = $3, settled_at = now() where season_id = $1 and user_id = $2 and settled_at is null returning user_id`,
       [seasonId, p.user_id, won],
     );
-    if (done.rows.length) rows.push({ user_id: p.user_id, name: p.name, won });
+    if (done.rows.length) rows.push({ user_id: p.user_id, name: p.name, known: p.known, won });
   }
   const label = seasonLabel(seasonId);
   for (const r of rows) {
+    if (!r.known) continue;
     await notify(db, r.user_id, {
       kind: "backing_settled",
       title: r.won ? `Your pick ended ${label} coupled up` : `Your pick ended ${label} single`,
@@ -206,7 +209,7 @@ export type BackingBadge = { season_id: string; label: string; name: string; cha
 export async function backingBadges(db: Db, userId: string): Promise<BackingBadge[]> {
   const { rows } = await db.query<{ season_id: string; character_id: string; name: string }>(
     `select b.season_id, b.character_id, c.name from cast_backings b join characters c on c.id = b.character_id
-      where b.user_id = $1 and b.won order by b.season_id desc`,
+      where b.user_id = $1 and b.won and ${knownToSql("c", "$1")} order by b.season_id desc`,
     [userId],
   );
   return rows.map((r) => ({ season_id: r.season_id, label: seasonLabel(r.season_id), name: r.name, character_id: r.character_id }));

@@ -66,8 +66,11 @@ beforeEach(async () => {
 afterEach(() => {
   setCompanionModelForTests(null);
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
+/** For a test that names a day. It stops the clock, so not for one that reads messages in order: they'd share an instant. */
+const itIs = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] });
 const WORDS = "We were on the lighthouse stairs. I lost the brass key and you laughed at me.";
 const bringing = (o: Partial<Bringing> = {}): Bringing => ({
   userId: crypto.randomUUID(),
@@ -302,7 +305,8 @@ describe("the first text", () => {
   });
 
   it("is asked for again when the page that was drawing it went away", async () => {
-    const at = new Date("2026-12-28T20:00:00Z");
+    itIs("2026-12-28T20:00:00Z");
+    const at = new Date();
     const later = (ms: number) => new Date(at.getTime() + ms);
     const b: ThreadBrought = { v: 1, from: "other", at: at.toISOString() };
     expect(helloOf({ brought: b, hello_at: null }, false, at)).toBe("due");
@@ -331,6 +335,7 @@ describe("the first text", () => {
   });
 
   it("comes through the chat's own route, free", async () => {
+    itIs("2026-12-27T18:00:00Z");
     const b = bringing();
     const { threadId } = await saveBrought(t.db, b);
     const { status, body } = await act(b.userId, threadId, { action: "hello", today: "2026-12-27" });
@@ -372,6 +377,7 @@ describe("its chat page", () => {
     renderToStaticMarkup(createElement(CompanionChat, { initial: v, initialCrisis: null, initialAllowance: { unlimited: false, left: 5, per_day: 5, resets_at: "2026-12-28T00:00:00Z", guest: true, on_sale: true, price: "" } as unknown as CompanionAllowance }));
 
   it("opens on them typing, with nothing said about how well the two know each other", async () => {
+    itIs("2026-12-27T18:00:00Z");
     const b = bringing();
     const { characterId, threadId } = await saveBrought(t.db, b);
     const before = await view(b.userId, threadId);

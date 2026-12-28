@@ -12,6 +12,7 @@
  * model, never After Dark's (lib/companion-reader.ts). Free, and never counted against the person's replies. A read
  * that fails changes nothing; the next reply's read covers the same lines.
  */
+import { knownThreadSql } from "./brought";
 import { companionFollowUp, companionWriter, getThread, screenLine, type CompanionFail, type CompanionThreadView } from "./companion";
 import { companionReaderForTests, companionTrackerOn, READ_TIMEOUT_MS } from "./companion-reader";
 import {
@@ -56,7 +57,7 @@ type Row = { id: string; role: "user" | "character" | "system"; text: string; ac
 const thread = async (db: Db, threadId: string, userId?: string): Promise<Thread | null> =>
   (
     await db.query<Thread>(
-      `select id, user_id, character_id, scene, roleplay, paused_at, summary, story, tracker from companion_threads where id = $1 and ($2::text is null or user_id = $2)`,
+      `select id, user_id, character_id, scene, roleplay, paused_at, summary, story, tracker from companion_threads t where id = $1 and ($2::text is null or user_id = $2) and ${knownThreadSql("t")}`,
       [threadId, userId ?? null],
     )
   ).rows[0] ?? null;

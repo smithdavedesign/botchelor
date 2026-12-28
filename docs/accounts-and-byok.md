@@ -236,6 +236,9 @@ A creator may change their own character's characteristics any time, and may not
 - Chosen at creation (`POST /api/episodes` `visibility`), changed later by the host via
   **`PATCH /api/episodes/[id]/visibility`**. A date with a live watch party can't go private; a private date
   can't host a watch party (a room is a public viewing).
+- **When nobody says, it follows the characters** (`lib/rules.ts dateVisibility`, 2026-12-27): public, or unlisted when
+  a person's character on it is private. One with a character that's off the show ([companions.md](companions.md),
+  "Brought from another app") is never public, whatever was asked, and can't be made public later: 409 `off_show`.
 - **Scoped access**: `listFeed` returns only public dates; `getEpisodeView` returns a private date to its
   creator/host only (404 to anyone else); unlisted stays reachable by link.
 - **Private and unlisted dates never count publicly**: excluded from the contestant record and the

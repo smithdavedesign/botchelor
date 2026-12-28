@@ -375,7 +375,15 @@ async function takeOffer(req: Request, db: Awaited<ReturnType<typeof getDb>>, se
     await markOfferTaken(db, messageId, { kind: offer, episodeId: planned });
     return settle({ error: data.error, message: data.message, said: false, ...(planned ? { episode_id: planned, href: `/episodes/${planned}?play=1` } : {}) }, 409);
   }
-  return settle({ error: typeof data.error === "string" ? data.error : "offer_failed", message: typeof data.message === "string" ? data.message : "That didn't go through. Try again in a moment.", said: false }, res.status >= 400 ? res.status : 500);
+  return settle(
+    {
+      error: typeof data.error === "string" ? data.error : "offer_failed",
+      message: typeof data.message === "string" ? data.message : "That didn't go through. Try again in a moment.",
+      said: false,
+      ...(data.href ? { href: data.href, link: data.link } : {}),
+    },
+    res.status >= 400 ? res.status : 500,
+  );
 }
 
 /** Deletes the thread, with everything the character remembered of it. */

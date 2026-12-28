@@ -8,7 +8,8 @@
  *
  * Cost: one embedding per character (bio + traits + want + kind, under 200 tokens), cached in
  * `character_embeddings` with the model and a hash of the text, so an unchanged character never re-embeds. A check
- * embeds the draft once (a small in-process cache absorbs repeats) and cosine-matches it against the cached rows.
+ * embeds the draft once (a small in-process cache absorbs repeats) and cosine-matches it against the cached rows. Never
+ * one off the show (lib/brought.ts): its words don't go to the embedding model, and it has no score.
  *
  * On when `ORIGINALITY_CONCEPT=1` and a key is set (data plan Tier 2, David 2026-10-22: wired and enabled). Fail-closed:
  * no embedding, no concept check, the same output as the word-based pass alone. Only public characters of live
@@ -24,6 +25,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { offShowSql } from "./brought";
 import { notPersonaSql } from "./step-in-shared";
 import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
@@ -299,7 +301,7 @@ export type RefreshResult = "made" | "fresh" | "failed" | "skipped" | "rate_limi
 
 /**
  * Bring one character's cached embedding up to date: "fresh" when the text and model haven't changed, "made" when it
- * embedded, "skipped" when off or not a character we compare (house, deleted). A call that didn't come back is
+ * embedded, "skipped" when off or not a character we compare (house, deleted, off the show). A call that didn't come back is
  * "rate_limited" (a 429), "timeout", "capped" (today's EMBED_DAILY_CAP is spent; no call was made) or "failed".
  */
 export async function refreshConceptEmbedding(db: Db, characterId: string, env: Env = process.env, opts: { timeoutMs?: number } = {}): Promise<RefreshResult> {
@@ -308,7 +310,7 @@ export async function refreshConceptEmbedding(db: Db, characterId: string, env: 
     await db.query<Sheet & { text_hash: string | null }>(
       `select c.bio, c.traits, c.want, c.extras, e.text_hash
          from characters c left join character_embeddings e on e.character_id = c.id
-        where c.id = $1 and not c.is_house and c.owner_id is distinct from $2 and ${notPersonaSql("c")}`,
+        where c.id = $1 and not c.is_house and c.owner_id is distinct from $2 and ${notPersonaSql("c")} and not ${offShowSql("c")}`,
       [characterId, DELETED_OWNER],
     )
   ).rows[0];
@@ -361,7 +363,7 @@ export type EmbeddingBackfill = {
 
 /**
  * The daily job's catch-up: characters with no embedding from the current model yet, newest first, at most `limit`
- * (one call each, one at a time). Never the house cast or a deleted account's. Each call waits at most the slow budget
+ * (one call each, one at a time). Never the house cast, a deleted account's or one off the show. Each call waits at most the slow budget
  * and never past `deadline` (epoch ms, the daily job's own: it must leave time for the job's report); the first 429 or
  * timeout ends the batch.
  */
@@ -376,7 +378,7 @@ export async function backfillEmbeddings(
   if (!conceptEnabled(env)) return out;
   const { rows } = await db.query<{ id: string }>(
     `select c.id from characters c left join character_embeddings e on e.character_id = c.id
-      where not c.is_house and c.owner_id is distinct from $1 and ${notPersonaSql("c")} and (e.character_id is null or e.model is distinct from $2)
+      where not c.is_house and c.owner_id is distinct from $1 and ${notPersonaSql("c")} and not ${offShowSql("c")} and (e.character_id is null or e.model is distinct from $2)
       order by c.created_at desc
       limit $3`,
     [DELETED_OWNER, embedModel(env), Math.max(0, Math.floor(opts.limit ?? 40))],
@@ -414,6 +416,7 @@ export async function conceptLookalikes(
   excludeId: string | null,
 ): Promise<ConceptTwin[]> {
   if (!conceptEnabled() || !sheet.bio?.trim()) return [];
+  if (excludeId && (await db.query(`select 1 from characters c where id = $1 and ${offShowSql("c")}`, [excludeId])).rows.length) return [];
   const timeoutMs = checkTimeoutMs();
   const got = await embed(db, conceptText({ bio: sheet.bio, traits: sheet.traits ?? [], want: sheet.want ?? "", extras: sheet.extras }), { timeoutMs });
   if (got.ok) return conceptTwinsOf(db, got.vec, excludeId);
@@ -458,7 +461,7 @@ export function withFranchise(report: OriginalityReport, sheet: SheetDraft): Ori
 export async function recordOriginality(db: Db, characterId: string): Promise<number | null> {
   const row = (
     await db.query<{ name: string; bio: string; traits: string[]; want: string; dealbreaker: string; voice: string | null; extras: SheetDraft["extras"] }>(
-      `select name, bio, traits, want, dealbreaker, voice, extras from characters where id = $1 and not is_house`,
+      `select name, bio, traits, want, dealbreaker, voice, extras from characters c where id = $1 and not is_house and not ${offShowSql("c")}`,
       [characterId],
     )
   ).rows[0];

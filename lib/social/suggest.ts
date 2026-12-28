@@ -21,6 +21,7 @@
  * persona, or someone the viewer dismissed in the last DISMISSED_DAYS days. Shown suggestions and what came of them go
  * to social_suggestion_log (`logShown`, `dismissSuggestion`, `settleSuggestions`), /admin/social's hit rate.
  */
+import { knownToSql } from "../brought";
 import type { Db } from "../db";
 import { shortName } from "../names";
 import { portraitPathSql } from "../portrait-sql";
@@ -128,11 +129,11 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
   const viewer = o.viewer ?? null;
   const limit = Math.max(1, Math.min(SUGGEST_LIMIT_MAX, Math.floor(o.limit ?? SUGGEST_LIMIT) || SUGGEST_LIMIT));
   const now = o.now ?? new Date();
-  const me = (await db.query<{ name: string }>(`select c.name from characters c where c.id = $1 and ${listedSql("c")}`, [characterId])).rows[0];
+  const me = (await db.query<{ name: string }>(`select c.name from characters c where c.id = $1 and ${listedSql("c", "$2::text")}`, [characterId, viewer])).rows[0];
   if (!me) return [];
   const myName = shortName(me.name);
   // A character the viewer may see as a link: listed, and public or the viewer's own.
-  const seen = (c: string) => `${listedSql(c)} and (${c}.visibility = 'public' or ${c}.owner_id = $2::text)`;
+  const seen = (c: string) => `${listedSql(c, "$2::text")} and (${c}.visibility = 'public' or ${c}.owner_id = $2::text)`;
 
   const [hopQ, placeQ, meetQ, exQ] = await Promise.all([
     // Friends of friends: the character's knowing ties (its own: public or its owner's), each friend's public ones.
@@ -344,7 +345,7 @@ export async function dismissSuggestion(db: Db, viewer: string, characterId: str
     [viewer, characterId, suggestedId, at],
   );
   if (marked.rows.length) return true;
-  const exists = await db.query(`select 1 from characters where id = $1`, [suggestedId]);
+  const exists = await db.query(`select 1 from characters c where c.id = $1 and ${knownToSql("c", "$2::text")}`, [suggestedId, viewer]);
   if (!exists.rows.length) return false;
   await db.query(
     `insert into social_suggestion_log (viewer, character_id, suggested_id, reason, score, shown_at, outcome, outcome_at)

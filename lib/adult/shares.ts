@@ -21,6 +21,7 @@ import { isAdmin } from "../admins";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
 import { recordAsset, reviewAsset } from "../assets";
 import { insertText } from "../between-dates";
+import { knownToSql, offShowAmongSql } from "../brought";
 import type { Db } from "../db";
 import { notify } from "../notifications";
 import { dataColumn, readBytes } from "../object-store";
@@ -33,7 +34,7 @@ export type ShareKind = "after_dark" | "photo";
 export type ShareFail = { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): ShareFail => ({ ok: false, status, error, message });
 
-/** Who a character's pictures can go to: each character theirs has dated, whose owner is someone else. */
+/** Who a character's pictures can go to: each character theirs has dated, whose owner is someone else. Nobody while it's off the show (lib/brought.ts). */
 export type SharePartner = { character_id: string; name: string; agent: boolean };
 
 export async function sharePartners(db: Db, viewer: string, characterId: string): Promise<SharePartner[]> {
@@ -42,6 +43,7 @@ export async function sharePartners(db: Db, viewer: string, characterId: string)
        from episodes e
        join characters c on c.id = case when e.character_a = $1 then e.character_b else e.character_a end
       where (e.character_a = $1 or e.character_b = $1) and e.status = 'ready' and c.owner_id is not null and c.owner_id <> $2 and c.owner_id <> 'deleted'
+        and ${knownToSql("c", "$2::text")} and not ${offShowAmongSql("$1")}
       order by c.name`,
     [characterId, viewer],
   );
@@ -194,7 +196,7 @@ export async function sharedWithMe(db: Db, viewer: string): Promise<{ shares: In
     `select s.id, s.status, f.name as from_name, t.name as to_name, s.item_id, s.created_at
        from adult_shares s join characters f on f.id = s.from_character join characters t on t.id = s.to_character
        join adult_images i on i.id = s.item_id and i.status = 'ready'
-      where s.recipient_id = $1 and s.kind = 'after_dark' and s.status in ('pending', 'accepted')
+      where s.recipient_id = $1 and s.kind = 'after_dark' and s.status in ('pending', 'accepted') and ${knownToSql("f", "$1")}
       order by s.created_at desc limit 100`,
     [viewer],
   );
@@ -212,7 +214,7 @@ export async function sharesOf(db: Db, viewer: string, imageIds: string[]): Prom
   if (!imageIds.length) return {};
   const { rows } = await db.query<OutgoingShare & { item_id: string }>(
     `select s.id, s.item_id, s.kind, s.status, c.name as to_name from adult_shares s join characters c on c.id = s.to_character
-      where s.owner_id = $1 and s.item_id = any($2) and s.status in ('pending', 'accepted', 'sent') order by s.created_at`,
+      where s.owner_id = $1 and s.item_id = any($2) and s.status in ('pending', 'accepted', 'sent') and ${knownToSql("c", "$1")} order by s.created_at`,
     [viewer, imageIds],
   );
   const out: Record<string, OutgoingShare[]> = {};
@@ -222,4 +224,5 @@ export async function sharesOf(db: Db, viewer: string, imageIds: string[]): Prom
 
 /** SQL on an unaliased adult_images: the viewer (`$n`) was shared this picture and accepted it. */
 export const sharedWith = (n: number) =>
-  `exists (select 1 from adult_shares s where s.item_id = adult_images.id and s.recipient_id = $${n} and s.kind = 'after_dark' and s.status = 'accepted')`;
+  `exists (select 1 from adult_shares s join characters f on f.id = s.from_character
+            where s.item_id = adult_images.id and s.recipient_id = $${n} and s.kind = 'after_dark' and s.status = 'accepted' and ${knownToSql("f", `$${n}`)})`;

@@ -147,7 +147,7 @@ import { DEFAULT_PROMPT_VERSION, getAdultSettings, SCENE_PROMPT_REVISION, type A
 import { carriesQuote, quotedSpans, quotesKept, steerQuotes, withoutQuotes, type QuoteCheck, type SteerQuote } from "./quotes";
 import { kickAutoPicture } from "./auto-pictures";
 import { chapterBeats, clearBeats, drawNightMoment, fileBeats, recordBeats, rewindBeats, type PublicBeat } from "./beats";
-import { castNames, sceneCharacter, styleExamples, voiceKitLines } from "./voice";
+import { castNames, mannerLine, sceneCharacter, styleExamples, voiceKitLines } from "./voice";
 import { adultStyleFor, narrateStep } from "./narrate-scene";
 import type { Beat } from "../narration";
 import { ACTION_ONLY_MAX, ACTION_ONLY_WINDOW, actionOnlyRun, checkAsides, misattributedQuote, overusedTics, TIC_CAP, withoutQuote, withoutTics } from "./asides";
@@ -730,7 +730,7 @@ const sheetOf = (c: Character | null, side: "a" | "b", catchphraseUsed = false) 
     ? [
         `${side.toUpperCase()}: ${c.name}, ${c.age}${c.pronouns ? `, ${c.pronouns}` : ""}.`,
         `Bio: ${c.bio}`,
-        `Traits: ${c.persona.traits.join(", ")}. Wants: ${c.persona.want}.`,
+        mannerLine(c),
         c.voice ? `Voice: ${c.voice}` : "",
         tellsOf(c).length ? `Tells: ${tellsOf(c).join("; ")}` : "",
         catchphraseLine(c, catchphraseUsed),
@@ -761,7 +761,7 @@ const sheetV2 = (c: Character | null, side: "a" | "b", catchphraseUsed = false, 
   return [
         `${side.toUpperCase()}: ${c.name}, ${c.age}${c.pronouns ? `, ${c.pronouns}` : ""}.`,
         `Bio: ${c.bio}`,
-        `Traits: ${c.persona.traits.join(", ")}. Wants: ${c.persona.want}.`,
+        mannerLine(c),
         voice ? `Voice: ${voice}` : "",
         ...kit,
         dialSheetLine(c, "they"),

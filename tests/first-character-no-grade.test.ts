@@ -28,8 +28,8 @@ describe("what people see", () => {
     const wizard = source("app/create/CreateWizard.tsx");
     expect(wizard).toContain("const firstCliche = firstCharacter ? undefined : findCliches(");
     expect(wizard).toContain("const createOnTop = firstCharacter && !edit;");
-    // The panel only when Create isn't on top (a second character on, or an edit).
-    expect(wizard).toMatch(/\{!createOnTop && \(\s*<OriginalityPanel/);
+    // The panel only when Create isn't on top (a second character on, or an edit), and never for one off the show (lib/brought.ts).
+    expect(wizard).toMatch(/\{!createOnTop && !kept && \(\s*<OriginalityPanel/);
     // Create at the top of the review: the promise (the one #wizard-attest) and the button, before the read-back.
     const review = wizard.slice(wizard.indexOf('{edit ? tr("Review") : tr("Review & create")}'));
     const top = review.slice(0, review.indexOf("</div>"));
@@ -44,7 +44,7 @@ describe("what people see", () => {
 
   it("the tips come on the character's page, for its owner, once it has been on a date, and say nothing when nothing needs changing", () => {
     const page = source("app/characters/[id]/page.tsx");
-    expect(page).toMatch(/\{isOwner && !c\.house && record\.dates > 0 && \(\s*<OriginalityPanel/);
+    expect(page).toMatch(/\{isOwner && !c\.house && !c\.off_show && record\.dates > 0 && \(\s*<OriginalityPanel/);
     expect(page).toMatch(/<OriginalityPanel[\s\S]*?characterId=\{c\.id\}[\s\S]*?quiet/);
     expect(source("app/create/OriginalityPanel.tsx")).toContain("if (quiet && report.tips.length === 0 && report.similar.length === 0) return null;");
   });

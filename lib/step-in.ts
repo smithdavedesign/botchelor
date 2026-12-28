@@ -29,22 +29,22 @@ import { track } from "./analytics";
 import { trackEpisodeCostKept } from "./ops-log";
 import { portraitPathSql } from "./assets";
 import { reserveEpisode, releaseEpisode, type Reservation } from "./allowance";
+import { dateKeptToOwner, refuseIf, unfinished } from "./brought-gate";
 import { CHOICE_ENGINE_VERSION } from "./choices";
 import { bestLine, buildTurnMessages, ConversationError, simulateConversation, type Turn } from "./conversation";
 import { leanedOn } from "./companion-prompt";
 import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources, type CrisisSurface } from "./crisis";
 import { recordSlips, type SecretSlip } from "./cast-secrets";
+import { visibilityChanged } from "./date-visibility";
 import { getDb, type Db } from "./db";
 import { decideTraced } from "./engine";
 import { endingDetail as detailOf, walkOutSide } from "./ending-detail";
 import { format as showFormat, formatContextOf, type FormatId } from "./formats";
 import type { CharacterRef, StepInSetup } from "./game";
-import { invalidateGraph } from "./graph-cache";
 import { innerOf, outerLine, type LineInner, type StoredInner } from "./inner-life";
-import { isLogistics, updateCharacterMemory } from "./memory";
+import { isLogistics } from "./memory";
 import { closeForMinor, declaredMinor, UNDER_18_MESSAGE } from "./minor-flags";
 import { TAKEN_DOWN, takenDown } from "./moderation";
-import { afterAired } from "./story-state";
 import { countingModel, PROMPT_VERSION, qualityContext } from "./pipeline";
 import { getDirectorModel, getModel, type Model } from "./model";
 import { summarizeUsage, type DateUsage } from "./pricing";
@@ -52,7 +52,6 @@ import type { Usage } from "./model";
 import { shortName } from "./names";
 import { isStepIn, loadOwnDate, nextTurnMeta, ownDateInProgress, ownDateShape, rebuildOwnDate, settleOwnDateNotices, shareRebuilds, submitOwnDateStep, type OwnDateRow } from "./own-date";
 import { transcriptQuality } from "./quality";
-import { refreshEpisodePair } from "./relationships";
 import { CONVERSATION_TURNS, DATE_ACTS, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, ENDING_DETAIL_LABELS, endingDetailOf, endingLabel, TURN_DIALOGUE_MAX } from "./rules";
 import { ageReaders, lineSaysMinor } from "./age-ask";
 import { checkSheetText, checkStepInText, type RejectReason } from "./safety";
@@ -434,6 +433,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     mode = "own";
     mine = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and owner_id = $2 and not is_house`, [input.character_id, userId])).rows[0] ?? null;
     if (!mine) return fail(404, "not_your_character", "Pick one of your own characters, or come as yourself.");
+    refuseIf(await unfinished(mine));
     if (await areUnmatched(db, mine.id, cast.id)) return fail(409, "unmatched", `${shortName(mine.name)} and ${shortName(cast.name)} unmatched, so they don't date.`);
     const busy = await ownDateInProgress(db, mine.id, cast.id);
     if (busy) return fail(409, "date_in_progress", `${shortName(mine.name)} and ${shortName(cast.name)} already have a date being made. Try again once it's done.`);
@@ -1059,12 +1059,9 @@ export async function airStepIn(db: Db, userId: string, episodeId: string): Prom
   // A date an admin took down after a report stays private (lib/moderation.ts).
   if (row.visibility !== "public" && (await takenDown(db, episodeId))) return fail(409, TAKEN_DOWN.error, TAKEN_DOWN.message);
   if (row.visibility !== "public") {
+    refuseIf(await dateKeptToOwner(db, episodeId, userId));
     await db.query(`update episodes set visibility = 'public' where id = $1 and creator_id = $2`, [episodeId, userId]);
-    await refreshEpisodePair(db, episodeId).catch(() => {});
-    invalidateGraph({ soft: true }); // it only adds a date: the old sky serves while one rebuild runs
-    await Promise.all([updateCharacterMemory(db, row.a_id), updateCharacterMemory(db, row.b_id)]).catch(() => {});
-    // The story state follows the public record too (a no-op until the date has aired; lib/air.ts runs it then).
-    await afterAired(db, episodeId).catch(() => null);
+    await visibilityChanged(db, episodeId);
     track("step_in_aired", { episode_id: episodeId });
   }
   return getStepIn(db, userId, episodeId);

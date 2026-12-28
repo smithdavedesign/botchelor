@@ -3235,6 +3235,11 @@ const catalog: Catalog = {
     "Opening your chat…": "Ouverture de votre conversation…",
     "{name} said: “{words}”": "{name} a dit : « {words} »",
     "I said: “{words}”": "J'ai dit : « {words} »",
+    "🔗 Only people with the link can watch it.": "🔗 Seules les personnes qui ont le lien peuvent le regarder.",
+    "🔒 Only you can see {name}. They're on no list, and nobody else can open this page.": "🔒 {name} n'est visible que par vous : aucune liste ne l'affiche et personne d'autre ne peut ouvrir cette page.",
+    "Traits, what they want and a dealbreaker are for dates. Leave them blank until you want to send {name} on one.": "Les traits, l'envie et le rédhibitoire servent aux rendez-vous. Laissez-les vides tant que vous ne voulez pas y envoyer {name}.",
+    "Something new for them to bring up. It lasts until Monday.": "Quelque chose de nouveau à raconter. Valable jusqu'à lundi.",
+    "They need a name, an adult age and a bio to save.": "Pour enregistrer, il faut un nom, un âge adulte et une bio.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -6470,6 +6475,12 @@ const catalog: Catalog = {
     "What you copied is plain text: you can paste it into any app that imports characters. Here, {link} asks who they are and where you two left off, and they text you first.": "Ce que vous avez copié est du texte brut : vous pouvez le coller dans n'importe quelle appli qui importe des personnages. Ici, sur {link}, vous dites qui est votre personnage et où vous en étiez, et il vous écrit en premier.",
     "When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.": "Quand vous apportez un personnage depuis une autre appli, ce que vous écrivez sur lui et sur vous deux est vérifié de la même façon. Si une vérification correspond, le personnage est conservé mais pas ces mots, et votre conversation avec lui s'ouvre en pause, avec les ressources d'aide.",
     "Yes. What you copied is plain text, and you can paste it into any app that imports characters. On Botchelor, say who they are and where you two left off at {path}, and they text you first. You can paste the whole character there too, and the builder opens with them filled in.": "Oui. Ce que vous avez copié est du texte brut, et vous pouvez le coller dans n'importe quelle appli qui importe des personnages. Sur Botchelor, à l'adresse {path}, dites qui est votre personnage et où vous en étiez, et il vous écrit en premier. Vous pouvez aussi y coller le personnage entier, et l'éditeur s'ouvre avec tout rempli.",
+    "Only you can see them": "Visible uniquement par vous",
+    "Finish {name}'s profile to send them on dates": "Terminez le profil de {name} pour l'envoyer à des rendez-vous",
+    "something they want": "une envie",
+    "Give {name} {things} first.": "Donnez d'abord à {name} {things}.",
+    "Only you can see {name}. Put them on the show first.": "{name} n'est visible que par vous. Il faut d'abord l'ajouter à l'émission.",
+    "One of the two isn't on the show any more, so this can't be shown to everyone.": "L'un des deux n'est plus dans l'émission : impossible de montrer ceci à tout le monde.",
   },
 };
 
