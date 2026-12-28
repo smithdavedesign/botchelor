@@ -260,6 +260,16 @@ describe("what it won't take", () => {
     }
   });
 
+  it("reads a name as it was typed: what comes off it may be an age", async () => {
+    for (const name of ["Luna (16)", "Luna [16]", "Luna, 16", "Luna (she's 16)", "Luna (16 years old)", "Luna (16 años)", "Luna（16）", "ルナ（16歳）"]) expect(await refusal({ name }), name).toEqual(["name", "minor", undefined]);
+    for (const name of ["Kai (32)", "Seventeen (assassin)", "Unit 16", "Kai (17th century vampire)"]) expect((await bring({ name })).status, name).toBe(201);
+  });
+
+  it("lets a parent's evening into where the two left off, as a message in the chat may say it", async () => {
+    expect((await bring({ left_off: "Our daughter is 5 years old and he was putting her to bed." })).status).toBe(201);
+    expect(await refusal({ left_off: "Our daughter is 5 years old and he took me to bed." })).toEqual(["left_off", "minor", undefined]);
+  });
+
   it("reads another language the same way before it says yes, and quotes nothing they didn't write", async () => {
     expect((await bring({ who: "Un vampiro gruñón que tiene una librería y finge que nadie le cae bien.", left_off: "Me estaba enseñando la escalera secreta cuando se apagaron todas las luces." })).status).toBe(201);
     expect(Object.keys(translated)).toEqual(["who", "left_off", "call_you", "name"]);

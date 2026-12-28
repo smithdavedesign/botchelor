@@ -10,6 +10,7 @@
 import { underageChat, underageLine } from "./age-said";
 import { characterCopy } from "./franchises";
 import { DEFAULT_LOCALE, type Locale } from "./i18n/locales";
+import { cleanName } from "./import-character";
 import { foreignInEnglish } from "./language-check";
 import type { Model } from "./model";
 import { checkFamilyTalk, sheetPgMatch, trippedWords, type RejectReason } from "./safety";
@@ -42,7 +43,7 @@ const SOMEBODY_REAL =
 
 const YOUNG = "(?:1[0-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
 /** What a description is listed in: "17, hacker, grumpy." Not the comma in "1,17" or the point in "17.5". */
-const BETWEEN_ITEMS = /[;:!?/|()\n、。·•–—]|\s-\s|(?<!\d)[.,]|[.,](?!\d)/u;
+const BETWEEN_ITEMS = /[;:!?/|()[\]\n、。·•–—]|\s-\s|(?<!\d)[.,]|[.,](?!\d)/u;
 const AGE_ALONE = new RegExp(`^(?:(?:age[ds]?|only|just|barely|still)\\s+)?${YOUNG}(?:\\s*(?:años|anos|ans|jahre(?:\\s+alt)?|tahun))?$`, "iu");
 /** "He turns 18 in May", "almost 18". Not a child of theirs ("a single dad whose daughter turns 18 in May"), nor years of anything. */
 const NOT_18_YET =
@@ -71,7 +72,7 @@ function refused(field: BringField, why: RejectReason, phrase: string | null): B
   return { field, reason, ...(phrase && reason !== "minor" ? { phrase } : {}) };
 }
 
-/** The first thing wrong with these words, as typed or as read in English. `called`: their name as typed. */
+/** The first thing wrong with these words, as typed or as read in English. `called`: their name, never translated. */
 function problemIn({ name, who, call_you, left_off }: BringWords, called: string): BringProblem | null {
   if (underageLine(who, called) || saysYoung(who, called) || AT_A_SCHOOL_FOR_MINORS.test(who)) return { field: "who", reason: "minor" };
   if (underageChat(left_off, called) || underageLine(left_off, called)) return { field: "left_off", reason: "minor" };
@@ -100,14 +101,17 @@ type Reader = { person: string; writer: Model | null; locale: Locale };
 /**
  * What's wrong, or null: with the words as typed, then with what they say in English where they're in another language.
  * The companions' writer translates, never the show's model: this is somebody's private chat. On a page that isn't in
- * English, words too short to tell are read too.
+ * English, words too short to tell are read too. The name is kept as cleanName leaves it, but "Luna (16)" says who she is.
  */
 export async function bringProblem(words: BringWords, { person, writer, locale }: Reader): Promise<BringProblem | null> {
-  const typed = problemIn(words, words.name);
+  const name = cleanName(words.name);
+  if (underageLine(words.name, name) || saysYoung(words.name, name) || sheetPgMatch(words.name)?.reason === "minor") return { field: "name", reason: "minor" };
+
+  const typed = problemIn({ ...words, name }, name);
   if (typed) return typed;
 
   // In the order one of them is named when nobody could read them.
-  const { who, left_off, call_you, name } = words;
+  const { who, left_off, call_you } = words;
   const read = await foreignInEnglish({ who, left_off, call_you, name }, { model: writer, who: person, unsure: locale === DEFAULT_LOCALE ? [] : ["who", "left_off"] });
   if (!read.ok) return { field: read.field as BringField, reason: "unread" };
 

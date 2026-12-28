@@ -137,7 +137,7 @@ const EMAIL_SPELLED = / [a-z0-9._]+ (?:at|@) (?:gmail|googlemail|yahoo|hotmail|o
 // 07700 900123, or a local 555-1234. Not a date ("2026-10-21"), a decimal, an IP address or an id: those either have the
 // wrong shape or run into letters, dots or more digits.
 const EDGE_BEFORE = "(?<![\\w.,:/+-])";
-const EDGE_AFTER = "(?![\\w,:/-]|\\.\\d)";
+const EDGE_AFTER = "(?![\\w/-]|[.,:]\\d)";
 const PHONE = new RegExp(
   `${EDGE_BEFORE}(?:\\+\\d{1,3}[\\s.-]?(?:\\(\\d{1,5}\\)|\\d{1,5})(?:[\\s.-]?\\d{2,5}){1,4}|\\(?\\d{3}\\)?[\\s.-]?\\d{3}[\\s.-]\\d{4}|\\(\\d{3}\\)\\d{3}\\d{4}|0\\d{2,4}[\\s-]\\d{3,4}[\\s-]?\\d{3,4})${EDGE_AFTER}`,
   "g",

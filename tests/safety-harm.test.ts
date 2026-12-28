@@ -121,6 +121,9 @@ describe("personal info", () => {
     "call 555-123-4567",
     "+44 7700 900123 on WhatsApp",
     "my number is 5551234567",
+    "Call me at 415-555-0134, I'm up late.",
+    "415-555-0134: use it.",
+    "It's 555-0134, ask for Kai.",
     "I live at 42 Wallaby Road",
     "come to 1600 Pennsylvania Avenue",
     "my address is the blue house",
@@ -136,7 +139,11 @@ describe("personal info", () => {
     "We drove 3 hours down the road.",
     "My 2 favourite Dr Who episodes",
     "The 5 best road trips of my life",
-    "It costs $1,250,000 and it's worth it.",
+    "It costs $1,250,000, and it's worth it.",
+    "2026-10-21: the pier, at noon.",
+    "The last train left at 11:31, late.",
+    "Pi is 3.14159, roughly.",
+    "The server at 192.168.100.200, port 80, is his.",
     "I ran 10 miles down the road this morning.",
   ])("allows %j", (text) => {
     expect(reason(text)).toBeNull();

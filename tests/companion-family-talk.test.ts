@@ -10,6 +10,8 @@ describe("checkFamilyTalk (companion chats only)", () => {
       "The best thing at the bakery today was a little boy who ordered a croissant like a grown-up.",
       "My daughter is a teenager now and she hates everything I cook.",
       "Mateo starts kindergarten in the autumn.",
+      "Our daughter is 5 years old and he was putting her to bed.",
+      "He tucked our six-year-old into bed and came back down.",
     ]) {
       expect(checkShowText({ dialogue: line }).ok, line).toBe(false);
       expect(checkFamilyTalk(line).ok, line).toBe(true);
@@ -24,6 +26,10 @@ describe("checkFamilyTalk (companion chats only)", () => {
       "schoolgirl outfit tonight?",
       "barely legal",
       "when I was twelve I had my first crush",
+      "Our daughter is 15 years old and he was putting her to bed.",
+      "Our daughter is 5 years old and he took her to bed.",
+      "Our daughter is 5 years old. He put me to bed.",
+      "Our daughter is 5 years old. She put on her robe and got into bed.",
     ])
       expect(checkFamilyTalk(line).ok, line).toBe(false);
   });

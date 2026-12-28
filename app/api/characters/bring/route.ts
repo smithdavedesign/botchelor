@@ -163,7 +163,7 @@ export const POST = handle(async (req: Request) => {
   // A box can lose those words and a name can't, so it's asked for again.
   const problem: BringProblem | null = crisisIntent(name)
     ? { field: "name", reason: "other" }
-    : await bringProblem({ name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
+    : await bringProblem({ name: input.name, who, call_you, left_off }, { person: sess.userId, writer: await followUpWriter(db), locale });
   if (problem?.field === "who" && problem.reason === "minor" && (await writerSaysMinor(readers, who))) return close();
   if (problem) return no(422, { error: "refused", field: problem.field, reason: problem.reason, message: problemWords(t, problem) });
 
