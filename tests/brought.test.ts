@@ -10,13 +10,14 @@ import { exportAccount } from "@/lib/account";
 import { ADULT_COOKIE } from "@/lib/age";
 import { portraitTargets } from "@/lib/agent-portraits";
 import { broughtBefore, saveBrought, type Bringing } from "@/lib/bring";
-import { broughtCue, HELLO_CLAIM_MS, helloOf, LEFT_OFF_FACT_MAX, LEFT_OFF_KIND, LEFT_OFF_MAX, leftOffFacts, unsaidOf, writtenHello, type ThreadBrought } from "@/lib/brought";
+import { broughtCue, HELLO_CLAIM_MS, helloOf, LEFT_OFF_FACT_MAX, LEFT_OFF_KIND, LEFT_OFF_MAX, leftOffFacts, sentences, unsaidOf, writtenHello, type ThreadBrought } from "@/lib/brought";
 import { sayHello } from "@/lib/brought-hello";
 import { getThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { editFacts, factsForPrompt, leftOff, listFacts } from "@/lib/companion-memory";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import { companionNotice, type CompanionThreadView } from "@/lib/companion-shared";
 import { schedulePortrait } from "@/lib/default-portraits";
+import { LOCALES } from "@/lib/i18n/locales";
 import { tFor } from "@/lib/i18n/server";
 import { english } from "@/lib/i18n/translate";
 import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
@@ -165,6 +166,15 @@ describe("their words in pieces", () => {
     expect(leftOffFacts("")).toEqual([]);
     expect(leftOffFacts("僕は鍵をなくした。君は笑った。".repeat(20)).every((p) => p.endsWith("。") && p.length <= LEFT_OFF_FACT_MAX)).toBe(true);
     expect(leftOffFacts("x".repeat(400)).map((p) => p.length)).toEqual([160, 160, 80]);
+  });
+
+  it("knows a sentence's end inside the quotes an export's lines come in, in every language", () => {
+    for (const lang of LOCALES) {
+      const say = tFor(lang);
+      const lines = [say("{name} said: “{words}”", { name: "Sam", words: "Come soon." }), say("I said: “{words}”", { words: "Will you wait?" })];
+
+      expect(sentences(lines.join("\n")), lang).toEqual(lines);
+    }
   });
 
   it("keeps every word the box takes, wherever its sentences end", () => {

@@ -65,8 +65,8 @@ export const LEFT_OFF_FACT_MAX = 160;
 /** What the box takes. Two pieces fewer than are kept would hold it, so each can end where a sentence or a word does. */
 export const LEFT_OFF_MAX = 640;
 
-/** A sentence's end, in the scripts the site is read in, with any closing quote. */
-const SENTENCE_END = /[.!?…]["”’')\]]*(?=\s|$)|[。！？][」』）]*/g;
+/** A sentence's end, in the scripts the site is read in, with any closing quote: German's is “, and French puts a space before ». */
+const SENTENCE_END = /[.!?…](?:["”’')\]“»」』）]|\s»)*(?=\s|$)|[。！？][」』）]*/g;
 
 /** A text's sentences, as typed. */
 export function sentences(text: string): string[] {
