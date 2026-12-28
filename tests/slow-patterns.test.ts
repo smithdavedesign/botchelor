@@ -55,6 +55,8 @@ const UNITS = [
   ..."aA1éяあ😀.,;:!?-_'\"“()[{<>*#/\\|`=+@~…㏂",
   ...[" ", "\t", "\n", "\r", "\u00a0", "a\n", "a ", "1 ", "a.", "a-", "a, ", ". "],
   ...["im ", "she is ", "16 ", "3 - 3", "the ", "all ", "a freshly ", "freshman album ", "looks like a ", "bot ", "sou ", "<bot>", "teaches at "],
+  // lib/school-words.ts: a school and what goes with it, and a romance looking for its pupil.
+  ...["middle school ", "middle school art ", "teaches art ", "works at ", "at lincoln middle ", "is in high ", "goes to the local ", "teacher dating ", "in love with her young ", "student who fell "],
 ];
 
 const RUNS: [what: string, text: string][] = [...UNITS.map((unit): [string, string] => [`${JSON.stringify(unit)} over and over`, run(unit)]), ["accents on one letter", accents()]];
