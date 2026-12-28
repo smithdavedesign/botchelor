@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { usePagePath } from "@/app/usePagePath";
 import { okJson } from "@/lib/ok-json";
 
 type Premiere = { at: string; state: "scheduled" | "built" | "live"; kind: "pilot" | "weekly"; finale: boolean; lead: string; suitor: string | null; room_path: string | null };
@@ -54,7 +54,7 @@ export function chipFit(gap: number, full: number, short: number): "full" | "sho
  * the page scrolls; ✕ puts it away for that premiere, in this tab. Styles: app/ux/broadcast.css.
  */
 export default function OnAirBar() {
-  const path = usePathname();
+  const path = usePagePath();
   const [p, setP] = useState<Premiere | null>(null);
   const [now, setNow] = useState(0);
   const [hidden, setHidden] = useState<string | null>(null);
