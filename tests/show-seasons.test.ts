@@ -125,6 +125,8 @@ describe("a date knows its season", () => {
       const { creator_id } = (await t.db.query<{ creator_id: string }>(`update episodes set revealed_at = null, status = 'ready', visibility = 'public' where id = $1 returning creator_id`, [id])).rows[0];
       expect(await airEpisode(t.db, id, creator_id)).not.toBeNull();
     }
+
+
     expect(await seasonsOf()).toEqual(right);
     expect(await seasonKeyHealth(t.db)).toMatchObject({ stamped: 3, mismatched: 0 });
 

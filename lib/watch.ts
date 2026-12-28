@@ -28,7 +28,7 @@ import { failureReason } from "./jobs";
 import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
 import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
-import { notAnotherShowsSql, SHOW_ID } from "./show-id";
+import { notAnotherShowsSql } from "./show-id";
 import { portraitForSql, portraitPathSql } from "./portrait-sql";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";

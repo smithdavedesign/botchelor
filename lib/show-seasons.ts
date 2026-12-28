@@ -161,6 +161,8 @@ export async function backfillEpisodeSeasons(db: Db, limit = 2000): Promise<numb
 export async function fileDates(db: Db, opts: { id?: string; limit?: number } = {}): Promise<number> {
   const cast = (who: string, lead: boolean) =>
     `exists (select 1 from season_casts sc where sc.season_id = e.season_id${lead ? " and sc.source = 'lead'" : ""} and sc.character_id ${who})`;
+
+
   const nightShow = nightShowSql("e");
   const { rows } = await db.query<{ n: number }>(
     `with due as (select id from episodes
