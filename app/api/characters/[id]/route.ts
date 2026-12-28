@@ -220,7 +220,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const keepName = input.keep_name === true;
   delete input.keep_name;
   if (!keepName && !offShow(after) && (goingOn || typeof input.name === "string")) {
-    const taken = await nameTaken(db, after.name, { asker: sess.userId, exceptId: id, pronouns: input.pronouns as string | null | undefined }, ", or pass keep_name: true");
+    const taken = await nameTaken(db, after.name, { exceptId: id, pronouns: after.pronouns }, ", or pass keep_name: true");
     if (taken) return json(taken, 409, sess);
   }
 

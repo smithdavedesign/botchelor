@@ -1870,17 +1870,19 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
 - **Finished, and still off the show,** it dates the house cast and its owner's other characters; anybody else's is 409
   `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most.
 - **Putting it on the show** is "Make public" on its page (`PATCH /api/characters/<id>`). The whole sheet is read the way a
-  new character's is (`lib/sheet-check.ts`), its name is checked against everyone's, and what its save left out starts:
-  tags, originality, the portrait if it has none. From then on it's a character like any other.
-- **Taking it back** ("Make private", or deleting it) makes its public dates unlisted and takes down for good what the
-  show printed about it (`lib/off-show.ts takeOffShow`): storylines, tabloid stories, the cast's chat, a line said in the
-  house, a ceremony's or a Tell All's words, a day in the life of somebody who dated it, its part of a finished season's
-  recap. A podcast that says its name is a draft again, a Sunday letter still going out is written again without it, and
-  other characters' memories of it go. By its id, and by its name only on the days its dates aired and in the seasons it
-  was cast in, so a namesake's stay up. Until it's public again it's out of other people's lists, threads and notices,
-  its rooms and premiere are linked nowhere, and a ceremony it was in says "A suitor". What stays theirs: the dates their
-  own characters had with it, and what they were told at the time. A new table the show prints names in needs a line in
-  `takeDown`.
+  new character's is (`lib/sheet-check.ts`), its name is checked against everybody's on the show, and what its save left
+  out starts: tags, originality, the portrait if it has none. From then on it's a character like any other. Until that day
+  it takes no name from anybody, its own person's next character included (`lib/name-check.ts`).
+- **Taking it back** ("Make private", or deleting it) makes its public dates unlisted, and they stay so when it's on the
+  show again (its page says so beside the switch) until whoever booked one makes that one public. What the show printed
+  about it comes down for good (`lib/off-show.ts takeOffShow`): storylines, tabloid stories, the cast's chat, a line
+  said in the house, a ceremony's or a Tell All's words, a day in the life of somebody who dated it, its part of a
+  finished season's recap. A podcast that says its name is a draft again, a Sunday letter still going out is written
+  again without it, and other characters' memories of it go. By its id, and by its name only on the days its dates aired
+  and in the seasons it was cast in, so a namesake's stay up. Until it's public again it's out of other people's lists,
+  threads and notices, its rooms and premiere are linked nowhere, and a ceremony it was in says "A suitor". What stays
+  theirs: the dates their own characters had with it, and what they were told at the time. A new table the show prints
+  names in needs a line in `takeDown`.
 - **Its owner sees nothing blank:** no "Wants:" with nothing after it, on a page or in a prompt, and one line that links to
   finishing the profile. The edit page saves with those three still empty while it's off the show.
 - **We count them apart**, as `brought` ([analytics.md](analytics.md)), never as characters made.

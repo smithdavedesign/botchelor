@@ -24,14 +24,14 @@ type Shown = Named & Parameters<typeof offShow>[0];
 export type GateRow = Sheet & Shown & { owner_id: string | null };
 
 /** One of the two on a date, as every booking path loads it. */
-export type Dater = GateRow & { is_house: boolean; open_to_dates: boolean };
+export type Dater = GateRow & { is_house: boolean; open_to_dates: boolean; pronouns: string | null };
 
 /** SQL: what the checks below read, of the character in `alias`. */
 export const gateColumns = (alias: string): string =>
   ["id", "name", "owner_id", "traits", "want", "dealbreaker", "brought_at", "visibility"].map((column) => `${alias}.${column}`).join(", ");
 
 export async function loadDaters(db: Db, ids: readonly (string | null)[]): Promise<Map<string, Dater>> {
-  const { rows } = await db.query<Dater>(`select ${gateColumns("c")}, c.is_house, c.open_to_dates from characters c where c.id = any($1)`, [ids]);
+  const { rows } = await db.query<Dater>(`select ${gateColumns("c")}, c.is_house, c.open_to_dates, c.pronouns from characters c where c.id = any($1)`, [ids]);
 
   return new Map(rows.map((c) => [c.id, c]));
 }
