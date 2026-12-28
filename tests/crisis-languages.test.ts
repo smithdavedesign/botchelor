@@ -71,16 +71,17 @@ describe("crisis lines in other languages", () => {
 describe("the help itself", () => {
   const TRANSLATED = LOCALES.filter((l) => l !== "en");
 
+  /** A number that stays on one line (app/wholeNumbers.tsx). */
+  const WHOLE = /<span class="nowrap">([\d ]+)<\/span>/g;
+
   /** As the browser says it: from its own half of the catalog, which is all it's sent. */
   const noticeIn = (locale: Locale) =>
     renderToStaticMarkup(createElement(I18nProvider, { locale, messages: locale === "en" ? {} : CATALOGS[locale].client, children: createElement(CrisisNotice, { resources: CRISIS_RESOURCES }) }));
 
-  const spaced = (html: string) => html.replaceAll("\u00a0", " ");
-
   it.each(TRANSLATED)("is said in %s, with its numbers and addresses as they are", (locale) => {
     const { client } = CATALOGS[locale];
     const { message, lines } = CRISIS_RESOURCES;
-    const html = spaced(noticeIn(locale));
+    const html = noticeIn(locale).replace(WHOLE, "$1");
 
     for (const words of [message, ...lines.flatMap((l) => [l.region, l.how])]) {
       expect(client[words], words).toBeTruthy();
@@ -97,11 +98,11 @@ describe("the help itself", () => {
     const numbers = protocol.match(/\d[\d ]+\d/g) ?? [];
     expect(numbers).toEqual(expect.arrayContaining(["988", "116 123"]));
 
-    for (const number of numbers) expect(spaced(noticeIn(locale))).toContain(number);
+    for (const number of numbers) expect(noticeIn(locale).replace(WHOLE, "$1")).toContain(number);
   });
 
   it.each(LOCALES)("never breaks a number in %s across two lines", (locale) => {
-    expect(noticeIn(locale)).toContain("116\u00a0123");
-    expect(noticeIn(locale)).not.toMatch(/\d \d/);
+    expect([...noticeIn(locale).matchAll(WHOLE)].map((m) => m[1])).toContain("116 123");
+    expect(noticeIn(locale).replace(WHOLE, "")).not.toMatch(/\d \d/);
   });
 });

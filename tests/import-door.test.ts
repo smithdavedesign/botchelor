@@ -168,6 +168,12 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     expect(Number(narrow?.[1]) * 16).toBeLessThan(320);
   });
 
+  it("keeps a pasted link inside its box, though the box grows with what's written", () => {
+    const css = readFileSync("app/ux/create.css", "utf8");
+    expect(css).toMatch(/\.bring-form textarea \{[^}]*field-sizing: content;/);
+    expect(css).toMatch(/\.bring-form \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+  });
+
   it("sends nothing by itself, pressed before its script runs: what somebody wrote never lands in an address", async () => {
     for (const [q, box] of [[{}, 'name="left_off"'], [{ from: "builder" }, 'name="text"']] as const) {
       const html = await page(q);

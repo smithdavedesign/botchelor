@@ -1776,6 +1776,7 @@ button.chosen {
   color: var(--ink);
   font-size: var(--text-sm);
   text-align: left;
+  overflow-wrap: anywhere;
 }
 .crisis-notice p {
   margin: 0 0 var(--space-2);
@@ -1786,6 +1787,16 @@ button.chosen {
 }
 .crisis-notice li {
   margin: 0.15rem 0;
+}
+/* With text at twice its size, a phone's width goes to the words and the numbers. */
+@media (max-width: 19em) {
+  .crisis-notice {
+    padding-inline: var(--space-2);
+  }
+  .crisis-notice ul {
+    padding-left: 0;
+    list-style-position: inside;
+  }
 }
 
 /* The dealt venue (lib/venues.ts), painted with its own backdrop gradient behind the location's name. */
@@ -2060,6 +2071,7 @@ button.chosen {
   min-height: 44px;
   border-radius: var(--radius-md);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 520px) {
   .safety-help-lines li,

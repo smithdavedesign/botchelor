@@ -6,7 +6,7 @@ import { stepInOpen } from "@/lib/step-in";
 import { bringOn } from "@/lib/bring";
 import { companionOpen } from "@/lib/companion-shared";
 import { getT, getMetaT } from "@/lib/i18n/server";
-import { wholeNumbers } from "@/lib/text";
+import { wholeNumbers } from "@/app/wholeNumbers";
 
 // The live-date and companion paragraphs follow their switches (STEP_IN_OPEN, COMPANION_OPEN), read when the page is served.
 export const dynamic = "force-dynamic";

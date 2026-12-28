@@ -3,7 +3,7 @@
 import type { CrisisResources } from "@/lib/crisis";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
-import { wholeNumbers } from "@/lib/text";
+import { wholeNumbers } from "@/app/wholeNumbers";
 
 /** The resources from a reply (lib/crisis.ts `crisis_resources`), or null when there are none or they aren't shaped right. */
 export function crisisFrom(data: unknown): CrisisResources | null {

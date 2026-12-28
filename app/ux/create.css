@@ -571,7 +571,11 @@
   }
 }
 /* The short form (app/import/BringForm.tsx): their name and age on one row, and boxes two lines tall that grow with what's
-   written, so a small phone has the whole of it in about a screen. */
+   written, so a small phone has the whole of it in about a screen. They grow down only: a pasted link would otherwise
+   make its box, and the page, as wide as itself. */
+.bring-form {
+  grid-template-columns: minmax(0, 1fr);
+}
 .bring-who {
   display: grid;
   grid-template: auto auto / minmax(0, 1fr) 5.5rem;

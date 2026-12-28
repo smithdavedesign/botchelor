@@ -10,9 +10,6 @@ export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]
 export const mentions = (text: string, word: string, flags: "iu" | "u" = "iu"): boolean =>
   word.length > 1 && new RegExp(`(?<![\\p{L}])${escapeRegExp(word)}(?![\\p{L}])`, flags).test(text);
 
-/** The text with each phone number written in groups ("116 123") on one line: the spaces inside it don't break. */
-export const wholeNumbers = (text: string): string => text.replace(/(\d) (?=\d)/g, "$1\u00a0");
-
 const GAP = "\n[…]\n";
 
 /**
