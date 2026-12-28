@@ -1,6 +1,20 @@
 // A character somebody brought here goes back off the show (lib/off-show.ts): what the show printed about it comes down,
 // nothing of anybody else's does, a namesake's included, and what it won is hidden until it's back.
+import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+/** What a request leaves for after its answer. */
+const later = vi.hoisted((): (() => Promise<void>)[] => []);
+
+vi.mock("@/lib/sets", async (original) => ({ ...(await original<typeof import("@/lib/sets")>()), inBackground: (work: () => Promise<void>) => void later.push(work) }));
+
+vi.mock("@/lib/graph-cache", async (original) => {
+  const real = await original<typeof import("@/lib/graph-cache")>();
+
+  return { ...real, invalidateGraph: vi.fn(real.invalidateGraph) };
+});
+
+import { auditionSeasonId, castingBoard, voteAudition } from "@/lib/auditions";
 import { boothLines } from "@/lib/booth";
 import { ceremonyBoard, ceremonyResult, ceremonySummary, finalRoseAward, resultHeadline, runCeremony } from "@/lib/ceremony";
 import { ceremonyShotList } from "@/lib/ceremony-film";
@@ -8,7 +22,9 @@ import { revealSteps } from "@/lib/ceremony-night";
 import { recallSfw, rememberSfw } from "@/lib/character-memories";
 import { listConfessionals } from "@/lib/confessionals";
 import { DARES, dareBoard } from "@/lib/dares";
+import type { Db } from "@/lib/db";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
+import { invalidateGraph } from "@/lib/graph-cache";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
 import { loadLifeAll } from "@/lib/life-record";
@@ -24,6 +40,7 @@ import { seasonPreviously } from "@/lib/season-story";
 import { seasonStorylines } from "@/lib/season-storyline";
 import { showRows } from "@/lib/show-rows";
 import { openShowSeason } from "@/lib/show-run";
+import { cachedContentSitemap } from "@/lib/seo";
 import { nextPremiere, runSundayPremiere } from "@/lib/sunday-premiere";
 import { runDueTellAll, tellAllBoard } from "@/lib/tell-all";
 import { startTestDb } from "./helpers";
@@ -84,9 +101,15 @@ const put = (table: string, row: Record<string, unknown>) =>
 
 const column = async <T>(sql: string): Promise<T[]> => (await t.db.query<{ x: T }>(sql)).rows.map((r) => r.x);
 
-async function goesOff(id = ITS) {
+async function goesOff(id = ITS, db: Db = t.db) {
+  later.length = 0;
   await t.db.query(`update characters set visibility = 'private' where id = $1`, [id]);
-  await takeOffShow(t.db, [id]);
+  await takeOffShow(db, [id]);
+}
+
+/** What it leaves for after the answer. */
+async function thenSettles() {
+  for (const work of later.splice(0)) await work();
 }
 
 const story = (headline: string, character_ids: string[], href = "/house") => ({ kind: "town", headline, body: "The house has noticed.", image: null, character_ids, action: { kind: "watch", href } });
@@ -395,6 +418,147 @@ describe("what it won, and where it was cast", () => {
     expect(since.data.rewatch).toEqual(before.data.rewatch.filter((e) => e.id === "adas" || e.id === "beas"));
     expect(since.data.couples).toHaveLength(2);
     expect(since.narrative).toContain("Ada and Bea");
+  });
+});
+
+describe("its audition", () => {
+  it("is withdrawn with its votes, and a vote for it is answered as one for nobody; the others' stand", async () => {
+    const season_id = auditionSeasonId();
+
+    for (const id of [ITS, ADA]) {
+      await put("cast_auditions", { season_id, character_id: id, owner_id: `owner-of-${id}`, status: "open" });
+      await put("audition_votes", { season_id, voter_id: `fan-of-${id}`, character_id: id });
+    }
+
+    const board = async (viewer: string) => {
+      const { auditions, my_vote } = await castingBoard(t.db, viewer);
+
+      return { up: auditions.map((a) => `${a.character_id} ${a.votes}`).sort(), my_vote };
+    };
+    expect(await board(`fan-of-${ITS}`)).toEqual({ up: ["ada-1 1", "quillon-1 1"], my_vote: ITS });
+    await goesOff();
+
+    expect(await board(`fan-of-${ITS}`)).toEqual({ up: ["ada-1 1"], my_vote: null });
+    expect(await board(`fan-of-${ADA}`)).toEqual({ up: ["ada-1 1"], my_vote: ADA });
+    expect(await column(`select character_id || ' ' || status as x from cast_auditions order by 1`)).toEqual(["ada-1 open", "quillon-1 withdrawn"]);
+    expect(await voteAudition(t.db, "a-fan", ITS)).toEqual(await voteAudition(t.db, "a-fan", "nobody"));
+  });
+});
+
+describe("the notices about it", () => {
+  const notice = (user_id: string, kind: string, title: string, link: string | null, body: string | null = null, at = NOV(6, 9)) =>
+    put("notifications", { id: randomUUID(), user_id, kind, title, body, link, created_at: at });
+  const left = () => column<string>(`select user_id || ': ' || title as x from notifications order by 1`);
+
+  beforeEach(async () => {
+    await t.db.query(`delete from notifications`);
+    await t.db.query(`update characters set created_at = '2026-10-02'`);
+    await cast(ITS, ADA, BEA);
+    await dated("with-ada", ITS, ADA, 5);
+    await dated("beas", BEA, LEAD, 6);
+    await put("watch_parties", { id: "room-1", episode_id: "with-ada", kind: "template", created_at: NOV(5) });
+    await put("companion_threads", { id: "chat-1", user_id: "a-chatter", character_id: ITS });
+  });
+
+  it("are gone from everybody else's bell and digest: by its id, its dates', a room's or a chat's", async () => {
+    await put("group_nights", {
+      id: "night-1", kind: "double", venue: "jazz_bar", created_by: `owner-of-${ITS}`, status: "invited", invite_to: `owner-of-${CATO}`,
+      couple_a: { character_id: ITS, partner_id: LEAD }, couple_b: { character_id: CATO, partner_id: BEA },
+    });
+    await notice("a-follower", "couple_date", "Quillon & Ada went on a date", "/episodes/with-ada");
+    await notice("a-follower", "stage_up", "Quillon & Ada have news", `/couples/${ADA}/${ITS}`);
+    await notice("a-predictor", "prediction_scored", "Your pick on Quillon × Ada is scored", "/episodes/with-ada");
+    await notice("a-chatter", "character_texted_you", "Quillon texted you", "/companion/chat-1");
+    await notice("a-fan", "premiere", "Tonight: Quillon", "/watch/room-1");
+    await notice("a-fan", "week_best", "The best date this week", "/episodes/with-ada?play=1");
+    await notice(`owner-of-${BEA}`, "partner_dated", "Ada went on a date with Quillon", null, "Watch it (get_episode). Episode with-ada.");
+    await notice(`owner-of-${CATO}`, "match_taken", "Quillon is now dating Ada", `/characters/${ITS}`);
+    await notice(`owner-of-${CATO}`, "double_invite", "A double date invite", "/doubles/night-1");
+    await goesOff();
+
+    expect(await left()).toEqual([]);
+  });
+
+  it("are gone where only its name says so: what a voter or a backer was told, in the season it was cast in", async () => {
+    await notice("a-voter", "ceremony_held", "The rose ceremony: Cato went home", "/watch#rose-ceremony", "The audience saved Quillon: 5 of 9 votes.", NOV(8, 23));
+    await notice("a-voter", "recoupling", "The Recoupling has played", "/mixers/night-2", "The audience named Ada × Quillon the couple in trouble.", NOV(12));
+    await notice("a-backer", "backing_settled", "Your pick ended November coupled up", "/seasons/2026-11", "You backed Quillon Thistlewood, and they closed the season coupled.", new Date("2026-12-01T00:30:00Z"));
+    await notice("a-voter", "ceremony_held", "The final rose went to Quillon", "/watch#rose-ceremony", null, new Date("2026-10-25T23:00:00Z"));
+    await goesOff();
+
+    expect(await left()).toEqual(["a-voter: The final rose went to Quillon"]);
+  });
+
+  it("stay with whoever it's theirs: its owner, the two on a match, the date's host; and a namesake's stay", async () => {
+    const kept: [who: string, kind: string, title: string, link: string][] = [
+      [`owner-of-${ITS}`, "ceremony_held", "Quillon got the final rose", `/characters/${ITS}`],
+      [`owner-of-${ITS}`, "date_aired", "Quillon × Ada: your date aired", "/episodes/with-ada"],
+      [`owner-of-${ADA}`, "date_aired", "Ada × Quillon: your date aired", "/episodes/with-ada"],
+      [`owner-of-${ADA}`, "matched", "It's a match: Ada and Quillon", `/messages/${ADA}/${ITS}`],
+      ["u-show", "date_filmed", "Quillon and Ada's date is filmed", "/episodes/with-ada?play=1"],
+      ["a-fan", "matchmaker_pick", "The matchmaker's pick: Quillon × Bea", `/characters/${NAMESAKE}`],
+      ["a-fan", "couple_date", "Bea and Quillon went on a date", "/episodes/beas"],
+    ];
+
+    for (const [who, kind, title, link] of kept) await notice(who, kind, title, link);
+    await goesOff();
+
+    expect(await left()).toEqual(kept.map(([who, , title]) => `${who}: ${title}`).sort());
+  });
+});
+
+describe("the sitemap a server keeps for an hour", () => {
+  it("is built again without its page", async () => {
+    await dated("with-ada", ITS, ADA, 5);
+    const listed = async () => (await cachedContentSitemap(t.db, "https://b.test")).map((e) => e.url).filter((url) => /with-ada|-1$/.test(url)).sort();
+    expect(await listed()).toEqual(["https://b.test/characters/ada-1", "https://b.test/characters/quillon-1", "https://b.test/episodes/with-ada"]);
+    await goesOff();
+
+    expect(await listed()).toEqual([]);
+  });
+});
+
+describe("however many dates it had", () => {
+  /** The database at a distance: what ran, and how many times somebody waited for it (as tests/perf-pages.test.ts counts them). */
+  const faraway = () => {
+    const ran: string[] = [];
+    const waited = { rounds: 0 };
+    const db: Db = {
+      exec: (sql) => t.db.exec(sql),
+      query: async <T,>(sql: string, params?: unknown[]) => {
+        const round = waited.rounds + 1;
+        ran.push(sql.replace(/\s+/g, " ").trim());
+        await new Promise((r) => setTimeout(r, 15));
+
+        return t.db.query<T>(sql, params).finally(() => (waited.rounds = Math.max(waited.rounds, round)));
+      },
+    };
+
+    return { db, ran, waited };
+  };
+
+  it.each([0, 3, 30])("%i of them: its owner waits as long, each couple and character is worked out once, and the shared pages are dropped once", async (n) => {
+    const others = [ADA, BEA, CATO];
+
+    for (let i = 0; i < n; i++) {
+      await dated(`date-${i}`, ITS, others[i % 3], 1 + (i % 28));
+      await put("character_episodes", { id: `m-${i}`, character_id: others[i % 3], room: "sfw", source: "reflection", source_ref: `date-${i}`, visibility: "self", text: "It went well." });
+    }
+
+    const { db, ran, waited } = faraway();
+    vi.mocked(invalidateGraph).mockClear();
+    await goesOff(ITS, db);
+    expect(waited.rounds).toBeLessThanOrEqual(12);
+    expect(ran.length).toBeLessThanOrEqual(40);
+    expect(await column(`select id as x from character_episodes`)).toEqual([]);
+
+    ran.length = 0;
+    await thenSettles();
+    const wrote = (what: RegExp) => ran.filter((sql) => what.test(sql)).length;
+    expect(wrote(/^(insert into|delete from) relationships /)).toBe(Math.min(n, 3));
+    expect(wrote(/^insert into character_memory /)).toBe(n ? 4 : 0);
+    expect(ran.length).toBeLessThanOrEqual(60);
+    expect(invalidateGraph).toHaveBeenCalledTimes(1);
   });
 });
 

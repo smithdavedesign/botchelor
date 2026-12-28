@@ -120,25 +120,19 @@ export async function forgetEpisodes(db: Db, characterId: string, source: Episod
         returning id`,
       [characterId, source, keepRefs ? [...keepRefs] : null, refs ? [...refs] : null],
     );
-    if (rows.length) {
-      await db.query(`delete from character_episodes where character_id = $1 and source = 'chapter' and folded_from ?| $2::text[]`, [characterId, rows.map((r) => r.id)]);
-      // What a removed chapter had folded comes back into recall (it was only out because the chapter stood for it).
-      await db.query(`update character_episodes set folded_into = null where character_id = $1 and folded_into is not null and not exists (select 1 from character_episodes c where c.id = character_episodes.folded_into)`, [characterId]);
-    }
+    await dropChapters(db, [characterId], rows.map((r) => r.id));
     return rows.length;
   } catch {
     return 0;
   }
 }
 
-/** What everybody but these characters took from these dates of theirs: each one's reflection, and any chapter it was folded into. */
-export async function forgetDates(db: Db, characterIds: readonly string[], dateIds: readonly string[]): Promise<void> {
-  const { rows } = await db.query<{ holder: string; refs: string[] }>(
-    `select character_id as holder, array_agg(source_ref) as refs from character_episodes
-      where source = 'reflection' and source_ref = any($1) and character_id <> all($2) group by character_id`,
-    [dateIds, characterIds],
-  );
-  for (const r of rows) await forgetEpisodes(db, r.holder, "reflection", null, r.refs);
+/** Every chapter of these characters' that was folded from one of these rows, now gone. */
+export async function dropChapters(db: Db, characterIds: readonly string[], rowIds: readonly string[]): Promise<void> {
+  if (!rowIds.length) return;
+  await db.query(`delete from character_episodes where character_id = any($1) and source = 'chapter' and folded_from ?| $2::text[]`, [characterIds, rowIds]);
+  // What a removed chapter had folded comes back into recall (it was only out because the chapter stood for it).
+  await db.query(`update character_episodes set folded_into = null where character_id = any($1) and folded_into is not null and not exists (select 1 from character_episodes c where c.id = character_episodes.folded_into)`, [characterIds]);
 }
 
 /** Every row of a companion thread's talk (forget everything, the thread deleted). */
