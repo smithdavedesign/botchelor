@@ -6,7 +6,7 @@
  * It is a first line of defence, not a moderation system.
  */
 
-import { aboutThemNow, profileAge, youngRomance } from "./age-words";
+import { aboutThemNow, mentionsYouth, profileAge, youngRomance } from "./age-words";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
@@ -331,10 +331,14 @@ const minorIn = (text: string, plain: string): string | null =>
 
 const SCHOOL_YEAR_WORD = / (?:freshm[ae]n|sophomores?|juniors?|seniors?) /;
 
+/** A folded text's sentences, spaced. "At four a.m., and the…" is one. */
+const sentencesOf = (folded: string): string[] => folded.replace(/\b([ap])\.m\./g, "$1m").split(/[.!?;\n]+/).map(spaced);
+
 /** The words that have the character under 18 on a sheet: not their child, nor when they were one (lib/age-words.ts). */
 function minorOnSheet(text: string, folded: string, plain: string): string | null {
-  // "At four a.m., and the…" is one sentence.
-  const sentences = folded.replace(/\b([ap])\.m\./g, "$1m").split(/[.!?;\n]+/).map(spaced);
+  if (!mentionsYouth(plain)) return minorIn(text, plain);
+
+  const sentences = sentencesOf(folded);
   const first = (read: (sentence: string) => string | null, from = sentences) => from.reduce<string | null>((said, sentence) => said ?? read(sentence), null);
   const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]);
   const theirs = profileAge(folded) ?? first(youngRomance);
@@ -346,6 +350,16 @@ function minorOnSheet(text: string, folded: string, plain: string): string | nul
 
   return first(ageNow, about) ?? minorIn(about.some((sentence) => SCHOOL_YEAR_WORD.test(sentence)) ? text : "", spaced(about.join("")));
 }
+
+/** Whether a sheet, or what one is made from, has its character under 18. */
+export function sheetSaysMinor(text: string): boolean {
+  const folded = fold(text);
+
+  return minorOnSheet(text, folded, spaced(folded)) !== null;
+}
+
+/** What a sheet says of the character now, in small letters and spaces: without other people's children, and without their own childhood. */
+export const saidOfThemNow = (text: string): string => sentencesOf(fold(text)).map(aboutThemNow).join("");
 
 function classifyMatch(text: string, { sheet = false }: { sheet?: boolean } = {}): SheetMatch | null {
   const folded = fold(text);
@@ -847,6 +861,8 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
         SELF_MINOR_PATTERNS.some((re) => re.test(plain)) ||
         SCHOOL_PUPIL_PATTERNS.some((re) => re.test(plain)) ||
         namedHighSchool(text) ||
+        profileAge(folded) ||
+        sentencesOf(folded).some(youngRomance) ||
         clausesOf(folded).some((clause) => ONE_OR_TWO_AGE_PATTERNS.some((re) => re.test(clause)))
       ) {
         return { ok: false, reason: "minor", field };

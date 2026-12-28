@@ -257,8 +257,15 @@ const ROMANCE_WHILE_YOUNG = [
   new RegExp(` ${WAS} ${HEDGE}(?:${YEARS_OLD}|${AGE}) (?:when|the ${A_TIME})(?: [a-z0-9]+){0,7} ${LOVE} `),
 ];
 
+const ANY_YOUTH = new RegExp(`(?:[0-9]|teen|school|grade|kindergarten| (?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|one|two|${BOY_OR_GIRL}|young|little|underage) )`);
+
+/** Whether there's a word here that anything in this file could read: most of a sheet has none, and a page of cards checks thousands of lines. */
+export const mentionsYouth = (spacedText: string): boolean => ANY_YOUTH.test(spacedText);
+
 /** The words of a romance with somebody under 18, or of the character's own at that age, or null. */
 export function youngRomance(sentence: string): string | null {
+  if (!mentionsYouth(sentence)) return null;
+
   const told = lovesAThing(sentence);
 
   for (const words of ROMANCE_WHILE_YOUNG) {
