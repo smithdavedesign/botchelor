@@ -5,6 +5,7 @@
 import { WAIT_MAX_SECONDS, editDistance } from "./index";
 import { SHEET_PROPS } from "./constants";
 import { MY_STATUS_INCLUDES } from "./tool-defs";
+import { mayOpenDateSql } from "../date-access";
 import { type Db } from "../db";
 import { offShowSql } from "../brought";
 import { TURN_FIELDS, foldTurnFields } from "../own-date";
@@ -465,8 +466,9 @@ const ID_KINDS = {
  * wrong with the id'): an error about an id says which kind each id argument takes and, when the value given isn't that
  * kind, what it is: a date's id where a character's goes, a character's where a date's goes, a name, or nothing on the
  * show. Null when every id given is the right kind (the error's own words say what's wrong then), or the error isn't about ids.
+ * A private date that isn't `asking`'s is nothing on the show (lib/date-access.ts).
  */
-export async function idHint(db: Db, args: Record<string, unknown>, error: string): Promise<{ text: string; expected: Record<string, string>; got: Record<string, string> } | null> {
+export async function idHint(db: Db, args: Record<string, unknown>, error: string, asking: string | null): Promise<{ text: string; expected: Record<string, string>; got: Record<string, string> } | null> {
   const code = errorCode(error).code;
   const named = [...CHARACTER_ID_ARGS, "episode_id"].filter((k) => typeof args[k] === "string" && args[k] !== "");
   if (!named.length || !(code === "not_found" || code === "not_yours" || named.some((k) => error.includes(k)))) return null;
@@ -477,7 +479,10 @@ export async function idHint(db: Db, args: Record<string, unknown>, error: strin
     const value = String(args[k]).slice(0, 80);
     const want = k === "episode_id" ? "episode" : "character";
     const is = (
-      await db.query<{ character: string | null; episode: boolean }>(`select (select name from characters where id = $1) as character, exists (select 1 from episodes where id = $1) as episode`, [value])
+      await db.query<{ character: string | null; episode: boolean }>(
+        `select (select name from characters where id = $1) as character, exists (select 1 from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}) as episode`,
+        [value, asking],
+      )
     ).rows[0];
     const what = is?.character ? `a character id (${is.character})` : is?.episode ? "an episode id (a date's)" : /\s/.test(value.trim()) ? "a name, not an id" : "not an id of anything on the show";
     if ((want === "character" && is?.character) || (want === "episode" && is?.episode)) continue;

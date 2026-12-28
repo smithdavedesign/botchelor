@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { track } from "@/lib/analytics";
 import { recordChoice } from "@/lib/choice-history";
+import { mayOpenDateSql } from "@/lib/date-access";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import {
@@ -34,7 +35,7 @@ export const POST = handle(async (req) => {
            from episodes e
            join characters a on a.id = e.character_a
            join characters b on b.id = e.character_b
-          where e.id = $1 and e.revealed_at is null
+          where e.id = $1 and e.revealed_at is null and ${mayOpenDateSql("e", "$2")}
             and not coalesce($2 in (a.owner_id, b.owner_id), false)
             and $2 is distinct from e.creator_id and $2 is distinct from e.partner_performer
             and (select count(*) from reports r where r.episode_id = e.id) < $5`,
@@ -57,7 +58,7 @@ export const POST = handle(async (req) => {
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
-      where e.id = $1 and e.revealed_at is null
+      where e.id = $1 and e.revealed_at is null and ${mayOpenDateSql("e", "$2")}
         and not coalesce($2 in (a.owner_id, b.owner_id), false)
         -- MCP 2.11.0 (#656): the agents performing a date see where it's heading from its first step, so they never predict
         -- it, whoever owns the characters now (the booker and the invited performer, as browse_episodes counts them).
@@ -95,7 +96,7 @@ export const POST = handle(async (req) => {
          from episodes e
          join characters a on a.id = e.character_a
          join characters b on b.id = e.character_b
-        where e.id = $1`,
+        where e.id = $1 and ${mayOpenDateSql("e", "$2")}`,
       [input.episode_id, sess.userId, REPORT_HIDE_THRESHOLD],
     )
   ).rows[0];

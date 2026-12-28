@@ -10,6 +10,7 @@ const quizzable = (d: string | null | undefined): boolean => !d || sheetPgIssue(
 import { notPersonaSql } from "./step-in-shared";
 import { portraitPathSql } from "./assets";
 import { knownToSql, offShowSql } from "./brought";
+import { mayOpenDateSql } from "./date-access";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { listedCharacterSql } from "./public-cast";
@@ -61,7 +62,8 @@ export function closestInLength(real: string, pool: readonly string[]): string[]
 /**
  * The four dealbreaker options for an episode: character_a's real one plus three distinct decoys drawn
  * from the rest of the cast, ordered by a per-episode seed so the real one isn't always in one place.
- * Fully deterministic, so the options never shuffle between page loads.
+ * Fully deterministic, so the options never shuffle between page loads. Null for a private date that isn't the viewer's,
+ * as for one that never was.
  */
 export async function getDealbreakerQuiz(
   db: Db,
@@ -74,7 +76,7 @@ export async function getDealbreakerQuiz(
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
-      where e.id = $1`,
+      where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`,
     [episodeId, viewerId],
   );
   if (!rows[0]) return null;

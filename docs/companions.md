@@ -454,9 +454,9 @@ I feel like I should know." Templates only (`lib/character-question-fields.ts`):
 Nine people opened a companion in 30 days and none came back a second day. What our companions have that others don't
 is a life you can watch: dates that really happened. So a character's text about a date now carries a photo of it.
 
-- **What the photo is** (`lib/date-photo.ts`, `GET /api/og/date-photo/<episode id>`): a PG date has no drawn picture of
-  its own (beat pictures are After Dark's; a mid-date move changes the place, not the art), so the photo is a snapshot
-  composed on request, like the share card (`/api/og/episode/<id>`): the place's reviewed backdrop, both portraits as
+- **What the photo is** (`lib/date-photo.ts`, `app/date-snapshot.tsx`, `GET /api/og/date-photo/<episode id>`): a PG date
+  has no drawn picture of its own (beat pictures are After Dark's; a mid-date move changes the place, not the art), so
+  the photo is a snapshot composed on request, like the share card (`/api/og/episode/<id>`): the place's reviewed backdrop, both portraits as
   two prints, the two first names, the place and the day. 640×800 (4:5), a WebP of about 40 KB. **$0: no model call, no
   image generated, nothing stored.** The show's own art goes in as small JPEGs made with sharp (the rasterizer draws a
   WebP as nothing; a full-size portrait took a share card 8-11 s) and the house files' small copies are kept in memory;
@@ -466,9 +466,10 @@ is a life you can watch: dates that really happened. So a character's text about
   safe in a text to someone who hasn't watched. `tests/date-photo.test.ts` reads the words drawn for every ending.
 - **Who may load it** is the episode page's rule (`datePhotoFacts`): anyone for a public or unlisted date; a private
   date's two owners and its host only; nobody else once reports hide it; never an After Dark date; 404 otherwise. A
-  private character's face is drawn only for its owner. The same picture for everyone is cached a day in the browser and
-  a week at the CDN; one that depends on who asks stays in that browser (`private`). Marked AI-generated in the file and
-  the headers (`lib/ai-mark.ts`).
+  private character's face is drawn only for its owner. The same picture for everyone is served from the address in the
+  text, a day in the browser and a week at the CDN. That address never looks at who is asking, because Cloudflare keeps
+  what it answers for everyone; when the picture depends on it, it redirects to `GET /api/episodes/<episode id>/snapshot`,
+  whose copy stays in that browser (`private`). Marked AI-generated in the file and the headers (`lib/ai-mark.ts`).
 - **In the thread** it is one message of its own: `companion_messages.via = 'photo'`, `media_url` the route's path, `text`
   its alt text ("A photo from the date: Mira and Rafe at a night market of steam and lanterns, Saturday, November 14."),
   and the same tag as the text it came with, right after the first bubble, the way a person sends one. Sent once with

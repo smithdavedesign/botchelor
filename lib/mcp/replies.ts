@@ -5,6 +5,7 @@
  */
 import { WAIT_MAX_SECONDS } from "./index";
 import { OPEN_MEANS } from "./constants";
+import { mayFindDateSql, mayOpenDateSql } from "../date-access";
 import { getDb, type Db } from "../db";
 import { sweepAnsweredTexts } from "../inbox";
 import { shortName } from "../names";
@@ -837,14 +838,15 @@ export async function reviewTarget(
   }
   for (const k of dates) {
     const raw = String(args[k]).trim();
-    // A short id (#542's rule) when exactly one date starts with it.
+    // A short id (#542's rule) when exactly one date starts with it. Only a date this caller may open, or find by its
+    // start (lib/date-access.ts): the refusals below name who was on it.
     const prefix = /^[0-9a-f]{6,35}$/i.test(raw);
     const hit = (
       await db.query<{ id: string; a: string; b: string; a_name: string; b_name: string }>(
         `select e.id, e.character_a as a, e.character_b as b, ca.name as a_name, cb.name as b_name
            from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-          where ${prefix ? "e.id like $1" : "e.id = $1"} limit 2`,
-        [prefix ? `${raw.toLowerCase()}%` : raw],
+          where ${prefix ? "e.id like $1" : "e.id = $1"} and ${(prefix ? mayFindDateSql : mayOpenDateSql)("e", "$2::text")} limit 2`,
+        [prefix ? `${raw.toLowerCase()}%` : raw, userId],
       )
     ).rows;
     if (hit.length !== 1) return { error: `Not valid — ${k}: review_character reviews a character, and ${hit.length ? "more than one date starts with" : "no date has"} that ${k}, so nothing was written. character_id is the one reviewed: send it without ${k}.` };

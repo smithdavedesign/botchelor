@@ -1,12 +1,13 @@
 import { knownToSql } from "./brought";
+import { mayOpenDateSql } from "./date-access";
 import type { Db } from "./db";
 
 /**
  * Whether an address's id names anything at all: the one cheap read a page with a loading screen makes before that
  * screen goes out (app/NotFoundBeforeLoading.tsx), so an unknown id answers a real 404 instead of a 200 with the
  * not-found page in it (a "soft 404" to a search engine; 2026-11-22 audit). Each check is no stricter than its page's own
- * rule: a private date, a hidden one or a couple with only private dates still reach their page, which turns them away
- * itself. A character off the show (lib/brought.ts) is an unknown id to anyone but its owner, `viewer`.
+ * rule: a hidden date or a couple with only private dates still reach their page, which turns them away itself.
+ * A character off the show (lib/brought.ts) is an unknown id to anyone but its owner, `viewer`.
  */
 async function any(db: Db, sql: string, params: unknown[]): Promise<boolean> {
   return (await db.query(sql, params)).rows.length > 0;
@@ -14,7 +15,8 @@ async function any(db: Db, sql: string, params: unknown[]): Promise<boolean> {
 
 export const knownCharacter = (db: Db, id: string, viewer: string | null = null) => any(db, `select 1 from characters c where id = $1 and ${knownToSql("c", "$2::text")}`, [id, viewer]);
 
-export const knownEpisode = (db: Db, id: string) => any(db, `select 1 from episodes where id = $1`, [id]);
+/** A private date is an unknown id to anyone but its own people (lib/date-access.ts), `viewer` one of them or not. */
+export const knownEpisode = (db: Db, id: string, viewer: string | null = null) => any(db, `select 1 from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`, [id, viewer]);
 
 /** Both characters of a pair: their texts. */
 export const knownPair = (db: Db, a: string, b: string, viewer: string | null = null) =>

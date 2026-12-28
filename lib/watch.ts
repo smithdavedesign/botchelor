@@ -18,6 +18,7 @@ import { isInsider, showCrowd } from "./crowd-threshold";
 import { offShowDateSql } from "./brought";
 import { dateKeptToOwner, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
+import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql } from "./date-number";
 import { decideTraced, seedFrom } from "./engine";
 import { introductionFor, type Introduction } from "./social/introductions";
@@ -836,7 +837,7 @@ export async function createPremiereParty(
 ): Promise<CreatePartyResult> {
   const episode = (
     await db.query<{ is_host: boolean; visibility: string }>(
-      `select creator_id = $2 as is_host, visibility from episodes where id = $1`,
+      `select e.creator_id = $2 as is_host, e.visibility from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2")}`,
       [episodeId, userId],
     )
   ).rows[0];

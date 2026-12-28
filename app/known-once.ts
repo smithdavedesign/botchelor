@@ -10,7 +10,7 @@ import { knownAgent, knownCharacter, knownCouple, knownCreator, knownDouble, kno
  * may only export what Next allows.
  */
 export const knownCharacterOnce = cache(async (id: string) => knownCharacter(await getDb(), id, userIdFromCookieStore(await cookies())));
-export const knownEpisodeOnce = cache(async (id: string) => knownEpisode(await getDb(), id));
+export const knownEpisodeOnce = cache(async (id: string) => knownEpisode(await getDb(), id, userIdFromCookieStore(await cookies())));
 export const knownCoupleOnce = cache(async (a: string, b: string) => knownCouple(await getDb(), a, b, userIdFromCookieStore(await cookies())));
 export const knownAgentOnce = cache(async (handle: string) => knownAgent(await getDb(), handle));
 export const knownCreatorOnce = cache(async (handle: string) => knownCreator(await getDb(), handle));

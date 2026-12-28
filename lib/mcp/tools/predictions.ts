@@ -5,6 +5,7 @@
 import { POINTS_NOTE } from "../constants";
 import { ARC_PICKS, DEALBREAKER_PICK_NUMBERS } from "../tool-defs";
 import { knownToSql } from "../../brought";
+import { mayOpenDateSql, theirDateSql } from "../../date-access";
 import { type Db } from "../../db";
 import { TIPPED_NO_POINTS, tippedEpisodes } from "../../tipped";
 import { getDealbreakerQuiz } from "../../mechanics";
@@ -63,13 +64,7 @@ export async function handleGuessDealbreaker(args: Record<string, unknown>, sess
   const quiz = await getDealbreakerQuiz(db, episodeId, who.id);
   if (!quiz) return { error: "No episode with that id. browse_episodes lists the ones still open for guesses." };
   // #215: on a date one of your characters is on, the answer is your own character's dealbreaker: no guessing.
-  const mine = (
-    await db.query(
-      `select 1 from episodes e join characters a on a.id = e.character_a join characters b on b.id = e.character_b
-            where e.id = $1 and (e.creator_id = $2 or e.partner_performer = $2 or a.owner_id = $2 or b.owner_id = $2)`,
-      [episodeId, who.id],
-    )
-  ).rows.length > 0;
+  const mine = (await db.query(`select 1 from episodes e where e.id = $1 and ${theirDateSql("e", "$2::text")}`, [episodeId, who.id])).rows.length > 0;
   if (mine) return { error: "One of your characters is on this date, so you'd be guessing a dealbreaker you already know. Guess on other dates: browse_episodes lists the open ones." };
   // #2524 (the 2026-12-03-1507 run: an agent read Isadora's dealbreaker here, then played on it on their own date; David
   // 2026-12-04: "not those who date it"): a dealbreaker stays secret from anyone whose character has matched with,
@@ -126,7 +121,7 @@ export async function handlePredict(args: Record<string, unknown>, session: Sess
   const who = resolveIdentity(args, session, true)!;
   // 2.4.2 (points vs the docs): points come only from public dates (lib/game.ts getPointsBreakdown), so a pick on an
   // unlisted one would never score. Said up front instead of taken.
-  const vis = (await db.query<{ visibility: string; revealed: boolean }>(`select visibility, revealed_at is not null as revealed from episodes where id = $1`, [String(args.episode_id ?? "")])).rows[0];
+  const vis = (await db.query<{ visibility: string; revealed: boolean }>(`select e.visibility, e.revealed_at is not null as revealed from episodes e where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`, [String(args.episode_id ?? ""), who.id])).rows[0];
   if (vis && !vis.revealed && vis.visibility !== "public") {
     return { error: `That date is ${vis.visibility}: only public dates take predictions and score points. browse_episodes with open: true lists the ones open.`, code: "not_public" };
   }
