@@ -135,19 +135,28 @@ const OWN_WORDS = "Every phrase of it your own, and none of these.";
 
 /**
  * v8: the lines a crossing is played on: one of them does the other's dealbreaker without knowing it is one, the other
- * says what they just did, and the first answers for it. Where it goes from there is the ending's.
+ * says what they just did, and the first answers for it. Where it goes from there is the ending's, and
+ * which of its ways the other takes it is the date's seed's, so that no way of saying it becomes the show's.
  */
-const CROSSED: Record<Outcome["ending"], { said: string; answer: string; after?: { on: string; by: string } }> = {
+const CROSSED: Record<Outcome["ending"], { said: readonly string[]; answer: string; after?: { on: string; by: string } }> = {
   disaster: {
-    said: "On this line, name what they just did, in your own words, and what it is to you: short, specific, your way. No lecture, and don't let it go.",
+    said: ["On this line, name what they just did, in your own words, and what it is to you: short, specific, your way. No lecture, and don't let it go."],
     answer: "They've gone cold over something that is nothing to you. You don't see the crime in it and you don't take it back: stand by it on this line, a little stung.",
   },
   friends: {
-    said: `Until a moment ago you were half wondering about the two of you. Now you aren't, and you like them all the same. Name what they did on this line, kindly, and let them hear where that leaves you: glad of the company, and no longer wondering. ${OWN_WORDS}`,
+    said: [
+      `You liked them, and for a while it could have become more. After that it can't, and you like them no less. Name what they did on this line, kindly, and say that it won't be a romance. ${OWN_WORDS}`,
+      `It makes you laugh, and in the same moment you know you won't fall for them. Name what they did on this line, kindly, and let them hear both. ${OWN_WORDS}`,
+      `In a friend you would forgive that at once. In somebody you shared a home with, never. Name what they did on this line, kindly, and make it clear which of the two they could be to you. ${OWN_WORDS}`,
+    ],
     answer: `They've just let you know, kindly, that something you do is more than they could live with, and it isn't a thing you'd change. You both hear what that makes of tonight. Take it lightly on this line, without apology and without hurt. ${OWN_WORDS}`,
   },
   second_date: {
-    said: `With anyone else this is where your evening ends. Name what they did on this line, and then stay: let them see that you noticed, that it costs you something, and that you're still here. ${OWN_WORDS}`,
+    said: [
+      `With anyone else this is where your evening ends. Name what they did on this line, and then stay: let them see that you noticed, that it costs you something, and that you're still here. ${OWN_WORDS}`,
+      `You wait to mind it as much as you always do, and it doesn't come. Name what they did on this line, and let them see that nobody is more surprised than you. ${OWN_WORDS}`,
+      `You have sent people home for less. Name what they did on this line, and then ask them something you really want to know: let them see that staying was a decision. ${OWN_WORDS}`,
+    ],
     answer: `They've just let something pass that they don't let pass, and only now do you see what you did. Own it on this line without grovelling, and be honest about whether you'd do it again. ${OWN_WORDS}`,
     after: {
       on: "Since that moment you like them more than the thing you can't stand, and you know it. It can come back once, fondly, as a joke between the two of you. You want to see them again, and before the night is out you let that show.",
@@ -155,6 +164,9 @@ const CROSSED: Record<Outcome["ending"], { said: string; answer: string; after?:
     },
   },
 };
+
+/** "Calling a fact boring", "Loudly chewing ice": a third of them. Not "Being told …", which is done to its owner, nor a thing that ends the same. */
+const DOING = /^(?!being\b|(?:any|every|no|some)thing\b|(?:k|r|spr|str|w)ing\b|(?:even|morn|build|wedd|cloth)ing\b)(?:\p{L}+ly )?\p{L}+ing\b/iu;
 
 /**
  * A dealbreaker as something said of the one who does it. Nearly half of them start "anyone who …" or "people who …", and
@@ -166,7 +178,9 @@ function saidOf(dealbreaker: string): string {
   if (someone) return `you are someone "${someone[1]}"`;
   const people = /^people who (.*)$/is.exec(dealbreaker);
 
-  return people ? `you "${people[1]}"` : `you are the one this describes: "${dealbreaker}"`;
+  if (people) return `you "${people[1]}"`;
+
+  return DOING.test(dealbreaker) ? `you do exactly this: "${dealbreaker}"` : `you are the one this describes: "${dealbreaker}"`;
 }
 
 /** A dealbreaker that says "me", "her" or "him" means whoever's it is: on this date, the one across the table. */
@@ -209,7 +223,7 @@ export function turnFor(input: DateInput, outcome: Outcome, characters: [Charact
           ...step(other(on), `Without a thought, on this line, ${saidOf(does)}.${OF_THEM.test(does) ? ' Whoever it calls "me", "her" or "him" is the person across from you.' : ""} If it is something people say, say it, and mean it. If it is something people do, do it, or let slip that you always do. If it is something that gets done to somebody, do it to them. If it is only a thing, you love it and it shows. It is you: never tell it as something other people do, and never take the other side of it. Keep it inside what you were already talking about, and put it the way it would come out of you, not the way it is written here. If it names more than one thing, do only the smallest. It is nothing to you: don't flag it, don't apologise for it, and don't guess that it could matter to anyone.`),
           theirs: true,
         },
-        step(on, `They have just done the one thing you can't stand ("${does}"), right in front of you. ${lines.said}`),
+        step(on, `They have just done the one thing you can't stand ("${does}"), right in front of you. ${lines.said[(outcome.seed ?? 0) % lines.said.length]}`),
         step(other(on), lines.answer),
       ],
       after: lines.after

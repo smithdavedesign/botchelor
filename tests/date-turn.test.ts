@@ -191,20 +191,24 @@ describe("which turn a date gets", () => {
   });
 
   it("engine v8: how it is taken is the ending's: cold, kindly, or forgiven", () => {
-    const on = (ending: Outcome["ending"]) => {
+    const on = (ending: Outcome["ending"], seed = 0) => {
       const { built, decided, characters } = date(ending, [side(), side({ crossed: true, wants_another: ending !== "disaster" })]);
-      return turnFor(built.input, decided, characters)!;
+      return turnFor(built.input, { ...decided, seed }, characters)!;
     };
     expect(on("disaster").steps.map((s) => s.side)).toEqual(["a", "b", "a"]);
     expect(on("disaster").steps[1].note).toContain("don't let it go");
     expect(on("disaster").after!.b).toContain("you've cooled toward them");
-    expect(on("friends").steps[1].note).toContain("no longer wondering");
+    expect(on("friends").steps[1].note).toContain("it won't be a romance");
     expect(on("friends").after!.b).toContain("this is a friendship, not a romance");
     expect(on("second_date").steps[1].note).toContain("that you're still here");
     expect(on("second_date").after!.b).toContain("more than the thing you can't stand");
     expect(on("second_date").after!.a).toContain("that they stayed");
-    // Told in words worth repeating, these were repeated, on date after date.
-    for (const ending of ["friends", "second_date"] as const) for (const { note } of on(ending).steps.slice(1)) expect(note).toContain("Every phrase of it your own");
+    // Told in words worth repeating, these were repeated, on date after date: each asks for its own, and comes three ways.
+    for (const ending of ["friends", "second_date"] as const) {
+      const ways = [0, 1, 2, 3].map((seed) => on(ending, seed).steps[1].note);
+      expect(new Set(ways).size).toBe(3);
+      for (const note of [...ways, on(ending).steps[2].note]) expect(note).toContain("Every phrase of it your own");
+    }
   });
 
   it("engine v8: whoever does it is told it's them, not what other people do", () => {
@@ -216,7 +220,8 @@ describe("which turn a date gets", () => {
     expect(told("People who call cake 'just sugar'")).toContain(`on this line, you "call cake 'just sugar'".`);
     expect(told("Anyone who kicks a meter to make it work")).toContain('on this line, you are someone "who kicks a meter to make it work".');
     expect(told("Someone who's rude to waiters")).toContain('on this line, you are someone "who\'s rude to waiters".');
-    expect(told("Surprise parties")).toContain('on this line, you are the one this describes: "Surprise parties".');
+    expect(told("Calling a fact boring")).toContain('on this line, you do exactly this: "Calling a fact boring".');
+    for (const thing of ["Surprise parties", "Being told to be careful", "Morning people"]) expect(told(thing)).toContain(`on this line, you are the one this describes: "${thing}".`);
   });
 
   it('engine v8: a dealbreaker that says "me" or "her" is about whoever\'s it is, and the note says who that is', () => {
