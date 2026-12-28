@@ -1214,7 +1214,7 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       for (const text of ["She left home at 15 and she's 40 now.", "Se fue de casa a los 15 y ahora tiene 40.", "7歳のときにピアノを覚えたんだって。"]) expect(await add(text), text).toBe(200);
       about("somebody else");
       expect(await add("Mi hija tiene 7 años.")).toBe(200);
-      about("not an age");
+      about("nobody under 18");
       for (const text of ["Trabaja en el puerto desde las 9.", "She works from nine to five and hates it."]) expect(await add(text), text).toBe(200);
       expect(asked).toBe(YOUNG.length + 6);
       expect(await add("Her girl at the front desk calls everybody kid.")).toBe(200);

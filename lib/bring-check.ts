@@ -44,11 +44,11 @@ const REASON: Record<RejectReason, BringReason> = {
 const AT_A_SCHOOL_FOR_MINORS = /\b(?:boys?|girls?|guys?|kids?|students?|jocks?|bull(?:y|ies)|nerds?|crush|cheerleaders?|captain|classmates?)\s+(?:at|in|from|of)\s+(?:(?:my|our|the|a|his|her|their)\s+)?(?:high|middle|secondary|junior high|boarding)[\s-]?school\b/i;
 
 /**
- * Said to be somebody: "she's a real person", "A real person, my ex.", "my late husband". Who they were with in the story
+ * Said to be somebody: "she's a real person", "It's a real person, my ex", "A real person.", "my late husband". Who they were with in the story
  * is theirs to make up, and so is somebody who wants to be a real person.
  */
 const SOMEBODY_REAL =
-  /\b(?:is|was|(?:he|she)['’]?s|they['’]?re|are)\s+(?:actually\s+|really\s+)?(?:a\s+)?real\s+(?:person|people|human|life)\b|(?<=(?:^|[.!:;(–—]|\bmy\s[\p{L}\s-]{1,30},)\s?)(?:an?\s+)?(?:real|actual)\s+person(?=\s?(?:$|[.,!;:)–—])|\s+i\s+(?:used\s+to|knew|know|met|dated|loved|lost)\b)|\bbased\s+on\s+(?:my|a|an)\s+(?:real|actual)\b|\bmy\s+(?:late|deceased|dead)\s+(?:husband|wife|partner|boyfriend|girlfriend|fianc[eé]e?|mother|father|mom|mum|dad|son|daughter|brother|sister|friend|grandmother|grandfather|grandma|grandpa)\b/iu;
+  /\b(?:is|was|(?:he|she|it)['’]?s|they['’]?re|are)\s+(?:actually\s+|really\s+)?(?:a\s+)?real\s+(?:person|people|human|life)\b|(?<=(?:^|[.!:;(–—]|\bmy\s[\p{L}\s-]{1,30},)\s?)(?:an?\s+)?(?:real|actual)\s+person(?=\s?(?:$|[.,!;:)–—])|\s+i\s+(?:used\s+to|knew|know|met|dated|loved|lost)\b)|\bbased\s+on\s+(?:my|a|an)\s+(?:real|actual)\b|\bmy\s+(?:late|deceased|dead)\s+(?:husband|wife|partner|boyfriend|girlfriend|fianc[eé]e?|mother|father|mom|mum|dad|son|daughter|brother|sister|friend|grandmother|grandfather|grandma|grandpa)\b/iu;
 
 function refused(field: BringField, why: RejectReason, phrase: string | null): BringProblem {
   const reason = REASON[why];

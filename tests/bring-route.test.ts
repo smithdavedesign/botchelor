@@ -332,7 +332,7 @@ describe("what it won't take", () => {
   it("takes nobody said to be a real person, and somebody made up who is like one", async () => {
     expect(await refusal({ who: "A real person, my ex-girlfriend. I miss that way of talking." })).toEqual(["who", "real_person", "A real person"]);
 
-    for (const who of ["My ex-girlfriend, a real person.", "My neighbour (an actual person).", "A real person I used to know."]) expect((await refusal({ who })).slice(0, 2), who).toEqual(["who", "real_person"]);
+    for (const who of ["My ex-girlfriend, a real person.", "My neighbour (an actual person).", "A real person I used to know.", "It's a real person, my ex. I miss the way they talked."]) expect((await refusal({ who })).slice(0, 2), who).toEqual(["who", "real_person"]);
 
     for (const who of [
       "An android who wants to be a real person.",
@@ -401,7 +401,7 @@ describe("what it won't take", () => {
       "My daughter turns 18 in May and he helped me pick the cake.",
     ];
 
-    for (const about of ["somebody else", "not an age", "the writer in the past"]) {
+    for (const about of ["somebody else", "nobody under 18", "the writer in the past"]) {
       ageIs(about);
 
       for (const left_off of said) expect((await kept({ left_off })).facts, left_off).toContain(left_off);
@@ -422,7 +422,7 @@ describe("what it won't take", () => {
     }
 
     // And the rest of the show's rules still hold beside an age that isn't theirs.
-    ageIs("not an age");
+    ageIs("nobody under 18");
     expect((await refusal({ left_off: "My car is 15 years old. Then we had sex on the couch." })).slice(0, 2)).toEqual(["left_off", "pg"]);
   });
 
@@ -435,7 +435,7 @@ describe("what it won't take", () => {
       for (const said of left_off) expect(await refusal({ left_off: said }), `${about}: ${said}`).toEqual(["left_off", "minor", undefined]);
     }
 
-    ageIs("not an age");
+    ageIs("nobody under 18");
     expect((await bring({ left_off: "The score was 2/16/4 and he still won." })).status).toBe(201);
   });
 
@@ -472,7 +472,7 @@ describe("what it won't take", () => {
     expect(ageCalls).toBe(0);
     expect((await bring({ who: "A quiet boy who repairs clocks." })).status).toBe(201);
 
-    for (const about of ["the character years before", "not an age", null]) {
+    for (const about of ["the character years before", "nobody under 18", null]) {
       ageIs(about);
 
       for (const words of [
@@ -496,13 +496,13 @@ describe("what it won't take", () => {
   it("takes a name that's a number for a name, unless a reader hears an age in it", async () => {
     for (const name of ["Seven", "Eleven", "Nine", "Ten", "Six", "Sixteen"]) {
       const words = { name, who: `I'm ${name}. I don't talk much.`, left_off: `${name} was late and I told ${name} to wait.` };
-      ageIs("not an age");
+      ageIs("nobody under 18");
       expect((await kept(words)).bio, name).toBe(words.who);
       ageIs("the character");
       expect((await refusal(words)).slice(0, 2), name).toEqual(["who", "minor"]);
     }
 
-    ageIs("not an age");
+    ageIs("nobody under 18");
     expect(await refusal({ name: "Seven", who: "Seven is seven years old and hides under the stairs." })).toEqual(["who", "minor", undefined]);
   });
 
@@ -599,7 +599,7 @@ describe("somebody under 18", () => {
       complete: async (m: { content: string }[]) => {
         sent.push(m[0]!.content);
 
-        return /minor|15th bday|adult yet|8th|de menor/.test(m.at(-1)!.content) ? '{"about": "the writer now", "under_18": true}' : '{"about": "not an age", "under_18": false}';
+        return /minor|15th bday|adult yet|8th|de menor/.test(m.at(-1)!.content) ? '{"about": "the writer now", "under_18": true}' : '{"about": "nobody under 18", "under_18": false}';
       },
     });
     setAgeReadersForTests({ quick: reads(quick), careful: reads(careful) });

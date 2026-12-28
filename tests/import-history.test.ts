@@ -787,7 +787,7 @@ describe("after Create: the kept lines land where they belong", () => {
         await new Promise((done) => setTimeout(done, 20));
         waiting--;
 
-        return '{"about": "not an age", "under_18": false}';
+        return '{"about": "nobody under 18", "under_18": false}';
       },
     };
     setAgeReadersForTests({ quick: null, careful });

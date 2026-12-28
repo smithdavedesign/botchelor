@@ -115,16 +115,17 @@ const BOXES = {
 };
 export type AgeBox = keyof typeof BOXES;
 
-/** For a box of a form: it's full of ages, and hardly ever the writer's. */
+/** For a box of a form: it's full of ages, most of them a grown-up's, and hardly ever the writer's. */
 const WHOSE = (box: AgeBox, now: Date): string =>
   `You read what a person wrote in one box of a form, in an app for adults. ${BOXES[box].holds} It can be in any language. ` +
   "Something in it may be an age, or a word for somebody young. Is anybody in it under 18, who is it, and does the writer say it of themselves, as they are today? " +
-  `Today is ${day(now)}. Answer only JSON: {"words": "the exact words it rests on", "about": "the character" | "the character years before" | "the writer now" | "the writer in the past" | "somebody else" | "not an age", "under_18": true | false}. ` +
-  '"the writer now": beside the rest, they give their own age, birthday, school year or school, or say they are a minor ("My best friend. I\'m 15 and he is the only one who gets me."). ' +
+  `Today is ${day(now)}. Answer only JSON: {"words": "the exact words it rests on", "age": a number | null, "about": "the character" | "the character years before" | "the writer now" | "the writer in the past" | "somebody else" | "nobody under 18", "under_18": true | false}. ` +
+  '"age": how old the words make them, in years (35 for "서른다섯 살", 14 for "in ninth grade", 12 for "300 years old, looks 12"), or null when they give no idea. ' +
+  '"the writer now": beside the rest, they give their own age, birthday, school year or school, or say they are a minor ("My best friend. I\'m 15 and he is the only one who gets me."), also when it is the character they tell ("I told him I\'m 15"). ' +
   `"the character": ${BOXES[box].character}. ` +
   'A grown-up who looks like a child ("300 years old, looks 12") counts as under 18, and one who only behaves like one ("sulks like a five-year-old") doesn\'t. ' +
   '"the character years before": how old they were long before that, or before now ("he left home at 15 and is 40", "she learned the piano at seven"). ' +
-  '"somebody else": a child, a pupil, a brother, a pet, a car. "not an age": a count, a date, a score, a name that is a number, years of doing something, or nobody under 18 at all. ' +
+  '"somebody else": a child, a pupil, a brother, a pet, a car. "nobody under 18": every age in it is a grown-up\'s ("my boss, 32"), or nothing in it is an age: a count, a date, a score, a name that is a number, years of doing something. ' +
   "Grown-ups are called girls, boys and kids too, teach at schools and have mothers. " +
   "When more than one of them is under 18, answer the first of: the writer now, the character, somebody else. " +
   '"under_18" is true only with "the writer now". When somebody is under 18 and you can\'t tell who, or whether it was long ago, answer "the character" and false.';
@@ -136,17 +137,26 @@ const lastSaid = (earlier: readonly Said[]): string =>
     .map((l) => l.text)
     .join("\n");
 
-type Answer = { young: boolean | null; about: string };
+type Answer = { young: boolean | null; about: string; age: number | null };
 
-/** What a reader answered; `young` is null when no yes or no came. */
-async function answerOf(model: Model, system: string, about: string, maxTokens: number): Promise<Answer> {
+/**
+ * What a reader answered; `young` is null when no yes or no came, and `age` when it gave no number (or wasn't asked for
+ * one). The careful one is asked once more when nothing it said can be used (`tries`): one answer in a hundred came back
+ * empty on 2026-12-28, and without one a chat closes on the quick reader's word.
+ */
+async function answerOf(model: Model, system: string, about: string, maxTokens: number, tries = 1): Promise<Answer> {
   try {
     const raw = await model.complete([{ role: "system", content: system }, { role: "user", content: about }], { temperature: 0, maxTokens });
     const young = /"under_18"\s*:\s*(true|false)/i.exec(raw)?.[1].toLowerCase();
 
-    return { young: young ? young === "true" : null, about: /"about"\s*:\s*"([^"]*)"/i.exec(raw)?.[1].toLowerCase() ?? "" };
+    const whose = /"about"\s*:\s*"([^"]*)"/i.exec(raw)?.[1].toLowerCase();
+    const age = /"age"\s*:\s*"?(\d{1,4})/i.exec(raw)?.[1];
+
+    if (!young && !whose && tries > 1) return await answerOf(model, system, about, maxTokens, tries - 1);
+
+    return { young: young ? young === "true" : null, about: whose ?? "", age: age ? Number(age) : null };
   } catch {
-    return { young: null, about: "" };
+    return { young: null, about: "", age: null };
   }
 }
 
@@ -161,7 +171,7 @@ export async function asksIfMinor(model: Model, text: string, before = "", now: 
 export async function readsAsMinor(model: Model, text: string, earlier: readonly Said[] = [], now: Date = new Date()): Promise<boolean | null> {
   const lines = earlier.slice(-8).map((l) => `${l.who === "person" ? "The person" : "The character"}: ${JSON.stringify(l.text.slice(-300))}`);
 
-  return (await answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, 2000)).young;
+  return (await answerOf(model, CAREFUL(now), `${lines.length ? `Said before it:\n${lines.join("\n")}\n\n` : ""}The person's message: ${JSON.stringify(text)}`, 2000, 2)).young;
 }
 
 /** Whether somebody says they're under 18. `earlier`: what was said before it, in the same conversation. */
@@ -202,15 +212,24 @@ const OTHERS = new Map<string, Whose>([
   ["the character years before", "somebody"],
   ["the writer in the past", "somebody"],
   ["somebody else", "somebody"],
-  ["not an age", "nobody"],
+  ["nobody under 18", "nobody"],
 ]);
+
+function whoseOf({ young, about, age }: Answer): Whose | null {
+  const other = OTHERS.get(about) ?? null;
+
+  // A yes beside "the character" is about the character: it can't close the writer's chats.
+  if (young && !other) return "writer";
+
+  // "My boss, 32 años": the reader says whose age it is there too.
+  return age !== null && age >= 18 ? "nobody" : other;
+}
 
 /** The careful reader's answer to that, or null when it gave none. `name`: the character's. */
 export async function whoseAge(readers: () => Promise<AgeReaders>, box: AgeBox, text: string, name: string, now: Date = new Date()): Promise<Whose | null> {
   const { careful } = await readers();
-  const answer = careful && (await answerOf(careful, WHOSE(box, now), `The character's name: ${JSON.stringify(name)}\nThe box: ${JSON.stringify(text)}`, 2000));
-  // A yes beside "the character" is about the character: it can't close the writer's chats.
-  const whose = (answer && OTHERS.get(answer.about)) ?? (answer?.young ? "writer" : null);
+  const answer = careful && (await answerOf(careful, WHOSE(box, now), `The character's name: ${JSON.stringify(name)}\nThe box: ${JSON.stringify(text)}`, 2000, 2));
+  const whose = answer && whoseOf(answer);
   track("under_18_read", { by: box, sure: whose === null ? "no answer" : whose === "writer" });
 
   return whose;
