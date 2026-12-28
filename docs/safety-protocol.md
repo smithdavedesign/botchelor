@@ -43,6 +43,8 @@ call your local emergency number.
 
 - The route wrapper `crisisAware` reads the request body from a copy and adds `crisis_resources` to whatever the route
   answers, errors included.
+- The help is in the page's language: `CRISIS_RESOURCES` is English, and what shows it on the site puts it through `t()`
+  (`app/CrisisNotice.tsx`, /safety). Everywhere else it's sent in English: the API, MCP, Telegram and Discord.
 - The phrase list is deliberately small (first-person "kill myself", "want to die", "end my life", "suicide",
   "self harm", "hurt myself", "don't want to live" and close variants), with figures of speech let go ("suicide
   mission", "die of embarrassment"). A miss is covered by the crisis links in every page's footer.
@@ -83,8 +85,9 @@ written to After Dark's step log, which is keyed to the viewer.
 - No model-based classifier: a phrase list misses indirect statements. A cheap moderation call on the person's own
   text would catch more; it was left out to keep this free and to keep the words off third-party services.
 - Minors: the site is 18+ behind the age gate, so SB 243's extra rules for minors aren't built. Somebody who says in a
-  chat, on a Step in date or in After Dark that they're under 18, in any of the site's eight languages, is out of all
-  three from that line on, until an admin clears it ([companions.md](companions.md), "Someone who says they're under 18").
+  chat, on /import's short form, on a Step in date or in After Dark that they're under 18, in any of the site's eight
+  languages, is out of all of them from that line on, until an admin clears it ([companions.md](companions.md), "Someone
+  who says they're under 18").
 - SB 243's annual report to the Office of Suicide Prevention (from 2027-07-01): **built 2026-11-08.** Every surface
   now writes `crisis_referrals` (`crisisCheck` counts too, not only step-in and companions), and
   `GET /api/admin/crisis-report?year=2026` gives the year's total and each surface's. File it with the protocol (/safety)

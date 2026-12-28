@@ -429,12 +429,15 @@ flowchart TD
   own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. A
   record that says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
 - **What's made** (`lib/bring.ts` `saveBrought`): a private character that is off the show (`characters.brought_at`;
-  below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread
-  ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits, what they want, a
-  dealbreaker) stays empty: it's asked for on the way to a date, never made up.
+  below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread, where the two left off
+  as up to six of them ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits,
+  what they want, a dealbreaker) stays empty: it's asked for on the way to a date, never made up.
 - **The first text** is asked for by the chat page and costs nobody a reply. One draw, about a second; a second when the
   first can't be used; after 12 seconds a written line that hands their own words back. If they write first, that's
   answered instead.
+- **Signing in from the chat.** Until then the chat is this browser's alone. A new account keeps it. Signing in to one
+  they had already leads to `/account?next=<the chat>`, the offer to bring it in, and then the chat
+  ([accounts-and-byok.md](accounts-and-byok.md), "Claiming what you made before signing in").
 - **Who gets it.** Anyone who may chat without an account. Where a page sends somebody for a whole character, they get
   the paste box as before: `/create` (`/import?from=builder`), a casting invite (`?from=casting`) and wherever
   `/alternatives` says to paste them (`?from=switching`).
