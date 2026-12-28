@@ -20,11 +20,11 @@ export const bringOn = (env: Record<string, string | undefined> = process.env): 
 
 /** Characters brought by one person, and through one address up to SHARED_NETWORK_FACTOR times that (lib/limits.ts). */
 export const BRING_LIMITS = { perHour: 6, perDay: 15 };
-
-/** Presses of the form's button, counted the same way before a model reads a word of it. Mending a refused form takes a few. */
-export const BRING_TRY_LIMITS = { perHour: 30, perDay: 100 };
 /** And by everybody. Each costs one short text on the companions' writer, well under a cent. */
 export const BRING_ALL_LIMITS = { perHour: 120, perDay: 600 };
+
+/** Presses of the form's button, by person and address as BRING_LIMITS is, counted before a model reads a word of it. Mending a refused form takes a few. */
+export const BRING_TRY_LIMITS = { perHour: 30, perDay: 100 };
 
 export type Bringing = {
   userId: string;

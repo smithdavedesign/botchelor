@@ -5,8 +5,8 @@ import type { MinorFlag, MinorFlagList } from "@/lib/minor-flags";
 import { okJson } from "@/lib/ok-json";
 
 /**
- * People who said they're under 18 in a companion chat, on a date they stepped into or in After Dark
- * (lib/minor-flags.ts): all of those are closed to them, and kept.
+ * People who said they're under 18, and where they said it (lib/minor-flags.ts): their companion chats, dates they step
+ * into and After Dark are closed to them, and kept.
  * Confirm deletes the account and all its data; Clear lifts the flag. A plan that still renews is cancelled and refunded
  * first (the route answers 409 until the admin says it is). Newest first, with how many wait in all, and those past a few
  * a day from one address folded under them. For a signed-in admin account (lib/admin-auth.ts).

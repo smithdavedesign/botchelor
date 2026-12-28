@@ -35,18 +35,12 @@ export async function companionRefusal(db: Db, req: Request, sess: Session): Pro
  */
 export async function typedTooMuch(db: Db, req: Request, sess: Session): Promise<CompanionFail | null> {
   const no = (message: string): CompanionFail => ({ ok: false, status: 429, error: "rate_limited", message });
+  const t = await getMetaT();
 
-  if (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS)) {
-    const t = await getMetaT();
-
-    return no(t("That's a lot of talking for now. Take a breather and come back in a bit."));
-  }
-
+  if (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS)) return no(t("That's a lot of talking for now. Take a breather and come back in a bit."));
   const visitor = sess.authenticated ? null : visitorKey(req.headers);
 
-  if (visitor && (await overLimit(db, "companion_guest", visitor, COMPANION_GUEST_IP_LIMITS))) {
-    return no("That's a lot of talking from here for now. A free account lifts the limit.");
-  }
+  if (visitor && (await overLimit(db, "companion_guest", visitor, COMPANION_GUEST_IP_LIMITS))) return no(t("That's a lot of talking from here for now. A free account lifts the limit."));
 
   return null;
 }

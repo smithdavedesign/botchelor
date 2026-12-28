@@ -6322,6 +6322,7 @@ const catalog: Catalog = {
     "You're talking with {name} here now.": "Sekarang kamu mengobrol dengan {name} di sini.",
     "Companions aren't open on your account right now.": "Companion belum tersedia di akunmu saat ini.",
     "That's a lot of talking for now. Take a breather and come back in a bit.": "Sudah banyak mengobrol untuk sekarang. Istirahat sebentar, lalu kembali lagi nanti.",
+    "That's a lot of talking from here for now. A free account lifts the limit.": "Sudah banyak obrolan dari sini untuk sekarang. Dengan akun gratis, batas ini tidak berlaku.",
     "That's as many characters as you can talk with without an account. With a free one they can text you now.": "Tanpa akun, kamu tidak bisa mengobrol dengan lebih banyak karakter. Dengan akun gratis, karaktermu bisa mengirim pesan sekarang.",
     "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "Itu balasan hari ini di sini. Balasan kembali pada tengah malam UTC, dan percakapanmu ada di situs kapan saja.",
     "Open the conversation": "Buka percakapan",

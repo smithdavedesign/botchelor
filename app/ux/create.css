@@ -7,12 +7,11 @@
   margin: 0 0 var(--space-2);
 }
 
-/* One selected style for every pill in the builder (autonomy, voice ideas, curated looks, drawn-to, pronouns):
-   a tinted fill and the accent edge, like the pronoun pills. */
+/* One selected style for every pill in the builder (autonomy, voice ideas, curated looks, drawn-to): a tinted fill and
+   the accent edge, like the pronoun pills (globals.css). */
 .wizard .look-chip.chosen,
 .wizard .look-chip[aria-pressed="true"],
-.wizard .drawn-to .chips button.chip-on,
-.wizard .pronoun-chip.chosen {
+.wizard .drawn-to .chips button.chip-on {
   border-color: var(--accent);
   background: var(--soft);
   color: var(--accent-text);

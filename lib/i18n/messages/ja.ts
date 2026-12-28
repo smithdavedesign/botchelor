@@ -6322,6 +6322,7 @@ const catalog: Catalog = {
     "You're talking with {name} here now.": "ここでは今、{name}と話しています。",
     "Companions aren't open on your account right now.": "現在、あなたのアカウントではコンパニオンを利用できません。",
     "That's a lot of talking for now. Take a breather and come back in a bit.": "たくさん話しましたね。少し休んで、また後で来てください。",
+    "That's a lot of talking from here for now. A free account lifts the limit.": "この回線からは、もうたくさんのメッセージが届いています。無料アカウントがあれば、この上限はなくなります。",
     "That's as many characters as you can talk with without an account. With a free one they can text you now.": "アカウントなしで話せるキャラクターはここまでです。無料アカウントがあれば、今すぐメッセージが届きます。",
     "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "ここでの今日の返信はここまでです。UTCの午前0時に戻ります。会話はいつでもサイトで続けられます。",
     "Open the conversation": "会話を開く",

@@ -6322,6 +6322,7 @@ const catalog: Catalog = {
     "You're talking with {name} here now.": "이제 여기서 {name}와(과) 대화해요.",
     "Companions aren't open on your account right now.": "지금은 이 계정에서 컴패니언을 이용할 수 없어요.",
     "That's a lot of talking for now. Take a breather and come back in a bit.": "지금은 충분히 많이 이야기했어요. 잠깐 쉬었다가 다시 와 주세요.",
+    "That's a lot of talking from here for now. A free account lifts the limit.": "지금은 여기서 보낸 메시지가 아주 많아요. 무료 계정이 있으면 이 제한이 없어져요.",
     "That's as many characters as you can talk with without an account. With a free one they can text you now.": "계정 없이 이야기할 수 있는 캐릭터는 여기까지예요. 무료 계정이 있으면 지금 메시지를 받을 수 있어요.",
     "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "여기서 받을 수 있는 오늘 답장은 여기까지예요. UTC 자정에 다시 채워지고, 대화는 언제든 사이트에서 이어갈 수 있어요.",
     "Open the conversation": "대화 열기",

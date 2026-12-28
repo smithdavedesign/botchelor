@@ -1610,7 +1610,7 @@ export default function CreateWizard({
                 {tr("Pronouns")} <span className="muted">{tr("(so nobody on the date gets it wrong)")}</span>
               </legend>
               {[["she/her", "she/her"], ["he/him", "he/him"], ["they/them", "they/them"], ["", tr("Not saying")]].map(([value, label]) => (
-                <label key={label} className={`pronoun-chip${pronouns === value ? " chosen" : ""}`}>
+                <label key={label} className="pronoun-chip">
                   <input type="radio" name="pronouns" value={value} checked={pronouns === value} onChange={() => setPronouns(value)} />
                   {label}
                 </label>

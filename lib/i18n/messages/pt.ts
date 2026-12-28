@@ -6322,6 +6322,7 @@ const catalog: Catalog = {
     "You're talking with {name} here now.": "Agora você fala aqui com {name}.",
     "Companions aren't open on your account right now.": "Os acompanhantes não estão disponíveis na sua conta agora.",
     "That's a lot of talking for now. Take a breather and come back in a bit.": "Já é bastante conversa por enquanto. Respire um pouco e volte daqui a pouco.",
+    "That's a lot of talking from here for now. A free account lifts the limit.": "Já é bastante conversa vinda daqui por enquanto. Com uma conta grátis, esse limite não vale.",
     "That's as many characters as you can talk with without an account. With a free one they can text you now.": "Sem conta, você não pode conversar com mais personagens. Com uma conta grátis, o personagem pode escrever para você agora.",
     "That's today's replies here. They come back at midnight UTC, and your conversation is on the site any time.": "Essas são as respostas de hoje aqui. Elas voltam à meia-noite UTC, e sua conversa está no site a qualquer hora.",
     "Open the conversation": "Abrir a conversa",
