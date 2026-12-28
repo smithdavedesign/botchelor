@@ -170,7 +170,7 @@ describe("whose age a box of the form has", () => {
     for (const about of ["the character", "the writer now", "somebody else", "nobody under 18"]) expect((await whose(JSON.stringify({ words: "서른다섯 살", age: 35, about, under_18: false }), "서른다섯 살 해적 선장.")).whose, about).toBe("nobody");
 
     // Born in 1990 is 36, and a vampire of two thousand years is nobody's child.
-    for (const age of [1990, 2000]) expect((await whose(JSON.stringify({ words: "…", age, about: "the character", under_18: false }))).whose, String(age)).toBe("nobody");
+    for (const [text, age] of [["Born in 1990, and sells umbrellas.", 1990], ["A 2000 year old vampire who sells umbrellas.", 2000]] as const) expect((await whose(JSON.stringify({ words: "…", age, about: "the character", under_18: false }), text)).whose, text).toBe("nobody");
 
     // "300 years old, looks 12", a school year, and what gives no number. Born in 2012 is 14.
     for (const age of [12, 14, 17, 2012, null]) expect((await whose(JSON.stringify({ words: "…", age, about: "the character", under_18: false }))).whose, String(age)).toBe("character");
