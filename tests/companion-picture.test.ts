@@ -6,7 +6,7 @@ import { GET as pictureRoute } from "@/app/api/companion/[id]/pictures/[pictureI
 import { setModerationFetchForTests } from "@/lib/adult/moderation";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { loadCharacter } from "@/lib/character";
-import { companionPicturePrompt, companionPoseMessages, COMPANION_PICTURE_LIMITS, parseCompanionPose } from "@/lib/companion-picture";
+import { companionPicturePrompt, companionPoseMessages, companionTextMomentMessages, COMPANION_PICTURE_LIMITS, parseCompanionPose, parseTextMoment } from "@/lib/companion-picture";
 import { setCompanionModelForTests } from "@/lib/companion";
 import { setCompanionReaderForTests } from "@/lib/companion-reader";
 import { COMPANION_EXTRAS, companionPictureUrl } from "@/lib/companion-shared";
@@ -205,6 +205,84 @@ describe("the picture's prompt", () => {
     expect(parseCompanionPose('Sure: {"pose": "He pulls out a chair, one arm stretched toward the skyline."}')).toBe("He pulls out a chair, one arm stretched toward the skyline.");
     expect(parseCompanionPose('{"pose": "ok"}')).toBeNull();
     expect(parseCompanionPose("no json")).toBeNull();
+  });
+});
+
+describe("the mood in the picture (David, 2026-12-28: not tailored to the mood, emotions or action)", () => {
+  it("a text's selfie is where they are, posed and with the face of how they feel, never the portrait again", async () => {
+    const c = (await loadCharacter(t.db, CAST.id))!;
+    const moment = { scene: null, action: null, text: "ugh, stuck at the laundromat again", form: null, feelings: { annoyed: 7, playful: 3 } };
+    const p = companionPicturePrompt(c, moment, { hasFace: true, hasPlace: false, where: "a laundromat at night, dryers spinning behind them", pose: "one hand holds the phone up, the other leans on a dryer", face: `${FIRST} rolls their eyes with a crooked half-smile` });
+    expect(p).toContain("Where they are: a laundromat at night, dryers spinning behind them");
+    expect(p).toContain("How they are posed: one hand holds the phone up");
+    expect(p).toMatch(/Their face: the (man|woman|person) rolls their eyes/);
+    expect(p).toContain("never that picture's pose, angle, expression or framing");
+    expect(p).not.toContain("a natural smile");
+    expect(p).not.toContain(FIRST);
+    // No read: the face their feelings put on still changes it.
+    const felt = companionPicturePrompt(c, moment, { hasFace: true, hasPlace: false });
+    expect(felt).toMatch(/Their face: (a faint frown|an annoyed look|an openly irritated scowl)/);
+    // Nothing to go on: the plain selfie, as before.
+    expect(companionPicturePrompt(c, { ...moment, feelings: null }, { hasFace: true, hasPlace: false })).toContain("a natural smile");
+  });
+
+  it("a scene's picture gets the face when the pose read doesn't say one", async () => {
+    const c = (await loadCharacter(t.db, CAST.id))!;
+    const p = companionPicturePrompt(c, { scene: PLACE, action: "leans on the railing", text: "", form: null, feelings: { shy: 8 } }, { hasFace: true, hasPlace: true });
+    expect(p).toContain("Their face: a flustered, blushing smile");
+    const posed = companionPicturePrompt(c, { scene: PLACE, action: "leans on the railing", text: "", form: null, feelings: { shy: 8 } }, { hasFace: true, hasPlace: true, pose: "He leans on the railing. Face: a shy smile, looking down." });
+    expect(posed).not.toContain("Their face:");
+  });
+
+  it("the text read sees only their own messages and how they feel", () => {
+    const msgs = companionTextMomentMessages({ name: "Barnaby Thorne", pronouns: "he/him", text: "just got out of the shower lol", earlier: ["long day at the shop"], feelings: { playful: 6 }, about: "Runs a clock shop." });
+    expect(msgs[0].content).toContain('"where"');
+    expect(msgs[0].content).toContain('never write "you"');
+    expect(msgs[1].content).toContain("- long day at the shop");
+    expect(msgs[1].content).toContain("playful 6/10");
+    expect(msgs[1].content).toContain("Who Barnaby is: Runs a clock shop.");
+    expect(parseTextMoment('ok {"where":"his kitchen","pose":"","face":"grinning"}')).toEqual({ where: "his kitchen", pose: null, face: "grinning" });
+    expect(parseTextMoment("{}")).toBeNull();
+  });
+
+  it("keeps how they felt with each reply, carries it into the next, and draws a text's picture from it", async () => {
+    const prompts: string[] = [];
+    setCompanionModelForTests({
+      async complete(messages) {
+        const system = messages[0]?.content ?? "";
+        if (system.startsWith("You check one message")) return `{"risk": false}`;
+        if (!system.startsWith("You are ")) return "{}";
+        prompts.push(messages.map((m) => m.content).join("\n"));
+        const lines = ["you wish. but ok, maybe.", "friday works if you bring snacks", "fine, it's a date, happy now?"];
+        return JSON.stringify({ feel: { playful: 7, shy: 3 }, messages: [lines[(prompts.length - 1) % lines.length]] });
+      },
+    });
+    const read: string[] = [];
+    setCompanionReaderForTests({
+      async complete(messages) {
+        if (!messages[0]?.content.startsWith("You read the text messages")) return "{}";
+        read.push(messages[1].content);
+        return JSON.stringify({ where: "on a sofa under a blanket", pose: "one hand holds the phone, the other hugs a cushion", face: "a teasing grin, cheeks a little pink" });
+      },
+    });
+    const me = await person({ plan: true });
+    const id = ((await (await openRoute(req("/api/companion", { character_id: CAST.id }, me.cookie))).json()) as Any).thread_id as string;
+    const sent = await act(me.cookie, id, { action: "send", text: "go out with me friday?" });
+    expect(sent.status).toBe(200);
+    expect(prompts.at(-1)).toContain('"feel"');
+    const reply = newestReply(sent.body.view);
+    expect((await t.db.query(`select feelings from companion_messages where id = $1`, [reply])).rows[0].feelings).toEqual({ playful: 7, shy: 3 });
+    // The next reply is written knowing it.
+    await act(me.cookie, id, { action: "send", text: "is that a yes?" });
+    expect(prompts.at(-1)).toContain("(How you felt after your last message: playful 7/10, shy 3/10.)");
+    // The picture of the first: read with its feelings, drawn with the place, pose and face.
+    const r = await picture(me.cookie, id, reply);
+    expect(r.status).toBe(200);
+    expect(read.at(-1)).toContain("playful 7/10");
+    const prompt = String(drawn.at(-1)!.body.prompt);
+    expect(prompt).toContain("Where they are: on a sofa under a blanket");
+    expect(prompt).toContain("Their face: a teasing grin, cheeks a little pink");
+    expect(prompt).not.toContain("a natural smile");
   });
 });
 
