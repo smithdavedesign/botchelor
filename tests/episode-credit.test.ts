@@ -1,10 +1,12 @@
 // A character someone made is credited to them by their opt-in creator name on an aired public date, so the clips made
 // from it can keep the casting invite's promise of credit on Botchelor's socials (#1699): lib/game.ts CharacterRef.credit,
-// scripts/clips/post-kit.mjs creditLines (the daily clip) and episode-cut.mjs cutCaption (the hand-edited cuts).
+// scripts/clips/post-kit.mjs creditLines, in daily-episode.mjs dailyCaption (the day's kit) and episode-cut.mjs cutCaption (the
+// hand-edited cuts).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getEpisodeView } from "@/lib/game";
+import { dailyCaption } from "../scripts/clips/daily-episode.mjs";
 import { cutCaption } from "../scripts/clips/episode-cut.mjs";
-import { creditLines, postCaption } from "../scripts/clips/post-kit.mjs";
+import { creditLines } from "../scripts/clips/post-kit.mjs";
 import { setupEpisode, startTestDb, userIdOf } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -79,13 +81,12 @@ describe("the clips' captions carry the credit", () => {
     expect(creditLines(undefined)).toEqual([]);
   });
 
-  it("the daily clip's caption credits after the disclosure, and is unchanged without a credit", () => {
-    const e = { id: "e1", characters: [wren, house], transcript: [] };
-    const lines = postCaption(e, { hook: "Zdeslava meets Nell." }).split("\n");
+  it("the day's caption credits after the disclosure, and is unchanged without a credit", () => {
+    const edl = { hook: "Zdeslava meets Nell.", question: "Q?" };
+    const lines = dailyCaption({ id: "e1", characters: [wren, house] }, edl).split("\n");
     const at = lines.indexOf("Zdeslava is by Wren Writes: botchelor.com/creators/wren_writes");
-    expect(at).toBeGreaterThan(lines.findIndex((l) => l.startsWith("Watch the whole date")));
-    const plain = postCaption({ id: "e1", characters: [{ ...wren, credit: undefined }, house], transcript: [] }, { hook: "Zdeslava meets Nell." });
-    expect(plain).not.toContain("creators/");
+    expect(at).toBeGreaterThan(lines.findIndex((l) => l.includes("AI-generated fiction")));
+    expect(dailyCaption({ id: "e1", characters: [{ ...wren, credit: undefined }, house] }, edl)).not.toContain("creators/");
   });
 
   it("an episode cut credits every credited character across its dates, once each", () => {

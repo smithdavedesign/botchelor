@@ -14,4 +14,3 @@ export function soundSeconds(file: string): number;
 export function soundingPart(log: string, seconds: number): { from: number; to: number };
 export function listen(file: string): { seconds: number; from: number; to: number; loud: number | null };
 export function speakLines(lines: { side: "a" | "b"; text: string }[], characters: { id: string; pronouns?: string | null }[], dir: string, opts?: { log?: (s: string) => void }): Promise<{ files: (string | null)[]; engine: "kokoro" | "say" }>;
-export function voiceTrack(input: { lines: { side: "a" | "b"; text: string }[]; characters: { id: string; pronouns?: string | null }[]; marks: number[]; totalSeconds: number; dir: string; log?: (s: string) => void }): Promise<{ track: string; engine: "kokoro" | "say"; spoken: number }>;

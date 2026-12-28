@@ -50,7 +50,7 @@ describe("launchChromium", () => {
   });
 
   it("is how every clip script starts Chromium", () => {
-    for (const f of ["daily-clip.mjs", "post-kit.mjs", "episode-cut.mjs"]) {
+    for (const f of ["short-film.mjs", "cliffhanger.mjs", "episode-cut.mjs"]) {
       const src = readFileSync(`scripts/clips/${f}`, "utf8");
       expect(src, f).toContain("await launchChromium(chromium)");
       expect(src, f).not.toMatch(/chromium\.launch\(\{ executablePath/);

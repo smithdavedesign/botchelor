@@ -11,10 +11,7 @@ import type { CharacterRef } from "@/lib/game";
 /** The episode the theater's ending offers next (the first of the page's "Up next", lib/up-next.ts). */
 export type TheaterNext = { href: string; characters: [CharacterRef, CharacterRef] };
 
-/**
- * How long the ending has the screen to itself before "Up next" joins it. Longer than the daily clip records past the
- * ending (scripts/clips/daily-clip.mjs: three seconds), so the show's clips still end on the ending alone.
- */
+/** How long the ending has the screen to itself before "Up next" joins it. */
 export const UP_NEXT_AFTER_MS = 4_000;
 /** Then the next episode opens on its own after this many seconds, unless the viewer cancels or does anything else. */
 export const AUTOPLAY_SECONDS = 10;

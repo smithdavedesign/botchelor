@@ -1,11 +1,11 @@
-// Voices for the daily clip (the 2026-11-11 growth plan, David's call: Kokoro on Venice, about a cent a clip). The PG
-// theater is silent, so the clip's lines are spoken here: one MP3 per line from Venice's tts-kokoro with the key from
-// the keychain (vault/botchelor/VENICE_API_KEY), macOS `say` when Venice is down, then one track that places each line
-// where its bubble appeared in the recording (daily-clip.mjs marks the moment). Pure helpers first, I/O after.
-//   fitPlan(marks, durations)  → where each line starts and how it's trimmed to its slot (tested)
-//   mixArgs(plan, files, total) → the ffmpeg filter that lays the lines on one silent bed (tested)
+// Voices for the show's clips (the 2026-11-11 growth plan, David's call: Kokoro on Venice, about a cent a clip). The PG
+// theater is silent, so a clip's lines are spoken here: one MP3 per line from Venice's tts-kokoro with the key from the
+// keychain (vault/botchelor/VENICE_API_KEY), macOS `say` when Venice is down. Pure helpers first, I/O after.
+//   fitPlan(marks, durations)  → where each line starts and how it's trimmed to its slot (tested; branded-clip.mjs)
+//   mixArgs(plan, files, total) → the ffmpeg filter that lays the lines on one silent bed (tested; branded-clip.mjs)
+//   listen(file)               → a line's length, the stretch with sound in it and how loud it is (short-film.mjs)
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Kokoro's stock voices, as lib/voice.ts picks them: by pronoun, then a hash of the id, so a character keeps one voice. */
@@ -43,7 +43,7 @@ export const TEMPO_MAX = 1.25;
 export const CUT_FADE_S = 0.15;
 
 /**
- * Where each spoken line goes (pure). `marks[i]` is when line i's bubble appeared, in seconds of the video; the slot a
+ * Where each spoken line goes (pure). `marks[i]` is when line i's bubble appears, in seconds of the video; the slot a
  * line has runs to the next mark (the last to `end`). A line longer than its slot plays up to TEMPO_MAX faster, and
  * what still doesn't fit is cut with a short fade, so two lines never overlap. Lines with no audio (an action-only line)
  * are skipped.
@@ -167,20 +167,4 @@ export async function speakLines(lines, characters, dir, { log = console.error }
     }
   }
   return { files, engine };
-}
-
-/** The voice track for a recording: lines spoken, placed at their marks, one AAC file. Returns its path and engine. */
-export async function voiceTrack({ lines, characters, marks, totalSeconds, dir, log }) {
-  const { files, engine } = await speakLines(lines, characters, dir, { log });
-  const durations = files.map((f) => (f ? soundSeconds(f) : 0));
-  const plan = fitPlan(marks, durations, totalSeconds).filter((p) => files[p.index]);
-  const track = join(dir, "voices.m4a");
-  const inputs = plan.flatMap((p) => ["-i", files[p.index]]);
-  execFileSync(process.env.FFMPEG || "ffmpeg", ["-y", "-loglevel", "error", ...inputs, ...(plan.length ? [] : ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]), "-filter_complex", mixArgs(plan, totalSeconds), "-map", "[a]", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", track]);
-  return { track, engine, spoken: plan.length };
-}
-
-/** For a quick look: the marks and durations a recording produced. */
-export function readMarks(file) {
-  return JSON.parse(readFileSync(file, "utf8"));
 }

@@ -422,7 +422,8 @@ export function beatLengths(segments, beats, { voices, clips, silent = false }) 
 /**
  * Makes a date's short version into `out`: film.mp4 (1080×1920, its voices), loop.mp4 (the home page's moments, no sound)
  * and edl.json. `silent`: no voices, each line up for as long as it would take to say. Returns {film, loop, seconds,
- * loopSeconds, voices, scenes, confessionals}.
+ * loopSeconds, voices, scenes, filmed}: `voices` names who spoke (null when silent), `scenes` counts the drawn scenes in
+ * it, `filmed` the filmed confessionals.
  */
 export async function renderShortFilm(e, { base, out, silent = false, log = (m) => console.error(m) }) {
   const edl = shortEdl(e);

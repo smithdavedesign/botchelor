@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // The daily episode (2026-11-19, David's /goal on the growth review: "1-6 … maybe the video isn't catching enough?").
-// The loop's daily short used to be the theater recorded at phone size (post-kit.mjs --recording): a block of text for
-// 2.6 s faded in from black, then a screen recording with small type and the player's buttons. Seven of those on
-// YouTube Shorts drew 72 views in all. This makes the same day's date into a short episode of one running show instead,
-// cut the way the hand-edited episode cuts are (episode-cut.mjs renders it), automatically:
+// The loop's daily short used to be the theater recorded at phone size: a block of text for 2.6 s faded in from black,
+// then a screen recording with small type and the player's buttons. Seven of those on YouTube Shorts drew 72 views in
+// all. This makes the same day's date into a short episode of one running show instead, cut the way the hand-edited
+// episode cuts are (episode-cut.mjs renders it), automatically:
 //
 //   1. the cold open: the date's best line, voiced, on the first frame (no title card, no fade from black);
 //   2. "Day N": the story the date belongs to, in the host's voice (the producer's logline, GET /api/story), so a
