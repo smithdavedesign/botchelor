@@ -66,7 +66,7 @@ export default async function CharacterAiExportPage() {
           })}
         </p>
         <p>
-          {fillNodes(t("Don't want to wait? {link} from what you remember of them."), { link: <Link href={IMPORT_CAI_PATH}>{t("Bring them here")}</Link> })}{" "}
+          {fillNodes(t("Don't want to wait? {link} from what you remember of them."), { link: <Link href={to(IMPORT_CAI_PATH)}>{t("Bring them here")}</Link> })}{" "}
           {caiGuideOn() && <Link href={CAI_GUIDE_PATH}>{t("How to save your characters and chats by hand")}</Link>}
         </p>
       </section>

@@ -5,6 +5,8 @@ import { useState, useTransition } from "react";
 import { queueEvent } from "@/app/engagement";
 import { useT } from "@/app/I18nProvider";
 import { chatHandoff, characterText, lastExchange, type ExportCharacter, type ExportChat, type ImportHandoff } from "@/lib/cai-export";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
+import { addressIn, splitLocalePath } from "@/lib/i18n/paths";
 import { IMPORT_CAI_PATH, IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 
 /**
@@ -48,7 +50,8 @@ export function useBring() {
       }
 
       queueEvent("export_brought", { made: character !== null, messages: chat?.lines.length ?? 0 });
-      router.push(IMPORT_CAI_PATH);
+      // To the page in this address's language (/es/import): the words just left for it are in that one.
+      router.push(addressIn(splitLocalePath(location.pathname)?.locale ?? DEFAULT_LOCALE, IMPORT_CAI_PATH));
     });
   }
 
