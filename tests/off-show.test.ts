@@ -7,6 +7,7 @@ import { ceremonyShotList } from "@/lib/ceremony-film";
 import { revealSteps } from "@/lib/ceremony-night";
 import { recallSfw, rememberSfw } from "@/lib/character-memories";
 import { listConfessionals } from "@/lib/confessionals";
+import { DARES, dareBoard } from "@/lib/dares";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
@@ -171,6 +172,19 @@ describe("what the show printed about it", () => {
 
     expect(await column(`select day as x from story_beats`)).toEqual(["2026-11-07"]);
     expect(await column(`select party_id as x from situation_nights order by day`)).toEqual([null, "party-2026-11-07"]);
+  });
+
+  it("last night's dare, whichever of the two was dared: the card shows the one before", async () => {
+    await dated("with-bea", BEA, ITS, 8);
+
+    for (const [day, character_id, episode_id] of [["2026-11-06", BEA, "beas"], ["2026-11-07", ITS, "with-ada"], ["2026-11-08", BEA, "with-bea"]]) {
+      await put("dare_nights", { day, character_id, dare_id: DARES[0].id, votes: 1, total: 1, party_id: `party-${day}`, episode_id });
+    }
+
+    const last = async () => (await dareBoard(t.db, null, NOV(9)))?.last?.episode_path;
+    expect(await last()).toBe("/episodes/with-bea");
+    await goesOff();
+    expect(await last()).toBe("/episodes/beas");
   });
 
   it("the podcast that says its name is a draft again: its season's, or one about its date", async () => {

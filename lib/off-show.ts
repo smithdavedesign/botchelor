@@ -108,6 +108,7 @@ async function takeDown(db: Db, gone: readonly Gone[], dates: readonly TheirDate
         where a_id = any($1) or b_id = any($1) or (title ~ $2 and day in (select day from beats))`,
       [ids, byName],
     ],
+    ["the night's dare", `update dare_nights set party_id = null where episode_id = any($1)`, [dateIds]],
     // Nothing can be cut from its audio, so the week is a draft again.
     [
       "the podcast",
