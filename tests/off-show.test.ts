@@ -14,23 +14,34 @@ vi.mock("@/lib/graph-cache", async (original) => {
   return { ...real, invalidateGraph: vi.fn(real.invalidateGraph) };
 });
 
+import { exportAccount } from "@/lib/account";
+import { notifyOwnersAired } from "@/lib/air";
 import { auditionSeasonId, castingBoard, voteAudition } from "@/lib/auditions";
 import { boothLines } from "@/lib/booth";
 import { ceremonyBoard, ceremonyResult, ceremonySummary, finalRoseAward, resultHeadline, runCeremony } from "@/lib/ceremony";
 import { ceremonyShotList } from "@/lib/ceremony-film";
 import { revealSteps } from "@/lib/ceremony-night";
 import { recallSfw, rememberSfw } from "@/lib/character-memories";
+import { threadDates } from "@/lib/chat-date-links";
 import { listConfessionals } from "@/lib/confessionals";
 import { DARES, dareBoard } from "@/lib/dares";
+import { datePhotoFacts } from "@/lib/date-photo";
 import type { Db } from "@/lib/db";
 import { draftFantasy, fantasyBoard } from "@/lib/fantasy";
+import { getEpisodeView, listMyEpisodeCards } from "@/lib/game";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { latestHouseScene, listHouseScenes } from "@/lib/house-scenes";
+import { lastDateOf } from "@/lib/last-date";
 import { loadLifeAll } from "@/lib/life-record";
+import { handleMcpMessage } from "@/lib/mcp";
+import { getDealbreakerQuiz } from "@/lib/mechanics";
 import { ensureIssue } from "@/lib/newsletter-issue";
 import { ENDED_MATCH_BODY, listNotifications } from "@/lib/notifications";
 import { takeOffShow } from "@/lib/off-show";
+import { postcardsFor } from "@/lib/postcard";
+import { examplesForTag } from "@/lib/prompt-examples";
+import { AGENDA_IDS, PRODUCER_IDS } from "@/lib/rules";
 import { seasonEpisode } from "@/lib/season-episode";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormatForTests } from "@/lib/season-format-store";
@@ -43,6 +54,8 @@ import { openShowSeason } from "@/lib/show-run";
 import { cachedContentSitemap } from "@/lib/seo";
 import { nextPremiere, runSundayPremiere } from "@/lib/sunday-premiere";
 import { runDueTellAll, tellAllBoard } from "@/lib/tell-all";
+import { characterDatePhotos } from "@/lib/studio/date-photos";
+import { getRoomState } from "@/lib/watch";
 import { startTestDb } from "./helpers";
 
 const BOTCHELOR = seasonFormat("botchelor");
@@ -89,6 +102,19 @@ async function dated(id: string, a: string, b: string, day: number, more: { endi
     [id, a, b, `A table for ${id}`, more.ending ?? "friends", more.visibility ?? "public", NOV(day).toISOString(), more.confessionals ? JSON.stringify(more.confessionals) : null],
   );
 }
+
+type Sheet = { name: string; pronouns: string; dealbreaker: string };
+
+/** What a date keeps of the day it was filmed: its two as they were, and what its page says was dealt. */
+const filmedWith = (id: string, sheet_a: Sheet, sheet_b: Sheet) =>
+  t.db.query(`update episodes set setup = setup || $2::jsonb where id = $1`, [id, JSON.stringify({ sheet_a, sheet_b, agenda_a: AGENDA_IDS[0], agenda_b: AGENDA_IDS[1], producer: PRODUCER_IDS[0] })]);
+
+const becomes = (id: string, { name, pronouns, dealbreaker }: Sheet) =>
+  t.db.query(`update characters set name = $2, pronouns = $3, dealbreaker = $4 where id = $1`, [id, name, pronouns, dealbreaker]);
+
+const THEN: Sheet = { name: "Quillon Thistlewood", pronouns: "he/him", dealbreaker: "Alarm clocks" };
+const SINCE: Sheet = { name: "Bramwell Ockenden", pronouns: "they/them", dealbreaker: "Moths in the kitchen" };
+const ADAS: Sheet = { name: "Ada Lumen", pronouns: "she/her", dealbreaker: "Loud chewing" };
 
 async function cast(...suitors: string[]) {
   for (const [slot, id] of [LEAD, ...suitors].entries()) {
@@ -144,6 +170,18 @@ describe("what the show printed about it", () => {
     expect(await column(`select lines as x from cast_chats order by day`)).toEqual([[snacks], [snacks], [another]]);
     expect(await column(`select lines as x from show_chats`)).toEqual([[snacks]]);
     expect(await column(`select choices as x from recoupling_nights`)).toEqual([[{ id: `${ADA}|${BEA}`, label: "Ada × Bea", a: ADA, b: BEA }]]);
+  });
+
+  it("under the name it had then, too, when it was renamed before it went", async () => {
+    const snacks = said(BEA, "Same time tomorrow. Bring snacks.");
+    await filmedWith("with-ada", THEN, ADAS);
+    await put("cast_chats", { day: "2026-11-05", source: "model", lines: [said(BEA, "Quillon winds every clock but his own."), said(ADA, "Bramwell now, is it? Same clocks."), snacks] });
+    await put("character_lessons", { character_id: ADA, week: "2026-W45", lines: ["I talk too much around Quillon.", "Ask before ordering."], episodes: ["with-ada"], source: "model" });
+    await becomes(ITS, SINCE);
+    await goesOff();
+
+    expect(await column(`select lines as x from cast_chats`)).toEqual([[snacks]]);
+    expect(await column(`select lines as x from character_lessons`)).toEqual([["Ask before ordering."]]);
   });
 
   it("a scene in the house keeps its other lines, under their own numbers; another season's isn't touched", async () => {
@@ -288,6 +326,116 @@ describe("what the show printed about it", () => {
 
     expect(await column(`select jsonb_array_length(stories) as x from tabloid_issues`)).toEqual([1]);
     expect(await column(`select id || ' ' || visibility as x from episodes order by id`)).toEqual(["beas public", "with-ada public"]);
+  });
+});
+
+describe("a date it was filmed on, once its owner has changed it", () => {
+  const read = async (viewer: string | null) => ({
+    date: await getEpisodeView(t.db, "with-ada", viewer),
+    room: await getRoomState(t.db, "room-1", viewer, NOV(5)),
+    quiz: await getDealbreakerQuiz(t.db, "with-ada", viewer),
+    photos: await characterDatePhotos(t.db, ADA, viewer),
+    theirs: viewer ? { dates: await listMyEpisodeCards(t.db, viewer), kept: await exportAccount(t.db, viewer) } : null,
+  });
+
+  beforeEach(async () => {
+    await becomes(ITS, THEN);
+    await becomes(ADA, ADAS);
+    await dated("with-ada", ITS, ADA, 5);
+    await filmedWith("with-ada", THEN, ADAS);
+    await put("watch_parties", { id: "room-1", episode_id: "with-ada", kind: "template", created_at: NOV(5) });
+    await put("companion_threads", { id: "chat-1", user_id: "a-chatter", character_id: ITS });
+    await put("character_assets", { id: "photo-1", character_id: ADA, kind: "photo", source_type: "uploaded", url: "data:image/png;base64,AA==", review_status: "approved", content_rating: "pg" });
+    await put("date_photos", { asset_id: "photo-1", episode_id: "with-ada", owner_id: `owner-of-${ADA}`, style: "booth" });
+    await goesOff();
+    await becomes(ITS, SINCE);
+  });
+
+  it.each([
+    ["a visitor", null],
+    ["somebody who texted with it", "a-chatter"],
+    ["the other one's person", `owner-of-${ADA}`],
+  ])("is with who it was then, for %s", async (_, viewer) => {
+    const said = await read(viewer);
+
+    expect(JSON.stringify(said)).not.toMatch(/Bramwell|they\/them|Moths/);
+    expect(said.date?.characters[0]).toMatchObject({ id: ITS, name: THEN.name, pronouns: THEN.pronouns });
+    expect(said.date?.characters[0]).not.toHaveProperty("filmed_as");
+    expect(JSON.stringify(said.room)).toContain(THEN.name);
+    expect(said.quiz?.options).toContain(THEN.dealbreaker);
+    expect(said.photos.map((p) => p.with_name)).toEqual(viewer === `owner-of-${ADA}` ? [THEN.name] : []);
+  });
+
+  it("is with who it is now for its owner, and says who it was", async () => {
+    const said = await read(`owner-of-${ITS}`);
+
+    expect(said.date?.characters[0]).toMatchObject({ name: SINCE.name, pronouns: SINCE.pronouns, filmed_as: { name: THEN.name, pronouns: THEN.pronouns } });
+    expect(JSON.stringify(said.room)).toContain(SINCE.name);
+    expect(JSON.stringify(said.theirs?.dates)).toContain(SINCE.name);
+    expect(said.photos.map((p) => p.with_name)).toEqual([SINCE.name]);
+    expect(said.quiz?.options).toContain(SINCE.dealbreaker);
+
+    // Left blank since, there's nothing to ask them; anybody else is still asked what it was.
+    await becomes(ITS, { ...SINCE, dealbreaker: "" });
+    expect((await read(`owner-of-${ITS}`)).quiz).toBeNull();
+    expect((await read(null)).quiz?.options).toContain(THEN.dealbreaker);
+  });
+
+  it("is with who it was then in what reaches the other one's person unasked: the notice, the snapshot, the postcard, their texts and what theirs thinks back on", async () => {
+    const hers = `owner-of-${ADA}`;
+    await put("companion_threads", { id: "chat-2", user_id: hers, character_id: ADA });
+    await put("companion_messages", { id: "text-1", thread_id: "chat-2", role: "character", text: "Well. That happened.", episode_id: "with-ada" });
+    await notifyOwnersAired(t.db, "with-ada", [`owner-of-${ITS}`]);
+
+    const reached = {
+      notice: await listNotifications(t.db, hers, 5, 0, { kinds: ["date_aired"] }),
+      snapshot: await datePhotoFacts(t.db, "with-ada", hers),
+      postcard: [...(await postcardsFor(t.db, hers, ["with-ada"])).values()],
+      texts: [...(await threadDates(t.db, { threadId: "chat-2", characterId: ADA, viewer: hers })).values()],
+      last: await lastDateOf(t.db, ADA),
+    };
+
+    for (const [where, said] of Object.entries(reached)) {
+      expect(JSON.stringify(said), where).toContain("Quillon");
+      expect(JSON.stringify(said), where).not.toContain("Bramwell");
+    }
+
+    // Its own person reads who it is now there too.
+    const its = `owner-of-${ITS}`;
+    expect((await datePhotoFacts(t.db, "with-ada", its))?.sides[0].name).toBe(SINCE.name);
+    expect(JSON.stringify([...(await postcardsFor(t.db, its, ["with-ada"])).values()])).toContain("Bramwell");
+    expect((await lastDateOf(t.db, ITS))?.names).toEqual([SINCE.name, ADAS.name]);
+  });
+
+  it("is with who it was then in what an agent is told of it, waiting to air and aired", async () => {
+    vi.stubEnv("LEGACY_BARE_UID", "1");
+    const [hers, stranger] = [randomUUID(), randomUUID()];
+    await t.db.query(`update characters set owner_id = $2 where id = $1`, [ADA, hers]);
+    const told = async (name: string, agent_id: string, args: Record<string, unknown> = {}) =>
+      JSON.stringify(await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { ...args, agent_id } } }, {}));
+
+    const aired = { get_episode: await told("get_episode", hers, { episode_id: "with-ada" }), reveal: await told("my_status", hers) };
+    await t.db.query(`update episodes set revealed_at = null, performed_by = 'agent', creator_id = $1, created_at = now() where id = 'with-ada'`, [hers]);
+    const waiting = {
+      guess_dealbreaker: await told("guess_dealbreaker", stranger, { episode_id: "with-ada" }),
+      my_status: await told("my_status", hers),
+      heartbeat: await told("heartbeat", hers),
+      my_own_dates: await told("my_own_dates", hers),
+    };
+
+    for (const [tool, said] of Object.entries({ ...aired, ...waiting })) expect(said, tool).not.toMatch(/Bramwell|Moths/);
+    for (const [tool, said] of Object.entries({ get_episode: aired.get_episode, ...waiting })) expect(said, tool).toContain("Quillon");
+    vi.unstubAllEnvs();
+  });
+
+  it("the other one is on the show, so it's who they are now for everybody; and so is it, once it's back", async () => {
+    await becomes(ADA, { ...ADAS, name: "Ada Fenn", dealbreaker: "Loud music" });
+    expect((await read(null)).date?.characters[1]).toMatchObject({ name: "Ada Fenn", filmed_as: { name: "Ada Lumen" } });
+
+    await t.db.query(`update characters set visibility = 'public' where id = $1`, [ITS]);
+    const said = await read(null);
+    expect(said.date?.characters[0]).toMatchObject({ name: SINCE.name, filmed_as: { name: THEN.name } });
+    expect(said.quiz?.options).toContain(SINCE.dealbreaker);
   });
 });
 
@@ -573,5 +721,18 @@ describe("a match with it", () => {
 
     await t.db.query(`update characters set visibility = 'public' where id = $1`, [ITS]);
     expect((await notice())?.ended).toBeUndefined();
+  });
+});
+
+describe("the prompts library's pictures, kept for ten minutes", () => {
+  it("are looked for again without its own", async () => {
+    await put("creator_profiles", { user_id: `owner-of-${ITS}`, handle: "quillons-person", display_name: "Quillon's person" });
+    await put("studio_pg_pictures", { id: "picture-1", owner_id: `owner-of-${ITS}`, character_id: ITS, prompt: "a close-up headshot, soft light", mime: "image/webp", content_rating: "pg", tags: [] });
+    await put("showcase_posts", { id: "post-1", owner_id: `owner-of-${ITS}`, source: "pg", media_id: "picture-1", character_id: ITS, rating: "pg", medium: "picture", status: "live", published_at: NOV(5) });
+    const named = async () => (await examplesForTag(t.db, "framing.close")).map((e) => e.character);
+    expect(await named()).toEqual(["Quillon Thistlewood"]);
+    await goesOff();
+
+    expect(await named()).toEqual([]);
   });
 });

@@ -3,13 +3,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as auditionPost } from "@/app/api/characters/[id]/audition/route";
 import { POST as postAfterglow } from "@/app/api/episodes/[id]/afterglow/route";
 import { POST as postConfessionals } from "@/app/api/episodes/[id]/confessionals/route";
+import { POST as postPhoto } from "@/app/api/episodes/[id]/photos/route";
 import { POST as postAir } from "@/app/api/episodes/[id]/reveal/route";
 import { POST as postWatchParty } from "@/app/api/episodes/[id]/watch-party/route";
 import { knownEpisode } from "@/lib/known-ids";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { PUBLIC_MCP_TOOLS } from "@/lib/mcp/catalog";
 import { getDealbreakerQuiz } from "@/lib/mechanics";
-import { api, jsonRequest, newUserCookie, setupEpisode, startTestDb, userIdOf } from "./helpers";
+import { api, HOUSE_PARTNER_ID, jsonRequest, newUserCookie, setupEpisode, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
 
 // A private date is its own people's alone, and an unlisted one is for whoever was given its link (episodes.visibility).
 // The outside review of 2026-12-28 opened both without either: any agent could name a date by its id's first six
@@ -240,6 +241,31 @@ describe("a private date's whole id, from somebody it isn't for", () => {
     expect(await real.text()).toBe(await none.text());
     // On a public date the refusal still says whose call it is.
     expect((await ask((await dateWith("public")).id)).status).toBe(403);
+  });
+
+  it("makes no photo of the two and has no second date to give: the answers are the ones for a date that never was", async () => {
+    const date = await dateWith("private");
+    vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
+    const cookie = signedInCookie(randomUUID());
+    const { id: theirs } = await (await api.createCharacter(validCharacter({ name: "Otto Fenn" }), cookie)).json();
+    const photo = (id: string) => postPhoto(jsonRequest(`/api/episodes/${id}/photos`, { style: "booth" }, { cookie }), { params: Promise.resolve({ id }) });
+    const again = (id: string) => api.createEpisode({ character_id: theirs, partner_id: HOUSE_PARTNER_ID, second_date_of: id }, cookie);
+
+    for (const ask of [photo, again]) {
+      const [real, none] = [await ask(date.id), await ask(NEVER)];
+      expect(real.status).toBe(404);
+      expect(await real.text()).toBe(await none.text());
+    }
+
+    // One with a link still says whose it is.
+    const open = await dateWith("unlisted");
+    expect([(await photo(open.id)).status, (await again(open.id)).status]).toEqual([404, 403]);
+  });
+
+  it("can still be reported: somebody may have seen it before it went private", async () => {
+    const date = await dateWith("private");
+    expect((await api.report({ episode_id: date.id, reason: "other" }, newUserCookie())).status).toBe(201);
+    expect((await api.report({ episode_id: NEVER, reason: "other" }, newUserCookie())).status).toBe(404);
   });
 
   it("is an unknown page to a stranger, and a known one to its own people and on any date with a link", async () => {

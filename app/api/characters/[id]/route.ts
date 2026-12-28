@@ -169,6 +169,10 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   // As it will be. One brought from another app goes on the show the day its person makes it public, and not before.
   const after = { ...was, ...input };
   const goingOn = wasOff && !offShow(after);
+
+  // One that goes back off it is closed to dates until its person opens it again, so a box for dates can be left blank.
+  if (!wasOff && offShow(after)) input.open_to_dates = false;
+
   if (input.visibility === "public" || input.open_to_dates === true || (wasOff && after.open_to_dates)) refuseIf(await unfinished(after));
   // On this month's cast as a fan pick (lib/auditions.ts), its sheet is locked until the month ends: the show and its
   // audience cast THIS character. Its switches stay its owner's; going private or closing to dates takes it off the show.

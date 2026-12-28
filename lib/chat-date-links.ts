@@ -14,7 +14,7 @@
  * ever return rows of that person's own threads; nothing here is read for anyone else, enters a public read, or names
  * what a text said. A text the person deleted (a blank marker, lib/companion-message-delete.ts) is never counted.
  */
-import { knownToSql } from "./brought";
+import { filmedSql, knownToSql } from "./brought";
 import { DATE_TEXT_TAG_SQL } from "./companion-shared";
 import { publicDateSql } from "./date-number";
 import type { Db } from "./db";
@@ -51,7 +51,7 @@ export async function backfillMessageEpisodes(db: Db, limit = 2000): Promise<num
  */
 export async function threadDates(db: Db, o: { threadId: string; characterId: string; viewer: string }): Promise<Map<string, { partner: string }>> {
   const { rows } = await db.query<{ id: string; partner: string }>(
-    `select e.id, case when e.character_a = $2 then b.name else a.name end as partner
+    `select e.id, case when e.character_a = $2 then ${filmedSql("b", "name", "$3::text")} else ${filmedSql("a", "name", "$3::text")} end as partner
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b

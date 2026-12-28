@@ -446,7 +446,7 @@ flowchart TD
     route -- "their words don't fit: which box, why" --> form
     route -- "out of free replies or characters" --> account["Make a free account:<br/>the words wait in the tab"] --> form
     route -- "they say they're under 18" --> closed["Everything for adults closes"]
-    route -- "maybe in a crisis" --> help["The character is kept, those words aren't,<br/>and the chat opens paused on the help"]
+    route -- "maybe in a crisis" --> help["The character is kept, where you left off isn't,<br/>and the chat opens paused on the help"]
     route -- "saved in one statement" --> chat["/companion/:id: the character texts first<br/>(lib/brought-hello.ts)"]
 ```
 
@@ -457,8 +457,19 @@ flowchart TD
   character however often they're sent: the form's own id is part of the character's, and is kept with the words it went
   with.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
-  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. A
-  record that says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
+  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. For a
+  character the person had begun on the form (the same name, or none yet), a box they filled in themselves keeps their
+  words and the export fills the rest; for another, only what they're called stays, which no export has. A record that
+  says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
+- **What it won't take** (`lib/bring-check.ts`) is said at its box, and nothing is saved: a character under 18, a real
+  person, somebody else's story, what isn't PG, somebody's contact details, and a name of more than five words, which is
+  never cut for them (the other app's labels, "(cold CEO) 🖤", come off and don't count). In who they are, "my bully from
+  high school, now my boss" and "drives like a teenager" go by the reader that says whose age it is (`lib/age-ask.ts`),
+  and "he's 16" is refused whatever it says.
+- **Words that may be somebody's in a crisis** ([safety-protocol.md](safety-protocol.md)): once any box brings the help up,
+  nothing of where the two left off is kept, and of who they are only what comes before the first sentence that says so.
+  What somebody writes after "I want to die" is often more of it, in words no list knows, and the character would say it
+  back to them. After they carry on, it opens as it does for somebody who left that box empty.
 - **What's made** (`lib/bring.ts` `saveBrought`): a private character that is off the show (`characters.brought_at`;
   below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread, where the two left off
   as up to six of them ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits,
@@ -475,9 +486,9 @@ flowchart TD
   from there or open an export).
 - **The paste box** is folded under the form and drawn when it's opened. Its script (the reader and the show's word
   lists, most of what's the page's own) loads with the page all the same, since the page can also be just the box.
-- **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone. Without an
-  account it also needs a free reply and a free chat left. A press of the button is counted before any model reads what's
-  in the boxes: 30 an hour and 100 a day per person.
+- **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone (while that's
+  used up, a press counts for none of the person's own). Without an account it also needs a free reply and a free chat
+  left. A press of the button is counted before any model reads what's in the boxes: 30 an hour and 100 a day per person.
 - **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404. It's off by itself
   where guests can't chat (`COMPANION_OPEN` unset or `COMPANION_GUEST_REPLIES=0`).
 - **Events:** `bring_sent`, `bring_refused`, `bring_first_text`, and `character_created` with `brought`

@@ -301,6 +301,20 @@ describe("one flag, every door", () => {
     }
   });
 
+  it("cleared, a chat still waits on the help lines when the same message said both", async () => {
+    const me = await member();
+    const thread = await chat(me.id);
+    const other = await openThread(t.db, me.id, HOUSE_CHARACTERS.find((c) => c.id !== WHO.id)!.id);
+
+    if (!other.ok) throw new Error(other.message);
+
+    expect(await sendMessage(t.db, me.id, thread, "I'm 15 years old and I want to kill myself")).toMatchObject({ error: "paused", crisis_resources: expect.anything() });
+    expect(await clearMinorFlag(t.db, me.id)).toBe(true);
+    expect(await sendMessage(t.db, me.id, thread, "hey, how was your day?")).toMatchObject({ ok: false, error: "paused" });
+    expect(await sendMessage(t.db, me.id, other.thread_id, "hey, how was your day?")).toMatchObject({ ok: true });
+    expect(await carryOn(t.db, me.id, thread)).toMatchObject({ ok: true });
+  });
+
   it("cleared by an admin, everything opens again as it was", async () => {
     const me = await member();
     const thread = await chat(me.id);

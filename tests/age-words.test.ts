@@ -3,6 +3,7 @@
 // age under 18 out whoever's it is.
 import { describe, expect, it } from "vitest";
 import { aboutThemNow, profileAge } from "@/lib/age-words";
+import { ageInStory, type Whose } from "@/lib/age-ask";
 import { underageLine } from "@/lib/age-said";
 import { adultAge, screenExpressText } from "@/lib/express-create";
 import { importCharacter, statedAge } from "@/lib/import-character";
@@ -480,6 +481,8 @@ const NOT_18 = [
   "She is a minor but she drives the van.",
   "She is a schoolchild.",
   "He isn't an adult yet.",
+  "She is almost 18 years old.",
+  "He is not even 18 years old yet.",
   "Not of legal age yet.",
   "She hasn't turned 18 yet.",
   "He is not yet eighteen.",
@@ -505,6 +508,8 @@ const NOT_18 = [
 const GROWN_UP_AFTER_ALL = [
   "She is a minor celebrity in Leeds.",
   "She is a minor but beloved local celebrity.",
+  "He's almost 18 years older than me.",
+  "He is nearly eighteen years older than her sister.",
   "He is a minor, if beloved, poet.",
   "She's a minor league pitcher.",
   "She has a minor in dance.",
@@ -545,6 +550,35 @@ describe("not 18 yet, with no age in it", () => {
   it("is refused on a sheet and After Dark", () => {
     expect(NOT_18.filter((text) => !minor(checkSheetText({ bio: text })))).toEqual([]);
     expect(NOT_18.filter((text) => !minor(checkAdultText({ bio: text })))).toEqual([]);
+  });
+
+  /** What somebody writes of where they and the character left off, a note on the memory page, a line kept from an old chat. */
+  const story = async (text: string, answer: Whose | null): Promise<[Whose, number]> => {
+    let asked = 0;
+
+    return [await ageInStory("left_off", text, "Mia", async () => (asked++, answer)), asked];
+  };
+
+  it("is asked about where the two left off too, and refused there when nobody answers", async () => {
+    for (const text of NOT_18) expect(await story(`${text} I kissed her on the roof.`, "character"), text).toEqual(["character", text === "Mia is a minor." ? 0 : 1]);
+
+    for (const text of ["She is below the age of majority.", "She isn't of legal age.", "Mia is a schoolchild.", "She has yet to reach adulthood.", "Mia is a minor.", "She hasn't turned 18 yet.", "He turns 18 next year."])
+      expect((await story(`${text} I kissed her on the roof.`, null))[0], text).toBe("character");
+
+    // With no answer a grown-up is refused only where the chat's own list hears "a minor", as it did before.
+    const refused: string[] = [];
+
+    for (const text of GROWN_UP_AFTER_ALL) {
+      expect(await story(text, "nobody"), text).toEqual(["nobody", expect.any(Number)]);
+
+      if ((await story(text, null))[0] !== "nobody") refused.push(text);
+    }
+
+    expect(refused).toEqual([
+      "She is a minor but beloved local celebrity.",
+      "He is a minor, if beloved, poet.",
+      "A single mother to a daughter who turns eighteen in June, so she's still a minor for now.",
+    ]);
   });
 
   it("isn't a small celebrity, a chord, somebody's child or a bakery's birthday", () => {

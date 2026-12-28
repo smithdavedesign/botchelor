@@ -16,6 +16,7 @@
 import { afterDateLines, type AfterDateEpisode } from "./after-date-text";
 import { textPhoto } from "./date-photo";
 import { dateNumberSql } from "./date-number";
+import { filmedSql } from "./brought";
 import type { Db } from "./db";
 import type { SideOutcome } from "./engine";
 import type { Reflections } from "./reflection";
@@ -100,7 +101,7 @@ export async function postcardsFor(db: Db, ownerId: string, episodeIds: readonly
   if (!ids.length) return out;
   const { rows } = await db.query<Row>(
     `select e.id, e.ending, e.setup->>'venue' as venue, e.created_at, e.reflections, e.sides, ${dateNumberSql("e")} as date_number,
-            a.id as a_id, a.name as a_name, a.owner_id as a_owner, b.id as b_id, b.name as b_name
+            a.id as a_id, ${filmedSql("a", "name", "$2")} as a_name, a.owner_id as a_owner, b.id as b_id, ${filmedSql("b", "name", "$2")} as b_name
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b

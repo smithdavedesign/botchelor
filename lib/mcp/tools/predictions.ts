@@ -4,7 +4,7 @@
  */
 import { POINTS_NOTE } from "../constants";
 import { ARC_PICKS, DEALBREAKER_PICK_NUMBERS } from "../tool-defs";
-import { knownToSql } from "../../brought";
+import { filmedSql, knownToSql } from "../../brought";
 import { mayOpenDateSql, theirDateSql } from "../../date-access";
 import { type Db } from "../../db";
 import { TIPPED_NO_POINTS, tippedEpisodes } from "../../tipped";
@@ -75,7 +75,7 @@ export async function handleGuessDealbreaker(args: Record<string, unknown>, sess
   const raw = typeof args.pick === "string" ? args.pick.trim() : typeof args.pick === "number" ? String(args.pick) : "";
   if (!raw) {
     // #2512: the options are always the first-listed character's (side a) dealbreaker: the reply names whose.
-    const a = (await db.query<{ id: string; name: string }>(`select c.id, c.name from episodes e join characters c on c.id = e.character_a where e.id = $1`, [episodeId])).rows[0];
+    const a = (await db.query<{ id: string; name: string }>(`select c.id, ${filmedSql("c", "name", "$2::text")} as name from episodes e join characters c on c.id = e.character_a where e.id = $1`, [episodeId, who.id])).rows[0];
     return {
       data: {
         episode_id: episodeId,

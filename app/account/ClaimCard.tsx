@@ -2,25 +2,25 @@
 
 import { useState } from "react";
 import { requestJson } from "@/app/request";
-import { useT } from "@/app/I18nProvider";
-import { english, type T } from "@/lib/i18n/translate";
-import { andWords } from "@/lib/names";
+import { useLocale, useT } from "@/app/I18nProvider";
+import { IN_ENGLISH, listIn, type Words } from "@/lib/i18n/words";
 
 export type ClaimCardProps = { names: string[]; dates: number; conversations: number; pictures: number };
 
 /** "Nell", "Nell and Sable", "Nell, Sable and 3 more". */
-export function namesLine(names: string[], t: T = english): string {
-  return names.length <= 3 ? andWords(names, t) : t("{a}, {b} and {n} more", { a: names[0], b: names[1], n: names.length - 2 });
+export function namesLine(names: string[], { t, locale }: Words = IN_ENGLISH): string {
+  return names.length <= 3 ? listIn(locale, names) : t("{a}, {b} and {n} more", { a: names[0], b: names[1], n: names.length - 2 });
 }
 
 /** What comes with the characters, in words: only the kinds there are any of. */
-export function comesWith(p: Pick<ClaimCardProps, "dates" | "conversations" | "pictures">, t: T = english): string {
+export function comesWith(p: Pick<ClaimCardProps, "dates" | "conversations" | "pictures">, { t, locale }: Words = IN_ENGLISH): string {
   const kinds = [
     p.dates ? (p.dates === 1 ? t("1 date") : t("{n} dates", { n: p.dates })) : "",
     p.conversations ? (p.conversations === 1 ? t("1 conversation") : t("{n} conversations", { n: p.conversations })) : "",
     p.pictures ? (p.pictures === 1 ? t("1 Studio picture") : t("{n} Studio pictures", { n: p.pictures })) : "",
   ];
-  return andWords(kinds.filter(Boolean), t);
+
+  return listIn(locale, kinds.filter(Boolean));
 }
 
 /** Where they go once the characters are in: the page that sent them here, or this one again with a line saying so (?claimed=). */
@@ -34,17 +34,18 @@ export const claimedHref = (brought: number, next: string | null = null): string
  */
 export default function ClaimCard({ names, dates, conversations, pictures, next = null }: ClaimCardProps & { next?: string | null }) {
   const t = useT();
+  const words = { t, locale: useLocale() };
   const [state, setState] = useState<"offer" | "busy" | "gone">("offer");
   const [error, setError] = useState<string | null>(null);
   const n = names.length;
-  const withThem = comesWith({ dates, conversations, pictures }, t);
+  const withThem = comesWith({ dates, conversations, pictures }, words);
   // One character and nothing else: its name is said once. Otherwise who (and what comes with them), then the question.
   const ask =
     n === 1 && !withThem
       ? t("Bring {name} into this account?", { name: names[0] })
       : withThem
-        ? t("{names}, with {things}. Bring them into this account?", { names: namesLine(names, t), things: withThem })
-        : t("{names}. Bring them into this account?", { names: namesLine(names, t) });
+        ? t("{names}, with {things}. Bring them into this account?", { names: namesLine(names, words), things: withThem })
+        : t("{names}. Bring them into this account?", { names: namesLine(names, words) });
 
   if (state === "gone") return null;
 

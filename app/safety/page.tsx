@@ -77,7 +77,7 @@ export default async function SafetyPage() {
 
       {bringOn() && (
         <p id="bringing">
-          {t("When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.")}
+          {t("When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the crisis resources appear and those words aren't kept. If what's left is enough to make the character, they're kept, and your conversation with them opens paused.")}
         </p>
       )}
 

@@ -92,8 +92,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
   a scene's sheet, a note on the memory page, `/import`'s short form, a date they step into and an After Dark scene):
   what they said isn't kept, and everything for adults closes to them at once, with one sentence in their language that
   says why (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
-  each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, starting a
-  Step in date, and all of After Dark (`canAfterDark`, a subscriber's and an admin's own included). An admin decides on
+  each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, making a
+  character, `/import`'s form, Your season, starting a Step in date, and all of After Dark (`canAfterDark`, a
+  subscriber's and an admin's own included). An admin decides on
   /admin/reports ([runbooks/takedown.md](runbooks/takedown.md)): **Clear** opens everything again as it was. A line that
   is both this and about self-harm gets the help lines too. People don't say it the way a list expects ("sou de menor", "중2예요",
   "me faltan 3 años para los 18"), and adults say thousands of ordinary things with a number in them, so the companions'
@@ -1900,7 +1901,9 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
   `unfinished`, a sentence that names what's missing, and `href` to the edit page. Every booking path asks
   `lib/brought-gate.ts`.
 - **Finished, and still off the show,** it dates the house cast and its owner's other characters; anybody else's is 409
-  `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most.
+  `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most. That's
+  settled as the date is saved (`savedVisibilitySql`), not when it was asked for, so one booked or being written as it goes
+  off the show comes out unlisted too, and the cast's chat being written then leaves it out.
 - **Putting it on the show** is "Make public" on its page (`PATCH /api/characters/<id>`). The whole sheet is read the way a
   new character's is (`lib/sheet-check.ts`), its name is checked against everybody's on the show, and what its save left
   out starts: tags, originality, the portrait if it has none. From then on it's a character like any other. Until that day
@@ -1910,11 +1913,15 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
   about it comes down for good (`lib/off-show.ts takeOffShow`): storylines, tabloid stories, the cast's chat, a line
   said in the house, a ceremony's or a Tell All's words, a day in the life of somebody who dated it, its part of a
   finished season's recap. A podcast that says its name is a draft again, a Sunday letter still going out is written
-  again without it, and other characters' memories of it go. By its id, and by its name only on the days its dates aired
-  and in the seasons it was cast in, so a namesake's stay up. Until it's public again it's out of other people's lists,
-  threads and notices, its rooms and premiere are linked nowhere, and a ceremony it was in says "A suitor". What stays
-  theirs: the dates their own characters had with it, and what they were told at the time. A new table the show prints
-  names in needs a line in `takeDown`.
+  again without it, and other characters' memories of it go. By its id, and by its name (today's, and the ones its dates
+  were filmed under) only on the days its dates aired and in the seasons it was cast in, so a namesake's stay up. Until
+  it's public again it's out of other people's lists, threads and notices, its rooms and premiere are linked nowhere, and a
+  ceremony it was in says "A suitor". What stays theirs: the dates their own characters had with it, and what they were
+  told at the time. A new table the show prints names in needs a line in `takeDown`. It's closed to dates as well, so the
+  lines a date needs can be left blank again.
+- **Its old dates know it as it was.** Whoever may still open one reads the name, pronouns and dealbreaker it was filmed
+  with (`filmedSql`, from the sheets the date kept): what its owner changes from then on is theirs alone. Its owner reads
+  who it is now, and so does everybody once it's back on the show.
 - **Its owner sees nothing blank:** no "Wants:" with nothing after it, on a page or in a prompt, and one line that links to
   finishing the profile. The edit page saves with those three still empty while it's off the show. What other people would
   do (rate it, review it, talk about it in the house) isn't on its page until they can.

@@ -1160,23 +1160,26 @@ export function replyBubbles(raw: string, name: string): string[] {
   return bubbles.map((b) => (b.length > BUBBLE_MAX ? `${b.slice(0, BUBBLE_MAX - 1).replace(/\s+\S*$/, "")}…` : b));
 }
 
-/** The messages in a reply: the JSON's, the whole strings of one cut off mid-answer, or plain text's paragraphs. */
+/**
+ * The messages in a reply: the JSON's, whatever the model put in front of it (it can have a note to itself beside them:
+ * lib/brought.ts broughtCue), the whole strings of one cut off mid-answer, or plain text's paragraphs.
+ */
 function replyParts(raw: string): string[] {
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("```")) return raw.replace(/\r/g, "").split(/\n\s*\n/);
+  const at = [...raw.matchAll(/["']messages["']\s*:/g)].at(-1)?.index;
+
+  if (at === undefined && !trimmed.startsWith("{") && !trimmed.startsWith("```")) return raw.replace(/\r/g, "").split(/\n\s*\n/);
   const json = jsonOf(raw);
   if (json && typeof json === "object") {
     const listed = (json as { messages?: unknown }).messages;
     return Array.isArray(listed) ? listed.filter((m): m is string => typeof m === "string") : typeof listed === "string" ? [listed] : [];
   }
-  // Cut off at the token limit: keep each message that closed.
-  const at = trimmed.indexOf('"messages"');
-  if (at < 0) return [];
-  // Only the list: a "feel" written after it (lib/feelings.ts) holds strings that aren't messages.
-  const rest = trimmed.slice(at + '"messages"'.length);
-  const feel = rest.indexOf('"feel"');
-  const after = feel >= 0 ? rest.slice(0, feel) : rest;
-  return [...after.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => {
+
+  // Cut off at the token limit, or more than one thing in braces: keep each message that closed, up to the end of the list.
+  // One closes where another, the list's end or the cut follows. In "She said "no" and left." the quote inside does not.
+  const list = /^"messages"\s*:\s*\[?((?:[\s,]*"(?:[^"\\]|\\.)*"(?=\s*(?:[",\]}]|$)))*)/.exec(raw.slice(at ?? raw.length))?.[1] ?? "";
+
+  return [...list.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => {
     try {
       return JSON.parse(`"${m[1]}"`) as string;
     } catch {

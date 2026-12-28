@@ -104,6 +104,44 @@ describe("the cast group chat (lib/cast-chat.ts)", () => {
     expect(chat.lines.every((l) => !/night light|naked/i.test(l.text))).toBe(true);
   });
 
+  it("leaves out whoever goes off the show while it's being written: their own lines, and any that name them", async () => {
+    const its = "quillon-1";
+
+    await t.db.query(
+      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, created_via, brought_at)
+       values ($1, 'u-quillon', false, 'Quillon Thistlewood', 41, 'He mends clocks.', '["dry","warm","odd"]'::jsonb, 'love', 'rudeness', 'public', 'web', now())`,
+      [its],
+    );
+    setSeasonCastForTests([...CAST.map((c) => c.id), its]);
+    await seedDay();
+    await episode(its, CAST[0].id, "second_date", "2026-11-02T22:00:00Z");
+
+    const reply = JSON.stringify({
+      messages: [
+        { from: "Quillon", text: "I had a lovely evening. The clock on the wall was slow." },
+        { from: first(2), text: "Quillon winds every clock but his own, apparently." },
+        { from: first(3), text: "Rooftop bar, second date. Bold. I respect it." },
+        { from: first(1), text: "No comment. Okay, one comment: it was lovely." },
+      ],
+    });
+
+    const stays = answering(reply);
+    expect(await ensureCastChat(t.db, NOW, { model: stays.model })).toEqual({ day: DAY, source: "model", lines: 4 });
+    await t.db.query(`delete from cast_chats`);
+
+    const leaves: Model = {
+      async complete() {
+        await t.db.query(`update characters set visibility = 'private' where id = $1`, [its]);
+
+        return reply;
+      },
+    };
+
+    expect(await ensureCastChat(t.db, NOW, { model: leaves })).toEqual({ day: DAY, source: "model", lines: 2 });
+    expect((await latestCastChat(t.db, NOW))?.lines.map((l) => l.name)).toEqual([first(3), first(1)]);
+    expect((await t.db.query(`select lines::text from cast_chats where lines::text ~ 'Quillon|quillon'`)).rows).toEqual([]);
+  });
+
   it("falls back to the template from the same facts when the call fails, and every template line is PG", async () => {
     await seedDay();
     await t.db.query(

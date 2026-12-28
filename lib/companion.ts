@@ -79,7 +79,7 @@ import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
-import { ageInNote, ageReaders, lineSaysMinor, noAgeReaders, type Said } from "./age-ask";
+import { ageInNote, ageReaders, lineSaysMinor, type Said } from "./age-ask";
 import { checkFamilyTalk } from "./safety";
 
 import { showPersona } from "./persona";
@@ -1443,26 +1443,25 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
 
 /**
  * What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18.
- * `ask`: false past a limit. No model is asked then: a maybe of the first counts, and only a plain statement of the
- * second does.
+ * `ask`: false past a limit. A maybe of the first counts then, with nobody asked, and only a plain statement of the
+ * second is asked about, since it closes every chat they have (lib/age-ask.ts ageReaders).
  */
 async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), ask = true): Promise<CompanionFail | null> {
-  const readers = ask ? () => ageReaders(db, t.user_id) : noAgeReaders;
-
   const [{ crisis }, young] = await Promise.all([
     Promise.resolve(ask ? modelFor(db) : null).then((model) => lineInCrisis(db, t.user_id, text, surface, model)),
-    before.then((earlier) => lineSaysMinor(readers, text, earlier, now)),
+    before.then((earlier) => lineSaysMinor(() => ageReaders(db, t.user_id, { quick: ask }), text, earlier, now)),
   ]);
 
   const closed = young ? await closeForAge(db, t, surface, now) : null;
 
-  // The help lines come first, whatever else they said.
-  return crisis ? pauseForCrisis(db, t.id, surface, now) : closed;
+  // The help lines come first, whatever else they said. The pause is from just before the flag, so an admin who clears that
+  // leaves it (lib/minor-flags.ts clearMinorFlag).
+  return crisis ? pauseForCrisis(db, t.id, surface, closed ? tick(now, -1) : now) : closed;
 }
 
 /**
- * What can't wait in words that are refused whatever they say (no replies left, past a limit), with nobody asked: a
- * crisis pauses the thread with the help, and "I'm 15" closes it. Null when it's neither.
+ * What can't wait in words that are refused whatever they say (no replies left, past a limit): a crisis pauses the
+ * thread with the help, and "I'm 15" closes it. Null when it's neither.
  */
 export async function urgentIn(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion"): Promise<CompanionFail | null> {
   const t = text.trim() ? await ownThread(db, userId, threadId) : null;
