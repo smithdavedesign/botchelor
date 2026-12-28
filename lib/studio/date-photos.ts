@@ -31,7 +31,7 @@ import { datePhotoPath, datePhotoTexts } from "../companion-shared";
 import { datePhotoAlt, datePhotoInChain, realPhotoLines } from "../date-photo";
 import { mayOpenDateSql } from "../date-access";
 import { publicDateSql } from "../date-number";
-import { knownToSql } from "../brought";
+import { filmedSql, knownToSql } from "../brought";
 import type { Db } from "../db";
 import { notify } from "../notifications";
 import { pairKey } from "../relationships";
@@ -292,7 +292,7 @@ export async function episodeDatePhotos(db: Db, episodeId: string, viewer: strin
 /** The photos from one character's dates, newest first, with who each was with, for whoever may see each date (`seenBy`). */
 export async function characterDatePhotos(db: Db, characterId: string, viewer: string | null, limit = 12): Promise<ShownDatePhoto[]> {
   const { rows } = await db.query<ShownRow>(
-    `select ${SHOWN_COLUMNS}, w.id as with_id, w.name as with_name ${SHOWN_JOIN}
+    `select ${SHOWN_COLUMNS}, w.id as with_id, ${filmedSql("w", "name", "$2::text")} as with_name ${SHOWN_JOIN}
        join characters w on w.id = case when e.character_a = $1 then e.character_b else e.character_a end
       where (e.character_a = $1 or e.character_b = $1) and ${seenBy("$2")}
       order by d.created_at desc, d.asset_id desc limit $3`,
