@@ -33,6 +33,7 @@
  * rows stay but leave recall. Forgetting a row also removes any chapter folded from it, so a forget is total.
  */
 import { randomUUID } from "node:crypto";
+import { LEFT_OFF_KIND, offShowSql } from "./brought";
 import type { Db } from "./db";
 import type { Model } from "./model";
 import { cosine, embed, embedModel } from "./originality-concept";
@@ -119,15 +120,19 @@ export async function forgetEpisodes(db: Db, characterId: string, source: Episod
         returning id`,
       [characterId, source, keepRefs ? [...keepRefs] : null, refs ? [...refs] : null],
     );
-    if (rows.length) {
-      await db.query(`delete from character_episodes where character_id = $1 and source = 'chapter' and folded_from ?| $2::text[]`, [characterId, rows.map((r) => r.id)]);
-      // What a removed chapter had folded comes back into recall (it was only out because the chapter stood for it).
-      await db.query(`update character_episodes set folded_into = null where character_id = $1 and folded_into is not null and not exists (select 1 from character_episodes c where c.id = character_episodes.folded_into)`, [characterId]);
-    }
+    await dropChapters(db, [characterId], rows.map((r) => r.id));
     return rows.length;
   } catch {
     return 0;
   }
+}
+
+/** Every chapter of these characters' that was folded from one of these rows, now gone. */
+export async function dropChapters(db: Db, characterIds: readonly string[], rowIds: readonly string[]): Promise<void> {
+  if (!rowIds.length) return;
+  await db.query(`delete from character_episodes where character_id = any($1) and source = 'chapter' and folded_from ?| $2::text[]`, [characterIds, rowIds]);
+  // What a removed chapter had folded comes back into recall (it was only out because the chapter stood for it).
+  await db.query(`update character_episodes set folded_into = null where character_id = any($1) and folded_into is not null and not exists (select 1 from character_episodes c where c.id = character_episodes.folded_into)`, [characterIds]);
 }
 
 /** Every row of a companion thread's talk (forget everything, the thread deleted). */
@@ -285,13 +290,14 @@ export async function foldCharacter(db: Db, characterId: string, model: Model | 
     [characterId, new Date(now.getTime() - FOLD_MIN_AGE_DAYS * DAY_MS).toISOString(), Math.min(FOLD_BATCH, Math.max(over, 2))],
   );
   if (rows.length < 2) return 0;
-  const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [characterId])).rows[0]?.name ?? "the character";
+  const who = (await db.query<{ name: string; off_show: boolean }>(`select name, ${offShowSql("c")} as off_show from characters c where id = $1`, [characterId])).rows[0];
   let chapter: string | null = null;
-  if (model) {
+  // One off the show (lib/brought.ts) keeps its own words: its life goes to no model it isn't talking through.
+  if (model && !who?.off_show) {
     try {
       const raw = await model.complete(
         [
-          { role: "system", content: FOLD_PROMPT(name) },
+          { role: "system", content: FOLD_PROMPT(who?.name ?? "the character") },
           { role: "user", content: rows.map((r) => `- ${r.text}`).join("\n") },
         ],
         { temperature: 0.4, maxTokens: 400 },
@@ -347,17 +353,18 @@ export const SHOW_FACTS_IN_STEP_IN = 6;
  * What a character knows about the viewer from their SFW companion thread with it, for Step in (David, 2026-11-26: "we
  * don't need an opt in for this. The character should remember this"): the facts on that thread's memory page, the
  * ones they pinned or edited first, then the lasting kinds, newest first. One way only: nothing from After Dark ever
- * comes back to the show this way. Held to the show's check again as it's read. Best-effort: [] on any failure.
+ * comes back to the show this way. Where the two left off in another app (lib/brought.ts) stays in its thread: it's
+ * their story, not something about them. Held to the show's check again as it's read. Best-effort: [] on any failure.
  */
 export async function showFactsForStepIn(db: Db, viewer: string, characterId: string, env: Env = process.env): Promise<string[]> {
   if (!episodesOn(env)) return [];
   const { rows } = await db
     .query<{ text: string }>(
       `select f.text from companion_facts f join companion_threads t on t.id = f.thread_id
-        where t.user_id = $1 and t.character_id = $2
+        where t.user_id = $1 and t.character_id = $2 and f.kind <> $4
         order by f.pinned desc, f.edited_by_user desc, (f.kind in ('name', 'people', 'work', 'boundaries', 'events')) desc, coalesce(f.importance, 3) desc, f.created_at desc
         limit $3`,
-      [viewer, characterId, SHOW_FACTS_IN_STEP_IN],
+      [viewer, characterId, SHOW_FACTS_IN_STEP_IN, LEFT_OFF_KIND],
     )
     .catch(() => ({ rows: [] as { text: string }[] }));
   return rows.map((r) => r.text).filter((t) => checkShowText({ text: t }).ok);

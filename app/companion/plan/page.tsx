@@ -92,7 +92,7 @@ async function pickVoiceSample(db: Awaited<ReturnType<typeof getDb>>): Promise<{
     const intro = await introOf(db, id).catch(() => null);
     if (!intro) continue;
     const row = (await db.query<{ name: string }>(`select name from characters where id = $1`, [id])).rows[0];
-    if (row) return { src: introAudioUrl(intro.id), line: intro.line, seconds: intro.seconds, name: row.name.split(/\s+/)[0] };
+    if (row) return { src: introAudioUrl(intro.id), line: intro.line, seconds: intro.seconds, name: shortName(row.name) };
   }
   return null;
 }

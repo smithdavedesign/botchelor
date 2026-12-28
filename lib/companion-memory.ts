@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { LEFT_OFF_FACTS, LEFT_OFF_KIND } from "./brought";
 import type { Db } from "./db";
 import type { Model } from "./model";
 import { COMPANION_GUEST_REPLIES, type CompanionFactView } from "./companion-shared";
@@ -114,6 +115,16 @@ async function queryVector(db: Db, about: string, env: Env): Promise<number[] | 
   return r?.ok ? r.vec : null;
 }
 
+/**
+ * Where the two left off in the app the person brought this character from (lib/brought.ts), in their words and their
+ * order. Not about them, so it's none of the facts below: the prompt says it in a block of its own (PromptBrought).
+ */
+export async function leftOff(db: Db, threadId: string): Promise<string[]> {
+  const { rows } = await db.query<{ text: string }>(`select text from companion_facts where thread_id = $1 and kind = $2 order by created_at, id limit $3`, [threadId, LEFT_OFF_KIND, LEFT_OFF_FACTS]);
+
+  return rows.map((r) => r.text);
+}
+
 /** The facts for this turn's prompt (and each one's use counted). */
 export async function factsForPrompt(
   db: Db,
@@ -123,8 +134,8 @@ export async function factsForPrompt(
   deps: { env?: Env; queryVector?: (about: string) => Promise<number[] | null> } = {},
 ): Promise<PromptFact[]> {
   const { rows } = await db.query<FactRow>(
-    `select id, kind, text, pinned, edited_by_user, uses, created_at, embedding, embed_model, importance from companion_facts where thread_id = $1`,
-    [threadId],
+    `select id, kind, text, pinned, edited_by_user, uses, created_at, embedding, embed_model, importance from companion_facts where thread_id = $1 and kind <> $2`,
+    [threadId, LEFT_OFF_KIND],
   );
   if (!rows.length) return [];
   const env = deps.env ?? process.env;
@@ -156,8 +167,8 @@ export async function embedFacts(
       return r.ok ? r.vec : null;
     });
   const { rows } = await db.query<{ id: string; text: string }>(
-    `select id, text from companion_facts where thread_id = $1 and (embedding is null or embed_model is distinct from $2) order by created_at desc limit $3`,
-    [threadId, model, EMBED_PER_DRAW],
+    `select id, text from companion_facts where thread_id = $1 and kind <> $4 and (embedding is null or embed_model is distinct from $2) order by created_at desc limit $3`,
+    [threadId, model, EMBED_PER_DRAW, LEFT_OFF_KIND],
   );
   let n = 0;
   for (const r of rows) {
@@ -340,10 +351,12 @@ export async function updateSummary(db: Db, threadId: string, name: string, mode
 
 /* ------------------------------------------- the memory page's edits ------------------------------------------- */
 
+/** The facts as the memory page lists them: where the two left off first, in the order it was written, then the newest of each. */
 export async function listFacts(db: Db, threadId: string): Promise<CompanionFactView[]> {
   const { rows } = await db.query<FactRow>(
-    `select id, kind, text, pinned, edited_by_user, uses, created_at from companion_facts where thread_id = $1 order by pinned desc, created_at desc`,
-    [threadId],
+    `select id, kind, text, pinned, edited_by_user, uses, created_at from companion_facts where thread_id = $1
+      order by kind = $2 desc, case when kind = $2 then created_at end, pinned desc, created_at desc`,
+    [threadId, LEFT_OFF_KIND],
   );
   return rows.map((r) => ({ id: r.id, kind: r.kind, text: r.text, pinned: r.pinned, edited: r.edited_by_user, at: new Date(r.created_at).toISOString() }));
 }
@@ -354,7 +367,8 @@ export type FactEdit = { op: "edit"; id: string; text: string } | { op: "pin"; i
 export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date = new Date()): Promise<string | null> {
   if (e.op === "forget_all") {
     await db.query(`delete from companion_facts where thread_id = $1`, [threadId]);
-    await db.query(`update companion_threads set summary = null, summary_upto = null, facts_upto = (select max(created_at) from companion_messages where thread_id = $1) where id = $1`, [threadId]);
+    // A character they brought from another app (lib/brought.ts) forgets that too: from here on it's one they made.
+    await db.query(`update companion_threads set summary = null, summary_upto = null, brought = null, facts_upto = (select max(created_at) from companion_messages where thread_id = $1) where id = $1`, [threadId]);
     // What the thread taught its character goes too (lib/character-memories.ts companion_talk).
     await (await import("./character-memories")).forgetThreadTalk(db, threadId);
     // And what it kept of each sitting (lib/companion-recaps.ts).

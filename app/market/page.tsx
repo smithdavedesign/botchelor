@@ -83,10 +83,8 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
           <ul className="market-claims">
             {toClaim.map((p) => (
               <li key={p.order_id} className="card">
-                <p>
-                  {fillNodes(t("Your copy of {link}"), { link: <Link href={`/characters/${p.template.id}`}>{p.template.name}</Link> })}
-                </p>
-                <ClaimTemplate orderId={p.order_id} template={p.template.name} />
+                {p.template && <p>{fillNodes(t("Your copy of {link}"), { link: <Link href={`/characters/${p.template.id}`}>{p.template.name}</Link> })}</p>}
+                <ClaimTemplate orderId={p.order_id} template={p.template?.name} />
               </li>
             ))}
           </ul>

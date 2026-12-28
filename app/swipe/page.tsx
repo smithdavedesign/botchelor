@@ -168,6 +168,11 @@ export default async function SwipePage({ searchParams }: Props) {
               {t("Fill in {name}'s profile", { name: first })}
             </Link>
           )}
+          {deck.href && (
+            <Link className="button" href={deck.href}>
+              {deck.link}
+            </Link>
+          )}
           {deck.error === "taken" && several && <SwitchCharacter name={first} label={t("Swipe for another of yours")} />}
         </section>
       )}

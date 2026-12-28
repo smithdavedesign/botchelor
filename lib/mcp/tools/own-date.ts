@@ -19,7 +19,7 @@ import { venue as venueOf, venueName, venuePhrase } from "../../venues";
 import { OWN_ENDING_NOTE } from "../instructions";
 import { MOVED_ON, NOTHING_USED } from "../replies";
 import { type Session, type Identity, resolveIdentity, type ToolOutcome, checkRateLimit, limited, NEEDS_IDENTITY } from "../session";
-import { dbNow, type NextCall, nextCall, callVisitor, poolToday, placePreview, placeArgNote, agentActivity, HOUSE_BOT_LABEL, activityFields, costReport, markReadyRead, type ReadyOwnDate, readyOwnDates, ordinal, episodeSummary } from "./shared";
+import { dbNow, type NextCall, nextCall, callVisitor, poolToday, placePreview, placeArgNote, agentActivity, HOUSE_BOT_LABEL, activityFields, costReport, markReadyRead, type ReadyOwnDate, readyOwnDates, ordinal, visibilityOf, episodeSummary } from "./shared";
 import { waitPlan, waitReport, pause, yourMoveWake, wakeFields, OWN_PRIVATE_NOTE, visibilityNote } from "../waits";
 
 /**
@@ -418,6 +418,7 @@ export async function handleStartOwnDate(args: Record<string, unknown>, session:
   // No budget check: a date the agent performs itself spends none of the show's model quota.
   const r = await startOwnDate(db, who.id, input);
   const settledYes = r.ok && !r.resumed && theirYes ? partnerYes(true) : {};
+  const visibility = r.ok ? await visibilityOf(db, r.step.episode_id) : null;
   if (r.ok && !r.resumed && theirYes) await tellYesSettled(db, who.id, theirYes, r.step.episode_id, input.character_id, input.partner_id).catch(soft("second date yes settled notice"));
   if (r.ok) await markPairNoticesRead(db, who.id, String(args.character_id ?? ""), String(args.partner_id ?? ""), ["date_agreed", "matched"]);
   // 2026-10-20 visitors: "say who plays the other side up front". A house-run bot partner says so.
@@ -498,7 +499,7 @@ export async function handleStartOwnDate(args: Record<string, unknown>, session:
             `${OWN_DATE_HANDOVER_MINUTES} minutes a move before the show's model plays that side.` +
             // #268 (David, 2026-10-19): a shorter date is the speed date format, six lines.
             (args.format === "speed_date" ? "" : " Short on time? start_own_date with format: \"speed_date\" is a six-line date."),
-          ...(args.visibility === "private" ? { private_note: OWN_PRIVATE_NOTE } : visibilityNote(args.visibility)),
+          ...(visibility === "private" ? { private_note: OWN_PRIVATE_NOTE } : visibilityNote(visibility)),
           compact_note: "Later steps carry a short reminder instead of these instructions and leave out the system message (keep this step's); compact: false on any step sends them in full.",
           cost: await costReport(db, who.id, { yours: "nothing", shared: false }),
         },

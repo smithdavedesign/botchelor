@@ -19,11 +19,19 @@ const STEP_MS = 2400;
 const seenKey = (heldOn: string) => `ceremony-seen:${heldOn}`;
 
 function Face({ f, size = 40 }: { f: NightFace; size?: number }) {
-  return (
-    <Link href={`/characters/${f.id}`} className="ceremony-face">
+  const face = (
+    <>
       <Avatar seed={f.id} name={f.name} hue={f.hue} house={f.house} portraitSrc={f.portrait} size={size} decorative />
       <span>{f.name}</span>
+    </>
+  );
+
+  return f.id ? (
+    <Link href={`/characters/${f.id}`} className="ceremony-face">
+      {face}
     </Link>
+  ) : (
+    <span className="ceremony-face">{face}</span>
   );
 }
 

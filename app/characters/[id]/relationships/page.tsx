@@ -7,6 +7,7 @@ import Avatar from "@/app/Avatar";
 import PhoneFrame from "@/app/PhoneFrame";
 import { portraitPathSql } from "@/lib/assets";
 import { dayOf } from "@/lib/between-dates";
+import { knownToSql } from "@/lib/brought";
 import { getDb } from "@/lib/db";
 import { getPublicCharacter } from "@/lib/game";
 import { userIdFromCookieStore } from "@/lib/http";
@@ -39,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownCharacterOnce(id));
-  const c = await getPublicCharacter(await getDb(), id);
+  const c = await getPublicCharacter(await getDb(), id, userIdFromCookieStore(await cookies()));
   if (!c) return { title: t("Character not found · Botchelor"), robots: { index: false, follow: false } };
   return {
     title: t("{name}'s relationships · Botchelor", { name: c.name }),
@@ -66,9 +67,9 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
   const edgesP = relationshipsOf(db, id);
   const memoryP = loadCharacterMemory(db, id).catch(() => null);
   edgesP.catch(() => {}); // awaited below; unused (and so unhandled) for a 404 or a private character
-  const c = await getPublicCharacter(db, id);
-  if (!c) notFound();
   const viewerId = userIdFromCookieStore(await cookies());
+  const c = await getPublicCharacter(db, id, viewerId);
+  if (!c) notFound();
   // A private character (its owner's choice): everyone but the owner sees only its name, as on its card.
   if (c.private && c.owner_id !== viewerId) {
     return (
@@ -88,8 +89,8 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
       await db.query<Person>(
         `select c.id, c.name, c.is_house as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.owner_id,
                 c.visibility = 'private' as private
-           from characters c where c.id = any($1)`,
-        [[id, ...edges.map((r) => (r.lo === id ? r.hi : r.lo))]],
+           from characters c where c.id = any($1) and ${knownToSql("c", "$2::text")}`,
+        [[id, ...edges.map((r) => (r.lo === id ? r.hi : r.lo))], viewerId],
       )
     ).rows.map((p) => [p.id, p]),
   );
@@ -104,8 +105,8 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
           await db.query<Person>(
             `select c.id, c.name, c.is_house as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.owner_id,
                     c.visibility = 'private' as private
-               from characters c where c.id = any($1)`,
-            [metAll.map((m) => m.id)],
+               from characters c where c.id = any($1) and ${knownToSql("c", "$2::text")}`,
+            [metAll.map((m) => m.id), viewerId],
           )
         ).rows.map((p) => [p.id, p])
       : [],

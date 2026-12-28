@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import CreateWizard, { type EditInitial } from "@/app/create/CreateWizard";
 import { approvedPortraitId } from "@/lib/assets";
+import { offShow } from "@/lib/brought";
 import { getDb } from "@/lib/db";
 import type { CharacterExtras } from "@/lib/extras";
 import { dealtEvent, isOwnUpdate, type StoredThisWeek } from "@/lib/life";
@@ -39,6 +40,8 @@ type Row = {
   open_to_dates: boolean;
   extras: CharacterExtras | null;
   this_week: StoredThisWeek | null;
+  visibility: string;
+  brought_at: Date | null;
 };
 
 /**
@@ -54,7 +57,7 @@ export default async function EditCharacterPage({ params }: { params: Promise<{ 
   const db = await getDb();
   const row = (
     await db.query<Row>(
-      `select name, age, bio, traits, want, dealbreaker, pronouns, voice, appearance, avatar_hue, open_to_dates, extras, this_week
+      `select name, age, bio, traits, want, dealbreaker, pronouns, voice, appearance, avatar_hue, open_to_dates, extras, this_week, visibility, brought_at
          from characters where id = $1 and owner_id = $2 and not is_house`,
       [id, viewerId],
     )
@@ -75,6 +78,7 @@ export default async function EditCharacterPage({ params }: { params: Promise<{ 
     appearance: row.appearance,
     hue: row.avatar_hue,
     openToDates: row.open_to_dates,
+    offShow: offShow(row),
     // Only the owner's own pick (lib/character-tags.ts): the automatic ones are re-read live on the form.
     ownTags: tags?.source === "owner" ? tags.tags : null,
     extras: row.extras ?? {},
@@ -94,7 +98,7 @@ export default async function EditCharacterPage({ params }: { params: Promise<{ 
     // The same portrait the card shows (lib/game.ts getPublicCharacter): the newest approved one.
     portrait: portraitId ? `/api/assets/${portraitId}` : null,
     thisWeek: isOwnUpdate(row.this_week) ? row.this_week!.text : null,
-    thisWeekDealt: dealtEvent(id, seasonIdAt(new Date())),
+    thisWeekDealt: row.brought_at ? null : dealtEvent(id, seasonIdAt(new Date())),
     signedIn: auth?.authenticated ?? false,
     // Go deeper's what they're hiding (lib/cast-secrets.ts own secrets): one that already slipped on a date stays either way.
     hiding: hiding.map((h) => h.secret),

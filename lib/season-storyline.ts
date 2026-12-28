@@ -18,8 +18,10 @@
  *    words that would give one away. Whoever prints a storyline can't spoil a date with it.
  *  - Null on a classic month, or before the cast is picked.
  */
-import { facesOf, houseOf, leadVerdicts, verdictsSince, type CeremonyFace, type Verdict } from "./ceremony";
+import { offShowSql } from "./brought";
+import { faceIn, facesOf, houseOf, leadVerdicts, verdictsSince, type CeremonyFace, type Verdict } from "./ceremony";
 import type { Db } from "./db";
+import { shortName } from "./names";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { nextCeremonySunday } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
@@ -27,6 +29,7 @@ import { SEASON_ROLES, type SeasonRole } from "./season-rivalry";
 import { seasonIdOf } from "./season-window";
 import { soft } from "./soft";
 import { tensions, type Tension } from "./story-state";
+import { mentions } from "./text";
 
 export type Storyline = CeremonyFace & {
   character_id: string;
@@ -130,7 +133,11 @@ export async function seasonStorylines(db: Db, now: Date = new Date()): Promise<
   if (!lead) return null;
   const heldOn = nextCeremonySunday(def, now);
   const [all, held, eps, rivalries, since] = await Promise.all([
-    db.query<{ character_id: string }>(`select character_id from season_casts where season_id = $1 and source = 'suitor' order by slot`, [seasonId]),
+    db.query<{ character_id: string; gone: string | null }>(
+      `select s.character_id, case when ${offShowSql("c")} then c.name end as gone
+         from season_casts s join characters c on c.id = s.character_id where s.season_id = $1 and s.source = 'suitor' order by s.slot`,
+      [seasonId],
+    ),
     db.query<{ week: number; remaining: string[] | null; eliminated_by_vote: string | null; eliminated_by_lead: string | null }>(
       `select week, remaining, eliminated_by_vote, eliminated_by_lead from ceremonies where season_id = $1 and held_at is not null order by held_on`,
       [seasonId],
@@ -152,7 +159,9 @@ export async function seasonStorylines(db: Db, now: Date = new Date()): Promise<
     tensions(db, seasonId, { now }).catch(soft("storylines: the tensions", [] as Tension[])),
     heldOn ? verdictsSince(db, seasonId, heldOn, false, now) : Promise.resolve(null),
   ]);
-  const suitors = all.rows.map((r) => r.character_id);
+  const suitors = all.rows.flatMap((r) => (r.gone ? [] : [r.character_id]));
+  // Off the show since (lib/brought.ts): nobody else's line to camera is picked for naming them either.
+  const gone = all.rows.flatMap((r) => (r.gone ? [shortName(r.gone)] : []));
   const week = since ? await leadVerdicts(db, lead, inPlay, since, now) : [];
   const totals = new Map<string, number>();
   for (const e of eps.rows) totals.set(e.suitor, (totals.get(e.suitor) ?? 0) + 1);
@@ -165,10 +174,14 @@ export async function seasonStorylines(db: Db, now: Date = new Date()): Promise<
     rivalries,
     lead,
     roles: SEASON_ROLES[seasonId] ?? {},
-    lines: eps.rows.filter((e): e is { id: string; suitor: string; line: string } => Boolean(e.line?.trim())).map((e) => ({ suitor: e.suitor, line: e.line.trim(), episode_id: e.id })),
+    lines: eps.rows.flatMap((e) => {
+      const line = e.line?.trim();
+
+      return line && !gone.some((name) => mentions(line, name, "u")) ? [{ suitor: e.suitor, line, episode_id: e.id }] : [];
+    }),
   });
   const { faces, roses } = await facesOf(db, [lead, ...suitors]);
-  const face = (id: string): CeremonyFace => faces.get(id) ?? { id, name: "A suitor", hue: null, portrait: null, house: false };
+  const face = faceIn(faces);
   return {
     season_id: seasonId,
     lead: { ...face(lead), rose: roses.get(lead) ?? null },

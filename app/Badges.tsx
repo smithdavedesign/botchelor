@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { invitePath } from "@/lib/leagues";
 import { badgeLabel } from "@/lib/rules";
-import { seasonLabel, type Badge, type PodiumEntry } from "@/lib/seasons";
+import { seasonWords } from "@/lib/season-clock";
+import type { Badge, PodiumEntry } from "@/lib/seasons";
 import { fillNodes } from "@/app/fillNodes";
 import { english, type T } from "@/lib/i18n/translate";
 
@@ -20,7 +21,7 @@ export function Podium({ entries, t = english }: { entries: PodiumEntry[]; t?: T
 }
 
 /** The viewer's own badges, across their leagues, newest season first. */
-export function BadgeList({ badges, t = english }: { badges: Badge[]; t?: T }) {
+export function BadgeList({ badges, t = english, locale = "en" }: { badges: Badge[]; t?: T; locale?: string }) {
   return (
     <ul className="list">
       {badges.map((badge) => (
@@ -28,7 +29,7 @@ export function BadgeList({ badges, t = english }: { badges: Badge[]; t?: T }) {
           {fillNodes(t("{span} in {link} {span2}"), { span: <span className={`medal medal-${badge.place}`}>{badgeLabel(badge.place)}</span>, link: <Link href={invitePath(badge.league_id)}>
             <strong>{badge.league_name}</strong>
           </Link>, span2: <span className="muted">
-            {fillNodes(t("· {seasonLabel} · {points} points"), { seasonLabel: seasonLabel(badge.season_id), points: badge.points })}
+            {fillNodes(t("· {seasonLabel} · {points} points"), { seasonLabel: seasonWords(badge.season_id, t, locale), points: badge.points })}
           </span> })}
         </li>
       ))}

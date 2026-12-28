@@ -300,6 +300,29 @@ describe("the photo message in the after-date text", () => {
     expect(tampered.ok && tampered.view.messages.some((m) => m.photo)).toBe(false);
   });
 
+  it("shows the snapshot again once the photo is one of a character that has gone off the show, unless it's theirs", async () => {
+    const { creator, character, episode } = await setupEpisode("second_date");
+    const me = userIdOf(creator);
+    const r = await sendAfterDateText(t.db, { userId: me, episodeId: episode.id });
+    if (!r.ok) throw new Error(r.error);
+    await t.db.query(`insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility) select 'theirs', 'somebody-else', false, 'Oz', 30, bio, traits, want, dealbreaker, 'public' from characters where id = $1`, [character.id]);
+    const asset = await recordAsset(t.db, { character_id: "theirs", kind: "photo", source_type: "generated", source_model: "test", prompt: "a selfie together", url: "data:image/png;base64,iVBORw0KGgo=", content_rating: "pg" });
+    await reviewAsset(t.db, asset, "approved", "test");
+    await t.db.query(`insert into date_photos (asset_id, episode_id, owner_id, style) values ($1, $2, 'somebody-else', 'selfie')`, [asset, episode.id]);
+
+    const src = async () => {
+      const thread = await getThread(t.db, me, r.thread_id);
+
+      return thread.ok && thread.view.messages.find((m) => m.photo)?.photo?.src;
+    };
+
+    expect(await src()).toBe(`/api/assets/${asset}`);
+    await t.db.query(`update characters set visibility = 'private', brought_at = now() where id = 'theirs'`);
+    expect(await src()).toBe(`/api/og/date-photo/${episode.id}`);
+    await t.db.query(`update characters set owner_id = $1 where id = 'theirs'`, [me]);
+    expect(await src()).toBe(`/api/assets/${asset}`);
+  });
+
   it("is not a line the character said: it stays out of the reply's turns, the prompt is told it was sent, and it has no voice note", async () => {
     const { creator, episode } = await setupEpisode("second_date");
     const me = userIdOf(creator);

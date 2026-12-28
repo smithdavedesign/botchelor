@@ -3,6 +3,7 @@
  * /create) can use it: lib/assets.ts pulls in sharp (lib/compact-image.ts), which can't build for the browser.
  */
 import { artStyleSql, HOUSE_LOOK_VERSION } from "./art-style";
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { HOUSE_PORTRAIT_IDS } from "./portraits";
 
@@ -36,6 +37,12 @@ export const portraitPathSql = (alias: string): string =>
                  when portrait_asset.url ~ '^/cast/[A-Za-z0-9_.-]+\\.(webp|png|jpe?g)$' then portrait_asset.url
                  else '/api/assets/' || portrait_asset.id end `,
   )})`;
+
+/**
+ * The same on a date two people had, for `viewer` (a text expression, null for nobody): null for one that's off the show
+ * and somebody else's, whose picture they can't open (lib/kept-files.ts).
+ */
+export const portraitForSql = (alias: string, viewer: string): string => `case when ${knownToSql(alias, viewer)} then ${portraitPathSql(alias)} end`;
 
 /**
  * Each character in a list already loaded, with its portrait (portraitPathSql) in one query: for lists built from

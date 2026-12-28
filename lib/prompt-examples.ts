@@ -121,6 +121,7 @@ export async function examplesFor(tagId: string): Promise<PromptExample[]> {
   }
 }
 
-export function resetPromptExamplesForTests(): void {
+/** The next page scans the showcase afresh: a character went off the show (lib/off-show.ts). */
+export function forgetPromptExamples(): void {
   cache = null;
 }

@@ -115,6 +115,7 @@ another name shows up as a value: its doc says how it defaults.
 | `HOUSE_ROOM_TEXTS` | `lib/afterglow.ts` | show.yaml | docs/hosting.md, docs/relationship-graph.md |
 | `HOUSE_SCENES` | `lib/house-scenes.ts` +1 | show.yaml | docs/PRDs/social-network.md, docs/agents-and-people.md +3 |
 | `HOUSE_TEXTS` | `lib/house-texts.ts` | show.yaml | docs/character-depth.md, docs/companions.md +1 |
+| `IMPORT_DOOR` | `lib/bring.ts` | show.yaml | docs/flows.md, docs/hosting.md +1 |
 | `IMPORT_MEMORIES` | `lib/import-history.ts` | show.yaml | docs/companions.md, docs/flows.md +3 |
 | `LIFE_DATES_PER_DAY` | `lib/character-life.ts` +1 | show.yaml | docs/companions.md, docs/hosting.md +1 |
 | `LIFE_DAYS` | `lib/life-days.ts` | show.yaml | docs/PRDs/cross-mode-memory.md |
@@ -247,7 +248,7 @@ another name shows up as a value: its doc says how it defaults.
 | `COMMIT_SHA` | `lib/deploy.ts` | show.yaml, app.yaml | **nowhere else** |
 | `COMPANION_FREE_ALL_PER_DAY` | `lib/companion-plan.ts` | - | docs/companions.md |
 | `COMPANION_FREE_PER_DAY` | `lib/companion-plan.ts` | - | docs/audits/2026-11-11-design-vs-live-and-ux-audit.md, docs/companions.md |
-| `COMPANION_GUEST_REPLIES` | `lib/companion-shared.ts` | - | docs/companions.md |
+| `COMPANION_GUEST_REPLIES` | `lib/companion-shared.ts` | - | docs/companions.md, docs/flows.md |
 | `COMPANION_LIVE` | `lib/companion-call-voice.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +2 |
 | `COMPANION_LIVE_BUNDLE` | `lib/companion-shared.ts` | - | docs/companions.md |
 | `COMPANION_LIVE_INCLUDED` | `lib/companion-shared.ts` | - | docs/companions.md |

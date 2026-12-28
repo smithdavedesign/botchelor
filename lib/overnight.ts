@@ -17,6 +17,7 @@
  *
  * Sacred rule: nothing here touches points, odds, pairings or endings.
  */
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import type { SeeAgain } from "./inner-life";
 import {
@@ -289,7 +290,8 @@ export async function overnightMarks(
         and e.setup->>'${OVERNIGHT_KEY}' = 'true' and e.ending = 'second_date'
         and ((e.visibility = 'public' and ca.visibility = 'public' and cb.visibility = 'public'
               and (select count(*) from reports x where x.episode_id = e.id) < $2)
-             or ($1::text is not null and $1::text in (ca.owner_id, cb.owner_id) and $6::text is null))
+             or ($1::text is not null and $1::text in (ca.owner_id, cb.owner_id) and $6::text is null
+                 and ${knownToSql("ca", "$1::text")} and ${knownToSql("cb", "$1::text")}))
         and ($3::text is null or (r.character_a = $3 and r.character_b = $4))
         and ($5::text is null or $5::text in (r.character_a, r.character_b))
         and ($6::text is null or e.revealed_at > $6::timestamptz)

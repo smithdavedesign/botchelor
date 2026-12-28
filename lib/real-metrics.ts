@@ -208,7 +208,7 @@ export async function loadFacts(db: Db, sinceDays: number, now = new Date()): Pr
     (
       await db.query<{ id: string; first: Date | string }>(
         `select owner_id as id, min(created_at) as first from characters
-          where not is_house and created_via = 'web' and owner_id is not null and ${notPersonaSql()}
+          where not is_house and created_via = 'web' and owner_id is not null and brought_at is null and ${notPersonaSql()}
           group by owner_id having min(created_at) >= $1`,
         [since],
       )

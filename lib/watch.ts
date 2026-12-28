@@ -15,6 +15,8 @@
  */
 import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { isInsider, showCrowd } from "./crowd-threshold";
+import { filmedSql, offShowDateSql, savedVisibilitySql } from "./brought";
+import { dateKeptToOwner, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
 import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql } from "./date-number";
@@ -27,7 +29,7 @@ import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
 import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
 import { SHOW_ID } from "./show-id";
-import { portraitPathSql } from "./assets";
+import { portraitForSql, portraitPathSql } from "./portrait-sql";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
 import { getDirectorModel, getModel, paidDefaultOn } from "./model";
@@ -369,15 +371,15 @@ const ROOM_SELECT = `
   select w.kind, w.host_id, w.starts_at, e.id as episode_id, e.setting, e.goals, e.scenes, e.twist,
          e.finale, e.ending, e.drama_question, e.drama_answer, e.best_line, e.setup, e.transcript,
          e.revealed_at is not null as revealed,
-         a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, ${portraitPathSql("a")} as a_portrait,
-         a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance,
-         b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, ${portraitPathSql("b")} as b_portrait,
-         b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance,
+         a.id as a_id, ${filmedSql("a", "name", "$2::text")} as a_name, a.is_house as a_house, a.avatar_hue as a_hue, ${portraitForSql("a", "$2::text")} as a_portrait,
+         ${filmedSql("a", "pronouns", "$2::text")} as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance,
+         b.id as b_id, ${filmedSql("b", "name", "$2::text")} as b_name, b.is_house as b_house, b.avatar_hue as b_hue, ${portraitForSql("b", "$2::text")} as b_portrait,
+         ${filmedSql("b", "pronouns", "$2::text")} as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance,
          coalesce($2::text in (a.owner_id, b.owner_id), false) as is_creator,
          ${dateNumberSql("e")} as date_number,
          (a.visibility = 'private' and a.owner_id is distinct from $2::text) as a_private,
          (b.visibility = 'private' and b.owner_id is distinct from $2::text) as b_private,
-         ${shotsJsonSql("a.id")} as a_shots, ${shotsJsonSql("b.id")} as b_shots
+         ${shotsJsonSql("a.id", "$2::text")} as a_shots, ${shotsJsonSql("b.id", "$2::text")} as b_shots
     from watch_parties w
     join episodes e on e.id = w.episode_id
     join characters a on a.id = e.character_a
@@ -753,7 +755,7 @@ export async function listLobby(db: Db, now: Date = new Date(), limit = 24): Pro
        join episodes e on e.id = w.episode_id
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
-      where (select count(*) from reports r where r.episode_id = e.id) < $2
+      where (select count(*) from reports r where r.episode_id = e.id) < $2 and not ${offShowDateSql("e")}
         -- An always-on room is only worth opening if its date plays line by line; one whose conversation
         -- couldn't be produced stays reachable by link but isn't offered (the daily job backfills it).
         and (w.kind <> 'template' or jsonb_array_length(e.transcript) > 0)
@@ -810,8 +812,8 @@ export async function listLobby(db: Db, now: Date = new Date(), limit = 24): Pro
 export async function countRecentPrivateDates(db: Db, now: Date = new Date()): Promise<number> {
   const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const { rows } = await db.query<{ n: number }>(
-    `select count(*)::int as n from episodes
-      where visibility = 'private' and created_at >= $1 and creator_id <> $2`,
+    `select count(*)::int as n from episodes e
+      where e.visibility = 'private' and e.created_at >= $1 and e.creator_id <> $2 and not ${offShowDateSql("e")}`,
     [since, SYSTEM_CREATOR_ID],
   );
   return rows[0]?.n ?? 0;
@@ -857,6 +859,7 @@ export async function createPremiereParty(
       message: "This date is private. Make it public or unlisted before hosting a watch party.",
     };
   }
+  refuseIf(await dateKeptToOwner(db, episodeId, userId));
   const existing = (await db.query<{ id: string }>(`select id from watch_parties where episode_id = $1`, [episodeId]))
     .rows[0];
   if (existing) return { ok: true, id: existing.id, room_path: `/watch/${existing.id}` };
@@ -1089,9 +1092,9 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   await db.query(
     `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending,
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup, transcript, generated_with, engine_trace,
-                           turn_meta, inner_life, afterglow, made_for)
+                           turn_meta, inner_life, afterglow, made_for, visibility)
      values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10, $11, $12, $13, $14::jsonb, $15::jsonb, $16, $17::jsonb, $18::jsonb, $19::jsonb, $20::jsonb, $21::jsonb,
-             $22::jsonb, $23::jsonb, $24::jsonb, $25)`,
+             $22::jsonb, $23::jsonb, $24::jsonb, $25, ${savedVisibilitySql("'public'", "$3", "$4")})`,
     [
       episodeId,
       SYSTEM_CREATOR_ID,

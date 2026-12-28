@@ -140,7 +140,9 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
             <Link href={`/characters/${o.taken.id}#partners-${o.taken.id}`}>{fillNodes(t("Change it on {me}'s page"), { me })}</Link>
           </p>
         ) : (
-          <p className="muted">{o.message}</p>
+          <p className="muted">
+            {o.message} {o.href && <Link href={o.href}>{o.link}</Link>}
+          </p>
         ))}
 
       {o.kind !== "unavailable" && o.kind !== "planned" && hasNudge && (

@@ -29,7 +29,9 @@ import { loadCharacter, type Character } from "../character";
 import { postFromCharacter } from "../companion";
 import { datePhotoPath, datePhotoTexts } from "../companion-shared";
 import { datePhotoAlt, datePhotoInChain, realPhotoLines } from "../date-photo";
+import { mayOpenDateSql } from "../date-access";
 import { publicDateSql } from "../date-number";
+import { filmedSql, knownToSql } from "../brought";
 import type { Db } from "../db";
 import { notify } from "../notifications";
 import { pairKey } from "../relationships";
@@ -83,8 +85,8 @@ async function pairOf(db: Db, viewer: string | null, episodeId: string): Promise
     await db.query<{ id: string; setting: string; character_a: string; character_b: string; status: string; venue: string | null; created_at: Date | string; public: boolean }>(
       `select e.id, e.setting, e.character_a, e.character_b, e.status, e.setup->>'venue' as venue, e.created_at,
               (${publicDateSql("e")} and not exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.visibility <> 'public')) as public
-         from episodes e where e.id = $1`,
-      [episodeId],
+         from episodes e where e.id = $1 and (${mayOpenDateSql("e", "$2::text")} or exists (select 1 from admins where user_id = $2::text))`,
+      [episodeId, viewer],
     )
   ).rows[0];
   if (!ep || ep.status !== "ready") return fail(404, "not_found", "No finished date with that id.");
@@ -97,6 +99,8 @@ async function pairOf(db: Db, viewer: string | null, episodeId: string): Promise
     const access = pgAccessFor(viewer, settings.studio.pg, admin, mine);
     if (!access.ok) continue;
     if (!partner) break;
+    // The photo lands in both owners' texts, so neither may be one the other's owner can't know of (lib/brought.ts).
+    if ((access.character.offShow || partner.offShow) && !partner.house && partner.ownerId !== viewer) break;
     return { ok: true, pair: { episode: ep, mine: access.character, partner }, config: access.config, admin: access.admin };
   }
   return fail(404, "not_found", "Date photos are for the people whose characters were on the date.");
@@ -251,11 +255,13 @@ export type ShownDatePhoto = DatePhoto & { episode_id: string; with_id: string; 
 /**
  * Who may see a date's photos (`e` an episodes row, `$viewer` the viewer's id or null): the people who see it in the
  * pair's texts (the header). Anyone once the date aired publicly between two public characters; else the owner of
- * either character.
+ * either character. One made for a character that's off the show opens for its owner alone (lib/kept-files.ts), so
+ * nobody else is shown it (`a` the photo's own row).
  */
 const seenBy = (viewer: string) => `(
   (${publicDateSql("e")} and not exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.visibility <> 'public'))
-  or (${viewer}::text is not null and exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.owner_id = ${viewer}::text)))`;
+  or (${viewer}::text is not null and exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.owner_id = ${viewer}::text)
+    and not exists (select 1 from characters kept where kept.id = a.character_id and not ${knownToSql("kept", `${viewer}::text`)})))`;
 
 const SHOWN_COLUMNS = `d.asset_id, d.style, d.created_at, e.id as episode_id`;
 const SHOWN_JOIN = `from date_photos d
@@ -286,7 +292,7 @@ export async function episodeDatePhotos(db: Db, episodeId: string, viewer: strin
 /** The photos from one character's dates, newest first, with who each was with, for whoever may see each date (`seenBy`). */
 export async function characterDatePhotos(db: Db, characterId: string, viewer: string | null, limit = 12): Promise<ShownDatePhoto[]> {
   const { rows } = await db.query<ShownRow>(
-    `select ${SHOWN_COLUMNS}, w.id as with_id, w.name as with_name ${SHOWN_JOIN}
+    `select ${SHOWN_COLUMNS}, w.id as with_id, ${filmedSql("w", "name", "$2::text")} as with_name ${SHOWN_JOIN}
        join characters w on w.id = case when e.character_a = $1 then e.character_b else e.character_a end
       where (e.character_a = $1 or e.character_b = $1) and ${seenBy("$2")}
       order by d.created_at desc, d.asset_id desc limit $3`,

@@ -11,6 +11,7 @@
 import { randomUUID } from "node:crypto";
 import { CUPID_PER_DAY, CUPID_REASON_MAX } from "./agent-board-shared";
 import { ensureAgentHandle } from "./agent-handle";
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { isHouseBotSql } from "./house-bots";
 import { notify } from "./notifications";
@@ -46,7 +47,7 @@ export async function proposeMatch(
   if (reason.length > CUPID_REASON_MAX) return fail("reason_long", `Keep the reason to one line: ${CUPID_REASON_MAX} characters at most (that was ${reason.length}).`);
   if (!checkShowText({ reason }).ok) return fail("reason_refused", "That reason can't go on the board: keep it PG and about the two characters.");
 
-  const sides = (await db.query<Side>(`select id, name, owner_id, visibility, is_house from characters where id = any($1)`, [[input.a, input.b]])).rows;
+  const sides = (await db.query<Side>(`select id, name, owner_id, visibility, is_house from characters c where id = any($1) and ${knownToSql("c", "$2::text")}`, [[input.a, input.b], proposerId])).rows;
   const a = sides.find((s) => s.id === input.a);
   const b = sides.find((s) => s.id === input.b);
   if (!a || !b) return fail("character_not_found", "One of those characters doesn't exist (search_characters finds ids).");
@@ -169,6 +170,7 @@ export async function cupidRecord(db: Db, proposerId: string, limit = 20): Promi
     `select ca.name as a, cb.name as b, h.reason, h.hit_at, h.created_at
        from (${HITS_SQL} and mp.proposer_id = $1) h
        join characters ca on ca.id = h.character_a join characters cb on cb.id = h.character_b
+      where ${knownToSql("ca", "$1::text")} and ${knownToSql("cb", "$1::text")}
       order by h.created_at desc`,
     [proposerId],
   );

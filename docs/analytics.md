@@ -51,7 +51,8 @@ cards repeats these definitions):
 |---|---|---|
 | New people | People whose first action was in the period: a character, a date, a prediction, a rating or review, a follow, a line vote, a chat, reaction or poll vote in a watch room, an account. Only watching a room doesn't count (a heartbeat can't tell a person from a crawler running the page's scripts: on 2026-10-22, 41 of 44 watch-room identities had done nothing else). Agents never count. | every action table, all time, for the first one |
 | Accounts created | New accounts (password or Google). People only. | `accounts` |
-| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). | `characters` |
+| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). One brought from another app isn't in it, here or in the funnel, Real use and the creator journey. | `characters` |
+| Characters brought | Brought here from another app by a person, counted apart. | `characters.brought_at` |
 | Dates started | Dates booked: on the web, over MCP, or with a house character on them. | `episodes.created_at` |
 | Dates aired | Dates revealed to the audience in the period. | `episodes.revealed_at` |
 | Second-date rate | First dates (not follow-ups) that aired in the period whose couple booked a second date within 7 days of airing. | `episodes.followup_of` |
@@ -183,7 +184,10 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `section_seen` | A part of the page marked `data-track-area` has been on screen for a second (40% of it, or 40% of the screen for a tall one), once per page view (2026-12-06). Passive like `page_view`: never "engaged", never ends a bounce or a glance | `area` |
 | `create_opened` | /create opens | — |
 | `import_opened` | /import opens (the Character.AI rescue door; 2026-11-14) | — |
-| `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (`cai` through the rescue door; absent otherwise) |
+| `bring_sent` | The short form on /import made a character and its chat (`app/import/BringForm.tsx`; 2026-12-28) | `from` (`cai`, `file` from the export reader, `other`), `left_off`, `call_you` (whether they filled those in); never the words |
+| `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `long`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
+| `bring_first_text` | The character's first text there (`lib/brought-hello.ts`; the server's own event) | `how` (`model`, `written`), `ms`, `cost` |
+| `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (the door it was opened by: `cai`, `cai-paste`, `builder`, `casting`, `switching`; absent when none is said) |
 | `import_failed` | /import refused a paste or couldn't hand it over | `reason` (`empty`, `minor`, `real_person`, `unreadable`, `storage`), `from` |
 | `import_history_started` | /import sent a history to the reader ("Bring their history", `lib/import-history.ts`; 2026-11-15) | `pasted` (the second box had text), `card` (the card's own scenario, examples or lorebook were read), `trimmed`, `from`; never the text or its length |
 | `import_history_kept` | The person left the checklist | `offered`, `kept`, `character`, `us`, `voice` (kept, by where they go), `edited` (kept lines they reworded), `skipped`, `from`: counts only |
@@ -232,10 +236,11 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
   `direct`). The 18+ gate passes through what the page someone was headed to carried. **Tag every launch link** with
   `?utm_source=<site>&utm_medium=<social|community|email>&utm_campaign=<name>&utm_content=<place>` to see it by name
   (docs/launch-kit.md has the season's links).
-- **Never sent:** anything typed (inputs, textareas, `[data-private]`), full referrer URLs, IPs, query strings. Nothing
-  at all from previews and local runs, automated browsers, the owner's browsers (`?repohq-notrack=1`) or with analytics
-  cookies off: the same rule as the funnel beacon (`app/funnel.ts` `trackingAllowed`). The route also drops bots and
-  caps a browser at 400 events per 10 minutes.
+- **Never sent:** anything typed, anything pressed inside `[data-private]` (a person's own words, and where to get help
+  in a crisis, wherever it shows), full referrer URLs, IPs, query strings. Nothing at all from previews and local runs,
+  automated browsers, the owner's browsers (`?repohq-notrack=1`) or with analytics cookies off: the same rule as the
+  funnel beacon (`app/funnel.ts` `trackingAllowed`). The route also drops bots and caps a browser at 400 events per 10
+  minutes.
 - **Our own traffic:** rows signed in as anyone `loadOurIds` names, and every row from those browsers, are left out
   unless "Include our own traffic" is on.
 - **The tab:** visitors (new ones), visits, page views, time per visit and the one-page-no-click share, against the
@@ -274,6 +279,29 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 - **"Turned on texts"** (`push_opted`): visitors with a `push_subscribed` event, after "Heard from their character".
 - Kept 400 days (`lib/retention.ts`); deleting an account deletes its rows and its browsers' rows.
 
+## The short form on /import: did it work? (2026-12-28)
+
+What it's for is somebody coming back to a character they brought, so that's what it's judged by, not how many are made:
+**of the first 100 visitors to open /import with it live, at least 8 write to a character they brought and write to it
+again 12 hours to 14 days after their first message.** From `companion_threads.brought` and `companion_messages`, so it
+needs no event and counts nobody twice:
+
+```sql
+with first as (
+  select t.id, t.user_id, min(m.created_at) as at
+    from companion_threads t join companion_messages m on m.thread_id = t.id and m.role = 'user'
+   where t.brought is not null group by t.id, t.user_id)
+select count(distinct user_id) as wrote,
+       count(distinct user_id) filter (where exists (
+         select 1 from companion_messages m where m.thread_id = first.id and m.role = 'user'
+            and m.created_at between first.at + interval '12 hours' and first.at + interval '14 days')) as came_back
+  from first;
+```
+
+On the way there: `import_opened` (from=cai and the rest) → `bring_sent` → a first message. `bring_refused` says which box
+and why, and `bring_first_text` whether the first text was the model's or the written one, and how long it took. A brought
+thread's `brought` says where they came from (`cai`, `file`, `other`) and how its first text got written (`said`).
+
 ## Sections: seen → clicked (2026-12-06)
 
 Dave asked "Do we track content and component engagement?". Clicks always carried their `area`, but nothing said how many
@@ -296,7 +324,8 @@ numbers (`lib/metrics-digest.ts`):
 
 - visitors, against the day before, and how many of the day's new visitors have come back on a later day so far;
 - the funnel steps that matter: made a character, started a date, watched one end, made an account, clicked Buy, and
-  opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`);
+  opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`); then the
+  characters brought from another app, which nobody made here (`characters.brought_at`);
 - money in: paid orders by kind and new plans, from `orders` and `plan_entitlements`;
 - the top three sources and pages.
 - product health (2026-12-09, `loadHealth`): **activation** (of the last 7 days' new visitors, how many made a

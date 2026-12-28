@@ -6,6 +6,10 @@ import { checkAdultText, checkFields, checkShowText, factSaysUnder18, saysUnder1
 // "<a|one … nine> hundred [and] <number>") is read as one number, always 21 or more. Every age under 18 is still refused.
 describe("an age in words", () => {
   const adult = [
+    "She's 5 years older than me and never lets me forget it.",
+    "He's ten years my senior.",
+    "I'm fifteen years older than him.",
+    "They're 7 years apart.",
     "sixty-eight years old, slightly wrong, still lit",
     "She is sixty-eight years old.",
     "twenty-five years old and new in town",
@@ -36,6 +40,7 @@ describe("an age in words", () => {
   });
 
   const minor = [
+    "He's 15 years old and older than he looks.",
     "eight years old",
     "she is eight",
     "an eight-year-old",

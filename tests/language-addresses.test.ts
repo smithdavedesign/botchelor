@@ -82,6 +82,14 @@ describe("the proxy", () => {
     expect(res.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe("es");
     expect(res.headers.get("content-security-policy-report-only")).toContain("'nonce-");
     expect(page("https://botchelor.com/ko").headers.get("x-middleware-rewrite")).toMatch(/^https:\/\/botchelor\.com\/?$/);
+    // A free tool's style has a page of its own, and so an address per language.
+    const style = page("https://botchelor.com/ja/tools/oc-name-generator/fantasy?kind=feminine");
+    expect(style.headers.get("x-middleware-rewrite")).toBe("https://botchelor.com/tools/oc-name-generator/fantasy?kind=feminine");
+    expect(style.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe("ja");
+    // So has what the compatibility test's form opens, which isn't a page to find but answers in the language it was asked in.
+    const result = page("https://botchelor.com/es/tools/oc-chemistry-test/result?a_name=Ana&b_name=Leo&in=es");
+    expect(result.headers.get("x-middleware-rewrite")).toBe("https://botchelor.com/tools/oc-chemistry-test/result?a_name=Ana&b_name=Leo&in=es");
+    expect(result.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe("es");
   });
 
   it("never takes the language from the request itself", () => {
@@ -95,6 +103,9 @@ describe("the proxy", () => {
       ["https://botchelor.com/en/watch", "https://botchelor.com/watch"],
       ["https://botchelor.com/es/terms", "https://botchelor.com/terms"],
       ["https://botchelor.com/de/characters/abc?x=1", "https://botchelor.com/characters/abc?x=1"],
+      // The places' names are English words, and a ship keeps the one address people share.
+      ["https://botchelor.com/es/tools/place-name-generator/cozy?batch=2", "https://botchelor.com/tools/place-name-generator/cozy?batch=2"],
+      ["https://botchelor.com/es/ship/juniper/dex", "https://botchelor.com/ship/juniper/dex"],
     ]) {
       const res = page(from);
       expect([res.status, res.headers.get("location")], from).toEqual([308, to]);

@@ -12,12 +12,14 @@
  * date booked on the shared budget "using texts as consent"; David: fix it). A second date is a choice about this one
  * person, so their owner makes it.
  */
+import { filmedSql, knownToSql } from "./brought";
 import type { Db } from "./db";
+import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql, publicDateSql } from "./date-number";
 import { takenWith } from "./partners";
 import { loadRelationship, type End, type Plan, type PlanSource } from "./relationships";
 import { isHouseBotAgent } from "./house-bots";
-import { DELETED_OWNER, type Ending } from "./rules";
+import { DELETED_OWNER, type DateVisibility, type Ending } from "./rules";
 import { secondDateFreeNow } from "./allowance";
 import { nextDatePlace, planFromChain, plannedPlanOf, type PlannedPlan } from "./next-date-place";
 import { shortName } from "./names";
@@ -28,7 +30,7 @@ import { venueName } from "./venues";
 type DateRow = {
   id: string;
   status: string;
-  visibility: "public" | "private" | "unlisted";
+  visibility: DateVisibility;
   ending: Ending | null;
   sides: { wants_another: boolean }[] | null;
   a_id: string;
@@ -40,6 +42,7 @@ type DateRow = {
   a_open: boolean;
   b_open: boolean;
   planned: string | null;
+  /** A block between the two owners, or the other one left the show since (lib/brought.ts). */
   blocked: boolean;
   /** Which date this one was for the couple (1 for a first date). */
   date_number: number;
@@ -59,9 +62,9 @@ type DateRow = {
   later_own: boolean | null;
 };
 
-async function loadDate(db: Db, episodeId: string): Promise<DateRow | null> {
+async function loadDate(db: Db, episodeId: string, viewerId: string): Promise<DateRow | null> {
   const { rows } = await db.query<DateRow>(
-    `select e.id, e.status, e.visibility, e.ending, e.sides, a.id as a_id, b.id as b_id, a.name as a_name, b.name as b_name,
+    `select e.id, e.status, e.visibility, e.ending, e.sides, a.id as a_id, b.id as b_id, ${filmedSql("a", "name", "$2::text")} as a_name, ${filmedSql("b", "name", "$2::text")} as b_name,
             a.owner_id as a_owner, b.owner_id as b_owner, a.open_to_dates as a_open, b.open_to_dates as b_open,
             (select f.id from episodes f where f.followup_of = e.id limit 1) as planned,
             coalesce(${dateNumberSql("e")}, 1) as date_number,
@@ -71,10 +74,11 @@ async function loadDate(db: Db, episodeId: string): Promise<DateRow | null> {
                            or (p.character_a = e.character_b and p.character_b = e.character_a))
                          and ${publicDateSql("p")})) as next_number,
             later.id as later_id, later.number as later_number, later.own as later_own,
-            exists (select 1 from blocks bl
-                     where a.owner_id is not null and b.owner_id is not null
-                       and ((bl.blocker_id = a.owner_id and bl.blocked_id = b.owner_id)
-                         or (bl.blocker_id = b.owner_id and bl.blocked_id = a.owner_id))) as blocked
+            (not ${knownToSql("a", "$2::text")} or not ${knownToSql("b", "$2::text")}
+              or exists (select 1 from blocks bl
+                          where a.owner_id is not null and b.owner_id is not null
+                            and ((bl.blocker_id = a.owner_id and bl.blocked_id = b.owner_id)
+                              or (bl.blocker_id = b.owner_id and bl.blocked_id = a.owner_id)))) as blocked
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
@@ -84,8 +88,8 @@ async function loadDate(db: Db, episodeId: string): Promise<DateRow | null> {
             and p.id <> e.id and p.varies_episode_id is null and p.followup_of is distinct from e.id
             and p.created_at > (select min(r.created_at) from second_date_requests r where r.episode_id = e.id)
           order by p.created_at limit 1) later on true
-      where e.id = $1`,
-    [episodeId],
+      where e.id = $1 and ${mayOpenDateSql("e", "$2::text")}`,
+    [episodeId, viewerId],
   );
   return rows[0] ?? null;
 }
@@ -143,7 +147,7 @@ export type SecondDateState = {
 
 /** The second-date state of a date, as one of its owners sees it. */
 export async function secondDateState(db: Db, episodeId: string, userId: string, asCharacter?: string | null): Promise<SecondDateState | null> {
-  const d = await loadDate(db, episodeId);
+  const d = await loadDate(db, episodeId, userId);
   if (!d) return null;
   // #1104 (the 2026-10-31-1401 run: plan_second_date with Hettie's character_id answered as Dewey): both characters yours,
   // the one you name is yours here; otherwise side A, as before.
@@ -328,14 +332,9 @@ export async function pendingSecondDateYeses(
   return out;
 }
 
-const STRICTNESS = { public: 0, unlisted: 1, private: 2 } as const;
-type Visibility = keyof typeof STRICTNESS;
-
-/** The stricter of two visibilities: a second date is never more public than the date it follows. */
-export const stricter = (x: Visibility, y: Visibility): Visibility => (STRICTNESS[x] >= STRICTNESS[y] ? x : y);
-
 export type SecondDateCheck =
-  | { ok: true; followupOf: string; visibility: Visibility; dateNumber: number }
+  /** `visibility`: the first date's, which this one is never more public than (lib/rules.ts stricter). */
+  | { ok: true; followupOf: string; visibility: DateVisibility; dateNumber: number }
   | { ok: false; status: number; error: string; message: string };
 
 /**
@@ -350,9 +349,8 @@ export async function checkSecondDate(
   ownId: string,
   partnerId: string,
   episodeId: string,
-  requested: Visibility | undefined,
 ): Promise<SecondDateCheck> {
-  const d = await loadDate(db, episodeId);
+  const d = await loadDate(db, episodeId, userId);
   const no = (status: number, error: string, message: string): SecondDateCheck => ({ ok: false, status, error, message });
   if (!d) return no(404, "episode_not_found", "That date doesn't exist.");
   const mine = d.a_owner === userId && d.a_id === ownId ? "a" : d.b_owner === userId && d.b_id === ownId ? "b" : null;
@@ -373,7 +371,7 @@ export async function checkSecondDate(
     const yes = (await db.query(`select 1 from second_date_requests where episode_id = $1 and user_id = $2`, [episodeId, partnerOwner])).rows.length > 0;
     if (!yes) return no(409, "needs_their_yes", `${d[`${theirs}_name`]}'s creator hasn't said yes to a second date yet.`);
   }
-  return { ok: true, followupOf: episodeId, visibility: stricter(requested ?? d.visibility, d.visibility), dateNumber: d.next_number };
+  return { ok: true, followupOf: episodeId, visibility: d.visibility, dateNumber: d.next_number };
 }
 
 /** #2615: where a plan was said, as plan_from names it (lib/relationships.ts PlanSource). */

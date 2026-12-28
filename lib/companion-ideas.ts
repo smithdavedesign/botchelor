@@ -28,6 +28,7 @@ import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
 import { isNotEnglish } from "./language";
 import type { Model, Usage } from "./model";
+import { shortName } from "./names";
 import type { RoleplayTerms } from "./roleplays";
 import { checkFamilyTalk } from "./safety";
 import { maybeCrisis } from "./step-in";
@@ -104,7 +105,7 @@ export function storedIdeas(raw: unknown): CompanionIdea[] {
 }
 
 export function ideasPrompt(t: Pick<IdeasThread, "name" | "register" | "place" | "roleplay">): string {
-  const first = t.name.split(/\s+/)[0] || t.name;
+  const first = shortName(t.name);
   return [
     `You help one person decide what to send next in a conversation they're having with ${t.name}, an AI character on Botchelor, a PG dating show. You are not ${first}, and you never write ${first}'s side.`,
     t.register === "text"
@@ -157,7 +158,7 @@ const said = (text: string, max = 400) => {
  * only a scene's stage direction is read.
  */
 export function threadLines(rows: readonly Pick<LineRow, "role" | "text" | "action" | "marker" | "scene" | "via">[], name: string): string[] {
-  const first = name.split(/\s+/)[0] || name;
+  const first = shortName(name);
   const out: string[] = [];
   for (const m of rows) {
     if (m.role === "system") {

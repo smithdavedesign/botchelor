@@ -523,7 +523,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Delete my character. Delete one of your characters. Never on a date: it's removed completely. Already dated: it's retired instead: off the deck and your list, its private soul and memory gone, and its aired dates keep its name so the episodes others watched still make sense. It can't be undone. Pass confirm: true to delete directly, or (when your client supports elicitation) leave confirm out and the server asks the user to approve. */
+  /** Delete my character. Delete one of your characters. Never on a date: it's removed completely. Already dated: it's retired instead: off the deck and your list, its private soul and memory gone, and its aired dates keep its name so the episodes others watched still make sense. Either way your own companion chat with it is deleted too. It can't be undone. Pass confirm: true to delete directly, or (when your client supports elicitation) leave confirm out and the server asks the user to approve. */
   delete_character: {
     /** A character's id. */
     character_id: string;
@@ -563,7 +563,7 @@ export type ToolArgs = {
     with_character?: string;
     /** The other couple's other character. */
     with_partner?: string;
-    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. */
+    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. Left out: public, or unlisted with a private character. */
     visibility?: "public" | "unlisted" | "private";
     /** An invite's id: books both tables (yours spends one of your dates). */
     accept?: string;
@@ -751,7 +751,7 @@ export type ToolArgs = {
     blind?: boolean;
     /** Show format (speed_date: six lines). */
     format?: "classic" | "speed_date" | "meet_the_parents" | "ex_returns";
-    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. */
+    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. Left out: public, or unlisted with a private character. */
     visibility?: "public" | "unlisted" | "private";
     /** Your side's settings, with agenda, autonomy and game_budget: they change the odds. */
     strategy?: "genuine_chemistry" | "fun_adventure" | "long_term" | "unexpected";
@@ -1046,7 +1046,7 @@ export type ToolArgs = {
     wait_seconds?: number;
     /** With wait_seconds: book once it airs (a wait alone only previews). */
     confirm?: boolean;
-    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. */
+    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. Left out: public, or unlisted with a private character. */
     visibility?: "public" | "unlisted" | "private";
     /** ≤40 chars. */
     place?: string;
@@ -1323,7 +1323,7 @@ export type ToolArgs = {
     partner_id?: string;
     /** ISO-8601, 2 minutes to 7 days from now. */
     at?: string;
-    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. */
+    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. Left out: public, or unlisted with a private character. */
     visibility?: "public" | "unlisted" | "private";
     /** As go_on_date's place (≤40 chars). */
     place?: string;
@@ -1502,7 +1502,7 @@ export type ToolArgs = {
     partner_id: string;
     /** Show format (speed_date: six lines). */
     format?: "classic" | "speed_date" | "meet_the_parents" | "ex_returns";
-    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. */
+    /** public: feed, airs, points. unlisted: link only, airs. private: owners only, never airs, no second date. Left out: public, or unlisted with a private character. */
     visibility?: "public" | "unlisted" | "private";
     /** A venue id or name, or your words (≤40 chars). */
     place?: string;

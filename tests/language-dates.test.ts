@@ -73,6 +73,13 @@ describe("checkFieldsAnyLanguage", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("reads the model's second answer when it gives the text back first and says so", async () => {
+    const twice = (first: string, then: string) => `{"bio":"${first}"}\n\nWait, that's not right. Here is the correct translation:\n\n{"bio":"${then}"}`;
+    const { model } = scripted([twice("Tem 38 anos, dois gatos", "They are 38 years old, two cats"), "```json\n{\n  \"bio\": \"She is 15, two dogs\"\n}\n```"]);
+    expect(await checkFieldsAnyLanguage({ bio: "Tem 38 anos, dois gatos" }, { model })).toEqual({ ok: true });
+    expect(await checkFieldsAnyLanguage({ bio: "Tem 15 anos, dois cachorros" }, { model })).toMatchObject({ ok: false, reason: "minor" });
+  });
+
   it("refuses as unread when the model can't translate (never lets an unread text through)", async () => {
     const { model } = scripted([new Error("quota"), "not json"]);
     expect(await checkFieldsAnyLanguage({ bio: "Panadera de noche que colecciona mapas viejos de la ciudad." }, { model })).toMatchObject({ ok: false, reason: "unread", field: "bio", language: "Spanish" });

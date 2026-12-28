@@ -1,15 +1,18 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
-import { chemistryTest, paramsFrom, readChemistry, readNamePair } from "@/lib/chemistry-test";
+import { paramsFrom, readChemistry, readNamePair, typedIn } from "@/lib/chemistry-test";
+import { chemistryTypedIn } from "@/lib/chemistry-words";
 import { ENDING_LABELS } from "@/lib/rules";
 import { trueLove } from "@/lib/true-love";
 
 const SIZE = { width: 1200, height: 630 };
+
 // The site's palette (app/globals.css), as the other share cards use it.
 const INK = "#241022";
 const MUTED = "#6a5a6f";
 const PAPER = "#fdf6f4";
 const ACCENT = "#e5356b";
+
 /** A card is a pure function of its address (no database, no model), so the edge can keep it for a day. */
 const CACHE = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
 
@@ -19,13 +22,18 @@ type Card = { names: string; score: string; unit: string; line: string; foot: st
 function cardFor(search: URLSearchParams): Card | null {
   const params = paramsFrom(search);
   const names = readNamePair(params);
+
   if (names) {
     if (!names.ok) return null;
+
     return { names: `${names.a} × ${names.b}`, score: String(trueLove(names.a, names.b).score), unit: "%", line: "By the letters of TRUE LOVE", foot: "Just for fun." };
   }
+
   const read = readChemistry(params);
+
   if (!read.ok) return null;
-  const { score, ending } = chemistryTest(read.a, read.b);
+  const { score, ending } = chemistryTypedIn(typedIn(params), read.a, read.b);
+
   return { names: `${read.a.name} × ${read.b.name}`, score: String(score), unit: "/100", line: `On paper: ${ENDING_LABELS[ending].toLowerCase()}`, foot: "For fun. On the show, the engine decides." };
 }
 
@@ -37,6 +45,7 @@ function cardFor(search: URLSearchParams): Card | null {
  */
 export function GET(req: NextRequest) {
   const card = cardFor(req.nextUrl.searchParams);
+
   return new ImageResponse(
     (
       // Satori (next/og) needs an explicit `display` on every <div> with more than one child.

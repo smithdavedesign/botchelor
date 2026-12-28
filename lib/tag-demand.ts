@@ -162,7 +162,7 @@ export async function artStyleDemand(db: Db): Promise<Demand & { sources: FacetS
     countBy(
       db,
       `select ${artStyleSql("c")} as v, count(*)::int as n from characters c
-        where c.owner_id is not null and not (c.owner_id = any($1::text[])) and not c.is_house
+        where c.owner_id is not null and not (c.owner_id = any($1::text[])) and not c.is_house and c.brought_at is null
           and c.created_at > now() - make_interval(days => $2::int)
         group by 1`,
       [us, DEMAND_DAYS],

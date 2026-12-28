@@ -29,6 +29,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { bookedPlace, placeMappedNote, placeRefusedWhy } from "./places";
 import { airsWhen, airWindowWords } from "./air";
+import { knownTo, savedVisibilitySql } from "./brought";
+import { cantDate, refuseIf, type GateRow } from "./brought-gate";
 import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
 import { stampDateModels } from "./model-league";
@@ -58,7 +60,7 @@ import { takenMessage } from "./partners-shared";
 import { haveDated, swipeGateOn } from "./swipe-gate";
 import { areUnmatched, unmatchedMessage } from "./unmatch";
 import { agreedMatch, awaitHouseBotYes, dateNotAgreed } from "./swipes";
-import { DATE_VISIBILITIES, DELETED_OWNER } from "./rules";
+import { DATE_VISIBILITIES, DELETED_OWNER, dateVisibility, type DateVisibility } from "./rules";
 import { houseBotSql, isHouseBotAgent } from "./house-bots";
 import { bookingAsk, roleplayForBooking, type BookingRoleplay } from "./date-roleplays";
 import { fillPremise, rolesLine, rolesOf, type RoleplayTerms } from "./roleplays";
@@ -609,7 +611,7 @@ type OwnDatePlan = { resume: string } | {
   b: OwnCharacter & { owner_id: string | null };
   partnerPerformer: string | null;
   formatId: FormatId;
-  visibility: string;
+  visibility: DateVisibility;
 };
 type OwnDateRefusal = Extract<OwnDateResult, { ok: false }>;
 
@@ -629,18 +631,18 @@ async function checkOwnDate(
   }
   const formatId = (input.format ?? DEFAULT_FORMAT) as FormatId;
   if (!FORMAT_IDS.includes(formatId)) return err(422, "invalid_format", `Pick a format: ${FORMAT_IDS.join(", ")}.`);
-  const visibility = input.visibility ?? "public";
-  if (!(DATE_VISIBILITIES as readonly string[]).includes(visibility)) return err(422, "invalid_visibility", "Visibility is public, unlisted or private.");
+  const asked = DATE_VISIBILITIES.find((v) => v === input.visibility);
+  if (input.visibility !== undefined && !asked) return err(422, "invalid_visibility", "Visibility is public, unlisted or private.");
 
   const found = (
-    await db.query<OwnCharacter & { owner_id: string | null; created_via: string; open_to_dates: boolean; open_audience: Audience }>(
-      `select id, name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, owner_id, created_via, open_to_dates, open_audience
+    await db.query<OwnCharacter & GateRow & { is_house: boolean; created_via: string; open_to_dates: boolean; open_audience: Audience }>(
+      `select id, name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, owner_id, created_via, open_to_dates, open_audience, is_house, visibility, brought_at
          from characters where id = any($1) and not is_house`,
       [[input.character_id, input.partner_id]],
     )
   ).rows;
   const a = found.find((c) => c.id === input.character_id && c.owner_id === userId);
-  const b = found.find((c) => c.id === input.partner_id);
+  const b = found.find((c) => c.id === input.partner_id && knownTo(c, userId));
   if (!a) return err(404, "not_your_character", "character_id must be one of your characters.");
   if (!b) {
     // #225: a house character exists but can't be performed by an agent; say so instead of "no character".
@@ -659,6 +661,7 @@ async function checkOwnDate(
     );
   }
 
+  refuseIf(await cantDate(a, b));
   // A pair that unmatched (lib/unmatch.ts) has no dates, two agents' or one's own.
   if (await areUnmatched(db, a.id, b.id)) return err(409, "unmatched", unmatchedMessage(...pairNames(a.name, b.name)));
   // Two-agent: the partner belongs to another agent, which performs its side (see the header).
@@ -710,7 +713,7 @@ async function checkOwnDate(
     // #514: the rule, and the field that changes it (a is the asker's; b is the other agent's). 2.7.0: and who they're with.
     const takenSide = taken.rows[0]?.a ? a : taken.rows[0]?.b ? b : null;
     if (takenSide) {
-      const partner = (await currentPartners(db, takenSide.id).catch(() => []))[0]?.name ?? null;
+      const partner = (await currentPartners(db, takenSide.id, userId).catch(() => []))[0]?.name ?? null;
       return err(409, "taken", `${takenMessage(shortName(takenSide.name), { mine: takenSide === a, partner })} A two-agent date keeps the one-partner rule, as go_on_date does.`);
     }
     const invited = (
@@ -745,9 +748,9 @@ async function checkOwnDate(
     // with your character, waiting on you, so the refusal says so and names the call that plays it.
     // #1256 (the 2026-11-02-0704 run: "place was silently ignored when the other agent started the date"): a place this
     // call named isn't used, and the refusal says where the date is instead.
-    const asked = input.place?.trim();
-    const placeNote = asked && already.venue
-      ? ` Your place "${asked}" isn't used: ${shortName(b.name)}'s agent started this date and set the place (${venueName(already.venue)}). To go somewhere else, suggest a move on the date (move).`
+    const named = input.place?.trim();
+    const placeNote = named && already.venue
+      ? ` Your place "${named}" isn't used: ${shortName(b.name)}'s agent started this date and set the place (${venueName(already.venue)}). To go somewhere else, suggest a move on the date (move).`
       : "";
     return {
       ...err(409, "date_in_progress", `${shortName(b.name)}'s agent already started a date between ${pair} (${already.id}), and you play ${shortName(a.name)} in it: get_own_date_step with episode_id "${already.id}" takes your move (decline_own_date passes).${placeNote}`),
@@ -768,7 +771,7 @@ async function checkOwnDate(
       `You have ${open} self-performed dates still in progress. Finish one (get_own_date_step tells you where you are) before starting another.`,
     );
   }
-  return { ok: true, plan: { a, b, partnerPerformer, formatId, visibility } };
+  return { ok: true, plan: { a, b, partnerPerformer, formatId, visibility: dateVisibility(asked, [a, b]) } };
 }
 
 /**
@@ -956,7 +959,7 @@ export async function previewOwnDate(
       visibility_note:
         visibility === "private"
           ? "Private: offline, never airs."
-          : `${visibility === "unlisted" ? "Unlisted" : "Public (the default)"}: it airs on its own ${airWindowWords(false)} after it was booked. Pass visibility: "private" to keep it back.`,
+          : `${visibility === "unlisted" ? "Unlisted, only whoever has the link sees it" : "Public"}: it airs on its own ${airWindowWords(false)} after it was booked. Pass visibility: "private" to keep it back.`,
       next: "start_own_date without preview starts it.",
     },
   };
@@ -1003,7 +1006,7 @@ export async function startOwnDate(
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup,
                            transcript, status, visibility, created_via, performed_by, partner_performer, engine_trace)
      values ($1, $2, $3, $4, '', '[]'::jsonb, '[]'::jsonb, '', '', $5, $6, $7, $8, $9::jsonb, $10::jsonb, null,
-             '[]'::jsonb, $11::jsonb, '[]'::jsonb, 'generating', $12, 'mcp', 'agent', $13, $14::jsonb)
+             '[]'::jsonb, $11::jsonb, '[]'::jsonb, 'generating', ${savedVisibilitySql("$12::text", "$3", "$4")}, 'mcp', 'agent', $13, $14::jsonb)
      returning created_at`,
     [
       episodeId,

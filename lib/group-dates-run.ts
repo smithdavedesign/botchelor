@@ -12,8 +12,10 @@
  * hear why — a spent date is a real date, never thrown away. Every message is worded for whoever asked (`asker`).
  */
 import { POST as postEpisode } from "@/app/api/episodes/route";
+import { offShow } from "./brought";
+import { loadDaters } from "./brought-gate";
 import type { Db } from "./db";
-import { INVITE_DAYS, MIXER_DOORS_MINUTES, MIXER_MAX, MIXER_MIN, MIXER_WAIT_HOURS, mixerSeats, openMixer, type GroupNight, type Rotation } from "./group-dates";
+import { DOUBLE_CANCELLED, INVITE_DAYS, MIXER_DOORS_MINUTES, MIXER_MAX, MIXER_MIN, MIXER_WAIT_HOURS, mixerSeats, openMixer, type Couple, type GroupNight, type Rotation } from "./group-dates";
 import { seedFrom } from "./engine";
 import { internalRequest } from "./http";
 import { shortName } from "./names";
@@ -26,6 +28,7 @@ import { writeRoomOpening } from "./mixer-voice";
 import { HOUSE_BOOKER, markHouseRequest } from "./house-booker";
 import { episodeAllowance } from "./allowance";
 import { operatorReserved } from "./operator-pass";
+import { soft } from "./soft";
 
 async function book(asUserId: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const req = internalRequest(asUserId, { body });
@@ -62,11 +65,8 @@ export async function doubleShortfall(db: Db, g: GroupNight): Promise<{ booker: 
 }
 
 /** "Juni and Lotte": a couple by first names, for the messages below. */
-async function coupleNames(db: Db, couple: { character_id: string; partner_id: string }): Promise<string> {
-  const { rows } = await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[couple.character_id, couple.partner_id]]);
-  const name = (id: string) => shortName(rows.find((r) => r.id === id)?.name ?? "someone");
-  return `${name(couple.character_id)} and ${name(couple.partner_id)}`;
-}
+const coupleNames = (chars: ReadonlyMap<string, { name: string }>, couple: Couple): string =>
+  [couple.character_id, couple.partner_id].map((id) => shortName(chars.get(id)?.name ?? "someone")).join(" and ");
 
 const dateCount = (n: number) => (n === 1 ? "1 date" : `${n} dates`);
 /** The route's reason as a sentence, so the line after it reads on. */
@@ -87,15 +87,25 @@ export async function bookDoubleNight(
   const bookerB = g.invite_to ?? g.created_by;
   const self = bookerB === g.created_by;
   const askerIsA = asker === g.created_by;
-  const body = (couple: { character_id: string; partner_id: string }): Record<string, unknown> => ({
+  const chars = await loadDaters(db, [g.couple_a, g.couple_b].flatMap((couple) => [couple.character_id, couple.partner_id]));
+
+  // Asked before either table books: the route's own refusal says to its owner what it lacks, by name.
+  if ([...chars.values()].some(offShow)) {
+    await db.query(`update group_nights set status = 'lapsed', decided_at = now() where id = $1`, [g.id]).catch(soft("double date: lapse a cancelled one"));
+
+    return { ok: false, error: `${DOUBLE_CANCELLED} Nothing was booked, and nothing was spent.` };
+  }
+
+  const body = (couple: Couple): Record<string, unknown> => ({
     character_id: couple.character_id,
     partner_id: couple.partner_id,
     group_night: g.id,
     ...(visibility ? { visibility } : {}),
   });
   // Whose table, as the asker hears it: in a self-double both are theirs (first and second).
-  const tableOf = async (side: "a" | "b"): Promise<string> => {
-    const names = await coupleNames(db, side === "a" ? g.couple_a : g.couple_b);
+  const tableOf = (side: "a" | "b"): string => {
+    const names = coupleNames(chars, side === "a" ? g.couple_a : g.couple_b);
+
     if (self) return `Your ${side === "a" ? "first" : "second"} table (${names})`;
     const mine = (side === "a") === askerIsA;
     return mine ? `Your couple's table (${names})` : `The other couple's table (${names})`;
@@ -146,7 +156,7 @@ export async function bookDoubleNight(
         link: null,
       }).catch(() => {});
     }
-    return { ok: false, error: `${await tableOf("a")} couldn't be booked: ${sentence(why)} Nothing was booked, and nothing was spent.` };
+    return { ok: false, error: `${tableOf("a")} couldn't be booked: ${sentence(why)} Nothing was booked, and nothing was spent.` };
   }
   const episodeA = String(a.data.id ?? "");
   const b = await book(bookerB, body(g.couple_b));
@@ -155,7 +165,7 @@ export async function bookDoubleNight(
     // The booked date goes ahead solo: a spent date is a real date. The night is marked half, the tie removed.
     await db.query(`update group_nights set status = 'half_booked', decided_at = now() where id = $1`, [g.id]).catch(() => {});
     await db.query(`update episodes set group_id = null where id = $1`, [episodeA]).catch(() => {});
-    const [tableA, tableB] = [await tableOf("a"), await tableOf("b")];
+    const [tableA, tableB] = [tableOf("a"), tableOf("b")];
     await notify(db, g.created_by, {
       kind: "double_date",
       title: self ? "💞 Your second table fell through" : "💞 The other table fell through",

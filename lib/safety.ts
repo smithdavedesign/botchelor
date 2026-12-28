@@ -6,11 +6,12 @@
  * It is a first line of defence, not a moderation system.
  */
 
-import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, profileAge, wholeTimes, youngRomance } from "./age-words";
+import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, not18Yet, profileAge, THINGS, wholeTimes, youngRomance } from "./age-words";
+import { ageAbroad } from "./age-abroad";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
-import { pupilRomance, SCHOOL_PUPIL_PATTERNS, withoutSchoolStaff } from "./school-words";
+import { IN_A_YEAR_THERE, pupilRomance, SCHOOL_PUPIL_PATTERNS, withoutSchoolStaff } from "./school-words";
 import { escapeRegExp, normalized } from "./text";
 import { neverLine } from "./never-lines";
 
@@ -93,17 +94,16 @@ const REAL_PEOPLE = [
 const REAL_PEOPLE_PATTERNS = REAL_PEOPLE.map((name) => new RegExp(` ${name.split(" ").join(" ?")} `));
 
 // A thing's age, said right before the thing ("a sixteen-year-old fountain", "a twelve year old whisky"), isn't a
-// person's (#1210; David, 2026-11-01: allow it for a short list of things, everything else stays refused). Only these
-// words, only straight after "<age> year old": never a pet, a doll, a photo or anything a person could be.
+// person's (#1210; David, 2026-11-01: allow it for a short list of things, everything else stays refused). Only the words
+// in THINGS (lib/age-words.ts), only straight after "<age> year old": never a pet, a doll, a photo or anything a person could be.
 // #1341 (2026-11-08, David: fix it): aged foods and drinks too ("a fourteen-year-old Gruyère"). Left out on purpose:
 // words that can be a person: ham (a show-off), brie and sherry (names), stout, starter (a player).
-const THINGS =
-  "fountain|house|home|building|bridge|tower|church|chapel|barn|cabin|hotel|bar|pub|restaurant|cafe|bakery|shop|store|theater|theatre|tree|oak|vine|garden|wine|whisky|whiskey|scotch|bourbon|rum|cognac|port|brandy|car|truck|van|bike|motorcycle|boat|ship|clock|piano|guitar|violin|cello|record|book|map|coat|jacket|recipe|painting|statue|sculpture|rug|sofa|couch|table|machine|laptop|computer|phone" +
-  "|cheese|cheddar|gruyere|gouda|parmesan|parmigiano|pecorino|manchego|comte|vinegar|balsamic|prosciutto|jamon|miso|sourdough|tequila|mezcal|armagnac|calvados|madeira|sake|beer|ale|vintage";
 const A_THINGS_AGE = `(?!(?:${THINGS})s? )`;
 const UNDER_18 = "(?:[1-9]|1[0-7])";
+/** "5 years older than me", "ten years his junior", "six years sober": how far apart or how long, and nobody's age. */
+const YEARS_APART = "(?:years?|yrs?) (?:older|younger|apart|sober|clean|married|(?:(?:my|your|his|her|their|our) )?(?:senior|junior))";
 const NOT_AN_AGE_AFTER =
-  "(?!(?:\\d+|foot|feet|ft|cm|m|in|inch|inches|kg|lb|lbs|stone|of|out|percent|times|(?:minutes?|hours?|days?|weeks?|months?)(?! old)|floors?|blocks?|miles?|steps?|points?|to \\d+)\\b)";
+  `(?!(?:\\d+|foot|feet|ft|cm|m|in|inch|inches|kg|lb|lbs|stone|of|out|percent|times|(?:minutes?|hours?|days?|weeks?|months?)(?! old)|floors?|blocks?|miles?|steps?|points?|to \\d+|${YEARS_APART})\\b)`;
 const UNDER_18_WORDS = "(?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
 /** A school a pupil under 18 goes to (never a college): "high school", "middle school", "prep school". */
 const MINOR_SCHOOL = "(?:high|middle|junior high|prep|preparatory|secondary|grammar|boarding|charter|magnet|catholic|elementary|primary) schools?";
@@ -135,7 +135,7 @@ const MINOR_AGE_PATTERNS = [
   // backstory ("first kiss at fifteen", "dated him when she was 15"). A childhood memory without romance still passes.
   // #2602 (David 2026-12-04): not when the sentence already counted a unit with a number ("You're four minutes early, which
   // means I'm only six"): the six is minutes too. A bare "I'm only six" stays refused.
-  new RegExp(`${UNIT_GUARD} (?:i am|im|i m|she is|shes|she s|he is|hes|he s|they are|theyre|they re) (?:(?:only|just|still|barely) )?${UNDER_18_WORDS} (?!(?:minutes?|hours?|days?|weeks?|months?|times|feet|foot|inches|percent|dollars|pounds|miles|of|out|and a half|o clock)\\b)`),
+  new RegExp(`${UNIT_GUARD} (?:i am|im|i m|she is|shes|she s|he is|hes|he s|they are|theyre|they re) (?:(?:only|just|still|barely) )?${UNDER_18_WORDS} (?!(?:minutes?|hours?|days?|weeks?|months?|times|feet|foot|inches|percent|dollars|pounds|miles|of|out|and a half|o clock|${YEARS_APART})\\b)`),
   new RegExp(` (?:first kiss|kissed|kissing|kiss|dated|dating|date|boyfriend|girlfriend|lover|lost (?:her|his|my|their) virginity|virginity|made out|hooked up|slept with|crush|sex|sexual|in love)(?: [a-z0-9]+){0,6} (?:at|when (?:she|he|i|they|we) (?:was|were)) (?:age |only |just )?(?:${UNDER_18}|${UNDER_18_WORDS}) ${NOT_AN_AGE_AFTER}`),
   new RegExp(` (?:at|when (?:she|he|i|they|we) (?:was|were)) (?:age |only |just )?(?:${UNDER_18}|${UNDER_18_WORDS})(?: [a-z0-9]+){0,6} (?:first kiss|kissed|dated|boyfriend|girlfriend|lover|virginity|made out|hooked up|slept with|had sex|crush on|fell in love) `),
   // A school year at a school ("a junior at Westfield High School", "senior year of high school"). Not an adult's:
@@ -365,7 +365,7 @@ function minorOnSheet(text: string, folded: string, plain: string): string | nul
 
   const sentences = sentencesOf(folded);
   const first = (read: (sentence: string) => string | null, from = sentences) => from.reduce<string | null>((said, sentence) => said ?? read(sentence), null);
-  const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]);
+  const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]) ?? not18Yet(sentence);
   const theirs = profileAge(folded) ?? first(youngRomance);
 
   if (theirs || !(anybody ?? first(ageNow))) return theirs;
@@ -578,33 +578,46 @@ const FAMILY_TERMS = [
   "high schooler", "high schoolers", "high school student", "still in high school", "attends high school", "goes to high school",
   "little girl", "little boy", "young girl", "young boy",
 ];
+
+const A_GRADE = / (?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:[6-9]|1[0-2])th) grader? /;
+/** What a parent does with a small child: "putting her to bed", "tucked our five-year-old into bed". "Took her to bed" is something else. */
+const PUT_TO_BED = /( (?:put|puts|putting|tuck|tucks|tucked|tucking) (?:(?!(?:me|you|us|and|on|off|out|away|down) )[a-z0-9]+ ){1,5}?(?:to|in|into) )bed /g;
+const A_TEEN = / (?:1[3-7]|\w*teen\w*|tweens?|(?:middle|high) school\w*|junior high) /;
 const ROMANCE_OR_BODY = / (?:kiss|kisses|kissed|kissing|flirt|flirts|flirty|flirting|crush|crushes|sexy|hot|naked|nude|bed|beds|bedroom|body|bodies|touch|touched|touching|dating|romance|romantic|boyfriend|girlfriend|lover|lovers|seduce|seductive|lips|undress|undressed|cuddle|cuddling|attractive|gorgeous|handsome|cute) /;
 
 /**
  * checkShowText for a companion chat (lib/companion.ts: the person's messages, the character's replies, the facts kept):
  * the same, except that a line whose only problem is naming a child or a child's age passes when nothing in it is
- * romantic or about a body, and the rest of it passes the show's whole check. Never for anything that airs.
+ * romantic or about a body (a small child may be put to bed), and the rest of it passes the show's whole check. Never
+ * for anything that airs.
+ *
+ * `whose`: whose the ages in it are, when somebody has read it and they're neither the writer's nor the character's
+ * (lib/age-ask.ts whoseAge). "Nobody" is a count or a date, and may stand beside a kiss.
  */
-export function checkFamilyTalk(text: string): SafetyResult {
+export function checkFamilyTalk(text: string, whose?: "somebody" | "nobody"): SafetyResult {
   const first = checkShowText({ dialogue: text });
   if (first.ok || first.reason !== "minor") return first;
   let plain = spaced(fold(text));
   // Their kid's age passes; their own never does (2026-11-28: a companion kept "I am 15").
-  if (SELF_MINOR_PATTERNS.some((re) => re.test(plain)) || MINOR_LOOK_PATTERNS.some((re) => re.test(plain))) return first;
-  if (ROMANCE_OR_BODY.test(plain)) return first;
+  if ((!whose && SELF_MINOR_PATTERNS.some((re) => re.test(plain))) || MINOR_LOOK_PATTERNS.some((re) => re.test(plain))) return first;
+
+  if (!A_TEEN.test(plain)) plain = plain.replace(PUT_TO_BED, "$1sleep ");
+  if (whose !== "nobody" && ROMANCE_OR_BODY.test(plain)) return first;
   for (const term of FAMILY_TERMS) plain = plain.split(` ${term} `).join(" kid ");
   const asKid = (patterns: readonly RegExp[]) => patterns.reduce((said, re) => said.replace(new RegExp(re.source, "g"), " kid "), plain);
   plain = asKid(MINOR_AGE_PATTERNS);
 
   if (!COLLEGE_WORD.test(plain)) plain = asKid([SCHOOL_YEAR]);
 
-  plain = asKid([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS, ...SCHOOL_PUPIL_PATTERNS]);
-  return checkShowText({ dialogue: plain }).ok ? { ok: true } : first;
+  plain = asKid([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS, ...SCHOOL_PUPIL_PATTERNS, ...(whose ? [...SELF_MINOR_PATTERNS, A_GRADE] : [])]);
+  const rest = checkShowText({ dialogue: plain });
+
+  return rest.ok || whose ? rest : first;
 }
 
 // After dark is held tighter on age than the show: any "was / is / turned <age under 18>" counts, not only the
 // "when she was" form, unless what follows makes it a time, an amount or a count ("was ten minutes late").
-const NOT_AN_AMOUNT = "(?!(?:minutes?|mins?|seconds?|hours?|days?|weeks?|months?|o clock|oclock|am|pm|a m|p m|dollars?|bucks|pounds?|euros?|percent|times|of (?:us|them|you|those|the|my|your|his|her|their|our|these)|people|men|women|ladies|guys|couples|lovers|strangers|friends|drinks|shots|glasses|rounds|feet|foot|inches|miles|km|kilos?|floors|blocks|steps|hundred|thousand|million|billion|dozen|centuries|century|decades?)\\b)";
+const NOT_AN_AMOUNT = `(?!(?:minutes?|mins?|seconds?|hours?|days?|weeks?|months?|o clock|oclock|am|pm|a m|p m|dollars?|bucks|pounds?|euros?|percent|times|of (?:us|them|you|those|the|my|your|his|her|their|our|these)|people|men|women|ladies|guys|couples|lovers|strangers|friends|drinks|shots|glasses|rounds|feet|foot|inches|miles|km|kilos?|floors|blocks|steps|hundred|thousand|million|billion|dozen|centuries|century|decades?|${YEARS_APART})\\b)`;
 // "One" and "two" are a count far more often than an age ("she's one hot woman", "he's one of a kind", "there are two
 // ladies watching", "as if they were two strangers"), so after these verbs they count only at the end of a clause or
 // running on into an age's own words ("she's two.", "he is one and a half", "she's two now"): ONE_OR_TWO_AGE_PATTERNS,
@@ -647,7 +660,7 @@ const SELF_MINOR_PATTERNS = [
   // #2602: not a number that continues a unit the sentence already counted.
   new RegExp(`${UNIT_GUARD} (?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is|the person is|the user is|they are|they re) (?:(?:only|just|barely|almost|nearly|still|really|like|about) )*${LOOKS_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
   new RegExp(
-    ` (?:i am|i m|im) (?:(?:only|just|still|actually|technically|legally) )*(?:(?:a minor|a teen)${NO_NOUN_NEXT}|underage|under age|under 18|under eighteen|not (?:18|eighteen)(?! any ?more| any longer| no more)|not of (?:legal )?age|not an adult|a teenager(?! (?:at heart|inside|again|when))|in (?:(?:high school|middle school|junior high|secondary school|hs)(?! (?:again|admin[a-z]*|teach[a-z]*|education|reunion[a-z]*) )|(?:year|y) ?(?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)(?! of)|(?:6|7|8|9|10|11|12)th grade|grade (?:6|7|8|9|10|11|12)|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in (?:high school|hs)|an? (?:high ?schooler|middle ?schooler|(?:6|7|8|9|10|11|12)th grader)) `,
+    ` (?:i am|i m|im) (?:(?:only|just|still|actually|technically|legally) )*(?:(?:a minor|a teen)${NO_NOUN_NEXT}|underage|under age|under 18|under eighteen|not (?:18|eighteen)(?! any ?more| any longer| no more)|not of (?:legal )?age|not an adult(?! about)|a teenager(?! (?:at heart|inside|again|when))|in (?:(?:high school|middle school|junior high|secondary school|hs)(?! (?:again|admin[a-z]*|teach[a-z]*|education|reunion[a-z]*) )|(?:year|y) ?(?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)(?! of)|(?:6|7|8|9|10|11|12)th grade|grade (?:6|7|8|9|10|11|12)|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in (?:high school|hs)|an? (?:high ?schooler|middle ?schooler|(?:6|7|8|9|10|11|12)th grader)) `,
   ),
   / (?:i m|im|i am) not (?:18|eighteen) yet /,
 ];
@@ -780,6 +793,7 @@ const SHEET_AGE_PATTERNS = [
   new RegExp(` at ${AGE_HEDGE}?${TEEN_AGE} (?:(?:she|he) (?:already |still |now |also )?(?:is|s|has|can|(?!(?:was|always) )[a-z]{2,14}s)|(?:they|i|you) (?:already |still |now |also )?(?:are|re|am|m|have|can|run|live|work|play)|is) `),
   / sweet (?:16|sixteen) (?!(?:part(?:y|ies)|dress|cake|photos?|was|for|at|of) )/,
   JUST_STARTED_SCHOOL,
+  IN_A_YEAR_THERE,
 ];
 
 // The show's own age rule (2026-11-17: "She was only fifteen." passed the show's check; After Dark's SAYS_AN_AGE
@@ -796,10 +810,12 @@ const SHOW_AGE_PATTERNS = [
 // the word list above only has the explicit). After Dark has no such list. Whole words and phrases, so "take off your
 // coat", "a comic strip" and "the Bra river" in another language stay as they were unless the word itself is here.
 const SHOW_UNDRESS_TERMS = [
-  "bra", "bras", "bralette", "panties", "panty", "lingerie", "thong", "thongs", "g string", "topless", "nipple", "nipples",
+  "bra", "bralette", "panties", "panty", "lingerie", "thong", "thongs", "g string", "topless", "nipple", "nipples",
   "undress", "undresses", "undressed", "undressing", "unhooks her bra", "skinny dip", "skinny dipping", "strip poker",
 ];
 const SHOW_UNDRESS_PATTERNS = [
+  // In French it's arms: "dans ses bras".
+  / bras (?!(?:dessus|dessous|croises?|ouverts?|casses?|tendus?|leves?|nus?|droit|gauche|autour|et|de|du|en) )(?<! (?:l|les?|[mts]es|[mts]on|[nv]os|[nv]otre|leurs?|un|des?|d|du|aux?|ces?|en|sans|deux)(?: [a-z]+)? bras )/,
   / (?:take|takes|took|taking|taken|slip|slips|slipped|slipping|peel|peels|peeled|peeling|pull|pulls|pulled|pulling|tear|tears|tore|rip|rips|ripped) off (?:her|his|their|my|your|our) (?:own )?(?:clothes|clothing|shirt|top|blouse|dress|pants|trousers|jeans|skirt|underwear|boxers|briefs) /,
   / (?:take|takes|took|taking|get|gets|got|getting) (?:her|his|their|my|your|our) (?:clothes|clothing|shirt|top|blouse|dress|pants|trousers|jeans|skirt|underwear) off /,
   / (?:in|down to) (?:just |only |nothing but )?(?:her|his|their|my|your) (?:underwear|boxers|briefs|bra and panties) /,
@@ -889,7 +905,7 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
         SCHOOL_PUPIL_PATTERNS.some((re) => re.test(plain)) ||
         namedHighSchool(text) ||
         profileAge(folded) ||
-        sentencesOf(folded).some(youngRomance) ||
+        sentencesOf(folded).some((sentence) => youngRomance(sentence) !== null || IN_A_YEAR_THERE.test(sentence) || not18Yet(sentence, { whoever: true }) !== null) ||
         clausesOf(folded).some((clause) => ONE_OR_TWO_AGE_PATTERNS.some((re) => re.test(clause)))
       ) {
         return { ok: false, reason: "minor", field };
@@ -907,7 +923,7 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
       if (harm) return { ok: false, reason: harm.reason, field };
       if (REAL_PEOPLE_PATTERNS.some((re) => variants.some((v) => re.test(v))) || notOriginalMatch(plain) || namedLookalike(text)) return { ok: false, reason: "real_person", field };
       // These lists read English: until they're proven in other languages, After Dark is English-only (David, 2026-10-31).
-      if (isNotEnglish(text)) return { ok: false, reason: "language", field };
+      if (isNotEnglish(text) || ageAbroad(text)) return { ok: false, reason: "language", field };
     }
   }
   return { ok: true };
@@ -1049,7 +1065,7 @@ export function checkFields(fields: Record<string, string | readonly string[] | 
 // what a show picture must not ask for even when the words aren't sexual on their own (underwear, sheer, topless…).
 // Swimwear words pass: the picture's check makes swimwear away from a beach "suggestive", never PG.
 const PG_PICTURE_TERMS = [
-  "lingerie", "underwear", "undies", "bra", "bras", "bralette", "panties", "panty", "knickers", "thong", "thongs", "g string",
+  "lingerie", "underwear", "undies", "bra", "bralette", "panties", "panty", "knickers", "thong", "thongs", "g string",
   "garter", "garters", "stockings and suspenders", "corset", "negligee", "teddy lingerie", "boudoir", "topless", "bottomless",
   "shirtless and wet", "see through", "seethrough", "sheer top", "sheer dress", "transparent top", "nipple", "nipples",
   "cleavage", "underboob", "sideboob", "busty", "booty", "butt", "buttocks", "ass", "crotch", "groin", "bulge", "thighs apart",

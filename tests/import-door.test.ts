@@ -1,6 +1,7 @@
 // The Character.AI rescue front door (2026-11-14): the home hero's "Bring your character" line for a visitor with no
 // character, /import?from=cai with its three steps, the events the page sends, the landing's words, and how search
 // engines hear of both pages (sitemap priority, IndexNow once).
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const jar = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -14,19 +15,27 @@ vi.mock("next/navigation", async (original) => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { POST as beacon } from "@/app/api/e/route";
 import AlternativePage from "@/app/alternatives/AlternativePage";
+import CaiGuide from "@/app/guides/save-character-ai/CaiGuide";
+import HandedOver, { useHanded } from "@/app/import/Handed";
+import ImportForm from "@/app/import/ImportForm";
 import ImportPage, { generateMetadata } from "@/app/import/page";
-import { alternativeBySlug } from "@/lib/alternatives";
+import SafetyPage from "@/app/safety/page";
+import { llmsText } from "@/lib/agents";
+import { alternativeBySlug, alternativeFaq, ALTERNATIVES } from "@/lib/alternatives";
+import { characterText } from "@/lib/cai-export";
 import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { loadEngagement, resetBudgetsForTests } from "@/lib/engagement";
 import { CAI_SOURCE, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor, importedEvent, importFailedEvent } from "@/lib/import-events";
+import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 import { changedLandingUrls, LANDING_CHANGES, recentPublicUrls } from "@/lib/indexnow";
 import { staticSitemap } from "@/lib/seo";
 import { api, BASE_URL, newUserCookie, startTestDb, validCharacter } from "./helpers";
+import { aBrowser, inUse } from "./in-use";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -43,6 +52,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 const as = (cookie: string | null) => {
@@ -95,7 +105,7 @@ describe("/import?from=cai", () => {
     expect(steps).toMatch(/<code>Greeting:<\/code>/);
     expect(steps).toMatch(/<code>Definition:<\/code>/);
     expect(cai).toContain("Then a speed date with the cast, right away.");
-    expect(cai).toContain("Botchelor isn't connected to Character.AI.");
+    expect(cai).toContain("Botchelor isn't connected to Character.AI: you bring what you wrote");
     // Nominative only, and nothing about the other company's affairs. The only such words are the trademark line's, saying the opposite.
     expect(cai).toContain(CAI_TRADEMARK);
     expect(cai.replace(CAI_TRADEMARK, "")).not.toMatch(/official|partner|affiliated|endorsed|bankrupt|chapter 11|shut(?:ting)? down/i);
@@ -128,6 +138,173 @@ describe("/import?from=cai", () => {
     expect(meta.title).toBe("Bring your Character.AI character to Botchelor");
     expect(meta.alternates?.canonical).toBe(IMPORT_PATH);
     expect((await generateMetadata(sp())).title).toBe("Bring your character from another app · Botchelor");
+  });
+});
+
+describe("the short form (lib/bring.ts), where somebody without an account can chat", () => {
+  beforeEach(() => vi.stubEnv("COMPANION_OPEN", "1"));
+  const page = async (q: Record<string, string> = {}) => text(renderToStaticMarkup(await ImportPage(sp(q))));
+
+  it("comes first, for whoever comes: who they are and where the two of them left off, then the button", async () => {
+    const doors: Record<string, string>[] = [{}, { from: CAI_SOURCE }, { from: "https://x.example" }];
+    for (const q of doors) {
+      const html = await page(q);
+      const at = ['<h1 id="bring-title">Pick up where you two left off</h1>', 'id="bring-name"', 'id="bring-age"', 'name="pronouns"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
+      expect(at, JSON.stringify(q)).toEqual([...at].sort((a, b) => a - b));
+      expect(at[0]).toBeGreaterThan(-1);
+      expect(html).toContain("no account for your first 5 replies");
+      expect(html.includes("Leaving Character.AI?")).toBe(q.from === CAI_SOURCE);
+    }
+    vi.stubEnv("COMPANION_GUEST_REPLIES", "3");
+    expect(await page()).toContain("no account for your first 3 replies");
+  });
+
+  it("folds the paste box under it, with the steps for somebody from Character.AI, and draws it only when it's opened", async () => {
+    const [plain, cai] = [await page(), await page({ from: CAI_SOURCE })].map((html) => html.slice(html.indexOf("<details"), html.indexOf("</details>")));
+    expect(plain).toContain("Paste a card, a description or a whole chat instead");
+    expect(plain).toMatch(/first_mes/);
+    expect(plain).not.toContain("import-cai-steps");
+    expect(cai).toContain("import-cai-steps");
+    for (const fold of [plain, cai]) expect(fold).not.toContain('id="import-text"');
+  });
+
+  it("gives their name and their age a row each where the text is twice its size, and not on the smallest phones", () => {
+    const narrow = /@media \(max-width: ([\d.]+)em\) \{\s*\.bring-who \{\s*display: contents;/.exec(readFileSync("app/ux/create.css", "utf8"));
+    expect(Number(narrow?.[1]) * 32).toBeGreaterThan(390);
+    expect(Number(narrow?.[1]) * 16).toBeLessThan(320);
+  });
+
+  it("keeps a pasted link inside its box, though the box grows with what's written", () => {
+    const css = readFileSync("app/ux/create.css", "utf8");
+    expect(css).toMatch(/\.bring-form textarea \{[^}]*field-sizing: content;/);
+    expect(css).toMatch(/\.bring-form \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+  });
+
+  it("sends nothing by itself, pressed before its script runs: what somebody wrote never lands in an address", async () => {
+    for (const [q, box] of [[{}, 'name="left_off"'], [{ from: "builder" }, 'name="text"']] as const) {
+      const html = await page(q);
+      expect(html).toContain(box);
+      const forms = html.match(/<form [^>]*>/g) ?? [];
+      expect(forms).toHaveLength(1);
+      expect(forms[0]).toContain('method="dialog"');
+    }
+  });
+
+  it("isn't for somebody who came for the builder, and is gone with the switch or with chats closed to guests", async () => {
+    for (const q of [{ from: "builder" }, { from: "casting" }, { from: "switching" }, { from: "cai-paste" }]) expect(await page(q)).toContain('id="import-text"');
+    vi.stubEnv("IMPORT_DOOR", "0");
+    expect(await page()).toContain('id="import-text"');
+    vi.stubEnv("IMPORT_DOOR", "");
+    vi.stubEnv("COMPANION_GUEST_REPLIES", "0");
+    const html = await page({ from: CAI_SOURCE });
+    expect(html).toContain('id="import-text"');
+    expect(html).not.toContain("bring-name");
+  });
+
+  it("promises what happens and no more: an AI plays them, it knows what they write, and whose page this isn't", async () => {
+    const html = await page({ from: CAI_SOURCE });
+    expect(html).toContain("An AI plays them");
+    expect(html).toContain("All they know of it is what you wrote");
+    // They have a page, which their owner opens from the chat.
+    expect(html).toContain("Nobody else can open their page, and they're on no list until you put them on the show.");
+    expect(html).toContain("Botchelor isn't connected to Character.AI");
+    // A long paste is cut to what the builder's fields hold.
+    expect(html).toContain("filled in from what you paste");
+    expect(html).not.toMatch(/everything you/);
+    expect(html).toContain(CAI_TRADEMARK);
+    const said = html.replace(CAI_TRADEMARK, "").replace(/<[^>]+>/g, " ");
+    expect(said).not.toMatch(/they(?:'ll)? remember|the same character|exactly where|rescue|transfer|official|partner|affiliated|endorsed|bankrupt|chapter 11|shut(?:ting)? down/i);
+  });
+
+  it("says so in a search result", async () => {
+    const cai = await generateMetadata(sp({ from: CAI_SOURCE }));
+    expect(cai.title).toBe("Bring your Character.AI character to Botchelor");
+    expect(cai.description).toContain("they text you first");
+    expect((await generateMetadata(sp())).description).toContain("they text you first");
+    vi.stubEnv("IMPORT_DOOR", "0");
+    expect((await generateMetadata(sp())).description).toContain("builder");
+  });
+
+  it("is what the pages that lead here say, for as long as it's there, and no more than it does", async () => {
+    const show = (el: ReactElement) => text(renderToStaticMarkup(el)).replace(/<[^>]+>/g, " ");
+    const pages = async () => ({
+      "Character.AI": show(createElement(AlternativePage, { alt: alternativeBySlug("character-ai")! })),
+      Replika: show(createElement(AlternativePage, { alt: alternativeBySlug("replika")! })),
+      guide: show(createElement(CaiGuide, { history: true })),
+      "llms.txt": llmsText(BASE_URL),
+    });
+    const on = await pages();
+    for (const [name, words] of Object.entries(on)) expect(words, name).toMatch(/where you two left off(?: at \/import\?from=cai)?, and they text you first/);
+    for (const name of ["Character.AI", "Replika"] as const) {
+      expect(on[name]).toContain("Nothing is saved until you press “Have them text me” there.");
+      expect(on[name]).toContain("Or skip the copying");
+      expect(on[name]).not.toMatch(/press Create|speed date|short first date|everything you wrote/);
+    }
+
+    // Not every character is kept: with nothing left of their name or who they are, the form is refused (tests/bring-route.test.ts).
+    expect(show(await SafetyPage())).toContain("If what's left is enough to make the character, they're kept, and your conversation with them opens paused.");
+
+    vi.stubEnv("IMPORT_DOOR", "0");
+    for (const [name, words] of Object.entries(await pages())) expect(words, name).not.toMatch(/text you first|left off/);
+    expect(show(await SafetyPage())).not.toContain("from another app");
+  });
+
+  it("isn't where a page for people switching apps sends somebody to paste: that's the open paste box", () => {
+    const links = (slug: string) => {
+      const html = renderToStaticMarkup(createElement(AlternativePage, { alt: alternativeBySlug(slug)!, now: new Date("2026-12-28"), apps: [] }));
+
+      return [...html.matchAll(/href="(\/import[^"]*)"/g)].map((m) => m[1]);
+    };
+
+    // The hero, the dated note's "paste them here", the short way, "Paste it on", and the last button under "Paste them in".
+    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, "/import?from=cai-paste", IMPORT_CAI_PATH, "/import?from=cai-paste", "/import?from=cai-paste"]);
+    expect(links("replika")).toEqual([IMPORT_PATH, IMPORT_PATH, "/import?from=switching", "/import?from=switching"]);
+    vi.stubEnv("IMPORT_DOOR", "0");
+    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, IMPORT_CAI_PATH, IMPORT_PATH, IMPORT_PATH]);
+  });
+
+  it("says how to copy one from Character.AI, or open an export, to whoever comes from its page to paste", async () => {
+    const [cai, other] = [await page({ from: "cai-paste" }), await page({ from: "switching" })];
+
+    for (const words of ["import-cai-steps", 'href="/tools/character-ai-export"', "Leaving Character.AI?"]) {
+      expect(cai).toContain(words);
+      expect(other).not.toContain(words);
+    }
+  });
+
+  it("has a big second box of its own, so whoever has a whole chat is told the paste box's by its label", async () => {
+    expect((await page({ from: "switching" })).replace(/<[^>]+>/g, "")).toContain("Bring their history");
+    const answers = ALTERNATIVES.flatMap((a) => alternativeFaq(a).map((f) => f.a));
+    expect(answers.filter((a) => a.includes("“Bring their history” on the import page"))).toHaveLength(ALTERNATIVES.length + 3);
+    expect(answers.join(" ")).not.toContain("second box");
+
+    const guide = text(renderToStaticMarkup(createElement(CaiGuide, { history: true })));
+    expect(guide).toContain("open “Paste a card, a description or a whole chat instead” there");
+    expect(guide).not.toContain("second box");
+  });
+});
+
+describe("the paste box, filled from an export", () => {
+  it("says nothing has been sent only until some of it has gone to a reader", async () => {
+    const browser = aBrowser();
+    browser.tab.set(IMPORT_HANDOFF_KEY, JSON.stringify({ text: characterText({ name: "Captain Oriel", title: "", description: "He used to fly.", greeting: "", definition: "Age: 34" }), history: "You: You came home late.\nCaptain Oriel: The lamp was out. I waited on the stairs until the tide turned.\n".repeat(4) }));
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+
+      return Response.json({ error: "model_unavailable", reason: "model" }, { status: 503 });
+    });
+    const Opened = () => useHanded() && createElement(ImportForm, { history: true });
+    const box = inUse(createElement(HandedOver, { children: createElement(Opened) }));
+    const unsent = "Nothing has been sent yet.";
+    expect(box.text()).toContain(unsent);
+
+    box.fire(box.find((el) => el.tag === "form")!, "onSubmit");
+    await box.until(() => expect(box.find((el) => el.text === "Back to the paste")).not.toBeNull());
+    expect(asked).toEqual(["/api/characters/import/history"]);
+    box.fire(box.find((el) => el.text === "Back to the paste")!, "onClick");
+    expect(box.text()).toContain("Bring them in");
+    expect(box.text()).not.toContain(unsent);
   });
 });
 

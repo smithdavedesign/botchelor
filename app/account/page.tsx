@@ -31,7 +31,7 @@ import type { Db } from "@/lib/db";
 import CharacterName from "@/app/CharacterName";
 import { companionOpen } from "@/lib/companion-shared";
 import { planState, portalLink } from "@/lib/paid-plans";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { moneyOn } from "@/lib/money/switches";
 import { fillNodes } from "@/app/fillNodes";
@@ -132,7 +132,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           {claimed === 1 ? t("Your character is in this account now") : t("{n} characters are in this account now", { n: claimed })}: <a href="#your-characters">{t("your characters")}</a>.
         </p>
       )}
-      {claim && <ClaimCard {...claim} />}
+      {claim && <ClaimCard {...claim} next={next} />}
       <AccountPanel next={next} signIn={params.signin === "1"} emailConfirmed={emailConfirmed} persona={personaOn} />
       {auth?.authenticated && (moneyOn("tips") || moneyOn("marketplace")) && (
         <p data-earnings-link>
@@ -225,7 +225,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
               ))}
             </ul>
           )}
-          {badges.length > 0 && <BadgeList t={t} badges={badges} />}
+          {badges.length > 0 && <BadgeList t={t} locale={await getLocale()} badges={badges} />}
         </section>
       )}
 

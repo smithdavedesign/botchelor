@@ -446,7 +446,7 @@ describe("#650: an unknown enum value is never quietly swapped for the default",
     expect(await t.count("episodes")).toBe(0);
     const ownPreview = (await call("start_own_date", { character_id: A.id, partner_id: B.id, visibility: "secret", preview: true }, A.ctx)).structuredContent;
     expect(ownPreview).toMatchObject({ preview: true, visibility: "public", ignored_values: { visibility: "secret" } });
-    expect(ownPreview.warning).toMatch(/^"secret" isn't a visibility: used public \(the default\); visibility is one of public, unlisted, private\./);
+    expect(ownPreview.warning).toMatch(/^"secret" isn't a visibility: used the default; visibility is one of public, unlisted, private\./);
     // go_on_date's visibility, autoplay_own_date's side: refused.
     expect((await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id, visibility: "secret" }, A.ctx)).content[0].text).toMatch(/^Error: Not valid — visibility: one of public, unlisted, private; got "secret"/);
     scriptOutcome({ ending: "friends" });

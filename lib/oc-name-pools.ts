@@ -3,11 +3,12 @@
  * the show's other writers make from them: the people in a show character's life (lib/social/person-names.ts has the
  * rules; lib/social/circles.ts and scripts/social/backfill-circles.mjs use both).
  *
- * No imports, so a plain script loads it as it is (Node strips the types). The content filter's check of a whole name
- * (lib/safety.ts) stays in lib/oc-names.ts, and the site checks every circle's names when it writes them.
+ * No imports but a type, so a plain script loads it as it is (Node strips the types). The content filter's check of a
+ * whole name (lib/safety.ts) stays in lib/oc-names.ts, and the site checks every circle's names when it writes them.
  */
-export const OC_NAME_STYLES = ["fantasy", "modern", "scifi", "gothic", "cozy"] as const;
-export type OcNameStyle = (typeof OC_NAME_STYLES)[number];
+import type { OcNameStyle } from "./tool-paths";
+
+export type { OcNameStyle };
 export const OC_NAME_KINDS = ["any", "feminine", "masculine", "neutral"] as const;
 export type OcNameKind = (typeof OC_NAME_KINDS)[number];
 

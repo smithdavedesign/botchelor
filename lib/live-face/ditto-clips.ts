@@ -18,6 +18,7 @@ import { LIVE_AUDIO_RATE } from "../companion-live-shared";
 import type { Db } from "../db";
 import { faceKitOf, faceSource } from "../face-kit";
 import { TALK_STILL, talkingStill, type KitStill } from "../face-kit-shared";
+import { handedOut, keptForSql, type KeptFile, type Opens } from "../kept-files";
 import { type ReactionKind } from "../live-face-shared";
 import { keepBytes, readBytes } from "../object-store";
 import { dittoConfig, speakDitto } from "./ditto";
@@ -60,7 +61,7 @@ export async function dittoSource(db: Db, characterId: string, baseUrl: string):
   if (!source) return null;
   const pick = talkingStill(await faceKitOf(db, characterId, baseUrl));
   if (!pick) return null;
-  return { sourceId: source.id, key: pick.still === TALK_STILL ? `${source.id}${TALK_KEY}` : source.id, url: new URL(pick.url, baseUrl).toString(), still: pick.still };
+  return { sourceId: source.id, key: pick.still === TALK_STILL ? `${source.id}${TALK_KEY}` : source.id, url: new URL(handedOut(pick.url, source.offShow), baseUrl).toString(), still: pick.still };
 }
 
 /** The character's ready clips for the still Ditto talks from now, as URLs the browser plays; `complete` when all are there. */
@@ -79,12 +80,12 @@ export async function dittoLibrary(db: Db, characterId: string, baseUrl: string)
   return out;
 }
 
-/** The bytes and type of one clip, when it's ready. */
-export async function libraryClipFile(db: Db, id: string): Promise<{ bytes: Buffer; mime: string } | null> {
-  const row = (await db.query<LibraryRow>(`select ${COLS} from live_face_clips where id = $1 and status = 'ready'`, [id])).rows[0];
-  if (!row) return null;
+/** The bytes and type of one clip, when it's ready, for whoever `opens` lets have it. */
+export async function libraryClipFile(db: Db, id: string, opens: Opens): Promise<KeptFile | null> {
+  const row = (await db.query<LibraryRow & { kept_for: string | null }>(`select ${COLS}, ${keptForSql("live_face_clips.character_id")} as kept_for from live_face_clips where id = $1 and status = 'ready'`, [id])).rows[0];
+  if (!row || !opens(row.kept_for)) return null;
   const bytes = await readBytes(row);
-  return bytes ? { bytes, mime: row.mime ?? "video/mp4" } : null;
+  return bytes ? { bytes, mime: row.mime ?? "video/mp4", kept_for: row.kept_for } : null;
 }
 
 /** Silence as our voice comes: 16-bit mono PCM at the call's rate. */

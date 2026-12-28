@@ -8,6 +8,7 @@ import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { useT } from "@/app/I18nProvider";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { requestJson } from "@/app/request";
+import { linkSafety } from "@/app/safetyLink";
 import { textPath } from "@/lib/clip-text-path";
 import type { CrisisResources } from "@/lib/crisis";
 import { ENDING_LABELS } from "@/lib/rules";
@@ -64,7 +65,7 @@ export default function YourSeasonBoard({ initial, initialAllowance, persona }: 
 
   const problem = error && (
     <div className="stepin-refusal" role="alert">
-      <p className="error">{error.message}</p>
+      <p className="error">{linkSafety(t(error.message))}</p>
       {error.next.length > 0 && (
         <p className="cta-row">
           {error.next.map((n, i) => (

@@ -2,16 +2,12 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { ensureFaceKit } from "@/lib/face-kit";
 import { handle, json, parseBody, passOn, readJson, session } from "@/lib/http";
-import { requestAddress } from "@/lib/call-address";
-import { overLimit, visitorKey } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
 import { requestBase } from "@/lib/site";
 import { track } from "@/lib/analytics";
 import {
   carryOn,
   closeScene,
-  COMPANION_GUEST_IP_LIMITS,
-  COMPANION_LIMITS,
   COMPANION_MESSAGE_MAX,
   COMPANION_REPORT_REASONS,
   continueReply,
@@ -30,14 +26,17 @@ import {
   setFollowUps,
   setScene,
   swipeReply,
+  urgentIn,
   type CompanionSend,
 } from "@/lib/companion";
+import { sayHello } from "@/lib/brought-hello";
+import { schedulePortrait } from "@/lib/default-portraits";
 import type { VenueId } from "@/lib/venues";
 import { companionAllowance, giveBackReply, takeReply } from "@/lib/companion-plan";
 import { extrasState } from "@/lib/companion-extras";
 import { voiceNote } from "@/lib/companion-voice";
 import { drawCompanionPicture, setPictureBeside, setPictureNewest } from "@/lib/companion-picture";
-import { companionRefusal } from "../access";
+import { companionRefusal, typedTooMuch } from "../access";
 import { companionAfterReply } from "@/lib/companion-scene-reads";
 import { bookingAsk } from "@/lib/date-roleplays";
 import { followUpTextsOn } from "@/lib/follow-up-texts";
@@ -48,7 +47,7 @@ import { POST as bookOvernight } from "@/app/api/overnight/route";
 import { COMPANION_OFFER_KINDS, type CompanionOfferKind } from "@/lib/companion-shared";
 import { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { PRACTICE_LANG_CODES, PRACTICE_LEVELS } from "@/lib/companion-practice";
-import { getLocale } from "@/lib/i18n/server";
+import { getLocale, getMetaT } from "@/lib/i18n/server";
 import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines, pickSomeoneNew } from "@/lib/companion-offers";
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
@@ -70,6 +69,9 @@ const Action = z.discriminatedUnion("action", [
     action: z.literal("regenerate"),
     direction: z.object({ preset: z.enum(REDRAW_PRESET_IDS).optional(), text: z.string().max(REDRAW_TEXT_MAX).optional() }).strict().optional(),
   }),
+  // The first text of a character they brought from another app (lib/brought-hello.ts), asked for by its chat page while
+  // the view says `hello`. `today`: the day where they are (YYYY-MM-DD). Free.
+  z.object({ action: z.literal("hello"), today: z.string().max(10).optional() }),
   // The newest reply's other draws (lib/companion.ts swipeReply): the one before or after the one showing. Free.
   z.object({ action: z.literal("swipe"), to: z.enum(["prev", "next"]) }),
   // The character carries on without the person saying anything (continueReply): a reply, counted like one.
@@ -124,6 +126,14 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("offer"), offer: z.enum([...COMPANION_OFFER_KINDS, "answer"]), message_id: z.string().min(1).max(64), text: z.string().max(COMPANION_MESSAGE_MAX).optional() }),
 ]);
 
+/** What they wrote themselves in a move that's answered with a reply, or "". */
+function typedIn(a: z.infer<typeof Action>): string {
+  if (a.action === "send" || a.action === "edit") return a.text;
+  if (a.action === "regenerate") return a.direction?.text ?? "";
+
+  return a.action === "scene" && typeof a.opening === "string" ? a.opening : "";
+}
+
 type Allowance = Awaited<ReturnType<typeof companionAllowance>>;
 type Extras = Awaited<ReturnType<typeof extrasState>> | null;
 
@@ -150,16 +160,13 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 });
 
 /**
- * One move in a thread: say something (send), draw the last reply again (regenerate), flip to another of its draws
- * (swipe), have them carry on (continue), rewrite your last message (edit),
+ * One move in a thread: say something (send), have a character they brought here text first (hello), draw the last reply
+ * again (regenerate), flip to another of its draws (swipe), have them carry on (continue), rewrite your last message (edit),
  * set how much the character says (length), play a scene somewhere or go back to texting (scene), carry on after the
  * crisis resources (carry_on), report a reply (report), or record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
  * before it's drawn (lib/companion-plan.ts), and given back when none came (a scene's opener included).
  */
-// The address is held for the move (lib/call-address.ts): an under-18 flag it raises counts per address (lib/minor-flags.ts).
-export const POST = handle((req: Request, ctx: Ctx) => requestAddress.run(visitorKey(req.headers), () => post(req, ctx)));
-
-const post = async (req: Request, ctx: Ctx): Promise<Response> => {
+export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
@@ -221,24 +228,33 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
     });
   }
   const talks = input.action === "send" || input.action === "regenerate" || input.action === "edit" || input.action === "continue" || input.action === "close" || (input.action === "scene" && input.place !== null);
-  if (talks && (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS))) {
-    return json({ error: "rate_limited", message: "That's a lot of talking for now. Take a breather and come back in a bit." }, 429, sess);
-  }
-  // A guest (no account, ../access.ts) has a handful of replies in all, and one address only so many (a cookie is free).
+  /** No reply for them, whatever they wrote: what can't wait in it is still heard. */
+  const turnedAway = async (status: number, body: Record<string, unknown>) => {
+    const urgent = await urgentIn(db, sess.userId, id, typedIn(input), input.action === "send" && input.town ? "town_companion" : "companion");
+    if (!urgent) return json(body, status, sess);
+    const { ok: _ok, status: instead, ...said } = urgent;
+
+    return json({ ...body, ...said }, instead, sess);
+  };
+  const over = talks ? await typedTooMuch(db, req, sess) : null;
+
+  if (over) return turnedAway(over.status, { error: over.error, message: over.message });
+  // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;
-  const visitor = talks && guest ? visitorKey(req.headers) : null;
-  if (visitor && (await overLimit(db, "companion_guest", visitor, COMPANION_GUEST_IP_LIMITS))) {
-    return json({ error: "rate_limited", message: "That's a lot of talking from here for now. A free account lifts the limit." }, 429, sess);
-  }
   const ticket = talks ? await takeReply(db, sess.userId, new Date(), process.env, { guest }) : null;
-  if (ticket && !ticket.ok) return json({ error: ticket.error, message: ticket.message, allowance: ticket.allowance }, ticket.status, sess);
+  if (ticket && !ticket.ok) return turnedAway(ticket.status, { error: ticket.error, message: ticket.message, allowance: ticket.allowance });
   let r: CompanionSend;
   switch (input.action) {
     case "send":
       r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true });
+      // One they brought from another app gets its face with their first line to it (the hourly sweep draws one that failed).
+      if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;
     case "regenerate":
       r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });
+      break;
+    case "hello":
+      r = await sayHello(db, sess.userId, id, { today: input.today, t: await getMetaT() });
       break;
     case "swipe":
       r = await swipeReply(db, sess.userId, id, input.to);
@@ -290,7 +306,7 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
   // Past the response: the scene's sheet is read for the new reply first (lib/companion-scene-reads.ts), then memory.
   if (talks && r.ok) inBackground(() => companionAfterReply(db, id, { guest }));
   return reply(r, sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest }), await extrasFor(db, sess));
-};
+});
 
 /** The same request, aimed at another of our routes in-process: the person's cookies and address go with it. */
 function forward(req: Request, path: string, body: unknown): Request {
@@ -371,7 +387,15 @@ async function takeOffer(req: Request, db: Awaited<ReturnType<typeof getDb>>, se
     await markOfferTaken(db, messageId, { kind: offer, episodeId: planned });
     return settle({ error: data.error, message: data.message, said: false, ...(planned ? { episode_id: planned, href: `/episodes/${planned}?play=1` } : {}) }, 409);
   }
-  return settle({ error: typeof data.error === "string" ? data.error : "offer_failed", message: typeof data.message === "string" ? data.message : "That didn't go through. Try again in a moment.", said: false }, res.status >= 400 ? res.status : 500);
+  return settle(
+    {
+      error: typeof data.error === "string" ? data.error : "offer_failed",
+      message: typeof data.message === "string" ? data.message : "That didn't go through. Try again in a moment.",
+      said: false,
+      ...(data.href ? { href: data.href, link: data.link } : {}),
+    },
+    res.status >= 400 ? res.status : 500,
+  );
 }
 
 /** Deletes the thread, with everything the character remembered of it. */

@@ -17,9 +17,11 @@
  * from switches the character out (clearSwitchesIfSheetChanged, on every sheet PATCH): switching them back in asks again.
  */
 import { createHash } from "node:crypto";
+import { offShowSql } from "../brought";
 import { companionModel } from "../companion";
 import { jsonOf } from "../companion-prompt";
 import type { Db } from "../db";
+import { handedOut } from "../kept-files";
 import { overLimit } from "../limits";
 import type { Model } from "../model";
 import { namedLookalike } from "../safety";
@@ -93,6 +95,7 @@ type Row = {
   /** The over-18 flag as it stands for the portrait they have now (lib/adult/base-age.ts): one given for another image is null. */
   base_age_ok: boolean | null;
   portrait: string | null;
+  off_show: boolean;
 };
 
 /** What the verdict was read from: the sheet's words and the portrait asked about. A change to either asks again. */
@@ -121,12 +124,12 @@ const realPerson = (name: string, words?: string): SwitchAgeCheck => ({
 const ROW_SQL = `select r.*, case when r.base_age_asset_id is not distinct from r.portrait then r.raw_ok
                                  when r.raw_ok = false and r.base_age_source like 'admin:%' then false end as base_age_ok
     from (select c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.appearance, c.voice, c.extras, c.is_house, c.after_dark_open,
-                 c.base_age_ok as raw_ok, c.base_age_source, c.base_age_asset_id, ${currentPortraitSql("c")} as portrait
+                 c.base_age_ok as raw_ok, c.base_age_source, c.base_age_asset_id, ${currentPortraitSql("c")} as portrait, ${offShowSql("c")} as off_show
             from characters c where c.id = $1) r`;
 /** The columns the signature and the checks read (the rest of ROW_SQL's row is how base_age_ok was worked out). */
 const rowOf = (x: Row & Record<string, unknown>): Row => ({
   name: x.name, age: x.age, bio: x.bio, traits: x.traits, want: x.want, dealbreaker: x.dealbreaker, appearance: x.appearance, voice: x.voice,
-  extras: x.extras, is_house: x.is_house, after_dark_open: x.after_dark_open, base_age_ok: x.base_age_ok, portrait: x.portrait,
+  extras: x.extras, is_house: x.is_house, after_dark_open: x.after_dark_open, base_age_ok: x.base_age_ok, portrait: x.portrait, off_show: x.off_show,
 });
 const loadRow = async (db: Db, characterId: string): Promise<Row | undefined> => {
   const r = (await db.query<Row & Record<string, unknown>>(ROW_SQL, [characterId])).rows[0];
@@ -217,7 +220,7 @@ export async function switchAgeCheck(db: Db, ownerId: string, characterId: strin
     return realPerson(r.name);
   }
   if (r.portrait) {
-    const v = await checkMedia(db, new URL(`/api/assets/${r.portrait}`, siteUrl()).toString(), "keyframe");
+    const v = await checkMedia(db, new URL(handedOut(`/api/assets/${r.portrait}`, r.off_show), siteUrl()).toString(), "keyframe");
     if (!v.ok && (v.unavailable || v.paused)) {
       return { state: "pending", message: "Their portrait's age check can't run right now (it's limited each day). Try switching them in again tomorrow." };
     }

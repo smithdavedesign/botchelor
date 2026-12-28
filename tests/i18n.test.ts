@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import { localeFromAcceptLanguage, newCharacterLanguage, pickLocale } from "@/lib/i18n/locales";
 import { translator } from "@/lib/i18n/translate";
+import { GENDERS } from "@/lib/i18n/words";
+import { GENDERED } from "@/lib/random-oc";
 import { usedStrings } from "../scripts/i18n-keys";
 
 const ROOT = join(__dirname, "..");
@@ -19,6 +21,10 @@ describe("the catalogs", () => {
   const used = usedStrings();
   const clientKeys = new Set(used.filter((u) => u.client).flatMap((u) => u.keys));
   const allKeys = new Set(used.flatMap((u) => u.keys));
+  // The words said with one of their three forms picked (lib/i18n/words.ts formFor) are marked in these two files. One
+  // that another page says too ("Jealousy" is a dealbreaker and a trope) is said there as it stands, so it has one form.
+  const PICKED = ["app/create/DeckPreview.tsx", "lib/random-oc.ts"];
+  const saidAsIs = new Set(used.filter(({ file }) => !PICKED.includes(file)).flatMap(({ keys }) => keys));
 
   it("finds the site's translated strings", () => {
     expect(allKeys.size).toBeGreaterThan(40);
@@ -46,8 +52,53 @@ describe("the catalogs", () => {
           expect(v.trim(), `${lang}: ${k}`).not.toBe("");
         }
       });
+      it("gives three forms (feminine | masculine | neutral), none empty, only to a word of a random character's that has one picked everywhere", () => {
+        for (const [k, v] of [...Object.entries(catalog.client), ...Object.entries(catalog.server)]) {
+          if (!v.includes("|")) continue;
+          expect(GENDERED.has(k) && !saidAsIs.has(k), `${lang}: ${k}`).toBe(true);
+          const forms = v.split(" | ").filter((form) => form.trim() && !form.includes("|"));
+          expect(forms, `${lang}: ${k}`).toHaveLength(GENDERS.length);
+          expect(v, `${lang}: ${k}`).toBe(forms.join(" | "));
+        }
+      });
     });
   }
+});
+
+describe("a sentence about a character by name", () => {
+  const about = (lang: "es" | "pt" | "fr" | "id", key: string): string => {
+    const { client, server } = CATALOGS[lang];
+
+    return client[key] ?? server[key];
+  };
+
+  const PARTNER = "{name} is with someone and only wants one partner. To open them to dates, change “{setting}” in Settings first.";
+
+  // "Si haces privado a Luna", "Luna, tiré de votre export": right for a man and wrong for every woman.
+  it.each([
+    ["es", /(?<!en )privado|[aei]rlo\b/],
+    ["pt", /(?<!modo )privado|dele\b|-lo\b/],
+    ["fr", /(?<!en )privé|tiré/],
+  ] as const)("needs no gender in %s: nobody's is known", (lang, his) => {
+    for (const key of [
+      "If you make {name} private, their dates come off the show too, and don't come back by themselves.",
+      "{name}, from your export, reads as somebody under 18. Every character here is an adult, so we can't bring them in.",
+      PARTNER,
+    ])
+      expect(about(lang, key)).not.toMatch(his);
+  });
+
+  it("calls the switch it's about by its name", () => {
+    expect(about("id", PARTNER).toLowerCase()).toContain(about("id", "Open to dates").toLowerCase());
+  });
+});
+
+it("has one word for a character card in Portuguese, where a cartão alone is a bank's", () => {
+  const { client, server } = CATALOGS.pt;
+  const cards = Object.entries({ ...client, ...server }).filter(([key]) => /character card|card's (?:JSON|own)|[Pp]aste a card|card file/.test(key));
+
+  expect(cards.length).toBeGreaterThan(8);
+  expect(cards.filter(([, words]) => /cartão/.test(words))).toEqual([]);
 });
 
 describe("picking the language", () => {

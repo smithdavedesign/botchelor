@@ -115,6 +115,8 @@ export type McpContext = {
    * still wins; initialize with the header resumes that identity.
    */
   bearerAgentId?: string | null;
+  /** The ids this call has in place of the ones it was sent (lib/mcp/args.ts strangersIn), each with the one it stands for. */
+  standIns?: ReadonlyMap<string, string>;
 };
 
 /** The call carries the admin key (the admin's own agents). */

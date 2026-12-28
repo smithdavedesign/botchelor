@@ -301,6 +301,12 @@ describe("its last date, one date", () => {
     expect(namesAnotherDate("Lanterns, steam and too much talking. Good fun.", "Cosmo Glitterwing", dated, asked)).toBe(false);
     // They asked about that someone by name: that's the date they mean.
     expect(namesAnotherDate("Sable? The bookshop, and a yes to a ninth.", "Cosmo Glitterwing", dated, "And your last date with Sable?")).toBe(false);
+    // Names with accents, with a title, and one that's also a word.
+    const others = ["Zoë Marsh", "Captain Oriel Vane", "Will Dane"];
+    expect(namesAnotherDate("That was Zoë, at the pier.", "Cosmo Glitterwing", others, asked)).toBe(true);
+    expect(namesAnotherDate("Oriel, on the night ferry.", "Cosmo Glitterwing", others, asked)).toBe(true);
+    expect(namesAnotherDate("Oriel, on the night ferry.", "Captain Oriel Vane", others, asked)).toBe(false);
+    expect(namesAnotherDate("Lanterns and steam. I will tell you the rest later.", "Cosmo Glitterwing", others, asked)).toBe(false);
   });
 });
 
@@ -450,6 +456,7 @@ describe("a reply as messages", () => {
   it("splits on blank lines and tidies each one", () => {
     expect(replyBubbles('Nell Okafor: "Hey you."\n\n*smiles* So, the plan?', "Nell Okafor")).toEqual(["Hey you.", "So, the plan?"]);
     expect(replyBubbles("Nell: hi", "Nell Okafor")).toEqual(["hi"]);
+    expect(replyBubbles("Don: Evening.\n\nDon: Sit.", "Don Draper")).toEqual(["Evening.", "Sit."]);
     expect(replyBubbles("line one\nstill line one", "X")).toEqual(["line one still line one"]);
   });
 
@@ -468,6 +475,22 @@ describe("a reply as messages", () => {
     expect(replyBubbles("{ }", "X")).toEqual([]);
     expect(replyBubbles('{"reply":"wrong key"}', "X")).toEqual([]);
     expect(companionMessages({ ...base, character: character() })[0].content).toContain('Answer only JSON: {"messages":');
+  });
+
+  it("sends the messages alone when the model puts something in front of them: beside them is a note to itself", () => {
+    const answer = '{"side":"I burned the tray and blamed the oven; they said I owe them","messages":["So about that croissant."]}';
+
+    for (const raw of [`Here you go: ${answer}`, `<think>They left off at {the bakery}. {"messages": ["one line"]}</think>\n${answer}`, `[${answer}]`, `Sure!\n\n\`\`\`json\n${answer}\n\`\`\``]) expect(replyBubbles(raw, "X"), raw).toEqual(["So about that croissant."]);
+
+    // Cut off: nothing after the list is one, and half a message isn't either.
+    expect(replyBubbles('{"messages":["So about that croissant."],"side":"I burned the tray","private":"fal', "X")).toEqual(["So about that croissant."]);
+    expect(replyBubbles('Here you go: {"side":"I burned the tray","messages":["So about th', "X")).toEqual([]);
+    expect(replyBubbles("Here you go: {'side': 'I burned the tray', 'messages': ['So about that croissant.']}", "X")).toEqual([]);
+    // A quote it forgot to escape: half a message is never sent for the whole one.
+    expect(replyBubbles('{"messages":["She said "no" and left.","ok then"]}', "X")).toEqual([]);
+    expect(replyBubbles('{"messages":["So about that croissant.","She said "no" and left."]}', "X")).toEqual(["So about that croissant."]);
+    // Braces of its own in plain words.
+    expect(replyBubbles('I wrote {you} on the tray.\n\nIt said "messages" on the box.', "X")).toEqual(["I wrote {you} on the tray.", 'It said "messages" on the box.']);
   });
 
   it("is empty when nothing is left", () => {

@@ -4,8 +4,7 @@ import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import { caiExportFaq } from "@/lib/cai-export-faq";
 import { CAI_EXPORT_APP, CAI_EXPORT_WEB, CAI_QUOTES, CAI_SOURCES, CAI_TRADEMARK, caiGuideOn } from "@/lib/cai-guide";
-import { localizedPath } from "@/lib/i18n/paths";
-import { getMetaT, urlLocale, urlMetaT } from "@/lib/i18n/server";
+import { pageWords, urlMetaT } from "@/lib/i18n/server";
 import { CAI_EXPORT_TOOL_PATH, CAI_GUIDE_PATH, IMPORT_CAI_PATH } from "@/lib/import-paths";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -33,9 +32,9 @@ export async function generateMetadata(): Promise<Metadata> {
  * same answer to everyone on a link to share, and nothing here is ever to be shared.
  */
 export default async function CharacterAiExportPage() {
-  const t = await getMetaT();
+  const { t, to } = await pageWords();
   const base = siteUrl();
-  const path = localizedPath(await urlLocale(), CAI_EXPORT_TOOL_PATH);
+  const path = to(CAI_EXPORT_TOOL_PATH);
   const faq = caiExportFaq(t);
 
   return (
@@ -67,7 +66,7 @@ export default async function CharacterAiExportPage() {
           })}
         </p>
         <p>
-          {fillNodes(t("Don't want to wait? {link} from what you remember of them."), { link: <Link href={IMPORT_CAI_PATH}>{t("Bring them here")}</Link> })}{" "}
+          {fillNodes(t("Don't want to wait? {link} from what you remember of them."), { link: <Link href={to(IMPORT_CAI_PATH)}>{t("Bring them here")}</Link> })}{" "}
           {caiGuideOn() && <Link href={CAI_GUIDE_PATH}>{t("How to save your characters and chats by hand")}</Link>}
         </p>
       </section>
@@ -89,8 +88,8 @@ export default async function CharacterAiExportPage() {
         data={[
           breadcrumbJsonLd(
             [
-              { name: "Botchelor", path: "/" },
-              { name: t("Free OC tools"), path: TOOLS_PATH },
+              { name: "Botchelor", path: to("/") },
+              { name: t("Free OC tools"), path: to(TOOLS_PATH) },
               { name: t("Open your Character.AI export"), path },
             ],
             base,

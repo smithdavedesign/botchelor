@@ -118,10 +118,13 @@ export const ENGLISH_ONLY = [
 
 /**
  * Library files that hold a page's own words (2026-12-09): the FAQ's questions and answers, the alternatives pages, the
- * plan's and the shop's lines. Most of lib/ is prompts and data the AI reads, which stay English, so a file joins this
- * list when its words are a visitor's to read; it's then held to its count like a page.
+ * plan's and the shop's lines, the free tools' lists. Most of lib/ is prompts and data the AI reads, which stay English,
+ * so a file joins this list when its words are a visitor's to read; it's then held to its count like a page.
  */
-export const SHOWN_LIB = ["lib/faq.ts", "lib/alternatives.ts", "lib/alternative-apps.ts", "lib/companion-plan.ts", "lib/catalog.ts"];
+export const SHOWN_LIB = [
+  "lib/faq.ts", "lib/alternatives.ts", "lib/alternative-apps.ts", "lib/companion-plan.ts", "lib/catalog.ts",
+  "lib/tools.ts", "lib/oc-names.ts", "lib/oc-questions.ts", "lib/random-oc.ts", "lib/relationship-tropes.ts", "lib/chemistry-test.ts",
+];
 
 /** Every page and component a visitor can see (and SHOWN_LIB), as paths from the repo root. */
 export function shownFiles(): string[] {

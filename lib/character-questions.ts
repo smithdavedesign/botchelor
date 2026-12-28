@@ -21,6 +21,7 @@
  */
 import { track } from "./analytics";
 import { onFanCast } from "./auditions";
+import { knownToSql } from "./brought";
 import { postFromCharacter } from "./companion";
 import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
@@ -139,7 +140,7 @@ export async function loadQuestion(db: Db, args: { userId: string; threadId: str
        from companion_threads t
        join characters c on c.id = t.character_id
        left join companion_messages m on m.id = $3 and m.thread_id = t.id
-      where t.id = $1 and t.user_id = $2`,
+      where t.id = $1 and t.user_id = $2 and ${knownToSql("c", "$2")}`,
     [args.threadId, args.userId, args.messageId],
   );
   const r = rows[0];

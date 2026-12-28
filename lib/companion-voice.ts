@@ -17,6 +17,7 @@
  */
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
+import { knownThreadSql } from "./brought";
 import { loadCharacter } from "./character";
 import { giveBackExtra, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
 import { withoutStageDirections } from "./companion-live-shared";
@@ -60,7 +61,7 @@ export async function voiceNote(
       `select m.id, m.text, m.role, m.replaced_by, m.voice_key, t.character_id, t.paused_at, v.key as kept, m.via, m.form
          from companion_messages m join companion_threads t on t.id = m.thread_id
          left join companion_voice v on v.key = m.voice_key
-        where m.id = $1 and t.id = $2 and t.user_id = $3`,
+        where m.id = $1 and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}`,
       [messageId, threadId, userId],
     )
   ).rows[0];
@@ -135,7 +136,7 @@ export async function voiceNote(
 export async function voiceFile(db: Db, threadId: string, messageId: string, userId: string | null): Promise<{ mime: string; data: Buffer | null; object_key: string | null } | null> {
   const { rows } = await db.query<{ mime: string; data: Buffer | null; object_key: string | null }>(
     `select v.mime, v.data, v.object_key from companion_messages m join companion_threads t on t.id = m.thread_id join companion_voice v on v.key = m.voice_key
-      where m.id = $1 and t.id = $2 and ($3::text is null or t.user_id = $3)`,
+      where m.id = $1 and t.id = $2 and ($3::text is null or t.user_id = $3) and ${knownThreadSql("t")}`,
     [messageId, threadId, userId],
   );
   return rows[0] ?? null;

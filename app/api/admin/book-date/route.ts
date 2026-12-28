@@ -3,11 +3,12 @@ import { POST as postEpisode } from "@/app/api/episodes/route";
 import { adminAuthorized, NOT_AUTHORIZED } from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, sessionCookies } from "@/lib/http";
+import { DATE_VISIBILITIES } from "@/lib/rules";
 
 const Input = z.object({
   character_id: z.string().min(1).max(64),
   partner_id: z.string().min(1).max(64),
-  visibility: z.enum(["public", "private", "unlisted"]).optional(),
+  visibility: z.enum(DATE_VISIBILITIES).optional(),
 });
 
 /** Who booked it, on the token grant: an admin test date, not a purchase. */
@@ -31,7 +32,7 @@ export const POST = handle(async (req: Request) => {
   const booked = new Request(new URL("/api/episodes", req.url), {
     method: "POST",
     headers: { "content-type": "application/json", cookie },
-    body: JSON.stringify({ character_id: input.character_id, partner_id: input.partner_id, visibility: input.visibility ?? "public" }),
+    body: JSON.stringify({ character_id: input.character_id, partner_id: input.partner_id, visibility: input.visibility }),
   });
   const res = await postEpisode(booked);
   const body = await res.json().catch(() => ({}));

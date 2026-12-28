@@ -71,7 +71,7 @@ import { setPublicLaunchDayForTests } from "@/lib/our-traffic";
 import { setPlaceForTests } from "@/lib/place";
 import { setCheckSleepForTests } from "@/lib/adult/check";
 import { clearEndingsLatelyForTests } from "@/lib/endings-lately";
-import { forgetContentSitemapForTests } from "@/lib/seo";
+import { forgetContentSitemap } from "@/lib/seo";
 import { setWelcomeFromForTests } from "@/lib/welcome";
 import { setSocialDerivingForTests } from "@/lib/social/switch";
 import { POST as postAfterglow } from "@/app/api/episodes/[id]/afterglow/route";
@@ -216,7 +216,7 @@ export async function startTestDb() {
       // The session versions this process knows (lib/session-versions.ts) went with their table.
       forgetSessionVersionsForTests();
       // The sitemap's characters and dates are kept an hour per database (lib/seo.ts cachedContentSitemap).
-      forgetContentSitemapForTests();
+      forgetContentSitemap();
       for (const table of [
         // The data plan's tables: rows between two house characters would otherwise outlive a reset.
         "ml_consents",
@@ -544,7 +544,8 @@ export async function startTestDb() {
       setDbForTests(null);
       setModelForTests(null);
       setEngineForTests(null);
-      await pg.close();
+      // Under its lock: closed between the steps of a query some background work is still at, PGlite spins forever.
+      await pg.runExclusive(() => pg.close());
     },
     async count(table: Table, where = "true") {
       const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from ${table} where ${where}`);

@@ -137,7 +137,7 @@ function refusal(text: string): MemoryFail | null {
  */
 async function refused(db: Db, viewer: string, text: string): Promise<MemoryFail | null> {
   const no = refusal(text);
-  const young = await lineSaysMinor(() => ageReaders(db), text);
+  const young = await lineSaysMinor(() => ageReaders(db, viewer), text);
 
   if (young) await closeForMinor(db, viewer, "after_dark", new Date(), null);
 

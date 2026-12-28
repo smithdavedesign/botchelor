@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DATE_VISIBILITIES, dateLabel } from "@/lib/rules";
 import { POST as createEpisode } from "@/app/api/episodes/route";
 import { track } from "@/lib/analytics";
+import { cantDate, loadDaters, refuseIf } from "@/lib/brought-gate";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, passOn, readJson, session } from "@/lib/http";
 import { notify, ownersOf } from "@/lib/notifications";
@@ -60,6 +61,10 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     const r = state.reason ?? "unavailable";
     return json({ error: r, message: state.superseded_by?.note ?? REASONS[r] ?? "Not available.", ...(state.planned_episode_id ? { episode_id: state.planned_episode_id } : {}) }, 409, sess);
   }
+
+  // Before the yes is kept and the other's creator is told of it: the booking's own check comes after both.
+  const two = await loadDaters(db, [state.my_character_id, state.partner_character_id]);
+  refuseIf(await cantDate(two.get(state.my_character_id)!, two.get(state.partner_character_id)!));
 
   // The place named with a yes (the 2026-11-28 run: one side named it, the other's yes booked it, and the date went to a
   // stock venue): checked now, kept with the yes, and used when the other side's yes books it without naming one. "my

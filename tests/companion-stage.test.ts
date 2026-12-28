@@ -217,6 +217,8 @@ describe("a scene", () => {
 describe("a scene reply", () => {
   it("reads the JSON, its other spellings, texting's shape, plain text with *actions*, and one cut off", () => {
     expect(sceneReply(`{"say":"Hi.","do":"waves"}`, "Boaz Mehra")).toEqual({ say: "Hi.", action: "waves" });
+    // A first word that isn't a name by itself stays: here it's only a "the".
+    expect(sceneReply(`{"say":"The: Hi.","do":"The floorboards creak"}`, "The Duke")).toEqual({ say: "Hi.", action: "The floorboards creak" });
     expect(sceneReply(`{"line":"Hi.","action":"Boaz waves."}`, "Boaz Mehra")).toEqual({ say: "Hi.", action: "waves" });
     expect(sceneReply(`{"messages":["Hi.","You came."]}`, "Boaz Mehra")).toEqual({ say: "Hi. You came.", action: null });
     expect(sceneReply(`*grins* Boaz: "You made it."`, "Boaz Mehra")).toEqual({ say: "You made it.", action: "grins" });

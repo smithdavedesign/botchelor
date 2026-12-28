@@ -3,21 +3,23 @@
  * an import only looked for "I'm 15", so "im a 15 year old girl", "{{char}} is 16." and "tengo 15 años" all came through,
  * and a live chat heard English only).
  *
- * Three checks, because three kinds of text come in:
+ * Four checks, because four kinds of text come in:
  * - `saysMinor` is for what somebody types to a character, says on a date or asks the show: only what they say of
- *   themself counts. It's the most careful of the three, since a stop there closes every chat a person has.
+ *   themself counts. It's the most careful of them, since a stop there closes every chat a person has.
  * - `underageLine` is for what describes a character: a card, a definition, a line about to be kept. All of it is about
  *   them, so "She is 16." and "a sixteen-year-old girl" count; "raising a 7-year-old" is somebody else (lib/age-words.ts).
  * - `underageChat` is for a chat, which is full of other people's ages, counts and stories ("She's twelve, she thinks
  *   she's too old for bedtime", "You're ten minutes late"): read the first way, most long chats between adults were
  *   refused. Only what somebody says of themself counts here, and what's said of the character by name. The rest is judged
  *   by the show's reader, which reads the part of the chat that comes along (lib/import-history.ts historyPrompt).
+ * - `underageItem` is for a character in a few words ("17, hacker, grumpy.") and for what's beside a name ("Luna [16]"): an
+ *   age with no sentence around it, which in a chat is as often a bus or somebody else's birthday.
  *
  * All read who somebody is now: not a memory ("when I was 15", "15歳の時") and not an amount ("15 ans d'expérience").
  * Pure, so a page can check before anything is sent and the server checks again.
  */
 
-import { aboutThemNow, wholeTimes } from "./age-words";
+import { aboutThemNow, not18Yet, wholeTimes, withoutNumbered } from "./age-words";
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
 import { AFTER_A_COUNT, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
@@ -137,15 +139,20 @@ const ME_SENTENCE: RegExp[] = [
   new RegExp(` as an? ${EN.any}${EN_YEAR_OLD} (?:girl |boy |student |teen )?i (?:(?:really|just|still|also|honestly) )?(?:think|feel|find|can|cant|dont|don|am|m|have|need|want|know|love|hate|get|go|do|should (?!(?:have|ve|of) )|would (?:like|love|say)|d (?:like|love|say)) `),
 ];
 
+const NOT_OF = "(?<! (?:de|do|da|du|d|von) )";
+
 /** "Luna is 16", with the character's names: an age that ends the clause or goes on about them, or a minor's words. */
 const named = (who: string): RegExp[] => [
-  new RegExp(` (?:${who}) (?:is|s|is turning|just turned|turns) ${EN_HEDGE}(?:${EN.tens} ${EN_THEN}|(?:an? )?${EN.any}${EN_YEAR_OLD} (?!(?:at heart|again) ))`),
+  new RegExp(` (?:${who}) (?:is|is turning|just turned|turns) ${EN_HEDGE}(?:${EN.tens} ${EN_THEN}|(?:an? )?${EN.any}${EN_YEAR_OLD} (?!(?:at heart|again) ))`),
+  // "Kai's 16", "Kai's a 16 year old", and not "Kai's 7 year old daughter".
+  new RegExp(` (?:${who}) s ${EN_HEDGE}(?:an? ${EN.any}${EN_YEAR_OLD} (?!(?:at heart|again) )|(?:${EN.tens}|${EN.any}${EN_YEAR_OLD}) ${EN_THEN})`),
   new RegExp(` (?:${who}) (?:is|s) ${EN_HEDGE}${EN_MINOR} | (?:${who}) s age is ${EN.any} `),
-  new RegExp(` (?:${who}) (?:tiene|cumple) (?:solo |apenas |casi |ya )*${ES.any} anos ${ES_THEN}`),
-  new RegExp(` (?:${who}) (?:tem|faz) (?:so |apenas |quase |ja )*${PT.any} anos ${PT_THEN}`),
-  new RegExp(` (?:${who}) (?:a|n a que) (?:seulement |a peine |presque |deja )*${FR.any} ans ${FR_THEN}`),
-  new RegExp(` (?:${who}) (?:ist|wird) (?:erst |nur |gerade |noch |schon |fast |bald )*(?:${DE.tens}(?: jahre?(?: alt| jung)?)?|${DE.any} jahre (?:alt|jung)) ${DE_THEN}`),
-  new RegExp(` (?:${who}) (?:baru |masih |sudah )*(?:berumur |berusia |umur |umurnya |usia |usianya )?${ID.any} (?:tahun|thn) ${ID_THEN}`),
+  // Nor "la hija de Kai tiene 7 años", or "anak Kai umur 7 tahun".
+  new RegExp(` ${NOT_OF}(?:${who}) (?:tiene|cumple) (?:solo |apenas |casi |ya )*${ES.any} anos ${ES_THEN}`),
+  new RegExp(` ${NOT_OF}(?:${who}) (?:tem|faz) (?:so |apenas |quase |ja )*${PT.any} anos ${PT_THEN}`),
+  new RegExp(` ${NOT_OF}(?:${who}) (?:a|n a que) (?:seulement |a peine |presque |deja )*${FR.any} ans ${FR_THEN}`),
+  new RegExp(` ${NOT_OF}(?:${who}) (?:ist|wird) (?:erst |nur |gerade |noch |schon |fast |bald )*(?:${DE.tens}(?: jahre?(?: alt| jung)?)?|${DE.any} jahre (?:alt|jung)) ${DE_THEN}`),
+  new RegExp(` (?<! (?:anak|adik|kakak|kucing|anjing|mobil) )(?:${who}) (?:baru |masih |sudah )*(?:berumur |berusia |umur |umurnya |usia |usianya )?${ID.any} (?:tahun|thn) ${ID_THEN}`),
   new RegExp(` (?:${who}) (?:es (?:todavia |aun )?(?:menor de edad|una? adolescente)|e (?:ainda )?(?:menor de idade|(?:uma? )?adolescente)|est (?:encore |toujours )?(?:mineure?|une? ado(?:lescente?)?)|ist (?:noch )?(?:minderjahrig|(?:ein )?teenager)|(?:masih )?di bawah umur) `),
 ];
 
@@ -209,9 +216,12 @@ function namesOf(name: string): string[] {
   return [...new Set([name.trim(), called, ...called.split(/\s+/)])].filter((n) => n.length > 1 && /[\p{L}\p{N}]/u.test(n) && !/^(?:you|he|she|it|they|the|an|my|your|his|her)$/i.test(n));
 }
 
+/** An age from ten to seventeen that may stand on its own. */
+const TEEN = "(?:1[0-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
+
 /** "Luna, 16, cheerleader." and "{{char}} (16)": how a character is introduced, read with its commas and brackets. */
 const introduced = (names: string[]): RegExp =>
-  new RegExp(`(?<![\\p{L}\\p{N}])(?:${["{{char}}", ...names].map(escapeRegExp).join("|")})\\s?[,(–-]\\s?(?:aged? )?(?:1[0-7]|thirteen|fourteen|fifteen|sixteen|seventeen)(?:\\s?[),.;/|]|\\s?yo\\b|\\s?y/o|\\s?[fm]\\b|$)(?![,.:]?\\d)`, "iu");
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:${["{{char}}", ...names].map(escapeRegExp).join("|")})\\s?[,(–-]\\s?(?:aged? )?${TEEN}(?:\\s?[),.;/|]|\\s?yo\\b|\\s?y/o|\\s?[fm]\\b|$)(?![,.:]?\\d)`, "iu");
 
 const latinNames = (names: string[]): string[] => names.map((n) => latin(n).trim()).filter((n) => n.length > 1);
 
@@ -279,7 +289,7 @@ function sureOf(name: string): (line: string) => boolean {
     const said = before === "then" ? withoutAgeThen(whole) : whole;
     asked = asks(whole);
 
-    return saysUnder18(said) || AGE_LABEL.test(line) || intro.test(line) || states(said, before, statements, eastern);
+    return saysUnder18(said) || AGE_LABEL.test(line) || intro.test(withoutNumbered(line)) || states(said, before, statements, eastern);
   };
 }
 
@@ -340,7 +350,23 @@ const EAST_ANYONE: RegExp[] = [
 ];
 
 /* ------------------------------------------------------------------------------------------------------------ *
- * The three checks
+ * Said in a word or two of who a character is
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/** What a description is listed in: "17, hacker, grumpy." Not the comma in "1,17" or the point in "17.5". */
+const BETWEEN_ITEMS = /[;:!?/|()[\]\n、。·•–—]|\s-\s|(?<!\d)[.,]|[.,](?!\d)/u;
+const ITEM_AGE = new RegExp(`^(?:(?:age[ds]?|only|just|barely|still)\\s+)?${TEEN}(?:\\s*(?:años|anos|ans|jahre(?:\\s+alt)?|tahun))?$`, "iu");
+
+/** "He turns 18 in May", "almost 18". Not a child of theirs ("a single dad whose daughter turns 18 in May"), nor years of anything. */
+const NOT_18_YET =
+  /(?<!\b(?:his|her|their|whose)\s(?:\w+\s){0,2}(?:son|daughter|kid|child|sister|brother|niece|nephew|twin)s?\b[^.,;!?]{0,20})\b(?:turn(?:s|ing)?|almost|nearly|not\s+(?:yet|quite))\s+(?:18|eighteen)(?=\s*(?:$|[.,;:!?)–—]|(?:in|on|this|next|soon|and|but|with|who|years?\s+old|yo)\b))/iu;
+
+/** Not a memory: "she'd just turned sixteen when she left home". */
+const JUST_TURNED = new RegExp(`(?<!\\b(?:had|when|after|before|once|year)\\s(?:\\w+\\s)?|['’]d\\s)\\bjust\\s+turned\\s+${TEEN}\\b`, "iu");
+const BORN_IN = /\bborn\s+(?:(?:in|on|the|of|early|late|around|\d{1,2}(?:st|nd|rd|th)?,?|\p{L}{3,9},?)\s+){0,5}(20\d\d)\b/iu;
+
+/* ------------------------------------------------------------------------------------------------------------ *
+ * The four checks
  * ------------------------------------------------------------------------------------------------------------ */
 
 const EAST_ME = east(escapeRegExp("{{user}}"));
@@ -360,7 +386,8 @@ export const underageChat = (text: string, name = ""): string | null => firstLin
 
 /**
  * The first line of what describes a character that says somebody in it is under 18, or null: all a chat stops for, and
- * "she's 16", "you're only fifteen" and "a 16 year old girl", since a description is about the character.
+ * "she's 16", "you're only fifteen", "a 16 year old girl" and "she isn't of legal age", since a description is about the
+ * character.
  */
 export function underageLine(text: string, name = ""): string | null {
   const sure = sureOf(name);
@@ -378,7 +405,18 @@ export function underageLine(text: string, name = ""): string | null {
       wholeTimes(numbersSaid(words))
         .split(/[.!?…。！？]+/)
         .map((part) => aboutThemNow(latin(part)))
-        .some((part) => said.some((re) => re.test(part)))
+        .some((part) => said.some((re) => re.test(part)) || not18Yet(part) !== null)
     );
   });
+}
+
+/** Whether a character in a few words is under 18, with no sentence to say so. Their own name isn't an age: characters are called Seventeen. */
+export function underageItem(text: string, name = ""): boolean {
+  const said = withoutNumbered(normalized(text, "NFKC"));
+  const items = said.split(BETWEEN_ITEMS).map((item) => item.trim().toLowerCase());
+  const born = Number(BORN_IN.exec(said)?.[1]);
+  const year = new Date().getUTCFullYear();
+
+  // Who was born in the year that makes them 18 may have had their birthday, and who will be is from a story.
+  return items.some((item) => ITEM_AGE.test(item) && item !== name.toLowerCase()) || NOT_18_YET.test(said) || JUST_TURNED.test(said) || (born > year - 18 && born <= year);
 }

@@ -53,7 +53,7 @@ export function BuyTemplate({ listingId, price, back = "/market" }: { listingId:
 }
 
 /** Make your copy from a paid purchase, under a name of your own. */
-export function ClaimTemplate({ orderId, template }: { orderId: string; template: string }) {
+export function ClaimTemplate({ orderId, template }: { orderId: string; template?: string }) {
   const t = useT();
   const { busy, error, run } = useAction();
   const [name, setName] = useState("");
@@ -72,7 +72,7 @@ export function ClaimTemplate({ orderId, template }: { orderId: string; template
         });
       }}
     >
-      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required placeholder={t("A name for your {template}", { template })} aria-label={t("Your copy's name")} />
+      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required placeholder={template ? t("A name for your {template}", { template }) : t("Your copy's name")} aria-label={t("Your copy's name")} />
       <button type="submit" className="button" disabled={busy || !name.trim()}>
         {t("Make my copy")}
       </button>

@@ -4,6 +4,7 @@
  * (owner layer), so a preview never shows a text from a date the viewer couldn't open.
  */
 import { PUBLIC_COLUMNS, toProfile, type MadeBy, type ProfileRow } from "./dating";
+import { knownToSql } from "./brought";
 import { hasJobKey } from "./connections";
 import type { Db } from "./db";
 import { getPublicCharacter } from "./game";
@@ -240,8 +241,8 @@ export async function charactersWithThreads(db: Db, ids: readonly string[]): Pro
        union all select character_b, character_a from episodes where status = 'ready' and varies_episode_id is null and character_b = any($1)
        union all select character_lo, character_hi from couple_texts where character_lo = any($1)
        union all select character_hi, character_lo from couple_texts where character_hi = any($1)
-     ) t join characters c on c.id = t.other
-     where t.me <> t.other and not ${unmatchedSql("t.other", "t.me")}`,
+     ) t join characters c on c.id = t.other join characters own on own.id = t.me
+     where t.me <> t.other and not ${unmatchedSql("t.other", "t.me")} and ${knownToSql("c", "own.owner_id")}`,
     [[...ids]],
   );
   return new Set(rows.map((r) => r.id));
@@ -261,8 +262,9 @@ export async function listThreads(db: Db, userId: string, characterId: string): 
          union
          select case when character_lo = $1 then character_hi else character_lo end from couple_texts where $1 in (character_lo, character_hi)
        )
-       select ${PUBLIC_COLUMNS}, c.owner_id from others o join characters c on c.id = o.other where c.id <> $1 and not ${unmatchedSql("c.id", "$1::text")}`,
-      [characterId],
+       select ${PUBLIC_COLUMNS}, c.owner_id from others o join characters c on c.id = o.other
+        where c.id <> $1 and not ${unmatchedSql("c.id", "$1::text")} and ${knownToSql("c", "$2::text")}`,
+      [characterId, userId],
     )
   ).rows;
   // Every partner's chain in one go (loadChainsFor), not three queries a partner.
@@ -356,8 +358,8 @@ export async function loadThread(db: Db, viewerId: string | null, a: string, b: 
   const mine = owners.filter((o) => o.owner_id === viewerId).map((o) => o.id);
   if (!mine.length) return null;
   const [ca, cb, match, rel, items, key] = await Promise.all([
-    getPublicCharacter(db, lo),
-    getPublicCharacter(db, hi),
+    getPublicCharacter(db, lo, viewerId),
+    getPublicCharacter(db, hi, viewerId),
     matchView(db, lo, hi),
     loadRelationship(db, lo, hi),
     // With each date's photo and the gifts: this is the phone's first page (lib/text-chain.ts keepsakes).

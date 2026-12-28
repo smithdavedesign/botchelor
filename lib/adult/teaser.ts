@@ -5,6 +5,7 @@
  * neutral filler, because a CSS blur hides nothing from view-source. Only the season's own scenes count (ones an admin
  * wrote): one person's private scenes are never even hinted at to anyone else.
  */
+import { offShowDateSql } from "../brought";
 import type { Db } from "../db";
 import { portraitPathSql } from "../portrait-sql";
 import { pairKey } from "../relationships";
@@ -20,7 +21,7 @@ export async function teasersFor(db: Db, opts: { pair?: [string, string]; charac
        join admins ad on ad.user_id = s.owner_id
        join characters ca on ca.id = s.character_a
        join characters cb on cb.id = s.character_b
-      where jsonb_array_length(s.lines) > 0
+      where jsonb_array_length(s.lines) > 0 and not ${offShowDateSql("s")}
         and ($1::text is null or (s.character_a = $1 and s.character_b = $2))
         and ($3::text is null or $3 in (s.character_a, s.character_b))
       group by s.character_a, s.character_b, ca.id, cb.id, ca.name, cb.name

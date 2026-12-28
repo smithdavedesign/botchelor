@@ -1,4 +1,4 @@
-import { teaserAllowed } from "@/lib/asset-gate";
+import { mayOpen, teaserAllowed } from "@/lib/asset-gate";
 import { getApprovedAsset } from "@/lib/assets";
 import { getDb } from "@/lib/db";
 import { handle, json } from "@/lib/http";
@@ -16,7 +16,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   if (!teaserAllowed(req)) return json({ error: "asset_not_found" }, 404);
   const db = await getDb();
   const asset = await getApprovedAsset(db, id);
-  if (!asset?.url) return json({ error: "asset_not_found" }, 404);
+  if (!asset?.url || !mayOpen(req, asset.kept_for)) return json({ error: "asset_not_found" }, 404);
   const url = asset.url;
   const teaser = await teaserFor(db, { asset: id }, async () => {
     const m = DATA_URL.exec(url);

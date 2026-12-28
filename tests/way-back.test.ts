@@ -21,14 +21,16 @@ import TalkButton from "@/app/companion/TalkButton";
 import CompanionThreadPage from "@/app/companion/[id]/page";
 import CompanionMemoryPage from "@/app/companion/[id]/memory/page";
 import CompanionMessagesPage from "@/app/companion/[id]/messages/page";
+import { claimedHref } from "@/app/account/ClaimCard";
 import MatchesPage from "@/app/matches/page";
 import NotificationsPage from "@/app/notifications/page";
-import { registerAccount, signSession } from "@/lib/auth";
+import { CLAIM_COOKIE, claimIdentity } from "@/lib/account-claim";
+import { registerAccount, signClaim, signSession } from "@/lib/auth";
 import { openThread } from "@/lib/companion";
 import { constellation, skyCounts } from "@/lib/graph";
 import { SESSION_COOKIE } from "@/lib/http";
 import { signInHref } from "@/lib/sign-in-href";
-import { HOUSE_PARTNER_ID, startTestDb } from "./helpers";
+import { api, HOUSE_PARTNER_ID, startTestDb, validCharacter } from "./helpers";
 
 const NOT_FOUND = /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/;
 
@@ -91,6 +93,34 @@ describe("a conversation's link, opened by someone who isn't signed in", () => {
     expect(await sentTo(CompanionThreadPage(at(thread)))).toContain("/account?next=");
     jar.cookies.set(SESSION_COOKIE, signSession({ uid: await account(), authenticated: true })!);
     expect(await sentTo(CompanionThreadPage(at(thread)))).toMatch(NOT_FOUND);
+  });
+
+  it("someone who signed in from the browser it was started in gets the offer to bring it in, then the conversation", async () => {
+    const guest = crypto.randomUUID();
+    const { id: character } = await (await api.createCharacter(validCharacter(), `${SESSION_COOKIE}=${signSession({ uid: guest, authenticated: false })}`)).json();
+    const opened = await openThread(t.db, guest, character, new Date(), { opener: false });
+
+    if (!opened.ok) throw new Error(`no thread: ${opened.error}`);
+    const thread = opened.thread_id;
+    const userId = await account();
+    jar.cookies.set(SESSION_COOKIE, signSession({ uid: userId, authenticated: true })!);
+    expect(await sentTo(CompanionThreadPage(at(thread)))).toMatch(NOT_FOUND);
+
+    jar.cookies.set(CLAIM_COOKIE, signClaim({ from: guest, to: userId })!);
+    const offer = (path: string) => `/account?next=${encodeURIComponent(path)}`;
+    expect(await sentTo(CompanionThreadPage(at(thread)))).toBe(offer(`/companion/${thread}`));
+    expect(await sentTo(CompanionMemoryPage(at(thread)))).toBe(offer(`/companion/${thread}/memory`));
+    expect(await sentTo(CompanionMessagesPage(at(thread)))).toBe(offer(`/companion/${thread}/messages`));
+    // Still no oracle.
+    expect(await sentTo(CompanionThreadPage(at("no-such-thread")))).toBe(offer("/companion/no-such-thread"));
+
+    expect(claimedHref(1, `/companion/${thread}`)).toBe(`/companion/${thread}`);
+    expect(claimedHref(3)).toBe("/account?claimed=3");
+    expect(readFileSync("app/account/page.tsx", "utf8")).toContain("<ClaimCard {...claim} next={next} />");
+    expect((await claimIdentity(t.db, guest, userId)).ok).toBe(true);
+    await expect(CompanionThreadPage(at(thread))).resolves.toBeTruthy();
+    // The offer is spent, so what isn't theirs isn't there: no going round.
+    expect(await sentTo(CompanionThreadPage(at("no-such-thread")))).toMatch(NOT_FOUND);
   });
 
   it("the sign-in card opens on Sign in for them, and says they go straight back", () => {

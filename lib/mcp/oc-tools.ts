@@ -21,7 +21,7 @@ import { chemistryResultHref, createPairHref, chemistryTest, errorPlace, fieldPa
 import { createWithName, OC_NAME_STYLE_INFO, OC_NAMES_MAX_BATCH, ocNames, ocNamesHref, readBatch, readKind, readStyle } from "../oc-names";
 import { createFromPlace, isHometown, PLACE_NAMES_MAX_BATCH, PLACE_STYLE_INFO, placeNames, placeNamesHref, readPlaceBatch, readPlaceKind, readPlaceStyle } from "../place-names";
 import { OC_QUESTION_THEMES, OC_QUESTIONS, OC_QUESTIONS_PATH, ocQuestionHref, nextQuestion, readQuestion, type OcQuestion } from "../oc-questions";
-import { SHIP_ERRORS, shipPair, shipPath } from "../ship-names";
+import { shipError, shipPair, shipPath } from "../ship-names";
 import { firstScene, readTropeBatch, readTropeMood, readTropeNames, shipHrefFor, TROPE_MOOD_INFO, TROPES_MAX_BATCH, tropes, tropesHref } from "../relationship-tropes";
 import { createFromOc, ocSentence, RANDOM_OC_GENRE_INFO, RANDOM_OC_MAX_BATCH, randomOcHref, randomOcs, readGenre, readOcBatch, roleLine, type RandomOc } from "../random-oc";
 import { siteUrl } from "../site";
@@ -43,7 +43,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 /** ship_names: a and b, the two names. */
 export function shipNamesTool(args: Args): Outcome {
   const pair = shipPair(text(args.a), text(args.b));
-  if (!pair.ok) return { error: SHIP_ERRORS[pair.error] };
+  if (!pair.ok) return { error: shipError(pair.error) };
   return {
     data: {
       a: pair.a.display,

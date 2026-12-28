@@ -12,6 +12,7 @@
  * check's age question on every picture.
  */
 import { artStyleFrom, artStyleSql, isDrawnStyle, type DrawnStyle } from "../art-style";
+import { knownToSql } from "../brought";
 import type { Db } from "../db";
 import { baseAgeHoldsSql } from "./base-age";
 import { sheetRefusal } from "../franchises";
@@ -150,8 +151,8 @@ export type PairAbsence = { left: { id: string; name: string; season: string | n
 export async function pairAbsence(db: Db, ownerId: string, x: string, y: string): Promise<PairAbsence | null> {
   if (!x || !y || x === y) return null;
   const { rows } = await db.query<{ id: string; name: string; is_house: boolean; owner_id: string | null }>(
-    `select c.id, c.name, ${showsOwnSql("c")} as is_house, c.owner_id from characters c where c.id = any($1)`,
-    [[x, y]],
+    `select c.id, c.name, ${showsOwnSql("c")} as is_house, c.owner_id from characters c where c.id = any($1) and ${knownToSql("c", "$2")}`,
+    [[x, y], ownerId],
   );
   const both = [rows.find((r) => r.id === x), rows.find((r) => r.id === y)];
   if (!both[0] || !both[1]) return null;

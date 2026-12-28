@@ -26,8 +26,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { approvedPortraitId, getApprovedAsset } from "./assets";
 import { datePhotoPath, datePhotoTexts } from "./companion-shared";
+import { filmedSql } from "./brought";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
+import type { Opens } from "./kept-files";
 import { characterPortrait, venueBackdrop } from "./portraits";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { toneOf, type Tone, type ToneSheet } from "./sheet-tone";
@@ -136,9 +138,9 @@ export async function datePhotoFacts(db: Db, episodeId: string, viewerId: string
     `select e.id, e.created_at, e.setup->>'venue' as venue, e.visibility,
             coalesce($2::text in (a.owner_id, b.owner_id, e.creator_id), false) as mine,
             (select count(*) from reports r where r.episode_id = e.id) >= $3::int as hidden,
-            a.id as a_id, a.name as a_name, a.avatar_hue as a_hue, a.is_house as a_house,
+            a.id as a_id, ${filmedSql("a", "name", "$2::text")} as a_name, a.avatar_hue as a_hue, a.is_house as a_house,
             a.visibility = 'private' as a_private, (a.visibility <> 'private' or coalesce(a.owner_id = $2::text, false)) as a_face,
-            b.id as b_id, b.name as b_name, b.avatar_hue as b_hue, b.is_house as b_house,
+            b.id as b_id, ${filmedSql("b", "name", "$2::text")} as b_name, b.avatar_hue as b_hue, b.is_house as b_house,
             b.visibility = 'private' as b_private, (b.visibility <> 'private' or coalesce(b.owner_id = $2::text, false)) as b_face
        from episodes e
        join characters a on a.id = e.character_a
@@ -217,14 +219,18 @@ export const backdropJpeg = (venueId: string | null, size: { width: number; heig
 
 /**
  * A character's face as a small JPEG: the house cast's reviewed portrait, else its newest approved portrait from the
- * ledger (lib/assets.ts). Null when it has none or it can't be read: the snapshot paints its gradient tile.
+ * ledger (lib/assets.ts). Null when it has none or it can't be read: the snapshot paints its gradient tile. One only its
+ * owner may open is drawn for whoever `opens` lets have it: nobody, unless the caller has looked at who's asking.
  */
-export async function portraitJpeg(db: Db, characterId: string, size: { width: number; height: number }): Promise<string | null> {
+export async function portraitJpeg(db: Db, characterId: string, size: { width: number; height: number }, opens: Opens = (keptFor) => keptFor === null): Promise<string | null> {
   const house = characterPortrait(characterId);
   if (house) return castJpeg(house, size);
   const id = await approvedPortraitId(db, characterId).catch(() => null);
-  const url = id ? ((await getApprovedAsset(db, id).catch(() => null))?.url ?? null) : null;
-  if (!url) return null;
+  const asset = id ? await getApprovedAsset(db, id).catch(() => null) : null;
+
+  if (!asset?.url || !opens(asset.kept_for)) return null;
+  const { url } = asset;
+
   if (url.startsWith("/cast/")) return castJpeg(url, size);
   const data = /^data:image\/(?:png|jpeg|webp);base64,/.exec(url);
   return data ? smallJpeg(Buffer.from(url.slice(data[0].length), "base64"), size) : null;

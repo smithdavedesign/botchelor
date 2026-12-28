@@ -10,6 +10,7 @@
  * "Since you were here", so the page waits on no extra round trip). No model, no writes.
  * HOME_PHONE=0 turns the block off.
  */
+import { knownToSql, offShow } from "./brought";
 import { english, msg, type T } from "./i18n/translate";
 import { CASTING_MET_VIA, nextRosesAt, openCasting } from "./casting";
 import { isStoredQuestion, type StoredQuestion } from "./character-question-fields";
@@ -17,7 +18,7 @@ import type { StoredOffers } from "./companion-offers";
 import { companionOpen, companionThreadHref, COMPANION_OFFER_KINDS, offerLabel } from "./companion-shared";
 import { generationPaused } from "./compute";
 import type { Db } from "./db";
-import type { CharacterRef } from "./game";
+import type { CharacterRef, MyCharacter } from "./game";
 
 export function homePhoneOn(env: Record<string, string | undefined> = process.env): boolean {
   return env.HOME_PHONE?.trim() !== "0";
@@ -92,6 +93,7 @@ type ThreadRow = {
 type DateRow = {
   character_id: string;
   visibility: string;
+  brought_at: Date | string | null;
   open_to_dates: boolean;
   episode_id: string | null;
   status: string | null;
@@ -113,7 +115,7 @@ type DateRow = {
  */
 const phoneRows = (db: Db, userId: string, ids: readonly string[], now: Date) =>
   db.query<DateRow & Partial<ThreadRow>>(
-    `select c.id as character_id, c.visibility, c.open_to_dates,
+    `select c.id as character_id, c.visibility, c.brought_at, c.open_to_dates,
             d.episode_id, d.status, d.ending_final, d.aired, d.partner, d.created_at, d.awaiting_rose,
             (select max(l.created_at) from episodes l where l.character_a = c.id and l.setup->>'met_via' = 'life') as last_life_at,
             (select min(s.run_at) from scheduled_dates s where s.character_id = c.id and s.ran_at is null and s.run_at > $3::timestamptz) as scheduled_at,
@@ -135,7 +137,7 @@ const phoneRows = (db: Db, userId: string, ids: readonly string[], now: Date) =>
            from episodes e
            join characters p on p.id = case when e.character_a = c.id then e.character_b else e.character_a end
           where c.id in (e.character_a, e.character_b) and e.status in ('generating', 'ready')
-            and coalesce((e.setup->>'after_dark')::boolean, false) = false
+            and coalesce((e.setup->>'after_dark')::boolean, false) = false and ${knownToSql("p", "$2")}
           order by e.created_at desc, e.id limit 1) d on true
       where c.id = any($1::text[])`,
     [ids, userId, now.toISOString(), CASTING_MET_VIA],
@@ -159,7 +161,7 @@ const weeklyDatesOn = (env: Record<string, string | undefined>): boolean => !gen
 export async function characterPhone(
   db: Db,
   userId: string,
-  mine: readonly CharacterRef[],
+  mine: readonly MyCharacter[],
   now = new Date(),
   env: Record<string, string | undefined> = process.env,
   picked: string | null = null,
@@ -195,7 +197,7 @@ const WEEKDAYS = [msg("Sunday"), msg("Monday"), msg("Tuesday"), msg("Wednesday")
 
 /** One character's phone from its thread and its newest date (pure). */
 export function phoneOf(
-  character: CharacterRef,
+  character: MyCharacter,
   th: ThreadRow | null,
   d: DateRow | null,
   now: Date,
@@ -229,22 +231,30 @@ export function phoneOf(
   }
 
   const next: PhoneNext[] = [];
+  // Off the show (lib/brought.ts) nobody takes them out or gives them a rose, and Sunday's recap leaves them out.
+  const onShow = !d || !offShow(d);
+  const finish = `/characters/${encodeURIComponent(character.id)}/edit`;
   // A finished date that hasn't aired yet is the first thing to do (the 2026-11-22 audit: "Hear from Vesper" was the
   // one big button while "The date with Sable is ready to watch" sat in small print under it): watching it is the main
   // button, and hearing from them, or their texts, the second. It is no longer a line here as well.
   const unwatched = Boolean(date && date.status === "ready" && !date.aired);
   if (date && filming && !stands) next.push({ key: "on_date", text: t("On a date with {partner} right now", { partner: partner ?? "" }), href: `${episode}?play=1`, at: null });
   if (d?.scheduled_at) next.push({ key: "scheduled", text: t("A date is booked for"), href: `/characters/${encodeURIComponent(character.id)}`, at: iso(d.scheduled_at) });
-  if (!date) next.push({ key: "first_date", text: t("A first date is a speed date: about a minute, and free"), href: `/create?character=${encodeURIComponent(character.id)}`, at: null });
+  if (!date)
+    next.push(
+      character.unfinished
+        ? { key: "first_date", text: t("Finish {name}'s profile to send them on dates", { name: first }), href: finish, at: null }
+        : { key: "first_date", text: t("A first date is a speed date: about a minute, and free"), href: `/create?character=${encodeURIComponent(character.id)}`, at: null },
+    );
   // Open casting (lib/casting.ts): a walk-on's finished date with the season's lead is judged at the next Sunday pass.
-  if (date && date.status === "ready" && date.awaiting_rose && openCasting(env)) {
+  if (onShow && date && date.status === "ready" && date.awaiting_rose && openCasting(env)) {
     const at = nextRosesAt(now, env);
     const today = at.getTime() - now.getTime() < DAY_MS && at.getUTCDay() === now.getUTCDay();
     next.push({ key: "roses", text: today ? t("Today's roses: {partner} decides whether {name} gets one", { partner: partner ?? "", name: first }) : t("Sunday's roses: {partner} decides whether {name} gets one", { partner: partner ?? "", name: first }), href: episode, at: null });
   }
   // The house's weekly date (lib/character-life.ts candidates): a character with a date behind it and a portrait, public
   // or at least open to dates. Said only when it can happen, and never with a day it may not keep.
-  if (d?.has_ready && character.portrait && (d.visibility === "public" || d.open_to_dates) && weeklyDatesOn(env)) {
+  if (onShow && d?.has_ready && character.portrait && (d.visibility === "public" || d.open_to_dates) && weeklyDatesOn(env)) {
     const due = d.last_life_at ? new Date(new Date(d.last_life_at).getTime() + PHONE_WEEKLY_GAP_DAYS * DAY_MS) : null;
     const text =
       due && due > now
@@ -255,19 +265,16 @@ export function phoneOf(
   // Sunday's recap (lib/character-life.ts sendCharacterWeeks) goes to characters something happened to this week.
   const weekAgo = now.getTime() - PHONE_WEEK_DAYS * DAY_MS;
   const busy = (date?.created_at && new Date(date.created_at).getTime() > weekAgo) || all.some((m) => new Date(m.created_at).getTime() > weekAgo);
-  if (busy) next.push({ key: "recap", text: now.getUTCDay() === 0 ? t("{name}'s week on the show comes today", { name: first }) : t("Sunday: {name}'s week on the show", { name: first }), href: now.getUTCDay() === 0 ? "/notifications" : null, at: null });
+  if (onShow && busy) next.push({ key: "recap", text: now.getUTCDay() === 0 ? t("{name}'s week on the show comes today", { name: first }) : t("Sunday: {name}'s week on the show", { name: first }), href: now.getUTCDay() === 0 ? "/notifications" : null, at: null });
 
   const thread: PhoneAction | null = threadHref ? { kind: "open", label: t("Open {name}'s texts", { name: first }), href: threadHref } : null;
   const hear: PhoneAction | null = date && stands && !(threadHref && optedIn) ? { kind: "hear", label: t("Hear from {name}", { name: first }), episodeId: date.episode_id! } : null;
   const watch: PhoneAction | null = unwatched ? { kind: "watch", label: partner ? t("Watch {name} × {partner}", { name: first, partner }) : t("Watch {name}'s date", { name: first }), href: `${episode}?play=1` } : null;
+  const undated: PhoneAction = character.unfinished
+    ? (thread ?? { kind: "link", label: t("Finish {name}'s profile", { name: first }), href: finish })
+    : { kind: "link", label: t("Send {name} on a first date", { name: first }), href: `/create?character=${encodeURIComponent(character.id)}` };
   const action: PhoneAction =
-    watch ??
-    (threadHref && optedIn
-      ? thread!
-      : (hear ??
-        (date
-          ? { kind: "link", label: t("Watch {name}'s date", { name: first }), href: `${episode}?play=1` }
-          : { kind: "link", label: t("Send {name} on a first date", { name: first }), href: `/create?character=${encodeURIComponent(character.id)}` })));
+    watch ?? (threadHref && optedIn ? thread! : (hear ?? (date ? { kind: "link", label: t("Watch {name}'s date", { name: first }), href: `${episode}?play=1` } : undated)));
   const secondary: PhoneAction | null = watch ? (hear ?? thread) : action.kind !== "open" ? thread : null;
 
   const empty = texts.length
@@ -282,7 +289,9 @@ export function phoneOf(
           ? t("Nothing new from {name}.", { name: first })
           : date
             ? t("{name} is on a date with {partner}. They can text you once it's over.", { name: first, partner: partner ?? "" })
-            : t("{name} hasn't been on a date yet. Send them on one and they'll text you how it went.", { name: first });
+            : character.unfinished
+              ? t("No dates yet")
+              : t("{name} hasn't been on a date yet. Send them on one and they'll text you how it went.", { name: first });
 
   return {
     character,

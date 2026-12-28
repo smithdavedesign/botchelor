@@ -3,6 +3,7 @@
 // age under 18 out whoever's it is.
 import { describe, expect, it } from "vitest";
 import { aboutThemNow, profileAge } from "@/lib/age-words";
+import { ageInStory, type Whose } from "@/lib/age-ask";
 import { underageLine } from "@/lib/age-said";
 import { adultAge, screenExpressText } from "@/lib/express-create";
 import { importCharacter, statedAge } from "@/lib/import-character";
@@ -458,6 +459,140 @@ describe("whoever else is on the sheet", () => {
       expect(profileAge(text.toLowerCase()), text).toBeNull();
       expect(checkSheetText({ bio: text }), text).toEqual({ ok: true });
     }
+  });
+
+  it("doesn't take the number in what something is called for an age, only a person's", () => {
+    for (const text of ["Unit (12) hums in the dark.", "Prototype (9), rusty and proud.", "Lives in Cell [14] and paints.", "They call him Subject-13."]) expect(checkSheetText({ bio: text }), text).toEqual({ ok: true });
+
+    for (const text of ["Subject (14), found in the snow.", "Android (17), built to waltz.", "Unit Mia (16) hums in the dark.", "Unit, 12, hums in the dark."]) expect(checkSheetText({ bio: text }), text).toMatchObject({ ok: false, reason: "minor" });
+  });
+});
+
+/** Under 18 in so many words, and without an age: what a sheet in another language says once it's in English. */
+const NOT_18 = [
+  "She is a minor.",
+  "They are a minor.",
+  "Still a minor.",
+  "He's still technically a minor, and he can't sign the lease.",
+  "Mia is a minor.",
+  "Both of them are minors.",
+  "A minor who sneaks into bars.",
+  "Luna, a minor, runs the shop alone.",
+  "She is a minor but she drives the van.",
+  "She is a schoolchild.",
+  "He isn't an adult yet.",
+  "She is almost 18 years old.",
+  "He is not even 18 years old yet.",
+  "Not of legal age yet.",
+  "She hasn't turned 18 yet.",
+  "He is not yet eighteen.",
+  "She has yet to reach adulthood.",
+  "She is below the age of majority.",
+  "Below the age of majority.",
+  "Will turn 18 soon.",
+  "Mia will turn 17 next month.",
+  "Soon to be 18.",
+  "About to turn 18.",
+  "Raised by her uncle, she is still a minor.",
+  "You haven't come of age, young squire, but your sword training looks good.",
+  "Not old enough to vote, but she runs the campaign office.",
+  // What a few words of another language come to in English: "Er wird bald 16", "Umurnya 15 tahun", "Seize ans".
+  "He will soon be 16.", "She'll soon turn seventeen.", "About to turn 16.", "Their age is 15 years.", "Her age is only 14.", "16 years old.", "Third year of ESO (Spanish compulsory secondary education)",
+  "They are in the second year of ESO.",
+  "He's in his first year of lycée.",
+  "In the third year of SMP.",
+  "She is in the tenth class of a gymnasium in Köln.",
+  "He attends SMA in Bandung.",
+];
+
+const GROWN_UP_AFTER_ALL = [
+  "She is a minor celebrity in Leeds.",
+  "She is a minor but beloved local celebrity.",
+  "He's almost 18 years older than me.",
+  "He is nearly eighteen years older than her sister.",
+  "He is a minor, if beloved, poet.",
+  "She's a minor league pitcher.",
+  "She has a minor in dance.",
+  "Her favourite chord is A minor.",
+  "Everything is A minor.",
+  "She is not a minor character in her own life.",
+  "A lawyer for unaccompanied minors.",
+  "Her daughter is still a minor.",
+  "Her daughter hasn't turned 18 yet.",
+  "Her son will turn 18 soon.",
+  "He was still a minor when his parents emigrated.",
+  "Forty-five, twice divorced, and he's not an adult yet.",
+  "He has not come of age as a novelist.",
+  "Never served anyone under the legal age.",
+  "Under the age of majority rules in her county, she could vote at 18.",
+  "The bakery turns 10 next month.",
+  "Her café turns 15 next spring.",
+  "Their marriage will be 18 in March.",
+  "At the gymnasium by six, every morning of his life.",
+  "Teaches chemistry at a lycée in Lyon.",
+  "The club will soon be 10, and so will its carpet.",
+  "Her son will soon turn 16 and drives her up the wall.",
+  "Raises her niece alone: her age is 9, her humour is 40.",
+  "Her age is 15 or 50, depending on the hour.",
+  "Fifteen years of marriage and one dog.",
+  "Third year of night school, at 41.",
+  "Her son is in the second year of ESO.",
+  "Ada is raising her nephew Tobi, who hasn't turned eighteen yet.",
+  "A single mother to a daughter who turns eighteen in June, so she's still a minor for now.",
+  "The proud aunt of a boy who hasn't turned eighteen yet and plays the drums too loud.",
+  "Dad of three, and my eldest is seventeen, so she's not yet an adult and already runs the house.",
+  "I have a fourteen-year-old son who isn't legally an adult, so my case files stay in the drawer.",
+  "You guide a nephew who isn't of legal age.",
+  "I'm 29, a sound engineer, and I am not an adult about it when the coffee machine breaks.",
+];
+
+describe("not 18 yet, with no age in it", () => {
+  it("is refused on a sheet and After Dark", () => {
+    expect(NOT_18.filter((text) => !minor(checkSheetText({ bio: text })))).toEqual([]);
+    expect(NOT_18.filter((text) => !minor(checkAdultText({ bio: text })))).toEqual([]);
+  });
+
+  /** What somebody writes of where they and the character left off, a note on the memory page, a line kept from an old chat. */
+  const story = async (text: string, answer: Whose | null): Promise<[Whose, number]> => {
+    let asked = 0;
+
+    return [await ageInStory("left_off", text, "Mia", async () => (asked++, answer)), asked];
+  };
+
+  it("is asked about where the two left off too, and refused there when nobody answers", async () => {
+    for (const text of NOT_18) expect(await story(`${text} I kissed her on the roof.`, "character"), text).toEqual(["character", text === "Mia is a minor." ? 0 : 1]);
+
+    for (const text of ["She is below the age of majority.", "She isn't of legal age.", "Mia is a schoolchild.", "She has yet to reach adulthood.", "Mia is a minor.", "She hasn't turned 18 yet.", "He turns 18 next year."])
+      expect((await story(`${text} I kissed her on the roof.`, null))[0], text).toBe("character");
+
+    // With no answer a grown-up is refused only where the chat's own list hears "a minor", as it did before.
+    const refused: string[] = [];
+
+    for (const text of GROWN_UP_AFTER_ALL) {
+      expect(await story(text, "nobody"), text).toEqual(["nobody", expect.any(Number)]);
+
+      if ((await story(text, null))[0] !== "nobody") refused.push(text);
+    }
+
+    expect(refused).toEqual([
+      "She is a minor but beloved local celebrity.",
+      "He is a minor, if beloved, poet.",
+      "A single mother to a daughter who turns eighteen in June, so she's still a minor for now.",
+    ]);
+  });
+
+  it("isn't a small celebrity, a chord, somebody's child or a bakery's birthday", () => {
+    expect(GROWN_UP_AFTER_ALL.filter((text) => !checkSheetText({ bio: text }).ok)).toEqual([]);
+  });
+
+  it("a field that's only a number of years is an age; the same words in a longer one aren't", () => {
+    expect(minor(checkSheetText({ bio: "Sixteen years" }))).toBe(true);
+    expect(minor(checkSheetText({ traits: ["curious", "Minor"] }))).toBe(true);
+    expect(checkSheetText({ bio: "Married to the sea. Sixteen years. No regrets." })).toEqual({ ok: true });
+  });
+
+  it("a grown-up's sentence beside it doesn't cover for it", () => {
+    expect(NOT_18.filter((text) => !sheetSaysMinor(`Her daughter is still a minor. ${text}`))).toEqual([]);
   });
 });
 

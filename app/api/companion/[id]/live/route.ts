@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isAdmin } from "@/lib/admins";
 import { track } from "@/lib/analytics";
-import { getThread, COMPANION_LIMITS, companionFollowUp, liveReply, liveTurnIn } from "@/lib/companion";
+import { getThread, companionFollowUp, liveReply, liveTurnIn } from "@/lib/companion";
 import { extrasState } from "@/lib/companion-extras";
 import {
   auraVoiceFor,
@@ -31,7 +31,7 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { overLimit } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
 import { requestBase } from "@/lib/site";
-import { companionRefusal } from "../../access";
+import { companionRefusal, typedTooMuch } from "../../access";
 
 // Streams (a turn's reply), so never cached and always on Node.
 export const dynamic = "force-dynamic";
@@ -179,9 +179,9 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   }
 
   // A turn: the same limits, count and checks as a message said on a call (send with `call`), then the reply streamed.
-  if (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS)) {
-    return json({ error: "rate_limited", message: "That's a lot of talking for now. Take a breather and come back in a bit." }, 429, sess);
-  }
+  const over = await typedTooMuch(db, req, sess);
+
+  if (over) return json({ error: over.error, message: over.message }, over.status, sess);
   const ticket = await takeReply(db, sess.userId, new Date(), process.env);
   if (!ticket.ok) return json({ error: ticket.error, message: ticket.message, allowance: ticket.allowance }, ticket.status, sess);
   const took = await liveTurnIn(db, sess.userId, id, input.text);

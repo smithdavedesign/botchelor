@@ -4,6 +4,7 @@
  * go on other dates), and how much is new for it (lib/inbox.ts newsByCharacter). Two statements started together, so
  * the layout waits one round trip for them, the same as the "has a character" check they replace.
  */
+import { knownToSql } from "./brought";
 import type { Db } from "./db";
 import { newsByCharacter } from "./inbox";
 import { takenSql } from "./partners";
@@ -31,7 +32,7 @@ export async function pickerCharacters(db: Db, userId: string): Promise<PickerCh
               case when ${takenSql("c")} then (
                 select array_agg(p.name order by r.last_at desc nulls last, p.id)
                   from relationships r
-                  join characters p on p.id = case when r.character_a = c.id then r.character_b else r.character_a end
+                  join characters p on p.id = case when r.character_a = c.id then r.character_b else r.character_a end and ${knownToSql("p", "$1::text")}
                  where (r.character_a = c.id or r.character_b = c.id) and r.stage in ('dating', 'going_steady')
               ) end as taken
          from characters c
