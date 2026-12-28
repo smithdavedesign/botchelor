@@ -1141,15 +1141,21 @@ h2 {
 }
 
 /* With the links folded into the menu there's room for the meter's word again. A newcomer, with no face in the bar, sees
-   what the number counts ("3 free dates", not a bare "3"); an owner's bar keeps it for the face. Below 345px the word
-   would put the bar on two rows, so the number stands alone there. */
+   what the number counts ("3 free dates", not a bare "3"); an owner's bar keeps it for the face. Below 345px there's no
+   room for the word and the number stands alone. The pill never takes more than the wordmark and the menu button leave
+   it (13.5rem), so where a system draws the letters wider the word is cut short, and the bar still stays on one row. */
 @media (345px <= width <= 900px) {
+  .nav:not(:has(.char-picker)) a.token-pill--dates {
+    max-width: calc(100vw - 13.5rem);
+  }
   .nav:not(:has(.char-picker)) a.token-pill--dates .token-word {
     position: static;
     width: auto;
     height: auto;
+    min-width: 0;
     margin: 0;
-    overflow: visible;
+    line-height: 1.4;
+    text-overflow: ellipsis;
     clip: auto;
   }
 }
@@ -1194,9 +1200,12 @@ h2 {
 /* 360px is the commonest phone there is. The meter's words are at most 100px wide in every language, and that fits here
    beside the wordmark and the menu button only this close (scripts/e2e.mjs checks each). */
 @media (max-width: 380px) {
+  .nav {
+    column-gap: 0.25rem;
+  }
   .nav a.token-pill {
     gap: 0.2rem;
-    padding-inline: 0.45rem;
+    padding-inline: 0.4rem;
   }
 }
 

@@ -204,7 +204,8 @@ async function main() {
     });
 
     await step("the header is one row on a 360px phone in every language", async () => {
-      const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, userAgent: HUMAN_UA });
+      // A phone's own sharpness: at 1x, Linux rounds each letter up to whole pixels and the words come out wider than on any phone.
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: HUMAN_UA });
       const p = await ctx.newPage();
       await p.goto(`${base}/watch`);
       const pages = await p.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => [...new Set(links.map((link) => new URL(link.href).pathname))]);
