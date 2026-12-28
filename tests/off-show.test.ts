@@ -125,6 +125,7 @@ describe("what the show printed about it", () => {
   it("a scene in the house keeps its other lines, under their own numbers; another season's isn't touched", async () => {
     const scene = (day: string, season_id: string, about: string | null, lines: string[]) =>
       put("house_scenes", { id: `${day}-confrontation`, day, season_id, kind: "confrontation", place: "kitchen", cast_ids: [ADA, BEA], lines: lines.map((text, i) => said([ADA, BEA][i % 2], text)), tension: { kind: "rivals", a: ADA, b: BEA, about }, source: "model", written_at: `${day}T19:00:00Z` });
+
     await scene("2026-10-09", "2026-10-01", NAMESAKE, ["Quillon asked me first.", "He asked everyone first."]);
     await scene("2026-11-09", SEASON, ITS, ["You knew.", "About Quillon? The whole house knew.", "I didn't.", "Now you do."]);
     expect((await latestHouseScene(t.db, NOV(9, 20)))?.lines).toHaveLength(4);
@@ -225,6 +226,7 @@ describe("what the show printed about it", () => {
       await put("character_days", { character_id, day, text, created_at: NOV(on, 18) });
       await rememberSfw(t.db, { characterId: character_id, source: "life_event", sourceRef: `day:${day}`, text, visibility: "public", at: NOV(on, 18) });
     };
+
     await had(ADA, 2, "Quillon from the bakery saved me a loaf.");
     await had(ADA, 6, "Practised saying Quillon's name out loud. The neighbours clapped.");
     await had(ADA, 9, "Repotted the fern. It took an hour.");
@@ -232,10 +234,12 @@ describe("what the show printed about it", () => {
     await goesOff();
 
     const kept = { [ADA]: ["Repotted the fern. It took an hour.", "Quillon from the bakery saved me a loaf."], [CATO]: ["Lent Quillon a ladder. Never again."] };
+
     for (const [id, days] of Object.entries(kept)) {
       expect((await loadLifeAll(t.db, id)).days.map((d) => d.text)).toEqual(days);
       expect(await recallSfw(t.db, id, { may: "public", now: NOV(10) })).toEqual(days);
     }
+
     expect(await column(`select day as x from character_days where character_id = '${ADA}' order by day`)).toEqual(["2026-11-02", "2026-11-06", "2026-11-09"]);
   });
 
@@ -313,10 +317,12 @@ describe("what it won, and where it was cast", () => {
 
   it("isn't in the room another show's row opens: the one before it is", async () => {
     await openShowSeason(t.db, { show: "bot-island", title: "Bot Island", format: "island", starts: NOV(1), ends: NOV(28) }, NOV(1));
+
     for (const [n, a] of [[1, ADA], [2, ITS]] as const) {
       await dated(`island-${n}`, a, CATO, n);
       await put("watch_parties", { id: `room-${n}`, episode_id: `island-${n}`, kind: "template", created_at: NOV(n) });
     }
+
     await t.db.query(`update episodes set made_for = 'bot-island'`);
     const room = async () => (await showRows(t.db, NOV(3), { BOT_ISLAND: "1" }))[0]?.room;
     expect(await room()).toBe("/watch/room-2");
@@ -328,9 +334,11 @@ describe("what it won, and where it was cast", () => {
   it("isn't on the date somebody's confessional links, in the feed or on that character's page, until it's back", async () => {
     await dated("with-ada", ITS, ADA, 5);
     await dated("beas", BEA, CATO, 6);
+
     for (const [id, character_id, about_episode, day] of [["c-1", ADA, "with-ada", 7], ["c-2", BEA, "beas", 8]] as const) {
       await put("confessionals", { id, character_id, owner_id: `owner-of-${character_id}`, body: "Honestly? I'd go again.", about_episode, created_at: NOV(day) });
     }
+
     const links = async () => [(await listConfessionals(t.db)).map((c) => c.about_episode), (await boothLines(t.db, ADA)).map((l) => l.episode_id)];
     const before = await links();
     expect(before).toEqual([["beas", "with-ada"], ["with-ada"]]);
