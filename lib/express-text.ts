@@ -7,8 +7,8 @@
 import { clientMsg } from "./i18n/translate";
 import { CHARACTER_REJECTION_MESSAGES } from "./safety-reasons";
 
-/** The box takes about a tweet: a sentence or two, not a card (that is /import's job). */
-export const EXPRESS_TEXT_MAX = 280;
+/** The box takes a sentence or two, not a card (that is /import's job): a random character fits whole, in every language (lib/random-oc.ts ocSentence). */
+export const EXPRESS_TEXT_MAX = 340;
 /** Less than this is not a description ("hi"); the button stays off. */
 export const EXPRESS_TEXT_MIN = 8;
 /**
