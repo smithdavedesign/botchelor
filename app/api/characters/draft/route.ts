@@ -15,7 +15,7 @@ import {
 } from "@/lib/express-create";
 import { NAME_MAX } from "@/lib/field-limits";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
-import { readyToDate, stillMissing } from "@/lib/import-character";
+import { readyToDate, stillMissing, type SourceFields } from "@/lib/import-character";
 import { EXPRESS_DRAFT_ALL_LIMITS, EXPRESS_DRAFT_IP_LIMITS, EXPRESS_DRAFT_LIMITS, overLimit, visitorKey } from "@/lib/limits";
 import { getModel } from "@/lib/model";
 import { suggestFreeNames } from "@/lib/free-names";
@@ -26,24 +26,34 @@ const Body = z.object({
   name: z.string().trim().max(NAME_MAX).optional(),
 });
 
-/** The model's answer, or "timeout" after EXPRESS_TIMEOUT_MS: its own timeout and retries can run to a minute. */
-async function ask(text: string): Promise<string | "timeout" | null> {
+/**
+ * The model's reading of the words, or "timeout" after EXPRESS_TIMEOUT_MS: its own timeout and retries can run to a
+ * minute. A reply nobody can read is asked for once more inside the same wait (a whole draft takes about a second).
+ */
+async function ask(text: string): Promise<SourceFields | "timeout" | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"timeout">((done) => {
     timer = setTimeout(() => done("timeout"), EXPRESS_TIMEOUT_MS);
   });
   try {
-    // The show's FREE model only (allowPaid false), as /import's reader: never the frontier model, whatever FRONTIER_DEFAULT says.
-    const call = getModel("low", false).complete(
-      [
-        { role: "system", content: EXPRESS_PROMPT },
-        { role: "user", content: text },
-      ],
-      { temperature: 0.8, maxTokens: 700 },
-    );
-    // A call that fails after we stopped waiting must not become an unhandled rejection.
-    call.catch(() => {});
-    return await Promise.race([call, late]);
+    for (let tries = 0; tries < 2; tries++) {
+      // The show's FREE model only (allowPaid false), as /import's reader: never the frontier model, whatever FRONTIER_DEFAULT
+      // says. The least thinking there is: this prompt set "low" off thinking for 1 to 2 s one time in three.
+      const call = getModel("minimal", false).complete(
+        [
+          { role: "system", content: EXPRESS_PROMPT },
+          { role: "user", content: text },
+        ],
+        { temperature: 0.8, maxTokens: 700 },
+      );
+      // A call that fails after we stopped waiting must not become an unhandled rejection.
+      call.catch(() => {});
+      const raw = await Promise.race([call, late]);
+      if (raw === "timeout") return raw;
+      const reading = fieldsFromReply(raw);
+      if (reading) return reading;
+    }
+    return null;
   } catch {
     return null;
   } finally {
@@ -99,9 +109,8 @@ export const POST = handle(async (req: Request) => {
     (await overLimit(db, "express_draft_all", "all", EXPRESS_DRAFT_ALL_LIMITS));
   if (limited) return refuse(429, "limited");
 
-  const raw = await ask(text);
-  if (raw === "timeout") return refuse(503, "timeout");
-  const reading = raw === null ? null : fieldsFromReply(raw);
+  const reading = await ask(text);
+  if (reading === "timeout") return refuse(503, "timeout");
   if (!reading) return refuse(503, "model");
 
   const drafted = draftFromReading(reading, text, name);
