@@ -73,6 +73,8 @@ export type Turn = {
   moved_to?: PlaceId;
   /** More endings (lib/ending-detail.ts): on this line the speaker walked out, and the date ended there. Stored. */
   walked_out?: true;
+  /** Engine v8 (lib/date-turn.ts): on this line the speaker did the one thing the other can't stand. Stored. */
+  crossed?: true;
   /**
    * The show ran out of time (simulateConversation's deadline, #1253): the date wrapped up on this line, short of its
    * planned length, and nobody chose to leave. Stored, so the finished date can say why it ended early (lib/own-date.ts).
@@ -1047,6 +1049,7 @@ export async function simulateConversation(
       const [me, them] = side === "a" ? characters : [characters[1], characters[0]];
       if (turn.inner.thought && !line.english && !me.table && thoughtMisgenders(turn.inner.thought, me.name, them, [...transcript.slice(-2).map((t) => t.dialogue), turn.dialogue])) delete turn.inner.thought;
     }
+    if (quotesTheOther(beats.turn, i, turns)) turn.crossed = true;
     // A walk-out, where it was offered (a disaster's closing stretch, that side): the date ends on this line.
     if (line.walkOut && opts.walkOut === side && shape.closing && outcome.ending === "disaster") {
       turn.walked_out = true;

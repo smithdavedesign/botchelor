@@ -420,6 +420,12 @@ export function walkOutCue(transcript: readonly Turn[] | null | undefined, me: "
   return out ? shortLine(out.dialogue) : null;
 }
 
+/** The other's line that did the one thing this character can't stand (engine v8, Turn.crossed), as a cue; null when they didn't. */
+export function crossedCue(transcript: readonly Turn[] | null | undefined, me: "a" | "b"): string | null {
+  const did = (transcript ?? []).find((t) => t.side !== me && t.crossed && t.dialogue);
+  return did ? shortLine(did.dialogue) : null;
+}
+
 /** Counts items and returns the top `k` by frequency, ties broken by first appearance (deterministic). */
 function topByFrequency(items: string[], k: number): string[] {
   const count = new Map<string, number>();
@@ -520,7 +526,10 @@ export function computeMemory(
       const moment = momentCue(r.transcript, meSide0, 1);
       if (moment) likeCues.push({ cue: `when they said “${moment}”`, from });
     }
-    if (mine?.dealbreaker_hit && tellingCue(mine.dealbreaker_hit)) turnoffCues.push({ cue: mine.dealbreaker_hit, from });
+    // Engine v8: they did its dealbreaker in front of it, whatever the date came to.
+    const did = r.roleplay ? null : crossedCue(r.transcript, meSide0);
+    if (did) turnoffCues.push({ cue: `when they said “${did}”`, from });
+    else if (mine?.dealbreaker_hit && tellingCue(mine.dealbreaker_hit)) turnoffCues.push({ cue: mine.dealbreaker_hit, from });
     else if (r.ending === "disaster" && !r.roleplay) {
       // #1344: when it walked out, its walk-out line says what made it leave. The biggest drop in its interest can be
       // an earlier line of theirs (“bristled at the dog line” when it left over a stranger shaking a globe).

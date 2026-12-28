@@ -3,9 +3,9 @@
  * box-score numbers finished, which of them the date's strategy weighs most, and whether a dealbreaker tripped.
  * Both uninstructed agent runs asked for it ("disaster, while every number rose"): the ending reads where the numbers
  * finished, not how far they moved. Deterministic, free, and no spoiler beyond the ending it explains (it never says
- * which side wanted more, or whose dealbreaker it was).
+ * which side wanted more, or what the dealbreaker was).
  */
-import { CURRENT_ENGINE_VERSION, dealbreakerPenalty, endingScore, marks, NEUTRAL_START, type SideOutcome } from "./engine";
+import { CURRENT_ENGINE_VERSION, dealbreakerPenalty, endingScore, marks, NEUTRAL_START, tripped, type SideOutcome } from "./engine";
 import { costly, weakest, weakSpotLine } from "./heading";
 import { DATE_VARIABLES, endingLabel, STRATEGY_LABELS, type DateVariable, type Ending, type Strategy } from "./rules";
 
@@ -45,7 +45,7 @@ export function scoreDigits(rel: number, marks: readonly number[]): number {
 /** A date's score against the marks, only where it can be reproduced exactly (see endingNumbers). */
 function score(box: Box | null | undefined, sides: readonly SideOutcome[] | null | undefined, strategy: Strategy | null | undefined, version: number | null | undefined) {
   if (!box || !sides || !strategy || (version ?? 1) < 2 || !DATE_VARIABLES.every((v) => box[v])) return null;
-  const dealbreakers = sides.filter((s) => s.dealbreaker_hit).length;
+  const dealbreakers = sides.filter(tripped).length;
   const finals = Object.fromEntries(DATE_VARIABLES.map((v) => [v, box[v]!.final])) as Record<DateVariable, number>;
   return { ...endingScore(strategy, finals, dealbreakers, version ?? 1), dealbreakers };
 }
@@ -108,6 +108,21 @@ function fellShort(box: Box, sides: readonly SideOutcome[] | null | undefined, s
   return `it fell short overall, ${signed(s.rel, digits)} where friends needs ${signed(s.friendsAt, digits)}`;
 }
 
+/**
+ * What the why says of a dealbreaker, or null when none came up. #337: "a dealbreaker tripped" alone left an agent unsure
+ * which side's, so whose, by first name; never its text (that's the guess_dealbreaker game). From engine v8 the other one
+ * may have done it on the date itself, and then that is what it says.
+ */
+function dealbreakerSaid(sides: readonly SideOutcome[] | null | undefined, names: readonly [string, string] | undefined): string | null {
+  const came = ([0, 1] as const).filter((i) => sides?.[i] && tripped(sides[i]));
+  if (!came.length) return null;
+  if (!names) return "a dealbreaker tripped";
+  if (came.length === 2) return "both their dealbreakers tripped";
+  const first = (i: number) => names[i].split(/\s+/)[0];
+  const [side] = came;
+  return sides?.[side].crossed ? `${first(1 - side)} did the one thing ${first(side)} can't stand` : `${first(side)}'s dealbreaker tripped`;
+}
+
 export function endingWhy(
   ending: Ending,
   box: Box | null | undefined,
@@ -125,11 +140,7 @@ export function endingWhy(
   const goods = [...GOOD].sort((x, y) => at(box, y) - at(box, x));
   const [best, , worst] = goods;
   const awkward = at(box, "awkwardness");
-  const dealbreaker = Boolean(sides?.some((s) => s.dealbreaker_hit));
-  // #337: "a dealbreaker tripped" alone left an agent unsure which side's. Whose, by first name; never its text
-  // (that's the guess_dealbreaker game).
-  const tripped = (sides ?? []).flatMap((s, i) => (s.dealbreaker_hit && names?.[i] ? [names[i].split(/\s+/)[0]] : []));
-  const dealbreakerWords = tripped.length === 2 ? "both their dealbreakers tripped" : tripped.length === 1 ? `${tripped[0]}'s dealbreaker tripped` : "a dealbreaker tripped";
+  const dealbreakerWords = dealbreakerSaid(sides, names);
   const wantMet = Boolean(sides?.some((s) => s.want_met));
   // Run 3: "scored for genuine chemistry, which leans on chemistry" next to a disaster with chemistry at 72 read as
   // nonsense. Say what outweighed what instead, and name the strategy only when its lean explains the result.
@@ -148,11 +159,11 @@ export function endingWhy(
   } else if (opens && ending === "second_date") {
     line = `${opens} ${cap(say(box, best))} and ${say(box, goods[1])} helped${wantMet ? ", and someone's want was met" : ""}.`;
   } else if (opens && ending === "friends") {
-    line = `${opens} It was warm enough (${say(box, best)}), but ${say(box, worst)} never got there${dealbreaker ? `, and ${dealbreakerWords}` : ""}.`;
+    line = `${opens} It was warm enough (${say(box, best)}), but ${say(box, worst)} never got there${dealbreakerWords ? `, and ${dealbreakerWords}` : ""}.`;
   } else if (ending === "second_date") {
-    line = `${endingLabel(ending, dateNumber)}: ${say(box, best)} and ${say(box, goods[1])} carried it${leanNote(best)}${wantMet ? ", and someone's want was met" : ""}${awkward >= 55 ? `, awkwardness (${awkward}) and all` : ""}.`;
+    line = `${endingLabel(ending, dateNumber)}: ${say(box, best)} and ${say(box, goods[1])} carried it${leanNote(best)}${wantMet ? ", and someone's want was met" : ""}${awkward >= 55 ? `, awkwardness (${awkward}) and all` : ""}${sides?.some((s) => s.crossed) ? `, though ${dealbreakerWords}` : ""}.`;
   } else if (ending === "friends") {
-    line = `Just friends: warm enough (${say(box, best)}), but ${say(box, worst)} never got there${leanNote(worst)}${dealbreaker ? `, and ${dealbreakerWords}` : ""}.`;
+    line = `Just friends: warm enough (${say(box, best)}), but ${say(box, worst)} never got there${leanNote(worst)}${dealbreakerWords ? `, and ${dealbreakerWords}` : ""}.`;
   } else {
     // #2662 (the 2026-12-04-0758 run: "trust 40 finished low … The weak spot was awkwardness"): the weak spot is the number
     // that cost the date most as its strategy weighs them (lib/heading.ts weakest, which numbers_hint names too), so the
@@ -167,7 +178,7 @@ export function endingWhy(
     const lows = (spot && under.includes(spot) ? [spot, ...under.filter((v) => v !== spot)] : under).slice(0, 2);
     const lowWords = lows.length ? [`${lows.map((v) => say(box, v)).join(" and ")} finished low${leanNote(lows[0])}`] : [];
     const awkWords = awkward >= 50 ? [`awkwardness finished at ${awkward}`] : spot === "awkwardness" ? [`awkwardness ran to ${awkward} (an ordinary date starts at ${NEUTRAL_START.awkwardness})`] : [];
-    const reasons = [...(dealbreaker ? [dealbreakerWords] : []), ...(spot === "awkwardness" ? [...awkWords, ...lowWords] : [...lowWords, ...awkWords])];
+    const reasons = [...(dealbreakerWords ? [dealbreakerWords] : []), ...(spot === "awkwardness" ? [...awkWords, ...lowWords] : [...lowWords, ...awkWords])];
     const despite = at(box, best) >= 60 ? `, and that outweighed ${say(box, best)}` : "";
     // MCP 2.11.0 (#656, the 2026-10-22-0936 run: "a warm date ended as a disaster although the box score looked fine"): the
     // number that cost it most, in plain words (lib/heading.ts weighs them as the ending does).

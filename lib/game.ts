@@ -405,7 +405,7 @@ export type Debrief = {
   wants_another: boolean;
   agenda_met: boolean;
   satisfied: boolean;
-  /** What made it uncomfortable: the other character's cue that tripped the dealbreaker, or null. */
+  /** What made it uncomfortable: the other's cue that tripped the dealbreaker, or the dealbreaker itself when the other did it (engine v8); else null. */
   uncomfortable: string | null;
   /** What it liked: the other character's cue that met the want, or null (none, or one too slight to say: lib/quality.ts tellingCue). */
   liked: string | null;
@@ -547,9 +547,11 @@ export function toEpisodeJson(ep: StoredEpisode, opts: EpisodeJsonOpts): Episode
     // engine keeps for exactly this); never shown when another owner's character is on the date.
     const cues = opts.dealbreakers && ep.sides
       ? ep.sides.flatMap((s, i) =>
-          s.dealbreaker_hit && opts.dealbreakers![i]
-            ? [`${[a, b][i].name}'s dealbreaker "${opts.dealbreakers![i]}" was tripped by ${[a, b][1 - i].name}'s "${s.dealbreaker_hit}".`]
-            : [],
+          !tripped(s) || !opts.dealbreakers![i]
+            ? []
+            : s.crossed
+              ? [`${[a, b][i].name}'s dealbreaker is "${opts.dealbreakers![i]}", and ${[a, b][1 - i].name} did it on this date.`]
+              : [`${[a, b][i].name}'s dealbreaker "${opts.dealbreakers![i]}" was tripped by ${[a, b][1 - i].name}'s "${s.dealbreaker_hit}".`],
         )
       : [];
     if (why || cues.length) json.why = [why, ...cues].filter(Boolean).join(" ");
@@ -722,7 +724,7 @@ function debriefFrom(side: SideOutcome, setup: DateSetup | null, mySide: 0 | 1):
     wants_another: side.wants_another,
     agenda_met: side.agenda_met,
     satisfied: side.satisfied,
-    uncomfortable: side.dealbreaker_hit,
+    uncomfortable: (side.crossed ? (mySide === 0 ? setup?.sheet_a : setup?.sheet_b)?.dealbreaker : null) ?? side.dealbreaker_hit,
     // #2724: the engine's cue can be a bare word that says nothing ("sit").
     liked: side.want_met && tellingCue(side.want_met) ? side.want_met : null,
     note_followed: side.note_followed,

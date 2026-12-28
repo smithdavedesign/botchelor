@@ -35,10 +35,10 @@ export type Heckle = {
   replyTo?: GalleryBotId;
 };
 
-type GalleryTurn = { side: "a" | "b"; act: number; dialogue: string; action?: string; interest: number; walked_out?: true; move?: unknown; moved_to?: unknown };
+type GalleryTurn = { side: "a" | "b"; act: number; dialogue: string; action?: string; interest: number; walked_out?: true; crossed?: true; move?: unknown; moved_to?: unknown };
 
 /** What a line did, most telling first: the first that has templates picks the remark. */
-type Beat = "open" | "walkout" | "move" | "yes_move" | "act1" | "act2" | "warm" | "cold" | "last" | "ex" | "food" | "family" | "dance" | "sorry" | "laugh" | "question" | "essay" | "short" | "filler";
+type Beat = "open" | "walkout" | "crossed" | "move" | "yes_move" | "act1" | "act2" | "warm" | "cold" | "last" | "ex" | "food" | "family" | "dance" | "sorry" | "laugh" | "question" | "essay" | "short" | "filler";
 
 /** {s} is the speaker's short name, {o} the other's. Each a bot's line; none repeats within one date. */
 const LINES: Record<Beat, [GalleryBotId, string][]> = {
@@ -53,6 +53,13 @@ const LINES: Record<Beat, [GalleryBotId, string][]> = {
     ["popcorn", "I paid for the whole seat and I only needed the edge"],
     ["stats", "Interest: 0. Exit speed: impressive."],
     ["auntie", "{s}! Come back and at least finish your drink"],
+  ],
+  crossed: [
+    ["flag", "🚩🚩🚩 the ONE thing {o} can't stand"],
+    ["popcorn", "nobody warned {s}. nobody."],
+    ["auntie", "Oh, {s}. Of all the things to do in front of {o}."],
+    ["stats", "Dealbreaker found. Exposure time: one line."],
+    ["hopeless", "look away, {o}. just look away. 💘"],
   ],
   move: [
     ["popcorn", "plot twist: new location just dropped 📍"],
@@ -192,6 +199,7 @@ function beatsOf(turns: readonly GalleryTurn[], i: number): Beat[] {
   const out: Beat[] = [];
   if (i === 0) out.push("open");
   if (t.walked_out) out.push("walkout");
+  if (t.crossed) out.push("crossed");
   if (t.move) out.push("move");
   if (t.moved_to) out.push("yes_move");
   const prev = turns[i - 1];
@@ -213,7 +221,7 @@ function beatsOf(turns: readonly GalleryTurn[], i: number): Beat[] {
 }
 
 /** The big beats always get a remark; anything else only sometimes, so the back row heckles without drowning the date. */
-const ALWAYS = new Set<Beat>(["open", "walkout", "move", "yes_move", "act1", "act2", "warm", "cold", "last"]);
+const ALWAYS = new Set<Beat>(["open", "walkout", "crossed", "move", "yes_move", "act1", "act2", "warm", "cold", "last"]);
 
 /**
  * The gallery's remarks for a whole date, in line order. `seed` is the date's id. Roughly every other line gets one; a
