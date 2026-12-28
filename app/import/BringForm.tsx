@@ -75,11 +75,12 @@ function Pronouns({ given, onLetGo }: { given: string; onLetGo: () => void }) {
     onLetGo();
   }
 
-  /** In Chrome and Safari the space bar does nothing to one that's picked. */
+  /** In Chrome and Safari the space bar does nothing to one that's picked. Held down, it's still one press. */
   function space(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key !== " " || !e.currentTarget.checked) return;
+    if (e.key !== " " || (!e.currentTarget.checked && !e.repeat)) return;
     e.preventDefault();
-    press(e.currentTarget);
+
+    if (!e.repeat) press(e.currentTarget);
   }
 
   return (

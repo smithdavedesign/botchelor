@@ -164,8 +164,13 @@ it("lets go of their pronouns when they're pressed again, by the space bar too, 
 
   page.pick("they/them");
   expect(page.picked()).toBe("they/them");
-  page.fire(page.find((el) => el.value === "they/them")!, "onKeyDown", " ");
+  const space = (repeat = false) => page.fire(page.find((el) => el.value === "they/them")!, "onKeyDown", { key: " ", repeat });
+  expect(space()).toBe(false);
+  // Held down, the browser would pick it again as the bar comes up.
+  expect(space(true)).toBe(false);
   expect(page.picked()).toBeUndefined();
+  // One that isn't picked is the browser's to pick.
+  expect(space()).toBe(true);
 
   fromExport({ definition: "Age: 34\nGender: male" });
   const filled = open();

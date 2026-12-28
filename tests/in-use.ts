@@ -9,7 +9,9 @@ import { vi } from "vitest";
 
 type Heard = "onClick" | "onChange" | "onSubmit" | "onFocusCapture" | "onKeyDown";
 
-type Handler = (e: { key?: string; preventDefault(): void; currentTarget: El; target: El }) => void;
+type Keys = { key?: string; repeat?: boolean };
+
+type Handler = (e: Keys & { preventDefault(): void; currentTarget: El; target: El }) => void;
 
 type Props = { [name: string]: unknown; children?: React.ReactNode; ref?: { current: El | null } } & { [handler in Heard]?: Handler };
 
@@ -218,10 +220,18 @@ export function inUse(ui: React.ReactNode) {
 
   draw();
 
-  /** Something happens to an element: it hears of it, then everything around it. */
-  function fire(el: El, handler: Heard, key?: string) {
-    for (let at: El | null = el; at; at = at.parent) at.props[handler]?.({ key, preventDefault() {}, currentTarget: at, target: el });
+  /** Something happens to an element: it hears of it, then everything around it. False when the browser is told to do nothing itself. */
+  function fire(el: El, handler: Heard, keys: Keys = {}): boolean {
+    let goesOn = true;
+
+    const preventDefault = () => {
+      goesOn = false;
+    };
+
+    for (let at: El | null = el; at; at = at.parent) at.props[handler]?.({ ...keys, preventDefault, currentTarget: at, target: el });
     draw();
+
+    return goesOn;
   }
 
   return {
