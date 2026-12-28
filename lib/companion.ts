@@ -78,7 +78,7 @@ import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
-import { ageReaders, lineSaysMinor, type Said } from "./age-ask";
+import { ageReaders, lineSaysMinor, noAgeReaders, type Said } from "./age-ask";
 import { checkFamilyTalk } from "./safety";
 
 import { showPersona } from "./persona";
@@ -1416,11 +1416,15 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
   return null;
 }
 
-/** What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18. */
-async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([])): Promise<CompanionFail | null> {
+/**
+ * What a person's words are read for wherever they type them: that they may hurt themselves, and that they're under 18.
+ * With no model to ask (`mayAsk` false), a maybe of the first counts, and only a plain statement of the second does.
+ */
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), mayAsk = true): Promise<CompanionFail | null> {
+  const readers = mayAsk ? () => ageReaders(db) : noAgeReaders;
   const [{ crisis }, young] = await Promise.all([
-    modelFor(db).then((model) => lineInCrisis(text, surface, model)),
-    before.then((earlier) => lineSaysMinor(() => ageReaders(db), text, earlier, now)),
+    Promise.resolve(mayAsk ? modelFor(db) : null).then((model) => lineInCrisis(text, surface, model)),
+    before.then((earlier) => lineSaysMinor(readers, text, earlier, now)),
   ]);
 
   // Someone who says they're under 18 (2026-11-28): every chat of theirs closes, with everything else for adults, nothing
@@ -1447,10 +1451,10 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
  * The same reading of a fact the person writes on the memory page (it goes in every prompt): a crisis pauses the thread
  * with the resources, "I'm 15" closes it, and nothing is kept. Null when it may go on to editFacts.
  */
-export async function screenFact(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion", now: Date = new Date()): Promise<CompanionFail | null> {
+export async function screenFact(db: Db, userId: string, threadId: string, text: string, opts: { surface?: CompanionSurface; mayAsk?: boolean } = {}): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  return screenPerson(db, t, text, now, surface);
+  return screenPerson(db, t, text, new Date(), opts.surface ?? "companion", undefined, opts.mayAsk);
 }
 
 /**

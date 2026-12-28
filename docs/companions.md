@@ -209,7 +209,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
   someone" ([flows.md](flows.md), "Navigation"; `NAV_CHAT=0` restores the Companions links). A signed-out visitor sees
   the cast and the price and signs in first (or tries a few replies as a guest).
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
-  else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits). A thread's
+  else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits), and a note
+  on the memory page or a line of a scene's sheet counts as one, before a model reads it (`typedTooMuch`). A thread's
   own page opened signed out (a text's link in an email, in another browser) goes to sign in and straight back
   (`app/companion/[id]/noThread.ts`, 2026-12-27). Signed in to an account that hasn't brought in yet what this browser
   made before, it goes to that offer (`/account?next=<the chat>`, [accounts-and-byok.md](accounts-and-byok.md),

@@ -3,15 +3,13 @@ import { getDb } from "@/lib/db";
 import { ensureFaceKit } from "@/lib/face-kit";
 import { handle, json, parseBody, passOn, readJson, session } from "@/lib/http";
 import { requestAddress } from "@/lib/call-address";
-import { overLimit, visitorKey } from "@/lib/limits";
+import { visitorKey } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
 import { requestBase } from "@/lib/site";
 import { track } from "@/lib/analytics";
 import {
   carryOn,
   closeScene,
-  COMPANION_GUEST_IP_LIMITS,
-  COMPANION_LIMITS,
   COMPANION_MESSAGE_MAX,
   COMPANION_REPORT_REASONS,
   continueReply,
@@ -39,7 +37,7 @@ import { companionAllowance, giveBackReply, takeReply } from "@/lib/companion-pl
 import { extrasState } from "@/lib/companion-extras";
 import { voiceNote } from "@/lib/companion-voice";
 import { drawCompanionPicture, setPictureBeside, setPictureNewest } from "@/lib/companion-picture";
-import { companionRefusal } from "../access";
+import { companionRefusal, typedTooMuch } from "../access";
 import { companionAfterReply } from "@/lib/companion-scene-reads";
 import { bookingAsk } from "@/lib/date-roleplays";
 import { followUpTextsOn } from "@/lib/follow-up-texts";
@@ -226,15 +224,10 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
     });
   }
   const talks = input.action === "send" || input.action === "regenerate" || input.action === "edit" || input.action === "continue" || input.action === "close" || (input.action === "scene" && input.place !== null);
-  if (talks && (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS))) {
-    return json({ error: "rate_limited", message: "That's a lot of talking for now. Take a breather and come back in a bit." }, 429, sess);
-  }
-  // A guest (no account, ../access.ts) has a handful of replies in all, and one address only so many (a cookie is free).
+  const tooMuch = talks ? await typedTooMuch(db, req, sess) : null;
+  if (tooMuch) return tooMuch;
+  // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;
-  const visitor = talks && guest ? visitorKey(req.headers) : null;
-  if (visitor && (await overLimit(db, "companion_guest", visitor, COMPANION_GUEST_IP_LIMITS))) {
-    return json({ error: "rate_limited", message: "That's a lot of talking from here for now. A free account lifts the limit." }, 429, sess);
-  }
   const ticket = talks ? await takeReply(db, sess.userId, new Date(), process.env, { guest }) : null;
   if (ticket && !ticket.ok) return json({ error: ticket.error, message: ticket.message, allowance: ticket.allowance }, ticket.status, sess);
   let r: CompanionSend;

@@ -279,7 +279,7 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
     case "forget":
     case "forget_all": {
       if (action === "remember" && typeof args.text === "string") {
-        const crisis = await screenFact(db, agentId, thread.id, args.text, "mcp_companion");
+        const crisis = await screenFact(db, agentId, thread.id, args.text, { surface: "mcp_companion" });
         if (crisis) return failed(crisis);
       }
       const edit =

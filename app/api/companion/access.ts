@@ -1,8 +1,10 @@
 import { sessionsSignable } from "@/lib/auth";
 import type { Db } from "@/lib/db";
 import { json, signedIdentity, type Session } from "@/lib/http";
-import { companionAllowed } from "@/lib/companion";
+import { COMPANION_GUEST_IP_LIMITS, COMPANION_LIMITS, companionAllowed } from "@/lib/companion";
 import { companionGuestsOpen } from "@/lib/companion-shared";
+import { getMetaT } from "@/lib/i18n/server";
+import { overLimit, visitorKey } from "@/lib/limits";
 import { passedAgeGate } from "../step-in/access";
 
 /**
@@ -24,5 +26,25 @@ export async function companionRefusal(db: Db, req: Request, sess: Session): Pro
   if (!sess.authenticated && !companionGuest(req, sess)) return json({ error: "sign_in", message: "Sign in to talk with a companion." }, 401, sess);
   if (!passedAgeGate(req)) return json({ error: "age_gate", message: "Botchelor is 18+. Confirm your age first." }, 403, sess);
   if (sess.authenticated && !(await companionAllowed(db, sess))) return json({ error: "not_found", message: "Not found." }, 404, sess);
+  return null;
+}
+
+/**
+ * One line of theirs, counted before a model reads it: by the person, and for a guest by the address too (a cookie is
+ * free). Past the limit, the refusal to answer with.
+ */
+export async function typedTooMuch(db: Db, req: Request, sess: Session): Promise<Response | null> {
+  const no = (message: string) => json({ error: "rate_limited", message }, 429, sess);
+
+  if (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS)) {
+    const t = await getMetaT();
+    return no(t("That's a lot of talking for now. Take a breather and come back in a bit."));
+  }
+
+  const visitor = sess.authenticated ? null : visitorKey(req.headers);
+  if (visitor && (await overLimit(db, "companion_guest", visitor, COMPANION_GUEST_IP_LIMITS))) {
+    return no("That's a lot of talking from here for now. A free account lifts the limit.");
+  }
+
   return null;
 }

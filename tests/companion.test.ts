@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET as listRoute, POST as openRoute } from "@/app/api/companion/route";
 import { DELETE as deleteRoute, GET as viewRoute, POST as actRoute } from "@/app/api/companion/[id]/route";
 import { GET as memoryGet, POST as memoryPost } from "@/app/api/companion/[id]/memory/route";
+import { PUT as trackerPut } from "@/app/api/companion/[id]/tracker/route";
 import { deleteAccount } from "@/lib/account";
 import { POST as createCharacter } from "@/app/api/characters/route";
 import {
@@ -677,6 +678,9 @@ describe("what a request can't do", () => {
     expect((await act(me.cookie, body.thread_id, { action: "send", text: "hi" })).status).toBe(429);
     expect((await act(me.cookie, body.thread_id, { action: "regenerate" })).status).toBe(429);
     expect((await act(me.cookie, body.thread_id, { action: "length", length: "long" })).status).toBe(200);
+    // A line of a scene's sheet is read as a message is, so it's held back with them.
+    const sheet = await trackerPut(req(`/api/companion/${body.thread_id}/tracker`, { where: "The rooftop bar" }, me.cookie, "PUT"), ctx(body.thread_id));
+    expect([sheet.status, ((await sheet.json()) as Any).error]).toEqual([429, "rate_limited"]);
   });
 
   it("never opens someone else's character, even once open to everyone, nor a deleted owner's", async () => {
@@ -774,6 +778,7 @@ describe("a guest tries a companion before making an account (2026-11-07 audit, 
     const threadId = ((await opened.json()) as Any).thread_id;
     for (let i = 0; i < COMPANION_GUEST_IP_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion_guest', $1, now())`, [key]);
     expect((await actRoute(fromThere(`/api/companion/${threadId}`, { action: "send", text: "hi" }, g.cookie), ctx(threadId))).status).toBe(429);
+    expect((await memoryPost(fromThere(`/api/companion/${threadId}/memory`, { op: "add", text: "I bake bread" }, g.cookie), ctx(threadId))).status).toBe(429);
     for (let i = 0; i < COMPANION_GUEST_OPEN_IP_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion_guest_open', $1, now())`, [key]);
     expect((await openRoute(fromThere("/api/companion", { character_id: CAST.id }, guest().cookie))).status).toBe(429);
     // Going back to a conversation they already have isn't a new one: never held back.
@@ -1082,6 +1087,35 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       reads(false, false);
       const other = await texting();
       expect(await screenFact(t.db, other.me.id, other.id, "My son is 15")).toBeNull();
+    });
+
+    it("counts such a note as a message before anybody reads it, and past the limit hears only what's plainly said", async () => {
+      vi.stubEnv("COMPANION_OPEN", "1");
+      const ages = reads(false, false);
+      const asked = () => [ages.length, calls.filter((c) => c.kind === "crisis").length];
+      const g = guest();
+      const id = (await open(g.cookie)).body.thread_id as string;
+      const note = async (body: Record<string, unknown>) => {
+        const res = await memoryPost(req(`/api/companion/${id}/memory`, body, g.cookie), ctx(id));
+        return { status: res.status, body: (await res.json()) as Any };
+      };
+
+      const kept = await note({ op: "add", text: "My son is 15" });
+      expect([kept.status, kept.body.facts.length]).toEqual([200, 1]);
+      // A figure of speech: the model lets it go, though it's no note to keep.
+      expect(await note({ op: "add", text: "I'm hopeless at karaoke" })).toMatchObject({ status: 400 });
+      expect(asked()).toEqual([1, 1]);
+
+      for (let i = 0; i < COMPANION_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion', $1, now())`, [g.id]);
+      const over = { status: 429, body: { error: "rate_limited" } };
+      expect(await note({ op: "add", text: "My son is 16" })).toMatchObject(over);
+      expect(await note({ op: "edit", id: kept.body.facts[0].id, text: "My son is 16" })).toMatchObject(over);
+      expect(await note({ op: "add", text: "I want to kill myself" })).toMatchObject({ body: { error: "paused", crisis_resources: expect.anything() } });
+      expect(await note({ op: "add", text: "I'm hopeless at karaoke" })).toMatchObject({ body: { error: "paused", crisis_resources: expect.anything() } });
+      expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "My son is 15" }]);
+      expect(await note({ op: "delete", id: kept.body.facts[0].id })).toMatchObject({ status: 200, body: { facts: [] } });
+      expect(await note({ op: "add", text: "I'm 15" })).toMatchObject({ status: 403, body: { error: "adults_only" } });
+      expect(asked()).toEqual([1, 1]);
     });
   });
 });
