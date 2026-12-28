@@ -1197,28 +1197,30 @@ describe("under 18, however it's said (2026-12-27: a live chat heard English sta
       expect((await t.db.query(`select user_id from minor_flags`)).rows).toEqual([{ user_id: me.id }]);
     });
 
-    it("asks about whatever may be an age in such a note in another language, where the lists know less", async () => {
+    it("asks about whatever else may be an age in such a note, in any language", async () => {
       let asked = 0;
       const about = (whose: string) => setAgeReadersForTests({ quick: { complete: async () => '{"under_18": false}' }, careful: { complete: async () => (asked++, JSON.stringify({ about: whose, under_18: false })) } });
       const me = await person({ admin: true });
       const id: string = (await open(me.cookie, await character(me.id))).body.thread_id;
       const add = async (text: string) => (await memoryPost(req(`/api/companion/${id}/memory`, { op: "add", text }, me.cookie), ctx(id))).status;
       const born = new Date().getUTCFullYear() - 14;
-      const YOUNG = [`Nació en ${born}.`, `Ela nasceu em ${born}.`, "C'était son quinzième anniversaire.", "Sie geht in die zehnte Klasse.", "Lexi masih remaja.", "彼女は高校1年生。", "렉시는 십대야."];
+      const YOUNG = [`Nació en ${born}.`, `Ela nasceu em ${born}.`, "C'était son quinzième anniversaire.", "Sie geht in die zehnte Klasse.", "Lexi masih remaja.", "彼女は高校1年生。", "렉시는 십대야.", "Lexi was 16 and we danced until the band went home."];
 
       about("the character");
       for (const text of YOUNG) expect(await add(text), text).toBe(422);
       expect(asked).toBe(YOUNG.length);
 
+      about("the character years before");
+      for (const text of ["She left home at 15 and she's 40 now.", "Se fue de casa a los 15 y ahora tiene 40.", "7歳のときにピアノを覚えたんだって。"]) expect(await add(text), text).toBe(200);
       about("somebody else");
       expect(await add("Mi hija tiene 7 años.")).toBe(200);
       about("not an age");
-      expect(await add("Trabaja en el puerto desde las 9.")).toBe(200);
-      expect(asked).toBe(YOUNG.length + 2);
+      for (const text of ["Trabaja en el puerto desde las 9.", "She works from nine to five and hates it."]) expect(await add(text), text).toBe(200);
+      expect(asked).toBe(YOUNG.length + 6);
+      expect(await add("Her girl at the front desk calls everybody kid.")).toBe(200);
+      expect(asked).toBe(YOUNG.length + 6);
 
-      // In English the lists know what to ask about. With nobody to answer, they decide everywhere.
-      expect(await add("She works from nine to five and hates it.")).toBe(200);
-      expect(asked).toBe(YOUNG.length + 2);
+      // With nobody to answer, the lists decide.
       setAgeReadersForTests(null);
       expect(await add("Llega siempre a las 9 al puerto.")).toBe(200);
       expect(await add("Lexi tiene 16 años.")).toBe(422);

@@ -65,11 +65,13 @@ export async function rememberImported(db: Db, userId: string, characterId: stri
   if (!opened.ok) return { ok: false };
   const known = new Set((await listFacts(db, opened.thread_id)).map((f) => f.text.toLowerCase()));
   const name = (await loadCharacter(db, characterId))?.name ?? "";
+  // All at once: a reader that doesn't answer takes ten seconds over each.
+  const ages = await Promise.all(lines.map((text) => (known.has(text.toLowerCase()) ? null : ageInNote(db, userId, text, name, now))));
   let kept = 0;
   let dropped = 0;
   for (const [i, text] of lines.entries()) {
     if (known.has(text.toLowerCase())) continue;
-    const young = ["character", "writer"].includes(await ageInNote(db, userId, text, name, now));
+    const young = ages[i] === "character" || ages[i] === "writer";
     // A millisecond apart, so the memory page lists them in the order the person saw them.
     if (young || (await editFacts(db, opened.thread_id, { op: "add", text }, new Date(now.getTime() + lines.length - i)))) dropped++;
     else {

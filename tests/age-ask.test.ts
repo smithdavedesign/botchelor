@@ -98,6 +98,7 @@ describe("whose age a box of the form has", () => {
       ["the writer now", true, "writer"],
       ["the character", false, "character"],
       ["somebody else", false, "somebody"],
+      ["the character years before", false, "somebody"],
       ["the writer in the past", false, "somebody"],
       ["not an age", false, "nobody"],
     ] as const) {

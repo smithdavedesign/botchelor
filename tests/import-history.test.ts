@@ -773,6 +773,28 @@ describe("after Create: the kept lines land where they belong", () => {
     expect((await t.db.query<{ text: string }>(`select text from companion_facts order by created_at`)).rows.map((f) => f.text).sort()).toEqual(["Their daughter Maya is six.", "They danced at Odile's 15th birthday."]);
   });
 
+  it("asks about all its lines at once, so a reader that hangs costs one wait", async () => {
+    vi.stubEnv("COMPANION_OPEN", "1");
+    companionModel();
+    const me = member();
+    const { id } = await create(me.cookie);
+    let waiting = 0;
+    let most = 0;
+
+    const careful = {
+      complete: async () => {
+        most = Math.max(most, ++waiting);
+        await new Promise((done) => setTimeout(done, 20));
+        waiting--;
+
+        return '{"about": "not an age", "under_18": false}';
+      },
+    };
+    setAgeReadersForTests({ quick: null, careful });
+    expect(await (await remember(id, ["They met on the 9th.", "Marisol owes them 12 croissants.", "They took the 7 o'clock ferry."], me.cookie)).json()).toMatchObject({ kept: 3, dropped: 0 });
+    expect(most).toBe(3);
+  });
+
   it("a guest on a signed session gets them written; past a guest's conversations they are held, and said to be", async () => {
     vi.stubEnv("COMPANION_OPEN", "1");
     companionModel();

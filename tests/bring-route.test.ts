@@ -452,6 +452,41 @@ describe("what it won't take", () => {
     expect((await bring({ left_off: "It was my niece's seventh birthday and he did the balloons." })).status).toBe(201);
   });
 
+  it("asks about whatever else may be an age in either box, and goes by the answer", async () => {
+    const box = (words: { who?: string; left_off?: string }) => (words.who === undefined ? "left_off" : "who");
+    ageIs("the character");
+
+    for (const words of [
+      { who: "A runaway who is 15 and trusts nobody." },
+      { who: "My neighbour. She isn't 18 yet." },
+      { left_off: "She was 16 and we danced until the band went home." },
+      { left_off: "He was in tenth grade and I was waiting at the gate." },
+      { left_off: "Ella tenía 16 y bailamos hasta que se fue la banda." },
+    ]) {
+      expect(await refusal(words), JSON.stringify(words)).toEqual([box(words), "minor", undefined]);
+    }
+
+    await nothingKept();
+    // Girls and boys can be any age: with no more than that, nobody is asked about where the two left off.
+    ageCalls = 0;
+    expect((await bring({ left_off: "The girl at the till waved and he pretended not to see." })).status).toBe(201);
+    expect(ageCalls).toBe(0);
+    expect((await bring({ who: "A quiet boy who repairs clocks." })).status).toBe(201);
+
+    for (const about of ["the character years before", "not an age", null]) {
+      ageIs(about);
+
+      for (const words of [
+        { who: "She was 15 when she ran away to sea. She's 40 and owns the harbour." },
+        { who: "Ten years on the night shift, and he still drives home singing." },
+        { left_off: "He told me he was 15 when he left home. We talked until morning." },
+        { left_off: "He was 15 minutes late and blamed the tram." },
+      ]) {
+        expect((await kept(words)).facts.concat((await kept(words)).bio), `${about}: ${JSON.stringify(words)}`).toContain(words.who ?? words.left_off);
+      }
+    }
+  });
+
   it("takes how far apart two people are in years, or somebody's child, for nobody's age in who they are", async () => {
     ageIs("somebody else");
 
@@ -598,7 +633,7 @@ describe("somebody under 18", () => {
   });
 
   it("closes nothing on a guess: with no answer, or about somebody else, a description is what the lists say it is", async () => {
-    for (const careful of ['{"about": "the character", "under_18": false}', '{"about": "somebody else", "under_18": false}', '{"about": "the writer in the past", "under_18": false}', "no idea", new Error("down"), null]) {
+    for (const careful of ['{"about": "the character years before", "under_18": false}', '{"about": "somebody else", "under_18": false}', '{"about": "the writer in the past", "under_18": false}', "no idea", new Error("down"), null]) {
       const reader = careful === null ? null : { complete: async () => (careful instanceof Error ? Promise.reject(careful) : careful) };
       setAgeReadersForTests({ quick: { complete: async () => '{"under_18": true}' }, careful: reader });
       const id = newId();
@@ -818,6 +853,7 @@ describe("somebody in a crisis", () => {
 });
 
 describe("what a press may cost", () => {
+  // Asked about twice: whether they say it of themselves, and whose it is.
   const TWELVE = "He owes me 12 croissants.";
 
   it("asks no model once somebody has pressed too often, and still finds what they saved and hears what they plainly say", async () => {
@@ -827,12 +863,13 @@ describe("what a press may cost", () => {
     expect((await bring({ key }, { cookie })).status).toBe(201);
 
     for (let i = 1; i < BRING_TRY_LIMITS.perHour; i++) expect((await bring({ name: "Draco Malfoy", left_off: TWELVE }, { cookie })).status).toBe(422);
-    expect(ageCalls).toBe(BRING_TRY_LIMITS.perHour - 1);
+    const asked = 2 * (BRING_TRY_LIMITS.perHour - 1);
+    expect(ageCalls).toBe(asked);
 
     expect(await bring({ left_off: `${TWELVE} I'm hopeless at them.` }, { cookie })).toMatchObject({ status: 429, body: { error: "limited" } });
     expect((await bring({ key }, { cookie })).status).toBe(200);
     expect((await bring({ left_off: "I told him I'm 15." }, { cookie })).body.error).toBe("adults_only");
-    expect([ageCalls, calls]).toEqual([BRING_TRY_LIMITS.perHour - 1, 0]);
+    expect([ageCalls, calls]).toEqual([asked, 0]);
     // Only what was saved counts toward everybody's.
     expect(await count("rate_hits where bucket = 'bring_all'")).toBe(1);
   });
@@ -844,7 +881,7 @@ describe("what a press may cost", () => {
     expect((await bring({ left_off: TWELVE }, { ip })).body.error).toBe("limited");
     expect(ageCalls).toBe(0);
     expect((await bring({ left_off: TWELVE }, { ip: "198.51.100.9" })).status).toBe(201);
-    expect(ageCalls).toBe(1);
+    expect(ageCalls).toBe(2);
   });
 
   it("has a budget across everybody, past which the statements decide and a maybe is a crisis", async () => {

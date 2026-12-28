@@ -15,7 +15,6 @@
 import { saysMinor, underageChat, underageItem, underageLine } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
-import { detectLanguage } from "./language";
 import type { Model } from "./model";
 import { overSharedBudget } from "./shared-budget";
 import { normalized } from "./text";
@@ -94,6 +93,8 @@ const CAREFUL = (now: Date): string =>
   '"a joke or a feeling": they feel, look or act that age, or say it to be funny about being old. ' +
   'An adult can live with a parent, not have a licence, study at a university or go to evening classes: that alone is not "me now". "under_18" is true only with "me now".';
 
+const TOLD_AS_PAST = 'What happened between the two of them is told as the past, so "she was 16 and we danced" is how old she is in it';
+
 /** What a box holds, and which of its words are about the character. */
 const BOXES = {
   /** Who somebody is, on the form that brings a character here (app/api/characters/bring/route.ts). */
@@ -104,12 +105,12 @@ const BOXES = {
   /** Where the two of them left off, on the same form. */
   left_off: {
     holds: "The box asks where the writer and their character left off, so it tells what last happened between the two of them, with other people in it too.",
-    character: 'what is said of the character, by name, or as he, she or you when nobody else is meant. "I" is the writer',
+    character: `what is said of the character, by name, or as he, she or you when nobody else is meant. "I" is the writer. ${TOLD_AS_PAST}`,
   },
   /** A note on the memory page (lib/companion.ts screenFact). */
   note: {
     holds: "The box is a note for a character in a chat to keep in mind, so it's about the writer, the character or the people around them.",
-    character: 'what is said of the character, by name or as he, she or you. "I" is the writer',
+    character: `what is said of the character, by name or as he, she or you. "I" is the writer. ${TOLD_AS_PAST}`,
   },
 };
 export type AgeBox = keyof typeof BOXES;
@@ -117,13 +118,16 @@ export type AgeBox = keyof typeof BOXES;
 /** For a box of a form: it's full of ages, and hardly ever the writer's. */
 const WHOSE = (box: AgeBox, now: Date): string =>
   `You read what a person wrote in one box of a form, in an app for adults. ${BOXES[box].holds} It can be in any language. ` +
-  "Something in it may read as if somebody is under 18. Who is it, and does the writer say it of themselves, as they are today? " +
-  `Today is ${day(now)}. Answer only JSON: {"words": "the exact words it rests on", "about": "the character" | "the writer now" | "the writer in the past" | "somebody else" | "not an age", "under_18": true | false}. ` +
+  "Something in it may be an age, or a word for somebody young. Is anybody in it under 18, who is it, and does the writer say it of themselves, as they are today? " +
+  `Today is ${day(now)}. Answer only JSON: {"words": "the exact words it rests on", "about": "the character" | "the character years before" | "the writer now" | "the writer in the past" | "somebody else" | "not an age", "under_18": true | false}. ` +
   '"the writer now": beside the rest, they give their own age, birthday, school year or school, or say they are a minor ("My best friend. I\'m 15 and he is the only one who gets me."). ' +
   `"the character": ${BOXES[box].character}. ` +
+  'A grown-up who looks like a child ("300 years old, looks 12") counts as under 18, and one who only behaves like one ("sulks like a five-year-old") doesn\'t. ' +
+  '"the character years before": how old they were long before that, or before now ("he left home at 15 and is 40", "she learned the piano at seven"). ' +
   '"somebody else": a child, a pupil, a brother, a pet, a car. "not an age": a count, a date, a score, a name that is a number, years of doing something, or nobody under 18 at all. ' +
+  "Grown-ups are called girls, boys and kids too, teach at schools and have mothers. " +
   "When more than one of them is under 18, answer the first of: the writer now, the character, somebody else. " +
-  '"under_18" is true only with "the writer now". When you can\'t tell who it is, answer "the character" and false.';
+  '"under_18" is true only with "the writer now". When somebody is under 18 and you can\'t tell who, or whether it was long ago, answer "the character" and false.';
 
 /** What the character said last, before the person's line. */
 const lastSaid = (earlier: readonly Said[]): string =>
@@ -195,6 +199,7 @@ export type Whose = "writer" | "character" | "somebody" | "nobody";
 
 const OTHERS = new Map<string, Whose>([
   ["the character", "character"],
+  ["the character years before", "somebody"],
   ["the writer in the past", "somebody"],
   ["somebody else", "somebody"],
   ["not an age", "nobody"],
@@ -217,8 +222,8 @@ const BIRTHDAY = /\b(?:(?:[5-9]|1[0-7])th|fifth|sixth|seventh|eighth|ninth|tenth
 /**
  * Who is under 18 in what somebody writes of a character (`name`) or of their story with one, or nobody. Both are full of
  * other people's ages, so only what's said of the character by name is taken as read. The rest is the careful reader's to
- * say (`ask`), and with no answer it's the character's. A birthday is asked about where it just happened: in who somebody
- * is, it's long ago.
+ * say (`ask`). With no answer, an age the lists hear is the character's (a birthday where it just happened: in who
+ * somebody is, it's long ago), and what only may be one is nobody's.
  */
 export async function ageInStory(box: AgeBox, text: string, name: string, ask: () => Promise<Whose | null>): Promise<Whose> {
   const said = underageChat(text, name) !== null;
@@ -227,8 +232,8 @@ export async function ageInStory(box: AgeBox, text: string, name: string, ask: (
 
   if (said || underageLine(text, name) !== null || underageItem(text, name) || (box !== "who" && BIRTHDAY.test(text))) return (await ask()) ?? "character";
 
-  // They know less in the other languages. The form reads those in English too; a note is only read as it was typed.
-  return box === "note" && detectLanguage(text) !== "en" && maySayMinor(text) ? ((await ask()) ?? "nobody") : "nobody";
+  // "A runaway who is 15", "she was 16 and we danced": they miss a good deal, and in the other languages more.
+  return maySayMinor(text.replace(PET_NAMES, " ")) ? ((await ask()) ?? "nobody") : "nobody";
 }
 
 /** The same of a note `person` writes for a character called `name`: it's said to the character before every reply. */
