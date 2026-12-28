@@ -333,7 +333,8 @@ const SCHOOL_YEAR_WORD = / (?:freshm[ae]n|sophomores?|juniors?|seniors?) /;
 
 /** The words that have the character under 18 on a sheet: not their child, nor when they were one (lib/age-words.ts). */
 function minorOnSheet(text: string, folded: string, plain: string): string | null {
-  const sentences = folded.split(/[.!?;\n]+/).map(spaced);
+  // "At four a.m., and the…" is one sentence.
+  const sentences = folded.replace(/\b([ap])\.m\./g, "$1m").split(/[.!?;\n]+/).map(spaced);
   const first = (read: (sentence: string) => string | null, from = sentences) => from.reduce<string | null>((said, sentence) => said ?? read(sentence), null);
   const ageNow = (sentence: string) => firstMatch(SHEET_AGE_PATTERNS, [sentence]);
   const theirs = profileAge(folded) ?? first(youngRomance);
