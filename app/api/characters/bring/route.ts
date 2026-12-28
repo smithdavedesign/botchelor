@@ -133,7 +133,7 @@ export const POST = handle(async (req: Request) => {
 
   /** Hears a crisis put less plainly, so that whatever this answers carries the help. When nobody may be asked, a maybe is one. */
   const listen = async (mayAsk: boolean) => {
-    if (help || !(await lineInCrisis([who, call_you, left_off].join("\n"), "bring", mayAsk ? await followUpWriter(db, CRISIS_MS) : null)).crisis) return;
+    if (help || !(await lineInCrisis(db, sess.userId, [who, call_you, left_off].join("\n"), "bring", mayAsk ? await followUpWriter(db, CRISIS_MS) : null)).crisis) return;
     await countCrisis(db, "bring");
     help = CRISIS_RESOURCES;
   };
@@ -155,7 +155,7 @@ export const POST = handle(async (req: Request) => {
   // From here a press can cost model calls, so it's counted first. Past the count nobody is asked: the plain statements
   // and the lists decide, and nothing is saved.
   const mayAsk = (await overPersonLimit(db, "bring_try", sess.userId, req.headers, BRING_TRY_LIMITS)) === null;
-  const readers = mayAsk ? () => ageReaders(db) : noAgeReaders;
+  const readers = mayAsk ? () => ageReaders(db, sess.userId) : noAgeReaders;
 
   const close = async () => {
     await closeForMinor(db, sess.userId, "bring", new Date(), visitorKey(req.headers));

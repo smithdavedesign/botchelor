@@ -18,8 +18,8 @@ const Input = z.object(Object.fromEntries(SHOW_SHEET_FIELDS.map((f) => [f, z.str
 /**
  * A companion scene's continuity sheet, "Where things stand" (lib/companion-sheet.ts; lib/companion-scene-reads.ts):
  * GET the sheet as it holds now (read first for the newest reply when it hasn't been), PUT a line corrected. Open to
- * the same people as sending (../../access.ts), and not found for someone else's thread. Free, but a correction is read
- * as a message is, so it counts toward the limit on those (typedTooMuch).
+ * the same people as sending (../../access.ts), and not found for someone else's thread. Free, but each line
+ * of a correction is read as a message is, so it counts toward the limit on those (typedTooMuch).
  */
 export const GET = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
@@ -42,7 +42,7 @@ export const PUT = handle(async (req: Request, ctx: Ctx) => {
   const refused = await companionRefusal(db, req, sess);
   if (refused) return refused;
   const input = parseBody(Input, await readJson(req), "invalid_request");
-  const r = await saveCompanionTracker(db, sess.userId, id, input, await typedTooMuch(db, req, sess));
+  const r = await saveCompanionTracker(db, sess.userId, id, input, () => typedTooMuch(db, req, sess));
   if (!r.ok) {
     const { ok: _ok, status, ...body } = r;
     return json(body, status, sess);

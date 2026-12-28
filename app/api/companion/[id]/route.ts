@@ -2,8 +2,6 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { ensureFaceKit } from "@/lib/face-kit";
 import { handle, json, parseBody, passOn, readJson, session } from "@/lib/http";
-import { requestAddress } from "@/lib/call-address";
-import { visitorKey } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
 import { requestBase } from "@/lib/site";
 import { track } from "@/lib/analytics";
@@ -159,10 +157,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
  * crisis resources (carry_on), report a reply (report), or record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
  * before it's drawn (lib/companion-plan.ts), and given back when none came (a scene's opener included).
  */
-// The address is held for the move (lib/call-address.ts): an under-18 flag it raises counts per address (lib/minor-flags.ts).
-export const POST = handle((req: Request, ctx: Ctx) => requestAddress.run(visitorKey(req.headers), () => post(req, ctx)));
-
-const post = async (req: Request, ctx: Ctx): Promise<Response> => {
+export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
@@ -294,7 +289,7 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
   // Past the response: the scene's sheet is read for the new reply first (lib/companion-scene-reads.ts), then memory.
   if (talks && r.ok) inBackground(() => companionAfterReply(db, id, { guest }));
   return reply(r, sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest }), await extrasFor(db, sess));
-};
+});
 
 /** The same request, aimed at another of our routes in-process: the person's cookies and address go with it. */
 function forward(req: Request, path: string, body: unknown): Request {

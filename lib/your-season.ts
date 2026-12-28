@@ -286,7 +286,7 @@ export async function startYourSeason(db: Db, userId: string, input: { into: Sea
     });
   }
   // What they wrote about themselves is their own words: checked before anything starts, as a step-in date does.
-  const about = await lineInCrisis(input.persona.about, "step_in_about");
+  const about = await lineInCrisis(db, userId, input.persona.about, "step_in_about");
   if (about.crisis) {
     await countCrisis(db, "step_in_about");
     return fail(200, "paused", "Before any season: are you okay?", { crisis_resources: CRISIS_RESOURCES });

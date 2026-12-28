@@ -340,7 +340,7 @@ describe("where things stand in a companion scene", () => {
     expect((await trackerGet(req(`/api/companion/${id}/tracker`, undefined, person().cookie, "GET"), ctx(id))).status).toBe(404);
   });
 
-  it("counts a correction as a message, and past the limit on those still hears what's plainly said", async () => {
+  it("counts each line of a correction as a message, and past the limit on those still hears what's plainly said", async () => {
     const me = person();
     const id = await open(me.cookie);
     await act(me.cookie, id, { action: "scene", place: PLACE });
@@ -355,6 +355,9 @@ describe("where things stand in a companion scene", () => {
     const before = await counted();
     expect((await correct({ when: "just before midnight" })).status).toBe(200);
     expect(await counted()).toBe(before + 1);
+    // One left empty is only cleared: nobody reads it.
+    expect((await correct({ where: "the rooftop bar", when: "just before midnight", who: "the bartender", said: "", around: "a map on the table" })).status).toBe(200);
+    expect(await counted()).toBe(before + 5);
 
     for (let i = 0; i < COMPANION_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion', $1, now())`, [me.id]);
     expect(await correct({ when: "dawn" })).toEqual({ status: 429, body: { error: "rate_limited", message: expect.any(String) } });

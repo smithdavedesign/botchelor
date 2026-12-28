@@ -221,14 +221,14 @@ export async function getCompanionTracker(db: Db, userId: string, threadId: stri
  * One or more lines corrected by the person (an empty one clears it). Their words are read as a line of theirs is
  * first: the self-harm protocol (a crisis pauses the thread with the resources, and nothing is kept), then the show's
  * PG line. Kept as good as of the scene's newest turn, so the next read starts from it. Only in a scene that's on.
- * `over`: a limit they're past (lib/companion.ts screenPerson).
+ * `tooMuch`: counts one line of theirs, and says which limit it's past (lib/companion.ts screenPerson).
  */
 export async function saveCompanionTracker(
   db: Db,
   userId: string,
   threadId: string,
   input: Partial<Record<string, unknown>>,
-  over: CompanionFail | null = null,
+  tooMuch: () => Promise<CompanionFail | null>,
 ): Promise<CompanionTracked | (CompanionFail & { view?: CompanionThreadView })> {
   const t = await thread(db, threadId, userId);
   if (!t) return NOT_FOUND;
@@ -242,6 +242,7 @@ export async function saveCompanionTracker(
     if (text.length > SHEET_FIELD_MAX) return { ok: false, status: 422, error: "invalid_tracker", message: `Keep each line under ${SHEET_FIELD_MAX} characters.` };
     if (/[{}]/.test(text)) return { ok: false, status: 422, error: "invalid_tracker", message: "Write it in plain words, without braces." };
     if (text) {
+      const over = await tooMuch();
       const refused = await screenLine(db, userId, t.id, text, over);
       if (refused) {
         // A crisis or someone under 18 changed the thread (paused, or closed): the page takes it as it now stands.

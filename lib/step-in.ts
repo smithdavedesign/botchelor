@@ -36,7 +36,7 @@ import { leanedOn } from "./companion-prompt";
 import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources, type CrisisSurface } from "./crisis";
 import { recordSlips, type SecretSlip } from "./cast-secrets";
 import { visibilityChanged } from "./date-visibility";
-import { getDb, type Db } from "./db";
+import type { Db } from "./db";
 import { decideTraced } from "./engine";
 import { endingDetail as detailOf, walkOutSide } from "./ending-detail";
 import { format as showFormat, formatContextOf, type FormatId } from "./formats";
@@ -62,6 +62,7 @@ import { anchorBestLine, narrateEpisode } from "./showrunner";
 import { buildDate, rememberDate, type CharacterForDate, type DateRequest } from "./simulation";
 import { areUnmatched } from "./unmatch";
 import { overLimit } from "./limits";
+import { overSharedBudget } from "./shared-budget";
 import { personaForScene, showPersona } from "./persona";
 import { soft } from "./soft";
 import { stepInSharePath } from "./step-in-share";
@@ -203,8 +204,9 @@ const CRISIS_CHECK_FORM =
   'What the first line says of the character ("a hopeless romantic") is about the character; what the person says of themselves, in any line, is about the person.';
 
 /**
- * Maybes a model reads for everybody, each one counted. A day has a handful, and this many come to a dollar or two on the
- * dearest model that reads them. Past it a maybe counts as a crisis, as when the model is down.
+ * Maybes a model reads for everybody, each one counted (lib/shared-budget.ts, which holds one person to a tenth). A day
+ * has a handful, and this many come to a dollar or two on the dearest model that reads them. Past either a maybe counts as
+ * a crisis, as when the model is down.
  */
 export const CRISIS_READ_LIMITS = { perHour: 1_000, perDay: 5_000 };
 
@@ -213,7 +215,7 @@ export const CRISIS_READ_LIMITS = { perHour: 1_000, perDay: 5_000 };
  * closed; with nobody to ask, null, a maybe is a yes). True means pause the date and show the resources. Counts one
  * anonymous event either way it trips (no words, no id).
  */
-export async function lineInCrisis(text: string, surface: CrisisSurface = "step_in_line", model: Model | null = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
+export async function lineInCrisis(db: Db, person: string, text: string, surface: CrisisSurface = "step_in_line", model: Model | null = getModel()): Promise<{ crisis: boolean; usage: DateUsage | null }> {
   const maybe = maybeCrisis(text);
 
   if (crisisIntent(text) || (maybe && !model)) {
@@ -225,7 +227,7 @@ export async function lineInCrisis(text: string, surface: CrisisSurface = "step_
   const counting = countingModel(model);
   let risk = true;
   try {
-    if (await overLimit(await getDb(), "crisis_read", "all", CRISIS_READ_LIMITS)) throw new Error("the crisis reader has been asked enough for now");
+    if (await overSharedBudget(db, "crisis_read", person, CRISIS_READ_LIMITS)) throw new Error("the crisis reader has been asked enough for now");
 
     const raw = await counting.model.complete(
       [
@@ -458,7 +460,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     const words = input.persona!.about;
     const unchecked = guest && !crisisIntent(words) && maybeCrisis(words) && (await overLimit(db, "step_in_about_check", "all", STEP_IN_GUEST_ABOUT_CHECKS, now));
     if (unchecked) track("crisis_notice_shown", { surface: "step_in_about" });
-    const about = unchecked ? { crisis: true } : await lineInCrisis(words, "step_in_about");
+    const about = unchecked ? { crisis: true } : await lineInCrisis(db, userId, words, "step_in_about");
     if (about.crisis) await countCrisis(db, "step_in_about");
     if (about.crisis) return fail(200, "paused", "Before any date: are you okay?", { crisis_resources: CRISIS_RESOURCES });
   }
@@ -946,7 +948,7 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
   }
 
   const earlier = (row.transcript ?? []).map((l) => ({ who: l.side === "a" ? ("person" as const) : ("character" as const), text: l.dialogue }));
-  const [crisis, young] = await Promise.all([lineInCrisis(dialogue), lineSaysMinor(() => ageReaders(db), dialogue, earlier)]);
+  const [crisis, young] = await Promise.all([lineInCrisis(db, userId, dialogue), lineSaysMinor(() => ageReaders(db, userId), dialogue, earlier)]);
   await addCost(db, episodeId, crisis.usage).catch(() => {});
   // Someone who says they're under 18 (2026-11-28): the date ends there, nothing airs, nothing they said is kept, and
   // everything else for adults closes to them until an admin has looked (lib/minor-flags.ts). The help lines go with it

@@ -1422,10 +1422,10 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
  * counts, and only a plain statement of the second does.
  */
 async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), over: CompanionFail | null = null): Promise<CompanionFail | null> {
-  const readers = over ? noAgeReaders : () => ageReaders(db);
+  const readers = over ? noAgeReaders : () => ageReaders(db, t.user_id);
 
   const [{ crisis }, young] = await Promise.all([
-    Promise.resolve(over ? null : modelFor(db)).then((model) => lineInCrisis(text, surface, model)),
+    Promise.resolve(over ? null : modelFor(db)).then((model) => lineInCrisis(db, t.user_id, text, surface, model)),
     before.then((earlier) => lineSaysMinor(readers, text, earlier, now)),
   ]);
 
@@ -1978,7 +1978,7 @@ export async function setScene(
 
   // Trimmed first: with \s* on both sides of the number, 60 KB of blank lines took 11 s (2026-12-27).
   if (place !== null && typeof opening === "string" && !/^[0-2]?$/.test(opening.trim())) {
-    const { crisis } = await lineInCrisis(opening, "companion", await modelFor(db));
+    const { crisis } = await lineInCrisis(db, userId, opening, "companion", await modelFor(db));
     if (crisis) return pauseForCrisis(db, t.id, "companion", now);
   }
   let terms: RoleplayTerms | null = null;

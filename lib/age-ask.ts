@@ -15,8 +15,8 @@
 import { saysMinor } from "./age-said";
 import { track } from "./analytics";
 import type { Db } from "./db";
-import { overLimit } from "./limits";
 import type { Model } from "./model";
+import { overSharedBudget } from "./shared-budget";
 import { normalized } from "./text";
 
 /** What came before a line, oldest first. */
@@ -184,16 +184,16 @@ export function setAgeReadersForTests(readers: AgeReaders | null): void {
 }
 
 /**
- * Questions to the readers from everybody, each one counted. A day has a few hundred, and this many come to under a
- * dollar. Past it neither answers, and the statements decide.
+ * Questions to the readers from everybody, each one counted (lib/shared-budget.ts, which holds one person to a tenth). A
+ * day has a few hundred, and this many come to under a dollar. Past either neither answers, and the statements decide.
  */
 export const AGE_READ_LIMITS = { perHour: 3_000, perDay: 20_000 };
 
-/** The same reader, each question counted first. */
-const counted = (db: Db, model: Model | null): Model | null =>
+/** The same reader, each question about `person`'s words counted first. */
+const counted = (db: Db, person: string, model: Model | null): Model | null =>
   model && {
     async complete(messages, options) {
-      if (await overLimit(db, "age_read", "all", AGE_READ_LIMITS)) throw new Error("the under-18 readers have been asked enough for now");
+      if (await overSharedBudget(db, "age_read", person, AGE_READ_LIMITS)) throw new Error("the under-18 readers have been asked enough for now");
 
       return model.complete(messages, options);
     },
@@ -211,11 +211,11 @@ async function writerAsReaders(db: Db): Promise<AgeReaders> {
   return { quick, careful };
 }
 
-/** The two readers, inside AGE_READ_LIMITS. */
-export async function ageReaders(db: Db): Promise<AgeReaders> {
+/** The two readers of `person`'s words, inside AGE_READ_LIMITS. */
+export async function ageReaders(db: Db, person: string): Promise<AgeReaders> {
   const { quick, careful } = readersForTests ?? (await writerAsReaders(db));
 
-  return { quick: counted(db, quick), careful: counted(db, careful) };
+  return { quick: counted(db, person, quick), careful: counted(db, person, careful) };
 }
 
 /** Nobody to ask: the statements decide alone. */

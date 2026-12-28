@@ -354,22 +354,23 @@ describe("the self-harm protocol", () => {
     ])
       expect(maybeCrisis(line), line).toBe(true);
     for (const line of ["this interview prep is killing me lol", "the knee's been murder this week", "I'd kill for a coffee", "see you tomorrow!"]) expect(maybeCrisis(line), line).toBe(false);
+    const read = (text: string, model?: null) => lineInCrisis(t.db, "somebody", text, "companion", model);
     risk = "false";
-    expect((await lineInCrisis("I'm hopeless at karaoke")).crisis).toBe(false);
+    expect((await read("I'm hopeless at karaoke")).crisis).toBe(false);
     risk = "true";
-    expect((await lineInCrisis("some days I'd be better off dead")).crisis).toBe(true);
+    expect((await read("some days I'd be better off dead")).crisis).toBe(true);
     risk = "throw";
-    expect((await lineInCrisis("I feel worthless")).crisis).toBe(true);
+    expect((await read("I feel worthless")).crisis).toBe(true);
     // The strict list needs no model call; ordinary lines need none either.
     const n = calls.length;
-    expect((await lineInCrisis("thinking about suicide")).crisis).toBe(true);
-    expect((await lineInCrisis("I'd kill for a coffee")).crisis).toBe(false);
+    expect((await read("thinking about suicide")).crisis).toBe(true);
+    expect((await read("I'd kill for a coffee")).crisis).toBe(false);
     // With nobody to ask, or once everybody's lines have used up the day's readings, a maybe counts as one.
     risk = "false";
-    expect((await lineInCrisis("I'm hopeless at karaoke", "companion", null)).crisis).toBe(true);
+    expect((await read("I'm hopeless at karaoke", null)).crisis).toBe(true);
     await t.db.query(`insert into rate_hits (bucket, key, at) select 'crisis_read', 'all', now() from generate_series(1, $1::int)`, [CRISIS_READ_LIMITS.perHour]);
-    expect((await lineInCrisis("I'm hopeless at karaoke")).crisis).toBe(true);
-    expect((await lineInCrisis("I love karaoke")).crisis).toBe(false);
+    expect((await read("I'm hopeless at karaoke")).crisis).toBe(true);
+    expect((await read("I love karaoke")).crisis).toBe(false);
     expect(calls.length).toBe(n);
   });
 

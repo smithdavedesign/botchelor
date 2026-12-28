@@ -128,13 +128,13 @@ async function threadFor(db: Db, agentId: string, args: Record<string, unknown>,
   return r.ok ? { id: r.thread_id, opened: !r.resumed } : failed(r);
 }
 
-async function talkLimited(db: Db, agentId: string): Promise<CompanionToolResult | null> {
+async function talkLimited(db: Db, agentId: string): Promise<CompanionFail | null> {
+  const no = (error: string, message: string): CompanionFail => ({ ok: false, status: 429, error, message });
+
   if (await overLimit(db, "companion_agent", agentId, COMPANION_AGENT_LIMITS)) {
-    return { error: `That's the limit for now (${COMPANION_AGENT_LIMITS.perHour} messages an hour, ${COMPANION_AGENT_LIMITS.perDay} a day). Come back in a bit.`, code: "rate_limited" };
+    return no("rate_limited", `That's the limit for now (${COMPANION_AGENT_LIMITS.perHour} messages an hour, ${COMPANION_AGENT_LIMITS.perDay} a day). Come back in a bit.`);
   }
-  if (await overLimit(db, "companion_agents", "all", COMPANION_AGENTS_DAILY)) {
-    return { error: "Companions are busy with agents right now: try again later.", code: "busy" };
-  }
+  if (await overLimit(db, "companion_agents", "all", COMPANION_AGENTS_DAILY)) return no("busy", "Companions are busy with agents right now: try again later.");
   return null;
 }
 
@@ -196,7 +196,7 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
   const talks = action === "send" || action === "regenerate" || action === "edit" || (action === "scene" && args.place !== SCENE_TEXTING);
   if (talks || action === "open" || action === "walk_up") {
     const limited = await talkLimited(db, agentId);
-    if (limited) return limited;
+    if (limited) return failed(limited);
   }
   // The 18+ gate (2026-11-28): the web asks at its age gate; an agent confirms for its person once, with adult: true.
   const attests = args.adult === true;
@@ -278,13 +278,15 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
     case "remember":
     case "forget":
     case "forget_all": {
-      if (action === "remember" && typeof args.text === "string") {
-        const crisis = await screenFact(db, agentId, thread.id, args.text, { surface: "mcp_companion" });
-        if (crisis) return failed(crisis);
+      const text = typeof args.text === "string" ? args.text.slice(0, FACT_MAX * 2) : "";
+      if (action === "remember" && text.trim()) {
+        // It's read as a message is, so it counts as one.
+        const refused = await screenFact(db, agentId, thread.id, text, { surface: "mcp_companion", over: await talkLimited(db, agentId) });
+        if (refused) return failed(refused);
       }
       const edit =
         action === "remember"
-          ? { op: "add" as const, text: (typeof args.text === "string" ? args.text : "").slice(0, FACT_MAX * 2) }
+          ? { op: "add" as const, text }
           : action === "forget"
             ? { op: "delete" as const, id: str(args.fact_id) ?? "" }
             : { op: "forget_all" as const };
