@@ -65,6 +65,10 @@ The move was `region` in each app's spec, at the same price; Bunny's storage zon
     a key the daily job uses. The runner masks each key in the log and makes up its own `CRON_SECRET`. The workflow runs
     only on its schedule and by hand (Actions → Daily job → Run workflow, an optional `part`), never on a pull request,
     so forks never reach the secret (`tests/run-job.test.ts`).
+  - **Its log is public**, as the repo is, so on GitHub the runner prints only whether each part went well, which steps
+    failed and how many there were of everything: no id, no name, no error's words. Why a step failed is in its part's
+    `ops_log` row (/admin → Servers), and an error that stopped the whole run in `server_errors`. Run anywhere else it
+    prints the whole answer and the job's own lines.
   - **What stays on DigitalOcean:** the hourly lobby job, the showcase check, After Dark's daily job (beside its media)
     and the resume pass. The schema check runs at the runner's start as at a server's (`[db] schema apply skipped
     (unchanged)` normally); on a day `main` is ahead of the deploy it applies the newer schema a few minutes early,

@@ -109,7 +109,7 @@ lobby stopped, airing, the producer and reveals stop.
 | Log | Keeps | Where |
 |---|---|---|
 | Runtime logs | the current container only: a deploy or restart takes them along | DigitalOcean → the app → Runtime Logs, or `doctl apps logs <app id> --type run --follow` |
-| `ops_log` | 30 days: each server start (commit, memory and heap limits), each failed date or conversation with its reason, each date's cost, each part of the daily job (started, done, failed) | /admin → Servers, or a read-only query |
+| `ops_log` | 30 days: each server start (commit, memory and heap limits), each failed date or conversation with its reason, each date's cost, each part of the daily job (started, done, failed, and why a step failed) | /admin → Servers, or a read-only query |
 | `server_errors` | 7 days: route failures and database pool timeouts | the deep health check's count and latest, or a read-only query |
 | `job_runs` | each daily-job part's time, memory peak and longest event-loop stall | the deep health check, or a query |
 | The hourly job's runs | each run's output; a call that didn't end `"ok":true` prints `FAILED: <host> <job>` and fails the run | DigitalOcean → After Dark's app (`botchelor`) → the `lobby` job |
