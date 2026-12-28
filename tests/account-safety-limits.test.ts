@@ -72,12 +72,9 @@ async function asAdmin(): Promise<(body?: { user_id: string; decision: "confirm"
   const boss = randomUUID();
   await t.db.query("insert into admins (user_id) values ($1)", [boss]);
 
-  return (body) =>
-    new Request(`${BASE_URL}/api/admin/minor-flags`, {
-      method: body ? "POST" : "GET",
-      headers: { cookie: signedInCookie(boss), origin: BASE_URL, ...(body ? { "content-type": "application/json" } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
+  const headers = { cookie: signedInCookie(boss), origin: BASE_URL, "content-type": "application/json" };
+
+  return (body) => new Request(`${BASE_URL}/api/admin/minor-flags`, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
 }
 
 describe("under-18 flags from one address, and their alerts", () => {

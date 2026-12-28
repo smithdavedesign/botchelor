@@ -200,10 +200,9 @@ type Unread = Extract<SafetyResult, { ok: false }>;
  * `unread`, when the translation couldn't be made; it names the first that isn't English, in the order they're given.
  */
 export async function foreignInEnglish(fields: Fields, { model, who, unsure = [] }: Reading = {}): Promise<{ ok: true; english: Record<string, string> } | Unread> {
-  const entries = Object.entries(fields).flatMap(([field, value]) => {
-    const list = value === undefined ? [] : typeof value === "string" ? [value] : value;
-    return list.map((text, i) => [typeof value === "string" ? field : `${field}.${i}`, text] as const);
-  });
+  const entries = Object.entries(fields).flatMap(([field, value = []]) =>
+    [value].flat().map((text, i) => [Array.isArray(value) ? `${field}.${i}` : field, text] as const),
+  );
 
   // When the whole of it isn't English, every field is read: a one-word trait in Spanish is plain ASCII and too short to
   // name on its own.

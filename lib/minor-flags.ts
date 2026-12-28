@@ -119,6 +119,7 @@ export async function flagMinor(
   if (!added || !queued) return false;
   const email = !(await overLimit(db, "minor_flag_email", "all", MINOR_FLAG_EMAILS, now).catch(soft("minor_flag_email_limit", false)));
   await alertMinorFlag(db, surface, email).catch(soft("minor_flag_alert"));
+
   return true;
 }
 

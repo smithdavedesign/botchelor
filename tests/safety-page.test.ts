@@ -2,17 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import SafetyPage from "@/app/safety/page";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
-import type { Locale } from "@/lib/i18n/locales";
 import { tFor } from "@/lib/i18n/server";
 
-// The page reads the visitor's language (lib/i18n/server.ts): there's no request here to read it from.
-const visitor = vi.hoisted((): { locale: Locale } => ({ locale: "en" }));
+/** The visitor's language, as the page finds it in the request. */
+const visitor = vi.hoisted(() => ({ locale: "en" }));
 
-vi.mock("@/lib/i18n/server", async (original) => {
-  const server = await original<typeof import("@/lib/i18n/server")>();
-
-  return { ...server, getT: async () => server.tFor(visitor.locale) };
-});
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": visitor.locale }) }));
 
 /** /safety (2026-11-13 live review): where to get help comes before the protocol, as a card of buttons. */
 describe("the safety page", () => {

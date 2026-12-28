@@ -689,6 +689,7 @@ export function importFromFields(format: ImportFormat, fields: SourceFields, sou
   // dialogue and its lorebook are read as a chat is, since other people are in them.
   const { examples, book, ...about } = fields;
   const { name } = draft.sheet;
+
   const young =
     underageItem(about.name ?? "", name) ||
     Object.values(about).some((text) => text && underageLine(text, name)) ||
