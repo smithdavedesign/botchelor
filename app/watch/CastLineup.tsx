@@ -43,7 +43,7 @@ export default function CastLineup({ story, t = english }: { story: SeasonStoryl
       <ul className="cast-lineup-row scroll-row">
         <li className="cast-card is-lead">
           <Link href={`/characters/${story.lead.id}`} className="cast-card-face">
-            <Avatar seed={story.lead.id} name={story.lead.name} hue={story.lead.hue} house={story.lead.house} portraitSrc={story.lead.portrait} size={320} fill eager />
+            <Avatar seed={story.lead.id} name={story.lead.name} hue={story.lead.hue} house={story.lead.house} portraitSrc={story.lead.portrait} size={320} fill tall eager />
             <span className="cast-card-name">{lead}</span>
           </Link>
           <p className="cast-card-role small">{t("The lead")}</p>
@@ -51,7 +51,7 @@ export default function CastLineup({ story, t = english }: { story: SeasonStoryl
         {[...inPlay, ...out].map((s) => (
           <li key={s.character_id} className={`cast-card is-${s.state}${s.in_danger ? " is-danger" : ""}`}>
             <Link href={`/characters/${s.character_id}`} className="cast-card-face">
-              <Avatar seed={s.character_id} name={s.name} hue={s.hue} house={s.house} portraitSrc={s.portrait} size={320} fill />
+              <Avatar seed={s.character_id} name={s.name} hue={s.hue} house={s.house} portraitSrc={s.portrait} size={320} fill tall />
               {s.in_danger && <span className="cast-card-flag">{t("In danger on Sunday")}</span>}
               {s.state === "in" && s.roses > 0 && (
                 <span className="cast-card-roses" aria-hidden>

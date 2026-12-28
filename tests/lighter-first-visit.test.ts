@@ -6,10 +6,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import Avatar, { sized } from "@/app/Avatar";
+import Avatar from "@/app/Avatar";
 import ConnectTabs from "@/app/agents/ConnectTabs";
 import { choiceReady, roleplayFields } from "@/app/roleplay-choice";
-import { PORTRAIT_WIDTHS, portraitAt } from "@/lib/portraits";
+import { PORTRAIT_WIDTHS, portraitAt, sized } from "@/lib/portraits";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -104,7 +104,7 @@ describe("small faces load small copies of the house portraits", () => {
     const barnaby = renderToStaticMarkup(createElement(Avatar, { seed: "house-barnaby", name: "Barnaby", size: 64, portraitSrc: "/cast/house-barnaby-v5.webp" }));
     expect(barnaby).toContain('src="/cast/house-barnaby-v5-128.webp"');
     expect(sized("/cast/house-sable-v5.webp", 80)).toBe("/cast/house-sable-v5-256.webp");
-    expect(sized("/api/assets/abc", 80)).toBe("/api/assets/abc.webp?w=160");
+    expect(sized("/api/assets/abc", 80)).toBe("/api/assets/abc.webp?w=256&cut=head");
   });
 });
 

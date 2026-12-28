@@ -13,8 +13,9 @@
  * Added 2026-11-23 for the worldbuilding lists: grades2018/awesome-worldbuilding-lore-tools turned down the ship name
  * generator as off-topic and asked for "a generator for places, languages, or setting-specific names".
  */
-import { OC_NAME_STYLES, seeded, type OcNameStyle } from "./oc-name-pools";
+import { seeded, type OcNameStyle } from "./oc-name-pools";
 import { checkFields } from "./safety";
+import { OC_NAME_STYLES } from "./tool-paths";
 
 export const PLACE_NAMES_PATH = "/tools/place-name-generator";
 /** How many places one page shows. */

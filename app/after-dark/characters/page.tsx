@@ -66,7 +66,7 @@ function CharacterCard({ c, eager, stepIn, bond = null }: { c: AdCharacterCard; 
             // eslint-disable-next-line @next/next/no-img-element -- a private file from the media route, already sized
             <img src={c.photo} alt="" loading={eager ? "eager" : "lazy"} decoding="async" />
           ) : (
-            <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={CARD_PORTRAIT} fill eager={eager} decorative />
+            <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={CARD_PORTRAIT} fill tall eager={eager} decorative />
           )}
           {(c.mine || c.house) && <span className="ad-char-badge">{c.mine ? "Yours" : "House"}</span>}
         </span>

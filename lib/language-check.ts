@@ -4,27 +4,31 @@
  * English by the show's model, faithfully, and the same filter reads the translation. When the model can't translate
  * it (out of quota, down), the text is refused with a try-again: an unread text never reaches the show.
  *
- * English, and text too short to name whose letters are all plain ASCII, costs nothing: the filter alone, as before.
+ * English costs nothing: the filter alone, as before. So does text too short to name whose letters are all plain ASCII,
+ * unless it has a word about age or school in another language (lib/age-abroad.ts: "Elle a 15 ans").
  */
+import { ageAbroad } from "./age-abroad";
 import { getDb, type Db } from "./db";
 import { detectLanguage, languageName } from "./language";
 import { overLimit, uncountHit } from "./limits";
 import { getModel, type Model } from "./model";
 import { checkFields, type SafetyResult } from "./safety";
-import { fencesOff } from "./text";
 
 type Fields = Record<string, string | readonly string[] | undefined>;
 
 /** What an `unread` refusal tells whoever sent the text. */
 export const UNREAD_MESSAGE = "The show couldn't check text in that language just now. Try again in a minute.";
 
-/** Whether a text needs reading in English: it's in another language, or too short to name and not plain ASCII. */
-export function needsTranslation(text: string): boolean {
+/** Whether a text is in another language, or too short to name and not plain ASCII. */
+function inAnotherLanguage(text: string): boolean {
   const lang = detectLanguage(text);
   if (lang) return lang !== "en";
   // eslint-disable-next-line no-control-regex -- the ASCII range, \x00 included
   return /[^\x00-\x7F]/.test(text) && /\p{L}{2}/u.test(text.replace(/[\x00-\x7F]/g, ""));
 }
+
+/** Whether a text needs reading in English: it isn't in it, or it has a few words about age or school that aren't. */
+export const needsTranslation = (text: string): boolean => inAnotherLanguage(text) || ageAbroad(text);
 
 const TRANSLATE_PROMPT =
   "You translate text into English for a content check. Translate every value faithfully and literally: keep every age, " +
@@ -146,6 +150,14 @@ export function setTranslatorForTests(model: Model | null): void {
   modelForTests = model;
 }
 
+/** The JSON in a reply: the last one, for the model at times gives the text back, says "Wait, that's not right" and then translates it. */
+function lastJson(reply: string): Record<string, unknown> {
+  const onItsOwnLine = reply.lastIndexOf("\n{");
+  const from = onItsOwnLine < 0 ? reply.indexOf("{") : onItsOwnLine + 1;
+
+  return JSON.parse(reply.slice(from, reply.lastIndexOf("}") + 1)) as Record<string, unknown>;
+}
+
 /**
  * Each text that needs it, in English: one model call for all of them. Null when the model couldn't (an error, a reply
  * without every key, or one that isn't faithful to its text), there's nobody to ask (`model` null) or the translation
@@ -171,7 +183,7 @@ export async function inEnglish(texts: Record<string, string>, model?: Model | n
       { temperature: 0 },
     );
 
-    const json = JSON.parse(fencesOff(raw.trim())) as Record<string, unknown>;
+    const json = lastJson(raw);
     for (const [k, v] of Object.entries(todo)) {
       const got = json[k];
       const english = typeof got === "string" ? got : Array.isArray(got) ? got.filter((x) => typeof x === "string").join(" ") : null;
@@ -210,7 +222,7 @@ export async function foreignInEnglish(fields: Fields, { model, who, unsure = []
   // name on its own.
   const worded = (text: string) => /\p{L}{2}/u.test(text);
   const unnamed = (text: string) => worded(text) && detectLanguage(text) === null;
-  const whole = entries.some(([key, text]) => unsure.includes(key) && unnamed(text)) || needsTranslation(entries.map(([, text]) => text).join("\n"));
+  const whole = entries.some(([key, text]) => unsure.includes(key) && unnamed(text)) || inAnotherLanguage(entries.map(([, text]) => text).join("\n"));
   const texts = Object.fromEntries(entries.filter(([, text]) => needsTranslation(text) || (whole && worded(text))));
   const keys = Object.keys(texts);
 

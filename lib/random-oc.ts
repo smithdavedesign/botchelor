@@ -11,131 +11,149 @@
  * Each character is the fields a character starts with on /create (an OcSheet: name, three traits, a want, a
  * dealbreaker), so it goes on into the builder as one sentence (/create?say=…, the one-sentence box drafts the rest) and
  * into the OC chemistry test beside the next character on the page.
+ *
+ * A character is made in English, whatever the page is read in: the filter, the date engine and agents (lib/mcp/oc-tools.ts)
+ * read English. tellOc says one in another language, and the page, the sentence for /create and the link to the chemistry
+ * test are written from that: the test knows the lines in every language (lib/chemistry-words.ts).
  */
 import type { OcSheet } from "./chemistry-test";
 import { DEALBREAKER_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 import { EXPRESS_TEXT_MAX } from "./express-create";
+import { DEFAULT_LOCALE } from "./i18n/locales";
+import { msg } from "./i18n/translate";
+import { formFor, IN_ENGLISH, listIn, midSentence, openSentence, type Gender, type Words } from "./i18n/words";
 import { drawOcName, OC_NAME_STYLES, pick, seeded, type OcNameKind, type OcNameStyle } from "./oc-names";
 import { checkSheetText } from "./safety";
+import { RANDOM_OC_PATH } from "./tool-paths";
 
-export const RANDOM_OC_PATH = "/tools/random-oc-generator";
+export { RANDOM_OC_PATH };
+
 /** How many characters one page shows. */
 export const RANDOM_OCS_SHOWN = 6;
+
 /** The highest batch an address takes; past it the batch number wraps around. */
 export const RANDOM_OC_MAX_BATCH = 999;
+
 /** Every character is an adult: ages from here up to RANDOM_OC_AGE_MAX. */
 export const RANDOM_OC_AGE_MIN = 21;
 export const RANDOM_OC_AGE_MAX = 49;
 
 /** The genres are the name generator's styles, so a genre's names are its names. */
 export const RANDOM_OC_GENRES = OC_NAME_STYLES;
+
 export type RandomOcGenre = OcNameStyle;
 
 export const RANDOM_OC_GENRE_INFO: Record<RandomOcGenre, { label: string; world: string }> = {
-  fantasy: { label: "Fantasy", world: "elves, mages, knights and wanderers" },
-  modern: { label: "Modern", world: "people you could meet today" },
-  scifi: { label: "Sci-fi", world: "pilots, androids, colonists and station crews" },
-  gothic: { label: "Gothic", world: "old houses and older secrets" },
-  cozy: { label: "Cozy", world: "bakers, cottage witches and small towns" },
+  fantasy: { label: msg("Fantasy"), world: msg("elves, mages, knights and wanderers") },
+  modern: { label: msg("Modern"), world: msg("people you could meet today") },
+  scifi: { label: msg("Sci-fi"), world: msg("pilots, androids, colonists and station crews") },
+  gothic: { label: msg("Gothic"), world: msg("old houses and older secrets") },
+  cozy: { label: msg("Cozy"), world: msg("bakers, cottage witches and small towns") },
 };
 
-/** Who they are in their world: "a {role} who {quirk}". */
+/** Who they are in their world: "a hedge witch who names every houseplant" (roleLine). */
 const ROLES: Record<RandomOcGenre, readonly string[]> = {
-  fantasy: ["hedge witch", "disgraced knight", "court bard", "dragon's bookkeeper", "innkeeper and retired adventurer", "royal food taster", "runaway heir", "potion tester", "monster hunter", "temple archivist", "map maker", "lighthouse mage", "travelling blacksmith", "fae diplomat"],
-  modern: ["night-shift nurse", "wedding photographer", "food truck chef", "public defender", "tattoo artist", "chemistry teacher", "session musician", "florist", "paramedic", "podcast producer", "architect", "dog walker", "radio DJ", "pastry chef"],
-  scifi: ["freighter pilot", "station botanist", "terraforming engineer", "salvage diver", "colony doctor", "comms officer", "former smuggler", "xenolinguist", "orbital chef", "mech mechanic", "deep-space map maker", "android negotiator", "asteroid miner", "dock inspector"],
-  gothic: ["governess", "gravedigger", "portrait painter", "lighthouse keeper", "heir to a crumbling manor", "spirit medium", "apothecary", "church organist", "night-watch constable", "clockmaker", "keeper of a private library", "travelling photographer", "undertaker's apprentice", "boarding-house landlady"],
-  cozy: ["cottage baker", "bookshop owner", "beekeeper", "village vet", "tea shop owner", "knitwear designer", "postmaster", "community gardener", "candle maker", "ferry captain", "cat café owner", "pie contest judge", "flower farmer", "village librarian"],
+  fantasy: [msg("hedge witch"), msg("disgraced knight"), msg("court bard"), msg("dragon's bookkeeper"), msg("innkeeper and retired adventurer"), msg("royal food taster"), msg("runaway heir"), msg("potion tester"), msg("monster hunter"), msg("temple archivist"), msg("map maker"), msg("lighthouse mage"), msg("travelling blacksmith"), msg("fae diplomat")],
+  modern: [msg("night-shift nurse"), msg("wedding photographer"), msg("food truck chef"), msg("public defender"), msg("tattoo artist"), msg("chemistry teacher"), msg("session musician"), msg("florist"), msg("paramedic"), msg("podcast producer"), msg("architect"), msg("dog walker"), msg("radio DJ"), msg("pastry chef")],
+  scifi: [msg("freighter pilot"), msg("station botanist"), msg("terraforming engineer"), msg("salvage diver"), msg("colony doctor"), msg("comms officer"), msg("former smuggler"), msg("xenolinguist"), msg("orbital chef"), msg("mech mechanic"), msg("deep-space map maker"), msg("android negotiator"), msg("asteroid miner"), msg("dock inspector")],
+  gothic: [msg("governess"), msg("gravedigger"), msg("portrait painter"), msg("lighthouse keeper"), msg("heir to a crumbling manor"), msg("spirit medium"), msg("apothecary"), msg("church organist"), msg("night-watch constable"), msg("clockmaker"), msg("keeper of a private library"), msg("travelling photographer"), msg("undertaker's apprentice"), msg("boarding-house landlady")],
+  cozy: [msg("cottage baker"), msg("bookshop owner"), msg("beekeeper"), msg("village vet"), msg("tea shop owner"), msg("knitwear designer"), msg("postmaster"), msg("community gardener"), msg("candle maker"), msg("ferry captain"), msg("cat café owner"), msg("pie contest judge"), msg("flower farmer"), msg("village librarian")],
 };
 
-/** "who {quirk}": a habit anyone in any genre could have. */
+/** After "who": a habit anyone in any genre could have. */
 const QUIRKS: readonly string[] = [
-  "names every houseplant",
-  "hums when nervous",
-  "keeps a list of every compliment ever received",
-  "can't walk past a dog without saying hello",
-  "collects postcards from places never visited",
-  "always has a snack in a pocket",
-  "rearranges other people's shelves",
-  "laughs before the punchline",
-  "writes letters that never get sent",
-  "knows every bird by its call",
-  "brings a book to every party",
-  "can't keep a present secret",
-  "keeps receipts as souvenirs",
-  "cooks when sad",
-  "remembers everyone's coffee order",
-  "has never once been on time",
-  "always sits facing the door",
-  "doodles on every napkin",
-  "quotes films nobody else has seen",
-  "counts stairs",
-  "sings in the car with the windows down",
-  "apologises to furniture",
-  "can fall asleep anywhere",
-  "tells the same three jokes",
+  msg("names every houseplant"),
+  msg("hums when nervous"),
+  msg("keeps a list of every compliment ever received"),
+  msg("can't walk past a dog without saying hello"),
+  msg("collects postcards from places never visited"),
+  msg("always has a snack in a pocket"),
+  msg("rearranges other people's shelves"),
+  msg("laughs before the punchline"),
+  msg("writes letters that never get sent"),
+  msg("knows every bird by its call"),
+  msg("brings a book to every party"),
+  msg("can't keep a present secret"),
+  msg("keeps receipts as souvenirs"),
+  msg("cooks when sad"),
+  msg("remembers everyone's coffee order"),
+  msg("has never once been on time"),
+  msg("always sits facing the door"),
+  msg("doodles on every napkin"),
+  msg("quotes films nobody else has seen"),
+  msg("counts stairs"),
+  msg("sings in the car with the windows down"),
+  msg("apologises to furniture"),
+  msg("can fall asleep anywhere"),
+  msg("tells the same three jokes"),
 ];
 
 /** Three of these, never two alike. Short words, as /create's trait fields take them. */
 const TRAITS: readonly string[] = [
-  "curious", "stubborn", "warm", "guarded", "funny", "loyal", "anxious", "bold", "dreamy", "practical", "sarcastic",
-  "gentle", "restless", "proud", "shy", "charming", "blunt", "patient", "impulsive", "thoughtful", "competitive",
-  "romantic", "cautious", "generous", "dry-witted", "earnest", "moody", "calm", "chaotic", "tender", "ambitious",
-  "nosy", "brave", "secretive", "playful", "honest",
+  msg("curious"), msg("stubborn"), msg("warm"), msg("guarded"), msg("funny"), msg("loyal"), msg("anxious"), msg("bold"), msg("dreamy"), msg("practical"), msg("sarcastic"),
+  msg("gentle"), msg("restless"), msg("proud"), msg("shy"), msg("charming"), msg("blunt"), msg("patient"), msg("impulsive"), msg("thoughtful"), msg("competitive"),
+  msg("romantic"), msg("cautious"), msg("generous"), msg("dry-witted"), msg("earnest"), msg("moody"), msg("calm"), msg("chaotic"), msg("tender"), msg("ambitious"),
+  msg("nosy"), msg("brave"), msg("secretive"), msg("playful"), msg("honest"),
 ];
 
 /** The partner they're after, as the chemistry test and /create take a want: "Someone who…". */
 const WANTS: readonly string[] = [
-  "Someone who laughs at the same things",
-  "Someone who chooses them first, for once",
-  "Someone who won't try to fix them",
-  "Someone who falls in love slowly",
-  "Someone to cook for",
-  "Someone who can keep up",
-  "Someone who gets lost on purpose",
-  "Someone braver than they are",
-  "Someone who plans the evening for once",
-  "Someone who reads the same books",
-  "A partner in crime",
-  "Someone who listens more than they talk",
-  "Someone who is good at quiet",
-  "Someone who still writes letters",
-  "Someone who isn't afraid of a little mess",
-  "Someone who sees through the act",
-  "Someone with a terrible sense of direction and a good sense of humour",
-  "Someone who will dance badly in the kitchen",
+  msg("Someone who laughs at the same things"),
+  msg("Someone who chooses them first, for once"),
+  msg("Someone who won't try to fix them"),
+  msg("Someone who falls in love slowly"),
+  msg("Someone to cook for"),
+  msg("Someone who can keep up"),
+  msg("Someone who gets lost on purpose"),
+  msg("Someone braver than they are"),
+  msg("Someone who plans the evening for once"),
+  msg("Someone who reads the same books"),
+  msg("A partner in crime"),
+  msg("Someone who listens more than they talk"),
+  msg("Someone who is good at quiet"),
+  msg("Someone who still writes letters"),
+  msg("Someone who isn't afraid of a little mess"),
+  msg("Someone who sees through the act"),
+  msg("Someone with a terrible sense of direction and a good sense of humour"),
+  msg("Someone who will dance badly in the kitchen"),
 ];
 
 /** Who they can't stand, as /create takes a dealbreaker. */
 const DEALBREAKERS: readonly string[] = [
-  "People who are rude to waiters",
-  "People who never ask a question back",
-  "Being late without a message",
-  "People who talk over others",
-  "People who don't like dogs",
-  "People who can't laugh at themselves",
-  "Lying about small things",
-  "People who are always on their phone",
-  "Anyone who can't say sorry",
-  "Food snobs",
-  "People with no curiosity",
-  "Show-offs",
-  "Jealousy",
-  "Keeping score",
-  "Cynics",
-  "People who never finish a story",
+  msg("People who are rude to waiters"),
+  msg("People who never ask a question back"),
+  msg("Being late without a message"),
+  msg("People who talk over others"),
+  msg("People who don't like dogs"),
+  msg("People who can't laugh at themselves"),
+  msg("Lying about small things"),
+  msg("People who are always on their phone"),
+  msg("Anyone who can't say sorry"),
+  msg("Food snobs"),
+  msg("People with no curiosity"),
+  msg("Show-offs"),
+  msg("Jealousy"),
+  msg("Keeping score"),
+  msg("Cynics"),
+  msg("People who never finish a story"),
 ];
 
 /** What nobody knows yet: one per genre, said without a pronoun ("once stole…"). */
 const SECRETS: Record<RandomOcGenre, readonly string[]> = {
-  fantasy: ["once stole a dragon's egg and gave it back", "is the true heir and hopes nobody checks", "faked the prophecy everyone quotes", "is afraid of horses", "keeps a letter from a rival under the pillow", "lost a duel on purpose", "talks to a ghost every night", "has never actually seen the sea"],
-  modern: ["still has a key to an ex's flat", "wrote a hit song under a fake name", "can't swim", "was once on a reality show", "has never seen the film everyone quotes", "secretly hates brunch", "dropped out of medical school", "is the anonymous reviewer everyone in town fears"],
-  scifi: ["isn't from the colony on the papers", "was grown, not born", "is on three planets' wanted lists, for parking", "has never stood on a planet", "keeps a seed from Earth in a locket", "deleted a memory on purpose", "taught the station's AI to tell jokes", "can't actually fly the ship on manual"],
-  gothic: ["hears the house at night", "is the ghost's only friend", "burned the will", "writes the anonymous letters the town fears", "has never been photographed", "keeps the key to the locked east wing", "sleeps all day and nobody has asked why", "owes a debt to someone long dead"],
-  cozy: ["wins every fair with the neighbour's pies", "won the pie contest under a fake name", "is allergic to the village's favourite cat", "reads everyone's postcards", "moved here to hide from a big-city past", "has a crush on the baker across the square", "has never left the village", "secretly writes the town's gossip column"],
+  fantasy: [msg("once stole a dragon's egg and gave it back"), msg("is the true heir and hopes nobody checks"), msg("faked the prophecy everyone quotes"), msg("is afraid of horses"), msg("keeps a letter from a rival under the pillow"), msg("lost a duel on purpose"), msg("talks to a ghost every night"), msg("has never actually seen the sea")],
+  modern: [msg("still has a key to an ex's flat"), msg("wrote a hit song under a fake name"), msg("can't swim"), msg("was once on a reality show"), msg("has never seen the film everyone quotes"), msg("secretly hates brunch"), msg("dropped out of medical school"), msg("is the anonymous reviewer everyone in town fears")],
+  scifi: [msg("isn't from the colony on the papers"), msg("was grown, not born"), msg("is on three planets' wanted lists, for parking"), msg("has never stood on a planet"), msg("keeps a seed from Earth in a locket"), msg("deleted a memory on purpose"), msg("taught the station's AI to tell jokes"), msg("can't actually fly the ship on manual")],
+  gothic: [msg("hears the house at night"), msg("is the ghost's only friend"), msg("burned the will"), msg("writes the anonymous letters the town fears"), msg("has never been photographed"), msg("keeps the key to the locked east wing"), msg("sleeps all day and nobody has asked why"), msg("owes a debt to someone long dead")],
+  cozy: [msg("wins every fair with the neighbour's pies"), msg("won the pie contest under a fake name"), msg("is allergic to the village's favourite cat"), msg("reads everyone's postcards"), msg("moved here to hide from a big-city past"), msg("has a crush on the baker across the square"), msg("has never left the village"), msg("secretly writes the town's gossip column")],
 };
 
-const PRONOUNS: Record<Exclude<OcNameKind, "any">, string> = { feminine: "she/her", masculine: "he/him", neutral: "they/them" };
+const PRONOUNS: Record<Exclude<OcNameKind, "any">, string> = { feminine: msg("she/her"), masculine: msg("he/him"), neutral: msg("they/them") };
+
+/**
+ * Every line above that says something of the character, so a translation may give it in three forms, "feminine |
+ * masculine | neutral" (lib/i18n/words.ts formFor). No other string on the site may (tests/i18n.test.ts).
+ */
+export const GENDERED: ReadonlySet<string> = new Set([...Object.values(ROLES).flat(), ...QUIRKS, ...TRAITS, ...WANTS, ...DEALBREAKERS, ...Object.values(SECRETS).flat()]);
 
 export type RandomOc = OcSheet & {
   genre: RandomOcGenre;
@@ -147,40 +165,60 @@ export type RandomOc = OcSheet & {
   secret: string;
 };
 
-const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
+/** What a character starts with, in the words' language: each line translated, in the form that fits who has it. A name stays a name. */
+export function tellSheet({ name, traits: [first, second, third], want, dealbreaker }: OcSheet, gender: Gender, { t }: Words): OcSheet {
+  const say = (line: string) => formFor(gender, t(line));
 
-/** "a hedge witch who names every houseplant". */
-export function roleLine(oc: Pick<RandomOc, "role" | "quirk">): string {
-  return `${article(oc.role)} ${oc.role} who ${oc.quirk}`;
+  return { name, traits: [say(first), say(second), say(third)], want: say(want), dealbreaker: say(dealbreaker) };
 }
 
-/** "curious, stubborn and warm". */
-export function traitLine(traits: readonly string[]): string {
-  return `${traits.slice(0, -1).join(", ")} and ${traits[traits.length - 1]}`;
+/** The whole character the same way, by their kind. */
+export function tellOc(oc: RandomOc, words: Words): RandomOc {
+  const { t } = words;
+  const say = (line: string) => formFor(oc.kind, t(line));
+
+  return { ...oc, ...tellSheet(oc, oc.kind, words), pronouns: t(oc.pronouns), role: say(oc.role), quirk: say(oc.quirk), secret: say(oc.secret) };
+}
+
+const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
+
+/** "a hedge witch who names every houseplant", of a character as it's told (tellOc). */
+export function roleLine({ role, quirk }: Pick<RandomOc, "role" | "quirk">, { t, locale }: Words = IN_ENGLISH): string {
+  // Elsewhere an article has a gender, so a translated role comes with its own.
+  return t("{role} who {quirk}", { role: locale === DEFAULT_LOCALE ? `${article(role)} ${role}` : role, quirk });
 }
 
 /**
- * The character in a sentence or two for the one-sentence box on /create (lib/express-create.ts), within its limit: the
- * secret goes first if it doesn't fit, then the dealbreaker.
+ * The character in a sentence or two for the one-sentence box on /create (lib/express-create.ts), within its limit in
+ * every language: the secret goes first if it doesn't fit, then the dealbreaker.
  */
-export function ocSentence(oc: RandomOc): string {
-  const head = `${oc.name} (${oc.pronouns}), ${oc.age}, ${roleLine(oc)}. ${cap(traitLine(oc.traits))}.`;
-  const want = ` Wants: ${lower(oc.want)}.`;
-  const deal = ` Can't stand: ${lower(oc.dealbreaker)}.`;
-  const secret = ` Secret: ${oc.secret}.`;
-  for (const text of [head + want + deal + secret, head + want + deal, head + want, head]) if (text.length <= EXPRESS_TEXT_MAX) return text;
-  return head.slice(0, EXPRESS_TEXT_MAX);
-}
+export function ocSentence(oc: RandomOc, words: Words = IN_ENGLISH): string {
+  const { t, locale } = words;
+  const told = tellOc(oc, words);
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-// "Someone who…" mid-sentence; "A partner in crime" too. Names inside a want stay as written (none today).
-const lower = (s: string) => s[0].toLowerCase() + s.slice(1);
+  const who = t("{name} ({pronouns}), {age}, {who}. {traits}.", {
+    name: told.name,
+    pronouns: told.pronouns,
+    age: told.age,
+    who: roleLine(told, words),
+    traits: openSentence(listIn(locale, told.traits)),
+  });
+
+  const want = t("Wants: {want}.", { want: midSentence(locale, told.want) });
+  const deal = t("Can't stand: {dealbreaker}.", { dealbreaker: midSentence(locale, told.dealbreaker) });
+  const secret = t("Secret: {secret}.", { secret: told.secret });
+  const fits = [[who, want, deal, secret], [who, want, deal], [who, want]].map((parts) => parts.join(" ")).find((text) => text.length <= EXPRESS_TEXT_MAX);
+
+  return fits ?? who.slice(0, EXPRESS_TEXT_MAX);
+}
 
 /** Draws `n` different items from a list. */
 function drawDistinct<T>(rand: () => number, list: readonly T[], n: number): T[] {
   const pool = [...list];
   const out: T[] = [];
+
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+
   return out;
 }
 
@@ -193,17 +231,21 @@ export function randomOcs({ genre, kind = "any", batch = 1 }: { genre?: RandomOc
   const names = new Set<string>();
   const used = new Set<string>();
   const out: RandomOc[] = [];
+
   for (let tries = 0; out.length < RANDOM_OCS_SHOWN && tries < RANDOM_OCS_SHOWN * 20; tries++) {
     const g = genre ?? RANDOM_OC_GENRES[(batch + out.length) % RANDOM_OC_GENRES.length];
     const role = pick(rand, ROLES[g]);
     const quirk = pick(rand, QUIRKS);
     const want = pick(rand, WANTS);
     const secret = pick(rand, SECRETS[g]);
+
     if ([role, quirk, want, secret].some((x) => used.has(x))) continue;
     // The name last, so a draw that's thrown away doesn't use one up.
     const name = drawOcName(rand, g, kind, names);
+
     if (!name) continue;
     const traits = drawDistinct(rand, TRAITS, 3) as [string, string, string];
+
     const oc: RandomOc = {
       name: name.name,
       genre: g,
@@ -217,10 +259,12 @@ export function randomOcs({ genre, kind = "any", batch = 1 }: { genre?: RandomOc
       dealbreaker: pick(rand, DEALBREAKERS),
       secret,
     };
+
     if (!checkSheetText({ name: oc.name, bio: ocSentence(oc), traits: oc.traits, want: oc.want, dealbreaker: oc.dealbreaker }).ok) continue;
     [role, quirk, want, secret].forEach((x) => used.add(x));
     out.push(oc);
   }
+
   return out;
 }
 
@@ -228,28 +272,34 @@ export function randomOcs({ genre, kind = "any", batch = 1 }: { genre?: RandomOc
 export function readGenre(raw: unknown): RandomOcGenre | null {
   if (typeof raw !== "string") return null;
   const s = raw.toLowerCase().replace(/[^a-z]/g, "");
+
   return (RANDOM_OC_GENRES as readonly string[]).includes(s) ? (s as RandomOcGenre) : null;
 }
 
 /** A batch number from an address: a whole number from 1 to RANDOM_OC_MAX_BATCH, otherwise 1. */
 export function readOcBatch(raw: unknown): number {
   const n = typeof raw === "string" && /^\d{1,6}$/.test(raw) ? Number(raw) : 1;
+
   return n >= 1 ? ((n - 1) % RANDOM_OC_MAX_BATCH) + 1 : 1;
 }
 
 /** The address of a page of characters. The plain page is every genre, any kind, the first batch. */
 export function randomOcHref(genre: RandomOcGenre | null, kind: OcNameKind = "any", batch = 1): string {
   const q = new URLSearchParams();
+
   if (genre) q.set("genre", genre);
+
   if (kind !== "any") q.set("kind", kind);
+
   if (batch !== 1) q.set("batch", String(batch));
   const qs = q.toString();
+
   return qs ? `${RANDOM_OC_PATH}?${qs}` : RANDOM_OC_PATH;
 }
 
 /** "Make this character": the one-sentence box on /create, which drafts the rest (and takes the sentence out of the address). */
-export function createFromOc(oc: RandomOc): string {
-  return `/create?say=${encodeURIComponent(ocSentence(oc))}`;
+export function createFromOc(oc: RandomOc, words: Words = IN_ENGLISH): string {
+  return `/create?say=${encodeURIComponent(ocSentence(oc, words))}`;
 }
 
 /** The fields' limits hold for every list (tests/random-oc.test.ts). */

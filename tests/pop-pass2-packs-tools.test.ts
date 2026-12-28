@@ -65,7 +65,7 @@ describe("each free tool previews what it makes (app/tools/ToolPreview.tsx)", ()
       const html = renderToStaticMarkup(createElement(ToolPreview, { path: t.path }));
       expect(html, t.path).toMatch(/^<[a-z]+ class="tool-preview [a-z-]+" aria-hidden="true">/);
     }
-    expect(src("app/tools/page.tsx")).toContain("<ToolPreview path={tool.path} />");
+    expect(src("app/tools/page.tsx")).toContain("<ToolPreview path={tool.path} words={words} />");
   });
 
   it("shows the tools' real output, never made up for the picture", () => {

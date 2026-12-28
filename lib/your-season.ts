@@ -22,9 +22,11 @@ import { characterPortrait } from "./portraits";
 import { type Ending } from "./rules";
 import { firstNameOf } from "./social/person-names";
 import { soft } from "./soft";
-import { CRISIS_RESOURCES, type CrisisResources } from "./crisis";
+import type { CrisisResources } from "./crisis";
+import { saysMinor } from "./age-said";
+import { declaredMinor, UNDER_18_MESSAGE } from "./minor-flags";
 import { yourSeasonOpen } from "./your-season-switch";
-import { countCrisis, lineInCrisis, personaProblem, startStepIn, type Persona, type StepInNext, type StepInWho } from "./step-in";
+import { aboutThemselves, personaProblem, startStepIn, type Persona, type StepInNext, type StepInWho } from "./step-in";
 
 export const YOUR_SEASON_PATH = "/your-season";
 
@@ -275,9 +277,10 @@ export async function startYourSeason(db: Db, userId: string, input: { into: Sea
   if (!yourSeasonOpen()) return CLOSED;
   const open = await loadOpen(db, userId);
   if (open) return { ok: true, view: viewOf(open, await datesOf(db, open), t) };
+  if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
   if (!(SEASON_INTO as readonly string[]).includes(input.into)) return fail(422, "invalid_request", "Pick who you're into: women, men or everyone.");
   const problem = personaProblem(input.persona);
-  if (problem) return fail(422, "persona_invalid", problem);
+  if (problem && !saysMinor(input.persona.about)) return fail(422, "persona_invalid", problem);
   const allowance = await seasonAllowance(db, userId, now);
   if (!allowance.may_start) {
     track("your_season_refused", { why: "plan" });
@@ -285,12 +288,10 @@ export async function startYourSeason(db: Db, userId: string, input: { into: Sea
       next: [{ href: "/pricing", label: "See the Companion Plan", track: "your-season-plan" }],
     });
   }
-  // What they wrote about themselves is their own words: checked before anything starts, as a step-in date does.
-  const about = await lineInCrisis(db, userId, input.persona.about, "step_in_about");
-  if (about.crisis) {
-    await countCrisis(db, "step_in_about");
-    return fail(200, "paused", "Before any season: are you okay?", { crisis_resources: CRISIS_RESOURCES });
-  }
+  // Null for the address: only an account starts a season.
+  const stopped = await aboutThemselves(db, userId, input.persona.about, { paused: "Before any season: are you okay?", now });
+  if (stopped) return stopped;
+  if (problem) return fail(422, "persona_invalid", problem);
   const id = crypto.randomUUID();
   // Every season deals again, one left early included: the count of all of theirs is the seed.
   const dealt = (await db.query<{ n: number }>(`select count(*)::int as n from your_seasons where user_id = $1`, [userId])).rows[0]?.n ?? 0;

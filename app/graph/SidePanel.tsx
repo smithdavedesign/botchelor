@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Avatar, { sized } from "@/app/Avatar";
+import Avatar from "@/app/Avatar";
 import Pager from "@/app/Pager";
 import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
 import { pageOf } from "@/lib/paging";
@@ -11,6 +11,7 @@ import { ORIGIN_LABEL } from "@/lib/origin";
 import { shortName } from "@/lib/names";
 import { clusterLine, type ClusterName } from "@/lib/social/cluster-names";
 import { datesCount, endingLabel, yesesTail } from "@/lib/rules";
+import { sized } from "@/lib/portraits";
 import { communityColor, type ColorBy } from "./colors";
 import type { Selection } from "./ConstellationCanvas";
 import CharacterName from "@/app/CharacterName";

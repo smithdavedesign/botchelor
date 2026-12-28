@@ -19,10 +19,10 @@ import ShipOg from "@/app/ship/[a]/[b]/opengraph-image";
 import ShipPage, { generateMetadata as shipMetadata } from "@/app/ship/[a]/[b]/page";
 import { GET as submitShip } from "@/app/ship/route";
 import ToolOg from "@/app/tools/ship-name-generator/opengraph-image";
-import ToolPage, { metadata as toolMetadata } from "@/app/tools/ship-name-generator/page";
+import ToolPage, { generateMetadata as toolMeta } from "@/app/tools/ship-name-generator/page";
 import { setModelForTests } from "@/lib/model";
 import { staticSitemap } from "@/lib/seo";
-import { readName, SHIP_ERRORS, SHIP_NAME_MAX, shipNames, shipPair } from "@/lib/ship-names";
+import { readName, SHIP_NAME_MAX, shipError, shipNames, shipPair } from "@/lib/ship-names";
 import { proxy as middleware } from "@/proxy";
 import { startTestDb } from "./helpers";
 
@@ -91,7 +91,8 @@ describe("1. the tool page: /tools/ship-name-generator", () => {
     expect(html).toMatch(/<label[^>]*>Second name/);
   });
 
-  it("has a <title> naming the ship name generator, a description, and a canonical link to itself", () => {
+  it("has a <title> naming the ship name generator, a description, and a canonical link to itself", async () => {
+    const toolMetadata = await toolMeta();
     expect(String(toolMetadata.title)).toMatch(/ship name generator/i);
     expect(toolMetadata.description).toBeTruthy();
     expect(toolMetadata.alternates?.canonical).toBe(TOOL);
@@ -272,7 +273,7 @@ describe("4. real people and sexual terms get the error, no ship names, and noin
     ["a minor term", "schoolgirl", "dex", "unsafe"],
   ] as const)("%s", async (_label, a, b, error) => {
     const html = await renderShip(a, b);
-    expect(html).toContain(SHIP_ERRORS[error]);
+    expect(html).toContain(shipError(error));
     expect(shownNames(html)).toEqual([]);
     expect(html).not.toContain("/create?name=");
     const meta = await shipMetadata(params(a, b));
@@ -286,7 +287,7 @@ describe("4. real people and sexual terms get the error, no ship names, and noin
   it("an invalid name (digits, one letter, too long) gets its own message, no names and noindex", async () => {
     for (const [a, b] of [["r2d2", "dex"], ["j", "dex"], ["juniper", "x".repeat(SHIP_NAME_MAX + 1)], ["-", "dex"]]) {
       const html = await renderShip(a, b);
-      expect(html).toContain(SHIP_ERRORS.invalid);
+      expect(html).toContain(shipError("invalid"));
       expect(shownNames(html)).toEqual([]);
       expect((await shipMetadata(params(a, b))).robots).toMatchObject({ index: false });
     }

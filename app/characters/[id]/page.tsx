@@ -10,7 +10,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Avatar, { sized, tapePoster } from "@/app/Avatar";
+import Avatar, { tapePoster } from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import { AiFiction, AiTag } from "@/app/AiLabel";
 import CharacterName from "@/app/CharacterName";
@@ -23,7 +23,7 @@ import { castingBadgesOf, castingLead, type Casting } from "@/lib/casting";
 import { seasonPageLiveOn } from "@/lib/season-page";
 import { seasonPath } from "@/lib/season-ref";
 import { shared } from "@/lib/shared-cache";
-import { CARD_BACKDROP_SIZE, cardBackdrop, characterPortrait, stagePicture, venueBackdrop } from "@/lib/portraits";
+import { CARD_BACKDROP_SIZE, cardBackdrop, characterPortrait, sized, stagePicture, venueBackdrop } from "@/lib/portraits";
 import CharacterFigure from "@/app/stage/CharacterFigure";
 import Silhouette from "@/app/stage/Silhouette";
 import { showSetPath } from "@/lib/show-sets";
@@ -691,7 +691,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           .then((r) => r.rows[0]?.venue ?? null)
           .catch(() => null);
   const backdrop = cardBackdrop((lastVenue && venueBackdrop(lastVenue)) || showSetPath("stage"));
-  const faceSrc = characterPortrait(c.id) ?? (c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}.webp?w=384` : null);
+  const faceSrc = characterPortrait(c.id) ?? (c.portrait_asset_id ? sized(`/api/assets/${c.portrait_asset_id}`, 192) : null);
   // The hero as a stage (2026-11-28 design review, item 7): a house character with a stage picture stands full length on
   // the card's stage, as they do on a date; someone with no picture yet stands as their silhouette. A hello clip or an
   // ordinary portrait keeps its framed face.
@@ -865,13 +865,13 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         </div>
         <div className="contestant-card-face">
           {intro ? (
-            <IntroClip src={intro.url} poster={faceSrc ?? undefined} name={shortName(c.name)} />
+            <IntroClip src={intro.url} poster={(characterPortrait(c.id) ?? sized(c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null, 384, "none")) ?? undefined} name={shortName(c.name)} />
           ) : standing ? (
             <CharacterFigure portrait={faceSrc} cutout={standing} className="contestant-figure" />
           ) : faceless ? (
             <Silhouette id={c.id} name={c.name} hue={c.hue} className="contestant-figure" />
           ) : (
-            <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} size={384} portraitSrc={c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null} fill eager />
+            <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} size={384} portraitSrc={c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null} fill tall eager />
           )}
           {/* The broadcast name strip (app/ux/motion.css .lower-third): the heading beside it already says the name. */}
           <span className="lower-third" aria-hidden="true">
@@ -1137,7 +1137,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               // Nothing loads until it's played, and the poster is a thumbnail: the full portrait (1.4 MB) and three range
               // requests that each read the whole clip from the database came with every visit (2026-11-01 audit, R2).
               preload="none"
-              poster={c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}.webp?w=384` : undefined}
+              poster={c.portrait_asset_id ? (sized(`/api/assets/${c.portrait_asset_id}`, 192) ?? undefined) : undefined}
               aria-label={t("{name}'s intro clip", { name: c.name })}
             >
               <source src={`/api/assets/${c.clip_asset_id}/video`} type="video/mp4" />
@@ -1146,7 +1146,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             // A clip from the retired Sora era: its MP4 lived with OpenAI and is gone; the still was stored with us. Drawn at
             // 320px at most (.character-clip), so a small copy: the original read the whole image from the database.
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="character-clip" src={sized(`/api/assets/${c.clip_asset_id}`, 320) ?? undefined} alt={t("A still from {name}'s intro clip", { name: c.name })} />
+            <img className="character-clip" src={sized(`/api/assets/${c.clip_asset_id}`, 320, "none") ?? undefined} alt={t("A still from {name}'s intro clip", { name: c.name })} />
           )}
           <AiTag label={t("AI-generated clip")} />
         </section>

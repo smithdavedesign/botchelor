@@ -10,6 +10,7 @@
  *
  * Shared by the proxy, the server and the browser: nothing here reads a request.
  */
+import { CHEMISTRY_RESULT_PATH, LOCALIZED_TOOL_PATHS } from "../tool-paths";
 import { DEFAULT_LOCALE, HTML_LANG, isLocale, LOCALES, type Locale } from "./locales";
 
 /**
@@ -22,35 +23,50 @@ export const LOCALE_HEADER = "x-bz-locale";
  * The pages with an address per language: the ones whose own words are translated (docs/i18n.md). Add a page here once
  * its words are; a page that's mostly English would only be a copy of itself at a second address.
  */
-export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export", "/import"]);
+export const LOCALIZED_PATHS: ReadonlySet<string> = new Set(["/", "/watch", "/create", "/characters", "/hall-of-fame", "/calendar", "/tools/character-ai-export", "/import", ...LOCALIZED_TOOL_PATHS]);
+
+/**
+ * What a tool's form opens, which has an address per language too, so that somebody who asked at /es/… is answered in
+ * Spanish whatever their browser says. What people type isn't for search, so these are in no sitemap and have no hreflang
+ * line, and the plain address is their canonical and the link they share: a friend reads it in their own language.
+ */
+const LOCALIZED_RESULTS: ReadonlySet<string> = new Set([CHEMISTRY_RESULT_PATH]);
 
 const pathnameOf = (path: string): string => path.split(/[?#]/)[0] || "/";
 
 /** Whether a page (its path, a query allowed) has an address per language. */
-export const isLocalizedPath = (path: string): boolean => LOCALIZED_PATHS.has(pathnameOf(path));
+export const isLocalizedPath = (path: string): boolean => LOCALIZED_PATHS.has(pathnameOf(path)) || LOCALIZED_RESULTS.has(pathnameOf(path));
 
 /** A path's address in `locale`: the path itself in English, else /xx before it ("/" is /xx, "/watch?page=2" /xx/watch?page=2). */
 export function localizedPath(locale: Locale, path: string): string {
   if (locale === DEFAULT_LOCALE) return path;
+
   return path === "/" || path.startsWith("/?") ? `/${locale}${path.slice(1)}` : `/${locale}${path}`;
 }
+
+/** Where a page is for someone reading in `locale`: its version in that language where it has one, else its only address. */
+export const addressIn = (locale: Locale, path: string): string => (isLocalizedPath(path) ? localizedPath(locale, path) : path);
 
 /** A path that starts with a language ("/es", "/es/watch"): that language and the path without it. Null for any other. */
 export function splitLocalePath(pathname: string): { locale: Locale; path: string } | null {
   const m = /^\/([a-z]{2})(\/.*)?$/.exec(pathname);
+
   if (!m || !isLocale(m[1])) return null;
+
   return { locale: m[1], path: m[2] || "/" };
 }
 
 /**
  * Every version of a page, for its hreflang alternates: each language by its <html lang> code (pt-BR), and x-default,
- * the plain address. Empty for a page that has one address only. Paths, made absolute by the page's metadataBase (or
- * `base`, for the sitemap).
+ * the plain address. Empty for a page that has one address only, and for a result. Paths, made absolute by the page's
+ * metadataBase (or `base`, for the sitemap).
  */
 export function languageAlternates(path: string, base = ""): Record<string, string> {
-  if (!isLocalizedPath(path)) return {};
+  if (!LOCALIZED_PATHS.has(pathnameOf(path))) return {};
   const out: Record<string, string> = {};
+
   for (const l of LOCALES) out[HTML_LANG[l]] = `${base}${localizedPath(l, path)}`;
   out["x-default"] = `${base}${path}`;
+
   return out;
 }

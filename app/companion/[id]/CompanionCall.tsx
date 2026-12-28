@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
-import Avatar, { sized } from "@/app/Avatar";
-import { characterPortrait } from "@/lib/portraits";
+import Avatar from "@/app/Avatar";
+import { characterPortrait, sized } from "@/lib/portraits";
 import { useSpeech } from "@/app/stage/useSpeech";
 import { useVoiceRing } from "@/app/stage/useVoiceRing";
 import { extraPrice, type CompanionCharacterRef, type CompanionExtraState, type CompanionMessageView } from "@/lib/companion-shared";

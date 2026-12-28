@@ -132,12 +132,21 @@ describe("the episode page's shared copy", () => {
     await visibility(unlisted.id, "unlisted");
     as(null);
     const shared = await metadata(aired.id);
-    const live = await metadata(unlisted.id);
-    expect(live.title).not.toBe("Episode · Botchelor");
-    await visibility(aired.id, "private");
-    await visibility(unlisted.id, "private");
-    expect((await metadata(aired.id)).title).toBe(shared.title);
-    expect((await metadata(unlisted.id)).title).toBe("Episode · Botchelor");
+    await metadata(unlisted.id);
+    // Moved straight in the database, the cache not told: the kept copy still has the old place, the unlisted date's is read again.
+    await t.db.query(`update episodes set setting = 'A lighthouse with one chair' where id = any($1::text[])`, [[aired.id, unlisted.id]]);
+    expect((await metadata(aired.id)).description).toBe(shared.description);
+    expect((await metadata(unlisted.id)).description).toContain("lighthouse");
+  });
+
+  it("gives a private date's title to nobody else, a kept copy or not", async () => {
+    const { owner, id } = await date(true);
+    as(null);
+    expect((await metadata(id)).title).toContain("×");
+    await visibility(id, "private");
+    await expect(metadata(id)).rejects.toThrow("NEXT_NOT_FOUND");
+    as(owner);
+    await expect(metadata(id)).resolves.toBeDefined();
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import Avatar, { sized } from "@/app/Avatar";
+import Avatar from "@/app/Avatar";
 import LiveFace from "@/app/companion/[id]/LiveFace";
 import { newAudioContext, PcmPlayer } from "@/app/companion/[id]/live-audio";
 import { useVoiceRing } from "@/app/stage/useVoiceRing";
@@ -9,7 +9,7 @@ import { heardIn } from "@/lib/companion-live-shared";
 import { callWords, cutInCapable, cutsIn, spokenPieces, stepsLeftLine, type StepInCharacter, type StepInMessageView } from "@/lib/adult/step-in-shared";
 import { followVoice } from "@/lib/call-captions";
 import type { FaceKit } from "@/lib/face-kit-shared";
-import { characterPortrait } from "@/lib/portraits";
+import { characterPortrait, sized } from "@/lib/portraits";
 import { fetchVoicePiece, playOn } from "./voice-client";
 
 /** The browser's speech recognition, as much of it as a call uses (not in TypeScript's DOM types). */

@@ -1,13 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import Avatar from "@/app/Avatar";
-import { approvedPortraitDataUrl, recordAsset, reviewAsset } from "@/lib/assets";
+import { recordAsset, reviewAsset } from "@/lib/assets";
+import { portraitJpeg } from "@/lib/date-photo";
 import { listOpenCharacters } from "@/lib/dating";
 import { getEpisodeView, listFeed, listMyCharacters } from "@/lib/game";
 import { listCast } from "@/lib/mechanics";
 import { topRatedCharacters } from "@/lib/ratings";
-import { api, HOUSE_PARTNER_ID, newUserCookie, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, newUserCookie, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 /**
  * An OC's generated (BYOK) portrait used to show on its own card only: every other place the character appears
@@ -67,18 +69,22 @@ describe("an OC's generated portrait shows wherever the character does", () => {
 
   it("the avatar draws it, and a house character still uses its reviewed file", () => {
     const oc = renderToStaticMarkup(createElement(Avatar, { seed: "oc-1", name: "Cass Vega", portraitSrc: "/api/assets/abc" }));
-    expect(oc).toContain('src="/api/assets/abc.webp?w=96"'); // twice its default 48px, a small copy (app/api/assets/[id])
+    expect(oc).toContain('src="/api/assets/abc.webp?w=128&amp;cut=head"'); // the small copy for twice its default 48px (lib/portraits.ts sized)
     const house = renderToStaticMarkup(createElement(Avatar, { seed: "house-dex", name: "Dex Okafor", house: true, portraitSrc: "/api/assets/ledger-row" }));
     expect(house).toContain('src="/cast/house-dex-v5-128.webp"'); // the house look (lib/portraits.ts v5), its 128px copy at 48px
   });
 
-  it("the share cards embed it (PNG only: their rasterizer draws a webp as nothing, so those keep the tile)", async () => {
+  it("the share cards embed it as a small JPEG, whatever it's kept as: their rasterizer draws a webp as nothing", async () => {
     const { character } = await setupEpisode();
-    expect(await approvedPortraitDataUrl(t.db, character.id)).toBeNull();
-    await portrait(character.id);
-    expect(await approvedPortraitDataUrl(t.db, character.id)).toBe(PNG);
-    const webp = await recordAsset(t.db, { content_rating: "pg", character_id: HOUSE_PARTNER_ID, kind: "portrait", source_type: "generated", source_model: "x", url: "data:image/webp;base64,UklGRg==" });
-    await reviewAsset(t.db, webp, "approved");
-    expect(await approvedPortraitDataUrl(t.db, HOUSE_PARTNER_ID)).toBeNull();
+    const onCard = () => portraitJpeg(t.db, character.id, { width: 96, height: 96 });
+    expect(await onCard()).toBeNull();
+    for (const kept of ["png", "webp"] as const) {
+      const bytes = await sharp({ create: { width: 200, height: 260, channels: 3, background: "#7a4a9c" } })[kept]().toBuffer();
+      const id = await recordAsset(t.db, { content_rating: "pg", character_id: character.id, kind: "portrait", source_type: "generated", source_model: "x", url: `data:image/${kept};base64,${bytes.toString("base64")}` });
+      await reviewAsset(t.db, id, "approved");
+      const jpeg = /^data:image\/jpeg;base64,(.+)$/.exec((await onCard()) ?? "");
+      expect(await sharp(Buffer.from(jpeg?.[1] ?? "", "base64")).metadata(), kept).toMatchObject({ width: 96, height: 96, format: "jpeg" });
+      await t.db.query(`delete from character_assets where id = $1`, [id]);
+    }
   });
 });

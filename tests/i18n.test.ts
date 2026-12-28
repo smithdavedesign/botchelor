@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import { localeFromAcceptLanguage, newCharacterLanguage, pickLocale } from "@/lib/i18n/locales";
 import { translator } from "@/lib/i18n/translate";
+import { GENDERS } from "@/lib/i18n/words";
+import { GENDERED } from "@/lib/random-oc";
 import { usedStrings } from "../scripts/i18n-keys";
 
 const ROOT = join(__dirname, "..");
@@ -19,6 +21,10 @@ describe("the catalogs", () => {
   const used = usedStrings();
   const clientKeys = new Set(used.filter((u) => u.client).flatMap((u) => u.keys));
   const allKeys = new Set(used.flatMap((u) => u.keys));
+  // The words said with one of their three forms picked (lib/i18n/words.ts formFor) are marked in these two files. One
+  // that another page says too ("Jealousy" is a dealbreaker and a trope) is said there as it stands, so it has one form.
+  const PICKED = ["app/create/DeckPreview.tsx", "lib/random-oc.ts"];
+  const saidAsIs = new Set(used.filter(({ file }) => !PICKED.includes(file)).flatMap(({ keys }) => keys));
 
   it("finds the site's translated strings", () => {
     expect(allKeys.size).toBeGreaterThan(40);
@@ -44,6 +50,15 @@ describe("the catalogs", () => {
         for (const [k, v] of [...Object.entries(catalog.client), ...Object.entries(catalog.server)]) {
           expect(placeholders(v), `${lang}: ${k}`).toEqual(placeholders(k));
           expect(v.trim(), `${lang}: ${k}`).not.toBe("");
+        }
+      });
+      it("gives three forms (feminine | masculine | neutral), none empty, only to a word of a random character's that has one picked everywhere", () => {
+        for (const [k, v] of [...Object.entries(catalog.client), ...Object.entries(catalog.server)]) {
+          if (!v.includes("|")) continue;
+          expect(GENDERED.has(k) && !saidAsIs.has(k), `${lang}: ${k}`).toBe(true);
+          const forms = v.split(" | ").filter((form) => form.trim() && !form.includes("|"));
+          expect(forms, `${lang}: ${k}`).toHaveLength(GENDERS.length);
+          expect(v, `${lang}: ${k}`).toBe(forms.join(" | "));
         }
       });
     });

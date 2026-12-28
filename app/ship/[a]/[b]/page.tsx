@@ -3,17 +3,18 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import ShareLink from "@/app/ShareLink";
 import JsonLd from "@/app/JsonLd";
-import { breadcrumbJsonLd, fitDescription } from "@/lib/seo";
-import { canonicalShipPath, nameFromSegment, SHIP_ERRORS, shipMerge, shipPair, shipPath, type ShipBlend, type ShipMerge, type ShipPair } from "@/lib/ship-names";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { canonicalShipPath, nameFromSegment, shipError, shipMerge, shipPair, shipPath, type ShipBlend, type ShipMerge, type ShipPair } from "@/lib/ship-names";
 import ShipForm from "../../ShipForm";
 import MoreTools from "@/app/tools/MoreTools";
 import { compatibilityHref, RANDOM_SHIP_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH } from "@/lib/tools";
 import { getDb } from "@/lib/db";
+import { createWithName } from "@/lib/oc-names";
 import { STAGE_LABELS } from "@/lib/relationship-stages";
 import { shipCouple, type ShipCouple } from "@/lib/ship-couple";
 import Petals from "@/app/motion/Petals";
 import RoseSeal from "@/app/RoseSeal";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT, pageWords } from "@/lib/i18n/server";
 
 type Props = { params: Promise<{ a: string; b: string }> };
 
@@ -29,6 +30,7 @@ const longestOf = (names: readonly { name: string }[]) => Math.max(0, ...names.m
  */
 function MergedName({ blend, merge }: { blend: ShipBlend; merge: ShipMerge | null }) {
   if (!merge) return <strong>{blend.name}</strong>;
+
   return (
     <strong>
       <span className="ship-keep-a" data-drop={merge.dropA} style={{ "--drop-len": [...merge.dropA].length } as CSSProperties}>
@@ -43,28 +45,35 @@ function MergedName({ blend, merge }: { blend: ShipBlend; merge: ShipMerge | nul
 
 async function load(params: Props["params"]): Promise<ShipPair> {
   const { a, b } = await params;
+
   return shipPair(nameFromSegment(a), nameFromSegment(b));
 }
 
+/** In the reader's language, like the page: a result has one address (lib/tool-paths.ts), and a search engine or a scraper reads it in English. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const t = await getMetaT();
-  const pair = await load(params);
+  const [t, locale, pair] = await Promise.all([getMetaT(), getMetaLocale(), load(params)]);
+
   // Refused or unreadable: the generator's title, nothing of what was typed, and kept out of search.
   if (!pair.ok) return { title: t("OC ship name generator · Botchelor"), robots: { index: false, follow: false } };
-  const { a, b, names } = pair;
-  const pairName = `${a.display} × ${b.display}`;
-  const top = names.slice(0, 2).map((n) => n.name);
-  const title = top.length ? `${pairName} ship names: ${top.join(", ")}${names.length > top.length ? " and more" : ""}` : `${pairName} ship names`;
-  const description = `Ship names for ${a.display} and ${b.display}${names.length ? `: ${names.slice(0, 4).map((n) => n.name).join(", ")}` : ""}. From Botchelor's free OC ship name generator.`;
-  // One address for search whichever order the names were typed in (lib/ship-names.ts canonicalShipPath).
-  const path = canonicalShipPath(a, b);
-  return {
+  const [a, b] = [pair.a.display, pair.b.display];
+  const best = (n: number) => pair.names.slice(0, n).map((ship) => ship.name).join(", ");
+  let title = t("{display} × {display2} ship names", { display: a, display2: b });
+
+  if (pair.names.length > 2) title = t("{a} × {b} ship names: {names} and more", { a, b, names: best(2) });
+  else if (pair.names.length) title = t("{a} × {b} ship names: {names}", { a, b, names: best(2) });
+
+  return pageMetadata({
     title: t("{title} · Botchelor", { title }),
-    description: fitDescription(description),
-    alternates: { canonical: path },
-    openGraph: { type: "website", siteName: "Botchelor", title, description, url: path },
-    twitter: { card: "summary_large_image", title, description },
-  };
+    description: pair.names.length
+      ? t("Ship names for {a} and {b}: {names}. From Botchelor's free OC ship name generator.", { a, b, names: best(4) })
+      : t("Ship names for {a} and {b}. From Botchelor's free OC ship name generator.", { a, b }),
+    share: { title },
+    // One address for search whichever order the names were typed in (lib/ship-names.ts canonicalShipPath).
+    path: canonicalShipPath(pair.a, pair.b),
+    // Its own card beside it (opengraph-image.tsx).
+    image: null,
+    locale,
+  });
 }
 
 /**
@@ -72,17 +81,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * It ends on the show's own offer, a blind date for the first of the two, one click into /create.
  */
 export default async function ShipPage({ params }: Props) {
-  const t = await getT();
+  const words = await pageWords();
+  const { t, to } = words;
   const pair = await load(params);
+
   if (!pair.ok) {
     return (
       <section className="card ship-tool">
         <p className="kicker">
-          <Link href="/tools/ship-name-generator">{t("OC ship name generator")}</Link>
+          <Link href={to(SHIP_TOOL_PATH)}>{t("OC ship name generator")}</Link>
         </p>
         <h1>{t("No ship names for that pair")}</h1>
         <p className="error" role="alert">
-          {SHIP_ERRORS[pair.error]}
+          {shipError(pair.error, t)}
         </p>
         <ShipForm t={t} />
       </section>
@@ -91,16 +102,18 @@ export default async function ShipPage({ params }: Props) {
 
   const { a, b, names } = pair;
   const longest = longestOf(names);
+
   // Two of the show's own who've dated on air (lib/ship-couple.ts): the page leads with them, not with a new character.
   // Only a nicety: a database that's slow or down leaves the names page as it always was.
   const couple: ShipCouple | null = await getDb()
     .then((db) => shipCouple(db, a.display, b.display))
     .catch(() => null);
+
   return (
     <>
       <section className="card ship-tool">
         <p className="kicker">
-          <Link href="/tools/ship-name-generator">{t("OC ship name generator")}</Link>
+          <Link href={to(SHIP_TOOL_PATH)}>{t("OC ship name generator")}</Link>
         </p>
         <h1>{t("{display} × {display2} ship names", { display: a.display, display2: b.display })}</h1>
         {couple && (
@@ -109,7 +122,7 @@ export default async function ShipPage({ params }: Props) {
             <Link href={couple.path} data-track="ship-couple">
               <strong>{`${couple.a.name} × ${couple.b.name}`}</strong>
             </Link>
-            {(couple.dates === 1 ? t("{x}, {dates} date aired.", { x: couple.stage ? `: ${STAGE_LABELS[couple.stage]}` : "", dates: couple.dates }) : t("{x}, {dates} dates aired.", { x: couple.stage ? `: ${STAGE_LABELS[couple.stage]}` : "", dates: couple.dates }))}
+            {(couple.dates === 1 ? t("{x}, {dates} date aired.", { x: couple.stage ? `: ${t(STAGE_LABELS[couple.stage])}` : "", dates: couple.dates }) : t("{x}, {dates} dates aired.", { x: couple.stage ? `: ${t(STAGE_LABELS[couple.stage])}` : "", dates: couple.dates }))}
           </p>
         )}
         {names.length > 0 ? (
@@ -145,7 +158,7 @@ export default async function ShipPage({ params }: Props) {
             {t("How compatible are {display} and {display2}?", { display: a.display, display2: b.display })}
           </Link>
           {" · "}
-          <Link href={RANDOM_SHIP_TOOL_PATH} data-track="ship-random">
+          <Link href={to(RANDOM_SHIP_TOOL_PATH)} data-track="ship-random">
             {t("Get a random ship")}
           </Link>
         </p>
@@ -165,11 +178,11 @@ export default async function ShipPage({ params }: Props) {
             <Link className="button" href={couple.path} data-track="ship-couple-cta">
               {t("See their dates")}
             </Link>
-            <Link className="button-ghost" href={`/create?name=${encodeURIComponent(a.display)}`}>
+            <Link className="button-ghost" href={to(createWithName(a.display))}>
               {t("Make your own {display}", { display: a.display })}
             </Link>
           </p>
-          <MoreTools current={SHIP_TOOL_PATH} />
+          <MoreTools current={SHIP_TOOL_PATH} words={words} />
         </section>
       ) : (
         <section className="card ship-cta">
@@ -177,18 +190,18 @@ export default async function ShipPage({ params }: Props) {
           <p>
             {t("Give {display} a blind date to go with the ship name: AI writes it, nobody can steer it (not even you), and friends guess how it ends. Free, no sign-up.", { display: a.display })}
           </p>
-          <Link className="button" href={`/create?name=${encodeURIComponent(a.display)}`}>
+          <Link className="button" href={to(createWithName(a.display))}>
             {t("Send {display} on a blind date", { display: a.display })}
           </Link>
-          <MoreTools current={SHIP_TOOL_PATH} />
+          <MoreTools current={SHIP_TOOL_PATH} words={words} />
         </section>
       )}
       {/* Its place under the free tools, at the pair's one address (2026-11-22 audit: ship pages had no page-level data). */}
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: "Botchelor", path: "/" },
-          { name: "Free OC tools", path: TOOLS_PATH },
-          { name: "Ship name generator", path: SHIP_TOOL_PATH },
+          { name: "Botchelor", path: to("/") },
+          { name: t("Free OC tools"), path: to(TOOLS_PATH) },
+          { name: t("Ship name generator"), path: to(SHIP_TOOL_PATH) },
           { name: `${a.display} × ${b.display}`, path: canonicalShipPath(a, b) },
         ])}
       />

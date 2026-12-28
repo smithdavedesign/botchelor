@@ -203,6 +203,26 @@ async function main() {
       await ctx.close();
     });
 
+    await step("the header is one row on a 360px phone in every language", async () => {
+      // A phone's own sharpness: at 1x, Linux rounds each letter up to whole pixels and the words come out wider than on any phone.
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: HUMAN_UA });
+      const p = await ctx.newPage();
+      await p.goto(`${base}/watch`);
+      const pages = await p.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => [...new Set(links.map((link) => new URL(link.href).pathname))]);
+      assert(pages.length >= 8, `expected /watch in every language, got ${pages.join(", ")}`);
+      for (const path of pages) {
+        await p.goto(`${base}${path}`);
+        await p.evaluate(() => document.fonts.ready);
+        const { header, tools, words } = await p.evaluate(() => {
+          const tall = (selector) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+
+          return { header: tall(".site-header"), tools: tall(".site-header .nav"), words: document.querySelector(".token-pill")?.textContent };
+        });
+        assert(tools > 0 && header < tools * 2, `${path}: "${words}" puts the header on two rows (${header}px)`);
+      }
+      await ctx.close();
+    });
+
     await step("builds a custom character in the /create wizard: identity, voice, look, details, a private soul", async () => {
       await page.goto(`${base}/create`);
       await page.getByRole("heading", { level: 1, name: "Build your character" }).waitFor();

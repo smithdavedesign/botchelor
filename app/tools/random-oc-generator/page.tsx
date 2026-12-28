@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import { chemistryResultHref } from "@/lib/chemistry-test";
+import { pageWords, urlMetaT } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n/translate";
+import { openSentence } from "@/lib/i18n/words";
 import { OC_NAME_KIND_LABELS, OC_NAME_KINDS, readKind } from "@/lib/oc-names";
 import { OC_QUESTIONS_PATH } from "@/lib/oc-questions";
 import {
@@ -16,39 +20,40 @@ import {
   readGenre,
   readOcBatch,
   roleLine,
+  tellOc,
 } from "@/lib/random-oc";
 import { pageMetadata, toolJsonLd } from "@/lib/seo";
 import { TOOLS_PATH } from "@/lib/tools";
 import MoreTools from "../MoreTools";
 
-const TITLE = "Random OC generator";
-
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
+  const { lang, t } = await urlMetaT();
+
+  const metadata = pageMetadata({
+    title: t("Random OC generator: a whole character in one click · Botchelor"),
+    description: t("A free random OC generator: a name, age, role, three traits, what they want in love, a dealbreaker and a secret. Fantasy, modern, sci-fi, gothic or cozy."),
+    path: RANDOM_OC_PATH,
+    // Its own card beside it (opengraph-image.tsx).
+    image: null,
+    lang,
+    locale: lang,
+  });
+
   // Another genre, kind or batch is the same tool: one page in search, the rest followed but not indexed.
-  const variant = sp.genre !== undefined || sp.kind !== undefined || sp.batch !== undefined;
-  return {
-    ...pageMetadata({
-      title: "Random OC generator: a whole character in one click · Botchelor",
-      description:
-        "A free random OC generator: a name, age, role, three traits, what they want in love, a dealbreaker and a " +
-        "secret. Fantasy, modern, sci-fi, gothic or cozy.",
-      path: RANDOM_OC_PATH,
-      // Its own card beside it (opengraph-image.tsx).
-      image: null,
-    }),
-    ...(variant ? { robots: { index: false, follow: true } } : {}),
-  };
+  if (sp.genre !== undefined || sp.kind !== undefined || sp.batch !== undefined) metadata.robots = { index: false, follow: true };
+
+  return metadata;
 }
 
 /** Starting from a random character: a few lines of help under the characters, for people (and for search). */
 const TIPS = [
-  "Keep one thing and change the rest. A random character is a prompt, not a contract: the secret or the quirk is usually the part worth keeping.",
-  "Ask why. Why would a hedge witch name every houseplant? The answer is their backstory.",
-  "Put the want and the dealbreaker against each other. A character who wants someone braver but can't stand show-offs already has a story.",
-  "Give them someone to meet. A character comes alive next to another one: send yours on a date and see what they do.",
+  msg("Keep one thing and change the rest. A random character is a prompt, not a contract: the secret or the quirk is usually the part worth keeping."),
+  msg("Ask why. Why would a hedge witch name every houseplant? The answer is their backstory."),
+  msg("Put the want and the dealbreaker against each other. A character who wants someone braver but can't stand show-offs already has a story."),
+  msg("Give them someone to meet. A character comes alive next to another one: send yours on a date and see what they do."),
 ];
 
 /**
@@ -63,73 +68,77 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
   const batch = readOcBatch(sp.batch);
   const ocs = randomOcs({ genre, kind, batch });
   const next = (batch % RANDOM_OC_MAX_BATCH) + 1;
+  const words = await pageWords();
+  const { t, to } = words;
+
   // A wide page (docs/brand.md, Layout): six whole characters three across need the room; in the 46rem reading column
   // "Make this character" wrapped and the sheet's values ran one word a line (visual audit 2026-11-20).
   return (
     <div className="page-wide random-oc-page">
       <section className="card names-tool random-oc-tool">
         <p className="kicker">
-          <Link href={TOOLS_PATH}>Free OC tools</Link>
+          <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
         </p>
-        <h1>{TITLE}</h1>
+        <h1>{t("Random OC generator")}</h1>
         <p className="lede">
-          A whole original character in one click: a name, an age, who they are, three traits, what they want in love, what
-          they can&apos;t stand and a secret. Six at a time, as many times as you like.
+          {t("A whole original character in one click: a name, an age, who they are, three traits, what they want in love, what they can't stand and a secret. Six at a time, as many times as you like.")}
         </p>
-        <nav className="names-pick" aria-label="Genre">
-          <span>Genre</span>
-          <Link href={randomOcHref(null, kind)} aria-current={genre === null ? "page" : undefined}>
-            Mixed
+        <nav className="names-pick" aria-label={t("Genre")}>
+          <span>{t("Genre")}</span>
+          <Link href={to(randomOcHref(null, kind))} aria-current={genre === null ? "page" : undefined}>
+            {t("Mixed")}
           </Link>
           {RANDOM_OC_GENRES.map((g) => (
-            <Link key={g} href={randomOcHref(g, kind)} aria-current={genre === g ? "page" : undefined}>
-              {RANDOM_OC_GENRE_INFO[g].label}
+            <Link key={g} href={to(randomOcHref(g, kind))} aria-current={genre === g ? "page" : undefined}>
+              {t(RANDOM_OC_GENRE_INFO[g].label)}
             </Link>
           ))}
         </nav>
-        <nav className="names-pick" aria-label="Kind of character">
-          <span>Names</span>
+        <nav className="names-pick" aria-label={t("Kind of character")}>
+          <span>{t("Names")}</span>
           {OC_NAME_KINDS.map((k) => (
-            <Link key={k} href={randomOcHref(genre, k)} aria-current={kind === k ? "page" : undefined}>
-              {OC_NAME_KIND_LABELS[k]}
+            <Link key={k} href={to(randomOcHref(genre, k))} aria-current={kind === k ? "page" : undefined}>
+              {t(OC_NAME_KIND_LABELS[k])}
             </Link>
           ))}
         </nav>
-        {genre && <p className="muted small">{`${RANDOM_OC_GENRE_INFO[genre].label}: ${RANDOM_OC_GENRE_INFO[genre].world}.`}</p>}
+        {genre && <p className="muted small">{t("{label}: {world}.", { label: t(RANDOM_OC_GENRE_INFO[genre].label), world: t(RANDOM_OC_GENRE_INFO[genre].world) })}</p>}
 
         <ul className="random-oc-list" data-ocs={ocs.length}>
           {ocs.map((oc, i) => {
             const partner = ocs[(i + 1) % ocs.length];
+            const told = tellOc(oc, words);
+
             return (
               // Dealt in one after another, like a hand of cards (app/globals.css .random-oc, the motion kit).
               <li key={oc.name} className="random-oc" style={{ "--i": i } as CSSProperties}>
                 <p className="muted small random-oc-meta">
-                  {RANDOM_OC_GENRE_INFO[oc.genre].label} · {oc.pronouns} · {oc.age}
+                  {t(RANDOM_OC_GENRE_INFO[oc.genre].label)} · {told.pronouns} · {told.age}
                 </p>
-                <h2 className="random-oc-name">{oc.name}</h2>
-                <p>{`${roleLine(oc)[0].toUpperCase()}${roleLine(oc).slice(1)}.`}</p>
-                <ul className="random-oc-traits" aria-label="Traits">
-                  {oc.traits.map((t) => (
-                    <li key={t}>{t}</li>
+                <h2 className="random-oc-name">{told.name}</h2>
+                <p>{t("{line}.", { line: openSentence(roleLine(told, words)) })}</p>
+                <ul className="random-oc-traits" aria-label={t("Traits")}>
+                  {oc.traits.map((trait, at) => (
+                    <li key={trait}>{told.traits[at]}</li>
                   ))}
                 </ul>
                 <dl className="random-oc-sheet">
-                  <dt>Wants</dt>
-                  <dd>{oc.want}</dd>
-                  <dt>Can&apos;t stand</dt>
-                  <dd>{oc.dealbreaker}</dd>
-                  <dt>Secret</dt>
-                  <dd>{`${oc.secret[0].toUpperCase()}${oc.secret.slice(1)}`}</dd>
+                  <dt>{t("Wants")}</dt>
+                  <dd>{told.want}</dd>
+                  <dt>{t("Can't stand")}</dt>
+                  <dd>{told.dealbreaker}</dd>
+                  <dt>{t("Secret")}</dt>
+                  <dd>{openSentence(told.secret)}</dd>
                 </dl>
                 <p className="random-oc-actions">
                   {/* nofollow: the builder drafts from the sentence as it opens, so a crawler has no reason to go there.
                       Outlined: six of them to a page, so the page's one filled button is Six more (2026-11-22). */}
-                  <Link className="button secondary" href={createFromOc(oc)} rel="nofollow" data-track="random-oc-make">
-                    Make this character
+                  <Link className="button secondary" href={to(createFromOc(oc, words))} rel="nofollow" data-track="random-oc-make">
+                    {t("Make this character")}
                   </Link>
                   {partner && partner !== oc && (
-                    <Link className="small" href={chemistryResultHref(oc, partner)} rel="nofollow" data-track="random-oc-chemistry">
-                      {`Their chemistry with ${partner.name.split(" ")[0]} →`}
+                    <Link className="small" href={to(chemistryResultHref(told, tellOc(partner, words), words.locale))} rel="nofollow" data-track="random-oc-chemistry">
+                      {t("Their chemistry with {name} →", { name: partner.name.split(" ")[0] })}
                     </Link>
                   )}
                 </p>
@@ -137,41 +146,39 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
             );
           })}
         </ul>
-        <Link className="button" href={randomOcHref(genre, kind, next)} rel="nofollow" data-track="random-oc-more">
-          Six more characters
+        <Link className="button" href={to(randomOcHref(genre, kind, next))} rel="nofollow" data-track="random-oc-more">
+          {t("Six more characters")}
         </Link>
         <p className="muted small">
-          Free, no sign-up, no AI: the characters come from hand-written lists, and the same page always shows the same
-          ones, so you can send someone the link.
+          {t("Free, no sign-up, no AI: the characters come from hand-written lists, and the same page always shows the same ones, so you can send someone the link.")}
         </p>
       </section>
 
       <section className="card">
-        <h2>Making a random character your own</h2>
+        <h2>{t("Making a random character your own")}</h2>
         <ul className="names-tips">
           {TIPS.map((tip) => (
-            <li key={tip}>{tip}</li>
+            <li key={tip}>{t(tip)}</li>
           ))}
         </ul>
         <p className="muted small">
-          Got one you like? <Link href={OC_QUESTIONS_PATH}>Ask them some questions</Link> to find out who they really are.
+          {fillNodes(t("Got one you like? {link} to find out who they really are."), { link: <Link href={to(OC_QUESTIONS_PATH)}>{t("Ask them some questions")}</Link> })}
         </p>
       </section>
 
       <section className="card names-cta">
-        <h2>Found your character? Give them a love life</h2>
+        <h2>{t("Found your character? Give them a love life")}</h2>
         <p>
-          Botchelor is a blind-date show for original characters. Make yours, and they go on a date written by AI that
-          nobody can steer, not even you, then text you how it went. Free to start, no sign-up.
+          {t("Botchelor is a blind-date show for original characters. Make yours, and they go on a date written by AI that nobody can steer, not even you, then text you how it went. Free to start, no sign-up.")}
         </p>
-        <Link className="button" href="/create">
-          Make your character
+        <Link className="button" href={to("/create")}>
+          {t("Make your character")}
         </Link>
-        <MoreTools current={RANDOM_OC_PATH} />
+        <MoreTools current={RANDOM_OC_PATH} words={words} />
       </section>
 
       {/* The tool as a free web app under the tools hub, for search (lib/seo.ts toolJsonLd). */}
-      <JsonLd data={toolJsonLd(RANDOM_OC_PATH)} />
+      <JsonLd data={toolJsonLd(RANDOM_OC_PATH, words)} />
     </div>
   );
 }

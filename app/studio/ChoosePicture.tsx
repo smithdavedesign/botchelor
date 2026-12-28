@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { requestJson } from "@/app/request";
 import type { PictureChoices } from "@/lib/studio/picture-choice";
 import { okJson } from "@/lib/ok-json";
+import { sized } from "@/lib/portraits";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
-const src = (source: "studio" | "portrait", id: string) => (source === "studio" ? `/api/studio/pictures/${id}` : `/api/assets/${id}?w=256`);
+const src = (source: "studio" | "portrait", id: string) => (source === "studio" ? `/api/studio/pictures/${id}` : (sized(`/api/assets/${id}`, 128) ?? undefined));
 
 /**
  * Choose their picture (lib/studio/picture-choice.ts): any picture already made for the character, from their Studio

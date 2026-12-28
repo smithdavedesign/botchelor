@@ -350,7 +350,7 @@ describe("a character's face", () => {
     await ada.portrait("a-nsfw", "nsfw");
     expect(await ada.heading()).toEqual({ name: "Ada Quill" });
     await ada.portrait("a-face");
-    expect(await ada.heading()).toEqual({ name: "Ada Quill", icon_url: `${BASE_URL}/api/assets/a-face.webp?w=48` });
+    expect(await ada.heading()).toEqual({ name: "Ada Quill", icon_url: `${BASE_URL}/api/assets/a-face.webp?w=64&cut=head` });
   });
 
   it("goes by an address signed for it when the character is off the show: Discord isn't its owner, and fetches it again later", async () => {
@@ -360,7 +360,7 @@ describe("a character's face", () => {
     const asked = Date.now();
     const face = new URL((await ada.heading()).icon_url);
 
-    expect([face.origin + face.pathname, face.searchParams.get("w")]).toEqual([`${BASE_URL}/api/assets/a-face.webp`, "48"]);
+    expect([face.origin + face.pathname, face.searchParams.get("w")]).toEqual([`${BASE_URL}/api/assets/a-face.webp`, "64"]);
     expect(wasHandedOut(face)).toBe(true);
     expect(Number(face.searchParams.get("until"))).toBeGreaterThanOrEqual(asked + FACE_LINK_MS);
   });
