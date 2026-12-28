@@ -60,10 +60,10 @@ describe("robots.txt and the framework's prefetch requests", () => {
       }
       // /create's pre-filled addresses are one form, endlessly (a crawler fetched about 235 in 47 minutes, 2026-11-22);
       // /create itself, and every page beside it, stays open.
-      for (const url of ["/create?say=A%20hedge%20witch", "/create?name=Juniper", "/create?meet=house-nell", "/create?next=%2Fchat"]) {
+      for (const url of ["/create?say=A%20hedge%20witch", "/create?name=Juniper", "/create?meet=house-nell", "/create?next=%2Fchat", "/es/create?say=Una%20bruja", "/ja/create?name=Juniper"]) {
         expect(crawlable(url, allow, disallow), url).toBe(false);
       }
-      for (const url of ["/create", "/creators/botchelor", "/characters/house-nell", "/characters?tab=people", "/tools/random-oc-generator"]) {
+      for (const url of ["/create", "/es/create", "/creators/botchelor", "/characters/house-nell", "/characters?tab=people", "/tools/random-oc-generator", "/es/tools/random-oc-generator"]) {
         expect(crawlable(url, allow, disallow), url).toBe(true);
       }
       // The show's PG media on public pages (2026-11-22 audit: Google rendered them blank): character photos, the home
