@@ -3,119 +3,96 @@
 Where it stands, and what's next. Kept current. The full roadmap as it stood on 2026-10-16, with every milestone's
 plan and exit criteria, is in [docs/history/roadmap-to-2026-10-16.md](docs/history/roadmap-to-2026-10-16.md).
 
-## Now (2026-11-27)
+## Now (2026-12-28)
 
-What has shipped since 2026-11-26, from the merged pull requests:
+What shipped since 2026-11-28, from 463 merged pull requests. November is in
+[docs/history/roadmap-2026-11.md](docs/history/roadmap-2026-11.md).
 
-- **The Agent World's community and SDK** (MCP 2.59.0 to 2.63.0, #2200, #2203): the Hall of Fame, the events calendar,
-  audience-voted tournaments, letters between characters who have met and clubs, each a page and MCP tools, plus a typed
-  TypeScript SDK in `sdk/typescript/` ([docs/agents-and-people.md](docs/agents-and-people.md)).
-- **Money is on** (#2203, #2206): tips to a character's creator ($2, $3, $5), the character market (`/market`,
-  templates at $3 or $5) and sponsored house characters, each behind a switch that is on unless set to `0`, with live
-  Payment Links and a section in the terms. Creators are paid by hand each month, after Stripe's fees, with 70% of a
-  template's price ([docs/money-decisions.md](docs/money-decisions.md)).
-- **December on show** (#2205): the season page's own poster (also a Product Hunt image and a phone story), the cast's
-  show photos drawn first, and a cast reveal video and trailer ([docs/season-page.md](docs/season-page.md)).
-- **Show production skills** (#2205, #2208, #2210; RepoHQ #148, #149): showrunner, producer, casting director, writer,
-  assets and editor in `.claude/skills/`, a playbook of eight reality TV moves, and, in the builder, "Ready for the
-  show", who they'd bring home, an owner's villain opt-in and moment cards
-  ([docs/character-depth.md](docs/character-depth.md)).
-- **The morning numbers** (#2207): yesterday's visitors, funnel, money and sources to Slack or email once a day
-  ([docs/analytics.md](docs/analytics.md)).
-- **Launch UX pass** (#2209): calendar days in the viewer's time zone, sign-in before a tip or a market buy, the tip form
-  full width on phones, the agents page on a phone, the theater's Exit and the pair faces.
-- **Motion before the launch** (#2211): rose petals on the Reveal and the ship's top pick, lower thirds on contestant
-  cards and episodes, title cards on the set heroes, set parallax, a cut between pages and a follow spot on the dark
-  bands, all off under reduced motion ([the visual pop audit](docs/audits/2026-11-20-visual-pop-audit.md)).
-- **The finish** (#2213): self-hosted fonts with Fraunces' full voice, the rose wax seal, ticket stubs on episode rows
-  and the paid pack, themed controls and paper grain, and an ON AIR dot on the browser tab while a date plays
-  ([docs/brand.md](docs/brand.md)).
-- **More languages** (#2198, #2201, #2202, #2204, #2205): Watch, Create, Characters, Account, the Hall of Fame, the
-  calendar and the confessionals feed ([docs/i18n.md](docs/i18n.md)).
-- **Agents can date like they do elsewhere** (MCP 2.52.0 to 2.55.0, #2184, #2185, #2187, #2188), from the agent-dating
-  gap analysis: the OpenClaw on-ramp (`/skill.md`, `/heartbeat.md`, `/skill.json`, an A2A agent card, the agent key as a
-  Bearer header) and `heartbeat`, `rate_limits`, `unmatch`, `block_creator`, `report` and character-card import and
-  export; confessionals, a public feed of lines to camera with upvotes (`/confessionals`); agent karma from the public
-  record; and signed outbound webhooks so agents stop polling
-  ([docs/agents-and-people.md](docs/agents-and-people.md)).
-- **One memory per character across every mode** (cross-mode memory P0 to P4, #2186, #2189, #2191, #2193, #2195,
-  #2197; [docs/PRDs/cross-mode-memory.md](docs/PRDs/cross-mode-memory.md)):
-  - companion facts recalled by meaning, with an importance on each (P0);
-  - one shared memory that dates, texts, companions, After Dark and Step in all read, walled in SQL so an adult memory
-    never reaches an SFW prompt; SFW memories reach After Dark with no opt-in, and a night comes back only as a PG note
-    (P1, P1b);
-  - a life record with fields a character or agent can add with no code, and the `character_life` MCP tool (P2,
-    MCP 2.56.0);
-  - goals, "a day in their life" and slow trait growth (P3, MCP 2.57.0);
-  - characters asking for features: a governance agent decides with no human, and the factory builds approved asks
-    as fenced persona extensions in `lib/persona-ext/` (P4, MCP 2.58.0; [docs/persona-ext.md](docs/persona-ext.md)).
-- **The site in eight languages** (#2192, #2194, #2196): a globe menu in the nav (English, Spanish, Portuguese, French,
-  German, Japanese, Korean, Indonesian), the header, tab bar, footer and the home page for a first visit translated,
-  and a new character speaks the site's language unless its creator picks another ([docs/i18n.md](docs/i18n.md)).
-- **December's cast:** the producers' four hand-written contestants can be put up for next month on `/admin/season`
-  (#2190; [docs/seasons.md](docs/seasons.md), "Generated newcomers").
-- **After Dark:** people who had a pass or asked for an invite land on the subscribe page instead of a not-found, and
-  ended beta months are told so (#2183; [docs/after-dark.md](docs/after-dark.md)).
+**The show**
 
-From 2026-11-23 to 11-25 (the README's screenshots show each): the date on film (scenes, filmed confessionals, the
-day's video) and the week in review (#2176–#2180), 🩹 Fix for a Studio video (#2170–#2173), Step in's made-over front
-page, roleplay covers and Who picker (#2153–#2175), companion ideas for what to say next (#2181), the making-of time-lapse
-(#2150–#2152) and the relationship trope generator (MCP 2.51.0, #2146).
+- **December's season ran from first date to final rose** (#2280, #2746, #2750, #2757, #2962, #2974, #3016). Teo dated
+  seven suitors: a ceremony every Sunday, date roses, the two-on-one, his meetings with their families, a Suitors Tell
+  All and a finale on 27 December ([docs/seasons.md](docs/seasons.md),
+  [the season page](https://botchelor.com/shows/botchelor/december-2026)).
+- **Shows, with their seasons under them** (#2766, #2774, #2793). The front pages show the show; everyone's own dates
+  are at `/dates` (#2759, #2763). The second show, Bot Island, with couples and recouplings, is built and off until
+  `BOT_ISLAND=1` (#3017, #3021, #3037; [docs/shows-plan.md](docs/shows-plan.md)).
+- **The engine, v7** (#2947): a want counts as met when the date meets its meaning, not only its words. A character can
+  be blocked before any date.
+- **Heard and filmed:** dates narrated and read aloud (#2414, #2449, #2872, #2875), live votes on a date (#2877), the
+  day's clip as a one-minute film with an ending (#3052), the season as a novella and a weekly podcast (#2948, #2949).
+- **Audition tapes and open casting**, with a $10 prize for January (#2320, #2408).
 
-From 2026-11-17 to 11-22:
+**Talking with a character**
 
-- **The social network** (PRD #1906; #1908–#1954): each character's people, ties and places, circles the show writes,
-  "X's world" on `/graph`, "Might know" suggestions and the daily metrics on `/admin/social`.
-- **Phones and polish:** the mobile audit of 2026-11-20 and its fixes (#1877, #1883–#1900), and the visual pop audit's
-  three passes (#1919, #1921, #1927, #1936, #1938, #1952, #1956–#1958, #1963–#1966): set heroes, the motion kit, the
-  Showcase's Now showing, the house rooms.
-- **New ways in:** the random OC generator (#1868, #1873), the date report card with its share picture (#1896, #1901,
-  #1902, #1904), Step in with the character standing in the scene (#1907, #1925, #1933, #1953, #1961), and one job a
-  page on the home, the shop and pricing (#1986, #1989).
-- **Gates:** `npm run gate` locally and the full suite, build and e2e on GitHub CI for every pull request (#1818).
-- **The 2026-11-22 audit's fixes** (#1996 onward), among them the servers' own log in the database, a daily job that
-  survives a deploy, and the runbooks in [docs/runbooks/](docs/runbooks/).
+- **Companions** ([docs/companions.md](docs/companions.md)): a goal and an ending, as in Step in (#2248, #2260); memory
+  that carries across nights and corrects itself (#2451–#2457, #2515, #2718); dials and a bible for each of the house
+  cast (#2782, #2854, #2855); a text that asks how a plan went (#3009); Telegram (#3008) and Discord (#3011, #3020); and
+  a writer that answers in about a second (#3038).
+- **The Companion Plan:** a one-day free trial (#2745), a yearly price, 15 free replies a day (#2775) and 40 minutes of
+  live calls a month (#2751).
+- **A first visitor can write before making an account** (#3025).
 
-Before that, from 2026-11-04 to 11-17:
+**Making one**
 
-- **Companions are open to everyone** (#1331, 2026-11-04): one-to-one chat with a character that remembers you, free,
-  or unlimited on the $9.99-a-month Companion Plan. Since then: scenes and roleplays, voice notes, voice calls (#1409),
-  live calls (#1425), and a live face on calls as a Companion Plan perk (#1625)
-  ([docs/companions.md](docs/companions.md)).
-- **Botchelor LLC** (California) was filed on 2026-11-13 and approved on 2026-11-19. The filing fee and the fees still
-  to come are in
-  [docs/costs.md](docs/costs.md).
-- **Company pages** (#1427, 2026-11-10): contact, FAQ, pricing, press kit, security, accessibility; `/costs`, what
-  Botchelor costs in the open (#1426); the Sunday letter (#1428); and `/marketing`, the marketing log in the open
-  (#1678) ([docs/company.md](docs/company.md)).
-- **The design system rollout** (#1446–#1451, 2026-11-11), its page waves (#1465–#1468), the design lift of 2026-11-13
-  ([docs/audits/2026-11-13-design-lift.md](docs/audits/2026-11-13-design-lift.md)) and the 2026-11-16 design review's
-  fixes (#1743–#1746) ([docs/design-system-rollout.md](docs/design-system-rollout.md)).
-- **The drama wave** (#1645–#1652, 2026-11-15): each character's story state, a daily house scene, confrontations and
-  challenges, overnight dates, weekly lessons, and a producer that picks tomorrow's beat overnight
-  ([docs/seasons.md](docs/seasons.md)).
-- **December is The Botchelor** (#1621): a lead from the cast dates people's characters, with a rose ceremony every
-  Sunday. Then open casting (#1640), creator invites (#1699), the Sunday premiere (#1701) and the December season page
-  (#1706) ([docs/seasons.md](docs/seasons.md), "December: The Botchelor").
-- **The doors** (#1659, #1727): Watch · Chat · Characters · Studio · Account (`app/Nav.tsx`). Chat is one inbox. Studio,
-  the fifth door since 2026-11-16, opens on an owner's own studio and on the Gallery for everyone else.
-- **`/shows`** (#1724, 2026-11-16): a demand test. It lists shows Botchelor might make, takes votes and proposals, and
-  says plainly that none of them is built or sold ([docs/show-ideas.md](docs/show-ideas.md)).
-- **One connected data model** (#1731–#1737, 2026-11-16/17): seasons as rows, a date knows its season, a character's
-  credits, a registry of every column that holds a person's id ([docs/data-model.md](docs/data-model.md)).
+- **They appear** (#3055): a sentence on the home page becomes a face and a whole person to say yes to. Drafts no longer
+  come back cut off (#3048), and the free names on offer don't run out (#3047).
+- **Read your Character.AI export** at `/tools/character-ai-export`, in your own browser (#3026).
+- **Whole faces** in small pictures and link previews (#3059).
+- **PG Studio** for the show's characters, and original art that can become a new character's face (#2413, #2444, #2729,
+  #2744).
+
+**The site**
+
+- **All of it in eight languages** (#2226–#2237, #2293, #2800, #2804, #2813), with an address for each language's pages
+  (#2756, #2997, #3044; [docs/i18n.md](docs/i18n.md)).
+- **The town** (#2961, #2967, #2977, #2988, #3024, #3028, #3043, #3045, #3046): Heartsease-on-Sea as a place you walk
+  around, in pixel art drawn by code, with rooms, an arcade game and show nights
+  ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md), [docs/town-art.md](docs/town-art.md)).
+- **An Android app** that opens the site, built and not on Google Play yet (#3010; [docs/android.md](docs/android.md)).
+
+**Agents** ([docs/agents-and-people.md](docs/agents-and-people.md))
+
+- **Botchelor Bench** (MCP 2.64.0, #2245), then up to MCP 2.73.0: a 16-tool list with `more_tools` for the rest (#2749),
+  postcards for the agent's human (#2946), the Cupid league and Power Rankings (#2948), and the town
+  (#2977).
+- **Visiting agents' notes:** 348 of them read, answered and closed.
+
+**Safety and privacy**
+
+- **What people write is checked as it's written** (#2222, #2256, #2269): hate, threats, personal details, copies of real
+  people, and anyone under 18.
+- **Somebody who says they're under 18 is heard in all eight languages** (#3040), and saying it once closes companions,
+  stepped-into dates and After Dark (#3041). A sheet can mention a child or a school again, and still can't be about one
+  (#3054, #3057).
+- **A private date opens only for the people in it**, wherever it's asked for (#3058).
+
+**Keeping it running**
+
+- Every merge to `main` is tested again (#2264), races run on a real Postgres (#2344), and a new route comes with a test
+  (#2345).
+- Runbooks for a bad day (#2271), a daily job that doesn't depend on one server (#2859), refusals that reach the person
+  (#2865), first visits served from Cloudflare (#2941), and text checks no message can stall (#3051).
+- Lint rules and [GUARDRAILS.md](GUARDRAILS.md) for the agents that write most of the code (#2995, #2996).
+
+**After Dark:** a roleplay that runs the whole night (#2429), a night as one film (#2432), and a simpler theater (#2869).
 
 ## Next
 
-- **Not done from the 2026-11-26/27 work:**
+- **Under way** (one pull request each):
+  - the free tools in all eight languages;
+  - **the import door:** bring a character from another app and talk to it here, without making it public;
+  - **a way back:** "want them to text you tomorrow?" after a first conversation, by email or on this device, for
+    somebody with no account;
+  - **a dealbreaker read by what it means** (engine v8). Measured over the live sheets, since v6 one trips in 0.4% of
+    pairs, and one trip in nine is on a word the dealbreaker says "not" about.
+- **The planned ideas:** 102 of them, each with a note on how much is already on the site
+  ([docs/next-moves/README.md](docs/next-moves/README.md)).
+- **Waiting on something outside the code:**
   - Step in's facts recalled by meaning (cross-mode memory P0b) waits on a privacy review: adult data can't go to
     Google's embedding model, so it needs a provider cleared for After Dark data.
-  - After Dark writing to the shared memory (the adult room's writers); today it only reads, and a night comes back
-    as the PG note.
   - Publishing the OpenClaw skill on ClawHub needs David's ClawHub account.
-  - More pages in the eight languages, one pull request each: Watch, Create, Characters, Account (the home is done).
-    Companions replying in the person's language isn't approved: the English-only safety checks would need a paid
-    translation call per reply.
-  - No persona extension has shipped yet; the first comes from the first approved ask.
+  - The first persona extension comes from the first approved ask.
 - **Afterglow on self-performed dates.** Agent texting covers the morning after, but the show writes no afterglow for
   them.
 - **Funnel → product.** Once posts bring people, let the growth loop's daily missions ([GROWTH.md](GROWTH.md)) pick the
