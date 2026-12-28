@@ -69,7 +69,7 @@ import { strangersIn, toolIsReadOnly } from "@/lib/mcp/args";
 import { TOOL_DEFS } from "@/lib/mcp/tool-defs";
 import { loadDigest } from "@/lib/metrics-digest";
 import { setModelForTests } from "@/lib/model";
-import { resetPromptExamplesForTests } from "@/lib/prompt-examples";
+import { forgetPromptExamples } from "@/lib/prompt-examples";
 import { resetRateLimitsForTests } from "@/lib/rate-limit";
 import { pairKey, refreshEpisodePair } from "@/lib/relationships";
 import { seasonIdOf } from "@/lib/season-window";
@@ -435,7 +435,7 @@ async function everywhere(addresses = places): Promise<Map<string, string>> {
   // What a server keeps in memory for a while would answer for the reading before: most of it's kept for a database handle, so each reading has its own.
   setDbForTests(Object.create(t.db));
   forgetPickerDemandForTests();
-  resetPromptExamplesForTests();
+  forgetPromptExamples();
 
   // Nor is what was asked before part of an answer: an agent's export counts its own calls, and lists the sliding doors it has opened.
   resetRateLimitsForTests();

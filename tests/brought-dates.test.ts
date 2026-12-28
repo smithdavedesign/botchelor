@@ -20,12 +20,15 @@ import { GET as deck, POST as swipe } from "@/app/api/swipes/route";
 import { saveBrought } from "@/lib/bring";
 import { openThread } from "@/lib/companion";
 import { ensureDateLink } from "@/lib/date-invites";
+import { setDbForTests } from "@/lib/db";
 import { ensureDoubleLink } from "@/lib/double-links";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { handleMcpMessage } from "@/lib/mcp";
+import { setModelForTests } from "@/lib/model";
 import { dateVisibility } from "@/lib/rules";
 import { runDueScheduledDates, scheduleDate } from "@/lib/scheduled-dates";
 import { setSeasonCastForTests } from "@/lib/season-cast";
+import { createTemplateParty } from "@/lib/watch";
 import { api, BASE_URL, episodeJson, jsonRequest, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
 type Someone = { id: string; cookie: string };
@@ -258,6 +261,47 @@ describe("a date with a character that's off the show", () => {
     const said = await refused.text();
     expect(said).toContain("One of the two isn't on the show any more");
     expect(said).not.toMatch(new RegExp(`Quillon|${its}`));
+  });
+
+  it("is unlisted when it's taken off while somebody else's booking is on its way in", async () => {
+    const [me, them] = [someone(), someone()];
+    const its = await finished(me);
+    expect((await api.editCharacter(its, { visibility: "public", open_to_dates: true }, me.cookie)).status).toBe(200);
+    const ada = await made(them, { name: "Ada Lumen" });
+    let taken = 0;
+
+    // Everything the booking asks first still found it on the show.
+    const last: typeof t.db.query = async (sql, params) => {
+      if (sql.includes("insert into episodes") && !taken++) await api.editCharacter(its, { visibility: "private" }, me.cookie);
+
+      return t.db.query(sql, params);
+    };
+
+    setDbForTests(Object.create(t.db, { query: { value: last } }));
+    const booked = await api.createEpisode({ character_id: ada, partner_id: its, visibility: "public" }, them.cookie);
+    setDbForTests(t.db);
+
+    expect([booked.status, taken]).toEqual([200, 1]);
+    expect(await seenBy((await booked.json()).id)).toBe("unlisted");
+  });
+
+  it("is unlisted when it's taken off while the show writes a date of its own with it", async () => {
+    const me = someone();
+    const its = await finished(me);
+    const goes = async (visibility: string) => expect((await api.editCharacter(its, { visibility }, me.cookie)).status).toBe(200);
+    await goes("public");
+
+    for (const [leaves, seen] of [[false, "public"], [true, "unlisted"]] as const) {
+      setModelForTests({
+        async complete() {
+          if (leaves) await goes("private");
+
+          return episodeJson();
+        },
+      });
+      expect(await createTemplateParty(t.db, its, HOUSE)).toMatchObject({ ok: true });
+      expect(await newest()).toMatchObject({ character_a: its, visibility: seen });
+    }
   });
 
   it("goes off with it when its person deletes it", async () => {

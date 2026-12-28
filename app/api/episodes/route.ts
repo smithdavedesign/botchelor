@@ -1,5 +1,5 @@
 import { stretchWhenQuiet } from "@/lib/air";
-import { knownToSql, offShow, offShowSql } from "@/lib/brought";
+import { knownToSql, offShow, offShowSql, savedVisibilitySql } from "@/lib/brought";
 import { cantDate, refuseIf, unfinished } from "@/lib/brought-gate";
 import { soft } from "@/lib/soft";
 import { pairNames, shortName } from "@/lib/names";
@@ -651,18 +651,18 @@ async function writeAndSave(
   // Write the episode 'generating' with the engine outcome but placeholder narration; the background job
   // fills the scenes + transcript and flips it to 'ready'. The block re-check stays here, so a blocked
   // pair never even creates a generating row.
-  const saved = await db.query<{ id: string }>(
+  const saved = await db.query<{ visibility: DateVisibility }>(
     `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending,
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup,
                            note, self_pick, transcript, status, visibility, followup_of, engine_trace, operator_reserved, group_id)
      select $1, $2, $3, $4, '', '[]'::jsonb, '[]'::jsonb, '', '', $5, $6, $7, $8, $9::jsonb, $10::jsonb, null,
-            '[]'::jsonb, $11::jsonb, $12, $13, '[]'::jsonb, 'generating', $14, $15, $16::jsonb, $17, $18
+            '[]'::jsonb, $11::jsonb, $12, $13, '[]'::jsonb, 'generating', ${savedVisibilitySql("$14::text", "$3", "$4")}, $15, $16::jsonb, $17, $18
       where not exists (
         select 1 from characters pc
           join blocks bl on (bl.blocker_id = $2 and bl.blocked_id = pc.owner_id)
                          or (bl.blocker_id = pc.owner_id and bl.blocked_id = $2)
          where pc.id = $4)
-     returning id`,
+     returning visibility`,
     [
       episodeId,
       sess.userId,
@@ -684,8 +684,11 @@ async function writeAndSave(
       group?.nightId ?? null,
     ],
   ).catch((err: unknown) => {
+    const none: { visibility: DateVisibility }[] = [];
+
     // Two owners booking the same second date at once: the unique followup_of lets exactly one through.
-    if (secondDate && (err as { code?: string })?.code === "23505") return { rows: [] as { id: string }[], raced: true };
+    // SAFETY: only its `code` is read, and an error without one is thrown on.
+    if (secondDate && (err as { code?: string })?.code === "23505") return { rows: none, raced: true };
     throw err;
   });
   if (secondDate && "raced" in saved) {
@@ -753,7 +756,7 @@ async function writeAndSave(
       bookedBy: sess.userId,
       booker: { id: own.id, name: own.name },
       yours: { id: partner.id, name: partner.name },
-      visibility,
+      visibility: saved.rows[0].visibility,
       performedBy: "show",
     });
   }

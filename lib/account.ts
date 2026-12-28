@@ -14,7 +14,7 @@
  */
 import { deleteAdultProfile } from "./adult/profile-data";
 import { AI_TEXT_MARK } from "./ai-mark";
-import type { ThreadBrought } from "./brought";
+import { knownToSql, type ThreadBrought } from "./brought";
 import { deleteThread } from "./companion";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
@@ -301,7 +301,8 @@ export type AccountExport = {
 export type CompanionConversationExport = {
   thread_id: string;
   character_id: string;
-  character: string;
+  /** Null when somebody else's has gone off the show since (lib/brought.ts): what it's called now is its owner's alone. */
+  character: string | null;
   started_at: string;
   last_at: string;
   /** The thread's settings: how much the character says, whether it may text first, and whether the crisis pause is up. */
@@ -843,13 +844,13 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
  * date it is about when the character texted about one (`episode_id`); a voice note is a flag (the audio is made from
  * the words and isn't the person's), a photo its address. A reply drawn
  * again is here too, marked `redrawn`: it is kept, hidden, until its reply or the conversation is deleted. Only the
- * person's own threads: the character is named, and nothing of any other person's is read.
+ * person's own threads: the character is named while they may know it's there, and nothing of any other person's is read.
  */
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
   const [threads, messages, facts, recaps, selfSaid, loops] = await Promise.all([
-    db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
-      `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
+    db.query<{ id: string; character_id: string; character: string | null; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
+      `select t.id, t.character_id, case when ${knownToSql("c", "$1")} then c.name end as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
          from companion_threads t join characters c on c.id = t.character_id
         where t.user_id = $1 order by t.created_at, t.id`,
       [userId],

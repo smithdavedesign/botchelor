@@ -29,6 +29,7 @@ import { loadCharacter, type Character } from "../character";
 import { postFromCharacter } from "../companion";
 import { datePhotoPath, datePhotoTexts } from "../companion-shared";
 import { datePhotoAlt, datePhotoInChain, realPhotoLines } from "../date-photo";
+import { mayOpenDateSql } from "../date-access";
 import { publicDateSql } from "../date-number";
 import { knownToSql } from "../brought";
 import type { Db } from "../db";
@@ -84,8 +85,8 @@ async function pairOf(db: Db, viewer: string | null, episodeId: string): Promise
     await db.query<{ id: string; setting: string; character_a: string; character_b: string; status: string; venue: string | null; created_at: Date | string; public: boolean }>(
       `select e.id, e.setting, e.character_a, e.character_b, e.status, e.setup->>'venue' as venue, e.created_at,
               (${publicDateSql("e")} and not exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.visibility <> 'public')) as public
-         from episodes e where e.id = $1`,
-      [episodeId],
+         from episodes e where e.id = $1 and (${mayOpenDateSql("e", "$2::text")} or exists (select 1 from admins where user_id = $2::text))`,
+      [episodeId, viewer],
     )
   ).rows[0];
   if (!ep || ep.status !== "ready") return fail(404, "not_found", "No finished date with that id.");

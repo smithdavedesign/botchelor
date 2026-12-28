@@ -24,6 +24,8 @@ const CATEGORY: Record<ReportReason, ContentReportCategory> = { sexual: "other",
  * (REPORT_HIDE_THRESHOLD), so there is no status flag to race on. Only a report that counts (lib/report-trust.ts: a
  * signed-in account, or an identity a day old) goes there; anyone else's becomes a takedown request on the date for the
  * admins (/admin/reports), which hides nothing until one of them looks. Limited per address and per identity.
+ *
+ * A private date is taken like any other: somebody may report what they saw before it went private.
  */
 export const POST = handle(async (req) => {
   const sess = session(req);

@@ -291,6 +291,19 @@ describe("while it's off the show", () => {
     expect(await saved(id)).toMatchObject({ traits: [], want: "" });
   });
 
+  it("one that comes back off it is closed to dates, so a line can be cleared again; any other private one stays open", async () => {
+    const me = someone();
+    const id = await brought(me, SHEET);
+    expect((await edit(id, { visibility: "public", open_to_dates: true }, me)).status).toBe(200);
+    expect((await edit(id, { visibility: "private" }, me)).status).toBe(200);
+    expect(await saved(id)).toMatchObject({ visibility: "private", open_to_dates: false });
+    expect((await edit(id, { traits: [], want: "", dealbreaker: "" }, me)).status).toBe(200);
+
+    const { id: other } = await (await api.createCharacter(validCharacter({ name: "Ada Fenwick", open_to_dates: true }), me.cookie)).json();
+    expect((await edit(other, { visibility: "private" }, me)).status).toBe(200);
+    expect(await saved(other)).toMatchObject({ visibility: "private", open_to_dates: true });
+  });
+
   it("one that's open to dates keeps what a date is played from", async () => {
     const me = someone();
     const id = await brought(me, SHEET);
