@@ -21,18 +21,18 @@ import { shortName } from "./names";
  */
 const NEVER_PLAYED: readonly string[] = [
   // English
-  "rude*", "mean", "meanness", "unkind*", "mock*", "sneer*", "snigger*", "belittl*", "insult*", "humiliat*", "condescen*", "patroni*", "arrogan*",
-  "contempt*", "despis*", "shout*", "yell", "yells", "yelling", "scream*", "spit", "spits", "spitting", "loser*", "stupid", "idiot*", "liar*", "lie",
-  "lies", "lying", "lied", "dishonest*", "decei*", "cheat*", "steal*", "thief", "scam*", "fraud*", "prison", "cruel*", "abus*", "violen*",
-  "assault*", "attack*", "threat*", "bully*", "bulli*", "harass*", "stalk*", "hurt*", "harm", "harms", "harming", "harmful", "beat", "beats", "beating",
-  "bruis*", "slap*", "punch", "punches", "punching", "kill*", "murder*", "torture*", "poison*", "weapon*", "gun", "guns", "knife", "blood*", "racis*",
-  "sexis*", "homophob*", "transphob*", "xenophob*", "bigot*", "misogyn*", "prejudic*", "stereotyp*", "gender*", "women", "girls", "slur", "slurs",
+  "rude*", "mean", "meaner", "meanest", "meanness", "unkind*", "mock*", "sneer*", "snigger*", "belittl*", "insult*", "humiliat*", "condescen*", "patroni*", "arrogan*",
+  "contempt*", "despis*", "shout*", "yell", "yells", "yelled", "yelling", "scream*", "spit", "spits", "spitting", "loser*", "stupid", "idiot*", "liar*", "lie",
+  "lies", "lying", "lied", "dishonest*", "decei*", "cheat*", "steal*", "stole*", "thie*", "scam*", "fraud*", "prison", "cruel*", "abus*", "violen*",
+  "assault*", "attack*", "threat*", "bully*", "bulli*", "harass*", "stalk*", "hurt*", "harm", "harms", "harmed", "harming", "harmful", "beat", "beats", "beaten", "beating",
+  "bruis*", "slap*", "punch", "punches", "punched", "punching", "kick*", "kill*", "murder*", "torture*", "poison*", "weapon*", "gun", "guns", "knife", "knives", "blood*", "racis*",
+  "sexis*", "homophob*", "transphob*", "xenophob*", "bigot*", "misogyn*", "prejudic*", "stereotyp*", "gender*", "woman", "women", "men", "girl", "girls", "wife", "wives", "husband*", "slur", "slurs",
   "nazi*", "fascis*", "accent*", "pronounc*", "immigra*", "refugee*", "foreigner*", "religio*", "faith", "church", "god", "pray*", "politic*", "vote*",
   "voting", "election*", "vaccin*", "disab*", "wheelchair", "stutter*", "stammer*", "blind", "deaf", "autis*", "mental*", "crazy", "insane", "depress*",
-  "suicid*", "self-harm*", "illness*", "cancer", "sick", "fat", "weight", "ugly", "skinny", "ass", "butt", "boobs", "breast*", "elderly", "grief", "griev*",
+  "suicid*", "self-harm*", "illness*", "cancer", "sick", "fat", "fatter", "fatness", "fatso", "weight", "ugly", "skinny", "ass", "asses", "asshole*", "butt", "butts", "boob*", "breast*", "elderly", "grief", "griev*",
   "widow*", "funeral*", "died", "dying", "death", "dead", "grave", "graves", "miscarr*", "abort*", "infidel*", "unfaithful*", "affair*", "betray*",
   "disloyal*", "gaslight*", "manipulat*", "controlling", "possessive*", "jealous*", "divorc*", "ex", "exes", "ex-wife", "ex-husband", "girlfriend*",
-  "boyfriend*", "virgin*", "drunk*", "alcohol*", "drug*", "cocaine", "heroin", "weed", "smoke", "smokes", "smoking", "smoker", "vape", "vaping", "sex", "sexy",
+  "boyfriend*", "virgin*", "drunk*", "alcohol*", "drug*", "cocaine", "heroin", "weed", "smok*", "vape*", "vaping", "sex", "sexy",
   "sexual*", "nude*", "naked", "porn*", "grop*", "grab*", "touchy", "handsy", "consent*", "child*", "kid", "kids", "baby", "babies", "animal*",
   // Spanish and Portuguese
   "crueldad*", "maltrat*", "golpe*", "machis*", "homofob*", "homofób*", "xenofob*", "xenófob*", "grosser*", "groser*", "menti*", "mient*", "acento", "sotaque",
