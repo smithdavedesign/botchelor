@@ -28,6 +28,7 @@ import { track } from "./analytics";
 import { markShowPaidRequest } from "./cast-date-request";
 import { CEREMONY_RUNS_AT_MINUTE, ceremonyHourUtc, ceremonyRunsAt, houseOf, suitorBadgesOf } from "./ceremony";
 import type { StoredOffers } from "./companion-offers";
+import { offShowSql } from "./brought";
 import { crowdLine, isInsider } from "./crowd-threshold";
 import type { Db } from "./db";
 import { firstDateFormat } from "./first-date";
@@ -151,14 +152,14 @@ export const castingFirstDateLine = (c: Pick<Casting, "phase" | "lead">, t: T = 
 /**
  * The lead this booking's blind date goes to, or null for the usual blind date: casting is on, the date is in the
  * first-date format, the character is a person's (made on the site, or over MCP by someone with an account; an agent's
- * own run is not a walk-on) and has never been on a date of any kind, and the lead can be dated by it (never unmatched;
- * a house lead has no owner to share).
+ * own run is not a walk-on), isn't off the show (lib/brought.ts) and has never been on a date of any kind, and the lead can
+ * be dated by it (never unmatched; a house lead has no owner to share).
  */
 export async function castingPartnerFor(db: Db, own: { id: string; owner_id: string | null }, format: string, now: Date = new Date(), env: Env = process.env): Promise<string | null> {
   if (!openCasting(env) || format !== firstDateFormat(env)) return null;
   const fresh = await db.query(
     `select 1 from characters c
-      where c.id = $1 and not c.is_house
+      where c.id = $1 and not c.is_house and not ${offShowSql("c")}
         and (c.created_via <> 'mcp' or exists (select 1 from accounts a where a.user_id = c.owner_id))
         and not exists (select 1 from episodes e where c.id in (e.character_a, e.character_b))`,
     [own.id],
@@ -315,7 +316,7 @@ async function handRoses(db: Db, ctx: Context, run: WalkOnRun, now: Date, env: E
         and (e.setup->>'met_via' = $1 or exists (select 1 from walk_on_roses w where w.next_episode_id = e.id))
         and coalesce((e.setup->>'after_dark')::boolean, false) = false
         and e.created_at > $2::timestamptz - make_interval(days => $3::int)
-        and not c.is_house and c.owner_id is not null and c.owner_id <> $4
+        and not c.is_house and c.owner_id is not null and c.owner_id <> $4 and not ${offShowSql("c")}
         and not exists (select 1 from walk_on_roses w where w.episode_id = e.id)
         and not exists (select 1 from season_casts s where s.season_id = $5 and s.character_id = c.id)
       order by c.id, e.created_at desc, e.id`,
@@ -388,7 +389,7 @@ async function bookWaitingRoses(db: Db, now: Date, env: Env, room: number): Prom
     `select w.season_id, w.held_on, w.character_id, c.owner_id, w.episode_id, e.visibility as episode_visibility, e.character_b as lead_id
        from walk_on_roses w join characters c on c.id = w.character_id join episodes e on e.id = w.episode_id
       where w.rose and w.next_episode_id is null and w.created_at > $1::timestamptz - make_interval(days => $2::int) and w.created_at <= $1::timestamptz
-        and c.owner_id is not null and c.owner_id <> $3
+        and c.owner_id is not null and c.owner_id <> $3 and not ${offShowSql("c")}
       order by w.created_at, w.character_id limit $4`,
     [now.toISOString(), ROSE_RETRY_DAYS, DELETED_OWNER, room],
   );
@@ -455,7 +456,7 @@ export async function peoplesRoseOf(db: Db, seasonId: string): Promise<{ id: str
   const { rows } = await db.query<{ id: string; name: string; roses: number }>(
     `select c.id, c.name, (select count(*) from walk_on_roses w where w.season_id = b.season_id and w.character_id = c.id and w.rose)::int as roses
        from suitor_badges b join characters c on c.id = b.character_id
-      where b.season_id = $1 and b.badge = 'peoples_rose'`,
+      where b.season_id = $1 and b.badge = 'peoples_rose' and not ${offShowSql("c")}`,
     [seasonId],
   );
   return rows[0] ?? null;
@@ -482,7 +483,7 @@ export async function walkOnsLine(db: Db, viewerId: string | null, now: Date = n
   const { rows } = await db.query<{ owner_id: string }>(
     `select distinct on (c.id) c.owner_id from episodes e join characters c on c.id = e.character_a
       where e.setup->>'met_via' = $1 and e.character_b = $2 and e.created_at > $3::timestamptz
-        and not c.is_house and c.owner_id is not null and c.owner_id <> $4`,
+        and not c.is_house and c.owner_id is not null and c.owner_id <> $4 and not ${offShowSql("c")}`,
     [CASTING_MET_VIA, casting.lead.id, since.toISOString(), DELETED_OWNER],
   );
   const ours = rows.length ? new Set(await loadOurIds(db).catch(() => [] as string[])) : new Set<string>();

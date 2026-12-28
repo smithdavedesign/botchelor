@@ -62,9 +62,9 @@ async function wash(c: TileCharacter): Promise<Buffer | null> {
   }
 }
 
-/** The blurred tile for a character, as JPEG bytes, or null when nothing could be drawn (the page shows its own lock card). */
+/** The blurred tile for a character whoever asked may see, as JPEG bytes, or null when nothing could be drawn (the page shows its own lock card). */
 export async function lockedTile(db: Db, c: TileCharacter): Promise<Buffer | null> {
-  const face = await portraitJpeg(db, c.id, SOURCE).catch(() => null);
+  const face = await portraitJpeg(db, c.id, SOURCE, () => true).catch(() => null);
   const data = face ? /^data:image\/jpeg;base64,(.+)$/.exec(face)?.[1] : null;
   const source = data ? Buffer.from(data, "base64") : await wash(c);
   return source ? blurredTeaser(source) : null;

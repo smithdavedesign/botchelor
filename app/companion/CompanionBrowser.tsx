@@ -11,6 +11,7 @@ import EmptyState from "@/app/EmptyState";
 import When from "@/app/When";
 import { ART_STYLE_LABEL, ART_STYLES } from "@/lib/art-style";
 import type { CompanionListItem, CompanionSource } from "@/lib/companion";
+import { shortName } from "@/lib/names";
 import { byDemand, STATUSES, tagById, tagsIn } from "@/lib/tags";
 import { useTagDemand } from "@/app/useTagDemand";
 import { queueEvent } from "@/app/engagement";
@@ -18,8 +19,6 @@ import { useT } from "@/app/I18nProvider";
 import { clientMsg } from "@/lib/i18n/translate";
 import { BondMarkTag } from "@/app/stage/Bond";
 import TalkButton from "./TalkButton";
-
-const first = (name: string) => name.split(/\s+/)[0] || name;
 
 /** The "who" chips: every one but All narrows the list; a chip with nobody in it isn't shown. */
 const WHO = [
@@ -101,7 +100,7 @@ function Action({ c, signIn }: { c: CompanionListItem; signIn: boolean }) {
         {t("Open")}
       </Link>
     );
-  return <TalkButton characterId={c.id} name={first(c.name)} label={t("Talk to {name}", { name: first(c.name) })} className="button secondary small" />;
+  return <TalkButton characterId={c.id} name={shortName(c.name)} label={t("Talk to {name}", { name: shortName(c.name) })} className="button secondary small" />;
 }
 
 /** A conversation you've started: who, their last line, and when. */
@@ -194,7 +193,7 @@ function Featured({ c, signIn }: { c: CompanionListItem; signIn: boolean }) {
       <FaceLoop id={c.id} radius={18}>
         <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={144} />
       </FaceLoop>
-      <strong>{first(c.name)}</strong>
+      <strong>{shortName(c.name)}</strong>
       <Action c={c} signIn={signIn} />
     </li>
   );

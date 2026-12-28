@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ImportMemoryNote } from "./held-history";
+import { shortName } from "@/lib/names";
 
 /**
  * After Create, for a character that came through "Bring their history" (lib/import-history.ts): what became of the
@@ -8,7 +9,7 @@ import type { ImportMemoryNote } from "./held-history";
  * browser, why, and where they turn up. Shown above the builder's "Who should they meet?".
  */
 export default function ImportMemory({ note, name }: { note: ImportMemoryNote; name: string }) {
-  const first = name.trim().split(/\s+/)[0] || "They";
+  const first = shortName(name) || "They";
   if (note.kind === "held") {
     return (
       <p className="notice import-memory" role="status" data-track-area="import-memory">

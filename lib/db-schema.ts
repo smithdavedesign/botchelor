@@ -1134,6 +1134,11 @@ alter table companion_threads add column if not exists met_venue text;
 alter table companion_threads add column if not exists met_phase text;
 alter table companion_threads add column if not exists met_as text;
 alter table companion_threads add column if not exists met_at timestamptz;
+-- 2026-12-27: a character its person brought from another app to carry on with (/import, lib/brought.ts): where from,
+-- when, and how the first text got written (ThreadBrought: none of their words, which are the thread's left_off facts).
+-- hello_at: when a page last asked for that first text, so two tabs never draw it twice (lib/brought-hello.ts).
+alter table companion_threads add column if not exists brought jsonb;
+alter table companion_threads add column if not exists hello_at timestamptz;
 create index if not exists companion_threads_user_idx on companion_threads (user_id, last_at desc);
 create table if not exists companion_messages (
   id text primary key,
@@ -5170,6 +5175,10 @@ create table if not exists bans (
 -- cover a claimed character only from this moment on (lib/ml-consent.ts consentedCharactersSql), as a linked agent's do.
 alter table characters add column if not exists claimed_at timestamptz;
 
+-- 2026-12-27: when its person brought it here from another app with a few words about it (/import, lib/brought.ts). What
+-- they didn't say stays empty (no traits, no want, no dealbreaker) and nothing makes it up. Null for everyone else.
+alter table characters add column if not exists brought_at timestamptz;
+
 -- Originality as our metadata (lib/originality-concept.ts recordOriginality; David, 2026-11-20: "keep the grading as a
 -- metadata thing for our system"): the 0-100 score of the sheet as it was last saved, and when. People never see it;
 -- the builder shows what to change instead, and only once a character has been on a date.
@@ -5948,9 +5957,8 @@ create table if not exists landing_counts (
   n integer not null default 0,
   primary key (day, source, path)
 );
--- Someone who said they're under 18 in a companion chat, on the site or over MCP (lib/minor-flags.ts): their
--- conversations are deleted when they say it, and the id waits here for an admin (/admin/reports) to confirm (the
--- account and all its data are deleted) or clear the flag. While a row is here every companion chat of theirs is closed.
+-- Someone who said they're under 18 (lib/minor-flags.ts): the id waits here for an admin (/admin/reports) to confirm (the
+-- account and all its data are deleted) or clear the flag. While a row is here everything for adults is closed to them.
 create table if not exists minor_flags (
   user_id text primary key,
   surface text not null,
@@ -5960,6 +5968,9 @@ create table if not exists minor_flags (
 insert into minor_flags (user_id, surface, declared_at)
   select user_id, 'companion', min(minor_declared_at) from companion_threads where minor_declared_at is not null group by user_id
   on conflict (user_id) do nothing;
+-- False past a few a day from one address (lib/minor-flags.ts MINOR_FLAGS_PER_ADDRESS): the id is closed all the same, and
+-- /admin/reports lists it folded.
+alter table minor_flags add column if not exists queued boolean not null default true;
 -- A payment record is kept after an account is deleted, as tax rules ask, with nothing in it that points at the person
 -- (lib/account.ts): its user_id is cleared.
 alter table orders alter column user_id drop not null;

@@ -28,8 +28,10 @@ export default async function CompanionMessagesPage({ params }: { params: Promis
   const auth = authFromCookieStore(store);
   const access = await companionAccessFromCookies(db, auth, store);
   const here = `${companionThreadHref(id)}/messages`;
-  if (!access) noThread(auth, here);
+
+  if (!access) return noThread(db, auth, store, here);
   const [r, messages] = await Promise.all([getThread(db, access.userId, id), deletableMessages(db, access.userId, id)]);
-  if (!r.ok || !messages) noThread(auth, here);
+
+  if (!r.ok || !messages) return noThread(db, auth, store, here);
   return <DeleteMessages threadId={id} character={r.view.character} initial={messages} />;
 }

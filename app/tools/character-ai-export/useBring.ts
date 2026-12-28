@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { queueEvent } from "@/app/engagement";
 import { useT } from "@/app/I18nProvider";
-import { chatHandoff, characterText, type ExportCharacter, type ExportChat } from "@/lib/cai-export";
+import { chatHandoff, characterText, lastExchange, type ExportCharacter, type ExportChat, type ImportHandoff } from "@/lib/cai-export";
 import { IMPORT_CAI_PATH, IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 
 /**
@@ -33,8 +33,16 @@ export function useBring() {
         if (check.underageChat(chat.lines.map((l) => l.text).join("\n"), chat.name)) return setError(t(check.CHAT_UNDER_18));
       }
 
+      const left: ImportHandoff = chat
+        ? {
+            ...chatHandoff(chat, character),
+            // "I said": on /import these are the person's own words to the character about the two of them.
+            leftOff: lastExchange(chat, (who, words) => (who === "them" ? t("{name} said: “{words}”", { name: chat.name, words }) : t("I said: “{words}”", { words }))),
+          }
+        : { text: character ? characterText(character) : "", history: "" };
+
       try {
-        sessionStorage.setItem(IMPORT_HANDOFF_KEY, JSON.stringify(chat ? chatHandoff(chat, character) : { text: character ? characterText(character) : "", history: "" }));
+        sessionStorage.setItem(IMPORT_HANDOFF_KEY, JSON.stringify(left));
       } catch {
         return setError(t("This browser won't let one page hand them to the next (a private window?). Save the chat as text, then paste it in."));
       }

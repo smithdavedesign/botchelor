@@ -218,14 +218,14 @@ export async function peopleForDate(db: Db, a: string, b: string, episodeId: str
               p.id as person_id, p.name as person_name, p.pronouns as person_pronouns, p.note as person_note, p.deceased as person_deceased,
               p.visibility as person_visibility
          from social_ties t
-         join characters f on f.id = t.from_id and ${listedSql("f")}
-         left join characters o on o.id = t.to_id and ${listedSql("o")}
+         join characters f on f.id = t.from_id and ${listedSql("f", "$4::text")}
+         left join characters o on o.id = t.to_id and ${listedSql("o", "$4::text")}
          left join social_people p on p.id = t.to_person_id and p.holder_id = t.from_id
         where (t.from_id = $1 or t.to_id = $1) and t.status = 'active' and t.visibility <> 'private' and t.layer = any($2::text[])
           and (o.id is not null or p.id is not null)
         order by t.closeness desc, t.id
         limit $3`,
-      [id, [...LINE_LAYERS], TIES_READ],
+      [id, [...LINE_LAYERS], TIES_READ, viewer],
     );
   const [named, tiesA, tiesB] = await Promise.all([
     db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1::text[])`, [[a, b]]),

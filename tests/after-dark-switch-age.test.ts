@@ -81,6 +81,19 @@ async function setup() {
 }
 
 describe("switching a character into After Dark", () => {
+  it("says the same of somebody else's as of one that never was, whoever it's named after", async () => {
+    const { owner, post } = await setup();
+    const said = async (id: string) => {
+      const res = await post(id);
+
+      return { status: res.status, body: await res.json() };
+    };
+
+    const copy = { bio: "Runs a bar in a city of eight reactors and punches above her weight." };
+    expect((await said(await character(owner, "Tifa Lockhart", copy))).body.error).toBe("franchise");
+    expect(await said(await character(randomUUID(), "Tifa Lockhart", copy))).toEqual(await said(randomUUID()));
+  });
+
   it("lets a grown-up in after both checks, and keeps the verdict until the sheet or portrait changes", async () => {
     const { owner, post } = await setup();
     const model = judge();

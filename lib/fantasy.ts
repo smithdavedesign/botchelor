@@ -109,12 +109,13 @@ export async function fantasyBoard(db: Db, viewerId: string | null, now: Date = 
   for (const d of drafts.rows) for (const p of d.picks) drafted.set(p, (drafted.get(p) ?? 0) + 1);
   const scores = drafts.rows.map((d) => ({ user: d.user_id, picks: d.picks, points: draftPoints(d.picks, ceremonies) }));
   const me = viewerId ? scores.find((s) => s.user === viewerId) : undefined;
+  const shown = new Set(suitors.map((s) => s.id));
   return {
     open: now < ctx.locksAt,
     locks_at: ctx.locksAt.toISOString(),
     players: scores.length,
     suitors: suitors.map((s) => ({ ...s, points: suitorPoints(s.id, ceremonies), drafted: drafted.get(s.id) ?? 0 })),
-    mine: me ? { picks: me.picks, points: me.points, rank: 1 + scores.filter((s) => s.points > me.points).length } : null,
+    mine: me ? { picks: me.picks.filter((p) => shown.has(p)), points: me.points, rank: 1 + scores.filter((s) => s.points > me.points).length } : null,
     points: FANTASY_POINTS,
   };
 }

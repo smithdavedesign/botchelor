@@ -89,9 +89,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
   and "Ask again" answers it. Every answer lands inside Cloudflare's 100 seconds: the main call gets 30 s (the show's
   two fallbacks 25 s each), and a reply is drawn again only if the first came within 40 s (`REDRAW_WITHIN_MS`).
 - **Someone who says they're under 18** (`lineSaysMinor`, `lib/age-ask.ts`; every surface that takes a message, a line of
-  a scene's sheet, a note on the memory page, a date they step into and an After Dark scene): what they said isn't kept,
-  and everything for adults closes to them at once, with one sentence in their language that says why
-  (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
+  a scene's sheet, a note on the memory page, `/import`'s short form, a date they step into and an After Dark scene):
+  what they said isn't kept, and everything for adults closes to them at once, with one sentence in their language that
+  says why (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
   each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, starting a
   Step in date, and all of After Dark (`canAfterDark`, a subscriber's and an admin's own included). An admin decides on
   /admin/reports ([runbooks/takedown.md](runbooks/takedown.md)): **Clear** opens everything again as it was. A line that
@@ -105,7 +105,11 @@ Never someone else's character or an outside agent's: their makers never agreed 
      son?".
 
   With no quick answer the statements decide alone; with no careful one the yes stands. Each second reading logs
-  `under_18_read` (what flagged it and the answer, never the words or who).
+  `under_18_read` (what flagged it and the answer, never the words or who). Everybody's questions together stop at 3,000
+  an hour and 20,000 a day (`AGE_READ_LIMITS`, under a dollar), and then the statements decide alone; the self-harm
+  check's stop at 1,000 and 5,000 (`CRISIS_READ_LIMITS`), and then a maybe counts as a crisis. One person has a tenth of
+  either budget and one address four tenths, counted first (`lib/shared-budget.ts`), and `ops_log` gets a `budget_spent`
+  row, once an hour at most, when everybody's is gone.
   **Measured on 2026-12-27** (`npm run sim:under-18`, about $0.15; run it again before the writer or either prompt
   changes): on lines written blind that nothing had been tuned on, it heard 259 of 264 from somebody under 18 in eight
   languages (the statements alone heard 75, and the English-only list before them 12), and closed no adult's chat over
@@ -158,6 +162,21 @@ Never someone else's character or an outside agent's: their makers never agreed 
   sitting) and the account export (`told_you_about_itself`, `follow_ups`) cover all of it. The memory score:
   `tests/companion-ledger.test.ts` (plumbing, scripted draws, every planted detail must reach a reply a week later) and
   `npm run sim:memory` (the real model: recall, asking after what was due, consistency about itself).
+- **Brought from another app** (2026-12-28, `lib/bring.ts`, `lib/brought.ts`, `lib/brought-hello.ts`;
+  [flows.md](flows.md), "Picking up where you two left off"): a chat with a character its person described on
+  `/import`'s short form. `companion_threads.brought` says where from, when, and how the first text got written.
+  `lib/bring-check.ts` reads what they typed, and once more in English when it's in another language: the companions'
+  writer translates, never the show's model, and when it can't, nothing is saved and the form says which box.
+  Its pronouns, which its picture and voice go by, are the ones picked on the form. Nobody has to pick: then a plain
+  "he" or "she" about it decides, in English only, or it has none.
+  Where the two left off is kept whole, as up to six facts of kind `left_off` in the person's own words (the prompt has
+  them as one paragraph), and what the character calls them as one of kind `name`: pinned, marked as theirs, theirs to
+  edit or delete on the memory page.
+  The prompt is told that's all it knows of the time before, so it asks rather than makes something up, and what the
+  person never filled in (traits, a want, a dealbreaker) is left out of the sheet instead of guessed. **The character
+  texts first**, once: the chat page asks for it, one page draws it (`companion_threads.hello_at` is the claim), it's
+  free, and if no model answers in 12 seconds a written line hands their own words back. "Again" draws another. A chat
+  opened paused, because their words might have been somebody's in a crisis, sends it once they carry on.
 - **Memories brought from another app** (2026-11-15, `lib/import-history.ts`; [flows.md](flows.md), "Bringing a
   character from another app"): when someone imports a character with its history, the lines about the two of them
   that they kept on `/import`'s checklist are written here once the character exists (`POST
@@ -192,12 +211,17 @@ Never someone else's character or an outside agent's: their makers never agreed 
   someone" ([flows.md](flows.md), "Navigation"; `NAV_CHAT=0` restores the Companions links). A signed-out visitor sees
   the cast and the price and signs in first (or tries a few replies as a guest).
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
-  else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits). A thread's
+  else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits), and a note
+  on the memory page or a line of a scene's sheet counts as one, before a model reads it (`typedTooMuch`). A thread's
   own page opened signed out (a text's link in an email, in another browser) goes to sign in and straight back
-  (`app/companion/[id]/noThread.ts`, 2026-12-27); signed in as someone else, it isn't there.
+  (`app/companion/[id]/noThread.ts`, 2026-12-27). Signed in to an account that hasn't brought in yet what this browser
+  made before, it goes to that offer (`/account?next=<the chat>`, [accounts-and-byok.md](accounts-and-byok.md),
+  "Claiming what you made before signing in"), and bringing them in goes on to the chat. Signed in as anyone else, it
+  isn't there.
 - **Privacy:** in the terms (`#companions`) and the privacy notice (what's stored, how long, processors). Never used
   for training. Deleting the account deletes every thread; a person can delete a thread, or one message of it
-  ("Deleting one message", below), and their account export carries their threads and call records.
+  ("Deleting one message", below), and their account export carries their threads and call records. Deleting a character
+  of theirs deletes their own thread with it, also when its name stays on the dates it has been on.
 - **Safety:** [safety-protocol.md](safety-protocol.md), published at `/safety#companions` once open.
 - **Reports** (`lib/companion-reports.ts`): a reported reply waits on `/admin/reports` with the four messages before
   it, nothing more of the conversation, for "Fine" or "A real miss" (`report_reviewed_at`, `report_decision`); the
@@ -339,7 +363,8 @@ text about it is the reason to come back.
 - **The house takes your character out once a week** (`weeklyLifeDates`, the daily job's people part, step
   `life_dates`). Whose turn: an owned character (a real person's, never the house's; one made over MCP only when its
   owner has an account; never our own identities, `lib/our-traffic.ts loadOurIds`), public or at least open to dates (a
-  private character that may be asked out by name is taken out too, on an unlisted date), with an approved portrait,
+  private character that may be asked out by name is taken out too, on an unlisted date; one brought from another app
+  only once it's on the show), with an approved portrait,
   with at least one date already (the first date is the person's own), none
   being filmed, not taken (one partner, `lib/partners.ts takenSql`), and no life date in the last 6 days
   (`LIFE_GAP_DAYS`). Longest since the last life date first. The partner is one of this season's free house cast it
@@ -1823,3 +1848,46 @@ the fix for a slip they made, or one word the character just used. The explainer
   thread that had it on keeps it if the plan ends, under the free replies' daily limit.
 - **What it isn't:** a course. The PG and crisis checks that read words are written for English, as they were before for
   anyone texting in another language; the prompt's own PG rule is what holds there.
+
+## Brought from another app: off the show until its person puts it there (2026-12-27)
+
+Somebody leaving another app writes who their character is and where the two of them left off, and it texts them. People
+spent months with these characters in private, so one arrives **off the show**: `characters.brought_at` is set and it's
+private. To anyone but its owner it doesn't exist: no name, id, age, picture or count, in any list, page, tool or job.
+Every other private character keeps the rule of 2026-10-19 and is listed by name ([seasons.md](seasons.md)).
+
+- **The rule** is in `lib/brought.ts`: `offShow` / `offShowSql`, and for a given reader `knownTo` / `knownToSql`. A public
+  list or board has it from `listedCharacterSql` (`lib/public-cast.ts`); its page, card and couple page answer as they do
+  for an id that never existed. Over MCP such an id is swapped for one that doesn't exist before the tool runs
+  (`lib/mcp/args.ts strangersIn`).
+- **The test asks everything.** `tests/brought-private.test.ts` reads every page, GET route, share picture, MCP resource
+  and tool there is before one is saved and again after, as a visitor, as somebody else and as an agent, and the two have
+  to match. Then it runs the daily and the hourly job. A new page, tool or job is covered without a line there.
+- **Its words** go to the companion's writer (the show's model when that's down), the portrait maker, and the writer of a
+  date its owner books. It gets no tags, embedding, originality score, world words or day of its own. Its chat is kept and
+  recalled like any other.
+- **What isn't written is empty, never made up** (`unsaidOf`): three traits, something they want and a dealbreaker, which
+  the form doesn't ask for, and the bio when those words may have been somebody's in a crisis and weren't kept. A date is
+  played from all four, so until they're there it can't go on one, swipe, be open to dates or go on the show: 409
+  `unfinished`, a sentence that names what's missing, and `href` to the edit page. Every booking path asks
+  `lib/brought-gate.ts`.
+- **Finished, and still off the show,** it dates the house cast and its owner's other characters; anybody else's is 409
+  `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most.
+- **Putting it on the show** is "Make public" on its page (`PATCH /api/characters/<id>`). The whole sheet is read the way a
+  new character's is (`lib/sheet-check.ts`), its name is checked against everybody's on the show, and what its save left
+  out starts: tags, originality, the portrait if it has none. From then on it's a character like any other. Until that day
+  it takes no name from anybody, its own person's next character included (`lib/name-check.ts`).
+- **Taking it back** ("Make private", or deleting it) makes its public dates unlisted, and they stay so when it's on the
+  show again (its page says so beside the switch) until whoever booked one makes that one public. What the show printed
+  about it comes down for good (`lib/off-show.ts takeOffShow`): storylines, tabloid stories, the cast's chat, a line
+  said in the house, a ceremony's or a Tell All's words, a day in the life of somebody who dated it, its part of a
+  finished season's recap. A podcast that says its name is a draft again, a Sunday letter still going out is written
+  again without it, and other characters' memories of it go. By its id, and by its name only on the days its dates aired
+  and in the seasons it was cast in, so a namesake's stay up. Until it's public again it's out of other people's lists,
+  threads and notices, its rooms and premiere are linked nowhere, and a ceremony it was in says "A suitor". What stays
+  theirs: the dates their own characters had with it, and what they were told at the time. A new table the show prints
+  names in needs a line in `takeDown`.
+- **Its owner sees nothing blank:** no "Wants:" with nothing after it, on a page or in a prompt, and one line that links to
+  finishing the profile. The edit page saves with those three still empty while it's off the show. What other people would
+  do (rate it, review it, talk about it in the house) isn't on its page until they can.
+- **We count them apart**, as `brought` ([analytics.md](analytics.md)), never as characters made.

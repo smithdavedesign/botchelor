@@ -52,8 +52,8 @@ codes are private. Reading it changes nothing.
     optional fields for one: the credit);
   - signed in, none can apply: why, per character, and make or bring one;
   - signed out with characters: "Sign in to apply" (`/account?next=` the invite);
-  - no character: **Make your character** (`/create?next=` the invite) and **Bring your character** (`/import`, the
-    Character.AI importer).
+  - no character: **Make your character** (`/create?next=` the invite) and **Bring your character** (`/import?from=casting`, the
+    importer's paste box, which ends in the builder).
 - **Used by this person**: how the application stands (shortlisted, withdrawn, turned down) and the date with the lead,
   or its retry button.
 - **Closed, unknown, expired, or used by someone else**: one friendly line and a link to /casting.

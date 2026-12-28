@@ -72,11 +72,11 @@ function orElse<T, F>(what: string, read: Promise<T>, fallback: F): Promise<T | 
 /** The pair and what the viewer may see of it: the public layer, or an owner's (their own dates and plans). */
 async function load(a: string, b: string) {
   const db = await getDb();
+  const viewerId = userIdFromCookieStore(await cookies());
   // As much at once as each step allows (2026-11-04 performance audit: one after another, an owner's couple page waited
   // on 25 database round trips in a row, ~70 ms each from New York to the database in Oregon).
-  const [ca, cb, rel] = await Promise.all([getPublicCharacter(db, a), getPublicCharacter(db, b), loadRelationship(db, a, b)]);
+  const [ca, cb, rel] = await Promise.all([getPublicCharacter(db, a, viewerId), getPublicCharacter(db, b, viewerId), loadRelationship(db, a, b)]);
   if (!ca || !cb) return null;
-  const viewerId = userIdFromCookieStore(await cookies());
   // Who owns each, from the characters themselves.
   const owners = [ca, cb].map((c) => ({ id: c.id, owner_id: c.owner_id, is_house: c.house }));
   const owner = viewerId !== null && owners.some((o) => o.owner_id === viewerId);
@@ -176,7 +176,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // Worth a place in search, as the sitemap lists couples (lib/seo.ts): read beside the names; a failed read keeps it listed.
   const worthP = orElse("whether search lists them", getDb().then((db) => coupleIndexable(db, lo, hi)), true);
   // A failed read (the pool busy: on 2026-11-21 this one broke the page, #1948) titles the page without their names.
-  const pair = await orElse("the title's names", getDb().then((db) => Promise.all([getPublicCharacter(db, a), getPublicCharacter(db, b)])), null);
+  const viewerId = userIdFromCookieStore(await cookies());
+  const pair = await orElse("the title's names", getDb().then((db) => Promise.all([getPublicCharacter(db, a, viewerId), getPublicCharacter(db, b, viewerId)])), null);
   if (!pair) return { title: t("Their blind dates and how it's going · Botchelor"), alternates: { canonical: `/couples/${lo}/${hi}` } };
   const [ca, cb] = pair;
   if (!ca || !cb) return { title: t("Couple not found · Botchelor"), robots: { index: false, follow: false } };

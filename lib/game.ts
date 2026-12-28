@@ -6,7 +6,8 @@ import type { StoredWishes } from "./wishes";
 import { tipLine } from "./choices";
 import { innerForViewer, type SeeAgain, type StoredInner } from "./inner-life";
 import type { CharacterSheet, DateHistory, EngineVersion, SideOutcome, SoulSignals, VariableArc } from "./engine";
-import { approvedPortraitSelect, portraitPathSql } from "./portrait-sql";
+import { approvedPortraitSelect, portraitForSql, portraitPathSql } from "./portrait-sql";
+import { knownToSql, offShowSql, unsaidOf, type Unsaid } from "./brought";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
 import { isHouseBotSql } from "./house-bots";
@@ -676,9 +677,9 @@ select e.id, e.setting, e.goals, e.scenes, e.twist, e.finale, e.ending, e.drama_
        e.best_line, e.box_score, e.confessionals, e.confessionals_shared, e.sides, e.setup, e.transcript, e.afterglow, e.status, e.wishes, e.inner_life, e.ending_detail,
        coalesce((e.generated_with->>'transcript_partial')::boolean, false) as transcript_partial,
        e.performed_by = 'agent' as agent_recap,
-       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance, ${portraitPathSql("a")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
+       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance, ${portraitForSql("a", "$1::text")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
        (a.visibility = 'private' and a.owner_id is distinct from $1::text) as a_private,
-       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance, ${portraitPathSql("b")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
+       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance, ${portraitForSql("b", "$1::text")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
        (b.visibility = 'private' and b.owner_id is distinct from $1::text) as b_private,
        cra.handle as a_credit_handle, cra.display_name as a_credit_name, crb.handle as b_credit_handle, crb.display_name as b_credit_name,
        coalesce($1::text in (a.owner_id, b.owner_id), false) as is_creator,
@@ -835,7 +836,7 @@ function toView(row: EpisodeRow): EpisodeView {
 export async function getEpisodeView(db: Db, id: string, viewerId: string | null): Promise<EpisodeView | null> {
   // With each side's show-kit faces (lib/show-shots.ts) in the same round trip: a line shows its speaker's expression.
   const { rows } = await db.query<EpisodeRow & { a_shots: Record<string, string> | null; b_shots: Record<string, string> | null }>(
-    `select q.*, ${shotsJsonSql("q.a_id")} as a_shots, ${shotsJsonSql("q.b_id")} as b_shots from (${EPISODE_SELECT} where e.id = $3) q`,
+    `select q.*, ${shotsJsonSql("q.a_id", "$1::text")} as a_shots, ${shotsJsonSql("q.b_id", "$1::text")} as b_shots from (${EPISODE_SELECT} where e.id = $3) q`,
     [viewerId, REPORT_HIDE_THRESHOLD, id],
   );
   const row = rows[0];
@@ -1149,8 +1150,8 @@ export async function listMyEpisodeCards(
   }>(
     `select e.id, e.ending, e.revealed_at is not null as revealed, e.status, e.visibility,
             e.creator_id = $1 as is_host,
-            a.id as a_id, a.name as a_name, a.avatar_hue as a_hue, a.is_house as a_house, ${portraitPathSql("a")} as a_portrait,
-            b.id as b_id, b.name as b_name, b.avatar_hue as b_hue, b.is_house as b_house, ${portraitPathSql("b")} as b_portrait
+            a.id as a_id, a.name as a_name, a.avatar_hue as a_hue, a.is_house as a_house, ${portraitForSql("a", "$1::text")} as a_portrait,
+            b.id as b_id, b.name as b_name, b.avatar_hue as b_hue, b.is_house as b_house, ${portraitForSql("b", "$1::text")} as b_portrait
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
@@ -1216,16 +1217,22 @@ export function dealbreakerPointsRowsSql(points: `$${number}`, from: `$${number}
 /** How many of the creator's characters the builder offers to send on another date. */
 export const MY_CHARACTERS_SHOWN = 20;
 
+/** `unfinished`: brought here from another app without all a date is played from (lib/brought.ts unsaidOf). */
+export type MyCharacter = CharacterRef & { private?: boolean; unfinished?: true };
+
 /** The user's own characters, newest first, so the builder can send one on another date (M4). */
-export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARACTERS_SHOWN): Promise<CharacterRef[]> {
-  const { rows } = await db.query<CharacterRef>(
-    `select c.id, c.name, false as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait from characters c
+export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARACTERS_SHOWN): Promise<(MyCharacter & { private: boolean })[]> {
+  const { rows } = await db.query<CharacterRef & { private: boolean; brought: boolean; bio: string; traits: string[]; want: string; dealbreaker: string }>(
+    `select c.id, c.name, false as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.visibility = 'private' as private,
+            c.brought_at is not null as brought, c.bio, c.traits, c.want, c.dealbreaker
+       from characters c
       where c.owner_id = $1 and not c.is_house
       order by c.created_at desc, c.id
       limit $2`,
     [userId, limit],
   );
-  return rows;
+
+  return rows.map(({ brought, bio, traits, want, dealbreaker, ...c }) => ({ ...c, ...(brought && unsaidOf({ bio, traits, want, dealbreaker }).length ? { unfinished: true as const } : {}) }));
 }
 
 /**
@@ -1252,6 +1259,12 @@ export type PublicCharacter = {
   made_by_agent: boolean;
   /** Its owner made it private: everyone else sees only its name (characters.visibility). */
   private: boolean;
+  /** Brought here from another app (lib/brought.ts): the show deals it no news of its own. */
+  brought: boolean;
+  /** Private, and brought here from another app: nobody but its owner is ever handed it (lib/brought.ts). */
+  off_show: boolean;
+  /** What it still lacks for a date (lib/brought.ts unsaidOf). */
+  unsaid: Unsaid[];
   /** Who owns it (server-only use: the private check), null for a house character. */
   owner_id: string | null;
   /** A BYOK intro clip, or null. A Veo clip plays from /api/assets/<id>/video; an old Sora one is only a still. */
@@ -1269,13 +1282,16 @@ export type PublicCharacter = {
   pg_flags: PgField[];
 };
 
-/** A character's public persona. Its private facts are stripped (lib/extras.ts publicExtras): the owner's page reads them itself. */
-export async function getPublicCharacter(db: Db, id: string): Promise<PublicCharacter | null> {
+/**
+ * A character's public persona. Its private facts are stripped (lib/extras.ts publicExtras): the owner's page reads them
+ * itself. Null for an unknown id, and for one off the show (lib/brought.ts) unless `viewer` owns it.
+ */
+export async function getPublicCharacter(db: Db, id: string, viewer: string | null = null): Promise<PublicCharacter | null> {
   // One statement, its approved portrait and clip included (approvedPortraitId, approvedClipId, approvedClipIsVideo):
   // three round trips in a row were most of a character page's first wait (2026-11-04 performance audit). Whether the
   // clip is a video comes from its url's first 16 characters, so the stored video isn't read (lib/assets.ts).
   const { rows } = await db.query<
-    Omit<PublicCharacter, "portrait_asset_id" | "clip_asset_id" | "clip_is_video" | "pg_flags"> & {
+    Omit<PublicCharacter, "portrait_asset_id" | "clip_asset_id" | "clip_is_video" | "pg_flags" | "unsaid"> & {
       dealbreaker: string;
       portrait_asset_id: string | null;
       clip_asset_id: string | null;
@@ -1284,7 +1300,7 @@ export async function getPublicCharacter(db: Db, id: string): Promise<PublicChar
   >(
     `select c.id, c.name, c.age, c.bio, c.traits, c.appearance, c.want, c.dealbreaker, c.is_house as house, c.avatar_hue as hue, c.pronouns, c.voice,
             coalesce(c.extras, '{}'::jsonb) as extras, c.this_week, c.created_via = 'mcp' as made_by_agent,
-            c.visibility = 'private' as private, c.owner_id,
+            c.visibility = 'private' as private, c.brought_at is not null as brought, ${offShowSql("c")} as off_show, c.owner_id,
             (${approvedPortraitSelect("c.id")}) as portrait_asset_id,
             clip.id as clip_asset_id, coalesce(left(clip.url, 16) like 'data:video/mp4;%', false) as clip_is_video
        from characters c
@@ -1293,15 +1309,15 @@ export async function getPublicCharacter(db: Db, id: string): Promise<PublicChar
           where a.character_id = c.id and a.kind = 'clip' and a.review_status = 'approved' and a.url is not null and a.content_rating = 'pg'
           order by a.created_at desc limit 1
        ) clip on true
-      where c.id = $1`,
-    [id],
+      where c.id = $1 and ${knownToSql("c", "$2::text")}`,
+    [id, viewer],
   );
   if (!rows[0]) return null;
-  // The dealbreaker is read only for the PG check: it stays the quiz's secret.
+  // The dealbreaker is read only for the PG check and for whether there is one: it stays the quiz's secret.
   const { dealbreaker: _quiz, portrait_asset_id, clip_asset_id, clip_is_video, ...row } = rows[0];
   const pg_flags = pgFlags(rows[0]);
   const shown = pgPublic(row);
-  return { ...shown, extras: publicExtras(shown.extras), portrait_asset_id, clip_asset_id, clip_is_video, pg_flags };
+  return { ...shown, extras: publicExtras(shown.extras), portrait_asset_id, clip_asset_id, clip_is_video, pg_flags, unsaid: unsaidOf(rows[0]) };
 }
 
 /** date_number: which date it was for the couple (absent on a first date), so its ending reads right. */

@@ -35,7 +35,7 @@ describe("the owner's controls", () => {
     expect(danger).toBeGreaterThan(settingsEnd);
     expect(html.slice(danger)).toMatch(/<button type="button" class="link-button danger">Delete Ira<\/button>/);
     // The browser's confirm still asks before anything goes.
-    expect(read("app/characters/[id]/OwnerControls.tsx")).toMatch(/async function remove\(\) \{\s*if \(!confirm\(`Delete \$\{props\.name\}\?/);
+    expect(read("app/characters/[id]/OwnerControls.tsx")).toMatch(/async function remove\(\) \{\s*if \(!confirm\(t\("Delete \{name\}\?/);
   });
 });
 

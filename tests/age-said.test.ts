@@ -11,7 +11,7 @@
  * exact, so a change that reads one more of them right shortens its list.
  */
 import { describe, expect, it } from "vitest";
-import { saysMinor, underageChat, underageLine } from "@/lib/age-said";
+import { saysMinor, underageChat, underageItem, underageLine } from "@/lib/age-said";
 import lines from "./fixtures/ages-in-chats.json";
 
 const STOPS: Record<string, string[]> = {
@@ -147,12 +147,14 @@ describe("a companion's own chat", () => {
   });
 });
 
-describe("both", () => {
+describe("what's read of a card or an export", () => {
   it("can't be made to stall: a line written to be slow is read as fast as any other", () => {
-    for (const part of ["a ", "I'm ", "1", "15 ", "only ", "she is just ", "歳", "十", "열 ", "aku masih ", "tengo solo apenas "]) {
+    for (const part of ["a ", "I'm ", "1", "15 ", "only ", "she is just ", "歳", "十", "열 ", "aku masih ", "tengo solo apenas ", "his son almost ", "just turned ", "born on the "]) {
+      const text = part.repeat(Math.floor(200_000 / part.length));
       const started = performance.now();
-      underageLine(part.repeat(Math.floor(200_000 / part.length)), NAME);
-      underageChat(part.repeat(Math.floor(200_000 / part.length)), NAME);
+      underageLine(text, NAME);
+      underageChat(text, NAME);
+      underageItem(text, NAME);
       // Tens of milliseconds here; what grows with the square of the length takes minutes.
       expect(performance.now() - started, JSON.stringify(part)).toBeLessThan(2_000);
     }

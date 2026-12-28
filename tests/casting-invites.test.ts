@@ -527,7 +527,7 @@ describe("the invite page (/casting/invite/[code])", () => {
     expect(html).toContain('href="/terms"');
     expect(html).toContain('href="/content-policy"');
     expect(html).toContain(`href="/create?next=${encodeURIComponent(invitePath(code))}"`);
-    expect(html).toContain('href="/import"');
+    expect(html).toContain('href="/import?from=casting"');
     expect(html).toContain(`/account?next=${encodeURIComponent(invitePath(code))}`);
     expect(html).not.toContain("Apply with");
     // The analytics count every invite as one page, never its code.

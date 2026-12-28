@@ -135,16 +135,18 @@ export function revealSteps(c: RevealInput): RevealStep[] {
   if (c.lines[0]) steps.push({ kind: "open", line: take(c.lines[0])! });
   const short = (f: NightFace) => f.name.split(/\s+/)[0];
   const exitOf = (f: NightFace) => c.exits.find((e) => e.id === f.id);
+  // No id: somebody who isn't there to be named any more (lib/ceremony.ts faceIn), so no line is theirs.
+  const lineOf = (f: NightFace) => (f.id ? take(lineWith(c.lines, short(f), used)) : null);
   if (c.finale && c.final_rose) {
     const faces = roseOrder([c.final_rose, ...c.runners_up], c.held_on);
     steps.push({ kind: "last_rose", faces, line: `One rose. ${faces.length === 1 ? "One face" : `${faces.length} faces`}.` });
-    steps.push({ kind: "goes_to", face: c.final_rose, line: take(lineWith(c.lines, `final rose goes to ${short(c.final_rose)}`, used) ?? lineWith(c.lines, short(c.final_rose), used)) });
+    steps.push({ kind: "goes_to", face: c.final_rose, line: take(lineWith(c.lines, `final rose goes to ${short(c.final_rose)}`, used)) ?? lineOf(c.final_rose) });
     for (const r of c.runners_up) steps.push({ kind: "home", face: r, line: null });
   } else {
     // Safe before the roses: the date rose first (earned on the night of the date), then the audience's save.
-    for (const f of [c.date_rose, c.saved]) if (f) steps.push({ kind: "safe", face: f, line: take(lineWith(c.lines, short(f), used)) });
-    const safe = new Set([c.date_rose?.id, c.saved?.id].filter(Boolean));
-    if (c.voted_out && !c.no_vote) steps.push({ kind: "vote", face: c.voted_out, line: take(lineWith(c.lines, short(c.voted_out), used)) });
+    for (const f of [c.date_rose, c.saved]) if (f) steps.push({ kind: "safe", face: f, line: lineOf(f) });
+    const safe = new Set([c.date_rose, c.saved].flatMap((f) => (f ? [f.id] : [])));
+    if (c.voted_out && !c.no_vote) steps.push({ kind: "vote", face: c.voted_out, line: lineOf(c.voted_out) });
     const roses = roseOrder(c.kept.filter((f) => !safe.has(f.id)), c.held_on);
     // The last rose is between the last of the kept and whoever the lead sends home; with no lead pick, every rose is plain.
     const last = c.lead_out && roses.length ? roses[roses.length - 1] : null;
@@ -153,10 +155,10 @@ export function revealSteps(c: RevealInput): RevealStep[] {
     if (last && c.lead_out) {
       steps.push({ kind: "last_rose", faces: roseOrder([last, c.lead_out], c.held_on + "last"), line: "One rose left. Two faces." });
       steps.push({ kind: "goes_to", face: last, line: null });
-      steps.push({ kind: "home", face: c.lead_out, line: take(lineWith(c.lines, short(c.lead_out), used)) });
+      steps.push({ kind: "home", face: c.lead_out, line: lineOf(c.lead_out) });
     }
     // The lead's second exit (no vote sent anyone home): after the last rose, the other one walks.
-    if (c.voted_out && c.no_vote) steps.push({ kind: "home", face: c.voted_out, line: take(lineWith(c.lines, short(c.voted_out), used)) });
+    if (c.voted_out && c.no_vote) steps.push({ kind: "home", face: c.voted_out, line: lineOf(c.voted_out) });
   }
   for (const f of [c.voted_out, c.lead_out, ...(c.finale ? c.runners_up : [])]) {
     const e = f ? exitOf(f) : null;

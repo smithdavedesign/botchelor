@@ -93,6 +93,12 @@ for the season, $7 at most; `SHOW_DAY_USD` overrides it, 0 stops it). Off, nothi
 hourly job opens and casts the season once; turned off again, it stops running and leaves the site. It goes on only
 when David says go.
 
+Before it opened (2026-12-26): four of the eight had settled on one partner in December and closed to dates, so a
+house-run islander's sheet is set to "open" while the show is on (lib/bot-island.ts `openTheVilla`). The switch went
+on 2026-12-28 with stand-ins cast in their places, so until the season starts each of the eight who is free takes
+theirs back (`seatTheEight`). Botchelor's January leaves the bombshell alone (`heldForIsland`); every islander still
+in is seated at a recoupling, not the mixer's six; and `/calendar` lists the show's nights.
+
 Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
 Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and
 a start date.

@@ -8,6 +8,7 @@
  * (app/alternatives/AlternativePage.tsx).
  */
 import { alternativesFresh, checkedMonth, listedApps, type AlternativeApp } from "./alternative-apps";
+import { bringOn } from "./bring";
 import { COMPANION_FREE_PER_DAY } from "./companion-shared";
 import { IMPORT_CAI_PATH } from "./import-character";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "./import-history";
@@ -112,7 +113,7 @@ export const ALTERNATIVES: readonly Alternative[] = [
     now: "Pick a character from the show and talk with them one to one as a Companion, or rebuild the one you miss with their name, story and the way they talk.",
     bring: {
       q: "Can I bring my Replika?",
-      a: "You can rebuild them. Write their name, what they're like and how they talk into the builder, and paste a few of your conversations into the import page's second box so they remember what matters. Botchelor isn't connected to Replika: you copy what you have, and nothing is fetched from your account there.",
+      a: "You can rebuild them. Write their name, what they're like and how they talk into the builder, and paste a few of your conversations into “Bring their history” on the import page so they remember what matters. Botchelor isn't connected to Replika: you copy what you have, and nothing is fetched from your account there.",
     },
   },
   {
@@ -125,7 +126,7 @@ export const ALTERNATIVES: readonly Alternative[] = [
     now: "Talk with a character from the show one to one as a Companion, or rebuild your Nomi's personality and backstory in the builder.",
     bring: {
       q: "Can I bring my Nomi?",
-      a: "You can rebuild them. Copy their name, backstory and the way they talk into the builder, and paste a few conversations into the import page's second box so they remember what matters. Botchelor isn't connected to Nomi: you copy what you wrote, and nothing is fetched from your account there.",
+      a: "You can rebuild them. Copy their name, backstory and the way they talk into the builder, and paste a few conversations into “Bring their history” on the import page so they remember what matters. Botchelor isn't connected to Nomi: you copy what you wrote, and nothing is fetched from your account there.",
     },
   },
   {
@@ -138,7 +139,7 @@ export const ALTERNATIVES: readonly Alternative[] = [
     now: "Talk with a character from the show one to one as a Companion, or rebuild your Kin's backstory and voice in the builder.",
     bring: {
       q: "Can I bring my Kin from Kindroid?",
-      a: "You can rebuild them. Copy their name, backstory, key memories and example messages into the builder, and paste a few conversations into the import page's second box so they remember what matters. Botchelor isn't connected to Kindroid: you copy what you wrote, and nothing is fetched from your account there. The show is PG, so a Kin written for adult chat keeps who they are and loses the scenes.",
+      a: "You can rebuild them. Copy their name, backstory, key memories and example messages into the builder, and paste a few conversations into “Bring their history” on the import page so they remember what matters. Botchelor isn't connected to Kindroid: you copy what you wrote, and nothing is fetched from your account there. The show is PG, so a Kin written for adult chat keeps who they are and loses the scenes.",
     },
   },
 ];
@@ -176,12 +177,15 @@ export function alternativeWords(
  */
 export const HISTORY_FAQ: { q: string; a: string } = {
   q: "Can I bring our chat history?",
-  a: `Not the transcript, but what matters in it. Paste a chat log, a lorebook, a scenario or example dialogue into the import page's second box: the show's paid model reads it once into at most ${HISTORY_ITEMS_MAX} short lines, and you tick and reword what stays. What's true of your character goes to their own facts, what happened between the two of you goes to what they remember about you as a Companion, and how they talk goes to their voice. The paste is sent once to the show's AI model to be read and we never store or log it; only the lines you keep are saved, and you can edit or delete them later.`,
+  a: `Not the transcript, but what matters in it. Paste a chat log, a lorebook, a scenario or example dialogue into “Bring their history” on the import page: the show's paid model reads it once into at most ${HISTORY_ITEMS_MAX} short lines, and you tick and reword what stays. What's true of your character goes to their own facts, what happened between the two of you goes to what they remember about you as a Companion, and how they talk goes to their voice. The paste is sent once to the show's AI model to be read and we never store or log it; only the lines you keep are saved, and you can edit or delete them later.`,
 };
+
+/** The other way in, for somebody who'd rather not copy anything: /import's short form (lib/bring.ts). */
+const SHORT_FORM = "Or skip the copying: say who they are and where you two left off, and they text you first, in a private chat.";
 
 /** Every page's questions, this app's first: the page and its FAQPage data read the same list. */
 export const alternativeFaq = (a: Alternative, env: Record<string, string | undefined> = process.env): { q: string; a: string }[] => [
-  a.bring,
+  bringOn(env) ? { ...a.bring, a: `${a.bring.a} ${SHORT_FORM}` } : a.bring,
   ...(importMemoriesOn(env) ? [HISTORY_FAQ] : []),
   ...SHARED_FAQ,
 ];

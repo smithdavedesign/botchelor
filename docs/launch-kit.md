@@ -34,13 +34,13 @@ as `direct` when the app or browser drops the referrer. For a new channel, follo
 
 Character.AI filed for Chapter 11 on 2026-10-12 and may wind down in early December; people there are looking for
 somewhere to take the characters they made. David said yes (2026-11-14) to posting in the subreddits where they
-gather. The door is `/import?from=cai`: the three steps to copy a character (Name, Description, Greeting, and the
-Tagline and Definition when there is one), paste, and when everything a date needs is in, the builder opens on Review;
-tick the box, Create, and the character is on a speed date with the cast (six lines, about a minute). Afterwards the
-character texts its creator about how it went (the verdict card's "Hear from …"). Since 2026-11-15 the page has a
-second, optional box for what the two of them built (a chat log, a lorebook): it comes over as up to eight short lines
-the person picks, never as a transcript ([flows.md](flows.md), "Bringing a character from another app"), so a post may
-say "bring what they remember" but not "bring your chats".
+gather. The door is `/import?from=cai`. Since 2026-12-28 it opens on a short form: who the character is, where the two
+of them left off, and the character texts first, in a chat that opens at once ([flows.md](flows.md), "Picking up where
+you two left off"). So a post may say "say where you two left off and they text you first", and must not say the
+character remembers anything, comes back, or is the same one: it knows what the person writes. Folded under it is the
+older way: the three steps to copy a character, the paste box, the builder, and a speed date with the cast (six lines,
+about a minute); a pasted chat comes over as up to eight short lines the person picks, never as a transcript. Somebody
+with a data export opens it at `/tools/character-ai-export` and brings a character from there.
 
 Ground rules for all three posts, learned from the entries above: post as yourself and say you made it; read the
 subreddit's rules on self-promotion first and ask a moderator where they're unclear (Reddit blocks rule lookups from

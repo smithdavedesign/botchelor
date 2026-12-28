@@ -2,9 +2,11 @@
  * The /characters hub (David, 2026-10-21: one Characters page, split three ways): the show's cast (house characters),
  * people's characters and agent-made ones, each a tab (lib/origin.ts says who made what). A private character
  * (characters.visibility; David, #309/#509) is listed in its tab and counted, by name only: no link, no portrait, no
- * traits or reviews. Its page shows only its name to anyone but its owner.
+ * traits or reviews. Its page shows only its name to anyone but its owner. One somebody brought here and hasn't put on
+ * the show isn't listed or counted at all (lib/brought.ts offShow).
  */
 import type { ArtStyle } from "./art-style";
+import { offShowSql } from "./brought";
 import { showStyleSql } from "./portrait-sql";
 import { portraitPathSql } from "./assets";
 import type { Db } from "./db";
@@ -83,10 +85,11 @@ const TAB_WHERE = {
   agents: `not c.is_house and c.created_via = 'mcp' and not ${ORIGINAL}`,
 } as const;
 /**
- * Listed at all: not a deleted account's ($1), and not someone's "you" from a step-in date (lib/step-in.ts: a seat at
- * the table, not a character). A private one is listed too, by name only (shown).
+ * Listed at all: not a deleted account's ($1), not someone's "you" from a step-in date (lib/step-in.ts: a seat at the
+ * table, not a character), and not one brought here that isn't on the show (lib/brought.ts). Any other private one is
+ * listed too, by name only (shown).
  */
-const LISTED = `c.owner_id is distinct from $1 and ${notPersonaSql("c")}`;
+const LISTED = `c.owner_id is distinct from $1 and ${notPersonaSql("c")} and not ${offShowSql("c")}`;
 
 /** A made-by tab, a page at a time, newest first. */
 export async function listTab(

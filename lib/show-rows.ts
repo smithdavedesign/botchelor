@@ -3,6 +3,7 @@
  * switch on (lib/bot-island-config.ts). One small query a show, and nothing at all while Botchelor is the only one.
  */
 import { showSwitchedOn } from "./bot-island-config";
+import { offShowDateSql } from "./brought";
 import type { Db } from "./db";
 import { portraitPathSql } from "./portrait-sql";
 import { seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatSlug } from "./season-format";
@@ -51,7 +52,8 @@ export async function showRows(db: Db, now: Date = new Date(), env: Env = proces
         ),
         state === "now"
           ? db.query<{ id: string }>(
-              `select w.id from watch_parties w join episodes e on e.id = w.episode_id where e.made_for = $1 and w.created_at >= $2 order by w.created_at desc limit 1`,
+              `select w.id from watch_parties w join episodes e on e.id = w.episode_id
+                where e.made_for = $1 and w.created_at >= $2 and not ${offShowDateSql("e")} order by w.created_at desc limit 1`,
               [r.show_id, r.starts_at],
             )
           : null,

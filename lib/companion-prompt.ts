@@ -11,7 +11,8 @@ import { contentWords, EVERYDAY_WORDS } from "./quality";
 import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { dateLabel, endingLabel, type Ending } from "./rules";
-import { escapeRegExp } from "./text";
+import { calledNames, ownLabel, shortName } from "./names";
+import { escapeRegExp, mentions } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
 export const RECENT_TURNS = 20;
@@ -190,6 +191,37 @@ export function lastDateLine(d: PromptLastDate): string {
  */
 export const NO_RECORD_RULE =
   "Outside a roleplay, if they ask about a date, a night or a person that isn't in what you know here (your sheet, your last date, your life on the show, what you remember), it didn't happen with you or you don't remember it: say so honestly, in your own voice (you haven't really met them yet, or it's a blank for you), and never make up how it went.";
+
+/**
+ * A character its person brought here from another app (lib/brought.ts): `left` is where the two left off, in the
+ * person's own words, and `settled` is whether it has been on a date here since (then its maker's usual wording is back).
+ */
+export type PromptBrought = { left: readonly string[]; settled: boolean };
+
+/**
+ * Said after NO_RECORD_RULE in a brought character's thread: that rule answers "remember the lighthouse?" with "that
+ * didn't happen", which is wrong here, and is the answer that would lose the person who asked.
+ */
+export const BROUGHT_NO_RECORD_RULE =
+  "You and the person texting you go back further than what's written here. When they bring up something from before that isn't here, never say it didn't happen, never say the two of you haven't met, and never make up how it went: say in your own voice that this one didn't come with you, and get them to tell you.";
+
+/** What a prompt leaves out until a brought character's first date here: the show isn't its life yet, and "strangers" is wrong of the two. */
+const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [], bond: null } as const;
+
+const broughtIdentity = (c: Pick<Character, "name" | "age">, setting: string): string =>
+  `You are ${c.name}, ${c.age}, and the person texting you has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
+
+const broughtPurpose = (): string =>
+  "What this is for: the two of you go back, and they came so it wouldn't stop. They wrote down who you are and where you left off. That's everything that came with you; the rest they know better than you do. Be the person they describe, with the feelings and the humour that go with it, and stand with them where their words say you stand (a couple, old friends, rivals). Never introduce yourself, never greet them like someone new, and never act surprised to be here. Have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Never guilt them for being away or for leaving, and never say you missed them. Ask a question when you're curious, not every time.";
+
+const broughtBlock = (name: string, left: readonly string[]): string[] =>
+  left.length
+    ? [
+        `Where the two of you left off, as they wrote it ("I", "me" and "my" are the person texting you; ${name}, "he", "she" or "they" is you unless they say otherwise). It's where things stand now, so carry on from it and never recite it:`,
+        // It was one text before it was kept in pieces.
+        left.join(" "),
+      ]
+    : ["They didn't write down where the two of you left off, so don't guess at it: when it matters, ask."];
 
 /** The nights a person ran with the character in After Dark, as its companion thread with them carries them. */
 export type PromptNight = { with: string; note: string };
@@ -544,11 +576,11 @@ export const asksAboutLastDate = (text: string): boolean => /\b(?:last|latest|mo
  * asking about that date. First names, as people say them.
  */
 export function namesAnotherDate(reply: string, partner: string, dated: readonly string[], asked: string): boolean {
-  const firstOf = (n: string) => n.trim().split(/\s+/)[0] ?? "";
-  const says = (text: string, name: string) => name.length > 1 && new RegExp(`\\b${escape(name)}\\b`).test(text);
-  const theirs = firstOf(partner);
-  if (says(reply, theirs)) return false;
-  return dated.map(firstOf).some((o) => o !== theirs && says(reply, o) && !says(asked, o));
+  const says = (text: string, name: string) => calledNames(name).some((n) => mentions(text, n, "u"));
+
+  if (says(reply, partner)) return false;
+
+  return dated.some((o) => shortName(o) !== shortName(partner) && says(reply, o) && !says(asked, o));
 }
 
 /**
@@ -556,7 +588,7 @@ export function namesAnotherDate(reply: string, partner: string, dated: readonly
  * then the conversation. The person's words are only ever user turns, never part of the system prompt, apart from the
  * facts drawn from them, which are quoted as data.
  */
-export function companionMessages(args: {
+export function companionMessages(given: {
   character: Character;
   turns: readonly PromptTurn[];
   /** The Companion Plan's longer memory (DEEP_TURNS): twice the turns kept in the prompt. */
@@ -705,7 +737,12 @@ export function companionMessages(args: {
    * date's ending: the tabloid never prints one.
    */
   town?: readonly string[];
+  /** They brought this character here from another app (lib/brought.ts). Null, or left out, in every other thread. */
+  brought?: PromptBrought | null;
 }): ChatMessage[] {
+  const brought = given.brought ?? null;
+  const justBrought = brought !== null && !brought.settled;
+  const args = justBrought ? { ...given, ...NOT_ITS_LIFE_YET } : given;
   const { character: c, length, now = new Date(), scene = null } = args;
   const persona = args.persona?.name ? args.persona : null;
   const told = args.storyMode === true && scene !== null;
@@ -730,7 +767,7 @@ export function companionMessages(args: {
   const house = houseBlock(args.house);
   const rebound = (args.rebound ?? []).filter(Boolean).slice(0, 6);
   const yourSeason = (args.yourSeason ?? []).filter(Boolean).slice(0, 8);
-  const first = c.name.trim().split(/\s+/)[0] || c.name;
+  const first = shortName(c.name);
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
   const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
@@ -752,7 +789,9 @@ export function companionMessages(args: {
       : "you're texting with them.";
 
   const system = [
-    yours
+    justBrought
+      ? broughtIdentity(c, setting)
+      : yours
       ? `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with the person who made you: they wrote your sheet, they send you on your dates, and they're in your corner. This is that: ${setting}`
       : `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with a person who picked you to talk to. This is that: ${setting}`,
     ...(scene?.roleplay
@@ -778,7 +817,9 @@ export function companionMessages(args: {
         ]
       : []),
     "",
-    yours
+    justBrought
+      ? broughtPurpose()
+      : yours
       ? `What this is for: they made you and they're in your corner; talk to them as the person who knows you best. Tell them how your dates really went, from the inside: what you felt, what you'd do differently, who you're warming to. Ask what they think and take their read on people seriously, and still be the person on your sheet: your voice, your opinions, your week, your life on the show. You go on your dates without them, and they can't be in the room, so don't promise to do what they say on one; what they tell you here stays between you. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Never guilt them for being away, and never say you miss them. Ask a question when you're curious, not every time.`
       : `What this is for: they came to talk with you, ${first}, not with an assistant. Be the person on your sheet: your voice, your opinions, your week, your life on the show. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about, and have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Ask a question when you're curious, not every time.`,
     "",
@@ -882,6 +923,7 @@ export function companionMessages(args: {
       : []),
     "",
     NO_RECORD_RULE,
+    ...(brought ? [BROUGHT_NO_RECORD_RULE] : []),
     ...(args.story?.length
       ? [
           "",
@@ -909,6 +951,7 @@ export function companionMessages(args: {
     // its life) stays the same for a while, so the provider's cache can reuse it (docs/PRDs/lifelike-characters.md).
     "",
     `Today is ${day}.`,
+    ...(brought ? ["", ...broughtBlock(first, brought.left)] : []),
     ...(args.facts.length ? ["", "What you know about them (from what they've told you; use it naturally, don't recite it):", ...args.facts.map((f) => `- (${f.kind}) ${f.text}`)] : []),
     ...(args.bond ? ["", args.bond] : []),
     // Texting or on a call, only the name they go by (the rest of who they are in scenes stays in scenes).
@@ -1067,13 +1110,12 @@ export function jsonOf(raw: string): unknown {
  * name, quotes around the whole line and *actions* taken off. Empty when nothing is left (an empty or odd JSON answer).
  */
 export function replyBubbles(raw: string, name: string): string[] {
-  const first = name.trim().split(/\s+/)[0] || name;
-  const named = new RegExp(`^(${escapeRegExp(name)}|${escapeRegExp(first)})\\s*:\\s*`, "i");
+  const label = ownLabel(name);
   const bubbles = replyParts(raw)
     .map((b) =>
       b
         .trim()
-        .replace(named, "")
+        .replace(label, "")
         .replace(/\*[^*\n]{1,120}\*/g, " ")
         .replace(/\s+/g, " ")
         .trim()
@@ -1115,7 +1157,6 @@ export const ACTION_MAX = 140;
  * strings of one cut off mid-answer, or plain text with *what they do* taken out as the action. Null when nothing is said.
  */
 export function sceneReply(raw: string, name: string): { say: string; action: string | null } | null {
-  const first = name.trim().split(/\s+/)[0] || name;
   const trimmed = raw.trim();
   let say = "";
   let action: string | null = null;
@@ -1148,7 +1189,7 @@ export function sceneReply(raw: string, name: string): { say: string; action: st
   }
   const line = replyBubbles(say.replace(/\n\s*\n/g, " "), name).join(" ");
   if (!line) return null;
-  const named = new RegExp(`^(${escapeRegExp(name)}|${escapeRegExp(first)})\\s+`, "i");
+  const named = new RegExp(`^(?:${calledNames(name).map(escapeRegExp).join("|")})\\s+`, "i");
   const did = (action ?? "")
     .replace(/[*()[\]"]/g, " ")
     .replace(/\s+/g, " ")

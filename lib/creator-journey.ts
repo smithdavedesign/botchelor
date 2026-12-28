@@ -3,7 +3,7 @@
  * a character, how many went on to each of the things a creator can do with one. Counted from the tables that are the
  * truth, never from clicks (named click events were dropped until 2026-11-16, and a click is not the thing anyway):
  *
- *   made a character      characters: made on the web, not a house character, not a step-in seat
+ *   made a character      characters: made on the web, not a house character, not a step-in seat, not brought from another app
  *   ran a Studio shoot    studio_pg_shoots: a shoot of their own, of any kind
  *   shared to the Gallery showcase_posts: a live post of their own
  *   has a follower        character_follows: someone else follows one of their characters
@@ -50,7 +50,7 @@ export async function loadJourney(db: Db, since: string, ours: readonly string[]
     `with makers as (
        select c.owner_id as id, max(c.created_at) as made_at
          from characters c
-        where not c.is_house and c.created_via = 'web' and c.owner_id is not null and ${notPersonaSql("c")} and c.created_at >= $1
+        where not c.is_house and c.created_via = 'web' and c.owner_id is not null and c.brought_at is null and ${notPersonaSql("c")} and c.created_at >= $1
         group by c.owner_id
      )
      select m.id as "user", m.made_at,

@@ -14,6 +14,7 @@ import { getThread, postFromCharacter, setCompanionModelForTests } from "@/lib/c
 import { COMPANION_FREE_PER_DAY } from "@/lib/companion-plan";
 import { companionNotice } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { handleTelegramUpdate, setTelegramFetchForTests, startTelegramLink, TELEGRAM_CODE_MINUTES, telegramLinkState, telegramSecretOk, telegramTextFromCharacter, telegramWebhookSecret, type TelegramUpdate } from "@/lib/telegram";
 import { botToken, setupCalls, siteProblem, TELEGRAM_COMMANDS, TELEGRAM_WEBHOOK_PATH, webhookSecret } from "@/scripts/telegram/setup.mjs";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -256,6 +257,24 @@ describe("a line typed in Telegram", () => {
     expect(said()[0].text).toContain("paused");
     expect(said()[0].reply_markup.inline_keyboard[0][0].url).toBe(`${BASE_URL}/companion/${me.threadId}`);
     expect(await used(me.id)).toBe(0);
+  });
+
+  it("answers them, and somebody under 18, when there's no reply left or the hour's are gone", async () => {
+    for (const spend of [
+      "insert into companion_usage (user_id, day, replies) values ($1, $2::date, 1000)",
+      "insert into rate_hits (bucket, key, at) select 'companion', $1, $2::timestamptz from generate_series(1, 1000)",
+    ]) {
+      const me = await linked();
+      const now = new Date();
+      await t.db.query(spend, [me.id, now.toISOString()]);
+      sent = [];
+      await hear(text(me.chatId, "I can't go on anymore."), now);
+      expect(said()[0].text).toContain("988");
+      expect(said()[0].reply_markup.inline_keyboard[0][0].url).toBe(`${BASE_URL}/companion/${me.threadId}`);
+      sent = [];
+      await hear(text(me.chatId, "I'm 15"), now);
+      expect(said()[0].text).toBe(UNDER_18_MESSAGE);
+    }
   });
 
   it("gives the reply back when none came", async () => {

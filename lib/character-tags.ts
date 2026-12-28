@@ -8,6 +8,7 @@
  * Status (single, seeing someone, taken, married) is never stored: it's read from the relationship graph's PUBLIC
  * columns (public_shown_stage, else public_stage), so a private date never says who someone is seeing.
  */
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { autoTags, parseOwnerTags, shownTags, type CharacterTag, type TagSource } from "./character-tags-shared";
 import { statusOf, statusOfStage, STATUSES, type Status, type TagId } from "./tags";
@@ -85,12 +86,12 @@ export async function setOwnerTags(db: Db, characterId: string, raw: unknown): P
 
 /**
  * The house's or the automatic tags, read again from the character as it is now (after a create or an edit). Never
- * touches an owner's pick.
+ * touches an owner's pick, and one off the show (lib/brought.ts) gets none.
  */
 export async function refreshAutoTags(db: Db, characterId: string): Promise<void> {
   const { rows } = await db.query<{ traits: unknown; bio: string; owned: boolean }>(
     `select traits, bio, exists (select 1 from character_tags t where t.character_id = c.id and t.source = 'owner') as owned
-       from characters c where id = $1`,
+       from characters c where id = $1 and not ${offShowSql("c")}`,
     [characterId],
   );
   const c = rows[0];
@@ -113,7 +114,7 @@ export const FILL_SCAN = 5000;
 export async function fillCharacterTags(db: Db, batch = FILL_BATCH): Promise<number> {
   const { rows } = await db.query<{ id: string; traits: unknown; bio: string }>(
     `select c.id, c.traits, c.bio from characters c
-      where not exists (select 1 from character_tags t where t.character_id = c.id) and ${notPersonaSql("c")}
+      where not exists (select 1 from character_tags t where t.character_id = c.id) and ${notPersonaSql("c")} and not ${offShowSql("c")}
       order by c.created_at, c.id limit $1`,
     [FILL_SCAN],
   );

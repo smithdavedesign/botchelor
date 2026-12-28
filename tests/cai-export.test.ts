@@ -3,7 +3,7 @@
  * out whole and in order, each belongs to the right character, and who said what is worked out where the file doesn't say.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterText, chatHandoff, chatText, exportTime, jsonRecords, readExport, exportReader, renamed, searchChats, swapSides, whoSaid, type ExportChat, type WhoSaid } from "@/lib/cai-export";
+import { characterText, chatHandoff, chatText, exportTime, jsonRecords, lastExchange, readExport, exportReader, renamed, searchChats, swapSides, whoSaid, type ExportChat, type WhoSaid } from "@/lib/cai-export";
 import { openExport } from "@/lib/cai-export-open";
 import { importCharacter } from "@/lib/import-character";
 import { historySource } from "@/lib/import-history";
@@ -371,6 +371,23 @@ describe("bringing somebody here", () => {
     if (read.ok !== true) throw new Error("not read");
 
     expect(read.draft.extras.lines?.hello).toBe("You're the last one aboard, you. Sit.");
+  });
+
+  it("starts the short form from where the chat stopped: its last line and the one it answered, the end of each", () => {
+    const say = (who: WhoSaid, words: string) => `${who === "them" ? "Vane" : "I"}: ${words}`;
+    const stopped = (lines: [WhoSaid, string][]) => lastExchange(chat({ lines: lines.map(([who, said]) => ({ who, at: 0, text: said })) }), say);
+
+    expect(lastExchange(chat(), say)).toBe("Vane: Vane pulls the blanket up. You haven't slept since the hearing, Maren.\nI: no");
+    // Two of theirs in a row, and a line with nothing in it: the last one that says something, and what it answered.
+    expect(stopped([["you", "Are we lost?"], ["them", "Never."], ["them", "Maybe a little."], ["them", " "]])).toBe("I: Are we lost?\nVane: Maybe a little.");
+    expect(stopped([["them", "Sit."]])).toBe("Vane: Sit.");
+    expect(stopped([])).toBe("");
+
+    const long = stopped([["them", `${"The river was high that night. ".repeat(20)}He put the lamp out.`]]);
+    expect(long.length).toBeLessThan(280);
+    expect(long).toMatch(/^Vane: The river was high that night\. .*He put the lamp out\.$/);
+    // One sentence with nowhere to start: cut, and said to be.
+    expect(stopped([["you", "and then ".repeat(80)]])).toMatch(/^I: …/);
   });
 
   it("never makes a private chat's first line somebody's public hello", () => {

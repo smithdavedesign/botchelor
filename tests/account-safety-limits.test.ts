@@ -12,7 +12,7 @@ import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { DELETE_CONFIRM_SECONDS, deleteConfirmed, deleteConfirmToken } from "@/lib/mcp/delete-confirm";
-import { flagMinor, listMinorFlags, MINOR_FLAGS_PER_ADDRESS } from "@/lib/minor-flags";
+import { declaredMinor, flagMinor, listMinorFlags, MINOR_FLAGS_PER_ADDRESS, type MinorFlag } from "@/lib/minor-flags";
 import { expireInactiveIdentities, inactiveIdentities, INACTIVE_IDENTITY_DAYS } from "@/lib/retention";
 import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
 
@@ -66,8 +66,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Requests to the flags' route from an admin: a list, or a decision when there's a body. */
+async function asAdmin(): Promise<(body?: { user_id: string; decision: "confirm" | "clear"; plans_cancelled?: boolean }) => Request> {
+  vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
+  const boss = randomUUID();
+  await t.db.query("insert into admins (user_id) values ($1)", [boss]);
+
+  const headers = { cookie: signedInCookie(boss), origin: BASE_URL, "content-type": "application/json" };
+
+  return (body) => new Request(`${BASE_URL}/api/admin/minor-flags`, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+}
+
 describe("under-18 flags from one address, and their alerts", () => {
-  it("queues only the first few a day from one address over MCP; every chat still closes", async () => {
+  it("queues only the first few a day from one address over MCP; the rest close the same, wait folded, and tell nobody", async () => {
     vi.stubEnv("COMPANION_OPEN", "1");
     const ctx: McpContext = { visitor: "addr-flood" };
     const ids: string[] = [];
@@ -83,6 +94,16 @@ describe("under-18 flags from one address, and their alerts", () => {
     const listed = await listMinorFlags(t.db);
     expect(listed.total).toBe(MINOR_FLAGS_PER_ADDRESS.perDay);
     expect(listed.flags.map((f) => f.user_id).sort()).toEqual(ids.slice(0, MINOR_FLAGS_PER_ADDRESS.perDay).sort());
+    expect(posted).toHaveLength(MINOR_FLAGS_PER_ADDRESS.perDay);
+    // The page lists the others under those, and Clear opens everything to one of them again.
+    const rest = ids.slice(MINOR_FLAGS_PER_ADDRESS.perDay);
+    const req = await asAdmin();
+    const shown = await (await flagsGet(req())).json();
+    expect([shown.total, shown.folded.total]).toEqual([MINOR_FLAGS_PER_ADDRESS.perDay, 2]);
+    expect(shown.folded.flags.map((f: MinorFlag) => f.user_id).sort()).toEqual([...rest].sort());
+    expect(await declaredMinor(t.db, rest[0]!)).toBe(true);
+    expect((await flagsPost(req({ user_id: rest[0], decision: "clear" }))).status).toBe(200);
+    expect([await declaredMinor(t.db, rest[0]!), (await listMinorFlags(t.db, false)).total]).toEqual([false, 1]);
     // Another address is a different person.
     const other = randomUUID();
     await call("companion", { action: "send", character_id: CAST.id, text: "im 14", adult: true, agent_id: other }, { visitor: "addr-other" });
@@ -136,21 +157,13 @@ describe("urgent reports from one address, and their alerts", () => {
 
 describe("Confirm of an under-18 flag while a plan still renews", () => {
   async function setup() {
-    vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
-    const boss = randomUUID();
-    await t.db.query("insert into admins (user_id) values ($1)", [boss]);
+    const req = await asAdmin();
     const minor = randomUUID();
     await t.db.query(
       `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker) values ($1, $2, false, 'Ona Vale', 30, 'b', '["kind"]'::jsonb, 'w', 'd')`,
       [`asl-${minor}`, minor],
     );
     await flagMinor(t.db, minor, "companion", new Date(), null);
-    const req = (body?: unknown) =>
-      new Request(`${BASE_URL}/api/admin/minor-flags`, {
-        method: body ? "POST" : "GET",
-        headers: { cookie: signedInCookie(boss), origin: BASE_URL, ...(body ? { "content-type": "application/json" } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
     return { minor, req };
   }
   const left = (minor: string) => n(`select count(*)::int as n from characters where owner_id = $1`, [minor]);

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { deleteAccount } from "@/lib/account";
-import { CLUBS_PER_CHARACTER, clubsOf, clubView, foundClub, joinClub, leaveClub, listClubs, readClub } from "@/lib/clubs";
+import { CLUB_MAX, CLUBS_PER_CHARACTER, clubsOf, clubView, foundClub, joinClub, leaveClub, listClubs, readClub } from "@/lib/clubs";
 import { handleMcpMessage } from "@/lib/mcp";
 import { startTestDb } from "./helpers";
 
@@ -90,6 +90,34 @@ describe("clubs", () => {
     await deleteAccount(t.db, "alice");
     expect((await t.db.query(`select created_by from clubs where id = $1`, [f.id])).rows[0]).toEqual({ created_by: "deleted" });
     expect((await clubView(t.db, f.id, null))?.members.map((m) => m.id)).toEqual(["bo"]);
+  });
+
+  it("count only the members their page lists: one that has gone off the show is in no number, and is a member again when it's back", async () => {
+    for (const [id, owner] of [["ada", "alice"], ["bo", "bob"], ["cy", "cara"], ["di", "dan"]] as const) await character(id, owner);
+    const f = await foundClub(t.db, "alice", { character_id: "ada", name: "The Night Shift" });
+
+    if (!f.ok) throw new Error(f.error);
+    await joinClub(t.db, "bob", f.id, "bo");
+    await t.db.query(`update characters set visibility = 'private', brought_at = now() where id = 'ada'`);
+
+    expect(await joinClub(t.db, "cara", f.id, "cy")).toEqual({ ok: true, members: 2 });
+    expect((await clubView(t.db, f.id, null))?.season.members).toBe(2);
+    await t.db.query(
+      `with more as (
+         insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility)
+         select 'more-' || n, 'many', false, 'More ' || n, 30, 'b', '["a","b","c"]'::jsonb, 'w', 'd', 'public' from generate_series(1, $2::int) n returning id)
+       insert into club_members (club_id, character_id, joined_by) select $1, id, 'many' from more`,
+      [f.id, CLUB_MAX - 3],
+    );
+    expect(await joinClub(t.db, "dan", f.id, "di")).toEqual({ ok: true, members: CLUB_MAX });
+    await character("ed", "eve");
+    expect(await joinClub(t.db, "eve", f.id, "ed")).toMatchObject({ ok: false, code: "full" });
+
+    await t.db.query(`delete from club_members where character_id like 'more-%' or character_id in ('cy', 'di')`);
+    expect(await leaveClub(t.db, "bob", f.id, "bo")).toEqual({ ok: true, closed: true });
+    expect(await clubView(t.db, f.id, null)).toBeNull();
+    await t.db.query(`update characters set visibility = 'public' where id = 'ada'`);
+    expect((await clubView(t.db, f.id, null))?.members.map((m) => m.id)).toEqual(["ada"]);
   });
 
   it("list over MCP for anyone", async () => {

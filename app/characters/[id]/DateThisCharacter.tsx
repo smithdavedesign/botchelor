@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { trackConversion } from "@/app/conversion";
 import DateConfirm from "@/app/DateConfirm";
-import { requestJson, watchLinkOf } from "@/app/request";
+import { refusalLinkOf, requestJson } from "@/app/request";
 import { saySpent } from "@/app/spent";
 import dynamic from "next/dynamic";
 import { choiceReady, roleplayFields, type RoleplayChoice } from "@/app/roleplay-choice";
@@ -103,7 +103,7 @@ export default function DateThisCharacter({
       saySpent();
       return router.push(`/episodes/${res.data.id}?play=1`);
     }
-    setMessage({ text: res.message, shop: res.status === 402 || res.status === 429, link: watchLinkOf(res.data) });
+    setMessage({ text: res.message, shop: res.status === 402 || res.status === 429, link: refusalLinkOf(res.data, t) });
   }
 
   return (

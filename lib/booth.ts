@@ -1,5 +1,5 @@
 import type { Db } from "./db";
-import { HELD_SQL } from "./confessionals";
+import { ABOUT_SQL, HELD_SQL } from "./confessionals";
 import { listedDateSql } from "./public-cast";
 
 /** One line said to camera, for the character page's confessional booth (app/characters/[id]/Booth.tsx). */
@@ -26,7 +26,7 @@ export async function boothLines(db: Db, characterId: string, limit = BOOTH_LINE
           and (e.confessionals_shared or me.is_house) and ${listedDateSql("e")}
           and jsonb_typeof(e.confessionals) = 'array' and jsonb_array_length(e.confessionals) = 2
        union all
-       select p.body as line, p.about_episode as episode_id, p.created_at as at
+       select p.body as line, ${ABOUT_SQL("p")} as episode_id, p.created_at as at
          from confessionals p join characters c on c.id = p.character_id
         where p.character_id = $1 and p.status = 'live' and c.visibility = 'public' and not ${HELD_SQL("p")}
      ) b

@@ -227,7 +227,7 @@ export async function tapeStateFor(db: Db, userId: string, c: Character, env: En
 
 /** The owner's panel by the character's id: null when it isn't theirs to film (an admin may film any character). */
 export async function tapeState(db: Db, userId: string, characterId: string, env: Env = process.env): Promise<TapeState | null> {
-  const [admin, c] = await Promise.all([isAdmin(db, userId), loadCharacter(db, characterId)]);
+  const [admin, c] = await Promise.all([isAdmin(db, userId), loadCharacter(db, characterId, userId)]);
   if (!c || (c.ownerId !== userId && !admin)) return null;
   return tapeStateFor(db, userId, c, env);
 }

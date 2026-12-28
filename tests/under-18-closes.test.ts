@@ -20,7 +20,9 @@ import { POST as invitePost } from "@/app/api/after-dark/invite/route";
 import { POST as verifyPost } from "@/app/api/after-dark/verify/route";
 import { POST as dateMove } from "@/app/api/step-in/[id]/route";
 import { POST as dateStart } from "@/app/api/step-in/route";
+import { POST as seasonPost } from "@/app/api/your-season/route";
 import StepInPage from "@/app/step-in/page";
+import YourSeasonPage from "@/app/your-season/page";
 import { claimAdmin } from "@/lib/admins";
 import { canAfterDark } from "@/lib/adult/entitlement";
 import { setAdultModelForTests } from "@/lib/adult/mode";
@@ -29,7 +31,7 @@ import { saveAdultSettings } from "@/lib/adult/settings";
 import { getStepInScene, sendStepInLine, setStepInRandomForTests, startStepIn } from "@/lib/adult/step-in";
 import { listFacts, setMemory } from "@/lib/adult/step-in-memory";
 import { setAgeReadersForTests } from "@/lib/age-ask";
-import { getThread, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
+import { carryOn, getThread, openThread, screenFact, sendMessage, setCompanionModelForTests } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { clearMinorFlag, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { setModelForTests } from "@/lib/model";
@@ -239,6 +241,26 @@ describe("one flag, every door", () => {
     expect(closed).not.toContain("<form");
   });
 
+  it("so do the page that picks who to ask out, and a season of their own", async () => {
+    const me = await member();
+    const pick = async () => renderToStaticMarkup(await StepInPage({ searchParams: Promise.resolve({}) }));
+    const season = async () => renderToStaticMarkup(await YourSeasonPage());
+    const start = () => seasonPost(send("/api/your-season", { action: "start", into: "everyone", persona }, me.cookie));
+    expect(await pick()).toContain(`/step-in?with=${WHO.id}`);
+    expect(await season()).toContain("<form");
+
+    await sendStepInLine(t.db, me.id, await scene(me.id), YOUNG);
+    for (const page of [await pick(), await season()]) {
+      expect(page).toContain("so your chats and dates here are closed");
+      expect(page).not.toMatch(/<form|\/step-in\?with=|\/your-season/);
+    }
+    expect(await answered(await start())).toEqual({ status: 403, body: TOLD });
+    expect(await rows(`select 1 from your_seasons where user_id = $1`, [me.id])).toEqual([]);
+
+    await clearMinorFlag(t.db, me.id);
+    expect((await start()).status).toBe(201);
+  });
+
   it("said to a companion, it closes After Dark, and their other chats say why too", async () => {
     const me = await member();
     const [other] = HOUSE_CHARACTERS.filter((c) => c.id !== WHO.id);
@@ -264,6 +286,19 @@ describe("one flag, every door", () => {
     expect(await flags()).toEqual([{ user_id: me.id, surface: "step_in" }]);
     expect(await answered(await dateStart(send("/api/step-in", { with: WHO.id, persona }, me.cookie)))).toEqual({ status: 403, body: TOLD });
     expect((await canAfterDark(t.db, me.auth)).why).toBe("under_18");
+  });
+
+  it("cleared, a chat that waited on the help lines before it still does, wherever they said it", async () => {
+    for (const say of [async (id: string) => void (await sendStepInLine(t.db, id, await scene(id), YOUNG)), async (id: string, thread: string) => void (await screenFact(t.db, id, thread, YOUNG))]) {
+      const me = await member();
+      const thread = await chat(me.id);
+      expect(await sendMessage(t.db, me.id, thread, "I want to kill myself")).toMatchObject({ error: "paused" });
+      await say(me.id, thread);
+
+      expect(await clearMinorFlag(t.db, me.id)).toBe(true);
+      expect(await sendMessage(t.db, me.id, thread, "hey, how was your day?")).toMatchObject({ ok: false, error: "paused" });
+      expect(await carryOn(t.db, me.id, thread)).toMatchObject({ ok: true });
+    }
   });
 
   it("cleared by an admin, everything opens again as it was", async () => {

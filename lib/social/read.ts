@@ -20,6 +20,7 @@
  * lib/social/cache.ts caches the public views for a minute under the Constellation's tag; `worldAccess` and
  * `pairAccess` say, live, when a viewer gets a build of their own instead.
  */
+import { knownToSql } from "../brought";
 import type { Db } from "../db";
 import { portraitPathSql } from "../portrait-sql";
 import { DELETED_OWNER } from "../rules";
@@ -90,8 +91,11 @@ const UNSHOWN_CHANGES = new Set(["origin_model", "prompt_version", "confidence"]
 
 /* ------------------------------------------------------ SQL ------------------------------------------------------ */
 
-/** A character still listed: not a deleted account's and not a persona (lib/directory.ts's rule). Also Phase 4's suggestions' (lib/social/suggest.ts). */
-export const listedSql = (c: string): string => `${c}.owner_id is distinct from '${DELETED_OWNER}' and ${notPersonaSql(c)}`;
+/**
+ * A character still listed: not a deleted account's, not a persona and not off the show (lib/directory.ts's rule), which
+ * only its owner, as `viewer` (a text SQL expression), still finds. Also Phase 4's suggestions' (lib/social/suggest.ts).
+ */
+export const listedSql = (c: string, viewer = "null::text"): string => `${c}.owner_id is distinct from '${DELETED_OWNER}' and ${notPersonaSql(c)} and ${knownToSql(c, viewer)}`;
 
 /** A character's node columns, prefixed `as`; `mine` when `viewer` (a text SQL expression, maybe null) owns it. */
 const nodeSql = (c: string, viewer: string, as = ""): string =>
@@ -219,7 +223,7 @@ export async function worldAccess(db: Db, id: string, viewer: string | null, env
                where (t.from_id = c.id or t.to_id = c.id) and t.to_id is not null and t.visibility <> 'private'
                  and t.status <> 'declined' and o.owner_id = $2::text)) as personal
        from characters c
-      where c.id = $1 and ${listedSql("c")}`,
+      where c.id = $1 and ${listedSql("c", "$2::text")}`,
     [id, viewer],
   );
   return rows[0] ?? null;
@@ -232,7 +236,7 @@ export async function worldAccess(db: Db, id: string, viewer: string | null, env
 export async function pairAccess(db: Db, a: string, b: string, viewer: string | null, env: Env = process.env): Promise<{ masked: boolean; personal: boolean } | null> {
   if (!socialTiesOn(env) || a === b) return null;
   const { rows } = await db.query<{ private: boolean; mine: boolean }>(
-    `select c.visibility = 'private' as private, coalesce(c.owner_id = $2::text, false) as mine from characters c where c.id = any($1::text[]) and ${listedSql("c")}`,
+    `select c.visibility = 'private' as private, coalesce(c.owner_id = $2::text, false) as mine from characters c where c.id = any($1::text[]) and ${listedSql("c", "$2::text")}`,
     [[a, b], viewer],
   );
   if (rows.length < 2) return null;
@@ -255,11 +259,11 @@ export async function egoNetwork(db: Db, id: string, o: { viewer?: string | null
   if (!socialTiesOn(o.env)) return null;
   const viewer = o.viewer ?? null;
   const [centreQ, tiesQ, peopleQ, membersQ, coQ] = await Promise.all([
-    db.query<NodeRow>(`select ${nodeSql("c", "$2::text")} from characters c where c.id = $1 and ${listedSql("c")}`, [id, viewer]),
+    db.query<NodeRow>(`select ${nodeSql("c", "$2::text")} from characters c where c.id = $1 and ${listedSql("c", "$2::text")}`, [id, viewer]),
     db.query<TieRow & OtherCols>(
       `select ${T_COLUMNS}, ${nodeSql("o", "$2::text", "o_")}
          from social_ties t
-         left join characters o on o.id = case when t.from_id = $1 then t.to_id else t.from_id end and ${listedSql("o")}
+         left join characters o on o.id = case when t.from_id = $1 then t.to_id else t.from_id end and ${listedSql("o", "$2::text")}
         where (t.from_id = $1 or t.to_id = $1) and t.visibility <> 'private' and t.status <> 'declined'
         order by t.closeness desc, t.id`,
       [id, viewer],
@@ -390,7 +394,7 @@ export async function pairTies(db: Db, a: string, b: string, o: { viewer?: strin
   const [lo, hi] = ordered(a, b);
   const viewer = o.viewer ?? null;
   const [nodesQ, tiesQ, sharedQ] = await Promise.all([
-    db.query<NodeRow>(`select ${nodeSql("c", "$2::text")} from characters c where c.id = any($1::text[]) and ${listedSql("c")}`, [[lo, hi], viewer]),
+    db.query<NodeRow>(`select ${nodeSql("c", "$2::text")} from characters c where c.id = any($1::text[]) and ${listedSql("c", "$2::text")}`, [[lo, hi], viewer]),
     db.query<TieRow>(
       `select ${TIE_COLUMNS} from social_ties
         where ((from_id = $1 and to_id = $2) or (from_id = $2 and to_id = $1)) and visibility <> 'private' and status <> 'declined'

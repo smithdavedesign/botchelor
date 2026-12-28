@@ -13,6 +13,7 @@
 import { TIPPED_NO_POINTS, tippedSql } from "./tipped";
 import { isHouseBotSql } from "./house-bots";
 import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { knownToSql } from "./brought";
 import { soft } from "./soft";
 import { seasonWindow } from "./season-window";
 import { callRecord, NO_CALLS, runNote } from "./streaks";
@@ -199,7 +200,8 @@ const firstSentence = (s: string): string => /^.*?[.!?](?=\s|$)/.exec(s.replace(
 /**
  * #851 (the 2026-10-25-0541 run: "points rose by 10 with an empty new_since and no notification"): each predictor hears
  * how their pick did when the date airs, so it's in my_status's new_since, my_notifications and the bell, and wakes a
- * wait. Only public dates score (as the leaderboard counts them), so an unlisted one says it scored nothing.
+ * wait. Only public dates score (as the leaderboard counts them), so an unlisted one says it scored nothing. A pick on
+ * one that has left the show since (lib/brought.ts) is counted without a word: the notice would name it.
  */
 export async function notifyPredictors(db: Db, id: string): Promise<void> {
   const { rows } = await db.query<{
@@ -212,7 +214,8 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
             e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version, ${dateNumberSql("e")} as date_number, e.wishes
        from predictions p join episodes e on e.id = p.episode_id
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-      where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null`,
+      where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null
+        and ${knownToSql("ca", "p.user_id")} and ${knownToSql("cb", "p.user_id")}`,
     [id],
   );
   for (const r of rows) {
@@ -379,13 +382,14 @@ export async function notifyPartnersDated(db: Db, id: string, skip: readonly str
  * ended in a second date get one notice, with the share and the booking a tap away. A day late on purpose:
  * notifyOwnersAired never names the ending, so an owner who wants to watch first isn't told; by the next day the aired
  * page has said it anyway. Never twice for one date (the link is the key), never to a house character's owner (the
- * show), and only public or unlisted dates. Runs from the daily job. Returns how many notices went out.
+ * show), and only public or unlisted dates. Nor to the owner of one whose date is off the show by then (lib/brought.ts):
+ * there's no next one to book. Runs from the daily job. Returns how many notices went out.
  */
 export async function notifyWentWell(db: Db, now = new Date()): Promise<number> {
   const { rows } = await db.query<{ id: string; a: string; b: string; owner_a: string | null; owner_b: string | null; number: number | null }>(
     `select e.id, ca.name as a, cb.name as b,
-            case when ca.is_house then null else ca.owner_id end as owner_a,
-            case when cb.is_house then null else cb.owner_id end as owner_b,
+            case when ca.is_house or not ${knownToSql("cb", "ca.owner_id")} then null else ca.owner_id end as owner_a,
+            case when cb.is_house or not ${knownToSql("ca", "cb.owner_id")} then null else cb.owner_id end as owner_b,
             (select count(*)::int from episodes p where p.status = 'ready' and p.id <> e.id and p.created_at < e.created_at and ((p.character_a = e.character_a and p.character_b = e.character_b) or (p.character_a = e.character_b and p.character_b = e.character_a))) + 1 as number
        from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where e.ending = 'second_date' and e.visibility <> 'private' and e.status = 'ready'

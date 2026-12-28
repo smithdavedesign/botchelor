@@ -5,10 +5,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import { giveBackUse, monthOf, takeIncludedClip, takeUse } from "@/lib/adult/usage";
 import { spendBoughtTokens } from "@/lib/allowance";
+import { saveBrought, type Bringing } from "@/lib/bring";
+import { sayHello } from "@/lib/brought-hello";
 import { claimPrize } from "@/lib/cast-date";
+import { setCompanionModelForTests } from "@/lib/companion";
 import { takeExtra } from "@/lib/companion-extras";
 import { takeReply } from "@/lib/companion-plan";
 import { ensureSchema, pgPoolDb, type Db } from "@/lib/db";
+import { english } from "@/lib/i18n/translate";
 import { takeTranslation } from "@/lib/language-check";
 import { overLimit } from "@/lib/limits";
 import { earningsOf, recordPayout } from "@/lib/money/earnings";
@@ -206,6 +210,62 @@ describe.skipIf(!URL)("races on a real Postgres", () => {
       const took = await together(PARALLEL, () => takeExtra(db, who, "voice"));
       expect(took.filter((t) => t.ok && t.source === "credit").length).toBe(3);
       expect(await n(`select credits as n from companion_credits where user_id = $1 and kind = 'voice'`, [who])).toBe(0);
+    }
+  });
+
+  /** /import's short form, as somebody leaving another app sends it (lib/bring.ts). */
+  const bringing = (): Bringing => ({
+    userId: fresh("bringer"),
+    key: crypto.randomUUID(),
+    name: "Maren",
+    age: 31,
+    who: "Keeps a lighthouse. Hates being thanked.",
+    pronouns: null,
+    from: "cai",
+    left: ["The storm had us stuck upstairs.", "She said she leaves in spring."],
+    about: [{ kind: "name", text: "They go by Sam." }],
+  });
+
+  it("saveBrought makes one character, one chat and one set of facts, however often the button lands", async () => {
+    for (let r = 0; r < ROUNDS; r++) {
+      const b = bringing();
+      const saved = await together(PARALLEL, () => saveBrought(db, b));
+      expect(saved.filter((s) => s.fresh)).toHaveLength(1);
+      expect(new Set(saved.map((s) => `${s.characterId} ${s.threadId}`)).size).toBe(1);
+      const { rows } = await db.query<{ characters: number; threads: number; facts: number; notices: number }>(
+        `select (select count(*)::int from characters where owner_id = $1) as characters,
+                (select count(*)::int from companion_threads where user_id = $1) as threads,
+                (select count(*)::int from companion_facts where thread_id = $2) as facts,
+                (select count(*)::int from companion_messages where thread_id = $2) as notices`,
+        [b.userId, saved[0].threadId],
+      );
+      expect(rows[0]).toEqual({ characters: 1, threads: 1, facts: 3, notices: 1 });
+    }
+  });
+
+  it("sayHello has one page draw a brought character's first text, however many ask for it at once", async () => {
+    let draws = 0;
+    setCompanionModelForTests({
+      complete: async () => {
+        draws++;
+        await new Promise((ok) => setTimeout(ok, 40));
+
+        return JSON.stringify({ side: "I said I leave in spring.", messages: ["Still raining here. Did you get home dry?"] });
+      },
+    });
+    try {
+      for (let r = 0; r < ROUNDS; r++) {
+        const b = bringing();
+        const { threadId } = await saveBrought(db, b);
+        draws = 0;
+        const views = await together(PARALLEL, () => sayHello(db, b.userId, threadId, { t: english }));
+        expect(views.every((v) => "ok" in v && v.ok)).toBe(true);
+        expect(draws).toBe(1);
+        const { rows } = await db.query<{ text: string }>(`select text from companion_messages where thread_id = $1 and role = 'character'`, [threadId]);
+        expect(rows).toEqual([{ text: "Still raining here. Did you get home dry?" }]);
+      }
+    } finally {
+      setCompanionModelForTests(null);
     }
   });
 

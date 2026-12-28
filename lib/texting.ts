@@ -23,6 +23,8 @@ import { lifeMemories, withRemembered } from "./character-memories";
 import { textedLinks } from "./inbox";
 import { AFTERGLOW_TEXT_MAX, parseAfterglowLine } from "./afterglow";
 import { activeNudge, alsoSeeing, buildTextMessages, dayOf, insertText, NUDGE_MAX, SHOW_THREAD_CHARS, threadFor, type TextVia } from "./between-dates";
+import { knownToSql } from "./brought";
+import { cantMeet, gateColumns, refuseIf, type GateRow } from "./brought-gate";
 import { loadCharacter, type Character } from "./character";
 import type { Db } from "./db";
 import { getModel, type ChatMessage, type Model } from "./model";
@@ -77,14 +79,16 @@ const refuse = (status: number, error: string, message: string): Refusal => ({ o
 /** adopted: the other character is played by the show while its agent is away (lib/away.ts), so it texts back like a house one. */
 type Pair = { me: Character; them: Character; rel: Relationship | null; lo: string; hi: string; mine: End; theirs: End; theirOwner: string | null; adopted: boolean };
 
-/** Whether `userId` may text as `from` to `to`: owns it, they've dated (a date this owner can see), and no block. */
+/** Whether `userId` may text as `from` to `to`: owns it, they've dated (a date this owner can see), no block, and each is there for the other's owner (lib/brought.ts). */
 async function pairFor(db: Db, userId: string, from: string, to: string): Promise<Pair | Refusal> {
   if (!from || !to || from === to) return refuse(422, "invalid_pair", "character_id is the character you text as; `to` is the one you're texting.");
-  const rows = (await db.query<{ id: string; owner_id: string | null; adopted: boolean }>(`select id, owner_id, adopted_at is not null as adopted from characters where id = any($1)`, [[from, to]])).rows;
+  const rows = (await db.query<GateRow & { adopted: boolean }>(`select ${gateColumns("c")}, c.adopted_at is not null as adopted from characters c where c.id = any($1) and ${knownToSql("c", "$2")}`, [[from, to], userId])).rows;
   const fromRow = rows.find((r) => r.id === from);
   const toRow = rows.find((r) => r.id === to);
   if (!fromRow || !toRow) return refuse(404, "not_found", "No such character.");
   if (fromRow.owner_id !== userId) return refuse(403, "not_your_character", "You can only text as your own character.");
+
+  if (toRow.owner_id && toRow.owner_id !== userId) refuseIf(await cantMeet(fromRow));
   const rel = await loadRelationship(db, from, to);
   const dated = rel !== null && viewRelationship(rel, { userId, owner: true }) !== null;
   // A match in the swipe deck (lib/swipes.ts) is a couple too: they text before their first date. Both owners know of it.

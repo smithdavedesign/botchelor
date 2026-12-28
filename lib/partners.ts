@@ -7,8 +7,10 @@
  * In a relationship means the couple's stage (lib/relationships.ts, every date counted) is dating or going steady.
  * A one-partner character in a relationship is taken: it closes to new dates, leaves blind matching, and only
  * dates its partner until the relationship cools. An open character stays on the market. House characters are the
- * season's shared cast, so they're never taken.
+ * season's shared cast, so they're never taken. Somebody else's character that went back off the show (lib/brought.ts)
+ * is nobody's partner while it's off: its name shows nowhere, and it takes nobody off the market.
  */
+import { knownTo, knownToSql, offShow } from "./brought";
 import { shortName } from "./names";
 import type { Db } from "./db";
 import { loadCharacter } from "./character";
@@ -40,8 +42,9 @@ export const takenSql = (alias: string, exceptParam = "null") => `(
   not ${alias}.is_house and coalesce(${styleSql(alias)} = 'one', false)
   and exists (
     select 1 from relationships r
+      join characters taker on taker.id = case when r.character_a = ${alias}.id then r.character_b else r.character_a end
      where (r.character_a = ${alias}.id or r.character_b = ${alias}.id)
-       and r.stage in ('dating', 'going_steady')
+       and r.stage in ('dating', 'going_steady') and ${knownToSql("taker", `${alias}.owner_id`)}
        and (${exceptParam}::text is null or (r.character_a <> ${exceptParam}::text and r.character_b <> ${exceptParam}::text))))`;
 
 /** SQL that's true when the character (`alias`) is in a relationship with `otherParam` (a SQL expression). */
@@ -50,15 +53,20 @@ export const coupledSql = (alias: string, otherParam: string) => `exists (
    where r.stage in ('dating', 'going_steady')
      and ((r.character_a = ${alias}.id and r.character_b = ${otherParam}::text) or (r.character_b = ${alias}.id and r.character_a = ${otherParam}::text)))`;
 
-/** Who a character is in a relationship with right now (names), for the badge and the messages. */
-export async function currentPartners(db: Db, id: string): Promise<{ id: string; name: string }[]> {
+/**
+ * Who a character is in a relationship with right now (names), for the badge and the messages: the ones `viewer` may know
+ * of (null: anybody), or its own owner when none is given.
+ */
+export async function currentPartners(db: Db, id: string, viewer?: string | null): Promise<{ id: string; name: string }[]> {
   const { rows } = await db.query<{ id: string; name: string }>(
     `select c.id, c.name
        from relationships r
+       join characters me on me.id = $1
        join characters c on c.id = case when r.character_a = $1 then r.character_b else r.character_a end
       where (r.character_a = $1 or r.character_b = $1) and r.stage in ('dating', 'going_steady')
+        and ${knownToSql("c", viewer === undefined ? "me.owner_id" : "$2::text")}
       order by r.last_at desc nulls last`,
-    [id],
+    viewer === undefined ? [id] : [id, viewer],
   );
   return rows;
 }
@@ -74,7 +82,7 @@ export async function takenWith(db: Db, ids: string[]): Promise<Map<string, { id
     `select c.id, p.id as partner_id, p.name as partner_name
        from characters c
        join relationships r on (r.character_a = c.id or r.character_b = c.id) and r.stage in ('dating', 'going_steady')
-       join characters p on p.id = case when r.character_a = c.id then r.character_b else r.character_a end
+       join characters p on p.id = case when r.character_a = c.id then r.character_b else r.character_a end and ${knownToSql("p", "c.owner_id")}
       where c.id = any($1) and ${takenSql("c")}
       order by r.last_at desc nulls last, p.id`,
     [ids],
@@ -83,10 +91,11 @@ export async function takenWith(db: Db, ids: string[]): Promise<Map<string, { id
   return out;
 }
 
-/** A character's style, as its owner and the card see it. */
+/** A character's style, as `viewer` and the card see it. */
 export async function partnerStyleOf(
   db: Db,
   id: string,
+  viewer: string | null = null,
 ): Promise<{ choice: PartnerStyle; decided: DecidedStyle | null; effective: DecidedStyle | null; taken: boolean; partners: { id: string; name: string }[] } | null> {
   const row = (
     await db.query<{ choice: PartnerStyle | null; decided: DecidedStyle | null; effective: DecidedStyle | null; taken: boolean }>(
@@ -96,7 +105,7 @@ export async function partnerStyleOf(
     )
   ).rows[0];
   if (!row) return null;
-  return { choice: row.choice ?? "decide", decided: row.decided, effective: row.effective, taken: row.taken, partners: await currentPartners(db, id) };
+  return { choice: row.choice ?? "decide", decided: row.decided, effective: row.effective, taken: row.taken, partners: await currentPartners(db, id, viewer) };
 }
 
 /** Settles every relationship a character is in right now (before it goes on a date: it decides when it needs to). */
@@ -107,6 +116,18 @@ export async function settleCharacter(db: Db, id: string): Promise<void> {
   }
 }
 
+type Side = {
+  id: string; name: string; owner_id: string | null; is_house: boolean; created_via: string; brought_at: unknown; visibility: string;
+  partner_style: PartnerStyle | null; partner_style_decided: DecidedStyle | null; open_to_dates: boolean;
+};
+const sidesOf = async (db: Db, lo: string, hi: string): Promise<Side[]> =>
+  (
+    await db.query<Side>(
+      `select id, name, owner_id, is_house, created_via, brought_at, visibility, partner_style, partner_style_decided, open_to_dates from characters where id = any($1)`,
+      [[lo, hi]],
+    )
+  ).rows;
+
 /**
  * After a couple's stage changes (lib/relationship-events.ts): each side now in a relationship settles its style if
  * it was left to it, and a one-partner side closes to new dates, with a note to its owner.
@@ -114,14 +135,11 @@ export async function settleCharacter(db: Db, id: string): Promise<void> {
 export async function settleCommitment(db: Db, lo: string, hi: string): Promise<void> {
   const rel = (await db.query<{ stage: string | null }>(`select stage from relationships where character_a = $1 and character_b = $2`, [lo, hi])).rows[0];
   if (!rel || !(COMMITTED_STAGES as readonly string[]).includes(rel.stage ?? "")) return;
-  const { rows } = await db.query<{ id: string; name: string; owner_id: string | null; is_house: boolean; partner_style: PartnerStyle | null; partner_style_decided: DecidedStyle | null; open_to_dates: boolean; created_via: string }>(
-    `select id, name, owner_id, is_house, partner_style, partner_style_decided, open_to_dates, created_via from characters where id = any($1)`,
-    [[lo, hi]],
-  );
+  const rows = await sidesOf(db, lo, hi);
   for (const c of rows) {
-    if (c.is_house) continue;
-    // #553: the partner by full name (first names collide), and whether it's one of the house cast.
     const other = rows.find((r) => r.id !== c.id);
+    if (c.is_house || (other && !knownTo(other, c.owner_id))) continue;
+    // #553: the partner by full name (first names collide), and whether it's one of the house cast.
     const partner = other ? partnerLabel(other) : "someone";
     let style: DecidedStyle | null = c.partner_style === "one" || c.partner_style === "open" ? c.partner_style : c.partner_style_decided;
     const decidedNow = !style;
@@ -156,7 +174,8 @@ export async function settleCommitment(db: Db, lo: string, hi: string): Promise<
         .join(" "),
       link: `/characters/${c.id}`,
     });
-    if (closing) await tellMatchesItClosed(db, c, other ?? null);
+    // Other people hear it from this: a partner that's off the show is "someone" to them.
+    if (closing) await tellMatchesItClosed(db, c, other && !offShow(other) ? other : null);
   }
 }
 
@@ -173,14 +192,11 @@ export const partnerLabel = (p: { name: string; is_house: boolean }): string => 
  * isn't told again.
  */
 export async function warnBeforeExclusive(db: Db, lo: string, hi: string, opts: { since?: string } = {}): Promise<number> {
-  const { rows } = await db.query<{ id: string; name: string; owner_id: string | null; is_house: boolean; partner_style: PartnerStyle | null; partner_style_decided: DecidedStyle | null; open_to_dates: boolean; created_via: string }>(
-    `select id, name, owner_id, is_house, partner_style, partner_style_decided, open_to_dates, created_via from characters where id = any($1)`,
-    [[lo, hi]],
-  );
+  const rows = await sidesOf(db, lo, hi);
   let told = 0;
   for (const c of rows) {
     const other = rows.find((r) => r.id !== c.id);
-    if (c.is_house || !c.owner_id || !other || !c.open_to_dates || c.partner_style === "open") continue;
+    if (c.is_house || !c.owner_id || !other || !knownTo(other, c.owner_id) || !c.open_to_dates || c.partner_style === "open") continue;
     // Its own choice, else what it decided, else what it would decide now (the same deterministic rule settle uses).
     let style: DecidedStyle | null = c.partner_style === "one" ? "one" : c.partner_style_decided;
     if (!style) {

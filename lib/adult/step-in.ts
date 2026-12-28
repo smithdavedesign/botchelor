@@ -640,8 +640,8 @@ async function saidLately(db: Db, sceneId: string): Promise<Said[]> {
  */
 async function heard(db: Db, viewer: string, text: string, now: Date, crisisAnswer: () => Promise<StepInFail>, before: Promise<Said[]> = Promise.resolve([])): Promise<StepInFail | null> {
   const [{ crisis }, young] = await Promise.all([
-    adultModel(db).then((model) => lineInCrisis(text, STEP_IN_SURFACE, model)),
-    before.then((earlier) => lineSaysMinor(() => ageReaders(db), text, earlier, now)),
+    adultModel(db).then((model) => lineInCrisis(db, viewer, text, STEP_IN_SURFACE, model)),
+    before.then((earlier) => lineSaysMinor(() => ageReaders(db, viewer), text, earlier, now)),
   ]);
 
   if (young) await closeForMinor(db, viewer, "after_dark", now, null);

@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import Avatar from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
 import { useStoreApp } from "@/app/StoreApp";
+import { useNewFace } from "@/app/useNewFace";
 import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait, sized } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { queueEvent } from "@/app/engagement";
-import { requestJson } from "@/app/request";
+import { refusalLinkOf, requestJson } from "@/app/request";
 import { linkSafety } from "@/app/safetyLink";
 import Scene from "@/app/Scene";
 import CrisisPause from "@/app/stage/CrisisPause";
@@ -32,6 +33,7 @@ import { storyParagraphs, storySegments, storySpeech } from "@/lib/story-reply";
 import { useSpeech, type Speaker, type SpeechPart } from "@/app/stage/useSpeech";
 import { useNarrator } from "@/app/stage/useNarrator";
 import { replyParts } from "@/lib/narrator";
+import { shortName } from "@/lib/names";
 import type { CrisisResources } from "@/lib/crisis";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import type { DiscordLinkEnd } from "@/lib/discord-app";
@@ -72,6 +74,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import CompanionCall, { callSupported, liveSupported, type CallStats, type CallTurn, type CallVoice } from "./CompanionCall";
 import DatePhoto from "./DatePhoto";
 import LockedPicture from "./LockedPicture";
+import { useFirstText } from "./useFirstText";
 
 type Extras = Record<CompanionExtraKind, CompanionExtraState> | null;
 /** Who they are, for the panel beside the thread (the page reads it): their job, the first line of their bio, their week on the show. */
@@ -223,6 +226,8 @@ export default function CompanionChat({
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Where that note points, when it does: a date the show wouldn't book until something's done on their page.
+  const [noteLink, setNoteLink] = useState<{ under: string; href: string; label: string } | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(initialCrisis);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
@@ -276,11 +281,16 @@ export default function CompanionChat({
   const speech = useSpeech();
   // The narrator (lib/narrator.ts): on by default, as on every read-aloud (app/stage/useNarrator.ts).
   const narrator = useNarrator("show");
-  const c = view.character;
-  const first = c.name.split(/\s+/)[0] || c.name;
+  // A character they brought from another app (lib/brought.ts): it texts first, and its portrait is drawn once they write.
+  const textingFirst = useFirstText(view, (theirs) => {
+    if (pending === null) setView(theirs);
+  });
+  const face = useNewFace(view.character.id, view.character.portrait, view.brought === true && view.messages.some((m) => m.role === "user"));
+  const c = { ...view.character, portrait: face };
+  const first = shortName(c.name);
   const who = { id: c.id, pronouns: c.pronouns ?? null, sounds: c.sounds ?? null };
   const nextTime = c.yours ? view.next_time ?? null : null;
-  const partnerFirst = nextTime ? nextTime.partner.split(/\s+/)[0] || nextTime.partner : "";
+  const partnerFirst = shortName(nextTime?.partner);
 
   const shown = view.messages;
   // A scene starting or ending is a line of its own: what's after the last one is the conversation now.
@@ -613,9 +623,14 @@ export default function CompanionChat({
     setOffering(null);
     if (r.crisis) return;
     const data = r.data ?? {};
-    if (typeof data.href === "string") setWatch(data.href);
+    if (typeof data.href === "string" && data.href.startsWith("/episodes/")) setWatch(data.href);
     if (r.ok && kind === "advice") startNote();
-    if (!r.ok && data.said !== true) setNote(typeof data.message === "string" ? data.message : t("That didn't go through. Try again in a moment."));
+    if (!r.ok && data.said !== true) {
+      const under = typeof data.message === "string" ? data.message : t("That didn't go through. Try again in a moment.");
+      const link = refusalLinkOf(data, t);
+      setNote(under);
+      setNoteLink(link ? { under, ...link } : null);
+    }
   }
 
   function startEdit() {
@@ -823,7 +838,7 @@ export default function CompanionChat({
     planWallLogged.current = true;
     queueEvent("companion_plan_offer", { character_id: c.id, why: "replies" });
   }, [planWallShown, c.id]);
-  const typing = busy && (pending !== null || waitingOnThem || opening || continuing);
+  const typing = textingFirst || (busy && (pending !== null || waitingOnThem || opening || continuing));
   // The newest reply's row (draws, Continue, ↻ Again…): under it while it's the last word and nothing is on the way.
   const underReply = !paused && lastIsCharacter && !typing && !(picking && !view.scene);
   // The roleplay's story (lib/companion-story.ts): read for the newest reply once it has landed and nothing else is
@@ -894,12 +909,8 @@ export default function CompanionChat({
         )}
         <p className="companion-side-links small">
           <Link href={`/companion/${view.id}/memory`}>{t("What {name} knows about you ({n})", { name: first, n: view.facts })}</Link>
-          {!c.yours && (
-            <>
-              {" · "}
-              <Link href={`/characters/${c.id}`}>{t("Profile")}</Link>
-            </>
-          )}
+          {" · "}
+          <Link href={`/characters/${c.id}`}>{t("Profile")}</Link>
         </p>
       </aside>
       <div className="companion-main">
@@ -1124,11 +1135,9 @@ export default function CompanionChat({
               <Link className="companion-menu-row" href={`/companion/${view.id}/memory`}>
                 {t("What {name} knows about you ({n})", { name: first, n: view.facts })}
               </Link>
-              {!c.yours && (
-                <Link className="companion-menu-row" href={`/characters/${c.id}`}>
-                  {t("{name}'s profile", { name: first })}
-                </Link>
-              )}
+              <Link className="companion-menu-row" href={`/characters/${c.id}`}>
+                {t("{name}'s profile", { name: first })}
+              </Link>
             </div>
             <div className="companion-menu-rows companion-menu-danger">
               {/* One message at a time, on a page of its own (./messages): never a control on the bubbles (the owner's call: too noisy). */}
@@ -1146,8 +1155,8 @@ export default function CompanionChat({
       </header>
 
       {/* How well the two know each other (app/stage/Bond.tsx, lib/companion-bond.ts): the same quiet fold as After Dark's
-          Step in has in its header. It only ever goes up. */}
-      {view.bond && <BondChip bond={view.bond} name={first} attr="companion-bond" days="days" keptNote={t("Messages you've since deleted still count.")} className="companion-bond" />}
+          Step in has in its header. It only ever goes up. Not for one they brought here: those two have a past it can't count. */}
+      {view.bond && !view.brought && <BondChip bond={view.bond} name={first} attr="companion-bond" days="days" keptNote={t("Messages you've since deleted still count.")} className="companion-bond" />}
 
       {about?.week && !view.scene && (
         <p className="companion-week" title={about.week}>
@@ -1502,7 +1511,7 @@ export default function CompanionChat({
           )}
         </ol>
         {/* A level reached by the reply just above: said once, in one line, as in Step in (app/stage/Bond.tsx). */}
-        {!typing && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
+        {!typing && !view.brought && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
         {/* Under the newest reply, as in After Dark's Step in: its row (‹ 2 of 3 › · Continue · ↻ Again…, app/stage/Again.tsx),
             the choices "↻ Again…" opens, then ideas for what to say (lib/companion-ideas.ts: up to three lines, each with
             its tone, on your side of the thread; a tap puts one in the box and nothing is sent until they send it). The
@@ -1792,6 +1801,12 @@ export default function CompanionChat({
       {note && (
         <p className="companion-note" role="status">
           {note}
+          {noteLink?.under === note && (
+            <>
+              {" "}
+              <Link href={noteLink.href}>{noteLink.label}</Link>
+            </>
+          )}
         </p>
       )}
       {noteCrisis && <CrisisNotice resources={noteCrisis} onClose={() => setNoteCrisis(null)} />}

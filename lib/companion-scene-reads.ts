@@ -12,6 +12,7 @@
  * model, never After Dark's (lib/companion-reader.ts). Free, and never counted against the person's replies. A read
  * that fails changes nothing; the next reply's read covers the same lines.
  */
+import { knownThreadSql } from "./brought";
 import { companionFollowUp, companionWriter, getThread, screenLine, type CompanionFail, type CompanionThreadView } from "./companion";
 import { companionReaderForTests, companionTrackerOn, READ_TIMEOUT_MS } from "./companion-reader";
 import {
@@ -35,6 +36,7 @@ import { companionStoryMessages, companionStoryOf, sceneKey, storedStory, storyR
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
 import { getModel, type Model } from "./model";
+import { shortName } from "./names";
 import type { RoleplayTerms } from "./roleplays";
 import { checkFamilyTalk } from "./safety";
 import { beatForReader, mergeBeats, parsePlayed, storedBeats, STORY_REPLY_TOKENS, type SceneStory } from "./scene-story";
@@ -55,7 +57,7 @@ type Row = { id: string; role: "user" | "character" | "system"; text: string; ac
 const thread = async (db: Db, threadId: string, userId?: string): Promise<Thread | null> =>
   (
     await db.query<Thread>(
-      `select id, user_id, character_id, scene, roleplay, paused_at, summary, story, tracker from companion_threads where id = $1 and ($2::text is null or user_id = $2)`,
+      `select id, user_id, character_id, scene, roleplay, paused_at, summary, story, tracker from companion_threads t where id = $1 and ($2::text is null or user_id = $2) and ${knownThreadSql("t")}`,
       [threadId, userId ?? null],
     )
   ).rows[0] ?? null;
@@ -66,7 +68,8 @@ const standing = async (db: Db, threadId: string): Promise<Row[]> =>
 
 const firstName = async (db: Db, characterId: string): Promise<string> => {
   const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [characterId])).rows[0]?.name ?? "the character";
-  return name.trim().split(/\s+/)[0] || name;
+
+  return shortName(name);
 };
 
 /** A line of the scene as a read is told it: what they did, then what they said. */
@@ -218,12 +221,14 @@ export async function getCompanionTracker(db: Db, userId: string, threadId: stri
  * One or more lines corrected by the person (an empty one clears it). Their words are read as a line of theirs is
  * first: the self-harm protocol (a crisis pauses the thread with the resources, and nothing is kept), then the show's
  * PG line. Kept as good as of the scene's newest turn, so the next read starts from it. Only in a scene that's on.
+ * `tooMuch`: counts one line of theirs, and says which limit it's past (lib/companion.ts screenPerson).
  */
 export async function saveCompanionTracker(
   db: Db,
   userId: string,
   threadId: string,
   input: Partial<Record<string, unknown>>,
+  tooMuch: () => Promise<CompanionFail | null>,
 ): Promise<CompanionTracked | (CompanionFail & { view?: CompanionThreadView })> {
   const t = await thread(db, threadId, userId);
   if (!t) return NOT_FOUND;
@@ -237,10 +242,11 @@ export async function saveCompanionTracker(
     if (text.length > SHEET_FIELD_MAX) return { ok: false, status: 422, error: "invalid_tracker", message: `Keep each line under ${SHEET_FIELD_MAX} characters.` };
     if (/[{}]/.test(text)) return { ok: false, status: 422, error: "invalid_tracker", message: "Write it in plain words, without braces." };
     if (text) {
-      const refused = await screenLine(db, userId, t.id, text);
+      const over = await tooMuch();
+      const refused = await screenLine(db, userId, t.id, text, over);
       if (refused) {
         // A crisis or someone under 18 changed the thread (paused, or closed): the page takes it as it now stands.
-        const view = refused.error === "refused" ? null : await getThread(db, userId, t.id);
+        const view = refused === over || refused.error === "refused" ? null : await getThread(db, userId, t.id);
         return { ...refused, ...(view?.ok ? { view: view.view } : {}) };
       }
     }

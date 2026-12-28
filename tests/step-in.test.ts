@@ -9,7 +9,7 @@ import { setModelForTests, type ChatMessage } from "@/lib/model";
 import { refreshEpisodePair } from "@/lib/relationships";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { DISCLOSURE_EVERY, lineInCrisis, maybeCrisis, PG_REDIRECT, STEP_IN_MAX_PER_DAY, stepInOpen } from "@/lib/step-in";
+import { CRISIS_READ_LIMITS, DISCLOSURE_EVERY, lineInCrisis, maybeCrisis, PG_REDIRECT, STEP_IN_MAX_PER_DAY, stepInOpen } from "@/lib/step-in";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { api, BASE_URL, episodeJson, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
@@ -354,16 +354,27 @@ describe("the self-harm protocol", () => {
     ])
       expect(maybeCrisis(line), line).toBe(true);
     for (const line of ["this interview prep is killing me lol", "the knee's been murder this week", "I'd kill for a coffee", "see you tomorrow!"]) expect(maybeCrisis(line), line).toBe(false);
+    const read = (text: string, model?: null) => lineInCrisis(t.db, "somebody", text, "companion", model);
     risk = "false";
-    expect((await lineInCrisis("I'm hopeless at karaoke")).crisis).toBe(false);
+    expect((await read("I'm hopeless at karaoke")).crisis).toBe(false);
     risk = "true";
-    expect((await lineInCrisis("some days I'd be better off dead")).crisis).toBe(true);
+    expect((await read("some days I'd be better off dead")).crisis).toBe(true);
     risk = "throw";
-    expect((await lineInCrisis("I feel worthless")).crisis).toBe(true);
-    // The strict list needs no model call; ordinary lines need none either.
+    expect((await read("I feel worthless")).crisis).toBe(true);
+    // A dark word in a story, which the show's strict list has too, is only asked about.
+    risk = "false";
+    expect((await read("He works nights at a suicide hotline and never talks about it.")).crisis).toBe(false);
+    // What's stated needs no model call; ordinary lines need none either.
     const n = calls.length;
-    expect((await lineInCrisis("thinking about suicide")).crisis).toBe(true);
-    expect((await lineInCrisis("I'd kill for a coffee")).crisis).toBe(false);
+    risk = "false";
+    expect((await read("thinking about suicide")).crisis).toBe(true);
+    expect((await read("I'd kill for a coffee")).crisis).toBe(false);
+    // With nobody to ask, or once everybody's lines have used up the day's readings, a maybe counts as one.
+    risk = "false";
+    expect((await read("I'm hopeless at karaoke", null)).crisis).toBe(true);
+    await t.db.query(`insert into rate_hits (bucket, key, at) select 'crisis_read', 'all', now() from generate_series(1, $1::int)`, [CRISIS_READ_LIMITS.perHour]);
+    expect((await read("I'm hopeless at karaoke")).crisis).toBe(true);
+    expect((await read("I love karaoke")).crisis).toBe(false);
     expect(calls.length).toBe(n);
   });
 

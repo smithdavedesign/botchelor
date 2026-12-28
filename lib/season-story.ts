@@ -10,6 +10,7 @@
  *
  * $0: rows the producer and the ceremonies already wrote. Two queries for the tea, however many beats.
  */
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
 import { shortName } from "./names";
 import { portraitPathSql } from "./portrait-sql";
@@ -30,7 +31,7 @@ type HeldCeremony = { week: number; finale: boolean; voted: string | null; lead:
 /** The ceremony's sentence for "Previously on" (pure). */
 export function ceremonyRecapLine(c: HeldCeremony, name: (id: string) => string): string {
   if (c.finale) return c.final_rose ? `The finale: ${name(c.final_rose)} took the final rose.` : "The finale has been held.";
-  const gone = [c.voted, c.lead].filter((s): s is string => Boolean(s)).map(name);
+  const gone = [c.voted, c.lead].filter((s): s is string => s !== null).map(name);
   const when = c.week === 1 ? "At the first rose ceremony" : `At week ${c.week}'s ceremony`;
   const home = gone.length ? `${gone.join(" and ")} went home` : "nobody went home";
   return `${when}, ${home}. ${c.remaining.length} ${c.remaining.length === 1 ? "suitor is" : "suitors are"} still in.`;
@@ -54,7 +55,7 @@ export async function seasonPreviously(db: Db, seasonId: string, now: Date = new
   const c = cer.rows[0];
   if (c) {
     const ids = [c.eliminated_by_vote, c.eliminated_by_lead, c.final_rose].filter((s): s is string => Boolean(s));
-    const names = new Map((await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [ids])).rows.map((r) => [r.id, shortName(r.name)]));
+    const names = new Map((await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1) and not ${offShowSql("characters")}`, [ids])).rows.map((r) => [r.id, shortName(r.name)]));
     lines.push(
       ceremonyRecapLine(
         { week: c.week, finale: c.finale, voted: c.eliminated_by_vote, lead: c.eliminated_by_lead, final_rose: c.final_rose, remaining: c.remaining ?? [] },

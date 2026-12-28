@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { setAgeReadersForTests } from "@/lib/age-ask";
 import { setCompanionModelForTests } from "@/lib/companion";
 import { COMPANION_AGENT_LIMITS } from "@/lib/companion-mcp";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -54,6 +55,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  setAgeReadersForTests(null);
   setCompanionModelForTests(null);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -222,6 +224,35 @@ describe("the companion tool", () => {
     // Reading isn't limited.
     expect((await call({ action: "read", thread_id }, ctx)).isError).toBeUndefined();
   });
+
+  it("counts what it's asked to remember as a message, and past the limit asks no model and still hears what's plainly said", async () => {
+    let asked = 0;
+    const says = { complete: async () => (asked++, '{"under_18": false}') };
+    setAgeReadersForTests({ quick: says, careful: says });
+    const ctx = await connect({ admin: true });
+    const { thread_id } = (await call({ action: "open", character_id: CAST.id }, ctx)).structuredContent;
+    const agent = (await t.db.query<Any>(`select user_id from companion_threads where id = $1`, [thread_id])).rows[0].user_id;
+    const counted = async () => (await t.db.query<Any>(`select count(*)::int as n from rate_hits where bucket = 'companion_agent' and key = $1`, [agent])).rows[0].n;
+    const crisis = () => calls.filter((c) => c.kind === "crisis").length;
+    const before = await counted();
+    const line = "We ordered 12 croissants and I'm hopeless at folding them.";
+    await call({ action: "remember", thread_id, text: line }, ctx);
+    // Asked about the age twice: whether they say it of themselves, and whose it is in a note.
+    expect([await counted(), asked, crisis()]).toEqual([before + 1, 2, 1]);
+
+    for (let i = 0; i < COMPANION_AGENT_LIMITS.perHour; i++) await t.db.query(`insert into rate_hits (bucket, key, at) values ('companion_agent', $1, now())`, [agent]);
+    const limited = await call({ action: "remember", thread_id, text: "We ordered 12 croissants." }, ctx);
+    expect([limited.isError, limited.structuredContent?.code]).toEqual([true, "rate_limited"]);
+    expect([asked, crisis()]).toEqual([2, 1]);
+    expect(JSON.stringify((await call({ action: "memory", thread_id }, ctx)).structuredContent.facts)).not.toContain("croissants");
+
+    // Nobody to ask: a maybe is a crisis, and a plain statement of the other kind closes the chat.
+    expect(JSON.stringify(await call({ action: "remember", thread_id, text: line }, ctx))).toContain("988");
+    await call({ action: "carry_on", thread_id }, ctx);
+    expect((await call({ action: "remember", thread_id, text: "I'm 15" }, ctx)).structuredContent?.code).toBe("adults_only");
+    expect([asked, crisis()]).toEqual([2, 1]);
+  });
+
   // The walkable town (docs/PRDs/walkable-heartsease.md, 2.73.0): two actions on this tool, so the tool list doesn't grow.
   it("shows an agent who is out in town, and walks it up to one of them where they stand", async () => {
     clearSharedCache({ hard: true });

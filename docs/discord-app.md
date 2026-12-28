@@ -40,8 +40,10 @@ instead: the first is headed by their face and name, and each bubble is a card. 
 linking, show the face too.
 
 The face is the one the site's avatar uses: the cast's own file, else their newest approved PG portrait, as a small copy
-Discord fetches from the site. Without one, only the name shows. A text the character starts also says who texted in
-plain words, since a phone's notification may not show what's on a card.
+Discord fetches from the site. Without one, only the name shows. The picture of a character that's off the show opens for
+its owner alone, and Discord has no session: its address there is signed, for that one picture and for 30 days at least
+(`lib/kept-files.ts`). A text the character starts also says who texted in plain words, since a phone's notification may
+not show what's on a card.
 
 ## The plan
 

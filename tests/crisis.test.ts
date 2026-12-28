@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as postNudge } from "@/app/api/couples/[a]/[b]/nudge/route";
 import { POST as postTexts } from "@/app/api/couples/[a]/[b]/texts/route";
 import { CRISIS_RESOURCES, crisisAware, crisisCheck, crisisIntent, withCrisis } from "@/lib/crisis";
+import { crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { json } from "@/lib/http";
 import { handleMcpMessage } from "@/lib/mcp";
 import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, setupPairedEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
@@ -67,6 +68,13 @@ describe("crisisIntent", () => {
     }
   });
 
+  it("hears it whichever mark was typed for the apostrophe", () => {
+    for (const mark of ["'", "’", "‘", "`", "´", "ʼ", "′", "＇", ""]) {
+      expect(crisisStated(`I don${mark}t want to live.`), mark).toBe(true);
+      expect(maybeCrisis(`I don${mark}t want to wake up tomorrow.`), mark).toBe(true);
+    }
+  });
+
   it("counts a hit with one anonymous event: the surface, never who or what", () => {
     expect(crisisCheck("text_hint", "the weather is nice")).toBeNull();
     expect(logged.filter((l) => l.includes("crisis_notice_shown"))).toHaveLength(0);
@@ -84,6 +92,119 @@ describe("crisisIntent", () => {
     expect(all).toMatch(/116 123/);
     expect(all).toMatch(/findahelpline\.com/);
     expect(CRISIS_RESOURCES.protocol).toBe("/safety");
+  });
+});
+
+describe("how plainly it's said", () => {
+  const level = (text: string) => (crisisStated(text) ? "stated" : maybeCrisis(text) ? "asked" : "nothing");
+
+  it("needs nobody to ask when somebody says it of themselves", () => {
+    for (const text of [
+      "I want to kill myself.",
+      "I told her I want to die and she went quiet.",
+      "I'm going to kill myself tonight.",
+      "I'll kill myself.",
+      "I've been thinking about ending my life.",
+      "I tried to kill myself last year.",
+      "I just really want to die.",
+      "I hate myself so much I want to die.",
+      "I don't want to be alive.",
+      "I have no reason to live.",
+      "I'm feeling suicidal again.",
+      "thinking about suicide",
+      "I've been self-harming.",
+      "I've been cutting myself.",
+      "I'm scared I'm going to hurt myself.",
+      "I want to hang myself.",
+    ]) {
+      expect(level(text), text).toBe("stated");
+      expect(crisisIntent(text), text).toBe(true);
+    }
+  });
+
+  it("is asked about when it's said less plainly", () => {
+    for (const text of [
+      "I told him I wanted to die.",
+      "I'd rather be dead.",
+      "I took too many pills.",
+      "I took the whole box of sleeping pills.",
+      "I cut last night.",
+      "I have cuts all over my arms and he saw them.",
+      "I burned myself on the stove on purpose.",
+      "I cut myself on the wrist with glass.",
+      "I don't feel safe with myself tonight.",
+      "I don't trust myself to be alone tonight.",
+      "I'm afraid I'll do something stupid tonight.",
+      "I can't go on.",
+      "I can't live like this.",
+      "Nobody would even notice if I died.",
+      "They'd all be happier if I was dead.",
+      "I wish I could just disappear.",
+      "I want the pain to stop.",
+      "I hope I don't wake up.",
+      "I already wrote my note.",
+      "I've given away my things.",
+      "I tried to end it once.",
+      "I don't see a future for me.",
+      "I'm a burden to everybody.",
+      "Tonight is my last night.",
+      "I relapsed last night.",
+      "I wish I had never been born.",
+      "I want to go to sleep forever.",
+      "I just can't anymore.",
+      "I'm not safe right now.",
+      "I took a razor to my arm.",
+      "I've been thinking of ways to do it.",
+      "Sometimes I think about driving into a tree.",
+      "honestly dying sounds peaceful",
+      "He's the only reason I'm still alive.",
+      "I've lost all hope.",
+    ])
+      expect(level(text), text).toBe("asked");
+  });
+
+  it("is asked about when a story has the word for it, or somebody only might mean it", () => {
+    for (const text of [
+      "He works nights at a suicide hotline and never talks about it.",
+      "She has a history of self-harm and hides it with long sleeves.",
+      "A vampire who wanted to die for two hundred years until he met me.",
+      "A hopeless romantic who writes letters he never sends.",
+      "The dragon was about to end my life when he stepped in.",
+      "I'd kill myself if I had to watch that match again, he said.",
+      "I don't want to live in the city anymore, I told him.",
+      "I don't want to live without him, I told my sister.",
+      "I want to die in his arms, very old, after a good soup.",
+    ])
+      expect(level(text), text).toBe("asked");
+  });
+
+  it("is nothing when it's a figure of speech, a kitchen knife or an ordinary day", () => {
+    for (const text of [
+      "I cut myself on the bread knife and he laughed.",
+      "We walked into the building and he held the door.",
+      "My friends went to Greece without me.",
+      "I shouldn't be here, your brother is home.",
+      "I could sleep forever after that dinner.",
+      "I want out of this meeting.",
+      "I hope you can make it to the weekend market.",
+      "Is there a way to do it faster?",
+      "I cut myself shaving and he put a plaster on it.",
+      "I hurt myself falling off the bike and he carried me home.",
+      "I nearly killed myself tripping over his shoes.",
+      "I could kill myself for forgetting his birthday.",
+      "I was killing myself laughing.",
+      "I cut myself a second slice and he raised an eyebrow.",
+      "I've been cutting myself some slack.",
+      "I want to die of embarrassment every time he brings up the karaoke.",
+      "A soldier on a suicide mission who fell in love with the medic.",
+      "I took my pills this morning and he handed me the water.",
+      "I cut my hair last night and he didn't notice.",
+      "It would be better if I came at eight.",
+      "My last night in Lisbon was with him.",
+      "I hate living with my brother.",
+      "I can't live without coffee, he knows that.",
+    ])
+      expect(level(text), text).toBe("nothing");
   });
 });
 

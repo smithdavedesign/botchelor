@@ -142,6 +142,12 @@ describe("the picture's prompt", () => {
     const chair = companionPicturePrompt(c, { scene: PLACE, action: "Pulls out a chair at the small table near the railing", text: "", form: null }, { hasFace: true, hasPlace: true });
     expect(chair).toMatch(/The moment, and the point of the picture: the (man|woman|person) pulls out a chair at the small table near the railing\./);
     expect(p).not.toContain(FIRST);
+    // A name with a title or an accent is taken out as well, whichever part of it the reply used.
+    for (const [name, action] of [["Captain Oriel Vane", "Oriel leans on the railing"], ["Zoë Marsh", "Zoë leans on the railing, Zoë's scarf in the wind"]]) {
+      const named = companionPicturePrompt({ ...c, name }, { scene: PLACE, action, text: "", form: null }, { hasFace: true, hasPlace: true });
+      expect(named).toMatch(/the point of the picture: the (man|woman|person) leans on the railing/);
+      expect(named).not.toMatch(/Oriel|Zoë/);
+    }
     expect(p).toContain("Only them in the picture: nobody else, not even a hand.");
     expect(p).toContain("Everyone shown is an adult.");
     // A place with no backdrop: their portrait is the one picture, and the place is said.

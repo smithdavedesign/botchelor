@@ -14,9 +14,12 @@
  */
 import { deleteAdultProfile } from "./adult/profile-data";
 import { AI_TEXT_MARK } from "./ai-mark";
+import type { ThreadBrought } from "./brought";
+import { deleteThread } from "./companion";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
+import { takeOffShow } from "./off-show";
 import type { Db } from "./db";
 import { getPoints } from "./game";
 import { overLimit } from "./limits";
@@ -310,6 +313,8 @@ export type CompanionConversationExport = {
   /** The scene being played now and its roleplay (the person's own words when they wrote one), or null while texting. */
   scene: string | null;
   roleplay: unknown;
+  /** From another app, when they brought this character here to carry on with (lib/brought.ts): which, and when. Where the two left off is in `memory`. */
+  brought: { from: string; at: string } | null;
   /** The running notes the character keeps of everything older than its recent turns (lib/companion-memory.ts). */
   notes: string | null;
   messages: Record<string, unknown>[];
@@ -385,7 +390,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     points: await getPoints(db, userId),
     characters: await q(
       `select id, name, age, bio, traits, want, dealbreaker, appearance, avatar_hue, premium_sku, pronouns, voice, extras,
-              this_week, open_to_dates, created_via, created_at,
+              this_week, open_to_dates, created_via, created_at, brought_at,
               -- Their tags (lib/character-tags.ts), with whose they are: the owner's own pick, or read from the traits.
               (select coalesce(json_agg(json_build_object('tag', t.tag, 'source', t.source) order by t.tag), '[]'::json)
                  from character_tags t where t.character_id = characters.id) as tags
@@ -843,8 +848,8 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
   const [threads, messages, facts, recaps, selfSaid, loops] = await Promise.all([
-    db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null }>(
-      `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.paused_at, t.scene, t.roleplay, t.summary
+    db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
+      `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
          from companion_threads t join characters c on c.id = t.character_id
         where t.user_id = $1 order by t.created_at, t.id`,
       [userId],
@@ -893,6 +898,7 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       paused: t.paused_at !== null,
       scene: t.scene,
       roleplay: t.roleplay ?? null,
+      brought: t.brought ? { from: t.brought.from, at: t.brought.at } : null,
       notes: t.summary,
       // What the character kept of each sitting (lib/companion-recaps.ts).
       // What it told them about itself, and what it was following up on (lib/companion-ledger.ts).
@@ -1043,7 +1049,9 @@ async function forgetCasting(db: Db, characterId: string): Promise<void> {
  * used in an episode is hard-deleted (cascading its soul, assets, relationships and proposals); one already
  * in a shared episode keeps its fictional sheet but loses its private soul and its owner link (a tombstone),
  * so the episode other viewers saw still renders. The tombstone is private (2026-11-21): its name on those dates,
- * nothing more; its card, board and sitemap entry go. Owner-checked by the caller; returns what happened.
+ * nothing more; its card, board and sitemap entry go. One brought here from another app (lib/brought.ts) is off the show
+ * from then on, and its public dates with it. The owner's conversation with it goes too, as lib/companion.ts
+ * deleteThread does it. Owner-checked by the caller; returns what happened.
  */
 export async function deleteCharacter(db: Db, userId: string, characterId: string): Promise<CharacterDeletion> {
   const inEpisode = async () =>
@@ -1060,6 +1068,13 @@ export async function deleteCharacter(db: Db, userId: string, characterId: strin
   // Its casting either way: the votes for it (no reference to cascade them), and for a tombstone its auditions (a post
   // link of theirs) and its audition tapes (each clip's file goes with its row, media_file_gone).
   if (owned) await forgetCasting(db, characterId);
+
+  // Its owner's own conversation with it, and what was kept from that, too. Anyone else's stays theirs with a tombstone.
+  if (owned) {
+    const { rows } = await db.query<{ id: string }>("select id from companion_threads where user_id = $1 and character_id = $2", [userId, characterId]);
+
+    for (const { id } of rows) await deleteThread(db, userId, id);
+  }
   if (await inEpisode()) {
     // A tombstone keeps its public sheet for the episodes it aired in, but nothing it privately learned.
     if (owned) await forgetEverything(db, [characterId]);
@@ -1068,6 +1083,7 @@ export async function deleteCharacter(db: Db, userId: string, characterId: strin
       "update characters set owner_id = $3, open_to_dates = false, visibility = 'private' where id = $1 and owner_id = $2 and not is_house returning id",
       [characterId, userId, DELETED_OWNER],
     );
+    if (owned) await takeOffShow(db, [characterId]);
     return { deleted: false, anonymized: rows.length > 0 };
   }
   const { rows } = await db.query<{ id: string }>(
@@ -1145,6 +1161,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
     "update characters set owner_id = $2, open_to_dates = false, visibility = 'private' where owner_id = $1 and not is_house returning id",
     [userId, DELETED_OWNER],
   );
+  if (kept.length) await takeOffShow(db, kept);
 
   // 4. Everything else keyed to the user id.
   // Companions (lib/companion.ts): every thread, with its messages and what the character remembered (on delete cascade).

@@ -36,7 +36,7 @@ function previously(n: HeldNight): string {
   const faces = [r.voted_out, r.lead_out, r.final_rose].filter((f): f is NightFace => Boolean(f));
   return ceremonyRecapLine(
     { week: r.week, finale: r.finale, voted: r.voted_out?.id ?? null, lead: r.lead_out?.id ?? null, final_rose: r.final_rose?.id ?? null, remaining: r.kept.map((f) => f.id) },
-    (id) => shortName(faces.find((f) => f.id === id)?.name ?? "a suitor"),
+    (id) => (id && shortName(faces.find((f) => f.id === id)?.name)) || "a suitor",
   );
 }
 

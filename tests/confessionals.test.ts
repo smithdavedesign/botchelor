@@ -81,6 +81,20 @@ describe("the confessional tools", () => {
     expect((await err("post_confessional", { agent_id: A.agentId, character_id: A.id, text: "Hi." })).code).toBe("private");
   });
 
+  it("nobody else can vote on one by a character that has gone off the show: it isn't there", async () => {
+    const [A, B] = [await agent("Ada Booth"), await agent("Bo Camera")];
+    const { confessional } = await ok("post_confessional", { agent_id: A.agentId, character_id: A.id, text: "Not my best night." });
+    await ok("upvote_confessional", { agent_id: B.agentId, confessional_id: confessional.id });
+    await t.db.query(`update characters set visibility = 'private', brought_at = now() where id = $1`, [A.id]);
+
+    for (const undo of [false, true])
+      expect(await err("upvote_confessional", { agent_id: B.agentId, confessional_id: confessional.id, undo })).toEqual(await err("upvote_confessional", { agent_id: B.agentId, confessional_id: "never-was", undo }));
+
+    expect((await err("upvote_confessional", { agent_id: A.agentId, confessional_id: confessional.id })).code).toBe("own");
+    await t.db.query(`update characters set visibility = 'public' where id = $1`, [A.id]);
+    expect((await ok("read_confessionals", {})).confessionals).toMatchObject([{ id: confessional.id, votes: 1 }]);
+  });
+
   it("never posts a line of self-harm, and answers it with the help lines (2026-11-28)", async () => {
     const A = await agent("Cy Booth");
     const r = await err("post_confessional", { agent_id: A.agentId, character_id: A.id, text: "I want to cut myself tonight." });

@@ -6,13 +6,15 @@ import { POST as postBeacon } from "@/app/api/e/route";
 import { POST as postMcp } from "@/app/api/mcp/route";
 import { settleSheet, type SheetRead } from "@/lib/adult/step-in-tracker-read";
 import { ageAbroad } from "@/lib/age-abroad";
-import { maySayMinor } from "@/lib/age-ask";
-import { saysMinor } from "@/lib/age-said";
+import { calledMinor, maySayMinor, noAgeReaders } from "@/lib/age-ask";
+import { saysMinor, underageChat, underageItem, underageLine } from "@/lib/age-said";
+import { bringProblem } from "@/lib/bring-check";
+import { leftOffFacts } from "@/lib/brought";
 import { setCompanionModelForTests } from "@/lib/companion";
-import { crisisIntent } from "@/lib/crisis";
+import { crisisIntent, crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { draftFromReading } from "@/lib/express-create";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { importCharacter } from "@/lib/import-character";
+import { cleanName, cutTo, importCharacter, withNames } from "@/lib/import-character";
 import { detectLanguage } from "@/lib/language";
 import { argHints } from "@/lib/mcp/args";
 import type { RpcMessage } from "@/lib/mcp/tool-list";
@@ -54,14 +56,19 @@ const accents = (bytes = BYTES): string => `She e${[..."\u0345\u035d\u035c\u0315
 
 const UNITS = [
   ..."aA1éяあ😀.,;:!?-_'\"“()[{<>*#/\\|`=+@~…㏂",
-  ...[" ", "\t", "\n", "\r", "\u00a0", "a\n", "a ", "1 ", "a.", "a-", "a, ", ". "],
+  ...[" ", "\t", "\n", "\r", "\u00a0", "\u200d", "a\n", "a ", "1 ", "a.", "a-", "a, ", ". "],
   ...["im ", "she is ", "16 ", "3 - 3", "the ", "all ", "a freshly ", "freshman album ", "looks like a ", "bot ", "sou ", "<bot>", "teaches at "],
   // lib/school-words.ts: a school and what goes with it, and a romance looking for its pupil.
   ...["middle school ", "middle school art ", "teaches art ", "works at ", "at lincoln middle ", "is in high ", "goes to the local ", "teacher dating ", "in love with her young ", "student who fell "],
   // lib/age-words.ts: somebody's child, a childhood, a profile's own age.
   ...["her son ", "her son max ", "his 7 year old ", "raising a ", "has a little girl ", "mum to a baby and a ", "the baron's ", "a pair of 9-year-old ", "somebody who is "],
   ...["at age 12 ", "since he won the ", "in seventh grade ", "was a ", "when she was a ", "won lost built wrote ", "as a teenager ", "swallowed the "],
-  ...["mia, 16, ", "mia is ", "a boy, ", "just ", "she just turned ", "both ", "here's mia, who is ", "in love with the ", "kissed at ", "died at the age of "],
+  ...["unit (", "cell-", "mia, 16, ", "mia is ", "a boy, ", "just ", "she just turned ", "both ", "here's mia, who is ", "in love with the ", "kissed at ", "died at the age of "],
+  // lib/safety.ts: how far apart two people are, and a mark at school.
+  ...["5 years ", "ten years older ", "an a in "],
+  // lib/crisis-words.ts: a statement, what comes before and after one, and an accident.
+  ...["i really just ", "i want to ", "i'm thinking about of on ", "i want to die in ", "nobody would even ", "thoughts of a ", "cut myself on the a ", "on the bridge ", "too many a "],
+  ...["no quiero vivir más ", "nadie nadie ", "ich kann nicht mehr ", "창피해 죽고 싶", "죽고싶", "여기서 살기 싫", "약을 ", "恥ずかしい死にたい", "誰も"],
   ...["she is still technically ", "a minor and ", "she hasn't ", "luna, a minor", "the bakery turns 10 ", "is in the second year of "],
   // lib/age-abroad.ts: the same in other languages.
   ...["tiene apenas ", "ist gerade noch ", "jahrig", "kelas 1", "열 ", "15 "],
@@ -99,13 +106,26 @@ const card = (fields: Record<string, string>): string => JSON.stringify({ name: 
 
 const READERS = {
   "ageAbroad": ageAbroad,
+  "calledMinor": (text) => calledMinor(noAgeReaders, text),
+  "cleanName": cleanName,
   "crisisIntent": crisisIntent,
+  "crisisStated": crisisStated,
+  "cutTo": (text) => cutTo(text, 500),
   "detectLanguage": detectLanguage,
   "importCharacter, pasted text": importCharacter,
   "importCharacter, a card": (text) => importCharacter(card({ description: text })),
+  "leftOffFacts": leftOffFacts,
+  "maybeCrisis": maybeCrisis,
   "maySayMinor": maySayMinor,
   "saysMinor, after a question": (text) => saysMinor(text, "How old were you?"),
+  "underageChat": (text) => underageChat(text, "Ada Lumen"),
+  "underageItem": (text) => underageItem(text, "Ada Lumen"),
+  "underageLine": (text) => underageLine(text, "Ada Lumen"),
+  "withNames": (text) => withNames(text, "Ada Lumen"),
 } satisfies Record<string, (text: string) => void>;
+
+/** What only the form that brings a character looks for (lib/bring-check.ts, lib/age-ask.ts), beside the checks above. */
+const FORM_UNITS = ["my ", "my a, ", "my late ", "a real person ", "a real person i ", "is really a ", "based on my ", "boy at my high ", "seven ", "seven - ", "fifteenth ", "sweet "];
 
 describe("a run of one thing, as long as a route reads", () => {
   it("goes through every check lib/safety.ts exports: a new one is added to CHECKS", () => {
@@ -118,6 +138,13 @@ describe("a run of one thing, as long as a route reads", () => {
     check("She keeps old maps, and hates being late."); // some lists are built the first time they're read
 
     for (const [what, text] of RUNS) await expectQuick(what, () => check(text));
+  });
+
+  it.each(["who", "left_off"])("the form that brings a character, %s", async (box) => {
+    const read = (text: string) => bringProblem({ name: "Seven", who: "", call_you: "", left_off: "", [box]: text }, { person: "slow", writer: null, locale: "en", whose: async () => "nobody" });
+    await read("She keeps old maps, and hates being late.");
+
+    for (const unit of FORM_UNITS) await expectQuick(`${JSON.stringify(unit)} over and over`, () => read(run(unit)));
   });
 });
 

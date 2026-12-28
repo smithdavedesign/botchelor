@@ -326,7 +326,7 @@ describe("Ditto, our second worker", () => {
     expect(Object.keys(lib.reactions).sort()).toEqual(["brow", "nod", "tilt"]);
     // Kept and served; asking again renders nothing more.
     const id = lib.idle!.split("/").pop()!;
-    expect((await libraryClipFile(t.db, id))?.bytes.equals(Buffer.from("clip1", "base64"))).toBe(true);
+    expect((await libraryClipFile(t.db, id, () => true))?.bytes.equals(Buffer.from("clip1", "base64"))).toBe(true);
     const served = await clipGet(new Request(`${BASE_URL}/api/live-face/clip/${id}`), { params: Promise.resolve({ id }) });
     expect(served.status).toBe(200);
     expect(served.headers.get("content-type")).toBe("video/mp4");

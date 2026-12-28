@@ -2,14 +2,29 @@
  * The show's rules and labels. Pure constants and functions with no server imports, so client
  * components can use them without pulling database code into the browser bundle.
  */
+import { offShow } from "./brought";
 import { clientMsg, msg } from "./i18n/translate";
 
 export const ENDINGS = ["second_date", "friends", "disaster"] as const;
 export type Ending = (typeof ENDINGS)[number];
 
-/** Who sees a date: the routes, own dates and the MCP tools' schemas all read this one list. public is the default. */
+/** Who sees a date, the most first: the routes, own dates and the MCP tools' schemas all read this one list. */
 export const DATE_VISIBILITIES = ["public", "unlisted", "private"] as const;
 export type DateVisibility = (typeof DATE_VISIBILITIES)[number];
+
+/** The stricter of two visibilities: a second date is never more public than the date it follows. */
+export const stricter = (x: DateVisibility, y: DateVisibility): DateVisibility => (DATE_VISIBILITIES.indexOf(x) >= DATE_VISIBILITIES.indexOf(y) ? x : y);
+
+/**
+ * Who sees a date as it's booked. Unasked, it follows the people's characters on it: everyone, or whoever has the link
+ * when one of them is private. Never everyone while one of them is off the show (lib/brought.ts), whatever was asked.
+ */
+export function dateVisibility(asked: DateVisibility | null | undefined, sides: readonly { is_house: boolean; visibility?: string | null; brought_at?: unknown }[]): DateVisibility {
+  const theirs = sides.filter((c) => !c.is_house);
+  const chosen = asked ?? (theirs.some((c) => c.visibility === "private") ? "unlisted" : "public");
+
+  return theirs.some(offShow) ? stricter(chosen, "unlisted") : chosen;
+}
 
 export const ENDING_LABELS: Record<Ending, string> = {
   second_date: clientMsg("A second date"),

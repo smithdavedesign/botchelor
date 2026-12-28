@@ -6,6 +6,7 @@ import Sheet from "@/app/Sheet";
 import ShareDoubleLink from "@/app/ShareDoubleLink";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { refusedBy, type Refused } from "@/app/request";
 
 type Option = { character_id: string; name: string; partner_id: string; partner_name: string; kind?: "yours" | "theirs"; near?: boolean };
 
@@ -22,7 +23,7 @@ export default function DoublePicker({ mineId, themId, mineName, themName }: { m
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Option[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
   const [booked, setBooked] = useState<string | null>(null);
   const [invited, setInvited] = useState<string | null>(null);
 
@@ -48,12 +49,12 @@ export default function DoublePicker({ mineId, themId, mineName, themName }: { m
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ character_id: mineId, partner_id: themId, with_character: o.character_id, with_partner: o.partner_id }),
       });
-      const body = (await res.json().catch(() => ({}))) as { message?: string; episode_a?: string; invited?: string };
-      if (!res.ok) setError(body.message ?? t("That didn't work; try again in a moment."));
+      const body = (await res.json().catch(() => ({}))) as { episode_a?: string; invited?: string };
+      if (!res.ok) setError(refusedBy(body, t));
       else if (body.invited) setInvited(`${o.name} × ${o.partner_name}`);
       else setBooked(body.episode_a ?? null);
     } catch {
-      setError(t("That didn't work; try again in a moment."));
+      setError(refusedBy({}, t));
     } finally {
       setBusy(false);
     }
@@ -111,7 +112,7 @@ export default function DoublePicker({ mineId, themId, mineName, themName }: { m
         {!booked && !invited && <ShareDoubleLink characterId={mineId} partnerId={themId} first={mineName} second={themName} />}
         {error && (
           <p className="sheet-error" role="alert">
-            {error}
+            {error.text} {error.link && <Link href={error.link.href}>{error.link.label}</Link>}
           </p>
         )}
       </Sheet>

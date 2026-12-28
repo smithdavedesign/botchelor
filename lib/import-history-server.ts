@@ -7,6 +7,8 @@
  * No store of its own: until the thread can exist (a guest past their free conversations, someone companions aren't
  * open to) the lines wait in the person's own browser (HISTORY_US_KEY) and the page says so.
  */
+import { ageInNote } from "./age-ask";
+import { loadCharacter } from "./character";
 import { openThread, regenerate } from "./companion";
 import { editFacts, listFacts } from "./companion-memory";
 import { crisisIntent } from "./crisis";
@@ -54,20 +56,24 @@ export type Remembered = { ok: true; threadId: string; fresh: boolean; kept: num
 /**
  * Writes screened lines into the memory of this person's thread with this character, starting the thread when there is
  * none the way a character's own first text does (the AI notice, no model call: openThread `opener: false`). A line the
- * memory already holds is not written twice (the builder may send again); one editFacts refuses is counted as dropped.
+ * memory already holds is not written twice (the builder may send again); one editFacts refuses is counted as dropped,
+ * and so is one that makes the character, or the person, somebody under 18.
  * The caller has already checked that the person owns the character and may talk with companions.
  */
 export async function rememberImported(db: Db, userId: string, characterId: string, lines: readonly string[], now: Date = new Date()): Promise<Remembered> {
   const opened = await openThread(db, userId, characterId, now, { opener: false });
   if (!opened.ok) return { ok: false };
   const known = new Set((await listFacts(db, opened.thread_id)).map((f) => f.text.toLowerCase()));
+  const name = (await loadCharacter(db, characterId))?.name ?? "";
+  // All at once: a reader that doesn't answer takes ten seconds over each.
+  const ages = await Promise.all(lines.map((text) => (known.has(text.toLowerCase()) ? null : ageInNote(db, userId, text, name, now))));
   let kept = 0;
   let dropped = 0;
   for (const [i, text] of lines.entries()) {
     if (known.has(text.toLowerCase())) continue;
+    const young = ages[i] === "character" || ages[i] === "writer";
     // A millisecond apart, so the memory page lists them in the order the person saw them.
-    const problem = await editFacts(db, opened.thread_id, { op: "add", text }, new Date(now.getTime() + lines.length - i));
-    if (problem) dropped++;
+    if (young || (await editFacts(db, opened.thread_id, { op: "add", text }, new Date(now.getTime() + lines.length - i)))) dropped++;
     else {
       kept++;
       known.add(text.toLowerCase());

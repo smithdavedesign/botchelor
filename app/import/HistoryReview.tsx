@@ -1,6 +1,7 @@
 "use client";
 
 import { historyDestination, historyFailureLine, historyRetryable, HISTORY_ITEM_MAX, type HistoryFailure, type HistoryItem } from "@/lib/import-history";
+import { shortName } from "@/lib/names";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -48,7 +49,7 @@ export default function HistoryReview({
   onRetry: () => void;
 }) {
   const t = useT();
-  const first = name.trim().split(/\s+/)[0] || "your character";
+  const first = shortName(name) || "your character";
   const kept = rows.filter((r) => r.keep).length;
   const patch = (i: number, change: Partial<HistoryRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
 

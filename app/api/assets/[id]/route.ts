@@ -36,7 +36,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   const copy = copyAsked(new URL(req.url).searchParams);
   const head = await getApprovedAssetHead(db, id, copy?.width, copy?.cut);
   if (!head) return json({ error: "asset_not_found" }, 404);
-  const gate = await assetServe(db, req, head.content_rating, head.character_id);
+  const gate = await assetServe(db, req, head.content_rating, head.character_id, head.kept_for);
   // The answer depends on who's asking, so neither of these may be cached for everyone (json() is no-store).
   if (gate.serve === "none") return json({ error: "asset_not_found" }, 404);
   if (gate.serve === "teaser") {

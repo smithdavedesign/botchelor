@@ -9,9 +9,11 @@ import { sheetPgIssue } from "./safety";
 const quizzable = (d: string | null | undefined): boolean => !d || sheetPgIssue(d, "dealbreaker") === null;
 import { notPersonaSql } from "./step-in-shared";
 import { portraitPathSql } from "./assets";
+import { knownToSql, offShowSql } from "./brought";
 import { mayOpenDateSql } from "./date-access";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
+import { listedCharacterSql } from "./public-cast";
 import { DELETED_OWNER, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_MATCHMAKER, type Ending } from "./rules";
 import { seasonCastIds } from "./season-cast";
 import { shownStage } from "./relationship-stages";
@@ -161,7 +163,7 @@ export async function listMyProposals(db: Db, userId: string): Promise<Matchmake
        from matchmaker_proposals mp
        join characters a on a.id = mp.character_a
        join characters b on b.id = mp.character_b
-      where mp.proposer_id = $1
+      where mp.proposer_id = $1 and ${knownToSql("a", "$1::text")} and ${knownToSql("b", "$1::text")}
       order by mp.created_at desc`,
     [userId],
   );
@@ -209,7 +211,7 @@ export async function listCast(
     `select c.id, c.name, c.traits, c.is_house as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait,
             c.created_via = 'mcp' as agent, c.extras->>'kind' as kind, c.extras->>'kind_label' as kind_label
        from characters c
-      where ((not c.is_house and c.owner_id <> $3 and ${notPersonaSql("c")}) or (c.premium_sku is null and c.id = any($2)))
+      where ((not c.is_house and c.owner_id <> $3 and ${notPersonaSql("c")} and not ${offShowSql("c")}) or (c.premium_sku is null and c.id = any($2)))
         and ($4 = 'all' or ($4 = 'house' and c.is_house) or ($4 = 'agent' and not c.is_house and c.created_via = 'mcp')
              or ($4 = 'human' and not c.is_house and c.created_via <> 'mcp'))
       order by case when $5 then not c.is_house else c.is_house end, c.created_at desc, c.id
@@ -244,7 +246,7 @@ export function relationshipStage(dates: number, secondDates: number, lastEnding
 /**
  * The relationship graph (PRD "the relationship graph"): one edge per pair whose dates have aired publicly, by name,
  * from the graph's public layer (lib/relationships.ts) — never a private date, never an ending before it airs, never a
- * deleted account's character (a private one is named, by name only, as everywhere else).
+ * deleted account's character or one that's off the show (any other private one is named, by name only, as everywhere else).
  */
 export async function listRelationshipEdges(db: Db, limit = 40): Promise<RelationshipEdge[]> {
   await healRelationships(db);
@@ -254,7 +256,7 @@ export async function listRelationshipEdges(db: Db, limit = 40): Promise<Relatio
        from relationships r
        join characters ca on ca.id = r.character_a
        join characters cb on cb.id = r.character_b
-      where r.public_dates > 0 and ca.owner_id is distinct from '${DELETED_OWNER}' and cb.owner_id is distinct from '${DELETED_OWNER}'
+      where r.public_dates > 0 and ${listedCharacterSql("ca")} and ${listedCharacterSql("cb")}
       order by r.public_last_at desc nulls last limit $1`,
     [limit],
   );

@@ -10,6 +10,7 @@
  * somewhere big can't flood one character's inbox), and its owner can turn it off.
  */
 import { track } from "./analytics";
+import { cantMeet, gateColumns, refuseIf, type GateRow } from "./brought-gate";
 import type { Db } from "./db";
 import { shortName } from "./names";
 import { notify } from "./notifications";
@@ -83,13 +84,14 @@ export async function acceptDateLink(db: Db, userId: string, code: string, myCha
   const invite = await loadDateLink(db, code);
   if (!invite || !invite.live) return refuse(404, "link_not_found", "This date link isn't open any more.");
   const mine = (
-    await db.query<{ id: string; name: string; is_house: boolean; taken: boolean }>(
-      `select c.id, c.name, c.is_house, ${takenSql("c", "$3")} as taken from characters c where c.id = $1 and c.owner_id = $2`,
+    await db.query<GateRow & { is_house: boolean; taken: boolean }>(
+      `select ${gateColumns("c")}, c.is_house, ${takenSql("c", "$3")} as taken from characters c where c.id = $1 and c.owner_id = $2`,
       [myCharacterId, userId, invite.character_id],
     )
   ).rows[0];
   if (!mine || mine.is_house) return refuse(404, "character_not_found", "Accept with one of your own characters.");
   if (invite.owner_id === userId) return refuse(409, "own_link", "That's your own character's link: share it with someone else.");
+  refuseIf(await cantMeet(mine));
   if (mine.taken) return refuse(409, "taken", `${shortName(mine.name)} is with someone and only dates them right now.`);
   const blocked = await db.query(
     `select 1 from blocks where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1) limit 1`,

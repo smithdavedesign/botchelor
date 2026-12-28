@@ -21,7 +21,7 @@
  * used as it is. Every still drawn from it goes through the PG check (lib/adult/moderation.ts checkRating: clothing and
  * age) before it's kept, and the loop by three of its frames (start, middle, end), as the showcase's clips are (lib/showcase-loops.ts). Kept in
  * face_kits (bytes in the companion area of the object store), served by /api/face-kit/<id> to anyone: PG, checked, and
- * a character's public face.
+ * a character's public face (its owner's alone while it's off the show, lib/kept-files.ts).
  *
  * Who pays: nobody per use. A kit is drawn when an account with the plan (or an admin) starts a call with a character
  * that has none (ensureFaceKit), a few a day at most (FACE_KIT_PER_DAY, about 8¢ each on Replicate), or by an admin
@@ -34,7 +34,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { track } from "./analytics";
+import { offShowSql } from "./brought";
 import type { Db } from "./db";
+import { handedOut, keptForSql } from "./kept-files";
 import { keepBytes, readBytes } from "./object-store";
 import { artStyleFrom, DRAWN_STYLES, isDrawnStyle, STYLE_WORDS, type ArtStyle, type DrawnStyle } from "./art-style";
 import { showStyleSql } from "./portrait-sql";
@@ -163,7 +165,7 @@ const styleKey = (id: string, style: ArtStyle): string => (isDrawnStyle(style) ?
  * reviewed file. `id` keys the kit (and the live face built from it): the portrait's, plus their style when they're
  * drawn (styleKey), so the kit follows the style as it follows the portrait.
  */
-export async function faceSource(db: Db, characterId: string, baseUrl: string): Promise<{ id: string; url: string; style: ArtStyle; stored: string } | null> {
+export async function faceSource(db: Db, characterId: string, baseUrl: string): Promise<{ id: string; url: string; style: ArtStyle; stored: string; offShow: boolean } | null> {
   const [{ rows }, who] = await Promise.all([
     db.query<{ id: string; url: string }>(
       `select id, url from character_assets where character_id = $1 and kind = 'portrait' and review_status = 'approved' and content_rating = 'pg' and url is not null
@@ -171,13 +173,14 @@ export async function faceSource(db: Db, characterId: string, baseUrl: string): 
       [characterId],
     ),
     // The show's style (showStyleSql): a house-look face is drawn in 2.5D though their own style stays unset for After Dark.
-    db.query<{ style: string }>(`select ${showStyleSql("c")} as style from characters c where c.id = $1`, [characterId]),
+    db.query<{ style: string; off_show: boolean }>(`select ${showStyleSql("c")} as style, ${offShowSql("c")} as off_show from characters c where c.id = $1`, [characterId]),
   ]);
   const style = artStyleFrom(who.rows[0]?.style);
+  const offShow = who.rows[0]?.off_show === true;
   const a = rows[0];
-  if (a) return { id: styleKey(a.id, style), url: new URL(a.url.startsWith("/") ? a.url : `/api/assets/${a.id}`, baseUrl).toString(), style, stored: a.url };
+  if (a) return { id: styleKey(a.id, style), url: new URL(a.url.startsWith("/") ? a.url : `/api/assets/${a.id}`, baseUrl).toString(), style, stored: a.url, offShow };
   const house = characterPortrait(characterId);
-  return house ? { id: styleKey(`static:${house}`, style), url: new URL(house, baseUrl).toString(), style, stored: house } : null;
+  return house ? { id: styleKey(`static:${house}`, style), url: new URL(house, baseUrl).toString(), style, stored: house, offShow } : null;
 }
 
 async function rowsFor(db: Db, characterId: string, sourceId: string): Promise<Row[]> {
@@ -320,7 +323,7 @@ export async function makeFaceKit(db: Db, characterId: string, baseUrl: string, 
     await db.query(`delete from face_kits where character_id = $1 and id <> $2`, [characterId, portrait]);
     have = [];
   }
-  const base = new URL(faceKitUrl(portrait), baseUrl).toString();
+  const base = new URL(handedOut(faceKitUrl(portrait), source.offShow), baseUrl).toString();
 
   // The loop, queued (Replicate takes a minute or more over it) while the stills are drawn; collectFaceKits keeps it.
   let queued = false;
@@ -465,9 +468,14 @@ async function ensureKitParts(db: Db, characterId: string, baseUrl: string, env:
 }
 
 /** One kit file, ready: its stored copy and type. */
-export async function faceKitFile(db: Db, id: string): Promise<{ mime: string; object_key: string | null; data: Buffer | null } | null> {
-  const r = (await db.query<{ mime: string | null; object_key: string | null; data: Buffer | null }>(`select mime, object_key, data from face_kits where id = $1 and status = 'ready'`, [id])).rows[0];
-  return r?.mime ? { mime: r.mime, object_key: r.object_key, data: r.data } : null;
+export async function faceKitFile(db: Db, id: string): Promise<{ mime: string; object_key: string | null; data: Buffer | null; kept_for: string | null } | null> {
+  const r = (
+    await db.query<{ mime: string | null; object_key: string | null; data: Buffer | null; kept_for: string | null }>(
+      `select mime, object_key, data, ${keptForSql("face_kits.character_id")} as kept_for from face_kits where id = $1 and status = 'ready'`,
+      [id],
+    )
+  ).rows[0];
+  return r?.mime ? { mime: r.mime, object_key: r.object_key, data: r.data, kept_for: r.kept_for } : null;
 }
 export const faceKitBytes = (f: { object_key: string | null; data: Buffer | null }) => readBytes(f);
 

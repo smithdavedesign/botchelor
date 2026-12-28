@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knownToSql } from "./brought";
 import { mayOpenDateSql } from "./date-access";
 import type { Db } from "./db";
 import { ApiError } from "./http";
@@ -89,13 +90,13 @@ export async function listBlocks(db: Db, userId: string): Promise<BlockEntry[]> 
        join episodes e on e.id = bl.via_episode_id
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
-      where bl.blocker_id = $1
+      where bl.blocker_id = $1 and ${knownToSql("a", "$1::text")} and ${knownToSql("b", "$1::text")}
       group by e.id, a.name, b.name
      union all
      select null, c.id, c.name, max(bl.created_at)
        from blocks bl
        join characters c on c.id = bl.via_character_id
-      where bl.blocker_id = $1
+      where bl.blocker_id = $1 and ${knownToSql("c", "$1::text")}
       group by c.id, c.name
       order by 4 desc`,
     [userId],

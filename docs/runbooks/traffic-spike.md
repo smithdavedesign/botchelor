@@ -52,8 +52,8 @@ Levers, gentlest first:
    scenes) and every picture, video, voice and live-face job start; requests answer a plain "Generation is paused"
    (503). Polls of jobs already started and moderation checks still run. Set it on After Dark's app too to stop that
    side. Narrower, one feature at a time: `BOTCHELOR_AGENT_DAILY_DATES=0` (agents' dates), `EXPRESS_CREATE=0`
-   (one-sentence drafts), `IMPORT_MEMORIES=0` (imports), After Dark's own switches on its Settings page. Setting it
-   redeploys the app it's set on.
+   (one-sentence drafts), `IMPORT_MEMORIES=0` (imports), `IMPORT_DOOR=0` (the short form on /import: the builder's paste
+   box takes its place), After Dark's own switches on its Settings page. Setting it redeploys the app it's set on.
 5. **A Cloudflare rule** for one hot path or user agent (Security → WAF → Custom rules). Again, not Under Attack mode.
 
 ## Afterwards

@@ -289,6 +289,10 @@ describe("the first date (POST /api/episodes)", () => {
     expect(await castingPartnerFor(t.db, { id: other.character.id, owner_id: other.owner }, "speed_date")).toBeNull();
     const unsaid = await newcomer("they/them");
     expect(await castingPartnerFor(t.db, { id: unsaid.character.id, owner_id: unsaid.owner }, "speed_date")).toBeNull();
+    // Brought here from another app and off the show (lib/brought.ts): the show never seats it.
+    const kept = await newcomer();
+    await t.db.query(`update characters set visibility = 'private', brought_at = now() where id = $1`, [kept.character.id]);
+    expect(await castingPartnerFor(t.db, { id: kept.character.id, owner_id: kept.owner }, "speed_date")).toBeNull();
     const elsewhere = await walkOn(cold);
     expect(elsewhere.status).toBe(200);
     expect((await episodeRow(elsewhere.body.id)).character_b).not.toBe(LEAD);
@@ -433,6 +437,28 @@ describe("Sunday's roses for the walk-ons (runWalkOnRoses)", () => {
     expect(life.candidates).toBe(1);
     const lifeDates = (await t.db.query<{ character_a: string }>(`select character_a from episodes where setup->>'met_via' = 'life'`)).rows;
     expect(lifeDates.map((d) => d.character_a)).toEqual([lost.character.id]);
+  });
+
+  it("passes over a walk-on that's off the show since (lib/brought.ts): no rose is handed to it, and a waiting one's date isn't booked", async () => {
+    await preseason();
+    const won = await newcomer();
+    await walkOn(won, "second_date");
+    const put = (visibility: string) => t.db.query(`update characters set brought_at = now(), visibility = $2 where id = $1`, [won.character.id, visibility]);
+    const later = (hours: number) => new Date(SUNDAY.getTime() + hours * 3600_000);
+    await put("private");
+    expect(await runWalkOnRoses(t.db, SUNDAY)).toMatchObject({ judged: 0, roses: 0, booked: 0 });
+    // Its rose is handed out while nothing books, and it leaves before the date is.
+    await put("public");
+    vi.stubEnv("BOTCHELOR_PAUSE", "1");
+    expect(await runWalkOnRoses(t.db, later(0.3))).toMatchObject({ judged: 1, roses: 1, booked: 0 });
+    vi.stubEnv("BOTCHELOR_PAUSE", "");
+    await put("private");
+    expect(await runWalkOnRoses(t.db, later(5))).toBeNull();
+    // Back on the show, its date is booked by the next pass.
+    await put("public");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel([episodeJson()]);
+    expect(await runWalkOnRoses(t.db, later(6))).toMatchObject({ judged: 0, booked: 1 });
   });
 
   it("books the rose's date by name when only the walk-on's side wanted more, and takes a second date the owner already booked", async () => {

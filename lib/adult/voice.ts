@@ -100,6 +100,12 @@ export async function sceneCharacter(db: Db, id: string): Promise<Character | nu
   return assembleCharacter({ id: r.id, sheet, ownerId: r.owner_id, hue: r.avatar_hue, soul: null, memory: null, extras: r.extras, physical: r.look });
 }
 
+/** Their bio, then their traits and what they want in someone, each only when it's on their sheet (one brought from another app may have none, lib/brought.ts). */
+export const whoLines = (c: Character): string[] => [
+  c.bio ? `Bio: ${c.bio}` : "",
+  [c.persona.traits.length ? `Traits: ${c.persona.traits.join(", ")}.` : "", c.persona.want ? `Wants: ${c.persona.want}.` : ""].filter(Boolean).join(" "),
+];
+
 const TELL_WORDS: Record<string, string> = { nervous: "when nervous", smitten: "when they like someone", bored: "when bored", annoyed: "when annoyed" };
 
 /**
