@@ -1081,16 +1081,6 @@ h2 {
     display: inline-flex;
     justify-content: center;
   }
-  /* With the links folded into the menu there's room for the meter's word again. A newcomer, with no face in the bar,
-     sees what the number counts ("3 free dates", not a bare "3"); an owner's bar keeps it for the face. */
-  .nav:not(:has(.char-picker)) a.token-pill--dates .token-word {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip: auto;
-  }
   .nav-links {
     display: none;
     position: absolute;
@@ -1150,6 +1140,20 @@ h2 {
   }
 }
 
+/* With the links folded into the menu there's room for the meter's word again. A newcomer, with no face in the bar, sees
+   what the number counts ("3 free dates", not a bare "3"); an owner's bar keeps it for the face. Below 345px the word
+   would put the bar on two rows, so the number stands alone there. */
+@media (345px <= width <= 900px) {
+  .nav:not(:has(.char-picker)) a.token-pill--dates .token-word {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
+}
+
 /* The phone layout: the wordmark, the door and the meter as marks, the menu button. */
 @media (max-width: 560px) {
   .site-header {
@@ -1184,6 +1188,15 @@ h2 {
   }
   .nav a.token-pill {
     padding: 0.3rem 0.55rem;
+  }
+}
+
+/* 360px is the commonest phone there is. The meter's words are at most 100px wide in every language, and that fits here
+   beside the wordmark and the menu button only this close (scripts/e2e.mjs checks each). */
+@media (max-width: 380px) {
+  .nav a.token-pill {
+    gap: 0.2rem;
+    padding-inline: 0.45rem;
   }
 }
 
