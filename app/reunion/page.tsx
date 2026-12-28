@@ -9,7 +9,8 @@ import { privateAmong } from "@/lib/directory";
 import { pageMetadata } from "@/lib/seo";
 import { recapTeasers } from "@/lib/season-recap";
 import { closedSeasons, lastClosedSeason, seasonNumber } from "@/lib/season-ref";
-import { seasonIdOf, seasonLabel } from "@/lib/season-window";
+import { seasonWords } from "@/lib/season-clock";
+import { seasonIdOf } from "@/lib/season-window";
 import ShowTabs from "@/app/ShowTabs";
 import SeasonFormatVote from "@/app/SeasonFormatVote";
 import { cookies } from "next/headers";
@@ -27,7 +28,7 @@ import { latestCastChat } from "@/lib/cast-chat";
 import { houseLine, latestHouseScene } from "@/lib/house-scenes";
 import { chemistryShifts } from "@/lib/chemistry-shifts";
 import { forViewer, shared } from "@/lib/shared-cache";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,7 @@ export default async function ReunionPage({ searchParams }: { searchParams?: Pro
   const now = new Date();
   const current = seasonIdOf(now);
   const number = seasonNumber(current);
-  const season = number ? `Season ${number} · ${seasonLabel(current)}` : undefined;
+  const season = number ? `${t("Season {number}", { number })} · ${seasonWords(current, t, await getMetaLocale())}` : undefined;
   const last = lastClosedSeason(now);
   const past = closedSeasons(now);
   const teasers = await recapTeasers(db, past.map((p) => p.id)).catch(() => new Map<string, string>());

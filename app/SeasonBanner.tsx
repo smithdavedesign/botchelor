@@ -2,11 +2,10 @@ import IntentLink from "@/app/IntentLink";
 import Icon from "@/app/Icon";
 import { seasonArc, type SeasonFormatDef } from "@/lib/season-format";
 import { isMonthlySeason, seasonBanner, seasonNumber } from "@/lib/season-ref";
-import { nextSeasonStart, seasonIdOf, seasonLabel } from "@/lib/season-window";
+import { clockWords, seasonMonthWords, seasonWords } from "@/lib/season-clock";
+import { nextSeasonStart, seasonIdOf } from "@/lib/season-window";
 import { fillNodes } from "@/app/fillNodes";
 import { english, type T } from "@/lib/i18n/translate";
-
-const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 /**
  * The season in the chrome, on home and /watch. For the first week of a month: "Season 1 is over: watch the recap"
@@ -30,6 +29,7 @@ export default function SeasonBanner({
   href = "/reunion",
   next = null,
   t = english,
+  locale = "en",
 }: {
   now?: Date;
   format?: string | null;
@@ -37,6 +37,7 @@ export default function SeasonBanner({
   href?: string;
   next?: string | null;
   t?: T;
+  locale?: string;
 }) {
   // A lead format's first week opens on its own lead, not on last month's recap (2026-12-02, Season 3: "Season 2 is
   // over" sat over Teo's season all week). The recap stays on /seasons and the season's page.
@@ -55,11 +56,13 @@ export default function SeasonBanner({
   const id = seasonIdOf(now);
   const number = seasonNumber(id);
   if (!isMonthlySeason(id) || number === null) return null;
-  const { night, nights, left, pct, to } = seasonArc(now, def);
   // After a lead format's final rose the season still has nights left: the arc counts those, not a finale to come.
-  const after = to === "end";
-  const nextMonth = next && next !== format ? seasonLabel(seasonIdOf(nextSeasonStart(now))).split(" ")[0] : null;
-  const label = `Season ${number}, ${seasonLabel(id)}, night ${night} of ${nights}, ${after ? `${days(left)} left in the season` : left === 0 ? "the finale is tonight" : `${days(left)} to the finale`}${nextMonth ? `; ${nextMonth} is ${next}` : ""}`;
+  const arc = seasonArc(now, def);
+  const { night, nights, pct } = arc;
+  const clock = clockWords(arc, t);
+  const month = seasonWords(id, t, locale);
+  const nextMonth = next && next !== format ? `${seasonMonthWords(seasonIdOf(nextSeasonStart(now)), locale)}: ${next}` : null;
+  const label = [t("Season {number}", { number }), month, t("Night {night} of {nights}", { night, nights }), clock.long, nextMonth].filter(Boolean).join(", ");
   return (
     <IntentLink href={href} className="season-arc" aria-label={label} data-track="season-arc">
       <span className="season-arc-name">
@@ -69,7 +72,7 @@ export default function SeasonBanner({
       <span className="season-arc-sep" aria-hidden="true">
         ·
       </span>
-      <span className="season-arc-month">{seasonLabel(id)}</span>
+      <span className="season-arc-month">{month}</span>
       <span className="season-arc-sep" aria-hidden="true">
         ·
       </span>
@@ -78,27 +81,11 @@ export default function SeasonBanner({
         <span style={{ width: `${pct}%` }} />
       </span>
       <span className="season-arc-left">
-        {after ? (
-          left === 0 ? (
-            t("Last night")
-          ) : (
-            t("{days} left", { days: days(left) })
-          )
-        ) : left === 0 ? (
-          t("Finale tonight")
-        ) : (
-          <>
-            <span className="season-arc-long">{t("{days} to the finale", { days: days(left) })}</span>
-            <span className="season-arc-short">{t("{days} left", { days: days(left) })}</span>
-          </>
-        )}
+        <span className="season-arc-long">{clock.long}</span>
+        <span className="season-arc-short">{clock.short}</span>
       </span>
       {format && <span className="chip season-arc-format">{format}</span>}
-      {nextMonth && (
-        <span className="chip season-arc-format season-arc-next">
-          {nextMonth}: {next}
-        </span>
-      )}
+      {nextMonth && <span className="chip season-arc-format season-arc-next">{nextMonth}</span>}
     </IntentLink>
   );
 }

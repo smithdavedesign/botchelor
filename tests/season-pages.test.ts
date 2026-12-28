@@ -14,10 +14,12 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import type { ReactNode } from "react";
 import { prerender } from "react-dom/static";
-import { daysLeftLabel, heroVenue, venueIdForPlace } from "@/app/seasons/season-visuals";
+import { heroVenue, venueIdForPlace } from "@/app/seasons/season-visuals";
 import SeasonBanner from "@/app/SeasonBanner";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
+import { english } from "@/lib/i18n/translate";
+import { clockWords } from "@/lib/season-clock";
 import { seasonArc, seasonFormat } from "@/lib/season-format";
 import { venueBackdrop } from "@/lib/portraits";
 import { placeOf, type RecapEpisode } from "@/lib/season-recap";
@@ -79,22 +81,23 @@ describe("season visuals (app/seasons/season-visuals.ts)", () => {
   // Visual audit 2026-11-20: "11 nights left in the month" sat under the header arc's "10 days to the finale". The clock
   // counts as the arc does (lib/season-format.ts seasonArc), so the two never disagree.
   it("counts the days to the finale the way the season's arc does", () => {
-    expect(daysLeftLabel(new Date("2026-11-20T15:00:00Z"))).toBe("10 days to the finale");
-    expect(daysLeftLabel(new Date("2026-11-29T12:00:00Z"))).toBe("1 day to the finale");
-    expect(daysLeftLabel(new Date("2026-11-30T12:00:00Z"))).toBe("The finale is tonight");
-    expect(daysLeftLabel(new Date("2026-11-01T00:00:00Z"))).toBe("29 days to the finale");
-    // A lead format's finale is its final rose (the last Sunday); after it, the days left in the season.
     const lead = seasonFormat("botchelor");
-    expect(daysLeftLabel(new Date("2026-12-20T12:00:00Z"), lead)).toBe("7 days to the finale");
-    expect(daysLeftLabel(new Date("2026-12-27T12:00:00Z"), lead)).toBe("The finale is tonight");
-    expect(daysLeftLabel(new Date("2026-12-28T12:00:00Z"), lead)).toBe("3 days left in the season");
-    expect(daysLeftLabel(new Date("2026-12-31T12:00:00Z"), lead)).toBe("Last night of the season");
-    // The arc under the header says the same number on the same day.
-    for (const [at, def] of [["2026-11-20T15:00:00Z", null], ["2026-12-28T12:00:00Z", lead]] as const) {
-      const now = new Date(at);
-      const arc = renderToStaticMarkup(createElement(SeasonBanner, { now, def }));
-      expect(arc, at).toContain(`${seasonArc(now, def).left} days`);
-      expect(daysLeftLabel(now, def), at).toContain(`${seasonArc(now, def).left} days`);
+    const says = (at: string, def: typeof lead | null = null) => clockWords(seasonArc(new Date(at), def), english).long;
+
+    expect(says("2026-11-20T15:00:00Z")).toBe("10 days to the finale");
+    expect(says("2026-11-29T12:00:00Z")).toBe("1 day to the finale");
+    expect(says("2026-11-30T12:00:00Z")).toBe("The finale is tonight");
+    expect(says("2026-11-01T00:00:00Z")).toBe("29 days to the finale");
+    // A lead format's finale is its final rose (the last Sunday); after it, the days left in the season.
+    expect(says("2026-12-20T12:00:00Z", lead)).toBe("7 days to the finale");
+    expect(says("2026-12-27T12:00:00Z", lead)).toBe("The finale is tonight");
+    expect(says("2026-12-28T12:00:00Z", lead)).toBe("3 days left in the season");
+    expect(says("2026-12-30T12:00:00Z", lead)).toBe("1 day left in the season");
+    expect(says("2026-12-31T12:00:00Z", lead)).toBe("Last night of the season");
+
+    // The bar under the header says it in the same words on the same day.
+    for (const [at, def] of [["2026-11-20T15:00:00Z", null], ["2026-12-28T12:00:00Z", lead], ["2026-12-31T12:00:00Z", lead]] as const) {
+      expect(renderToStaticMarkup(createElement(SeasonBanner, { now: new Date(at), def })), at).toContain(`>${says(at, def)}<`);
     }
   });
 });

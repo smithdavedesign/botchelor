@@ -36,7 +36,8 @@ import { midSentence } from "@/lib/sentence-case";
 import { castDatePrize } from "@/lib/cast-date";
 import CastDatePrize from "@/app/CastDatePrize";
 import { listCandidates } from "@/lib/season-gen";
-import { nextSeasonStart, seasonIdOf, seasonLabel } from "@/lib/season-window";
+import { seasonWords } from "@/lib/season-clock";
+import { nextSeasonStart, seasonIdOf } from "@/lib/season-window";
 import { itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { pageHref, pageOf as pageSlice, parsePage } from "@/lib/paging";
 import MatchmakerForm from "@/app/characters/MatchmakerForm";
@@ -49,7 +50,7 @@ import { ART_STYLE_LABEL, ART_STYLES, isArtStyle, type ArtStyle } from "@/lib/ar
 import { pickerDemand } from "@/lib/tag-demand";
 import { byDemand, isStatus, STATUSES, tagById, tagsIn, type Status, type TagId } from "@/lib/tags";
 import FilterSeen from "@/app/characters/FilterSeen";
-import { getT, urlMetaT } from "@/lib/i18n/server";
+import { getLocale, getT, urlMetaT } from "@/lib/i18n/server";
 import { english, type T, msg } from "@/lib/i18n/translate";
 import CastFlair from "@/app/CastFlair";
 import { soft } from "@/lib/soft";
@@ -442,7 +443,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
   const viewerId = viewer.userId;
   // Talk on every card once companions are open (lib/companion-shared.ts).
   const talk = companionOpen();
-  const [db, t] = await Promise.all([getDb(), getT()]);
+  const [db, t, locale] = await Promise.all([getDb(), getT(), getLocale()]);
   const nextId = seasonIdOf(nextSeasonStart(now));
   // The cast's boards are the same for everyone: one shared copy a few seconds old (lib/shared-cache.ts).
   const everyones = shared(`characters:cast:${nextId}:${castIds.join(",")}`, async () => {
@@ -493,7 +494,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
       {/* The weekly earned slot's winner (lib/cast-date.ts): their prize, a date with the cast to book here. */}
       {castDateWin && <CastDatePrize prize={castDateWin} />}
       <section>
-        <h2>{t("This season: {season}", { season: seasonLabel(thisId) })}</h2>
+        <h2>{t("This season: {season}", { season: seasonWords(thisId, t, locale) })}</h2>
         <p className="muted">{t("The show's own. Each month the two best-reviewed stay and two newcomers join.")}</p>
         {/* Four across once there are four (2026-11-28 design audit): balancing 15 chose three, big portraits, a gap at the
             right, a screen and a half of scrolling. A short last row beats that. */}
@@ -523,7 +524,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
       {/* Shown once there are candidates (2026-10-31 UX audit, A4: for most of the month it only said "check back"). */}
       {upcoming.length > 0 && (
         <section id="next-season">
-          <h2>{t("Next season's candidates: {season}", { season: seasonLabel(nextId) })}</h2>
+          <h2>{t("Next season's candidates: {season}", { season: seasonWords(nextId, t, locale) })}</h2>
           <ul className="gallery grid-balanced" style={{ "--cols": balancedColumns(upcoming.length, 4) } as CSSProperties}>
             {upcoming.map((e) => (
               <Entry key={e.id} e={e} origin={false} badge={statusOf.get(e.id) === "approved" ? t("Joining next season") : t("Candidate")} t={t} />

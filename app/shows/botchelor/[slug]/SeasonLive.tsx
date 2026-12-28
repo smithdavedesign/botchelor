@@ -6,6 +6,7 @@ import Icon from "@/app/Icon";
 import SetHero from "@/app/SetHero";
 import VenuePhoto from "@/app/VenuePhoto";
 import { premiereTimeWords } from "@/lib/premiere-clock";
+import { clockWords, seasonMonthWords } from "@/lib/season-clock";
 import { countWord } from "@/lib/season-format";
 import { SEASON_PREMISE, type ScheduleLine, type SeasonLiveData, type SeasonWeek, type Starter, type SuitorCard } from "@/lib/season-page";
 import { premiereEndsAt } from "@/lib/sunday-premiere";
@@ -29,12 +30,8 @@ function Flairs({ flair, t = english }: { flair: Flair[] | undefined; t?: T }) {
   );
 }
 
-const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
-
-/** "Sunday, December 6": a ceremony's day as the show holds it (UTC). */
-/** "Thursday, December 10": the day a vote opens (its midnight, UTC). */
-const thursdayWords = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
-const sundayWords = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+/** "Sunday, December 6": the day of a ceremony ("2026-12-06"), or the one a vote opens on (its midnight), as the show has it (UTC). */
+const dayWords = (at: string, locale: string) => new Date(at).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
 /** One starter, Watch's latest-list card (app/EpisodeItem.tsx): the place's photo with both faces, the names, the title, the setting. It plays. */
 function StarterCard({ starter, first, t = english }: { starter: Starter; first: boolean; t?: T }) {
@@ -64,13 +61,13 @@ function StarterCard({ starter, first, t = english }: { starter: Starter; first:
   );
 }
 
-function suitorLine(s: SuitorCard, lead: string): string {
+function suitorLine(s: SuitorCard, lead: string, locale: string): string {
   if (s.state === "final_rose") return "The final rose";
   if (s.state === "runner_up") return "Runner-up";
   if (s.state === "left") return "Left the show";
   if (s.state === "out") {
     const by = s.by === "vote" ? ", by your vote" : s.by === "lead" ? `, by ${lead}'s dates` : "";
-    return s.went_home_on ? `Went home ${sundayWords(s.went_home_on)}${by}` : "Went home";
+    return s.went_home_on ? `Went home ${dayWords(s.went_home_on, locale)}${by}` : "Went home";
   }
   return "Still in";
 }
@@ -79,7 +76,7 @@ function suitorLine(s: SuitorCard, lead: string): string {
  * This week on the show (lib/season-page.ts seasonWeek): the week's twist, the next ceremony and its save vote, and next
  * week's twist. The vote itself is on Watch's Botchelor card, one tap away, so there is one ballot and one tally.
  */
-function ThisWeek({ week, title, leadShort, t = english }: { week: SeasonWeek; title: string; leadShort: string; t?: T }) {
+function ThisWeek({ week, title, leadShort, t = english, locale = "en" }: { week: SeasonWeek; title: string; leadShort: string; t?: T; locale?: string }) {
   const c = week.ceremony;
   if (!week.twist && !c) return null;
   return (
@@ -93,13 +90,13 @@ function ThisWeek({ week, title, leadShort, t = english }: { week: SeasonWeek; t
           <Link className="button" href="/watch#rose-ceremony" data-track="season-week-vote">
             {t("Who should {name} keep? Vote →", { name: leadShort })}
           </Link>
-          <span className="muted small">{t("Your vote saves one suitor at the ceremony on {day}; {name}'s dates decide who goes home.", { day: sundayWords(c.held_on), name: leadShort })}</span>
+          <span className="muted small">{t("Your vote saves one suitor at the ceremony on {day}; {name}'s dates decide who goes home.", { day: dayWords(c.held_on, locale), name: leadShort })}</span>
         </p>
       )}
-      {c && c.vote === "soon" && <p className="small">{t("The save vote opens {day}. The roses go out {sunday}.", { day: thursdayWords(c.opens_at), sunday: sundayWords(c.held_on) })}</p>}
+      {c && c.vote === "soon" && <p className="small">{t("The save vote opens {day}. The roses go out {sunday}.", { day: dayWords(c.opens_at, locale), sunday: dayWords(c.held_on, locale) })}</p>}
       {c && c.finale && (
         <p className="small">
-          {t("The finale: {name} hands out the final rose on {day}.", { name: leadShort, day: sundayWords(c.held_on) })} {t("This week's last dates decide who gets it.")}
+          {t("The finale: {name} hands out the final rose on {day}.", { name: leadShort, day: dayWords(c.held_on, locale) })} {t("This week's last dates decide who gets it.")}
         </p>
       )}
       {week.next_twist && (
@@ -184,10 +181,11 @@ function ScheduleWhen({ line }: { line: ScheduleLine }) {
  * line on how the month differs from the others. Phone first: the hero is short, so the first date is on the first
  * screen at 390 px. Every part with nothing to show is left out, never an empty box.
  */
-export default function SeasonLive({ data, flair = new Map(), episodes = null, t = english }: { data: SeasonLiveData; /** The held weeks to watch (SeasonEpisodes.tsx). */ episodes?: ReactNode; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]>; t?: T }) {
+export default function SeasonLive({ data, flair = new Map(), episodes = null, t = english, locale = "en" }: { data: SeasonLiveData; /** The held weeks to watch (SeasonEpisodes.tsx). */ episodes?: ReactNode; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]>; t?: T; locale?: string }) {
   // The tea items below are `t` too, so the translator is `tr` inside them.
   const tr = t;
-  const { season, month, def, phase, arc, lead, starters, casting, suitors, schedule, contrast, premiere, previously, tea, week } = data;
+  const { season, def, phase, arc, lead, starters, casting, suitors, schedule, contrast, premiere, previously, tea, week } = data;
+  const month = seasonMonthWords(season.id, locale);
   const leadShort = lead?.short ?? "the lead";
   return (
     <article className="season-live page-wide">
@@ -203,7 +201,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null, t
         <p className="season-now-clock">
           {arc ? (
             <>
-              {fillNodes(t("Night {night} of {nights} · {x}"), { night: arc.night, nights: arc.nights, x: arc.to === "end" ? t("{days} left in the season", { days: days(arc.left) }) : arc.left === 0 ? t("the finale is tonight") : t("{days} to the finale", { days: days(arc.left) }) })}
+              {fillNodes(t("Night {night} of {nights} · {x}"), { night: arc.night, nights: arc.nights, x: clockWords(arc, t).long })}
             </>
           ) : (
             <>{fillNodes(t("Starts {premiereTimeWords}"), { premiereTimeWords: premiereTimeWords(data.starts_at, { day: true }) })}</>
@@ -245,7 +243,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null, t
         </section>
       )}
 
-      {week && <ThisWeek t={t} week={week} title={def.title} leadShort={leadShort} />}
+      {week && <ThisWeek t={t} locale={locale} week={week} title={def.title} leadShort={leadShort} />}
 
       {episodes}
 
@@ -342,7 +340,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null, t
                         <Link className="stretch" href={`/characters/${s.id}`}>
                           <strong>{s.name}</strong>
                         </Link>
-                        <span className="muted small">{suitorLine(s, leadShort)}</span>
+                        <span className="muted small">{suitorLine(s, leadShort, locale)}</span>
                         <SuitorWeek line={s.state === "in" ? suitorWeekLine(s.id, week, leadShort, t) : null} />
                         <SuitorWeek line={s.state === "in" ? hometownLine(s.id, week, t) : null} />
                         <Flairs t={t} flair={flair.get(s.id)} />
