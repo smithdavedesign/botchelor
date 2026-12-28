@@ -17,6 +17,7 @@ import { HOT_TAKE_CHARS, MAX_HOT_TAKES, type CharacterExtras } from "./extras";
 import type { ChatMessage, Model } from "./model";
 import { contentWords } from "./quality";
 import { checkFields } from "./safety";
+import { fencesOff } from "./text";
 
 export const HOT_TAKES_MIN = 3;
 export const HOT_TAKES_MAX = MAX_HOT_TAKES;
@@ -89,7 +90,7 @@ export async function deriveHotTakes(model: Model, c: Pick<Character, "name" | "
     { role: "user", content: `The character:\n${JSON.stringify(sheet)}` },
   ];
   const raw = await model.complete(messages, { temperature: 0.9 });
-  const t = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  const t = fencesOff(raw.trim());
   let json: unknown;
   try {
     json = JSON.parse(t);

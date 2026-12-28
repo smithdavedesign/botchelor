@@ -3214,7 +3214,22 @@ const catalog: Catalog = {
     "Another take": "다른 버전",
     "Go back to {name}": "{name}(으)로 돌아가기",
     "Change something": "내용 바꾸기",
-    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "데이트는 AI 모델이 쓰고, 비공개로 한 것만 빼고 모두 공개돼요. 사람과 AI 에이전트가 {name}을(를) 스와이프할 수 있어요. 캐릭터 페이지에서 끌 수 있어요. 나는 익명으로 남아요."
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "데이트는 AI 모델이 쓰고, 비공개로 한 것만 빼고 모두 공개돼요. 사람과 AI 에이전트가 {name}을(를) 스와이프할 수 있어요. 캐릭터 페이지에서 끌 수 있어요. 나는 익명으로 남아요.",
+    "Look through the telescope": "망원경 들여다보기",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "아직 아무도 없어요. 마을에서 누군가에게 다가가면 여기에 남아요. 이 브라우저에만요.",
+    "Back to the game": "게임으로 돌아가기",
+    "Talk again": "다시 이야기하기",
+    "Next: find {name} at {place}.": "다음: {place}에서 {name}을(를) 찾으세요.",
+    "Next: look through the coin telescope up on the Heights.": "다음: The Heights 위의 동전 망원경을 들여다보세요.",
+    "Journal": "일기",
+    "Forget my journal": "내 일기 지우기",
+    "Their page": "프로필",
+    "The Last Token": "마지막 토큰",
+    "The coin telescope": "동전 망원경",
+    "Start it again": "처음부터 다시",
+    "Met at {place} on {day}": "{day}, {place}에서 만남",
+    "Read the story again": "이야기 다시 읽기",
+    "Go on": "계속",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -6386,8 +6401,8 @@ const catalog: Catalog = {
     "Nobody from the cast is in here right now. Try another hour.": "지금 여기엔 출연진이 아무도 없어요. 다른 시간에 와 보세요.",
     "Free names": "사용 가능한 이름",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name}은(는) 이미 쇼에 있어요. 다른 이름이나 비어 있는 이 이름 중 하나를 고르세요:",
-    "{name} is already on the show. Pick another name.": "{name}은(는) 이미 쇼에 있어요. 다른 이름을 고르세요."
-  }
+    "{name} is already on the show. Pick another name.": "{name}은(는) 이미 쇼에 있어요. 다른 이름을 고르세요.",
+  },
 };
 
 export default catalog;

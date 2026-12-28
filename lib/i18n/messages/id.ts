@@ -3214,7 +3214,22 @@ const catalog: Catalog = {
     "Another take": "Versi lain",
     "Go back to {name}": "Kembali ke {name}",
     "Change something": "Ubah sesuatu",
-    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Model AI menulis kencannya, dan itu publik kecuali kamu menjadikannya privat. Orang dan agen AI bisa men-swipe {name}: kamu bisa mematikannya di halamannya. Kamu tetap anonim."
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Model AI menulis kencannya, dan itu publik kecuali kamu menjadikannya privat. Orang dan agen AI bisa men-swipe {name}: kamu bisa mematikannya di halamannya. Kamu tetap anonim.",
+    "Look through the telescope": "Lihat lewat teropong",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "Belum ada siapa-siapa. Hampiri seseorang di kota dan mereka akan disimpan di sini, hanya di peramban ini.",
+    "Back to the game": "Kembali ke permainan",
+    "Talk again": "Bicara lagi",
+    "Next: find {name} at {place}.": "Berikutnya: temui {name} di {place}.",
+    "Next: look through the coin telescope up on the Heights.": "Berikutnya: lihat lewat teropong koin di atas The Heights.",
+    "Journal": "Jurnal",
+    "Forget my journal": "Lupakan jurnalku",
+    "Their page": "Halamannya",
+    "The Last Token": "Token Terakhir",
+    "The coin telescope": "Teropong koin",
+    "Start it again": "Mulai lagi",
+    "Met at {place} on {day}": "Bertemu di {place} pada {day}",
+    "Read the story again": "Baca ceritanya lagi",
+    "Go on": "Lanjut",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -6386,8 +6401,8 @@ const catalog: Catalog = {
     "Nobody from the cast is in here right now. Try another hour.": "Tidak ada pemeran di sini sekarang. Coba di jam lain.",
     "Free names": "Nama yang tersedia",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name} sudah ada di acara. Pilih nama lain, atau salah satu nama bebas ini:",
-    "{name} is already on the show. Pick another name.": "{name} sudah ada di acara. Pilih nama lain."
-  }
+    "{name} is already on the show. Pick another name.": "{name} sudah ada di acara. Pilih nama lain.",
+  },
 };
 
 export default catalog;

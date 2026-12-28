@@ -5,8 +5,9 @@
  * side, the roles a character can take at a place, and free words ("mum", "older sister", "boss") as kinds.
  *
  * Who may declare what about whom (an owner's own characters, someone else's, the house's) is lib/social/declare.ts;
- * this module is the vocabulary. Pure and client-safe: it imports the kinds registry and types only.
+ * this module is the vocabulary. Pure and client-safe: it imports the kinds registry, types and lib/text.ts only.
  */
+import { normalized } from "../text";
 import { canDeclare, isDerivedOnly, isTieKind, TIE_KINDS, TIE_KIND_IDS, type TieKindId } from "./kinds";
 import type { Declarer, Layer, PlaceKind, PlaceRole } from "./types";
 
@@ -174,9 +175,7 @@ const QUALIFIERS = /^(?:his|her|their|my|your|the|an?|older|oldest|elder|eldest|
 
 /** A relation's words, lower-case, without punctuation or the qualifiers ("Her older sister!" is "sister"). */
 function relationWords(text: string | null | undefined): string {
-  let w = (text ?? "")
-    .toLowerCase()
-    .normalize("NFKC")
+  let w = normalized((text ?? "").toLowerCase(), "NFKC")
     .replace(/[’']/g, "")
     .replace(/[^\p{L}\s_-]/gu, " ")
     .replace(/\s+/g, " ")

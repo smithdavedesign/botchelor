@@ -19,6 +19,7 @@ import { seasonNumber } from "./season-ref";
 import { seasonIdOf } from "./season-window";
 import type { Turn } from "./conversation";
 import { placesOf } from "./moves";
+import { unfenced } from "./text";
 import { placesLabel, venueName, venuePhrase, type PlaceId } from "./venues";
 
 /** The longest a title may be: a TV episode title fits on one line of the title card. */
@@ -35,8 +36,6 @@ export function episodeCode(airedAt: string | Date | null | undefined): string |
   const season = seasonNumber(seasonIdOf(d));
   return season ? `S${season} · Night ${d.getUTCDate()}` : null;
 }
-
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 // On in production; the shared test harness turns it off (episode tests script only the date's model). This module's
 // own tests turn it back on with a model of their own.
@@ -110,7 +109,7 @@ export async function writeEpisodeTitle(model: Model, facts: EpisodeTitleFacts):
   const body = raw.trim();
   let title: unknown;
   try {
-    title = (JSON.parse(CODE_FENCE.exec(body)?.[1] ?? body) as { title?: unknown }).title;
+    title = (JSON.parse(unfenced(body)) as { title?: unknown }).title;
   } catch {
     return null;
   }

@@ -187,6 +187,22 @@ async function main() {
       assert((await page.locator('a[href^="/create"]').count()) > 0, "no way to the builder");
     });
 
+    await step("a page at its language's address is the same page to the server and the browser, and the menus know it", async () => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: HUMAN_UA, locale: "de-DE" });
+      const p = await ctx.newPage();
+      const errors = [];
+      p.on("pageerror", (e) => errors.push(e.message));
+      await p.goto(`${base}/de/watch`);
+      assert((await p.locator("html").getAttribute("lang")) === "de", "/de/watch isn't in German");
+      await p.locator('.tabbar-tab[href="/watch"][aria-current="page"]').waitFor();
+      await p.goto(`${base}/de/create`);
+      await p.locator(".wizard").waitFor();
+      await p.waitForLoadState("load");
+      assert((await p.locator(".tabbar").count()) === 0, "the phone's tab bar is on the builder");
+      assert(errors.length === 0, `the browser drew it differently: ${errors.join(" | ")}`);
+      await ctx.close();
+    });
+
     await step("builds a custom character in the /create wizard: identity, voice, look, details, a private soul", async () => {
       await page.goto(`${base}/create`);
       await page.getByRole("heading", { level: 1, name: "Build your character" }).waitFor();

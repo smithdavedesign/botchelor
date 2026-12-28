@@ -6,6 +6,7 @@ import { IMPORT_FREE_TEXT_MAX, SOURCE_KEYS, type SourceFields } from "@/lib/impo
 import { IMPORT_READ_ALL_LIMITS, IMPORT_READ_LIMITS, overLimit, visitorKey } from "@/lib/limits";
 import { getModel } from "@/lib/model";
 import { CHARACTER_REJECTION_MESSAGES, checkFields } from "@/lib/safety";
+import { fencesOff } from "@/lib/text";
 
 const Body = z.object({ text: z.string().trim().min(1, "Paste your character first.").max(IMPORT_FREE_TEXT_MAX) });
 
@@ -55,7 +56,7 @@ export const POST = handle(async (req: Request) => {
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    parsed = JSON.parse(fencesOff(raw.trim()));
   } catch {
     return json({ error: "model_unavailable", message: "The show's model couldn't read it just now." }, 503, sess);
   }

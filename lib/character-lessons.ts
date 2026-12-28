@@ -53,6 +53,7 @@ import { priceFor } from "./pricing";
 import { DELETED_OWNER, endingLabel, REPORT_HIDE_THRESHOLD, type Ending, type Strategy } from "./rules";
 import { checkSheetText, checkShowText } from "./safety";
 import { PERSONA_OWNER_PREFIX } from "./step-in-shared";
+import { unfenced } from "./text";
 import { venuePhrase } from "./venues";
 import { endingWhy } from "./why";
 import type { StoredWishes } from "./wishes";
@@ -79,7 +80,6 @@ export const FLAG_DAYS = 45;
 /** A claimed row nobody finished (a crash mid-call) can be taken over after this long. */
 const STALE_CLAIM_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 /* ------------------------------------------------ the switch ------------------------------------------------ */
 
@@ -500,7 +500,7 @@ export function parseLessons(raw: string, f: Pick<LessonFacts, "before" | "forgo
   const body = raw.trim();
   let parsed: unknown;
   try {
-    parsed = JSON.parse(CODE_FENCE.exec(body)?.[1] ?? body);
+    parsed = JSON.parse(unfenced(body));
   } catch {
     return null;
   }

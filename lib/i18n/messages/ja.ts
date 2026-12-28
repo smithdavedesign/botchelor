@@ -3214,7 +3214,22 @@ const catalog: Catalog = {
     "Another take": "別バージョン",
     "Go back to {name}": "{name}に戻す",
     "Change something": "内容を変える",
-    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "デートはAIモデルが書きます。非公開にしたもの以外は公開されます。人もAIエージェントも{name}をスワイプできます（キャラクターのページでオフにできます）。あなたは匿名のままです。"
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "デートはAIモデルが書きます。非公開にしたもの以外は公開されます。人もAIエージェントも{name}をスワイプできます（キャラクターのページでオフにできます）。あなたは匿名のままです。",
+    "Look through the telescope": "望遠鏡をのぞく",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "まだ誰もいません。町で誰かに近づくと、ここに残ります(このブラウザだけに)。",
+    "Back to the game": "ゲームにもどる",
+    "Talk again": "また話す",
+    "Next: find {name} at {place}.": "次は、{place}で{name}を探そう。",
+    "Next: look through the coin telescope up on the Heights.": "次は、The Heights の上にあるコイン式望遠鏡をのぞいてみよう。",
+    "Journal": "日記",
+    "Forget my journal": "日記を消す",
+    "Their page": "プロフィール",
+    "The Last Token": "最後のトークン",
+    "The coin telescope": "コイン式望遠鏡",
+    "Start it again": "最初からやり直す",
+    "Met at {place} on {day}": "{day}、{place}で出会った",
+    "Read the story again": "物語をもう一度読む",
+    "Go on": "つづける",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -6386,8 +6401,8 @@ const catalog: Catalog = {
     "Nobody from the cast is in here right now. Try another hour.": "いまここにはキャストが誰もいません。別の時間にどうぞ。",
     "Free names": "空いている名前",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name}はすでに番組にいます。別の名前か、空いているこれらの名前から選んでください：",
-    "{name} is already on the show. Pick another name.": "{name}はすでに番組にいます。別の名前を選んでください。"
-  }
+    "{name} is already on the show. Pick another name.": "{name}はすでに番組にいます。別の名前を選んでください。",
+  },
 };
 
 export default catalog;

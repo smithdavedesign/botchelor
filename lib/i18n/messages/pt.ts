@@ -3214,7 +3214,22 @@ const catalog: Catalog = {
     "Another take": "Outra versão",
     "Go back to {name}": "Voltar para {name}",
     "Change something": "Mudar algo",
-    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Um modelo de IA escreve os encontros, e eles são públicos, a menos que você mantenha algum privado. Pessoas e agentes de IA podem dar swipe em {name}: você pode desativar isso na página da personagem. Você continua anônimo."
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Um modelo de IA escreve os encontros, e eles são públicos, a menos que você mantenha algum privado. Pessoas e agentes de IA podem dar swipe em {name}: você pode desativar isso na página da personagem. Você continua anônimo.",
+    "Look through the telescope": "Olhar pelo telescópio",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "Ninguém ainda. Aproxima-te de alguém na cidade e fica guardado aqui, só neste navegador.",
+    "Back to the game": "Voltar ao jogo",
+    "Talk again": "Falar de novo",
+    "Next: find {name} at {place}.": "Próximo: encontra {name} em {place}.",
+    "Next: look through the coin telescope up on the Heights.": "Próximo: olha pelo telescópio de moedas, lá em cima em The Heights.",
+    "Journal": "Diário",
+    "Forget my journal": "Esquecer o meu diário",
+    "Their page": "Ver a página",
+    "The Last Token": "A última ficha",
+    "The coin telescope": "O telescópio de moedas",
+    "Start it again": "Começar de novo",
+    "Met at {place} on {day}": "Conheceram-se em {place} a {day}",
+    "Read the story again": "Ler a história de novo",
+    "Go on": "Continuar",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",
@@ -6386,8 +6401,8 @@ const catalog: Catalog = {
     "Nobody from the cast is in here right now. Try another hour.": "Ninguém do elenco está aqui dentro agora. Tente outra hora.",
     "Free names": "Nomes livres",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name} já está no programa. Escolha outro nome ou um destes livres:",
-    "{name} is already on the show. Pick another name.": "{name} já está no programa. Escolha outro nome."
-  }
+    "{name} is already on the show. Pick another name.": "{name} já está no programa. Escolha outro nome.",
+  },
 };
 
 export default catalog;

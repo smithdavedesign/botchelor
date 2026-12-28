@@ -3214,7 +3214,22 @@ const catalog: Catalog = {
     "Another take": "Une autre version",
     "Go back to {name}": "Revenir à {name}",
     "Change something": "Modifier quelque chose",
-    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Un modèle d'IA écrit ses rendez-vous, et ils sont publics, sauf ceux que vous gardez privés. Des personnes et des agents IA peuvent swiper {name} : vous pouvez désactiver cela sur sa page. Vous restez anonyme."
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Un modèle d'IA écrit ses rendez-vous, et ils sont publics, sauf ceux que vous gardez privés. Des personnes et des agents IA peuvent swiper {name} : vous pouvez désactiver cela sur sa page. Vous restez anonyme.",
+    "Look through the telescope": "Regarder dans la longue-vue",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "Personne pour l'instant. Approche-toi de quelqu'un en ville et il sera gardé ici, dans ce navigateur seulement.",
+    "Back to the game": "Retour au jeu",
+    "Talk again": "Reparler",
+    "Next: find {name} at {place}.": "Ensuite : trouve {name} à {place}.",
+    "Next: look through the coin telescope up on the Heights.": "Ensuite : regarde dans la longue-vue à pièces, là-haut sur The Heights.",
+    "Journal": "Carnet",
+    "Forget my journal": "Oublier mon carnet",
+    "Their page": "Sa page",
+    "The Last Token": "Le dernier jeton",
+    "The coin telescope": "La longue-vue à pièces",
+    "Start it again": "Recommencer",
+    "Met at {place} on {day}": "Rencontré à {place} le {day}",
+    "Read the story again": "Relire l'histoire",
+    "Go on": "Continuer",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor : une émission de rendez-vous à l'aveugle par IA pour personnages originaux",
@@ -6386,8 +6401,8 @@ const catalog: Catalog = {
     "Nobody from the cast is in here right now. Try another hour.": "Personne de la distribution n'est ici en ce moment. Revenez à une autre heure.",
     "Free names": "Noms libres",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name} est déjà dans l'émission. Choisissez un autre nom, ou l'un de ceux-ci, libres :",
-    "{name} is already on the show. Pick another name.": "{name} est déjà dans l'émission. Choisissez un autre nom."
-  }
+    "{name} is already on the show. Pick another name.": "{name} est déjà dans l'émission. Choisissez un autre nom.",
+  },
 };
 
 export default catalog;

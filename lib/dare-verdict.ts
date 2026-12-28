@@ -18,13 +18,12 @@ import { dareById } from "./dares";
 import { DARE_VERDICTS, verdictFromRoll, type DareVerdict } from "./dare-words";
 import type { Db } from "./db";
 import { getModel, type Model } from "./model";
+import { unfenced } from "./text";
 
 /** The most of the dared side's lines the check reads (a date's side is ~8 lines; a long one gets its first stretch). */
 export const VERDICT_LINES = 16;
 /** Each line is cut to this many characters: enough to see the dare land, small enough to keep the call tiny. */
 const LINE_MAX = 280;
-
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 // On in production; the shared test harness turns it off (episode tests script only the date's model), so a dare night
 // there takes the roll. tests/dare-verdict.test.ts passes a model of its own.
@@ -69,7 +68,7 @@ export async function askDareVerdict(model: Model, name: string, dare: string, l
   const body = raw.trim();
   let verdict: unknown;
   try {
-    verdict = (JSON.parse(CODE_FENCE.exec(body)?.[1] ?? body) as { verdict?: unknown }).verdict;
+    verdict = (JSON.parse(unfenced(body)) as { verdict?: unknown }).verdict;
   } catch {
     // A bare word ("went_through") is an answer too.
     verdict = body.replace(/["'`.\s]/g, "");

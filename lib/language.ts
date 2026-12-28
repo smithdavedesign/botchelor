@@ -89,7 +89,8 @@ const count = (text: string, re: RegExp) => text.match(re)?.length ?? 0;
  */
 export function detectLanguage(text: string | null | undefined): LanguageCode | null {
   const clean = (text ?? "")
-    .replace(/https?:\/\/\S+|\S+@\S+|@\w+/g, " ")
+    // An address from its first letter only: from each in turn, 60 KB in one word took 6 s (2026-12-27).
+    .replace(/https?:\/\/\S+|(?<!\S)\S+@\S+|@\w+/g, " ")
     .toLowerCase()
     .replace(/[’‘]/g, "'");
   const letters = count(clean, /\p{L}/gu);

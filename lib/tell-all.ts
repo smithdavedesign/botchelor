@@ -22,12 +22,12 @@ import { winnerOf } from "./situations";
 import { soft } from "./soft";
 import { english } from "./i18n/translate";
 import { questionWords, tellAllOn, type Question, type TellAllBoard, type TellAllSeat } from "./tell-all-shared";
+import { unfenced } from "./text";
 
 type Env = Record<string, string | undefined>;
 
 const DAY_MS = 86_400_000;
 const LINE_MAX = 320;
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 type Seat = { id: string; name: string; lead: boolean; week: number | null; questions: Question[]; facts: string[] };
 type Answer = { seat: string; question: string; text: string; comeback: string | null };
@@ -160,7 +160,7 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim().replace(/^["â€œ]+|["â
 
 async function write(model: Model, seats: readonly { seat: string; prompt: string }[]): Promise<Map<string, { text: string; comeback: string | null }>> {
   const raw = (await model.complete([{ role: "system", content: SYSTEM }, { role: "user", content: seats.map((s) => s.prompt).join("\n\n") }], { temperature: 0.9, maxTokens: 2000 })).trim();
-  const { answers } = Written.parse(JSON.parse(CODE_FENCE.exec(raw)?.[1] ?? raw));
+  const { answers } = Written.parse(JSON.parse(unfenced(raw)));
   return new Map(answers.map((a) => [a.seat, { text: clean(a.text), comeback: a.comeback ? clean(a.comeback) : null }]));
 }
 

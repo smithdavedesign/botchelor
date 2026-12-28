@@ -372,7 +372,8 @@ export function settleSheet(read: SheetRead, ctx: SettleContext): SceneSheet {
   for (const line of spoken) {
     const mine = line.who === "them";
     // What's done, not what's said: "Put your coat on the chair," she said, moves nothing.
-    const text = line.text.replace(/“[^”]*”|"[^"]*"/g, " ");
+    // A gap past 60 is cut to 61, one more than any phrase below allows between its words: 1,000 took 0.2 s a line (2026-12-27).
+    const text = line.text.replace(/“[^”]*”|"[^"]*"/g, " ").replace(/\s{61,}/g, (gap) => gap.slice(0, 61));
     const nets: { at: number; kind: "down" | "off" | "over" | "up"; thing: string; place?: string }[] = [];
     for (const m of text.matchAll(PUT_DOWN)) nets.push({ at: m.index ?? 0, kind: "down", thing: String(m[1] ?? ""), place: String(m[2] ?? "") });
     for (const m of text.matchAll(TAKE_OFF)) nets.push({ at: m.index ?? 0, kind: "off", thing: String(m[1] ?? m[2] ?? "") });

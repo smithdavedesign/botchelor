@@ -3214,7 +3214,22 @@ const catalog: Catalog = {
     "Another take": "Eine andere Version",
     "Go back to {name}": "Zurück zu {name}",
     "Change something": "Etwas ändern",
-    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Ein KI-Modell schreibt die Dates, und die sind öffentlich, außer du hältst eins privat. Menschen und KI-Agenten können {name} swipen: Das kannst du auf der Seite der Figur ausschalten. Du bleibst anonym."
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Ein KI-Modell schreibt die Dates, und die sind öffentlich, außer du hältst eins privat. Menschen und KI-Agenten können {name} swipen: Das kannst du auf der Seite der Figur ausschalten. Du bleibst anonym.",
+    "Look through the telescope": "Durchs Fernrohr schauen",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "Noch niemand. Geh in der Stadt auf jemanden zu, dann steht er hier, nur in diesem Browser.",
+    "Back to the game": "Zurück zum Spiel",
+    "Talk again": "Wieder reden",
+    "Next: find {name} at {place}.": "Als Nächstes: Finde {name} bei {place}.",
+    "Next: look through the coin telescope up on the Heights.": "Als Nächstes: Schau durch das Münzfernrohr oben auf The Heights.",
+    "Journal": "Tagebuch",
+    "Forget my journal": "Mein Tagebuch vergessen",
+    "Their page": "Zur Seite",
+    "The Last Token": "Die letzte Spielmünze",
+    "The coin telescope": "Das Münzfernrohr",
+    "Start it again": "Noch mal von vorn",
+    "Met at {place} on {day}": "Getroffen bei {place} am {day}",
+    "Read the story again": "Die Geschichte noch mal lesen",
+    "Go on": "Weiter",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -6386,8 +6401,8 @@ const catalog: Catalog = {
     "Nobody from the cast is in here right now. Try another hour.": "Gerade ist niemand aus der Besetzung hier drin. Versuch es zu einer anderen Stunde.",
     "Free names": "Freie Namen",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name} ist schon in der Show. Wähl einen anderen Namen oder einen dieser freien:",
-    "{name} is already on the show. Pick another name.": "{name} ist schon in der Show. Wähl einen anderen Namen."
-  }
+    "{name} is already on the show. Pick another name.": "{name} ist schon in der Show. Wähl einen anderen Namen.",
+  },
 };
 
 export default catalog;

@@ -22,7 +22,7 @@ import { personLikeName } from "./names";
 import { importFromFields, readyToDate, statedAge, stillMissing, type ImportedDraft, type SourceFields } from "./import-character";
 import { DRAWN_MAX_AGE, hasWorkOutfit, LOOK_STEPS, optionsFor, type Gender, type Looks } from "./looks";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, isPastPg, type RejectReason } from "./safety";
-import { escapeRegExp, timesSaid } from "./text";
+import { escapeRegExp, fencesOff, timesSaid } from "./text";
 import type { ExpressFailure } from "./express-text";
 import type { ChatMessage } from "./model";
 
@@ -222,7 +222,7 @@ export function adultAge(text: string, modelAge: string | undefined): { age: num
 /** The one JSON object a reply holds, or null. Asked for an object, the model now and then sends a list of one, or a key like " dislikes". */
 function objectFrom(raw: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    const parsed: unknown = JSON.parse(fencesOff(raw.trim()));
     const one: unknown = Array.isArray(parsed) ? parsed[0] : parsed;
     return one && typeof one === "object" ? Object.fromEntries(Object.entries(one).map(([key, value]) => [key.trim(), value])) : null;
   } catch {
@@ -394,7 +394,9 @@ export type ExpressRefusal = { ok: false; reason: ExpressFailure; message: strin
 
 /** Surname particles that stay lower case inside a name ("Anouk van der Berg"), longest first. */
 const NAME_PARTICLES = ["della", "van", "von", "der", "den", "del", "ter", "ten", "de", "di", "da", "du", "le", "la"];
-const GLUED_PARTICLES = new RegExp(`^((?:${NAME_PARTICLES.join("|")})+)(\\p{Lu}.*)$`, "u");
+
+/** "della" is "del" and "la": with it here too, each one in a run doubled the ways to read it, 2 s for 26 of them (2026-12-27). */
+const GLUED_PARTICLES = new RegExp(`^((?:${NAME_PARTICLES.filter((p) => p !== "della").join("|")})+)(\\p{Lu}.*)$`, "u");
 
 /** "vanden" → ["van", "den"], or the run whole when it doesn't split into particles. */
 function splitParticles(run: string): string[] {

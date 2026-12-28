@@ -31,6 +31,7 @@ import { claimsSoFar, feelingSoFar, FEELING_LEAN, type Choice, type LineInner, t
 import type { ChatMessage, Model } from "./model";
 import { ENDINGS, WISH_LIFT_NEAR, WISH_NO_AT, WISH_YES_AT, type Ending } from "./rules";
 import { checkShowText } from "./safety";
+import { unfenced } from "./text";
 import { wishLine, type StoredWishes, type Wish } from "./wishes";
 
 /** The engine version from which the two sides' own answers decide the ending (with the engine as the guardrail). */
@@ -42,7 +43,6 @@ export const CHOICE_NEAR = WISH_LIFT_NEAR;
 
 const SEE_AGAIN = ["yes", "maybe", "no"] as const;
 const Output = z.object({ see_again: z.string(), reason: z.string().trim().min(1) });
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 const SYSTEM = `You are one fictional adult who has just finished a date on the dating show "Botchelor". "you" in the data is who you are. The date is over and nobody else will hear this answer.
 
@@ -86,7 +86,7 @@ export function parseChoice(raw: string): Choice | null {
   const t = raw.trim();
   let json: unknown;
   try {
-    json = JSON.parse(CODE_FENCE.exec(t)?.[1] ?? t);
+    json = JSON.parse(unfenced(t));
   } catch {
     return null;
   }

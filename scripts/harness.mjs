@@ -323,12 +323,14 @@ export function build() {
 }
 
 export async function startApp(port, env) {
-  const child = spawn(process.execPath, [NEXT_BIN, "start", "-p", String(port), "-H", "127.0.0.1"], {
+  // By name, not by number: Next calls 127.0.0.1 "localhost" when it rewrites a language's address (/de/watch, proxy.ts),
+  // takes that for another site and asks itself for the page again, which draws it at the wrong address.
+  const child = spawn(process.execPath, [NEXT_BIN, "start", "-p", String(port), "-H", "localhost"], {
     cwd: ROOT,
     env,
     stdio: ["ignore", "ignore", "inherit"],
   });
-  const base = `http://127.0.0.1:${port}`;
+  const base = `http://localhost:${port}`;
   const deadline = Date.now() + 60_000;
   let last = "no answer";
   while (Date.now() < deadline) {

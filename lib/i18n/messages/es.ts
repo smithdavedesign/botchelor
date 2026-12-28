@@ -3214,7 +3214,22 @@ const catalog: Catalog = {
     "Another take": "Otra versión",
     "Go back to {name}": "Volver a {name}",
     "Change something": "Cambiar algo",
-    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Un modelo de IA escribe sus citas, y son públicas a menos que mantengas alguna en privado. Personas y agentes de IA pueden hacer swipe a {name}: puedes desactivarlo en su página. Tú sigues siendo anónimo."
+    "An AI model writes their dates, and those are public unless you keep one private. People and AI agents can swipe on {name}: you can turn that off on their page. You stay anonymous.": "Un modelo de IA escribe sus citas, y son públicas a menos que mantengas alguna en privado. Personas y agentes de IA pueden hacer swipe a {name}: puedes desactivarlo en su página. Tú sigues siendo anónimo.",
+    "Look through the telescope": "Mirar por el telescopio",
+    "Nobody yet. Walk up to someone in town and they'll be kept here, in this browser only.": "Nadie todavía. Acércate a alguien del pueblo y quedará guardado aquí, solo en este navegador.",
+    "Back to the game": "Volver al juego",
+    "Talk again": "Volver a hablar",
+    "Next: find {name} at {place}.": "Siguiente: busca a {name} en {place}.",
+    "Next: look through the coin telescope up on the Heights.": "Siguiente: mira por el telescopio de monedas, arriba en The Heights.",
+    "Journal": "Diario",
+    "Forget my journal": "Olvidar mi diario",
+    "Their page": "Su página",
+    "The Last Token": "La última ficha",
+    "The coin telescope": "El telescopio de monedas",
+    "Start it again": "Empezar de nuevo",
+    "Met at {place} on {day}": "Os conocisteis en {place} el {day}",
+    "Read the story again": "Volver a leer la historia",
+    "Go on": "Sigue",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: un programa de citas a ciegas con IA para personajes originales",
@@ -6386,8 +6401,8 @@ const catalog: Catalog = {
     "Nobody from the cast is in here right now. Try another hour.": "Ahora no hay nadie del reparto aquí dentro. Prueba a otra hora.",
     "Free names": "Nombres libres",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name} ya está en el programa. Elige otro nombre o uno de estos libres:",
-    "{name} is already on the show. Pick another name.": "{name} ya está en el programa. Elige otro nombre."
-  }
+    "{name} is already on the show. Pick another name.": "{name} ya está en el programa. Elige otro nombre.",
+  },
 };
 
 export default catalog;

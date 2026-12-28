@@ -77,6 +77,7 @@ import { isPlaceholder, linesMentionPlace, placeLabel, placeParts, venueName, ve
 import { applyPlay } from "./step-in-play";
 import { applyWishes, resolveWishes, settledWishes, type StoredWishes, wishReport, wishRule } from "./wishes";
 import { dateHeading, forTwoAgents, headingLine, nearSecondDate, type Heading } from "./heading";
+import { fencesOff, unfenced } from "./text";
 
 /** How many unfinished self-performed dates one identity may have at once. */
 export const OWN_DATE_MAX_OPEN = 3;
@@ -2857,7 +2858,7 @@ export function turnShapeProblem(raw: string): string {
   let o: Record<string, unknown> = {};
   try {
     const t = raw.trim();
-    o = JSON.parse(/^```/.test(t) ? t.replace(/^```(?:json)?\s*|\s*```$/g, "") : t) as Record<string, unknown>;
+    o = JSON.parse(t.startsWith("```") ? fencesOff(t) : t) as Record<string, unknown>;
   } catch {
     return TURN_REJECTIONS.json;
   }
@@ -3017,8 +3018,7 @@ export function tooShortLine(dialogue: string): boolean {
 function missingTurnFields(raw: string): string[] {
   let j: Record<string, unknown>;
   try {
-    const unfenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(raw.trim())?.[1] ?? raw.trim();
-    j = JSON.parse(unfenced) as Record<string, unknown>;
+    j = JSON.parse(unfenced(raw.trim())) as Record<string, unknown>;
   } catch {
     return [];
   }
@@ -3036,8 +3036,7 @@ export const BAD_MOVE = `"move" takes the place's words, e.g. move: "the roof" (
 /** The reply's own "move", as sent (undefined when it isn't JSON or has none). */
 function rawMove(raw: string): unknown {
   try {
-    const unfenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(raw.trim())?.[1] ?? raw.trim();
-    const j = JSON.parse(unfenced) as unknown;
+    const j = JSON.parse(unfenced(raw.trim())) as unknown;
     return j && typeof j === "object" && !Array.isArray(j) ? (j as { move?: unknown }).move : undefined;
   } catch {
     return undefined;
@@ -3047,8 +3046,7 @@ function rawMove(raw: string): unknown {
 /** The untrimmed dialogue's length (parseTurnResult trims to the limit, which hides an over-long line). */
 function spokenLength(raw: string): number {
   try {
-    const unfenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(raw.trim())?.[1] ?? raw.trim();
-    const d = (JSON.parse(unfenced) as { dialogue?: unknown }).dialogue;
+    const d = (JSON.parse(unfenced(raw.trim())) as { dialogue?: unknown }).dialogue;
     return typeof d === "string" ? d.trim().length : 0;
   } catch {
     return 0;

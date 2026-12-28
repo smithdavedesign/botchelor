@@ -988,7 +988,7 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
   // of the town's letters goes with it. The chat beside the map is a panel of its own (app/town/TownPanel.tsx).
   it("dresses every one of the town's sheets as the town", () => {
     const sheets = [...code().matchAll(/<Sheet [^\n]*>\n(\s*\{[^\n]*\n)?\s*(<[^\n]*)/g)].map(([, , inside]) => inside);
-    expect(sheets).toHaveLength(5);
+    expect(sheets).toHaveLength(7);
 
     for (const inside of sheets) expect(inside).toMatch(/^<div ref=\{dress\} className="town-sheet( [\w-]+)?">$/);
     // The page's size of the town's letters goes with it, and the letters themselves: the street's layout names their
