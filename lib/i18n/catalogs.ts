@@ -1,6 +1,6 @@
 /**
  * Every language's catalog (lib/i18n/messages/<code>.ts), keyed by the English. Server-side only: the browser gets one
- * language's `client` half through app/I18nProvider.tsx, never all seven.
+ * language's `client` half, as a file it keeps (lib/i18n/words-file.ts), never all seven.
  */
 import de from "./messages/de";
 import es from "./messages/es";

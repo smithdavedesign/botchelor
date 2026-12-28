@@ -61,6 +61,7 @@ import { isLocalizedPath, languageAlternates, localizedPath } from "@/lib/i18n/p
 import { tFor } from "@/lib/i18n/server";
 import { translator, type Messages } from "@/lib/i18n/translate";
 import { formFor, GENDERS, type Words } from "@/lib/i18n/words";
+import { keepWords } from "@/lib/i18n/words-kept";
 import { OC_NAME_STYLES, ocNamesHref } from "@/lib/oc-names";
 import { OC_QUESTION_THEMES, OC_QUESTIONS } from "@/lib/oc-questions";
 import { PLACE_NAMES_PATH, placeNamesHref } from "@/lib/place-names";
@@ -126,8 +127,10 @@ async function read(address: string, from: { address?: Locale; browser?: Locale 
   const [a, b] = pathname.split("/").slice(-2);
   const props = (): Props => ({ params: Promise.resolve({ style: b, mood: b, a, b }), searchParams: Promise.resolve(Object.fromEntries(searchParams)) });
 
-  // In the browser's words too, as the root layout hands them to the page (app/layout.tsx).
-  const html = renderToStaticMarkup(createElement(I18nProvider, { locale, messages: state.catalogs[locale] ?? {}, children: await page.default(props()) }));
+  // With the words client components show, as the root layout names them for the page (app/layout.tsx).
+  const words = `/i18n/${locale}-test.json`;
+  keepWords(words, state.catalogs[locale] ?? {});
+  const html = renderToStaticMarkup(createElement(I18nProvider, { locale, words, children: await page.default(props()) }));
 
   return { html, meta: await page.generateMetadata(props()) };
 }
