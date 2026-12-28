@@ -18,7 +18,7 @@ import { HARD_NOS, hasHardNos, INTENSITY, intensityLine, type HardNos, type Pair
 import type { Roleplay } from "./roleplays";
 import { STAGES } from "./stages";
 import { trackerCue, type SceneSheet } from "./step-in-tracker";
-import { mannerLine, voiceKitLines } from "./voice";
+import { voiceKitLines, whoLines } from "./voice";
 
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 
@@ -330,8 +330,7 @@ export function noteCue(away: string, inRoleplay: boolean): string {
 
 function sheetLines(c: Character): string[] {
   return [
-    `Bio: ${c.bio}`,
-    mannerLine(c),
+    ...whoLines(c),
     c.voice ? `Voice: ${c.voice}` : "",
     ...voiceKitLines(c),
     dialSheetLine(c, "you"),

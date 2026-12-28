@@ -28,7 +28,7 @@ export type Dater = GateRow & { is_house: boolean; open_to_dates: boolean; prono
 
 /** SQL: what the checks below read, of the character in `alias`. */
 export const gateColumns = (alias: string): string =>
-  ["id", "name", "owner_id", "traits", "want", "dealbreaker", "brought_at", "visibility"].map((column) => `${alias}.${column}`).join(", ");
+  ["id", "name", "owner_id", "bio", "traits", "want", "dealbreaker", "brought_at", "visibility"].map((column) => `${alias}.${column}`).join(", ");
 
 export async function loadDaters(db: Db, ids: readonly (string | null)[]): Promise<Map<string, Dater>> {
   const { rows } = await db.query<Dater>(`select ${gateColumns("c")}, c.is_house, c.open_to_dates, c.pronouns from characters c where c.id = any($1)`, [ids]);
@@ -41,14 +41,14 @@ export function refuseIf(refusal: BroughtRefusal | null): void {
   if (refusal) throw new ApiError(409, refusal);
 }
 
-/** A date is played from its traits, its want and its dealbreaker: which are still missing, or null when none is. */
+/** A date is played from its bio, its traits, its want and its dealbreaker: which are still missing, or null when none is. */
 export async function unfinished(c: Sheet): Promise<OwnRefusal | null> {
   const missing = unsaidOf(c);
 
   if (!missing.length) return null;
   const t = await getMetaT();
   const name = shortName(c.name);
-  const words: Record<Unsaid, string> = { traits: t("three traits"), want: t("something they want"), dealbreaker: t("a dealbreaker") };
+  const words: Record<Unsaid, string> = { bio: t("a bio"), traits: t("three traits"), want: t("something they want"), dealbreaker: t("a dealbreaker") };
 
   return {
     error: "unfinished",

@@ -1152,7 +1152,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
 
       <section className="card" id="profile">
-        <p>{wholeSentences(c.bio, BIO_MAX)}</p>
+        {c.bio && <p>{wholeSentences(c.bio, BIO_MAX)}</p>}
         {/* The basics at a glance (David, 2026-10-25): from the profile, only what's filled in. */}
         {(() => {
           const e = c.extras;

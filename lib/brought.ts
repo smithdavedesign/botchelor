@@ -5,12 +5,16 @@
  */
 import type { T } from "./i18n/translate";
 
-/** What a date is played from that the person bringing a character isn't asked for: kept empty, never made up. */
-export type Unsaid = "traits" | "want" | "dealbreaker";
+/**
+ * What a date is played from that a character brought here can lack: the three its person isn't asked for, and its bio
+ * when their words weren't kept (somebody in a crisis, app/api/characters/bring/route.ts). Left empty, never made up.
+ */
+export type Unsaid = "bio" | "traits" | "want" | "dealbreaker";
 
 /** Which of those a character still lacks. None for one made in the builder, which asks for them all. */
-export function unsaidOf(c: { traits?: readonly string[] | null; want?: string | null; dealbreaker?: string | null }): Unsaid[] {
+export function unsaidOf(c: { bio: string | null; traits?: readonly string[] | null; want?: string | null; dealbreaker?: string | null }): Unsaid[] {
   return [
+    ...(c.bio?.trim() ? [] : (["bio"] as const)),
     ...((c.traits ?? []).filter((t) => t.trim()).length < 3 ? (["traits"] as const) : []),
     ...(c.want?.trim() ? [] : (["want"] as const)),
     ...(c.dealbreaker?.trim() ? [] : (["dealbreaker"] as const)),

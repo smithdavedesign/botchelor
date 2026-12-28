@@ -115,6 +115,14 @@ describe("what has to be there first", () => {
     expect((await edit(whole, { visibility: "public", want: "" }, me)).body).toMatchObject({ error: "unfinished", missing: ["want"] });
   });
 
+  it.each([[{ visibility: "public" }], [{ open_to_dates: true }]])("%o waits for a bio too, when their words about it weren't kept", async (ask) => {
+    const me = someone();
+    const id = await brought(me, { ...SHEET, bio: "" });
+
+    expect(await edit(id, ask, me)).toMatchObject({ status: 409, body: { error: "unfinished", message: "Give Quillon a bio first.", missing: ["bio"] } });
+    expect((await edit(id, { ...ask, bio: "He mends clocks." }, me)).status).toBe(200);
+  });
+
   it("an agent is told the same", async () => {
     vi.stubEnv("LEGACY_BARE_UID", "1");
     const me = someone();

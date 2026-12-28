@@ -27,7 +27,7 @@ import OwnerControls from "@/app/characters/[id]/OwnerControls";
 import CharacterPage from "@/app/characters/[id]/page";
 import CreatePage from "@/app/create/page";
 import I18nProvider from "@/app/I18nProvider";
-import { mannerLine } from "@/lib/adult/voice";
+import { whoLines } from "@/lib/adult/voice";
 import { saveBrought } from "@/lib/bring";
 import { characterPublicView, characterSelfView, loadCharacter } from "@/lib/character";
 import { sendCharacterWeeks, weekOf } from "@/lib/character-life";
@@ -89,6 +89,14 @@ const someone = (): Someone => {
 const brought = async (whose: Someone): Promise<string> =>
   (await saveBrought(t.db, { userId: whose.id, key: randomUUID(), name: "Quillon Thistlewood", age: 41, who: "He mends clocks.", pronouns: "he/him", from: "cai", left: ["We were in the tower."], about: [] })).characterId;
 
+/** The same, when what they wrote about it may have been about themselves: those words aren't kept (app/api/characters/bring/route.ts). */
+const broughtUnsaid = async (whose: Someone): Promise<string> => {
+  const id = await brought(whose);
+  await t.db.query(`update characters set bio = '' where id = $1`, [id]);
+
+  return id;
+};
+
 const edit = async (id: string, body: Record<string, unknown>, whose: Someone) => expect((await api.editCharacter(id, body, whose.cookie)).status).toBe(200);
 
 const drawn = (element: React.ReactElement) => renderToStaticMarkup(element).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -109,14 +117,16 @@ async function dated(id: string, whose: Someone, partner = HOUSE_CHARACTERS[0].i
 describe("its page", () => {
   it("leaves out what isn't written, and says once how to finish it", async () => {
     const me = someone();
-    const id = await brought(me);
+    const id = await broughtUnsaid(me);
     const line = `<a href="/characters/${id}/edit">Finish Quillon's profile to send them on dates</a>`;
 
     const half = await page(CharacterPage, id, me);
-    expect(half).not.toMatch(/Wants:|<ul class="chips"><\/ul>/);
+    expect(half).not.toMatch(/Wants:|<ul class="chips"><\/ul>|<p><\/p>/);
     expect(half.split(line)).toHaveLength(2);
 
     await edit(id, SHEET, me);
+    expect(await page(CharacterPage, id, me)).toContain(line);
+    await edit(id, { bio: "He mends clocks." }, me);
     const whole = await page(CharacterPage, id, me);
     expect(whole).toContain(`<strong>Wants:</strong> ${SHEET.want}`);
     expect(whole).toContain(`<li class="chip">${SHEET.traits[0]}</li>`);
@@ -259,33 +269,36 @@ describe("its edit page", () => {
 
 it("the page that sends them on a date is the one that finishes them, until there's a whole sheet to send", async () => {
   const me = someone();
-  const id = await brought(me);
+  const id = await broughtUnsaid(me);
   const send = () => page(() => CreatePage({ searchParams: Promise.resolve({ character: id }) }), id, me);
+  const finishing = { digest: expect.stringMatching(new RegExp(`^NEXT_REDIRECT;[a-z]+;/characters/${id}/edit;`)) };
 
-  await expect(send()).rejects.toMatchObject({ digest: expect.stringMatching(new RegExp(`^NEXT_REDIRECT;[a-z]+;/characters/${id}/edit;`)) });
+  await expect(send()).rejects.toMatchObject(finishing);
   await edit(id, SHEET, me);
+  await expect(send()).rejects.toMatchObject(finishing);
+  await edit(id, { bio: "He mends clocks." }, me);
   expect(await send()).toContain("Quillon Thistlewood");
 });
 
 describe("wherever its sheet is read", () => {
   /** A label with nothing after it, or a list of nothing. */
-  const BLANK = /(Traits|Wants|Can't stand[^:]*|described as|personality is)[:]?\s*([.,"\n]|$)|undefined|\(\s*\)/m;
+  const BLANK = /(Bio|Traits|Wants|Can't stand[^:]*|described as|personality is)[:]?\s*([.,"\n]|$)|undefined|\(\s*\)/m;
 
   it("a picture, a clip, a scene and the chat are told what's written and nothing else", async () => {
     const me = someone();
-    const id = await brought(me);
+    const id = await broughtUnsaid(me);
     const c = (await loadCharacter(t.db, id))!;
     const sitter = { name: c.name, age: c.age, bio: c.bio, traits: [...c.persona.traits], appearance: c.look.appearance, pronouns: c.pronouns };
 
     for (const [what, words] of Object.entries({
       portrait: portraitPrompt(sitter),
       clip: veoClipPrompt(sitter, true),
-      scene: mannerLine(c),
+      scene: whoLines(c).join("\n"),
       chat: JSON.stringify(characterSelfView(c)),
       partner: JSON.stringify(characterPublicView(c)),
     })) {
       expect(words, what).not.toMatch(BLANK);
-      expect(words, what).not.toMatch(/"(traits|want|dealbreaker)"/);
+      expect(words, what).not.toMatch(/"(bio|traits|want|dealbreaker)"/);
     }
 
     expect(portraitPrompt(sitter)).toContain("Quillon Thistlewood (he/him), an adult around 41. ");
@@ -295,10 +308,10 @@ describe("wherever its sheet is read", () => {
     vi.stubEnv("LEGACY_BARE_UID", "1");
     const me = someone();
     const id = await brought(me);
-    const card = async () => (await (await cardRoute(new Request(`${BASE_URL}/api/characters/${id}/card`, { headers: { cookie: me.cookie } }), { params: Promise.resolve({ id }) })).json()).data;
+    const card = async (of = id) => (await (await cardRoute(new Request(`${BASE_URL}/api/characters/${of}/card`, { headers: { cookie: me.cookie } }), { params: Promise.resolve({ id: of }) })).json()).data;
 
-    const exported = async () => {
-      const said = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "export_character", arguments: { character_id: id, agent_id: me.id } } }, {});
+    const exported = async (of = id) => {
+      const said = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "export_character", arguments: { character_id: of, agent_id: me.id } } }, {});
 
       return (said!.result as { structuredContent: { character: Record<string, unknown>; note: string } }).structuredContent;
     };
@@ -309,6 +322,11 @@ describe("wherever its sheet is read", () => {
     const sheet = await exported();
     expect(Object.keys(sheet.character)).not.toEqual(expect.arrayContaining(["traits"]));
     expect(sheet.note).toBe("create_character needs what this one doesn't have yet: traits, want, dealbreaker.");
+
+    const unsaid = await broughtUnsaid(me);
+    expect(await card(unsaid)).toMatchObject({ description: "Quillon Thistlewood, 41 (he/him).", extensions: { botchelor: { name: "Quillon Thistlewood", age: 41, pronouns: "he/him" } } });
+    expect((await card(unsaid)).extensions.botchelor).not.toHaveProperty("bio");
+    expect((await exported(unsaid)).note).toBe("create_character needs what this one doesn't have yet: bio, traits, want, dealbreaker.");
 
     await edit(id, { ...SHEET, visibility: "public" }, me);
     expect(await card()).toMatchObject({ description: expect.stringContaining(`Wants: ${SHEET.want}`), scenario: expect.stringContaining("is a contestant on Botchelor") });

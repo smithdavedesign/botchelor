@@ -107,7 +107,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
   With no quick answer the statements decide alone; with no careful one the yes stands. Each second reading logs
   `under_18_read` (what flagged it and the answer, never the words or who). Everybody's questions together stop at 3,000
   an hour and 20,000 a day (`AGE_READ_LIMITS`, under a dollar), and then the statements decide alone; the self-harm
-  check's stop at 1,000 and 5,000 (`CRISIS_READ_LIMITS`), and then a maybe counts as a crisis.
+  check's stop at 1,000 and 5,000 (`CRISIS_READ_LIMITS`), and then a maybe counts as a crisis. One person has a tenth of
+  either budget and one address four tenths, counted first (`lib/shared-budget.ts`), and `ops_log` gets a `budget_spent`
+  row, once an hour at most, when everybody's is gone.
   **Measured on 2026-12-27** (`npm run sim:under-18`, about $0.15; run it again before the writer or either prompt
   changes): on lines written blind that nothing had been tuned on, it heard 259 of 264 from somebody under 18 in eight
   languages (the statements alone heard 75, and the English-only list before them 12), and closed no adult's chat over
@@ -1864,9 +1866,11 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
 - **Its words** go to the companion's writer (the show's model when that's down), the portrait maker, and the writer of a
   date its owner books. It gets no tags, embedding, originality score, world words or day of its own. Its chat is kept and
   recalled like any other.
-- **What the form didn't ask is empty, never made up** (`unsaidOf`: three traits, something they want, a dealbreaker). A
-  date is played from those, so until they're written it can't go on one, swipe, or be open to dates: 409 `unfinished`,
-  a sentence that names what's missing, and `href` to the edit page. Every booking path asks `lib/brought-gate.ts`.
+- **What isn't written is empty, never made up** (`unsaidOf`): three traits, something they want and a dealbreaker, which
+  the form doesn't ask for, and the bio when those words may have been somebody's in a crisis and weren't kept. A date is
+  played from all four, so until they're there it can't go on one, swipe, be open to dates or go on the show: 409
+  `unfinished`, a sentence that names what's missing, and `href` to the edit page. Every booking path asks
+  `lib/brought-gate.ts`.
 - **Finished, and still off the show,** it dates the house cast and its owner's other characters; anybody else's is 409
   `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most.
 - **Putting it on the show** is "Make public" on its page (`PATCH /api/characters/<id>`). The whole sheet is read the way a
