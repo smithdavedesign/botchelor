@@ -48,6 +48,7 @@ import { openShowSeason } from "@/lib/show-run";
 import { cachedContentSitemap } from "@/lib/seo";
 import { nextPremiere, runSundayPremiere } from "@/lib/sunday-premiere";
 import { runDueTellAll, tellAllBoard } from "@/lib/tell-all";
+import { characterDatePhotos } from "@/lib/studio/date-photos";
 import { getRoomState } from "@/lib/watch";
 import { startTestDb } from "./helpers";
 
@@ -327,6 +328,7 @@ describe("a date it was filmed on, once its owner has changed it", () => {
     date: await getEpisodeView(t.db, "with-ada", viewer),
     room: await getRoomState(t.db, "room-1", viewer, NOV(5)),
     quiz: await getDealbreakerQuiz(t.db, "with-ada", viewer),
+    photos: await characterDatePhotos(t.db, ADA, viewer),
     theirs: viewer ? { dates: await listMyEpisodeCards(t.db, viewer), kept: await exportAccount(t.db, viewer) } : null,
   });
 
@@ -337,6 +339,8 @@ describe("a date it was filmed on, once its owner has changed it", () => {
     await filmedWith("with-ada", THEN, ADAS);
     await put("watch_parties", { id: "room-1", episode_id: "with-ada", kind: "template", created_at: NOV(5) });
     await put("companion_threads", { id: "chat-1", user_id: "a-chatter", character_id: ITS });
+    await put("character_assets", { id: "photo-1", character_id: ADA, kind: "photo", source_type: "uploaded", url: "data:image/png;base64,AA==", review_status: "approved", content_rating: "pg" });
+    await put("date_photos", { asset_id: "photo-1", episode_id: "with-ada", owner_id: `owner-of-${ADA}`, style: "booth" });
     await goesOff();
     await becomes(ITS, SINCE);
   });
@@ -353,6 +357,7 @@ describe("a date it was filmed on, once its owner has changed it", () => {
     expect(said.date?.characters[0]).not.toHaveProperty("filmed_as");
     expect(JSON.stringify(said.room)).toContain(THEN.name);
     expect(said.quiz?.options).toContain(THEN.dealbreaker);
+    expect(said.photos.map((p) => p.with_name)).toEqual(viewer === `owner-of-${ADA}` ? [THEN.name] : []);
   });
 
   it("is with who it is now for its owner, and says who it was", async () => {
@@ -361,6 +366,7 @@ describe("a date it was filmed on, once its owner has changed it", () => {
     expect(said.date?.characters[0]).toMatchObject({ name: SINCE.name, pronouns: SINCE.pronouns, filmed_as: { name: THEN.name, pronouns: THEN.pronouns } });
     expect(JSON.stringify(said.room)).toContain(SINCE.name);
     expect(JSON.stringify(said.theirs?.dates)).toContain(SINCE.name);
+    expect(said.photos.map((p) => p.with_name)).toEqual([SINCE.name]);
     expect(said.quiz?.options).toContain(SINCE.dealbreaker);
 
     // Left blank since, there's nothing to ask them; anybody else is still asked what it was.
