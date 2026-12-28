@@ -236,10 +236,11 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
   `direct`). The 18+ gate passes through what the page someone was headed to carried. **Tag every launch link** with
   `?utm_source=<site>&utm_medium=<social|community|email>&utm_campaign=<name>&utm_content=<place>` to see it by name
   (docs/launch-kit.md has the season's links).
-- **Never sent:** anything typed (inputs, textareas, `[data-private]`), full referrer URLs, IPs, query strings. Nothing
-  at all from previews and local runs, automated browsers, the owner's browsers (`?repohq-notrack=1`) or with analytics
-  cookies off: the same rule as the funnel beacon (`app/funnel.ts` `trackingAllowed`). The route also drops bots and
-  caps a browser at 400 events per 10 minutes.
+- **Never sent:** anything typed, anything pressed inside `[data-private]` (a person's own words, and where to get help
+  in a crisis, wherever it shows), full referrer URLs, IPs, query strings. Nothing at all from previews and local runs,
+  automated browsers, the owner's browsers (`?repohq-notrack=1`) or with analytics cookies off: the same rule as the
+  funnel beacon (`app/funnel.ts` `trackingAllowed`). The route also drops bots and caps a browser at 400 events per 10
+  minutes.
 - **Our own traffic:** rows signed in as anyone `loadOurIds` names, and every row from those browsers, are left out
   unless "Include our own traffic" is on.
 - **The tab:** visitors (new ones), visits, page views, time per visit and the one-page-no-click share, against the

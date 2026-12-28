@@ -9,42 +9,54 @@ const visitor = vi.hoisted(() => ({ locale: "en" }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": visitor.locale }) }));
 
-/** /safety (2026-11-13 live review): where to get help comes before the protocol, as a card of buttons. */
+/** /safety (2026-11-13 live review): where to get help comes before the protocol, as a card. */
 describe("the safety page", () => {
   let html = "";
   beforeAll(async () => {
     html = renderToStaticMarkup(await SafetyPage());
   });
 
-  it("puts the help card right under the title, before the protocol, with every line as a link", () => {
+  it("puts the help card right under the title, before the protocol, with every number and site a link", () => {
     const help = html.indexOf('id="help"');
     const ai = html.indexOf('id="ai"');
     const protocol = html.indexOf('id="self-harm"');
     expect(help).toBeGreaterThan(-1);
     expect(help).toBeLessThan(ai);
     expect(ai).toBeLessThan(protocol);
+    const card = html.slice(help, ai);
+
     for (const line of CRISIS_RESOURCES.lines) {
-      expect(html).toContain(`href="${line.href}"`);
-      expect(html).toContain(line.region.replace("&", "&amp;"));
+      expect(card).toContain(`href="${line.href}"`);
+      expect(card).toContain(line.region.replace("&", "&amp;"));
     }
+
+    for (const part of [card, html.slice(protocol)]) for (const number of ["988", "116123"]) expect(part).toContain(`href="tel:${number}"`);
+
     // One help section, not the old list at the foot as well.
     expect(html.match(/Where to get help/g)?.length).toBe(2); // the card's title and the foot's jump link
     expect(html).toContain('href="#help"');
   });
 
-  it("says who to call in the visitor's language", async () => {
+  it("keeps every press on it out of the click log: it says nothing about them is recorded", () => {
+    expect(html).toMatch(/^<article class="legal-page" data-private="true">/);
+    expect(html).toMatch(/We record nothing about you/);
+  });
+
+  it("says who to call in the visitor's language, their own country first", async () => {
     visitor.locale = "de";
     const page = renderToStaticMarkup(await SafetyPage());
     visitor.locale = "en";
-    // A number in groups stays on one line: "0800 111 0 111", in the card and in the protocol.
-    const whole = /<span class="nowrap">([\d ]+)<\/span>/g;
-    expect(page.replace(whole, "")).not.toMatch(/\d \d/);
-    const german = page.replace(whole, "$1");
+    const german = page.replace(/<a [^>]*>([^<]+)<\/a>/g, "$1");
 
     for (const { region, how } of CRISIS_RESOURCES.lines) {
       expect(german).toContain(tFor("de")(how).replace("&", "&amp;"));
       expect(german).not.toContain(`<strong>${region.replace("&", "&amp;")}</strong>`);
     }
+
+    const card = page.slice(page.indexOf('id="help"'), page.indexOf('id="ai"'));
+    expect([...card.matchAll(/<strong>([^<]+)<\/strong>/g)].map((m) => m[1])).toEqual(["Deutschland und andere Länder", "USA", "Vereinigtes Königreich und Irland"]);
+    // A number in groups is one link, and stays on one line: "0800 111 0 111", in the card and in the protocol.
+    expect(page.match(/<a class="nowrap" href="tel:08001110111">0800 111 0 111<\/a>/g)).toHaveLength(2);
   });
 
   it("keeps the disclosure and the protocol", () => {

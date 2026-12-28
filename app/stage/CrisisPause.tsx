@@ -4,7 +4,8 @@ import type { CrisisResources } from "@/lib/crisis";
 
 /**
  * The self-harm protocol's pause on a live stage (docs/safety-protocol.md), the same on every one: who to call or text,
- * what's paused, and the person's two ways on. A step-in date and a companion conversation both use it.
+ * what's paused, and the person's two ways on. A step-in date and a companion conversation both use it. Like the notice,
+ * nothing pressed in it is logged (data-private).
  */
 export default function CrisisPause({
   resources,
@@ -24,7 +25,7 @@ export default function CrisisPause({
   className?: string;
 }) {
   return (
-    <div className={["crisis-pause", className].filter(Boolean).join(" ")}>
+    <div className={["crisis-pause", className].filter(Boolean).join(" ")} data-private>
       <CrisisNotice resources={resources} />
       <p className="small">{paused}</p>
       <p className="cta-row">

@@ -5,14 +5,15 @@ import { pageMetadata } from "@/lib/seo";
 import { stepInOpen } from "@/lib/step-in";
 import { bringOn } from "@/lib/bring";
 import { companionOpen } from "@/lib/companion-shared";
-import { getT, getMetaT } from "@/lib/i18n/server";
-import { wholeNumbers } from "@/app/wholeNumbers";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
+import { helpLinks, nearestFirst } from "@/app/helpLinks";
 
 // The live-date and companion paragraphs follow their switches (STEP_IN_OPEN, COMPANION_OPEN), read when the page is served.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getMetaT();
+
   return pageMetadata({
   title: t("Safety and self-harm protocol · Botchelor"),
   description: t("Botchelor's characters are AI. What happens when someone's words suggest they might hurt themselves, and where to get help."),
@@ -26,10 +27,13 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function SafetyPage() {
   const t = await getT();
+  const locale = await getLocale();
   const liveDates = stepInOpen();
   const companions = companionOpen();
+
+  // It says nothing about them is recorded, so nothing pressed on it is logged (app/engagement.ts, data-private).
   return (
-    <article className="legal-page">
+    <article className="legal-page" data-private>
       <h1>{t("Safety")}</h1>
 
       {/* Help first (2026-11-13 live review: it sat under the protocol, ~1,000px down, on the one page someone in distress
@@ -38,12 +42,10 @@ export default async function SafetyPage() {
         <h2 id="help-title">{t("Where to get help")}</h2>
         <p className="muted small">{t("Free, any hour. If you're in danger right now, call your local emergency number.")}</p>
         <ul className="safety-help-lines">
-          {CRISIS_RESOURCES.lines.map((l) => (
+          {nearestFirst(CRISIS_RESOURCES.lines, locale).map((l) => (
             <li key={l.region}>
-              <a className="button-ghost" href={l.href} target="_blank" rel="noopener noreferrer">
-                <strong>{t(l.region)}</strong>
-                <span className="small">{wholeNumbers(t(l.how))}</span>
-              </a>
+              <strong>{t(l.region)}</strong>
+              <span>{helpLinks(t(l.how))}</span>
             </li>
           ))}
         </ul>
@@ -59,7 +61,7 @@ export default async function SafetyPage() {
 
       <h2 id="self-harm">{t("Self-harm protocol")}</h2>
       <p>
-        {wholeNumbers(t("When you type to or about a character (a text's nudge, a note, a date's note, an After Dark steer or whisper, or an agent's text over MCP), your own words are checked against a short, conservative list of phrases that clearly say someone wants to hurt or kill themselves; the characters' own lines are never checked, so fiction doesn't set it off. If yours match, we show crisis resources right away, alongside whatever you were doing (nothing is blocked): in the US, call or text 988; in the UK and Ireland, call Samaritans on 116 123; anywhere else, findahelpline.com lists free helplines. We record nothing about you when this happens beyond an anonymous count that it happened. If you're in danger right now, call your local emergency number."))}
+        {helpLinks(t("When you type to or about a character (a text's nudge, a note, a date's note, an After Dark steer or whisper, or an agent's text over MCP), your own words are checked against a short, conservative list of phrases that clearly say someone wants to hurt or kill themselves; the characters' own lines are never checked, so fiction doesn't set it off. If yours match, we show crisis resources right away, alongside whatever you were doing (nothing is blocked): in the US, call or text 988; in the UK and Ireland, call Samaritans on 116 123; anywhere else, findahelpline.com lists free helplines. We record nothing about you when this happens beyond an anonymous count that it happened. If you're in danger right now, call your local emergency number."))}
       </p>
       {liveDates && (
         <p id="live-dates">

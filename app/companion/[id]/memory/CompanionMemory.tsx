@@ -92,7 +92,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
       </form>
 
       {crisis && (
-        <div className="crisis-pause">
+        <div className="crisis-pause" data-private>
           <CrisisNotice resources={crisis} />
           <p className="small">
             {fillNodes(t("Nothing you wrote was kept, and your conversation with {first} is paused until you choose to carry on. {link}"), { first, link: <Link href={`/companion/${threadId}`}>{fillNodes(t("Back to {first}"), { first })}</Link> })}
