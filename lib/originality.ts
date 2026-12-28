@@ -1038,6 +1038,23 @@ export const JOB_HOLD_MINUTES = 30;
 /** Who a deal is for: the agent or account, else the sheet's name (an anonymous caller). */
 const holderOf = (sheet: SheetDraft, by: string | null): string => by ?? `sheet:${(sheet.name ?? "x").trim().toLowerCase()}`;
 
+/** How long a look-alike check may keep the thread: it holds a sheet against up to 700 others, and again for each job it deals. */
+const TURN_MS = 25;
+
+/** `await turn()` between two sheets: once TURN_MS are used up, everything else waiting on the server goes first. */
+function takingTurns(): () => Promise<void> {
+  let since = performance.now();
+
+  return async () => {
+    if (performance.now() - since < TURN_MS) return;
+    await new Promise((resume) => setTimeout(resume, 0));
+    since = performance.now();
+  };
+}
+
+/** Whether `job` would do for the sheet it's dealt to. */
+type Fits = (job: string) => boolean | Promise<boolean>;
+
 /** Jobs dealt to anyone but `holder` in the last JOB_HOLD_MINUTES. */
 async function heldByOthers(db: Db, holder: string): Promise<Set<string>> {
   const { rows } = await db.query<{ job: string }>(
@@ -1066,14 +1083,14 @@ async function holdJobs(db: Db, jobs: string[], holder: string): Promise<string[
  * Jobs to offer `by` (#1518): freshJobs' deal, minus jobs held for another agent, minus any that `fits` says would still
  * read as a look-alike, then held for `by`. Without the job_deals table (an error), the unheld deal.
  */
-export async function dealJobs(db: Db, sheet: SheetDraft, others: SheetDraft[], n = 3, by: string | null = null, fits: (job: string) => boolean = () => true): Promise<string[]> {
+export async function dealJobs(db: Db, sheet: SheetDraft, others: SheetDraft[], n = 3, by: string | null = null, fits: Fits = () => true): Promise<string[]> {
   const holder = holderOf(sheet, by);
   const skip = await heldByOthers(db, holder).catch(() => new Set<string>());
   // Checked lazily (each check reads every row): n, and two spare in case another agent holds one meanwhile.
   const deal: string[] = [];
   for (const job of freshJobs(sheet, others, n * 4, by, Date.now(), skip)) {
     if (deal.length >= n + 2) break;
-    if (fits(job)) deal.push(job);
+    if (await fits(job)) deal.push(job);
   }
   const held = await holdJobs(db, deal.slice(0, n), holder).catch(() => deal.slice(0, n));
   // Another agent can hold one between our read and our write: the next ones in the deal stand in.
@@ -1082,7 +1099,7 @@ export async function dealJobs(db: Db, sheet: SheetDraft, others: SheetDraft[], 
 }
 
 /** The concrete suggestion: free names (keeping nothing that's close to the twin's) and jobs nobody recent has. */
-async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], recent: Compared[], rows: Compared[], by: string | null, fits: (job: string) => boolean): Promise<RenameSuggestion> {
+async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], recent: Compared[], rows: Compared[], by: string | null, fits: Fits): Promise<RenameSuggestion> {
   const seed = [...(sheet.name ?? "x")].reduce((n, ch) => n + ch.charCodeAt(0), 0);
   const rotate = <T,>(xs: T[]) => xs.map((_, i) => xs[(seed + i) % xs.length]);
   const surnameOf = surname(sheet.name);
@@ -1165,7 +1182,7 @@ async function lookalikesWithRecent(
   sheet: SheetDraft,
   excludeId: string | null,
   limit: number,
-): Promise<{ found: Lookalike[]; recent: Compared[]; rows: Compared[]; all: Found[]; fits: (job: string) => boolean }> {
+): Promise<{ found: Lookalike[]; recent: Compared[]; rows: Compared[]; all: Found[]; fits: Fits }> {
   const recentSql = `created_at > now() - interval '${RECENT_HOURS} hours'`;
   const extra = `created_via = 'mcp' and not is_house as agent, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as made_at`;
   const [main, fresh] = await Promise.all([
@@ -1202,35 +1219,42 @@ async function lookalikesWithRecent(
   const rowHooks = rows.map((r) => hookSentences(r));
   const hookWeight = hookWeights([hooks, ...rowHooks]);
   const found: Found[] = [];
-  rows.forEach((r, i) => {
+  const turn = takingTurns();
+
+  for (const [i, r] of rows.entries()) {
+    await turn();
     // The concepts the two share (the rarest first), kept for the archetype a recent-twin warning names (2.6.0).
     const shared = () => conceptSimilarity(terms, rowTerms[i], weight).shared;
     if (name && r.name.trim().toLowerCase() === name) {
       found.push({ id: r.id, name: r.name, kind: "concept", why: `There's already someone called ${r.name} on the show.`, score: 3, shared: shared(), row: r });
-      return;
+      continue;
     }
     // 2.4.3: a recent character with a close name doing the same job reads as the same one, whatever else differs.
     const job = r.recent ? nameAndJobClose(sheet, r) : null;
     if (job) {
       found.push({ id: r.id, name: r.name, kind: "concept", recent: true, name_and_job: true, why: `${r.name}, made in the last ${RECENT_HOURS} hours, has a close name and the same job (${job.slice(0, 2).join(", ")}).`, score: 2.5, shared: shared(), row: r });
-      return;
+      continue;
     }
     const twin = twinWhy(sheet, r, terms, rowTerms[i], weight, { mine: hooks, theirs: rowHooks[i], weight: hookWeight });
     if (twin) found.push({ ...twin, shared: shared(), row: r });
-  });
+  }
   const sorted = found.sort((x, y) => y.score - x.score);
   // #1518: whether this sheet with `job` as its occupation reads like someone it didn't already (a dealt job that the
   // very next check would refuse). Twins it has whatever the job (a shared hook) don't count against a job.
   const already = new Set(found.filter((f) => f.kind === "concept").map((f) => f.id));
-  const fits = (job: string): boolean => {
+  const fits = async (job: string): Promise<boolean> => {
     const variant: SheetDraft = { ...sheet, extras: { ...(sheet.extras ?? {}), occupation: job } };
     const vTerms = conceptTerms(variant);
     const vHooks = hookSentences(variant);
-    return !rows.some((r, i) => {
-      if (already.has(r.id) || (name && r.name.trim().toLowerCase() === name)) return false;
-      if (r.recent && nameAndJobClose(variant, r)) return true;
-      return twinWhy(variant, r, vTerms, rowTerms[i], weight, { mine: vHooks, theirs: rowHooks[i], weight: hookWeight })?.kind === "concept";
-    });
+
+    for (const [i, r] of rows.entries()) {
+      await turn();
+      if (already.has(r.id) || (name && r.name.trim().toLowerCase() === name)) continue;
+      if (r.recent && nameAndJobClose(variant, r)) return false;
+      if (twinWhy(variant, r, vTerms, rowTerms[i], weight, { mine: vHooks, theirs: rowHooks[i], weight: hookWeight })?.kind === "concept") return false;
+    }
+
+    return true;
   };
   return {
     fits,

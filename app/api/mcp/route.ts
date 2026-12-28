@@ -26,6 +26,9 @@ export const maxDuration = 300; // the after() worker generates the full date (~
 
 const MAX_BODY_BYTES = 64_000;
 
+/** A longer message takes longer to check, so every whole one of these many bytes counts as one more tool call. */
+const CALL_BYTES = 8_000;
+
 /** Messages in one batch. Their replies go out as one: 64 KB of tools/list is 900 of them, a reply of 139 MB (2026-12-27). */
 const MAX_BATCH = 50;
 const CORS = {
@@ -65,17 +68,20 @@ async function tooManySessions(body: unknown, visitor: string | null): Promise<R
 
 /**
  * 2.70.0: tool calls per address, a burst guard (lib/rate-limit.ts mcp_call, in memory: a minute's window). Each
- * tools/call in the body counts; initialize, tools/list and the rest never do. A 429 with retry-after once the address is
- * over it; null while there's room (or with no address: local runs).
+ * tools/call in the body counts, and a long body as several (CALL_BYTES); initialize, tools/list and the rest never do. A
+ * 429 with retry-after once the address is over it; null while there's room (or with no address: local runs).
  */
-function tooManyCalls(body: unknown, visitor: string | null): Response | null {
+function tooManyCalls(body: unknown, visitor: string | null, bytes: number): Response | null {
   if (!visitor) return null;
   const msgs = Array.isArray(body) ? body : [body];
   const calls = msgs.filter((m) => m && typeof m === "object" && (m as { method?: unknown }).method === "tools/call") as { id?: unknown }[];
-  for (const call of calls) {
+  const counted = calls.length ? calls.length + Math.floor(bytes / CALL_BYTES) : 0;
+
+  for (let n = 0; n < counted; n++) {
     const d = checkRateLimit(visitor, "mcp_call");
     if (d.ok) continue;
-    const message = `Too many tool calls from this address: ${d.limit} a minute at most. Try again in ${d.retry_after_seconds} seconds (waits hold a call up to 30 s: wait_seconds instead of polling).`;
+    const call = calls[Math.min(n, calls.length - 1)];
+    const message = `Too many tool calls from this address: ${d.limit} a minute at most, and a long message counts as several. Try again in ${d.retry_after_seconds} seconds (waits hold a call up to 30 s: wait_seconds instead of polling).`;
     const id = typeof call.id === "string" || typeof call.id === "number" ? call.id : null;
     return new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message, data: { code: "rate_limited", retry_after_seconds: d.retry_after_seconds } } }), {
       status: 429,
@@ -127,7 +133,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const visitor = visitorKey(req.headers);
-  const limited = (await tooManySessions(body, visitor)) ?? tooManyCalls(body, visitor);
+  const limited = (await tooManySessions(body, visitor)) ?? tooManyCalls(body, visitor, Buffer.byteLength(text));
   if (limited) return limited;
   const ctx: McpContext = {
     sessionId: req.headers.get("mcp-session-id"),

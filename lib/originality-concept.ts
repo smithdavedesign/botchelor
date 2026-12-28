@@ -20,7 +20,7 @@
  *    word-based check still runs;
  *  - an interactive check waits `EMBED_CHECK_TIMEOUT_MS` (2.5 s) at most, then falls back to the word-based twins; a
  *    save's after-response embed and the backfill wait 8 s, and the backfill stops at the daily job's deadline;
- *  - the draft route is limited per connection and per session too (lib/limits.ts ORIGINALITY_CHECK_LIMITS).
+ *  - a check is limited per connection and per session too (tooManyOriginalityChecks).
  */
 
 import { createHash } from "node:crypto";
@@ -29,7 +29,9 @@ import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
 import { franchiseHits, franchiseWarning, sheetFields } from "./franchises";
 import { kindLabel } from "./kinds";
+import { ORIGINALITY_CHECK_LIMITS, overLimit } from "./limits";
 import { originality, type Lookalike, type OriginalityReport, type SheetDraft } from "./originality";
+import { loadHouseIds } from "./our-traffic";
 import { DELETED_OWNER } from "./rules";
 
 type Vec = number[];
@@ -419,6 +421,21 @@ export async function conceptLookalikes(
   if (got.ok) return conceptTwinsOf(db, got.vec, excludeId);
   if (got.why === "timeout") console.log(`[embed] check slower than ${timeoutMs}ms: word-based twins only`);
   return [];
+}
+
+export const TOO_MANY_CHECKS = "That's a lot of originality checks in a short time. Try again in a while.";
+
+/**
+ * Whether this person or agent (and their connection, when it's known) has asked for too many checks lately. The show's
+ * own never have (loadHouseIds: the cast scripts and the GPU catalog import; David, 2026-11-29: "all these characters ...
+ * into our system today"): 60 an hour held the import to a few characters an hour. The embedding calls' daily cap still
+ * applies to everyone.
+ */
+export async function tooManyOriginalityChecks(db: Db, userId: string, visitor: string | null = null): Promise<boolean> {
+  if ((await loadHouseIds(db)).includes(userId)) return false;
+  if (visitor !== null && (await overLimit(db, "originality", visitor, ORIGINALITY_CHECK_LIMITS))) return true;
+
+  return overLimit(db, "originality_user", userId, ORIGINALITY_CHECK_LIMITS);
 }
 
 /**

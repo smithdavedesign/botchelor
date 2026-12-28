@@ -14,7 +14,7 @@ import { type Character, loadCharacter, pronounWarnings, soulBaseSignals } from 
 import { type Lookalike, lookAlikeGateOn, matchedFields, originalityForAgents, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../../originality";
 import { characterCopy, sheetRefusal } from "../../franchises";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, sheetPgIssues } from "../../safety";
-import { originalityWithConcepts } from "../../originality-concept";
+import { originalityWithConcepts, TOO_MANY_CHECKS, tooManyOriginalityChecks } from "../../originality-concept";
 import { shortName } from "../../names";
 import { nameCheck } from "../../name-check";
 import { describeTemperament, temperamentWords } from "../../temperament";
@@ -1073,6 +1073,8 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
     const given = (["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"] as const).filter((k) => args[k] !== undefined && args[k] !== null);
 
     if (tooBigForRoute(JSON.stringify(pick(args, given)))) return { error: BODY_TOO_BIG };
+    // As many as the route a draft goes through allows.
+    if (await tooManyOriginalityChecks(db, who.id)) return { error: TOO_MANY_CHECKS, code: "rate_limited" };
 
     const sheet = {
       ...saved,

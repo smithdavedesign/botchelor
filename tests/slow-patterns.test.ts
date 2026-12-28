@@ -114,8 +114,8 @@ describe("one request, through the real routes", () => {
   let t: Awaited<ReturnType<typeof startTestDb>>;
   const mine = { session: "", a: "", b: "", episode: "", thread: "" };
 
-  const post = (body: RpcMessage | RpcMessage[]): Promise<Response> =>
-    postMcp(new Request(`${BASE_URL}/api/mcp`, { method: "POST", headers: { "content-type": "application/json", ...(mine.session && { "mcp-session-id": mine.session }) }, body: JSON.stringify(body) }));
+  const post = (body: RpcMessage | RpcMessage[], headers: Record<string, string> = {}): Promise<Response> =>
+    postMcp(new Request(`${BASE_URL}/api/mcp`, { method: "POST", headers: { "content-type": "application/json", ...(mine.session && { "mcp-session-id": mine.session }), ...headers }, body: JSON.stringify(body) }));
 
   const call = async (name: string, args: RpcMessage["params"]): Promise<NonNullable<Reply["result"]>> => {
     const reply: Reply = await (await post({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })).json();
@@ -193,6 +193,55 @@ describe("one request, through the real routes", () => {
     await expectQuick("a new character", () => call("create_character", { ...validCharacter({ name: "Marguerite Vale" }), bio, check_only: true }));
     await expectQuick("your own character", () => call("check_originality", { character_id: mine.a, bio }));
     expect((await call("check_originality", { character_id: mine.a, bio })).content?.[0].text).toContain("That request is too big.");
+  });
+
+  it("a look-alike check gives the thread back while it works", async () => {
+    const said = (n: number) => "q z x j k v ".repeat(n / 12);
+    await t.db.query(
+      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, voice, extras, visibility, created_via)
+       select 'alike-' || n, 'owner-' || n, false, 'Bram Alike ' || n, 30, $1, '[]', $2, 'liars', $2, '{}', 'public', 'mcp' from generate_series(1, 200) n`,
+      [`tea jam pie ${said(480)}`, `tea jam pie ${said(160)}`],
+    );
+
+    // The longest anything else on the server waits, in this thread's own processor time: a beat after every turn.
+    let longest = 0;
+    let working = true;
+    const beat = (before: NodeJS.CpuUsage): void => {
+      const { user, system } = process.threadCpuUsage(before);
+      longest = Math.max(longest, (user + system) / 1_000);
+
+      if (working) setImmediate(beat, process.threadCpuUsage());
+    };
+    setImmediate(beat, process.threadCpuUsage());
+
+    const whole = await cost(async () => void (await call("check_originality", { character_id: mine.a, bio: `tea jam pie ${said(9_000)}` })));
+    working = false;
+    // The last beat: the only one there is when the check never let go.
+    await new Promise((resume) => setImmediate(resume));
+
+    expect(whole, "long enough to tell").toBeGreaterThan(500);
+    expect(longest, `one turn of ${Math.round(longest)} ms out of ${Math.round(whole)}`).toBeLessThan(whole / 3);
+  });
+
+  it("your own character's checks stop at 60 an hour, as a draft's do", async () => {
+    await t.db.query(`insert into rate_hits (bucket, key, at) select 'originality_user', owner_id, now() from characters, generate_series(1, 60) where id = $1`, [mine.a]);
+
+    expect((await call("check_originality", { character_id: mine.a })).content?.[0].text).toContain("That's a lot of originality checks in a short time");
+  });
+
+  it("a long message counts as several calls", async () => {
+    const from = (address: string, note: string) => post({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_character", arguments: { character_id: note } } }, { "x-forwarded-for": address });
+    const statuses = async (address: string, note: string, times: number) => {
+      const got: number[] = [];
+
+      for (let n = 0; n < times; n++) got.push((await from(address, note)).status);
+
+      return got;
+    };
+
+    // 300 a minute: 8 each for 60 KB, so the 38th is one too many, and an ordinary one counts once.
+    expect((await statuses("203.0.113.7", "x".repeat(60_000), 38)).indexOf(429)).toBe(37);
+    expect(await statuses("203.0.113.8", "nobody", 60)).not.toContain(429);
   });
 
   it("a batch holds 50 messages, and more is refused as a body that's too big is", async () => {
