@@ -4,7 +4,7 @@ import { setCompanionModelForTests } from "@/lib/companion";
 import { COMPANION_AGENT_LIMITS } from "@/lib/companion-mcp";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { CORE_MCP_TOOLS, handleMcpMessage, MCP_TOOLS, PUBLIC_MCP_TOOLS, type McpContext } from "@/lib/mcp";
-import type { ChatMessage } from "@/lib/model";
+import type { ChatMessage, Model } from "@/lib/model";
 import { clearSharedCache } from "@/lib/shared-cache";
 import { startTestDb, validCharacter } from "./helpers";
 
@@ -225,9 +225,9 @@ describe("the companion tool", () => {
     expect((await call({ action: "read", thread_id }, ctx)).isError).toBeUndefined();
   });
 
-  it("counts what it's asked to remember as a message, and past the limit asks no model and still hears what's plainly said", async () => {
+  it("counts what it's asked to remember as a message, and past the limit asks a model only about an age plainly said", async () => {
     let asked = 0;
-    const says = { complete: async () => (asked++, '{"under_18": false}') };
+    const says: Model = { complete: async (messages) => (asked++, JSON.stringify({ under_18: JSON.stringify(messages.at(-1)?.content).includes("I'm 15") })) };
     setAgeReadersForTests({ quick: says, careful: says });
     const ctx = await connect({ admin: true });
     const { thread_id } = (await call({ action: "open", character_id: CAST.id }, ctx)).structuredContent;
@@ -246,11 +246,11 @@ describe("the companion tool", () => {
     expect([asked, crisis()]).toEqual([2, 1]);
     expect(JSON.stringify((await call({ action: "memory", thread_id }, ctx)).structuredContent.facts)).not.toContain("croissants");
 
-    // Nobody to ask: a maybe is a crisis, and a plain statement of the other kind closes the chat.
+    // A maybe is a crisis with nobody asked. An age said plainly is still read with care: it closes every chat they have.
     expect(JSON.stringify(await call({ action: "remember", thread_id, text: line }, ctx))).toContain("988");
     await call({ action: "carry_on", thread_id }, ctx);
     expect((await call({ action: "remember", thread_id, text: "I'm 15" }, ctx)).structuredContent?.code).toBe("adults_only");
-    expect([asked, crisis()]).toEqual([2, 1]);
+    expect([asked, crisis()]).toEqual([3, 1]);
   });
 
   // The walkable town (docs/PRDs/walkable-heartsease.md, 2.73.0): two actions on this tool, so the tool list doesn't grow.

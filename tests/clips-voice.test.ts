@@ -48,7 +48,8 @@ describe("what the voices need", () => {
   it("the public episode JSON carries each character's pronouns", () => {
     const game = readFileSync("lib/game.ts", "utf8");
     expect(game).toContain("pronouns?: string | null;");
-    expect(game).toContain("a.pronouns as a_pronouns");
+    // As filmed, to anybody but the owner of a character that is off the show (lib/brought.ts).
+    expect(game).toContain('${filmedSql("a", "pronouns", "$1::text")} as a_pronouns');
     expect(game).toContain("pronouns: row.a_pronouns ?? null");
   });
 });
