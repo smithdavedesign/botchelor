@@ -20,6 +20,7 @@
 import { track } from "./analytics";
 import type { Db } from "./db";
 import { ApiError, CROSS_SITE_REFUSED, crossSiteBrowserRequest, json, MAX_BODY_BYTES, readBodyText } from "./http";
+import { normalized } from "./text";
 
 export type CrisisLine = { region: string; how: string; href: string };
 export type CrisisResources = {
@@ -72,8 +73,7 @@ const NOT_CRISIS: RegExp[] = [
  * script.
  */
 const normal = (s: string) =>
-  s
-    .normalize("NFKD")
+  normalized(s, "NFKD")
     .replace(/\p{M}/gu, "")
     .normalize("NFC")
     .toLowerCase()

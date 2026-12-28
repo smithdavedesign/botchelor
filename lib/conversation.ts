@@ -48,7 +48,7 @@ import { venue, venuePhrase, type PlaceId } from "./venues";
 import { claimsSoFar, feelingSoFar, FEELINGS, readInner, repeatsThought, trustStance, type LineInner } from "./inner-life";
 import { slipped } from "./cast-secrets";
 import { bringable, broughtUp, storyPrompt } from "./story-state";
-import { escapeRegExp } from "./text";
+import { escapeRegExp, unfenced } from "./text";
 import { planCarriedOut } from "./relationships";
 import { saysCatchphrase, TIC_CAP, ticsIn } from "./tics";
 import { RIVALRY_SECTION } from "./season-rivalry";
@@ -201,7 +201,6 @@ export function trimText(text: string, max: number): string {
   return `${tidy(cut)}…`;
 }
 
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.5);
 
 /**
@@ -641,10 +640,9 @@ export function parseTurnResult(
   | { turn: Turn; reply: MoveReply; wish?: boolean; /** The line in English (a date in another language), for the checks only. */ english?: string; /** Its private feeling, thought and note (lib/inner-life.ts). */ inner?: LineInner; /** It says it walks out (honoured only where offered). */ walkOut?: true }
   | { rejected: TurnRejection; /** Which content rule a filtered line broke (#474). */ reason?: RejectReason } {
   const trimmed = raw.trim();
-  const unfenced = CODE_FENCE.exec(trimmed)?.[1] ?? trimmed;
   let json: unknown;
   try {
-    json = JSON.parse(unfenced);
+    json = JSON.parse(unfenced(trimmed));
   } catch {
     return { rejected: "json" };
   }

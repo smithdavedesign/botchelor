@@ -30,14 +30,16 @@ export function nearestTools(name: string, max = 3): string[] {
   const n = norm(name);
   if (!n) return [];
   const listed = new Set(PUBLIC_MCP_TOOLS.map((t) => t.name));
+  const most = Math.max(2, Math.floor(n.length / 4));
+
   return MCP_TOOLS.map((t) => {
     const m = norm(t.name);
-    const d = editDistance(n, m);
+    const d = editDistance(n, m, most);
     // A name inside the other ("notifications" for my_notifications) counts as close, however long the rest is.
     const inside = n.length >= 4 && (m.includes(n) || n.includes(m));
     return { name: t.name, score: inside ? Math.min(d, 1) : d, listed: listed.has(t.name) };
   })
-    .filter((x) => x.score <= Math.max(2, Math.floor(n.length / 4)))
+    .filter((x) => x.score <= most)
     .sort((x, y) => x.score - y.score || Number(y.listed) - Number(x.listed))
     .slice(0, max)
     .map((x) => x.name);
@@ -394,6 +396,9 @@ export const NOT_YOURS = new Set<string>(["review_character"]);
  */
 const QUIET_ALIASES: Record<string, readonly string[]> = { leave_nudge: ["about"] };
 
+/** The names a hint is looked for: arguments sent as a 60 KB string are 60,000 names, 1.1 s of hints (2026-12-27). */
+const MAX_ARG_HINTS = 20;
+
 /**
  * "Did you mean" for arguments a tool doesn't take (2026-10-21-0159 run): the closest name it does take, by spelling
  * (or one inside the other: "partner" for "partner_id"). Empty when nothing is close. #1321 (the 2026-11-04-0610 run:
@@ -404,7 +409,8 @@ export function argHints(name: string, unknown: string[], args: Record<string, u
   const known = [...toolArgNames(name)];
   const enums = argEnums(MCP_TOOLS.find((t) => t.name === name)?.inputSchema);
   const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return unknown.flatMap((u) => {
+
+  return unknown.slice(0, MAX_ARG_HINTS).flatMap((u) => {
     const elsewhere = OTHER_TOOL_ARGS[name]?.[u];
     if (elsewhere) return [elsewhere(args)];
     const value = typeof args[u] === "string" ? String(args[u]).trim() : "";

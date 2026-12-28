@@ -78,13 +78,12 @@ export type AsideReply = { history: Set<number>; batch: Set<number>; rewrites: M
  * ones. Null when it can't be read (the step then keeps its lines: fail-open).
  */
 export function parseAsideReply(raw: string, historyLen: number, batchLen: number): AsideReply | null {
-  const t = raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
-  const from = t.indexOf("{");
-  const to = t.lastIndexOf("}");
+  const from = raw.indexOf("{");
+  const to = raw.lastIndexOf("}");
   if (from < 0 || to <= from) return null;
   let j: { asides?: unknown; rewrites?: unknown };
   try {
-    j = JSON.parse(t.slice(from, to + 1)) as { asides?: unknown; rewrites?: unknown };
+    j = JSON.parse(raw.slice(from, to + 1)) as { asides?: unknown; rewrites?: unknown };
   } catch {
     return null;
   }
