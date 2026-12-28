@@ -22,27 +22,32 @@ const BRING = "/api/characters/bring";
 /** Past the server's own waits on a model. */
 const TIMEOUT_MS = 40_000;
 
-/** Why nothing was saved: `message` in the server's words (lib/bring-words.ts), `field` when it's about one box, `early` when it's known before they've written anything. */
-type No = { error: string; message?: string; field?: Box; reason?: string; early?: true };
+/**
+ * Why nothing was saved: `message` in the server's words (lib/bring-words.ts), `field` when it's about one box, `early`
+ * when it's known before they've written anything, `who` when it's about a character from an export and not the one in the boxes.
+ */
+type No = { error: string; message?: string; field?: Box; reason?: string; early?: true; who?: string };
 
-/** The boxes as a character from an export fills them, or null when anything in it says they're under 18. */
-async function wordsFrom(handed: ImportHandoff): Promise<Words | null> {
+/** The boxes as a character from an export fills them, or only what it's called when anything in it says they're under 18. */
+async function wordsFrom(handed: ImportHandoff): Promise<{ words: Words } | { young: string | undefined }> {
   // The form itself needs none of the reader. It's on the page already, with the paste box (./PasteInstead.tsx).
   const reader = await import("@/lib/import-character").catch(() => null);
   const card = reader?.importCharacter(handed.text);
-
-  if (card?.ok === false && card.reason === "minor") return null;
-
   const read = reader?.readSource(handed.text);
+
+  if (card?.ok === false && card.reason === "minor") return { young: read?.fields.name };
+
   const draft = reader && read ? reader.mapSource(read.fields).draft : null;
 
   return {
-    ...BLANK,
-    name: draft?.sheet.name ?? "",
-    age: draft?.sheet.age ?? "",
-    pronouns: draft?.pronouns ?? "",
-    who: reader?.cutTo(draft?.sheet.bio ?? "", WHO_MAX) ?? "",
-    left_off: handed.leftOff ?? "",
+    words: {
+      ...BLANK,
+      name: draft?.sheet.name ?? "",
+      age: draft?.sheet.age ?? "",
+      pronouns: draft?.pronouns ?? "",
+      who: reader?.cutTo(draft?.sheet.bio ?? "", WHO_MAX) ?? "",
+      left_off: handed.leftOff ?? "",
+    },
   };
 }
 
@@ -108,13 +113,14 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const headers = { [LOCALE_HEADER]: useLocale() };
   const handed = useHanded();
   const [start, setStart] = useState(BLANK);
-  /** The boxes hold a character from an export. */
-  const [filled, setFilled] = useState(false);
+  /** Whether the boxes hold a character from an export, and if any of what's in them has been sent. */
+  const [exported, setExported] = useState<"unsent" | "sent" | null>(null);
   const [busy, setBusy] = useState(false);
   const [no, setNo] = useState<No | null>(null);
   const [help, setHelp] = useState<CrisisResources | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const helpBox = useRef<HTMLDivElement>(null);
+  const closed = useRef<HTMLParagraphElement>(null);
   const sent = useRef<Sent | null>(null);
   const looked = useRef<"no" | "asked" | "answered">("no");
   const button = t("Have them text me");
@@ -125,6 +131,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     if (was) {
       sent.current = was.sent;
       setStart(was.words);
+
+      if (was.filled) setExported(was.sent ? "sent" : "unsent");
     }
 
     // Back from the chat by the browser's own button, on the page as it was left: it can be sent again.
@@ -137,15 +145,15 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   useEffect(() => {
     if (!handed) return;
     let gone = false;
-    void wordsFrom(handed).then((words) => {
+    void wordsFrom(handed).then((read) => {
       if (gone) return;
 
-      if (!words) return setNo({ error: "refused", reason: "minor", early: true });
+      if ("young" in read) return setNo({ error: "refused", reason: "minor", early: true, who: read.young });
 
       // Before they've touched a box: the export reader's own copy went as it was read.
-      keep({ words, sent: sent.current });
-      setStart(words);
-      setFilled(true);
+      keep({ words: read.words, sent: sent.current, filled: true });
+      setStart(read.words);
+      setExported("unsent");
     });
 
     return () => {
@@ -161,7 +169,13 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     if (first instanceof HTMLElement) first.focus();
   }, [no, help]);
 
-  const keepWords = (of: HTMLFormElement) => keep({ words: wordsIn(of), sent: sent.current });
+  /** The help goes, and the focus stays on the page: at the top of the form, or on the notice when that's all there is. A box to change takes it from there. */
+  function closeHelp() {
+    setHelp(null);
+    (form.current ?? closed.current)?.focus();
+  }
+
+  const keepWords = (words: Words) => keep({ words, sent: sent.current, filled: exported !== null });
 
   function refuse(why: No) {
     // Closed for somebody under 18, nothing they wrote stays here either.
@@ -187,9 +201,10 @@ export default function BringForm({ from = null }: { from?: string | null }) {
 
     if (busy) return;
     const words = wordsIn(e.currentTarget);
-    const door = filled ? "file" : from === CAI_SOURCE ? "cai" : "other";
+    const door = exported ? "file" : from === CAI_SOURCE ? "cai" : "other";
     sent.current = toSend(words, sent.current);
-    keep({ words, sent: sent.current });
+    keepWords(words);
+    setExported(exported && "sent");
     setBusy(true);
     setNo(null);
     setHelp(null);
@@ -227,12 +242,14 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const sayWhy = (n: No) =>
     n.message ??
     (n.reason === "minor"
-      ? t("This reads as somebody under 18. Every character here is an adult, so we can't bring them in.")
+      ? n.who
+        ? t("{name}, from your export, reads as somebody under 18. Every character here is an adult, so we can't bring them in.", { name: n.who })
+        : t("This reads as somebody under 18. Every character here is an adult, so we can't bring them in.")
       : t("That didn't go through. Check your connection, then press the button again: nothing gets made twice."));
 
   const helped = help && (
     <div className="bring-help" tabIndex={-1} ref={helpBox}>
-      <CrisisNotice resources={help} onClose={() => setHelp(null)} />
+      <CrisisNotice resources={help} onClose={closeHelp} />
     </div>
   );
 
@@ -240,7 +257,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     return (
       <>
         {helped}
-        <p className="notice bring-closed" role="alert">
+        <p className="notice bring-closed" role="alert" tabIndex={-1} ref={closed}>
           {linkSafety(sayWhy(no))}
         </p>
       </>
@@ -274,17 +291,20 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       // Filled in for them, the boxes start over with those words.
       key={JSON.stringify(start)}
       className="guest-form bring-form"
+      // Its name is the page's heading (./page.tsx). It takes the focus from the help above it (closeHelp).
+      aria-labelledby="bring-title"
+      tabIndex={-1}
       // Pressed before this script runs, the form sends nothing: what they wrote never lands in an address.
       method="dialog"
       // The words are kept here (keep), so the browser needn't put half of them back by itself.
       autoComplete="off"
       onSubmit={(e) => void send(e)}
-      onChange={(e) => keepWords(e.currentTarget)}
+      onChange={(e) => keepWords(wordsIn(e.currentTarget))}
       onFocusCapture={() => void look()}
     >
       {helped}
       {no?.early && whyNot}
-      {filled && (
+      {exported === "unsent" && (
         <p className="muted small" role="status">
           {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })}
         </p>
@@ -296,7 +316,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
         <input {...box("age")} type="number" inputMode="numeric" required min={18} max={1000} />
       </div>
       {why("name")}
-      <Pronouns given={start.pronouns} onLetGo={() => form.current && keepWords(form.current)} />
+      <Pronouns given={start.pronouns} onLetGo={() => form.current && keepWords(wordsIn(form.current))} />
       <label htmlFor="bring-who">{t("Who are they?")}</label>
       <Lines {...box("who")} minLength={WHO_MIN} maxLength={WHO_MAX} placeholder={t("Runs a night bakery. Pretends not to like anybody.")} />
       {why("who")}

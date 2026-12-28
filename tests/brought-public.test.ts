@@ -13,6 +13,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setInlineGenerationForTests } from "@/lib/jobs";
 import { setTranslatorForTests } from "@/lib/language-check";
 import { handleMcpMessage } from "@/lib/mcp";
+import { firstNameKind } from "@/lib/oc-name-pools";
 import { membershipsOf, placeIdOf } from "@/lib/social/places";
 import { setSocialDerivingForTests } from "@/lib/social/switch";
 import { setWelcomeFromForTests } from "@/lib/welcome";
@@ -114,6 +115,14 @@ describe("what has to be there first", () => {
     expect((await edit(whole, { visibility: "public", want: "" }, me)).body).toMatchObject({ error: "unfinished", missing: ["want"] });
   });
 
+  it.each([[{ visibility: "public" }], [{ open_to_dates: true }]])("%o waits for a bio too, when their words about it weren't kept", async (ask) => {
+    const me = someone();
+    const id = await brought(me, { ...SHEET, bio: "" });
+
+    expect(await edit(id, ask, me)).toMatchObject({ status: 409, body: { error: "unfinished", message: "Give Quillon a bio first.", missing: ["bio"] } });
+    expect((await edit(id, { ...ask, bio: "He mends clocks." }, me)).status).toBe(200);
+  });
+
   it("an agent is told the same", async () => {
     vi.stubEnv("LEGACY_BARE_UID", "1");
     const me = someone();
@@ -168,6 +177,28 @@ describe("the day it goes on", () => {
 
     const other = await brought(me, SHEET);
     expect((await edit(other, { visibility: "public", name: "Quillon Underhay" }, me)).status).toBe(200);
+  });
+
+  it("its person's other one, still off the show, doesn't have the name", async () => {
+    const me = someone();
+    const [one, two] = [await brought(me, SHEET), await brought(me, SHEET)];
+
+    expect((await edit(one, { visibility: "public" }, me)).status).toBe(200);
+    expect((await edit(two, { visibility: "public" }, me)).body).toMatchObject({ error: "name_taken" });
+  });
+
+  it.each([
+    ["she/her", "feminine"],
+    ["he/him", "masculine"],
+  ])("a free name with another first name goes with the pronouns it was saved with: %s", async (pronouns, kind) => {
+    const me = someone();
+    const id = await brought(me, { ...SHEET, pronouns });
+    await api.createCharacter(validCharacter({ name: NAME }), someone().cookie);
+
+    const said = await edit(id, { visibility: "public" }, me);
+    const [first, last] = String([said.body.free_names].flat().at(-1)).split(" ");
+    expect(last).toBe("Thistlewood");
+    expect(firstNameKind(first)).toBe(kind);
   });
 
   it("it gets what its save left for that day: tags, its score, its meaning, its hometown, the welcome and a portrait", async () => {
@@ -239,6 +270,10 @@ describe("the day it goes on", () => {
 
     expect(await seenBy()).toBe("public");
     expect((await edit(id, { visibility: "private" }, me)).status).toBe(200);
+    expect(await seenBy()).toBe("unlisted");
+
+    // On it again, they stay off, as its owner is told beside the switch (app/characters/[id]/OwnerControls.tsx).
+    expect((await edit(id, { visibility: "public" }, me)).status).toBe(200);
     expect(await seenBy()).toBe("unlisted");
   });
 });

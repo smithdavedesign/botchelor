@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { CastingProvider, type CastingForClient } from "@/app/CastingContext";
 import { canAfterDark } from "@/lib/adult/entitlement";
 import { TEXT_DETAILS } from "@/lib/extras";
@@ -58,6 +59,11 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   const owned = db && viewerId ? await ownedSkus(db, viewerId) : [];
   const dates = db && viewerId ? await episodeAllowance(db, viewerId) : freshAllowance();
   const myCharacters = db && viewerId ? await listMyCharacters(db, viewerId) : [];
+  // Half a sheet can't go on a date (lib/brought.ts unsaidOf): the page that asks for the rest.
+  const unfinished = myCharacters.find((c) => c.id === sp.character && c.unfinished);
+
+  if (unfinished) redirect(`/characters/${unfinished.id}/edit`);
+
   // Which of theirs are with someone and want only them (lib/partners.ts takenWith): those date only their partner, so
   // the date step says so up front instead of offering dates the booking would refuse.
   const taken = db && myCharacters.length ? await takenWith(db, myCharacters.map((c) => c.id)) : new Map<string, { id: string; name: string }[]>();

@@ -1222,9 +1222,9 @@ export type MyCharacter = CharacterRef & { private?: boolean; unfinished?: true 
 
 /** The user's own characters, newest first, so the builder can send one on another date (M4). */
 export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARACTERS_SHOWN): Promise<(MyCharacter & { private: boolean })[]> {
-  const { rows } = await db.query<CharacterRef & { private: boolean; brought: boolean; traits: string[]; want: string; dealbreaker: string }>(
+  const { rows } = await db.query<CharacterRef & { private: boolean; brought: boolean; bio: string; traits: string[]; want: string; dealbreaker: string }>(
     `select c.id, c.name, false as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.visibility = 'private' as private,
-            c.brought_at is not null as brought, c.traits, c.want, c.dealbreaker
+            c.brought_at is not null as brought, c.bio, c.traits, c.want, c.dealbreaker
        from characters c
       where c.owner_id = $1 and not c.is_house
       order by c.created_at desc, c.id
@@ -1232,7 +1232,7 @@ export async function listMyCharacters(db: Db, userId: string, limit = MY_CHARAC
     [userId, limit],
   );
 
-  return rows.map(({ brought, traits, want, dealbreaker, ...c }) => ({ ...c, ...(brought && unsaidOf({ traits, want, dealbreaker }).length ? { unfinished: true as const } : {}) }));
+  return rows.map(({ brought, bio, traits, want, dealbreaker, ...c }) => ({ ...c, ...(brought && unsaidOf({ bio, traits, want, dealbreaker }).length ? { unfinished: true as const } : {}) }));
 }
 
 /**

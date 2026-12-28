@@ -19,7 +19,7 @@ const WORDS = { name: "Kai", age: "32", who: "Runs a night bakery.", left_off: "
 const ORIEL: ExportCharacter = { name: "Captain Oriel", title: "Keeps the light on", description: "He used to fly.", greeting: "", definition: "Age: 34" };
 const SAVED = { character_id: "c1", thread_id: "t1", href: "/companion/t1" };
 
-type Asked = { method: string; headers: Headers; body: { key?: string; pronouns?: string } };
+type Asked = { method: string; headers: Headers; body: { key?: string; pronouns?: string; from?: string } };
 
 type Refusal = { error: string; message: string; field?: string; reason?: string };
 
@@ -86,21 +86,35 @@ describe("what it keeps in the tab", () => {
     expect(words).toMatchObject({ age: "34", who: "Keeps the light on. He used to fly.", left_off: "You said the storm was over." });
     expect(browser.tab.has(IMPORT_HANDOFF_KEY)).toBe(false);
 
-    expect(open().words()).toEqual(words);
+    const again = open();
+    expect(again.words()).toEqual(words);
+    // Still from the export: the page says so, and it's counted so.
+    expect(again.text()).toContain("From your export.");
+    again.tick();
+    again.press();
+    await again.until(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body.from).toBe("file");
   });
 
-  it("fills in nothing from an exported character who's under 18, and says why above the first box", async () => {
+  it("fills in nothing from an exported character who's under 18, and says who above the first box", async () => {
     const theirs = { title: "", description: "", definition: "" };
     const young: Partial<ExportCharacter>[] = [{ definition: "Age: 17" }, { description: "Oriel is 17 years old and fearless." }, { name: "Oriel (17)" }, { ...theirs, name: "Oriel (17)" }, { name: "Oriel [17]" }, { name: "Oriel (17 años)" }];
 
     for (const character of young) {
       fromExport(character);
       const page = open();
-      await page.until(() => expect(page.text(), JSON.stringify(character)).toMatch(/This reads as somebody under 18.*Their name/));
+      await page.until(() => expect(page.text(), JSON.stringify(character)).toMatch(/^.*Oriel.*, from your export, reads as somebody under 18\..*Their name/));
       expect(Object.values(page.words()).join("")).toBe("");
       expect(page.text()).not.toContain("From your export.");
       expect(browser.tab.size).toBe(0);
     }
+
+    // Beside somebody they had typed already, it's plain which of the two it's about, and the other stays.
+    open().type(WORDS);
+    fromExport(young[0]);
+    const both = open();
+    await both.until(() => expect(both.text()).toMatch(/^Captain Oriel, from your export, reads as somebody under 18\./));
+    expect(both.words()).toEqual(WORDS);
   });
 
   it("sends the same words with the same id: after a lost answer, a reload and another tick, they're one character", async () => {
@@ -126,6 +140,36 @@ describe("what it keeps in the tab", () => {
     expect(posts()[2].body.key).not.toBe(posts()[0].body.key);
     expect(browser.tab.size).toBe(0);
   });
+});
+
+it("says nothing of an export has been sent for as long as that's so", async () => {
+  const unsent = "Nothing has been sent yet.";
+  // Known before they've sent anything: that a guest can't bring another.
+  stop = { error: "characters", message: "That's as many as you can bring." };
+  fromExport();
+  const page = open();
+  await page.until(() => expect(page.text()).toContain(unsent));
+  page.tick();
+  page.fire(page.named("name"), "onFocusCapture");
+  await page.until(() => expect(page.text()).toContain("That's as many as you can bring."));
+  expect(page.text()).toContain(unsent);
+
+  answer = { status: 422, body: { error: "refused", field: "who", reason: "pg", message: "Keep it PG." } };
+  page.press();
+  expect(page.text()).toContain("Opening your chat…");
+  expect(page.text()).not.toContain(unsent);
+  await page.until(() => expect(page.text()).toContain("Keep it PG."));
+  expect(page.text()).not.toContain(unsent);
+
+  const again = open();
+  expect(again.words().name).toBe("Captain Oriel");
+  expect(again.text()).not.toContain(unsent);
+
+  // Another one out of the export: of these words, nothing has.
+  fromExport({ name: "Marisol" });
+  const next = open();
+  await next.until(() => expect(next.named("name").value).toBe("Marisol"));
+  expect(next.text()).toContain(unsent);
 });
 
 it("sends their pronouns once they're picked, or as an export's card gives them, and nothing about them otherwise", async () => {
@@ -233,12 +277,25 @@ describe("when their words may be somebody's in a crisis", () => {
     expect(page.focused()?.props.name).toBe("left_off");
   });
 
+  it("leaves them at the top of the form when they close it and no box was refused", async () => {
+    const page = await send(429, { error: "limited", message: "Try again later." });
+    expect(page.focused()?.text).toContain("988");
+
+    page.fire(page.find((el) => el.tag === "button" && el.text === "Close")!, "onClick");
+    expect(page.focused()?.tag).toBe("form");
+    // What a screen reader calls it: the page's own heading (tests/import-door.test.ts).
+    expect(page.focused()?.props["aria-labelledby"]).toBe("bring-title");
+  });
+
   it("keeps the help above the notice when the page closes for somebody under 18: what comes after it is hidden", async () => {
     const page = await send(403, { error: "adults_only", message: "This is for adults." });
     expect(page.text()).toMatch(/988.*This is for adults\./);
     expect(page.focused()?.text).toContain("988");
     expect(page.find((el) => el.tag === "form")).toBeNull();
     expect(browser.tab.size).toBe(0);
+
+    page.fire(page.find((el) => el.tag === "button" && el.text === "Close")!, "onClick");
+    expect(page.focused()?.text).toBe("This is for adults.");
   });
 });
 

@@ -452,9 +452,10 @@ flowchart TD
 
 - **The form** (`app/import/BringForm.tsx`): nothing leaves the page before the button. Their pronouns are optional, and a
   picked one pressed again is let go: with none, they come from the words where those are clear. What was typed stays in
-  the boxes on every refusal, and in the tab's `sessionStorage` (`bz_bring`, `app/import/kept.ts`) for a reload or while
-  they make an account. The same words make one character however often they're sent: the form's own id is part of the
-  character's, and is kept with the words it went with.
+  the boxes after a refusal, and in the tab's `sessionStorage` (`bz_bring`, `app/import/kept.ts`) for a reload or while
+  they make an account. When they say they're under 18, the form goes and keeps none of it. The same words make one
+  character however often they're sent: the form's own id is part of the character's, and is kept with the words it went
+  with.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
   own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. A
   record that says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
@@ -470,7 +471,8 @@ flowchart TD
   ([accounts-and-byok.md](accounts-and-byok.md), "Claiming what you made before signing in").
 - **Who gets it.** Anyone who may chat without an account. Where a page sends somebody for a whole character, they get
   the paste box as before: `/create` (`/import?from=builder`), a casting invite (`?from=casting`) and wherever
-  `/alternatives` says to paste them (`?from=switching`).
+  `/alternatives` says to paste them (`?from=switching`; from Character.AI's page `?from=cai-paste`, with how to copy one
+  from there or open an export).
 - **The paste box** is folded under the form and drawn when it's opened. Its script (the reader and the show's word
   lists, most of what's the page's own) loads with the page all the same, since the page can also be just the box.
 - **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone. Without an

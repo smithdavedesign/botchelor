@@ -1782,20 +1782,38 @@ button.chosen {
   margin: 0 0 var(--space-2);
 }
 .crisis-notice ul {
-  margin: 0;
+  margin: 0 0 var(--space-2);
   padding-left: 1.1rem;
 }
 .crisis-notice li {
   margin: 0.15rem 0;
 }
+/* A helpline's number is the thing to press, here and on /safety: it looks like it, and a thumb can't catch the line below. */
+:is(.crisis-notice ul, .safety-help-lines) {
+  line-height: 2.2;
+}
+:is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"] {
+  padding: 0.3rem 0.6rem;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: 999px;
+  font-weight: 700;
+  text-decoration: none;
+}
+:is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"]:hover {
+  background: var(--soft);
+}
 /* With text at twice its size, a phone's width goes to the words and the numbers. */
 @media (max-width: 19em) {
-  .crisis-notice {
+  .crisis-notice,
+  .safety-help {
     padding-inline: var(--space-2);
   }
   .crisis-notice ul {
     padding-left: 0;
     list-style-position: inside;
+  }
+  :is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"] {
+    padding-inline: 0.3rem;
   }
 }
 
@@ -2043,8 +2061,8 @@ button.chosen {
   font-size: var(--text-sm);
   color: var(--muted);
 }
-/* /safety: where to get help comes first, as a card under the title, its lines as buttons (2026-11-13 live review: it
-   sat under two long paragraphs, ~1,000px down). */
+/* /safety: where to get help comes first, as a card under the title, a row a country (2026-11-13 live review: it sat
+   under two long paragraphs, ~1,000px down). */
 .safety-help {
   margin: var(--space-3) 0 var(--space-4);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
@@ -2054,33 +2072,19 @@ button.chosen {
   margin-top: 0;
 }
 .safety-help-lines {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: var(--space-2);
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
-}
-/* Two lines each, so a card's corners rather than a pill's, which bulged around them (2026-11-22 audit); on a phone, one
-   full-width row each. */
-.safety-help-lines a {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  min-height: 44px;
-  border-radius: var(--radius-md);
-  text-decoration: none;
   overflow-wrap: anywhere;
 }
-@media (max-width: 520px) {
-  .safety-help-lines li,
-  .safety-help-lines a {
-    width: 100%;
-  }
+.safety-help-lines li {
+  margin: 0;
 }
-.safety-help-lines a strong {
-  color: var(--accent-text);
+.safety-help-lines strong {
+  display: block;
+  line-height: 1.3;
 }
 
 .choices label {

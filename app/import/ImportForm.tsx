@@ -111,6 +111,8 @@ export default function ImportForm({ from = null, history = false }: { from?: st
   const openedWith = useRef(handed);
   const [text, setText] = useState(() => handed?.text.slice(0, IMPORT_TEXT_MAX) ?? "");
   const [busy, setBusy] = useState(false);
+  /** Some of what's in the boxes has gone to a reader. */
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
   const [historyText, setHistoryText] = useState(() => (history && handed?.history.slice(0, IMPORT_TEXT_MAX)) || "");
@@ -130,6 +132,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     openedWith.current = handed;
     setText(handed.text.slice(0, IMPORT_TEXT_MAX));
     if (history) setHistoryText(handed.history.slice(0, IMPORT_TEXT_MAX));
+    setSent(false);
     form.current?.scrollIntoView({ block: "start" });
   }, [handed, history]);
 
@@ -171,6 +174,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
       let readBy: ReadBy = null;
       const first = importCharacter(text);
       if (first.ok === "free_text") {
+        setSent(true);
         const read = await readFreeText(first.text);
         if (read && "refused" in read) {
           refuse(read.refused, "minor");
@@ -214,6 +218,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     }
     const started = historyStartedEvent({ pasted: historyText.trim().length > 0, card: (fromCard?.has.length ?? 0) > 0, trimmed: source.trimmed }, from);
     queueEvent(started.name, started.props);
+    setSent(true);
     const read = await readHistory(source.text, name);
     if ("failed" in read && read.failed === "minor") {
       refuse(t(CHAT_UNDER_18), "minor");
@@ -315,7 +320,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
         void bringIn();
       }}
     >
-      {handed && (
+      {handed && !sent && (
         <p className="muted small" role="status">
           {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button: t("Bring them in") })}
         </p>

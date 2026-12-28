@@ -5,10 +5,9 @@ import { companionGuestReplies } from "@/lib/companion-shared";
 import { bringOn } from "@/lib/bring";
 import type { T } from "@/lib/i18n/translate";
 import { pageMetadata } from "@/lib/seo";
-import { CAI_SOURCE, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor } from "@/lib/import-events";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
-import { BUILDER_SOURCES, CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH } from "@/lib/import-paths";
+import { BUILDER_SOURCES, CAI_DOORS, CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_PATH } from "@/lib/import-paths";
 import { WRITE_TIME_SPEED } from "@/lib/rules";
 import FaceRibbon from "@/app/FaceRibbon";
 import { fillNodes } from "@/app/fillNodes";
@@ -25,7 +24,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 /** The Character.AI door has its own title (2026-11-14); the same address is canonical, so search engines see one page. */
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const { lang, t } = await urlMetaT();
-  const cai = importDoor((await searchParams).from) === CAI_SOURCE;
+  const cai = CAI_DOORS.has(importDoor((await searchParams).from));
   const title = cai ? t("Bring your Character.AI character to Botchelor") : t("Bring your character from another app · Botchelor");
   const description = !bringOn()
     ? t("Paste a character you made in Character.AI, SillyTavern or another chat app, or its card's JSON or PNG, and it opens in Botchelor's builder, filled in. Free, 18+ characters.")
@@ -156,7 +155,7 @@ function Rules({ t, cai }: { t: T; cai: boolean }) {
 export default async function ImportPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getMetaT();
   const from = importDoor((await searchParams).from);
-  const cai = from === CAI_SOURCE;
+  const cai = CAI_DOORS.has(from);
   const history = importMemoriesOn();
   const steps = cai && (
     <>
@@ -170,7 +169,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
       <HandedOver>
         <section className="card import-tool">
           <p className="kicker">{cai ? t("Leaving Character.AI?") : t("Bring your character")}</p>
-          <h1>{t("Pick up where you two left off")}</h1>
+          <h1 id="bring-title">{t("Pick up where you two left off")}</h1>
           <BringForm from={from} />
           <p className="muted small">{t("An AI plays them, in a chat that opens right here. No phone number, and no account for your first {n} replies.", { n: companionGuestReplies() })}</p>
         </section>
@@ -182,7 +181,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
               <strong>{t("They text you first.")}</strong> {t("About where you two left off, in character. All they know of it is what you wrote, so tell them the rest as you go.")}
             </li>
             <li>
-              <strong>{t("They're yours alone.")}</strong> {t("They have no page and are on no list until you put them on the show.")}
+              <strong>{t("They're yours alone.")}</strong> {t("Nobody else can open their page, and they're on no list until you put them on the show.")}
             </li>
             <li>
               <strong>{t("What they know is yours too.")}</strong> {t("Read it, change it or delete it from the chat whenever you like.")}

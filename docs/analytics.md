@@ -187,7 +187,7 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `bring_sent` | The short form on /import made a character and its chat (`app/import/BringForm.tsx`; 2026-12-28) | `from` (`cai`, `file` from the export reader, `other`), `left_off`, `call_you` (whether they filled those in); never the words |
 | `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
 | `bring_first_text` | The character's first text there (`lib/brought-hello.ts`; the server's own event) | `how` (`model`, `written`), `ms`, `cost` |
-| `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (`cai` through the rescue door; absent otherwise) |
+| `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (the door it was opened by: `cai`, `cai-paste`, `builder`, `casting`, `switching`; absent when none is said) |
 | `import_failed` | /import refused a paste or couldn't hand it over | `reason` (`empty`, `minor`, `real_person`, `unreadable`, `storage`), `from` |
 | `import_history_started` | /import sent a history to the reader ("Bring their history", `lib/import-history.ts`; 2026-11-15) | `pasted` (the second box had text), `card` (the card's own scenario, examples or lorebook were read), `trimmed`, `from`; never the text or its length |
 | `import_history_kept` | The person left the checklist | `offered`, `kept`, `character`, `us`, `voice` (kept, by where they go), `edited` (kept lines they reworded), `skipped`, `from`: counts only |
@@ -236,10 +236,11 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
   `direct`). The 18+ gate passes through what the page someone was headed to carried. **Tag every launch link** with
   `?utm_source=<site>&utm_medium=<social|community|email>&utm_campaign=<name>&utm_content=<place>` to see it by name
   (docs/launch-kit.md has the season's links).
-- **Never sent:** anything typed (inputs, textareas, `[data-private]`), full referrer URLs, IPs, query strings. Nothing
-  at all from previews and local runs, automated browsers, the owner's browsers (`?repohq-notrack=1`) or with analytics
-  cookies off: the same rule as the funnel beacon (`app/funnel.ts` `trackingAllowed`). The route also drops bots and
-  caps a browser at 400 events per 10 minutes.
+- **Never sent:** anything typed, anything pressed inside `[data-private]` (a person's own words, and where to get help
+  in a crisis, wherever it shows), full referrer URLs, IPs, query strings. Nothing at all from previews and local runs,
+  automated browsers, the owner's browsers (`?repohq-notrack=1`) or with analytics cookies off: the same rule as the
+  funnel beacon (`app/funnel.ts` `trackingAllowed`). The route also drops bots and caps a browser at 400 events per 10
+  minutes.
 - **Our own traffic:** rows signed in as anyone `loadOurIds` names, and every row from those browsers, are left out
   unless "Include our own traffic" is on.
 - **The tab:** visitors (new ones), visits, page views, time per visit and the one-page-no-click share, against the

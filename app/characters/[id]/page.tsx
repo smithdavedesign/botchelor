@@ -577,8 +577,9 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const inDecks = !c.house && !c.off_show && Boolean(dating?.open_to_dates);
   // What its owner does next: finish the profile, then swipe; off the show, where nobody could swipe back, a date.
   const finishHref = `/characters/${c.id}/edit`;
+  const finish = { href: finishHref, label: t("Finish {name}'s profile", { name: shortName(c.name) }) };
   const nextStep = !(c.off_show ? !c.unsaid.length : profileComplete(c.extras))
-    ? { href: finishHref, label: t("Finish {name}'s profile", { name: shortName(c.name) }) }
+    ? finish
     : c.off_show
       ? { href: `/create?character=${c.id}`, label: t("Send on a date now") }
       : { href: `/swipe?character=${c.id}`, label: t("Swipe for {name}", { name: shortName(c.name) }) };
@@ -1008,7 +1009,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           />
           {/* The crowd's read of them, in the header since Audience became Talk of the house (2026-11-15): the same
               counts and owner rule, the "never changes points" line behind its ⓘ. */}
-          {talkOfHouse && (
+          {talkOfHouse && !c.off_show && (
             <div className="hero-ratings" id="ratings">
               <RatingButtons characterId={c.id} counts={ratings.counts} mine={ratings.mine} isOwner={ratings.is_owner} compact />
               <details className="info-tip">
@@ -1117,7 +1118,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           { id: "profile", label: t("Profile") },
           ...(peopleTab ? [{ id: "people", label: t("People") }] : []),
           ...(secrets ? [{ id: "secrets", label: t("Secrets") }] : []),
-          talkOfHouse ? { id: "talk", label: t("Talk of the house"), short: t("Talk") } : { id: "audience", label: t("Audience") },
+          // Nobody can rate, review or talk about one off the show (lib/brought.ts).
+          ...(c.off_show ? [] : [talkOfHouse ? { id: "talk", label: t("Talk of the house"), short: t("Talk") } : { id: "audience", label: t("Audience") }]),
           ...(memory && (memory.arc || (memory.milestones?.length ?? 0) > 0 || (memory.chapters?.length ?? 0) > 0) ? [{ id: "story", label: t("Story") }] : []),
           { id: "dates", label: t("Dates") },
         ]}
@@ -1151,7 +1153,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
 
       <section className="card" id="profile">
-        <p>{wholeSentences(c.bio, BIO_MAX)}</p>
+        {c.bio && <p>{wholeSentences(c.bio, BIO_MAX)}</p>}
         {/* The basics at a glance (David, 2026-10-25): from the profile, only what's filled in. */}
         {(() => {
           const e = c.extras;
@@ -1287,7 +1289,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       </div>
       {peopleView && peopleTab && (
         <div data-panel="people" data-track-area="character-people" id="panel-people" role="tabpanel" aria-labelledby="tab-people" hidden>
-          <TheirPeople view={peopleView} menu={placesMenu} suggest={!c.house} />
+          <TheirPeople view={peopleView} menu={placesMenu} suggest={!c.house} offShow={c.off_show} />
         </div>
       )}
       {secrets && (
@@ -1296,7 +1298,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         </div>
       )}
 
-      {talkOfHouse ? (
+      {c.off_show ? null : talkOfHouse ? (
         <div data-panel="talk" data-track-area="character-talk" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
           {/* The people around them and the tie to each, above the talk: the same ties /house draws for the lead. */}
           {circle && <Circle t={t} circle={circle} title={t("{name}'s circle this week", { name: shortName(c.name) })} id="circle" />}

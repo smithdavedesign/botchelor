@@ -32,7 +32,7 @@ export type CardSource = {
 export const writtenSheet = (c: CardSource): Record<string, unknown> => ({
   name: c.name,
   age: c.age,
-  bio: c.bio,
+  bio: c.bio || undefined,
   ...(c.traits.length ? { traits: c.traits } : {}),
   ...(c.want ? { want: c.want } : {}),
   ...(c.dealbreaker ? { dealbreaker: c.dealbreaker } : {}),
@@ -45,7 +45,7 @@ export const writtenSheet = (c: CardSource): Record<string, unknown> => ({
 /** The character as a chara_card_v2 card. Botchelor's own sheet rides in extensions.botchelor, so a round trip loses nothing. */
 export function charaCardV2(c: CardSource, link: string): Record<string, unknown> {
   const description = [
-    `${c.name}, ${c.age}${c.pronouns ? ` (${c.pronouns})` : ""}. ${c.bio}`,
+    `${c.name}, ${c.age}${c.pronouns ? ` (${c.pronouns})` : ""}. ${c.bio}`.trim(),
     c.appearance ? `Looks: ${c.appearance}` : null,
     c.want ? `Wants: ${c.want}` : null,
     // The dealbreaker is the audience's guessing game on the show; on a card that may be shared it's marked as such.

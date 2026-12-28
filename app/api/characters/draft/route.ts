@@ -76,11 +76,11 @@ async function readInTime(...words: Parameters<typeof readWords>): Promise<Draft
  * whole new one that leans the way their pronouns do. Never a house cast member's first name: those are the show's
  * regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne), unless their own words gave it.
  */
-async function freeName(db: Db, wanted: string, pronouns: string, text: string, asker: string): Promise<string> {
-  if (!wanted) return suggestFreeNames("", await namesInUse(db, "", asker), { count: 1, pronouns, seed: text })[0] ?? "";
+async function freeName(db: Db, wanted: string, pronouns: string, text: string): Promise<string> {
+  if (!wanted) return suggestFreeNames("", await namesInUse(db, ""), { count: 1, pronouns, seed: text })[0] ?? "";
   const first = wanted.trim().split(/\s+/)[0].toLowerCase();
   const [{ twin, freeNames }, { rows: house }] = await Promise.all([
-    nameCheck(db, wanted, { asker }),
+    nameCheck(db, wanted),
     db.query(`select 1 from characters where is_house and split_part(lower(trim(name)), ' ', 1) = $1 limit 1`, [first]),
   ]);
   const keepFirst = !house.length || namedInWords(text, wanted);
@@ -132,14 +132,14 @@ export const POST = handle(async (req: Request) => {
   let nameTaken = false;
   let freeNames: string[] = [];
   if (name.trim() && draft.sheet.name) {
-    const check = await nameCheck(db, draft.sheet.name, { asker: sess.userId });
+    const check = await nameCheck(db, draft.sheet.name);
     if (check.twin) {
       nameTaken = true;
       freeNames = await check.freeNames({ keepFirst: true, pronouns: draft.pronouns });
     }
   } else {
     const wanted = draft.sheet.name;
-    draft.sheet.name = await freeName(db, wanted, draft.pronouns, text, sess.userId);
+    draft.sheet.name = await freeName(db, wanted, draft.pronouns, text);
     draft.sheet.bio = bioRenamed(draft.sheet.bio, wanted, draft.sheet.name);
     invented.name ||= draft.sheet.name !== wanted;
   }

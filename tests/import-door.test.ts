@@ -20,17 +20,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { POST as beacon } from "@/app/api/e/route";
 import AlternativePage from "@/app/alternatives/AlternativePage";
 import CaiGuide from "@/app/guides/save-character-ai/CaiGuide";
+import HandedOver, { useHanded } from "@/app/import/Handed";
+import ImportForm from "@/app/import/ImportForm";
 import ImportPage, { generateMetadata } from "@/app/import/page";
 import SafetyPage from "@/app/safety/page";
 import { llmsText } from "@/lib/agents";
 import { alternativeBySlug, alternativeFaq, ALTERNATIVES } from "@/lib/alternatives";
+import { characterText } from "@/lib/cai-export";
 import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { loadEngagement, resetBudgetsForTests } from "@/lib/engagement";
 import { CAI_SOURCE, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor, importedEvent, importFailedEvent } from "@/lib/import-events";
+import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
 import { changedLandingUrls, LANDING_CHANGES, recentPublicUrls } from "@/lib/indexnow";
 import { staticSitemap } from "@/lib/seo";
 import { api, BASE_URL, newUserCookie, startTestDb, validCharacter } from "./helpers";
+import { aBrowser, inUse } from "./in-use";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -47,6 +52,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 const as = (cookie: string | null) => {
@@ -143,7 +149,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     const doors: Record<string, string>[] = [{}, { from: CAI_SOURCE }, { from: "https://x.example" }];
     for (const q of doors) {
       const html = await page(q);
-      const at = ["<h1>Pick up where you two left off</h1>", 'id="bring-name"', 'id="bring-age"', 'name="pronouns"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
+      const at = ['<h1 id="bring-title">Pick up where you two left off</h1>', 'id="bring-name"', 'id="bring-age"', 'name="pronouns"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
       expect(at, JSON.stringify(q)).toEqual([...at].sort((a, b) => a - b));
       expect(at[0]).toBeGreaterThan(-1);
       expect(html).toContain("no account for your first 5 replies");
@@ -185,7 +191,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
   });
 
   it("isn't for somebody who came for the builder, and is gone with the switch or with chats closed to guests", async () => {
-    for (const q of [{ from: "builder" }, { from: "casting" }, { from: "switching" }]) expect(await page(q)).toContain('id="import-text"');
+    for (const q of [{ from: "builder" }, { from: "casting" }, { from: "switching" }, { from: "cai-paste" }]) expect(await page(q)).toContain('id="import-text"');
     vi.stubEnv("IMPORT_DOOR", "0");
     expect(await page()).toContain('id="import-text"');
     vi.stubEnv("IMPORT_DOOR", "");
@@ -199,6 +205,8 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     const html = await page({ from: CAI_SOURCE });
     expect(html).toContain("An AI plays them");
     expect(html).toContain("All they know of it is what you wrote");
+    // They have a page, which their owner opens from the chat.
+    expect(html).toContain("Nobody else can open their page, and they're on no list until you put them on the show.");
     expect(html).toContain("Botchelor isn't connected to Character.AI");
     expect(html).toContain(CAI_TRADEMARK);
     const said = html.replace(CAI_TRADEMARK, "").replace(/<[^>]+>/g, " ");
@@ -244,10 +252,19 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     };
 
     // The hero, the dated note's "paste them here", the short way, "Paste it on", and the last button under "Paste them in".
-    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, "/import?from=switching", IMPORT_CAI_PATH, "/import?from=switching", "/import?from=switching"]);
+    expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, "/import?from=cai-paste", IMPORT_CAI_PATH, "/import?from=cai-paste", "/import?from=cai-paste"]);
     expect(links("replika")).toEqual([IMPORT_PATH, IMPORT_PATH, "/import?from=switching", "/import?from=switching"]);
     vi.stubEnv("IMPORT_DOOR", "0");
     expect(links("character-ai")).toEqual([IMPORT_CAI_PATH, IMPORT_CAI_PATH, IMPORT_PATH, IMPORT_PATH]);
+  });
+
+  it("says how to copy one from Character.AI, or open an export, to whoever comes from its page to paste", async () => {
+    const [cai, other] = [await page({ from: "cai-paste" }), await page({ from: "switching" })];
+
+    for (const words of ["import-cai-steps", 'href="/tools/character-ai-export"', "Leaving Character.AI?"]) {
+      expect(cai).toContain(words);
+      expect(other).not.toContain(words);
+    }
   });
 
   it("has a big second box of its own, so whoever has a whole chat is told the paste box's by its label", async () => {
@@ -259,6 +276,30 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     const guide = text(renderToStaticMarkup(createElement(CaiGuide, { history: true })));
     expect(guide).toContain("open “Paste a card, a description or a whole chat instead” there");
     expect(guide).not.toContain("second box");
+  });
+});
+
+describe("the paste box, filled from an export", () => {
+  it("says nothing has been sent only until some of it has gone to a reader", async () => {
+    const browser = aBrowser();
+    browser.tab.set(IMPORT_HANDOFF_KEY, JSON.stringify({ text: characterText({ name: "Captain Oriel", title: "", description: "He used to fly.", greeting: "", definition: "Age: 34" }), history: "You: You came home late.\nCaptain Oriel: The lamp was out. I waited on the stairs until the tide turned.\n".repeat(4) }));
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+
+      return Response.json({ error: "model_unavailable", reason: "model" }, { status: 503 });
+    });
+    const Opened = () => useHanded() && createElement(ImportForm, { history: true });
+    const box = inUse(createElement(HandedOver, { children: createElement(Opened) }));
+    const unsent = "Nothing has been sent yet.";
+    expect(box.text()).toContain(unsent);
+
+    box.fire(box.find((el) => el.tag === "form")!, "onSubmit");
+    await box.until(() => expect(box.find((el) => el.text === "Back to the paste")).not.toBeNull());
+    expect(asked).toEqual(["/api/characters/import/history"]);
+    box.fire(box.find((el) => el.text === "Back to the paste")!, "onClick");
+    expect(box.text()).toContain("Bring them in");
+    expect(box.text()).not.toContain(unsent);
   });
 });
 

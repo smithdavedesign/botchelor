@@ -298,8 +298,8 @@
   scroll-margin-top: 5rem;
 }
 @media (max-width: 520px) {
-  /* Not the table of contents' own lists (app/legal/sections.tsx), which keep no padding, nor /safety's helplines, a
-     row of buttons the indent pushed in (2026-11-22 audit). */
+  /* Not the table of contents' own lists (app/legal/sections.tsx), which keep no padding, nor /safety's helplines, whose
+     rows the indent pushed in (2026-11-22 audit). */
   .legal-page ul:not(.legal-toc ul, .safety-help-lines) {
     padding-left: 1.1rem;
   }

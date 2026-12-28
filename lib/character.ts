@@ -344,8 +344,8 @@ export function characterSelfView(c: Character, privateExtra: Record<string, unk
   return {
     name: c.name,
     age: c.age,
-    bio: c.bio,
     // Empty only on one brought from another app whose person hasn't written them (lib/brought.ts): said nowhere, then.
+    bio: c.bio || undefined,
     ...(c.persona.traits.length ? { traits: c.persona.traits } : {}),
     ...(c.persona.want ? { want: c.persona.want } : {}),
     ...(c.dealbreaker ? { dealbreaker: c.dealbreaker } : {}),
@@ -385,7 +385,7 @@ export function characterPublicView(c: Character): Record<string, unknown> {
   return {
     name: c.name,
     age: c.age,
-    bio: c.bio,
+    bio: c.bio || undefined,
     ...(c.persona.traits.length ? { traits: c.persona.traits } : {}),
     ...(c.look.appearance ? { appearance: c.look.appearance } : {}),
     ...(c.pronouns ? { pronouns: c.pronouns } : {}),
