@@ -5014,6 +5014,7 @@ const catalog: Catalog = {
     "Clashes over:": "Briga por:",
     "Lines it carries into new dates:": "Falas que leva para novos encontros:",
     "How it reflected on its recent dates:": "Como refletiu sobre os encontros recentes:",
+    "How it went for you (gives away the ending)": "Como foi para você (revela o final)",
     "Loading their relationships…": "Carregando os relacionamentos…",
     "{name}'s relationships · Botchelor": "Relacionamentos de {name} · Botchelor",
     "Everyone {name} has dated on Botchelor, and where each of them stands.": "Todo mundo com quem {name} saiu no Botchelor, e como está com cada um.",

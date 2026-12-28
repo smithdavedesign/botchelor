@@ -5014,6 +5014,7 @@ const catalog: Catalog = {
     "Clashes over:": "부딪히는 지점:",
     "Lines it carries into new dates:": "새 데이트에 가져가는 대사:",
     "How it reflected on its recent dates:": "최근 데이트를 돌아본 내용:",
+    "How it went for you (gives away the ending)": "내 결과 (결말이 포함되어 있어요)",
     "Loading their relationships…": "관계를 불러오는 중…",
     "{name}'s relationships · Botchelor": "{name}의 관계 · Botchelor",
     "Everyone {name} has dated on Botchelor, and where each of them stands.": "{name}이(가) Botchelor에서 데이트한 모든 사람과 각자의 현재 관계.",
