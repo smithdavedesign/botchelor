@@ -15,7 +15,7 @@
  */
 import type { Db } from "./db";
 import { characterSeenSql } from "./activity";
-import { knownTo, offShow, offShowSql } from "./brought";
+import { knownTo, knownToSql, offShow, offShowSql } from "./brought";
 import { cantMeet, loadDaters, refuseIf, type Dater } from "./brought-gate";
 import { seedFrom } from "./engine";
 import { houseBotCharacterIds, isHouseBotSql } from "./house-bots";
@@ -124,7 +124,7 @@ export async function proposeDouble(db: Db, creatorId: string, mine: Couple, wit
   for (const c of chars.values()) if (c.owner_id === creatorId && !c.is_house) refuseIf(await cantMeet(c));
   const invitee = otherLead.owner_id === creatorId ? null : otherLead.owner_id;
   if (invitee) {
-    const pending = await db.query(`select 1 from group_nights where status = 'invited' and (created_by = $1 or invite_to = $1)`, [creatorId]);
+    const pending = await db.query(`select 1 from group_nights where status = 'invited' and ${THEIR_NIGHTS}`, [creatorId]);
     if (pending.rows.length >= DOUBLE_MAX_PENDING) {
       return { ok: false, error: `${DOUBLE_MAX_PENDING} double-date invites are already open (list: true shows them; decline: <id> clears one).` };
     }
@@ -217,11 +217,15 @@ export function doubleView(g: GroupNight, userId: string): DoubleView {
   };
 }
 
+/** SQL: a night of this person's ($1), but for a double with somebody else's character that has gone off the show since. */
+const THEIR_NIGHTS = `(created_by = $1 or invite_to = $1) and not exists (
+  select 1 from characters c where c.id in (couple_a->>'character_id', couple_a->>'partner_id', couple_b->>'character_id', couple_b->>'partner_id') and not ${knownToSql("c", "$1")})`;
+
 /** This user's open invites and recent nights, newest first. */
 export async function listDoubles(db: Db, userId: string, now: Date = new Date()): Promise<GroupNight[]> {
   await lapseOldInvites(db, now).catch(() => {});
   const { rows } = await db.query(
-    `select * from group_nights where created_by = $1 or invite_to = $1 order by created_at desc limit 10`,
+    `select * from group_nights where ${THEIR_NIGHTS} order by created_at desc limit 10`,
     [userId],
   );
   return rows.map(night);

@@ -425,6 +425,34 @@ describe("the gate", () => {
     expect((await t.db.query(`select 1 from episodes`)).rows).toEqual([]);
   });
 
+  it("what an agent has waiting with it is in no list of theirs, takes none of their places, and is there again once it's back", async () => {
+    const its = await finished(me);
+    await t.db.query(`update characters set visibility = 'public', open_to_dates = true where id = $1`, [its]);
+    const later = (partner_id: string, minutes: number) => tool("schedule_date", them, { character_id: ada, partner_id, at: new Date(Date.now() + minutes * 60_000).toISOString() });
+
+    for (const [partner, minutes] of [[its, 60], [its, 70], [HOUSE, 80]] as const) expect((await later(partner, minutes)).status).toBe(200);
+    const [{ id: booking }] = (await t.db.query<{ id: string }>(`select id from scheduled_dates where partner_id = $1`, [its])).rows;
+    await doubled(them, [ada, HOUSE], me, [its, HOUSE_2]);
+    const other = await doubled(them, [ada, HOUSE], me, [wren, HOUSE_2]);
+
+    const lists = async () => {
+      const said = [await tool("schedule_date", them, { list: true }), await tool("double_date", them, { list: true }), await tool("my_status", them, { compact: false })];
+
+      return { ...said[0].body, ...said[1].body, names_it: JSON.stringify(said).includes(its) };
+    };
+
+    expect(await lists()).toMatchObject({ scheduled: { length: 3 }, nights: { length: 2 }, names_it: true });
+    expect((await later(HOUSE, 90)).status).toBe(409);
+
+    expect((await api.editCharacter(its, { visibility: "private" }, me.cookie)).status).toBe(200);
+    expect(await lists()).toMatchObject({ scheduled: { length: 1 }, nights: [{ id: other }], names_it: false });
+    expect(await tool("schedule_date", them, { cancel: booking })).toEqual(await tool("schedule_date", them, { cancel: randomUUID() }));
+    expect((await later(HOUSE, 90)).status).toBe(200);
+
+    expect((await api.editCharacter(its, { visibility: "public", open_to_dates: true }, me.cookie)).status).toBe(200);
+    expect(await lists()).toMatchObject({ scheduled: { length: 4 }, nights: { length: 2 }, names_it: true });
+  });
+
   it("the other one's person can't plan a second date with it either, and isn't told why by name", async () => {
     const its = await finished(me);
     await beside(its);

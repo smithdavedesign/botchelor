@@ -351,7 +351,10 @@ export async function castingBoard(db: Db, viewerId: string | null, now: Date = 
     ? ((await db.query<{ character_id: string }>(`select character_id from audition_votes where season_id = $1 and voter_id = $2`, [season, viewerId])).rows[0]?.character_id ?? null)
     : null;
   const auditions = rows.map(({ tape_id, ...r }) => ({ ...r, tape_url: tape_id ? tapeUrl(tape_id) : null }));
-  return { season_id: season, label: seasonLabel(season), closes_at: nextSeasonStart(now).toISOString(), auditions, my_vote: mine, prize: castingPrize(season) };
+  // A vote for one that has left the board is no vote to anybody: its id isn't said.
+  const my_vote = auditions.some((a) => a.character_id === mine) ? mine : null;
+
+  return { season_id: season, label: seasonLabel(season), closes_at: nextSeasonStart(now).toISOString(), auditions, my_vote, prize: castingPrize(season) };
 }
 
 /**

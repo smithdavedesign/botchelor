@@ -558,6 +558,8 @@ describe("a character that's off the show", () => {
     for (const them of [ada, pim]) await did("swipes", {}, { character_id: its, target_id: them, like: true }, owner);
     const theirs = [await dated(ada, other, its), await booked(ada, other, its)];
     await pimDid("send_text", { to: its, text: "Was that the tower bell?" });
+    await pimDid("schedule_date", { partner_id: its, at: new Date(Date.now() + 3_600_000).toISOString() });
+    await pimDid("double_date", { partner_id: HOUSE_PARTNER_ID, with_character: its, with_partner: HOUSE_CHARACTERS[1].id });
     await pimDid("companion", { action: "open", character_id: its, adult: true });
     const taken: string[] = [];
 
