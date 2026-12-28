@@ -22,7 +22,9 @@ export const getLocale = cache(async (): Promise<Locale> => {
   const [cookieStore, h] = await Promise.all([cookies(), headers()]);
   // A page at its own language's address (/es/watch: lib/i18n/paths.ts) is in that language, whatever else is picked.
   const fromUrl = h.get(LOCALE_HEADER);
+
   if (isLocale(fromUrl)) return fromUrl;
+
   return pickLocale(cookieStore.get(LOCALE_COOKIE)?.value, h.get("accept-language"));
 });
 
@@ -32,8 +34,10 @@ export const getLocale = cache(async (): Promise<Locale> => {
  */
 export const urlLocale = cache(async (): Promise<Locale> => {
   if (afterDarkOnly()) return DEFAULT_LOCALE;
+
   try {
     const fromUrl = (await headers()).get(LOCALE_HEADER);
+
     return isLocale(fromUrl) ? fromUrl : DEFAULT_LOCALE;
   } catch {
     // Outside a request (a build, a test reading a page's metadata): the plain address.
@@ -48,15 +52,25 @@ export const urlLocale = cache(async (): Promise<Locale> => {
  */
 export async function urlMetaT(): Promise<{ lang: Locale; t: T }> {
   const lang = await urlLocale();
+
   return { lang, t: tFor(lang) };
 }
 
 /** A translator for this request's language, over both halves of its catalog. */
 export const getT = cache(async (): Promise<T> => tFor(await getLocale()));
 
+/** Each language's translator, made once: its catalog's two halves are some seven thousand sentences to put together. */
+const TRANSLATORS = new Map<Locale, T>();
+
 export function tFor(locale: Locale): T {
+  const made = TRANSLATORS.get(locale);
+
+  if (made) return made;
   const c = catalogFor(locale);
-  return c ? translator({ ...c.server, ...c.client }) : english;
+  const t = c ? translator({ ...c.server, ...c.client }, locale) : english;
+  TRANSLATORS.set(locale, t);
+
+  return t;
 }
 
 /** The browser's half, for app/I18nProvider.tsx. */
