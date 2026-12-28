@@ -5,7 +5,7 @@ import { underageLine } from "@/lib/age-said";
 import { IMPORT_FREE_TEXT_MAX, SOURCE_KEYS, type SourceFields } from "@/lib/import-character";
 import { IMPORT_READ_ALL_LIMITS, IMPORT_READ_LIMITS, overLimit, visitorKey } from "@/lib/limits";
 import { getModel } from "@/lib/model";
-import { CHARACTER_REJECTION_MESSAGES, checkFields } from "@/lib/safety";
+import { CHARACTER_REJECTION_MESSAGES, sheetSaysMinor } from "@/lib/safety";
 import { fencesOff } from "@/lib/text";
 
 const Body = z.object({ text: z.string().trim().min(1, "Paste your character first.").max(IMPORT_FREE_TEXT_MAX) });
@@ -31,8 +31,7 @@ export const POST = handle(async (req: Request) => {
   const sess = session(req);
   const { text } = parseBody(Body, await readJson(req), "invalid_import");
   // Refused before any model reads it.
-  const screened = checkFields({ text });
-  if ((!screened.ok && screened.reason === "minor") || underageLine(text)) return json({ error: "refused", reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor }, 422, sess);
+  if (sheetSaysMinor(text) || underageLine(text)) return json({ error: "refused", reason: "minor", message: CHARACTER_REJECTION_MESSAGES.minor }, 422, sess);
 
   const db = await getDb();
   const visitor = visitorKey(req.headers);

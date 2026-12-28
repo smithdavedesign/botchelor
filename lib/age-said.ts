@@ -7,7 +7,7 @@
  * - `saysMinor` is for what somebody types to a character, says on a date or asks the show: only what they say of
  *   themself counts. It's the most careful of the three, since a stop there closes every chat a person has.
  * - `underageLine` is for what describes a character: a card, a definition, a line about to be kept. All of it is about
- *   them, so "She is 16." and "a sixteen-year-old girl" count.
+ *   them, so "She is 16." and "a sixteen-year-old girl" count; "raising a 7-year-old" is somebody else (lib/age-words.ts).
  * - `underageChat` is for a chat, which is full of other people's ages, counts and stories ("She's twelve, she thinks
  *   she's too old for bedtime", "You're ten minutes late"): read the first way, most long chats between adults were
  *   refused. Only what somebody says of themself counts here, and what's said of the character by name. The rest is judged
@@ -17,9 +17,10 @@
  * Pure, so a page can check before anything is sent and the server checks again.
  */
 
+import { aboutThemNow, wholeTimes } from "./age-words";
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
-import { COUNTED, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
+import { AFTER_A_COUNT, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
 import { escapeRegExp, normalized } from "./text";
 
 /** What a door says when it stops for this. It never says which line: that would be a way to find the words that pass. */
@@ -287,7 +288,7 @@ function sureOf(name: string): (line: string) => boolean {
  * ------------------------------------------------------------------------------------------------------------ */
 
 /** What makes the number after "she's" something other than her age. */
-const EN_NOT_AGE = `(?!(?:years? (?!(?:old|of age|young)\\b)|${COUNTED}|\\d+|men|women|people|grand|gold|million|hundred|thousand|short|up|down|deep|back|percent|foot|feet|stone|kg|km|cm|hp|xp|light|of|out of|on the|for|to|each|apiece|strong|in number|in total|left|more|different|in line|and a half (?!years? old)|again|am|pm|a m|p m|o clock|oclock)\\b)`;
+const EN_NOT_AGE = `(?!(?:${AFTER_A_COUNT}|\\d+)\\b)`;
 
 /** "She's 15.", "Luna is sixteen", "you're only fifteen", "she's in high school": of anybody a description can be about. */
 const anybody = (who: string): RegExp[] => [
@@ -374,9 +375,9 @@ export function underageLine(text: string, name = ""): string | null {
     // Whole sentences: "Luna, who is sixteen, waves." keeps together what its commas would part.
     return (
       EAST_ANYONE.some((re) => re.test(raw)) ||
-      numbersSaid(words)
+      wholeTimes(numbersSaid(words))
         .split(/[.!?…。！？]+/)
-        .map(latin)
+        .map((part) => aboutThemNow(latin(part)))
         .some((part) => said.some((re) => re.test(part)))
     );
   });

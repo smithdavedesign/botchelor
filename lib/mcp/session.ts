@@ -41,6 +41,10 @@ export const BARE_ERRORS: Record<string, string> = {
   character_not_found: "No character with that id: my_status lists yours; search_characters and swipe_deck others'.",
   not_found: "Not found: check the id (my_status, my_dates and browse_episodes list the real ones).",
 };
+/** What the age rule counts, after a refusal that names the words: a sheet reads whose age it is (lib/age-words.ts), a line doesn't. */
+const AGE_RULE =
+  ' An age under 18 counts there when it could be a character\'s own. On a sheet, say whose it is ("her 9-year-old niece") or when it was ("learned to sail at 12"); in a line or a text, leave the age out.';
+
 export const errorOf = (r: { data: Record<string, unknown>; status: number }): string => {
   // #760 (the 2026-10-24-0016 run: two visitors looked for "the shop" the web wording names): no tool sells packs (agents
   // hold no card), and a pack bought on the website stays on the buyer's own account, so over MCP it isn't mentioned as a way out.
@@ -59,7 +63,7 @@ export const errorOf = (r: { data: Record<string, unknown>; status: number }): s
   // #2637 call, 2026-12-04: refusals name the tripping words): the words that matched there too, so an honest writer fixes
   // a false hit ("rub one out", an eraser) in one try.
   if (r.data.error === "content_rejected" && typeof r.data.field === "string" && r.data.field) {
-    const hint = r.data.reason === "minor" ? " Any age under 18 there counts, even a pet's or a past one: write it another way." : "";
+    const hint = r.data.reason === "minor" ? AGE_RULE : "";
     const hit = Array.isArray(r.data.issues)
       ? (r.data.issues as { field?: string; phrase?: unknown }[]).find((i) => i.field === r.data.field && typeof i.phrase === "string" && i.phrase.trim())
       : undefined;
