@@ -28,6 +28,7 @@ No model picks the ending; only the characters' own answers can move it, one ste
 | [`lib/pipeline.ts`](../../lib/pipeline.ts) | `generateDate`: plan, conversation, choices, recap, afterglow, reflections. `PROMPT_VERSION` |
 | [`lib/beats.ts`](../../lib/beats.ts), [`lib/night-plans.ts`](../../lib/night-plans.ts) | Beat sheet: `rulesPlan` (default) or director `planDate`; plan written the night before |
 | [`lib/crossings.ts`](../../lib/crossings.ts) | Engine v8: which side's dealbreaker the other could be shown doing tonight (`crossingsFor`, `playable`), worked out at booking and stored as `setup.crossings` |
+| [`lib/dealbreaker-read.ts`](../../lib/dealbreaker-read.ts) | The show's free model reads each dealbreaker once, after a save or on the hourly job; only a yes about the line as it stands (`characters.dealbreaker_read`) can be a crossing |
 | [`lib/date-turn.ts`](../../lib/date-turn.ts), [`lib/date-interruption.ts`](../../lib/date-interruption.ts), [`lib/date-errand.ts`](../../lib/date-errand.ts) | The mid-date turn that earns the ending; interruptions; errands |
 | [`lib/conversation.ts`](../../lib/conversation.ts) | `simulateConversation`, `buildTurnMessages`, `parseTurnResult`; per-line critic via `lib/quality.ts lineIssues` |
 | [`lib/inner-life.ts`](../../lib/inner-life.ts), [`lib/hot-takes.ts`](../../lib/hot-takes.ts) | Private feelings per line; opinions a character holds |
@@ -73,7 +74,7 @@ runGenerationJob(db, id)
 ```
 
 Crossings (engine v8): on a date the show's model plays whole (`crossings: "deal"` in the booking route and
-`lib/watch.ts`), about one in five has one of the two do what the other can't stand. The engine draws it
+`lib/watch.ts`), up to one in five has one of the two do what the other can't stand. The engine draws it
 (`crossedOn`), `lib/date-turn.ts` puts it on the page a third of the way in, and the line carries `crossed: true`
 (`Turn.crossed`). It costs less than a dealbreaker somebody is on paper, so the date still ends any of the three ways.
 Own dates, stepped-into dates, a creator's own model and evals never get one, nor does anything while
@@ -104,7 +105,8 @@ by the show; the recap always runs on the show's model because the narrator sees
 - **A failed date costs nothing**: reservation released, row deleted (`lib/jobs.ts`, the route's `finally`).
 - **Each actor sees its own full self and the other only as a blind date would** (`lib/character.ts`
   `characterSelfView` / `characterPublicView`). A `local_only` soul never reaches any model. One exception: on a crossing,
-  the line that does it is handed the other's dealbreaker (`quotesTheOther`), so that line always runs on the show's model.
+  the line that does it is handed the other's dealbreaker (`quotesTheOther`), so that line always runs on the show's model
+  and goes out without what its own side keeps to itself (`KEPT_TO_ITSELF`).
 - **What's public before a date airs can't depend on its ending**: the bonus question is, so a crossing never picks it.
 - **Bump `PROMPT_VERSION`** (`lib/pipeline.ts`) when any prompt or what it is handed changes.
 - **Private dates**: every lookup by id uses `lib/date-access.ts`; `tests/private-dates-closed.test.ts` sends a private
@@ -119,7 +121,7 @@ npx vitest run --maxWorkers=1 tests/engine.test.ts tests/engine-v8.test.ts tests
   tests/conversation.test.ts tests/showrunner.test.ts tests/living-dates.test.ts tests/own-date.test.ts
 ```
 
-- Engine: `engine.test.ts`, `engine-v2/v4/v7/v8.test.ts`, `crossings.test.ts`, `crossing-told.test.ts`, `engine-arcs.test.ts` (`engine-sample.ts` helper).
+- Engine: `engine.test.ts`, `engine-v2/v4/v7/v8.test.ts`, `crossings.test.ts`, `dealbreaker-read.test.ts`, `crossing-told.test.ts`, `engine-arcs.test.ts` (`engine-sample.ts` helper).
 - Booking and jobs: `episodes.test.ts`, `async.test.ts`, `fresh-jobs-1016.test.ts`, `early-verdict.test.ts`,
   `one-date-per-pair.test.ts`, `packs.test.ts` (allowance), `first-date-airs.test.ts`.
 - Pipeline parts: `beats.test.ts`, `night-plans.test.ts`, `date-turn.test.ts`, `fast-date.test.ts`, `quality.test.ts`,

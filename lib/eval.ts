@@ -11,6 +11,7 @@
 import type { Character } from "./character";
 import { continuity, type Continuity, type Recall } from "./continuity";
 import type { Turn } from "./conversation";
+import type { DealbreakerRead } from "./crossings";
 import { deterministicEngine, type CharacterSheet, type Outcome } from "./engine";
 import { formatContextOf, type FormatId } from "./formats";
 import { ALL_HOUSE_CHARACTERS } from "./house";
@@ -93,7 +94,7 @@ export function evalCharacter(id: string): EvalCharacter {
   return c;
 }
 
-/** `crossings`: the engine may have one of them do the other's dealbreaker (v8), as on the live show. Left out, neither does. */
+/** `crossings`: the engine may have one of them do the other's dealbreaker (v8), as on the live show with both lines read and found fine. Left out, neither does. */
 export type EvalCase = { id: string; a: string; b: string; format: FormatId; seed: number; why: string; crossings?: "deal" };
 
 /** The fixed eval set: each case stresses a different way a date can feel fake. Seeds chosen for a mix of endings. */
@@ -105,6 +106,9 @@ export const EVAL_CASES: readonly EvalCase[] = [
   { id: "orin-sable", a: "house-orin", b: "house-sable", format: "meet_the_parents", seed: 9, why: "a show format with a named chaperone" },
   { id: "kaz-nell", a: "house-kaz", b: "house-nell", format: "speed_date", seed: 13, why: "a speed date (fewer turns) must still reach its ending" },
 ];
+
+/** What the show stores once a dealbreaker has been read and may be played (lib/dealbreaker-read.ts). */
+const foundFine = (sheet: CharacterSheet): DealbreakerRead => ({ text: sheet.dealbreaker, ok: true, at: "2026-12-28T00:00:00Z" });
 
 /** Builds an eval case's date in memory (no database), exactly as the live pipeline would assemble it. */
 export function buildEvalDate(c: EvalCase): BuiltDate {
@@ -123,6 +127,7 @@ export function buildEvalDate(c: EvalCase): BuiltDate {
     history: undefined,
     ex: c.format === "ex_returns" ? "an ex from two cities ago" : undefined,
     crossings: c.crossings ?? null,
+    dealbreakerReads: { a: foundFine(a.forDate.sheet), b: foundFine(b.forDate.sheet) },
   });
 }
 

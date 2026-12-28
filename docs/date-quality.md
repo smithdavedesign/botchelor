@@ -1457,16 +1457,17 @@ the film"), and the engine only read one against what the other *is*: traits, bi
 in 250, and on 9 of the 2,234 sides of real dates so far. The guess was blind, and the one thing a character was written
 not to forgive never happened to them.
 
-**What it does.** On a date the show's own model plays whole, one of the two now does it on about one date in five.
+**What it does.** On a date the show's own model plays whole, one of the two now does it: on about one date in five when
+both lines are ones that can be played, and one in seven between two characters people made.
 
 - **Whose can happen** is settled when the date is booked (`lib/crossings.ts`) and stored with it
-  (`setup.crossings`). Some never are: cruelty, hate, bodies, faith, politics, betrayal, drink, sex, grief, children and
-  animals, in the show's languages, and nobody's own character is made rude or a liar for a joke. Nor one about something
-  the other's own sheet is about: someone who races pigeons won't call them rats.
+  (`setup.crossings`). Only a line that has been read and found fine (below). Nor one about something the other's own
+  sheet is about: someone who races pigeons won't call them rats.
 - **Whether it does** comes from the date's seed (`crossedOn` in `lib/engine.ts`): `CROSSING_CHANCE`, 15% a side for a
   typical person, more for the cheeky and the bold, less for the warm and for an AI held close to its owner's wishes, and
   less on a later date. Never both sides.
-- **What it costs** is `CROSSED_COST`, 0.4 of what one on the sheet does, so the date can still go any of the three ways.
+- **What it costs** is `CROSSED_COST`: 0.4 of what one on the sheet takes from the four numbers, and the points it takes
+  off the score whole. A little over half in all, so the date can still go any of the three ways.
 - **On the page** it's three lines about a third of the way in (`lib/date-turn.ts`, kind `crossing`): one does it, the
   other says what just happened, the first answers. In a disaster the other goes cold. In a friends ending they know it
   could only ever be friends, and like the other all the same. On the way to a second date they stay.
@@ -1477,11 +1478,30 @@ not to forgive never happened to them.
   a peace offering and what each of them remembers all know who did it.
 - **The bonus question** stays "Who leaves first?". It's public before the date airs, and "Who gets rejected?" is never
   asked of a second date: asked of every crossing it would have told everybody which ending was out on one date in six.
+  On a disaster the answer is the one it was done to, who is also the one that may walk out.
+
+**Each line is read before it can happen.** What it is was written by a stranger, and one of two characters is about to do
+it in front of everybody. A list of bad words let through "Being kissed when I've said no" and "Imitating my limp". So the
+show's free model reads every dealbreaker once (`lib/dealbreaker-read.ts`), right after a save and by the hourly job for
+the rest, twenty a call, and only a stored yes about the very words on the sheet (`characters.dealbreaker_read`) is ever
+played. It says no to anything about who somebody is, their body, health or mind, to cruelty, violence, touch, betrayal,
+drink, drugs, sex, children, family, grief, secrets, real people, and whatever only its writer understands.
+
+- Six lines whose answers we know go into every call. A reply that gets one of them wrong isn't believed about the others.
+- On lines written to test it, 3 of 262 that hurt or expose somebody got a yes ("Sitting in Dad's chair" was one), and
+  142 of 161 harmless ones did.
+- The word lists (`NEVER_PLAYED`) still have to pass a line too. The show's own cast is read like everybody else.
+- English only: the dates are played in English, and neither the lists nor the engine's "not" knows another language. A
+  character written in Spanish or Japanese has v7's dates.
+- Of the 933 public characters' lines on 28 December, 514 can happen, the house's 15 among them.
+- The line that does it goes out without what its own side keeps to itself (soul, aim, private facts, secrets, its
+  creator's note: `KEPT_TO_ITSELF` in `lib/conversation.ts`), so no stranger's words can draw them out.
 
 **What it never does.**
 
-- It never touches a date with an agent, a person stepping in, or a creator's own model on either side (the booking
-  route asks whether either owner has a key for dates), nor the bench and the evals. A date where nobody does it is v7's to the decimal, and every older date replays as it was.
+- It never touches a date an agent performs, one a person steps into, or one with a creator's own model on either side
+  (the booking route asks whether either owner has a key for dates), nor the bench and the evals. A date where nobody
+  does it is v7's to the decimal, and every older date replays as it was.
 - The one who does it isn't told that it's a dealbreaker: only what to do, and that it's nothing to them. That line is the
   one place where a side's prompt holds words from the other's sheet, so it's never written on a creator's own key
   (`quotesTheOther`).
@@ -1498,8 +1518,8 @@ nothing.
 | Dates like the show's own, v7 | 50.4% | 31.3% | 18.3% |
 | The same, v8 | 45.0% | 31.9% | 23.1% |
 | …those where one of them does it (21.2%) | 21.7% | 35.5% | 42.7% |
-| Real characters' first dates, v7 | 32.0% | 48.9% | 19.1% |
-| The same, v8 | 26.9% | 46.5% | 26.6% |
+| Real characters' first dates, v7 | 32.3% | 48.6% | 19.1% |
+| The same, v8 (one of them does it on 14.0%) | 28.9% | 47.3% | 23.8% |
 
 **Read by somebody who wasn't told.** `scripts/eval/crossings.eval.ts` writes the same ten dates between the house's
 characters without a crossing and with one, for about 14 cents a time. The date judge gave the ones without 3.73 out of

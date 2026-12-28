@@ -190,6 +190,13 @@ const OF_THEM = /\b(?:me|my|mine|myself|her|him)\b/i;
 export const crossedSide = (outcome: Pick<Outcome, "sides">): "a" | "b" | null => (outcome.sides[0].crossed ? "a" : outcome.sides[1].crossed ? "b" : null);
 
 /**
+ * A date's lines with none marked as the one that crossed this side's dealbreaker: before the date airs its quiz is still
+ * open, and the quiz is about side a's.
+ */
+export const unmarked = <T extends { side: "a" | "b"; crossed?: boolean }>(lines: readonly T[], whose: "a" | "b"): T[] =>
+  lines.map((line) => (line.crossed && line.side !== whose ? { ...line, crossed: undefined } : line));
+
+/**
  * What this side has heard about the other that it could put to them: its own story state, never brought up before, and
  * told to it by someone. A date it watched air, or word from the house, is public record: there is nothing to ask
  * "is it true?" about, and nobody is stung to hear it, so those never make a turn. `n` is its number in the prompt's list.

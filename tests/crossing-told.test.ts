@@ -13,18 +13,22 @@ import ChatThread from "@/app/ChatThread";
 import DealbreakerQuiz from "@/app/episodes/[id]/DealbreakerQuiz";
 import { afterDateLines, type AfterDateEpisode } from "@/lib/after-date-text";
 import { lifeLines } from "@/lib/character-life";
-import type { Turn } from "@/lib/conversation";
+import { setConversationEnabledForTests, type Turn } from "@/lib/conversation";
 import { readDateNumbers } from "@/lib/date-numbers";
 import { walkOutSide } from "@/lib/ending-detail";
 import type { SideOutcome } from "@/lib/engine";
 import type { CharacterRef } from "@/lib/game";
+import { HOUSE_CHARACTERS } from "@/lib/house";
 import { computeMemory, type MemoryEpisode } from "@/lib/memory";
 import { heckles } from "@/lib/peanut-gallery";
+import { setModelForTests } from "@/lib/model";
 import { tellMoment } from "@/lib/personality";
 import type { DateVariable, Ending } from "@/lib/rules";
 import { bigLine } from "@/lib/theater-beats";
+import { createTemplateParty, getRoomState } from "@/lib/watch";
 import { endingWhy } from "@/lib/why";
-import { api, setupEpisode, startTestDb } from "./helpers";
+import { api, scriptOutcome, setupEpisode, startTestDb } from "./helpers";
+import { promptModel } from "./prompt-model";
 
 // The quiz asks for a router it only uses when somebody picks.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }) }));
@@ -186,5 +190,42 @@ describe("to its owner, and in the numbers", () => {
     await add("cn3", [side(), side()]);
     const n = await readDateNumbers(t.db);
     expect([n.dealbreaker.n, n.no_dealbreaker.n]).toEqual([2, 1]);
+  });
+});
+
+describe("to a room that is watching it", () => {
+  let t: Awaited<ReturnType<typeof startTestDb>>;
+  beforeAll(async () => {
+    t = await startTestDb();
+  });
+  afterAll(() => t.close());
+  beforeEach(async () => {
+    await t.reset();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  it("a room playing the date doesn't mark the line that answers its quiz until it has aired; the other side's it does", async () => {
+    setConversationEnabledForTests(true);
+    try {
+      const [a, b] = HOUSE_CHARACTERS.slice(0, 2).map((c) => c.id);
+      const marks = async (sides: [SideOutcome, SideOutcome]) => {
+        scriptOutcome({ ending: "friends", sides });
+        setModelForTests(promptModel());
+        const made = await createTemplateParty(t.db, a, b, {});
+        if (!made?.ok) throw new Error("no room");
+        const now = new Date();
+        await t.db.query("update watch_parties set starts_at = $2 where id = $1", [made.id, new Date(now.getTime() - 20 * 60_000).toISOString()]);
+        const marked = async () => (await getRoomState(t.db, made.id, null, now))!.turns.flatMap((l) => (l.crossed ? [l.side] : []));
+        const before = await marked();
+        await t.db.query("update episodes set revealed_at = now() where id = (select episode_id from watch_parties where id = $1)", [made.id]);
+        return [before, await marked()];
+      };
+      // The quiz is about the first of the two (a): the line is b's.
+      expect(await marks([side({ crossed: true }), side()])).toEqual([[], ["b"]]);
+      expect(await marks([side(), side({ crossed: true })])).toEqual([["a"], ["a"]]);
+    } finally {
+      setConversationEnabledForTests(false);
+      setModelForTests(null);
+    }
   });
 });

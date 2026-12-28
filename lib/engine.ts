@@ -296,11 +296,12 @@ const LACKS = new Set([...NEGATORS, "aren't", "arent", "cannot", "without", "ref
 
 /**
  * v8: a dealbreaker less what it says somebody doesn't do: from a "not" to the end of its clause. "People who never ask
- * questions" is about nobody who asks them, so none of those words may trip it.
+ * questions" is about nobody who asks them, so none of those words may trip it. An "or" doesn't end it ("never calls or
+ * writes" says no to both).
  */
 function claimed(dealbreaker: string): string {
   const kept: string[] = [];
-  for (const clause of dealbreaker.toLowerCase().replace(/[\u2018\u2019]/g, "'").split(/[.,;:!?()]| or | and | but | then /)) {
+  for (const clause of dealbreaker.toLowerCase().replace(/[\u2018\u2019]/g, "'").split(/[.,;:!?()]| and | but | then /)) {
     for (const token of clause.split(/[^a-z0-9'-]+/)) {
       if (LACKS.has(token)) break;
       if (token) kept.push(token);
@@ -330,14 +331,15 @@ function wantWords(text: string): Set<string> {
  * v6 (#2605): whether a dealbreaker trips on the other's presence, and on which of its words. Compounds stay whole on
  * both sides, and a dealbreaker of several meaningful words needs two of them: one shared word used in another sense
  * ("line", "running", "late") isn't the thing someone can't stand. Returns the first matched word (the box score's cue).
- * From v8 what it says somebody doesn't do trips nothing (claimed).
+ * From v8 what it says somebody doesn't do trips nothing (claimed), and leaves the rest needing as many as before.
  */
 export function dealbreakerTrip(dealbreaker: string, presenceText: string, version: EngineVersion = CURRENT_ENGINE_VERSION): string | null {
-  const words = [...compoundCues(version >= 8 ? claimed(dealbreaker) : dealbreaker)].filter((w) => !V4_WEAK_WORDS.has(w));
-  if (words.length === 0) return null;
+  const meaningful = (text: string) => [...compoundCues(text)].filter((w) => !V4_WEAK_WORDS.has(w));
+  const all = meaningful(dealbreaker);
+  if (all.length === 0) return null;
   const hay = compoundCues(presenceText);
-  const hits = words.filter((w) => hay.has(w));
-  return hits.length >= Math.min(2, words.length) ? hits[0] : null;
+  const hits = (version >= 8 ? meaningful(claimed(dealbreaker)) : all).filter((w) => hay.has(w));
+  return hits.length >= Math.min(2, all.length) ? hits[0] : null;
 }
 
 /* ---------------------------------- soul signals ---------------------------------- */
@@ -771,7 +773,8 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     };
 
     // Drama. A dealbreaker on the other's sheet means a rejection; otherwise someone leaves first (or they leave together).
-    // One that's only done tonight (v8) keeps the ordinary question. The question is public before the date airs and
+    // One that's only done tonight (v8) keeps the ordinary question, and on a disaster the one it was done to is the one who
+    // goes, as the walk-out has it (lib/ending-detail.ts). The question is public before the date airs and
     // "Who gets rejected?" is never asked of a second date, so on one date in six it would give the ending away; and the
     // two who part as friends after one mostly want to meet again, which nobody turned down says.
     let drama_question: DramaQuestion;
@@ -784,7 +787,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     } else {
       drama_question = "leaves_first";
       const gap = satA - satB;
-      drama_answer = Math.abs(gap) < 10 ? "neither" : gap < 0 ? "a" : "b";
+      drama_answer = crossed && ending === ENDINGS[2] ? crossed : Math.abs(gap) < 10 ? "neither" : gap < 0 ? "a" : "b";
     }
 
     const sides: [SideOutcome, SideOutcome] = [

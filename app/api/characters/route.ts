@@ -11,6 +11,7 @@ import { cleanOwnSecrets, HidingInput, setOwnSecrets } from "@/lib/cast-secrets"
 import { scheduleWelcome } from "@/lib/welcome";
 import { schedulePortrait } from "@/lib/default-portraits";
 import { claimArt } from "@/lib/showcase-art";
+import { scheduleDealbreakerRead } from "@/lib/dealbreaker-read";
 import { adoptDraftFace } from "@/lib/draft-face";
 import { recordLanguage } from "@/lib/language-seen";
 import { scheduleConceptEmbedding, scheduleOriginalityRecord } from "@/lib/originality-concept";
@@ -174,6 +175,8 @@ export const POST = handle(async (req) => {
   await scheduleConceptEmbedding(db, id);
   // Its originality score, for us only (characters.originality_score): nobody is shown a grade.
   await scheduleOriginalityRecord(db, id);
+  // Whether its dealbreaker is one a date may act out (lib/dealbreaker-read.ts), read after the response.
+  scheduleDealbreakerRead(db, id);
   // Original art made theirs (lib/showcase-art.ts claimArt) is their headshot; else, or if someone got there first, one is drawn.
   const art = input.art_id ? await claimArt(db, input.art_id, id) : null;
   const face = art !== "claimed" && input.face_id && (await adoptDraftFace(db, id, input.face_id)) ? input.face_id : null;

@@ -23,6 +23,7 @@ import { gateAfterDarkLooks } from "@/lib/looks-draw";
 import { ExtrasInput, normaliseExtras, type ExtrasInputType } from "@/lib/extras";
 import { socialHook } from "@/lib/social/hook";
 import { scheduleConceptEmbedding, scheduleOriginalityRecord } from "@/lib/originality-concept";
+import { scheduleDealbreakerRead } from "@/lib/dealbreaker-read";
 import { stampThisWeek, THIS_WEEK_MAX } from "@/lib/life";
 import { clearSwitchesIfSheetChanged, switchSignatureOf } from "@/lib/adult/switch-check";
 import { assertSafeSoul, clearSignals, isEmptySoul, loadSoul, normaliseSoul, ownsCharacter, saveSignals, saveSoul, SOUL_FIELDS, SoulInput, unknownSoulKeys } from "@/lib/souls";
@@ -318,6 +319,8 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   if (goingOn || ["bio", "traits", "want", "extras"].some((k) => k in input)) await scheduleConceptEmbedding(db, id);
   // Its originality score again when the sheet changed (characters.originality_score, ours only).
   if (goingOn || ["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"].some((k) => k in input)) await scheduleOriginalityRecord(db, id);
+  // A new dealbreaker is read again before a date may act it out (lib/dealbreaker-read.ts).
+  if (goingOn || "dealbreaker" in input) scheduleDealbreakerRead(db, id);
   if (goingOn) await schedulePortrait(db, id);
   // A dating profile finished on an edit makes a person's character swipe-ready: the welcome experiment (lib/welcome.ts).
   if ((goingOn || "extras" in input) && !isMcpCall(req)) await scheduleWelcome(db, id);

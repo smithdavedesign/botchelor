@@ -294,6 +294,38 @@ describe("backfillTranscripts", () => {
     expect(told[1]).toContain("You have never been able to stand this");
   });
 
+  it("a longer date that broke off is finished at its own length, and nobody answers a moment that never came", async () => {
+    const start = (n: number, crossed?: number) =>
+      Array.from({ length: n }, (_, i) => ({ side: i % 2 === 0 ? "a" : "b", act: 0, dialogue: `Kept line ${i}.`, action: "", emotion: "easy", interest: 0.5, ...(i === crossed ? { crossed: true } : {}) }));
+    const finished = async (kept: ReturnType<typeof start>) => {
+      setConversationEnabledForTests(false);
+      const { character, episode } = await setupEpisode("friends", { sides: [{ ...side, crossed: true }, side] });
+      await t.db.query("update characters set talk = 'longer' where id = $1", [character.id]);
+      await t.db.query("update episodes set transcript = $2::jsonb, generated_with = coalesce(generated_with, '{}'::jsonb) || '{\"transcript_partial\": true}' where id = $1", [episode.id, JSON.stringify(kept)]);
+      setConversationEnabledForTests(true);
+      const { calls } = scriptedModel(["{}", "{}", ...turns(16).slice(kept.length)]);
+      expect((await backfillTranscripts(t.db, 5)).filled).toEqual([episode.id]);
+      const lines = (await transcriptOf(episode.id)) as { side: string; crossed?: true }[];
+      expect(lines).toHaveLength(16);
+      return { marked: lines.flatMap((l, i) => (l.crossed ? [`${i}${l.side}`] : [])), notes: new Set(calls.map(userText).flatMap((text) => (/this_moment|since_then/.test(text) ? [text.split('"said":').length] : []))).size };
+    };
+    // Sixteen lines: the moment starts on the sixth. Broken off before it, it's still to come; after it, only when it was said.
+    expect(await finished(start(3))).toEqual({ marked: ["5b"], notes: 11 });
+    expect(await finished(start(8))).toEqual({ marked: [], notes: 0 });
+    expect(await finished(start(8, 5))).toEqual({ marked: ["5b"], notes: 8 });
+  });
+
+  it("is written from the sheets of that night, not from what an owner changed since", async () => {
+    const { creator, character, episode } = await setupEpisode("friends", { sides: [{ ...side, crossed: true }, side] });
+    await api.editCharacter(character.id, { dealbreaker: "Whistling at breakfast" }, creator);
+    setConversationEnabledForTests(true);
+    const { calls } = scriptedModel(["{}", "{}", ...turns(CONVERSATION_TURNS)]);
+    expect((await backfillTranscripts(t.db, 5)).filled).toEqual([episode.id]);
+    const asked = calls.map(userText).join(" ");
+    expect(asked).toContain("People who hate surprises");
+    expect(asked).not.toContain("Whistling at breakfast");
+  });
+
   it("gives up on a date after BACKFILL_MAX_ATTEMPTS failures, so it stops costing calls", async () => {
     const { episode } = await setupEpisode("disaster");
     setConversationEnabledForTests(true);

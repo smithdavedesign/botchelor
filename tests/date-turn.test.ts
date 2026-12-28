@@ -20,6 +20,8 @@ import { promptModel } from "./prompt-model";
 
 const classic = EVAL_CASES.find((x) => x.id === "rafe-juniper")!;
 const speed = EVAL_CASES.find((x) => x.format === "speed_date")!;
+/** A person's own character, with a full private soul, and one of the house. */
+const visitor = EVAL_CASES.find((x) => x.id === "mira-dex")!;
 const side = (over: Partial<SideOutcome> = {}): SideOutcome => ({ wants_another: false, agenda_met: true, satisfied: false, dealbreaker_hit: null, want_met: null, note_followed: null, ...over });
 
 /** A date with the outcome forced, deep-frozen: anything that tried to write to it would throw. */
@@ -462,6 +464,53 @@ describe("generateDate: both switch states", () => {
     const before = gen.transcript.slice(0, 6);
     expect(lineIssues(before, said, built.characters, { crossed: null }).self_quote).toBe(true);
     expect(lineIssues(before, said, built.characters, { crossed: "a" }).self_quote).toBe(false);
+  });
+
+  it("engine v8: the line whose note quotes the other's sheet goes out without what its own side keeps to itself, and no other line does", async () => {
+    vi.stubEnv("EARNED_ENDINGS", "1");
+    const { built, decided } = date("friends", [side(), side({ crossed: true })], visitor);
+    const mira = built.characters[0];
+    const [soul, baggage, fact, nudge, secret] = ["She has never told anyone about the lighthouse.", "He moved out on a Sunday.", "Her brother owns the bakery.", "Ask him about the boat.", "She forged the map."];
+    const theirs = ["private", "dealbreaker", "things_only_you_know", "your_secrets", "your_creator_asked_you", "your_story", "your_last_relationship", "what_really_wins_you_over"];
+    built.characters[0] = {
+      ...mira,
+      soul: { ...mira.soul!, content: soul },
+      extras: { ...mira.extras, baggage, wins_them_over: "Being early.", facts: [{ text: fact, private: true }] },
+      nudge,
+      secrets: [{ season_id: "2026-12-01", idx: 0, secret }],
+      story: heardOf(mira, built.characters[1], "He sold the boat.", "Sable"),
+    } as Character;
+    const model = promptModel();
+    await generateDate({ actor: model, director: model }, built, decided, options());
+    const lines = lineData(model) as { you: { name: string; bio: string; voice?: string; private?: unknown }; this_moment?: string }[];
+    const keysOf = (value: unknown): string[] => (value && typeof value === "object" ? Object.entries(value).flatMap(([key, inner]) => [key, ...keysOf(inner)]) : []);
+    // Mira's own lines are the even ones: line 4 does it, and every other one has all of it.
+    const kept = (line: unknown) => theirs.filter((key) => keysOf(line).includes(key));
+    expect(kept(lines[4])).toEqual([]);
+    for (const text of [soul, baggage, fact, nudge, secret, mira.dealbreaker]) expect(JSON.stringify(lines[4])).not.toContain(text);
+    expect(lines[4].this_moment).toContain("Without a thought");
+    expect(lines.flatMap((l, i) => (l.you.private === undefined ? [i] : []))).toEqual([4]);
+    expect(kept(lines[6])).toEqual(expect.arrayContaining(["private", "dealbreaker", "your_secrets", "your_creator_asked_you", "your_last_relationship", "what_really_wins_you_over"]));
+    // Who it is stays: its name, its own words about itself.
+    expect(lines[4].you).toMatchObject({ name: mira.name, bio: mira.bio });
+    // A house character keeps its notes: they are the show's own, and public.
+    const house = promptModel();
+    const both = date("friends", [side({ crossed: true }), side()]);
+    await generateDate({ actor: house, director: house }, both.built, both.decided, options());
+    expect(lineData(house).every((l) => (l.you as { private?: unknown }).private !== undefined)).toBe(true);
+  });
+
+  it("engine v8: a date that runs out of time still plays the moment out before its goodbye", async () => {
+    vi.stubEnv("EARNED_ENDINGS", "1");
+    const { built, decided } = date("friends", [side({ crossed: true }), side()]);
+    const late = await generateDate({ actor: promptModel(), director: promptModel() }, built, decided, options({ deadline: 0 }));
+    // The three lines of it are 5, 6 and 7; then the two of the goodbye.
+    expect(late.transcript.flatMap((l, i) => (l.crossed ? [i] : []))).toEqual([5]);
+    expect(late.transcript).toHaveLength(10);
+    expect(late.transcript.at(-1)!.time_up).toBe(true);
+    // Any other date keeps the six lines it always had.
+    const other = date("friends", [side(), side()]);
+    expect((await generateDate({ actor: promptModel(), director: promptModel() }, other.built, other.decided, options({ deadline: 0 }))).transcript).toHaveLength(6);
   });
 
   it("engine v8: it is on the producer's plan and the director's too, and with the switch off on none", async () => {

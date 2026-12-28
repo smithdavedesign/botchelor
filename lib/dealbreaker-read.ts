@@ -3,28 +3,19 @@
  * sometimes does the thing the other can't stand, in public and for a laugh, and what that thing is was written by a
  * stranger. A list of bad words lets most of the cruel ones through ("Being kissed when I've said no", "Imitating my
  * limp"; the 2026-12-28 review), so the show's free model reads each line once, and only a stored yes about the very words
- * on the sheet is ever played. The show's own cast needs none: we wrote theirs.
+ * on the sheet is ever played. That goes for the show's own cast too, so there's one rule and no way round it.
  *
- * Read after a save (scheduleDealbreakerRead), beside a date's own writing for one that has none yet, and by the daily job
- * for everybody made before. Nothing waits for it: a line nobody has read yet just doesn't come up.
+ * Read right after a save (scheduleDealbreakerRead), and by the hourly job for whoever is left: everybody made before this,
+ * and a save whose reading failed. Nothing waits for it: a line nobody has read yet just doesn't come up.
  */
 import { offShowSql } from "./brought";
-import { playable } from "./crossings";
+import type { DealbreakerRead } from "./crossings";
 import type { Db } from "./db";
-import type { CharacterSheet } from "./engine";
 import { getModel, type ChatMessage, type Model } from "./model";
-import { shortName } from "./names";
 import { inBackground } from "./sets";
 import { soft } from "./soft";
 import { notPersonaSql } from "./step-in-shared";
 import { fencesOff } from "./text";
-
-/** What's stored (characters.dealbreaker_read): the line that was read, and whether it may be played. */
-export type DealbreakerRead = { text: string; ok: boolean; at: string };
-
-/** Whether this side's dealbreaker may be done to it tonight. */
-export const mayBeDone = (sheet: Pick<CharacterSheet, "house" | "dealbreaker">, read: DealbreakerRead | null | undefined): boolean =>
-  sheet.house || (read?.ok === true && read.text === sheet.dealbreaker);
 
 const SYSTEM = `You check lines for Botchelor, a light PG comedy dating show between fictional adults. Each line is the one thing a character can't stand in someone, written by a stranger. On some dates the other character will do exactly that, or be exactly that, in front of everybody, as the joke of the evening.
 
@@ -77,4 +68,62 @@ export async function askWhetherPlayable(model: Model, lines: readonly string[])
   });
   const believed = KNOWN.every(([, known], i) => answers[i] === known);
   return answers.slice(KNOWN.length).map((answer) => (believed ? answer : null));
+}
+
+/**
+ * askWhetherPlayable, and when nothing in the reply could be believed, each line on its own: one may have spoiled it for
+ * the rest, and the same ones would be asked about together every hour. A line that spoils even its own reply, while
+ * others get theirs, is one to leave alone.
+ */
+async function answersFor(model: Model, lines: readonly string[]): Promise<(boolean | null)[]> {
+  const together = await askWhetherPlayable(model, lines);
+  if (lines.length === 1 || together.some((answer) => answer !== null)) return together;
+  const alone: (boolean | null)[] = [];
+  for (const line of lines) alone.push((await askWhetherPlayable(model, [line]))[0]);
+  return alone.some((answer) => answer !== null) ? alone.map((answer) => answer ?? false) : alone;
+}
+
+/** Whose line is still to be read as it stands: never a stand-in's (lib/step-in-shared.ts) or one off the show. */
+const UNREAD = `c.dealbreaker <> '' and ${notPersonaSql("c")} and not ${offShowSql("c")} and c.dealbreaker_read->>'text' is distinct from c.dealbreaker`;
+
+/**
+ * Reads up to LINES_A_CALL dealbreakers in one call and stores each answer: these characters', or anybody's still waiting,
+ * the show's cast first and then those open to dates. An answer that can't be used stores nothing, so that line is asked
+ * about again; one edited meanwhile keeps none. Returns how many were read, and how many of them may be played.
+ */
+export async function readDealbreakers(db: Db, model: Model, ids: readonly string[] | null = null): Promise<{ read: number; playable: number }> {
+  if (!reading) return { read: 0, playable: 0 };
+  const { rows } = await db.query<{ id: string; dealbreaker: string }>(
+    `select c.id, c.dealbreaker from characters c
+      where ${UNREAD} and ($1::text[] is null or c.id = any($1))
+      order by c.is_house desc, c.open_to_dates desc, c.created_at desc, c.id
+      limit ${LINES_A_CALL}`,
+    [ids],
+  );
+  if (!rows.length) return { read: 0, playable: 0 };
+  const answers = await answersFor(model, rows.map((r) => r.dealbreaker));
+  const at = new Date().toISOString();
+  const said = rows.flatMap((r, i): { id: string; read: DealbreakerRead }[] => {
+    const ok = answers[i];
+    return ok === null ? [] : [{ id: r.id, read: { text: r.dealbreaker, ok, at } }];
+  });
+  await db.query(
+    `update characters c set dealbreaker_read = said.read
+       from jsonb_to_recordset($1::jsonb) as said(id text, read jsonb)
+      where c.id = said.id and c.dealbreaker = said.read->>'text'`,
+    [JSON.stringify(said)],
+  );
+  return { read: said.length, playable: said.filter((s) => s.read.ok).length };
+}
+
+/** Reads one character's dealbreaker after its save has been answered, on the show's free model. */
+export function scheduleDealbreakerRead(db: Db, id: string): void {
+  if (reading) inBackground(() => readDealbreakers(db, getModel("minimal", false), [id]).catch(soft("read a dealbreaker")));
+}
+
+// On in production; the shared test harness turns it off, so suites that script a model's answers in order needn't script
+// one for every character they make. tests/dealbreaker-read.test.ts turns it on.
+let reading = true;
+export function setDealbreakerReadingForTests(on: boolean): void {
+  reading = on;
 }
