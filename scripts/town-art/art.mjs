@@ -17,6 +17,7 @@ import { sprites as homes } from "./props/homes.mjs";
 import { sprites as neon } from "./props/neon.mjs";
 import { sprites as old } from "./props/old.mjs";
 import { sprites as park } from "./props/park.mjs";
+import { sprites as rooms } from "./props/rooms.mjs";
 import { sprites as sheds } from "./props/sheds.mjs";
 import { sprites as square } from "./props/square.mjs";
 import { sprites as street } from "./props/street.mjs";
@@ -24,7 +25,7 @@ import { sprites as trees } from "./props/trees.mjs";
 import { sprites as weather } from "./weather.mjs";
 
 /** @type {Array<(world: import("../../lib/town-world").World) => import("./art.mjs").TownSprite[]>} */
-const PARTS = [sea, marks, weather, trees, street, front, square, park, neon, old, hill, homes, docks, sheds, () => Object.entries(BUILDINGS).map(([key, draw]) => ({ name: `b.${key}`, ...draw() }))];
+const PARTS = [sea, marks, weather, trees, street, front, square, park, neon, old, hill, homes, docks, sheds, rooms, () => Object.entries(BUILDINGS).map(([key, draw]) => ({ name: `b.${key}`, ...draw() }))];
 
 /**
  * The whole ground of the town, one image, 16 art pixels a tile: world.cols*16 by world.rows*16. Sea tiles ("~") are
@@ -32,6 +33,9 @@ const PARTS = [sea, marks, weather, trees, street, front, square, park, neon, ol
  * `world.buildings` but stands only while Bot Island runs, so its tiles are grass like the rest: nothing is painted for it.
  */
 export { drawGround };
+
+/** The ground of a room you walk into (lib/town-rooms.ts), at 16 art pixels a tile: its floor, its walls and its doorway. */
+export { drawRoomGround } from "./room.mjs";
 
 /**
  * Every other picture, by name (docs/town-art.md, "A picture"). Throws when two have one name: the second would take the

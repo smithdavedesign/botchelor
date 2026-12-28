@@ -16,7 +16,7 @@
  *   house, season-gen, recasts, the agent casts) and After Dark's. The originality panel still warns as someone types.
  */
 
-import { escapeRegExp } from "./text";
+import { escapeRegExp, normalized } from "./text";
 
 export type FranchiseKind = "anime" | "game" | "western" | "webtoon" | "vtuber" | "music";
 
@@ -294,7 +294,7 @@ function strings(value: unknown, out: string[] = [], depth = 0): string[] {
 }
 
 /** Full-width letters folded, and curly apostrophes made straight ("kal’tsit"). */
-const plain = (s: string): string => s.normalize("NFKC").replace(/[‘’ʼ]/g, "'");
+const plain = (s: string): string => normalized(s, "NFKC").replace(/[‘’ʼ]/g, "'");
 
 /**
  * Each franchise a character's words name, once, with the first field (in the order given) that names it. Fields are

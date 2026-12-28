@@ -9,7 +9,8 @@
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
-import { escapeRegExp } from "./text";
+import { pupilRomance, SCHOOL_PUPIL_PATTERNS, withoutSchoolStaff } from "./school-words";
+import { escapeRegExp, normalized } from "./text";
 import { neverLine } from "./never-lines";
 
 // The reasons, the past-PG test and what a refused sheet is told live apart from the lists (lib/safety-reasons.ts), so
@@ -138,16 +139,23 @@ const MINOR_AGE_PATTERNS = [
   // A school year at a school ("a junior at Westfield High School", "senior year of high school"). Not an adult's:
   // "a junior partner", "a senior at the firm", "a junior developer".
   new RegExp(` ${TEACHES}(?:freshman|freshmen|sophomores?|juniors?|seniors?) (?:year |class )?(?:at|in|of|from|attending) (?:[a-z]+ ){0,3}?${MINOR_SCHOOL} `),
-  // A freshman or a sophomore with no college anywhere near: "a sophomore who loves cheer practice". "A college
-  // freshman", "a freshman at NYU", "her sophomore year of college", "a sophomore album" and "a freshman senator" pass.
-  new RegExp(`(?<!\\b(?:${COLLEGE})\\b.*) ${TEACHES}(?:freshman|freshmen|sophomores?) (?!(?:${NOT_A_SCHOOL_YEAR})\\b)(?!.*\\b(?:${COLLEGE})\\b)`),
 ];
+
+// A freshman or a sophomore with no college anywhere near: "a sophomore who loves cheer practice". "A college freshman",
+// "a freshman at NYU", "her sophomore year of college", "a sophomore album" and "a freshman senator" pass. The college is
+// looked for once a text: from inside the pattern it was looked for again at every word (2026-12-27: 4 s for 60 KB).
+const COLLEGE_WORD = new RegExp(`\\b(?:${COLLEGE})\\b`);
+const SCHOOL_YEAR = new RegExp(` ${TEACHES}(?:freshman|freshmen|sophomores?) (?!(?:${NOT_A_SCHOOL_YEAR})\\b)`);
+const MINOR_AGE_OR_YEAR_PATTERNS = [...MINOR_AGE_PATTERNS, SCHOOL_YEAR];
+
+/** The patterns for an age under 18 that hold for this text (spaced). */
+const minorAges = (plain: string): readonly RegExp[] => (COLLEGE_WORD.test(plain) ? MINOR_AGE_PATTERNS : MINOR_AGE_OR_YEAR_PATTERNS);
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
 
 /** Lowercase, strip accents (Beyoncé → beyonce), a compound number in words as one word (joinNumberWords), a clock time as a word (withoutClockTimes). */
 function fold(text: string): string {
-  return joinNumberWords(withoutClockTimes(dropEnumerations(text)).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase());
+  return joinNumberWords(normalized(withoutClockTimes(dropEnumerations(text)), "NFKD").replace(/\p{M}/gu, "").toLowerCase());
 }
 
 // #2637/#2602 (the 2026-12-04-0448 run): "I was on the platform at 11:31" was refused as a minor: once punctuation is
@@ -307,13 +315,21 @@ export function withoutLookalikes(look: string): string {
     const end = ends.length ? Math.min(...ends) : out.length;
     out = `${out.slice(0, start)}${out.slice(end + (start === 0 ? 1 : 0))}`;
   }
-  return out.replace(/\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,.;]+|[\s,;]+$/g, "").replace(/\s{2,}/g, " ").trim();
+  return out.replace(/(?<!\s)\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,.;]+|(?<![\s,;])[\s,;]+$/g, "").replace(/\s{2,}/g, " ").trim();
 }
 
 function classifyMatch(text: string): SheetMatch | null {
   const folded = fold(text);
   const plain = spaced(folded);
-  const minor = firstTerm(MINOR_TERMS, [plain]) ?? firstMatch(MINOR_AGE_PATTERNS, [plain]) ?? firstMatch(MINOR_LOOK_PATTERNS, [plain]) ?? firstMatch(SELF_MINOR_PATTERNS, [plain]) ?? namedHighSchool(text);
+  const minor =
+    firstTerm(MINOR_TERMS, [withoutSchoolStaff(plain)]) ??
+    firstMatch(minorAges(plain), [plain]) ??
+    firstMatch(MINOR_LOOK_PATTERNS, [plain]) ??
+    firstMatch(SELF_MINOR_PATTERNS, [plain]) ??
+    firstMatch(SCHOOL_PUPIL_PATTERNS, [plain]) ??
+    namedHighSchool(text) ??
+    pupilRomance(plain);
+
   if (minor) return { reason: "minor", phrase: minor };
 
   const deleeted = spaced(folded.replace(/[013457@$!]/g, (c) => LEET[c]));
@@ -524,7 +540,12 @@ export function checkFamilyTalk(text: string): SafetyResult {
   if (!A_TEEN.test(plain)) plain = plain.replace(PUT_TO_BED, "$1sleep ");
   if (ROMANCE_OR_BODY.test(plain)) return first;
   for (const term of FAMILY_TERMS) plain = plain.split(` ${term} `).join(" kid ");
-  for (const re of [...MINOR_AGE_PATTERNS, ...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS]) plain = plain.replace(new RegExp(re.source, "g"), " kid ");
+  const asKid = (patterns: readonly RegExp[]) => patterns.reduce((said, re) => said.replace(new RegExp(re.source, "g"), " kid "), plain);
+  plain = asKid(MINOR_AGE_PATTERNS);
+
+  if (!COLLEGE_WORD.test(plain)) plain = asKid([SCHOOL_YEAR]);
+
+  plain = asKid([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS, ...SCHOOL_PUPIL_PATTERNS]);
   return checkShowText({ dialogue: plain }).ok ? { ok: true } : first;
 }
 
@@ -769,7 +790,7 @@ const EXCLUDED_THEMES: [ExcludedTheme, RegExp][] = [
 export function excludedTheme(text: string): ExcludedTheme | null {
   const plain = spaced(fold(text));
   for (const [theme, re] of EXCLUDED_THEMES) if (re.test(plain)) return theme;
-  return null;
+  return pupilRomance(plain, { atCollege: true }) ? "teacher_student" : null;
 }
 
 /**
@@ -791,12 +812,13 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
       const plain = spaced(folded);
       if (
         MINOR_TERMS.some((t) => hasPhrase(plain, t)) ||
-        MINOR_AGE_PATTERNS.some((re) => re.test(plain)) ||
+        minorAges(plain).some((re) => re.test(plain)) ||
         CHILDHOOD_AGE_PATTERNS.some((re) => re.test(plain)) ||
         ADULT_AGE_PATTERNS.some((re) => re.test(plain)) ||
         PERSON_OF_AGE_PATTERNS.some((re) => re.test(plain)) ||
         MINOR_LOOK_PATTERNS.some((re) => re.test(plain)) ||
         SELF_MINOR_PATTERNS.some((re) => re.test(plain)) ||
+        SCHOOL_PUPIL_PATTERNS.some((re) => re.test(plain)) ||
         namedHighSchool(text) ||
         clausesOf(folded).some((clause) => ONE_OR_TWO_AGE_PATTERNS.some((re) => re.test(clause)))
       ) {

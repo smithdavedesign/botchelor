@@ -11,7 +11,7 @@
  * steps and every rebuild agree on where a date is, and a date with no moves maps its acts exactly as before.
  */
 import type { Turn } from "./conversation";
-import { isPlaceWord, keptPlace, movePlace, placeCore, placeFor, placeRefusedWhy } from "./places";
+import { isPlaceWord, keptPlace, labelFrom, movePlace, placeCore, placeFor, placeRefusedWhy } from "./places";
 import { agrees, saysNo } from "./plans";
 import { actForTurn, DATE_ACTS, MAX_MOVES, MOVE_SEGMENT_LINES } from "./rules";
 import { PLACE_LABEL_MAX, isPlaceholder, placeLabel, placeParts, venue, venueIdFor, venueName, venuePhrase, type PlaceId } from "./venues";
@@ -192,7 +192,7 @@ export function moveProblem(
   const to = proposed(reply, names, shape.place);
   if (!to) {
     // #2537 (the 2026-12-03-1651 run: "the funicular, last car up", 26 characters, was refused as over 40): the real reason.
-    const said = reply.move.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
+    const said = labelFrom(reply.move);
     if (!said || said.length > PLACE_LABEL_MAX) {
       return `say where in a few words, ${PLACE_LABEL_MAX} characters at most${said ? ` (yours is ${said.length})` : ""} ("move": a place, like "the night market" or "my place")`;
     }

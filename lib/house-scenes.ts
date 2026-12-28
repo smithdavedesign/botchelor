@@ -60,7 +60,7 @@ import { soft } from "./soft";
 import { seasonIdOf } from "./season-window";
 import { airedClaim, ATTRACTION_LABELS, CLAIM_MAX, hear, stateFor, tensions, TRUST_LABELS, type Tension } from "./story-state";
 import { venueName, venuePhrase } from "./venues";
-import { escapeRegExp } from "./text";
+import { escapeRegExp, unfenced } from "./text";
 
 /* ------------------------------------------------ the switch ------------------------------------------------ */
 
@@ -89,7 +89,6 @@ export const SCENE_SHOWN_DAYS = 2;
 /** A claimed row still 'pending' after this long is taken over (the pass that claimed it died). */
 const PENDING_STALE_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 /** gossip: the daily scene (this file). confrontation, challenge: lib/house-conflict.ts. */
 export const SCENE_KINDS = ["gossip", "confrontation", "challenge"] as const;
@@ -606,7 +605,7 @@ export function scenePrompt(f: SceneFacts): string {
 export function looseLines(raw: string): unknown[] | null {
   const body = raw.trim();
   try {
-    const parsed = (JSON.parse(CODE_FENCE.exec(body)?.[1] ?? body) as { lines?: unknown }).lines;
+    const parsed = (JSON.parse(unfenced(body)) as { lines?: unknown }).lines;
     if (Array.isArray(parsed)) return parsed;
   } catch {
     // fall through to the objects that do parse

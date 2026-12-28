@@ -10,7 +10,7 @@
  */
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
-import { drawGround, drawSprites } from "./art.mjs";
+import { drawGround, drawRoomGround, drawSprites } from "./art.mjs";
 import { packAtlas } from "./atlas.mjs";
 
 /** One ground tile's side in art pixels. The game shows each art pixel as three of the world's (lib/town-walk.ts TILE = 48). */
@@ -121,10 +121,10 @@ export function checkSprite(sprite) {
 }
 
 /**
- * Bake the town's art for a world (lib/town-world.ts `buildWorld`): the manifest and the PNG files by name. `art` is
- * the module that draws; a test hands in its own to try the rules.
+ * Bake the town's art for a world (lib/town-world.ts `buildWorld`) and the rooms you walk into (lib/town-rooms.ts):
+ * the manifest and the PNG files by name. `art` is the module that draws; a test hands in its own to try the rules.
  */
-export function bake(world, art = { drawGround, drawSprites }) {
+export function bake(world, art = { drawGround, drawSprites, drawRoomGround }, rooms = []) {
   const width = world.cols * TILE;
   const height = world.rows * TILE;
   const ground = art.drawGround(world);
@@ -171,5 +171,14 @@ export function bake(world, art = { drawGround, drawSprites }) {
   /** @type {Record<string, string>} */
   const spills = byName(glows);
   const manifest = { tile: TILE, ground: image("ground", width, height, pixelsOf(ground)), atlas: image("atlas", layout.w, layout.h, sheet), frames, signs, spills };
+  // Each room you walk into has a ground of its own; what stands in it is on the atlas with everything else.
+  if (rooms.length) {
+    manifest.rooms = {};
+    for (const room of rooms) {
+      const floor = art.drawRoomGround(room);
+      if (!isPicture(floor) || floor.w !== room.cols * TILE || floor.h !== room.rows * TILE) throw new Error(`town art: room ${room.id}'s ground must be ${room.cols * TILE} by ${room.rows * TILE}, got ${floor?.w} by ${floor?.h}`);
+      manifest.rooms[room.id] = image(`room-${room.id}`, floor.w, floor.h, pixelsOf(floor));
+    }
+  }
   return { manifest, files };
 }

@@ -32,6 +32,7 @@ import type { DateInterruption } from "./date-interruption";
 import { contentWords } from "./quality";
 import { agenda, DATE_ACTS, dateLabel, dramaAnswerLabel, endingLabel, producerEvent, type AgendaId, type ProducerId } from "./rules";
 import { checkFields } from "./safety";
+import { unfenced } from "./text";
 import { venue, venuePhrase, type PlaceId } from "./venues";
 
 export type ActBeat = {
@@ -486,8 +487,6 @@ const PlanOutput = z.object({
   acts: z.array(z.object({ scene: beatText, a: beatText, b: beatText })).length(3),
 });
 
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
-
 /** A character's tells for the director, who plans the whole date (each actor only ever gets the one for its act). */
 const tellsOf = (c: Character): Record<string, unknown> => {
   const tells = allTells(c);
@@ -559,10 +558,9 @@ export function parsePlan(
   opts: { source?: DatePlan["source"]; guard?: [string[], string[]]; scenes?: string[] } = {},
 ): DatePlan | null {
   const trimmed = raw.trim();
-  const unfenced = CODE_FENCE.exec(trimmed)?.[1] ?? trimmed;
   let json: unknown;
   try {
-    json = JSON.parse(unfenced);
+    json = JSON.parse(unfenced(trimmed));
   } catch {
     return null;
   }

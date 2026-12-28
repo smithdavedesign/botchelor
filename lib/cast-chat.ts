@@ -40,7 +40,7 @@ import { showCastIds } from "./season-cast";
 import { SHOW_ID } from "./show-id";
 import { holdShowBudget, secondShows, type ShowRun } from "./show-run";
 import { venueName, venuePhrase } from "./venues";
-import { escapeRegExp } from "./text";
+import { escapeRegExp, unfenced } from "./text";
 
 export const CHAT_MIN = 3;
 export const CHAT_MAX = 6;
@@ -50,7 +50,6 @@ export const CHAT_SHOWN_DAYS = 3;
 /** How many aired dates the writer is told about (the cast's own first). */
 const FACT_DATES = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
 // On in production; the shared test harness turns it off (its fire-and-forget calls would eat scripted outputs).
 // tests/cast-chat.test.ts passes a model of its own.
@@ -277,7 +276,7 @@ export async function writeChat(model: Model, f: ChatFacts, hidden: readonly str
   const body = raw.trim();
   let parsed: unknown;
   try {
-    parsed = (JSON.parse(CODE_FENCE.exec(body)?.[1] ?? body) as { messages?: unknown }).messages;
+    parsed = (JSON.parse(unfenced(body)) as { messages?: unknown }).messages;
   } catch {
     return null;
   }

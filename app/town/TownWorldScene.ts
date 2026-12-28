@@ -84,6 +84,9 @@ const SLOW = 0.028;
 /** Further than the camera ever looks past the map, in art pixels: how far the hour's light is laid over the sea beyond it. */
 const FAR = 400;
 
+/** The dark past a room's walls (scripts/town-art/room.mjs paints it the palette's ink). */
+const ROOM_DARK = 0x2a1a2b;
+
 type Frame = readonly [x: number, y: number, w: number, h: number, ax: number, ay: number];
 
 const FRAMES = art.frames as unknown as Readonly<Record<string, Frame | undefined>>;
@@ -208,7 +211,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   const ready = app.init({
     width: 1,
     height: 1,
-    background: 0x2a6f9e,
+    // The sea's blue, under the water past the map's edges; in a room, the dark past its walls (the room's ground's own).
+    background: opts.view.room ? ROOM_DARK : 0x2a6f9e,
     antialias: false,
     autoDensity: true,
     resolution: 1,
@@ -220,7 +224,9 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     skipExtensionImports: true,
   });
 
-  const [groundPicture, sheet] = await Promise.all([load(art.ground.file), load(art.atlas.file), ready]).catch((e: unknown) => {
+  // A room you walk into has a ground of its own (lib/town-rooms.ts), baked beside the town's.
+  const groundFile = opts.view.room ? art.rooms[opts.view.room.id].file : art.ground.file;
+  const [groundPicture, sheet] = await Promise.all([load(groundFile), load(art.atlas.file), ready]).catch((e: unknown) => {
     // A picture that didn't come: the canvas and its graphics context go too, once they are there to let go of.
     void ready.then(
       () => app.destroy({ removeView: true }),
@@ -796,7 +802,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     const x1 = x0 + vw;
     const y1 = y0 + vh;
     // The sea lies south of the town, and past its west side where the camera may look beyond the map (a phone on its side).
-    sea.visible = y1 > seaFrom || x0 < 0;
+    // A room has no sea: past its walls, and past its map in a window wider still, it is dark (the app's background).
+    sea.visible = !view.room && (y1 > seaFrom || x0 < 0);
 
     if (sea.visible) {
       sea.tilePosition.set(offX, offY);

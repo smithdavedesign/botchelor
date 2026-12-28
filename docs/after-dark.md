@@ -1617,7 +1617,8 @@ The third of the three scene PRs from the competitor read. Code: `lib/adult/scen
 **The themes that never happen**, now in `checkAdultText` itself, so every steer, whisper, place, line, suggestion,
 fact, memory edit, picture prompt and scenario is held to them: family and step-family ("step-sister", "pretend you're
 my sister", "call me daddy", incest), teacher and student ("my teacher", "a naughty student", "play the professor",
-detention), school settings ("school uniform", "high school", a classroom) and age-play ("age play", "ddlg", "pretend
+detention, and a romance between the two however it's put, "fell for one of his students": `pupilRomance` in
+`lib/school-words.ts`, which the show has as well), school settings ("school uniform", "high school", a classroom) and age-play ("age play", "ddlg", "pretend
 she's younger", "little one"). "schoolgirl", "barely legal", "teen" and the like were already minor terms. Whole
 phrases on the normalised text, so a ballroom instructor's beginners' class, "my sister set us up", "old school" and
 "let's play a little game" still pass. A refused steer, whisper or place says which line it crossed (`linesCrossed`),

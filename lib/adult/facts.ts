@@ -25,6 +25,7 @@ import { publicExtras } from "../extras";
 import type { ChatMessage, Model, ModelOptions } from "../model";
 import { contentWords } from "../quality";
 import { checkAdultText } from "../safety";
+import { unfenced } from "../text";
 import { NEAR_DUPLICATE, overlap, speechOf } from "./continuity";
 import { adultModel } from "./mode";
 import { memoryFounded } from "./observer";
@@ -111,7 +112,7 @@ const FACT_KINDS_ORDERED: readonly FactKind[] = ["like", "pet_name", "joke", "pr
 /** A model's JSON, even inside a code fence or after a sentence; null when there's none. */
 export function jsonOf(raw: string): unknown {
   const trimmed = raw.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed)?.[1] ?? trimmed;
+  const fenced = unfenced(trimmed);
   for (const text of [fenced, fenced.slice(fenced.indexOf("{"), fenced.lastIndexOf("}") + 1)]) {
     if (!text) continue;
     try {

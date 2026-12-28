@@ -13,6 +13,7 @@
  * real people and sexual or underage terms never make a ship.
  */
 import { checkFields } from "./safety";
+import { normalized } from "./text";
 
 /** The longest name the form takes, and the longest ship name shown. */
 export const SHIP_NAME_MAX = 24;
@@ -49,7 +50,7 @@ const capitalise = (word: string) => {
  * Blends use the first such word, the way ship names are made from first names.
  */
 export function readName(raw: string): ShipName | null {
-  const text = raw.normalize("NFC").replace(/[‘’]/g, "'").trim();
+  const text = normalized(raw, "NFC").replace(/[‘’]/g, "'").trim();
   if (!text || text.length > SHIP_NAME_MAX || !NAME_CHARS.test(text)) return null;
   const words = text
     .toLocaleLowerCase("en")

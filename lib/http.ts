@@ -198,7 +198,8 @@ export function jsonWithSession(body: unknown, claims: Auth, status = 200, extra
  */
 export const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
 
-const tooLarge = () => new ApiError(413, { error: "body_too_large", message: "That request is too big." });
+export const BODY_TOO_BIG = "That request is too big.";
+const tooLarge = () => new ApiError(413, { error: "body_too_large", message: BODY_TOO_BIG });
 
 /** The body length a request declares (Content-Length), or 0 without one (chunked). */
 const declaredLength = (req: Request): number => {

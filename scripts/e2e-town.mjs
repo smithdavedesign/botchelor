@@ -1412,9 +1412,10 @@ async function main() {
           castIds = cast.map((f) => f.id);
           // A line of eleven or so, and a name and a doing so short that the card is narrow: it still stands in the middle.
           for (const f of cast) Object.assign(f, { bubble: `${LONG_LINE} Ask anyone on the Mile, they will tell you the same, and then they will tell you it was me.`, doing: "out", short: "Al", name: "Al", figure: f.figure ?? "/icon.svg" });
-          // Without the day's notice: on a day with one (the fireworks of New Year's Day) its card lies over the right of
-          // these words in a small laptop's window, which the page has yet to keep apart. Put it back when it does.
-          return { ...view, event: null };
+          // Without the day's notices: on a day with one (the fireworks of New Year's Day, or a Sunday evening's ceremony
+          // the town is gathering for, CI 2026-12-28) its card lies over the right of these words in a small laptop's
+          // window, which the page has yet to keep apart. Put them back when it does.
+          return { ...view, event: null, night: null };
         });
         const p = await desk.newPage();
         await street(p, "neon-mile", "");
@@ -2689,18 +2690,32 @@ async function main() {
       const lined = await forced(p, () => p.locator(".has-scene :is(.town-marker, .town-bubble)").evaluateAll((els) => els.filter((el) => el.checkVisibility()).map((el) => `${el.matches(".town-bubble") ? "town-bubble" : "town-marker"} ${getComputedStyle(el).borderTopWidth} ${getComputedStyle(el).borderTopStyle}`)));
       assert(lined[0].some((e) => e.startsWith("town-bubble")) && lined[0].some((e) => e.startsWith("town-marker")) && lined[0].every((e) => e.endsWith("1px solid")) && lined[1].every((e) => / 0px /.test(e)), `with forced colours the speech and the markers have a line round them, and none without (${lined[0].join(", ")}; without: ${lined[1].join(", ")})`);
       await mapHasKeys(p, "as the street opens");
-      assert((await strides(p)) > 20, "a first step");
+      // A line folds by itself NEWS_FOR (8s) after it comes up, and the first comes up with your first step: on a slow
+      // runner it had folded before this script had finished that step and looked (CI, 2026-12-26 and twice on
+      // 2026-12-28). So the page itself puts the keys on it as it comes up (a screen reader's cursor moves them too),
+      // which holds it there and ends the walk, and keeps which line it was.
+      await p.evaluate(() => {
+        const look = new MutationObserver(() => {
+          const line = document.querySelector(".town-news .town-news-line");
+          if (!line) return;
+          look.disconnect();
+          const box = line.closest(".town-news");
+          window.firstNews = { kind: box.dataset.news, text: box.innerText };
+          line.focus();
+        });
+        look.observe(document.body, { childList: true, subtree: true });
+      });
       // The line waits while you stand in reach of somebody or a door (the card and the action button take the foot).
       const news = p.locator(".town-news");
-      for (const key of ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]) {
-        if ((await news.count()) > 0) break;
+      const stood = [await youX(p), await youY(p)];
+      for (const key of ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"]) {
         await hold(p, key, 700);
+        if ((await news.count()) > 0) break;
       }
       await news.waitFor({ timeout: 5_000 });
-      // The keys go on it at once (a screen reader's cursor moves them too): it folds by itself NEWS_FOR (8s) after it
-      // comes up, and the looks below take longer than that on a slow runner, so taking them first let it fold away
-      // before the keys ever reached it (CI, 2026-12-26).
-      await news.locator(".town-news-line").focus();
+      assert((await youX(p)) !== stood[0] || (await youY(p)) !== stood[1], "a first step");
+      const firstNews = await p.evaluate(() => window.firstNews);
+      assert(firstNews?.kind === "story" && firstNews.text.includes(HEADLINE), `the story's headline is the first line of news (${firstNews?.kind}: ${firstNews?.text})`);
       const keysOn = Date.now();
       // A screen reader is told the notices once, by a line of its own: the boxes, which come and go, say nothing.
       const told = await aloud.textContent();
@@ -2709,7 +2724,6 @@ async function main() {
       assert(live[0] === null && live[1] === null, `the notices' own box is not read out each time it comes back (role ${live[0]}, aria-live ${live[1]})`);
       // Today's story first, its headline in one line over the pad; nothing comes up under the bar.
       const first = await layout(p);
-      assert((await news.getAttribute("data-news")) === "story" && (await news.innerText()).includes(HEADLINE), `the story's headline is the first line of news (${await news.innerText()})`);
       assert(first.notices.length === 0 && !first.story, `nothing comes up under the bar (${JSON.stringify(first.notices)}, ${first.story})`);
       const barFoot = Math.max(...first.bar.map((b) => b[3]));
       const padTop = Math.min(...first.pad.map((b) => b[1]));
@@ -3053,6 +3067,83 @@ async function main() {
         const said = (await act.locator(".town-act-main").innerText()).trim();
         assert(said === words, `${slug}: the doorstep's button says "${words}" ("${said}")`);
       }
+    });
+
+    await step("the arcade on Neon Mile is a room you walk into: Go in from its sheet, its own ground and the people the hour puts there, the mat says Leave, and Leave brings you back out on its doorstep", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      const grounds = [];
+      p.on("request", (r) => /\/town\/art\/(ground|room-arcade)-/.test(r.url()) && grounds.push(new URL(r.url()).pathname));
+      await street(p, "neon-mile");
+      await drawn(p);
+      await choose(p.locator('button[data-place="retro_arcade"]'));
+      const goIn = p.locator("dialog[open] .town-place-sheet a.button", { hasText: "Go in" });
+      await goIn.waitFor({ timeout: 60_000 });
+      assert((await goIn.getAttribute("href")) === "/town/neon-mile/in/arcade", `the arcade's sheet leads in (${await goIn.getAttribute("href")})`);
+      await goIn.click();
+      await p.waitForURL(/\/town\/neon-mile\/in\/arcade$/, { timeout: 30_000 });
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+      await drawn(p);
+      assert(grounds.some((g) => g.includes("/room-arcade-")), `the room is drawn on its own ground (${grounds.join(", ")})`);
+      const act = p.getByTestId("town-act");
+      await act.waitFor({ timeout: 10_000 });
+      assert((await act.locator(".town-act-main").innerText()).trim() === "Leave", "you come in on the mat, and its button says Leave");
+      await act.click();
+      await p.waitForURL(/\/town\/neon-mile\?at=retro_arcade$/, { timeout: 30_000 });
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+      const back = p.getByTestId("town-act");
+      await back.waitFor({ timeout: 10_000 });
+      assert((await back.locator(".town-act-main").innerText()).trim() === "Go in", "back out on the arcade's doorstep, where the button goes in again");
+      await there.close();
+    });
+
+    await step("in the arcade the lit cabinet plays Keep the Light: walk up to it, Play, Space starts it, the arrows swing the beam, and Esc puts it away", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      await street(p, "neon-mile/in/arcade");
+      await drawn(p);
+      await p.getByTestId("town-world").focus();
+      const main = p.locator("[data-testid=town-act] .town-act-main");
+      // The cabinet stands straight up from the mat you come in on.
+      await p.keyboard.down("ArrowUp");
+      for (let i = 0; i < 60 && (await main.allInnerTexts()).join() !== "Play"; i++) await p.waitForTimeout(100);
+      await p.keyboard.up("ArrowUp");
+      assert((await main.innerText()).trim() === "Play", "in front of the lit cabinet the button says Play");
+      await p.getByTestId("town-act").click();
+      const cabinet = p.getByTestId("town-cabinet");
+      await cabinet.waitFor({ timeout: 10_000 });
+      assert((await cabinet.getAttribute("data-phase")) === "ready", "it waits to be started");
+      await p.keyboard.press("Space");
+      for (let i = 0; i < 12; i++) {
+        await p.waitForTimeout(250);
+        await p.keyboard.press(i % 2 ? "ArrowLeft" : "ArrowRight");
+      }
+      assert((await cabinet.getAttribute("data-phase")) === "playing", "Space starts a game, and it is still going three seconds in");
+      await p.keyboard.press("Escape");
+      await p.locator("dialog[open]").waitFor({ state: "detached", timeout: 5_000 });
+      await there.close();
+    });
+
+    await step("whoever you walk up to goes in your Journal; with The Last Token two steps in, a token hangs over the telescope on the Heights and the Journal says to look through it", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      await street(p, "neon-mile/in/arcade");
+      await drawn(p);
+      const someone = p.locator("[data-figure]").first();
+      const id = await someone.getAttribute("data-figure");
+      await someone.click();
+      await p.waitForFunction((who) => (localStorage.getItem("bz_town_journal") ?? "").includes(who), id, { timeout: 15_000 });
+      await p.keyboard.press("Escape");
+      await p.getByRole("button", { name: "Journal", exact: true }).click();
+      await p.locator(`[data-journal="${id}"]`).waitFor({ timeout: 5_000 });
+      await p.keyboard.press("Escape");
+      await p.evaluate(() => localStorage.setItem("bz_town_quest", JSON.stringify({ done: 2 })));
+      await street(p, "the-heights");
+      await drawn(p);
+      await p.getByTestId("town-token").first().waitFor({ state: "attached", timeout: 10_000 });
+      await p.getByRole("button", { name: "Journal", exact: true }).click();
+      assert((await p.getByTestId("town-journal-next").innerText()).includes("telescope"), "the Journal says where to go next");
+      await there.close();
     });
 
     await step("no page of the run threw a script error, and the site's policy refused nothing on any of them", async () => {

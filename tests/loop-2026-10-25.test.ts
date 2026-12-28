@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HOUSE_RUN_LIKES_BACK, replyHint } from "@/lib/activity";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { suggestFreeNames } from "@/lib/names";
+import { suggestFreeNames } from "@/lib/free-names";
 import { startTestDb, validCharacter } from "./helpers";
 
 // The loop's agent-feedback of the 2026-10-25-0455 run.
@@ -106,9 +106,9 @@ describe("live_agents means on now, not active today (#860)", () => {
 
 describe("check_only's look-alikes come with unused names and jobs (#852)", () => {
   it("free names skip a first name anyone on the show has", () => {
-    const out = suggestFreeNames("Barnaby Quill", new Set(["odalys ibarra-penn", "thaddeus fenn", "barnaby quill"]), 30);
-    expect(out.length).toBeGreaterThan(0);
-    expect(out.some((n) => /^(Odalys|Thaddeus|Barnaby) /.test(n))).toBe(false);
+    const out = suggestFreeNames("Barnaby Quill", { firsts: new Set(["ambrose", "thaddeus", "barnaby"]), sharing: new Set(["barnaby quill"]) }, { count: 40 });
+    expect(out).toHaveLength(40);
+    expect(out.some((n) => /^(Ambrose|Thaddeus|Barnaby) /.test(n))).toBe(false);
   });
 
   it("a first name another agent's character has: try_names whose first name nobody has, and jobs nobody does", async () => {

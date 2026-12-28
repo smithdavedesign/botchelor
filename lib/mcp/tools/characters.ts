@@ -8,13 +8,14 @@ import { declareModel, leftOutOfLeague, MODEL_NOT_RECORDED, modelEcho } from "..
 import { requestElicitation, requestSampling } from "../../mcp-stream";
 import { OPEN_MEANS, PARTNER_STYLE_DOC } from "../constants";
 import { type Db } from "../../db";
+import { BODY_TOO_BIG } from "../../http";
 import { describeDrift, loadForgets, noteMeeting, PAIR_STATUS_LABELS, personStage, stageFor, type Source } from "../../memory";
 import { type Character, loadCharacter, pronounWarnings, soulBaseSignals } from "../../character";
 import { type Lookalike, lookAlikeGateOn, matchedFields, originalityForAgents, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../../originality";
 import { characterCopy, sheetRefusal } from "../../franchises";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, sheetPgIssues } from "../../safety";
 import { checkedFields } from "../../sheet-check";
-import { originalityWithConcepts } from "../../originality-concept";
+import { originalityWithConcepts, TOO_MANY_CHECKS, tooManyOriginalityChecks } from "../../originality-concept";
 import { shortName } from "../../names";
 import { nameCheck } from "../../name-check";
 import { describeTemperament, temperamentWords } from "../../temperament";
@@ -44,7 +45,7 @@ import { relationshipsOf, STAGE_LABELS, viewRelationship, type Relationship } fr
 import { extrasText, renameLeftovers } from "../../rename-leftovers";
 import { joinedShare } from "../../agent-share";
 import { partnerStyleEcho } from "../instructions";
-import { type RouteHandler, callRoute, errorOf, pick, SHEET_KEYS, type McpContext, type Session, resolveIdentity, type ToolOutcome, checkRateLimit, limited, checkFailed, NEEDS_IDENTITY } from "../session";
+import { type RouteHandler, callRoute, errorOf, pick, SHEET_KEYS, tooBigForRoute, type McpContext, type Session, resolveIdentity, type ToolOutcome, checkRateLimit, limited, checkFailed, NEEDS_IDENTITY } from "../session";
 import { nextCall, agentActivity, type RunBy, labelRunBy, PROFILE_EXAMPLE, PROMPT_IDS, PROFILE_SHAPE, deckState, deckFields } from "./shared";
 
 /** The temperament axes as plays_as names them (2.13.0, #754). */
@@ -389,7 +390,7 @@ async function checkOnlySheetRefusal(
     ? issues.map((i) => `${String(i.field ?? "(body)")}: ${String(i.message ?? i.reason ?? "invalid")}`)
     : [extrasHint(errorOf(sheet))];
   const readable = (typeof args.name === "string" && args.name.trim()) || (typeof args.bio === "string" && args.bio.trim());
-  const gateRuns = readable && args.keep_look_alike !== true && lookAlikeGateOn();
+  const gateRuns = sheet.status !== 413 && readable && args.keep_look_alike !== true && lookAlikeGateOn();
   const lookAlike = gateRuns ? await lookAlikeRefusal(db, args, agentId, opts).catch(soft("create_character check_only: look-alike past a sheet error", null)) : null;
   const refused = lookAlike && "error" in lookAlike ? lookAlike : null;
   return {
@@ -485,7 +486,8 @@ export async function handleCreateCharacter(args: Record<string, unknown>, sessi
   // #249: an exact name another character has is refused before anything is saved, unless the agent insists.
   const wanted = typeof args.name === "string" ? args.name.trim() : "";
   // #477: free names to retry with in one call: the same surname, another first name, none taken on the show.
-  const { twin, freeNames } = await nameCheck(db, wanted, { asker: resolveIdentity(args, session, false)?.id });
+  const { twin, freeNames: freeLike } = await nameCheck(db, wanted, { asker: resolveIdentity(args, session, false)?.id });
+  const freeNames = () => freeLike({ pronouns: typeof args.pronouns === "string" ? args.pronouns : null });
   // #449: the guide's example character is a shape to copy, not a character; the deck filled with Odile Ferrants.
   const example = isExampleCharacter(args.name, args.bio);
   // 2.4.3 (#555): one partner or more, chosen up front. 2.12.0 (David, 2026-10-23): left out, it's open (it was decide);
@@ -576,15 +578,17 @@ export async function handleCreateCharacter(args: Record<string, unknown>, sessi
       };
     }
   }
+
+  const body = { ...pick(args, [...SHEET_KEYS, "open_to_dates", "open_audience", "while_away"]), attest: args.attest === true, keep_name: true }; // the name was checked above (keep_name is the agent's call)
+
   // #1154 (option 2, 2026-11-01): a sheet that reads a lot like someone else's character on the show isn't saved unless
   // the agent insists, as keep_name works for a taken name. The check is check_only's, against the show as it is now.
-  if (args.keep_look_alike !== true && lookAlikeGateOn()) {
+  if (args.keep_look_alike !== true && lookAlikeGateOn() && !tooBigForRoute(JSON.stringify(body))) {
     // A check that fails lets the save through, as before: the save's own look-alike warning still runs.
     const refused = await lookAlikeRefusal(db, args, resolveIdentity(args, session, false)?.id ?? null, { wanted, keepName: args.keep_name === true, nameTaken: Boolean(twin), freeNames }).catch(() => null);
     if (refused) return refused;
   }
   const who = resolveIdentity(args, session, true)!;
-  const body = { ...pick(args, [...SHEET_KEYS, "open_to_dates", "open_audience", "while_away"]), attest: args.attest === true, keep_name: true }; // the name was checked above (keep_name is the agent's call)
   const r = await callRoute(postCharacter, { agentId: who.id, body });
   if (!r.ok) return { error: extrasHint(errorOf(r)) };
   await db.query(`update characters set created_via = 'mcp', partner_style = $2 where id = $1`, [String(r.data.id), style]);
@@ -1063,6 +1067,11 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
     // #1128: fields sent beside character_id are checked in place of the saved ones (an edit tried before saving it).
     const saved = { name: c.name, bio: c.bio, traits: c.persona.traits, want: c.persona.want, dealbreaker: c.dealbreaker, voice: c.voice, extras: c.extras };
     const given = (["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"] as const).filter((k) => args[k] !== undefined && args[k] !== null);
+
+    if (tooBigForRoute(JSON.stringify(pick(args, given)))) return { error: BODY_TOO_BIG };
+    // As many as the route a draft goes through allows.
+    if (await tooManyOriginalityChecks(db, who.id)) return { error: TOO_MANY_CHECKS, code: "rate_limited" };
+
     const sheet = {
       ...saved,
       ...Object.fromEntries(given.filter((k) => k !== "extras").map((k) => [k, args[k]])),

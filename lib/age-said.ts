@@ -22,7 +22,7 @@
 import { clientMsg } from "./i18n/translate";
 import { shortName } from "./names";
 import { COUNTED, NO_NOUN_NEXT, numbersSaid, saysUnder18 } from "./safety";
-import { escapeRegExp } from "./text";
+import { escapeRegExp, normalized } from "./text";
 
 /** What a door says when it stops for this. It never says which line: that would be a way to find the words that pass. */
 export const CHAT_UNDER_18 = clientMsg("Someone in this chat says they're under 18, so it can't come along. Botchelor is for adults (18+), people and characters.");
@@ -32,8 +32,7 @@ const SAID_BY = /^\s*[^\n:：]{1,60}[:：]\s+/;
 
 /** Small letters, no accents, and everything but letters and digits a space: for the languages written in Latin letters. */
 const latin = (text: string): string =>
-  ` ${text
-    .normalize("NFKD")
+  ` ${normalized(text, "NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
@@ -224,11 +223,12 @@ type Asked = "age" | "then" | "amount" | "have" | null;
 
 /** What this asks for that a number alone would answer. */
 function asks(text: string): Asked {
+  const raw = normalized(text, "NFKC");
   const sentence = latin(text);
 
-  if (ASKS_AGE.test(sentence) || TELLS_AGE.test(sentence) || EAST_ASKS_AGE.test(text.normalize("NFKC"))) return "age";
+  if (ASKS_AGE.test(sentence) || TELLS_AGE.test(sentence) || EAST_ASKS_AGE.test(raw)) return "age";
 
-  if (ASKS_THEN.test(sentence) || EAST_ASKS_THEN.test(text.normalize("NFKC"))) return "then";
+  if (ASKS_THEN.test(sentence) || EAST_ASKS_THEN.test(raw)) return "then";
 
   if (ASKS_AMOUNT.test(sentence)) return "amount";
 
@@ -239,10 +239,10 @@ const AGE_THEN = new RegExp(`^\\s*(?:(?:i was|at|age|aged|about|maybe|around|lik
 
 /** What's left of an answer to "How old were you?" after the age in it: "15. I'm 34 now". */
 function withoutAgeThen(answer: string): string {
-  const plain = answer.normalize("NFKD").replace(/\p{M}/gu, "");
+  const plain = normalized(answer, "NFKD").replace(/\p{M}/gu, "");
   const age = AGE_THEN.exec(plain);
 
-  return age ? plain.slice(age[0].length) : answer.normalize("NFKC").replace(EAST_AGE_THEN, "");
+  return age ? plain.slice(age[0].length) : normalized(answer, "NFKC").replace(EAST_AGE_THEN, "");
 }
 
 /** Whether "tengo 15" is an age here: not after "¿Cuántos gatos tienes?", nor "¿Tienes gatos?" unless they say no first. */
@@ -250,7 +250,7 @@ const ageSaid = (asked: Asked, sentence: string): boolean => asked !== "amount" 
 
 /** Whether a line makes one of these statements now, or answers the question before it with an age. */
 function states(said: string, asked: Asked, statements: readonly RegExp[], eastern: readonly RegExp[]): boolean {
-  const raw = said.normalize("NFKC");
+  const raw = normalized(said, "NFKC");
   const sentence = latin(said);
   const clauses = clausesOf(said);
   const all = ageSaid(asked, sentence) ? [...statements, ...HAVE] : statements;
@@ -390,10 +390,16 @@ export function underageLine(text: string, name = ""): string | null {
     if (sure(line)) return true;
 
     const words = line.replace(SAID_BY, "");
-    const raw = words.normalize("NFKC");
+    const raw = normalized(words, "NFKC");
 
     // Whole sentences: "Luna, who is sixteen, waves." keeps together what its commas would part.
-    return EAST_ANYONE.some((re) => re.test(raw)) || numbersSaid(words).split(/[.!?…。！？]+/).some((part) => said.some((re) => re.test(latin(part))));
+    return (
+      EAST_ANYONE.some((re) => re.test(raw)) ||
+      numbersSaid(words)
+        .split(/[.!?…。！？]+/)
+        .map(latin)
+        .some((part) => said.some((re) => re.test(part)))
+    );
   });
 }
 

@@ -1,6 +1,6 @@
 import { knownToSql } from "./brought";
 import type { Db } from "./db";
-import { SPARE_FIRST_NAMES, suggestFreeNames } from "./names";
+import { suggestFreeNames, type FreeNameOptions, type NamesInUse } from "./free-names";
 import { notPersonaSql } from "./step-in-shared";
 
 /**
@@ -12,7 +12,7 @@ export async function nameCheck(
   db: Db,
   wanted: string,
   { asker = null, exceptId = null }: { asker?: string | null; exceptId?: string | null } = {},
-): Promise<{ twin: { id: string; name: string } | null; freeNames: () => Promise<string[]> }> {
+): Promise<{ twin: { id: string; name: string } | null; freeNames: (opts?: FreeNameOptions) => Promise<string[]> }> {
   const name = wanted.trim();
   const twin = name
     ? ((
@@ -24,11 +24,8 @@ export async function nameCheck(
         )
       ).rows[0] ?? null)
     : null;
-  const freeNames = async () => {
-    const taken = await takenNamesWith(db, SPARE_FIRST_NAMES, { personas: false, asker });
-    // From the name as it's on the show, so "juno MARLOWE" suggests "Perpetua Marlowe".
-    return suggestFreeNames(twin?.name ?? name, taken);
-  };
+  // From the name as it's on the show, so "juno MARLOWE" suggests "Juno Ashcombe" and "Isolde Marlowe".
+  const freeNames = async (opts: FreeNameOptions = {}) => suggestFreeNames(twin?.name ?? name, await namesInUse(db, twin?.name ?? name, asker), opts);
   return { twin, freeNames };
 }
 
@@ -36,13 +33,13 @@ export async function nameCheck(
 export async function nameTaken(
   db: Db,
   wanted: string,
-  who: { asker: string; exceptId?: string },
+  who: { asker: string; exceptId?: string; pronouns?: string | null },
   orElse = "",
 ): Promise<{ error: "name_taken"; message: string; free_names: string[] } | null> {
   const { twin, freeNames } = await nameCheck(db, wanted, who);
 
   if (!twin) return null;
-  const free = await freeNames();
+  const free = await freeNames({ keepFirst: true, pronouns: who.pronouns });
 
   return {
     error: "name_taken",
@@ -52,31 +49,16 @@ export async function nameTaken(
 }
 
 /**
- * The names on the show (lower-cased and trimmed, as `lower(trim(name))`) that hold any of `words`: all a free-name pick
- * needs to see. A spare first name is skipped when a name on the show is it or starts with it, and every such name holds
- * it, so the pick comes out the same as over every name, without reading all of them across the country (2026-11-29:
- * each name suggestion read every character's name). `personas: false` leaves out a step-in date's "you"; `asker` is
- * nameCheck's.
+ * What a free-name pick reads (lib/free-names.ts): each first name on the show once, and the whole names that share
+ * the wanted one's. A step-in date's "you" counts for neither; `asker` is nameCheck's.
  */
-export async function takenNamesWith(db: Db, words: readonly string[], opts: { personas: boolean; asker?: string | null }): Promise<Set<string>> {
-  const wanted = [...new Set(words.map((w) => w.trim().toLowerCase()).filter(Boolean))];
-  if (!wanted.length) return new Set();
-  const counted = `${knownToSql("c", "$2::text")}${opts.personas ? "" : ` and ${notPersonaSql()}`}`;
-  const asker = opts.asker ?? null;
-  const { rows } = await db.query<{ name: string }>(
-    `select distinct lower(trim(name)) as name from characters c
-      where exists (select 1 from unnest($1::text[]) w where strpos(lower(trim(name)), w) > 0) and ${counted}`,
-    [wanted, asker],
+export async function namesInUse(db: Db, wanted: string, asker: string | null = null): Promise<NamesInUse> {
+  const first = wanted.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  const { rows } = await db.query<{ first: string; sharing: string[] | null }>(
+    `select split_part(lower(trim(name)), ' ', 1) as first,
+            case when split_part(lower(trim(name)), ' ', 1) = $1 then array_agg(distinct lower(trim(name))) end as sharing
+       from characters c where ${notPersonaSql()} and ${knownToSql("c", "$2::text")} group by 1`,
+    [first, asker],
   );
-  const out = new Set(rows.map((r) => r.name));
-  // #2909: first names a letter or two off a spare ("winnifred" for Winifred) rule it out too, so their first words
-  // come along (one word each, read by initial and length; suggestFreeNames treats each as a first name on the show).
-  const initials = [...new Set(wanted.map((w) => w[0]))];
-  const { rows: firsts } = await db.query<{ first: string }>(
-    `select distinct split_part(lower(trim(name)), ' ', 1) as first from characters c
-      where left(lower(trim(name)), 1) = any($1::text[]) and length(split_part(lower(trim(name)), ' ', 1)) between 4 and 14 and ${counted}`,
-    [initials, asker],
-  );
-  for (const r of firsts) if (r.first && !out.has(r.first)) out.add(r.first);
-  return out;
+  return { firsts: new Set(rows.map((r) => r.first).filter(Boolean)), sharing: new Set(rows.flatMap((r) => r.sharing ?? [])) };
 }

@@ -145,6 +145,7 @@ describe("personal info", () => {
     "Pi is 3.14159, roughly.",
     "The server at 192.168.100.200, port 80, is his.",
     "I ran 10 miles down the road this morning.",
+    "A retired crossing guard from P.S. 142 who treats street corners as her stage.",
   ])("allows %j", (text) => {
     expect(reason(text)).toBeNull();
   });

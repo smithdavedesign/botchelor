@@ -208,13 +208,13 @@ describe("POST /api/characters/draft", () => {
     const taken = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(taken.ready).toBe(true);
     expect(taken.invented.name).toBe(true);
-    expect(taken.draft.sheet.name).not.toBe("Maren Vane");
-    expect(taken.draft.sheet.name).toMatch(/ Vane$/);
+    // The first name the model picked for them stays; the surname is a free one.
+    expect(taken.draft.sheet.name).toMatch(/^Maren (?!Vane$)\S+$/);
     expect(await t.count("characters", `lower(name) = lower('${taken.draft.sheet.name}')`)).toBe(0);
-    // The model gave no name at all: one of the show's spare first names, free.
+    // The model gave no name at all: a whole new one.
     const none = (await (await draft({ text: SENTENCE })).json()) as Reply;
     expect(none.ready).toBe(true);
-    expect(none.draft.sheet.name.length).toBeGreaterThan(1);
+    expect(none.draft.sheet.name).toMatch(/^\S+ \S+$/);
     expect(none.invented.name).toBe(true);
   });
 
@@ -250,6 +250,29 @@ describe("POST /api/characters/draft", () => {
       expect(body.message).toBe("The show's writer couldn't draft them just now, so here's the form with your words in the bio.");
     }
     expect(await t.count("characters", "not is_house")).toBe(0);
+  });
+
+  it("asks once more when a reply comes cut off, and takes a list of one (2026-12-27: 4 drafts in 12 were cut)", async () => {
+    const { calls } = scriptedModel([READING.slice(0, 90), `[${READING}]`]);
+    const res = await draft({ text: SENTENCE });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Reply).draft.sheet.name).toBe("Maren Vane");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("asks for the least thinking: a person is waiting, and any more came out of the reply's room", async () => {
+    vi.stubEnv("GOOGLE_API_KEY", "test-key");
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ choices: [{ message: { content: READING }, finish_reason: "stop" }] }));
+    });
+    try {
+      expect((await draft({ text: SENTENCE })).status).toBe(200);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(bodies).toEqual([expect.objectContaining({ reasoning_effort: "minimal", max_tokens: 700 })]);
   });
 
   it("the fallback: a model that takes too long", async () => {

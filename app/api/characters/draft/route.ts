@@ -15,36 +15,45 @@ import {
 } from "@/lib/express-create";
 import { NAME_MAX } from "@/lib/field-limits";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
-import { readyToDate, stillMissing } from "@/lib/import-character";
+import { readyToDate, stillMissing, type SourceFields } from "@/lib/import-character";
 import { EXPRESS_DRAFT_ALL_LIMITS, EXPRESS_DRAFT_IP_LIMITS, EXPRESS_DRAFT_LIMITS, overLimit, visitorKey } from "@/lib/limits";
 import { getModel } from "@/lib/model";
-import { nameCheck, takenNamesWith } from "@/lib/name-check";
-import { SPARE_FIRST_NAMES } from "@/lib/names";
-import { sheetPgIssue } from "@/lib/safety";
+import { suggestFreeNames } from "@/lib/free-names";
+import { nameCheck, namesInUse } from "@/lib/name-check";
 
 const Body = z.object({
   text: z.string().trim().min(EXPRESS_TEXT_MIN, "Describe them in a sentence or two first.").max(EXPRESS_TEXT_MAX, `At most ${EXPRESS_TEXT_MAX} characters.`),
   name: z.string().trim().max(NAME_MAX).optional(),
 });
 
-/** The model's answer, or "timeout" after EXPRESS_TIMEOUT_MS: its own timeout and retries can run to a minute. */
-async function ask(text: string): Promise<string | "timeout" | null> {
+/**
+ * The model's reading of the words, or "timeout" after EXPRESS_TIMEOUT_MS: its own timeout and retries can run to a
+ * minute. A reply nobody can read is asked for once more inside the same wait (a whole draft takes about a second).
+ */
+async function ask(text: string): Promise<SourceFields | "timeout" | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"timeout">((done) => {
     timer = setTimeout(() => done("timeout"), EXPRESS_TIMEOUT_MS);
   });
   try {
-    // The show's FREE model only (allowPaid false), as /import's reader: never the frontier model, whatever FRONTIER_DEFAULT says.
-    const call = getModel("low", false).complete(
-      [
-        { role: "system", content: EXPRESS_PROMPT },
-        { role: "user", content: text },
-      ],
-      { temperature: 0.8, maxTokens: 700 },
-    );
-    // A call that fails after we stopped waiting must not become an unhandled rejection.
-    call.catch(() => {});
-    return await Promise.race([call, late]);
+    for (let tries = 0; tries < 2; tries++) {
+      // The show's FREE model only (allowPaid false), as /import's reader: never the frontier model, whatever FRONTIER_DEFAULT
+      // says. The least thinking there is: this prompt set "low" off thinking for 1 to 2 s one time in three.
+      const call = getModel("minimal", false).complete(
+        [
+          { role: "system", content: EXPRESS_PROMPT },
+          { role: "user", content: text },
+        ],
+        { temperature: 0.8, maxTokens: 700 },
+      );
+      // A call that fails after we stopped waiting must not become an unhandled rejection.
+      call.catch(() => {});
+      const raw = await Promise.race([call, late]);
+      if (raw === "timeout") return raw;
+      const reading = fieldsFromReply(raw);
+      if (reading) return reading;
+    }
+    return null;
   } catch {
     return null;
   } finally {
@@ -54,29 +63,19 @@ async function ask(text: string): Promise<string | "timeout" | null> {
 
 /**
  * A name nobody on the show has (names are unique, #734/#737; lib/name-check.ts). The model's own when it's free; else
- * the same surname under one of the show's spare first names (freeNames); else, with no usable name at all, a spare first
- * name picked by the words. Never one the PG screen would drop, and never a house cast member's first name: those are the
- * show's regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne).
+ * its first name with another surname, since the model picked it for this character; else, with no usable name at all, a
+ * whole new one that leans the way their pronouns do. Never a house cast member's first name: those are the show's
+ * regulars (2026-11-22 audit: a draft was called "Barnaby" beside Barnaby Thorne).
  */
-async function freeName(db: Db, wanted: string, seedText: string, asker: string): Promise<string> {
-  const firstOf = (n: string) => n.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-  const house = new Set((await db.query<{ first: string }>(`select distinct lower(split_part(trim(name), ' ', 1)) as first from characters where is_house`)).rows.map((r) => r.first));
-  if (wanted) {
-    const { twin, freeNames } = await nameCheck(db, wanted, { asker });
-    if (!twin && !house.has(firstOf(wanted))) return wanted;
-    const free = (await freeNames()).find((n) => !sheetPgIssue(n) && !house.has(firstOf(n)));
-    if (free) return free;
-  }
-  // Only the names holding a spare first name can rule one out (lib/name-check.ts takenNamesWith); a "you" counts here.
-  const taken = await takenNamesWith(db, SPARE_FIRST_NAMES, { personas: true, asker });
-  const firsts = new Set([...taken].map((n) => n.split(/\s+/)[0]));
-  let seed = 0;
-  for (const ch of seedText) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  for (let i = 0; i < SPARE_FIRST_NAMES.length; i++) {
-    const given = SPARE_FIRST_NAMES[(seed + i) % SPARE_FIRST_NAMES.length];
-    if (!taken.has(given.toLowerCase()) && !firsts.has(given.toLowerCase())) return given;
-  }
-  return "";
+async function freeName(db: Db, wanted: string, pronouns: string, seedText: string, asker: string): Promise<string> {
+  if (!wanted) return suggestFreeNames("", await namesInUse(db, "", asker), { count: 1, pronouns, seed: seedText })[0] ?? "";
+  const first = wanted.trim().split(/\s+/)[0].toLowerCase();
+  const [{ twin, freeNames }, { rows: house }] = await Promise.all([
+    nameCheck(db, wanted, { asker }),
+    db.query(`select 1 from characters where is_house and split_part(lower(trim(name)), ' ', 1) = $1 limit 1`, [first]),
+  ]);
+  if (!twin && !house.length) return wanted;
+  return (await freeNames({ count: 1, pronouns, keepFirst: !house.length }))[0] ?? "";
 }
 
 /**
@@ -110,9 +109,8 @@ export const POST = handle(async (req: Request) => {
     (await overLimit(db, "express_draft_all", "all", EXPRESS_DRAFT_ALL_LIMITS));
   if (limited) return refuse(429, "limited");
 
-  const raw = await ask(text);
-  if (raw === "timeout") return refuse(503, "timeout");
-  const reading = raw === null ? null : fieldsFromReply(raw);
+  const reading = await ask(text);
+  if (reading === "timeout") return refuse(503, "timeout");
   if (!reading) return refuse(503, "model");
 
   const drafted = draftFromReading(reading, text, name);
@@ -127,10 +125,10 @@ export const POST = handle(async (req: Request) => {
     const check = await nameCheck(db, draft.sheet.name, { asker: sess.userId });
     if (check.twin) {
       nameTaken = true;
-      freeNames = await check.freeNames();
+      freeNames = await check.freeNames({ keepFirst: true, pronouns: draft.pronouns });
     }
   } else {
-    draft.sheet.name = await freeName(db, draft.sheet.name, text, sess.userId);
+    draft.sheet.name = await freeName(db, draft.sheet.name, draft.pronouns, text, sess.userId);
     invented.name = Boolean(draft.sheet.name);
   }
   const missing = stillMissing(draft);

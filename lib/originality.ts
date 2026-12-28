@@ -130,22 +130,48 @@ export function findCliches(sheet: SheetDraft): Cliche[] {
   return out;
 }
 
+/** A sheet as a row of the show has it: its dealbreaker beside the others' public fields (#2554), never named. */
+type Sheet = SheetDraft & { private_dealbreaker?: string | null };
+
+/**
+ * What `read` makes of a sheet, kept while its fields are the same ones (so replace a field, never edit inside one): a
+ * check holds one sheet against up to 700, and again for each job it deals. Read afresh for every pair, a sheet as long
+ * as its fields allow took 2 to 5 s (2026-12-27).
+ */
+function readOnce<T>(read: (x: Sheet) => T): (x: Sheet) => T {
+  const kept = new WeakMap<Sheet, { of: unknown[]; got: T }>();
+
+  return (x) => {
+    const of = [x.bio, x.traits, x.want, x.dealbreaker, x.private_dealbreaker, x.voice, x.extras];
+    const had = kept.get(x);
+
+    if (had?.of.every((field, i) => field === of[i])) return had.got;
+
+    const got = read(x);
+    kept.set(x, { of, got });
+
+    return got;
+  };
+}
+
 /** The words that make a sheet what it is, for comparing two characters. */
-function fingerprint(sheet: SheetDraft): Set<string> {
+const fingerprint = readOnce((sheet) => {
   const e = sheet.extras ?? {};
   return new Set(
     contentWords([sheet.bio ?? "", (sheet.traits ?? []).join(" "), sheet.want ?? "", sheet.voice ?? "", e.occupation ?? "", e.quirk ?? "", ...(e.facts ?? []).map((f) => f.value)].join(" "), 4),
   );
-}
+});
 
 /** What they do for a living, as words: the occupation detail, minus everyday words ("runs a soup window" and "runs a bakery" aren't one job). */
-const workWords = (sheet: SheetDraft) => new Set(contentWords(sheet.extras?.occupation || "", 4).filter((w) => !EVERYDAY_WORDS.has(w) && !EVERYDAY_WORDS.has(stem(w))));
-const bioWords = (sheet: SheetDraft) => new Set(contentWords(sheet.bio ?? "", 4));
+const workWords = readOnce((sheet) => new Set(contentWords(sheet.extras?.occupation || "", 4).filter((w) => !EVERYDAY_WORDS.has(w) && !EVERYDAY_WORDS.has(stem(w)))));
+const bioWords = readOnce((sheet) => new Set(contentWords(sheet.bio ?? "", 4)));
 
 function jaccard(x: Set<string>, y: Set<string>): number {
   if (!x.size || !y.size) return 0;
+  const [few, many] = x.size < y.size ? [x, y] : [y, x];
   let both = 0;
-  for (const w of x) if (y.has(w)) both++;
+
+  for (const w of few) if (many.has(w)) both++;
   return both / (x.size + y.size - both);
 }
 
@@ -244,42 +270,77 @@ function conceptText(sheet: SheetDraft): string {
   return [sheet.bio ?? "", (sheet.traits ?? []).join(". "), sheet.want ?? "", sheet.dealbreaker ?? "", details].join(". ");
 }
 
+/** Each concept term of a sheet, and the first word it wrote for it. */
+const wordFor = readOnce((sheet) => {
+  const out = new Map<string, string>();
+
+  for (const raw of conceptText(sheet).toLowerCase().replace(/[-–—/]/g, " ").split(/[^a-z']+/)) {
+    const word = raw.replace(/'s$/, "");
+    const term = sameAs(word) ?? sameAs(stem(word)) ?? stem(word);
+
+    if (word && !out.has(term)) out.set(term, word);
+  }
+
+  return out;
+});
+
 /** A concept term as the sheet wrote it ("flinches", not the stem "flinche"), word by word; the term where no word matches. */
-function asWritten(term: string, sheet: SheetDraft): string {
-  const words = conceptText(sheet).toLowerCase().replace(/[-–—/]/g, " ").split(/[^a-z']+/).map((w) => w.replace(/'s$/, ""));
-  return term
+const asWritten = (term: string, sheet: SheetDraft): string =>
+  term
     .split(" ")
-    .map((part) => words.find((w) => w && (sameAs(w) ?? sameAs(stem(w)) ?? stem(w)) === part) ?? part)
+    .map((part) => wordFor(sheet).get(part) ?? part)
     .join(" ");
-}
 
 /** How rare each term is among `docs` (the sheets compared against): a word everyone uses counts for little. */
 export function termWeights(docs: Set<string>[]): (term: string) => number {
   const df = new Map<string, number>();
   for (const d of docs) for (const t of d) df.set(t, (df.get(t) ?? 0) + 1);
   const n = Math.max(1, docs.length);
-  return (t) => Math.log(1 + n / (df.get(t) ?? 1));
+  const rarity = (count: number) => Math.log(1 + n / count);
+  const weights = new Map([...df].map(([t, count]) => [t, rarity(count)]));
+  const alone = rarity(1);
+
+  return (t) => weights.get(t) ?? alone;
 }
 
+/** What `read` makes of a set of terms (or a list of them, or their weights), none of which changes once made. */
+function onceMade<K extends object, T>(read: (x: K) => T): (x: K) => T {
+  const kept = new WeakMap<K, { got: T }>();
+
+  return (x) => {
+    const had = kept.get(x) ?? { got: read(x) };
+    kept.set(x, had);
+
+    return had.got;
+  };
+}
+
+type Weight = (term: string) => number;
+
+const squares = (terms: Iterable<string>, weight: Weight): number => [...terms].reduce((n, t) => n + weight(t) ** 2, 0);
+const wholeWeight = onceMade((weight: Weight) => onceMade((terms: Set<string>) => squares(terms, weight)));
+const placeOf = onceMade((terms: Set<string>) => new Map([...terms].map((t, i) => [t, i])));
+
 /** Rarity-weighted overlap of two sheets' concept terms, 0..1 (a weighted cosine), how many they share, and the rarest. */
-export function conceptSimilarity(a: Set<string>, b: Set<string>, weight: (term: string) => number): { score: number; count: number; shared: string[] } {
-  let both = 0;
-  let wa = 0;
-  let wb = 0;
-  const shared: string[] = [];
-  for (const t of a) {
-    const w = weight(t) ** 2;
-    wa += w;
-    if (b.has(t)) {
-      both += w;
-      shared.push(t);
-    }
-  }
-  for (const t of b) wb += weight(t) ** 2;
-  const score = wa && wb ? both / Math.sqrt(wa * wb) : 0;
+export function conceptSimilarity(a: Set<string>, b: Set<string>, weight: Weight): { score: number; count: number; shared: string[] } {
+  const place = placeOf(a);
+  const shared = [...b].filter((t) => place.has(t)).sort((x, y) => (place.get(x) ?? 0) - (place.get(y) ?? 0));
+  const wa = wholeWeight(weight)(a);
+  const wb = wholeWeight(weight)(b);
+  const score = wa && wb ? squares(shared, weight) / Math.sqrt(wa * wb) : 0;
   // The rarest first; a phrase stands in for the words inside it.
-  const named = shared.sort((x, y) => weight(y) - weight(x)).filter((t, i, all) => !all.slice(0, i).some((u) => u.split(" ").includes(t)));
-  return { score, count: shared.length, shared: named.slice(0, 3) };
+  const named: string[] = [];
+  const inside = new Set<string>();
+
+  for (const t of shared.sort((x, y) => weight(y) - weight(x))) {
+    if (named.length === 3) break;
+
+    if (!inside.has(t)) named.push(t);
+
+    for (const w of t.split(" ")) inside.add(w);
+  }
+
+  return { score, count: shared.length, shared: named };
 }
 
 /**
@@ -312,13 +373,16 @@ const sharedTraits = (a: SheetDraft, b: SheetDraft): string[] => {
  * same counted detail ("eleven brass gauges"); an age and pronouns given as fields are never a tell.
  */
 const PROFILE_TWIN_SIGNALS = 3;
-const sheetText = (x: SheetDraft): string => {
+
+const sheetText = readOnce((x): string => {
   const e = (x.extras ?? {}) as Record<string, unknown>;
   const prompts = Array.isArray(e.prompts) ? (e.prompts as { answer?: unknown }[]).map((p) => (typeof p?.answer === "string" ? p.answer : "")) : [];
   return [x.bio, x.want, x.voice, typeof e.occupation === "string" ? e.occupation : "", typeof e.quirk === "string" ? e.quirk : "", ...prompts].filter(Boolean).join(" ");
-};
+});
+
+const plainText = readOnce((x) => norm(sheetText(x)));
 const voiceOpener = (x: SheetDraft): string => /^\W*([a-z]{4,})/i.exec(x.voice ?? "")?.[1]?.toLowerCase() ?? "";
-const yearsIn = (x: SheetDraft): Set<string> => new Set(sheetText(x).match(/\b(?:1[89]\d\d|20[0-4]\d)\b/g) ?? []);
+const yearsIn = readOnce((x): Set<string> => new Set(sheetText(x).match(/\b(?:1[89]\d\d|20[0-4]\d)\b/g) ?? []));
 const ageOf = (x: SheetDraft): string => /\b([2-9]\d)(?:[- ]year[- ]old\b|,)/.exec(x.bio ?? "")?.[1] ?? "";
 /** Words too plain to make a phrase or a dealbreaker someone's own. */
 const TWIN_STOP = new Set(
@@ -353,24 +417,16 @@ const pieces = (texts: readonly unknown[]): string[][] =>
     .flatMap((s) => spelledOut(s).split(/[.!?;:,()"“”\n]+/))
     .map((s) => (s.match(/[a-z']+/g) ?? []).map((w) => w.replace(/'s$/, "")))
     .filter((w) => w.length >= 3);
-/**
- * Each sheet's pieces and three-word phrases, read once while its words stay the same: a check holds one sheet against
- * hundreds. Keyed by the sheet, and checked against its words, so a sheet edited in place is read again.
- */
-const phrasesOf = new WeakMap<SheetDraft, { text: string; segments: string[][]; grams: Set<string> }>();
-function sheetPhrases(x: SheetDraft): { segments: string[][]; grams: Set<string> } {
+
+/** Each sheet's pieces and three-word phrases. */
+const sheetPhrases = readOnce((x): { segments: string[][]; grams: Set<string> } => {
   const e = (x.extras ?? {}) as Record<string, unknown>;
   const prompts = Array.isArray(e.prompts) ? (e.prompts as { answer?: unknown }[]).map((p) => p?.answer) : [];
-  const texts = [x.bio, x.want, x.voice, e.occupation, e.quirk, ...prompts];
-  const text = texts.map((t) => (typeof t === "string" ? t : "")).join("\u0000");
-  const got = phrasesOf.get(x);
-  if (got?.text === text) return got;
-  const segments = pieces(texts);
+  const segments = pieces([x.bio, x.want, x.voice, e.occupation, e.quirk, ...prompts]);
   const grams = new Set<string>();
   for (const w of segments) for (let i = 0; i + 2 < w.length; i++) if (ownWords(w.slice(i, i + 3)) >= 2) grams.add(w.slice(i, i + 3).join(" "));
-  phrasesOf.set(x, { text, segments, grams });
   return { segments, grams };
-}
+});
 /** The pieces of a sheet a phrase is read from: sheetText's fields. */
 const phraseSegments = (x: SheetDraft): string[][] => sheetPhrases(x).segments;
 /** A sheet's three-word phrases with two words of its own. */
@@ -403,11 +459,12 @@ function longestRun(mine: readonly string[][], theirs: readonly string[][]): str
 }
 /** #2603: two wants that open with the same words, this many (two of them their own), are a strong tell, worth two. */
 export const STRONG_WANT_WORDS = 4;
+
 /** A want's opening words, to its first punctuation, without a "Wants:" label in front. */
-const wantOpening = (x: SheetDraft): string[] => {
+const wantOpening = readOnce((x): string[] => {
   const [first, second] = pieces([x.want]);
   return (first?.length === 1 && /^wants?$/.test(first[0]) ? second : first) ?? [];
-};
+});
 /** The words two wants open with, together; null when that's under STRONG_WANT_WORDS or under two of their own. */
 function sameWantOpening(a: SheetDraft, b: SheetDraft): string[] | null {
   const x = wantOpening(a);
@@ -438,21 +495,22 @@ function sharedPhrase(a: SheetDraft, b: SheetDraft): { phrase: string; strong: b
 }
 /** #2554: the same "at nineteen" (or "at 19") event: an age something happened at, in words or digits. */
 const AGE_WORDS = "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty";
-const ageEvents = (x: SheetDraft): Set<string> => {
+
+const ageEvents = readOnce((x): Set<string> => {
   const words: Record<string, string> = Object.fromEntries(AGE_WORDS.split(" ").map((w, i) => [w, String([13, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60][i])]));
   const found = sheetText(x).toLowerCase().match(new RegExp(`\\bat (?:age )?(?:${AGE_WORDS.split(" ").join("|")}|1[3-9]|[2-6]\\d)\\b`, "g")) ?? [];
   return new Set(found.map((m) => { const n = m.split(" ").pop()!; return words[n] ?? n; }));
-};
+});
+
+// #2671's comment: a frame ("people who …") is no one's own, so "people who say …" and "people who shake …" aren't alike.
+const dealbreakerWords = readOnce((x) => new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && !FRAME_WORDS.has(w) && w.length >= 3).map(hookStem)));
 /**
  * #2554: a near-identical dealbreaker ("skipping a song halfway", "skipping songs halfway through"): most of the shorter
  * one's words, two or more, in the other. Named as a tell without its words: a dealbreaker stays private (guess_dealbreaker).
  */
 function sameDealbreaker(a: SheetDraft, b: SheetDraft): boolean {
-  // #2671's comment: a frame ("people who …") is no one's own, so "people who say …" and "people who shake …" aren't alike.
-  const words = (x: SheetDraft & { private_dealbreaker?: string | null }) =>
-    new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && !FRAME_WORDS.has(w) && w.length >= 3).map(hookStem));
-  const x = words(a);
-  const y = words(b);
+  const x = dealbreakerWords(a);
+  const y = dealbreakerWords(b);
   const shared = [...x].filter((w) => y.has(w)).length;
   return shared >= 2 && shared / Math.max(1, Math.min(x.size, y.size)) >= 0.75;
 }
@@ -466,7 +524,7 @@ function sharedTraitPhrase(a: SheetDraft, b: SheetDraft): string | undefined {
   const same = sharedTraits(a, b).find((t) => t.includes(" "));
   if (same) return same;
   const saidIn = (x: SheetDraft, y: SheetDraft): string | undefined => {
-    const text = norm(sheetText(y));
+    const text = plainText(y);
     return (x.traits ?? []).map((t) => t.trim().toLowerCase()).find((t) => t.includes(" ") && ownWords(twinWords(t)) >= 2 && text.includes(norm(t)));
   };
   const said = saidIn(a, b) ?? saidIn(b, a);
@@ -491,7 +549,8 @@ const NOT_A_THING = new Set(
     "across through around under over between into onto after before about along behind beside beyond near past since until upon within without toward towards throughout among against " +
     "county counties country coast city cities village villages region europe world").split(" "),
 );
-function mendedThings(x: SheetDraft): Map<string, string> {
+
+const mendedThings = readOnce((x): Map<string, string> => {
   const e = (x.extras ?? {}) as Record<string, unknown>;
   const hobbies = Array.isArray(e.hobbies) ? (e.hobbies as unknown[]) : [];
   const out = new Map<string, string>();
@@ -503,7 +562,7 @@ function mendedThings(x: SheetDraft): Map<string, string> {
     });
   }
   return out;
-}
+});
 function sameCraft(a: SheetDraft, b: SheetDraft): string | null {
   const theirs = mendedThings(b);
   if (!theirs.size) return null;
@@ -515,8 +574,9 @@ function sameCraft(a: SheetDraft, b: SheetDraft): string | null {
 const COUNT_WORDS = new Set(
   "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred dozen".split(" "),
 );
+
 /** A sheet's counted details: each count, the words of its own that follow it (up to three, stemmed), and as written. */
-function countedDetails(x: SheetDraft): { count: string; words: string[]; stems: Set<string> }[] {
+const countedDetails = readOnce((x) => {
   const out: { count: string; words: string[]; stems: Set<string> }[] = [];
   for (const seg of phraseSegments(x)) {
     for (let i = 0; i < seg.length; i++) {
@@ -529,7 +589,7 @@ function countedDetails(x: SheetDraft): { count: string; words: string[]; stems:
     }
   }
   return out;
-}
+});
 /**
  * #2671 (the 2026-12-04-0901 run: "I carry eleven brass gauges" and "eleven brass cable gauges"): the same counted thing,
  * the same count and two of the words after it, the odd specific detail a model repeats when it makes one character
@@ -556,7 +616,7 @@ function sharedCountedDetail(a: SheetDraft, b: SheetDraft): { count: string; phr
  */
 const WANT_TWIN_WORDS = 3;
 const WANT_TWIN_SHARE = 0.4;
-const wantStems = (x: SheetDraft): Set<string> => new Set(twinWords(spelledOut(x.want ?? "")).filter((w) => w.length >= 3 && !TWIN_STOP.has(w) && !FRAME_WORDS.has(w)).map(stem));
+const wantStems = readOnce((x): Set<string> => new Set(twinWords(spelledOut(x.want ?? "")).filter((w) => w.length >= 3 && !TWIN_STOP.has(w) && !FRAME_WORDS.has(w)).map(stem)));
 function sameTemperamentWant(a: SheetDraft, b: SheetDraft): string[] | null {
   const traits = sharedTraits(a, b);
   if (traits.length < 2) return null;
@@ -565,9 +625,10 @@ function sameTemperamentWant(a: SheetDraft, b: SheetDraft): string[] | null {
   const all = new Set([...x, ...y]).size;
   return shared >= WANT_TWIN_WORDS && all && shared / all >= WANT_TWIN_SHARE ? traits.slice(0, 3) : null;
 }
+
 /** #2725: the same odd number ("212"): three digits or more, not a year (yearsIn reads those), in both sheets. */
-const oddNumbersIn = (x: SheetDraft): Set<string> =>
-  new Set((sheetText(x).match(/\b\d{3,}\b/g) ?? []).filter((n) => !/^(?:1[89]\d\d|20[0-4]\d)$/.test(n) && !/^(?:100|1000|000)$/.test(n)));
+const oddNumbersIn = readOnce((x): Set<string> =>
+  new Set((sheetText(x).match(/\b\d{3,}\b/g) ?? []).filter((n) => !/^(?:1[89]\d\d|20[0-4]\d)$/.test(n) && !/^(?:100|1000|000)$/.test(n))));
 
 export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
   return twinTells(a, b).tells;
@@ -710,6 +771,32 @@ const HOOK_RARE = 0.35;
 const HOOK_RAREST = 0.6;
 const HOOK_COVER = 0.4;
 
+/** Which of a sheet's sentences each hook term is in. */
+const sentencesWith = onceMade((sentences: Set<string>[]) => {
+  const out = new Map<string, number[]>();
+
+  sentences.forEach((s, i) => {
+    for (const t of s) out.set(t, [...(out.get(t) ?? []), i]);
+  });
+
+  return out;
+});
+
+/** The pairs of sentences with HOOK_TERMS terms in common, in order: found by term, as few of the pairs in two long sheets have one. */
+function pairsSharing(mine: Set<string>[], theirs: Set<string>[]): [number, number][] {
+  const where = sentencesWith(mine);
+  const terms = new Map<number, number>();
+
+  theirs.forEach((s, j) => {
+    for (const t of s) for (const i of where.get(t) ?? []) terms.set(i * theirs.length + j, (terms.get(i * theirs.length + j) ?? 0) + 1);
+  });
+
+  return [...terms]
+    .filter(([, n]) => n >= HOOK_TERMS)
+    .sort(([x], [y]) => x - y)
+    .map(([k]) => [Math.floor(k / theirs.length), k % theirs.length]);
+}
+
 /** The hook two sheets share (the closest pair of sentences, by index into each one's hookSentences), or null. Pure. */
 export function sharedHook(mine: Set<string>[], theirs: Set<string>[], weight: (term: string) => number): { score: number; terms: string[]; mine: number; theirs: number } | null {
   // The rarest a term can be, one sheet's alone: termWeights counts a term no sheet has as one sheet's ("" is never a term).
@@ -717,13 +804,12 @@ export function sharedHook(mine: Set<string>[], theirs: Set<string>[], weight: (
   if (!rarest) return null;
   const sum = (ts: Iterable<string>) => [...ts].reduce((n, t) => n + weight(t), 0);
   let best: { score: number; terms: string[]; mine: number; theirs: number } | null = null;
-  for (let i = 0; i < mine.length; i++) {
-    for (let j = 0; j < theirs.length; j++) {
-      const terms = [...mine[i]].filter((t) => theirs[j].has(t) && weight(t) >= HOOK_RARE * rarest);
-      if (terms.length < HOOK_TERMS || !terms.some((t) => weight(t) >= HOOK_RAREST * rarest)) continue;
-      const cover = sum(terms) / Math.min(sum(mine[i]), sum(theirs[j]));
-      if (cover >= HOOK_COVER && (!best || cover > best.score)) best = { score: cover, terms, mine: i, theirs: j };
-    }
+
+  for (const [i, j] of pairsSharing(mine, theirs)) {
+    const terms = [...mine[i]].filter((t) => theirs[j].has(t) && weight(t) >= HOOK_RARE * rarest);
+    if (terms.length < HOOK_TERMS || !terms.some((t) => weight(t) >= HOOK_RAREST * rarest)) continue;
+    const cover = sum(terms) / Math.min(sum(mine[i]), sum(theirs[j]));
+    if (cover >= HOOK_COVER && (!best || cover > best.score)) best = { score: cover, terms, mine: i, theirs: j };
   }
   return best;
 }
@@ -737,7 +823,8 @@ function hookAsWritten(sheet: SheetDraft, sentenceIndex: number, terms: string[]
   const words = sentence.split(/\s+/);
   const termOf = (w: string) => [...hookWords(w).keys()][0];
   const at = words.map((w, i) => (terms.includes(termOf(w) ?? "") ? i : -1)).filter((i) => i >= 0);
-  if (at.length && at[at.length - 1] - at[0] < 15) return words.slice(at[0], at[at.length - 1] + 1).join(" ").replace(/[,–—-]+$/, "");
+
+  if (at.length && at[at.length - 1] - at[0] < 15) return words.slice(at[0], at[at.length - 1] + 1).join(" ").replace(/(?<![,–—-])[,–—-]+$/, "");
   const written = hookWords(sentence);
   return terms.map((t) => written.get(t) ?? t).join(", ");
 }
@@ -952,6 +1039,23 @@ export const JOB_HOLD_MINUTES = 30;
 /** Who a deal is for: the agent or account, else the sheet's name (an anonymous caller). */
 const holderOf = (sheet: SheetDraft, by: string | null): string => by ?? `sheet:${(sheet.name ?? "x").trim().toLowerCase()}`;
 
+/** How long a look-alike check may keep the thread: it holds a sheet against up to 700 others, and again for each job it deals. */
+const TURN_MS = 25;
+
+/** `await turn()` between two sheets: once TURN_MS are used up, everything else waiting on the server goes first. */
+function takingTurns(): () => Promise<void> {
+  let since = performance.now();
+
+  return async () => {
+    if (performance.now() - since < TURN_MS) return;
+    await new Promise((resume) => setTimeout(resume, 0));
+    since = performance.now();
+  };
+}
+
+/** Whether `job` would do for the sheet it's dealt to. */
+type Fits = (job: string) => boolean | Promise<boolean>;
+
 /** Jobs dealt to anyone but `holder` in the last JOB_HOLD_MINUTES. */
 async function heldByOthers(db: Db, holder: string): Promise<Set<string>> {
   const { rows } = await db.query<{ job: string }>(
@@ -980,14 +1084,14 @@ async function holdJobs(db: Db, jobs: string[], holder: string): Promise<string[
  * Jobs to offer `by` (#1518): freshJobs' deal, minus jobs held for another agent, minus any that `fits` says would still
  * read as a look-alike, then held for `by`. Without the job_deals table (an error), the unheld deal.
  */
-export async function dealJobs(db: Db, sheet: SheetDraft, others: SheetDraft[], n = 3, by: string | null = null, fits: (job: string) => boolean = () => true): Promise<string[]> {
+export async function dealJobs(db: Db, sheet: SheetDraft, others: SheetDraft[], n = 3, by: string | null = null, fits: Fits = () => true): Promise<string[]> {
   const holder = holderOf(sheet, by);
   const skip = await heldByOthers(db, holder).catch(() => new Set<string>());
   // Checked lazily (each check reads every row): n, and two spare in case another agent holds one meanwhile.
   const deal: string[] = [];
   for (const job of freshJobs(sheet, others, n * 4, by, Date.now(), skip)) {
     if (deal.length >= n + 2) break;
-    if (fits(job)) deal.push(job);
+    if (await fits(job)) deal.push(job);
   }
   const held = await holdJobs(db, deal.slice(0, n), holder).catch(() => deal.slice(0, n));
   // Another agent can hold one between our read and our write: the next ones in the deal stand in.
@@ -996,7 +1100,7 @@ export async function dealJobs(db: Db, sheet: SheetDraft, others: SheetDraft[], 
 }
 
 /** The concrete suggestion: free names (keeping nothing that's close to the twin's) and jobs nobody recent has. */
-async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], recent: Compared[], rows: Compared[], by: string | null, fits: (job: string) => boolean): Promise<RenameSuggestion> {
+async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], recent: Compared[], rows: Compared[], by: string | null, fits: Fits): Promise<RenameSuggestion> {
   const seed = [...(sheet.name ?? "x")].reduce((n, ch) => n + ch.charCodeAt(0), 0);
   const rotate = <T,>(xs: T[]) => xs.map((_, i) => xs[(seed + i) % xs.length]);
   const surnameOf = surname(sheet.name);
@@ -1079,7 +1183,7 @@ async function lookalikesWithRecent(
   sheet: SheetDraft,
   excludeId: string | null,
   limit: number,
-): Promise<{ found: Lookalike[]; recent: Compared[]; rows: Compared[]; all: Found[]; fits: (job: string) => boolean }> {
+): Promise<{ found: Lookalike[]; recent: Compared[]; rows: Compared[]; all: Found[]; fits: Fits }> {
   const recentSql = `created_at > now() - interval '${RECENT_HOURS} hours'`;
   const extra = `created_via = 'mcp' and not is_house as agent, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as made_at`;
   const [main, fresh] = await Promise.all([
@@ -1116,35 +1220,42 @@ async function lookalikesWithRecent(
   const rowHooks = rows.map((r) => hookSentences(r));
   const hookWeight = hookWeights([hooks, ...rowHooks]);
   const found: Found[] = [];
-  rows.forEach((r, i) => {
+  const turn = takingTurns();
+
+  for (const [i, r] of rows.entries()) {
+    await turn();
     // The concepts the two share (the rarest first), kept for the archetype a recent-twin warning names (2.6.0).
     const shared = () => conceptSimilarity(terms, rowTerms[i], weight).shared;
     if (name && r.name.trim().toLowerCase() === name) {
       found.push({ id: r.id, name: r.name, kind: "concept", why: `There's already someone called ${r.name} on the show.`, score: 3, shared: shared(), row: r });
-      return;
+      continue;
     }
     // 2.4.3: a recent character with a close name doing the same job reads as the same one, whatever else differs.
     const job = r.recent ? nameAndJobClose(sheet, r) : null;
     if (job) {
       found.push({ id: r.id, name: r.name, kind: "concept", recent: true, name_and_job: true, why: `${r.name}, made in the last ${RECENT_HOURS} hours, has a close name and the same job (${job.slice(0, 2).join(", ")}).`, score: 2.5, shared: shared(), row: r });
-      return;
+      continue;
     }
     const twin = twinWhy(sheet, r, terms, rowTerms[i], weight, { mine: hooks, theirs: rowHooks[i], weight: hookWeight });
     if (twin) found.push({ ...twin, shared: shared(), row: r });
-  });
+  }
   const sorted = found.sort((x, y) => y.score - x.score);
   // #1518: whether this sheet with `job` as its occupation reads like someone it didn't already (a dealt job that the
   // very next check would refuse). Twins it has whatever the job (a shared hook) don't count against a job.
   const already = new Set(found.filter((f) => f.kind === "concept").map((f) => f.id));
-  const fits = (job: string): boolean => {
+  const fits = async (job: string): Promise<boolean> => {
     const variant: SheetDraft = { ...sheet, extras: { ...(sheet.extras ?? {}), occupation: job } };
     const vTerms = conceptTerms(variant);
     const vHooks = hookSentences(variant);
-    return !rows.some((r, i) => {
-      if (already.has(r.id) || (name && r.name.trim().toLowerCase() === name)) return false;
-      if (r.recent && nameAndJobClose(variant, r)) return true;
-      return twinWhy(variant, r, vTerms, rowTerms[i], weight, { mine: vHooks, theirs: rowHooks[i], weight: hookWeight })?.kind === "concept";
-    });
+
+    for (const [i, r] of rows.entries()) {
+      await turn();
+      if (already.has(r.id) || (name && r.name.trim().toLowerCase() === name)) continue;
+      if (r.recent && nameAndJobClose(variant, r)) return false;
+      if (twinWhy(variant, r, vTerms, rowTerms[i], weight, { mine: vHooks, theirs: rowHooks[i], weight: hookWeight })?.kind === "concept") return false;
+    }
+
+    return true;
   };
   return {
     fits,

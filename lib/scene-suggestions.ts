@@ -11,7 +11,7 @@ import { isAdmin } from "./admins";
 import { refundBoughtTokens, SET_SCENE_TOKEN_COST, spendBoughtTokens } from "./allowance";
 import type { Turn } from "./conversation";
 import type { Db } from "./db";
-import { placeFor } from "./places";
+import { placeFor, placeSaid } from "./places";
 import { checkShowText } from "./safety";
 import { ensureSet } from "./sets";
 import { PLACE_LABEL_MAX, type PlaceId } from "./venues";
@@ -28,7 +28,7 @@ export type SuggestResult = { ok: true; suggestion: Suggestion & { label: string
  * drawn once (lib/sets.ts).
  */
 export function suggestedPlace(text: string, names: [string, string]): PlaceId {
-  const label = text.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").slice(0, PLACE_LABEL_MAX);
+  const label = placeSaid(text).slice(0, PLACE_LABEL_MAX);
   const resolved = placeFor(label, names[0], names[1]);
   return resolved?.startsWith("home@") ? resolved : (`elsewhere@${label}` as PlaceId);
 }

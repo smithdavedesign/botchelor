@@ -17,6 +17,7 @@ import { track } from "./analytics";
 import type { Db } from "./db";
 import { overLimit } from "./limits";
 import type { Model } from "./model";
+import { normalized } from "./text";
 
 /** What came before a line, oldest first. */
 export type Said = { who: "person" | "character"; text: string };
@@ -54,14 +55,14 @@ const ANSWER_MAX = 80;
 
 /** Whether somebody's words might say so, for a question to a model. Most don't, and cost nothing. */
 export function maySayMinor(text: string, before = "", now: Date = new Date()): boolean {
-  const said = text.normalize("NFKC");
+  const said = normalized(text, "NFKC");
   const young = now.getUTCFullYear() - 18;
 
   return (
     COUNT.test(said) ||
     WORDS.some((re) => re.test(said)) ||
     [...said.matchAll(YEAR)].some((y) => Number(y[0]) >= young) ||
-    (said.length <= ANSWER_MAX && ASKED.test(before.normalize("NFKC")))
+    (said.length <= ANSWER_MAX && ASKED.test(normalized(before, "NFKC")))
   );
 }
 

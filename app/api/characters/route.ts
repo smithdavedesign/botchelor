@@ -137,7 +137,7 @@ export const POST = handle(async (req) => {
     await countCreate(db, req, sess, true);
     return json({ checked: true, saved: false, content_ok: true, content_note: "Passes the show's content rules (fictional adults, no real people, nothing sexual)." }, 200, sess);
   }
-  const taken = input.name && input.keep_name !== true ? await nameTaken(db, input.name, { asker: sess.userId }) : null;
+  const taken = input.name && input.keep_name !== true ? await nameTaken(db, input.name, { asker: sess.userId, pronouns: input.pronouns }) : null;
   if (taken) return json(taken, 409, sess);
   if (!input.name || input.age === undefined || !input.bio || !input.traits || !input.want || !input.dealbreaker || input.attest !== true) {
     return json({ error: "invalid_character", message: "A save needs name, age, bio, traits, want, dealbreaker and attest." }, 400, sess);

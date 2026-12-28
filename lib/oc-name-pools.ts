@@ -221,6 +221,9 @@ export function firstNameKind(first: string): NameKind | null {
   return null;
 }
 
+/** Every listed first name of a kind, the wide everyday ones included. */
+export const listedFirstNames = (kind: NameKind): readonly string[] => [...LIST_STYLES.flatMap((s) => FIRST_LISTS[s][kind]), ...WIDE_FIRST[kind]];
+
 /**
  * A first name in a style and kind that `ok` takes (one not used too often yet, say), or null when there's none. A
  * list style goes through its whole list in an order `rand` picks, then the other list styles' (a real name before
