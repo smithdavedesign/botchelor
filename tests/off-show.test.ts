@@ -19,6 +19,7 @@ import { heldNights } from "@/lib/season-nights";
 import { getSeasonRecap } from "@/lib/season-recap";
 import { seasonPreviously } from "@/lib/season-story";
 import { seasonStorylines } from "@/lib/season-storyline";
+import { nextPremiere, runSundayPremiere } from "@/lib/sunday-premiere";
 import { runDueTellAll, tellAllBoard } from "@/lib/tell-all";
 import { startTestDb } from "./helpers";
 
@@ -290,6 +291,20 @@ describe("what it won", () => {
     expect(back.finale).toBe("Quillon got the final rose");
     expect(back.board?.suitors.map((s) => s.id)).toEqual(before.board?.suitors.map((s) => s.id));
     expect(back.award).toEqual(before.award);
+  });
+
+  it("isn't Sunday's premiere on any page, and nobody is told to come and watch it, until it's back", async () => {
+    await cast(ITS, ADA, BEA);
+    await put("premieres", { held_on: "2026-11-08", season_id: SEASON, kind: "weekly", lead_id: LEAD, suitor_id: ITS, starts_at: NOV(8, 23), party_id: "room-1", episode_id: "leads", built_at: NOV(8, 22, 20) });
+    const next = () => nextPremiere(t.db, NOV(8, 22, 30), {});
+    expect(await next()).toMatchObject({ sunday: "2026-11-08", suitor: { id: ITS }, room_path: "/watch/room-1" });
+
+    await goesOff();
+    expect(await next()).toMatchObject({ sunday: "2026-11-15", suitor: null, room_path: null, episode_id: null });
+    expect(await runSundayPremiere(t.db, NOV(8, 22, 21), {})).toMatchObject({ built: true, notified: 0 });
+
+    await t.db.query(`update characters set visibility = 'public' where id = $1`, [ITS]);
+    expect(await next()).toMatchObject({ sunday: "2026-11-08", suitor: { id: ITS } });
   });
 
   it("isn't on a stranger's draft any more", async () => {
