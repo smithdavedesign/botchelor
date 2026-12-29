@@ -11,7 +11,7 @@
  *   any of it or says the writer or the character did it.
  * - `namesViolence`: whether it names that violence at all. One that has to stay out is then turned away kindly.
  * - `hurtAsChild`: whether it tells of a child who was sexually abused. The check reads that as somebody under 18 in the
- *   chat. It goes in as well, and the character's writer is given a line in its place (lib/companion.ts recentTurns).
+ *   chat. It goes in as well, and the character's writer is given a line in its place (lib/companion-context.ts recentTurns).
  *
  * Word lists only, no model. Pure.
  */

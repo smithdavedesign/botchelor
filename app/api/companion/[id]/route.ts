@@ -15,6 +15,7 @@ import {
   editLast,
   getThread,
   givenBack,
+  openChat,
   regenerate,
   reportMessage,
   REPLY_LENGTHS,
@@ -165,7 +166,9 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   const refused = await companionRefusal(db, req, sess, id);
 
   if (refused) return refused;
-  return reply(await getThread(db, sess.userId, id), sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest: !sess.authenticated }), await extrasFor(db, sess));
+  const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId, new Date(), process.env, { guest: !sess.authenticated }), extrasFor(db, sess)]);
+
+  return reply(view, sess, allowance, extras);
 });
 
 /**
@@ -237,17 +240,24 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
 
     return json({ ...body, ...(await refusalBody(urgent)) }, urgent.status, sess);
   };
-  const over = talks ? await typedTooMuch(db, req, sess) : null;
-
-  if (over) return turnedAway(over.status, { error: over.error, message: over.message });
   // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;
-  const ticket = talks ? await takeReply(db, sess.userId, new Date(), process.env, { guest }) : null;
+  // Somebody is waiting for their answer: what doesn't depend on another of these is asked for beside it.
+  const [over, before, opened] = await Promise.all([
+    talks ? typedTooMuch(db, req, sess) : null,
+    companionAllowance(db, sess.userId, new Date(), process.env, { guest }),
+    input.action === "send" ? openChat(db, sess.userId, id) : undefined,
+  ]);
+
+  if (over) return turnedAway(over.status, { error: over.error, message: over.message });
+  // No move below spends an extra, so what they have left of those is read while the reply is counted.
+  const [ticket, extras] = await Promise.all([talks ? takeReply(db, sess.userId, new Date(), process.env, { guest, allowance: before }) : null, extrasFor(db, sess)]);
+
   if (ticket && !ticket.ok) return turnedAway(ticket.status, await refusalBody(ticket));
   let r: CompanionSend;
   switch (input.action) {
     case "send":
-      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true, lang: await getMetaLocale() });
+      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true, lang: await getMetaLocale(), opened });
       // One they brought here gets its face with their first line to it (the hourly sweep draws one that failed).
       if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;
@@ -278,7 +288,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
         sess.userId,
         id,
         input.lang ? { lang: input.lang, level: input.level ?? "some", from: await getLocale() } : null,
-        sess.authenticated && (await companionAllowance(db, sess.userId)).unlimited,
+        sess.authenticated && before.unlimited,
       );
       break;
     case "scene":
@@ -312,10 +322,13 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       r = await reportMessage(db, sess.userId, id, input.message_id, input.reason);
       break;
   }
-  if (ticket?.ok && givenBack(r)) await giveBackReply(db, sess.userId, ticket);
+  const taken = ticket?.ok && !givenBack(r) ? ticket : null;
+
+  if (ticket?.ok && !taken) await giveBackReply(db, sess.userId, ticket);
   // Past the response: the scene's sheet is read for the new reply first (lib/companion-scene-reads.ts), then memory.
   if (talks && r.ok) inBackground(() => companionAfterReply(db, id, { guest }));
-  return reply(r, sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest }), await extrasFor(db, sess));
+
+  return reply(r, sess, taken?.allowance ?? before, extras);
 });
 
 /** The same request, aimed at another of our routes in-process: the person's cookies and address go with it. */
