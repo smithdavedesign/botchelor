@@ -17,19 +17,14 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
 import { knownToSql } from "./brought";
-import { COMPANION_LIMITS, companionAllowed, sendMessage, urgentIn, type CompanionFail } from "./companion";
-import { giveBackReply, takeReply } from "./companion-plan";
-import { newestThreads } from "./companion-relay";
-import { companionAfterReply } from "./companion-scene-reads";
-import { companionNotice, type CompanionThreadView } from "./companion-shared";
+import { newestThreads, relayLine, type RelayLine } from "./companion-relay";
+import { companionNotice } from "./companion-shared";
 import type { Db } from "./db";
 import { contactEmail } from "./legal-entity";
-import { overLimit } from "./limits";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
-import { inBackground } from "./sets";
 import { siteUrl } from "./site";
 import { shortName } from "./names";
-import { logSoft, soft } from "./soft";
+import { logSoft } from "./soft";
 import { didAndSaid } from "./text";
 
 type Env = Record<string, string | undefined>;
@@ -192,19 +187,8 @@ function paySupport(env: Env): string {
   return `This bot takes no payments. For help with your Botchelor account, ${email ? `write to ${email}` : "use the contact page"}.`;
 }
 
-/** A refusal's words for Telegram: the site's own message, the helplines spelled out when it's the crisis one. */
-function refusalText(r: CompanionFail): string {
-  if (!r.crisis_resources) return r.message;
-  return [r.crisis_resources.message, ...r.crisis_resources.lines.map((l) => `${l.region}: ${l.how} (${l.href})`)].join("\n");
-}
-
-/** What a reply added to the thread, as Telegram messages: the AI notice when it was due, then the character's words. */
-export function telegramLines(view: CompanionThreadView, since: Date): string[] {
-  return view.messages
-    .filter((m) => m.role !== "user" && new Date(m.at).getTime() >= since.getTime())
-    .map((m) => (m.role === "system" ? `ℹ️ ${m.text}` : didAndSaid(m.action, m.text)))
-    .filter((s) => s.trim().length > 0);
-}
+/** Something said in the thread, as a Telegram message: the AI notice, or the character's words. */
+const asMessage = (l: RelayLine): string => (l.role === "system" ? `ℹ️ ${l.text}` : didAndSaid(l.action, l.text));
 
 /**
  * One update from Telegram, start to finish. Never throws (the webhook has already said 200). Only a private chat is
@@ -306,39 +290,48 @@ async function pickThread(db: Db, row: LinkRow | null, chatId: number, press: No
   await say(chatId, `You're talking with ${picked.name} now.`, [], env);
 }
 
-/**
- * A line the person typed, into their thread, and the reply back: the site's own order of checks (who may talk, the
- * abuse limit, a reply taken from the free ones or the plan and given back when none came), then lib/companion.ts
- * sendMessage, which keeps the PG line, the self-harm protocol and the AI notice.
- */
+/** A line the person typed, into their thread, and the reply back (lib/companion-relay.ts, the site's own order of checks). */
 async function relay(db: Db, row: LinkRow, chatId: number, text: string, env: Env, now: Date): Promise<void> {
-  const userId = row.user_id;
-  if (!(await companionAllowed(db, { userId, authenticated: true }, env))) return void (await say(chatId, "Companions aren't open on your account right now.", [], env));
   const threadId = row.thread_id;
+
   if (!threadId) return await offerThreads(db, row, chatId, env);
-  const refuse = (r: CompanionFail) => say(chatId, refusalText(r), r.error === "paused" ? siteButton("Carry on, on the site", `/companion/${threadId}`) : [], env);
-  /** No reply for them, whatever they wrote: what can't wait in it is still heard. */
-  const turnedAway = async (message: string) => {
-    const urgent = await urgentIn(db, userId, threadId, text);
-    await (urgent ? refuse(urgent) : say(chatId, message, [], env));
-  };
-  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway("That's a lot of talking for now. Take a breather and come back in a bit.");
-  const ticket = await takeReply(db, userId, now, env, { offer: false });
-  if (!ticket.ok) {
-    track("telegram_wall", { error: ticket.error });
-    return turnedAway(ticket.message);
+
+  const r = await relayLine(db, {
+    userId: row.user_id,
+    threadId,
+    text,
+    now,
+    env,
+    offer: false,
+    onTyping: async () => {
+      await telegramCall("sendChatAction", { chat_id: chatId, action: "typing" }, env);
+    },
+  });
+
+  switch (r.kind) {
+    case "replied":
+      for (const l of r.lines) await say(chatId, asMessage(l), [], env);
+
+      if (r.help) await say(chatId, r.help, [], env);
+      track("telegram_message");
+
+      return;
+    case "closed":
+      return void (await say(chatId, "Companions aren't open on your account right now.", [], env));
+    case "too_fast":
+      return void (await say(chatId, "That's a lot of talking for now. Take a breather and come back in a bit.", [], env));
+    case "wall":
+      track("telegram_wall", { error: r.why });
+
+      // Always the site's sentence: Telegram sets no ceiling of its own.
+      if (r.message) await say(chatId, r.message, [], env);
+
+      return;
+    case "gone":
+      return await offerThreads(db, row, chatId, env);
+    case "refused":
+      return void (await say(chatId, r.text, r.paused ? siteButton("Carry on, on the site", `/companion/${threadId}`) : [], env));
   }
-  await telegramCall("sendChatAction", { chat_id: chatId, action: "typing" }, env);
-  const r = await sendMessage(db, userId, threadId, text, now, "companion");
-  if (!r.ok || r.replied === false) await giveBackReply(db, userId, ticket).catch(soft("telegram: give back a reply"));
-  if (!r.ok) {
-    if (r.status === 404) return await offerThreads(db, row, chatId, env);
-    await refuse(r);
-    return;
-  }
-  for (const line of telegramLines(r.view, now)) await say(chatId, line, [], env);
-  track("telegram_message");
-  inBackground(() => companionAfterReply(db, threadId, { guest: false }));
 }
 
 /* ------------------------------------------- texts the character starts ------------------------------------------- */

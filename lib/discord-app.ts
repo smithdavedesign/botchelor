@@ -570,6 +570,8 @@ async function relay(db: Db, row: LinkRow, line: Line, on: On): Promise<void> {
       const cards = cardsOf(speaker, r.lines.filter((x) => x.role === "character").map(asMessage));
 
       if (cards.length) await say(k, line.channelId, { text: "", cards });
+
+      if (r.help) await answer(r.help);
       track("discord_message");
 
       return;

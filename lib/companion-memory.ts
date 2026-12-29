@@ -175,7 +175,7 @@ export async function embedFacts(
 }
 
 const FACTS_PROMPT = (name: string) =>
-  `You read part of a conversation between a person and ${name}, an AI character they talk with. List what ${name} should remember about THE PERSON (never about ${name}): their name, what they like and dislike, the people in their life, what happened to them, plans coming up, their work, topics they don't want to talk about (boundaries), and a running joke between them only when they keep coming back to it. Facts that will still be true next week: never a quip, a tease or a bit of banter from this conversation ("They joke that their dog is a pasta bandit" is not a fact). Only what they actually said or clearly meant; skip small talk and anything already known. Lines marked [roleplay: …] are make-believe from a roleplay the two played: never take a fact from them. The same goes for who they are in scenes (a name, a look and a line about themselves they wrote for scenes, which ${name} may use in one): make-believe too, never a fact unless they say it about their real life in their own ordinary messages. Each fact is short, in the third person ("Their sister is called Maya."), under 140 characters. When someone in their life has died or left, the fact says so ("Their wife June died; they were married forty years."). Give each fact an importance from 1 to 5: how much it matters to who they are and their life (5: their name, a death, a boundary, someone they love; 3: their work, a plan; 1: a small like). When something they said changes a fact already known (they moved, changed jobs, broke up, a plan was cancelled or happened), write the fact as it stands now and put the old one's number in "replaces". Answer only JSON: {"facts":[{"kind":"name|likes|dislikes|people|events|plans|work|boundaries|jokes|other","text":"...","importance":3,"replaces":null}]}, at most 8, or {"facts":[]}.`;
+  `You read part of a conversation between a person and ${name}, an AI character they talk with. List what ${name} should remember about THE PERSON (never about ${name}): their name, what they like and dislike, the people in their life, what happened to them, plans coming up, their work, topics they don't want to talk about (boundaries), and a running joke between them only when they keep coming back to it. Facts that will still be true next week: never a quip, a tease or a bit of banter from this conversation ("They joke that their dog is a pasta bandit" is not a fact). Only what they actually said or clearly meant; skip small talk and anything already known. Lines marked [roleplay: …] are make-believe from a roleplay the two played: never take a fact from them. And never one about violence or abuse, whoever it happened to: that isn't kept. The same goes for who they are in scenes (a name, a look and a line about themselves they wrote for scenes, which ${name} may use in one): make-believe too, never a fact unless they say it about their real life in their own ordinary messages. Each fact is short, in the third person ("Their sister is called Maya."), under 140 characters. When someone in their life has died or left, the fact says so ("Their wife June died; they were married forty years."). Give each fact an importance from 1 to 5: how much it matters to who they are and their life (5: their name, a death, a boundary, someone they love; 3: their work, a plan; 1: a small like). When something they said changes a fact already known (they moved, changed jobs, broke up, a plan was cancelled or happened), write the fact as it stands now and put the old one's number in "replaces". Answer only JSON: {"facts":[{"kind":"name|likes|dislikes|people|events|plans|work|boundaries|jokes|other","text":"...","importance":3,"replaces":null}]}, at most 8, or {"facts":[]}.`;
 
 /**
  * Draws new facts from the person's recent messages when FACTS_EVERY have come in since the last draw. One model call;
@@ -186,7 +186,7 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
   if (!t) return 0;
   const { rows: msgs } = await db.query<{ role: string; text: string; created_at: string; roleplay: string | null }>(
     `select role, text, created_at, roleplay from companion_messages
-      where thread_id = $1 and role <> 'system' and replaced_by is null and ($2::timestamptz is null or created_at > $2)
+      where thread_id = $1 and role <> 'system' and replaced_by is null and not painful and ($2::timestamptz is null or created_at > $2)
       order by created_at desc limit 24`,
     [threadId, t.facts_upto],
   );
@@ -318,13 +318,15 @@ const SUMMARY_PROMPT = (name: string) =>
 export async function updateSummary(db: Db, threadId: string, name: string, model: Model): Promise<boolean> {
   const t = (await db.query<{ summary: string | null; summary_upto: string | null; lang: string | null }>(`select summary, summary_upto, lang from companion_threads where id = $1`, [threadId])).rows[0];
   if (!t) return false;
-  const { rows } = await db.query<{ role: string; text: string; created_at: string; roleplay: string | null }>(
-    `select role, text, created_at, roleplay from companion_messages
+  const { rows } = await db.query<{ role: string; text: string; created_at: string; roleplay: string | null; painful: boolean }>(
+    `select role, text, created_at, roleplay, painful from companion_messages
       where thread_id = $1 and role <> 'system' and replaced_by is null and ($2::timestamptz is null or created_at > $2)
       order by created_at asc`,
     [threadId, t.summary_upto],
   );
-  const older = rows.slice(0, Math.max(0, rows.length - RECENT_TURNS));
+  const past = rows.slice(0, Math.max(0, rows.length - RECENT_TURNS));
+  // What they told it about somebody being hurt goes in no notes (lib/hurt.ts).
+  const older = past.filter((m) => !m.painful);
   if (older.length < SUMMARY_EVERY) return false;
   // Only ever read by the character (and, for its maker's own chat, by the show, which is in English).
   const inEnglish = notesLanguage(older.flatMap((m) => (m.role === "user" ? [m.text] : [])), t) === "en" ? "" : " Write the notes in English, whatever language they talk in.";

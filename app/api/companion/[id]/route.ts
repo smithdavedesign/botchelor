@@ -14,6 +14,7 @@ import {
   deleteThread,
   editLast,
   getThread,
+  givenBack,
   regenerate,
   reportMessage,
   REPLY_LENGTHS,
@@ -33,6 +34,7 @@ import {
 import { sayHello } from "@/lib/brought-hello";
 import { schedulePortrait } from "@/lib/default-portraits";
 import type { VenueId } from "@/lib/venues";
+import { deletePainful } from "@/lib/companion-message-delete";
 import { companionAllowance, giveBackReply, takeReply } from "@/lib/companion-plan";
 import { extrasState } from "@/lib/companion-extras";
 import { voiceNote } from "@/lib/companion-voice";
@@ -108,6 +110,8 @@ const Action = z.discriminatedUnion("action", [
   // time zone is this device's: the evening is judged in it.
   z.object({ action: z.literal("text_me"), answer: z.enum(["yes", "not_now"]), time_zone: z.string().max(64).optional() }),
   z.object({ action: z.literal("quote"), on: z.boolean() }),
+  // Everything the two of them said about somebody being hurt, deleted: the button in the help under a reply (lib/hurt.ts).
+  z.object({ action: z.literal("delete_painful") }),
   z.object({ action: z.literal("report"), message_id: z.string().min(1).max(64), reason: z.enum(COMPANION_REPORT_REASONS) }),
   // A reply as a voice note (lib/companion-voice.ts); `buy`: the button showed the price, so a token may buy a bundle.
   z.object({ action: z.literal("voice"), message_id: z.string().min(1).max(64), buy: z.boolean().optional() }),
@@ -168,8 +172,8 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
  * One move in a thread: say something (send), have a character they brought here text first (hello), draw the last reply
  * again (regenerate), flip to another of its draws (swipe), have them carry on (continue), rewrite your last message (edit),
  * set how much the character says (length), play a scene somewhere or go back to texting (scene), carry on after the
- * crisis resources (carry_on), say whether it may text them tomorrow evening (text_me), report a reply (report), or
- * record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
+ * crisis resources (carry_on), say whether it may text them tomorrow evening (text_me), delete what was said about
+ * somebody being hurt (delete_painful), report a reply (report), or record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
  * before it's drawn (lib/companion-plan.ts), and given back when none came (a scene's opener included).
  */
 export const POST = handle(async (req: Request, ctx: Ctx) => {
@@ -308,11 +312,17 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     case "quote":
       r = await setQuoteOk(db, sess.userId, id, input.on);
       break;
+    case "delete_painful":
+      {
+        const gone = await deletePainful(db, sess.userId, id);
+        r = gone.ok ? await getThread(db, sess.userId, id) : gone;
+      }
+      break;
     case "report":
       r = await reportMessage(db, sess.userId, id, input.message_id, input.reason);
       break;
   }
-  if (ticket?.ok && (!r.ok || r.replied === false)) await giveBackReply(db, sess.userId, ticket);
+  if (ticket?.ok && givenBack(r)) await giveBackReply(db, sess.userId, ticket);
   // Past the response: the scene's sheet is read for the new reply first (lib/companion-scene-reads.ts), then memory.
   if (talks && r.ok) inBackground(() => companionAfterReply(db, id, { guest }));
   return reply(r, sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest }), await extrasFor(db, sess));

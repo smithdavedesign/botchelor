@@ -27,13 +27,14 @@ export const IDEAS_KEY = "bz_companion_ideas";
 /** How long after a reply lands the ideas are asked for: reading the reply comes first. */
 export const IDEAS_AFTER_MS = 500;
 
-type ThreadLine = Pick<CompanionMessageView, "id" | "role" | "marker" | "offers" | "question">;
+type ThreadLine = Pick<CompanionMessageView, "id" | "role" | "marker" | "offers" | "question" | "painful">;
 
 /**
  * The message the ideas go under: the thread's newest, when it's the character's (a reply, a text or a photo it sent;
  * the AI notice is passed over), or null. Also null when that reply carries a menu or an answer box of its own (the
- * chips under a text about a date, a question about its sheet): the question is already the menu. The server picks
- * the same message (lib/companion-ideas.ts), so the ideas it keeps are for what the page shows.
+ * chips under a text about a date, a question about its sheet): the question is already the menu. And null when it
+ * answers somebody who was hurt (lib/hurt.ts): nobody puts words in their mouth then. The server picks the same message
+ * (lib/companion-ideas.ts), so the ideas it keeps are for what the page shows.
  */
 export function ideasReplyFor(messages: readonly ThreadLine[]): string | null {
   let newest: string | null = null;
@@ -45,7 +46,7 @@ export function ideasReplyFor(messages: readonly ThreadLine[]): string | null {
     }
     if (m.role === "user") break;
     newest ??= m.id;
-    if (m.offers || m.question) return null;
+    if (m.offers || m.question || m.painful) return null;
   }
   return newest;
 }

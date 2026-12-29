@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { CRISIS_RESOURCES, type CrisisResources } from "@/lib/crisis";
 import { pageMetadata } from "@/lib/seo";
 import { stepInOpen } from "@/lib/step-in";
 import { bringOn } from "@/lib/bring";
 import { companionOpen } from "@/lib/companion-shared";
 import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
-import { helpLinks, nearestFirst } from "@/app/helpLinks";
+import { helpLinks } from "@/app/helpLinks";
+import { HURT_RESOURCES, nearestFirst } from "@/lib/help-lines";
 
 // The live-date and companion paragraphs follow their switches (STEP_IN_OPEN, COMPANION_OPEN), read when the page is served.
 export const dynamic = "force-dynamic";
@@ -31,6 +32,17 @@ export default async function SafetyPage() {
   const liveDates = stepInOpen();
   const companions = companionOpen();
 
+  const lines = (help: CrisisResources) => (
+    <ul className="safety-help-lines">
+      {nearestFirst(help.lines, locale).map((l) => (
+        <li key={l.region}>
+          <strong>{t(l.region)}</strong>
+          <span>{helpLinks(t(l.how))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
   // It says nothing about them is recorded, so nothing pressed on it is logged (app/engagement.ts, data-private).
   return (
     <article className="legal-page" data-private>
@@ -41,14 +53,21 @@ export default async function SafetyPage() {
       <section className="card safety-help" id="help" aria-labelledby="help-title">
         <h2 id="help-title">{t("Where to get help")}</h2>
         <p className="muted small">{t("Free, any hour. If you're in danger right now, call your local emergency number.")}</p>
-        <ul className="safety-help-lines">
-          {nearestFirst(CRISIS_RESOURCES.lines, locale).map((l) => (
-            <li key={l.region}>
-              <strong>{t(l.region)}</strong>
-              <span>{helpLinks(t(l.how))}</span>
-            </li>
-          ))}
-        </ul>
+        {lines(CRISIS_RESOURCES)}
+      </section>
+
+      {/* The card under a companion's reply to somebody who was hurt links here (lib/help-lines.ts). */}
+      <section className="card safety-help" id="hurt" aria-labelledby="hurt-title">
+        <h2 id="hurt-title">{t("If somebody hurt you")}</h2>
+        <p className="muted small">
+          {t("It isn't your fault, whoever did it and however long ago it was. These people know about exactly this, and their help is free. If you're in danger right now, call your local emergency number.")}
+        </p>
+        {lines(HURT_RESOURCES)}
+        {companions && (
+          <p className="muted small">
+            {t("When you tell a companion about it, they put everything else aside, and these lines stand under their reply. What the two of you say about it is left out of what the character remembers about you, out of its pictures and suggestions, and out of your list of chats, since somebody else may see your phone. Later the character knows only that you told them. A button under the reply deletes all of it, and replies about it aren't counted.")}
+          </p>
+        )}
       </section>
 
       <h2 id="ai">{t("You're talking with AI")}</h2>

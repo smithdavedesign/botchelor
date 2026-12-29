@@ -62,6 +62,9 @@ import {
   type ReplyLength,
 } from "./companion-shared";
 import { CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "./crisis";
+import { HURT_RESOURCES_BRIEF } from "./help-lines";
+import { CHILD_TOLD, HURT_REFUSED, KIND_LINE, tellsOfHurt, type HelpPlace } from "./hurt";
+import { hurtAsChild, namesViolence, withoutHurtWords } from "./hurt-words";
 import { resolveTerms, type TermsInput } from "./date-roleplays";
 import type { Db } from "./db";
 import type { BondMark } from "./bond";
@@ -299,7 +302,7 @@ type ThreadRow = {
   hello_at?: string | Date | null;
 };
 
-export type CompanionFail = { ok: false; status: number; error: string; message: string; crisis_resources?: CrisisResources };
+export type CompanionFail = { ok: false; status: number; error: string; message: string; crisis_resources?: CrisisResources; /** Who can help somebody who was hurt (lib/hurt.ts), with a message about it that can't go in. */ hurt_resources?: CrisisResources };
 const fail = (status: number, error: string, message: string): CompanionFail => ({ ok: false, status, error, message });
 const NOT_FOUND = fail(404, "not_found", "Not found.");
 
@@ -371,12 +374,14 @@ async function addMessage(
     feelings?: Feelings | null;
     /** A model-written reply's numbers (companion_messages.prompt_meta, replyMeta): tokens, layer sizes, guards. Never words. */
     promptMeta?: ReplyMeta | null;
+    /** It tells of somebody being hurt, or answers that (lib/hurt.ts). */
+    painful?: boolean;
   } = {},
 ): Promise<string> {
   const id = extra.id ?? randomUUID();
   await db.query(
-    `insert into companion_messages (id, thread_id, role, text, model, cost, created_at, scene, action, marker, roleplay, on_call, offers, via, media_url, episode_id, form, draw, prompt_meta, feelings) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19::jsonb, $20::jsonb)`,
-    [id, threadId, role, text, extra.model ?? null, extra.cost ?? null, at.toISOString(), extra.scene ?? null, extra.action ?? null, extra.marker ?? null, extra.roleplay ?? null, extra.onCall === true, extra.offers ? JSON.stringify(extra.offers) : null, extra.photoUrl ? "photo" : "text", extra.photoUrl ?? null, extra.episodeId ?? null, extra.form ?? null, extra.draw ?? null, extra.promptMeta ? JSON.stringify(extra.promptMeta) : null, extra.feelings ? JSON.stringify(extra.feelings) : null],
+    `insert into companion_messages (id, thread_id, role, text, model, cost, created_at, scene, action, marker, roleplay, on_call, offers, via, media_url, episode_id, form, draw, prompt_meta, feelings, painful) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21)`,
+    [id, threadId, role, text, extra.model ?? null, extra.cost ?? null, at.toISOString(), extra.scene ?? null, extra.action ?? null, extra.marker ?? null, extra.roleplay ?? null, extra.onCall === true, extra.offers ? JSON.stringify(extra.offers) : null, extra.photoUrl ? "photo" : "text", extra.photoUrl ?? null, extra.episodeId ?? null, extra.form ?? null, extra.draw ?? null, extra.promptMeta ? JSON.stringify(extra.promptMeta) : null, extra.feelings ? JSON.stringify(extra.feelings) : null, extra.painful === true],
   );
   return id;
 }
@@ -396,7 +401,7 @@ type Talk = { lang: LanguageCode; before: string[] };
 async function talkIn(db: Db, t: Pick<ThreadRow, "id" | "lang" | "practice">): Promise<Talk> {
   if (t.practice) return { lang: DEFAULT_LOCALE, before: [] };
   const { rows } = await db.query<{ role: string; text: string }>(
-    `select role, text from companion_messages where thread_id = $1 and role <> 'system' and via <> 'photo' and replaced_by is null order by created_at desc, id desc limit $2`,
+    `select role, text from companion_messages where thread_id = $1 and role <> 'system' and via <> 'photo' and replaced_by is null and (role = 'user' or not painful) order by created_at desc, id desc limit $2`,
     [t.id, 2 * RECENT_TURNS],
   );
   const said = (role: string) => rows.flatMap((r) => (r.role === role ? [r.text] : [])).toReversed();
@@ -758,8 +763,8 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
   const now = new Date();
 
   const [{ rows: msgs }, { rows: beside }, nextTime, realPhotos, dates, earlier, known, pictures, taste, justBrought] = await Promise.all([
-    db.query<{ id: string; role: "user" | "character" | "system"; text: string; created_at: string; reported: string | null; scene: string | null; action: string | null; marker: CompanionMessageView["marker"]; roleplay: string | null; voice_key: string | null; on_call: boolean; offers: StoredOffers | null; via: string; media_url: string | null; episode_id: string | null; beat: Beat | null; form: string | null; draw: string | null }>(
-      `select id, role, text, created_at, reported, scene, action, marker, roleplay, voice_key, on_call, offers, via, media_url, episode_id, beat, form, draw from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
+    db.query<{ id: string; role: "user" | "character" | "system"; text: string; created_at: string; reported: string | null; scene: string | null; action: string | null; marker: CompanionMessageView["marker"]; roleplay: string | null; voice_key: string | null; on_call: boolean; offers: StoredOffers | null; via: string; media_url: string | null; episode_id: string | null; beat: Beat | null; form: string | null; draw: string | null; painful: boolean }>(
+      `select id, role, text, created_at, reported, scene, action, marker, roleplay, voice_key, on_call, offers, via, media_url, episode_id, beat, form, draw, painful from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
       [threadId],
     ),
     // How much it remembers, with what the question under the chat hangs on beside it (lib/text-me.ts).
@@ -810,7 +815,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
   const asked = ref.yours ? openQuestion(msgs) : null;
   // A text tomorrow evening: the question, or that one is coming (lib/text-me.ts).
   const said = msgs.findLast((m) => m.role === "user")?.created_at ?? null;
-  const textMeLine = await textMeOf(beside[0], { id: t.id, open: !t.closed && !t.paused_at && !t.scene, answered: said !== null && newest.rows.length > 0, last_said: said }, now);
+  const textMeLine = await textMeOf(beside[0], { id: t.id, open: !t.closed && !t.paused_at && !t.scene, answered: said !== null && newest.rows.length > 0 && !newest.rows.some((m) => m.painful), last_said: said }, now);
   return {
     ok: true,
     view: {
@@ -832,6 +837,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
         voice: m.voice_key ? voiceUrl(t.id, m.id) : null,
         ...(langOf.has(m.id) ? { lang: langOf.get(m.id) } : {}),
         ...(m.on_call ? { call: true } : {}),
+        ...(m.painful ? { painful: true as const } : {}),
         ...(open && open.messageId === m.id ? { offers: open.view } : {}),
         ...(asked && asked.messageId === m.id ? { question: asked.view } : {}),
         ...photoOf(m, realPhotos),
@@ -1056,7 +1062,7 @@ export async function listCompanions(
   const [threads, others, marks] = await Promise.all([
     db.query<Row>(
       `select ${cols}, t.id as thread_id, t.last_at,
-              (select m.text from companion_messages m where m.thread_id = t.id and m.role <> 'system' and m.replaced_by is null order by m.created_at desc limit 1) as last
+              (select m.text from companion_messages m where m.thread_id = t.id and m.role <> 'system' and m.replaced_by is null and not m.painful order by m.created_at desc limit 1) as last
          from companion_threads t join characters c on c.id = t.character_id
         where t.user_id = $1 and ${knownToSql("c", "$1")} order by t.last_at desc limit 50`,
       [userId],
@@ -1129,10 +1135,31 @@ export const REGENERATE_TEMPERATURE = 1;
 /** How many replies they passed on a regenerate's prompt names (the one showing, then the newest earlier draws). */
 export const PASSED_ON_MAX = 4;
 
+type TurnRow = { role: "user" | "character"; text: string; action: string | null; roleplay: string | null; via: string; form: string | null; created_at: string | Date; painful: boolean; told: boolean };
+
+/** What they've told the character about somebody being hurt (lib/hurt.ts): since it last spoke, in the turns it's shown, and before those. */
+type ToldOfHurt = { now: boolean; lately: boolean; before: boolean };
+
+/** A turn as the writer gets it. About a child who was abused it gets a line in place of their words. */
+function promptTurn(r: TurnRow): PromptTurn {
+  const child = r.painful && r.role === "user" ? hurtAsChild(r.text) : null;
+
+  return {
+    role: r.role,
+    text: child ? CHILD_TOLD[child] : r.text,
+    was: child ? r.text : undefined,
+    action: isTextTag(r.action) ? null : r.action,
+    roleplay: r.roleplay,
+    at: new Date(r.created_at).toISOString(),
+  };
+}
+
 /** The recent turns, oldest first (a redrawn reply's earlier draw left out, and the reply being drawn again). */
-async function recentTurns(db: Db, threadId: string, exclude: readonly string[] = [], keep: number = RECENT_TURNS): Promise<{ turns: PromptTurn[]; avoid: string[]; photos: string[] }> {
-  const { rows: all } = await db.query<{ role: "user" | "character"; text: string; action: string | null; roleplay: string | null; via: string; form: string | null; created_at: string | Date }>(
-    `select role, text, action, roleplay, via, form, created_at from companion_messages
+async function recentTurns(db: Db, threadId: string, exclude: readonly string[] = [], keep: number = RECENT_TURNS): Promise<{ turns: PromptTurn[]; avoid: string[]; photos: string[]; hurt: ToldOfHurt }> {
+  const { rows: all } = await db.query<TurnRow>(
+    `select role, text, action, roleplay, via, form, created_at, painful,
+            exists (select 1 from companion_messages p where p.thread_id = $1 and p.painful and p.replaced_by is null) as told
+       from companion_messages
       where thread_id = $1 and role <> 'system' and replaced_by is null and not (id = any($3::text[]))
       order by created_at desc, id desc limit $2`,
     [threadId, keep + AVOID_LINES, exclude],
@@ -1141,17 +1168,18 @@ async function recentTurns(db: Db, threadId: string, exclude: readonly string[] 
   // and the prompt is told a photo was sent, so "nice picture" doesn't come as a surprise.
   const rows = all.filter((r) => r.via !== "photo");
   const photos = all.filter((r) => r.via === "photo").map((r) => r.text).slice(0, 2);
-  const recent = rows
-    .slice(0, keep)
-    .reverse()
-    .map((r) => (isTextTag(r.action) ? { ...r, action: null } : r));
+  const recent = rows.slice(0, keep);
+  const answered = recent.findIndex((r) => r.role === "character");
+  const lately = recent.some((r) => r.painful);
   // A story reply (lib/narration.ts) is paragraphs long: what it mustn't reuse is what was said out loud in it.
   const avoid = rows
     .slice(keep)
     .filter((r) => r.role === "character")
     .map((r) => (r.form === "story" ? storySpeech(r.text).join(" ") : r.text))
     .filter(Boolean);
-  return { turns: recent.map(({ form: _form, created_at, ...turn }) => ({ ...turn, at: new Date(created_at).toISOString() })), avoid, photos };
+  const hurt = { now: recent.slice(0, answered < 0 ? recent.length : answered).some((r) => r.painful), lately, before: !lately && all[0]?.told === true };
+
+  return { turns: recent.toReversed().map(promptTurn), avoid, photos, hurt };
 }
 
 /**
@@ -1241,6 +1269,8 @@ async function speak(
      * what it said. It's told again that way, so its own words aren't held against it.
      */
     redraw?: { ask: string; reply: string } | null;
+    /** Where the help for somebody who was hurt stands, when it isn't under the reply (lib/hurt.ts). */
+    help?: HelpPlace;
   } = {},
 ): Promise<SpeakResult> {
   // The Companion Plan's longer memory (lib/writing-style.ts hasDepth): twice the turns in the prompt.
@@ -1251,7 +1281,7 @@ async function speak(
   // In a scene, how things stood before this reply (lib/companion-sheet.ts), read alongside the turns: the sheet that
   // holds with the reply being drawn again set aside (its events go with it). Off with COMPANION_TRACKER=0.
   const sheetP = t.scene && companionTrackerOn() ? sceneSheetBefore(db, t, opts.replacing ?? []).catch(() => null) : Promise.resolve(null);
-  const { turns, avoid, photos } = await recentTurns(db, t.id, opts.replacing, deep ? DEEP_TURNS : RECENT_TURNS);
+  const { turns, avoid, photos, hurt: theyTold } = await recentTurns(db, t.id, opts.replacing, deep ? DEEP_TURNS : RECENT_TURNS);
   const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
   const facts = await factsForPrompt(db, t.id, lastUser, now);
   // Its earlier sittings with them, the ones the turns don't already hold (lib/companion-recaps.ts).
@@ -1269,6 +1299,8 @@ async function speak(
   let feltSaid: Feelings | null = null;
   const scene = promptScene(t, character.name);
   const call = opts.call === true && !scene;
+  // Whether it answers somebody who was hurt (lib/hurt.ts): marked as they wrote it, or noticed in any draw. Never in a scene.
+  let hurt = !scene && theyTold.now;
   const said = await earlierLines(db, t.id, opts.redraw ? (opts.replacing ?? []) : []);
   // Their own character (lib/companion-prompt.ts, the "yours" branch): talking with the person who made them, who may
   // hear how their last date really went (a private date included: it's this owner's).
@@ -1359,7 +1391,7 @@ async function speak(
     ...(character.house ? await townTalkLines(db, character.id, now, { insider: deep }).catch(soft("companion: town", [] as string[])) : []),
   ];
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
-    offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue, scene, call, yours, brought, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), reads: readsIn(t), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, feelings: { temperament, prev: feltBefore }, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue, scene, call, yours, brought, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), reads: readsIn(t), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, feelings: { temperament, prev: feltBefore }, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null, help: opts.help, toldBefore: theyTold.before });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
   let layers: PromptLayers | null = null;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) => {
@@ -1482,11 +1514,12 @@ async function speak(
       }
       continue;
     }
+    hurt ||= tellsOfHurt(raw);
     // On a call it's said in one go: whatever came back as separate messages is one spoken reply.
     let guardNote: string | null = null;
     const split = replyBubbles(raw, character.name);
     const drawn = call && split.length > 1 ? [split.join(" ")] : split;
-    const refusal = refusalOf(drawn);
+    const refusal = refusalOf(hurt ? drawn.map(withoutHurtWords) : drawn);
     if (!refusal) {
       // Not an earlier line, and not a bubble before it in this same reply (the sim saw one paragraph sent twice).
       const fresh = drawn.filter((b, i) => !repeatsEarlier(b, [...said, ...drawn.slice(0, i)]));
@@ -1527,7 +1560,7 @@ async function speak(
   // A story reply is one message: its paragraphs with a blank line between them, and no action beside it.
   const texts = told
     ? [told.join("\n\n")]
-    : (bubbles ?? [inTheirs(oneOf(scene ? SCENE_DEFLECTIONS : DEFLECTIONS))]);
+    : (bubbles ?? [inTheirs(hurt ? KIND_LINE : oneOf(scene ? SCENE_DEFLECTIONS : DEFLECTIONS))]);
   const cost = usage.reduce((s, u) => s + (u.cost ?? 0), 0);
   const modelId = served ?? usage[0]?.model ?? null;
   // Where its feelings land (lib/feelings.ts settleFeelings): moved toward what it said, by no more than its temperament
@@ -1536,6 +1569,7 @@ async function speak(
   // The reply is one draw (companion_messages.draw): its first message's id, on every message of it.
   const draw = randomUUID();
   const ids: string[] = [];
+  if (hurt) await markPainful(db, t.id, opts.replacing ?? []);
   for (const [i, text] of texts.entries()) {
     ids.push(
       await addMessage(db, t.id, "character", text, tick(now, i), {
@@ -1546,6 +1580,7 @@ async function speak(
         ...(told ? { form: "story" as const } : {}),
         roleplay: t.roleplay?.title ?? null,
         onCall: call,
+        painful: hurt,
       }),
     );
   }
@@ -1554,8 +1589,20 @@ async function speak(
   return { ok: true, ids, texts };
 }
 
+/** What they've said since the character last spoke (but for `replacing`) is marked with the reply it gets (lib/hurt.ts). */
+const markPainful = (db: Db, threadId: string, replacing: readonly string[]) =>
+  db.query(
+    `update companion_messages set painful = true
+      where thread_id = $1 and role = 'user' and replaced_by is null and not painful
+        and created_at > coalesce((select max(created_at) from companion_messages where thread_id = $1 and role = 'character' and replaced_by is null and not (id = any($2::text[]))), '-infinity')`,
+    [threadId, [...replacing]],
+  );
+
 /** `replied: false`: done, but the reply it should have come with didn't (the model was down), so nothing is owed for it. */
 export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: false } | CompanionFail;
+
+/** Whether the reply taken for it goes back: none came, or it answers somebody who was hurt (lib/hurt.ts), and those are never counted. */
+export const givenBack = (r: CompanionSend): boolean => !r.ok || r.replied === false || r.view.messages.findLast((m) => m.role !== "system")?.painful === true;
 
 /**
  * Checks a person's words before they go in: the self-harm protocol first (it pauses the thread with the resources and
@@ -1569,8 +1616,13 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
   if (refused) return refused;
   if (t.closed) return CLOSED;
   const safe = checkFamilyTalk(text);
-  if (!safe.ok) return fail(422, "refused", PG_REDIRECT[safe.reason]);
-  return as === "note" ? screenNote(db, t, text, now, surface) : null;
+  if (as === "note") return safe.ok ? screenNote(db, t, text, now, surface) : fail(422, "refused", PG_REDIRECT[safe.reason]);
+  // Told as something that was done to somebody, the plain words for it may go in (lib/hurt-words.ts); in a scene they never may.
+  if (safe.ok || (!t.scene && checkFamilyTalk(withoutHurtWords(text)).ok)) return null;
+
+  return namesViolence(text)
+    ? { ...fail(422, "refused", tFor(readsIn(t) ?? DEFAULT_LOCALE)(HURT_REFUSED[t.scene ? "scene" : "texting"])), hurt_resources: HURT_RESOURCES_BRIEF }
+    : fail(422, "refused", PG_REDIRECT[safe.reason]);
 }
 
 /**
@@ -1687,7 +1739,8 @@ export async function sendMessage(
 ): Promise<CompanionSend> {
   const took = await takeIn(db, userId, threadId, input, now, surface, { call: opts.call === true, lang: opts.lang });
   if ("status" in took) return took;
-  const r = await speak(db, took.t, took.character, tick(now, 2), { call: took.call });
+  // The town's panel over the street has no room for the help under a reply.
+  const r = await speak(db, took.t, took.character, tick(now, 2), { call: took.call, help: surface === "town_companion" ? "site" : "under" });
   if (!r.ok) return r;
   return getThread(db, userId, threadId, { told: true });
 }
@@ -1718,7 +1771,7 @@ async function takeIn(
   if (refused) return refused;
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
   const call = opts.call && !t.scene;
-  await addMessage(db, t.id, "user", text, tick(now, 1), { scene: t.scene, roleplay: t.roleplay?.title ?? null, onCall: call });
+  await addMessage(db, t.id, "user", text, tick(now, 1), { scene: t.scene, roleplay: t.roleplay?.title ?? null, onCall: call, painful: !t.scene && hurtAsChild(text) !== null });
   await db.query(`update companion_threads set last_at = $2, lang = coalesce($3, lang) where id = $1`, [t.id, tick(now, 1).toISOString(), opts.lang ?? null]);
   return { t: { ...t, lang: opts.lang ?? t.lang }, character, call };
 }
@@ -1764,7 +1817,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
     return { ok: true, id: r.ids[0] ?? null, text, streamed: false, cut: false };
   };
   if (!model.stream) return v1(null);
-  const { turns, avoid, photos } = await recentTurns(db, t.id);
+  const { turns, avoid, photos, hurt } = await recentTurns(db, t.id);
   const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
   const [facts, earlier, recaps, ledger] = await Promise.all([
     factsForPrompt(db, t.id, lastUser, now),
@@ -1825,7 +1878,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, brought: await broughtFor(db, t, lastDate !== null), lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, brought: await broughtFor(db, t, lastDate !== null), lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined, toldBefore: hurt.before }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {
@@ -1851,7 +1904,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   const cost = usage.reduce((sum, u) => sum + (u.cost ?? 0), 0);
   const modelId = served ?? usage[0]?.model ?? null;
   const draw = randomUUID();
-  const id = await addMessage(db, t.id, "character", text, now, { id: draw, draw, model: modelId, cost: cost || null, onCall: true });
+  const id = await addMessage(db, t.id, "character", text, now, { id: draw, draw, model: modelId, cost: cost || null, onCall: true, painful: hurt.now });
   await db.query(`update companion_threads set last_at = $2 where id = $1`, [t.id, tick(now, 1).toISOString()]);
   track("companion_reply", {
     model: modelId ?? undefined,
@@ -2052,7 +2105,7 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
   if (after.marker) return fail(409, "nothing_to_edit", t.scene ? "Your last message was before this scene: say something new instead." : "Your last message was in the scene: say something new instead.");
   const refused = await screen(db, t, text, now, surface, "rewrite");
   if (refused) return refused;
-  await db.query(`update companion_messages set text = $2 where id = $1`, [mine.id, text]);
+  await db.query(`update companion_messages set text = $2, painful = $3 where id = $1`, [mine.id, text, !t.scene && hurtAsChild(text) !== null]);
   const r = await speak(db, t, character, now, { replacing: after.ids });
   if (!r.ok) return r;
   // What answered the old words is set aside for good: its draw is cleared, so it's never an alternate of the new reply.
@@ -2290,7 +2343,7 @@ export async function draftFirstText(
   const character = t ? await loadCharacter(db, t.character_id) : null;
   const writer = await followUpWriter(db, a.leash?.drawMs);
   if (!t || !character || !writer) return null;
-  const { turns, avoid } = await recentTurns(db, t.id);
+  const { turns, avoid, hurt } = await recentTurns(db, t.id);
   const about = a.about ?? turns.findLast((x) => x.role === "user")?.text ?? "";
   const [facts, recaps, ledger] = await Promise.all([
     factsForPrompt(db, t.id, about, now),
@@ -2305,7 +2358,7 @@ export async function draftFirstText(
   let insteadOf: string | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0 && a.leash && Date.now() - started > a.leash.againWithinMs) return null;
-    const messages = companionMessages({ character, turns, facts, summary: t.summary, length: "short", avoid, now: new Date(`${a.today}T12:00:00Z`), insteadOf, cue: a.cue, yours, brought, reads: readsIn(t), recaps, selfSaid: ledger.self });
+    const messages = companionMessages({ character, turns, facts, summary: t.summary, length: "short", avoid, now: new Date(`${a.today}T12:00:00Z`), insteadOf, cue: a.cue, yours, brought, reads: readsIn(t), recaps, selfSaid: ledger.self, toldBefore: hurt.lately || hurt.before });
     // The prompt puts the cue after the character's last words; after a message of theirs that got no answer it has none.
     if (turns.at(-1)?.role === "user") messages.push({ role: "user", content: a.cue });
     let raw: string;
@@ -2322,8 +2375,8 @@ export async function draftFirstText(
     if (lines && !slip && !notePressure(whole)) {
       return {
         lines,
-        // Anything but a plain "false" keeps the words off the notification.
-        private: (jsonOf(raw) as { private?: unknown } | null)?.private !== false,
+        // Anything but a plain "false" keeps the words off the notification, and so does a chat about somebody being hurt.
+        private: hurt.lately || (jsonOf(raw) as { private?: unknown } | null)?.private !== false,
         model: served ?? usage[0]?.model ?? null,
         cost: usage.reduce((sum, u) => sum + (u.cost ?? 0), 0) || null,
       };

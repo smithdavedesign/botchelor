@@ -6,11 +6,15 @@
  */
 import { liveBan } from "./bans";
 import { knownToSql } from "./brought";
-import { COMPANION_LIMITS, companionAllowed, sendMessage, urgentIn, type CompanionFail } from "./companion";
+import { COMPANION_LIMITS, companionAllowed, givenBack, sendMessage, urgentIn, type CompanionFail } from "./companion";
 import { giveBackReply, takeReply, type ReplyTicket } from "./companion-plan";
 import { companionAfterReply } from "./companion-scene-reads";
 import type { CompanionThreadView } from "./companion-shared";
+import type { CrisisResources } from "./crisis";
 import type { Db } from "./db";
+import { helpDue, helpInFull, HURT_RESOURCES } from "./help-lines";
+import { DEFAULT_LOCALE, isLocale } from "./i18n/locales";
+import { tFor } from "./i18n/t-for";
 import { overLimit } from "./limits";
 import { inBackground } from "./sets";
 import { soft } from "./soft";
@@ -21,7 +25,8 @@ type Env = Record<string, string | undefined>;
 export type RelayLine = { role: "system" | "character"; text: string; action: string | null };
 
 export type Relayed =
-  | { kind: "replied"; lines: RelayLine[] }
+  /** `help`: who to reach, written out, to send after a reply to somebody who was hurt (lib/hurt.ts). */
+  | { kind: "replied"; lines: RelayLine[]; help: string | null }
   /** Companions aren't open to this account, or it's suspended. */
   | { kind: "closed" }
   /** Past the abuse limit. */
@@ -30,7 +35,7 @@ export type Relayed =
   | { kind: "wall"; why: Extract<ReplyTicket, { ok: false }>["error"] | "cap"; message: string | null }
   /** The thread isn't there any more. */
   | { kind: "gone" }
-  /** The site's refusal, in its words, with the helplines in full when it's the crisis one. `paused`: carrying on is on the site. */
+  /** The site's refusal, in its words, with the helplines in full when it brings any. `paused`: carrying on is on the site. */
   | { kind: "refused"; text: string; paused: boolean };
 
 export type RelayArgs = {
@@ -39,6 +44,8 @@ export type RelayArgs = {
   text: string;
   now: Date;
   env?: Env;
+  /** False leaves the plan and its price out of the wall's words, for an app that mayn't sell it (lib/companion-plan.ts takeReply). */
+  offer?: boolean;
   /** The app's own ceiling on replies the free count doesn't hold (the plan's, an admin's): false when there are none left. */
   cap?: () => Promise<boolean>;
   /** Told just before the reply is drawn: the app's "typing…". */
@@ -54,11 +61,11 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
   const turnedAway = async (why: Relayed): Promise<Relayed> => {
     const urgent = await urgentIn(db, userId, threadId, a.text);
 
-    return urgent ? refused(urgent) : why;
+    return urgent ? refused(db, threadId, urgent) : why;
   };
 
   if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway({ kind: "too_fast" });
-  const ticket = await takeReply(db, userId, now, env);
+  const ticket = await takeReply(db, userId, now, env, { offer: a.offer });
 
   if (!ticket.ok) return turnedAway({ kind: "wall", why: ticket.error, message: ticket.message });
   const giveBack = () => giveBackReply(db, userId, ticket).catch(soft("companion relay: give back a reply"));
@@ -72,21 +79,30 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
   await a.onTyping?.();
   const r = await sendMessage(db, userId, threadId, a.text, now, "companion");
 
-  if (!r.ok || r.replied === false) await giveBack();
+  if (givenBack(r)) await giveBack();
 
-  if (!r.ok) return r.status === 404 ? { kind: "gone" } : refused(r);
+  if (!r.ok) return r.status === 404 ? { kind: "gone" } : refused(db, threadId, r);
   inBackground(() => companionAfterReply(db, threadId, { guest: false }));
 
-  return { kind: "replied", lines: newLines(r.view, now) };
+  return { kind: "replied", lines: newLines(r.view, now), help: helpDue(r.view.messages) ? await inTheirWords(db, threadId, HURT_RESOURCES) : null };
 }
 
-const refused = (r: CompanionFail): Relayed => ({ kind: "refused", text: refusalText(r), paused: r.error === "paused" });
+const refused = async (db: Db, threadId: string, r: CompanionFail): Promise<Relayed> => ({ kind: "refused", text: await refusalText(db, threadId, r), paused: r.error === "paused" });
 
-/** A refusal's words outside the site: its own message, or the crisis one with every helpline written out. */
-function refusalText(r: CompanionFail): string {
-  if (!r.crisis_resources) return r.message;
+/** A refusal's words outside the site: its own message with the help it brings written out, or the crisis help alone, which says it all. */
+async function refusalText(db: Db, threadId: string, r: CompanionFail): Promise<string> {
+  if (r.crisis_resources) return inTheirWords(db, threadId, r.crisis_resources);
 
-  return [r.crisis_resources.message, ...r.crisis_resources.lines.map((l) => `${l.region}: ${l.how} (${l.href})`)].join("\n");
+  return r.hurt_resources ? `${r.message}\n\n${await inTheirWords(db, threadId, r.hurt_resources)}` : r.message;
+}
+
+/** The help in full, in the language they read this conversation in on the site. */
+async function inTheirWords(db: Db, threadId: string, help: CrisisResources): Promise<string> {
+  const { rows } = await db.query<{ lang: string | null }>(`select lang from companion_threads where id = $1`, [threadId]).catch(soft("companion relay: the help's language", { rows: [] }));
+  const reads = rows[0]?.lang;
+  const locale = isLocale(reads) ? reads : DEFAULT_LOCALE;
+
+  return helpInFull(help, tFor(locale), locale);
 }
 
 /** What was added to the thread since then, the person's own line aside. */

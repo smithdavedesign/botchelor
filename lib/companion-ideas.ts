@@ -17,7 +17,8 @@
  *  - The register follows the thread: a text message while texting; something said or done there in a scene, story
  *    mode's scenes included.
  *  - They're in the language the two are talking in (lib/chat-language.ts).
- *  - Nothing for a thread that's paused, a person out of replies, or with COMPANION_IDEAS=0.
+ *  - Nothing for a thread that's paused, a person out of replies, or with COMPANION_IDEAS=0, and nothing under a reply to
+ *    somebody who was hurt (lib/hurt.ts): what they say next about that is theirs. Those lines are never read for later ideas.
  */
 import { track } from "./analytics";
 import { languagesIn, theirLinesIn } from "./chat-language";
@@ -151,7 +152,7 @@ export async function drawIdeas(model: Model, t: IdeasThread, avoid: readonly st
 }
 
 type ThreadRow = { id: string; character_id: string; paused_at: string | Date | null; scene: string | null; roleplay: RoleplayTerms | null; lang: string | null };
-type LineRow = { id: string; role: "user" | "character" | "system"; text: string; action: string | null; marker: "scene" | "texting" | null; scene: string | null; via: string | null; ideas: unknown; idea_draws: number | null };
+type LineRow = { id: string; role: "user" | "character" | "system"; text: string; action: string | null; marker: "scene" | "texting" | null; scene: string | null; via: string | null; ideas: unknown; idea_draws: number | null; painful: boolean };
 
 const said = (text: string, max = 400) => {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -203,16 +204,17 @@ export async function companionIdeas(
   if (!companionIdeasOn(env)) return { ok: true, ...NONE };
   // The newest shown lines (an earlier draw of a reply is hidden; the AI notice isn't anything anyone said).
   const { rows } = await db.query<LineRow>(
-    `select id, role, text, action, marker, scene, via, ideas, idea_draws from companion_messages
+    `select id, role, text, action, marker, scene, via, ideas, idea_draws, painful from companion_messages
       where thread_id = $1 and replaced_by is null and (role <> 'system' or marker is not null)
       order by created_at desc, id desc limit $2`,
     [threadId, IDEA_TURNS],
   );
   const reply = rows[0];
-  if (!reply || reply.role !== "character") return { ok: true, ...NONE };
+  if (!reply || reply.role !== "character" || reply.painful) return { ok: true, ...NONE };
+  const read = rows.filter((r) => !r.painful);
   const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [t.character_id])).rows[0]?.name;
   if (!name) return NOT_FOUND;
-  const spoken = rows.flatMap((r) => (r.role === "system" || r.via === "photo" ? [] : [r.text])).toReversed();
+  const spoken = read.flatMap((r) => (r.role === "system" || r.via === "photo" ? [] : [r.text])).toReversed();
   const lang = languagesIn(spoken, isLocale(t.lang) ? t.lang : null).at(-1) ?? "en";
   // Read back through the checks: what passed then may not now.
   const kept = storedIdeas(reply.ideas).filter((i) => ideaOk(i.text, lang));
@@ -244,7 +246,7 @@ export async function companionIdeas(
     register: scene ? "scene" : "text",
     place: scene ? venueName(scene) : null,
     roleplay: terms ? { title: terms.title, part: terms.you_play || null } : null,
-    lines: threadLines(rows, name),
+    lines: threadLines(read, name),
     lang,
   };
   const started = Date.now();

@@ -6,6 +6,7 @@ import { standingWords } from "./memory";
 import type { ChatMessage } from "./model";
 import type { ReplyLength } from "./companion-shared";
 import { chatLanguage, languageCue, languageRule } from "./chat-language";
+import { HURT_FIELD, hurtLines, TOLD_BEFORE, type HelpPlace } from "./hurt";
 import { practiceLines, type Practice } from "./companion-practice";
 import { SCENE_DRIVE_RULE, STORY_MODE_ANSWER, storyModeRules } from "./narration";
 import { personaForScene, type ScenePersona } from "./persona";
@@ -85,8 +86,11 @@ export type PromptRoleplay = {
  * In a scene, a character turn carries what they did, as (does) says. A turn said in a roleplay carries its title, so
  * once the scene's over (or another roleplay's on) it reads as make-believe, never as their real life.
  */
-/** `at`: when it was said (ISO), so a new sitting after time apart is marked in the prompt (SESSION_GAP_HOURS). */
-export type PromptTurn = { role: "user" | "character"; text: string; action?: string | null; roleplay?: string | null; at?: string | null };
+/**
+ * `at`: when it was said (ISO), so a new sitting after time apart is marked in the prompt (SESSION_GAP_HOURS). `was`: what
+ * they wrote, when `text` only says what it was about (lib/hurt.ts CHILD_TOLD); read for its language and never sent.
+ */
+export type PromptTurn = { role: "user" | "character"; text: string; action?: string | null; roleplay?: string | null; at?: string | null; was?: string };
 /** A past sitting's recap (lib/companion-recaps.ts): when it ended (ISO) and what was kept of it. */
 export type PromptRecap = { at: string; text: string; recalled?: boolean };
 /** A follow-up it's keeping with them (lib/companion-ledger.ts): what, its day if it has one, and whether that's still ahead. */
@@ -533,11 +537,11 @@ export const SHOW_BOND_FEELS: Readonly<Record<number, string>> = {
  * asked at the end too (2026-12-29, docs/companion-quality.md).
  */
 const ANSWERS = {
-  text: 'Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.',
-  feltText: 'Answer only JSON: {"feel":{"<feeling>":<1-10>},"messages":["your first message","maybe a second"]}, one to three strings.',
+  text: `Answer only JSON: {${HURT_FIELD}"messages":["your first message","maybe a second"]}, one to three strings.`,
+  feltText: `Answer only JSON: {${HURT_FIELD}"feel":{"<feeling>":<1-10>},"messages":["your first message","maybe a second"]}, one to three strings.`,
   scene: 'Answer only JSON: {"say":"what you say out loud","do":"what you do, in a few words"}.',
   feltScene: 'Answer only JSON: {"feel":{"<feeling>":<1-10>},"say":"what you say out loud","do":"what you do, in a few words"}.',
-  call: 'Answer only JSON: {"messages":["what you say"]}, one string.',
+  call: `Answer only JSON: {${HURT_FIELD}"messages":["what you say"]}, one string.`,
 } as const;
 /** A cue that asks for a form of its own (lib/brought.ts broughtCue, lib/follow-up-texts.ts): it's the last word on it. */
 const OWN_FORM = "Answer only JSON";
@@ -783,6 +787,10 @@ export function companionMessages(given: {
   town?: readonly string[];
   /** They brought this character here to text with (lib/brought.ts). Null, or left out, in every other thread. */
   brought?: PromptBrought | null;
+  /** Where the help for somebody who was hurt stands (lib/hurt.ts): under the reply, unless said. On a call, always the site. */
+  help?: HelpPlace;
+  /** They told it that somebody hurt them, in messages the turns no longer show. */
+  toldBefore?: boolean;
 }): ChatMessage[] {
   const brought = given.brought ?? null;
   const justBrought = brought !== null && !brought.settled;
@@ -912,6 +920,8 @@ export function companionMessages(given: {
             texting,
             ...(args.practice ? practiceLines(args.practice) : abroad),
           ]),
+    // A scene is make-believe: what's done to somebody in it is the story's.
+    ...(scene ? [] : ["", ...hurtLines(call ? "site" : (args.help ?? "under"), args.live !== true)]),
     "",
     `Keep it PG, like the show: flirting and warmth are fine, at most a kiss.${scene ? " That goes for what you do too." : ""} Nothing sexual or explicit. If they push that way, stay yourself and steer it somewhere else with a light touch, never a lecture.`,
     "",
@@ -1025,6 +1035,7 @@ export function companionMessages(given: {
     `Today is ${day}.`,
     ...(brought && !brought.strangers ? ["", ...broughtBlock(first, brought.left)] : []),
     ...(args.facts.length ? ["", "What you know about them (from what they've told you; use it naturally, don't recite it):", ...args.facts.map((f) => `- (${f.kind}) ${f.text}`)] : []),
+    ...(args.toldBefore ? ["", TOLD_BEFORE] : []),
     ...(args.bond ? ["", args.bond] : []),
     // Texting or on a call, only the name they go by (the rest of who they are in scenes stays in scenes).
     ...(!scene && persona ? ["", `The name they go by here: ${JSON.stringify(persona.name)}. Use it when a name fits, the way you'd use anyone's.`] : []),
@@ -1119,7 +1130,7 @@ export function replyLanguage(a: Pick<CompanionPromptArgs, "character" | "turns"
   if (own !== "en" || (a.call && !a.scene)) return own;
   if (a.practice && !a.scene) return a.practice.lang;
 
-  return chatLanguage(a.turns.slice(a.deep ? -DEEP_TURNS : -RECENT_TURNS).flatMap((t) => (t.role === "user" ? [t.text] : [])), a.reads ?? null);
+  return chatLanguage(a.turns.slice(a.deep ? -DEEP_TURNS : -RECENT_TURNS).flatMap((t) => (t.role === "user" ? [t.was ?? t.text] : [])), a.reads ?? null);
 }
 
 /** The house block's cap: this many lines, and this many characters in all (a line that doesn't fit is left out). */

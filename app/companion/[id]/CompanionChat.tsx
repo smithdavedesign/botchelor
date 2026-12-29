@@ -10,6 +10,8 @@ import { useNewFace } from "@/app/useNewFace";
 import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait, sized } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
+import HurtHelp from "./HurtHelp";
+import { helpUnder } from "@/lib/help-lines";
 import { queueEvent } from "@/app/engagement";
 import { refusalLinkOf, requestJson } from "@/app/request";
 import { linkSafety } from "@/app/safetyLink";
@@ -114,6 +116,10 @@ const MARK: Record<NonNullable<CompanionMessageView["marker"]> | "notice", strin
 
 /** How much room is kept above the reply being read when the thread follows its ideas down (CSS pixels). */
 const REPLY_TOP_ROOM_PX = 12;
+/** Where reading starts when the help for somebody who was hurt is the last thing in the thread. */
+const READ_FROM = "[data-read-from]";
+/** How far down the scroller something starts, less that room. */
+const topIn = (el: Element, child: Element) => child.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - REPLY_TOP_ROOM_PX;
 
 /**
  * What's read aloud of a reply (lib/narrator.ts replyParts), in order: with the narrator on, a story reply's narration
@@ -288,6 +294,9 @@ export default function CompanionChat({
   // The composer as the "For next time" note (a nudge for the last date's partner), and the help if that note read as crisis.
   const [forNextTime, setForNextTime] = useState(false);
   const [noteCrisis, setNoteCrisis] = useState<CrisisResources | null>(null);
+  // The help for somebody who was hurt (lib/hurt.ts): with a refusal, and closed under the replies for this visit.
+  const [hurtRefused, setHurtRefused] = useState<{ said: string; resources: CrisisResources } | null>(null);
+  const [hurtClosed, setHurtClosed] = useState(false);
   // Ideas for what to say (lib/companion-ideas.ts), asked for once the newest reply has landed, for that reply.
   // `ideasSettled`: this device's choice has been read, so nothing is asked for that they'd switched off.
   const [ideasOn, setIdeasOn] = useState(true);
@@ -326,6 +335,8 @@ export default function CompanionChat({
     return { them: here.findLast((m) => m.role === "character") ?? null, you: here.findLast((m) => m.role === "user") ?? null };
   }, [shown, since]);
   const newest = shown.findLast((m) => m.role === "character") ?? null;
+  // The replies the help for somebody who was hurt stands under (lib/help-lines.ts).
+  const helpedAt = useMemo(() => (hurtClosed ? [] : helpUnder(shown)), [shown, hurtClosed]);
   // Whether a reply shows its voice note and Report: the newest that can have them (a photo has neither) always, an
   // earlier one once its ⋯ is open (or while it's being recorded or reported).
   const newestSaid = shown.findLast((m) => m.role === "character" && !m.photo) ?? null;
@@ -342,7 +353,11 @@ export default function CompanionChat({
 
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    // The help is as tall as a phone's thread: what it comes with is read first, and the rest is a scroll away.
+    const from = el.querySelector(READ_FROM);
+    if (from) el.scrollTop = Math.min(el.scrollTop, topIn(el, from));
   }, [shown.length, pending, busy]);
 
   useEffect(() => setCanCall(callSupported() || (liveCalls && liveSupported())), [liveCalls]);
@@ -370,9 +385,8 @@ export default function CompanionChat({
       const now = slot.getBoundingClientRect().height;
       const grew = now - height;
       height = now;
-      const reply = el.querySelector<HTMLElement>(".companion-thread > li:last-child");
-      const keepTop = reply ? reply.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - REPLY_TOP_ROOM_PX : null;
-      const to = followEnd(el, grew, keepTop);
+      const reply = el.querySelector(READ_FROM) ?? el.querySelector(".companion-thread > li:last-child");
+      const to = followEnd(el, grew, reply ? topIn(el, reply) : null);
       if (to === null) return;
       const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       el.scrollTo({ top: to, behavior: still ? "auto" : "smooth" });
@@ -408,7 +422,10 @@ export default function CompanionChat({
     quiet = false,
   ): Promise<{ ok: boolean; status: number; data: (Reply & Record<string, unknown>) | null; crisis: boolean }> {
     setBusy(true);
-    if (!quiet) setNote(null);
+    if (!quiet) {
+      setNote(null);
+      setHurtRefused(null);
+    }
     try {
       const res = await fetch(`/api/companion/${view.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const data = (await res.json().catch(() => null)) as (Reply & Record<string, unknown>) | null;
@@ -436,7 +453,13 @@ export default function CompanionChat({
       }
       if (data?.allowance) setAllowance(data.allowance);
       if (data && "extras" in data) setExtras(data.extras ?? null);
-      if (!res.ok && res.status !== 402 && !quiet) setNote(data?.message ?? t("That didn't work. Try again in a moment."));
+      if (!res.ok && res.status !== 402 && !quiet) {
+        const said = data?.message ?? t("That didn't work. Try again in a moment.");
+        const resources = crisisFrom(data, "hurt_resources");
+
+        if (resources) setHurtRefused({ said, resources });
+        else setNote(said);
+      }
       return { ok: res.ok, status: res.status, data, crisis: false };
     } catch {
       if (!quiet) setNote(t("Network error. Try again."));
@@ -1353,7 +1376,7 @@ export default function CompanionChat({
                 </p>
               </li>
             ) : (
-              <li key={m.id} className="chat-item">
+              <li key={m.id} className="chat-item" data-read-from={i === lastUserAt + 1 && helpedAt.at(-1) === last?.id ? "" : undefined}>
                 <div className={`chat-row ${m.role === "user" ? "chat-row-b" : "chat-row-a"}`}>
                   {m.role === "character" &&
                     (shown[i + 1]?.role === "character" ? (
@@ -1460,7 +1483,7 @@ export default function CompanionChat({
                         src={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         href={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         drawing={snapping === m.id || view.pictures.drawing.includes(m.id)}
-                        canAsk={Boolean(extras) && !outOfReach("picture") && view.pictures.can && !paused && newestSaid?.id === m.id && snapping === null}
+                        canAsk={Boolean(extras) && !outOfReach("picture") && view.pictures.can && !paused && !m.painful && newestSaid?.id === m.id && snapping === null}
                         price={picturePrice}
                         left={pictureLeft?.for === m.id ? pictureLeft.text : null}
                         error={pictureError?.for === m.id ? pictureError.text : null}
@@ -1544,6 +1567,9 @@ export default function CompanionChat({
                     )}
                   </div>
                 </div>
+                {helpedAt.includes(m.id) && (
+                  <HurtHelp name={first} busy={busy} onClose={() => setHurtClosed(true)} onDelete={messageDelete ? () => void post({ action: "delete_painful" }) : undefined} />
+                )}
               </li>
             ),
           )}
@@ -1573,8 +1599,14 @@ export default function CompanionChat({
             </li>
           )}
         </ol>
-        {/* A level reached by the reply just above: said once, in one line, as in Step in (app/stage/Bond.tsx). */}
-        {!typing && view.brought !== "back" && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
+        {hurtRefused && (
+          <div data-read-from>
+            <CrisisNotice said={hurtRefused.said} resources={hurtRefused.resources} onClose={() => setHurtRefused(null)} />
+          </div>
+        )}
+        {/* A level reached by the reply just above: said once, in one line, as in Step in (app/stage/Bond.tsx). Never
+            under an answer to somebody who was hurt. */}
+        {!typing && view.brought !== "back" && !newest?.painful && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
         {/* Under the newest reply, as in After Dark's Step in: its row (‹ 2 of 3 › · Continue · ↻ Again…, app/stage/Again.tsx),
             the choices "↻ Again…" opens, then ideas for what to say (lib/companion-ideas.ts: up to three lines, each with
             its tone, on your side of the thread; a tap puts one in the box and nothing is sent until they send it). The
