@@ -10,8 +10,8 @@
  * with "…". A quote it opened and never closed is closed. Pure.
  */
 
-/** Ends like a sentence: . ! ? or …, perhaps inside a quote, bracket or emphasis. */
-const ENDS = /[.!?…]["'”’)\]*_]*$/u;
+/** Ends like a sentence: . ! ? or …, or Japanese's own, perhaps inside a quote, bracket or emphasis. */
+const ENDS = /[.!?…。！？]["'”’“‘»」』)）\]*_]*$/u;
 /** How near its limit a text must run before a missing full stop means it was cut. */
 const NEAR = 8;
 

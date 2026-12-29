@@ -116,7 +116,7 @@ export default function ProfileDetails({
       {e.tells && Object.keys(e.tells).length > 0 && (
         <>
           <h3 className="section">{t("Their tells")}</h3>
-          <Facts rows={tellRows(e.tells, pronouns, name)} />
+          <Facts rows={tellRows(e.tells, pronouns, name, e.language)} />
         </>
       )}
 
