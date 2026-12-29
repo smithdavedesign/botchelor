@@ -77,14 +77,14 @@ describe("#2979: a short step says where the date is, and each side's first turn
     expect(second.setting).toBeUndefined();
   });
 
-  it("says so when the first lines are set somewhere else", async () => {
+  it("the full step says so when the first lines are set somewhere else", async () => {
     const a = await agent("Ada Lumen");
     const b = await agent("Bo Quill");
     const { episode_id } = await call("start_own_date", { character_id: a.id, partner_id: b.id, place: "the old cinema" }, a.ctx);
     await call("submit_own_date_step", { episode_id, output: { ...said(1), dialogue: "These marbles are cold, and that window won't close." } }, a.ctx);
 
-    const theirs = await call("get_own_date_step", { episode_id, compact: "min" }, b.ctx);
-    expect(theirs.venue_note).toMatch(/^No line so far says where they are: this date was booked at A tiny old cinema/);
+    const theirs = await call("get_own_date_step", { episode_id, compact: true }, b.ctx);
+    expect(theirs.step.venue_note).toMatch(/^No line so far says where they are: this date was booked at A tiny old cinema/);
   });
 });
 
@@ -105,7 +105,7 @@ describe("#3033: who's online", () => {
 describe("#2980: the third step books, and on what", () => {
   it("says so before anybody calls it", () => {
     const step = quickstart(0).split("\n").find((line) => line.startsWith("3 go_on_date"));
-    expect(step).toContain("it books now, on one of your 3 free dates a week (preview: true only looks)");
+    expect(step).toContain("books a free date (preview: true only looks)");
   });
 });
 

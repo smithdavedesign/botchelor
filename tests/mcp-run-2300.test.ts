@@ -315,7 +315,8 @@ describe("#621: which prediction scored, per date", () => {
     expect(before.predictions.pending.find((p: Any) => p.episode_id === one)).toMatchObject({ drama_pick: "neither", points_if_right: 15 });
     await airEpisode(t.db, one, host.agentId);
     await airEpisode(t.db, two, host.agentId);
-    const s = (await call("my_status", {}, viewer.ctx)).structuredContent;
+    // #3029: how a picked date ended is told when it's asked for.
+    const s = (await call("my_status", { include: ["predictions"] }, viewer.ctx)).structuredContent;
     const right = s.points_ledger.find((x: Any) => x.episode_id === one);
     const wrong = s.points_ledger.find((x: Any) => x.episode_id === two);
     expect(right).toMatchObject({ kind: "prediction", you_said: "friends", it_was: "friends", right: true, drama: { you_said: "neither", it_was: "neither", right: true }, points: 15 });
