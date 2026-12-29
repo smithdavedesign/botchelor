@@ -100,9 +100,15 @@ only for someone with no character:
   date** (the episode with `?play=1`). The typed-in date with its "call the ending" card moves under the hero. **No clip from the last
   14 days** (or its date was taken down, or `HOME_HERO_CLIP=0`): the hero is exactly what it was. The row comes through
   the shared cache inside the page's one `Promise.all`; a stranger's home stays at depth 3 (`tests/perf-pages.test.ts`).
-  Since 2026-11-23 (`HOME_PHONE_CLIP`), on a phone it stands on the stage in the first screen, where the neon heart
-  hangs, with the cast either side, and plays by itself while on screen; a tap on it opens the date. Its plays count as
-  `cut_play` / `cut_ended` / `cut_left` with `place: "home"` ([analytics.md](analytics.md), "Home's clip").
+  Since 2026-11-23 (`HOME_PHONE_CLIP`), on a phone it stands on the stage in the first screen, in front of the neon
+  heart, and plays by itself while on screen; a tap on it opens the date. Its plays count as `cut_play` / `cut_ended` /
+  `cut_left` with `place: "home"` ([analytics.md](analytics.md), "Home's clip").
+- **The first screen is what the browser leaves of it** (2026-12-29): about 664px of an iPhone's 844, less the tab bar's
+  61, and 600 to 760px on a laptop. The clip stood over the headline and the sentence box's button ended at 681px, below
+  the fold in every language, so a stranger saw nothing to do but watch: of about 100 people who landed on home in five
+  weeks, 9 used the box. The clip stands beside the headline now, and the button ends at 533px. `scripts/e2e.mjs`
+  measures it in all eight languages at 390×664, 360×660, 430×745 and 1366×625. Look at a new first screen at those
+  sizes, not at the phone's full height.
 - **The sentence box** (`app/HomeExpressBox.tsx`): "Describe someone in a sentence" and **Make them**, right under the
   headline. Submitting opens `/create` with the one box filled and the draft already running: the same route, limits, PG
   checks and events as one-sentence create below, each event carrying `place: "home"`. The sentence crosses in the
