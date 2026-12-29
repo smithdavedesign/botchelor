@@ -65,7 +65,7 @@ export default async function AdviceQuestionPage({ params, searchParams }: Props
           who: x.who,
           name: x.name,
           first: x.first,
-          archetype: x.archetype,
+          archetype: t(x.archetype),
           chair: x.chair,
           text: x.text,
           votes: x.votes,

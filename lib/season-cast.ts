@@ -24,6 +24,7 @@ import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { HOUSE_CHARACTERS, type HouseCharacter } from "./house";
 import { DEFAULT_LOCALE, HTML_LANG, type Locale } from "./i18n/locales";
+import { msg } from "./i18n/translate";
 import { popularity } from "./reviews";
 import { seasonMonthWords } from "./season-clock";
 import { MONTHLY_FROM, previousSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
@@ -500,8 +501,8 @@ export async function seasonCastCards(db: Db, now: Date = new Date()): Promise<C
     const fan = fans.includes(id);
     // On a Botchelor season the cards bill who's who in the format: the lead, then the suitors (lib/ceremony.ts).
     const cast = leadAndSuitors(now);
-    const role = cast ? (id === cast.lead ? "The lead" : "Suitor") : null;
-    return [{ id, name: r.name, age: r.age, bio: r.bio, traits: r.traits, archetype: role ?? house?.archetype ?? r.archetype ?? (fan ? "Fan pick" : "The newcomer"), hue: r.hue ?? house?.hue ?? 200, fan, portrait: r.portrait }];
+    const role = cast ? (id === cast.lead ? msg("The lead") : msg("Suitor")) : null;
+    return [{ id, name: r.name, age: r.age, bio: r.bio, traits: r.traits, archetype: role ?? house?.archetype ?? r.archetype ?? (fan ? msg("Fan pick") : msg("The newcomer")), hue: r.hue ?? house?.hue ?? 200, fan, portrait: r.portrait }];
   });
 }
 

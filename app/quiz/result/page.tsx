@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import Avatar from "@/app/Avatar";
 import ShareButton from "@/app/ShareButton";
 import { castIn } from "@/lib/cast-words";
-import { getMetaT, getT } from "@/lib/i18n/server";
+import { getLocale, getMetaLocale, getMetaT, getT } from "@/lib/i18n/server";
+import { midSentence } from "@/lib/i18n/words";
 import { shortName } from "@/lib/names";
 import { pageMetadata } from "@/lib/seo";
 import { readTypeAnswers, TYPE_QUIZ_PATH, typeQuizCardPath, typeQuizResultHref, typeQuizTextHref, typeResult } from "@/lib/type-quiz";
@@ -20,7 +21,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return {
     ...pageMetadata({
       title,
-      description: t("{name}, {archetype}, came out of eight questions about what I like in a date. Take the quiz and see who you get.", { name: match.name, archetype: match.archetype.toLowerCase() }),
+      description: t("{name}, {archetype}, came out of eight questions about what I like in a date. Take the quiz and see who you get.", { name: match.name, archetype: midSentence(await getMetaLocale(), t(match.archetype)) }),
       path: TYPE_QUIZ_PATH,
       image: { url: typeQuizCardPath(match.id), width: 1200, height: 630, alt: title },
     }),
@@ -52,7 +53,7 @@ export default async function TypeQuizResultPage({ searchParams }: Props) {
           <div>
             <p className="muted small type-quiz-is">{t("Your type is")}</p>
             <h1>{match.name}</h1>
-            <p className="type-quiz-archetype">{`${match.archetype}, ${match.age}`}</p>
+            <p className="type-quiz-archetype">{`${t(match.archetype)}, ${match.age}`}</p>
           </div>
         </div>
         <div className="chem-score chem-second_date" data-score={score}>
@@ -98,7 +99,7 @@ export default async function TypeQuizResultPage({ searchParams }: Props) {
         {runnerUp && (
           <p>
             {t("A close second:")} <Link href={`/characters/${runnerUp.id}`}>{runnerUp.name}</Link>
-            {`, ${runnerUp.archetype.toLowerCase()}.`}
+            {`, ${midSentence(await getLocale(), t(runnerUp.archetype))}.`}
           </p>
         )}
         <p className="muted small">

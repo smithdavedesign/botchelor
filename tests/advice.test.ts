@@ -4,10 +4,11 @@
 import { randomUUID } from "node:crypto";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+const visitor = vi.hoisted(() => ({ locale: "en" }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }),
+  cookies: async () => ({ get: (name: string) => (name === "bz_lang" ? { name, value: visitor.locale } : undefined), has: () => false, getAll: () => [] }),
   headers: async () => new Headers(),
 }));
 vi.mock("next/navigation", async (original) => ({
@@ -47,6 +48,7 @@ import {
   publishedAdvice,
 } from "@/lib/advice";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { tFor } from "@/lib/i18n/server";
 import { PUBLIC_PATHS } from "@/lib/site";
 import { isUngatedPath } from "@/proxy";
 import { BASE_URL, jsonRequest, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -280,6 +282,19 @@ describe("the pages", () => {
     expect(text(html)).toMatch(/Asked by the crew/);
     expect((html.match(/data-track="advice-vote"/g) ?? []).length).toBe(3);
     await expect(render(AdviceQuestionPage({ params: Promise.resolve({ slug: "nope" }), searchParams: Promise.resolve({}) }))).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("says who gave each take in the reader's language", async () => {
+    visitor.locale = "es";
+    onTestFinished(() => void (visitor.locale = "en"));
+    const s = ADVICE_STARTERS[0];
+    const html = await render(AdviceQuestionPage({ params: Promise.resolve({ slug: s.slug }), searchParams: Promise.resolve({}) }));
+
+    for (const { who } of s.answers) {
+      const { archetype } = HOUSE_CHARACTERS.find((c) => c.id === who)!;
+      expect(html).toContain(` · ${tFor("es")(archetype)}`);
+      expect(html).not.toContain(archetype);
+    }
   });
 
   it("the share card is a picture for a published question and a 404 for anything else", async () => {

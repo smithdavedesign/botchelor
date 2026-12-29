@@ -2,10 +2,11 @@
 // cast's faces, the month clock, the Reunion and tonight) and lists each finale as a card with its golden couple and three
 // numbers; a finale (/shows/botchelor/october-2026) is a wide page led by a title card, the golden couple large over the place of
 // their best date, with the six numbers in one row and every section still there.
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
+const visitor = vi.hoisted(() => ({ locale: "en" }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }),
+  cookies: async () => ({ get: (name: string) => (name === "bz_lang" ? { name, value: visitor.locale } : undefined), has: () => false, getAll: () => [] }),
   headers: async () => new Headers(),
 }));
 vi.mock("next/navigation", async (original) => ({
@@ -20,7 +21,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { english } from "@/lib/i18n/translate";
 import { clockWords } from "@/lib/season-clock";
+import { seasonCastCards } from "@/lib/season-cast";
 import { seasonArc, seasonFormat } from "@/lib/season-format";
+import { tFor } from "@/lib/i18n/server";
 import { venueBackdrop } from "@/lib/portraits";
 import { placeOf, type RecapEpisode } from "@/lib/season-recap";
 import { DATE_VENUES, EXTRA_VENUES } from "@/lib/venues";
@@ -168,6 +171,22 @@ describe("the season pages", () => {
     expect(html).toContain("Said goodbye");
     expect(html).toContain("Stays for Season 2");
     expect(html).toContain('href="/reunion"');
+  });
+
+  it("while the next season runs, says who its cast are in the reader's language", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-03T12:00:00Z"), toFake: ["Date"] });
+    visitor.locale = "es";
+    onTestFinished(() => {
+      vi.useRealTimers();
+      visitor.locale = "en";
+    });
+
+    const { default: SeasonPage } = await import("@/app/shows/botchelor/[slug]/page");
+    const read = section(await render(await SeasonPage({ params: Promise.resolve({ slug: "october-2026" }) })), '<ul class="season-next-cast">', "</ul>");
+    const cast = (await seasonCastCards(t.db)).filter((c) => read.includes(c.name));
+    expect(cast.length).toBeGreaterThan(1);
+    for (const { archetype } of cast) expect(read).not.toContain(archetype);
+    expect(cast.some(({ archetype }) => read.includes(`>${tFor("es")(archetype)}<`))).toBe(true);
   });
 
   it("the index leads with the running season's title card and lists October's finale as a card with its golden couple and three numbers", async () => {

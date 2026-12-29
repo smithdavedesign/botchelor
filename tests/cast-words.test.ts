@@ -34,6 +34,7 @@ describe("the cast's profiles", () => {
         expect(wholeSentences(said[line], MAX[line]), `${c.id} ${line}`).toBe(said[line]);
       }
 
+      expect(tFor(lang)(c.archetype), c.id).not.toBe(c.archetype);
       expect(new Set(said.traits).size, `${c.id}: ${said.traits.join(", ")}`).toBe(c.traits.length);
       expect(said.traits.join(), c.id).not.toContain("|");
     }

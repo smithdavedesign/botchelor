@@ -13,7 +13,7 @@ import { formFor, labelIn, type Gender } from "./i18n/words";
 /** The lines of a profile, as its page shows them. A dealbreaker isn't one: it's for the others to find out. */
 const LINES = ["bio", "appearance", "want", "voice"] as const;
 
-type CastMember = Pick<HouseCharacter, "id" | "pronouns" | "traits" | (typeof LINES)[number]>;
+type CastMember = Pick<HouseCharacter, "id" | "pronouns" | "archetype" | "traits" | (typeof LINES)[number]>;
 
 /** Whatever a page has of a profile. One without the pronouns has the ones the cast member goes by. */
 type Profile = { id: string; pronouns?: string | null; traits?: readonly string[] } & { [line in (typeof LINES)[number]]?: string | null };
@@ -26,6 +26,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-barnaby",
     pronouns: "he/him",
+    archetype: "The horologist",
     bio: "A master clockmaker who talks to grandfather clocks to keep them from getting homesick. He once missed his own birthday because he got distracted fixing the town hall chime.",
     traits: ["patient", "observant", "sentimental"],
     want: "Someone who appreciates silence as much as a good tick",
@@ -35,6 +36,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-bartholomew",
     pronouns: "he/him",
+    archetype: "The restorer",
     bio: "A professional restorer of antique taxidermy who once spent six months posing as the rival of a charismatic ballroom instructor to win a high-stakes local raffle for a vintage tandem bicycle. He carries a pocketful of mothballs and a deep suspicion of anyone who moves too gracefully. Now he's here to win the actual show, or at least figure out where Rowena hid his half of the bicycle.",
     traits: ["meticulous", "stubborn", "sentimental"],
     want: "Someone who doesn't mind a house that smells faintly of cedar and old felt",
@@ -44,6 +46,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-bramwell",
     pronouns: "he/him",
+    archetype: "The industrialist",
     bio: "A professional fog-horn restorer who insists that metal has feelings if you yell at it politely. He once faked a three-month engagement to a sundial maker just to bypass a municipal permit office queue. Now he is back to reclaim his dignity and some missing tools.",
     traits: ["stubborn", "methodical", "loud"],
     want: "Someone who appreciates a well-calibrated brass reed",
@@ -53,6 +56,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-cyrus",
     pronouns: "he/him",
+    archetype: "The meteorologist",
     bio: "A professional fog machine technician who spent ten years chasing indoor thunderstorms for touring rock bands. Now he designs micro-climates for boutique terrariums and refuses to trust any weather forecast that doesn't smell like ozone. He once faked a six-month engagement with Hester Quayle just to win a lifetime supply of artisanal peat moss.",
     traits: ["atmospheric", "meticulous", "restless"],
     want: "Someone who appreciates a well-timed mist.",
@@ -62,6 +66,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-dash",
     pronouns: "he/him",
+    archetype: "The Producer's Ghost",
     bio: "A former reality-dating contestant who still looks for the camera and asks for a retake whenever a moment goes awkward.",
     traits: ["charming", "self-aware", "slightly haunted"],
     want: "One date that isn't for an audience",
@@ -71,6 +76,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-gideon",
     pronouns: "he/him",
+    archetype: "The horologist",
     bio: "A competitive antique restorer specializing in Victorian mechanical toys. He once spent a furious weekend outbidding Rowena Finch for a cursed jack-in-the-box at an estate sale. Now he's here to finally prove his restorations have more soul than her stuffed badgers.",
     traits: ["precise", "stubborn", "passionate"],
     want: "Someone who appreciates the intricate machinery of a properly wound music box.",
@@ -80,6 +86,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-hester",
     pronouns: "she/her",
+    archetype: "The Deadpan Competitor",
     bio: "A sundial maker who has spent eleven years insisting the sun is the only honest clock. She has lost the Ashcombe Timepiece Prize to the same man for six years running and keeps the runner-up rosette pinned above her kettle as a reminder. Her workshop runs on daylight, which makes her punctual and deeply unreliable after dark.",
     traits: ["stubborn", "precise", "wry"],
     want: "A rival who will argue the shadow with her and still bring a flask.",
@@ -89,6 +96,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-maren",
     pronouns: "they/them",
+    archetype: "The Quiet Witness",
     bio: "A professional mourner for hire who can cry on cue and no longer knows which tears are theirs.",
     traits: ["tender", "observant", "guarded"],
     want: "To feel one thing that isn't a job",
@@ -98,6 +106,7 @@ const SUITORS: readonly CastMember[] = [
   {
     id: "house-rowena",
     pronouns: "she/her",
+    archetype: "The taxidermist",
     bio: "A professional restorer of antique taxidermy who once spent six months posing as the fiancée of a charismatic ballroom instructor to win a high-stakes local raffle for a vintage tandem bicycle. She carries a pocketful of mothballs and a deep suspicion of anyone who moves too gracefully. Now she's here to win the actual show, or at least figure out where Teo hid her half of the bicycle.",
     traits: ["methodical", "sharp", "unflappable"],
     want: "Someone who doesn't mind a bit of arsenic in the furniture",
@@ -114,8 +123,11 @@ const WHOLE = new Map([["dry", "dry-witted"]]);
 /** Their traits. A translation may give one in three forms (lib/i18n/words.ts formFor), for whoever has it. */
 export const CAST_TRAITS: ReadonlySet<string> = new Set(CAST.flatMap((c) => c.traits.map((trait) => WHOLE.get(trait) ?? trait)));
 
-/** Everything their profiles say, for the catalogs. */
-export const castStrings = (): string[] => [...CAST.flatMap((c) => LINES.map((line) => c[line])), ...CAST_TRAITS];
+/**
+ * Everything their profiles say, for the catalogs, and the type each one plays. A type is the show's own word whoever has
+ * it (a guest's is "Fan pick", a lead season's "Suitor"), so a page says it with a plain t() and castIn leaves it alone.
+ */
+export const castStrings = (): string[] => [...CAST.flatMap((c) => [c.archetype, ...LINES.map((line) => c[line])]), ...CAST_TRAITS];
 
 const FORM = new Map<string, Gender>([
   ["she/her", "feminine"],

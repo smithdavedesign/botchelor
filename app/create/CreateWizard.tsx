@@ -133,6 +133,7 @@ export type Partner = {
   age: number;
   bio: string;
   traits: string[];
+  /** The type they play, as the page says it: in the reader's language. */
   archetype?: string;
   hue?: number | null;
   premium?: boolean;
@@ -2660,7 +2661,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
         <CharacterName character={{ id: p.id, name: p.name, hue: p.hue ?? null, house: true, portrait: p.portrait ?? null }} avatar={false} strong />
         <span className="send-row-sub">
           {p.age}
-          {p.archetype && ` · ${tr(p.archetype)}`}
+          {p.archetype && ` · ${p.archetype}`}
           {p.premium && ` · ${tr("Premium · yours")}`}
         </span>
         {partnerTag(p.id)}

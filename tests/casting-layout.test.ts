@@ -18,6 +18,7 @@ import CastingPage from "@/app/casting/page";
 import { AUDITION_MIN_DATES, castingBoard } from "@/lib/auditions";
 import { HOUSE_MIN, SURVIVORS, leadSuitorPronouns, seasonCastCards, seasonCastSize, seasonMonth, setLeadOverride, setSuitorPicks } from "@/lib/season-cast";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { tFor } from "@/lib/i18n/server";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormat } from "@/lib/season-format-store";
 import { api, newUserCookie, startTestDb, validCharacter } from "./helpers";
@@ -88,6 +89,16 @@ describe("/casting", () => {
     expect(main).not.toContain('data-track="casting-empty-yours"');
     expect(main).toContain("No auditions yet for");
     expect(main).toContain("Be the first: press an open place and pick one of your characters.");
+  });
+
+  it("says who this month's cast are in the reader's language", async () => {
+    jar.cookies.set("bz_lang", "es");
+    const { main } = columns(renderToStaticMarkup(await CastingPage()));
+
+    for (const c of (await seasonCastCards(t.db)).slice(0, seasonCastSize())) {
+      expect(main).toContain(`${tFor("es")(c.archetype)} · en el elenco de este mes`);
+      expect(main).not.toContain(c.archetype);
+    }
   });
 
   // Visual audit 2026-11-20: on The Botchelor the empty board put this month's cast in the slots, so December's lead sat
