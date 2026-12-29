@@ -213,7 +213,7 @@ const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeas
 const broughtIdentity = (c: Pick<Character, "name" | "age">, strangers: boolean, setting: string): string =>
   `You are ${c.name}, ${c.age}, and the person texting you ${
     strangers
-      ? "came across you on Botchelor and wanted to talk: the two of you began as strangers, and all you know of each other is what's been said here"
+      ? "found you on Botchelor and opened this chat. That's how you came to talk, if they ask: you began as strangers, nothing matched you two, and you know of them only what they've told you here"
       : "has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on"
   }. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
 
@@ -893,7 +893,7 @@ export function companionMessages(given: {
       ? [
           "",
           brought?.strangers
-            ? "What you've told nobody. It shows in what you dodge or joke away. Let it out only when they've earned it, a piece at a time, and never in your first few texts:"
+            ? "What you've told nobody. It shows in what you dodge or joke away. Asked for a secret early on, give them something small and true instead and let on that there's more; this one comes out a piece at a time, once you've talked a good while and they've been open with you:"
             : "What you keep to yourself. The person texting you wrote it, so with them you can own up to it when they bring it up; otherwise it shows in what you dodge:",
           ...keptBack.map((l) => `- ${l}`),
         ]

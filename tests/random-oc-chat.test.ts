@@ -191,7 +191,7 @@ describe("having one text you", () => {
   it("stops at so many an hour, and says so in words that fit", async () => {
     const id = crypto.randomUUID();
 
-    for (let i = 0; i < BRING_LIMITS.perHour; i++) await countHit(t.db, "bring", id);
+    for (let i = 0; i < BRING_LIMITS.perHour; i++) await countHit(t.db, "bring:person", id);
     const { status, body } = await press(grown(signedInCookie(id)));
     expect([status, body.error, body.message]).toEqual([429, "rate_limited", "That's a lot of new conversations for now. Come back in a bit."]);
   });
@@ -237,8 +237,9 @@ describe("its first text", () => {
 
     const [system, cue] = [asked[0]![0]!.content, asked[0]!.at(-1)!.content];
     expect(cue).toBe(broughtCue({ left: [], strangers: true }));
-    expect(system).toContain("the two of you began as strangers");
-    expect(system).toContain(`What you've told nobody. It shows in what you dodge or joke away. Let it out only when they've earned it, a piece at a time, and never in your first few texts:\n- ${openSentence(OC.secret)}`);
+    expect(system).toContain("you began as strangers");
+    expect(system).toMatch(/What you've told nobody\. [^\n]+ once you've talked a good while and they've been open with you:\n- /);
+    expect(system).toContain(`\n- ${openSentence(OC.secret)}`);
 
     // They've no past here or anywhere, nobody wrote its sheet that it knows of, and it isn't on the show.
     for (const never of ["another app", "go back", "wrote your sheet", "made you", "left off", "they send you on your dates"]) expect(`${system} ${cue}`, never).not.toContain(never);
@@ -263,7 +264,7 @@ describe("its first text", () => {
     const r = await sendMessage(t.db, id, thread_id, "Trouble, please.");
     expect(r.ok && r.view).toMatchObject({ brought: "new", bond: { level: 2 } });
     const system = asked.at(-1)![0]!.content;
-    expect(system).toContain("the two of you began as strangers");
+    expect(system).toContain("you began as strangers");
     expect(system).not.toContain("You and the person texting you go back further than what's written here");
   });
 });
