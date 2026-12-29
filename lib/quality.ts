@@ -126,6 +126,8 @@ export type QualityContext = {
   shared?: string;
   /** Extra private text per side beyond the sheet — this date's secret agenda and the owner's note. */
   secrets?: [string[], string[]];
+  /** Engine v8: the side whose dealbreaker the other does on this date (lib/date-turn.ts), so both of them talk about it. */
+  crossed?: "a" | "b" | null;
 };
 
 export type LineIssues = {
@@ -477,7 +479,9 @@ export function lineIssues(
   const other = characters[o];
   const text = line.dialogue;
   const lineTokens = tokens(text);
-  const shared = new Set(contentWords(ctx.shared ?? "", 3));
+  // What was done at the table is for both of them to name: neither a leak nor a private note read out.
+  const crossed = ctx.crossed ? characters[ctx.crossed === "a" ? 0 : 1].dealbreaker : "";
+  const shared = new Set(contentWords(`${ctx.shared ?? ""} ${crossed}`, 3));
 
   // What the other has said so far is fair game; their profile is not.
   const theirLines = before.filter((t) => t.side !== line.side);
@@ -503,7 +507,7 @@ export function lineIssues(
     new RegExp(`\\b(i'm|i am|im)\\s+(?:so\\s+|very\\s+|pretty\\s+|really\\s+|just\\s+|an?\\s+)?(${ownTraits})\\b`, "i").test(text);
 
   // Reciting your own private notes: a 3-word run from your dealbreaker, soul, agenda or the owner's note.
-  const myPrivate = [self.dealbreaker, soulText(self), ...(ctx.secrets?.[s] ?? [])].filter(Boolean);
+  const myPrivate = [ctx.crossed === line.side ? "" : self.dealbreaker, soulText(self), ...(ctx.secrets?.[s] ?? [])].filter(Boolean);
   const privateGrams = new Set(myPrivate.flatMap((p) => [...ngrams(contentWords(p, 3), 2)]));
   const selfQuote = [...ngrams(contentWords(text, 3), 2)].some((g) => privateGrams.has(g));
 

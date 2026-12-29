@@ -17,7 +17,8 @@
  *   h-overflow           the page scrolls sideways
  *   offscreen            a control hanging past the edge of the viewport
  *   clipped-text         text cut off by its box with no ellipsis
- *   (and scripts/layout-audit.mjs's newer rules: clipped-control, overlap, ellipsis-cut, icon-only)
+ *   (and scripts/layout-audit.mjs's newer rules: clipped-control, overlap, ellipsis-cut, icon-only,
+ *   slider-squeezed)
  *   broken-image         an image that failed to load
  *   console-error        a page error or console error
  *

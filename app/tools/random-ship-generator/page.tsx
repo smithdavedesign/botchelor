@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
+import { breakable } from "@/app/breakable";
 import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import { getDb } from "@/lib/db";
@@ -99,7 +100,7 @@ export default async function RandomShipGeneratorPage({ searchParams }: Props) {
         <p className="kicker">
           <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
         </p>
-        <h1>{t("Random ship generator")}</h1>
+        <h1>{breakable(t("Random ship generator"))}</h1>
         <p className="lede">
           {t("One click, two characters, one ship: their ship name and how well they'd get on. Some pairs come from the show's cast, the rest from the random OC generator.")}
         </p>

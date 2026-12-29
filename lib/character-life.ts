@@ -36,6 +36,7 @@ import { firstDateFormat, pickFirstPartner } from "./first-date";
 import { PREMIUM_HOUSE_CHARACTERS, type HouseCharacter } from "./house";
 import { internalRequest } from "./http";
 import { paidDatesPerDay, paidDatesToday } from "./limits";
+import { shortName } from "./names";
 import { notify } from "./notifications";
 import { loadOurIds } from "./our-traffic";
 import { takenSql } from "./partners";
@@ -62,7 +63,7 @@ export const WEEK_DAYS = 7;
 export const WEEK_BATCH = 50;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+const firstNameOf = (name: string) => shortName(name) || name;
 
 /** Today's cap on life dates: LIFE_DATES_PER_DAY (0 turns them off), else the default. */
 export function lifeDatesPerDay(env: Record<string, string | undefined> = process.env): number {
@@ -237,13 +238,15 @@ export function lifeLines(ep: LifeDateEpisode): string[] {
   const opener = `I went out with ${them}${where} while you were gone. The house set it up.`;
   const liked = cueOf(ep.mine?.want_met);
   const off = cueOf(ep.mine?.dealbreaker_hit);
+  // Engine v8: they did its dealbreaker on the date itself.
+  const did = ep.mine?.crossed ? `${them} did the one thing I can't stand.` : null;
   switch (ep.ending) {
     case "second_date":
       return [opener, ep.reflection ?? (liked ? `It went well. There was a moment around ${quote(liked)} where I caught myself smiling.` : `It went well. ${them} wants to see me again, and I think I do too.`), `Want me to see ${them} again?`];
     case "friends":
-      return [opener, ep.reflection ?? (off ? `Nice enough, but the bit about ${quote(off)} put me off. Friends is where it lands.` : "Nice enough, honestly. Friends is where it lands."), "Should I let the house pick again, or do you have someone in mind?"];
+      return [opener, ep.reflection ?? (did ? `Nice enough, but ${did} Friends is where it lands.` : off ? `Nice enough, but the bit about ${quote(off)} put me off. Friends is where it lands.` : "Nice enough, honestly. Friends is where it lands."), "Should I let the house pick again, or do you have someone in mind?"];
     case "disaster":
-      return [opener, ep.reflection ?? (off ? `${quote(off)} was the moment it went sideways. It did not recover.` : "It went about as badly as it could. I'm still a bit wound up."), "Next time, will you pick?"];
+      return [opener, ep.reflection ?? (did ? `${did} It did not recover.` : off ? `${quote(off)} was the moment it went sideways. It did not recover.` : "It went about as badly as it could. I'm still a bit wound up."), "Next time, will you pick?"];
   }
 }
 

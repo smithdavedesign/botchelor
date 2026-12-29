@@ -112,6 +112,7 @@ export async function writeMissingAfterglow(db: Db, episodeId: string, opts: { m
     nudges: { a: r.setup?.nudge_a ?? null, b: r.setup?.nudge_b ?? null },
     avoidVenues: r.setup?.avoid_venues ?? [],
     venueOverride: r.setup?.venue,
+    crossings: r.setup?.crossings ?? null,
     agreedPlan: r.setup?.agreed_plan ?? null,
     table: r.setup?.table ?? null,
     roleplay: r.setup?.roleplay ?? null,

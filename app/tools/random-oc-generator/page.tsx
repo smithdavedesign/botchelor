@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { breakable } from "@/app/breakable";
 import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import { chemistryResultHref } from "@/lib/chemistry-test";
@@ -79,7 +80,7 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
         <p className="kicker">
           <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
         </p>
-        <h1>{t("Random OC generator")}</h1>
+        <h1>{breakable(t("Random OC generator"))}</h1>
         <p className="lede">
           {t("A whole original character in one click: a name, an age, who they are, three traits, what they want in love, what they can't stand and a secret. Six at a time, as many times as you like.")}
         </p>

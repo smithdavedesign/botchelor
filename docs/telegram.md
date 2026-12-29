@@ -37,6 +37,11 @@ Words only. No pictures, voice notes or scenes' pictures go to Telegram (a text 
 site), the bot reads no pictures or voice, and it says nothing in a group. After Dark never leaves the site: a text
 about a picture kept there (`lib/locked-picture-texts.ts`) isn't sent to Telegram.
 
+A text whose words the site keeps off its own notification (one asking after something private,
+`lib/follow-up-texts.ts`) arrives as "{name} texted you", the same neutral line the site's notification has, and a
+button to read it on the site. A message sent without a sound still shows its words on a locked phone, and a spoiler
+relies on each phone's app to hide it, so the words themselves aren't sent.
+
 ## Telegram's payment rule
 
 Read 2026-12-21, on Telegram's own pages. Digital goods and services sold in a bot are paid for in Telegram Stars and

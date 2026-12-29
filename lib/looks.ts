@@ -581,6 +581,36 @@ export function isLooksLine(line: string | null | undefined, l: Looks | undefine
  */
 export const withoutLooksNoun = (line: string): string => line.replace(/(^|,\s*)(\p{Lu}[\p{L}-]*(?: \p{Lu}[\p{L}-]*)?) (?:man|woman|person)(?=\s*(?:,|$))/gu, "$1$2");
 
+/** Words for a mood, as a look line uses them ("calm grey eyes", "bright and hopeful", "a stern face"). */
+const MOOD =
+  "(?:amused|angry|anxious|bored|bright|brooding|calm|cheerful|commanding|confident|curious|determined|dreamy|easy|fierce|focused|friendly|gentle|happy|haunted|hopeful|intense|kind|knowing|laughing|melancholy|mischievous|nervous|piercing|playful|proud|relaxed|sad|sceptical|serious|shy|skeptical|smiling|soft|soulful|sparkling|steady|stern|thoughtful|tired|twinkling|warm|wary|watchful|weary)";
+const MOOD_EYES = new RegExp(`(?:\\b${MOOD},?\\s+)+(?=(?:[\\w-]+\\s+){0,2}eyes\\b)`, "gi");
+const ONLY_MOOD = new RegExp(`^(?:an?\\s+)?(?:${MOOD}\\s+)*(?:${MOOD}|eyes|face|look|air|manner|presence)$`, "i");
+const EXPRESSION =
+  /\b(?:half-)?(?:smil(?:es?|ing)|grin(?:s|ning)?|smirk(?:s|ing)?|frown(?:s|ing)?|scowl(?:s|ing)?|pout(?:s|ing)?|squint(?:s|ing)?|sneer(?:s|ing)?|gaze|stare|glare|laughing|beaming|expression|(?:eye)?brows? (?:raised|arched|cocked|furrowed)|(?:raised|arched|cocked|furrowed) (?:eye)?brows?)\b(?! lines?\b)/i;
+
+/**
+ * A look line without the expression in it, for a picture that says which face they make. Left in, it won over the mood:
+ * a man told to grin kept the frown of his "intense focused eyes" (live, 2026-12-29). Features stay: smile lines, the
+ * colour of their eyes, the glasses they look over.
+ */
+export function withoutExpression(line: string): string {
+  let kept = "";
+  let joint = "";
+  // Phrase by phrase, each with what joined it to the last ("skin", ", ", "a wide grin", " and ", "a scar").
+  const parts = line.split(/(,\s+(?:and\s+|with\s+)?|\s+and\s+|\s+with\s+)/);
+  for (let i = 0; i < parts.length; i += 2) {
+    const before = parts[i - 1] ?? "";
+    const phrase = parts[i].replace(MOOD_EYES, "").trim();
+    // "a woman with a bright smile and red hair": the hair takes over the "with".
+    joint = /with/.test(joint) && /^\s+and/.test(before) ? joint : before;
+    if (!phrase || EXPRESSION.test(phrase) || ONLY_MOOD.test(phrase)) continue;
+    kept += (kept ? joint : "") + phrase;
+    joint = "";
+  }
+  return kept;
+}
+
 function appearanceLine(l: Looks | undefined, noun: boolean): string {
   if (!l?.gender) return "";
   const g = l.gender;

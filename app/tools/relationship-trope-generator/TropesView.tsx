@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { breakable } from "@/app/breakable";
 import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import type { PageWords } from "@/lib/i18n/words";
@@ -39,7 +40,7 @@ export default function TropesView({ mood, batch, names, words, faqData = false 
     <>
       <section className="card names-tool">
         <p className="kicker">{mood ? <Link href={to(tropesHref(null, 1, names))}>{t("Relationship trope generator")}</Link> : t("A free tool for shippers and writers")}</p>
-        <h1>{info ? t(info.title) : t("Relationship trope generator")}</h1>
+        <h1>{breakable(info ? t(info.title) : t("Relationship trope generator"))}</h1>
         <p className="lede">
           {info
             ? t(info.blurb)

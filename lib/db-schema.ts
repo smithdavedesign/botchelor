@@ -1614,6 +1614,8 @@ create table if not exists plan_events (
 );
 -- Hot takes the show derived once for a character with none of its own (lib/hot-takes.ts ensureHotTakes): {takes, source, at}.
 alter table characters add column if not exists hot_takes jsonb;
+-- Whether its dealbreaker may be acted out on a date, as the show's model read it (lib/dealbreaker-read.ts): {text, ok, at}.
+alter table characters add column if not exists dealbreaker_read jsonb;
 -- More endings (lib/ending-detail.ts): which kind of its ending a date had (one_sided, slow_burn, walked_out, ghosted,
 -- rivals), beside episodes.ending, which stays the family everything keys on. No check constraint: an unknown value
 -- reads as none (lib/rules.ts endingDetailOf), so a kind added later needs no migration.
@@ -5238,6 +5240,9 @@ alter table companion_messages add column if not exists form text check (form is
 alter table companion_messages add column if not exists draw text;
 -- A model-written reply's numbers (lib/companion.ts replyMeta): tokens, layer sizes, guards that fired. Never words.
 alter table companion_messages add column if not exists prompt_meta jsonb;
+-- How the character felt with a reply (lib/feelings.ts): up to three feelings, each 1-10, on the reply's first message.
+-- The next reply is written knowing them, and a picture of that moment draws the face that goes with them.
+alter table companion_messages add column if not exists feelings jsonb;
 -- Ideas for what to say (lib/companion-ideas.ts): up to three lines the person could send next, kept on the character's
 -- newest reply they answer (so a reload shows the same ones), and how many times they've been drawn for it (three at
 -- most). A delete that leaves a text's blank marker clears them with its words.

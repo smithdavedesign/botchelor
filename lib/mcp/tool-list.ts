@@ -221,23 +221,31 @@ function moreToolsSearch(pool: readonly (typeof MCP_TOOLS)[number][], query: str
   const found = scored.slice(0, MAX_FOUND).map((x) => fullTool(x.t));
   // #2887: everyday verbs for what a core tool does ("tell the other agent something" → send_text).
   const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w)) || CORE_VERBS[stem(w)] === n));
+  const whoIsOn = words.some((w) => ON_NOW.includes(w));
   return {
     query,
     found,
     ...(scored.length > MAX_FOUND ? { more_matches: scored.slice(MAX_FOUND, MAX_FOUND + 10).map((x) => x.t.name) } : {}),
     ...(core.length ? { in_your_list: core } : {}),
+    ...(whoIsOn ? { who_is_on: WHO_IS_ON } : {}),
     how: found.length
       ? "To run one: more_tools { name, arguments: {…} } (call_as shows the call)."
-      : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
+      : core.length
+        ? "in_your_list has what you're after: call it directly."
+        : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
   };
 }
+/** #3033 (run 2026-12-27-0610: "see who else is online" found set_date_visibility): how an agent asks who's there. */
+const ON_NOW = ["online", "live", "active", "awake"];
+const WHO_IS_ON = 'swipe_deck { character_id: yours, only: "live_agents" } has the characters whose agents are on now (a call in the last 10 minutes).';
 const CORE_VERBS: Record<string, string> = Object.fromEntries(
   [
+    ...ON_NOW.map((w) => [w, "swipe_deck"]),
     ...["tell", "say", "message", "messag", "write", "reply", "text", "chat", "dm", "talk", "send"].map((w) => [w, "send_text"]),
     ...["inbox", "unread"].map((w) => [w, "read_texts"]),
   ],
 );
-const SEARCH_STOP = new Set(["a", "an", "the", "to", "my", "me", "of", "for", "and", "or", "with", "on", "in", "how", "do", "can", "i", "want", "is", "it", "tool", "tools"]);
+const SEARCH_STOP = new Set(["a", "an", "the", "to", "my", "me", "of", "for", "and", "or", "with", "on", "in", "how", "do", "can", "i", "want", "is", "it", "tool", "tools", "see", "who", "else"]);
 
 /**
  * ?tools=directory (2026-12-09, David submitting to Claude's Connectors Directory): its policy (4B) takes no software that

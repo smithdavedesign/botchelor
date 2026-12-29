@@ -232,7 +232,7 @@ const SEARCH_TEXT = `lower(concat_ws(' ', c.name, c.bio, c.want, c.appearance, c
  * run: "search_characters should include every agent-made character open to dates"): with words to look for, the bound
  * comes after a first cut on them, so a match never falls off the end of the 300 newest.
  */
-async function candidates(db: Db, viewerId: string | null, openOnly: boolean, includeHouse: boolean, words: string[] = []): Promise<ProfileRow[]> {
+async function candidates(db: Db, viewerId: string | null, openOnly: boolean, includeHouse: boolean, words: string[] = [], among: string[] | null = null): Promise<ProfileRow[]> {
   const { rows } = await db.query<ProfileRow>(
     `select ${PUBLIC_COLUMNS}
        from characters c
@@ -242,9 +242,10 @@ async function candidates(db: Db, viewerId: string | null, openOnly: boolean, in
         -- A private character (characters.visibility) is never found by anyone else: it's listed by name only.
         and c.visibility <> 'private'
         and (cardinality($5::text[]) = 0 or ${SEARCH_TEXT} like any($5::text[]))
+        and ($6::text[] is null or c.id = any($6))
       order by c.is_house, c.created_at desc, c.id
       limit 300`,
-    [viewerId, includeHouse, openOnly, seasonCastIds(), words.map(likePattern)],
+    [viewerId, includeHouse, openOnly, seasonCastIds(), words.map(likePattern), among],
   );
   return rows;
 }
@@ -385,6 +386,8 @@ export async function findMatches(
   limit = 5,
   // The deck, the API and MCP show at most 20; the admin recast route ranks the whole pool (up to 200).
   max = 20,
+  // Only these are ranked (the house matchmaker's forty); null is everybody.
+  among: string[] | null = null,
 ): Promise<{ for: { id: string; name: string }; matches: Match[] } | null> {
   const mine = (
     await db.query<ProfileRow>(`select ${PUBLIC_COLUMNS} from characters c where c.id = $1 and c.owner_id = $2 and not c.is_house`, [characterId, viewerId])
@@ -392,7 +395,7 @@ export async function findMatches(
   if (!mine) return null;
   const me = toProfile(mine);
   // Only characters open to one like this one (lib/audience.ts): house characters are open to everyone.
-  const pool = (await candidates(db, viewerId, true, true)).filter((r) => r.is_house || audienceAllows(r.open_audience, mine.created_via)).map((r) => toProfile(r));
+  const pool = (await candidates(db, viewerId, true, true, [], among)).filter((r) => r.is_house || audienceAllows(r.open_audience, mine.created_via)).map((r) => toProfile(r));
   const matches = await rankFor(db, viewerId, me, pool);
   return { for: { id: me.id, name: me.name }, matches: matches.slice(0, Math.max(1, Math.min(max, limit))) };
 }

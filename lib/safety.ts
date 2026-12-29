@@ -224,6 +224,24 @@ function dropEnumerations(text: string): string {
   return text.replace(/\(\s*\d{1,2}(?:\s*[,-]\s*\d{1,2})*\s*\)/g, (m) => (puzzle || /[,-]/.test(m) ? " " : m));
 }
 
+// Three kisses at the end of a text ("hope you slept well xxx") were refused as porn until 2026-12-29. Kisses end what
+// somebody says: a line, a sentence, or the words before an emoji. After a word that makes them a thing ("videos xxx",
+// "it's xxx", "I love xxx") they stay what they were, and so does "xxx" in a name or on a sheet.
+const TALK_FIELDS: ReadonlySet<string> = new Set(["dialogue", "text", "line", "body", "message", "review", "reflection"]);
+const KISSES = /(?<![\p{L}\d])x(?: ?x){2,}(?![\p{L}\d])/giu;
+const AFTER_KISSES = /^\s*(?:$|[\n.!…)]|\p{Extended_Pictographic})/u;
+const XXX_IS_A_THING = new RegExp(
+  "(?:^|[^\\p{L}])(?:an?|the|some|any|my|your|our|their|of|into|is|very|rated|(?:it|that|this|he|she)['’]s|(?:send|show)(?: (?:me|us))?" +
+    "|i (?:really |also |just |do )?(?:love|like|want|need|enjoy|watch|prefer)" +
+    "|v[ií]deos?|pics?|pictures?|photos?|fotos?|films?|filmes?|movies?|pel[ií]culas?|clips?|content|contenido|conteúdo|sites?|cams?)\\s*$",
+  "iu",
+);
+function withoutKisses(text: string): string {
+  return text.replace(KISSES, (kisses: string, at: number, all: string) =>
+    AFTER_KISSES.test(all.slice(at + kisses.length)) && !XXX_IS_A_THING.test(all.slice(Math.max(0, at - 24), at)) ? " " : kisses,
+  );
+}
+
 /** " word word " with every non-alphanumeric run turned into one space, padded for whole-phrase matching. */
 function spaced(text: string): string {
   return ` ${text.replace(/[^a-z0-9]+/g, " ").trim()} `;
@@ -502,10 +520,12 @@ export function checkShowText(fields: Record<string, string | readonly string[] 
 export function trippedWords(text: string): string | null {
   const plain = spaced(fold(text));
   return (
-    classifyMatch(text)?.phrase ??
+    classifyMatch(withoutKisses(text))?.phrase ??
     firstMatch([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS], [plain]) ??
     firstTerm(SHOW_UNDRESS_TERMS, [plain]) ??
-    firstMatch([...SHOW_UNDRESS_PATTERNS, ...INNUENDO_PATTERNS], [plain])
+    firstMatch([...SHOW_UNDRESS_PATTERNS, ...INNUENDO_PATTERNS], [plain]) ??
+    classifyMatch(text)?.phrase ??
+    null
   );
 }
 
@@ -1054,7 +1074,7 @@ export function checkFields(fields: Record<string, string | readonly string[] | 
   for (const [field, value] of Object.entries(fields)) {
     const texts = value === undefined ? [] : typeof value === "string" ? [value] : value;
     for (const text of texts) {
-      const reason = classify(text);
+      const reason = classify(TALK_FIELDS.has(field) ? withoutKisses(text) : text);
       if (reason) return { ok: false, reason, field };
     }
   }

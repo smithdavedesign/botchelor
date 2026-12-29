@@ -596,6 +596,25 @@ h2 {
   letter-spacing: -0.01em;
 }
 
+/* Japanese has no spaces, so a heading or a button broke wherever its line was full, inside a word ("オリキャラ向 / け"):
+   break it between phrases. Korean has them, but a browser breaks between any two syllables: keep its words whole. In
+   both, a phrase or a word wider than its line still breaks, and in Japanese ("anywhere") a long phrase can't push its
+   grid column wider either. Japanese letters fill their whole box, so on a phone narrower than 400px a page's title is
+   a little smaller: eleven of them fit on a line at 320px. */
+:where(html:lang(ja) :is(h1, h2, h3, h4, button, .button, summary, label, legend)) {
+  word-break: auto-phrase;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+/* Its weight is a plain h1's: a class that sets its own size still wins. */
+:where(html:lang(ja)) h1 {
+  font-size: min(var(--text-display), 8vw);
+}
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 /* ---------------- header / footer ---------------- */
 
 .site-header {
@@ -13044,6 +13063,11 @@ main:has(> .episode-page) {
     display: inline;
   }
 }
+/* The line somebody can't stand (engine v8) can be something done, not said: then the caption is where it happens. */
+.episode-read .chat-crossed .chat-meta {
+  display: inline;
+  order: 0;
+}
 .episode-read.has-more:has(> .episode-read-more:not([open])) .chat-thread > .chat-item:nth-child(n + 5),
 .episode-read.has-more:has(> .episode-read-more:not([open])) .chat-walkout {
   display: none;
@@ -16321,7 +16345,8 @@ button.thread-menu-item:hover:not(:disabled) {
 }
 /* The diary cam on the confessional set, the camera rolling: a REC light in the corner (its words hidden from screen
    readers: it's set dressing). */
-.diary-cam-set {
+/* Both classes, because .on-set comes later and pads all four sides: without the room, the light sat on the first face. */
+.diary-cam-set.on-set {
   position: relative;
   padding-top: calc(var(--space-4) + 1.1rem);
 }
@@ -17637,6 +17662,11 @@ a.badge-flair {
 /* At least 24px tall to tap (WCAG 2.5.8): the plain chip is 23px (found by npm run e2e:visual, 2026-12-10). */
 .dials .chips button.chip { min-height: var(--space-5); }
 .dials .dials-text { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+/* Go deeper's temperament (app/create/TemperamentField.tsx): a label and value over each slider, its two ends under it,
+   so the bar keeps its whole width in every language. Names of its own: .temperament-row is the inner life's (above). */
+.feeling-scales .feeling-scale { display: grid; margin: var(--space-3) 0; }
+.feeling-scales .feeling-ends { display: flex; justify-content: space-between; gap: var(--space-3); }
+.feeling-scales .feeling-ends > :last-child { text-align: end; }
 /* Heartsease-on-Sea (docs/PRDs/heartsease-world.md): the tabloid, Swoon and the one "Heartsease today" row. */
 .tabloid-stories, .swoon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
 .tabloid-story, .swoon-post { margin: 0; }

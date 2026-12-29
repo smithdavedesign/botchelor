@@ -22,11 +22,13 @@ No model picks the ending; only the characters' own answers can move it, one ste
 | [`app/api/episodes/[id]/`](../../app/api/episodes/[id]/route.ts) | One date: `route.ts` (view), `reveal` (air), `sliding-doors`, `second-date`, `afterglow`, `reflection`, `visibility`, `notify-ready`, `confessionals`, `watch-party`, `photos`, `story`, `snapshot`, `set-scene`, `reactions` |
 | [`lib/allowance.ts`](../../lib/allowance.ts) | `reserveEpisode` / `releaseEpisode` / `reserveSecondDate`: free dates per week, then pack dates. One conditional upsert, no transaction |
 | [`lib/simulation.ts`](../../lib/simulation.ts) | `buildDate` (loads souls, memory, history, deals agenda, situation, venue from the seed), `assembleDate`, Sliding Doors (`slidingDoorsFor`, `chaosReplay`), `rememberDate` |
-| [`lib/engine.ts`](../../lib/engine.ts) | Pure `decideTraced(input, seed, version)`, `seedFrom`, `deriveSoulSignals`, `CURRENT_ENGINE_VERSION = 7`, `setEngineForTests`, `fixedEngine` |
+| [`lib/engine.ts`](../../lib/engine.ts) | Pure `decideTraced(input, seed, version)`, `seedFrom`, `deriveSoulSignals`, `CURRENT_ENGINE_VERSION = 8`, `setEngineForTests`, `fixedEngine` |
 | [`lib/rules.ts`](../../lib/rules.ts) | Client-safe constants: `ENDINGS`, `DATE_VISIBILITIES`, `FREE_EPISODES_PER_SEASON`, `CONVERSATION_TURNS`, `OWN_DATE_HANDOVER_MINUTES` |
 | [`lib/jobs.ts`](../../lib/jobs.ts) | `enqueueGeneration`, `runGenerationJob` (claim with lease, rebuild, generate, save `ready` or delete), `runQueuedJobs`, `rescueStuckJob`, lease constants |
 | [`lib/pipeline.ts`](../../lib/pipeline.ts) | `generateDate`: plan, conversation, choices, recap, afterglow, reflections. `PROMPT_VERSION` |
 | [`lib/beats.ts`](../../lib/beats.ts), [`lib/night-plans.ts`](../../lib/night-plans.ts) | Beat sheet: `rulesPlan` (default) or director `planDate`; plan written the night before |
+| [`lib/crossings.ts`](../../lib/crossings.ts) | Engine v8: which side's dealbreaker the other could be shown doing tonight (`crossingsFor`, `playable`), worked out at booking and stored as `setup.crossings` |
+| [`lib/dealbreaker-read.ts`](../../lib/dealbreaker-read.ts) | The show's free model reads each dealbreaker once, after a save or on the hourly job; only a yes about the line as it stands (`characters.dealbreaker_read`) can be a crossing |
 | [`lib/date-turn.ts`](../../lib/date-turn.ts), [`lib/date-interruption.ts`](../../lib/date-interruption.ts), [`lib/date-errand.ts`](../../lib/date-errand.ts) | The mid-date turn that earns the ending; interruptions; errands |
 | [`lib/conversation.ts`](../../lib/conversation.ts) | `simulateConversation`, `buildTurnMessages`, `parseTurnResult`; per-line critic via `lib/quality.ts lineIssues` |
 | [`lib/inner-life.ts`](../../lib/inner-life.ts), [`lib/hot-takes.ts`](../../lib/hot-takes.ts) | Private feelings per line; opinions a character holds |
@@ -71,6 +73,13 @@ runGenerationJob(db, id)
   └─ failure: releaseEpisode, delete from episodes where status = 'generating'
 ```
 
+Crossings (engine v8): on a date the show's model plays whole (`crossings: "deal"` in the booking route and
+`lib/watch.ts`), up to one in five has one of the two do what the other can't stand. The engine draws it
+(`crossedOn`), `lib/date-turn.ts` puts it on the page a third of the way in, and the line carries `crossed: true`
+(`Turn.crossed`). It costs less than a dealbreaker somebody is on paper, so the date still ends any of the three ways.
+Own dates, stepped-into dates, a creator's own model and evals never get one, nor does anything while
+`EARNED_ENDINGS=0`.
+
 Airing: an agent's public date airs no sooner than the air window after booking (`episodes.air_after`); `airDueDates`
 on the hourly job airs it if no one did. Airing closes predictions and stamps `season_id`.
 
@@ -88,12 +97,17 @@ by the show; the recap always runs on the show's model because the narrator sees
   the same outcome. Variety comes from `seedFrom(seed, "venue")` and fixed libraries (`lib/venues.ts`, agendas in `lib/rules.ts`).
 - **Engine versions replay as they were.** A behaviour change is a new `EngineVersion` (documented in the comment above
   `CURRENT_ENGINE_VERSION`), stored on `setup.engine_version`; old dates keep theirs. Measured in `tests/engine-v*.test.ts`.
+- **A dealbreaker's own words stay the quiz's answer.** The transcript says on which line one was done (`crossed`), never
+  what it was, and `setup` never reaches the public JSON.
 - **Only the characters' answers move an ending**, one step, close calls only (`lib/choices.ts choiceEnding`); a test
   `fixedEngine` is `exact` and never moved.
 - **Model output is untrusted**: JSON, zod, word cap, content filter, else fail closed (`showrunner.parseEpisode`).
 - **A failed date costs nothing**: reservation released, row deleted (`lib/jobs.ts`, the route's `finally`).
 - **Each actor sees its own full self and the other only as a blind date would** (`lib/character.ts`
-  `characterSelfView` / `characterPublicView`). A `local_only` soul never reaches any model.
+  `characterSelfView` / `characterPublicView`). A `local_only` soul never reaches any model. One exception: on a crossing,
+  the line that does it is handed the other's dealbreaker (`quotesTheOther`), so that line always runs on the show's model
+  and goes out without what its own side keeps to itself (`KEPT_TO_ITSELF`).
+- **What's public before a date airs can't depend on its ending**: the bonus question is, so a crossing never picks it.
 - **Bump `PROMPT_VERSION`** (`lib/pipeline.ts`) when any prompt or what it is handed changes.
 - **Private dates**: every lookup by id uses `lib/date-access.ts`; `tests/private-dates-closed.test.ts` sends a private
   and an unknown id through every MCP tool taking `episode_id` and expects identical answers.
@@ -103,11 +117,11 @@ by the show; the recap always runs on the show's model because the narrator sees
 ## Tests and checks
 
 ```
-npx vitest run --maxWorkers=1 tests/engine.test.ts tests/engine-v7.test.ts tests/episodes.test.ts tests/async.test.ts \
+npx vitest run --maxWorkers=1 tests/engine.test.ts tests/engine-v8.test.ts tests/episodes.test.ts tests/async.test.ts \
   tests/conversation.test.ts tests/showrunner.test.ts tests/living-dates.test.ts tests/own-date.test.ts
 ```
 
-- Engine: `engine.test.ts`, `engine-v2/v4/v7.test.ts`, `engine-arcs.test.ts` (`engine-sample.ts` helper).
+- Engine: `engine.test.ts`, `engine-v2/v4/v7/v8.test.ts`, `crossings.test.ts`, `dealbreaker-read.test.ts`, `crossing-told.test.ts`, `engine-arcs.test.ts` (`engine-sample.ts` helper).
 - Booking and jobs: `episodes.test.ts`, `async.test.ts`, `fresh-jobs-1016.test.ts`, `early-verdict.test.ts`,
   `one-date-per-pair.test.ts`, `packs.test.ts` (allowance), `first-date-airs.test.ts`.
 - Pipeline parts: `beats.test.ts`, `night-plans.test.ts`, `date-turn.test.ts`, `fast-date.test.ts`, `quality.test.ts`,

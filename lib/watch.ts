@@ -13,13 +13,14 @@
  *  - template: an always-on house-vs-house date; starts_at is null until the first viewer joins, then it
  *    plays on one shared clock — "join and the date starts" — so there is always something to drop into.
  */
-import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { airSeasonSql, fileDates, seasonKeysOn } from "./show-seasons";
 import { isInsider, showCrowd } from "./crowd-threshold";
 import { filmedSql, offShowDateSql, savedVisibilitySql } from "./brought";
 import { dateKeptToOwner, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
 import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql } from "./date-number";
+import { unmarked } from "./date-turn";
 import { decideTraced, seedFrom } from "./engine";
 import { introductionFor, type Introduction } from "./social/introductions";
 import { trackDateQuality } from "./analytics";
@@ -28,7 +29,7 @@ import { failureReason } from "./jobs";
 import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
 import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
-import { SHOW_ID } from "./show-id";
+import { notAnotherShowsSql } from "./show-id";
 import { portraitForSql, portraitPathSql } from "./portrait-sql";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
@@ -103,7 +104,7 @@ import { soundsOf } from "./voice-side";
 /** House-vs-house template episodes have no human creator: this fixed id never matches a real user's. */
 export const SYSTEM_CREATOR_ID = "system";
 /** SQL: an episode `e` that no second show made (lib/show-dates.ts). */
-const OURS = `coalesce(e.made_for, '') in ('', '${SHOW_ID}')`;
+const OURS = notAnotherShowsSql("e");
 
 /**
  * The genuineness index (lib/quality.ts) a template date must reach before it airs in the lobby without a
@@ -538,7 +539,9 @@ export async function getRoomState(
   const transcript = (row.transcript ?? []) as Turn[];
   const schedule = turnSchedule(transcript);
   // Once the clock has run out the room is a replay: every line is in (a long final act may run past the aftermath).
-  const turns = clock.ended ? transcript : transcript.filter((_, i) => clock.started && clock.elapsed >= schedule[i]);
+  const shown = clock.ended ? transcript : transcript.filter((_, i) => clock.started && clock.elapsed >= schedule[i]);
+  // Until it airs, no line is marked as the answer to the date's dealbreaker quiz.
+  const turns = row.revealed ? shown : unmarked(shown, "a");
   // The next line is "being typed" only while its act's window is open (so a pause between acts stays quiet).
   const nextIndex = turns.length < transcript.length ? turns.length : -1;
   const nextWindow = nextIndex >= 0 ? ACT_WINDOWS[transcript[nextIndex].act] : undefined;
@@ -662,7 +665,7 @@ export async function syncRoom(
   if (watchClock(startsAt, now).phase_index >= WATCH_DECISION_INDEX) {
     const aired = (
       await db.query<{ character_a: string; character_b: string }>(
-        `update episodes set revealed_at = now()${seasonKeysOn() ? `, season_id = coalesce(episodes.season_id, ${seasonAtSql("now()", "episodes.show_id")})` : ""}
+        `update episodes set revealed_at = now()${seasonKeysOn() ? `, season_id = coalesce(episodes.season_id, ${airSeasonSql("now()", "episodes")})` : ""}
           where id = $1 and revealed_at is null
             and (select count(*) from reports r where r.episode_id = episodes.id) < $2
          returning character_a, character_b`,
@@ -1000,6 +1003,7 @@ async function templateDate(
     creatorId: PUBLIC_ONLY,
     roleplay: opts.roleplay ?? null,
     venuePool: opts.venuePool ?? null,
+    crossings: "deal",
     ...(opts.avoidVenues?.length ? { alsoAvoidVenues: opts.avoidVenues } : {}),
     producerPick: opts.producer ?? null,
     introduction: opts.introduction ? { ...(opts.introduction.a === aId ? opts.introduction.lines : { a: opts.introduction.lines.b, b: opts.introduction.lines.a }), by: opts.introduction.byName } : null,

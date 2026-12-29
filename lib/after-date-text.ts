@@ -5,6 +5,7 @@ import { textPhoto } from "./date-photo";
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
 import type { SideOutcome } from "./engine";
+import { shortName } from "./names";
 import { loadOurIds } from "./our-traffic";
 import { overnightOnOffer } from "./overnight";
 import { overnightOfferLine } from "./overnight-shared";
@@ -48,7 +49,7 @@ export type AfterDateEpisode = {
   sides: readonly [SideOutcome, SideOutcome] | null;
 };
 
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+const firstNameOf = (name: string) => shortName(name) || name;
 /** The date's cue worth quoting in a text (#2724: never a bare "sit"), or null. */
 const cueOf = (cue: string | null | undefined) => (cue && tellingCue(cue) ? cue.trim() : null);
 const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 80)}"`;
@@ -69,6 +70,8 @@ export function afterDateLines(ep: AfterDateEpisode, side: "a" | "b"): string[] 
   const mine = ep.sides?.[me] ?? null;
   const liked = cueOf(mine?.want_met);
   const uncomfortable = cueOf(mine?.dealbreaker_hit);
+  // Engine v8: they did this character's dealbreaker on the date itself.
+  const did = mine?.crossed ? `${them} did the one thing I can't stand` : null;
 
   const lines: string[] = [];
   switch (ep.ending) {
@@ -79,12 +82,12 @@ export function afterDateLines(ep: AfterDateEpisode, side: "a" | "b"): string[] 
       break;
     case "friends":
       lines.push(again ? `So, ${them} again${where}. Easy company. And I think friends is where it lands.` : `So. ${them}${where}. Nice, honestly. And I think that's where it stays.`);
-      lines.push(reflection ?? (uncomfortable ? `The bit about ${quote(uncomfortable)} put me off a little, if I'm honest.` : "Nothing wrong with it, there just wasn't a spark on my side."));
+      lines.push(reflection ?? (did ? `${did}, if I'm honest.` : uncomfortable ? `The bit about ${quote(uncomfortable)} put me off a little, if I'm honest.` : "Nothing wrong with it, there just wasn't a spark on my side."));
       lines.push("Did you see that coming, or is it just me?");
       break;
     case "disaster":
       lines.push(again ? `Well. ${them} again${where}, and it went about as badly as it could.` : `Well. That was ${them}${where}.`);
-      lines.push(reflection ?? (uncomfortable ? `${quote(uncomfortable)} was the moment it went sideways for me.` : "It got away from both of us. I'm still a bit wound up about it."));
+      lines.push(reflection ?? (did ? `${did}. That was the moment it went sideways for me.` : uncomfortable ? `${quote(uncomfortable)} was the moment it went sideways for me.` : "It got away from both of us. I'm still a bit wound up about it."));
       lines.push("What would you have done in my shoes?");
       break;
   }

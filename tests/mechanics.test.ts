@@ -71,6 +71,17 @@ describe("guess the dealbreaker", () => {
     expect(await getPoints(t.db, userIdOf(wrong))).toBe(0);
   });
 
+  it("says whether its answer is the one the date was played with, once it's told", async () => {
+    const { creator, character, episode } = await setupEpisode();
+    const quiz = () => getDealbreakerQuiz(t.db, episode.id, userIdOf(newUserCookie()));
+    expect(await quiz()).not.toHaveProperty("as_played");
+    await api.reveal(episode.id, creator);
+    expect(await quiz()).toMatchObject({ answer: MIRA_DEALBREAKER, as_played: true });
+    // Rewritten since: today's answer, and nobody did that on this date.
+    expect((await api.editCharacter(character.id, { dealbreaker: "Chewing with their mouth open" }, creator)).status).toBe(200);
+    expect(await quiz()).toMatchObject({ answer: "Chewing with their mouth open", as_played: false });
+  });
+
   it("closes to new guesses once the finale airs", async () => {
     const { creator, episode } = await setupEpisode();
     await api.reveal(episode.id, creator);

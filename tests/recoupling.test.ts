@@ -281,7 +281,11 @@ describe("a second show's night (lib/show-run.ts)", () => {
     await airedDate("is-1", w, x, 18);
     await airedDate("is-2", y, z, 19);
 
+    await t.db.query(`update episodes set made_for = 'bot-island' where id in ('is-1', 'is-2')`);
+
     const ours = (await ensureRecouplingVote(t.db, CLASSIC, NOV(28)))!;
+    // The island's couples are on the island's ballot only.
+    expect(ours.choices.map((o) => o.id).sort()).toEqual([[a, b].sort().join("|"), [c, d].sort().join("|")].sort());
     await runDueShowRecouplings(t.db, NOV(28));
     const run = (await showRun(t.db, "bot-island", NOV(28)))!;
     const board = (await recouplingBoard(t.db, null, NOV(28), run))!;

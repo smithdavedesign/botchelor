@@ -65,6 +65,7 @@ import { setCompactDefaultForTests } from "@/lib/mcp/compact-default";
 import { setQuietWindowForTests } from "@/lib/air";
 import { setReflectionEnabledForTests } from "@/lib/reflection";
 import { setChoicesAskedForTests } from "@/lib/choices";
+import { setDealbreakerReadingForTests } from "@/lib/dealbreaker-read";
 import { setHotTakesDerivingForTests } from "@/lib/hot-takes";
 import { setInlineGenerationForTests } from "@/lib/jobs";
 import { setPublicLaunchDayForTests } from "@/lib/our-traffic";
@@ -186,6 +187,8 @@ export async function startTestDb() {
   // derived, so suites that script a date's model calls in order keep their order. Their own tests turn them on.
   setChoicesAskedForTests(false);
   setHotTakesDerivingForTests(false);
+  // And nobody's dealbreaker is read after a save (lib/dealbreaker-read.ts). tests/dealbreaker-read.test.ts turns it on.
+  setDealbreakerReadingForTests(false);
   // M10 part 2: run generation inline (no Next after() lifecycle in unit tests), so an episode is ready
   // by the time POST returns — the same observable behaviour the suite was written against.
   setInlineGenerationForTests(true);
