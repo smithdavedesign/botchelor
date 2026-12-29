@@ -202,12 +202,13 @@ describe("on the companions list, as Step in's lists have it", () => {
     const th2 = await thread(me, OTHER.id);
     for (let d = 2; d <= 7; d++) await put(th2, lines(2, day(d)));
     await thread(me, HOUSE_CHARACTERS[2].id);
-    // Every statement the list sends, counted: the marks are one, never one a row.
+    // Every statement the list sends, counted, never one a row: the threads, whom anybody may text (kept for everyone on
+    // the live site), their own, whom they've talked with, and the marks.
     const sent: string[] = [];
     const counting = { ...t.db, query: (sql: string, params?: unknown[]) => (sent.push(sql), t.db.query(sql, params as never)) } as unknown as Db;
     const { threads, cast } = await listCompanions(counting, me, new Date(), { bonds: true });
     expect(sent.filter((q) => q === COMPANION_BONDS_SQL)).toHaveLength(1);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(5);
     const markOf = (id: string) => threads.find((c) => c.id === id)?.bond;
     expect(markOf(CAST.id)).toEqual({ level: 2, name: "Acquainted" });
     expect(markOf(OTHER.id)).toEqual({ level: 3, name: "Familiar" });

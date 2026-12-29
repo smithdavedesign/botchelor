@@ -239,8 +239,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
   be texted and whoever can be texted is listed, and only who's shown goes to the browser. It used to get everybody and
   filter there, half a megabyte a visit, and a limit of 500 hid 363 of 863 from the page and from its search. There is
   no limit now: 863 take the database 12 ms. When it's thousands, move the filters into SQL as `lib/directory.ts` does,
-  never a limit. Visitors nobody knows yet share one read (`forViewer`, 30 seconds), dropped the moment somebody goes
-  private or closes their chat.
+  never a limit. Everybody shares one read of them (`shared`, 30 seconds), dropped the moment somebody goes private or
+  closes their chat; only a person's own characters and whom they've talked with are read for them.
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
   else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits), and a note
   on the memory page or a line of a scene's sheet counts as one, before a model reads it (`typedTooMuch`). A thread's

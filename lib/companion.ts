@@ -89,7 +89,7 @@ import { checkFamilyTalk } from "./safety";
 import { GENERIC_OPENINGS, openedTerms } from "./scene-cards";
 import { openingHasSides, resolveOpening } from "./scene-opening";
 import { showCastIds } from "./season-cast";
-import { forViewer } from "./shared-cache";
+import { shared } from "./shared-cache";
 import { companionStoryOf } from "./companion-story";
 import { closeForMinor, declaredMinor, saidUnder18Sql, UNDER_18_MESSAGE } from "./minor-flags";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
@@ -1060,6 +1060,31 @@ export async function listCompanions(
   });
   const cols = `c.id, c.name, c.bio, ${portraitPathSql("c")} as portrait, c.avatar_hue, c.is_house, c.owner_id, c.age, c.pronouns, c.traits, c.created_via, c.created_at, c.extras->'looks'->>'style' as style,
                 (select array_agg(t.tag order by t.tag) from character_tags t where t.character_id = c.id) as tags, ${statusSql("c.id")} as status`;
+  const unmet = async (where: string, params: string[]): Promise<Row[]> => {
+    const { rows } = await db.query<Row>(
+      `select ${cols}, null as thread_id, null as last, null as last_at from characters c where ${where} order by c.is_house desc, c.name asc`,
+      params,
+    );
+
+    return rows;
+  };
+  /**
+   * Who they haven't talked with yet. Whom anybody may text is the same for everyone and by far the most of it, so all
+   * viewers share one read of that (nobody's own in it, 30 s at most), and only what's theirs is read for them.
+   */
+  const toMeet = async (): Promise<Row[]> => {
+    const anybodys = shared("companions", () => unmet(companionEligibleSql("c", "$1", "$2"), ["", DELETED_OWNER]));
+
+    if (!userId) return anybodys;
+    const [open, theirs, talked] = await Promise.all([
+      anybodys,
+      unmet("c.owner_id = $1", [userId]),
+      db.query<{ character_id: string }>("select character_id from companion_threads where user_id = $1", [userId]),
+    ]);
+    const met = new Set(talked.rows.map((thread) => thread.character_id));
+
+    return [...theirs, ...open.filter((c) => c.owner_id !== userId)].filter((c) => !met.has(c.id));
+  };
   const [threads, others, marks] = await Promise.all([
     db.query<Row>(
       `select ${cols}, t.id as thread_id, t.last_at,
@@ -1068,21 +1093,7 @@ export async function listCompanions(
         where t.user_id = $1 and ${knownToSql("c", "$1")} order by t.last_at desc limit 50`,
       [userId],
     ),
-    opts.others === false
-      ? []
-      : // The same for every visitor who hasn't talked with anyone, so a crowd of them shares one read.
-        forViewer(userId, "companions", async () => {
-          const { rows } = await db.query<Row>(
-            `select ${cols}, null as thread_id, null as last, null as last_at
-               from characters c
-              where ${companionEligibleSql("c", "$1", "$2")}
-                and not exists (select 1 from companion_threads t where t.user_id = $1 and t.character_id = c.id)
-              order by (c.owner_id is not distinct from $1) desc, c.is_house desc, c.name asc`,
-            [userId, DELETED_OWNER],
-          );
-
-          return rows;
-        }),
+    opts.others === false ? [] : toMeet(),
     // A failed read costs the marks, never the page.
     opts.bonds && userId ? companionBondMarks(db, userId).catch(() => null) : null,
   ]);

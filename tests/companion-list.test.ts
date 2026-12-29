@@ -18,7 +18,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import CompanionsPage from "@/app/companion/(list)/page";
 import CompanionBrowser from "@/app/companion/CompanionBrowser";
-import { listCompanions, type CompanionListItem } from "@/lib/companion";
+import { listCompanions, openThread, type CompanionListItem } from "@/lib/companion";
 import { castToStartWith, companionFilters, COMPANIONS_PAGE, companionsHref, companionsList, FEATURED_FACES, matchesQuery, matchesWho, pictured, sorted } from "@/lib/companion-list";
 import type { Db } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -258,25 +258,36 @@ describe("everybody somebody could talk with (lib/companion.ts listCompanions)",
     expect(await page({ q: "Person 0004" })).toContain("Nobody matches that");
   });
 
-  it("is one read for every visitor nobody knows yet, and forgets somebody the moment they go private", async () => {
+  it("is one read for everybody, with nobody's own in it, and forgets somebody the moment they go private", async () => {
     setSharedCacheForTests(true);
-    const mine = signedInCookie(crypto.randomUUID());
-    const made = await api.createCharacter(validCharacter({ name: "Pell Ardent" }), mine);
-    const { id } = await made.json();
-    await t.db.query("update characters set companion_open = true, visibility = 'public' where id = $1", [id]);
+    const me = crypto.randomUUID();
+    const mine = signedInCookie(me);
+    const made = async (name: string) => (await (await api.createCharacter(validCharacter({ name }), mine)).json()).id as string;
+    const [open, kept] = [await made("Pell Ardent"), await made("Quill Ardent")];
+    await t.db.query("update characters set companion_open = true, visibility = 'public' where id = $1", [open]);
+    await t.db.query("update characters set companion_open = false, visibility = 'private' where id = $1", [kept]);
 
     const sent: string[] = [];
     const counting = { ...t.db, query: (sql: string, params?: unknown[]) => (sent.push(sql), t.db.query(sql, params as never)) } as unknown as Db;
     const reads = () => sent.filter((sql) => sql.includes("companion_open and")).length;
-    const listed = async (viewer: string) => (await listCompanions(counting, viewer)).cast.some((c) => c.id === id);
+    const listed = async (viewer: string) => {
+      const { yours, cast } = await listCompanions(counting, viewer);
 
-    expect([await listed(""), await listed(""), await listed("")]).toEqual([true, true, true]);
+      return [...yours, ...cast].flatMap((c) => (c.id === open || c.id === kept ? [c.name] : []));
+    };
+
+    // The first to ask is their owner: what's kept for the next one is still only what anybody may see.
+    expect(await listed(me)).toEqual(["Pell Ardent", "Quill Ardent"]);
+    expect([await listed(""), await listed(""), await listed("someone")]).toEqual([["Pell Ardent"], ["Pell Ardent"], ["Pell Ardent"]]);
     expect(reads()).toBe(1);
-    // Somebody known gets their own: the list leaves out whom they talk with.
-    expect([await listed("someone"), await listed("someone")]).toEqual([true, true]);
-    expect(reads()).toBe(3);
 
-    expect((await api.editCharacter(id, { visibility: "private" }, mine)).status).toBe(200);
-    expect(await listed("")).toBe(false);
+    // Whom you've talked with is up in your conversations, from the moment you did.
+    const opened = await openThread(t.db, "someone", open, new Date());
+    expect(opened.ok).toBe(true);
+    expect([await listed("someone"), await listed("")]).toEqual([[], ["Pell Ardent"]]);
+    expect(reads()).toBe(1);
+
+    expect((await api.editCharacter(open, { visibility: "private" }, mine)).status).toBe(200);
+    expect([await listed(""), await listed("someone-else")]).toEqual([[], []]);
   });
 });
