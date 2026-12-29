@@ -173,7 +173,8 @@ describe("their words in pieces", () => {
       const say = tFor(lang);
       const lines = [say("{name} said: “{words}”", { name: "Sam", words: "Come soon." }), say("I said: “{words}”", { words: "Will you wait?" })];
 
-      expect(sentences(lines.join("\n")), lang).toEqual(lines);
+      // French's unbreakable spaces come out as plain ones, like every other space.
+      expect(sentences(lines.join("\n")), lang).toEqual(lines.map((line) => line.replace(/\s/g, " ")));
     }
   });
 
