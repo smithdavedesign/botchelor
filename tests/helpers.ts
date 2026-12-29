@@ -370,6 +370,7 @@ export async function startTestDb() {
         "marketing_feed",
         "spend_snapshots",
         "venice_meter",
+        "discord_invite_checks",
         "spend_caps",
         // The showcase (lib/showcase.ts).
         "showcase_consents",

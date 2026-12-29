@@ -57,6 +57,7 @@ import { companionWriter, openOurAgentCast } from "@/lib/companion";
 import { filmDue } from "@/lib/date-film";
 import { filmCeremonyDue } from "@/lib/ceremony-film";
 import { runDueTellAll } from "@/lib/tell-all";
+import { watchDiscordInvite } from "@/lib/discord-invite-watch";
 import { meterVenice } from "@/lib/venice-meter";
 import { digestFailed, digestPending, sendMetricsDigest } from "@/lib/metrics-digest";
 import { RESUME_FROM_HOUR_UTC } from "@/lib/daily-parts";
@@ -305,6 +306,9 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // up, and #team-agents told once a month at 80% of the cap set on /admin/spend. A pass it skips costs nothing: the next
   // one counts the drop since the last reading.
   const venice = Date.now() - started > LONG_RUN_MS ? null : await step("venice_meter", () => meterVenice(db), null);
+  // The invite the site shows (lib/discord-invite-watch.ts): Discord is asked a few times a day whether it still works
+  // and when it ends, and the house hears once a day while it's gone or within a week of its end. No key, no cost.
+  const invite = Date.now() - started > LONG_RUN_MS ? null : await step("discord_invite", () => watchDiscordInvite(db), null);
   // The day's date on film (lib/date-film.ts): the home clip's date gets its scenes (free) and its two diary-cam lines
   // said to camera (within the day's and the month's ceilings), after the response: a take is a couple of minutes.
   // Then the rose ceremony's (lib/ceremony-film.ts), on the passes after one is held.
@@ -324,7 +328,8 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // The story check (lib/story-check.ts): aired dates whose lines and ending disagree are kept off the featured places,
   // a few short paid calls a pass (featured first), within its own time budget; not on a run that's already long.
   const storyCheck = Date.now() - started > LONG_RUN_MS ? null : await step("story_check", () => storyCheckSweep(db), null);
-  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, dealbreakers_read: dealbreakersRead, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
+
+  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, discord_invite: invite, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, dealbreakers_read: dealbreakersRead, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
 }
 
 export const GET = handle(run);
