@@ -30,57 +30,134 @@
 }
 
 /* ---------------- 1. Companion: the page's band on the confessional set ---------------- */
+/* The words line up with the tabs over the band and the list under it (.companion-page). */
+.page-wide .companion-set {
+  --set-hero-measure: calc(960px + 2 * var(--gutter));
+}
+/* The words start level with the phone, and its column is as wide as the phone: left to itself it grows to the longest
+   line, and the words get what's left. */
+@media (min-width: 721px) {
+  .companion-set.has-media .set-hero-inner {
+    align-items: start;
+  }
+  .companion-set .set-hero-media {
+    width: 20rem;
+  }
+}
+/* A laptop's window is low: less air over the band. */
+@media (min-width: 721px) and (max-height: 780px) {
+  .companion-set .set-hero-inner {
+    padding-block: var(--space-5);
+  }
+}
 .companion-set .companion-phone figcaption {
   color: var(--set-hero-soft);
 }
-/* The phone is a light card on the dark set: its contact name and line take the card's ink, not the set's white
-   (they were white on white, 2026-12-08 engagement pass). */
-.companion-set .companion-phone-screen {
+/* The phone is a light card on the dark set, so its words take the card's ink. The set's own rules for `strong`, `p` and
+   links reach inside it: the name and "Watch the date" stood white on white until 2026-12-29. */
+.companion-set .companion-phone-screen,
+.companion-set .companion-phone-screen :is(strong, .companion-cta-note) {
   color: var(--ink);
 }
 .companion-set .companion-phone-screen .muted {
   color: var(--muted);
 }
-.companion-set #companion-cta,
-.companion-set .cta-row {
+.companion-set .companion-phone-screen a:not(.button, .button-ghost) {
+  color: var(--accent-text);
+  text-decoration-color: currentColor;
+}
+.companion-set #companion-cta {
   margin: var(--space-4) 0 var(--space-3);
+}
+/* Under the face, in the phone: the way to answer, as wide as the phone. */
+.companion-set .companion-phone-reply > #companion-cta {
+  margin: 0;
+}
+.companion-phone-reply {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.companion-phone-reply .button {
+  width: 100%;
+  margin: 0;
+  justify-content: center;
+}
+.companion-cta-note {
+  margin: var(--space-2) 0 0;
+  text-wrap: balance;
 }
 .companion-set .companion-plan-line {
   max-width: 34rem;
 }
-/* On a phone: the kicker and heading, then the phone with the face and the first line, then the words and the button. */
+/* On a phone: the heading, the character with the button that answers them and their first lines, then the words. The
+   tab over the band says "Companions" already, and a phone drawn inside a phone only takes room. */
 @media (max-width: 720px) {
   .companion-set .set-hero-inner {
     display: flex;
     flex-direction: column;
     gap: 0;
+    padding-top: var(--space-4);
   }
   .companion-set .set-hero-words {
     display: contents;
   }
-  .companion-set .set-hero-words > .kicker {
-    order: 1;
-  }
-  .companion-set .set-hero-words > h1 {
-    order: 2;
-  }
-  .companion-set .set-hero-media {
-    order: 3;
-    margin: var(--space-2) 0 var(--space-4);
-  }
-  .companion-set .set-hero-words > .lede {
-    order: 4;
-  }
-  .companion-set .set-hero-words > :is(#companion-cta, .cta-row) {
-    order: 5;
-  }
-  .companion-set .set-hero-words > .companion-plan-line {
-    order: 6;
-    margin-bottom: 0;
-  }
+  .companion-set .set-hero-words > .kicker,
+  .companion-set .companion-phone-screen::before,
   .companion-set .companion-phone figcaption {
     display: none;
   }
+  .companion-set .set-hero-words > h1 {
+    order: 1;
+    margin-top: 0;
+  }
+  .companion-set .set-hero-media,
+  .companion-set .set-hero-words > #companion-cta {
+    order: 2;
+  }
+  .companion-set .set-hero-media {
+    margin-bottom: var(--space-4);
+  }
+  .companion-set .set-hero-words > .lede {
+    order: 3;
+  }
+  .companion-set .set-hero-words > .companion-plan-line {
+    order: 4;
+    margin-bottom: 0;
+  }
+  .companion-set .companion-phone {
+    justify-items: stretch;
+  }
+  .companion-set .companion-phone-screen {
+    width: 100%;
+    padding: var(--space-3);
+  }
+  .companion-set .companion-phone-who {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-3);
+    justify-items: start;
+    text-align: left;
+  }
+  .companion-set .companion-phone-who > :first-child {
+    grid-row: span 2;
+  }
+  .companion-set .companion-phone-who > strong {
+    align-self: end;
+    font-size: var(--text-lg);
+  }
+  .companion-set .companion-phone-who > .muted {
+    align-self: start;
+  }
+}
+
+/* Somebody who came back: their conversations are the page's first thing. */
+.companion-back {
+  margin-bottom: var(--space-5);
+}
+.companion-back > h1 {
+  margin: var(--space-3) 0;
+  font-size: var(--text-2xl);
 }
 
 /* The six faces that lead the list (app/companion/CompanionBrowser.tsx Featured). */
@@ -97,6 +174,8 @@
 }
 .companion-featured-face {
   display: grid;
+  /* From the top: a neighbour with a longer name has a taller button, and the rest spread out to match it. */
+  align-content: start;
   justify-items: center;
   gap: var(--space-2);
   text-align: center;
@@ -133,7 +212,7 @@
   max-width: 100%;
 }
 @media (max-width: 560px) {
-  /* The portrait (or their hello) full width, the name over its foot, then the lines, the chips and the actions. */
+  /* The portrait (or their hello) full width, the name over its foot, then the actions, the lines and the chips. */
   .contestant-card,
   .contestant-card[data-standing] {
     grid-template-columns: minmax(0, 1fr);
@@ -151,7 +230,8 @@
     grid-column: 1;
     grid-row: auto;
     width: 100%;
-    max-height: 62svh;
+    /* Half of what the browser leaves of the screen, so Text stands under it in the first one. */
+    max-height: 50svh;
     aspect-ratio: 4 / 5;
   }
   .contestant-card:not([data-standing]) .contestant-card-face::after {
@@ -183,16 +263,15 @@
   .contestant-name .flair-more {
     display: inline-flex;
   }
-  /* Text is the page's one big button, across the card; Follow and ⋯ under it. */
-  .contestant-actions {
-    flex-wrap: wrap;
-  }
-  .contestant-actions > :first-child:is(.button, a.button) {
-    flex: 1 1 100%;
-    justify-content: center;
+  .contestant-actions > .button:not(.secondary) {
     min-height: 3rem;
-    font-size: var(--text-md);
   }
+}
+/* Text is the page's one big button, across the card's column; Follow and the link under it. */
+.contestant-actions > .button:not(.secondary) {
+  flex: 1 1 100%;
+  justify-content: center;
+  font-size: var(--text-md);
 }
 
 /* ---------------- 3. One filled button per screen, one link colour ---------------- */

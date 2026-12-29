@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
 import FaceLoop from "@/app/FaceLoop";
@@ -90,9 +90,10 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
  * corners. Complete at rest: the server sends every bubble, and someone who asked for less motion, or whose browser
  * can't tell when it's on screen, keeps them. Otherwise it waits off screen with the dots and types each bubble in
  * once, as it comes into view. Every row keeps its bubble's height while it waits, so nothing under the
- * phone moves as the lines land.
+ * phone moves as the lines land. `children`: the way to answer, under the face, so it's in sight however long the
+ * lines are.
  */
-export default function CompanionPhone({ preview }: { preview: CompanionPreview }) {
+export default function CompanionPhone({ preview, children }: { preview: CompanionPreview; children?: ReactNode }) {
   const { id, name, hue, portrait, lines, watch } = preview;
   const t = useT();
   const first = shortName(name);
@@ -108,6 +109,7 @@ export default function CompanionPhone({ preview }: { preview: CompanionPreview 
           <strong>{first}</strong>
           <span className="muted small">{t("AI character · on the show")}</span>
         </div>
+        {children && <div className="companion-phone-reply">{children}</div>}
         <ol className="companion-phone-thread" aria-label={t("{name}'s first message", { name: first })}>
           {lines.map((line, n) => (
             <li key={n} className={`phone-msg phone-msg-them companion-phone-msg is-${states[n]}${n === 0 ? " starts" : ""}${n === lines.length - 1 ? " ends" : ""}`}>

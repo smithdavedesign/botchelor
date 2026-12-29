@@ -39,8 +39,6 @@
   justify-items: center;
   gap: 0.15rem;
   margin-bottom: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--line);
   text-align: center;
 }
 .companion-phone-who strong {

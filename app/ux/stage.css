@@ -577,7 +577,10 @@ body:has(.set-hero) {
   .contestant-card .meta > * {
     grid-column: 2;
   }
-  .contestant-card .meta > :is(.contestant-stats, .contestant-actions, .hero-ratings) {
+  .contestant-card .meta > .contestant-actions {
+    grid-column: 1 / -1;
+  }
+  .contestant-card .meta > :is(.contestant-stats, .hero-ratings) {
     grid-column: 1 / -1;
     order: 2;
   }

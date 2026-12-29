@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import { characterPortrait } from "@/lib/portraits";
 import FaceLoop from "@/app/FaceLoop";
@@ -134,6 +134,23 @@ function ThreadRow({ c }: { c: CompanionListItem }) {
 /** A tile's face, in px. */
 export const TILE_FACE = 96;
 
+/** Your conversations, the page's first thing for anyone who has one, with what goes under them (`children`). */
+export function CompanionThreads({ threads, children }: { threads: CompanionListItem[]; children?: ReactNode }) {
+  const t = useT();
+
+  return (
+    <section className="companion-back" aria-labelledby="companion-threads" data-track-area="companion-threads">
+      <h1 id="companion-threads">{t("Your conversations")}</h1>
+      <ul className="companion-list">
+        {threads.map((c) => (
+          <ThreadRow key={c.id} c={c} />
+        ))}
+      </ul>
+      {children}
+    </section>
+  );
+}
+
 /** Someone you could talk with: a face, who they are, a few traits, and the button. */
 function Tile({ c, signIn, badges }: { c: CompanionListItem; signIn: boolean; badges: { show: boolean; source: boolean } }) {
   const t = useT();
@@ -203,6 +220,27 @@ function Featured({ c, signIn }: { c: CompanionListItem; signIn: boolean }) {
 /** Only people with a face are offered: an initials tile reads as broken in a storefront (yours always stay). */
 export const pictured = (list: CompanionListItem[]) => list.filter((c) => Boolean(c.portrait || characterPortrait(c.id)) || c.source === "yours");
 
+/** The first of the cast as big faces, for somebody who hasn't talked with anyone yet. */
+export function StartWithCast({ others, signIn = false }: { others: CompanionListItem[]; signIn?: boolean }) {
+  const t = useT();
+  const offered = pictured(others);
+  if (offered.length <= FEATURED_FACES) return null;
+
+  return (
+    <section className="companion-featured" aria-labelledby="companion-featured" data-track-area="companion-featured">
+      <h2 id="companion-featured">{t("Start with the cast")}</h2>
+      <ul>
+        {offered
+          .filter((c) => c.house || c.on_show)
+          .slice(0, FEATURED_FACES)
+          .map((c) => (
+            <Featured key={c.id} c={c} signIn={signIn} />
+          ))}
+      </ul>
+    </section>
+  );
+}
+
 /**
  * The companions list (app/companion/(list)/page.tsx), filterable on the page: a search, who they are (on the show now, house
  * cast, agent-made, a creator's, yours), pronouns, how they're drawn (realistic or anime), what kind of person and their
@@ -214,13 +252,14 @@ export type CompanionFilters = { q?: string; who?: string; pronouns?: string; st
 const oneOf = <T extends string>(list: readonly { id: T }[], v: string | undefined, fallback: T): T => list.find((x) => x.id === v)?.id ?? fallback;
 
 export default function CompanionBrowser({
-  threads,
   others: offered,
+  back = false,
   signIn = false,
   initial = {},
 }: {
-  threads: CompanionListItem[];
   others: CompanionListItem[];
+  /** They have conversations already, so this is somebody new. */
+  back?: boolean;
   signIn?: boolean;
   /** The filters from the URL (?q=&who=&pronouns=&style=&type=&love=&sort=), so Back and a shared link keep them. */
   initial?: CompanionFilters;
@@ -281,31 +320,6 @@ export default function CompanionBrowser({
 
   return (
     <>
-      {threads.length > 0 && (
-        <section aria-labelledby="companion-threads" data-track-area="companion-threads">
-          <h2 id="companion-threads">{t("Your conversations")}</h2>
-          <ul className="companion-list">
-            {threads.map((c) => (
-              <ThreadRow key={c.id} c={c} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {threads.length === 0 && others.length > FEATURED_FACES && (
-        <section className="companion-featured" aria-labelledby="companion-featured" data-track-area="companion-featured">
-          <h2 id="companion-featured">{t("Start with the cast")}</h2>
-          <ul>
-            {others
-              .filter((c) => c.house || c.on_show)
-              .slice(0, FEATURED_FACES)
-              .map((c) => (
-                <Featured key={c.id} c={c} signIn={signIn} />
-              ))}
-          </ul>
-        </section>
-      )}
-
       <div className="companion-filters" role="search">
         <label className="companion-search">
           <span className="sr-only">{t("Search companions")}</span>
@@ -402,7 +416,7 @@ export default function CompanionBrowser({
       </div>
 
       <section aria-labelledby="companion-cast" data-track-area="companion-cast">
-        <h2 id="companion-cast">{threads.length ? t("Someone new") : t("Who you could talk with")}</h2>
+        <h2 id="companion-cast">{back ? t("Someone new") : t("Who you could talk with")}</h2>
         <p className="muted small" aria-live="polite">
           {filtered ? t("{n} of {total}", { n: shown.length, total: others.length }) : t("{n} to choose from", { n: others.length })}
         </p>

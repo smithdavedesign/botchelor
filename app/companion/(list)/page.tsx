@@ -6,19 +6,18 @@ import SetHero from "@/app/SetHero";
 import NotOpenYet from "@/app/NotOpenYet";
 import CharactersTabs from "@/app/characters/CharactersTabs";
 import CompanionsTabs from "@/app/companion/CompanionsTabs";
-import PhoneActionBar from "@/app/PhoneActionBar";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { sessionsSignable } from "@/lib/auth";
 import { authFromCookieStore, signedIdentityFromCookieStore } from "@/lib/http";
-import { companionAllowed, listCompanions } from "@/lib/companion";
+import { companionAllowed, listCompanions, type CompanionListItem } from "@/lib/companion";
 import { companionAllowance, companionFreePerDay, type CompanionAllowance } from "@/lib/companion-plan";
 import { COMPANION_GUEST_THREADS, COMPANION_TRIAL_DAYS, companionGuestReplies, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { shortName } from "@/lib/names";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import { companionPreview, type CompanionPreview } from "@/lib/companion-preview";
 import type { Db } from "@/lib/db";
-import CompanionBrowser, { type CompanionFilters } from "@/app/companion/CompanionBrowser";
+import CompanionBrowser, { CompanionThreads, StartWithCast, type CompanionFilters } from "@/app/companion/CompanionBrowser";
 import CompanionPhone from "@/app/companion/CompanionPhone";
 import TalkButton from "@/app/companion/TalkButton";
 import PlanBand from "@/app/companion/PlanBand";
@@ -49,6 +48,13 @@ export async function generateMetadata(): Promise<Metadata> {
     t("Text one to one with the cast of an AI dating show. They remember what you tell them, you can see and change all of it, and they text you about their week on the show. Free to start."),
   path: "/companion",
 });
+}
+
+/** A guest's free replies: all of them, or what's left. */
+function freeReplies(left: number, cap: number, t: T): string {
+  if (left < cap) return left === 1 ? t("1 free reply left") : t("{n} free replies left", { n: left });
+
+  return left === 1 ? t("1 free reply") : t("{n} free replies", { n: left });
 }
 
 /** What talking costs, said before anyone starts (docs/companions.md: the price shown up front, the count in view). */
@@ -89,11 +95,14 @@ function PlanLine({ a, t = english, lang = "en-US" }: { a: CompanionAllowance; t
 const phonePreview = (db: Db, t: T): Promise<CompanionPreview | null> => companionPreview(db, t).catch(() => null);
 
 /**
- * The page's header on the show's confessional set, with one of the cast's phone beside it (anyone without a
- * conversation yet). The paid product's door looks like the show, not a settings page (2026-12-06 designer's-eye
- * audit, item 1): the face and the first message lead, the words and the button follow, the fine print comes last.
+ * The page's header for somebody new, on the show's confessional set: one of the cast is texting, and the button that
+ * answers sits in their phone, right under their face. So a phone's first screen holds who it is, what they said and the
+ * way to answer (2026-12-29: the button was 535 px below it, and below a laptop's too), then the words, and the fine
+ * print last (2026-12-06 designer's-eye audit, item 1). With nobody texting, the button stands with the words.
  */
-function Hero({ preview, t, lede, children }: { preview: CompanionPreview | null; t: T; lede: string; children: ReactNode }) {
+function Hero({ preview, t, lede, action, children }: { preview: CompanionPreview | null; t: T; lede: string; action: ReactNode; children: ReactNode }) {
+  const start = action ? <div id="companion-cta">{action}</div> : null;
+
   return (
     <SetHero
       set="confessional"
@@ -103,10 +112,67 @@ function Hero({ preview, t, lede, children }: { preview: CompanionPreview | null
       kicker={t("Companions")}
       title={t("Talk with a character, one to one")}
       lede={lede}
-      media={preview ? <CompanionPhone preview={preview} /> : undefined}
+      media={preview ? <CompanionPhone preview={preview}>{start}</CompanionPhone> : undefined}
     >
+      {!preview && start}
       {children}
     </SetHero>
+  );
+}
+
+type HomeProps = {
+  t: T;
+  lang: string;
+  threads: CompanionListItem[];
+  others: CompanionListItem[];
+  /** Whoever is texting at the top, for somebody without a conversation yet. */
+  preview: CompanionPreview | null;
+  /** The page's one loud button, for somebody new. */
+  action: ReactNode;
+  /** What a companion is, and that it's an AI character. */
+  lede: string;
+  /** What talking costs, and the links that go with it. */
+  terms: ReactNode;
+  /** The Companion Plan's band: for anyone who isn't on it. */
+  band?: boolean;
+  /** Talking to somebody else takes an account now. */
+  signIn?: boolean;
+  initial: CompanionFilters;
+};
+
+/**
+ * One page, two openings. Somebody new meets one of the cast, texting, and the rest of the cast right after. Somebody
+ * with conversations finds those first: they came back for them, and they used to start two phone screens down, under
+ * the page's introduction and the plan's band (2026-12-29).
+ */
+function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms, band = true, signIn = false, initial }: HomeProps) {
+  const back = threads.length > 0;
+
+  return (
+    <article className="companion-page page-wide">
+      <CharactersTabs current="companions" companions />
+      <CompanionsTabs current="companions" t={t} />
+      {back ? (
+        <CompanionThreads threads={threads}>{terms}</CompanionThreads>
+      ) : (
+        <>
+          <Hero t={t} preview={preview} lede={lede} action={action}>
+            {terms}
+          </Hero>
+          <StartWithCast others={others} signIn={signIn} />
+        </>
+      )}
+      {band && <PlanBand t={t} lang={lang} />}
+      {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}
+      <p className="muted small companion-quiz-line">
+        {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
+      </p>
+      <CompanionBrowser others={others} back={back} signIn={signIn} initial={initial} />
+      {back && <p className="muted small">{lede}</p>}
+      <p className="muted small">
+        {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}
+      </p>
+    </article>
   );
 }
 
@@ -132,92 +198,67 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     ]);
     const cap = companionGuestReplies();
     const left = allowance?.left ?? cap;
-    // "Try it now" with the button that does it: the phone's character (what it types is their real opener), else the
-    // first of the cast, and the same button in thumb reach once it's scrolled away (2026-11-22: the first Talk was two
-    // screens down on a phone). Once there's a conversation, it heads the list instead.
-    const first = threads.length === 0 && left > 0 ? (preview ?? cast[0] ?? null) : null;
-    const talkFirst = first ? t("Talk to {name}", { name: shortName(first.name) }) : "";
+    // The phone's character (what they type is their real opener), else the first of the cast.
+    const first = left > 0 ? (preview ?? cast[0] ?? null) : null;
+    const tryIt = fillNodes(t("Try it now, no account needed: {count}."), { count: <strong>{freeReplies(left, cap, t)}</strong> });
+
     return (
-      <article className="companion-page page-wide">
-        <CharactersTabs current="companions" companions />
-        <CompanionsTabs current="companions" t={t} />
-        <Hero t={t} preview={threads.length === 0 ? preview : null} lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}>
-            {first && (
-              <div id="companion-cta">
-                <TalkButton characterId={first.id} name={shortName(first.name)} label={talkFirst} className="button" track="companion-hero" />
-              </div>
-            )}
-            <p className="companion-plan-line small">
-              {left > 0 ? (
-                fillNodes(t("Try it now, no account needed: {count}."), {
-                  count: (
-                    <strong>
-                      {left < cap
-                        ? left === 1
-                          ? t("1 free reply left")
-                          : t("{n} free replies left", { n: left })
-                        : left === 1
-                          ? t("1 free reply")
-                          : t("{n} free replies", { n: left })}
-                    </strong>
-                  ),
-                })
-              ) : (
-                t("That's the free replies without an account.")
-              )}{" "}
-              {fillNodes(t("{account} keeps it going: {n} replies a day across every companion.", { n: companionFreePerDay() }), {
-                account: <Link href="/account?next=%2Fcompanion">{t("A free account")}</Link>,
-              })}
-              {planLink("companion") && ` ${planLine(t)}`}
-            </p>
-        </Hero>
-        <PlanBand t={t} lang={HTML_LANG[locale]} />
-        {first && (
-          <PhoneActionBar watch="companion-cta" away={threads.length === 0 && Boolean(preview)}>
-            <TalkButton characterId={first.id} name={shortName(first.name)} label={talkFirst} className="button" track="companion-hero" />
-          </PhoneActionBar>
-        )}
-        {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}
-        <p className="muted small companion-quiz-line">
-          {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
-        </p>
-        <CompanionBrowser threads={threads} others={[...yours, ...cast]} signIn={left <= 0 || threads.length >= COMPANION_GUEST_THREADS} initial={initial} />
-        <p className="muted small">
-          {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}
-        </p>
-      </article>
+      <CompanionsHome
+        t={t}
+        lang={HTML_LANG[locale]}
+        threads={threads}
+        others={[...yours, ...cast]}
+        preview={preview}
+        action={
+          first && (
+            <>
+              <TalkButton characterId={first.id} name={shortName(first.name)} label={t("Talk to {name}", { name: shortName(first.name) })} className="button" track="companion-hero" />
+              <p className="companion-cta-note small">{tryIt}</p>
+            </>
+          )
+        }
+        lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}
+        terms={
+          <p className="companion-plan-line small">
+            {left <= 0 && <>{t("That's the free replies without an account.")} </>}
+            {left > 0 && threads.length > 0 && <>{tryIt} </>}
+            {fillNodes(t("{account} keeps it going: {n} replies a day across every companion.", { n: companionFreePerDay() }), {
+              account: <Link href="/account?next=%2Fcompanion">{t("A free account")}</Link>,
+            })}
+            {planLink("companion") && ` ${planLine(t)}`}
+          </p>
+        }
+        signIn={left <= 0 || threads.length >= COMPANION_GUEST_THREADS}
+        initial={initial}
+      />
     );
   }
   // Open to everyone but guests are off (or an unsigned identity): who they could talk with and what it costs, sign in first.
   if (!auth?.authenticated && companionOpen()) {
     const [{ cast }, preview] = await Promise.all([listCompanions(db, ""), phonePreview(db, t)]);
+
     return (
-      <article className="companion-page page-wide">
-        <CharactersTabs current="companions" companions />
-        <CompanionsTabs current="companions" t={t} />
-        <Hero t={t} preview={preview} lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}>
-            <p className="cta-row" id="companion-cta">
-              <Link className="button" href="/account?next=%2Fcompanion">
-                {t("Sign in to start")}
-              </Link>
-            </p>
-            <p className="companion-plan-line small">
-              {t("Free: {n} replies a day across every companion.", { n: companionFreePerDay() })}
-              {planLink("companion") && ` ${planLine(t)}`}
-            </p>
-        </Hero>
-        <PlanBand t={t} lang={HTML_LANG[locale]} />
-        <PhoneActionBar watch="companion-cta" away={Boolean(preview)}>
+      <CompanionsHome
+        t={t}
+        lang={HTML_LANG[locale]}
+        threads={[]}
+        others={cast}
+        preview={preview}
+        action={
           <Link className="button" href="/account?next=%2Fcompanion">
-            {t("Sign in to start talking")}
+            {t("Sign in to start")}
           </Link>
-        </PhoneActionBar>
-        {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}
-        <p className="muted small companion-quiz-line">
-          {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
-        </p>
-        <CompanionBrowser threads={[]} others={cast} signIn initial={initial} />
-      </article>
+        }
+        lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}
+        terms={
+          <p className="companion-plan-line small">
+            {t("Free: {n} replies a day across every companion.", { n: companionFreePerDay() })}
+            {planLink("companion") && ` ${planLine(t)}`}
+          </p>
+        }
+        signIn
+        initial={initial}
+      />
     );
   }
   if (!(await companionAllowed(db, auth))) {
@@ -253,33 +294,32 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     );
   }
   const [{ threads, yours, cast }, allowance, preview] = await Promise.all([listCompanions(db, auth!.userId, new Date(), { bonds: true }), companionAllowance(db, auth!.userId), phonePreview(db, t)]);
+  const free = allowance.unlimited || allowance.admin;
+  const first = free || (allowance.left ?? 0) > 0 ? (preview ?? cast[0] ?? null) : null;
+
   return (
-    <article className="companion-page page-wide">
-      <CharactersTabs current="companions" companions />
-        <CompanionsTabs current="companions" t={t} />
-      <Hero
-        t={t}
-        preview={threads.length === 0 ? preview : null}
-        lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), they have their own week on the show to tell you about, and only you see the conversation. Every companion is an AI character, not a real person.")}
-      >
-        <PlanLine a={allowance} t={t} lang={HTML_LANG[locale]} />
-        {/* Companions is the header's door for every thread now (2026-12-08 site frame), so the full inbox, your
-            characters' threads included, is one tap from here. */}
-        <p className="companion-plan-line small">
-          <Link href="/chat" data-track="companion-all-chats">
-            {t("All your chats, your characters' too")}
-          </Link>
-        </p>
-      </Hero>
-      {!allowance.unlimited && !allowance.admin && <PlanBand t={t} lang={HTML_LANG[locale]} />}
-      {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}
-      <p className="muted small companion-quiz-line">
-        {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
-      </p>
-      <CompanionBrowser threads={threads} others={[...yours, ...cast]} initial={initial} />
-      <p className="muted small">
-        {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}
-      </p>
-    </article>
+    <CompanionsHome
+      t={t}
+      lang={HTML_LANG[locale]}
+      threads={threads}
+      others={[...yours, ...cast]}
+      preview={preview}
+      action={first && <TalkButton characterId={first.id} name={shortName(first.name)} label={t("Talk to {name}", { name: shortName(first.name) })} className="button" track="companion-hero" />}
+      lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), they have their own week on the show to tell you about, and only you see the conversation. Every companion is an AI character, not a real person.")}
+      terms={
+        <>
+          <PlanLine a={allowance} t={t} lang={HTML_LANG[locale]} />
+          {/* Companions is the header's door for every thread now (2026-12-08 site frame), so the full inbox, your
+              characters' threads included, is one tap from here. */}
+          <p className="companion-plan-line small">
+            <Link href="/chat" data-track="companion-all-chats">
+              {t("All your chats, your characters' too")}
+            </Link>
+          </p>
+        </>
+      }
+      band={!free}
+      initial={initial}
+    />
   );
 }

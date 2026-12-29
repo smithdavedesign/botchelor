@@ -92,7 +92,6 @@ import { companionDateOpener, companionOpen } from "@/lib/companion-shared";
 import { firstTextFor } from "@/lib/companion-preview";
 import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
-import PhoneActionBar from "@/app/PhoneActionBar";
 import { companionGuestFromCookies } from "@/lib/companion-access";
 import LearnedPanel from "./LearnedPanel";
 import LifePanel from "./LifePanel";
@@ -929,6 +928,23 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               <span className="badge"><Icon name="users" /> {t("Open to more than one")}</span>
             )}
           </div>
+          {/* One row of small actions: Text, Follow, and Share (a ⋯ that held only Share was a dead end, 2026-12-10). Right
+              under the name, so it's in the first screen: under the numbers it began below a laptop's and was 240 px
+              below a phone's, and 2 of a page's 57 visitors pressed it (2026-12-29). */}
+          {(text || canFollow || !c.private) && (
+            <div className="contestant-actions" id="character-actions">
+              {text &&
+                (text.signIn ? (
+                  <Link className={textLeads ? "button small" : "button secondary small"} href={text.signIn} data-track={text.track} data-track-from="character">
+                    {text.label}
+                  </Link>
+                ) : (
+                  <TalkButton characterId={text.characterId} name={shortName(c.name)} label={text.label} className={textLeads ? "button small" : "button secondary small"} track={text.track} />
+                ))}
+              {canFollow && follow && <FollowToggle characterId={c.id} name={shortName(c.name)} following={follow.following} texts={companion === "talk" && auth?.authenticated === true} />}
+              {!c.private && <ShareButton path={`/characters/${c.id}`} title={t("{name} on Botchelor", { name: c.name })} name={shortName(c.name)} />}
+            </div>
+          )}
           <p className="muted">
             {t("Age {n}", { n: c.age })}
             {c.pronouns && <> · {pronounsIn(t, c.pronouns)}</>} · <span className="stage">{t(stageFor(memory?.dates ?? 0))}</span>
@@ -975,22 +991,6 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               </li>
             ))}
           </ul>
-          {/* One row of small actions: Text, Follow, and Share (a ⋯ that held only Share
-              was a dead end, 2026-12-10). */}
-          {(text || canFollow || !c.private) && (
-            <div className="contestant-actions" id="character-actions">
-              {text &&
-                (text.signIn ? (
-                  <Link className={textLeads ? "button small" : "button secondary small"} href={text.signIn} data-track={text.track} data-track-from="character">
-                    {text.label}
-                  </Link>
-                ) : (
-                  <TalkButton characterId={text.characterId} name={shortName(c.name)} label={text.label} className={textLeads ? "button small" : "button secondary small"} track={text.track} />
-                ))}
-              {canFollow && follow && <FollowToggle characterId={c.id} name={shortName(c.name)} following={follow.following} texts={companion === "talk" && auth?.authenticated === true} />}
-              {!c.private && <ShareButton path={`/characters/${c.id}`} title={t("{name} on Botchelor", { name: c.name })} name={shortName(c.name)} />}
-            </div>
-          )}
           {/* The character is the hub (2026-12-08 site frame): a door to each product that is about them. */}
           <CharacterHub
             t={t}
@@ -1024,19 +1024,6 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           )}
         </div>
       </div>
-      {/* Text, in thumb reach on a phone from the first screen (2026-12-08 engagement pass): the portrait fills that
-          screen, so the card's own Text sat below it. Steps aside while the card's actions are on screen. */}
-      {text && textLeads && (
-        <PhoneActionBar watch="character-actions" away>
-          {text.signIn ? (
-            <Link className="button" href={text.signIn} data-track={text.track} data-track-from="character-bar">
-              {text.label}
-            </Link>
-          ) : (
-            <TalkButton characterId={text.characterId} name={shortName(c.name)} label={text.label} className="button" track={text.track} />
-          )}
-        </PhoneActionBar>
-      )}
       {/* What is going on with them this minute, before anything else on the page; nothing at all when nothing is. */}
       {now && <RightNow t={t} name={shortName(c.name)} now={now} />}
       <AiFiction text={t(AI_FICTION)} />

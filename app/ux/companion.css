@@ -908,20 +908,6 @@ body:has(.companion-fullscreen) .site-footer {
   justify-content: center;
 }
 
-/* The phone (app/companion/CompanionPhone.tsx; the visual pop audit's leftovers): one of the house cast typing the
-   first message a conversation opens with, beside the header on a wide screen and under it on a phone. */
-.companion-hero {
-  display: grid;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-@media (min-width: 60rem) {
-  .companion-hero {
-    grid-template-columns: minmax(0, 1fr) 20rem;
-    align-items: center;
-  }
-}
-
 /* A scene's roleplay (app/RoleplayPicker.tsx as the step after the place), and the line under the stage while it plays. */
 .companion-roleplay-step .rp-picker {
   margin-top: var(--space-3);
