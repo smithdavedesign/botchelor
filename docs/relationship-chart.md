@@ -25,8 +25,8 @@ the others: a face (a picture, or their initial), a name, and arrows with a few 
 
 | Where | What |
 |---|---|
-| `lib/relationship-chart/` | The chart itself: pure functions, no page. `model.ts` (what a chart is), `kinds.ts` (the ten feelings, each with a colour, a line and a sign, so none is told by colour alone), `list.ts` and `link.ts` (a chart as text), `sounds.ts` (which feeling a few words sound like, in each language), `places.ts` (who stands where), `routes.ts` (how each arrow bows and where its words sit), `scene.ts` (all of it as numbers, and what's wrong with it), `draw.ts` (the only file that touches a canvas), `desk.ts` (the chart being made, and every step back) |
-| `app/tools/relationship-chart/` | The page. `maker.ts` is its logic with no page in it, so it's tested without one; `Stage.tsx` and `stage-view.ts` are the canvas and what a finger lands on; the `…Dock.tsx` files are the panels |
+| `lib/relationship-chart/` | The chart itself: pure functions, no page. `model.ts` (what a chart is), `kinds.ts` (the ten feelings, each with a colour, a line and a sign, so none is told by colour alone), `list.ts` and `link.ts` (a chart as text), `sounds.ts` (which feeling a few words sound like, in each language), `text.ts` and `japanese.ts` (where a line may break), `casts.ts` and `example.ts` (the casts to start from, the finished chart to look at and the link that's shown), `places.ts` (who stands where), `routes.ts` (how each arrow bows and where its words sit), `scene.ts` (all of it as numbers, and what's wrong with it), `draw.ts` (the only file that touches a canvas), `desk.ts` (the chart being made, and every step back) |
+| `app/tools/relationship-chart/` | The page. `maker.ts` is its logic with no page in it, so it's tested without one; `Stage.tsx` and `stage-view.ts` are the canvas and what a finger lands on; `coach.ts` is the bubble that says what to try, and where it covers least; the `…Dock.tsx` files are the panels |
 | `public/charts/<language>.webp` | An example the maker drew, for the page, the tools hub and search |
 
 - **"Tidy up" and a new character** search for places where few arrows cross and every word has room. When somebody
@@ -65,3 +65,7 @@ https://botchelor.com/tools/relationship-chart#Mira->Rafe:_loves;Mira<->Dex:_riv
 - `tests/relationship-chart.test.ts`: the engine. No arrow through a face, no words on words, in every example cast and
   in every language.
 - `tests/relationship-chart-maker.test.ts`: the page's logic, with no page.
+- `scripts/relationship-chart-live.mjs`: a real browser on the live page, phone and desktop. It names three characters,
+  changes a feeling, saves the picture, opens a link written by hand and the Japanese page, and fails if anything the
+  browser sends holds a name that was typed. It takes the pictures in `docs/screenshots/`; with `--examples` it draws
+  `public/charts/` again, one picture a language.

@@ -16,6 +16,8 @@ import QuestionsPage from "@/app/tools/oc-questions/page";
 import ToolsPage, { generateMetadata } from "@/app/tools/page";
 import { RSC_PREFETCH } from "@/lib/bots";
 import { CHEMISTRY_TEST_PATH } from "@/lib/chemistry-test";
+import { tFor } from "@/lib/i18n/t-for";
+import type { PageWords } from "@/lib/i18n/words";
 import { OC_NAME_STYLES, OC_NAMES_PATH, ocNamesHref } from "@/lib/oc-names";
 import { OC_QUESTION_THEMES, OC_QUESTIONS_PATH } from "@/lib/oc-questions";
 import { staticSitemap } from "@/lib/seo";
@@ -143,6 +145,12 @@ describe("each tool links the others and the hub (app/tools/MoreTools.tsx)", () 
     expect(words(renderToStaticMarkup(createElement(MoreTools, { current: SHIP_TOOL_PATH })))).toBe(
       "More free tools: the random OC generator, the OC name generator, the place name generator, the questions to ask your OC, the random ship generator, the relationship trope generator, the relationship chart maker and the ship compatibility test. All the free OC tools.",
     );
+  });
+
+  it("names them as words in a sentence, in a language that writes a heading with a capital too", () => {
+    const inSpanish = { t: tFor("es"), locale: "es", to: (href) => href } satisfies PageWords;
+
+    expect(words(renderToStaticMarkup(createElement(MoreTools, { current: SHIP_TOOL_PATH, words: inSpanish })))).toContain("generador de OC aleatorio, generador de nombres de OC, ");
   });
 
   it("ends each tool's page, the chemistry result and every ship page", async () => {

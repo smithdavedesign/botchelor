@@ -173,10 +173,10 @@ It's in the sitemap, `LANDING_CHANGES` and llms.txt, and linked quietly from the
 
 `/tools/relationship-chart` answers "relationship chart maker", "OC relationship chart", 相関図 and 관계도: a chart to
 change on the page itself, with a cast on it from the first look. The page has an example picture in the reader's
-language (`public/charts/`), since a canvas can't be found by an image search, and says in plain text how to write a chart as a list or
-a link, which an AI assistant can read and use; `/llms.txt` says it too. `/graph` links it under the sky.
-[relationship-chart.md](relationship-chart.md) has the rest. What to watch: the page's impressions in Search Console,
-and `chart_started` against its views ([analytics.md](analytics.md)).
+language (`public/charts/`), since a canvas can't be found by an image search. It says in plain text how to write a
+chart as a list or a link, which an AI assistant can read and use, and `/llms.txt` says it too. `/graph` links it under
+the sky. [relationship-chart.md](relationship-chart.md) has the rest. What to watch: the page's impressions in Search
+Console, and `chart_started` against its views ([analytics.md](analytics.md)).
 
 ### Opening a Character.AI export (2026-12-27)
 

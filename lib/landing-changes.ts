@@ -39,6 +39,8 @@ export const LANDING_CHANGES: readonly LandingChange[] = [
   // what it does. The day after the merge.
   ...["character-ai", "janitor-ai", "spicychat", "chai", "replika", "nomi", "kindroid"].map((slug) => ({ path: `/alternatives/${slug}`, changedAt: "2026-12-29T00:00:00Z" })),
   ...["/import", "/guides/save-character-ai"].map((path) => ({ path, changedAt: "2026-12-29T00:00:00Z" })),
+  // The relationship chart maker (2026-12-30, lib/relationship-chart/): a new tool. The day after the merge.
+  { path: "/tools/relationship-chart", changedAt: "2026-12-31T00:00:00Z" },
 ];
 
 const DAY_MS = 86_400_000;
