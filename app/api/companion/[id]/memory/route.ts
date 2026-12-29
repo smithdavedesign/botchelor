@@ -4,6 +4,7 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { getThread, screenFact } from "@/lib/companion";
 import { editFacts, FACT_MAX, listFacts } from "@/lib/companion-memory";
 import { editLedger, listLedger } from "@/lib/companion-ledger";
+import { getMetaT } from "@/lib/i18n/server";
 import { inTheirs } from "@/lib/i18n/translate";
 import { turnAway } from "../../../refusal";
 import { companionRefusal, typedTooMuch } from "../../access";

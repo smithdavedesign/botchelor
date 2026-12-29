@@ -14,7 +14,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { LIVE_CONNECT_MS, minutesDue } from "./companion-live-shared";
-import { extraState, giveBackExtra, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
+import { bundleOf, extraState, giveBackExtra, NO_BOUGHT_DATES, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
 import type { Db } from "./db";
 import { LIVE_AUDIO_RATE } from "./companion-live-shared";
 import { msg, told, type Told } from "./i18n/translate";

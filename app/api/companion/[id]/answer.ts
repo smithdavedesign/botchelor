@@ -5,6 +5,7 @@ import { loadQuestion, markAnswered, thankFor } from "@/lib/character-questions"
 import { crisisCheck, crisisField } from "@/lib/crisis";
 import type { Db } from "@/lib/db";
 import { passOn, type session } from "@/lib/http";
+import { getMetaT } from "@/lib/i18n/server";
 import { inTheirs } from "@/lib/i18n/translate";
 
 type Sess = ReturnType<typeof session>;

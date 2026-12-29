@@ -21,6 +21,9 @@ import { msg, told, type Told, type Vars } from "./i18n/translate";
 // filter this file's check runs (2026-11-22 audit).
 export { openingField, tidyOpening, type OpeningChoice } from "./opening-choice";
 
+/** Only an agent can send a number that isn't one of the three (the pickers offer what there is), so it's told in English. */
+const WHICH_OPENING = "opening is 0, 1 or 2 (one of the three), or a sentence of your own.";
+
 export type OpeningResult = { ok: true; opening: string | null } | (Told & { ok: false; status: number; error: "invalid_opening" | "opening_not_allowed" });
 
 const refuse = (error: "invalid_opening" | "opening_not_allowed", of: string, slots?: Vars): OpeningResult => ({ ok: false, status: 422, error, ...told({ of, with: slots }) });
@@ -46,11 +49,11 @@ export function resolveOpening(raw: unknown, openings: readonly string[] | null)
   if (raw === undefined || raw === null || raw === "") return { ok: true, opening: null };
   const index = typeof raw === "number" ? raw : typeof raw === "string" && /^[0-2]$/.test(raw.trim()) ? Number(raw.trim()) : null;
   if (index !== null) {
-    if (!Number.isInteger(index) || index < 0 || index > 2) return refuse("invalid_opening", msg("opening is 0, 1 or 2 (one of the three), or a sentence of your own."));
+    if (!Number.isInteger(index) || index < 0 || index > 2) return refuse("invalid_opening", WHICH_OPENING);
     if (!openings || !openings[index]) return refuse("invalid_opening", msg("There are no openings to pick from here: write one of your own, or leave it out."));
     return { ok: true, opening: openings[index] };
   }
-  if (typeof raw !== "string") return refuse("invalid_opening", msg("opening is 0, 1 or 2 (one of the three), or a sentence of your own."));
+  if (typeof raw !== "string") return refuse("invalid_opening", WHICH_OPENING);
   const text = tidyOpening(raw);
   if (!text) return { ok: true, opening: null };
   if (text.length > CARD_OPENING_MAX) return refuse("invalid_opening", msg("Keep the opening to one sentence, up to {n} characters."), { n: CARD_OPENING_MAX });

@@ -28,6 +28,7 @@ import { DittoChain } from "@/lib/live-face/ditto";
 import { speakClip } from "@/lib/live-face/musetalk";
 import { clausesOf, emoFor, framesOfPcm, SHORT_FIRST_PIECE, SHORT_FIRST_WAIT_MS } from "@/lib/live-face-shared";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { getMetaT } from "@/lib/i18n/server";
 import { inTheirs, msg } from "@/lib/i18n/translate";
 import { overLimit } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";

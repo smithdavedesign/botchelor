@@ -51,6 +51,7 @@ import {
   datePhotoEpisode,
   isScenePlace,
   isTextTag,
+  sceneLine,
   tagEpisode,
   textLink,
   type CompanionCharacterRef,

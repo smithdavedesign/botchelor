@@ -415,7 +415,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
   // Who they come as: one of their own characters, or themselves.
   let mine: SheetRow | null = null;
   let mode: StepInSetup["mode"];
-  let problem: string | null = null;
+  let problem: Told | null = null;
   if (input.character_id) {
     mode = "own";
     mine = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and owner_id = $2 and not is_house`, [input.character_id, userId])).rows[0] ?? null;
@@ -430,7 +430,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     // "I'm 15" isn't a line the sheet takes, and it's no slip to be reworded: it's heard below.
     if (problem && !saysMinor(input.persona.about)) return { ok: false, status: 422, error: "persona_invalid", ...problem };
   } else {
-    return fail(422, "who_needed", msg("Come as one of your characters (character_id) or as yourself (persona)."));
+    return fail(422, "who_needed", "Come as one of your characters (character_id) or as yourself (persona).");
   }
 
   const first = shortName(cast.name);

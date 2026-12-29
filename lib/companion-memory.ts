@@ -393,12 +393,12 @@ export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date
       return null;
     }
     const r = await db.query(`update companion_facts set text = $3, edited_by_user = true, embedding = null, embed_model = null where id = $2 and thread_id = $1 returning id`, [threadId, e.id, text]);
-    return r.rows.length ? null : "That's not one of theirs.";
+    return r.rows.length ? null : told({ of: msg("That's not one of theirs.") });
   }
   if (e.op === "pin") {
     const r = await db.query(`update companion_facts set pinned = $3 where id = $2 and thread_id = $1 returning id`, [threadId, e.id, e.pinned]);
-    return r.rows.length ? null : "That's not one of theirs.";
+    return r.rows.length ? null : told({ of: msg("That's not one of theirs.") });
   }
   const r = await db.query(`delete from companion_facts where id = $2 and thread_id = $1 returning id`, [threadId, e.id]);
-  return r.rows.length ? null : "That's not one of theirs.";
+  return r.rows.length ? null : told({ of: msg("That's not one of theirs.") });
 }
