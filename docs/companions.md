@@ -967,12 +967,26 @@ to the character similar to temperatures for LLMs so it can feel more real." Bot
   come from the dials (`temperamentFromDials`), else 5. Hidden like the dials (`publicExtras` drops them). The writer
   gets them as one line in the system prompt (`feelingsSystemLines`).
 - **The picture.** A text's picture was always the same "relaxed, natural smile" selfie, whatever was said, so it came
-  out as the portrait again. Now one short read of the character's own last messages (`readTextMoment`: the reply, the
-  two before it, its feelings and its bio; nothing the person wrote) says where they are, how they hold themselves and
-  the look on their face, and the selfie is drawn from that ("never that picture's pose, angle, expression or
-  framing"). In a scene the pose read is told the feelings too. When no read comes, the face their feelings put on
-  (`faceFor`, made stronger or fainter by how much it shows) still goes in. Every word passes the same rules as before
-  (PG check, nobody else, no names). The read costs about 0.01¢ and is added to the try's `cost_usd`.
+  out as the portrait again. Now one short read of the character's own messages (`readPicture`: the reply, the five
+  before it, its feelings, where their last picture was taken and their bio; nothing the person wrote) says where they
+  are, how they hold themselves and the look on their face, and the selfie is drawn from that ("never that picture's
+  pose, angle, expression or framing"). In a scene the same read is told the feelings and their own lines just before.
+  When no read comes, the face their feelings put on (`faceFor`, made stronger or fainter by how much it shows) still
+  goes in. Every word passes the same rules as before (PG check, nobody else, no names). The read costs about 0.01¢ and
+  is added to the try's `cost_usd`.
+- **Looked at on the live site the day after** (2026-12-29, nine pictures beside their portraits): each was of its own
+  moment, and five things still fell short. Each was tried on the real models before it shipped (about 20 drawings):
+  - *The phone was in five of seven selfies.* It takes the picture, so the prompt no longer has the word: an arm reaches
+    out of the frame (`SELFIE`), and a read that names the phone anyway is reworded (`withoutPhone`).
+  - *The portrait's expression won in a scene* (told "a playful, slightly nervous grin", he kept his frown). The face is
+    a line of its own now, not the end of the pose, and the mood written into a look line ("intense focused eyes", "one
+    eyebrow raised", in most of the cast's) stays out of the picture (`lib/looks.ts withoutExpression`).
+  - *Strong feelings came out faint* (sad 8/10 as "a soft, sad smile"). Both reads are told what 7 or more looks like
+    (`FACE_RULE`).
+  - *A microphone handed over a line earlier was missing from his hand.* A scene's read gets their lines just before.
+  - *In her car, then at her desk half a minute later.* A text's read gets five messages back instead of two, and where
+    the last picture was taken when it was of a reply less than two hours older (`lastPlace`, read out of that
+    picture's own prompt).
 - After Dark's Step in is unchanged.
 
 ## A picture of the moment, the same as Step in (built 2026-11-28)
@@ -1006,9 +1020,9 @@ P3's "PG selfies with the face reference" (Still to build, below).
   camera, a chair beside him, while the reply had him "pull out a chair, gesturing to the view"). The edit model keeps
   the picture it draws on, so in a scene it now draws on the **place's backdrop** (the first reference picture) and
   puts them into it, with their portrait second, only for the face, hair and clothes. And, as Step in's brief does for
-  After Dark, **one short read of the reply** (`readCompanionPose`: the reply's action and words only, nothing the
-  person wrote; the companions' writer on a 12 s leash, else the show's free model) says how they're posed: body, each
-  hand, which way they're turned, where they look, with big gestures a still can show. Its words go through the same
+  After Dark, **one short read of the reply** (`readPicture`: the reply's action and words and their own lines just
+  before it, nothing the person wrote; the companions' writer on a 12 s leash, else the show's free model) says how
+  they're posed: body, each hand, which way they're turned, the look on their face, with big gestures a still can show. Its words go through the same
   rules as the reply's (PG check, nobody else, no names) and land as "How they are posed: …" after the moment. Read only
   for a try that's paid for; when it fails, the picture is drawn from the reply's words alone. In the tests before it
   shipped (Barnaby, rooftop bar): drawn on the portrait, standing still; on the backdrop without a pose, wider but still
