@@ -58,7 +58,7 @@ function character(over: Partial<Character> = {}): Character {
 const NOW = new Date("2026-11-04T12:00:00Z");
 const base = { turns: [] as PromptTurn[], facts: [], summary: null, length: "normal" as const, avoid: [], now: NOW };
 /** What closes the last turn of a texted reply's prompt. */
-const FORM = '\n\n(Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.)';
+const FORM = '\n\n(Answer only JSON: {"hurt":"<them, someone else or no>","messages":["your first message","maybe a second"]}, one to three strings.)';
 
 describe("the companion's prompt", () => {
   it("says what it's for, who they are and what day it is, with the person only ever in user turns", () => {
@@ -114,11 +114,11 @@ describe("the companion's prompt", () => {
       return { form, twice: form.startsWith("(Answer only JSON") && m[0].content.includes(form.slice(1, -1)) };
     };
 
-    expect(end({ feelings })).toMatchObject({ form: expect.stringContaining('{"feel":{"<feeling>":<1-10>},"messages":['), twice: true });
+    expect(end({ feelings })).toMatchObject({ form: expect.stringContaining('{"hurt":"<them, someone else or no>","feel":{"<feeling>":<1-10>},"messages":['), twice: true });
     expect(end({ feelings, scene })).toMatchObject({ form: expect.stringContaining('{"feel":{"<feeling>":<1-10>},"say":'), twice: true });
     expect(end({ scene })).toMatchObject({ form: expect.stringContaining('{"say":'), twice: true });
     expect(end({ feelings, scene, storyMode: true })).toMatchObject({ form: expect.stringContaining('{"story":['), twice: true });
-    expect(end({ call: true })).toMatchObject({ form: expect.stringContaining('{"messages":["what you say"]}, one string'), twice: true });
+    expect(end({ call: true })).toMatchObject({ form: expect.stringContaining('{"hurt":"<them, someone else or no>","messages":["what you say"]}, one string'), twice: true });
 
     // A live call is said as it's written, and a cue that asks for a form of its own has the last word.
     expect(end({ call: true, live: true }).form).toBe("how's the boat?");
@@ -523,7 +523,7 @@ describe("a reply as messages", () => {
     expect(replyBubbles('{"messages":["First \\"quoted\\" one.","Second, cut of', "X")).toEqual(['First "quoted" one.']);
     expect(replyBubbles("{ }", "X")).toEqual([]);
     expect(replyBubbles('{"reply":"wrong key"}', "X")).toEqual([]);
-    expect(companionMessages({ ...base, character: character() })[0].content).toContain('Answer only JSON: {"messages":');
+    expect(companionMessages({ ...base, character: character() })[0].content).toContain('Answer only JSON: {"hurt":"<them, someone else or no>","messages":');
   });
 
   it("sends the messages alone when the model puts something in front of them: beside them is a note to itself", () => {

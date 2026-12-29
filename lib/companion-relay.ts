@@ -10,13 +10,14 @@ import { COMPANION_LIMITS, companionAllowed, givenBack, sendMessage, urgentIn, t
 import { giveBackReply, takeReply, type ReplyTicket } from "./companion-plan";
 import { companionAfterReply } from "./companion-scene-reads";
 import type { CompanionThreadView } from "./companion-shared";
-import type { CrisisResources } from "./crisis";
 import type { Db } from "./db";
-import { helpDue, helpInFull, HURT_RESOURCES } from "./help-lines";
-import { DEFAULT_LOCALE, isLocale } from "./i18n/locales";
+import { helpDue, helpInFull, HURT_RESOURCES, UNDER_18_HELP } from "./help-lines";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
+import type { T } from "./i18n/translate";
 import { overLimit } from "./limits";
 import { inBackground } from "./sets";
+import { siteUrl } from "./site";
 import { soft } from "./soft";
 
 type Env = Record<string, string | undefined>;
@@ -84,25 +85,29 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
   if (!r.ok) return r.status === 404 ? { kind: "gone" } : refused(db, threadId, r);
   inBackground(() => companionAfterReply(db, threadId, { guest: false }));
 
-  return { kind: "replied", lines: newLines(r.view, now), help: helpDue(r.view.messages) ? await inTheirWords(db, threadId, HURT_RESOURCES) : null };
+  return { kind: "replied", lines: newLines(r.view, now), help: helpDue(r.view.messages) ? helpInFull(HURT_RESOURCES, ...(await theirWords(db, threadId))) : null };
 }
 
 const refused = async (db: Db, threadId: string, r: CompanionFail): Promise<Relayed> => ({ kind: "refused", text: await refusalText(db, threadId, r), paused: r.error === "paused" });
 
 /** A refusal's words outside the site: its own message with the help it brings written out, or the crisis help alone, which says it all. */
 async function refusalText(db: Db, threadId: string, r: CompanionFail): Promise<string> {
-  if (r.crisis_resources) return inTheirWords(db, threadId, r.crisis_resources);
+  const [t, locale] = await theirWords(db, threadId);
 
-  return r.hurt_resources ? `${r.message}\n\n${await inTheirWords(db, threadId, r.hurt_resources)}` : r.message;
+  if (r.crisis_resources) return helpInFull(r.crisis_resources, t, locale);
+  // To another app the site's own address is nothing without its name; to Telegram it's a command.
+  const said = t(r.message).replace(/\/safety ?/, `${siteUrl()}${UNDER_18_HELP} `);
+
+  return r.hurt_resources ? `${said}\n\n${helpInFull(r.hurt_resources, t, locale)}` : said;
 }
 
-/** The help in full, in the language they read this conversation in on the site. */
-async function inTheirWords(db: Db, threadId: string, help: CrisisResources): Promise<string> {
-  const { rows } = await db.query<{ lang: string | null }>(`select lang from companion_threads where id = $1`, [threadId]).catch(soft("companion relay: the help's language", { rows: [] }));
+/** The language they read this conversation in on the site, for what isn't the character's to say. */
+async function theirWords(db: Db, threadId: string): Promise<[T, Locale]> {
+  const { rows } = await db.query<{ lang: string | null }>(`select lang from companion_threads where id = $1`, [threadId]).catch(soft("companion relay: their language", { rows: [] }));
   const reads = rows[0]?.lang;
   const locale = isLocale(reads) ? reads : DEFAULT_LOCALE;
 
-  return helpInFull(help, tFor(locale), locale);
+  return [tFor(locale), locale];
 }
 
 /** What was added to the thread since then, the person's own line aside. */

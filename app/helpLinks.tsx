@@ -10,11 +10,12 @@ const SITES = new Map([
 /** Those names, and phone numbers: "988", "116 123", "0120-279-338", "#8891". Fewer than three digits are an hour, or a key to press. */
 const LINKED = /(988 Suicide & Crisis Lifeline|Samaritans|findahelpline\.com|#?\d(?:[ -]?\d){2,})/;
 
-/** Numbers that take no call (lib/help-lines.ts HURT_RESOURCES): two are texted a word, one is on WhatsApp. */
+/** Numbers to write to (lib/help-lines.ts): two are texted a word, one is on WhatsApp, and Korea's takes a call from a mobile only behind an area code. */
 const WRITTEN_TO = new Map([
   ["88788", "sms:88788?&body=START"],
   ["64673", "sms:64673?&body=HOPE"],
   ["08111-129-129", "https://wa.me/628111129129"],
+  ["1388", "sms:1388"],
 ]);
 
 /** A sentence that says who to call, in any language: each number is a link that calls it or writes to it, each name one to its site. */

@@ -3,7 +3,7 @@
  * the help of either kind (lib/crisis.ts has the other) written out for a chat that lives in another app. On the site
  * it's a card (app/CrisisNotice.tsx).
  */
-import type { CrisisResources } from "./crisis";
+import type { CrisisLine, CrisisResources } from "./crisis";
 import type { Locale } from "./i18n/locales";
 import { clientMsg, type T } from "./i18n/translate";
 
@@ -35,6 +35,17 @@ export const HURT_RESOURCES: CrisisResources = {
 
 /** The same with a refusal (lib/hurt.ts HURT_REFUSED), which has already said who it's for. */
 export const HURT_RESOURCES_BRIEF: CrisisResources = { ...HURT_RESOURCES, message: clientMsg("These people know about exactly this, and their help is free:") };
+
+/** Where the closing message sends somebody under 18 (lib/minor-flags.ts UNDER_18_MESSAGE says "/safety"). */
+export const UNDER_18_HELP = "/safety#under-18";
+
+/** The lines for young people, as that part of the page gives them: a chat never does, since nobody under 18 has one here. */
+export const UNDER_18_LINES: readonly Pick<CrisisLine, "region" | "how">[] = [
+  { region: clientMsg("US"), how: clientMsg("Childhelp: call or text 800-422-4453") },
+  { region: clientMsg("UK"), how: clientMsg("Childline: 0800 1111") },
+  { region: clientMsg("Ireland"), how: clientMsg("Childline: 1800 66 66 66") },
+  { region: clientMsg("Everywhere else"), how: clientMsg("findahelpline.com lists the lines for young people in your country") },
+];
 
 /** It stands under the first reply of a talk about it, and under another only once this many of their messages were about something else. */
 const AGAIN_AFTER = 10;

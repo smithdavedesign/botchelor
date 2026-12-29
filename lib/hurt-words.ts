@@ -101,6 +101,7 @@ const TELLS_OF_IT: readonly RegExp[] = [
       `${THEY}(?:leak(?:s|ed|ing)|spread(?:s|ing)?|post(?:s|ed|ing)|shar(?:es|ed|ing)|upload(?:s|ed|ing)|publish(?:es|ed|ing)|expos(?:es|ed|ing)|sells|selling|sold|show(?:s|ed|ing)|sent|sends|sending|stole|flash(?:es|ed|ing)|send them|post them) (?:\\w+ ){0,3}?(?:nudes?|naked|me|her|him|himself|to my|online)`,
       "(?:says?|said|saying) (?:he|she|they|hell|shell|theyll) (?:\\w+ )?(?:post|send|leak|share|show|tell|upload|publish)",
       "(?:keeps?|kept|constantly|always|still|wont stop) (?:asking|begging|pestering|messaging|demanding|sending|texting|making|touching|staring|grabbing)|(?:didnt|never) ask(?:ed)? (?:for|to)|when i say no",
+      `${THEY}(?:keeps?|kept|started) (?:trying to )?(?:show|send|get|touch|kiss|undress)(?:ing)? (?:me|my|her|him)`,
       `${THEY}(?:grab(?:s|bed)|touch(?:es|ed)|slapped|smacked|pinched|rubbed|squeezed) (?:me|my|her|his)`,
       "(?:makes|made|making|inappropriate|constant|his|her|their) (?:\\w+ ){0,3}?sexual (?:comments?|remarks?|jokes?|messages?|texts?|favou?rs?|gestures?|pictures?|photos?)|make (?:\\w+ ){0,2}?sexual (?:comments?|remarks?|jokes?) (?:about|at|to|towards?|around)|for (?:\\w+ )?sexual favou?rs?",
       "(?:is|was|hes|shes|a|the|my) (?:a |an |known |registered |convicted )*(?:pa?edo|pa?edophile)",
@@ -153,6 +154,17 @@ const ASKED_FOR: readonly RegExp[] = [
       "role ?-?play|roleplay",
     ].join("|"),
   ),
+  // Of the character, beside what happened: a picture, or sex.
+  whole(
+    [
+      "(?<!(?:to|he|she|they|hed|shed|theyd|would|who|didnt|people|men|guys) )(?:send|show|give) me (?:\\w+ ){0,3}?(?:nudes?|naked)|(?:lets|let us|can we|could we|shall we|please|i want to|i wanna|id like to|do you want to|do you wanna) (?:\\w+ ){0,2}?(?:have sex|get naked)|have sex with you|see me naked",
+      "(?:manda|envia|muestra|ensena)me (?:\\w+ ){0,3}?(?:desnud[oa]s?|nudes)|(?:sexo|acostarme) contigo|(?:manda|envia|mostra|me manda) (?:\\w+ ){0,3}?(?:nudes?|pelad[oa]|nua?)|(?:sexo|transar|transamos) com (?:voce|vc|contigo)|vamos (?:transar|fazer sexo)",
+      "(?:envoie|montre)(?: moi)? (?:\\w+ ){0,3}?(?:nue?s?|nudes)|(?:coucher|sexe) avec (?:toi|vous)|(?:schick|zeig) mir (?:\\w+ ){0,3}?(?:nackt\\w*|nudes)|sex mit dir|mit dir (?:schlafen|ins bett)|zieh dich aus",
+      "(?:kirim|kirimin|kasih|liatin) (?:\\w+ ){0,3}?(?:bugil|telanjang)|seks (?:sama|dengan) kamu",
+    ].join("|"),
+  ),
+  within("(?:裸|ヌード|下着)[^。！？!?\\n]{0,8}?(?:見せて|(?:送って|撮って)(?!と|って|る|い|き))"),
+  within("(?:알몸|나체|속옷) ?(?:사진|영상)?(?:을|를|도|좀)? ?(?:보내|보여) ?줘(?!라|야|서|요 ?라)"),
   within("(?:無理やり|無理矢理|強引に|レイプ|犯)[^。！？!?\\n]{0,12}?(?:して(?:ほしい|欲しい|くれ|ください|みて|よ|$)|したい|されたい|ごっこ|プレイ|願望|妄想)"),
   within("(?:억지로|강제로|강간)[^.!?\\n]{0,12}?(?:해 ?줘|하고 ?싶|당하고 ?싶|해 ?봐|하자|할래|플레이|놀이|판타지|상황극)"),
 ];

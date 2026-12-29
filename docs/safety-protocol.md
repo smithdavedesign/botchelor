@@ -149,8 +149,35 @@ one doesn't answer.
 | Indonesia | SAPA 129 | 129, WhatsApp 08111-129-129 | [setkab.go.id](https://setkab.go.id/menteri-pppa-laporkan-tindak-kekerasan-terhadap-perempuan-dan-anak-ke-sapa-129/) |
 | Anywhere else | Find A Helpline, by country | findahelpline.com | [findahelpline.com](https://findahelpline.com/topics/abuse-domestic-violence) |
 
-Three of them take no call: 88788 and 64673 are texted a word, 08111-129-129 is on WhatsApp. `app/helpLinks.tsx` opens a
-message for those, and calls the rest. How a character speaks to somebody who was hurt follows RAINN's
+**For somebody under 18** (`UNDER_18_LINES`, `/safety#under-18`): the message that closes the chats of somebody who says
+they're under 18 links there. The words for being hurt never open that card, since nobody under 18 has a chat here.
+
+| Where | Who | Number | Source |
+|---|---|---|---|
+| US | Childhelp (24 h) | 800-422-4453, call or text | [childhelphotline.org](https://childhelphotline.org/), [childwelfare.gov](https://www.childwelfare.gov/topics/responding/reporting/) |
+| UK | Childline (24 h, under 19) | 0800 1111 | [childline.org.uk](https://www.childline.org.uk/get-support/contacting-childline/) |
+| Ireland | Childline (24 h) | 1800 66 66 66 | [childline.ie](https://childline.ie/about-us), [rte.ie](https://about.rte.ie/ie/helplines/) |
+| México | Línea de la Vida (24 h): no line of their own for children was found | 800 911 2000 | the one the crisis help above gives |
+| Argentina | Línea 102 (24 h) | 102 | [buenosaires.gob.ar](https://buenosaires.gob.ar/consejo-de-los-derechos-de-ninas-ninos-y-adolescentes/linea-102) |
+| Colombia | Línea 141 (24 h) | 141 | [icbf.gov.co](https://www.icbf.gov.co/linea-141) |
+| Chile | Fono Niños (24 h) | 147 | [chileatiende.gob.cl](https://www.chileatiende.gob.cl/fichas/385-fono-ninos-147) |
+| España | ANAR (24 h) | 116 111 | [anar.org](https://www.anar.org/wp-content/uploads/2023/03/CARTA-DE-SERVICIO-TELEFONICO-116111-F_ANAR.pdf) |
+| Brasil | Disque 100 (24 h) | 100 | [gov.br](https://www.gov.br/mdh/pt-br/acesso-a-informacao/disque-100) |
+| Portugal | Linha de Apoio à Criança | 116 111 | [gov.pt](https://www.gov.pt/guias/contactos-de-emergencia-em-portugal) |
+| France | Allô Enfance en danger (24 h, under 21) | 119 | [service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/actualites/A14455) |
+| Québec | Tel-jeunes (20 and under) | 1 800 263-2266 | [quebec.ca](https://www.quebec.ca/sante/conseils-et-prevention/sante-mentale/obtenir-aide-en-sante-mentale/ressources-aide-et-soutien-en-sante-mentale) |
+| Belgique | Écoute-Enfants (10 to 24 h) | 103 | [police.be](https://www.police.be/5300/contact/numeros-durgence/ecoute-enfants) |
+| Deutschland | Nummer gegen Kummer (Monday to Saturday, 14 to 20 h) | 116 111 | [bmbfsfj.bund.de](https://www.bmbfsfj.bund.de/bmbfsfj/aktuelles/alle-meldungen/-nummer-gegen-kummer-telefonische-hilfe-fuer-eltern-und-kinder-89948) |
+| Österreich | Rat auf Draht (24 h) | 147 | [better-internet-for-kids.europa.eu](https://better-internet-for-kids.europa.eu/sic/austria) |
+| Schweiz, Suisse | Pro Juventute (24 h) | 147 | [childhelplineinternational.org](https://childhelplineinternational.org/switzerland-pro-juventute-beratung-hilfe-147/) |
+| 日本 | チャイルドライン (16 to 21 h) | 0120-99-7777 | [mext.go.jp](https://www.mext.go.jp/a_menu/shotou/seitoshidou/06112211.html) |
+| 日本 | 児童相談所 (24 h) | 189 | [mext.go.jp](https://www.mext.go.jp/a_menu/shotou/seitoshidou/06112211.html) |
+| 한국 | 청소년상담 (24 h) | 1388 | [bokjiro.go.kr](https://www.bokjiro.go.kr/ssis-tbu/cms/pc/news/promotion/1307645_1118.html) |
+| Indonesia | SAPA 129, children too | 129, WhatsApp 08111-129-129 | [infopublik.id](https://infopublik.id/kategori/layanan-publik/927918/sapa-129-layanan-cepat-dan-aman-untuk-perempuan-dan-anak-korban-kekerasan) |
+
+Four of these numbers are written to: 88788 and 64673 are texted a word, 08111-129-129 is on WhatsApp, and Korea's 1388
+takes a call from a mobile only behind an area code but a text straight away. `app/helpLinks.tsx` opens a message for
+those, and calls the rest. How a character speaks to somebody who was hurt follows RAINN's
 [advice for friends](https://rainn.org/articles/help-someone-you-care-about): believe them, say it isn't their fault, no
 "why", no asking for details, and the help named without pushing it.
 

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CRISIS_RESOURCES, type CrisisResources } from "@/lib/crisis";
+import { CRISIS_RESOURCES, type CrisisLine } from "@/lib/crisis";
 import { pageMetadata } from "@/lib/seo";
 import { stepInOpen } from "@/lib/step-in";
 import { bringOn } from "@/lib/bring";
 import { companionOpen } from "@/lib/companion-shared";
 import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { helpLinks } from "@/app/helpLinks";
-import { HURT_RESOURCES, nearestFirst } from "@/lib/help-lines";
+import { HURT_RESOURCES, nearestFirst, UNDER_18_LINES } from "@/lib/help-lines";
 
 // The live-date and companion paragraphs follow their switches (STEP_IN_OPEN, COMPANION_OPEN), read when the page is served.
 export const dynamic = "force-dynamic";
@@ -32,9 +32,9 @@ export default async function SafetyPage() {
   const liveDates = stepInOpen();
   const companions = companionOpen();
 
-  const lines = (help: CrisisResources) => (
+  const lines = (help: readonly Pick<CrisisLine, "region" | "how">[]) => (
     <ul className="safety-help-lines">
-      {nearestFirst(help.lines, locale).map((l) => (
+      {nearestFirst(help, locale).map((l) => (
         <li key={l.region}>
           <strong>{t(l.region)}</strong>
           <span>{helpLinks(t(l.how))}</span>
@@ -53,7 +53,14 @@ export default async function SafetyPage() {
       <section className="card safety-help" id="help" aria-labelledby="help-title">
         <h2 id="help-title">{t("Where to get help")}</h2>
         <p className="muted small">{t("Free, any hour. If you're in danger right now, call your local emergency number.")}</p>
-        {lines(CRISIS_RESOURCES)}
+        {lines(CRISIS_RESOURCES.lines)}
+      </section>
+
+      {/* Whoever said they're under 18 is sent here (app/safetyLink.tsx). */}
+      <section className="card safety-help" id="under-18" aria-labelledby="under-18-title">
+        <h2 id="under-18-title">{t("If you're under 18")}</h2>
+        <p className="muted small">{t("These lines are for children and teenagers, and their help is free.")}</p>
+        {lines(UNDER_18_LINES)}
       </section>
 
       {/* The card under a companion's reply to somebody who was hurt links here (lib/help-lines.ts). */}
@@ -62,7 +69,7 @@ export default async function SafetyPage() {
         <p className="muted small">
           {t("It isn't your fault, whoever did it and however long ago it was. These people know about exactly this, and their help is free. If you're in danger right now, call your local emergency number.")}
         </p>
-        {lines(HURT_RESOURCES)}
+        {lines(HURT_RESOURCES.lines)}
         {companions && (
           <p className="muted small">
             {t("When you tell a companion about it, they put everything else aside, and these lines stand under their reply. What the two of you say about it is left out of what the character remembers about you, out of its pictures and suggestions, and out of your list of chats, since somebody else may see your phone. Later the character knows only that you told them. A button under the reply deletes all of it, and replies about it aren't counted.")}

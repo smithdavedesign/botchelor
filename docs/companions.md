@@ -2119,8 +2119,8 @@ explicit"; in the other languages it reached the character, with nothing about w
   told that they wrote about it (`CHILD_TOLD`). The age and self-harm checks may still have the line read, since "I'm 15
   and he touches me" has to close the chat.
 - **What's kept** is one mark, `companion_messages.painful`: that a message is about it, never who was hurt or how. The
-  character's reply carries it, and so does everything they wrote since the character last spoke. A reply drawn again is
-  judged again; their words stay marked.
+  character's reply carries it, and so does everything they wrote since the character last spoke. A message they rewrite
+  is judged again; a reply drawn again to a marked message is always marked.
 - **What leaves marked messages out**, because somebody else may pick up the phone: the list of chats and the home page's
   phone, facts, recaps, the running summary, ideas for a reply, pictures of the moment, quotes on the show, the samples
   the app writes in the character's tone from. An evening text after such a talk is a neutral line on the lock screen. A
