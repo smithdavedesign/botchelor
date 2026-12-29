@@ -81,15 +81,15 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
   // "Make this character" wrapped and the sheet's values ran one word a line (visual audit 2026-11-20).
   return (
     <div className="page-wide random-oc-page">
-      <section className="card names-tool random-oc-tool">
+      <section className="card names-tool random-oc-tool tool-top">
         <p className="kicker">
           <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
         </p>
         <h1>{breakable(t("Random OC generator"))}</h1>
         <p className="lede">
-          {t("A whole original character in one click: a name, an age, who they are, three traits, what they want in love, what they can't stand and a secret. Six at a time, as many times as you like.")}
+          {t("A whole original character in one click. Six at a time, as often as you like.")}
         </p>
-        <nav className="names-pick" aria-label={t("Genre")}>
+        <nav className="names-pick scroll-row wide-wraps" aria-label={t("Genre")}>
           <span>{t("Genre")}</span>
           <Link href={to(randomOcHref(null, kind))} aria-current={genre === null ? "page" : undefined}>
             {t("Mixed")}
@@ -100,7 +100,7 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
             </Link>
           ))}
         </nav>
-        <nav className="names-pick" aria-label={t("Kind of character")}>
+        <nav className="names-pick scroll-row wide-wraps" aria-label={t("Kind of character")}>
           <span>{t("Names")}</span>
           {OC_NAME_KINDS.map((k) => (
             <Link key={k} href={to(randomOcHref(genre, k))} aria-current={kind === k ? "page" : undefined}>
@@ -162,9 +162,11 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
             );
           })}
         </ul>
-        <Link className="button" href={to(randomOcHref(genre, kind, next))} rel="nofollow" data-track="random-oc-more">
-          {t("Six more characters")}
-        </Link>
+        <p className="tool-again">
+          <Link className="button" href={to(randomOcHref(genre, kind, next))} rel="nofollow" data-track="random-oc-more">
+            {t("Six more characters")}
+          </Link>
+        </p>
         <p className="muted small">
           {t("Free, no sign-up, no AI: the characters come from hand-written lists, and the same page always shows the same ones, so you can send someone the link.")}
           {texts && <> {t("When one texts you, AI writes their side, and only you see the chat. You need to be 18 or older.")}</>}

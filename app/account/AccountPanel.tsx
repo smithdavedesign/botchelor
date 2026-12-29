@@ -358,7 +358,7 @@ export default function AccountPanel({
   return (
     <>
       {jumps.length > 0 && (
-        <nav className="account-jumps scroll-row" aria-label={t("On this page")}>
+        <nav className="jump-row scroll-row wide-wraps" aria-label={t("On this page")}>
           {jumps.map((j) => (
             <a key={j.id} className="chip" href={`#${j.id}`}>
               {t(j.label)}

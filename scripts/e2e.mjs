@@ -973,6 +973,12 @@ async function main() {
       const failed = await promisify(execFile)(process.execPath, [join(ROOT, "scripts", "relationship-chart-live.mjs")], { env, timeout: 180_000 }).then(() => null, (err) => err);
       assert(!failed, `${failed?.stdout ?? ""}${failed?.stderr ?? ""}` || String(failed));
     });
+
+    await step("the free tools: every one by name on /tools, and what each makes, or its form, in a phone's first screen", async () => {
+      const env = { ...process.env, LIVE_BASE: base, OUT_DIR: join(process.env.SHOTS_DIR ?? DATA_DIR, "tools") };
+      const failed = await promisify(execFile)(process.execPath, [join(ROOT, "scripts", "tools-hub-live.mjs")], { env, timeout: 180_000 }).then(() => null, (err) => err);
+      assert(!failed, `${failed?.stdout ?? ""}${failed?.stderr ?? ""}` || String(failed));
+    });
   } finally {
     await browser.close();
     await stopApp(app);

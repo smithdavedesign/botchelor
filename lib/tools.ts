@@ -39,6 +39,8 @@ export type FreeTool = {
   name: string;
   /** In running text, after "the" ("More free tools: the ship name generator, …"). */
   inline: string;
+  /** Beside the others, where a word or two is enough (the hub's row of all of them). */
+  short: string;
   /** What it does, one sentence. */
   blurb: string;
   /** What fills the blurb's `{count}`. */
@@ -50,24 +52,28 @@ export const FREE_TOOLS: readonly FreeTool[] = [
     path: RANDOM_OC_TOOL_PATH,
     name: msg("Random OC generator"),
     inline: msg("random OC generator"),
+    short: msg("Random OC"),
     blurb: msg("A whole original character in one click: a name, an age, who they are, three traits, what they want in love, a dealbreaker and a secret."),
   },
   {
     path: OC_NAMES_PATH,
     name: msg("OC name generator"),
     inline: msg("OC name generator"),
+    short: msg("OC names"),
     blurb: msg("Names for your original character, twelve at a time: fantasy, modern, sci-fi, gothic or cozy, feminine, masculine or neutral."),
   },
   {
     path: PLACE_NAMES_PATH,
     name: msg("Place name generator"),
     inline: msg("place name generator"),
+    short: msg("Place names"),
     blurb: msg("Names for the places in your story, twelve at a time: towns, wilds, realms and taverns, in the same five styles as the names."),
   },
   {
     path: OC_QUESTIONS_PATH,
     name: msg("Questions to ask your OC"),
     inline: msg("questions to ask your OC"),
+    short: msg("OC questions"),
     blurb: msg("{count} questions by theme, from what they drink in the morning to what they think love is, or one at a time at random."),
     vars: { count: OC_QUESTIONS.length },
   },
@@ -75,18 +81,21 @@ export const FREE_TOOLS: readonly FreeTool[] = [
     path: SHIP_TOOL_PATH,
     name: msg("Ship name generator"),
     inline: msg("ship name generator"),
+    short: msg("Ship names"),
     blurb: msg("Two names in, their ship names out: the start of one blended into the end of the other, both ways round, best first."),
   },
   {
     path: RANDOM_SHIP_TOOL_PATH,
     name: msg("Random ship generator"),
     inline: msg("random ship generator"),
+    short: msg("Random ship"),
     blurb: msg("One click pairs two characters, from the show's cast or the random OC generator, with their ship name and how well they'd get on."),
   },
   {
     path: TROPES_PATH,
     name: msg("Relationship trope generator"),
     inline: msg("relationship trope generator"),
+    short: msg("Tropes"),
     blurb: msg("{count} romance tropes for your ship, six at a time: sweet, slow burn, angsty, funny or flirty, each with a first scene your two characters can star in."),
     vars: { count: TROPES.length },
   },
@@ -94,12 +103,14 @@ export const FREE_TOOLS: readonly FreeTool[] = [
     path: RELATIONSHIP_CHART_PATH,
     name: msg("Relationship chart maker"),
     inline: msg("relationship chart maker"),
+    short: msg("Relationship chart"),
     blurb: msg("A chart of how your characters feel about each other, both ways round: names, faces and arrows to change, and a picture to save."),
   },
   {
     path: CHEMISTRY_TOOL_PATH,
     name: msg("Ship compatibility test"),
     inline: msg("ship compatibility test"),
+    short: msg("Compatibility test"),
     blurb: msg("A love calculator for ships: two names for a quick score, or three traits, a want and a dealbreaker each for their chemistry out of 100 and why."),
   },
 ];

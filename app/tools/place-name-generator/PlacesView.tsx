@@ -14,6 +14,7 @@ import {
   type PlaceStyle,
 } from "@/lib/place-names";
 import { OC_NAMES_PATH, ocNamesHref } from "@/lib/oc-names";
+import { TOOLS_PATH } from "@/lib/tool-paths";
 import MoreTools from "../MoreTools";
 
 /** How to name places in each style: a few lines of help under the places, different on every style page. */
@@ -61,15 +62,15 @@ export default function PlacesView({ style, kind, batch }: { style: PlaceStyle |
   const next = (batch % PLACE_NAMES_MAX_BATCH) + 1;
   return (
     <>
-      <section className="card names-tool">
-        <p className="kicker">{style ? <Link href={placeNamesHref(null)}>Place name generator</Link> : "A free tool for worldbuilding"}</p>
+      <section className="card names-tool tool-top">
+        <p className="kicker">{style ? <Link href={placeNamesHref(null)}>Place name generator</Link> : <Link href={TOOLS_PATH}>Free OC tools</Link>}</p>
         <h1>{info ? info.title : "Place name generator"}</h1>
         <p className="lede">
           {info
             ? info.blurb
-            : "Names for the places in your story: towns, wilds, realms and taverns, in fantasy, modern, sci-fi, gothic or cozy. Twelve at a time, as many times as you like."}
+            : "Towns, wilds, realms and taverns for your story, twelve at a time, as often as you like."}
         </p>
-        <nav className="names-pick" aria-label="Style">
+        <nav className="names-pick scroll-row wide-wraps" aria-label="Style">
           <span>Style</span>
           <Link href={placeNamesHref(null, kind)} aria-current={style === null ? "page" : undefined}>
             Mixed
@@ -80,7 +81,7 @@ export default function PlacesView({ style, kind, batch }: { style: PlaceStyle |
             </Link>
           ))}
         </nav>
-        <nav className="names-pick" aria-label="Kind of place">
+        <nav className="names-pick scroll-row wide-wraps" aria-label="Kind of place">
           <span>Places</span>
           {PLACE_KINDS.map((k) => (
             <Link key={k} href={placeNamesHref(style, k)} aria-current={kind === k ? "page" : undefined}>
@@ -103,9 +104,11 @@ export default function PlacesView({ style, kind, batch }: { style: PlaceStyle |
             </li>
           ))}
         </ul>
-        <Link className="button" href={placeNamesHref(style, kind, next)} rel="nofollow">
-          Twelve more places
-        </Link>
+        <p className="tool-again">
+          <Link className="button" href={placeNamesHref(style, kind, next)} rel="nofollow">
+            Twelve more places
+          </Link>
+        </p>
         <p className="muted small">
           Free, no sign-up, no AI: the places come from hand-picked lists and syllables, and the same page always shows the
           same places, so you can send someone the link.

@@ -18,7 +18,7 @@ import {
   type TropeNames,
 } from "@/lib/relationship-tropes";
 import { siteUrl } from "@/lib/site";
-import { CHEMISTRY_TOOL_PATH, compatibilityHref, RANDOM_SHIP_TOOL_PATH, SHIP_TOOL_PATH } from "@/lib/tools";
+import { CHEMISTRY_TOOL_PATH, compatibilityHref, RANDOM_SHIP_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH } from "@/lib/tools";
 import MoreTools from "../MoreTools";
 
 /**
@@ -38,15 +38,15 @@ export default function TropesView({ mood, batch, names, words, faqData = false 
 
   return (
     <>
-      <section className="card names-tool">
-        <p className="kicker">{mood ? <Link href={to(tropesHref(null, 1, names))}>{t("Relationship trope generator")}</Link> : t("A free tool for shippers and writers")}</p>
+      <section className="card names-tool tool-top">
+        <p className="kicker">{mood ? <Link href={to(tropesHref(null, 1, names))}>{t("Relationship trope generator")}</Link> : <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>}</p>
         <h1>{breakable(info ? t(info.title) : t("Relationship trope generator"))}</h1>
         <p className="lede">
           {info
             ? t(info.blurb)
-            : t("Romance tropes for your ship, six at a time: sweet, slow burn, angsty, funny or flirty, each with a first scene. Put two names in and the scenes are about them.")}
+            : t("Six romance tropes at a time, each with a first scene.")}
         </p>
-        <nav className="names-pick" aria-label={t("Mood")}>
+        <nav className="names-pick scroll-row wide-wraps" aria-label={t("Mood")}>
           <span>{t("Mood")}</span>
           <Link href={to(tropesHref(null, 1, names))} aria-current={mood === null ? "page" : undefined}>
             {t("Mixed")}
@@ -59,14 +59,14 @@ export default function TropesView({ mood, batch, names, words, faqData = false 
         </nav>
         <form action={to(tropesHref(mood))} method="get" className="ship-form trope-names">
           <label>
-            {t("First character (optional)")}
+            {t("First character")}
             <input type="text" name="a" maxLength={TROPE_NAME_MAX} autoComplete="off" spellCheck={false} placeholder={t("e.g. Juniper")} defaultValue={names.typedA} />
           </label>
           <span className="ship-x" aria-hidden="true">
             ×
           </span>
           <label>
-            {t("Second character (optional)")}
+            {t("Second character")}
             <input type="text" name="b" maxLength={TROPE_NAME_MAX} autoComplete="off" spellCheck={false} placeholder={t("e.g. Dex")} defaultValue={names.typedB} />
           </label>
           {batch !== 1 && <input type="hidden" name="batch" value={batch} />}
@@ -91,9 +91,11 @@ export default function TropesView({ mood, batch, names, words, faqData = false 
             </li>
           ))}
         </ul>
-        <Link className="button secondary" href={to(tropesHref(mood, next, names))} rel="nofollow">
-          {t("Six more tropes")}
-        </Link>
+        <p className="tool-again">
+          <Link className="button secondary" href={to(tropesHref(mood, next, names))} rel="nofollow">
+            {t("Six more tropes")}
+          </Link>
+        </p>
         <p className="muted small">
           {t("Free, no sign-up, no AI: the tropes are hand-written, and the same page always shows the same ones, so you can send someone the link.")}{" "}
           {named && t("The names live only in the link.")}
