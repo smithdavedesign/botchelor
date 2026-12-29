@@ -36,11 +36,15 @@ blockquote,
 figcaption {
   text-wrap: pretty;
 }
-/* Japanese has no spaces, and a browser may end a Korean line inside a word ("데이/트"). Korean breaks at its spaces;
-   Japanese breaks between phrases where a text has only a line or two ("デー/ト"). */
+/* Left alone, a browser may end a Korean line inside a word ("데이/트") and start a Japanese one with a long-vowel mark or
+   a small kana ("デ/ート"). Korean breaks at its spaces. Japanese has none: it breaks between phrases where a text has only
+   a line or two ("デー/ト"). */
 :root:lang(ko) {
   word-break: keep-all;
   overflow-wrap: break-word;
+}
+:root:lang(ja) {
+  line-break: strict;
 }
 :lang(ja) :is(h1, h2, h3, button, legend, summary, .button, .chip, .lede, .kicker) {
   word-break: auto-phrase;
