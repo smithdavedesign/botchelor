@@ -82,6 +82,18 @@ describe("the search's menus", () => {
   });
 });
 
+describe("a card", () => {
+  it("says the show's cast's traits in the reader's language, and a person's own as they wrote them", async () => {
+    await made("Open Book");
+    jar.cookies.set("bz_lang", "es");
+    const [cast, people] = await Promise.all([render({ tab: "cast" }), render({ tab: "people" })]).finally(() => jar.cookies.clear());
+
+    expect(cast).toContain('<li class="chip">tímida</li>');
+    expect(cast).not.toContain('<li class="chip">shy</li>');
+    expect(people).toContain(`<li class="chip">${validCharacter().traits[0]}</li>`);
+  });
+});
+
 describe("the Characters hub's tabs", () => {
   it("files every character under exactly one tab by who made it, a private one by name only (and counted)", async () => {
     const person = await made("Open Book");

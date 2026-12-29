@@ -45,6 +45,11 @@ describe("the cast's profiles", () => {
     expect([wry("she/her"), wry("he/him"), wry("they/them"), wry(null)]).toEqual([["irónica"], ["irónico"], ["con ironía"], ["con ironía"]]);
   });
 
+  it("knows the cast's own pronouns where a page has none", () => {
+    expect(castIn(tFor("es"), { id: "house-nell", traits: ["shy"] }).traits).toEqual(["tímida"]);
+    expect(castIn(tFor("es"), { id: "house-lior", traits: ["observant"] }).traits).toEqual(["observador"]);
+  });
+
   it("says Orin's dry humour, not a dry voice", () => {
     expect(castIn(english, member("house-orin")).traits[0]).toBe("dry");
     expect(tFor("es")("dry")).toBe("seca");

@@ -15,7 +15,7 @@ const LINES = ["bio", "appearance", "want", "voice"] as const;
 
 type CastMember = Pick<HouseCharacter, "id" | "pronouns" | "traits" | (typeof LINES)[number]>;
 
-/** Whatever a page has of a profile. */
+/** Whatever a page has of a profile. One without the pronouns has the ones the cast member goes by. */
 type Profile = { id: string; pronouns?: string | null; traits?: readonly string[] } & { [line in (typeof LINES)[number]]?: string | null };
 
 /**
@@ -126,7 +126,8 @@ const FORM = new Map<string, Gender>([
 export function castIn<P extends Profile>(t: T, profile: P): P {
   if (!profile.id.startsWith("house-")) return profile;
 
-  const gender = FORM.get(profile.pronouns ?? "") ?? "neutral";
+  const pronouns = profile.pronouns ?? CAST.find((c) => c.id === profile.id)?.pronouns ?? "";
+  const gender = FORM.get(pronouns) ?? "neutral";
 
   const lines = LINES.flatMap((line) => {
     const said = profile[line];
