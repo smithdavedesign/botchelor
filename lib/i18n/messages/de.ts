@@ -2129,7 +2129,7 @@ const catalog: Catalog = {
     "Outdoor gear for a hike that never happens": "Outdoor-Kleidung für eine Wanderung, die nie stattfindet",
     "or {link} when the week resets": "oder {link}, wenn die Woche neu startet",
     "over {n}": "über {n}",
-    "over-explain the menu": "erklärt die ganze Speisekarte",
+    "over-explain the menu": "erklärt die Speisekarte",
     "let {first} text you": "lass {first} dir schreiben",
     "let's circle back": "da komme ich noch mal auf dich zu",
     "lighthouse keeper": "eine Leuchtturmwärterin | ein Leuchtturmwärter | eine Leuchtturmwache",
