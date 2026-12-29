@@ -21,7 +21,7 @@ afterEach(() => {
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const call = async (name: string, args: Record<string, unknown>, ctx: McpContext): Promise<Any> =>
-  (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, ctx))!.result.structuredContent;
+  ((await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, ctx))!.result as Any).structuredContent;
 
 async function agent(): Promise<McpContext> {
   const ctx: McpContext = {};
