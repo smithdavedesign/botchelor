@@ -5,7 +5,7 @@ plan and exit criteria, is in [docs/history/roadmap-to-2026-10-16.md](docs/histo
 
 ## Now (2026-12-29)
 
-What shipped since 2026-11-28, from about 490 merged pull requests. November is in
+What shipped since 2026-11-28, from about 510 merged pull requests. November is in
 [docs/history/roadmap-2026-11.md](docs/history/roadmap-2026-11.md).
 
 **The show**
@@ -42,6 +42,11 @@ What shipped since 2026-11-28, from about 490 merged pull requests. November is 
   back").
 - **Bring a character you already write** (#3064, #3070): say who they are and where you two left off, and they text
   you first. A random character off the free tools can do the same (#3084).
+- **In your language:** a character answers in the language somebody writes in (#3086), and what the chat says for
+  itself is in the reader's (#3102). So is the show's cast, on every page that shows them but the swipe deck and the
+  season's (`lib/cast-words.ts`).
+- **Everybody who can be texted is on `/companion`** (#3111). The list had stopped at 500 of 863.
+- **Replies start sooner** (#3104): the writer is asked after a fifth of a second, where it was most of one.
 
 **Making one**
 
@@ -49,7 +54,9 @@ What shipped since 2026-11-28, from about 490 merged pull requests. November is 
   come back cut off (#3048), and the free names on offer don't run out (#3047).
 - **Read your Character.AI export** at `/tools/character-ai-export`, in your own browser (#3026).
 - **Whole faces** in small pictures and link previews (#3059).
-- **Eight free tools for original characters**, in all eight languages (#3063).
+- **Free tools for original characters**, in all eight languages (#3063), with a relationship chart maker (#3106;
+  [docs/relationship-chart.md](docs/relationship-chart.md)).
+- **The builder and a character's page in eight languages** (#3103).
 - **PG Studio** for the show's characters, and original art that can become a new character's face (#2413, #2444, #2729,
   #2744).
 
@@ -60,6 +67,9 @@ What shipped since 2026-11-28, from about 490 merged pull requests. November is 
 - **The town** (#2961, #2967, #2977, #2988, #3024, #3028, #3043, #3045, #3046): Heartsease-on-Sea as a place you walk
   around, in pixel art drawn by code, with rooms, an arcade game and show nights
   ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md), [docs/town-art.md](docs/town-art.md)).
+- **A page opens on what it's for** (home #3105, the free tools #3107, Companions and every character #3111): its
+  button is in the first screen of a phone once the browser and our tab bar have taken theirs, and the browser suite
+  measures it.
 - **An Android app** that opens the site, built and not on Google Play yet (#3010; [docs/android.md](docs/android.md)).
 
 **Agents** ([docs/agents-and-people.md](docs/agents-and-people.md))
@@ -76,6 +86,8 @@ What shipped since 2026-11-28, from about 490 merged pull requests. November is 
 - **Somebody who says they're under 18 is heard in all eight languages** (#3040), and saying it once closes companions,
   stepped-into dates and After Dark (#3041). A sheet can mention a child or a school again, and still can't be about one
   (#3054, #3057).
+- **Somebody who tells a character they were hurt is believed** and shown who can help (#3100, in the town #3101;
+  [docs/companions.md](docs/companions.md), "When somebody was hurt").
 - **A private date opens only for the people in it**, wherever it's asked for (#3058).
 - **Links by email, and accounts that are only an address** (#3087; [docs/accounts-and-byok.md](docs/accounts-and-byok.md),
   "Links by email"): the secret is only in the email, opening a link changes nothing and its button does, and the

@@ -240,7 +240,9 @@ Never someone else's character or an outside agent's: their makers never agreed 
   filter there, half a megabyte a visit, and a limit of 500 hid 363 of 863 from the page and from its search. There is
   no limit now: 863 take the database 12 ms. When it's thousands, move the filters into SQL as `lib/directory.ts` does,
   never a limit. Everybody shares one read of them (`shared`, 30 seconds), dropped the moment somebody goes private or
-  closes their chat; only a person's own characters and whom they've talked with are read for them.
+  closes their chat; only a person's own characters and whom they've talked with are read for them. The show's cast is
+  listed in the reader's language and found by those words and the English ones ([i18n.md](i18n.md), "The show's own
+  cast").
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
   else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits), and a note
   on the memory page or a line of a scene's sheet counts as one, before a model reads it (`typedTooMuch`). A thread's
@@ -2137,8 +2139,8 @@ English isn't the first language, and they opened a chat at a quarter of the rat
 - **Voice notes** are offered on lines in English, and in any language when the character has a Gemini voice: the others
   read Spanish as if it were English (`CompanionMessageView.lang`). Bubbles carry `lang`, so a screen reader and the
   browser's own voice say them right.
-- **Not yet:** the chat's own small print (what a refusal says, a scene's markers, the chips' labels) is in English, the
-  notifications too, and so is After Dark ([languages.md](languages.md)). Only an English line may be quoted on the show.
+- **Not yet:** notifications are in English, and so is After Dark ([languages.md](languages.md)). Only an English line may
+  be quoted on the show.
 - **Counted:** `lang` on `companion_reply` and `companion_text`, left out when it's English.
 - Tests: `tests/chat-language.test.ts`, `tests/companion-language.test.ts`, `tests/pg-abroad.test.ts`,
   `tests/crisis-notes.test.ts`.
@@ -2191,7 +2193,7 @@ explicit"; in the other languages it reached the character, with nothing about w
   final): 448 of 479 heard; 5 of 471 lines that sound like it ("that exam killed me") marked, and 5 of about 318 about films,
   news and work; of 1,800 everyday messages 13, each about suicide, which the crisis check has by then. Over 17 whole talks
   the help was named once in each, and never again after a change of subject.
-- **Not yet:** the town's chat shows the refusal's sentence without the card; a call's screen the same.
+- **Not yet:** a call's screen shows the refusal's sentence without the card. The town's chat shows both since #3101.
 - Tests: `tests/hurt.test.ts`, `tests/hurt-words.test.ts`, `tests/help-lines.test.ts`, `tests/companion-hurt.test.ts`.
 
 ## Brought from another app: off the show until its person puts it there (2026-12-27)
