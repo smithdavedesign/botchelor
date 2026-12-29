@@ -278,8 +278,8 @@ async function startChat(db: Db, chatId: number, code: string, env: Env, now: Da
   const name = mine.thread_id ? ((await db.query<{ name: string }>(`select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and ${knownToSql("c", "t.user_id")}`, [mine.thread_id])).rows[0]?.name ?? null) : null;
   track("telegram_linked");
   const t = tKept(mine.locale);
-  const hello = name ? t("You're talking with {name} here: say something, and {first} answers.", { name, first: shortName(name) }) : t("Pick who to talk with: /who");
-  await say(chatId, `${t("Linked.")} ${hello}\n\n${t("Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.")}`, [], env);
+  const hello = name ? t("Linked. You're talking with {name} here: say something, and {first} answers.", { name, first: shortName(name) }) : t("Linked. Pick who to talk with: /who");
+  await say(chatId, `${hello}\n\n${t("Everyone on Botchelor is an AI character, not a person. /who switches companion, /stop unlinks.")}`, [], env);
 }
 
 /** `/who`: the person's newest conversations, one button each. */

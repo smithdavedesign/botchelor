@@ -906,7 +906,7 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
   const row = await loadStep(db, userId, episodeId);
   if (!row) return fail(404, "not_found", msg("No date of yours here."));
   const view = () => loadStep(db, userId, episodeId).then(async (r) => viewOf(db, r ?? row));
-  if (row.status !== "generating") return { ok: true, view: await view(), refused: "This date is over." };
+  if (row.status !== "generating") return { ok: true, view: await view(), refused: msg("This date is over.") };
   if (row.setup?.step_in?.paused) return { ok: true, view: await view(), crisis_resources: CRISIS_RESOURCES };
   const dialogue = input.dialogue?.replace(/\s+/g, " ").trim() ?? "";
   if (!dialogue) return { ok: true, view: await view(), refused: "Say something first." };
@@ -988,7 +988,7 @@ export async function coachStepIn(db: Db, userId: string, episodeId: string): Pr
   if (ask === "plan") {
     track("step_in_coach_refused", { episode_id: row.id, why: "plan" });
     return fail(402, "needs_plan", msg("Your free coach's notes are used. They come with the Companion Plan, after every date."), {
-      next: [{ href: "/pricing", label: "See the Companion Plan", track: "step-in-coach-plan" }],
+      next: [{ href: "/pricing", label: msg("See the Companion Plan"), track: "step-in-coach-plan" }],
     });
   }
   await db.query(`update episodes set setup = jsonb_set(setup, '{step_in,coach_tries}', to_jsonb(coalesce((setup #>> '{step_in,coach_tries}')::int, 0) + 1)) where id = $1`, [row.id]);
