@@ -1,9 +1,9 @@
 /**
  * Small helpers copied from file to file instead of shared: a first-name helper, an inline first-word split, an Escape
- * listener written by hand instead of useOverlay (app/useOverlay.ts), a navigator.share handler, a client fetch read
- * with .json() and no okJson (lib/ok-json.ts). Folding them into one copy each is work for after the launch; until then
- * these counts may only go down. A new copy fails here: use the shared one, or fold one of the old ones in to make
- * room. When a count drops, lower its number below so it can't creep back up.
+ * listener written by hand instead of useOverlay (app/useOverlay.ts), a navigator.share handler instead of shareSheet
+ * (app/shareSheet.ts), a client fetch read with .json() and no okJson (lib/ok-json.ts). Folding them into one copy each
+ * is work for after the launch; until then these counts may only go down. A new copy fails here: use the shared one, or
+ * fold one of the old ones in to make room. When a count drops, lower its number below so it can't creep back up.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -11,12 +11,12 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..");
 
-/** The most each may count today (2026-11-28). Only ever lowered. */
+/** The most each may count today (2026-11-28; sharing since 2026-12-29). Only ever lowered. */
 const MAX = {
   firstNameHelpers: 36,
   inlineFirstWordSplits: 220,
   handRolledEscapeFiles: 24,
-  navigatorShareFiles: 9,
+  navigatorShareFiles: 6,
   clientFetchJsonWithoutOkJson: 73,
 };
 

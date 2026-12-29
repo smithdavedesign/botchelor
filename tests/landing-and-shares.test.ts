@@ -142,7 +142,7 @@ describe("share_click (app/engagement.ts)", () => {
     ];
     for (const f of files) {
       const src = readFileSync(join(process.cwd(), f), "utf8");
-      expect(src, f).toMatch(/navigator\.share|clipboard\.writeText/);
+      expect(src, f).toMatch(/shareSheet\(|navigator\.share|clipboard\.writeText/);
       expect(src, f).toContain("data-share=");
     }
   });

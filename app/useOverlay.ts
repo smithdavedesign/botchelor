@@ -59,7 +59,8 @@ export function useOverlay(
     const onKey = (e: KeyboardEvent) => {
       // Tab is the newest modal's to keep in, even with a popover open inside it.
       if (e.key === "Tab" && traps.at(-1) === token) return wrapTab(e, el);
-      if (e.key !== "Escape" || stack.at(-1) !== token || !close.current) return;
+      // An Escape that ends a Japanese or Korean composition is the keyboard's, not the overlay's.
+      if (e.key !== "Escape" || e.isComposing || stack.at(-1) !== token || !close.current) return;
       const dialog = document.querySelector("dialog:modal");
       if (dialog && !el.contains(dialog)) return;
       e.preventDefault();

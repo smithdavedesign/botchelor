@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import OverlayClose from "./OverlayClose";
+import { shareSheet } from "./shareSheet";
 import { useOverlay } from "./useOverlay";
 import { useT } from "@/app/I18nProvider";
 
@@ -44,10 +45,7 @@ export default function ShareButton({
 
   const url = () => new URL(path, window.location.origin).toString();
   async function share() {
-    if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
-      await navigator.share({ title, url: url() }).catch(() => null);
-      return;
-    }
+    if ((await shareSheet({ title, url: url() })) !== "no") return;
     setCopied(false);
     setOpen((o) => !o);
   }

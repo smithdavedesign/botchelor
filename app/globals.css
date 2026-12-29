@@ -11966,6 +11966,15 @@ html.ad-studio-locked {
   font-size: var(--text-sm);
   line-height: 1.35;
 }
+/* A finished relationship chart, whole: a small poster. */
+.tool-chart img {
+  display: block;
+  width: 8.5rem;
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
 /* Ship names turning over in a window under the pair. */
 .tool-ship,
 .tool-chem {

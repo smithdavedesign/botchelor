@@ -24,6 +24,7 @@ import { datesCount, yesesTail } from "@/lib/rules";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
 import type { T } from "@/lib/i18n/translate";
+import { RELATIONSHIP_CHART_PATH } from "@/lib/tool-paths";
 
 // Rendered per request (the site chrome reads the session), but the graph itself comes from a 60-second cache that a
 // visibility change, a report or moderation drops at once (lib/graph-cache.ts): crawlers no longer rebuild it each hit.
@@ -335,6 +336,9 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
       <section className="constellation-all-time" id="all-time" aria-label={t("The constellation")}>
         {sky}
         <p className="muted small constellation-about">{DESCRIPTION}</p>
+        <p className="muted small constellation-about">
+          <Link href={RELATIONSHIP_CHART_PATH} data-track="graph-chart-maker">{t("Make a relationship chart of your own characters →")}</Link>
+        </p>
         {/* With the views on, the numbers are the sky's own line (each view has its own), drawn by ConstellationApp. */}
         {!lensesOn && numbers}
       </section>
