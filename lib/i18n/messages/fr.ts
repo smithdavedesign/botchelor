@@ -1225,7 +1225,7 @@ const catalog: Catalog = {
     "Open date room": "Salle de rendez-vous ouverte",
     "Starting…": "Démarrage…",
     "Ready": "Prêt",
-    "Ready for the show": "Prêt pour l'émission",
+    "Ready for the show": "Préparation à l'émission",
     "Watch the replay": "Voir la rediffusion",
     "Theater mode": "Mode cinéma",
     "Their answer": "Sa réponse",

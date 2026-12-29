@@ -492,7 +492,7 @@ const catalog: Catalog = {
     "The show's model couldn't read it just now, so your text went in as the bio. Fill in the rest.": "El modelo del programa no pudo leer tu texto ahora mismo, así que quedó como biografía. Rellena el resto.",
     "The show's model read your description, so check every field: it can get things wrong.": "El modelo del programa leyó tu descripción, así que revisa cada campo: puede equivocarse.",
     "Send {name} on the date": "Enviar a {name} a la cita",
-    "Send them on a blind date": "Enviarlo a una cita a ciegas",
+    "Send them on a blind date": "Enviar a una cita a ciegas",
     "Sending…": "Enviando…",
     "Sense of humour": "Sentido del humor",
     "Date settings": "Ajustes de la cita",
