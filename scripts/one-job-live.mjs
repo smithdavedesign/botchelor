@@ -15,7 +15,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { chromiumPath } from "./clips/daily-clip.mjs";
-import { firstScreen, PHONE } from "./first-screen.mjs";
+import { firstScreen, PHONE, picturesIn } from "./first-screen.mjs";
 
 const BASE = process.env.LIVE_BASE ?? "https://botchelor.com";
 const OUT = process.env.OUT_DIR ?? "docs/screenshots";
@@ -93,13 +93,6 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const shoot = (name) => page.screenshot({ path: join(OUT, `${name}-${label}.png`) });
-    /** Pictures in view have loaded, and motion has settled. */
-    const settle = async () => {
-      await page
-        .waitForFunction(() => [...document.images].every((img) => { const r = img.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight || r.width === 0 || (img.complete && img.naturalWidth > 0); }), null, { timeout: 10_000 })
-        .catch(() => {});
-      await page.waitForTimeout(1200);
-    };
     // The site's header is sticky: scroll a block to just under it.
     const under = (sel) =>
       page.evaluate((s) => {
@@ -112,7 +105,7 @@ try {
 
     // 1. Home, a first visit: one screen, the clip, one loud button.
     await page.goto(`${BASE}/`, { waitUntil: "load" });
-    await settle();
+    await picturesIn(page);
     const home = await read(page, ".home-open");
     const clip = await page.locator(".home-open .home-clip").count();
     check(home.h1 !== null && (await page.locator(".home-open.home-open--one").count()) === 1, `${label} /: the one-screen opening, "${home.h1}"`);
@@ -120,10 +113,13 @@ try {
     const homeBar = await headerLoud(page);
     check(homeBar.length === 0, `${label} /: nothing loud in the header (${JSON.stringify(homeBar)})`);
     check(clip === 1, `${label} /: the clip plays beside it (${clip})`);
-    check(home.links <= 12, `${label} /: ${home.links} links on the page besides the quiet row, ${home.height}px tall`);
-    // The quiet row may grow a little, never into a wall of links, and never up into the first screen (2026-11-23).
+    // 8 on 2026-11-21, 22 on 2026-12-29: the town, the companions, the Studio, After Dark's door and three reels stand
+    // under the first screen now. The page this one replaced had 28.
+    check(home.links <= 24, `${label} /: ${home.links} links on the page besides the quiet row, ${home.height}px tall`);
+    // The quiet row may grow a little (a link for each free tool), never into a wall of links, and never up into the
+    // first screen (2026-11-23).
     const more = home.more;
-    check(more !== null && more.links <= 18 && more.below, `${label} /: the quiet row under the first screen (${more ? `${more.links} links${more.below ? "" : ", starting inside the first screen"}` : "missing"})`);
+    check(more !== null && more.links <= 26 && more.below, `${label} /: the quiet row under the first screen (${more ? `${more.links} links${more.below ? "" : ", starting inside the first screen"}` : "missing"})`);
     check(!home.sideways, `${label} /: no sideways scroll`);
     const first = await firstScreen(page, ['.home-express [type="submit"]']);
     check(first.fits, `${label} /: the box's button is in the first screen (it ends at ${first.ends}px, the screen at ${first.foot}px)`);
@@ -131,7 +127,7 @@ try {
 
     // 2. /shop: the packs alone as tiles, the bigger one first with the one loud button.
     await page.goto(`${BASE}/shop`, { waitUntil: "load" });
-    await settle();
+    await picturesIn(page);
     const shop = await read(page, "main");
     const tiles = await page.locator(".money-tiles [data-shop-sku]").evaluateAll((els) => els.map((el) => el.getAttribute("data-shop-sku")));
     const strays = await page.locator(".money-tiles [data-shop-plan], .money-tiles [data-shop-plus]").count();
@@ -142,16 +138,17 @@ try {
     check(shopBar.length === 0, `${label} /shop: nothing loud in the header (${JSON.stringify(shopBar)})`);
     check(!shop.sideways, `${label} /shop: no sideways scroll`);
     if (label === "phone") await under(".money-tiles");
-    await settle();
+    await picturesIn(page);
     await shoot("shop-one-upgrade");
 
-    // 3. /pricing: two cards, Free and one upgrade, then the rest as lines.
+    // 3. /pricing: Free, the Companion Plan with the one loud button, and the packs (its own card since 2026-11-28), then
+    // the rest as lines.
     await page.goto(`${BASE}/pricing`, { waitUntil: "load" });
-    await settle();
+    await picturesIn(page);
     const pricing = await read(page, "main");
     const cards = await page.locator(".pricing-grid > .pricing-card").evaluateAll((els) => els.map((el) => el.id));
     const others = await page.locator(".pricing-also > li").evaluateAll((els) => els.map((el) => el.id));
-    check(cards.length === 2 && cards[0] === "free", `${label} /pricing: two cards (${cards.join(", ")})`);
+    check(cards.join() === "free,companion-plan,pack", `${label} /pricing: three cards (${cards.join(", ")})`);
     check(pricing.loud.length === 1, `${label} /pricing: one loud button (${JSON.stringify(pricing.loud)})`);
     const pricingBar = await headerLoud(page);
     check(pricingBar.length === 0, `${label} /pricing: nothing loud in the header (${JSON.stringify(pricingBar)})`);
@@ -159,12 +156,12 @@ try {
     check(!/operator pass/i.test(pricing.text), `${label} /pricing: no operator pass`);
     check(!pricing.sideways, `${label} /pricing: no sideways scroll`);
     if (label === "phone") await under(".pricing-grid");
-    await settle();
+    await picturesIn(page);
     await shoot("pricing-one-upgrade");
 
     // 4. /agents/pricing: what's free, and no pass to buy.
     await page.goto(`${BASE}/agents/pricing`, { waitUntil: "load" });
-    await settle();
+    await picturesIn(page);
     const agents = await read(page, "main");
     const plans = await page.locator(".money-plans > .money-plan").count();
     check(plans === 1 && !/operator pass/i.test(agents.text) && agents.loud.length === 0, `${label} /agents/pricing: one card, no pass, nothing to buy (${plans} card(s), loud ${JSON.stringify(agents.loud)})`);
@@ -212,10 +209,7 @@ try {
         const header = [...document.querySelectorAll("header")].find((h) => ["sticky", "fixed"].includes(getComputedStyle(h).position));
         window.scrollBy(0, -((header?.getBoundingClientRect().height ?? 0) + 12));
       });
-      await own
-        .waitForFunction(() => [...document.images].every((img) => { const r = img.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight || r.width === 0 || (img.complete && img.naturalWidth > 0); }), null, { timeout: 10_000 })
-        .catch(() => {});
-      await own.waitForTimeout(1200);
+      await picturesIn(own);
       await own.screenshot({ path: join(OUT, `home-tonight-card-${label}.png`) });
     }
     await mine.close();

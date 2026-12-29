@@ -49,3 +49,21 @@ export async function firstScreen(page, selectors, { last = false } = {}) {
     [selectors, last],
   );
 }
+
+/** Before a picture of the page: the images in view have loaded, and what moves has settled. */
+export async function picturesIn(page) {
+  await page
+    .waitForFunction(
+      () =>
+        [...document.images].every((img) => {
+          const box = img.getBoundingClientRect();
+          const outOfView = box.bottom < 0 || box.top > innerHeight || box.width === 0;
+
+          return outOfView || (img.complete && img.naturalWidth > 0);
+        }),
+      null,
+      { timeout: 10_000 },
+    )
+    .catch(() => {}); // one that never comes: the picture shows it
+  await page.waitForTimeout(1200);
+}

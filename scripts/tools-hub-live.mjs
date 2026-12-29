@@ -16,7 +16,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { chromiumPath } from "./clips/daily-clip.mjs";
-import { firstScreen, PHONE } from "./first-screen.mjs";
+import { firstScreen, PHONE, picturesIn } from "./first-screen.mjs";
 
 const BASE = process.env.LIVE_BASE ?? "https://botchelor.com";
 const OUT = process.env.OUT_DIR ?? "docs/screenshots";
@@ -61,6 +61,7 @@ try {
     check(canonical.pathname === "/tools" && (!BASE.startsWith("https:") || canonical.origin === BASE), `${label}: canonical is /tools`);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     check(ld.some((s) => s.includes('"ItemList"') && TOOLS.every((p) => s.includes(p))), `${label}: ItemList names every tool`);
+    await picturesIn(page);
     await page.screenshot({ path: join(OUT, `tools-hub-${label}.png`) });
 
     // 2. A ship page's end: the other tools and the hub.
@@ -69,7 +70,7 @@ try {
     await more.waitFor({ timeout: 20_000 }).catch(() => {});
     check((await more.locator('a[href="/tools"]').count()) === 1, `${label}: a ship page links the hub`);
     await more.evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
-    await page.waitForTimeout(400);
+    await picturesIn(page);
     await page.screenshot({ path: join(OUT, `ship-more-tools-${label}.png`) });
     console.log(`${label}: ${(await more.innerText().catch(() => "")).replace(/\s+/g, " ").trim()}`);
     await ctx.close();
