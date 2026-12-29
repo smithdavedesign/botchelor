@@ -358,7 +358,7 @@ const catalog: Catalog = {
     "How they date": "デートのスタンス",
     "How they dodge a question": "質問のはぐらかし方",
     "How they dress": "服装",
-    "How they flirt (or try to)": "口説き方（のつもり）",
+    "How they flirt (or try to)": "口説き方（一応）",
     "Three characters already on the show. Yours appears here as you type.": "番組に出演中の3人です。入力するとここにあなたのキャラクターが表示されます。",
     "Three cousins and a very loud dog": "いとこ3人と、とてもやかましい犬",
     "Example": "例",

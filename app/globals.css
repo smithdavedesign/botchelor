@@ -5912,7 +5912,8 @@ details.recap-toggle[open] > summary {
 }
 .wizard-review-row {
   display: grid;
-  grid-template-columns: 8rem 1fr;
+  /* The first column holds nine Japanese letters ("ギルティプレジャー"), a word with nowhere to break. */
+  grid-template-columns: 8.5rem 1fr;
   gap: 0.5rem 1rem;
   margin: 0.4rem 0;
   padding-bottom: 0.4rem;
@@ -5926,11 +5927,11 @@ details.recap-toggle[open] > summary {
 .wizard-attest {
   margin-top: 1rem;
 }
-/* A first character's review opens on Create and its promise (David, 2026-11-20), above the read-back. */
+/* A first character's review opens on Create and its promise (David, 2026-11-20), above the read-back. The tick, the terms
+   and the button each have a row, however short a language makes them. */
 .wizard-create-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  justify-items: start;
   gap: var(--space-3);
   margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -5940,7 +5941,7 @@ details.recap-toggle[open] > summary {
 }
 .wizard-create-top .wizard-attest {
   margin-top: 0;
-  flex: 1 1 100%;
+  justify-self: stretch;
 }
 
 /* The Pro (BYOK image) affordance: a tag, and the portrait hint on the looks step. */
