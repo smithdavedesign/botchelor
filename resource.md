@@ -60,7 +60,7 @@ Posted to by the marketing loop (`~/idea-factory/bin/idea-market.js`, calendar `
 - [Instagram @botchelor](https://www.instagram.com/botchelor/) (Reels)
 - [TikTok @botchelorcom](https://www.tiktok.com/@botchelorcom)
 - [YouTube @Botchelor](https://www.youtube.com/@Botchelor) (Shorts)
-- [Discord server](https://discord.gg/8VDdRF9YU) (the weekly digest posts in #general)
+- [Discord server](https://discord.gg/dpqPgpmt9D) (the weekly digest posts in #general)
 - [Chub @botchelor](https://chub.ai/users/botchelor): five of the show's cast as character cards
 
 ## Launch sites and directories

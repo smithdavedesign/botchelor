@@ -887,7 +887,7 @@ services:
         value: "CHANGE_ME"
         scope: RUN_TIME
       - key: DISCORD_INVITE_URL
-        value: "https://discord.gg/8VDdRF9YU"
+        value: "https://discord.gg/dpqPgpmt9D"
         scope: RUN_TIME
       # Set on the live app after the move, by API (found missing here on 2026-11-10): fill the secrets in like the rest.
       - key: COMPANION_LIVE
