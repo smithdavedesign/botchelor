@@ -6,6 +6,7 @@
  */
 export const PHONE = { width: 390, height: 664 };
 export const SMALL_PHONE = { width: 360, height: 660 };
+export const BIG_PHONE = { width: 430, height: 745 };
 export const LAPTOP = { width: 1366, height: 625 };
 
 /** The site's languages ("en", "es" …), from the addresses home has in each. */

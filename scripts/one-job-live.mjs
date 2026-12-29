@@ -15,6 +15,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { chromiumPath } from "./clips/daily-clip.mjs";
+import { firstScreen, PHONE } from "./first-screen.mjs";
 
 const BASE = process.env.LIVE_BASE ?? "https://botchelor.com";
 const OUT = process.env.OUT_DIR ?? "docs/screenshots";
@@ -22,8 +23,7 @@ const PHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWe
 const DESKTOP_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36 botchelor-live-check/1.0 (Claude)";
 const QUIET = /\/api\/e(?:\?|$)|google-analytics\.com|googletagmanager\.com|\/api\/ideas\/signal|\/_vercel\/(insights|speed-insights)\//;
 const VIEWS = [
-  // An iPhone's 844px less Safari's own bars: what a stranger sees before scrolling.
-  ["phone", { userAgent: PHONE_UA, viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }],
+  ["phone", { userAgent: PHONE_UA, viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }],
   ["desktop", { userAgent: DESKTOP_UA, viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 }],
 ];
 
@@ -125,11 +125,8 @@ try {
     const more = home.more;
     check(more !== null && more.links <= 18 && more.below, `${label} /: the quiet row under the first screen (${more ? `${more.links} links${more.below ? "" : ", starting inside the first screen"}` : "missing"})`);
     check(!home.sideways, `${label} /: no sideways scroll`);
-    const first = await page.evaluate(() => {
-      const bar = [...document.querySelectorAll(".tabbar-nav")].find((nav) => nav.getBoundingClientRect().height > 0);
-      return { button: Math.round(document.querySelector('.home-express [type="submit"]')?.getBoundingClientRect().bottom ?? Infinity), foot: Math.round(bar?.getBoundingClientRect().top ?? innerHeight) };
-    });
-    check(first.button <= first.foot, `${label} /: the box's button is in the first screen (it ends at ${first.button}px, the screen at ${first.foot}px)`);
+    const first = await firstScreen(page, ['.home-express [type="submit"]']);
+    check(first.fits, `${label} /: the box's button is in the first screen (it ends at ${first.ends}px, the screen at ${first.foot}px)`);
     await shoot("home-first-visit");
 
     // 2. /shop: the packs alone as tiles, the bigger one first with the one loud button.

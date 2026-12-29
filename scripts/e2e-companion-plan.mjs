@@ -25,7 +25,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
-import { firstScreen, LAPTOP, PHONE, siteLanguages, SMALL_PHONE } from "./first-screen.mjs";
+import { BIG_PHONE, firstScreen, LAPTOP, PHONE, siteLanguages, SMALL_PHONE } from "./first-screen.mjs";
 import { appEnv, build, CAST, client, freePort, persona, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 
 const DATA_DIR = join(ROOT, ".data", "e2e-companion-plan");
@@ -235,7 +235,7 @@ async function main() {
     // "Text" one and a half on a character's page, both below a laptop's first screen too).
     await step("the button that starts a conversation is in the first screen of /companion and of a character's page, in every language", async () => {
       for (const { on, options, sizes } of [
-        { on: "a phone", options: { viewport: PHONE, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }, sizes: [PHONE, SMALL_PHONE] },
+        { on: "a phone", options: { viewport: PHONE, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }, sizes: [PHONE, SMALL_PHONE, BIG_PHONE] },
         { on: "a laptop", options: { viewport: LAPTOP, userAgent: LAPTOP_AGENT }, sizes: [LAPTOP] },
       ]) {
         const ctx = await adultContext(options);
@@ -301,19 +301,23 @@ async function main() {
         await shows(everybody);
         assert((await box.inputValue()) === "", "Clear empties the box too");
 
-        const pill = p.getByRole("button", { name: /^On the show now/ });
-        const onShow = Number(await pill.locator(".filter-n").innerText());
-        await pill.scrollIntoViewIfNeeded();
-        const before = await p.evaluate(() => scrollY);
-        await pill.click();
-        await p.waitForURL(`${base}/companion?who=on_show`, { timeout: 10_000 });
-        await shows(onShow);
-        assert((await pill.getAttribute("aria-pressed")) === "true", "the pill stays pressed once the list has answered");
-        assert((await p.evaluate(() => scrollY)) <= before, "a pick doesn't move the page");
-        await p.getByRole("combobox", { name: "Pronouns" }).selectOption({ label: "She/her" });
-        await p.waitForURL(`${base}/companion?who=on_show&pronouns=she%2Fher`, { timeout: 10_000 });
-        await p.waitForFunction((n) => document.querySelectorAll(".companion-tile").length < n, onShow, { timeout: 10_000 });
+        // Two picks, one on top of the other. (No "who" pills here: a new database has only the cast, all on the show.)
+        const pronouns = p.getByRole("combobox", { name: "Pronouns" });
+        const twoPicks = `${base}/companion?pronouns=she%2Fher&sort=az`;
+        await pronouns.scrollIntoViewIfNeeded();
+        const top = await p.evaluate(() => scrollY);
+        await pronouns.selectOption({ label: "She/her" });
+        await p.waitForFunction((n) => document.querySelectorAll(".companion-tile").length < n, everybody, { timeout: 10_000 });
         const women = await tiles.count();
+        assert(top > 0 && (await p.evaluate((was) => scrollY === Math.min(was, document.documentElement.scrollHeight - innerHeight), top)), "a pick doesn't move the page");
+        await p.getByRole("combobox", { name: "Sort" }).selectOption({ label: "Sort: A to Z" });
+        await p.waitForURL(twoPicks, { timeout: 10_000 });
+        await p.waitForFunction(() => {
+          const names = [...document.querySelectorAll(".companion-tile-who strong")].map((el) => el.textContent);
+
+          return names.every((name, i) => i === 0 || names[i - 1].localeCompare(name) <= 0);
+        }, null, { timeout: 10_000 });
+        assert((await tiles.count()) === women && (await pronouns.inputValue()) === "she/her", "the second pick keeps the first");
         assert(!(await p.evaluate(() => document.documentElement.dataset.blinked)), "no pick puts the loading screen up");
 
         // A reload and Back come back to the same people; the page's own link starts over.
@@ -322,12 +326,12 @@ async function main() {
         await p.locator('a[href="/companion/plan"]').first().click();
         await p.waitForURL(`${base}/companion/plan`, { timeout: 15_000 });
         await p.goBack();
-        await p.waitForURL(`${base}/companion?who=on_show&pronouns=she%2Fher`, { timeout: 10_000 });
+        await p.waitForURL(twoPicks, { timeout: 10_000 });
         await shows(women);
         await p.locator('.segmented-tab[href="/companion"]').click();
         await p.waitForURL(`${base}/companion`, { timeout: 10_000 });
         await shows(everybody);
-        assert((await p.getByRole("combobox", { name: "Pronouns" }).inputValue()) === "any", "the menus start over too");
+        assert((await pronouns.inputValue()) === "any", "the menus start over too");
       } finally {
         await ctx.close();
       }
