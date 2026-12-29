@@ -9,6 +9,7 @@
  * were hurt: those are for the character to answer kindly. Nor what somebody learning the language says by mistake
  * ("estoy excitado" for "I'm excited"). Pure.
  */
+import { withoutHarmlessPhrases } from "./harmless-phrases";
 import { normalized } from "./text";
 
 /** Read in small letters without accents, everything between words a space. */
@@ -82,5 +83,6 @@ export function explicitAbroad(text: string): string | null {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-  return LATIN.exec(` ${plain} `)?.[1] ?? null;
+  // "A nude lipstick" is one in Italian too ("nude", of women), and as harmless there.
+  return LATIN.exec(withoutHarmlessPhrases(` ${plain} `))?.[1] ?? null;
 }
