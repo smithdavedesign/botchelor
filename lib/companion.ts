@@ -75,13 +75,11 @@ import { airedDatesOf, hasWatched, lastAiredDateOf, lastDateOf, privateTakeOf, t
 import { LOCKED_PICTURE_KIND, lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
 import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
-import { tFor } from "./i18n/server";
+import { tFor } from "./i18n/t-for";
 import { msg } from "./i18n/translate";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
 import { shortName } from "./names";
 import { houseForPrompt } from "./house-texts";
-import type { Locale } from "./i18n/locales";
-import { tFor } from "./i18n/t-for";
 import { reboundOf, reboundOpenerLines, reboundOpenerTag, reboundPromptLines } from "./rebound";
 import { notify } from "./notifications";
 import { loadHouseIds } from "./our-traffic";
