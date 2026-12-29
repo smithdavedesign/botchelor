@@ -5775,7 +5775,7 @@ const catalog: Catalog = {
     "Shoot your own": "Haz tu propia sesión",
     "{name} in a Studio picture": "{name} en una foto del Studio",
     "Three ways in": "Tres formas de entrar",
-    "Throws surprise parties for strangers and has never once been caught. Owns forty-one party hats and no dining table.": "Organiza fiestas sorpresa para desconocidos y nunca la han pillado. Tiene cuarenta y un gorros de fiesta y ninguna mesa de comedor.",
+    "Throws surprise parties for strangers and has never once been caught. Owns forty-one party hats and no dining table.": "Organiza fiestas sorpresa para desconocidos y nunca la han descubierto. Tiene cuarenta y un gorros de fiesta y ninguna mesa de comedor.",
     "A new blind date airs every night. Vote, call the ending, no account needed.": "Cada noche se emite una nueva cita a ciegas. Vota, adivina el final, sin cuenta.",
     "Watch tonight's date": "Ver la cita de esta noche",
     "You're back. How was your day?": "Has vuelto. ¿Qué tal tu día?",

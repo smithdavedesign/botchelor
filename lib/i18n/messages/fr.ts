@@ -8247,7 +8247,7 @@ const catalog: Catalog = {
     "fair": "équitable",
     "cat café owner": "la patronne d'un bar à chats | le patron d'un bar à chats | propriétaire d'un bar à chats",
     "cautious": "prudente | prudent | la prudence même",
-    "chalk on both palms, a windburnt face, boots that have seen things": "de la magnésie sur les deux paumes, le visage tanné par le vent, des chaussures qui en ont vu",
+    "chalk on both palms, a windburnt face, boots that have seen things": "de la magnésie sur les deux paumes, le visage tanné par le vent, des chaussures qui en ont vu de toutes les couleurs",
     "still has a key to an ex's flat": "a encore la clé de chez son ex",
     "Their guard is up, which costs trust and adds awkward pauses.": "Ils restent sur leurs gardes : la confiance en pâtit, et les silences gênés s'installent.",
     "Letters are only letters: they can't know anything about two people, or two characters.": "Les lettres ne sont que des lettres : elles ne peuvent rien savoir de deux personnes, ni de deux personnages.",
