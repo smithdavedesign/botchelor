@@ -59,7 +59,8 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
 - **Describe someone in a sentence, and they appear:** a face and a whole person to say yes to.
 - **Bring a character you already write:** say where you two left off, and [they text you first](https://botchelor.com/import).
 - **Companions** answer in about a second, remember across nights, ask how your plans went, and write to you on Telegram
-  and Discord too ([docs/companions.md](docs/companions.md)).
+  and Discord too. They answer in the language you write in, have feelings of their own, and send a picture of the moment
+  you're in ([docs/companions.md](docs/companions.md)).
 - **The whole site in eight languages**, each with addresses of its own ([docs/i18n.md](docs/i18n.md)).
 - **A town to walk around:** [Heartsease-on-Sea](https://botchelor.com/town), in pixel art drawn by code
   ([docs/town-art.md](docs/town-art.md)).
@@ -70,6 +71,17 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
   and a private date opens only for the people in it.
 
 ## Screenshots
+
+### Pictures of the moment, feelings with a temperature, and a random character that texts you (2026-12-29)
+
+- **📷 Picture of this moment** ([#3077](https://github.com/smithdavedesign/botchelor/pull/3077), [#3079](https://github.com/smithdavedesign/botchelor/pull/3079), [#3082](https://github.com/smithdavedesign/botchelor/pull/3082)). In a chat it used to give the portrait back. Now it's drawn from what the character just said: where they are, what they're doing and how they feel.
+- **Feelings have a temperature.** Five sliders on Create's "Go deeper" say how warm a character runs, how fast it flares up and how far one message can swing its mood. It shows in their texts and pictures, and they never say it.
+- **Have them text me** ([#3084](https://github.com/smithdavedesign/botchelor/pull/3084)). Under every character on the [random OC generator](https://botchelor.com/tools/random-oc-generator): one press, and that character texts first (3 seconds on the live site), in the page's language.
+- Live at 1280 and 390 wide on 2026-12-29.
+
+<img src="docs/screenshots/moment-picture-live.jpg" width="620" alt="Two portraits, each beside its picture of a moment in a chat. Kaz, who had just said she was on the kitchen floor scraping the trim of a wall painted the wrong green: she sits on the floor with a brush by a half painted green wall and an open tin, frowning. Juniper, viewing a flat with a window that opens onto a brick wall: she points at the bricks and makes a face"> <img src="docs/screenshots/temperament-sliders-desktop.png" width="260" alt="The Temperament sliders on Create: Warmth 8 from Reserved to Openly warm, Temper 2 from Hard to rile to Flares up fast, Mood swings 6 from Steady to Changeable, Playfulness 9 from Earnest to Teasing, Shows it 4 from Poker face to Wears it openly">
+
+<img src="docs/screenshots/random-oc-text-me-phone.png" width="180" alt="The generator on a phone: Galmir Briarward, 36, a hedge witch who laughs before the punchline, with what he wants, what he can't stand, a secret, and the button Have them text me over Make this character"> <img src="docs/screenshots/random-oc-text-me-chat-phone.png" width="180" alt="Three seconds after the button: Galmir's first texts, the dreamwort seedling still looks like it's given up on me, and What's the weather doing where you are? Mine's all frost and no mercy, with three answers you could give">
 
 ### Bring a character you already write, and they text you first (2026-12-28)
 

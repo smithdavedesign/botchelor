@@ -1936,7 +1936,8 @@ English isn't the first language, and they opened a chat at a quarter of the rat
 
 - **Which language** (`lib/chat-language.ts`): the newest message of theirs that surely shows one, as people text it
   ("holaa cómo estás?", "lagi ngapain"); until they've written, the language they read the site in
-  (`companion_threads.lang`, set by the page that opens the chat). "ok", a name or "jajaja" changes nothing, and one
+  (`companion_threads.lang`, set by the page that opens the chat, or that a text after a date was asked for on; a text
+  sent by a job takes the language of the chat they were last in). "ok", a name or "jajaja" changes nothing, and one
   borrowed word ("ciao!") isn't enough to switch. All 21 of `LANGUAGE_NAMES` can be read, by their letters or their
   everyday words.
 - **When nothing changes:** they write English, the character's own sheet is already in that language, they're practising
