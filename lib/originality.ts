@@ -16,9 +16,10 @@
  */
 import { withPortraits } from "./portrait-sql";
 import { offShowSql } from "./brought";
+import { type Cliche, findCliches, spacedWords } from "./cliches";
 import type { Db } from "./db";
 import { publicExtras, type CharacterExtras } from "./extras";
-import { clientMsg, english, msg, type T as Translate } from "./i18n/translate";
+import { english, msg, type T as Translate } from "./i18n/translate";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
 import { DELETED_OWNER } from "./rules";
 
@@ -32,7 +33,6 @@ export type SheetDraft = {
   extras?: CharacterExtras | null;
 };
 
-export type Cliche = { field: "bio" | "traits" | "want" | "dealbreaker"; phrase: string; tip: string };
 /**
  * `kind`: "concept" reads like the same character; "name" only shares a first name (a lighter nudge). `recent`: made in
  * the last RECENT_HOURS (2.4.3); `name_and_job`: a close name doing the same job, the case that gets a suggestion.
@@ -80,59 +80,6 @@ export function lookAlikeGateOn(env: Record<string, string | undefined> = proces
 /** The score a sheet is "fine to create" from, and "stands out" from (#505). A nudge, never a gate. */
 export const ORIGINALITY_FINE_FROM = 55;
 export const ORIGINALITY_STANDS_OUT_FROM = 75;
-
-/** Stock phrases, by field: matched on whole words, case-insensitive. Each comes with a nudge toward something specific. */
-const PHRASES: { field: Cliche["field"]; phrases: string[]; tip: string }[] = [
-  {
-    field: "bio",
-    phrases: ["love to travel", "loves to travel", "wanderlust", "partner in crime", "work hard play hard", "fluent in sarcasm", "coffee addict", "foodie",
-      "netflix", "dog mom", "dog dad", "good vibes", "no drama", "live laugh love", "looking for my person", "just ask", "here for a good time",
-      "life of the party", "hopeless romantic", "lover of life", "down to earth", "laid back", "the gym"],
-    tip: clientMsg("Swap the stock phrase for one specific thing: a job, a habit, a story they'd actually tell."),
-  },
-  {
-    field: "want",
-    phrases: ["makes me laugh", "make me laugh", "someone kind", "someone nice", "someone honest", "partner in crime", "good vibes", "my other half",
-      "someone to share", "adventures with", "someone genuine", "real connection"],
-    tip: clientMsg("A specific want comes up on the date: what would they actually be hoping to see someone do?"),
-  },
-  {
-    field: "dealbreaker",
-    phrases: ["liars", "lying", "rudeness", "rude to waiters", "bad hygiene", "smoking", "dishonesty", "arrogance", "fake people", "drama"],
-    tip: clientMsg("Make the dealbreaker theirs: an odd, specific thing the audience would never guess."),
-  },
-];
-
-/** Traits so common they don't say who someone is. */
-const GENERIC_TRAITS = new Set([
-  "funny", "nice", "kind", "smart", "loyal", "outgoing", "chill", "easygoing", "easy-going", "adventurous", "honest", "caring", "friendly",
-  "fun", "sweet", "cool", "confident", "creative", "spontaneous", "positive", "happy", "laid-back",
-]);
-
-const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
-
-/** The stock phrases and generic traits a sheet leans on. Pure: the builder runs it as you type. */
-export function findCliches(sheet: SheetDraft, tr: Translate = english): Cliche[] {
-  const out: Cliche[] = [];
-  for (const group of PHRASES) {
-    const text = norm(String(sheet[group.field] ?? ""));
-    for (const phrase of group.phrases) {
-      if (text.includes(norm(phrase))) {
-        out.push({ field: group.field, phrase, tip: tr(group.tip) });
-        break; // one nudge per field is plenty
-      }
-    }
-  }
-  const generic = (sheet.traits ?? []).map((t) => t.trim().toLowerCase()).filter((t) => GENERIC_TRAITS.has(t));
-  if (generic.length >= 2) {
-    out.push({
-      field: "traits",
-      phrase: generic.join(", "),
-      tip: tr(clientMsg("“{trait}” is how half the cast describes itself. Try a trait only they would have: “collects bad puns”, “allergic to small talk”."), { trait: generic[0] }),
-    });
-  }
-  return out;
-}
 
 /** A sheet as a row of the show has it: its dealbreaker beside the others' public fields (#2554), never named. */
 type Sheet = SheetDraft & { private_dealbreaker?: string | null };
@@ -384,7 +331,7 @@ const sheetText = readOnce((x): string => {
   return [x.bio, x.want, x.voice, typeof e.occupation === "string" ? e.occupation : "", typeof e.quirk === "string" ? e.quirk : "", ...prompts].filter(Boolean).join(" ");
 });
 
-const plainText = readOnce((x) => norm(sheetText(x)));
+const plainText = readOnce((x) => spacedWords(sheetText(x)));
 const voiceOpener = (x: SheetDraft): string => /^\W*([a-z]{4,})/i.exec(x.voice ?? "")?.[1]?.toLowerCase() ?? "";
 const yearsIn = readOnce((x): Set<string> => new Set(sheetText(x).match(/\b(?:1[89]\d\d|20[0-4]\d)\b/g) ?? []));
 const ageOf = (x: SheetDraft): string => /\b([2-9]\d)(?:[- ]year[- ]old\b|,)/.exec(x.bio ?? "")?.[1] ?? "";
@@ -529,7 +476,7 @@ function sharedTraitPhrase(a: SheetDraft, b: SheetDraft): string | undefined {
   if (same) return same;
   const saidIn = (x: SheetDraft, y: SheetDraft): string | undefined => {
     const text = plainText(y);
-    return (x.traits ?? []).map((t) => t.trim().toLowerCase()).find((t) => t.includes(" ") && ownWords(twinWords(t)) >= 2 && text.includes(norm(t)));
+    return (x.traits ?? []).map((t) => t.trim().toLowerCase()).find((t) => t.includes(" ") && ownWords(twinWords(t)) >= 2 && text.includes(spacedWords(t)));
   };
   const said = saidIn(a, b) ?? saidIn(b, a);
   if (said) return said;
@@ -1402,8 +1349,7 @@ export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookal
 /**
  * The whole check, with lookalikes from the database (2.4.3: and a suggestion when a name and job are too close to a
  * recent one's). `also`: more look-alikes to weigh after the word-based ones, each character once: the twins by meaning
- * that server callers pass in (lib/originality-concept.ts originalityWithConcepts). This file stays free of server-only
- * imports because the builder imports it in the browser (findCliches).
+ * that server callers pass in (lib/originality-concept.ts originalityWithConcepts).
  */
 export async function originality(
   db: Db,

@@ -40,7 +40,7 @@ import { SPARKS } from "@/lib/sparks";
 import DeckPreview, { EXAMPLE } from "./DeckPreview";
 import { HouseStrip } from "./HouseDeck";
 import type { DeckCard } from "@/lib/house-deck";
-import { findCliches } from "@/lib/originality";
+import { findCliches } from "@/lib/cliches";
 import { AVATAR_HUES, imageTraits, paletteIn, type ImageSignals } from "@/lib/avatar";
 import { detectLanguage, languageName, languageNameIn } from "@/lib/language";
 import { useT, useWords } from "@/app/I18nProvider";
