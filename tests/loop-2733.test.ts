@@ -32,11 +32,11 @@ describe("#2733: a disaster no one number sank", () => {
 
   it("a tripped dealbreaker still leads", () => {
     const why = endingWhy("disaster", b, [side, { ...side, dealbreaker_hit: "smoking" }], "genuine_chemistry", 6, names)!;
-    expect(why).toMatch(/^A disaster: Bo's dealbreaker tripped, and that outweighed chemistry 66\. /);
+    expect(why).toMatch(/^A disaster: Bo's dealbreaker tripped, and the date fell short overall, \+5\.8 where friends needs \+11\.0 \(best was chemistry 66\)\. /);
   });
 
   it("a number that did cost it is still the weak spot", () => {
-    expect(endingWhy("disaster", box(66, 50, 47, 60), sides, "genuine_chemistry", 6, names)).toMatch(/^A disaster: awkwardness finished at 60, .*outweighed chemistry 66\. The weak spot was awkwardness/);
+    expect(endingWhy("disaster", box(66, 50, 47, 62), sides, "genuine_chemistry", 6, names)).toMatch(/^A disaster: awkwardness finished at 62, .*outweighed chemistry 66\. The weak spot was awkwardness/);
   });
 
   it("the heading agrees", () => {
