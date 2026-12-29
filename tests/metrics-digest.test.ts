@@ -89,7 +89,7 @@ describe("the message", () => {
   it("says the numbers plainly", () => {
     const text = formatDigest(base, "https://botchelor.com");
     expect(text).toContain("*Visitors:* 120 (+200% on the day before)");
-    expect(text).toContain("12 made a character · 9 started a date · 6 watched one end · 4 made an account · 2 clicked Buy · 3 opened a checkout · 2 characters brought from another app");
+    expect(text).toContain("12 made a character · 9 started a date · 6 watched one end · 4 made an account · 2 clicked Buy · 3 opened a checkout · 2 characters brought here to text with");
     expect(text).toContain("1 paid order ($10: 1 episode pack), 1 new plan");
     expect(text).toContain("producthunt 80 (9 made a character)");
     expect(text).toContain("https://botchelor.com/admin/analytics");

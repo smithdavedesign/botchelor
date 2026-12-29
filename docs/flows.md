@@ -489,12 +489,31 @@ flowchart TD
 - **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone (while that's
   used up, a press counts for none of the person's own). Without an account it also needs a free reply and a free chat
   left. A press of the button is counted before any model reads what's in the boxes: 30 an hour and 100 a day per person.
-- **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404. It's off by itself
-  where guests can't chat (`COMPANION_OPEN` unset or `COMPANION_GUEST_REPLIES=0`).
+- **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404, and takes "Have them
+  text me" (below) off the random characters. It's off by itself where guests can't chat (`COMPANION_OPEN` unset or
+  `COMPANION_GUEST_REPLIES=0`).
 - **Events:** `bring_sent`, `bring_refused`, `bring_first_text`, and `character_created` with `brought`
   ([analytics.md](analytics.md)); what's compared is how many write to the character again the next day.
 - Tests: `tests/bring-route.test.ts`, `tests/brought.test.ts`, `tests/import-door.test.ts`, and the form in use in
   `tests/bring-form.test.ts`.
+
+## Have them text me: from a random character to a chat (2026-12-29)
+
+In 60 days 29 people opened a free tool, half of them sent by ChatGPT and 17 from outside the English-speaking countries,
+and none opened a chat. Under each of the six characters on `/tools/random-oc-generator` there is now "Have them text me":
+one press, and that character texts first.
+
+- **What the press sends** is which character it is: the page's genre, kind and batch, and its place among the six. The
+  same address always deals the same six (`lib/random-oc.ts`), so the server draws it again itself. No words come from the
+  browser, so there is nothing to check (`app/api/characters/bring/random-oc`).
+- **What's made:** the character with everything the page showed (traits, what they want, their dealbreaker, the secret as
+  their own, the genre as their world), told in the page's language and texting in it. Private, off the show, counted as
+  `brought`; its chat has `companion_threads.brought` with `from: "tool"`. The same press again opens the same chat.
+- **Who gets it:** anyone who may chat without an account, after the 18+ question where it hasn't been answered. It
+  shares the short form's limits and its rule for guests (a free reply and a free chat left).
+- **From the hub:** "Or text someone from the show now" on `/tools` leads to the cast.
+- **Events:** `random-oc-text` (the press) and `bring_first_text` with `from: "tool"` ([analytics.md](analytics.md)).
+- Tests: `tests/random-oc-chat.test.ts`.
 
 ## Bringing a character from another app: who they are, and what you built (2026-11-15)
 

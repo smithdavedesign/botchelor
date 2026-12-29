@@ -194,14 +194,14 @@ export function replyGuard(reply: string, ctx: GuardContext): { hit: GuardHit; n
  * invent a date with, and whose endings this thread must keep (a stranger's thread: every date of a house character, and
  * a person's character's dates with one; nothing in its maker's thread). A character brought here from another app
  * (`brought`) has a past the show wasn't in, so "our night on the roof with the captain" is theirs: no name is the
- * cast's before its first date here, and after it none that their own words use.
+ * cast's before its first date here, and after it none that their own words use. Between strangers there's no such past.
  */
 export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLastDate | null, asked: string, sentHomeBy: string | null = null, brought: PromptBrought | null = null): GuardContext {
   const people = c.memory?.people ?? [];
   const dated = [...people.map((p) => p.name), ...(lastDate ? [lastDate.partner] : [])];
   const self = first(c.name).toLowerCase();
   const past = brought?.left.join(" ") ?? "";
-  const cast = brought && !brought.settled ? [] : ALL_HOUSE_CHARACTERS.map((h) => h.name).filter((n) => first(n).toLowerCase() !== self && !named(past, first(n)));
+  const cast = brought && !brought.strangers && !brought.settled ? [] : ALL_HOUSE_CHARACTERS.map((h) => h.name).filter((n) => first(n).toLowerCase() !== self && !named(past, first(n)));
   const guarded = yours
     ? []
     : [

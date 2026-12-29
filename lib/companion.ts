@@ -22,7 +22,7 @@ import { bibleFor, offCameraLines } from "./character-bible";
 import { settleFeelings, temperamentOf, type Feelings } from "./feelings";
 import { townTalkLines } from "./town-talk";
 import { dueTownOpener, recordTownMeeting, townMeetLines, townMeetingFor, type TownMeeting } from "./town-meet";
-import { broughtCue, helloOf, knownThreadSql, knownToSql, type ThreadBrought } from "./brought";
+import { broughtCue, helloOf, knownThreadSql, knownToSql, strangersIn, type ThreadBrought } from "./brought";
 import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
 import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, feelOf, jsonOf, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptBrought, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
@@ -417,11 +417,11 @@ const OPENER_CUE =
   "(They've just started talking with you for the first time. Open the conversation your way: say hi like yourself, and something only you would say. Don't ask more than one question.)";
 
 /**
- * What a prompt is told of a character its person brought here from another app (lib/brought.ts), null in every other
+ * What a prompt is told of a character its person brought here to text with (lib/brought.ts), null in every other
  * thread: where the two left off, and whether it has been on a date here since (`dated`).
  */
 const broughtFor = async (db: Db, t: Pick<ThreadRow, "id" | "brought">, dated: boolean): Promise<PromptBrought | null> =>
-  t.brought ? { left: await leftOff(db, t.id), settled: dated } : null;
+  t.brought ? { left: await leftOff(db, t.id), strangers: strangersIn(t.brought), settled: dated } : null;
 
 /** The person's side of a scene's roleplay (RoleplayTerms.first when they play the first role). */
 export const ROLEPLAY_YOU = "you";
@@ -720,7 +720,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
     t.scene && companionStoryMode() ? narratedTaste(db, userId).catch(soft("companion: narrated taste", null)) : Promise.resolve(null as NarratedTaste | null),
     // The hours it keeps out of when it may ask how a plan went (lib/follow-up-texts.ts); not read for a thread without.
     t.follow_up_texts ? quietHoursOf(db, userId) : null,
-    // Brought here from another app (lib/brought.ts) and not on a date yet: the two aren't strangers, and it has no week on the show.
+    // Brought here to text with (lib/brought.ts) and not on a date yet: it has no week on the show.
     t.brought ? lastDateFor(db, t.character_id, true).then((d) => d === null) : false,
   ]);
   const newest = newestReply(msgs);
@@ -787,7 +787,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       bond,
       ...(ref.yours ? { next_time: nextTime } : {}),
       ...(hello ? { hello } : {}),
-      ...(justBrought ? { brought: true as const } : {}),
+      ...(t.brought && justBrought ? { brought: strangersIn(t.brought) ? ("new" as const) : ("back" as const) } : {}),
       ...(pictures ? { pictures } : {}),
       ...(taste ? { narrated_taste: taste } : {}),
     },
@@ -1246,8 +1246,8 @@ async function speak(
   // stranger's thread. A hit is drawn once more with a note, and kept on the reply (prompt_meta.guards) to be counted.
   const brought = await broughtFor(db, t, lastDate !== null);
   const guardCtx = guardContextFor(character, yours, lastDate, lastUser, inRebound?.lead ?? null, brought);
-  // Nothing said here yet: one brought from another app carries on, where anyone else says hello.
-  const cue = brought && opts.cue === OPENER_CUE ? broughtCue(brought.left) : opts.cue;
+  // Nothing said here yet: one they brought here has a first text of its own kind, where anyone else says hello.
+  const cue = brought && opts.cue === OPENER_CUE ? broughtCue(brought) : opts.cue;
   const guardsFired: GuardHit[] = [];
   const guardOf = (x: string, attempt: number): string | null => {
     if (attempt > 0) return null;

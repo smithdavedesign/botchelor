@@ -3,39 +3,50 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useT } from "@/app/I18nProvider";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { rememberAdult } from "@/app/rememberAdult";
 import { requestJson } from "@/app/request";
+import { LOCALE_HEADER } from "@/lib/i18n/paths";
 
 /** What stopped the tap, each with its own way on: the 18+ question, a free account, or (plain trouble) trying again. */
 type Stop = { kind: "age" } | { kind: "sign_in" | "error"; message: string };
 
-/**
- * Starts (or reopens) your thread with a character (app/api/companion) and goes to it. A guest past what they can try
- * without an account (a few characters, a few replies) gets the reason and the way on: a free account.
- *
- * The show's pages open without the 18+ question (proxy.ts), so this button is where a first visitor meets it. It's
- * asked right here and their yes opens the thread (2026-12-27: every first visitor's tap ended at "Confirm your age
- * first", in red, with nothing to press).
- */
-export default function TalkButton({
-  characterId,
-  name,
-  label,
-  className = "button secondary",
-  track = "companion-open",
-  face,
-}: {
-  characterId: string;
+type Look = {
   name: string;
-  label?: string;
   className?: string;
   /** The click's name in the engagement log: "verb-text" where it's a character's Text action (lib/character-verb.ts). */
   track?: string;
   /** Drawn inside the button above its label, so a whole face is the one tap that starts the thread (/chat's cast). */
   face?: ReactNode;
-}) {
+};
+
+/** Starts (or reopens) your thread with a character (app/api/companion) and goes to it. */
+export default function TalkButton({ characterId, label, ...look }: Look & { characterId: string; label?: string }) {
   const t = useT();
+
+  return <OpenChat {...look} label={label ?? t("Talk with {name}", { name: look.name })} path="/api/companion" body={{ character_id: characterId }} back={`/characters/${characterId}?text=1`} />;
+}
+
+/**
+ * Asks `path` for a thread (it answers `thread_id`) and goes to it. A guest past what they can try without an account (a
+ * few characters, a few replies) gets the reason and the way on: a free account, and then `back`.
+ *
+ * The show's pages open without the 18+ question (proxy.ts), so this button is where a first visitor meets it. It's
+ * asked right here and their yes opens the thread (2026-12-27: every first visitor's tap ended at "Confirm your age
+ * first", in red, with nothing to press).
+ */
+export function OpenChat({
+  path,
+  body,
+  back,
+  name,
+  label,
+  className = "button secondary",
+  track = "companion-open",
+  face,
+}: Look & { path: string; body: Readonly<Record<string, string | number | null>>; back: string; label: string }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [stop, setStop] = useState<Stop | null>(null);
@@ -51,7 +62,8 @@ export default function TalkButton({
     setStop(null);
 
     try {
-      const { ok, data, message } = await requestJson("/api/companion", { character_id: characterId });
+      // What it answers is in the page's language, whatever the browser's is.
+      const { ok, data, message } = await requestJson(path, body, "POST", { headers: { [LOCALE_HEADER]: locale } });
 
       if (ok && typeof data.thread_id === "string") {
         const thread = `/companion/${data.thread_id}`;
@@ -77,7 +89,7 @@ export default function TalkButton({
     <>
       <button type="button" className={className} onClick={() => void talk()} disabled={busy} data-track={track}>
         {face}
-        {face ? <span className="talk-label">{busy ? t("Opening…") : (label ?? t("Talk with {name}", { name }))}</span> : busy ? t("Opening…") : (label ?? t("Talk with {name}", { name }))}
+        {face ? <span className="talk-label">{busy ? t("Opening…") : label}</span> : busy ? t("Opening…") : label}
       </button>
       {stop?.kind === "age" && (
         <span className="notice small talk-note" role="group" aria-label={t("Are you 18 or older?")}>
@@ -101,7 +113,7 @@ export default function TalkButton({
         <span className={`${stop.kind === "sign_in" ? "notice" : "error"} small talk-note`} role="alert">
           <span>{stop.message}</span>
           {stop.kind === "sign_in" && (
-            <Link href={`/account?next=${encodeURIComponent(`/characters/${characterId}?text=1`)}`} data-track="companion-guest-signup">
+            <Link href={`/account?next=${encodeURIComponent(back)}`} data-track="companion-guest-signup">
               {t("Make a free account →")}
             </Link>
           )}

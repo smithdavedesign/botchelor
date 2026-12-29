@@ -17,6 +17,7 @@
  * is untouched: it still decides from the sheet + signals; this object just gathers and presents them.
  */
 import { knownToSql, offShow } from "./brought";
+import { OWN_SEASON } from "./cast-secrets";
 import { bibleFor, DIAL_RULE, dialLines, dialsOf } from "./character-bible";
 import type { StoryState } from "./story-state";
 import type { Db } from "./db";
@@ -63,6 +64,11 @@ export type Character = {
   record: CharacterRecord;
   /** Optional details (lib/extras.ts): occupation, style, hobbies, quirks, prompts. Dialogue flavour only. */
   extras: CharacterExtras;
+  /**
+   * What its creator says it's hiding (lib/cast-secrets.ts OWN_SEASON), what has slipped out on a date left out. For its
+   * creator's own chat with it alone: a date is handed its secrets by secretsForDate.
+   */
+  hiding?: readonly string[];
   /** What's new in their life this week (lib/life.ts), or null. Public; dialogue flavour only. */
   thisWeek: string | null;
   /** Its person brought it here from another app and hasn't put it on the show (lib/brought.ts): nobody else knows it's there. */
@@ -250,8 +256,10 @@ export async function loadCharacter(db: Db, id: string, viewer?: string): Promis
     traits: string[]; want: string; dealbreaker: string; is_house: boolean;
     appearance: string | null; avatar_hue: number | null; pronouns: string | null; voice: string | null;
     extras: CharacterExtras | null; this_week: StoredThisWeek | null; look: string | null; brought_at: string | null; visibility: string;
+    hiding: string[] | null;
   }>(
-    `select id, owner_id, name, age, bio, traits, want, dealbreaker, is_house, appearance, avatar_hue, pronouns, voice, extras, this_week, look, brought_at, visibility
+    `select id, owner_id, name, age, bio, traits, want, dealbreaker, is_house, appearance, avatar_hue, pronouns, voice, extras, this_week, look, brought_at, visibility,
+            (select jsonb_agg(s.secret order by s.idx) from cast_secrets s where s.character_id = c.id and s.season_id = '${OWN_SEASON}' and s.revealed_episode is null) as hiding
        from characters c where id = $1${viewer === undefined ? "" : ` and ${knownToSql("c", "$2::text")}`}`,
     viewer === undefined ? [id] : [id, viewer],
   );
@@ -274,6 +282,7 @@ export async function loadCharacter(db: Db, id: string, viewer?: string): Promis
     physical: r.look,
   });
   if (offShow(r)) c.offShow = true;
+  if (r.hiding?.length) c.hiding = r.hiding;
   if (Object.keys(life.self).length || life.goals?.length || life.growth?.length) c.life = life;
   return c;
 }
