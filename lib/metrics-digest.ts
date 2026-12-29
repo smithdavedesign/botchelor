@@ -42,7 +42,7 @@ export type Digest = {
   new_visitors: number;
   returned: number;
   created: number;
-  /** Characters brought here from another app (/import), which nobody made here: never in `created`. */
+  /** Characters brought here to text with (from another app, or off the free tools' page): never in `created`. */
   brought: number;
   started: number;
   watched: number;
@@ -408,7 +408,7 @@ export function formatDigest(d: Digest, site: string): string {
   return [
     `*Botchelor, ${d.day} (UTC day)*`,
     `*Visitors:* ${d.visitors} (${change(d.visitors, d.previous_visitors)}). ${d.new_visitors} new, ${d.returned} of them came back on a later day so far.`,
-    `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy · ${d.money.checkouts} opened a checkout · ${d.brought} character${d.brought === 1 ? "" : "s"} brought from another app`,
+    `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy · ${d.money.checkouts} opened a checkout · ${d.brought} character${d.brought === 1 ? "" : "s"} brought here to text with`,
     `*Money in:* ${money}`,
     `*Activation:* ${shareText(d.health.activation_7d)} of the last 7 days' new visitors made a character`,
     `*Engagement:* ${d.health.engaged_visitors} of ${d.visitors} visitors did something beyond reading · ${d.health.companion.messages} Companion message${d.health.companion.messages === 1 ? "" : "s"} from ${d.health.companion.people} ${d.health.companion.people === 1 ? "person" : "people"}`,

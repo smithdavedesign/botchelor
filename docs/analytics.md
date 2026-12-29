@@ -51,8 +51,8 @@ cards repeats these definitions):
 |---|---|---|
 | New people | People whose first action was in the period: a character, a date, a prediction, a rating or review, a follow, a line vote, a chat, reaction or poll vote in a watch room, an account. Only watching a room doesn't count (a heartbeat can't tell a person from a crawler running the page's scripts: on 2026-10-22, 41 of 44 watch-room identities had done nothing else). Agents never count. | every action table, all time, for the first one |
 | Accounts created | New accounts (password or Google). People only. | `accounts` |
-| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). One brought from another app isn't in it, here or in the funnel, Real use and the creator journey. | `characters` |
-| Characters brought | Brought here from another app by a person, counted apart. | `characters.brought_at` |
+| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). One somebody brought here to text with isn't in it, here or in the funnel, Real use and the creator journey. | `characters` |
+| Characters brought | Brought here by a person to text with, counted apart: from another app (`/import`), or a random one off the free tools' page. | `characters.brought_at` |
 | Dates started | Dates booked: on the web, over MCP, or with a house character on them. | `episodes.created_at` |
 | Dates aired | Dates revealed to the audience in the period. | `episodes.revealed_at` |
 | Second-date rate | First dates (not follow-ups) that aired in the period whose couple booked a second date within 7 days of airing. | `episodes.followup_of` |
@@ -186,7 +186,8 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `import_opened` | /import opens (the Character.AI rescue door; 2026-11-14) | — |
 | `bring_sent` | The short form on /import made a character and its chat (`app/import/BringForm.tsx`; 2026-12-28) | `from` (`cai`, `file` from the export reader, `other`), `left_off`, `call_you` (whether they filled those in); never the words |
 | `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `long`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
-| `bring_first_text` | The character's first text there (`lib/brought-hello.ts`; the server's own event) | `how` (`model`, `written`), `ms`, `cost` |
+| `bring_first_text` | The character's first text in a chat it was brought to (`lib/brought-hello.ts`; the server's own event) | `from` (`cai`, `file`, `other`, or `tool`: a random one off the tools' page), `how` (`model`, `written`), `ms`, `cost` |
+| `random-oc-text` | "Have them text me" pressed under a random character (`app/tools/random-oc-generator`; 2026-12-29) | `area` |
 | `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (the door it was opened by: `cai`, `cai-paste`, `builder`, `casting`, `switching`; absent when none is said) |
 | `import_failed` | /import refused a paste or couldn't hand it over | `reason` (`empty`, `minor`, `real_person`, `unreadable`, `storage`), `from` |
 | `import_history_started` | /import sent a history to the reader ("Bring their history", `lib/import-history.ts`; 2026-11-15) | `pasted` (the second box had text), `card` (the card's own scenario, examples or lorebook were read), `trimmed`, `from`; never the text or its length |
@@ -290,7 +291,7 @@ needs no event and counts nobody twice:
 with first as (
   select t.id, t.user_id, min(m.created_at) as at
     from companion_threads t join companion_messages m on m.thread_id = t.id and m.role = 'user'
-   where t.brought is not null group by t.id, t.user_id)
+   where t.brought is not null and t.brought->>'from' <> 'tool' group by t.id, t.user_id)
 select count(distinct user_id) as wrote,
        count(distinct user_id) filter (where exists (
          select 1 from companion_messages m where m.thread_id = first.id and m.role = 'user'
@@ -301,6 +302,19 @@ select count(distinct user_id) as wrote,
 On the way there: `import_opened` (from=cai and the rest) → `bring_sent` → a first message. `bring_refused` says which box
 and why, and `bring_first_text` whether the first text was the model's or the written one, and how long it took. A brought
 thread's `brought` says where they came from (`cai`, `file`, `other`) and how its first text got written (`said`).
+
+## "Have them text me" on the random characters: did it work? (2026-12-29)
+
+In the 60 days before it, 29 people opened a free tool and none opened a chat. It's worth keeping if **of the next 100
+visitors to open `/tools/random-oc-generator`, at least 10 press it and 5 write back**. Presses are `random-oc-text`;
+who wrote back needs no event:
+
+```sql
+select count(distinct t.user_id) as got_a_text,
+       count(distinct t.user_id) filter (where exists (
+         select 1 from companion_messages m where m.thread_id = t.id and m.role = 'user')) as wrote_back
+  from companion_threads t where t.brought->>'from' = 'tool';
+```
 
 ## Sections: seen → clicked (2026-12-06)
 
@@ -325,7 +339,7 @@ numbers (`lib/metrics-digest.ts`):
 - visitors, against the day before, and how many of the day's new visitors have come back on a later day so far;
 - the funnel steps that matter: made a character, started a date, watched one end, made an account, clicked Buy, and
   opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`); then the
-  characters brought from another app, which nobody made here (`characters.brought_at`);
+  characters brought here to text with, which nobody made in the builder (`characters.brought_at`);
 - money in: paid orders by kind and new plans, from `orders` and `plan_entitlements`;
 - the top three sources and pages.
 - product health (2026-12-09, `loadHealth`): **activation** (of the last 7 days' new visitors, how many made a
