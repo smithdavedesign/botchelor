@@ -205,7 +205,16 @@ export async function askAccountEmail(
   if (asked !== own?.toLowerCase() && looksLikeEmail(asked)) {
     const off = await db.query(`select 1 from email_prefs quiet where lower(quiet.email) = $1 and quiet.user_id <> $2 and quiet.status = 'off' and quiet.confirmed_at is not null`, [asked, ask.userId]);
 
-    if (off.rows.length) return { ok: true, status: "pending", sent_to: maskEmail(asked) };
+    if (off.rows.length) {
+      // Kept as waiting, the way a send would leave it, so their own settings don't tell the two apart.
+      await db.query(
+        `insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, 'pending', null)
+         on conflict (user_id) do update set email = excluded.email, status = 'pending', confirmed_at = null, updated_at = now()`,
+        [ask.userId, asked],
+      );
+
+      return { ok: true, status: "pending", sent_to: maskEmail(asked) };
+    }
   }
   const r = await startEmailOptIn(db, ask.userId, asked || null, env, now.getTime());
 

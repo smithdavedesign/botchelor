@@ -229,8 +229,8 @@ indexed) takes the secret out of the address bar, asks `POST /api/auth/link {t}`
 `go: true`. A chat's page says "This signs you in here with d•••@gmail.com" and that opening it is saying they're 18 or
 older; where the button would sign this browser out of one account and in to another (`switches`), it says that first.
 Where the address is on an account that has a handle, the page names it ("This signs you in here as dana, the account
-that has d•••@gmail.com", `into`) and says when the chat goes into that account with them (`brings`): whoever reads the
-mailbox learns whose account the button opens before they press it. Both go by one plan (`planFor`), so what the page
+that has d•••@gmail.com", `into`; in a switch, both accounts by name) and says when the chat goes into that account with
+them (`brings`): whoever reads the mailbox learns whose account the button opens before they press it. Both go by one plan (`planFor`), so what the page
 says is what the button does. For a chat's link, in this order:
 
 1. The chat is in the account signed in here already: it opens, and nobody is signed out.
@@ -250,11 +250,14 @@ account's own chat, unless the account said no to texts there; one that can't mo
 the account signed in here (claims are switched off, or the id is an agent's) says so and keeps its link: 409
 `cannot_join`.
 
-**No link signs anybody in to an admin's account** (`lib/admins.ts`, 2026-12-29): a signed-in admin opens the back
-office, so its mailbox must not be a key to it. "Email me a link" sends an admin's address nothing, with the answer
-everybody gets, and a sign-in link of one is dead. A chat's link to its address signs nobody in either: its page says to
-sign in the way that account does (a press answers 409 `sign_in_first`, and the link is kept), and in a browser signed in
-to it the same link brings the chat in.
+**No link signs anybody in to an admin's account that has a password or Google** (`shutToLinks` in
+`lib/link-sign-in.ts`, 2026-12-29): a signed-in admin opens the back office, and a link is a quiet way in. "Email me a
+link" sends such an address nothing, with the answer everybody gets, and a sign-in link of one is dead. A chat's link to
+its address signs nobody in either: its page says to sign in the way that account does (a press answers 409
+`sign_in_first`, and the link is kept), and in a browser signed in to it the same link brings the chat in. Two things
+this doesn't do: an admin's account with only an address keeps its link, because that is the one way in it has; and
+"Forgot your password?" still reaches an admin's recovery email, as for any account. A reset is loud where a link isn't:
+it ends every session and the address hears of the new password.
 
 - **All of it or none of it.** The link's use, the account or the claim, the email and the end of the visitor's old
   sessions are one transaction (`useUpSql` first, then the rest in the same batch), so if anything fails the link still
@@ -263,8 +266,12 @@ to it the same link brings the chat in.
 - **Once, for its time, and only the newest.** A new link replaces the one before it. A dead link gets one answer, 400
   `invalid_link`, whether it was used, ran out, was replaced or never existed. A program that says it's a bot can read
   what a link is and never press it.
-- **Ending an account's sessions ends its unopened links** (`bumpSessionVersion`: "Sign out everywhere", a new password,
-  a deleted account): the account's own and any sent to its address, so nothing left in an inbox still opens it.
+- **Shutting an account's doors ends its unopened links** (`retireLinks` in `lib/email-links.ts`, beside
+  `bumpSessionVersion`): "Sign out everywhere", a changed or reset password and a first password end the account's own
+  links and any sent to its address, so nothing left in an inbox still opens it. A sign-up ends the visitor's other
+  sessions too and leaves their links alone: a guest who gave an address and then made an account under the same box
+  still opens the chat from that email, and the press turns the account's email on there, so the text they were promised
+  reaches it.
 - **The browser the chat began in is signed out** once the chat is opened from the email, unless that's where the button
   was pressed: it may be a stranger's, who typed somebody else's address. Notifications it had turned on stop too. There
   the chat answers 409 `opened_elsewhere` in place of a "not found" (`lib/way-back.ts openedElsewhere`), and only to a
@@ -276,7 +283,11 @@ to it the same link brings the chat in.
 - **An address whose owner turned our email off** (`email_prefs.status = 'off'` on any account that confirmed it;
   `addressOffSql`) is never written to because somebody typed it: the page that asked can't tell, and nothing turns it
   on again but its owner. Mail about signing in still goes to it. An unconfirmed "off" doesn't count: anybody can type
-  somebody else's address into their own settings, and that mustn't stop its owner getting a link they ask for.
+  somebody else's address into their own settings, and that mustn't stop its owner getting a link they ask for. This
+  narrows it and doesn't close it: a notification address is confirmed when its link is loaded
+  (`app/api/email/confirm`), which a mail scanner does, so somebody set on it can still plant an "off" on an address
+  behind such a scanner. Closing it means confirming with a pressed button there too (not done). Somebody signed in who
+  types such an address is answered `pending` and keeps a waiting row, as after a send, and no email goes.
 - **The character is named only when it's the show's own** (`is_house`), in the email and on the link's page: any other
   name, a public character's too, is whatever somebody typed, and it would go out in our mail to an address that may be
   a stranger's.
@@ -296,15 +307,16 @@ handle, else the address, masked.
   "How you sign in" on `/account` (`app/account/FirstPassword.tsx`) gives it a handle and a password (`PUT
   /api/auth/password`). Having pressed a link to its address in this browser in the last 30 minutes stands in for the
   current password: the press sets `bz_link_proof` (`lib/auth.ts signLinkProof`), an HttpOnly cookie sent to `/api/auth`
-  only, signed for that account and that address and used up by the choice. Being signed in isn't enough, so a minute
-  with somebody's signed-in browser isn't either (until 2026-12-29 any link to the address opened anywhere in that half
+  only, signed for that account and that address, used up by the choice and taken away by a sign-out. Being signed in
+  isn't enough, so a minute with somebody's signed-in browser isn't either (until 2026-12-29 any link to the address opened anywhere in that half
   hour counted, so a browser left signed in could wait for one). Its other sessions end and its address hears about it,
   as for any new password. After that it's a handle-and-password account with a recovery email, and a link still signs
   it in.
 - **Continue with Google** with the same address joins that account, but only where Google runs the mailbox (Gmail, or a
   company's Google Workspace). For any other address Google's word is from the day that Google account was made, and the
   mailbox may be somebody else's by now. A Google sign-up that finds its visitor's id became an account while it ran (a
-  link pressed in another browser that moment) gets an account of its own: `loginWithGoogle` fills an empty row only.
+  link pressed in another browser that moment) starts again as a new browser would: it joins that account when it's the
+  same person's by the rule above, and else gets an account of its own. `loginWithGoogle` fills an empty row only.
 - **Its address counts as proved**, as Google's does, so its email notifications go on there without another link.
 
 Tests: `tests/email-links.test.ts` (the table), `tests/way-back-ask.test.ts` (a guest's address),

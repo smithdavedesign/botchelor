@@ -267,12 +267,20 @@ export default function OpenLink() {
       ? t("You're signed in as {handle} here, and the chat joins that account.", { handle: link.signed_in_as })
       : t("You're signed in here, and the chat joins your account.")
     : link.switches
-      ? fillNodes(
-          link.signed_in_as
-            ? t("You're signed in as {handle} here. This button signs this browser in with {email} instead.", { handle: link.signed_in_as })
-            : t("You're signed in to another account here. This button signs this browser in with {email} instead."),
-          { email },
-        )
+      ? link.into
+        ? // Out of one account and in to another: both by name, since the address may have been put on somebody else's.
+          fillNodes(
+            link.signed_in_as
+              ? t("You're signed in as {handle} here. This button signs this browser in as {into} instead, the account that has {email}.", { handle: link.signed_in_as, into: link.into })
+              : t("You're signed in to another account here. This button signs this browser in as {into} instead, the account that has {email}.", { into: link.into }),
+            { email },
+          )
+        : fillNodes(
+            link.signed_in_as
+              ? t("You're signed in as {handle} here. This button signs this browser in with {email} instead.", { handle: link.signed_in_as })
+              : t("You're signed in to another account here. This button signs this browser in with {email} instead."),
+            { email },
+          )
       : link.into
         ? // Whose account it is, by name: somebody else may have put this address on theirs.
           fillNodes(t("This signs you in here as {handle}, the account that has {email}.", { handle: link.into }), { email })

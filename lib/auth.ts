@@ -504,11 +504,11 @@ export async function loginWithGoogle(db: Db, currentUserId: string, identity: G
   );
 
   if (made.rows.length) return userId;
-  // The id became somebody's account while this ran: this sign-in gets an account of its own.
-  const own = randomUUID();
-  await db.query(`insert into accounts (user_id, google_sub) values ($1, $2)`, [own, sub]);
 
-  return own;
+  // The id became somebody's account while this ran. Once more from the top, as a browser nobody has used: the account
+  // that appeared is joined when it's this person's own by the rule above (googleAccount: the same address, where Google
+  // runs the mailbox), and else this sign-in gets an account of its own. A new id has no row, so this ends there.
+  return loginWithGoogle(db, randomUUID(), identity);
 }
 
 /* ----------------------------------- Google OAuth ----------------------------------- */

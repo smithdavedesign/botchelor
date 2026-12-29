@@ -29,6 +29,7 @@ import { createHmac } from "node:crypto";
 import { accountForUser, hashPassword, LINK_PROOF_TTL_SECONDS, normaliseHandle, PASSWORD_MAX, PASSWORD_MIN, verifyLinkProof, verifyPassword, type Account } from "./auth";
 import { isUniqueViolation, type Db } from "./db";
 import { emailConfig, sendAccountEmail } from "./email";
+import { retireLinks } from "./email-links";
 import { ApiError, safeEqual } from "./http";
 import { contactEmail } from "./legal-entity";
 import { LOGIN_WINDOW_MINUTES, loginHeld, recordLoginFailure } from "./login-guard";
@@ -240,7 +241,9 @@ async function setPassword(db: Db, a: Account, password: string, env: Env): Prom
   assertNewPassword(password);
   await db.query(`update accounts set password_hash = $2, updated_at = now() where user_id = $1`, [a.user_id, await hashPassword(password)]);
   // Every session signed with the old password ends (lib/session-versions.ts); the route signs this browser in again.
+  // So does every link by email nobody has opened yet: a new password leaves nothing in an inbox that still gets in.
   await bumpSessionVersion(db, a.user_id);
+  await retireLinks(db, a.user_id);
   if (a.email) await tellOwner(db, a, a.email, { password: true }, env);
 }
 
@@ -296,6 +299,7 @@ export async function chooseFirstPassword(
   // Leagues and reveals show a display name: the handle, unless they've picked one, as at any sign-up (app/api/auth/register).
   await db.query(`insert into profiles (user_id, name) values ($1, $2) on conflict (user_id) do nothing`, [userId, display]);
   await bumpSessionVersion(db, userId);
+  await retireLinks(db, userId);
 
   const note = accountMessage(
     t("Your Botchelor account has a password now"),

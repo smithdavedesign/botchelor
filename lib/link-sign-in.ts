@@ -20,7 +20,7 @@ import { AGENT_SQL, claimIdentity, claimRefusal } from "./account-claim";
 import { accountMessage } from "./account-recovery";
 import { isAdmin } from "./admins";
 import { track } from "./analytics";
-import { accountForUser, accountName, accountWithEmail } from "./auth";
+import { accountForUser, accountName, accountWithEmail, type Account } from "./auth";
 import { knownThreadSql } from "./brought";
 import { isUniqueViolation, type Db } from "./db";
 import { addressOffSql, emailConfig, looksLikeEmail, sendAccountEmail } from "./email";
@@ -52,6 +52,13 @@ type Plan = Acts | { does: "in_account" } | { does: "cannot_join" } | { does: "s
 const notAVisitorSql = (id: string) =>
   `(${AGENT_SQL(id)} or exists (select 1 from admins where user_id = ${id}) or exists (select 1 from accounts where user_id = ${id}))`;
 
+/**
+ * An admin's account is never opened from a mailbox: signed in, it opens the back office, and a link is a quiet way in
+ * (a password reset at least ends its sessions and tells its address). Unless a link is the only way in it has: an
+ * account with an address and nothing else would be locked out for good.
+ */
+const shutToLinks = async (db: Db, account: Account): Promise<boolean> => Boolean(account.password_hash || account.google_sub) && (await isAdmin(db, account.user_id));
+
 /** Whether a plan does anything: its batch then uses the link up, or finds that it can't any more. */
 const acts = (plan: Plan): plan is Acts => plan.does === "account_made" || "account" in plan;
 
@@ -65,15 +72,16 @@ async function planFor(db: Db, link: EmailLink, here: string | null): Promise<Pl
     // The address may have come off the account since (lib/account-recovery.ts): then its mailbox opens nothing.
     const account = await accountForUser(db, link.user_id);
 
-    if (account?.email?.toLowerCase() !== link.email) return { does: "dead" };
+    if (!account || account.email?.toLowerCase() !== link.email) return { does: "dead" };
 
-    // An admin's account is never opened from a mailbox: it has its own ways in (sendSignInLink sends it none either).
-    if (await isAdmin(db, link.user_id)) return { does: "dead" };
+    // sendSignInLink sends such an account none; this is for one that became an admin's since.
+    if (await shutToLinks(db, account)) return { does: "dead" };
 
     return (await declaredMinor(db, link.user_id)) ? { does: "closed" } : { does: "signed_in", account: link.user_id, chat: "stays" };
   }
 
-  const owner = (await accountWithEmail(db, link.email))?.user_id ?? null;
+  const addressOn = await accountWithEmail(db, link.email);
+  const owner = addressOn?.user_id ?? null;
 
   const { rows } = await db.query<{ closed: boolean; not_a_visitor: boolean; is_account: boolean; brought_into: string | null }>(
     `select ${saidUnder18Sql("$1::text")} as closed, ${notAVisitorSql("$1")} as not_a_visitor,
@@ -93,8 +101,9 @@ async function planFor(db: Db, link: EmailLink, here: string | null): Promise<Pl
   const does = to === here ? "joined" : "signed_in";
 
   // Nor does a chat's link sign anybody in to an admin's account, whoever typed its address. Its page asks them to sign
-  // in the way they do; in a browser signed in to it, this same link then brings the chat in ("joined").
-  if (does === "signed_in" && (await isAdmin(db, to))) return { does: "sign_in_first" };
+  // in the way they do; in a browser signed in to it, this same link then brings the chat in ("joined"). The account
+  // signed in to is always the address's own here: `to` is `here` or `owner`, and it isn't `here`.
+  if (does === "signed_in" && addressOn && (await shutToLinks(db, addressOn))) return { does: "sign_in_first" };
 
   if (isIn(to)) return { does, account: to, chat: "there" };
 
@@ -305,8 +314,8 @@ export async function sendSignInLink(db: Db, ask: { email: string; thread: strin
   if (!emailConfig(env) || !looksLikeEmail(ask.email)) return false;
   const account = await accountWithEmail(db, ask.email);
 
-  // Never to an admin's account: it has its own ways in, and a link would make it as open as its mailbox for an hour.
-  if (!account?.email || (await declaredMinor(db, account.user_id)) || (await isAdmin(db, account.user_id))) return false;
+  // Never to an admin's account that has another way in: a link would make it as open as its mailbox for an hour.
+  if (!account?.email || (await declaredMinor(db, account.user_id)) || (await shutToLinks(db, account))) return false;
   const own = ask.thread ? await db.query(`select 1 from companion_threads where id = $1 and user_id = $2`, [ask.thread, account.user_id]) : null;
   const link = await makeLink(db, { kind: "sign_in", userId: account.user_id, email: account.email, threadId: own?.rows.length ? ask.thread : null }, now);
 

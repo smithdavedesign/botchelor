@@ -9,7 +9,8 @@ import FirstPassword from "@/app/account/FirstPassword";
 import { POST as emailLinkRoute } from "@/app/api/auth/email-link/route";
 import { POST as forgotRoute } from "@/app/api/auth/forgot/route";
 import { POST as loginRoute } from "@/app/api/auth/login/route";
-import { PUT as firstPasswordRoute } from "@/app/api/auth/password/route";
+import { POST as signOutRoute } from "@/app/api/auth/logout/route";
+import { POST as changePasswordRoute, PUT as firstPasswordRoute } from "@/app/api/auth/password/route";
 import { DELETE as takeAddressOffRoute, GET as recoveryRoute, POST as changeAddressRoute } from "@/app/api/auth/recovery/route";
 import { GET as dailyJob } from "@/app/api/jobs/daily/route";
 import { DELETE as emailOffRoute, POST as emailOnRoute } from "@/app/api/me/email/route";
@@ -24,7 +25,6 @@ import { LINK_CONNECTION_LIMITS, LINK_ROWS_KEPT_DAYS, makeLink, readLink } from 
 import { MCP_CALL_PATH } from "@/lib/http";
 import { closeForMinor } from "@/lib/minor-flags";
 import { BASE_URL, startTestDb } from "./helpers";
-import { bumpSessionVersion } from "@/lib/session-versions";
 import { Browser, chatWith, closeSite, DAY, guestWithLink, HOUR, hoursOn, member, MINUTE, noAccounts, openSite, PASSWORD, secretIn, type Answer } from "./email-link-kit";
 import { aBrowser, inUse } from "./in-use";
 
@@ -174,18 +174,42 @@ describe("Email me a link", () => {
   });
 
   it("doesn't outlive \"Sign out everywhere\" or a new password: an unopened link ends with the sessions", async () => {
-    const { id } = await member(t.db, "reads_maps", ADDRESS);
+    const { browser } = await member(t.db, "reads_maps", ADDRESS);
     await new Browser().emailMeALink(ADDRESS);
     const secret = secretIn(mail[0]);
     expect((await new Browser().look(secret)).body.kind).toBe("sign_in");
-    await bumpSessionVersion(t.db, id);
+    // Signing out of this one browser ends no link: only "everywhere" shuts the account's doors.
+    const another = new Browser().as(browser.session!);
+    expect((await another.read(signOutRoute(another.request("/api/auth/logout", {})))).status).toBe(200);
+    expect((await new Browser().look(secret)).body.kind).toBe("sign_in");
+    expect((await browser.read(signOutRoute(browser.request("/api/auth/logout", { everywhere: true })))).body).toMatchObject({ everywhere: true });
     expect((await new Browser().look(secret)).body.error).toBe("invalid_link");
     expect((await new Browser().press(secret)).body.error).toBe("invalid_link");
 
-    // A chat's link that was sent to the account's address ends with them too.
-    const visitor = await guestWithLink(t.db, mail, ADDRESS);
-    await bumpSessionVersion(t.db, id);
+    // A chat's link that was sent to the account's address ends with a new password, as its own would.
+    const theirs = await member(t.db, "new_password", at("changes"));
+    const visitor = await guestWithLink(t.db, mail, at("changes"));
+    expect((await new Browser().look(visitor.secret)).body.will).toBe("signed_in");
+    const changed = await theirs.browser.read(changePasswordRoute(theirs.browser.request("/api/auth/password", { current: PASSWORD, password: `${PASSWORD}-2` })));
+    expect(changed.status).toBe(200);
     expect((await new Browser().press(visitor.secret)).body.error).toBe("invalid_link");
+  });
+
+  it("is an admin's way in too when its account has no other: only an address", async () => {
+    // Shut out of links, an account with nothing but an address could never be signed in to again.
+    const { id } = await linkOnly();
+    await t.db.query(`insert into admins (user_id) values ($1)`, [id]);
+    await new Browser().emailMeALink(ADDRESS);
+    expect(mail.map((m) => m.subject)).toEqual(["Sign in to Botchelor"]);
+    const phone = new Browser();
+    expect((await phone.press(secretIn(mail[0]))).body.outcome).toBe("signed_in");
+    expect(phone.session).toMatchObject({ uid: id, authenticated: true });
+    // With a password, it signs in with that, and its mailbox opens it no more.
+    await t.db.query(`update accounts set handle = 'runs_it', handle_display = 'runs_it', password_hash = 'x' where user_id = $1`, [id]);
+    mail.length = 0;
+    vi.useFakeTimers({ now: Date.now() + 2 * MINUTE, toFake: ["Date"] });
+    await new Browser().emailMeALink(ADDRESS);
+    expect(mail).toEqual([]);
   });
 
   it("goes to an address whose owner turned our emails off, because they asked", async () => {
@@ -246,6 +270,31 @@ it("gives a Google sign-in an account of its own when its id became somebody's w
   // The link's account is untouched: no Google sign-in was attached to it.
   expect(await accountOf(id)).toEqual({ handle: null, email: ADDRESS, google_sub: null, password: false });
   expect(await accountOf(signedInAs)).toMatchObject({ google_sub: "sub-racing" });
+});
+
+it("joins the account that appeared when it's the same person's: the same address, where Google runs the mailbox", async () => {
+  // They pressed their link on the phone while Google finished on the laptop. One person, one account.
+  const id = randomUUID();
+  let pressed = false;
+
+  // SAFETY: the test database's own query, with one statement slipped in before another; every call goes on to it.
+  const racing: typeof t.db = {
+    ...t.db,
+    query: (async (sql: string, params?: unknown[]) => {
+      if (!pressed && /insert into accounts \(user_id, google_sub, email\)/.test(sql)) {
+        pressed = true;
+        await t.db.query(`insert into accounts (user_id, email) values ($1, $2)`, [id, ADDRESS]);
+      }
+
+      return t.db.query(sql, params);
+    }) as typeof t.db.query,
+  };
+
+  // Before the press there was no account with this address, so the sign-in set out to make one of the id.
+  expect(await loginWithGoogle(racing, id, { sub: "sub-same", email: ADDRESS, hosted: true })).toBe(id);
+  expect(pressed).toBe(true);
+  expect(await accountOf(id)).toEqual({ handle: null, email: ADDRESS, google_sub: "sub-same", password: false });
+  expect((await t.db.query(`select count(*)::int as n from accounts`)).rows).toEqual([{ n: 1 }]);
 });
 
 describe("an account with only an address", () => {

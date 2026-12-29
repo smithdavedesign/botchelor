@@ -22,6 +22,20 @@ import { deleteInBatches } from "./retention";
 
 export type LinkKind = "way_back" | "sign_in";
 
+/**
+ * Ends the links nobody has opened yet that would open this account: its own, and any sent to its address. For when its
+ * owner shuts the doors, beside ending its sessions (lib/session-versions.ts): "Sign out everywhere" and a new password
+ * leave nothing in an inbox that still gets in. Not for a sign-up, which ends the visitor's other sessions too: their
+ * chat's link is theirs to open still (it joins the chat to the account, and turns its email on at that address).
+ */
+export async function retireLinks(db: Db, accountId: string): Promise<void> {
+  await db.query(
+    `update email_links set replaced_at = now()
+      where used_at is null and replaced_at is null and (user_id = $1 or email = (select lower(email) from accounts where user_id = $1))`,
+    [accountId],
+  );
+}
+
 /** `user_id`: the visitor whose chat it opens, or the account it signs in to. `email`: lower case. */
 export type EmailLink = { id: string; user_id: string; kind: LinkKind; email: string; thread_id: string | null };
 

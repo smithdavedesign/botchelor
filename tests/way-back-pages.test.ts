@@ -355,6 +355,15 @@ describe("the page an email's link opens, in use", () => {
     await member(t.db, "has_the_address", ADDRESS);
     const other = await member(t.db, "somebody_else");
     const page = openPage(other.browser, `#t=${who.secret}`);
+    // Out of one account and in to another: both by name.
+    await page.until(() => expect(page.text()).toContain(`You're signed in as somebody_else here. This button signs this browser in as has_the_address instead, the account that has ${MASKED}.`));
+  });
+
+  it("says the address alone when the account it would switch to has no handle", async () => {
+    const who = await guestWithLink(t.db, mail, ADDRESS);
+    await t.db.query(`insert into accounts (user_id, email) values (gen_random_uuid()::text, $1)`, [ADDRESS]);
+    const other = await member(t.db, "somebody_else");
+    const page = openPage(other.browser, `#t=${who.secret}`);
     await page.until(() => expect(page.text()).toContain(`You're signed in as somebody_else here. This button signs this browser in with ${MASKED} instead.`));
   });
 });

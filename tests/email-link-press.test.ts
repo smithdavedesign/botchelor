@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { createElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as registerRoute } from "@/app/api/auth/register/route";
 import { POST as pushRoute } from "@/app/api/push/route";
 import FunnelBeacon from "@/app/FunnelBeacon";
 import { claimIdentity } from "@/lib/account-claim";
@@ -266,14 +267,17 @@ describe("pressing it in a browser signed in to an account", () => {
   });
 
   it("opens it when it's in that account already, however it got there, and signs nobody out", async () => {
-    // They signed up in the browser they were chatting in, and open the email there.
-    const { id, thread, secret } = await withLink();
-    await registerAccount(t.db, id, "signed_up", PASSWORD);
-    const here = new Browser().as({ uid: id, authenticated: true }).confirm18();
+    // They signed up in the browser they were chatting in, under the box that says the email is on its way, and open the
+    // email there. The sign-up ends the visitor's other sessions; it must leave the link they were just sent.
+    const { id, browser: here, thread, secret } = await withLink();
+    const signedUp = await here.read(registerRoute(here.request("/api/auth/register", { handle: "signed_up", password: PASSWORD, attest: true })));
+    expect(signedUp.status).toBe(201);
+    const signedIn = here.session;
+    expect(signedIn).toMatchObject({ uid: id, authenticated: true });
     expect((await here.look(secret)).body).toMatchObject({ will: "joined" });
     const done = await here.press(secret);
     expect(done).toMatchObject({ status: 200, body: { outcome: "joined", href: `/companion/${thread}` } });
-    expect(here.session).toEqual({ uid: id, authenticated: true });
+    expect(here.session).toEqual(signedIn);
     expect(await emailOf(id)).toMatchObject({ email: ADDRESS, status: "on" });
     expect(await live(secret)).toBe(false);
   });

@@ -242,6 +242,9 @@ describe("an address somebody else turned off", () => {
     const answer = await me.browser.wayBack(thread, { email: "quiet@example.com" });
     expect(answer).toMatchObject({ status: 200, body: { ok: true, status: "pending", sent_to: "q•••@example.com" } });
     expect(mail).toEqual([]);
+    // Their own settings show it waiting, as after a send: nothing there tells the two apart.
+    expect((await t.db.query(`select email, status, confirmed_at from email_prefs where user_id = $1`, [me.id])).rows).toEqual([{ email: "quiet@example.com", status: "pending", confirmed_at: null }]);
+    expect((await t.db.query(`select status from email_prefs where user_id = $1`, [owner])).rows).toEqual([{ status: "off" }]);
     // Their own address, which they turned off themselves, they can turn on again here.
     const mine = await member(t.db, "came_back", "mine@example.com");
     await emailOff(mine.id, "mine@example.com");
