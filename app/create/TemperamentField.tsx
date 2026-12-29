@@ -49,11 +49,14 @@ export default function TemperamentField({ extras, setExtras, who }: { extras: C
           </span>
         </label>
       ))}
-      {TEMPERAMENT_KEYS.some((k) => typeof own[k] === "number") ? (
-        <button type="button" className="button-ghost small" onClick={() => setExtras((p) => ({ ...p, temperament: undefined }))}>
-          {t("Back to the picks above")}
-        </button>
-      ) : null}
+      {/* The button's place is always there: Chrome lets go of a slider being dragged when anything is added right under its fieldset. */}
+      <div>
+        {TEMPERAMENT_KEYS.some((k) => typeof own[k] === "number") ? (
+          <button type="button" className="button-ghost small" onClick={() => setExtras((p) => ({ ...p, temperament: undefined }))}>
+            {t("Back to the picks above")}
+          </button>
+        ) : null}
+      </div>
     </fieldset>
   );
 }

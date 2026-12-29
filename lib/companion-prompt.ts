@@ -518,7 +518,7 @@ export const SHOW_BOND_FEELS: Readonly<Record<number, string>> = {
 /**
  * The form each kind of reply is asked for in. Said twice: in the system prompt, and again beside the turn it answers.
  * Between the two stand the character's earlier replies as bare text, and with only the first the writer often said how it
- * felt and closed its answer there, not a word in it: 45 of 378 replies drawn again from long chats, and none of 238 when
+ * felt and closed its answer there, not a word in it: 45 of 378 replies drawn again from long chats, and none of 684 when
  * asked at the end too (2026-12-29, docs/companion-quality.md).
  */
 const ANSWERS = {
@@ -534,8 +534,8 @@ const OWN_FORM = "Answer only JSON";
 /**
  * What stands before a text of the character's that nothing of the person's comes before: the chat's first, or the first
  * one still shown. The writer's format marks a character's turn only by the person's turn before it. Without one, the
- * text read as more of its instructions, and one first reply in nine took it for the person's ("since you mentioned it",
- * of the character's own news): 41 of 384, and 2 of 576 with this (2026-12-29, docs/companion-quality.md).
+ * text read as more of its instructions, and one first reply in five took it for the person's ("since you mentioned it",
+ * of the character's own news): 29 of 144, and none of 144 with this (2026-12-29, docs/companion-quality.md).
  */
 export const TEXTED_FIRST = "(They've opened the chat and haven't written anything yet. You text first.)";
 export const NOT_ALL_SHOWN = "(You two were already talking. What came before isn't shown.)";

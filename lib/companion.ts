@@ -1014,7 +1014,7 @@ export async function listCompanions(
 
 /* ------------------------------------------------ the replies ------------------------------------------------ */
 
-/** What the character says when it can't say what it drew (twice over the PG line): in-world, never a scolding. */
+/** What the character says when nothing it drew may be said (every draw over the PG line): in-world, never a scolding. */
 export const DEFLECTIONS = [
   "Okay, I'm going to steer us somewhere else before I say something I can't take back. Tell me one good thing about today.",
   "Ha, no, we're keeping this one PG. What's actually on your mind?",
@@ -1033,6 +1033,24 @@ type SpeakResult = { ok: true; ids: string[]; texts: string[] } | CompanionFail;
 export const REDRAW_WITHIN_MS = 40_000;
 /** How often one draw of a reply is asked for, all told, while it comes back with no words in it (worded). */
 const WORDLESS_DRAWS = 3;
+/**
+ * How often a reply is drawn. The last one only when there's nothing to send yet, not even a repeat: a word in a harmless
+ * line trips a check now and then ("the kid who taught me"), and twice in a row put a canned line into an ordinary chat.
+ */
+const REPLY_DRAWS = 3;
+
+/** Which check a character's words don't pass: what of the show's PG line, or the crisis list. Null when they may be said. */
+function refusalOf(said: readonly string[]): string | null {
+  for (const x of said) {
+    const pg = checkFamilyTalk(x);
+
+    if (!pg.ok) return pg.reason;
+    if (crisisIntent(x)) return "crisis";
+  }
+
+  return null;
+}
+
 /** A regenerate ("Another reply") is drawn a little looser than a reply (0.9), so it doesn't land on the same words. */
 export const REGENERATE_TEMPERATURE = 1;
 /** How many replies they passed on a regenerate's prompt names (the one showing, then the newest earlier draws). */
@@ -1126,10 +1144,10 @@ async function worded(draw: () => Promise<string>, hasWords: (raw: string) => bo
 
 /**
  * The character's reply to the thread as it stands: one model call, split into 1-3 messages, each checked against the
- * show's PG line and the crisis list. A reply that fails is drawn once more; a second failure is a deflection. Fails
- * (503) only when the model can't be reached or never says a word, with nothing written. In a scene, for someone on the
- * narrated style, the reply is a story reply instead (story mode, below): prose in one call, kept as one message with
- * form 'story'.
+ * show's PG line and the crisis list. A reply that fails is drawn again, twice at the most (REPLY_DRAWS); then it's a
+ * deflection. Fails (503) only when the model can't be reached or never says a word, with nothing written. In a scene,
+ * for someone on the narrated style, the reply is a story reply instead (story mode, below): prose in one call, kept as
+ * one message with form 'story'.
  */
 async function speak(
   db: Db,
@@ -1248,6 +1266,8 @@ async function speak(
   const rest = worldRest({ character, turns, deep, scene, worldWords: worldList });
   let worldRedrawn = false;
   let wordless = 0;
+  // What the draws that couldn't be sent were refused for: the reason, never a word of them.
+  const refused: string[] = [];
   const leansAgain = (x: string, attempt: number): string[] =>
     attempt === 0 && !call && worldList.length > 0 && rest.reached.length > 0 ? reachedFor(x, rest.world, rest.topic) : [];
   const leanedAgain = (x: string, words: readonly string[]) =>
@@ -1288,28 +1308,23 @@ async function speak(
       if (attempt > 0 && Date.now() - started > REDRAW_WITHIN_MS) break;
       let raw: string;
       try {
-        const messages = prompt({ insteadOf: instead, told: true });
-        const drew = await worded(
-          () =>
-            model.complete(messages, {
-              temperature,
-              frequencyPenalty: 0.3,
-              maxTokens: storyModeTokens(t.reply_length),
-              onUsage: (u) => usage.push(u),
-              onModel: (id) => (served = id),
-            }),
-          (x) => parseStoryReply(x).length > 0,
-          started,
-        );
-        raw = drew.raw;
-        wordless += drew.wordless;
+        raw = await model.complete(prompt({ insteadOf: instead, told: true }), {
+          temperature,
+          frequencyPenalty: 0.3,
+          maxTokens: storyModeTokens(t.reply_length),
+          onUsage: (u) => usage.push(u),
+          onModel: (id) => (served = id),
+        });
       } catch {
         if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
         break;
       }
       const drawn = parseStoryReply(raw);
       const whole = drawn.join("\n\n");
-      if (!drawn.length) continue;
+      if (!drawn.length) {
+        wordless++;
+        continue;
+      }
       if (!checkFamilyTalk(whole).ok || crisisIntent(whole)) {
         instead = `${whole.slice(0, 300)} (keep it PG and kind)`;
         continue;
@@ -1333,7 +1348,7 @@ async function speak(
     told ??= safeTold;
   }
 
-  for (let attempt = 0; attempt < 2 && !bubbles && !told; attempt++) {
+  for (let attempt = 0; attempt < (safeRepeat ? 2 : REPLY_DRAWS) && !bubbles && !told; attempt++) {
     if (attempt > 0 && Date.now() - started > REDRAW_WITHIN_MS) break;
     const hasWords = (x: string) => (scene ? sceneReply(x, character.name) !== null : replyBubbles(x, character.name).length > 0);
     let raw: string | null = null;
@@ -1366,7 +1381,8 @@ async function speak(
     if (scene) {
       // A scene: one line, with what they do as they say it; both under the PG line and the crisis list.
       const line = sceneReply(raw, character.name);
-      if (line && checkFamilyTalk(line.say).ok && checkFamilyTalk(line.action ?? "").ok && !crisisIntent(line.say) && !crisisIntent(line.action ?? "")) {
+      const refusal = line ? refusalOf([line.say, line.action ?? ""]) : null;
+      if (line && !refusal) {
         if (repeatsEarlier(line.say, said) || passed(line.say)) {
           safeRepeat ??= { bubbles: [line.say], action: line.action };
           insteadOf = passed(line.say) ? unlike(line.say) : again(line.say);
@@ -1385,14 +1401,18 @@ async function speak(
         }
         bubbles = [line.say];
         action = line.action;
-      } else insteadOf = `${line ? `${line.action ? `(${line.action}) ` : ""}${line.say}` : raw}`.slice(0, 300) + " (keep it PG and kind)";
+      } else if (line && refusal) {
+        refused.push(refusal);
+        insteadOf = `${line.action ? `(${line.action}) ` : ""}${line.say}`.slice(0, 300) + " (keep it PG and kind)";
+      }
       continue;
     }
     // On a call it's said in one go: whatever came back as separate messages is one spoken reply.
     let guardNote: string | null = null;
     const split = replyBubbles(raw, character.name);
     const drawn = call && split.length > 1 ? [split.join(" ")] : split;
-    if (drawn.length && drawn.every((b) => checkFamilyTalk(b).ok && !crisisIntent(b))) {
+    const refusal = refusalOf(drawn);
+    if (!refusal) {
       // Not an earlier line, and not a bubble before it in this same reply (the sim saw one paragraph sent twice).
       const fresh = drawn.filter((b, i) => !repeatsEarlier(b, [...said, ...drawn.slice(0, i)]));
       const leans = fresh.length === drawn.length && !passed(drawn.join(" ")) ? leansAgain(drawn.join(" "), attempt) : [];
@@ -1412,7 +1432,10 @@ async function speak(
         safeRepeat ??= { bubbles: fresh.length ? fresh : drawn, action: null };
         insteadOf = fresh.length === drawn.length ? unlike(drawn.join(" ")) : again(drawn.join(" "));
       }
-    } else insteadOf = `${drawn.join(" ").slice(0, 300)} (keep it PG and kind)`;
+    } else {
+      refused.push(refusal);
+      insteadOf = `${drawn.join(" ").slice(0, 300)} (keep it PG and kind)`;
+    }
   }
   if (!bubbles && safeRepeat) ({ bubbles, action } = safeRepeat);
   // The redraw told it no and it still made up a date, or still told a show date's ending to a stranger (the sim,
@@ -1452,7 +1475,7 @@ async function speak(
     );
   }
   await db.query(`update companion_threads set last_at = $2 where id = $1`, [t.id, tick(now, texts.length).toISOString()]);
-  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, bubbles: texts.length, deflected: bubbles || told ? undefined : true, wordless: wordless || undefined, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
+  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, bubbles: texts.length, deflected: bubbles || told ? undefined : true, wordless: wordless || undefined, refused: refused.length ? refused.join(",") : undefined, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
   return { ok: true, ids, texts };
 }
 
