@@ -16,13 +16,14 @@ import ShowReadyPanel from "@/app/create/ShowReadyPanel";
 import TemperamentSliders from "@/app/create/TemperamentSliders";
 import TypeTagChips from "@/app/create/TypeTagChips";
 import VoiceStep, { VOICE_IDEAS, voiceIn } from "@/app/create/VoiceStep";
-import { sheetIssues } from "@/app/create/sheet-issues";
+import { placedTexts, sheetIssues } from "@/app/create/sheet-issues";
 import I18nProvider from "@/app/I18nProvider";
 import RoleplayPicker from "@/app/RoleplayPicker";
 import { paletteIn, traitsFromPalette } from "@/lib/avatar";
 import {
   BAGGAGE_IDEAS,
   BAGGAGE_MAX,
+  ExtrasInput,
   FACT_IDEAS,
   FACT_LABEL_MAX,
   HIDING_CHARS,
@@ -45,6 +46,7 @@ import {
   WINS_THEM_OVER_MAX,
   type CharacterExtras,
 } from "@/lib/extras";
+import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 import { GIFTS } from "@/lib/gift-catalog";
 import { catalogFor } from "@/lib/i18n/catalogs";
 import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/locales";
@@ -55,6 +57,7 @@ import { AFTER_DARK_OUTFITS, AFTER_DARK_OUTFITS_MAN, detailsFor, GENDERS, hasWor
 import { findCliches, originalityForAgents, scoreSheet } from "@/lib/originality";
 import { LOOK_GALLERY } from "@/lib/presets";
 import { VOICE_MAX } from "@/lib/rules";
+import { samplesIn, type Sample } from "@/lib/samples";
 import { assertSafeSoul, normaliseSoul } from "@/lib/souls";
 
 /** A language that has every string, each between ⟦ and ⟧. Japanese for its lists and names of languages, which have no Latin letters. */
@@ -243,6 +246,44 @@ describe("ideas for a sheet in the reader's language", () => {
     for (const { voice } of VOICE_IDEAS) expect(voiceIn(marked, voice)).toBe(`⟦${voice}⟧`);
 
     expect(voiceIn(marked, "Μιλάει σιγά")).toBe("Μιλάει σιγά");
+  });
+});
+
+describe("the samples in the reader's language", () => {
+  const draftOf = (sample: Sample) => ({ ...sample, week: "", hiding: [] });
+
+  it("are in it whole, with what the show compares saved in English and shown translated", () => {
+    const shown: Partial<Record<string, (text: string) => string | null>> = {
+      name: () => "",
+      hobbies: (text) => hobbyIn(marked, text),
+      appearance: (text) => paletteIn(marked, text),
+    };
+
+    for (const sample of samplesIn(marked)) {
+      const texts = placedTexts(draftOf(sample)).map(({ field, text }) => shown[field]?.(text) ?? text);
+
+      expect(texts.flatMap(englishIn), sample.name).toEqual([]);
+    }
+  });
+
+  it("fit their boxes, say a trait in one form and pass the sheet's own check, in every language", () => {
+    const max: Partial<Record<string, number>> = { name: NAME_MAX, bio: BIO_MAX, traits: TRAIT_MAX, want: WANT_MAX, dealbreaker: DEALBREAKER_MAX, voice: VOICE_MAX, appearance: APPEARANCE_MAX };
+
+    for (const locale of LOCALES) {
+      const t = tFor(locale);
+
+      for (const sample of samplesIn(t)) {
+        const draft = draftOf(sample);
+
+        expect(sheetIssues(draft, t), `${locale}, ${sample.name}`).toEqual([]);
+        expect(ExtrasInput.safeParse(sample.extras).success, `${locale}, ${sample.name}`).toBe(true);
+
+        for (const { field, text } of placedTexts(draft)) {
+          expect(text, locale).not.toContain(" | ");
+          expect(text.length, `${locale}, ${field}: ${text}`).toBeLessThanOrEqual(max[field] ?? Infinity);
+        }
+      }
+    }
   });
 });
 

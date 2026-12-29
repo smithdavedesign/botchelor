@@ -34,6 +34,7 @@ import { pageMetadata } from "@/lib/seo";
 import { paymentLinkFromEnv, priceLabelFromEnv } from "@/lib/stripe";
 import CreateWizard, { type Partner } from "./CreateWizard";
 import { houseDeckCards } from "@/lib/house-deck";
+import { samplesIn } from "@/lib/samples";
 
 export const dynamic = "force-dynamic";
 
@@ -165,6 +166,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       startSaid={sp.said === "home"}
       // Three of the house cast as the example card (lib/house-deck.ts), built here so the client never carries the cast.
       houseDeck={houseDeckCards()}
+      samples={samplesIn(t)}
     />
     </CastingProvider>
   );
