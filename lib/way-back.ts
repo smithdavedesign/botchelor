@@ -240,6 +240,34 @@ export async function textIsThere(db: Db, who: { userId: string; threadId: strin
   return made.ok ? made.send("texted") : false;
 }
 
+/**
+ * "Email me a link", typed with an address that no account has, by somebody who gave it to a character and never
+ * pressed the link (or found the email after its three days): another link to that chat. It's what the page of a dead
+ * link tells them to do (app/email/open), and until 2026-12-29 the sign-in card then answered "a link is on its way"
+ * and none came, because there was no account to sign in to yet. Held by the address's limits like any link, so typing
+ * a stranger's address here sends them no more than the chat's own box would. Returns whether it went.
+ */
+export async function chatLinkAgain(db: Db, address: string, locale: Locale, env: Env = process.env, now: Date = new Date()): Promise<boolean> {
+  if (!wayBackOpen(env)) return false;
+  const email = address.trim().toLowerCase();
+
+  // The newest chat this address was given in whose visitor is still a visitor: an account's chat is signed in to.
+  const { rows } = await db.query<{ user_id: string; thread_id: string }>(
+    `select l.user_id, l.thread_id from email_links l
+      where l.email = $1 and l.kind = 'way_back' and l.used_at is null and l.thread_id is not null
+        and not exists (select 1 from accounts a where a.user_id = l.user_id and coalesce(a.handle, a.email, a.google_sub, a.password_hash) is not null)
+      order by l.created_at desc limit 1`,
+    [email],
+  );
+
+  const pending = rows[0];
+
+  if (!pending) return false;
+  const made = await linkFor(db, { userId: pending.user_id, threadId: pending.thread_id, email, visitor: null, locale }, env, now);
+
+  return made.ok ? made.send("link") : false;
+}
+
 /** The address this visitor's newest link went to. */
 async function lastAddress(db: Db, userId: string): Promise<string | null> {
   const { rows } = await db.query<{ email: string }>(`select email from email_links where user_id = $1 and kind = 'way_back' order by created_at desc limit 1`, [userId]);

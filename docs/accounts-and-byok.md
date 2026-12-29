@@ -221,6 +221,9 @@ its one way in:
   card offers it when `GET /api/me` says `email_link_available`): for any account that has an address, Google's and a
   confirmed recovery email included. Works for an hour. "Forgot your password?" sends the same
   link to an account that never had a password. One answer whoever asks, and the email goes after it.
+  An address no account has yet, which somebody gave to a character without ever pressing the link, gets another link
+  to that chat (`lib/way-back.ts chatLinkAgain`, 2026-12-29), under the address's own limits: the page of a dead link
+  sends people to this card, and until then the card promised a link and sent none.
 
 Both are rows of one table, `email_links`: who it's for, the address, the SHA-256 of the secret, and when it was made,
 runs out, was replaced or was used. The secret is 32 random bytes and only in the email, after the `#` of

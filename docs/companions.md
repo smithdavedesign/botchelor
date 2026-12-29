@@ -695,6 +695,9 @@ gave an address, pressed the email's button (`lib/companion-return.ts`; [analyti
   texts come by email whole, like anybody's.
 - **The page that asked learns nothing** about the address: the answer and the time it takes are the same when it's on an
   account already, and when its owner turned our email off (then no email goes).
+- **A link found too late** (its three days gone, or replaced) says so on its page and points to "Email me a link" on
+  the sign-in card. Typed there, the address gets another link to the same chat, though no account has it yet
+  (`chatLinkAgain`), so the chat isn't lost with the first email.
 - **Once the link is opened somewhere else**, this browser is out of the chat, and the chat says so in place of the box
   (on a send, 409 `opened_elsewhere`) and in place of the page (on a reload: "This chat moved"), with a button to the
   sign-in card, where "Email me a link" gets it back in.
