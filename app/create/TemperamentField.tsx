@@ -32,20 +32,20 @@ export default function TemperamentField({ extras, setExtras, who }: { extras: C
   };
 
   return (
-    <fieldset className="deeper-group temperament">
+    <fieldset className="deeper-group feeling-scales">
       <legend>{t("🌡️ Temperament")}</legend>
       <p className="muted small">
         {t("🔒 Only {who} knows. Like a temperature for their feelings: how warm they run, how fast they flare up and how far one message can swing their mood. They show it in texts and pictures, and never say it. Left alone, it follows the picks above.", { who })}
       </p>
       {SCALES.map((s) => (
-        <label key={s.key} className="temperament-row">
+        <label key={s.key} className="feeling-scale">
           <span className="small">
             {t(s.title)} <strong>{shown[s.key]}</strong>
           </span>
-          <span className="temperament-scale">
-            <span className="muted small">{t(s.low)}</span>
-            <input type="range" name={`temperament_${s.key}`} min={0} max={10} step={1} value={shown[s.key]} onChange={(e) => set(s.key, Number(e.target.value))} />
-            <span className="muted small">{t(s.high)}</span>
+          <input type="range" name={`temperament_${s.key}`} min={0} max={10} step={1} value={shown[s.key]} onChange={(e) => set(s.key, Number(e.target.value))} />
+          <span className="feeling-ends muted small">
+            <span>{t(s.low)}</span>
+            <span>{t(s.high)}</span>
           </span>
         </label>
       ))}
