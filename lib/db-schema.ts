@@ -3860,6 +3860,16 @@ create table if not exists venice_meter (
   read_at timestamptz,
   alerted_at timestamptz
 );
+-- The site's Discord invite as Discord last described it (lib/discord-invite-watch.ts): one row an invite code, when it
+-- ends (null: never), and what the house was last told and when. A public code and dates; nothing about anyone.
+create table if not exists discord_invite_checks (
+  code text primary key,
+  state text not null check (state in ('ok', 'expiring', 'dead')),
+  expires_at timestamptz,
+  checked_at timestamptz not null default now(),
+  alerted_state text,
+  alerted_at timestamptz
+);
 -- A provider's monthly spend cap, set on /admin/spend (lib/venice-meter.ts: Venice's); no row, the default.
 create table if not exists spend_caps (
   provider text primary key,
