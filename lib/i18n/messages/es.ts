@@ -265,7 +265,7 @@ const catalog: Catalog = {
     "Build your character": "Crea tu personaje",
     "Build {name} next": "Crear ahora a {name}",
     "Business suit": "Traje de oficina",
-    "An original fictional adult, from a sentence. It's free, and you can change anything after.": "Un adulto ficticio original, a partir de una frase. Es gratis y luego puedes cambiar lo que quieras.",
+    "An original fictional adult, from a sentence. It's free, and you can change anything after.": "Un adulto ficticio original en una frase. Es gratis, y luego puedes cambiarlo todo.",
     "An original fictional adult. Only who they are and a short dating profile are needed; the rest is optional.": "Un adulto ficticio original. Solo hace falta quién es y un perfil de citas breve; el resto es opcional.",
     "An upbeat voice": "Animada",
     "Anime": "Anime",
