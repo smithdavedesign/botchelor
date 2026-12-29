@@ -1614,6 +1614,8 @@ create table if not exists plan_events (
 );
 -- Hot takes the show derived once for a character with none of its own (lib/hot-takes.ts ensureHotTakes): {takes, source, at}.
 alter table characters add column if not exists hot_takes jsonb;
+-- Whether its dealbreaker may be acted out on a date, as the show's model read it (lib/dealbreaker-read.ts): {text, ok, at}.
+alter table characters add column if not exists dealbreaker_read jsonb;
 -- More endings (lib/ending-detail.ts): which kind of its ending a date had (one_sided, slow_burn, walked_out, ghosted,
 -- rivals), beside episodes.ending, which stays the family everything keys on. No check constraint: an unknown value
 -- reads as none (lib/rules.ts endingDetailOf), so a kind added later needs no migration.

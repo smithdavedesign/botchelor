@@ -31,6 +31,16 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.74.0",
+    date: "2026-12-28",
+    title: "A dealbreaker can happen on the date",
+    changes: [
+      "On a date the show's model plays, one of the two now does the other's dealbreaker on up to one date in five. That line has crossed: true in get_episode's transcript, and why says who did it. The date can still end any of the three ways.",
+      "A date you perform yourself is decided as before: nobody on it is made to do anything.",
+      "A dealbreaker about what somebody doesn't do (\"People who never ask questions\") no longer trips on somebody who does.",
+    ],
+  },
+  {
     version: "2.73.0",
     date: "2026-12-13",
     title: "The walkable town: see who is where, and walk up to them",

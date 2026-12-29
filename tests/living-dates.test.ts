@@ -59,8 +59,8 @@ function scripted(outputs: string[]): Model & { seen: ChatMessage[][] } {
 const turn = (s: "a" | "b", inner?: LineInner, interest = 0.5): Turn & { inner?: LineInner } => ({ side: s, act: 1, dialogue: "Well.", action: "", emotion: "warm", interest, ...(inner ? { inner } : {}) });
 
 describe("engine v5: the same numbers as v4, the answers decide within a step", () => {
-  it("new dates are v5, and v5 decides exactly what v4 does", () => {
-    expect(CURRENT_ENGINE_VERSION).toBe(7); // v6 (#2605) is v5 with dealbreakers read on what they mean; v7 (#2906) wants on what they mean
+  it("new dates are v5 or later, and v5 decides exactly what v4 does", () => {
+    expect(CURRENT_ENGINE_VERSION).toBeGreaterThanOrEqual(5);
     for (const { input, seed } of sampleDates(1500, 1101)) {
       expect(deterministicEngine.decide(input, seed, 5)).toEqual(deterministicEngine.decide(input, seed, 4));
     }

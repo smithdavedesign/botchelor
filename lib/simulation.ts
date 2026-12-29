@@ -16,7 +16,9 @@ import {
   deterministicTraced,
   NEUTRAL_SIGNALS,
   seedFrom,
+  tripped,
   type CharacterSheet,
+  type Crossings,
   type DateHistory,
   type DateInput,
   type EngineTrace,
@@ -26,6 +28,8 @@ import {
 } from "./engine";
 import type { BoxScore, DateSetup } from "./game";
 import { assembleCharacter, effectiveSignals, type Character, type PromptLessons } from "./character";
+import { crossingsFor, type DealbreakerRead } from "./crossings";
+import { earnedEndingsOn } from "./date-turn";
 import { lifeRecordForPrompt, type LifePrompt } from "./life-record";
 import { canonForDate, type CanonForDate } from "./character-canon";
 import { lessonsForPrompt } from "./character-lessons";
@@ -201,6 +205,13 @@ export type DateParts = {
   followupOf?: string | null;
   /** Which date this is for the couple (setup.date_number), for the words only: DateInput.date_number. */
   dateNumber?: number | null;
+  /**
+   * Engine v8: whose dealbreaker the other could do tonight. "deal" works it out from the two sheets and dealbreakerReads, for a date the
+   * show's model plays whole; a rebuild passes what was booked (setup.crossings). Left out, nobody does one.
+   */
+  crossings?: Crossings | "deal" | null;
+  /** What's stored about each one's dealbreaker (lib/dealbreaker-read.ts), for "deal". */
+  dealbreakerReads?: { a?: DealbreakerRead | null; b?: DealbreakerRead | null };
   /** Each owner's standing nudge about the other, and who else each is seeing (public). Flavour only. */
   nudges?: { a: string | null; b: string | null };
   alsoSeeing?: { a: string[]; b: string[] };
@@ -415,6 +426,8 @@ export function assembleDate(p: DateParts): BuiltDate {
   // rebuilding a stored date passes the snapshot so it re-decides EXACTLY what POST stored.
   const signalsA = p.signalsOverride?.a ?? charA.signals;
   const signalsB = p.signalsOverride?.b ?? charB.signals;
+  // Dealt only while the moment is put on the page (lib/date-turn.ts): it costs the date too much to go unseen.
+  const crossings = p.crossings === "deal" ? (earnedEndingsOn() ? crossingsFor(a.sheet, b.sheet, p.dealbreakerReads) : null) : p.crossings;
   const agendaA = req.agendaId ?? pickAgenda(seedFrom(seed, "agenda-a"));
   const agendaB = pickAgenda(seedFrom(seed, "agenda-b"));
   const setup: DateSetup & { venue: PlaceId } = {
@@ -441,6 +454,8 @@ export function assembleDate(p: DateParts): BuiltDate {
     sheet_b: b.sheet,
     // ...and the engine calibration that decides it, for the same reason.
     engine_version: CURRENT_ENGINE_VERSION,
+    // ...and whose dealbreaker the other could do that night.
+    ...(crossings?.a || crossings?.b ? { crossings } : {}),
     // ...and the pair's history as the engine read it, so a replay sees the relationship as it stood that night.
     ...(p.history ? { history: p.history } : {}),
     ...(agreed ? { agreed_plan: agreed } : {}),
@@ -482,7 +497,13 @@ export function assembleDate(p: DateParts): BuiltDate {
     note: null,
     gameBudget: DEFAULT_GAME_BUDGET,
   };
-  const input: DateInput = { a: sideA, b: sideB, history: p.history, ...(p.dateNumber && p.dateNumber > 1 ? { date_number: p.dateNumber } : {}) };
+  const input: DateInput = {
+    a: sideA,
+    b: sideB,
+    history: p.history,
+    ...(p.dateNumber && p.dateNumber > 1 ? { date_number: p.dateNumber } : {}),
+    ...(setup.crossings ? { crossings: setup.crossings } : {}),
+  };
   return { input, characters: [charA, charB], setup, seed, ...(p.people?.only_you ? { peopleOnlyYou: true as const } : {}) };
 }
 
@@ -556,6 +577,8 @@ export async function buildDate(
     alsoAvoidVenues?: readonly PlaceId[];
     /** A rebuild of a stored date passes its venue (DateSetup.venue), so it's written where it was booked. */
     venueOverride?: PlaceId;
+    /** "deal" when the show's model will play both sides; a rebuild passes the setup's (DateParts.crossings). */
+    crossings?: Crossings | "deal" | null;
     /** Where the booker said it happens (DateParts.chosenPlace). */
     chosenPlace?: PlaceId | null;
     /**
@@ -589,8 +612,8 @@ export async function buildDate(
     loadRelationship(db, a.id, b.id),
     req.format === "ex_returns" ? findEx(db, a.id, b.id) : Promise.resolve(undefined),
     // Loaded here, beside the soul and memory, so every path that builds a date gets the details.
-    db.query<{ id: string; extras: CharacterExtras | null; this_week: StoredThisWeek | null; hot_takes: StoredHotTakes | null; brought_at: unknown }>(
-      `select id, extras, this_week, hot_takes, brought_at from characters where id = any($1)`,
+    db.query<{ id: string; extras: CharacterExtras | null; this_week: StoredThisWeek | null; hot_takes: StoredHotTakes | null; dealbreaker_read: DealbreakerRead | null; brought_at: unknown }>(
+      `select id, extras, this_week, hot_takes, dealbreaker_read, brought_at from characters where id = any($1)`,
       [[a.id, b.id]],
     ),
     opts.nudges
@@ -682,6 +705,7 @@ export async function buildDate(
   const avoidVenues = opts.avoidVenues ?? [...new Set([...(await recentVenues(db, [a.id, b.id], episodeId)), ...(opts.alsoAvoidVenues ?? [])])];
   return assembleDate({
     episodeId, a, b, req, seed: seedOverride ?? seedFrom(episodeId), avoidVenues, venueOverride: opts.venueOverride, chosenPlace: opts.chosenPlace ?? null, agreedPlan: agreed,
+    crossings: opts.crossings ?? null, dealbreakerReads: { a: rowOf(a.id)?.dealbreaker_read, b: rowOf(b.id)?.dealbreaker_read },
     soulA, soulB, memoryA: withPairMemory(withPendingReflections(memoryA, pendingA), pairA), memoryB: withPairMemory(withPendingReflections(memoryB, pendingB), pairB), history, ex, signalsOverride,
     relationship, creatorId: opts.creatorId, followupOf: opts.followupOf ?? null,
     dateNumber: opts.dateNumber !== undefined ? opts.dateNumber : opts.followupOf ? null : ((await nextDateNumber(db, a.id, b.id, episodeId)) ?? 1),
@@ -912,6 +936,7 @@ async function replayDoors(
       gameBudget: s.game_budget_b,
     },
     history,
+    ...(setup.crossings ? { crossings: setup.crossings } : {}),
   });
 
   // Replay under the calibration the date was decided with (v1 for dates from before versioning).
@@ -950,7 +975,7 @@ async function replayDoors(
       wants_another: s.wants_another,
       satisfied: s.satisfied,
       agenda_met: s.agenda_met,
-      dealbreaker_hit: s.dealbreaker_hit !== null,
+      dealbreaker_hit: tripped(s),
       want_met: s.want_met !== null,
       note_followed: s.note_followed,
     })),
@@ -968,7 +993,8 @@ function whatChanged(row: DoorRow, change: SlidingDoorChange, side: DoorSide): s
     // is scored, not one side's play.
     return `The date was scored for long-term compatibility (the ending weighed on trust most), as if ${shortName(row.a_name)}'s side, which booked it and sets how its ending is weighed, had played the long game; ${shortName(row.b_name)}'s side stayed as it was. ${CHANGE_HOW[change]}`;
   }
-  return `${shortName(mine)}'s side was ${CHANGE_SAYS[change]}; ${shortName(theirs)}'s stayed as it was. ${CHANGE_HOW[change]}`;
+  const doable = (change === "bolder" || change === "safer") && row.setup?.crossings?.[side === "a" ? "b" : "a"];
+  return `${shortName(mine)}'s side was ${CHANGE_SAYS[change]}; ${shortName(theirs)}'s stayed as it was. ${CHANGE_HOW[change]}${doable ? ` It also changes how likely ${shortName(mine)} is to do the one thing ${shortName(theirs)} can't stand.` : ""}`;
 }
 
 /** Keeps one owner's Sliding Doors run (episode_variations); asking again counts, never duplicates. Best effort. */

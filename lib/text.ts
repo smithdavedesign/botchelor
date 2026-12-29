@@ -51,6 +51,9 @@ const ACCENTS_PAST_30 = /([\p{M}\uFF9E\uFF9F]{30})[\p{M}\uFF9E\uFF9F]+/gu;
  */
 export const normalized = (text: string, form: "NFC" | "NFD" | "NFKC" | "NFKD"): string => text.replace(ACCENTS_PAST_30, "$1").normalize(form);
 
+/** What somebody did on a line, in brackets, and then what they said: "(checks his watch) So, Tuesday?" */
+export const didAndSaid = (action: string | null | undefined, words: string): string => (action ? `(${action}) ${words}` : words);
+
 /**
  * A reply without the ``` fence around it; as it came when it hasn't got both ends. By position: as a pattern it took the
  * cube of a run of spaces (2026-12-27: 35 s for 4,000 of them).

@@ -106,7 +106,7 @@ import { withoutLeadName } from "./lead-name";
 import UpNext from "./UpNext";
 import { upNextFor, type UpNextEpisode } from "@/lib/up-next";
 import { filmedAsLine, type FilmedAs } from "@/lib/filmed-as";
-import { escapeRegExp } from "@/lib/text";
+import { didAndSaid, escapeRegExp } from "@/lib/text";
 import { knownEpisodeOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
 
@@ -672,6 +672,10 @@ export default async function EpisodePage({
   const hasTheater = Boolean(episode.ending && episode.transcript && episode.transcript.length > 0);
   // A date with the show's own cast is the show: what gives its ending away folds while there's a theater (lib/show-spoilers.ts).
   const showFold = hasTheater && isShowDate(episode.characters[0]?.house, episode.characters[1]?.house);
+  // Engine v8: the quiz is about the first character's dealbreaker, so its card says when the second did it on this date.
+  // Not on a date with the show's own cast: outside the theater its page gives nothing away.
+  const crossing = showFold ? undefined : episode.transcript?.find((line) => line.crossed && line.side === "b");
+  const quizDone = crossing && { by: shortName(episode.characters[1].name), line: didAndSaid(crossing.action, crossing.dialogue) };
   // The verdict card at the end of the creator's just-filmed date (VerdictCard.tsx): their character, its reflection, push.
   const verdict: TheaterVerdict | null =
     play && episode.is_creator && creatorSide && creatorSide.side !== null
@@ -1171,6 +1175,7 @@ export default async function EpisodePage({
           revealed={quiz.revealed}
           answer={quiz.answer}
           correct={quiz.correct}
+          done={quiz.as_played ? quizDone : undefined}
         />
       )}
 

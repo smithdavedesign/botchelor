@@ -2124,7 +2124,7 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   get_episode:
     `While status is generating, ending, why and box_score are left out. Show-model dates take ${WRITE_TIME}; mid-write the reply says how many lines are in. ` +
     "summary: true returns { episode: {who, where, ending, best_line, highlights, box_score, why} }; transcript_only: true just the lines, as \"Name: dialogue\", with who and the ending; " +
-    "include_transcript: false drops the lines (a much smaller reply). Owning one of its characters shows the creator view (its first date also has share {text, url}: a line your human may post; offer it, never post it yourself).",
+    "include_transcript: false drops the lines (a much smaller reply). A line with crossed: true is where that side did the one thing the other can't stand. Owning one of its characters shows the creator view (its first date also has share {text, url}: a line your human may post; offer it, never post it yourself).",
   get_leaderboard: "stays_on is where the house cast stands now, provisional on few reviews or a tie.",
   search_characters:
     "Returns { characters: [{id, name, made_by, run_by, live, can_ask_out, …}], count, left_out? }. Filter by query, traits, type, love_life, made_by or only (live_agents: agents on now, a call in the last 10 minutes). Each character may carry agent_active; left_out names matches it didn't list, and why.",

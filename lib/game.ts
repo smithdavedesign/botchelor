@@ -5,7 +5,7 @@ import { endingWhy } from "./why";
 import type { StoredWishes } from "./wishes";
 import { tipLine } from "./choices";
 import { innerForViewer, type SeeAgain, type StoredInner } from "./inner-life";
-import type { CharacterSheet, DateHistory, EngineVersion, SideOutcome, SoulSignals, VariableArc } from "./engine";
+import { tripped, type CharacterSheet, type Crossings, type DateHistory, type EngineVersion, type SideOutcome, type SoulSignals, type VariableArc } from "./engine";
 import { approvedPortraitSelect, portraitForSql, portraitPathSql } from "./portrait-sql";
 import { filmedSql, knownToSql, offShowSql, unsaidOf, type Unsaid } from "./brought";
 import type { Db } from "./db";
@@ -186,6 +186,11 @@ export type DateSetup = {
    * re-decide use the same version, so a date always reproduces. Absent on dates decided before versioning: v1.
    */
   engine_version?: EngineVersion;
+  /**
+   * Engine v8: whose dealbreaker the other could have done that night (lib/crossings.ts), worked out when it was booked, so
+   * a replay or the worker decides the same date. Absent on a date nobody could, an agent's own date and a stepped-in one.
+   */
+  crossings?: Crossings;
   /**
    * The pair's history exactly as the engine read it (lib/relationships.ts engineHistory), so a replay or the
    * async worker re-decides on the same relationship even after the pair has dated again since. Absent on dates
@@ -401,7 +406,7 @@ export type Debrief = {
   wants_another: boolean;
   agenda_met: boolean;
   satisfied: boolean;
-  /** What made it uncomfortable: the other character's cue that tripped the dealbreaker, or null. */
+  /** What made it uncomfortable: the other's cue that tripped the dealbreaker, or the dealbreaker itself when the other did it (engine v8); else null. */
   uncomfortable: string | null;
   /** What it liked: the other character's cue that met the want, or null (none, or one too slight to say: lib/quality.ts tellingCue). */
   liked: string | null;
@@ -543,9 +548,11 @@ export function toEpisodeJson(ep: StoredEpisode, opts: EpisodeJsonOpts): Episode
     // engine keeps for exactly this); never shown when another owner's character is on the date.
     const cues = opts.dealbreakers && ep.sides
       ? ep.sides.flatMap((s, i) =>
-          s.dealbreaker_hit && opts.dealbreakers![i]
-            ? [`${[a, b][i].name}'s dealbreaker "${opts.dealbreakers![i]}" was tripped by ${[a, b][1 - i].name}'s "${s.dealbreaker_hit}".`]
-            : [],
+          !tripped(s) || !opts.dealbreakers![i]
+            ? []
+            : s.crossed
+              ? [`${[a, b][i].name}'s dealbreaker is "${opts.dealbreakers![i]}", and ${[a, b][1 - i].name} did it on this date.`]
+              : [`${[a, b][i].name}'s dealbreaker "${opts.dealbreakers![i]}" was tripped by ${[a, b][1 - i].name}'s "${s.dealbreaker_hit}".`],
         )
       : [];
     if (why || cues.length) json.why = [why, ...cues].filter(Boolean).join(" ");
@@ -718,7 +725,7 @@ function debriefFrom(side: SideOutcome, setup: DateSetup | null, mySide: 0 | 1):
     wants_another: side.wants_another,
     agenda_met: side.agenda_met,
     satisfied: side.satisfied,
-    uncomfortable: side.dealbreaker_hit,
+    uncomfortable: (side.crossed ? (mySide === 0 ? setup?.sheet_a : setup?.sheet_b)?.dealbreaker : null) ?? side.dealbreaker_hit,
     // #2724: the engine's cue can be a bare word that says nothing ("sit").
     liked: side.want_met && tellingCue(side.want_met) ? side.want_met : null,
     note_followed: side.note_followed,

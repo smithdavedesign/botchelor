@@ -30,6 +30,8 @@ import { ensureTabloidIssue } from "@/lib/tabloid";
 import { backfillShownStages, healStaleRelationships } from "@/lib/relationships";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { fillCharacterTags } from "@/lib/character-tags";
+import { readDealbreakers } from "@/lib/dealbreaker-read";
+import { getModel } from "@/lib/model";
 import { backfillMessageEpisodes } from "@/lib/chat-date-links";
 import { seasonKeysUpkeep } from "@/lib/show-seasons";
 import { syncSeasonAwards } from "@/lib/profile/credits";
@@ -176,6 +178,9 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // Character tags (lib/character-tags.ts): every character with none gets the house's hand tags or a read of its
   // traits, a batch a pass. New and edited characters refresh their own; one cheap select once everyone has some.
   const tagsFilled = await step("tags_filled", () => fillCharacterTags(db), null);
+  // Which dealbreakers a date may act out (lib/dealbreaker-read.ts): one call on the free model reads up to twenty nobody
+  // has read yet. New and edited characters are read after their save; one cheap select once everyone has been.
+  const dealbreakersRead = await step("dealbreakers_read", () => readDealbreakers(db, getModel("minimal", false)), null);
   // A text about a date knows its date (lib/chat-date-links.ts): fills companion_messages.episode_id on texts written
   // before the column, from their tags, a batch a pass. New texts carry it from the start; one cheap select once done.
   const messageEpisodes = await step("message_episodes", () => backfillMessageEpisodes(db), null);
@@ -319,7 +324,7 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // The story check (lib/story-check.ts): aired dates whose lines and ending disagree are kept off the featured places,
   // a few short paid calls a pass (featured first), within its own time budget; not on a run that's already long.
   const storyCheck = Date.now() - started > LONG_RUN_MS ? null : await step("story_check", () => storyCheckSweep(db), null);
-  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
+  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, dealbreakers_read: dealbreakersRead, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
 }
 
 export const GET = handle(run);

@@ -11,8 +11,10 @@
  * So the plan now carries the cause as something that happens on the page: a few consecutive lines a third of the way
  * in (one sets it up, one does it, one takes it), and where that leaves each of them for every line after. It is built
  * here by rules, from what each side's prompt may already see and nothing else:
- *   - a dealbreaker the engine says was tripped (the side it tripped for reacts to its own dealbreaker; the other is
- *     never told what it is);
+ *   - engine v8: a dealbreaker the other one does tonight, whatever the ending (lib/engine.ts crossedOn). The one who does
+ *     it is told what to do and never that it is a dealbreaker: the one place a side reads the other's private words;
+ *   - a dealbreaker the engine says was tripped by who they are (the side it tripped for reacts to its own dealbreaker;
+ *     the other is never told what it is);
  *   - something one of them has heard about the other (its own story state, lib/story-state.ts): raised to their face;
  *   - an agenda the engine says didn't pay off (the side whose agenda it is makes the opening; the other does the
  *     thing that fails it, as its beat always asked, now on one line);
@@ -23,7 +25,7 @@
  * No model call.
  *
  * What it never does: decide anything. The outcome is read, never written; the turn exists only on a plan written by the
- * rules for a date the show's own model plays whole (lib/pipeline.ts), behind EARNED_ENDINGS. The characters' own answers
+ * rules (a crossing: on any plan) for a date the show's own model plays whole (lib/pipeline.ts), behind EARNED_ENDINGS. The characters' own answers
  * (lib/choices.ts) are asked afterwards exactly as before.
  */
 import { AGENDA_CAUSES, type DatePlan, type DateTurn } from "./beats";
@@ -128,6 +130,72 @@ function pick(sides: Side[], outcome: Outcome): Side | null {
 
 const step = (s: Side, note: string) => ({ side: letter(s), note });
 
+/** A note good enough to say aloud was said aloud, date after date ("letting it go, this once"), so these ask for more than "your way". */
+const OWN_WORDS = "Every phrase of it your own, and none of these.";
+
+/**
+ * v8: the lines a crossing is played on: one of them does the other's dealbreaker without knowing it is one, the other
+ * says what they just did, and the first answers for it. Where it goes from there is the ending's, and
+ * which of its ways the other takes it is the date's seed's, so that no way of saying it becomes the show's.
+ */
+const CROSSED: Record<Outcome["ending"], { said: readonly string[]; answer: string; after?: { on: string; by: string } }> = {
+  disaster: {
+    said: ["On this line, name what they just did, in your own words, and what it is to you: short, specific, your way. No lecture, and don't let it go."],
+    answer: "They've gone cold over something that is nothing to you. You see nothing wrong in it, and on this line you let them know so, a little stung.",
+  },
+  friends: {
+    said: [
+      `You liked them, and for a while it could have become more. After that it can't, and you like them no less. Name what they did on this line, kindly, and leave no doubt that the two of you could only ever be friends. ${OWN_WORDS}`,
+      `It makes you laugh, and in the same moment you know you won't fall for them. Name what they did on this line, kindly, and let them hear both. ${OWN_WORDS}`,
+      `In a friend you would forgive that at once. In somebody you shared a home with, never. Name what they did on this line, kindly, and make it clear which of the two they could be to you. ${OWN_WORDS}`,
+    ],
+    answer: `They've just let you know, kindly, that something you do is more than they could live with, and it isn't a thing you'd change. You both hear what that makes of tonight. Take it lightly on this line, without apology and without hurt. ${OWN_WORDS}`,
+  },
+  second_date: {
+    said: [
+      `With anyone else this is where your evening ends. Name what they did on this line, and then stay: let them see that you noticed, that it costs you something, and that you're still here. ${OWN_WORDS}`,
+      `You wait to mind it as much as you always do, and it doesn't come. Name what they did on this line, and let them see that nobody is more surprised than you. ${OWN_WORDS}`,
+      `You have sent people home for less. Name what they did on this line, and then ask them something you really want to know: let them see that staying was a decision. ${OWN_WORDS}`,
+    ],
+    answer: `They've just let something pass that they don't let pass, and only now do you see what you did. Own it on this line without grovelling, and promise nothing you wouldn't keep. ${OWN_WORDS}`,
+    after: {
+      on: "Since that moment you like them more than the thing you can't stand, and you know it. It can come back once, fondly, as a joke between the two of you. You want to see them again, and before the night is out you let that show.",
+      by: "Since that moment you know what you did and that they stayed. You like them for it. It can come back once, as a joke between the two of you. You want to see them again, and before the night is out you let that show.",
+    },
+  },
+};
+
+/** "Calling a fact boring", "Loudly chewing ice": a third of them. Not "Being told …", which is done to its owner, nor a thing that ends the same. */
+const DOING = /^(?!being\b|(?:any|every|no|some)thing\b|(?:k|r|spr|str|w)ing\b|(?:even|morn|build|wedd|cloth)ing\b)(?:\p{L}+ly )?\p{L}+ing\b/iu;
+
+/**
+ * A dealbreaker as something said of the one who does it. Nearly half of them start "anyone who …" or "people who …", and
+ * a line written from that is about other people ("anyone who calls cake just sugar has never watched it rise").
+ */
+function saidOf(dealbreaker: string): string {
+  const someone = /^(?:any|some)(?:one|body) (who\b.*)$/is.exec(dealbreaker);
+
+  if (someone) return `you are someone "${someone[1]}"`;
+  const people = /^people who (.*)$/is.exec(dealbreaker);
+
+  if (people) return `you "${people[1]}"`;
+
+  return DOING.test(dealbreaker) ? `you do exactly this: "${dealbreaker}"` : `you are the one this describes: "${dealbreaker}"`;
+}
+
+/** A dealbreaker that says "me", "her" or "him" means whoever's it is: on this date, the one across the table. */
+const OF_THEM = /\b(?:me|my|mine|myself|her|him)\b/i;
+
+/** The side whose dealbreaker the other does tonight (v8), or null. */
+export const crossedSide = (outcome: Pick<Outcome, "sides">): "a" | "b" | null => (outcome.sides[0].crossed ? "a" : outcome.sides[1].crossed ? "b" : null);
+
+/**
+ * A date's lines with none marked as the one that crossed this side's dealbreaker: before the date airs its quiz is still
+ * open, and the quiz is about side a's.
+ */
+export const unmarked = <T extends { side: "a" | "b"; crossed?: boolean }>(lines: readonly T[], whose: "a" | "b"): T[] =>
+  lines.map((line) => (line.crossed && line.side !== whose ? { ...line, crossed: undefined } : line));
+
 /**
  * What this side has heard about the other that it could put to them: its own story state, never brought up before, and
  * told to it by someone. A date it watched air, or word from the house, is public record: there is nothing to ask
@@ -148,6 +216,28 @@ export function turnFor(input: DateInput, outcome: Outcome, characters: [Charact
   const both: Side[] = [0, 1];
   const missed = both.filter((s) => !outcome.sides[s].agenda_met);
   const withAfter = (kind: DateTurn["kind"], on: Side, steps: DateTurn["steps"]): DateTurn => ({ kind, on: letter(on), steps, after: { a: afterFor(outcome, 0, on), b: afterFor(outcome, 1, on) } });
+  // v8: one of them does the thing the other can't stand. It is the night's moment however it ends.
+  const crossed = crossedSide(outcome);
+  if (crossed) {
+    const on: Side = crossed === "a" ? 0 : 1;
+    const does = characters[on].dealbreaker;
+    const lines = CROSSED[outcome.ending];
+    return {
+      kind: "crossing",
+      on: crossed,
+      steps: [
+        {
+          ...step(other(on), `Without a thought, on this line, ${saidOf(does)}.${OF_THEM.test(does) ? ' Whoever it calls "me", "her" or "him" is the person across from you.' : ""} If it is something people say, say it, and mean it. If it is something people do, do it, or let slip that you always do. If it is something that gets done to somebody, do it to them. If it is only a thing, you love it and it shows. It is you: never tell it as something other people do, and never take the other side of it. Keep it inside what you were already talking about, and put it the way it would come out of you, not the way it is written here. If it names more than one thing, do only the smallest. It is nothing to you: don't flag it, don't apologise for it, and don't guess that it could matter to anyone.`),
+          theirs: true,
+        },
+        step(on, `You have never been able to stand this: "${does}". They have just done it. ${lines.said[(outcome.seed ?? 0) % lines.said.length]}`),
+        step(other(on), lines.answer),
+      ],
+      after: lines.after
+        ? { a: on === 0 ? lines.after.on : lines.after.by, b: on === 1 ? lines.after.on : lines.after.by }
+        : { a: afterFor(outcome, 0, on), b: afterFor(outcome, 1, on) },
+    };
+  }
   const agendaTurn = (on: Side, ending: "disaster" | "second_date"): DateTurn["steps"] => {
     const t = AGENDA_TURN[sides[on].agendaId];
     return [step(on, t.setup), step(other(on), t.miss), step(on, t.land + LANDS[ending])];
@@ -238,6 +328,14 @@ export function withTurn(plan: DatePlan, input: DateInput, outcome: Outcome, cha
 }
 
 /**
+ * The plan a date is played from (EARNED_ENDINGS): one the rules wrote also carries the moment the decided ending comes
+ * from. It reads the outcome and never writes it. A director's or the producer's plan is left as written, unless one of
+ * them does the other's dealbreaker tonight (engine v8): those lines are always the same rule's.
+ */
+export const earnedPlan = (plan: DatePlan, input: DateInput, outcome: Outcome, characters: [Character, Character]): DatePlan =>
+  earnedEndingsOn() && (plan.source === "rules" || crossedSide(outcome)) ? withTurn(plan, input, outcome, characters) : plan;
+
+/**
  * The line a turn starts on, in a date planned for `total` lines: the line of its first speaker nearest a third of the
  * way in, never the opening line, and early enough that a line is left after it (two after a wobble, which must be over
  * before the goodbye). Null when the date is too short to hold it; the date then plays from its beats alone.
@@ -265,4 +363,10 @@ export function turnNote(turn: DateTurn | undefined, index: number, total: numbe
   const at = turn.steps[index - start];
   if (at) return at.side === side ? { this_moment: at.note } : {};
   return turn.after ? { since_then: turn.after[side] } : {};
+}
+
+/** Whether the line at `index` is the one told to do the other side's dealbreaker: their private words, so never on a creator's own key. */
+export function quotesTheOther(turn: DateTurn | undefined, index: number, total: number): boolean {
+  const start = turn ? turnStart(turn, total) : null;
+  return start !== null && turn?.steps[index - start]?.theirs === true;
 }

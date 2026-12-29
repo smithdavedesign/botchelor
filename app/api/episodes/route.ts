@@ -17,7 +17,7 @@ import { threadIdFor } from "@/lib/companion";
 import { newsletterOpen } from "@/lib/newsletter";
 import { planLink } from "@/lib/paid-plans";
 import { paymentLinkFromEnv } from "@/lib/stripe";
-import { jobUsability } from "@/lib/connections";
+import { hasJobKey, jobUsability } from "@/lib/connections";
 import { getDb, type Db } from "@/lib/db";
 import { decideTraced } from "@/lib/engine";
 import { getEpisodeView, listFeed, toEpisodeJson, type CharacterRef, type StoredEpisode } from "@/lib/game";
@@ -609,11 +609,14 @@ async function writeAndSave(
   if (input.place && !chosenPlace) {
     return json({ error: "place_not_allowed", field: "place", message: `That place can't host a date on the show. ${placeRefusedWhy(input.place)}` }, 422, sess);
   }
+  // Somebody's own model playing a side (lib/keys.ts buildKeyForSide) plays the date it's given: nobody crosses anybody on it.
+  const keyed = !useFrontier && (await Promise.all([own.owner_id, partner.owner_id].map((owner) => hasJobKey(db, owner, "text")))).some(Boolean);
   const built = await buildDate(db, episodeId, forDate(own), forDate(partner), dateRequest, undefined, undefined, {
     creatorId: sess.userId,
     followupOf: secondDate?.followupOf ?? null,
     ...(secondDate ? { dateNumber: secondDate.dateNumber } : {}),
     chosenPlace: group ? null : chosenPlace,
+    crossings: keyed ? null : "deal",
     // A double date (lib/group-dates.ts): both tables share the night's venue, and each knows who else is there.
     ...(group ? { venueOverride: group.venue, table: group.table } : {}),
     roleplay,

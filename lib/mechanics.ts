@@ -40,6 +40,8 @@ export type DealbreakerQuiz = {
   /** The real dealbreaker, only once the finale has aired (or to a creator). */
   answer?: string;
   correct?: boolean;
+  /** With the answer: it's the one the date was played with, not one its owner has written since. */
+  as_played?: boolean;
 };
 
 /**
@@ -70,8 +72,9 @@ export async function getDealbreakerQuiz(
   episodeId: string,
   viewerId: string | null,
 ): Promise<DealbreakerQuiz | null> {
-  const { rows } = await db.query<{ seed: string | null; real: string | null; revealed: boolean; is_creator: boolean; created_at: Date | string }>(
-    `select e.seed::text as seed, ${filmedSql("a", "dealbreaker", "$2::text")} as real, e.revealed_at is not null as revealed, e.created_at,
+  const { rows } = await db.query<{ seed: string | null; real: string | null; played: string | null; revealed: boolean; is_creator: boolean; created_at: Date | string }>(
+    `select e.seed::text as seed, ${filmedSql("a", "dealbreaker", "$2::text")} as real, coalesce(e.setup #>> '{sheet_a,dealbreaker}', a.dealbreaker) as played,
+            e.revealed_at is not null as revealed, e.created_at,
             coalesce($2::text in (a.owner_id, b.owner_id), false) as is_creator
        from episodes e
        join characters a on a.id = e.character_a
@@ -110,6 +113,7 @@ export async function getDealbreakerQuiz(
   const quiz: DealbreakerQuiz = { options, my_pick: mine?.pick ?? null, revealed: rows[0].revealed };
   if (open) {
     quiz.answer = real;
+    quiz.as_played = rows[0].played === real;
     if (mine) quiz.correct = mine.pick === real;
   }
   return quiz;

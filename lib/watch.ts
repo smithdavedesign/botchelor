@@ -20,6 +20,7 @@ import { dateKeptToOwner, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
 import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql } from "./date-number";
+import { unmarked } from "./date-turn";
 import { decideTraced, seedFrom } from "./engine";
 import { introductionFor, type Introduction } from "./social/introductions";
 import { trackDateQuality } from "./analytics";
@@ -538,7 +539,9 @@ export async function getRoomState(
   const transcript = (row.transcript ?? []) as Turn[];
   const schedule = turnSchedule(transcript);
   // Once the clock has run out the room is a replay: every line is in (a long final act may run past the aftermath).
-  const turns = clock.ended ? transcript : transcript.filter((_, i) => clock.started && clock.elapsed >= schedule[i]);
+  const shown = clock.ended ? transcript : transcript.filter((_, i) => clock.started && clock.elapsed >= schedule[i]);
+  // Until it airs, no line is marked as the answer to the date's dealbreaker quiz.
+  const turns = row.revealed ? shown : unmarked(shown, "a");
   // The next line is "being typed" only while its act's window is open (so a pause between acts stays quiet).
   const nextIndex = turns.length < transcript.length ? turns.length : -1;
   const nextWindow = nextIndex >= 0 ? ACT_WINDOWS[transcript[nextIndex].act] : undefined;
@@ -1000,6 +1003,7 @@ async function templateDate(
     creatorId: PUBLIC_ONLY,
     roleplay: opts.roleplay ?? null,
     venuePool: opts.venuePool ?? null,
+    crossings: "deal",
     ...(opts.avoidVenues?.length ? { alsoAvoidVenues: opts.avoidVenues } : {}),
     producerPick: opts.producer ?? null,
     introduction: opts.introduction ? { ...(opts.introduction.a === aId ? opts.introduction.lines : { a: opts.introduction.lines.b, b: opts.introduction.lines.a }), by: opts.introduction.byName } : null,

@@ -41,6 +41,7 @@ import type { RoleplayTerms } from "./roleplays";
 import { checkFamilyTalk } from "./safety";
 import { beatForReader, mergeBeats, parsePlayed, storedBeats, STORY_REPLY_TOKENS, type SceneStory } from "./scene-story";
 import { SHEET_FIELD_MAX } from "./scene-sheet";
+import { didAndSaid } from "./text";
 import { venue, venueName } from "./venues";
 
 /** The model a read runs on; null when reads are off (a test's, or none). */
@@ -73,7 +74,7 @@ const firstName = async (db: Db, characterId: string): Promise<string> => {
 };
 
 /** A line of the scene as a read is told it: what they did, then what they said. */
-const said = (m: Row) => (m.action ? `(${m.action}) ${m.text}` : m.text);
+const said = (m: Row) => didAndSaid(m.action, m.text);
 
 /** A line of the sheet the show may keep: under its PG line and clear of the crisis list. */
 const sheetOk = (text: string) => checkFamilyTalk(text).ok && !crisisIntent(text);

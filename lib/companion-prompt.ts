@@ -12,7 +12,7 @@ import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { calledNames, ownLabel, shortName } from "./names";
-import { escapeRegExp, mentions } from "./text";
+import { didAndSaid, escapeRegExp, mentions } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
 export const RECENT_TURNS = 20;
@@ -1012,7 +1012,7 @@ export function companionMessages(given: {
     const role = t.role === "user" ? "user" : "assistant";
     const last = messages[messages.length - 1];
     // In a scene, what they did goes with what they said; texting, only the words (so texts don't grow stage directions).
-    const said = scene && t.action ? `(${t.action}) ${t.text}` : t.text;
+    const said = scene ? didAndSaid(t.action, t.text) : t.text;
     // A line from a roleplay that isn't the one on now is marked as make-believe.
     const played = t.roleplay && t.roleplay !== scene?.roleplay?.title ? `[roleplay: ${t.roleplay}] ${said}` : said;
     const content = marks[i] ? `${marks[i]} ${played}` : played;
