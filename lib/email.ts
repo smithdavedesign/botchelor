@@ -18,7 +18,7 @@ import { Resend } from "resend";
 import type { Db } from "./db";
 import { safeEqual } from "./http";
 import { DEFAULT_LOCALE, isLocale } from "./i18n/locales";
-import { tFor } from "./i18n/server";
+import { tFor } from "./i18n/t-for";
 import type { Notification, NotificationKind } from "./notifications";
 import { withoutRawIds } from "./notification-types";
 import { siteUrl } from "./site";

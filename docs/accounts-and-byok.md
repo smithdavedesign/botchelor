@@ -256,7 +256,8 @@ in here (claims are switched off, or the id is an agent's) says so and keeps its
 - **An address whose owner turned our email off** (`email_prefs.status = 'off'`, on any account) is never written to
   because somebody typed it: the page that asked can't tell, and nothing turns it on again but its owner. Mail about
   signing in still goes to it.
-- **Limits** (`PER_PERSON`, `PER_ADDRESS`, `LINK_CONNECTION_LIMITS`): one person, a link a minute and 5 a day; one
+- **Limits** (`PER_PERSON`, `PER_ADDRESS`, `LINK_CONNECTION_LIMITS`): one person, a sign-in link a minute, or two links to
+  a chat (so a mistyped address can be put right at once), and 5 a day of either; one
   address, from visitors, one an hour, 3 a day, and 6 until one is opened; one connection, 5 an hour and 20 a day, both
   kinds together. A sign-in link goes only to an account's own address, so that address's limits don't hold it: with
   them a stranger could use them up and lock its owner out. An email that couldn't be sent counts toward nothing.

@@ -25,7 +25,7 @@ import { isUniqueViolation, type Db } from "./db";
 import { addressOffSql, emailConfig, looksLikeEmail, sendAccountEmail } from "./email";
 import { idSql, linkIsGone, linkNotSent, makeLink, readLink, useUpSql, type EmailLink } from "./email-links";
 import type { Locale } from "./i18n/locales";
-import { tFor } from "./i18n/server";
+import { tFor } from "./i18n/t-for";
 import { maskEmail } from "./mask-email";
 import { declaredMinor, saidUnder18Sql } from "./minor-flags";
 import { shortName } from "./names";
@@ -133,9 +133,10 @@ const countDead = (link: EmailLink | null) => {
 
 /**
  * A link as its page shows it. `email` is masked. `will`: what the button would do now. `signed_in`: this browser is
- * signed in, to the account `signed_in_as` names (null for one with neither a handle nor an address).
+ * signed in, to the account `signed_in_as` names (null for one with neither a handle nor an address). `switches`: the
+ * button would sign this browser out of that account and in to another, which the page says before anybody presses.
  */
-export type LinkView = { email: string; signed_in: boolean; signed_in_as: string | null } & (
+export type LinkView = { email: string; signed_in: boolean; signed_in_as: string | null; switches: boolean } & (
   | { kind: "chat"; name: string | null; will: "account_made" | "signed_in" | "joined" | "in_account" | "cannot_join"; thread: string | null }
   | { kind: "sign_in" }
 );
@@ -152,7 +153,8 @@ export async function describeLink(db: Db, secret: string, auth: { userId: strin
   }
 
   if (plan.does === "closed") return "closed";
-  const seen = { email: maskEmail(link.email), signed_in: here !== null, signed_in_as: here && accountName(here) };
+  const switches = here !== null && plan.does === "signed_in" && plan.account !== here.user_id;
+  const seen = { email: maskEmail(link.email), signed_in: here !== null, signed_in_as: here && accountName(here), switches };
 
   return link.kind === "sign_in" ? { kind: "sign_in", ...seen } : { kind: "chat", name: await nameInChat(db, link), will: plan.does, thread: link.thread_id, ...seen };
 }

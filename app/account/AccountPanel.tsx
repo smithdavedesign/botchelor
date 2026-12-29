@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { trackConversion } from "../conversion";
 import { requestJson } from "../request";
+import EmailLink from "./EmailLink";
 import EmailNotifications from "./EmailNotifications";
 import FirstPassword from "./FirstPassword";
 import ForgotPassword from "./ForgotPassword";
@@ -30,6 +31,8 @@ type Me = {
   account: Account | null;
   accounts_available: boolean;
   google_available: boolean;
+  /** "Email me a link" can be asked for here (app/api/auth/email-link). */
+  email_link_available?: boolean;
 };
 type Character = { id: string; name: string; hue?: number | null; portrait?: string | null; unfinished?: true };
 
@@ -122,10 +125,13 @@ export default function AccountPanel({
   const [busy, setBusy] = useState(false);
   // "Forgot your password?" in place of the sign-in form (lib/account-recovery.ts).
   const [forgot, setForgot] = useState(false);
+  // "Email me a link" in its place (lib/link-sign-in.ts): the way in without a password.
+  const [byEmail, setByEmail] = useState(false);
   const setMode = (m: "login" | "register") => {
     setModeState(m);
     setError(null);
     setForgot(false);
+    setByEmail(false);
     try {
       localStorage.setItem(AUTH_MODE_KEY, m);
     } catch {
@@ -280,16 +286,22 @@ export default function AccountPanel({
         </p>
         {forgot && mode === "login" ? (
           <ForgotPassword onBack={() => setForgot(false)} />
+        ) : byEmail && mode === "login" ? (
+          <EmailLink next={next} onBack={() => setByEmail(false)} />
         ) : (
           <>
             {me.google_available && (
-              <>
-                <a className="button-google" href={next ? `/api/auth/google/start?next=${encodeURIComponent(next)}` : "/api/auth/google/start"}>
-                  {t("Continue with Google")}
-                </a>
-                <p className="muted small or-divider">{t("or use a handle")}</p>
-              </>
+              <a className="button-google" href={next ? `/api/auth/google/start?next=${encodeURIComponent(next)}` : "/api/auth/google/start"}>
+                {t("Continue with Google")}
+              </a>
             )}
+            {/* The one way in for an account a chat's link made, and a way in without the password for the rest. */}
+            {mode === "login" && me.email_link_available && (
+              <button type="button" className="button-google auth-by-email" onClick={() => setByEmail(true)} data-track="account-email-link">
+                {t("Email me a link")}
+              </button>
+            )}
+            {(me.google_available || (mode === "login" && me.email_link_available)) && <p className="muted small or-divider">{t("or use a handle")}</p>}
             <form onSubmit={submit}>
               <label>
                 {t("Handle")}

@@ -109,14 +109,17 @@ describe("using one up", () => {
 });
 
 describe("enough emails", () => {
-  it("is one a minute and five a day from one visitor, whatever addresses they type", async () => {
+  it("is two a minute and five a day from one visitor, whatever addresses they type", async () => {
     const userId = randomUUID();
     let at = 0;
-    const next = (gap: number) => ask({ userId, email: `a${at}@example.com` }, later((at += gap)));
+    let n = 0;
+    const next = (gap: number) => ask({ userId, email: `a${n++}@example.com` }, later((at += gap)));
     expect(await next(0)).not.toBeNull();
-    expect(await next(30_000)).toBeNull();
+    // An address typed wrong is put right at once.
+    expect(await next(20_000)).not.toBeNull();
+    expect(await next(20_000)).toBeNull();
 
-    for (let i = 0; i < 4; i++) expect(await next(2 * MINUTE)).not.toBeNull();
+    for (let i = 0; i < 3; i++) expect(await next(2 * MINUTE)).not.toBeNull();
     expect(await next(2 * HOUR)).toBeNull();
     expect(await next(DAY)).not.toBeNull();
   });

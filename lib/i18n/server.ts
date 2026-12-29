@@ -8,10 +8,10 @@ import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { afterDarkOnly } from "@/lib/after-dark-host";
-import { catalogFor } from "./catalogs";
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, pickLocale, type Locale } from "./locales";
 import { addressIn, LOCALE_HEADER } from "./paths";
-import { english, translator, type T } from "./translate";
+import { tFor } from "./t-for";
+import { english, type T } from "./translate";
 import type { PageWords } from "./words";
 
 /**
@@ -60,19 +60,8 @@ export async function urlMetaT(): Promise<{ lang: Locale; t: T }> {
 /** A translator for this request's language, over both halves of its catalog. */
 export const getT = cache(async (): Promise<T> => tFor(await getLocale()));
 
-/** Each language's translator, made once: its catalog's two halves are some seven thousand sentences to put together. */
-const TRANSLATORS = new Map<Locale, T>();
-
-export function tFor(locale: Locale): T {
-  const made = TRANSLATORS.get(locale);
-
-  if (made) return made;
-  const c = catalogFor(locale);
-  const t = c ? translator({ ...c.server, ...c.client }, locale) : english;
-  TRANSLATORS.set(locale, t);
-
-  return t;
-}
+// A language's translator, for a page that knows which it wants. Library code takes it from ./t-for itself.
+export { tFor };
 
 /** What `read` finds in the request, or `fallback` where there is none. Next's own signals still pass through. */
 async function orOutside<V>(read: () => Promise<V>, fallback: V): Promise<V> {

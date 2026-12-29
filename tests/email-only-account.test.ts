@@ -116,7 +116,7 @@ describe("Email me a link", () => {
     await new Browser().emailMeALink(ADDRESS);
     const secret = secretIn(mail[0]);
     const phone = new Browser();
-    expect((await phone.look(secret)).body).toEqual({ kind: "sign_in", email: MASKED, signed_in: false, signed_in_as: null });
+    expect((await phone.look(secret)).body).toEqual({ kind: "sign_in", email: MASKED, signed_in: false, signed_in_as: null, switches: false });
 
     const done = await phone.press(secret);
     expect(done).toMatchObject({ status: 200, body: { outcome: "signed_in", href: "/account?signed_in=1" } });

@@ -2,6 +2,7 @@ import { deleteAccount } from "@/lib/account";
 import { deleteLinkedAgents } from "@/lib/agent-links";
 import { accountForUser, accountName, googleConfigured, needsSignIn, sessionsSignable } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { emailConfig } from "@/lib/email";
 import { PLANS, planPrice, portalLink, renewingPlans } from "@/lib/paid-plans";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { getPoints } from "@/lib/game";
@@ -18,7 +19,10 @@ import { bumpSessionVersion } from "@/lib/session-versions";
 export const GET = handle(async (req) => {
   const auth = authFromRequest(req);
   const accountsAvailable = sessionsSignable();
-  if (!auth) return json({ points: 0, authenticated: false, account: null, accounts_available: accountsAvailable, google_available: googleConfigured() });
+  // "Email me a link" on the sign-in card (app/api/auth/email-link): this server signs people in and sends email.
+  const emailLinks = accountsAvailable && emailConfig() !== null;
+
+  if (!auth) return json({ points: 0, authenticated: false, account: null, accounts_available: accountsAvailable, google_available: googleConfigured(), email_link_available: emailLinks });
   const db = await getDb();
   const account = auth.authenticated ? await accountForUser(db, auth.userId) : null;
   // A signed-in browser sending Global Privacy Control turns the research-partner licence off (lib/gpc.ts): checked
@@ -37,6 +41,7 @@ export const GET = handle(async (req) => {
       : null,
     accounts_available: accountsAvailable,
     google_available: googleConfigured(),
+    email_link_available: emailLinks,
   });
 });
 

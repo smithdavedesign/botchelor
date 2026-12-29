@@ -1610,6 +1610,93 @@ body:has(.companion-fullscreen) .site-footer {
   width: auto;
 }
 
+/* "Want {name} to text you tomorrow evening?" (app/companion/[id]/TextMe.tsx, lib/text-me.ts): one plain line under the
+   newest reply, in the character's column like the row above it, with two quiet buttons. No card and nothing loud.
+   Once they've said yes it says what's true, and with nowhere but this page to reach them it asks for an address:
+   one box and its button on a row, and under them the other ways as small links. */
+.text-me {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 34rem;
+  margin: var(--space-2) 0 var(--space-1) calc(36px + 0.5rem);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+@media (max-width: 380px) {
+  .text-me {
+    margin-left: 0;
+  }
+}
+.text-me p {
+  margin: 0;
+}
+.text-me-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.text-me-buttons {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.text-me-set,
+.text-me-sent,
+.text-me-where-label {
+  color: var(--ink);
+}
+.text-me-sent,
+.text-me-where {
+  display: grid;
+  gap: var(--space-2);
+}
+.text-me-where-label {
+  font-weight: 600;
+}
+/* The other ways under a box (Google, this device, the account with a handle), here and at the guest's wall. */
+.text-me-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+.text-me-ways a {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.text-me-ways a.muted,
+.text-me-ways button.linklike.muted {
+  color: var(--muted);
+}
+/* "Your email" and its button (TextMe.tsx WayBackBox): one row, the box taking what's left; the button drops under it
+   on a narrow phone rather than squeezing the address. */
+.way-back-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 28rem;
+  margin: 0;
+}
+form.way-back-box input {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+form.way-back-box button {
+  flex: none;
+  margin: 0;
+}
+.way-back-box .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.companion-out .way-back-box {
+  margin-bottom: var(--space-2);
+}
+
 /* Practise a language (lib/companion-practice.ts): the two pickers in Settings. The note's own style is global. */
 .practice-set {
   display: grid;

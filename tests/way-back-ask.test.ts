@@ -19,10 +19,10 @@ const page = vi.hoisted(() => ({ locale: "en" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": page.locale }) }));
 
 /** Every sentence put into Spanish comes out in «…», so what wasn't asked for in the page's language shows. */
-vi.mock("@/lib/i18n/server", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/i18n/server")>();
+vi.mock("@/lib/i18n/t-for", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/i18n/t-for")>();
 
-  return { ...real, tFor: (locale: Parameters<typeof real.tFor>[0]) => (locale === "es" ? (s: string, v?: Parameters<ReturnType<typeof real.tFor>>[1]) => `«${real.tFor("en")(s, v)}»` : real.tFor(locale)) };
+  return { tFor: (locale: Parameters<typeof real.tFor>[0]) => (locale === "es" ? (s: string, v?: Parameters<ReturnType<typeof real.tFor>>[1]) => `«${real.tFor("en")(s, v)}»` : real.tFor(locale)) };
 });
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -147,7 +147,7 @@ describe("the email", () => {
     const thread = await chatWith(t.db, who.id, own);
     await who.browser.wayBack(thread, { email: ADDRESS });
     expect(mail[0].subject).toBe("Your chat with your character");
-    expect(mail[0].text).toContain("a link back to the chat with your character.");
+    expect(mail[0].text).toContain("Somebody, we hope you, asked for this on Botchelor: your character texts you tomorrow evening.");
     expect(JSON.stringify(mail)).not.toMatch(/bank|555/i);
 
     // Once it's public, it was let onto the show under that name.
@@ -157,17 +157,20 @@ describe("the email", () => {
     expect(mail[1].subject).toBe("Your chat with Ines");
   });
 
-  it("says a text comes tomorrow evening only when one is set", async () => {
+  it("says a text comes tomorrow evening only when one is set: saying where is saying yes, unless that evening can't be had", async () => {
     const { browser, thread } = await guest(t.db);
-    await browser.wayBack(thread, { email: ADDRESS });
-    expect(mail[0].text).toContain(`Somebody, we hope you, asked for this on Botchelor: a link back to the chat with ${CAST_NAME}.`);
+    expect((await browser.wayBack(thread, { email: ADDRESS })).body.view?.text_me).toMatchObject({ state: "set", evening: "tomorrow", sent_to: MASKED });
+    expect(mail[0].text).toContain(`Somebody, we hope you, asked for this on Botchelor: ${CAST_NAME} texts you tomorrow evening.`);
+    expect(await t.db.query(`select asked_for, status from companion_loops where thread_id = $1`, [thread])).toMatchObject({ rows: [{ asked_for: true, status: "open" }] });
 
-    const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
-    await t.db.query(`update companion_threads set follow_up_texts = true, muted_proactive = false where id = $1`, [thread]);
-    await t.db.query(`insert into companion_loops (id, thread_id, text, due_on) values ($1, $2, 'Carry on from the last thing you two said.', $3)`, [randomUUID(), thread, tomorrow]);
-    hoursOn(1.1);
-    await browser.wayBack(thread, { again: true });
-    expect(mail[1].text).toContain(`Somebody, we hope you, asked for this on Botchelor: ${CAST_NAME} texts you tomorrow evening.`);
+    // Somebody whose quiet hours take up every evening: the address is kept and the link goes, and it promises no text.
+    const quiet = await guest(t.db);
+    await t.db.query(`insert into companion_prefs (user_id, quiet_from, quiet_to, time_zone) values ($1, 17, 9, 'UTC')`, [quiet.id]);
+    const answer = await quiet.browser.wayBack(quiet.thread, { email: "quiet.evenings@example.com" });
+    expect(answer.status).toBe(200);
+    expect(answer.body.view?.text_me ?? null).toBeNull();
+    expect(mail[1].text).toContain(`Somebody, we hope you, asked for this on Botchelor: a link back to the chat with ${CAST_NAME}.`);
+    expect((await t.db.query(`select 1 from companion_loops where thread_id = $1`, [quiet.thread])).rows).toEqual([]);
   });
 
   it("is in the language of the page it was asked for on, every sentence of it", async () => {
@@ -194,9 +197,11 @@ describe("what the page that asked learns about the address", () => {
     for (const email of [ADDRESS, onAccount, turnedOff]) {
       const who = await guest(t.db);
       const { status, body, set } = await who.browser.wayBack(who.thread, { email });
-      const { sent_to, allowance, ...rest } = body;
+      const { sent_to, allowance, view, ...rest } = body;
       expect(sent_to).toBe(allowance?.way_back?.sent_to);
-      answers.push({ status, rest, set, allowance: { ...allowance, way_back: { ...allowance?.way_back, sent_to: null } } });
+      expect(sent_to).toBe(view?.text_me?.sent_to);
+      // Each guest's chat is their own; what the line under it says is what could tell the addresses apart.
+      answers.push({ status, rest, set, allowance: { ...allowance, way_back: { ...allowance?.way_back, sent_to: null } }, text_me: { ...view?.text_me, sent_to: null } });
     }
 
     expect(answers[1]).toEqual(answers[0]);
@@ -211,9 +216,10 @@ describe("what the page that asked learns about the address", () => {
 
 describe("enough emails", () => {
   it("is said in the same words whichever limit it was", async () => {
-    // One visitor, twice in a minute.
+    // One visitor, a third time in a minute (the second puts a mistyped address right).
     const first = await guest(t.db);
     await first.browser.wayBack(first.thread, { email: ADDRESS });
+    expect((await first.browser.wayBack(first.thread, { email: "ana.again@example.com" })).status).toBe(200);
     const refusals = [await first.browser.wayBack(first.thread, { email: "someone.else@example.com" })];
 
     // One address, twice in an hour, by two people who don't know of each other.
@@ -239,7 +245,7 @@ describe("enough emails", () => {
     expect(refusals).toHaveLength(4);
 
     for (const refused of refusals) expect({ status: refused.status, body: refused.body }).toEqual({ status: 429, body: ENOUGH });
-    expect(mail).toHaveLength(6);
+    expect(mail).toHaveLength(7);
   });
 
   it("doesn't give the extra replies for an address that couldn't be asked for", async () => {

@@ -28,6 +28,7 @@ import { sendEmail } from "./email";
 import { siteUrl } from "./site";
 import { BOARD_DAYS, callersBoard, type CallersBoard } from "./streaks";
 import { letterPremiere, type LetterPremiere } from "./sunday-premiere";
+import { escapeHtml } from "./text";
 import { venuePhrase } from "./venues";
 import { revealBoard, revealDayOf, revealTimes, VOTE_CLOSE_HOUR_UTC, type RevealResult } from "./weekly-reveal";
 

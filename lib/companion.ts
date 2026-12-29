@@ -75,7 +75,7 @@ import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage 
 import { shortName } from "./names";
 import { houseForPrompt } from "./house-texts";
 import type { Locale } from "./i18n/locales";
-import { tFor } from "./i18n/server";
+import { tFor } from "./i18n/t-for";
 import { reboundOf, reboundOpenerLines, reboundOpenerTag, reboundPromptLines } from "./rebound";
 import { notify } from "./notifications";
 import { loadHouseIds } from "./our-traffic";

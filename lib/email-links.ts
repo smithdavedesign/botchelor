@@ -32,8 +32,12 @@ export const WAY_BACK_LINK_DAYS = 3;
 export const SIGN_IN_LINK_MINUTES = 60;
 const LIFE: Record<LinkKind, number> = { way_back: WAY_BACK_LINK_DAYS * DAY, sign_in: SIGN_IN_LINK_MINUTES * MINUTE };
 
-/** Links one person can be sent: a visitor, or an account asking for its own way in. */
-const PER_PERSON = { minute: 1, day: 5 };
+/**
+ * Links one person can be sent: a visitor, or an account asking for its own way in. A visitor may ask twice in a
+ * minute, so an address typed wrong can be put right at once ("Change the address"); each address is still held to
+ * PER_ADDRESS.
+ */
+const PER_PERSON: Record<LinkKind, { minute: number; day: number }> = { way_back: { minute: 2, day: 5 }, sign_in: { minute: 1, day: 5 } };
 
 /**
  * Links visitors can have sent to one address, which may be anybody's: `unopened` in all until one of them is opened. A
@@ -97,7 +101,7 @@ export async function makeLink(
     do $$ begin
       perform pg_advisory_xact_lock(hashtext('email-link-to:' || ${email}));
       perform pg_advisory_xact_lock(hashtext('email-link-for:' || ${user}));
-      if (select count(*) filter (where created_at > ${at} - interval '1 minute') >= ${PER_PERSON.minute} or count(*) >= ${PER_PERSON.day}
+      if (select count(*) filter (where created_at > ${at} - interval '1 minute') >= ${PER_PERSON[ask.kind].minute} or count(*) >= ${PER_PERSON[ask.kind].day}
             from email_links where ${mine} and sent and created_at > ${at} - interval '1 day') then
         raise exception '${ENOUGH}';
       end if;${ask.kind === "way_back" ? visitors : ""}

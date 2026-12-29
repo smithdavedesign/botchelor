@@ -22,7 +22,7 @@ import type { Db } from "./db";
 import { emailConfig } from "./email";
 import { ASKED_FOR_DAYS, askNoMore, FOLLOW_UP_FROM_HOUR, followUpTextsOn, quietHoursFrom, saveQuietHours, switchFollowUps, switchTexts } from "./follow-up-texts";
 import type { Locale } from "./i18n/locales";
-import { tFor } from "./i18n/server";
+import { tFor } from "./i18n/t-for";
 import type { T } from "./i18n/translate";
 import { maskEmail } from "./mask-email";
 import { pushKeys } from "./push";

@@ -9,6 +9,7 @@ import { GET as chatRoute } from "@/app/api/companion/[id]/route";
 import { POST as wayBackRoute } from "@/app/api/companion/[id]/way-back/route";
 import { registerAccount, signSession, verifySession, type SessionClaims } from "@/lib/auth";
 import type { CompanionAllowance } from "@/lib/companion-plan";
+import type { CompanionThreadView } from "@/lib/companion-shared";
 import type { Db } from "@/lib/db";
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -39,6 +40,7 @@ export type Said = Partial<{
   status: string;
   sent_to: string;
   allowance: CompanionAllowance;
+  view: CompanionThreadView;
   kind: string;
   name: string | null;
   email: string;
@@ -46,6 +48,7 @@ export type Said = Partial<{
   outcome: string;
   signed_in: boolean;
   signed_in_as: string | null;
+  switches: boolean;
   again: { thread: string; sent_to: string } | null;
   handle: string;
 }>;

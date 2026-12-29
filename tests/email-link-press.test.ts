@@ -64,7 +64,7 @@ describe("looking at a link", () => {
     const { browser, thread, secret } = await withLink();
     const other = new Browser();
     const seen = await other.look(secret);
-    expect(seen).toEqual({ status: 200, body: { kind: "chat", name: CAST_NAME, email: MASKED, will: "account_made", signed_in: false, signed_in_as: null, href: null }, set: [] });
+    expect(seen).toEqual({ status: 200, body: { kind: "chat", name: CAST_NAME, email: MASKED, will: "account_made", signed_in: false, signed_in_as: null, switches: false, href: null }, set: [] });
     // Neither the address in full nor the chat's id: the page doesn't need them, and a forwarded email may be read by anybody.
     expect(JSON.stringify(seen.body)).not.toMatch(new RegExp(`${thread}|${ADDRESS}`));
     expect(await live(secret)).toBe(true);
@@ -83,7 +83,7 @@ describe("looking at a link", () => {
   it("says who this browser is signed in as: the handle, or the address masked for an account without one", async () => {
     const { secret } = await withLink();
     const named = await member(t.db, "Reads_Maps");
-    expect((await named.browser.look(secret)).body).toMatchObject({ will: "joined", signed_in: true, signed_in_as: "Reads_Maps" });
+    expect((await named.browser.look(secret)).body).toMatchObject({ will: "joined", signed_in: true, signed_in_as: "Reads_Maps", switches: false });
     const noHandle = randomUUID();
     await t.db.query(`insert into accounts (user_id, email) values ($1, $2)`, [noHandle, ["olive", "example.com"].join("@")]);
     expect((await new Browser().as({ uid: noHandle, authenticated: true }).look(secret)).body.signed_in_as).toBe("o•••@example.com");
@@ -192,7 +192,7 @@ describe("pressing it with the address on an account", () => {
     const theirs = await member(t.db, "dana_reads", ADDRESS);
     const somebody = await member(t.db, "somebody");
     const { thread, secret } = await withLink();
-    expect((await somebody.browser.look(secret)).body).toMatchObject({ will: "signed_in", signed_in: true, signed_in_as: "somebody" });
+    expect((await somebody.browser.look(secret)).body).toMatchObject({ will: "signed_in", signed_in: true, signed_in_as: "somebody", switches: true });
     await somebody.browser.press(secret);
     expect(somebody.browser.session?.uid).toBe(theirs.id);
     expect(await ownerOf(thread)).toBe(theirs.id);

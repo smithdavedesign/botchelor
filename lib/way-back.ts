@@ -24,7 +24,7 @@ import { addressOffSql, emailConfig, emailRoom, emailStatus, looksLikeEmail, sen
 import { LINK_BUCKET, LINK_CONNECTION_LIMITS, LINK_PEOPLE_ONLY, linkNotSent, makeLink, WAY_BACK_LINK_DAYS } from "./email-links";
 import { followUpTextsOn } from "./follow-up-texts";
 import type { Locale } from "./i18n/locales";
-import { tFor } from "./i18n/server";
+import { tFor } from "./i18n/t-for";
 import type { T } from "./i18n/translate";
 import { overLimit } from "./limits";
 import { maskEmail } from "./mask-email";
