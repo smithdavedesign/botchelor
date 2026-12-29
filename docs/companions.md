@@ -975,7 +975,8 @@ to the character similar to temperatures for LLMs so it can feel more real." Bot
   goes in. Every word passes the same rules as before (PG check, nobody else, no names). The read costs about 0.01¢ and
   is added to the try's `cost_usd`.
 - **Looked at on the live site the day after** (2026-12-29, nine pictures beside their portraits): each was of its own
-  moment, and five things still fell short. Each was tried on the real models before it shipped (about 20 drawings):
+  moment, and six things still fell short. The pictures' were tried on the real models before they shipped (about 20
+  drawings):
   - *The phone was in five of seven selfies.* It takes the picture, so the prompt no longer has the word: an arm reaches
     out of the frame (`SELFIE`), and a read that names the phone anyway is reworded (`withoutPhone`).
   - *The portrait's expression won in a scene* (told "a playful, slightly nervous grin", he kept his frown). The face is
@@ -987,6 +988,9 @@ to the character similar to temperatures for LLMs so it can feel more real." Bot
   - *In her car, then at her desk half a minute later.* A text's read gets five messages back instead of two, and where
     the last picture was taken when it was of a reply less than two hours older (`lastPlace`, read out of that
     picture's own prompt).
+  - *The sliders had no bar on a computer.* They shared class names with the inner life's "Fine-tune temperament", whose
+    four columns left them a dot between two words. They have names of their own now, their two ends under the bar, and
+    the page audit reports a slider with hardly any bar (`slider-squeezed`, `scripts/layout-audit.mjs`).
 - After Dark's Step in is unchanged.
 
 ## A picture of the moment, the same as Step in (built 2026-11-28)
