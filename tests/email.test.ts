@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as confirmGET, POST as confirmPOST } from "@/app/api/email/confirm/route";
 import { POST as unsubscribeRoute } from "@/app/api/email/optout/route";
+import ConfirmEmailPage from "@/app/email/confirm/page";
 import { POST as optInRoute } from "@/app/api/me/email/route";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import { registerAccount } from "@/lib/auth";
@@ -83,10 +86,37 @@ describe("opting in", () => {
     const h = await player();
     expect(await startEmailOptIn(t.db, h.id, "Rafe@Example.com")).toEqual({ ok: true, status: "pending" });
     expect(sent[0].to).toBe("rafe@example.com");
-    const link = /\/api\/email\/confirm\?t=([^"\s]+)/.exec(sent[0].text)![1];
+    const link = /\/email\/confirm\?t=([^"\s]+)/.exec(sent[0].text)![1];
+    expect(sent[0].text).not.toContain("/api/email/confirm");
     expect((await emailStatus(t.db, h.id)).status).toBe("pending");
     expect(await confirmEmail(t.db, decodeURIComponent(link))).toBe(true);
     expect(await emailStatus(t.db, h.id)).toMatchObject({ status: "on", email: "rafe@example.com" });
+  });
+
+  it("is confirmed by the page's button, never by opening the link: a mail scanner opens every link", async () => {
+    const h = await player();
+    await startEmailOptIn(t.db, h.id, "rafe@example.com");
+    const token = /\/email\/confirm\?t=([^"\s]+)/.exec(sent[0].text)![1];
+    const page = renderToStaticMarkup(await ConfirmEmailPage({ searchParams: Promise.resolve({ t: decodeURIComponent(token) }) }));
+    expect(page).toContain(`<form action="/api/email/confirm?t=${token}" method="post">`);
+    expect(page).toContain("Yes, email me here");
+    expect((await emailStatus(t.db, h.id)).status).toBe("pending");
+
+    // An email sent before this change links to the route itself. Opening it goes on to the page and confirms nothing.
+    const opened = await confirmGET(new Request(`${BASE_URL}/api/email/confirm?t=${token}`));
+    expect(opened.status).toBe(303);
+    expect(opened.headers.get("location")).toBe(`/email/confirm?t=${token}`);
+    expect((await emailStatus(t.db, h.id)).status).toBe("pending");
+
+    const pressed = await confirmPOST(new Request(`${BASE_URL}/api/email/confirm?t=${token}`, { method: "POST", headers: { accept: "text/html" } }));
+    expect(pressed.headers.get("location")).toBe("/email/confirm?done=1");
+    expect(await emailStatus(t.db, h.id)).toMatchObject({ status: "on", email: "rafe@example.com" });
+    // Once: a second press, or anything that isn't a token of ours, is told the link is no good.
+    const again = await confirmPOST(new Request(`${BASE_URL}/api/email/confirm?t=${token}`, { method: "POST", headers: { accept: "text/html" } }));
+    expect(again.headers.get("location")).toBe("/email/confirm?invalid=1");
+    expect((await confirmPOST(new Request(`${BASE_URL}/api/email/confirm?t=nonsense`, { method: "POST" }))).status).toBe(400);
+    expect(renderToStaticMarkup(await ConfirmEmailPage({ searchParams: Promise.resolve({ done: "1" }) }))).toContain("Emails come to this address now.");
+    expect(renderToStaticMarkup(await ConfirmEmailPage({ searchParams: Promise.resolve({}) }))).toContain("That link doesn&#x27;t work any more");
   });
 
   it("needs an account and a real-looking address; the route turns away a signed-out visitor", async () => {

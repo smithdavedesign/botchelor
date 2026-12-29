@@ -2581,8 +2581,6 @@ const catalog: Catalog = {
     "Deleting…": "Apagando…",
     "Delete anyway": "Apagar assim mesmo",
     "Delete my account for good": "Apagar minha conta para sempre",
-    "Email confirmed: it's on.": "E-mail confirmado: está ativado.",
-    "That confirmation link has expired. Send a new one.": "Esse link de confirmação expirou. Envie um novo.",
     "Email is off.": "E-mail desativado.",
     "Email notifications": "Notificações por e-mail",
     "Ember": "Brasa",
@@ -4638,6 +4636,7 @@ const catalog: Catalog = {
     "Their pet peeve": "O que não suporta",
     "Their place": "Em casa",
     "Change the address": "Mudar o endereço",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "Ainda não tem conta? Abra o chat no aparelho em que você começou: de lá dá para enviar um link novo.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: um programa de encontros às cegas com IA para personagens originais",
@@ -9096,7 +9095,6 @@ const catalog: Catalog = {
     "Only you can see {name}. Press “{button}” on their page first.": "Só você pode ver {name}. Primeiro toque em “{button}” na página do personagem.",
     "Planning a surprise party and terrible at secrets": "Planejando uma festa surpresa sem saber guardar segredo",
     "If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed.": "Se você não pediu, ignore: ninguém entra a menos que o botão seja apertado.",
-    "If you didn't ask for this, ignore it: nothing more is sent.": "Se você não pediu, ignore: nada mais é enviado.",
     "When one texts you, AI writes their side, and only you see the chat. You need to be 18 or older.": "Quando um personagem escreve para você, a parte dele é escrita por IA, e só você vê a conversa. É preciso ter 18 anos ou mais.",
     "When something annoys them": "Quando se irrita",
     "Keep it under {n} characters.": "Use no máximo {n} caracteres.",
@@ -9140,6 +9138,10 @@ const catalog: Catalog = {
     "Got stuck in a lift for forty minutes": "Passou quarenta minutos num elevador parado",
     "Give the last rose to one of your two finalists.": "Dê a última rosa a um dos seus dois finalistas.",
     "Keep each line under {n} characters.": "Cada linha pode ter no máximo {n} caracteres.",
+    "Your character texted you": "Seu personagem te mandou mensagem",
+    "Somebody, we hope you, asked their character on Botchelor to text them this evening, and the text is there.": "Alguém, esperamos que você, pediu ao seu personagem no Botchelor uma mensagem esta noite, e a mensagem já está lá.",
+    "Somebody, we hope you, asked {name} on Botchelor to text them this evening, and the text is there.": "Alguém, esperamos que você, pediu a {name} no Botchelor uma mensagem esta noite, e a mensagem já está lá.",
+    "If you didn't ask for this, ignore it: one more email may come, when the text does.": "Se você não pediu, ignore: pode chegar mais um e-mail, quando a mensagem chegar.",
   },
 };
 

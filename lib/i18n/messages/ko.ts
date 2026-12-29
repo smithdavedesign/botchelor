@@ -2581,8 +2581,6 @@ const catalog: Catalog = {
     "Deleting…": "삭제 중…",
     "Delete anyway": "그래도 삭제",
     "Delete my account for good": "내 계정 영구 삭제",
-    "Email confirmed: it's on.": "이메일 확인 완료: 켜졌어요.",
-    "That confirmation link has expired. Send a new one.": "확인 링크가 만료됐어요. 새 링크를 보내세요.",
     "Email is off.": "이메일이 꺼져 있어요.",
     "Email notifications": "이메일 알림",
     "Ember": "잔불",
@@ -4638,6 +4636,7 @@ const catalog: Catalog = {
     "Their pet peeve": "싫어하는 것",
     "Their place": "집",
     "Change the address": "주소 바꾸기",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "아직 계정이 없나요? 채팅을 시작한 기기에서 채팅을 열면 새 링크를 보낼 수 있어요.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: 오리지널 캐릭터를 위한 AI 블라인드 데이트 쇼",
@@ -9096,7 +9095,6 @@ const catalog: Catalog = {
     "Only you can see {name}. Press “{button}” on their page first.": "{name}은(는) 나만 볼 수 있어요. 먼저 캐릭터 페이지에서 “{button}” 버튼을 누르세요.",
     "Planning a surprise party and terrible at secrets": "깜짝 파티를 준비하는데 비밀을 잘 못 지켜요",
     "If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed.": "요청한 적이 없다면 무시하세요. 버튼을 누르지 않는 한 아무도 로그인되지 않아요.",
-    "If you didn't ask for this, ignore it: nothing more is sent.": "요청한 적이 없다면 무시하세요. 더 이상 아무것도 보내지 않아요.",
     "When one texts you, AI writes their side, and only you see the chat. You need to be 18 or older.": "캐릭터가 보내는 문자는 AI가 쓰고, 대화는 나만 볼 수 있어요. 18세 이상만 이용할 수 있어요.",
     "When something annoys them": "짜증이 나면",
     "Keep it under {n} characters.": "{n}자 이내로 써 주세요.",
@@ -9140,6 +9138,10 @@ const catalog: Catalog = {
     "Got stuck in a lift for forty minutes": "엘리베이터에 40분 동안 갇혀 있었어요",
     "Give the last rose to one of your two finalists.": "두 명의 결승 진출자 중 한 명에게 마지막 장미를 주세요.",
     "Keep each line under {n} characters.": "각 줄은 {n}자 이내로 써 주세요.",
+    "Your character texted you": "내 캐릭터에게서 메시지가 왔어요",
+    "Somebody, we hope you, asked their character on Botchelor to text them this evening, and the text is there.": "누군가(당신이길 바라요) Botchelor에서 자기 캐릭터에게 오늘 저녁에 문자해 달라고 했고, 메시지가 와 있어요.",
+    "Somebody, we hope you, asked {name} on Botchelor to text them this evening, and the text is there.": "누군가(당신이길 바라요) Botchelor에서 {name}에게 오늘 저녁에 문자해 달라고 했고, 메시지가 와 있어요.",
+    "If you didn't ask for this, ignore it: one more email may come, when the text does.": "요청한 적이 없다면 무시하세요. 메시지가 오면 이메일이 한 번 더 갈 수 있어요.",
   },
 };
 

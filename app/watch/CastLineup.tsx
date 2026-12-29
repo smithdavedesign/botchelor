@@ -23,22 +23,32 @@ function weekLine(s: Storyline, lead: string, t: T): string {
  * storyline (lib/season-storyline.ts): roses held, her dates this week, who she is up against, the role she plays, who
  * is in danger on Sunday, and her messiest line to camera, which opens the date it is from. Those gone home stay, dimmed,
  * at the end. Never how a date ended: the storyline carries none.
+ *
+ * Once the finale has been held (2026-12-29: for the season's last days the block still read "Teo and the 2 still in"
+ * and asked for a vote, two days after the final rose), the heading says who got it, nothing asks for a vote, and the
+ * two finalists' cards drop the week's race: her dates this week, who she is up against.
  */
 export default function CastLineup({ story, t = english }: { story: SeasonStorylines; t?: T }) {
   const lead = shortName(story.lead.name);
   const inPlay = story.cast.filter((s) => s.state === "in");
   const out = story.cast.filter((s) => s.state === "out");
   const name = new Map(story.cast.map((s) => [s.character_id, shortName(s.name)]));
+  const chosen = story.final_rose;
+
   if (!story.cast.length) return null;
+
   return (
     <section className="watch-block cast-lineup" aria-labelledby="cast-lineup-head" data-track-area="cast-lineup">
       <div className="cast-lineup-top">
         <h2 id="cast-lineup-head" className="watch-block-head">
-          <Icon name="rose" /> {t("{lead} and the {n} still in", { lead, n: inPlay.length })}
+          <Icon name="rose" />{" "}
+          {chosen && name.has(chosen) ? t("{lead} gave the final rose to {winner}", { lead, winner: name.get(chosen)! }) : t("{lead} and the {n} still in", { lead, n: inPlay.length })}
         </h2>
-        <a href="#rose-ceremony" className="button-ghost small" data-track="lineup-vote">
-          {t("Who should {name} keep? Vote →", { name: lead })}
-        </a>
+        {!chosen && (
+          <a href="#rose-ceremony" className="button-ghost small" data-track="lineup-vote">
+            {t("Who should {name} keep? Vote →", { name: lead })}
+          </a>
+        )}
       </div>
       <ul className="cast-lineup-row scroll-row">
         <li className="cast-card is-lead">
@@ -62,6 +72,9 @@ export default function CastLineup({ story, t = english }: { story: SeasonStoryl
             </Link>
             {s.state === "out" ? (
               s.out_week !== null && <p className="cast-card-line small">🥀 {t("Went home in week {week}", { week: s.out_week })}</p>
+            ) : chosen ? (
+              // The race is over: no week to count and nobody to be up against.
+              s.character_id === chosen && <p className="cast-card-role small">🌹 {t("The final rose")}</p>
             ) : (
               <>
                 {s.role && <p className="cast-card-role small">{t(ROLE_WORDS[s.role])}</p>}

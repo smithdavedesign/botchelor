@@ -102,13 +102,11 @@ export function accountJumps({ characters, password, persona }: { characters: nu
 export default function AccountPanel({
   next = null,
   signIn = false,
-  emailConfirmed = null,
   persona = false,
 }: {
   next?: string | null;
   /** Sent here by a page only its owner can open (lib/sign-in-href.ts): they have an account, so the card opens on Sign in. */
   signIn?: boolean;
-  emailConfirmed?: "confirmed" | "invalid" | null;
   /** "Who you are in scenes" is on the page (app/account/PersonaCard.tsx): a jump link to it. */
   persona?: boolean;
 }) {
@@ -392,7 +390,7 @@ export default function AccountPanel({
       {/* The settings below what's theirs (2026-10-31 UX audit, D8: a signed-in page opened on email and training). */}
       {me.authenticated && me.account?.has_password && <PasswordSettings handle={me.account.handle} />}
       {me.authenticated && byLink && <FirstPassword onChosen={load} />}
-      {me.authenticated && <EmailNotifications confirmed={emailConfirmed} />}
+      {me.authenticated && <EmailNotifications />}
       {me.authenticated && <MlConsent />}
 
       {me.authenticated && (

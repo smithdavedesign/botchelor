@@ -77,8 +77,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
   // ?next= (the shop's "sign in to buy"): where to go once signed in. A local path only.
   const params = await searchParams;
   const raw = params.next;
-  // Back from an email confirmation link (app/api/email/confirm).
-  const emailConfirmed = params.email === "confirmed" || params.email === "invalid" ? params.email : null;
   const next = typeof raw === "string" && safeFrom(raw) !== "/" ? safeFrom(raw) : null;
   // Back from bringing characters in (app/account/ClaimCard.tsx): how many, for the line at the top. A count only.
   const claimed = typeof params.claimed === "string" && /^[1-9]\d{0,2}$/.test(params.claimed) ? Number(params.claimed) : 0;
@@ -133,7 +131,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         </p>
       )}
       {claim && <ClaimCard {...claim} next={next} />}
-      <AccountPanel next={next} signIn={params.signin === "1"} emailConfirmed={emailConfirmed} persona={personaOn} />
+      <AccountPanel next={next} signIn={params.signin === "1"} persona={personaOn} />
       {auth?.authenticated && (moneyOn("tips") || moneyOn("marketplace")) && (
         <p data-earnings-link>
           <Link href="/earnings">{t("Your earnings")}</Link>

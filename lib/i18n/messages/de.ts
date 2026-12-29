@@ -2581,8 +2581,6 @@ const catalog: Catalog = {
     "Deleting…": "Wird gelöscht…",
     "Delete anyway": "Trotzdem löschen",
     "Delete my account for good": "Mein Konto endgültig löschen",
-    "Email confirmed: it's on.": "E-Mail bestätigt: Es ist an.",
-    "That confirmation link has expired. Send a new one.": "Dieser Bestätigungslink ist abgelaufen. Schick einen neuen.",
     "Email is off.": "E-Mail ist aus.",
     "Email notifications": "E-Mail-Benachrichtigungen",
     "Ember": "Glut",
@@ -4638,6 +4636,7 @@ const catalog: Catalog = {
     "Their pet peeve": "Was nervt",
     "Their place": "Zu Hause",
     "Change the address": "Adresse ändern",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "Noch kein Konto? Öffne den Chat auf dem Gerät, auf dem du ihn begonnen hast: Von dort kann er dir einen neuen Link schicken.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: eine KI-Blind-Date-Show für eigene Charaktere",
@@ -9096,7 +9095,6 @@ const catalog: Catalog = {
     "Only you can see {name}. Press “{button}” on their page first.": "Nur du kannst {name} sehen. Drück zuerst auf der Seite der Figur auf „{button}“.",
     "Planning a surprise party and terrible at secrets": "Plant eine Überraschungsparty und kann nichts geheim halten",
     "If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed.": "Wenn du das nicht angefordert hast, ignorier es: Niemand wird angemeldet, solange der Button nicht gedrückt wird.",
-    "If you didn't ask for this, ignore it: nothing more is sent.": "Wenn du das nicht angefordert hast, ignorier es: Es wird nichts weiter gesendet.",
     "When one texts you, AI writes their side, and only you see the chat. You need to be 18 or older.": "Wenn dir eine Figur schreibt, kommen ihre Nachrichten von einer KI, und den Chat siehst nur du. Du musst 18 oder älter sein.",
     "When something annoys them": "Wenn etwas nervt",
     "Keep it under {n} characters.": "Bleib unter {n} Zeichen.",
@@ -9140,6 +9138,10 @@ const catalog: Catalog = {
     "Got stuck in a lift for forty minutes": "Steckte vierzig Minuten im Aufzug fest",
     "Give the last rose to one of your two finalists.": "Gib die letzte Rose einem deiner beiden Finalisten.",
     "Keep each line under {n} characters.": "Bleib in jeder Zeile unter {n} Zeichen.",
+    "Your character texted you": "Deine Figur hat dir geschrieben",
+    "Somebody, we hope you, asked their character on Botchelor to text them this evening, and the text is there.": "Jemand, hoffentlich du, hat die eigene Figur bei Botchelor gebeten, heute Abend zu schreiben, und die Nachricht ist da.",
+    "Somebody, we hope you, asked {name} on Botchelor to text them this evening, and the text is there.": "Jemand, hoffentlich du, hat {name} bei Botchelor gebeten, heute Abend zu schreiben, und die Nachricht ist da.",
+    "If you didn't ask for this, ignore it: one more email may come, when the text does.": "Wenn du das nicht angefordert hast, ignorier es: Es kann noch eine E-Mail kommen, wenn die Nachricht da ist.",
   },
 };
 
