@@ -42,13 +42,13 @@ import { HouseStrip } from "./HouseDeck";
 import type { DeckCard } from "@/lib/house-deck";
 import { findCliches } from "@/lib/originality";
 import { AVATAR_HUES, imageTraits, paletteIn, type ImageSignals } from "@/lib/avatar";
-import { languageName, languageNameIn } from "@/lib/language";
+import { detectLanguage, languageName, languageNameIn } from "@/lib/language";
 import { useT, useWords } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { msg, type T } from "@/lib/i18n/translate";
 import { DEFAULT_LOCALE, newCharacterLanguage } from "@/lib/i18n/locales";
-import { formFor, labelIn, listIn, midSentence, rowIn, type Label, type Words } from "@/lib/i18n/words";
+import { formFor, IN_ENGLISH, labelIn, listIn, midSentence, rowIn, type Label, type Words } from "@/lib/i18n/words";
 import {
   hasExtras,
   hobbyIn,
@@ -1183,9 +1183,11 @@ export default function CreateWizard({
     setError(null);
     setSavePastPg(null);
     // A first character skips the Dating profile step: an empty profile is filled from the sheet, so the swipe deck and
-    // later dates with other creators' characters still have one. Anything they did write (the depth track) stays.
+    // later dates with other creators' characters still have one. Anything they did write (the depth track) stays. It's
+    // in the reader's language, or in English around a sheet that is.
+    const inEnglish = detectLanguage([sheet.bio, sheet.want, sheet.dealbreaker].join("\n")) === "en";
     const sent = firstCharacter
-      ? fillProfile(normaliseExtras(extras), { traits: traits.map((t) => t.trim()), want: sheet.want.trim() })
+      ? fillProfile(normaliseExtras(extras), { traits: traits.map((t) => t.trim()), want: sheet.want.trim() }, inEnglish ? IN_ENGLISH : reader)
       : normaliseExtras(extras);
     try {
       const { status, data, message } = await requestJson("/api/characters", {

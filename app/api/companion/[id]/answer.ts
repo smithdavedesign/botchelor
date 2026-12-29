@@ -5,6 +5,7 @@ import { loadQuestion, markAnswered, thankFor } from "@/lib/character-questions"
 import { crisisCheck, crisisField } from "@/lib/crisis";
 import type { Db } from "@/lib/db";
 import { passOn, type session } from "@/lib/http";
+import { everyLanguage } from "@/lib/i18n/server";
 
 type Sess = ReturnType<typeof session>;
 /** What the thread route answers with: the body, with the fresh thread, allowance and extras added. */
@@ -35,7 +36,7 @@ export async function takeAnswer(req: Request, db: Db, sess: Sess, threadId: str
   const crisis = crisisCheck("companion", answer);
   if (crisis) return settle({ error: "not_saved", message: "That wasn't saved to their sheet.", ...crisisField(crisis) }, 422);
 
-  const extras = withAnswer(q.sheet, q.field, answer);
+  const extras = withAnswer(q.sheet, q.field, answer, everyLanguage());
   if (!extras) {
     // The owner filled that part of the sheet themselves since the question was asked: nothing to add, the box goes.
     await markAnswered(db, messageId);

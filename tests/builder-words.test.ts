@@ -20,6 +20,7 @@ import { placedTexts, sheetIssues } from "@/app/create/sheet-issues";
 import I18nProvider from "@/app/I18nProvider";
 import RoleplayPicker from "@/app/RoleplayPicker";
 import { paletteIn, traitsFromPalette } from "@/lib/avatar";
+import { fieldState } from "@/lib/character-question-fields";
 import {
   BAGGAGE_IDEAS,
   BAGGAGE_MAX,
@@ -35,6 +36,7 @@ import {
   LINE_SUGGESTIONS,
   NEVER_SAY_MAX,
   NEVER_SAY_SUGGESTIONS,
+  normaliseExtras,
   PROMPT_IDEAS,
   SAMPLE_LINE_MAX,
   SUGGESTIONS,
@@ -46,16 +48,17 @@ import {
   WINS_THEM_OVER_MAX,
   type CharacterExtras,
 } from "@/lib/extras";
-import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
+import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, PROMPT_ANSWER_MAX, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 import { GIFTS } from "@/lib/gift-catalog";
 import { catalogFor } from "@/lib/i18n/catalogs";
 import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/locales";
 import { LOCALE_HEADER } from "@/lib/i18n/paths";
-import { askedT, tFor } from "@/lib/i18n/server";
+import { askedT, everyLanguage, tFor } from "@/lib/i18n/server";
 import { english, translator, type Messages } from "@/lib/i18n/translate";
 import { AFTER_DARK_OUTFITS, AFTER_DARK_OUTFITS_MAN, detailsFor, GENDERS, hasWorkOutfit, looksAppearance, looksInWords, optionIn, optionLabel, optionsFor, stepsFor } from "@/lib/looks";
 import { findCliches, originalityForAgents, scoreSheet } from "@/lib/originality";
 import { LOOK_GALLERY } from "@/lib/presets";
+import { fillProfile } from "@/lib/profile-fill";
 import { VOICE_MAX } from "@/lib/rules";
 import { samplesIn, type Sample } from "@/lib/samples";
 import { assertSafeSoul, normaliseSoul } from "@/lib/souls";
@@ -292,6 +295,53 @@ describe("the samples in the reader's language", () => {
         }
       }
     }
+  });
+});
+
+describe("the dating profile a first character is given", () => {
+  const TYPED = { traits: ["στεγνή", "υπομονετική", "περίεργη"], want: "Κάποιον που μένει" };
+  const answersOf = (extras: CharacterExtras) => (extras.prompts ?? []).map((p) => p.answer);
+
+  it("has no English of ours in it, for one trait or three, or for a word the language shares with English", () => {
+    for (const traits of [TYPED.traits, TYPED.traits.slice(1), TYPED.traits.slice(2), ["loyal", "warm", "wild"]]) {
+      const filled = fillProfile({}, { ...TYPED, traits }, { t: marked, locale: LOCALE });
+      const interests = (filled.hobbies ?? []).map((hobby) => hobbyIn(marked, hobby));
+
+      expect(answersOf(filled)).toHaveLength(2);
+      expect(interests).toHaveLength(2);
+      expect([...answersOf(filled), ...interests].flatMap(englishIn), traits.join()).toEqual([]);
+    }
+  });
+
+  it("fits an answer's box in every language, and only the want is cut short, never the sentence around it", () => {
+    for (const { t, locale } of everyLanguage()) {
+      const answers = (letters: number, words: number) =>
+        answersOf(fillProfile({}, { traits: ["α", "β", "γ"].map((x) => x.repeat(letters)), want: "ω".repeat(words) }, { t, locale }));
+
+      for (const answer of answers(TRAIT_MAX, WANT_MAX)) expect(answer.length, `${locale}: ${answer}`).toBeLessThanOrEqual(PROMPT_ANSWER_MAX);
+
+      expect(answers(TRAIT_MAX, WANT_MAX).map((answer) => answer.replace(/ω+…?/, "ω").replace(/([αβγ])\1+/g, "$1")), locale).toEqual(answers(1, 1));
+    }
+  });
+
+  it("is known for the show's guess in whichever language it was made, until its owner changes a word", () => {
+    for (const words of everyLanguage()) {
+      const extras = normaliseExtras(fillProfile({}, TYPED, words));
+      const theirs = { ...extras, hobbies: ["Σκάκι"], prompts: extras.prompts?.map((p) => ({ ...p, answer: `${p.answer}!` })) };
+
+      for (const field of ["dating_me_is_like", "hobbies"] as const) {
+        expect(fieldState({ ...TYPED, extras }, field, everyLanguage()), `${words.locale}, ${field}`).toBe("auto");
+        expect(fieldState({ ...TYPED, extras: theirs }, field, everyLanguage()), `${words.locale}, ${field}`).toBe("filled");
+      }
+    }
+  });
+
+  it("keeps a German noun's capital and drops the one a phone's keyboard gives every box", () => {
+    const words = { t: tFor("de"), locale: "de" as const };
+    const mix = (...traits: string[]) => answersOf(fillProfile({}, { ...TYPED, traits }, words))[0];
+
+    expect(mix("stur", "Träumer", "loyal")).toContain("Träumer");
+    expect(mix("Trocken", "Geduldig", "ADHS")).toMatch(/trocken.*geduldig.*ADHS/);
   });
 });
 
