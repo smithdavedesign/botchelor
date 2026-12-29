@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { turnAway } from "@/app/api/refusal";
 import { TAPE_LENGTHS } from "@/lib/audition-tape-shared";
 import { collectTape, followTape, startTape } from "@/lib/audition-tape";
 import { tapeState } from "@/lib/audition-tape-read";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { askedT } from "@/lib/i18n/server";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
 import { soft } from "@/lib/soft";
@@ -26,11 +28,12 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   const sess = session(req);
   if (sess.isNew) return json({ error: "character_not_found" }, 404);
   const db = await getDb();
-  let state = await tapeState(db, sess.userId, id);
+  const t = askedT(req);
+  let state = await tapeState(db, sess.userId, id, t);
   if (!state) return json({ error: "character_not_found" }, 404, sess);
   if (state.making) {
     await collectTape(db, state.making.id).catch(soft("audition tape: collect", null));
-    state = (await tapeState(db, sess.userId, id)) ?? state;
+    state = (await tapeState(db, sess.userId, id, t)) ?? state;
   }
   return json(state, 200, sess);
 });
@@ -56,8 +59,8 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const base = requestBase(req);
   const visitor = visitorKey(req.headers);
   const r = await startTape(db, { userId: sess.userId, overFreeLimit: visitor ? () => overLimit(db, "tape_free", visitor, FREE_LIMITS) : undefined }, id, input, base);
-  if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   const tapeId = r.tape.id;
   inBackground(() => followTape(db, tapeId));
-  return json(await tapeState(db, sess.userId, id), 202, sess);
+  return json(await tapeState(db, sess.userId, id, askedT(req)), 202, sess);
 });

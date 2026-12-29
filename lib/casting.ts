@@ -134,7 +134,8 @@ export async function castingLead(db: Db, now: Date = new Date(), env: Env = pro
 }
 
 /** "this season's Botchelor" in season, "December's Botchelor" before it (pure; the wizard, the hero and docs share it). */
-export const leadBilling = (c: Pick<Casting, "phase" | "month">): string => (c.phase === "season" ? "this season's Botchelor" : `${c.month}'s Botchelor`);
+export const leadBilling = (c: Pick<Casting, "phase" | "month">, t: T = english): string =>
+  c.phase === "season" ? t("this season's Botchelor") : t("{month}'s Botchelor", { month: c.month });
 
 /** The home hero's sub line for a stranger while casting is open (app/page.tsx), in place of "blind dates nobody steers". */
 export const castingHeroLine = (c: Pick<Casting, "phase" | "month" | "lead">): string =>

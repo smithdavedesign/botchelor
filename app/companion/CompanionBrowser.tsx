@@ -17,6 +17,7 @@ import { useTagDemand } from "@/app/useTagDemand";
 import { queueEvent } from "@/app/engagement";
 import { useT } from "@/app/I18nProvider";
 import { clientMsg } from "@/lib/i18n/translate";
+import { labelIn } from "@/lib/i18n/words";
 import { BondMarkTag } from "@/app/stage/Bond";
 import TalkButton from "./TalkButton";
 
@@ -163,7 +164,7 @@ function Tile({ c, signIn, badges }: { c: CompanionListItem; signIn: boolean; ba
           {c.tags
             .map((id) => tagById(id))
             .filter(Boolean)
-            .map((tag) => `${tag!.icon} ${t(tag!.label)}`)
+            .map((tag) => `${tag!.icon} ${labelIn(t, tag!)}`)
             .join(" · ")}
         </p>
       )}
@@ -363,7 +364,7 @@ export default function CompanionBrowser({
                 {typesShown.map((tag) => (
                   <option key={tag.id} value={tag.id}>
                     {tag.icon ? `${tag.icon} ` : ""}
-                    {t(tag.label)}
+                    {labelIn(t, tag)}
                   </option>
                 ))}
               </select>

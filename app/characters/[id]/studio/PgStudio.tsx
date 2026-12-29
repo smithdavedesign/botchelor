@@ -385,7 +385,7 @@ function Pictures({
             {/* eslint-disable-next-line @next/next/no-img-element -- the owner's private picture, from its own route */}
             <img src={pictureUrl(p.id)} alt={t("A Studio picture")} loading="lazy" style={{ aspectRatio: tileRatio(p.aspect) }} />
             <span className="pg-picture-meta">
-              <AiTag />
+              <AiTag label={t("AI-generated")} />
               {p.rating === "suggestive" && <span className="badge" title={t("Signed-in people only")}>{t("Suggestive")}</span>}
               {p.pinned && <span className="badge">{t("📌 In their Photos")}</span>}
             </span>

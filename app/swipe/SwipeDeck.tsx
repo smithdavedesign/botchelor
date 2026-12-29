@@ -384,7 +384,7 @@ export function Card({ card, className, behind, style, children, ...pointer }: C
           </p>
         )}
         <p className="swipe-badges">
-          <OriginBadge origin={card.origin ?? (card.house ? "cast" : card.made_by === "agent" ? "agent" : "person")} />
+          <OriginBadge t={t} origin={card.origin ?? (card.house ? "cast" : card.made_by === "agent" ? "agent" : "person")} />
           {card.house && <span className="badge">{t("On the show this season")}</span>}
           {/* What they are (lib/kinds.ts), when it's something other than human: the cross-kind deck reads at a glance. */}
           {card.kind && card.kind !== HUMAN && <span className="badge">{card.kind}</span>}

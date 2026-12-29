@@ -14,15 +14,21 @@
  * client component) and the API share this file.
  */
 import { z } from "zod";
-import { ART_STYLES, artStyleFrom, STYLE_WORDS, type ArtStyle } from "./art-style";
+import { ART_STYLE_LABEL, ART_STYLES, artStyleFrom, STYLE_WORDS, type ArtStyle } from "./art-style";
 import { NO_FRANCHISE_WORDS } from "./franchise-words";
+import { DEFAULT_LOCALE } from "./i18n/locales";
+import { clientMsg, type T } from "./i18n/translate";
+import { labelIn, type Words } from "./i18n/words";
 import type { KindId } from "./kinds";
 
 export const GENDERS = ["woman", "man"] as const;
 export type Gender = (typeof GENDERS)[number];
 
-/** One option of a step: its id, its label (per gender where it differs) and the words it puts in a prompt. */
-export type LookOption = { id: string; label: string; labelMan?: string; prompt: string; promptMan?: string };
+/**
+ * One option of a step: its id, its label (per gender where it differs) and the words it puts in a prompt. `whole` is
+ * what the catalogs translate where the label alone would be read two ways ("Blue": the eyes or the hair).
+ */
+export type LookOption = { id: string; label: string; labelMan?: string; whole?: string; wholeMan?: string; prompt: string; promptMan?: string };
 
 /** A step: which genders it's for, and whether it's After Dark only. */
 export type LookStep = {
@@ -59,50 +65,55 @@ export const drawnAge = (age: number): number => (age > DRAWN_MAX_AGE ? LOOK_MAX
  * overalls, a dress uniform and a police uniform). No match, or no job yet: smart work clothes.
  */
 const WORK_FALLBACK = "smart, practical work clothes";
-export const WORK_OUTFITS: readonly { id: string; label: string; match: RegExp; unless?: RegExp; prompt: string }[] = [
-  { id: "pirate", label: "Pirate coat", match: /\bpirates?\b|\bbuccaneers?\b/, unless: /\bpirate radio\b/, prompt: "a pirate captain's long coat, a loose white shirt and a tricorn hat" },
-  { id: "knight", label: "Knight's armour", match: /\bknights?\b|\bpaladins?\b/, prompt: "polished knight's armour with a cloak" },
-  { id: "wizard", label: "Robes", match: /\bwizards?\b|\bwitch(es)?\b|\bmages?\b|\bsorcer(er|ess)|\bwarlocks?\b|\bdruids?\b/, prompt: "flowing embroidered robes" },
+
+export const WORK_OUTFITS: readonly { id: string; label: string; whole?: string; match: RegExp; unless?: RegExp; prompt: string }[] = [
+  { id: "pirate", label: clientMsg("Pirate coat"), match: /\bpirates?\b|\bbuccaneers?\b/, unless: /\bpirate radio\b/, prompt: "a pirate captain's long coat, a loose white shirt and a tricorn hat" },
+  { id: "knight", label: clientMsg("Knight's armour"), match: /\bknights?\b|\bpaladins?\b/, prompt: "polished knight's armour with a cloak" },
+  { id: "wizard", label: "Robes", whole: clientMsg("Wizard's robes"), match: /\bwizards?\b|\bwitch(es)?\b|\bmages?\b|\bsorcer(er|ess)|\bwarlocks?\b|\bdruids?\b/, prompt: "flowing embroidered robes" },
   {
     id: "royal",
-    label: "Royal attire",
+    label: clientMsg("Royal attire"),
     match: /\b(kings?|queens?|princes?|princess(es)?|dukes?|duchess(es)?|royals?|royalty|monarchs?|emperors?|empress(es)?)\b/,
     unless: /\b(drag|prom|beauty|homecoming|burger|scrap|dairy|media|property|real estate) (kings?|queens?|princes?|princess(es)?)\b|\broyal (mail|navy|marines?|air force|ballet|opera|academy|society)\b/,
     prompt: "regal royal attire with a fine sash",
   },
-  { id: "astronaut", label: "Spacesuit", match: /\bastronauts?\b|\bcosmonauts?\b|\bspaceship|\bstarship/, prompt: "a white spacesuit, helmet off and tucked under one arm" },
-  { id: "pilot", label: "Pilot's uniform", match: /\b(co-?)?pilots?\b|\baviators?\b|\bflight captain|\bairline (pilot|captain)/, unless: /\b(tv|television) pilot/, prompt: "an airline pilot's uniform with epaulettes and a peaked cap" },
+  { id: "astronaut", label: clientMsg("Spacesuit"), match: /\bastronauts?\b|\bcosmonauts?\b|\bspaceship|\bstarship/, prompt: "a white spacesuit, helmet off and tucked under one arm" },
+  { id: "pilot", label: clientMsg("Pilot's uniform"), match: /\b(co-?)?pilots?\b|\baviators?\b|\bflight captain|\bairline (pilot|captain)/, unless: /\b(tv|television) pilot/, prompt: "an airline pilot's uniform with epaulettes and a peaked cap" },
   {
     id: "captain",
     label: "Captain's uniform",
+    whole: clientMsg("Ship captain's uniform"),
     match: /\bcaptains?\b|\bskippers?\b|\bsailors?\b|\bnavy\b|\bnaval\b|\badmirals?\b|\bship\b|\byacht|\bferry/,
     unless: /\b(team|football|soccer|cricket|rugby|hockey|squad|club|debate|industry) captains?\b/,
     prompt: "a ship captain's white uniform with gold buttons and a peaked cap",
   },
-  { id: "firefighter", label: "Firefighter's gear", match: /\bfire ?fighters?\b|\bfire(man|men|woman|women)\b/, prompt: "a firefighter's turnout jacket and trousers" },
+  { id: "firefighter", label: clientMsg("Firefighter's gear"), match: /\bfire ?fighters?\b|\bfire(man|men|woman|women)\b/, prompt: "a firefighter's turnout jacket and trousers" },
   // Not every officer or deputy: "loan officer", "chief executive officer" and "deputy head" aren't police.
-  { id: "police", label: "Police uniform", match: /\bpolice|\bcops?\b|\bsheriffs?\b|\bconstables?\b|\btroopers?\b/, prompt: "a police officer's dark uniform" },
-  { id: "detective", label: "Detective's coat", match: /\bdetectives?\b|\binvestigators?\b|\bsleuths?\b|\bspy\b|\bspies\b/, prompt: "a belted trench coat over a suit" },
+  { id: "police", label: clientMsg("Police uniform"), match: /\bpolice|\bcops?\b|\bsheriffs?\b|\bconstables?\b|\btroopers?\b/, prompt: "a police officer's dark uniform" },
+  { id: "detective", label: clientMsg("Detective's coat"), match: /\bdetectives?\b|\binvestigators?\b|\bsleuths?\b|\bspy\b|\bspies\b/, prompt: "a belted trench coat over a suit" },
   // "Marine" and "general" only on their own ("a retired marine", "the general"), not "marine biologist" or "general manager".
   {
     id: "military",
     label: "Dress uniform",
+    whole: clientMsg("Military dress uniform"),
     match: /\bsoldiers?\b|\barmy\b|\bmilitary\b|\bsergeants?\b|\blieutenants?\b|\bcolonels?\b|\bmarines?\b(?!\s+[a-z])|\bmarine corps\b|\bgenerals?\b(?!\s+[a-z])|\b(army|brigadier|major) generals?\b/,
     prompt: "a military dress uniform",
   },
   {
     id: "scrubs",
     label: "Scrubs",
+    whole: clientMsg("Medical scrubs"),
     match: /\bnurses?\b|\bparamedics?\b|\bsurgeons?\b|\bmedics?\b|\bemts?\b|\bdentists?\b|\bvets?\b|\bveterinar/,
     unless: /\btree surgeons?\b|\b(war|army|navy|military|combat) vets?\b/,
     prompt: "medical scrubs",
   },
-  { id: "doctor", label: "Doctor's coat", match: /\bdoctors?\b|\bphysicians?\b|\bdr\b|\bpharmac|\bgp\b|\bgeneral practitioners?\b/, unless: /\bspin doctors?\b/, prompt: "a white doctor's coat over smart clothes, a stethoscope around the neck" },
-  { id: "lab", label: "Lab coat", match: /scien|chemist|biolog|physicist|\bresearch|\blab\b|\binventors?\b/, unless: /\b(market|user|ux) research/, prompt: "a white lab coat with safety goggles pushed up on the head" },
-  { id: "chef", label: "Chef's whites", match: /\bchefs?\b|\bcooks?\b|\bbakers?\b|\bbakery\b|\bpastry|\bpatissiers?\b|\bbutchers?\b/, prompt: "a white chef's jacket and apron" },
+  { id: "doctor", label: clientMsg("Doctor's coat"), match: /\bdoctors?\b|\bphysicians?\b|\bdr\b|\bpharmac|\bgp\b|\bgeneral practitioners?\b/, unless: /\bspin doctors?\b/, prompt: "a white doctor's coat over smart clothes, a stethoscope around the neck" },
+  { id: "lab", label: clientMsg("Lab coat"), match: /scien|chemist|biolog|physicist|\bresearch|\blab\b|\binventors?\b/, unless: /\b(market|user|ux) research/, prompt: "a white lab coat with safety goggles pushed up on the head" },
+  { id: "chef", label: clientMsg("Chef's whites"), match: /\bchefs?\b|\bcooks?\b|\bbakers?\b|\bbakery\b|\bpastry|\bpatissiers?\b|\bbutchers?\b/, prompt: "a white chef's jacket and apron" },
   {
     id: "barista",
     label: "Apron",
+    whole: clientMsg("Barista's apron"),
     match: /\bbaristas?\b|\bbartenders?\b|\bwait(er|ers|ress|resses|staff)\b|\bservers?\b(?!\s+[a-z])|\bsommeliers?\b|\bcaf[eé]|\bdiners?\b/,
     prompt: "a black shirt and a barista's apron",
   },
@@ -110,43 +121,47 @@ export const WORK_OUTFITS: readonly { id: string; label: string; match: RegExp; 
   {
     id: "mechanic",
     label: "Overalls",
+    whole: clientMsg("Work overalls"),
     match: /\bmechanics?\b|\bengineers?\b|\bplumbers?\b|\belectricians?\b|\bwelders?\b|\bbuilders?\b|\bconstruction\b|\bcarpenters?\b|\brepair|\btechnicians?\b/,
     unless:
       /\b(software|data|sound|audio|recording|prompt|ml|ai|devops|web|front-?end|back-?end|full-?stack|network|systems?|reliability|security|cloud|platform|qa|test|sales|solutions?|support|product|social|growth|marketing|search|app|website|brand|community|team|audience|body|nail|it|computer|ui|ux|game) (engineers?|builders?|technicians?)\b/,
     prompt: "work overalls with a tool belt",
   },
-  { id: "farmer", label: "Farm clothes", match: /\bfarm|\branchers?\b|\bcowboys?\b|\bcowgirls?\b|\bshepherd|\bgoat|\bhorse/, prompt: "a flannel shirt, work jeans and boots" },
-  { id: "gardener", label: "Garden apron", match: /\bgarden|\bflorists?\b|\bbotan|\blandscap|\bbonsai|\barborists?\b|\btree surgeons?\b|\bhorticultur|\bplant nurser/, prompt: "a canvas gardening apron over a rolled-sleeve shirt" },
+  { id: "farmer", label: clientMsg("Farm clothes"), match: /\bfarm|\branchers?\b|\bcowboys?\b|\bcowgirls?\b|\bshepherd|\bgoat|\bhorse/, prompt: "a flannel shirt, work jeans and boots" },
+  { id: "gardener", label: clientMsg("Garden apron"), match: /\bgarden|\bflorists?\b|\bbotan|\blandscap|\bbonsai|\barborists?\b|\btree surgeons?\b|\bhorticultur|\bplant nurser/, prompt: "a canvas gardening apron over a rolled-sleeve shirt" },
   {
     id: "artist",
-    label: "Painter's smock",
+    label: clientMsg("Painter's smock"),
     match: /\bartists?\b|\bpainters?\b|\bsculpt|\bpotters?\b|\bpottery\b|\bceramic|\billustrat/,
     unless: /\b(make-?up|tattoo|con|recording|martial|escape|trapeze|performance|voice) artists?\b/,
     prompt: "a paint-spattered smock over a t-shirt",
   },
-  { id: "musician", label: "Stage clothes", match: /\bmusicians?\b|\bguitar|\bdrummers?\b|\bsingers?\b|\bband\b|\brock ?stars?\b|\bdj\b|\brappers?\b|\bpianists?\b/, prompt: "stage clothes: a leather jacket over a band t-shirt" },
-  { id: "dancer", label: "Dance clothes", match: /\bdancers?\b|\bballet|\bballerinas?\b|\bchoreograph/, prompt: "dance rehearsal clothes: a wrap top and soft trousers" },
+  { id: "musician", label: clientMsg("Stage clothes"), match: /\bmusicians?\b|\bguitar|\bdrummers?\b|\bsingers?\b|\bband\b|\brock ?stars?\b|\bdj\b|\brappers?\b|\bpianists?\b/, prompt: "stage clothes: a leather jacket over a band t-shirt" },
+  { id: "dancer", label: clientMsg("Dance clothes"), match: /\bdancers?\b|\bballet|\bballerinas?\b|\bchoreograph/, prompt: "dance rehearsal clothes: a wrap top and soft trousers" },
   {
     id: "athlete",
     label: "Team kit",
+    whole: clientMsg("Sports team kit"),
     match: /\bathletes?\b|\bfootballers?\b|\bsoccer|\bbasketball|\btennis|\btrainers?\b|\bboxers?\b|\bswimmers?\b|\brunners?\b|\bsprinters?\b/,
     unless: /\b(dog|animal|corporate|sales|seal|bird|falcon) trainers?\b|\b(front|drug|rum|gun|film|blockade|errand)[ -]?runners?\b/,
     prompt: "a sports team kit",
   },
-  { id: "lifeguard", label: "Lifeguard kit", match: /\blifeguards?\b|\bsurf(er|ers|ing|board|boards)?\b/, prompt: "a red lifeguard t-shirt and shorts" },
-  { id: "teacher", label: "Teacher's cardigan", match: /\bteachers?\b|\bprofessors?\b|\blecturers?\b|\blibrarians?\b|\btutors?\b|\bacademic/, prompt: "a cardigan over a collared shirt and smart trousers" },
+  { id: "lifeguard", label: clientMsg("Lifeguard kit"), match: /\blifeguards?\b|\bsurf(er|ers|ing|board|boards)?\b/, prompt: "a red lifeguard t-shirt and shorts" },
+  { id: "teacher", label: clientMsg("Teacher's cardigan"), match: /\bteachers?\b|\bprofessors?\b|\blecturers?\b|\blibrarians?\b|\btutors?\b|\bacademic/, prompt: "a cardigan over a collared shirt and smart trousers" },
   {
     id: "suit",
-    label: "Business suit",
+    label: clientMsg("Business suit"),
     match: /\blawyers?\b|\battorneys?\b|\bbankers?\b|\bexecutives?\b|\bceo\b|\b(co-?)?founders?\b|\bconsultants?\b|\baccountants?\b|\bmanagers?\b|\bpoliticians?\b|brokers?\b|\banalysts?\b/,
     prompt: "a sharp tailored business suit",
   },
 ];
+
 /** Their job's outfit, from its words (lowercased), or the fallback. */
-export function workOutfit(occupation: string | null | undefined): { id: string; label: string; prompt: string } {
+export function workOutfit(occupation: string | null | undefined): Pick<LookOption, "id" | "label" | "whole" | "prompt"> {
   const t = (occupation ?? "").toLowerCase().replace(/\s+/g, " ").trim();
   const hit = t ? WORK_OUTFITS.find((w) => w.match.test(t) && !w.unless?.test(t)) : undefined;
-  return hit ?? { id: "work", label: "Work clothes", prompt: WORK_FALLBACK };
+
+  return hit ?? { id: "work", label: clientMsg("Work clothes"), prompt: WORK_FALLBACK };
 }
 /** Whether their job has an outfit of its own (not the smart work clothes every other job gets). */
 export const hasWorkOutfit = (occupation: string | null | undefined): boolean => workOutfit(occupation).id !== "work";
@@ -156,187 +171,187 @@ const dressed = (o: LookOption, gender: Gender, occupation?: string | null): str
 export const LOOK_STEPS: readonly LookStep[] = [
   {
     id: "gender",
-    title: "Woman or man?",
+    title: clientMsg("Woman or man?"),
     options: [
-      { id: "woman", label: "Woman", prompt: "" },
-      { id: "man", label: "Man", prompt: "" },
+      { id: "woman", label: clientMsg("Woman"), prompt: "" },
+      { id: "man", label: clientMsg("Man"), prompt: "" },
     ],
   },
   {
     id: "style",
-    title: "Choose a style",
+    title: clientMsg("Choose a style"),
     options: [
-      { id: "realistic", label: "Realistic", prompt: "photorealistic" },
-      { id: "anime", label: "Anime", prompt: "anime" },
+      { id: "realistic", label: clientMsg("Realistic"), prompt: "photorealistic" },
+      { id: "anime", label: clientMsg("Anime"), prompt: "anime" },
       // The house look (lib/art-style.ts): painterly, semi-realistic. Drawn, so After Dark leaves it out, as it does anime.
       { id: "semi_real", label: "2.5D", prompt: "painterly 2.5D" },
     ],
   },
   {
     id: "ethnicity",
-    title: "Choose an ethnicity",
+    title: clientMsg("Choose an ethnicity"),
     options: [
-      { id: "caucasian", label: "Caucasian", prompt: "Caucasian {who} with fair skin and European features" },
-      { id: "asian", label: "Asian", prompt: "East Asian {who} with light golden skin and East Asian features" },
-      { id: "south_asian", label: "South Asian", prompt: "South Asian {who} with warm brown skin and South Asian features" },
-      { id: "black", label: "Black / Afro", prompt: "Black {who} with deep brown skin and African features" },
-      { id: "latina", label: "Latina", labelMan: "Latino", prompt: "Latin American {who} with warm tan skin and Latin features" },
-      { id: "arab", label: "Arab", prompt: "Arab {who} with olive skin and Middle Eastern features" },
+      { id: "caucasian", label: "Caucasian", whole: clientMsg("Caucasian woman"), wholeMan: clientMsg("Caucasian man"), prompt: "Caucasian {who} with fair skin and European features" },
+      { id: "asian", label: "Asian", whole: clientMsg("East Asian woman"), wholeMan: clientMsg("East Asian man"), prompt: "East Asian {who} with light golden skin and East Asian features" },
+      { id: "south_asian", label: "South Asian", whole: clientMsg("South Asian woman"), wholeMan: clientMsg("South Asian man"), prompt: "South Asian {who} with warm brown skin and South Asian features" },
+      { id: "black", label: "Black / Afro", whole: clientMsg("Black woman"), wholeMan: clientMsg("Black man"), prompt: "Black {who} with deep brown skin and African features" },
+      { id: "latina", label: "Latina", labelMan: "Latino", whole: clientMsg("Latina woman"), wholeMan: clientMsg("Latino man"), prompt: "Latin American {who} with warm tan skin and Latin features" },
+      { id: "arab", label: "Arab", whole: clientMsg("Arab woman"), wholeMan: clientMsg("Arab man"), prompt: "Arab {who} with olive skin and Middle Eastern features" },
     ],
   },
   // The age step is a row of numbers (it sets the sheet's age), not pictures.
   { id: "age", title: "How old do they look?", options: [] },
   {
     id: "eyes",
-    title: "Choose an eye colour",
+    title: clientMsg("Choose an eye colour"),
     options: [
-      { id: "brown", label: "Brown", prompt: "warm dark brown eyes" },
-      { id: "blue", label: "Blue", prompt: "bright clear blue eyes" },
-      { id: "green", label: "Green", prompt: "vivid green eyes" },
-      { id: "hazel", label: "Hazel", prompt: "hazel eyes, green-gold with brown flecks" },
-      { id: "grey", label: "Grey", prompt: "pale steel-grey eyes" },
+      { id: "brown", label: "Brown", whole: clientMsg("Brown eyes"), prompt: "warm dark brown eyes" },
+      { id: "blue", label: "Blue", whole: clientMsg("Blue eyes"), prompt: "bright clear blue eyes" },
+      { id: "green", label: "Green", whole: clientMsg("Green eyes"), prompt: "vivid green eyes" },
+      { id: "hazel", label: "Hazel", whole: clientMsg("Hazel eyes"), prompt: "hazel eyes, green-gold with brown flecks" },
+      { id: "grey", label: "Grey", whole: clientMsg("Grey eyes"), prompt: "pale steel-grey eyes" },
     ],
   },
   {
     id: "hair_style",
-    title: "Choose a hair style",
+    title: clientMsg("Choose a hair style"),
     options: [
-      { id: "straight", label: "Straight", prompt: "long straight {color}hair falling past the shoulders" },
-      { id: "bangs", label: "Bangs", prompt: "shoulder-length {color}hair with full blunt bangs across the forehead" },
-      { id: "curly", label: "Curly", prompt: "long voluminous curly {color}hair" },
-      { id: "bun", label: "Bun", prompt: "{color}hair pulled up into a neat high bun" },
-      { id: "short", label: "Short", prompt: "a short chin-length {color}bob" },
-      { id: "ponytail", label: "Ponytail", prompt: "{color}hair tied back in a long high ponytail" },
+      { id: "straight", label: "Straight", whole: clientMsg("Straight hair"), prompt: "long straight {color}hair falling past the shoulders" },
+      { id: "bangs", label: "Bangs", whole: clientMsg("Hair with bangs"), prompt: "shoulder-length {color}hair with full blunt bangs across the forehead" },
+      { id: "curly", label: "Curly", whole: clientMsg("Curly hair"), prompt: "long voluminous curly {color}hair" },
+      { id: "bun", label: "Bun", whole: clientMsg("Hair in a bun"), prompt: "{color}hair pulled up into a neat high bun" },
+      { id: "short", label: "Short", whole: clientMsg("Short hair"), prompt: "a short chin-length {color}bob" },
+      { id: "ponytail", label: clientMsg("Ponytail"), prompt: "{color}hair tied back in a long high ponytail" },
     ],
     optionsMan: [
-      { id: "short", label: "Short", prompt: "short neat textured {color}hair" },
-      { id: "buzz", label: "Buzz cut", prompt: "a very short even {color}buzz cut" },
-      { id: "slicked", label: "Slicked back", prompt: "medium-length {color}hair slicked back neatly" },
-      { id: "curly", label: "Curly", prompt: "short thick curly {color}hair" },
-      { id: "long", label: "Long", prompt: "shoulder-length loose wavy {color}hair" },
-      { id: "bun", label: "Man bun", prompt: "long {color}hair tied up in a loose bun" },
+      { id: "short", label: "Short", whole: clientMsg("Short hair"), prompt: "short neat textured {color}hair" },
+      { id: "buzz", label: clientMsg("Buzz cut"), prompt: "a very short even {color}buzz cut" },
+      { id: "slicked", label: "Slicked back", whole: clientMsg("Slicked-back hair"), prompt: "medium-length {color}hair slicked back neatly" },
+      { id: "curly", label: "Curly", whole: clientMsg("Curly hair"), prompt: "short thick curly {color}hair" },
+      { id: "long", label: "Long", whole: clientMsg("Long hair"), prompt: "shoulder-length loose wavy {color}hair" },
+      { id: "bun", label: "Man bun", whole: clientMsg("Hair in a bun"), prompt: "long {color}hair tied up in a loose bun" },
     ],
   },
   {
     id: "hair_color",
-    title: "Choose a hair colour",
+    title: clientMsg("Choose a hair colour"),
     options: [
-      { id: "brunette", label: "Brunette", prompt: "rich chocolate-brown" },
-      { id: "blonde", label: "Blonde", prompt: "golden blonde" },
-      { id: "black", label: "Black", prompt: "glossy jet-black" },
-      { id: "red", label: "Red", prompt: "copper-red" },
-      { id: "silver", label: "Silver", prompt: "silver-grey" },
-      { id: "pink", label: "Pink", prompt: "pastel pink" },
-      { id: "blue", label: "Blue", prompt: "deep blue" },
+      { id: "brunette", label: "Brunette", whole: clientMsg("Brown hair"), prompt: "rich chocolate-brown" },
+      { id: "blonde", label: "Blonde", whole: clientMsg("Blonde hair"), prompt: "golden blonde" },
+      { id: "black", label: "Black", whole: clientMsg("Black hair"), prompt: "glossy jet-black" },
+      { id: "red", label: "Red", whole: clientMsg("Red hair"), prompt: "copper-red" },
+      { id: "silver", label: "Silver", whole: clientMsg("Silver hair"), prompt: "silver-grey" },
+      { id: "pink", label: "Pink", whole: clientMsg("Pink hair"), prompt: "pastel pink" },
+      { id: "blue", label: "Blue", whole: clientMsg("Blue hair"), prompt: "deep blue" },
     ],
   },
   {
     id: "body",
-    title: "Choose a body type",
+    title: clientMsg("Choose a body type"),
     options: [
-      { id: "slim", label: "Slim", prompt: "a slim slender build" },
-      { id: "athletic", label: "Athletic", prompt: "a toned athletic build" },
-      { id: "average", label: "Average", prompt: "an average medium build" },
-      { id: "curvy", label: "Curvy", prompt: "a curvy hourglass figure with full hips" },
-      { id: "plus", label: "Plus-size", prompt: "a plus-size full-figured build" },
+      { id: "slim", label: "Slim", whole: clientMsg("Slim build"), prompt: "a slim slender build" },
+      { id: "athletic", label: "Athletic", whole: clientMsg("Athletic build"), prompt: "a toned athletic build" },
+      { id: "average", label: "Average", whole: clientMsg("Average build"), prompt: "an average medium build" },
+      { id: "curvy", label: "Curvy", whole: clientMsg("Curvy figure"), prompt: "a curvy hourglass figure with full hips" },
+      { id: "plus", label: "Plus-size", whole: clientMsg("Plus-size figure"), prompt: "a plus-size full-figured build" },
     ],
     optionsMan: [
-      { id: "slim", label: "Slim", prompt: "a slim lean build" },
-      { id: "athletic", label: "Athletic", prompt: "a toned athletic build with defined shoulders" },
-      { id: "average", label: "Average", prompt: "an average medium build" },
-      { id: "muscular", label: "Muscular", prompt: "a broad heavily muscular build" },
-      { id: "stocky", label: "Stocky", prompt: "a stocky solid build with a soft middle" },
+      { id: "slim", label: "Slim", whole: clientMsg("Slim build"), prompt: "a slim lean build" },
+      { id: "athletic", label: "Athletic", whole: clientMsg("Athletic build"), prompt: "a toned athletic build with defined shoulders" },
+      { id: "average", label: "Average", whole: clientMsg("Average build"), prompt: "an average medium build" },
+      { id: "muscular", label: "Muscular", whole: clientMsg("Muscular build"), prompt: "a broad heavily muscular build" },
+      { id: "stocky", label: "Stocky", whole: clientMsg("Stocky build"), prompt: "a stocky solid build with a soft middle" },
     ],
   },
   {
     id: "breasts",
-    title: "Choose a bust size",
+    title: clientMsg("Choose a bust size"),
     only: "woman",
     options: [
-      { id: "small", label: "Small", prompt: "a small bust" },
-      { id: "medium", label: "Medium", prompt: "a medium bust" },
-      { id: "large", label: "Large", prompt: "a large full bust" },
-      { id: "xl", label: "Extra large", prompt: "a very large full bust" },
+      { id: "small", label: "Small", whole: clientMsg("Small bust"), prompt: "a small bust" },
+      { id: "medium", label: "Medium", whole: clientMsg("Medium bust"), prompt: "a medium bust" },
+      { id: "large", label: "Large", whole: clientMsg("Large bust"), prompt: "a large full bust" },
+      { id: "xl", label: "Extra large", whole: clientMsg("Extra large bust"), prompt: "a very large full bust" },
     ],
   },
   {
     id: "butt",
-    title: "Choose a butt size",
+    title: clientMsg("Choose a butt size"),
     only: "woman",
     afterDark: true,
     options: [
-      { id: "small", label: "Small", prompt: "a small pert butt" },
-      { id: "medium", label: "Medium", prompt: "a round medium butt" },
-      { id: "large", label: "Large", prompt: "a large full round butt" },
+      { id: "small", label: "Small", whole: clientMsg("Small butt"), prompt: "a small pert butt" },
+      { id: "medium", label: "Medium", whole: clientMsg("Medium butt"), prompt: "a round medium butt" },
+      { id: "large", label: "Large", whole: clientMsg("Large butt"), prompt: "a large full round butt" },
     ],
   },
   {
     id: "facial_hair",
-    title: "Choose facial hair",
+    title: clientMsg("Choose facial hair"),
     only: "man",
     options: [
-      { id: "clean", label: "Clean-shaven", prompt: "a clean-shaven face" },
-      { id: "stubble", label: "Stubble", prompt: "light even stubble" },
-      { id: "short_beard", label: "Short beard", prompt: "a short neatly trimmed beard" },
-      { id: "full_beard", label: "Full beard", prompt: "a full thick beard" },
-      { id: "moustache", label: "Moustache", prompt: "a groomed moustache and no beard" },
+      { id: "clean", label: clientMsg("Clean-shaven"), prompt: "a clean-shaven face" },
+      { id: "stubble", label: clientMsg("Stubble"), prompt: "light even stubble" },
+      { id: "short_beard", label: clientMsg("Short beard"), prompt: "a short neatly trimmed beard" },
+      { id: "full_beard", label: clientMsg("Full beard"), prompt: "a full thick beard" },
+      { id: "moustache", label: clientMsg("Moustache"), prompt: "a groomed moustache and no beard" },
     ],
   },
   {
     id: "outfit",
-    title: "Choose an outfit",
+    title: clientMsg("Choose an outfit"),
     options: [
-      { id: "casual", label: "Casual", prompt: "a fitted white t-shirt and blue jeans" },
-      { id: "smart", label: "Smart", prompt: "a tailored blazer over a silk blouse and trousers" },
-      { id: "sporty", label: "Sporty", prompt: "a matching sports top and leggings" },
-      { id: "evening", label: "Evening", prompt: "an elegant floor-length satin evening dress" },
+      { id: "casual", label: "Casual", whole: clientMsg("Casual clothes"), prompt: "a fitted white t-shirt and blue jeans" },
+      { id: "smart", label: "Smart", whole: clientMsg("Smart clothes"), prompt: "a tailored blazer over a silk blouse and trousers" },
+      { id: "sporty", label: "Sporty", whole: clientMsg("Sports clothes"), prompt: "a matching sports top and leggings" },
+      { id: "evening", label: "Evening", whole: clientMsg("Evening wear"), prompt: "an elegant floor-length satin evening dress" },
       // Not the oversized hoodie the men's tile wears: on a woman it read young, and the age check refused the tile.
-      { id: "street", label: "Streetwear", prompt: "a cropped bomber jacket over a fitted top, wide-leg cargo trousers and chunky sneakers" },
-      { id: "swim", label: "Swimwear", prompt: "a one-piece swimsuit" },
-      { id: "cocktail", label: "Cocktail", prompt: "a fitted little black cocktail dress and heels" },
-      { id: "summer", label: "Summer", prompt: "a light floral sundress and sandals" },
-      { id: "cozy", label: "Cozy", prompt: "a chunky cream knit sweater and jeans" },
-      { id: "rocker", label: "Rocker", prompt: "a black leather jacket, a band t-shirt and ripped jeans" },
-      { id: "boho", label: "Boho", prompt: "a flowing boho maxi skirt, a loose embroidered blouse and layered necklaces" },
-      { id: "gothic", label: "Gothic", prompt: "all-black gothic clothes: a lace blouse, a long black skirt and lace-up boots" },
-      { id: "preppy", label: "Preppy", prompt: "a cable-knit sweater draped over a collared shirt and tailored trousers" },
-      { id: "vintage", label: "Vintage", prompt: "a 1950s-style polka-dot swing dress" },
-      { id: "western", label: "Western", prompt: "a denim shirt, jeans, cowboy boots and a cowboy hat" },
-      { id: "work", label: "Work clothes", prompt: WORK_FALLBACK },
+      { id: "street", label: clientMsg("Streetwear"), prompt: "a cropped bomber jacket over a fitted top, wide-leg cargo trousers and chunky sneakers" },
+      { id: "swim", label: clientMsg("Swimwear"), prompt: "a one-piece swimsuit" },
+      { id: "cocktail", label: "Cocktail", whole: clientMsg("Cocktail party clothes"), prompt: "a fitted little black cocktail dress and heels" },
+      { id: "summer", label: "Summer", whole: clientMsg("Summer clothes"), prompt: "a light floral sundress and sandals" },
+      { id: "cozy", label: "Cozy", whole: clientMsg("Cozy clothes"), prompt: "a chunky cream knit sweater and jeans" },
+      { id: "rocker", label: "Rocker", whole: clientMsg("Rocker clothes"), prompt: "a black leather jacket, a band t-shirt and ripped jeans" },
+      { id: "boho", label: "Boho", whole: clientMsg("Boho clothes"), prompt: "a flowing boho maxi skirt, a loose embroidered blouse and layered necklaces" },
+      { id: "gothic", label: "Gothic", whole: clientMsg("Gothic clothes"), prompt: "all-black gothic clothes: a lace blouse, a long black skirt and lace-up boots" },
+      { id: "preppy", label: "Preppy", whole: clientMsg("Preppy clothes"), prompt: "a cable-knit sweater draped over a collared shirt and tailored trousers" },
+      { id: "vintage", label: "Vintage", whole: clientMsg("Vintage clothes"), prompt: "a 1950s-style polka-dot swing dress" },
+      { id: "western", label: "Western", whole: clientMsg("Cowboy clothes"), prompt: "a denim shirt, jeans, cowboy boots and a cowboy hat" },
+      { id: "work", label: clientMsg("Work clothes"), prompt: WORK_FALLBACK },
     ],
     optionsMan: [
-      { id: "casual", label: "Casual", prompt: "a fitted white t-shirt and blue jeans" },
-      { id: "smart", label: "Smart", prompt: "a tailored navy suit with an open-collar shirt" },
-      { id: "sporty", label: "Sporty", prompt: "a fitted training t-shirt and joggers" },
-      { id: "evening", label: "Evening", prompt: "a black tuxedo with a bow tie" },
-      { id: "street", label: "Streetwear", prompt: "an oversized hoodie, cargo trousers and sneakers" },
-      { id: "swim", label: "Swimwear", prompt: "swim shorts, shirtless" },
-      { id: "cocktail", label: "Cocktail", prompt: "a dark velvet blazer over a black shirt" },
-      { id: "summer", label: "Summer", prompt: "a linen shirt, chino shorts and loafers" },
-      { id: "cozy", label: "Cozy", prompt: "a chunky cream knit sweater and jeans" },
-      { id: "rocker", label: "Rocker", prompt: "a black leather jacket, a band t-shirt and ripped jeans" },
-      { id: "boho", label: "Boho", prompt: "an open linen shirt, beaded bracelets and loose trousers" },
-      { id: "gothic", label: "Gothic", prompt: "all-black gothic clothes: a long black coat, a high-collared shirt and boots" },
-      { id: "preppy", label: "Preppy", prompt: "a cable-knit sweater over a collared shirt and chinos" },
-      { id: "vintage", label: "Vintage", prompt: "a 1950s-style suit with braces and a fedora" },
-      { id: "western", label: "Western", prompt: "a denim shirt, jeans, cowboy boots and a cowboy hat" },
-      { id: "work", label: "Work clothes", prompt: WORK_FALLBACK },
+      { id: "casual", label: "Casual", whole: clientMsg("Casual clothes"), prompt: "a fitted white t-shirt and blue jeans" },
+      { id: "smart", label: "Smart", whole: clientMsg("Smart clothes"), prompt: "a tailored navy suit with an open-collar shirt" },
+      { id: "sporty", label: "Sporty", whole: clientMsg("Sports clothes"), prompt: "a fitted training t-shirt and joggers" },
+      { id: "evening", label: "Evening", whole: clientMsg("Evening wear"), prompt: "a black tuxedo with a bow tie" },
+      { id: "street", label: clientMsg("Streetwear"), prompt: "an oversized hoodie, cargo trousers and sneakers" },
+      { id: "swim", label: clientMsg("Swimwear"), prompt: "swim shorts, shirtless" },
+      { id: "cocktail", label: "Cocktail", whole: clientMsg("Cocktail party clothes"), prompt: "a dark velvet blazer over a black shirt" },
+      { id: "summer", label: "Summer", whole: clientMsg("Summer clothes"), prompt: "a linen shirt, chino shorts and loafers" },
+      { id: "cozy", label: "Cozy", whole: clientMsg("Cozy clothes"), prompt: "a chunky cream knit sweater and jeans" },
+      { id: "rocker", label: "Rocker", whole: clientMsg("Rocker clothes"), prompt: "a black leather jacket, a band t-shirt and ripped jeans" },
+      { id: "boho", label: "Boho", whole: clientMsg("Boho clothes"), prompt: "an open linen shirt, beaded bracelets and loose trousers" },
+      { id: "gothic", label: "Gothic", whole: clientMsg("Gothic clothes"), prompt: "all-black gothic clothes: a long black coat, a high-collared shirt and boots" },
+      { id: "preppy", label: "Preppy", whole: clientMsg("Preppy clothes"), prompt: "a cable-knit sweater over a collared shirt and chinos" },
+      { id: "vintage", label: "Vintage", whole: clientMsg("Vintage clothes"), prompt: "a 1950s-style suit with braces and a fedora" },
+      { id: "western", label: "Western", whole: clientMsg("Cowboy clothes"), prompt: "a denim shirt, jeans, cowboy boots and a cowboy hat" },
+      { id: "work", label: clientMsg("Work clothes"), prompt: WORK_FALLBACK },
     ],
   },
 ];
 
 /** After Dark's outfits, which replace the outfit step's options on that tab. */
 export const AFTER_DARK_OUTFITS: readonly LookOption[] = [
-  { id: "lingerie", label: "Lingerie", prompt: "black lace lingerie" },
-  { id: "bikini", label: "Bikini", prompt: "a tiny string bikini" },
-  { id: "robe", label: "Robe", prompt: "an open silk robe" },
-  { id: "nude", label: "Nude", prompt: "fully nude" },
+  { id: "lingerie", label: clientMsg("Lingerie"), prompt: "black lace lingerie" },
+  { id: "bikini", label: clientMsg("Bikini"), prompt: "a tiny string bikini" },
+  { id: "robe", label: "Robe", whole: clientMsg("Silk robe"), prompt: "an open silk robe" },
+  { id: "nude", label: "Nude", whole: clientMsg("No clothes"), prompt: "fully nude" },
 ];
 export const AFTER_DARK_OUTFITS_MAN: readonly LookOption[] = [
-  { id: "briefs", label: "Briefs", prompt: "only tight black briefs" },
-  { id: "towel", label: "Towel", prompt: "only a white towel around the waist" },
-  { id: "robe", label: "Robe", prompt: "an open silk robe" },
-  { id: "nude", label: "Nude", prompt: "fully nude" },
+  { id: "briefs", label: "Briefs", whole: clientMsg("Men's briefs"), prompt: "only tight black briefs" },
+  { id: "towel", label: "Towel", whole: clientMsg("Just a towel"), prompt: "only a white towel around the waist" },
+  { id: "robe", label: "Robe", whole: clientMsg("Silk robe"), prompt: "an open silk robe" },
+  { id: "nude", label: "Nude", whole: clientMsg("No clothes"), prompt: "fully nude" },
 ];
 
 /** The steps a gender walks through on a tab, in order. */
@@ -353,6 +368,9 @@ export function optionsFor(step: LookStep, gender: Gender, afterDark = false): r
 export const optionLabel = (o: LookOption, gender: Gender): string => (gender === "man" && o.labelMan) || o.label;
 export const optionPrompt = (o: LookOption, gender: Gender): string => (gender === "man" && o.promptMan) || o.prompt;
 
+/** An option's name as the reader reads it (`optionLabel` in English). */
+export const optionIn = (t: T, o: LookOption, gender: Gender): string => labelIn(t, { label: optionLabel(o, gender), whole: (gender === "man" && o.wholeMan) || o.whole });
+
 /* ------------------------------------------ the finer details ------------------------------------------ */
 
 /**
@@ -364,79 +382,81 @@ export const optionPrompt = (o: LookOption, gender: Gender): string => (gender =
  */
 export const LOOK_DETAIL_IDS = ["skin_tone", "marks", "makeup", "glasses", "piercings", "tattoos", "body_hair", "grooming"] as const;
 export type LookDetailId = (typeof LOOK_DETAIL_IDS)[number];
-export type LookDetail = { id: LookDetailId; title: string; only?: Gender; afterDark?: true; options: readonly LookOption[] };
+
+export type LookDetail = { id: LookDetailId; title: string; whole?: string; only?: Gender; afterDark?: true; options: readonly LookOption[] };
 
 export const LOOK_DETAILS: readonly LookDetail[] = [
   {
     id: "skin_tone",
-    title: "Skin shade",
+    title: clientMsg("Skin shade"),
     options: [
-      { id: "lighter", label: "Lighter", prompt: "a lighter skin tone" },
-      { id: "deeper", label: "Deeper", prompt: "a deeper skin tone" },
+      { id: "lighter", label: "Lighter", whole: clientMsg("Lighter skin"), prompt: "a lighter skin tone" },
+      { id: "deeper", label: "Deeper", whole: clientMsg("Deeper skin tone"), prompt: "a deeper skin tone" },
     ],
   },
   {
     id: "marks",
-    title: "Freckles or a beauty mark",
+    title: clientMsg("Freckles or a beauty mark"),
     options: [
-      { id: "freckles", label: "Freckles", prompt: "a light dusting of freckles across the nose and cheeks" },
-      { id: "lots", label: "Lots of freckles", prompt: "lots of freckles across the face and shoulders" },
-      { id: "beauty_mark", label: "Beauty mark", prompt: "a small beauty mark above the lip" },
+      { id: "freckles", label: clientMsg("Freckles"), prompt: "a light dusting of freckles across the nose and cheeks" },
+      { id: "lots", label: clientMsg("Lots of freckles"), prompt: "lots of freckles across the face and shoulders" },
+      { id: "beauty_mark", label: clientMsg("Beauty mark"), prompt: "a small beauty mark above the lip" },
     ],
   },
   {
     id: "makeup",
-    title: "Makeup",
+    title: clientMsg("Makeup"),
     options: [
-      { id: "natural", label: "Natural", prompt: "natural barely-there makeup" },
-      { id: "glam", label: "Glam", prompt: "glamorous makeup with winged eyeliner and red lipstick" },
-      { id: "smoky", label: "Smoky eyes", prompt: "dark smoky eye makeup" },
+      { id: "natural", label: "Natural", whole: clientMsg("Natural makeup"), prompt: "natural barely-there makeup" },
+      { id: "glam", label: "Glam", whole: clientMsg("Glamorous makeup"), prompt: "glamorous makeup with winged eyeliner and red lipstick" },
+      { id: "smoky", label: clientMsg("Smoky eyes"), prompt: "dark smoky eye makeup" },
     ],
   },
   {
     id: "glasses",
-    title: "Glasses",
+    title: clientMsg("Glasses"),
     options: [
-      { id: "wire", label: "Wire frames", prompt: "thin round wire-framed glasses" },
-      { id: "thick", label: "Thick frames", prompt: "thick black-framed glasses" },
+      { id: "wire", label: "Wire frames", whole: clientMsg("Wire-framed glasses"), prompt: "thin round wire-framed glasses" },
+      { id: "thick", label: "Thick frames", whole: clientMsg("Thick-framed glasses"), prompt: "thick black-framed glasses" },
     ],
   },
   {
     id: "piercings",
-    title: "Piercings",
+    title: clientMsg("Piercings"),
     options: [
-      { id: "ears", label: "Earrings", prompt: "small gold hoop earrings" },
-      { id: "nose", label: "Nose stud", prompt: "a small nose stud" },
-      { id: "several", label: "Several", prompt: "several ear piercings and a small nose ring" },
+      { id: "ears", label: clientMsg("Earrings"), prompt: "small gold hoop earrings" },
+      { id: "nose", label: clientMsg("Nose stud"), prompt: "a small nose stud" },
+      { id: "several", label: "Several", whole: clientMsg("Several piercings"), prompt: "several ear piercings and a small nose ring" },
     ],
   },
   {
     id: "tattoos",
-    title: "Tattoos",
+    title: clientMsg("Tattoos"),
     options: [
-      { id: "small", label: "One small", prompt: "one small fine-line tattoo on the inner wrist" },
-      { id: "few", label: "A few", prompt: "a few small tattoos on the arms" },
-      { id: "sleeve", label: "Sleeve", prompt: "a full sleeve tattoo covering one arm" },
+      { id: "small", label: "One small", whole: clientMsg("One small tattoo"), prompt: "one small fine-line tattoo on the inner wrist" },
+      { id: "few", label: "A few", whole: clientMsg("A few tattoos"), prompt: "a few small tattoos on the arms" },
+      { id: "sleeve", label: "Sleeve", whole: clientMsg("Sleeve tattoo"), prompt: "a full sleeve tattoo covering one arm" },
     ],
   },
   {
     id: "body_hair",
-    title: "Chest hair",
+    title: clientMsg("Chest hair"),
     only: "man",
     options: [
-      { id: "smooth", label: "Smooth", prompt: "a smooth hairless chest" },
-      { id: "light", label: "Light", prompt: "a lightly hairy chest" },
-      { id: "hairy", label: "Hairy", prompt: "a hairy chest" },
+      { id: "smooth", label: "Smooth", whole: clientMsg("Smooth chest"), prompt: "a smooth hairless chest" },
+      { id: "light", label: "Light", whole: clientMsg("Light chest hair"), prompt: "a lightly hairy chest" },
+      { id: "hairy", label: "Hairy", whole: clientMsg("Hairy chest"), prompt: "a hairy chest" },
     ],
   },
   {
     id: "grooming",
     title: "Grooming",
+    whole: clientMsg("Intimate grooming"),
     afterDark: true,
     options: [
-      { id: "shaved", label: "Shaved", prompt: "a completely shaved pubic area" },
-      { id: "trimmed", label: "Trimmed", prompt: "neatly trimmed pubic hair" },
-      { id: "natural", label: "Natural", prompt: "natural untrimmed pubic hair" },
+      { id: "shaved", label: "Shaved", whole: clientMsg("Fully shaved"), prompt: "a completely shaved pubic area" },
+      { id: "trimmed", label: "Trimmed", whole: clientMsg("Neatly trimmed"), prompt: "neatly trimmed pubic hair" },
+      { id: "natural", label: "Natural", whole: clientMsg("Left natural"), prompt: "natural untrimmed pubic hair" },
     ],
   },
 ];
@@ -628,6 +648,33 @@ function appearanceLine(l: Looks | undefined, noun: boolean): string {
   const kept: string[] = [];
   for (const p of parts) if ([...kept, p].join(", ").length <= 140) kept.push(p);
   return kept.join(", ");
+}
+
+/**
+ * A look for the page to show: the appearance line in English, which is what's saved and what pictures are drawn from, and
+ * in any other language the names of the picks that line is made of, in its order.
+ */
+export function looksInWords(l: Looks | undefined, { t, locale }: Words): string {
+  if (locale === DEFAULT_LOCALE) return looksAppearance(l);
+
+  if (!l?.gender) return "";
+
+  const g = l.gender;
+  const style = artStyleFrom(l.style);
+  const detail = (id: LookDetailId, picked: string | undefined) => LOOK_DETAILS.find((d) => d.id === id)?.options.find((o) => o.id === picked);
+
+  const picks = [
+    pick("ethnicity", g, l.ethnicity),
+    detail("skin_tone", l.skin_tone),
+    pick("hair_style", g, l.hair_style),
+    pick("hair_color", g, l.hair_color),
+    pick("eyes", g, l.eyes),
+    pick("facial_hair", g, l.facial_hair),
+    pick("body", g, l.body),
+    ...(["marks", "makeup", "glasses", "piercings", "tattoos"] as const).map((id) => detail(id, l[id])),
+  ];
+
+  return [STYLE_WORDS[style].appearance && t(ART_STYLE_LABEL[style]), ...picks.map((o) => o && optionIn(t, o, g))].filter(Boolean).join(" · ");
 }
 
 /**

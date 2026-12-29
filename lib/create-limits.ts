@@ -13,6 +13,7 @@
 import type { Db } from "./db";
 import { isSignedInAdmin } from "./admins";
 import { isInternalRequest } from "./http";
+import { msg } from "./i18n/translate";
 import { atLimit, countHit, overLimit, overPersonLimit, visitorKey } from "./limits";
 
 /** Characters saved per visitor: an address (lib/limits.ts visitorKey) on the web, the agent over MCP. */
@@ -46,23 +47,24 @@ export function createCheckAllLimits(env: Record<string, string | undefined> = p
   };
 }
 
+/** `message` is in English: the route says it in the asker's language (lib/i18n/server.ts askedT). */
 export type CreateRefusal = { status: 429; body: { error: string; message: string } };
 
 const MINE = {
   error: "too_many_characters",
-  message: "That's a lot of new characters from here today. Your saved ones are all still here: try again tomorrow.",
+  message: msg("That's a lot of new characters from here today. Your saved ones are all still here: try again tomorrow."),
 };
 const CHECKS = {
   error: "too_many_checks",
-  message: "That's a lot of checks in a short time. Give it a little while, then try again.",
+  message: msg("That's a lot of checks in a short time. Give it a little while, then try again."),
 };
 const NETWORK = {
   error: "too_many_characters",
-  message: "Lots of people on your network are making characters right now. Your draft is still in this tab: try again in a few minutes.",
+  message: msg("Lots of people on your network are making characters right now. Your draft is still in this tab: try again in a few minutes."),
 };
 const EVERYONE = {
   error: "creates_paused",
-  message: "So many characters are being made right now that the show is taking a short breather. Try again in a little while.",
+  message: msg("So many characters are being made right now that the show is taking a short breather. Try again in a little while."),
 };
 
 /** Whether this identity is the show's own: an admin signed in, or an agent linked to an admin's account. */

@@ -44,14 +44,14 @@ describe("what's past PG in another language (lib/pg-abroad.ts)", () => {
     for (const line of lines) expect(explicitAbroad(line), line).toBeNull();
   });
 
-  it("trips on nothing the site itself says in seven languages, but the line that says what After Dark is", () => {
+  it("trips on nothing the site itself says in seven languages, but the line that says what After Dark is and two outfits on its own tab of the builder", () => {
     const tripped = LOCALES.flatMap((l) => {
       const words = catalogFor(l);
 
       return words ? Object.entries({ ...words.server, ...words.client }).flatMap(([en, said]) => (explicitAbroad(said) ? [en] : [])) : [];
     });
 
-    expect(new Set(tripped.map((en) => en.slice(0, 40)))).toEqual(new Set(["After Dark is {b}: sex scenes, nude pict"]));
+    expect(new Set(tripped.map((en) => en.slice(0, 40)))).toEqual(new Set(["After Dark is {b}: sex scenes, nude pict", "Lingerie", "No clothes"]));
   });
 
   it("never lets an age through as family talk beside it", () => {

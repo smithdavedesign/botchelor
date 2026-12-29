@@ -79,8 +79,9 @@ describe("the creator's Next label and examples", () => {
     const src = readFileSync("app/create/CreateWizard.tsx", "utf8");
     expect(src).toContain("const nextStep = nextOnTrack(track, step);");
     // Every "Next: …" button names the track's next step: the editor's, the wizard's and the quiet one beside "Go back to".
-    expect(src.match(/wizard-next-label">: \{tr\(labels\[nextStep\] \?\? ""\)\}/g)).toHaveLength(3);
-    expect(src.match(/wizard-next-label/g)).toHaveLength(3);
+    expect(src).toContain('tr(": {step}", { step: tr(labels[nextStep] ?? "") })');
+    expect(src.match(/wizard-next-label/g)).toHaveLength(1);
+    expect(src.match(/\bnextLabel\}/g)).toHaveLength(3);
     expect(src).not.toContain("labels[step + 1]");
   });
 

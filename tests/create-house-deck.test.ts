@@ -10,7 +10,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import DeckPreview from "@/app/create/DeckPreview";
 import HouseDeck, { firstNames, HouseStrip } from "@/app/create/HouseDeck";
-import { HOUSE_DECK_IDS, houseDeckCards } from "@/lib/house-deck";
+import { HOUSE_CHARACTERS } from "@/lib/house";
+import { HOUSE_DECK_IDS, houseDeckCards, type DeckCard } from "@/lib/house-deck";
+import { tFor } from "@/lib/i18n/server";
 
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -32,6 +34,20 @@ describe("houseDeckCards", () => {
       expect(existsSync(join(root, "public", c.portrait ?? "")), c.id).toBe(true);
       expect(c.traits).toHaveLength(3);
     }
+  });
+
+  it("says what lib/house.ts has each of them say, and all of it in the reader's language", () => {
+    const said = ({ bio, traits, want, dealbreaker }: Pick<DeckCard, "bio" | "traits" | "want" | "dealbreaker">) => [bio, ...traits, want, dealbreaker];
+    const words = HOUSE_DECK_IDS.flatMap((id) => HOUSE_CHARACTERS.filter((c) => c.id === id).flatMap(said));
+
+    expect(cards.flatMap(said)).toEqual(words);
+    expect(houseDeckCards((line) => `«${line}»`).flatMap(said)).toEqual(words.map((line) => `«${line}»`));
+  });
+
+  it("says a trait in the form that fits whose it is", () => {
+    const [juniper, dex, sable] = houseDeckCards(tFor("fr"));
+
+    expect([juniper.traits[0], dex.traits[0], sable.traits[1]]).toEqual(["curieuse", "courageux", "chaleureuse"]);
   });
 });
 
@@ -76,12 +92,13 @@ describe("the phone's strip", () => {
   it("joins first names as a sentence does", () => {
     expect(firstNames([{ name: "Juniper Vale" }])).toBe("Juniper");
     expect(firstNames([{ name: "Juniper Vale" }, { name: "Dex Okafor" }])).toBe("Juniper and Dex");
+    expect(firstNames([{ name: "Juniper Vale" }, { name: "Dex Okafor" }], "de")).toBe("Juniper und Dex");
   });
 });
 
 describe("the wiring", () => {
   it("builds the cards on the server, so the client never carries the whole cast", () => {
-    expect(read("app", "create", "page.tsx")).toContain("houseDeck={houseDeckCards()}");
+    expect(read("app", "create", "page.tsx")).toContain("houseDeck={houseDeckCards(t)}");
     for (const f of ["HouseDeck.tsx", "DeckPreview.tsx", "CreateWizard.tsx"]) {
       const src = read("app", "create", f);
       expect(src, f).not.toMatch(/from "@\/lib\/house"/);

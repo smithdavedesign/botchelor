@@ -21,6 +21,7 @@ import { NEGATIVE_PROMPT, VENICE_IMAGE, veniceSize } from "./adult/media";
 import { adultKeys, getAdultSettings } from "./adult/settings";
 import type { Db } from "./db";
 import { dataColumn, keepBytes, objectStore, readBytes } from "./object-store";
+import { english, type T } from "./i18n/translate";
 import type { KindId } from "./kinds";
 import { looksPortraitPrompt, tileSpecs, type Looks, type TileSpec, type TileVariant } from "./looks";
 import { studioTileSpecs } from "./adult/studio-tiles";
@@ -311,6 +312,9 @@ export async function getTile(db: Db, id: string, opts: { bytes?: boolean } = {}
   return { variant: r.variant, mime: r.mime, key, data };
 }
 
+/** Why there's no picture while its check is paused: Hive's own words in English, and the short of it in another language. */
+export const checkPausedLine = (message: string, t: T): string => (t === english ? message : t("The check every picture passes is paused right now, so there's no new one. Try again in a little while."));
+
 export type PortraitResult = { ok: true; asset_id: string } | { ok: false; status: number; error: string; message: string };
 
 /** The part of a sheet a portrait is drawn from. */
@@ -324,9 +328,9 @@ export const portraitPromptOf = (c: PortraitSheet | undefined): string | null =>
  * A character's portrait from its picks, free on Workers AI or on our fal key, screened, recorded in the asset ledger and approved.
  * Capped per character and per day.
  */
-export async function drawLooksPortrait(db: Db, characterId: string, env: Record<string, string | undefined> = process.env): Promise<PortraitResult> {
+export async function drawLooksPortrait(db: Db, characterId: string, t: T = english, env: Record<string, string | undefined> = process.env): Promise<PortraitResult> {
   const prompt = portraitPromptOf((await db.query<PortraitSheet>(`select age, extras from characters where id = $1`, [characterId])).rows[0]);
-  if (!prompt) return { ok: false, status: 400, error: "no_looks", message: "Pick their looks first (at least who they are), then draw a portrait." };
+  if (!prompt) return { ok: false, status: 400, error: "no_looks", message: t("Pick their looks first (at least who they are), then draw a portrait.") };
   const used = await db.query<{ mine: number; today: number }>(
     `select count(*) filter (where character_id = $1)::int as mine,
             count(*) filter (where created_at > now() - interval '1 day')::int as today
@@ -334,27 +338,27 @@ export async function drawLooksPortrait(db: Db, characterId: string, env: Record
     [characterId, LOOKS_PORTRAIT_VERSION],
   );
   const { mine, today } = used.rows[0] ?? { mine: 0, today: 0 };
-  if (mine >= PORTRAITS_PER_CHARACTER) return { ok: false, status: 429, error: "portrait_limit", message: `That's all ${PORTRAITS_PER_CHARACTER} portraits for this character.` };
-  if (today >= portraitsPerDay(env)) return { ok: false, status: 429, error: "portraits_busy", message: "Today's portraits are all drawn. Try again tomorrow." };
-  return drawPortrait(db, prompt, characterId);
+  if (mine >= PORTRAITS_PER_CHARACTER) return { ok: false, status: 429, error: "portrait_limit", message: t("That's all {n} portraits for this character.", { n: PORTRAITS_PER_CHARACTER }) };
+  if (today >= portraitsPerDay(env)) return { ok: false, status: 429, error: "portraits_busy", message: t("Today's portraits are all drawn. Try again tomorrow.") };
+  return drawPortrait(db, prompt, characterId, t);
 }
 
 /**
  * Draws one portrait from a prompt made of picks (portraitPromptOf), screens it, records it and approves it. With no
  * character it's a face for a draft (lib/draft-face.ts), drawn on the free allowance only.
  */
-export async function drawPortrait(db: Db, prompt: string, characterId: string | null): Promise<PortraitResult> {
+export async function drawPortrait(db: Db, prompt: string, characterId: string | null, t: T = english): Promise<PortraitResult> {
   const keys = await keysFor(db);
   // Hive over its daily limit (lib/adult/hive-limit.ts): an unscreened portrait is never kept, so none is drawn (or paid for).
   const gate = await mediaGate(db, { pg: true });
-  if (!gate.ok) return { ok: false, status: 503, error: "hive_paused", message: gate.message };
+  if (!gate.ok) return { ok: false, status: 503, error: "hive_paused", message: checkPausedLine(gate.message, t) };
   const r = await drawPg(db, keys, prompt, null, { width: 640, height: 800 }, characterId === null).catch((err: unknown) => ({ failed: err instanceof Error ? err.message : "error" }));
-  if ("refused" in r) return { ok: false, status: 422, error: "portrait_refused", message: "The picture didn't pass our check. Try other looks." };
+  if ("refused" in r) return { ok: false, status: 422, error: "portrait_refused", message: t("The picture didn't pass our check. Try other looks.") };
   // Unscreened because Hive just ran out of its daily allowance: not kept, and the pause says until when.
   const paused = "unchecked" in r ? await hivePausedUntil(db) : null;
-  if (paused) return { ok: false, status: 503, error: "hive_paused", message: hivePausedMessage(paused, { discarded: true }) };
+  if (paused) return { ok: false, status: 503, error: "hive_paused", message: checkPausedLine(hivePausedMessage(paused, { discarded: true }), t) };
   // Unscreened (Hive busy) is never approved: the same as a failure, try again.
-  if ("failed" in r || "unchecked" in r) return { ok: false, status: 502, error: "portrait_failed", message: "The portrait couldn't be drawn right now. Try again in a bit." };
+  if ("failed" in r || "unchecked" in r) return { ok: false, status: 502, error: "portrait_failed", message: t("The portrait couldn't be drawn right now. Try again in a bit.") };
   const assetId = await recordAsset(db, {
     character_id: characterId,
     kind: "portrait",

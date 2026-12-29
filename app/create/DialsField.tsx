@@ -63,6 +63,7 @@ const GROUPS = [
   },
 ] as const;
 
+/** `who`: their first name, or "" while they have none. */
 export default function DialsField({ extras, setExtras, who }: { extras: CharacterExtras; setExtras: SetExtras; who: string }) {
   const t = useT();
   const dials = extras.dials ?? {};
@@ -76,7 +77,9 @@ export default function DialsField({ extras, setExtras, who }: { extras: Charact
     <fieldset className="deeper-group dials">
       <legend>{t("🧭 How they handle things")}</legend>
       <p className="muted small">
-        {t("🔒 Only {who} knows. How they handle the truth, a fight and falling for someone: they show it on dates and in texts, and never say it. Used once all five are picked ({n} of 5).", { who, n: picked })}
+        {who
+          ? t("🔒 Only {who} knows. How they handle the truth, a fight and falling for someone: they show it on dates and in texts, and never say it. Used once all five are picked ({n} of 5).", { who, n: picked })
+          : t("🔒 Only they know. How they handle the truth, a fight and falling for someone: they show it on dates and in texts, and never say it. Used once all five are picked ({n} of 5).", { n: picked })}
       </p>
       {GROUPS.map((g) => (
         <div key={g.key} className="dials-row">
@@ -84,6 +87,7 @@ export default function DialsField({ extras, setExtras, who }: { extras: Charact
           <ul className="chips">
             {g.options.map((o) => {
               const on = dials[g.key] === o.id;
+
               return (
                 <li key={o.id}>
                   <button

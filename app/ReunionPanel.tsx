@@ -93,7 +93,7 @@ export default function ReunionPanel({
             </>
           )}
         </strong>{" "}
-        {couple.stage && <span className="badge">{couple.stage}</span>} <AgentMark chars={[couple.a, couple.b]} />
+        {couple.stage && <span className="badge">{couple.stage}</span>} <AgentMark chars={[couple.a, couple.b]} t={t} />
         <p className="muted">
           {datesCount(couple.dates)}
           {yesesTail(couple.dates, couple.second_dates)}
@@ -115,7 +115,7 @@ export default function ReunionPanel({
       <div>
         <p className="confessional">“{c.line}”</p>
         <p className="muted">
-          <CharacterName character={named(c.character)} avatar={false} strong /> <AgentMark chars={[c.character]} /> · <Link href={`/episodes/${c.episode_id}`}>{t("see the date")}</Link>
+          <CharacterName character={named(c.character)} avatar={false} strong /> <AgentMark chars={[c.character]} t={t} /> · <Link href={`/episodes/${c.episode_id}`}>{t("see the date")}</Link>
         </p>
       </div>
     </li>

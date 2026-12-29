@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Avatar from "../Avatar";
 import Silhouette from "../stage/Silhouette";
 import HouseDeck from "./HouseDeck";
-import { promptLabel, type CharacterExtras } from "@/lib/extras";
+import { hobbyIn, promptLabel, type CharacterExtras } from "@/lib/extras";
 import type { DeckCard } from "@/lib/house-deck";
 import { useT } from "@/app/I18nProvider";
 import { clientMsg } from "@/lib/i18n/translate";
@@ -132,7 +132,7 @@ export default function DeckPreview({ seed, name, age, hue, portrait, bio, want,
           <p className={bio.trim() ? "swipe-bio" : "swipe-bio muted"}>{bio.trim() || t("A short bio goes here.")}</p>
           {prompts.map((p) => (
             <div key={p.id} className="swipe-prompt">
-              <p className="swipe-prompt-q">{promptLabel(p.id)}</p>
+              <p className="swipe-prompt-q">{t(promptLabel(p.id))}</p>
               <p className="swipe-prompt-a">{p.answer}</p>
             </div>
           ))}
@@ -140,7 +140,7 @@ export default function DeckPreview({ seed, name, age, hue, portrait, bio, want,
             <ul className="chips swipe-interests">
               {interests.map((i) => (
                 <li key={i} className="chip">
-                  {i}
+                  {hobbyIn(t, i)}
                 </li>
               ))}
             </ul>

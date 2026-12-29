@@ -3,6 +3,7 @@ import { sessionsSignable } from "@/lib/auth";
 import { catalogItem, PACK_SKUS } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { clientMsg } from "@/lib/i18n/translate";
 import { inStoreApp, NOT_SOLD_IN_APP } from "@/lib/store-app";
 import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { createPendingOrder } from "@/lib/payments";
@@ -45,7 +46,7 @@ export const POST = handle(async (req) => {
     return json(
       {
         error: "account_required",
-        message: "Sign in or create an account to buy, so your tokens follow you to any device. Nothing was charged.",
+        message: clientMsg("Sign in or create an account to buy, so your tokens follow you to any device. Nothing was charged."),
         signin: "/account?next=%2Fshop",
       },
       401,

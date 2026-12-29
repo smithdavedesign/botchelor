@@ -258,7 +258,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
             <span key={c.id} className="couple-name-unit">
               {i > 0 && <span className="couple-name-and">{t("and")} </span>}
               <CharacterName character={{ ...refOf(c), private: hidden(c) }} avatar={false} />
-              <OriginBadge origin={origins.get(c.id) ?? originOf({ house: c.house, agent: c.made_by_agent })} />
+              <OriginBadge origin={origins.get(c.id) ?? originOf({ house: c.house, agent: c.made_by_agent })} t={t} />
             </span>
           ))}
         </p>

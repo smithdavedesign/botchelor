@@ -36,6 +36,13 @@ const FEATURE_STATUS_WORDS: Record<FeatureRequest["status"], string> = {
   declined: clientMsg("couldn't be built"),
 };
 
+const ASK_STATUS_WORDS: Record<FieldProposal["status"], string> = {
+  pending: clientMsg("waiting for review"),
+  approved: clientMsg("approved"),
+  merged: clientMsg("already covered by another field"),
+  rejected: clientMsg("not taken"),
+};
+
 /**
  * A character's life so far (lib/life-record.ts): jobs, places, family and the rest, grouped by field. Everyone sees the
  * public entries; its owner also sees private ones (marked), adds and removes entries, and sees the new fields its agent
@@ -196,7 +203,7 @@ export default function LifePanel({
       {groups.length === 0 && <p className="muted">{owner ? t("Nothing yet. What has their life held apart from dating?") : t("Nothing here yet.")}</p>}
       {groups.map(({ f, items }) => (
         <div key={f.key}>
-          <strong>{f.label}</strong>
+          <strong>{t(f.label)}</strong>
           <ul className="list">
             {items.map((e) => (
               <li key={e.id}>
@@ -222,7 +229,7 @@ export default function LifePanel({
             <select value={field} onChange={(e) => setField(e.target.value)}>
               {fields.map((f) => (
                 <option key={f.key} value={f.key}>
-                  {f.label}
+                  {t(f.label)}
                 </option>
               ))}
             </select>
@@ -327,7 +334,7 @@ export default function LifePanel({
           <ul className="list">
             {asks.map((a) => (
               <li key={a.id}>
-                <strong>{a.label}</strong>: {a.status}
+                <strong>{a.label}</strong>: {t(ASK_STATUS_WORDS[a.status])}
                 {a.verdict ? ` — ${a.verdict}` : ""}
               </li>
             ))}

@@ -6,21 +6,23 @@
  * The engine never reads any of it: a date's ending stays a function of the sheet and the seed. `drawn_to` only nudges
  * the order of a swipe deck (lib/swipes.ts deckFor), never who's in it.
  */
+import { clientMsg, english, type T } from "./i18n/translate";
+import { labelIn, type Label } from "./i18n/words";
 
 /** What a character is. "other" takes a short label of the owner's own (extras.kind_label). */
 export const KINDS = [
-  { id: "human", label: "Human", emoji: "🧑" },
-  { id: "vampire", label: "Vampire", emoji: "🧛" },
-  { id: "werewolf", label: "Werewolf", emoji: "🐺" },
-  { id: "ghost", label: "Ghost", emoji: "👻" },
-  { id: "robot", label: "Robot", emoji: "🤖" },
-  { id: "alien", label: "Alien", emoji: "👽" },
-  { id: "witch", label: "Witch", emoji: "🧙" },
-  { id: "fae", label: "Fae", emoji: "🧚" },
-  { id: "merfolk", label: "Merfolk", emoji: "🧜" },
-  { id: "monster", label: "Monster", emoji: "🦑" },
-  { id: "animal", label: "Talking animal", emoji: "🦊" },
-  { id: "other", label: "Something else", emoji: "✨" },
+  { id: "human", label: clientMsg("Human"), emoji: "🧑" },
+  { id: "vampire", label: clientMsg("Vampire"), emoji: "🧛" },
+  { id: "werewolf", label: clientMsg("Werewolf"), emoji: "🐺" },
+  { id: "ghost", label: clientMsg("Ghost"), emoji: "👻" },
+  { id: "robot", label: clientMsg("Robot"), emoji: "🤖" },
+  { id: "alien", label: clientMsg("Alien"), emoji: "👽" },
+  { id: "witch", label: clientMsg("Witch"), emoji: "🧙" },
+  { id: "fae", label: "Fae", whole: clientMsg("A fairy"), emoji: "🧚" },
+  { id: "merfolk", label: "Merfolk", whole: clientMsg("A mermaid or merman"), emoji: "🧜" },
+  { id: "monster", label: clientMsg("Monster"), emoji: "🦑" },
+  { id: "animal", label: clientMsg("Talking animal"), emoji: "🦊" },
+  { id: "other", label: clientMsg("Something else"), emoji: "✨" },
 ] as const;
 export type KindId = (typeof KINDS)[number]["id"];
 export const KIND_IDS = KINDS.map((k) => k.id) as unknown as readonly [KindId, ...KindId[]];
@@ -32,23 +34,23 @@ export const DRAWN_TO_MAX = 4;
 
 /** The type they play: the show's own house archetypes, so people's characters and the cast share one vocabulary. */
 export const ARCHETYPES = [
-  { id: "showman", label: "The showman" },
-  { id: "mysterious_loner", label: "The mysterious loner" },
-  { id: "gentle_giant", label: "The gentle giant" },
-  { id: "sarcastic_romantic", label: "The sarcastic romantic" },
-  { id: "confident_flirt", label: "The confident flirt" },
-  { id: "awkward_intellectual", label: "The awkward intellectual" },
-  { id: "chaotic_extrovert", label: "The chaotic extrovert" },
-  { id: "sceptic", label: "The sceptic" },
-  { id: "caretaker", label: "The caretaker" },
-  { id: "thrill_seeker", label: "The thrill-seeker" },
-  { id: "fixer", label: "The fixer" },
-  { id: "grande_dame", label: "The grande dame" },
-  { id: "earnest_optimist", label: "The earnest optimist" },
-  { id: "competitive_perfectionist", label: "The competitive perfectionist" },
-  { id: "drifter", label: "The drifter" },
-  { id: "charming_menace", label: "The charming menace" },
-  { id: "quiet_authority", label: "The quiet authority" },
+  { id: "showman", label: clientMsg("The showman") },
+  { id: "mysterious_loner", label: clientMsg("The mysterious loner") },
+  { id: "gentle_giant", label: clientMsg("The gentle giant") },
+  { id: "sarcastic_romantic", label: clientMsg("The sarcastic romantic") },
+  { id: "confident_flirt", label: clientMsg("The confident flirt") },
+  { id: "awkward_intellectual", label: clientMsg("The awkward intellectual") },
+  { id: "chaotic_extrovert", label: clientMsg("The chaotic extrovert") },
+  { id: "sceptic", label: clientMsg("The sceptic") },
+  { id: "caretaker", label: clientMsg("The caretaker") },
+  { id: "thrill_seeker", label: clientMsg("The thrill-seeker") },
+  { id: "fixer", label: clientMsg("The fixer") },
+  { id: "grande_dame", label: clientMsg("The grande dame") },
+  { id: "earnest_optimist", label: clientMsg("The earnest optimist") },
+  { id: "competitive_perfectionist", label: clientMsg("The competitive perfectionist") },
+  { id: "drifter", label: clientMsg("The drifter") },
+  { id: "charming_menace", label: clientMsg("The charming menace") },
+  { id: "quiet_authority", label: clientMsg("The quiet authority") },
 ] as const;
 export type ArchetypeId = (typeof ARCHETYPES)[number]["id"];
 export const ARCHETYPE_IDS = ARCHETYPES.map((a) => a.id) as unknown as readonly [ArchetypeId, ...ArchetypeId[]];
@@ -61,24 +63,27 @@ export function archetypeId(label: string): ArchetypeId | null {
 
 /** What they're here for (extras.here_for): `want` already says who they're looking for, this is what for. */
 export const GOALS = [
-  { id: "long_term", label: "Something real" },
-  { id: "casual", label: "Something casual" },
-  { id: "friendship", label: "New friends" },
-  { id: "chaos", label: "Pure chaos" },
-  { id: "figuring_it_out", label: "Figuring it out" },
+  { id: "long_term", label: clientMsg("Something real") },
+  { id: "casual", label: clientMsg("Something casual") },
+  { id: "friendship", label: clientMsg("New friends") },
+  { id: "chaos", label: clientMsg("Pure chaos") },
+  { id: "figuring_it_out", label: clientMsg("Figuring it out") },
 ] as const;
 export type GoalId = (typeof GOALS)[number]["id"];
 export const GOAL_IDS = GOALS.map((g) => g.id) as unknown as readonly [GoalId, ...GoalId[]];
+
+/** What the builder calls the kind. "What they are" is already the graph's word for everybody's; this is one character's. */
+export const KIND_FIELD: Label = { label: "What they are", whole: clientMsg("What this character is") }; // i18n-ok: its `whole` is translated
 
 const KIND_BY_ID = new Map<string, (typeof KINDS)[number]>(KINDS.map((k) => [k.id, k]));
 const ARCHETYPE_BY_ID = new Map<string, string>(ARCHETYPES.map((a) => [a.id, a.label]));
 const GOAL_BY_ID = new Map<string, string>(GOALS.map((g) => [g.id, g.label]));
 
 /** "🧛 Vampire", or the owner's own label for "other" ("✨ Lighthouse spirit"); null when unsaid. */
-export function kindLabel(extras: { kind?: string | null; kind_label?: string | null } | null | undefined): string | null {
+export function kindLabel(extras: { kind?: string | null; kind_label?: string | null } | null | undefined, t: T = english): string | null {
   const k = extras?.kind ? KIND_BY_ID.get(extras.kind) : undefined;
   if (!k) return null;
-  const name = k.id === "other" && extras?.kind_label?.trim() ? extras.kind_label.trim() : k.label;
+  const name = (k.id === "other" && extras?.kind_label?.trim()) || labelIn(t, k);
   return `${k.emoji} ${name}`;
 }
 /**
@@ -115,17 +120,17 @@ export const goalLabel = (id: string | null | undefined): string | null => (id ?
 
 /** Each kind in the plural ("drawn to werewolves", never "werewolfs"). "Other" has nothing to be drawn to, so it's "Others". */
 export const KIND_PLURALS: Record<KindId, string> = {
-  human: "Humans",
-  vampire: "Vampires",
-  werewolf: "Werewolves",
-  ghost: "Ghosts",
-  robot: "Robots",
-  alien: "Aliens",
-  witch: "Witches",
-  fae: "Fae",
-  merfolk: "Merfolk",
-  monster: "Monsters",
-  animal: "Talking animals",
+  human: clientMsg("Humans"),
+  vampire: clientMsg("Vampires"),
+  werewolf: clientMsg("Werewolves"),
+  ghost: clientMsg("Ghosts"),
+  robot: clientMsg("Robots"),
+  alien: clientMsg("Aliens"),
+  witch: clientMsg("Witches"),
+  fae: clientMsg("Fae"),
+  merfolk: clientMsg("Merfolk"),
+  monster: clientMsg("Monsters"),
+  animal: clientMsg("Talking animals"),
   other: "Others",
 };
 /** A kind's name ("Werewolf"), or with `"many"` its plural ("Werewolves"); an unknown id comes back as it is. */

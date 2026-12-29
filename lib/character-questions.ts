@@ -25,6 +25,7 @@ import { knownToSql } from "./brought";
 import { postFromCharacter } from "./companion";
 import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
+import { everyLanguage } from "./i18n/t-for";
 import { loadOurIds } from "./our-traffic";
 import {
   ackLines,
@@ -111,7 +112,7 @@ export async function sendCharacterQuestions(db: Db, now = new Date(), limit = 2
       continue;
     }
     const sheet: QuestionSheet = { extras: r.extras, traits: Array.isArray(r.traits) ? r.traits : [], want: r.want ?? "" };
-    const field = nextQuestion(sheet, asked.map((q) => q.field));
+    const field = nextQuestion(sheet, asked.map((q) => q.field), everyLanguage());
     if (!field) continue;
     if (await onFanCast(db, r.character_id, now).catch(() => false)) continue;
     const offers: StoredQuestion = { kinds: ["answer"], field };

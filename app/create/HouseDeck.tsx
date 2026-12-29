@@ -2,16 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Avatar from "../Avatar";
-import { useT } from "@/app/I18nProvider";
-import { english, type T } from "@/lib/i18n/translate";
+import { useLocale, useT } from "@/app/I18nProvider";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { listIn } from "@/lib/i18n/words";
 // Only the type: lib/house-deck.ts builds the cards on the server, so the whole cast never comes to the browser.
 import type { DeckCard } from "@/lib/house-deck";
 
 /** "Juniper, Dex and Sable": first names, joined as a sentence says them. */
-export function firstNames(cards: readonly Pick<DeckCard, "name">[], t: T = english): string {
-  const names = cards.map((c) => c.name.split(/\s+/)[0]);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} ${t("and")} ${names[names.length - 1]}` : (names[0] ?? "");
-}
+export const firstNames = (cards: readonly Pick<DeckCard, "name">[], locale: Locale = DEFAULT_LOCALE): string =>
+  listIn(locale, cards.map((c) => c.name.split(/\s+/)[0]));
 
 /** How long each card stays in front before the next one comes forward. */
 export const TURN_MS = 3600;
@@ -77,6 +76,7 @@ export default function HouseDeck({ cards, still = false }: { cards: readonly De
  */
 export function HouseStrip({ cards }: { cards: readonly DeckCard[] }) {
   const t = useT();
+  const locale = useLocale();
   if (!cards.length) return null;
   return (
     <p className="house-strip">
@@ -86,7 +86,7 @@ export function HouseStrip({ cards }: { cards: readonly DeckCard[] }) {
         ))}
       </span>
       <span>
-        {t("{names} are on the show. Yours is a sentence away.", { names: firstNames(cards, t) })}
+        {t("{names} are on the show. Yours is a sentence away.", { names: firstNames(cards, locale) })}
       </span>
     </p>
   );

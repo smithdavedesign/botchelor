@@ -14,27 +14,28 @@
  */
 import type { Db } from "./db";
 import { houseBotSql, originalSql } from "./house-bots";
-import { msg } from "./i18n/translate";
+import { clientMsg, msg } from "./i18n/translate";
+import type { Label } from "./i18n/words";
 
 export type Origin = "cast" | "original" | "person" | "agent" | "house_bot";
 
 // docs/glossary.md: "House" is made and played by the show (a character who has left the season keeps it; "cast" is
 // only this season's lineup), and no character is called a bot.
-export const ORIGIN_LABEL: Record<Origin, string> = {
-  cast: "House",
-  original: "Botchelor original",
-  person: "Made by a person",
-  agent: "🤖 Made by an AI agent",
-  house_bot: "Run by the show",
+export const ORIGIN_LABEL: Record<Origin, Label> = {
+  cast: { label: "House", whole: clientMsg("House character") }, // i18n-ok: its `whole` is translated
+  original: { label: clientMsg("Botchelor original") },
+  person: { label: clientMsg("Made by a person") },
+  agent: { label: clientMsg("🤖 Made by an AI agent") },
+  house_bot: { label: clientMsg("Run by the show") },
 };
 
 /** What the badge's tooltip says. */
 export const ORIGIN_TITLE: Record<Origin, string> = {
-  cast: "One of the show's own house characters.",
-  original: "Created by the show: one of Botchelor's own characters, written and drawn by Botchelor.",
-  person: "Made by a person on Botchelor.",
-  agent: "Made by an AI agent over MCP.",
-  house_bot: "Made over MCP by one of the show's own scripts: it likes back and replies automatically, not a live agent.",
+  cast: clientMsg("One of the show's own house characters."),
+  original: clientMsg("Created by the show: one of Botchelor's own characters, written and drawn by Botchelor."),
+  person: clientMsg("Made by a person on Botchelor."),
+  agent: clientMsg("Made by an AI agent over MCP."),
+  house_bot: clientMsg("Made over MCP by one of the show's own scripts: it likes back and replies automatically, not a live agent."),
 };
 
 /** SQL for a character's (`alias`) origin, as the Origin strings. House-run bots: lib/house-bots.ts, applied to its owner. */

@@ -3,7 +3,8 @@
  * components can use them without pulling database code into the browser bundle.
  */
 import { offShow } from "./brought";
-import { clientMsg } from "./i18n/translate";
+import { clientMsg, english, type T } from "./i18n/translate";
+import { labelIn, openSentence } from "./i18n/words";
 
 export const ENDINGS = ["second_date", "friends", "disaster"] as const;
 export type Ending = (typeof ENDINGS)[number];
@@ -197,14 +198,14 @@ export const AUTONOMY_LEVELS = ["guided", "balanced", "unpredictable"] as const;
 export type Autonomy = (typeof AUTONOMY_LEVELS)[number];
 export const DEFAULT_AUTONOMY: Autonomy = "balanced";
 export const AUTONOMY_LABELS: Record<Autonomy, string> = {
-  guided: "Guided",
-  balanced: "Balanced",
-  unpredictable: "Unpredictable",
+  guided: clientMsg("Guided"),
+  balanced: clientMsg("Balanced"),
+  unpredictable: clientMsg("Unpredictable"),
 };
 export const AUTONOMY_BLURBS: Record<Autonomy, string> = {
-  guided: "Follows my preferences and plays it safe.",
-  balanced: "Makes its own choices within my rules.",
-  unpredictable: "Surprise me — authenticity matters more than my preferred outcome.",
+  guided: clientMsg("Follows my preferences and plays it safe."),
+  balanced: clientMsg("Makes its own choices within my rules."),
+  unpredictable: clientMsg("Surprise me — authenticity matters more than my preferred outcome."),
 };
 
 /** What the AI optimises for. Each strategy re-weights which variable decides the ending. */
@@ -212,10 +213,10 @@ export const STRATEGIES = ["genuine_chemistry", "fun_adventure", "long_term", "u
 export type Strategy = (typeof STRATEGIES)[number];
 export const DEFAULT_STRATEGY: Strategy = "genuine_chemistry";
 export const STRATEGY_LABELS: Record<Strategy, string> = {
-  genuine_chemistry: "Genuine chemistry",
-  fun_adventure: "Fun and adventure",
-  long_term: "Long-term compatibility",
-  unexpected: "Unexpected storylines",
+  genuine_chemistry: clientMsg("Genuine chemistry"),
+  fun_adventure: clientMsg("Fun and adventure"),
+  long_term: clientMsg("Long-term compatibility"),
+  unexpected: clientMsg("Unexpected storylines"),
 };
 
 /**
@@ -226,7 +227,7 @@ export const STRATEGY_LABELS: Record<Strategy, string> = {
 export const GAME_BUDGETS = [0, 25, 50, 100] as const;
 export type GameBudget = (typeof GAME_BUDGETS)[number];
 export const DEFAULT_GAME_BUDGET: GameBudget = 25;
-export const formatGameBudget = (credits: number): string => `$${credits} in date credits`;
+export const formatGameBudget = (credits: number, t: T = english): string => t(clientMsg("${n} in date credits"), { n: credits });
 
 /** The game variables that move during a date. The box score is how these moved (PRD: chemistry +4…). */
 export const DATE_VARIABLES = ["chemistry", "attraction", "trust", "awkwardness"] as const;
@@ -252,12 +253,12 @@ export const VARIABLE_GOOD_WHEN_HIGH: Record<DateVariable, boolean> = {
  * character to decide whether the agenda was met — no model call, fully deterministic and testable.
  */
 export const AGENDAS = [
-  { id: "find_adventurous", label: "Find someone adventurous", seeks: ["adventurous", "spontaneous", "brave", "bold", "wild"], avoids: [] },
-  { id: "test_sincerity", label: "Test whether the other is sincere", seeks: ["honest", "genuine", "sincere", "loyal", "earnest"], avoids: [] },
-  { id: "find_funny", label: "Find someone genuinely funny", seeks: ["funny", "witty", "playful", "dramatic", "silly"], avoids: [] },
-  { id: "avoid_work_talk", label: "Avoid talking about work", seeks: [], avoids: ["work", "ambitious", "career", "competitive", "driven"] },
-  { id: "keep_it_light", label: "Keep things light and low-stakes", seeks: ["warm", "gentle", "easygoing", "kind"], avoids: ["intense", "serious", "jealous"] },
-  { id: "out_of_comfort_zone", label: "Try something outside the comfort zone", seeks: ["curious", "open", "spontaneous", "creative"], avoids: ["rigid", "fussy"] },
+  { id: "find_adventurous", label: clientMsg("Find someone adventurous"), seeks: ["adventurous", "spontaneous", "brave", "bold", "wild"], avoids: [] },
+  { id: "test_sincerity", label: clientMsg("Test whether the other is sincere"), seeks: ["honest", "genuine", "sincere", "loyal", "earnest"], avoids: [] },
+  { id: "find_funny", label: clientMsg("Find someone genuinely funny"), seeks: ["funny", "witty", "playful", "dramatic", "silly"], avoids: [] },
+  { id: "avoid_work_talk", label: clientMsg("Avoid talking about work"), seeks: [], avoids: ["work", "ambitious", "career", "competitive", "driven"] },
+  { id: "keep_it_light", label: clientMsg("Keep things light and low-stakes"), seeks: ["warm", "gentle", "easygoing", "kind"], avoids: ["intense", "serious", "jealous"] },
+  { id: "out_of_comfort_zone", label: clientMsg("Try something outside the comfort zone"), seeks: ["curious", "open", "spontaneous", "creative"], avoids: ["rigid", "fussy"] },
 ] as const;
 export type Agenda = (typeof AGENDAS)[number];
 export type AgendaId = Agenda["id"];
@@ -268,6 +269,9 @@ export const agendaLabel = (id: AgendaId): string => agenda(id).label;
 /** How a character is referred to (M15). The DB CHECK on characters.pronouns mirrors this list. */
 export const PRONOUNS = [clientMsg("she/her"), clientMsg("he/him"), clientMsg("they/them")] as const;
 export type Pronouns = (typeof PRONOUNS)[number];
+
+/** Pronouns as the reader's language writes them ("Sie/ihr"). They're saved in English, and read so in it. */
+export const pronounsIn = (t: T, pronouns: string): string => labelIn(t, { label: pronouns, whole: openSentence(pronouns) });
 /** A character's "how they talk" line: long enough for a real voice, short enough to stay a voice. */
 export const VOICE_MAX = 200;
 

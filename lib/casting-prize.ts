@@ -23,6 +23,7 @@
  */
 import type { Db } from "./db";
 import { notify } from "./notifications";
+import { msg, told, type Told } from "./i18n/translate";
 import { seasonLabel } from "./season-window";
 
 /** The seasons with a prize, by season id (the month's first day), and what it is in dollars. */
@@ -38,27 +39,28 @@ export const PRIZE_CLAIM_DAYS = 30;
 
 /** Where a tape can be posted for it to count: public places with a link to one post. */
 const POST_HOSTS = ["tiktok.com", "instagram.com", "youtube.com", "youtu.be", "x.com", "twitter.com", "reddit.com", "threads.net", "threads.com", "bsky.app", "facebook.com", "tumblr.com", "twitch.tv", "discord.com", "pinterest.com"];
-export const POST_PLACES = "TikTok, Instagram, YouTube, X, Reddit, Threads, Bluesky, Facebook, Tumblr, Twitch, Pinterest or a public Discord channel";
+const POST_SITES = "TikTok, Instagram, YouTube, X, Reddit, Threads, Bluesky, Facebook, Tumblr, Twitch, Pinterest";
+export const POST_PLACES = `${POST_SITES} or a public Discord channel`;
 
 /** A pasted post link, tidied; or why it can't stand as the post. */
-export function postUrlOf(raw: string): { ok: true; url: string } | { ok: false; message: string } {
+export function postUrlOf(raw: string): { ok: true; url: string } | ({ ok: false } & Told) {
   const text = raw.trim();
   let url: URL;
   try {
     url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
   } catch {
-    return { ok: false, message: "That doesn't look like a link. Paste the address of your post." };
+    return { ok: false, message: msg("That doesn't look like a link. Paste the address of your post.") };
   }
   const host = url.hostname.toLowerCase().replace(/^(www|m|mobile|old|vm|vt)\./, "");
   if (url.protocol !== "https:" || !POST_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
-    return { ok: false, message: `Paste the link to your post on ${POST_PLACES}.` };
+    return { ok: false, ...told({ of: msg("Paste the link to your post on {places} or a public Discord channel."), with: { places: POST_SITES } }) };
   }
-  if (url.pathname.length < 2) return { ok: false, message: "That's the site's front page. Paste the link to the post itself." };
+  if (url.pathname.length < 2) return { ok: false, message: msg("That's the site's front page. Paste the link to the post itself.") };
   url.hash = "";
   url.username = "";
   url.password = "";
   const out = url.toString();
-  return out.length <= 500 ? { ok: true, url: out } : { ok: false, message: "That link is too long. Paste the post's own short address." };
+  return out.length <= 500 ? { ok: true, url: out } : { ok: false, message: msg("That link is too long. Paste the post's own short address.") };
 }
 
 export type PrizeStanding = {

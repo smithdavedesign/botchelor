@@ -3,6 +3,7 @@
 import { createContext, use, useContext, useMemo, type ReactNode } from "react";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { english, translator, type Messages, type T } from "@/lib/i18n/translate";
+import type { Words } from "@/lib/i18n/words";
 import { wordsAt } from "@/lib/i18n/words-kept";
 
 /**
@@ -11,7 +12,7 @@ import { wordsAt } from "@/lib/i18n/words-kept";
  * page stays as the server drew it, and nothing in it answers yet: React waits, as it does for the page's own data. (A
  * page the server couldn't draw, such as a character that isn't there, is drawn by the browser once they are.)
  */
-const I18nContext = createContext<{ locale: Locale; t: T }>({ locale: DEFAULT_LOCALE, t: english });
+const I18nContext = createContext<Words>({ locale: DEFAULT_LOCALE, t: english });
 
 const NONE: Messages = {};
 
@@ -26,3 +27,6 @@ export default function I18nProvider({ locale, words, children }: { locale: Loca
 /** The translator for a client component: `const t = useT(); t("Watch")`. */
 export const useT = (): T => useContext(I18nContext).t;
 export const useLocale = (): Locale => useContext(I18nContext).locale;
+
+/** Both, for what is handed the reader's words and language together (lib/i18n/words.ts, app/request.ts `reader`). */
+export const useWords = (): Words => useContext(I18nContext);

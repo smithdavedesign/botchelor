@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { fillNodes } from "@/app/fillNodes";
+import { useT } from "@/app/I18nProvider";
 import type { ImportMemoryNote } from "./held-history";
 import { shortName } from "@/lib/names";
 
@@ -9,38 +13,46 @@ import { shortName } from "@/lib/names";
  * browser, why, and where they turn up. Shown above the builder's "Who should they meet?".
  */
 export default function ImportMemory({ note, name }: { note: ImportMemoryNote; name: string }) {
-  const first = shortName(name) || "They";
+  const t = useT();
+  const first = shortName(name);
+
   if (note.kind === "held") {
+    const { count: n, message } = note;
+
     return (
       <p className="notice import-memory" role="status" data-track-area="import-memory">
-        <strong>{note.count === 1 ? "The line about the two of you isn't" : `The ${note.count} lines about the two of you aren't`} in {first}&apos;s memory yet.</strong>{" "}
-        {note.message} Once you&apos;ve texted {first}, they&apos;re waiting on <em>What {first} knows about you</em>, one press to add.
+        <strong>{n === 1 ? t("The line about the two of you isn't in {name}'s memory yet.", { name: first }) : t("The {n} lines about the two of you aren't in {name}'s memory yet.", { n, name: first })}</strong>{" "}
+        {t(message)}{" "}
+        {fillNodes(t("Once you've texted {name}, they're waiting on {page}, one press to add.", { name: first }), {
+          page: <em>{t("What {first} knows about you", { first })}</em>,
+        })}
       </p>
     );
   }
+
   if (!note.kept) {
     return note.dropped ? (
       <p className="notice import-memory" role="status">
-        The {note.dropped === 1 ? "line" : "lines"} about the two of you couldn&apos;t go into {first}&apos;s memory: a companion keeps nothing past PG, and no notes on anyone&apos;s health.
+        {note.dropped === 1
+          ? t("The line about the two of you couldn't go into {name}'s memory: a companion keeps nothing past PG, and no notes on anyone's health.", { name: first })
+          : t("The lines about the two of you couldn't go into {name}'s memory: a companion keeps nothing past PG, and no notes on anyone's health.", { name: first })}
       </p>
     ) : null;
   }
+
   return (
     <p className="notice import-memory" role="status" data-track-area="import-memory">
-      <strong>
-        {first} remembers {note.kept === 1 ? "one thing" : `${note.kept} things`} about the two of you.
-      </strong>{" "}
-      {note.href ? (
-        <>
-          <Link href={note.href} data-track="import-memory-open">
-            See what {first} knows
-          </Link>
-          : each one is yours to edit or forget, and only you two see them.
-        </>
-      ) : (
-        "Each one is yours to edit or forget, and only you two see them."
-      )}
-      {note.dropped > 0 && ` ${note.dropped === 1 ? "One line" : `${note.dropped} lines`} couldn't be kept.`}
+      <strong>{note.kept === 1 ? t("{name} remembers one thing about the two of you.", { name: first }) : t("{name} remembers {n} things about the two of you.", { name: first, n: note.kept })}</strong>{" "}
+      {note.href
+        ? fillNodes(t("{link}: each one is yours to edit or forget, and only you two see them."), {
+            link: (
+              <Link href={note.href} data-track="import-memory-open">
+                {t("See what {name} knows", { name: first })}
+              </Link>
+            ),
+          })
+        : t("Each one is yours to edit or forget, and only you two see them.")}
+      {note.dropped > 0 && ` ${note.dropped === 1 ? t("One line couldn't be kept.") : t("{n} lines couldn't be kept.", { n: note.dropped })}`}
     </p>
   );
 }

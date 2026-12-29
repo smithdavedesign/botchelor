@@ -16,6 +16,7 @@
  * dispute.
  */
 import type { Db } from "./db";
+import { clientMsg } from "./i18n/translate";
 import { orderForPayment, refundOrder } from "./payments";
 import { claimStripeEvent } from "./stripe-events";
 
@@ -40,7 +41,7 @@ export type StripeDispute = {
 /** What the buyer sees when a purchase waits on an open dispute. */
 export const PAYMENT_HELD = {
   error: "payment_review",
-  message: "A payment from this account is disputed with the bank, so new purchases wait until that's settled. Nothing was charged.",
+  message: clientMsg("A payment from this account is disputed with the bank, so new purchases wait until that's settled. Nothing was charged."),
 } as const;
 
 /**

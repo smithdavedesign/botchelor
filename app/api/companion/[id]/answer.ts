@@ -6,6 +6,7 @@ import { crisisCheck, crisisField } from "@/lib/crisis";
 import type { Db } from "@/lib/db";
 import { passOn, type session } from "@/lib/http";
 import { getMetaT } from "@/lib/i18n/server";
+import { everyLanguage } from "@/lib/i18n/t-for";
 import { inTheirs } from "@/lib/i18n/translate";
 
 type Sess = ReturnType<typeof session>;
@@ -39,7 +40,7 @@ export async function takeAnswer(req: Request, db: Db, sess: Sess, threadId: str
   const crisis = crisisCheck("companion", answer);
   if (crisis) return settle({ error: "not_saved", message: t("That wasn't saved to their sheet."), ...crisisField(crisis) }, 422);
 
-  const extras = withAnswer(q.sheet, q.field, answer);
+  const extras = withAnswer(q.sheet, q.field, answer, everyLanguage());
   if (!extras) {
     // The owner filled that part of the sheet themselves since the question was asked: nothing to add, the box goes.
     await markAnswered(db, messageId);

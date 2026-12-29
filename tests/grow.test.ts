@@ -4,7 +4,8 @@ import { POST as postReflection } from "@/app/api/episodes/[id]/reflection/route
 import { USER_COOKIE } from "@/lib/http";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { loadCharacterMemory } from "@/lib/memory";
-import { findCliches, likeness, LOOKALIKE_AT, scoreSheet } from "@/lib/originality";
+import { findCliches } from "@/lib/cliches";
+import { likeness, LOOKALIKE_AT, scoreSheet } from "@/lib/originality";
 import { askOf, api, jsonRequest, newUserCookie, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

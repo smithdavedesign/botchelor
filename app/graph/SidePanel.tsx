@@ -7,6 +7,7 @@ import Pager from "@/app/Pager";
 import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
 import { pageOf } from "@/lib/paging";
 import type { GraphEdge, GraphNode, PairTimeline } from "@/lib/graph";
+import { labelIn } from "@/lib/i18n/words";
 import { ORIGIN_LABEL } from "@/lib/origin";
 import { shortName } from "@/lib/names";
 import { clusterLine, type ClusterName } from "@/lib/social/cluster-names";
@@ -215,7 +216,7 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
               <p className="muted small">{t("Private: their creator keeps them to themselves.")}</p>
             ) : (
               <p className="muted small">
-                {node.kind_label && <span className="badge">{node.kind_label}</span>} {node.origin ? ORIGIN_LABEL[node.origin] : ""} ·{" "}
+                {node.kind_label && <span className="badge">{node.kind_label}</span>} {node.origin ? labelIn(t, ORIGIN_LABEL[node.origin]) : ""} ·{" "}
                 {node.degree === 0 ? t("waiting for a first date") : (node.degree === 1 ? t("{degree} public connection", { degree: node.degree }) : t("{degree} public connections", { degree: node.degree }))}
               </p>
             )}

@@ -21,17 +21,20 @@ import { soft } from "@/lib/soft";
 import { getDb } from "@/lib/db";
 import { listMyCharacters } from "@/lib/game";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
-import { seasonCastCards } from "@/lib/season-cast";
+import { seasonCastCards, seasonMonth } from "@/lib/season-cast";
 import { swipeGateOn } from "@/lib/swipe-gate";
 import { authFromCookieStore } from "@/lib/http";
 import { builderLooks } from "@/lib/looks-draw";
 import { takenWith } from "@/lib/partners";
 import { ownedSkus } from "@/lib/payments";
-import { urlMetaT } from "@/lib/i18n/server";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
+import { pageWords, urlMetaT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 import { pageMetadata } from "@/lib/seo";
 import { paymentLinkFromEnv, priceLabelFromEnv } from "@/lib/stripe";
 import CreateWizard, { type Partner } from "./CreateWizard";
 import { houseDeckCards } from "@/lib/house-deck";
+import { samplesIn } from "@/lib/samples";
 
 export const dynamic = "force-dynamic";
 
@@ -51,8 +54,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /** The dedicated character / AI-agent builder. A stepped wizard, not a wall of fields. */
 export default async function CreatePage({ searchParams }: { searchParams: SearchParams }) {
-  const sp = await searchParams;
-  const cookieStore = await cookies();
+  const [sp, cookieStore, { t, locale }] = await Promise.all([searchParams, cookies(), pageWords()]);
   const auth = authFromCookieStore(cookieStore);
   const viewerId = auth?.userId ?? null;
   const db = viewerId ? await getDb() : null;
@@ -115,14 +117,15 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   ]);
   // #1176: After Dark open to them (text-only places too, unlike the looks' tiles): the finish screen says how to bring one in.
   const afterDarkOpen = db && auth ? (await canAfterDark(db, auth).catch(() => ({ ok: false }))).ok : false;
-  const offer = paymentLinkFromEnv()
-    ? priceLabelFromEnv(process.env, `${PACK_5.name} for ${formatPrice(PACK_5.price_cents)}`)
-    : null;
+  // The label set for the buy button is in English, so another language has the catalog's own offer.
+  const packOffer = t("{n} more dates for {price}", { n: PACK_5.episodes ?? "", price: formatPrice(PACK_5.price_cents) });
+  const offerLabel = locale === DEFAULT_LOCALE ? priceLabelFromEnv(process.env, packOffer) : packOffer;
+  const offer = paymentLinkFromEnv() ? offerLabel : null;
 
   // No ?next=, but a casting invite they opened (lib/casting-invite-shared.ts INVITE_COOKIE: the import's way here
   // carries none): back to it once the character is made.
   const castingInvite = inviteFromCookie(cookieStore.get(INVITE_COOKIE)?.value);
-  const returnTo = await backTo(db ?? (await getDb()), typeof sp.next === "string" ? sp.next : castingInvite ? invitePath(castingInvite) : null);
+  const returnTo = await backTo(db ?? (await getDb()), typeof sp.next === "string" ? sp.next : castingInvite ? invitePath(castingInvite) : null, t);
   // Two characters from the OC chemistry test's "Watch the real date" (app/tools/oc-chemistry-test/result): the first
   // in the builder, the second alongside. Only a pair the test itself takes; anything else opens the builder as usual.
   const pair = readChemistry(sp);
@@ -130,7 +133,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   const art = typeof sp.art === "string" ? await claimableArt(db ?? (await getDb()), sp.art.slice(0, 64)).catch(soft("create: original art", null)) : null;
   // Open casting (lib/casting.ts): while a Botchelor lead is taking walk-ons, the send card's first date is with the lead.
   const lead = await castingLead(db ?? (await getDb())).catch(() => null);
-  const casting: CastingForClient | null = lead ? { phase: lead.phase, billing: leadBilling(lead), lead: lead.lead, hour: ceremonyHourUtc(), minute: CEREMONY_RUNS_AT_MINUTE } : null;
+  const casting: CastingForClient | null = lead ? { phase: lead.phase, billing: leadBilling({ phase: lead.phase, month: seasonMonth(lead.season_id, locale) }, t), lead: lead.lead, hour: ceremonyHourUtc(), minute: CEREMONY_RUNS_AT_MINUTE } : null;
   return (
     <CastingProvider value={casting}>
     <CreateWizard
@@ -162,7 +165,8 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       startSay={typeof sp.say === "string" ? sp.say.trim().slice(0, EXPRESS_TEXT_MAX) || null : null}
       startSaid={sp.said === "home"}
       // Three of the house cast as the example card (lib/house-deck.ts), built here so the client never carries the cast.
-      houseDeck={houseDeckCards()}
+      houseDeck={houseDeckCards(t)}
+      samples={samplesIn(t)}
     />
     </CastingProvider>
   );
@@ -173,24 +177,24 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
  * exists (David, 2026-10-22: "drive them there if they try and do anything on the site as a new user without a
  * character"). A character page names the character, since its call to action now sends one of theirs on the date.
  */
-async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null): Promise<{ href: string; label: string } | null> {
+async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null, t: T): Promise<{ href: string; label: string } | null> {
   const href = safeFrom(next);
   if (href === "/" || href.startsWith("/create")) return null;
-  if (href.startsWith("/swipe")) return { href, label: "Start swiping" };
-  if (href.startsWith("/matches")) return { href, label: "Go to your matches" };
+  if (href.startsWith("/swipe")) return { href, label: t("Start swiping") };
+  if (href.startsWith("/matches")) return { href, label: t("Go to your matches") };
   const character = /^\/characters\/([^/?#]+)/.exec(href)?.[1];
   if (character) {
     const name = (await db.query<{ name: string }>(`select name from characters c where id = $1 and not ${offShowSql("c")}`, [decodeURIComponent(character)]).catch(() => ({ rows: [] }))).rows[0]?.name;
-    if (name) return { href, label: `Back to ${name.split(/\s+/)[0]}` };
+    if (name) return { href, label: t("Back to {name}", { name: name.split(/\s+/)[0] }) };
   }
-  if (href.startsWith("/couples/")) return { href, label: "Back to the couple" };
+  if (href.startsWith("/couples/")) return { href, label: t("Back to the couple") };
   // A creator's casting invite (lib/casting-invites.ts): back to it, where one click applies with the new character.
-  if (isInvitePath(href)) return { href, label: "Back to your casting invite" };
+  if (isInvitePath(href)) return { href, label: t("Back to your casting invite") };
   // A "date my OC" link (lib/date-invites.ts): back to it, where one click makes the match.
   const invite = /^\/date\/([a-z0-9]+)/.exec(href)?.[1];
   if (invite) {
     const name = (await db.query<{ name: string }>(`select c.name from date_invites i join characters c on c.id = i.character_id where i.code = $1 and not ${offShowSql("c")}`, [invite]).catch(() => ({ rows: [] }))).rows[0]?.name;
-    return { href, label: name ? `Go on your date with ${name.split(/\s+/)[0]}` : "Back to your date" };
+    return { href, label: name ? t("Go on your date with {name}", { name: name.split(/\s+/)[0] }) : t("Back to your date") };
   }
   // A "bring a friend" double-date link (lib/double-links.ts): back to it, where one click books both tables.
   const double = /^\/double\/([a-z0-9]+)/.exec(href)?.[1];
@@ -200,7 +204,7 @@ async function backTo(db: Awaited<ReturnType<typeof getDb>>, next: string | null
         .query<{ a: string; b: string }>(`select a.name as a, b.name as b from double_links l join characters a on a.id = l.character_id join characters b on b.id = l.partner_id where l.code = $1 and not ${offShowSql("a")} and not ${offShowSql("b")}`, [double])
         .catch(() => ({ rows: [] as { a: string; b: string }[] }))
     ).rows[0];
-    return { href, label: names ? `Go on the double date with ${names.a.split(/\s+/)[0]} and ${names.b.split(/\s+/)[0]}` : "Back to your double date" };
+    return { href, label: names ? t("Go on the double date with {a} and {b}", { a: names.a.split(/\s+/)[0], b: names.b.split(/\s+/)[0] }) : t("Back to your double date") };
   }
-  return { href, label: "Back to where you were" };
+  return { href, label: t("Back to where you were") };
 }

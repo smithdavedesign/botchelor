@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { loadCharacter } from "@/lib/character";
 import { deterministicEngine, NEUTRAL_SIGNALS, seedFrom, UNREMARKABLE_SIGNALS, type DateInput, type SideSetup, type SoulSignals } from "@/lib/engine";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { tFor } from "@/lib/i18n/server";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { AGENDA_IDS, ENDINGS, type Ending } from "@/lib/rules";
 import { baseSignals, describeTemperament, SHEET_CAP, sheetSignals } from "@/lib/temperament";
@@ -48,6 +49,7 @@ describe("a temperament from the character's own words", () => {
   it("reads in plain words for the owner", () => {
     expect(describeTemperament(sheetSignals({ traits: ["warm", "funny", "witty"] }))).toBe("warm, quick to joke");
     expect(describeTemperament(UNREMARKABLE_SIGNALS)).toBe("even-keeled");
+    expect(describeTemperament(sheetSignals({ traits: ["warm", "funny", "witty"] }), { t: tFor("de"), locale: "de" })).toBe("herzlich, macht gern Witze");
   });
 });
 
