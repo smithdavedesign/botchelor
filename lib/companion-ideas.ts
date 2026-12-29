@@ -120,7 +120,7 @@ export function ideasPrompt(t: Pick<IdeasThread, "name" | "register" | "place" |
     `- "playful": teasing or funny.`,
     `- "bold": the most forward of the three: flirtier, or it moves things along (asks ${first} something real, asks them out, says what they feel). Forward, never explicit.`,
     `Each one answers ${first}'s last message and follows from the conversation.${t.roleplay ? ` They're playing a roleplay, ${t.roleplay.title}${t.roleplay.part ? `, the person as ${t.roleplay.part}` : ""}: stay in it.` : ""}`,
-    `Keep it PG, like the show: flirting and warmth are fine, at most a kiss. Nothing sexual or explicit, nothing about anyone under 18, ages, school or family roles, nothing about hurting anyone or oneself. Never decide what ${first} does, says or feels. No emoji, no asterisks. English.`,
+    `Keep it PG, like the show: flirting and warmth are fine, at most a kiss. Nothing sexual or explicit, nothing about anyone under 18, ages, school or family roles, nothing about hurting anyone or oneself. Never decide what ${first} does, says or feels. No emoji, no asterisks.${t.lang === "en" ? " English." : ""}`,
     ...(t.lang === "en" ? [] : [theirLinesIn(t.lang)]),
     `Reply with a JSON object and nothing else: {"warm": "...", "playful": "...", "bold": "..."}`,
   ].join("\n");
@@ -211,7 +211,7 @@ export async function companionIdeas(
   if (!reply || reply.role !== "character") return { ok: true, ...NONE };
   const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [t.character_id])).rows[0]?.name;
   if (!name) return NOT_FOUND;
-  const spoken = rows.flatMap((r) => (r.role === "system" ? [] : [r.text])).toReversed();
+  const spoken = rows.flatMap((r) => (r.role === "system" || r.via === "photo" ? [] : [r.text])).toReversed();
   const lang = languagesIn(spoken, isLocale(t.lang) ? t.lang : null).at(-1) ?? "en";
   // Read back through the checks: what passed then may not now.
   const kept = storedIdeas(reply.ideas).filter((i) => ideaOk(i.text, lang));

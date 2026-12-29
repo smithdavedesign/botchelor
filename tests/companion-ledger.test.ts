@@ -185,6 +185,21 @@ describe("follow-ups and what it said about itself", () => {
   });
 });
 
+describe("facts that look alike", () => {
+  it("are two when a short word sets them apart, and one when the second says nothing new", async () => {
+    const { id } = await thread();
+    await sitting(id, 0, ["we have a dog", "Aw.", "and my son hates it", "No!", ...filler(4, "pets")]);
+    const facts = async () => (await t.db.query<{ text: string }>(`select text from companion_facts where thread_id = $1 order by created_at, text`, [id])).rows.map((r) => r.text);
+    // Until 2026-12-29 only words of four letters or more were compared, so "They have a dog." kept every "They have a …" out.
+    const drawn = ["They have a dog.", "They have a son.", "They like tea.", "They like jazz.", "They have a dog called Rex."].map((text) => ({ kind: "other", text }));
+    expect(await updateFacts(t.db, id, CAST.name, scripted([{ facts: drawn }]), new Date(), 1)).toBe(5);
+    await sitting(id, -1, ["rex says hi", "Hi Rex.", ...filler(4, "more")]);
+    const again = ["They have a dog called Rex.", "They have a dog", "They like tea!"].map((text) => ({ kind: "other", text }));
+    expect(await updateFacts(t.db, id, CAST.name, scripted([{ facts: again }]), new Date(), 1)).toBe(0);
+    expect((await facts()).toSorted()).toEqual(drawn.map((d) => d.text).toSorted());
+  });
+});
+
 describe("facts that change", () => {
   it("replace the one they contradict, never one the person pinned or edited", async () => {
     const { id } = await thread();

@@ -737,7 +737,8 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
     t.brought ? lastDateFor(db, t.character_id, true).then((d) => d === null) : false,
   ]);
   const newest = newestReply(msgs);
-  const spoken = msgs.filter((m) => m.role !== "system");
+  // Not a photo's: that's what it shows, in English, for whoever can't see it.
+  const spoken = msgs.filter((m) => m.role !== "system" && m.via !== "photo");
   const langs = languagesIn(spoken.map((m) => m.text), readsIn(t));
   const langOf = new Map(spoken.flatMap((m, i) => (langs[i] === "en" ? [] : [[m.id, langs[i]!] as const])));
   const draws = drawsShown(newest, earlier);

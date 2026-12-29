@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { LEFT_OFF_FACTS, LEFT_OFF_KIND } from "./brought";
 import { notesLanguage } from "./chat-language";
-import { mayKeep, overlap, words } from "./companion-ledger";
+import { mayKeep, overlap, saysAgain, words } from "./companion-ledger";
 import type { Db } from "./db";
 import { LANGUAGE_NAMES } from "./language";
 import type { Model } from "./model";
 import { COMPANION_GUEST_REPLIES, type CompanionFactView } from "./companion-shared";
 import { checkFamilyTalk, factSaysUnder18 } from "./safety";
-import { crisisIntent } from "./crisis";
-import { maybeCrisis } from "./step-in";
+import { noteNearCrisis, noteSaysCrisis } from "./crisis-words";
 import { jsonOf, RECENT_TURNS, type PromptFact } from "./companion-prompt";
 import { getPersona, type ScenePersona } from "./persona";
 import { escapeRegExp } from "./text";
@@ -234,7 +233,6 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
   await db.query(`update companion_threads set facts_upto = $2 where id = $1`, [threadId, msgs[msgs.length - 1].created_at]);
   const parsed = (jsonOf(raw) as { facts?: unknown } | null)?.facts;
   if (!Array.isArray(parsed)) return 0;
-  const knownWords = known.map(words);
   // A fact that changes one already known ("They moved to Denver" over "They live in Austin") replaces it, unless the
   // person pinned or edited that one: theirs is never written over (both stay, and they can forget one).
   const replaced = new Set<number>();
@@ -250,9 +248,8 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
     // Never the words of a crisis (not even a maybe: a companion keeps no notes on someone's mental health), never
     // anything the show wouldn't say.
     if (!mayKeep(text, lang, f?.english)) continue;
-    const w = words(text);
     const old = replacesOf(f?.replaces, knownRows.length);
-    if (knownWords.some((k, i) => i !== old && overlap(k, w) >= 0.8)) continue;
+    if (known.some((k, i) => i !== old && saysAgain(text, k))) continue;
     if (old !== null && !replaced.has(old)) {
       const prior = knownRows[old];
       if (!prior.pinned && !prior.edited_by_user) {
@@ -269,7 +266,7 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
       importanceOf(f?.importance),
       now.toISOString(),
     ]);
-    knownWords.push(w);
+    known.push(text);
     added++;
   }
   await capFacts(db, threadId);
@@ -346,7 +343,7 @@ export async function updateSummary(db: Db, threadId: string, name: string, mode
   }
   const notes = (jsonOf(next) as { notes?: unknown } | null)?.notes;
   next = (typeof notes === "string" ? notes : next.trim().startsWith("{") ? "" : next).replace(/\s+/g, " ").trim().slice(0, 1800);
-  if (!next || crisisIntent(next)) return false;
+  if (!next || noteSaysCrisis(next)) return false;
   await db.query(`update companion_threads set summary = $2, summary_upto = $3 where id = $1`, [threadId, next, older[older.length - 1].created_at]);
   return true;
 }
@@ -385,7 +382,7 @@ export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date
     if (factSaysUnder18(text)) return "Botchelor is for adults (18+), so a companion never keeps an age under 18.";
     if (!checkFamilyTalk(text).ok) return "That can't go in a companion's memory: the show is PG.";
     // Like the facts it draws, never a note on someone's mental health (the crisis check ran first: screenFact).
-    if (crisisIntent(text) || maybeCrisis(text)) return "That's one a companion doesn't keep notes on. You can still talk with them about it.";
+    if (noteNearCrisis(text)) return "That's one a companion doesn't keep notes on. You can still talk with them about it.";
     if (e.op === "add") {
       // Theirs are never dropped to make room, so they stop at the thread's cap.
       const n = (await db.query<{ n: number }>(`select count(*)::int as n from companion_facts where thread_id = $1`, [threadId])).rows[0]?.n ?? 0;

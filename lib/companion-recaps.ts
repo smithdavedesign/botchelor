@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import type { Model } from "./model";
-import { crisisIntent } from "./crisis";
+import { noteSaysCrisis } from "./crisis-words";
 import { notesLanguage } from "./chat-language";
 import { jsonOf, SESSION_GAP_HOURS, type PromptRecap } from "./companion-prompt";
 import { keepFromSitting, knownSelf, openLoops, overlap, words, type OpenLoop, type SittingDrawn } from "./companion-ledger";
@@ -159,7 +159,7 @@ async function drawRecap(sitting: readonly RecapMessage[], name: string, model: 
   const text = (typeof got.recap === "string" ? got.recap : "").replace(/\s+/g, " ").trim().slice(0, RECAP_MAX);
   const english = typeof got.english?.recap === "string" ? got.english.recap : "";
   // Like the rolling summary, never a note on someone's mental health.
-  const kept = text.length >= 10 && !crisisIntent(text) && (lang === "en" || (english.length > 0 && !crisisIntent(english)));
+  const kept = text.length >= 10 && !noteSaysCrisis(text) && (lang === "en" || (english.length > 0 && !noteSaysCrisis(english)));
 
   return { text: kept ? text : "", self: got.about_self, loops: got.follow_ups, done: got.done, lang, english: { self: got.english?.about_self, loops: got.english?.follow_ups } };
 }

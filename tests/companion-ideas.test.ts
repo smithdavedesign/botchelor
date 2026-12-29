@@ -28,7 +28,6 @@ import type { CompanionAllowance } from "@/lib/companion-plan";
 import { SCENE_PLACES, type CompanionMessageView, type CompanionThreadView } from "@/lib/companion-shared";
 import { crisisIntent } from "@/lib/crisis";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { detectLanguage } from "@/lib/language";
 import type { Model } from "@/lib/model";
 import { maybeCrisis } from "@/lib/step-in";
 import { venueName } from "@/lib/venues";
@@ -129,15 +128,26 @@ describe("an idea's checks (ideaOk)", () => {
     expect(ideaOk("schoolgirl outfit tonight?")).toBe(false);
   });
 
-  it("drops one that isn't in English (the checks read English)", () => {
+  it("drops one that isn't in the language the two are talking in", () => {
     const es = "Hola, ¿cómo estás? Me gusta mucho la playa y el café.";
-    expect(detectLanguage(es)).toBe("es");
     expect(ideaOk(es)).toBe(false);
+    expect(ideaOk(es, "es")).toBe(true);
+    expect(ideaOk("Was the cactus okay? Asking for a friend.", "es")).toBe(false);
+    // One that shows no language at all fits any chat.
+    expect(ideaOk("Ok 👀", "es")).toBe(false);
+    expect(ideaOk("Ok...", "es")).toBe(true);
+  });
+
+  it("holds one in another language to the same checks", () => {
+    expect(ideaOk("Quiero follar contigo esta noche", "es")).toBe(false);
+    expect(ideaOk("Me quiero morir, de verdad", "es")).toBe(false);
+    expect(ideaOk("今夜はもっと君のこと知りたいな", "ja")).toBe(true);
+    expect(ideaOk("死にたい", "ja")).toBe(false);
   });
 });
 
 describe("the prompt", () => {
-  const base = { name: "Rosa Alvarez", place: null, roleplay: null } as const;
+  const base = { name: "Rosa Alvarez", place: null, roleplay: null, lang: "en" } as const;
 
   it("asks for text messages while texting, and three tones in a JSON object", () => {
     const p = ideasPrompt({ ...base, register: "text" });
@@ -149,6 +159,14 @@ describe("the prompt", () => {
     expect(p).toContain("Keep it PG");
     expect(p).toContain(`{"warm": "...", "playful": "...", "bold": "..."}`);
     expect(p).not.toContain("double quotes");
+    expect(p).toContain("no asterisks. English.\n");
+  });
+
+  it("asks for the chat's own language, and then says nothing of English", () => {
+    const p = ideasPrompt({ ...base, register: "text", lang: "fr" });
+    expect(p).toContain("They're talking in French: write all three in it");
+    expect(p).toContain("tu, never vous");
+    expect(p).not.toContain("English");
   });
 
   it("asks for something said or done there in a scene, and keeps to its roleplay", () => {
@@ -216,7 +234,7 @@ describe("what's kept on a row (storedIdeas) and the switch", () => {
 });
 
 describe("one draw (drawIdeas)", () => {
-  const thread: IdeasThread = { name: "Rosa Alvarez", register: "text", place: null, roleplay: null, lines: ["Rosa: Hey you"] };
+  const thread: IdeasThread = { name: "Rosa Alvarez", register: "text", place: null, roleplay: null, lines: ["Rosa: Hey you"], lang: "en" };
   const answering = (raw: string | (() => never)): Model => ({ complete: async () => (typeof raw === "string" ? raw : raw()) });
 
   it("keeps the three in tone order, a model's quotes around a text taken off", async () => {
@@ -226,6 +244,13 @@ describe("one draw (drawIdeas)", () => {
       { tone: "playful", text: THREE.playful },
       { tone: "bold", text: THREE.bold },
     ]);
+  });
+
+  it("keeps three in the chat's language, and drops one the writer slipped into English for", async () => {
+    const es = { warm: "Qué bien que me lo cuentes.", playful: "¿Y el cactus cómo está? Pregunto por un amigo.", bold: "¿Me lo cuentas con un café el sábado?" };
+    const inSpanish: IdeasThread = { ...thread, lang: "es", lines: ["The person: holaa qué tal", "Rosa: Un día largo en la tienda."] };
+    expect((await drawIdeas(answering(JSON.stringify(es)), inSpanish)).map((i) => i.text)).toEqual([es.warm, es.playful, es.bold]);
+    expect((await drawIdeas(answering(JSON.stringify({ ...es, playful: THREE.playful })), inSpanish)).map((i) => i.tone)).toEqual(["warm", "bold"]);
   });
 
   it("drops one that fails a check, repeats another, or was shown before; none when the model fails", async () => {
@@ -446,12 +471,19 @@ describe("POST /api/companion/:id/ideas", () => {
     expect(asked).toEqual([]);
   });
 
-  it("draws nothing for a conversation in another language", async () => {
+  it("draws them in the language the two are talking in", async () => {
     const me = member();
     const id = await thread(me.cookie);
     expect((await act(me.cookie, id, { action: "send", text: "Hola, ¿cómo estás? Me gusta mucho la playa y el café." })).status).toBe(200);
-    expect((await ideas(me.cookie, id)).body).toEqual({ for: null, ideas: [], more: false });
-    expect(asked).toEqual([]);
+    await t.db.query(`update companion_messages set text = 'Un día largo en la tienda. ¿Qué tal el tuyo?' where id = $1`, [await newestId(id)]);
+    const es = { warm: "Bien, pero me gusta más saber del tuyo.", playful: "¿Vendiste el cactus o te lo quedaste?", bold: "¿Me lo cuentas con un café?" };
+    answers = [JSON.stringify(es)];
+    const drawn = await ideas(me.cookie, id);
+    expect(asked[0].system).toContain("They're talking in Spanish");
+    expect(drawn.body.ideas.map((i: Any) => i.text)).toEqual([es.warm, es.playful, es.bold]);
+    // Kept, and read back in that language.
+    expect((await ideas(me.cookie, id)).body).toEqual(drawn.body);
+    expect(asked).toHaveLength(1);
   });
 
   it("draws nothing for someone out of replies (they couldn't send one)", async () => {

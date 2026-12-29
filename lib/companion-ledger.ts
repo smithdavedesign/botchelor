@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import type { LanguageCode } from "./language";
-import { crisisIntent } from "./crisis";
+import { noteNearCrisis } from "./crisis-words";
 import { checkFamilyTalk } from "./safety";
-import { maybeCrisis } from "./step-in";
 import { SIGN, wordsIn } from "./text";
 
 /**
@@ -39,8 +38,27 @@ export function overlap(a: Set<string>, b: Set<string>): number {
   return n / Math.min(a.size, b.size);
 }
 
+/**
+ * Whether a note says nothing that one already kept doesn't: nearly all its words are in that one. The short ones count
+ * here, as they're often what it's about: "They have a son" isn't said by "They have a dog", nor "Se llama Ana" by
+ * "Su gata se llama Luna".
+ */
+export function saysAgain(note: string, kept: string): boolean {
+  const had = new Set(wordsIn(kept));
+  const said = [...new Set(wordsIn(note))];
+
+  return said.length > 0 && said.filter((w) => had.has(w)).length / said.length >= 0.8;
+}
+
+/** The same of a follow-up, more easily: nobody wants to be asked about one interview twice. */
+function asksAgain(note: string, open: string): boolean {
+  const [a, b] = [words(note), words(open)];
+
+  return saysAgain(note, open) || (Math.min(a.size, b.size) >= 3 && overlap(a, b) >= 0.7);
+}
+
 /** Whether a note may be kept: PG, and never the words of a crisis. */
-const passes = (text: string): boolean => !crisisIntent(text) && !maybeCrisis(text) && checkFamilyTalk(text).ok;
+const passes = (text: string): boolean => !noteNearCrisis(text) && checkFamilyTalk(text).ok;
 
 /**
  * Whether a note drawn from a chat may be kept. Those checks read English, so one written in another language comes with
@@ -109,12 +127,11 @@ export async function keepFromSitting(
     ]);
     out.closed = r.rows.length;
   }
-  const known = (await knownSelf(db, threadId, SELF_PER_THREAD)).map(words);
+  const known = await knownSelf(db, threadId, SELF_PER_THREAD);
   for (const [i, raw] of (Array.isArray(drawn.self) ? drawn.self : []).slice(0, 5).entries()) {
     const text = keepable(raw, drawn.lang, nth(drawn.english?.self, i));
     if (!text) continue;
-    const w = words(text);
-    if (known.some((k) => overlap(k, w) >= 0.8)) continue;
+    if (known.some((k) => saysAgain(text, k))) continue;
     await db.query(`insert into companion_self_facts (id, thread_id, text, from_at, to_at, created_at) values ($1, $2, $3, $4, $5, $6)`, [
       randomUUID(),
       threadId,
@@ -123,16 +140,15 @@ export async function keepFromSitting(
       sitting.to,
       now.toISOString(),
     ]);
-    known.push(w);
+    known.push(text);
     out.self++;
   }
-  const still = open.filter((l) => !closing.includes(l.id)).map((l) => words(l.text));
+  const still = open.flatMap((l) => (closing.includes(l.id) ? [] : [l.text]));
   for (const [i, raw] of (Array.isArray(drawn.loops) ? drawn.loops : []).slice(0, 3).entries()) {
     const item = raw as { text?: unknown; due?: unknown } | null;
     const text = keepable(item?.text, drawn.lang, nth(drawn.english?.loops, i));
     if (!text) continue;
-    const w = words(text);
-    if (still.some((k) => overlap(k, w) >= 0.7)) continue;
+    if (still.some((k) => asksAgain(text, k))) continue;
     await db.query(`insert into companion_loops (id, thread_id, text, due_on, from_at, to_at, created_at) values ($1, $2, $3, $4, $5, $6, $7)`, [
       randomUUID(),
       threadId,
@@ -142,7 +158,7 @@ export async function keepFromSitting(
       sitting.to,
       now.toISOString(),
     ]);
-    still.push(w);
+    still.push(text);
     out.loops++;
   }
   if (out.self) {
