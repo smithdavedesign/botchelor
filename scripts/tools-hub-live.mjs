@@ -57,7 +57,9 @@ try {
     check(res?.status() === 200 && new URL(page.url()).pathname === "/tools", `${label}: /tools opens with no gate (${res?.status()} ${new URL(page.url()).pathname})`);
     await page.locator("h1", { hasText: "Free tools for original characters" }).waitFor({ timeout: 20_000 }).catch(() => {});
     for (const path of TOOLS) check((await page.locator(`main a[href="${path}"]`).count()) > 0, `${label}: /tools links ${path}`);
-    check((await page.locator('link[rel="canonical"]').getAttribute("href")) === `${BASE}/tools`, `${label}: canonical is /tools`);
+    // A build under test names its own address, so only the live site's whole address is held.
+    const canonical = new URL(await page.locator('link[rel="canonical"]').getAttribute("href"));
+    check(canonical.pathname === "/tools" && (!BASE.startsWith("https:") || canonical.origin === BASE), `${label}: canonical is /tools`);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     check(ld.some((s) => s.includes('"ItemList"') && TOOLS.every((p) => s.includes(p))), `${label}: ItemList names every tool`);
     await page.screenshot({ path: join(OUT, `tools-hub-${label}.png`) });
