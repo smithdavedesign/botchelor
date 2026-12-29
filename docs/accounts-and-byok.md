@@ -214,16 +214,13 @@ Two of our emails carry a link that signs in, and an account can have an address
 its one way in:
 
 - **The way back to a chat** (`way_back`; [companions.md](companions.md), "The way back"): a visitor without an account
-  gave the character they're talking with an address to text them at. Works for three days. One more goes to the same
-  address when the text they asked for comes and the first was never pressed (`lib/way-back.ts textIsThere`): two
-  emails at most until one is.
+  gave the character they're talking with an address to text them at. Works for three days. One more goes to the address
+  they gave last when the text they asked for comes and no link was pressed (`lib/way-back.ts textIsThere`): two
+  emails for one ask, and the address's own limits over everything.
 - **"Email me a link"** (`sign_in`) on the sign-in card (`app/account/EmailLink.tsx`, `POST /api/auth/email-link`; the
   card offers it when `GET /api/me` says `email_link_available`): for any account that has an address, Google's and a
   confirmed recovery email included. Works for an hour. "Forgot your password?" sends the same
   link to an account that never had a password. One answer whoever asks, and the email goes after it.
-  An address no account has yet, which somebody gave to a character without ever pressing the link, gets another link
-  to that chat (`lib/way-back.ts chatLinkAgain`, 2026-12-29), under the address's own limits: the page of a dead link
-  sends people to this card, and until then the card promised a link and sent none.
 
 Both are rows of one table, `email_links`: who it's for, the address, the SHA-256 of the secret, and when it was made,
 runs out, was replaced or was used. The secret is 32 random bytes and only in the email, after the `#` of

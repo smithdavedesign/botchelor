@@ -25,7 +25,7 @@ import { LINK_CONNECTION_LIMITS, LINK_ROWS_KEPT_DAYS, makeLink, readLink } from 
 import { MCP_CALL_PATH } from "@/lib/http";
 import { closeForMinor } from "@/lib/minor-flags";
 import { BASE_URL, startTestDb } from "./helpers";
-import { Browser, CAST_NAME, chatWith, closeSite, DAY, guestWithLink, HOUR, hoursOn, member, MINUTE, noAccounts, openSite, PASSWORD, secretIn, type Answer } from "./email-link-kit";
+import { Browser, chatWith, closeSite, DAY, guestWithLink, HOUR, hoursOn, member, MINUTE, noAccounts, openSite, PASSWORD, secretIn, type Answer } from "./email-link-kit";
 import { aBrowser, inUse } from "./in-use";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -81,34 +81,13 @@ const choose = (browser: Browser, handle = HANDLE, password = PASSWORD): Promise
 const forgot = (who: string) => new Browser().read(forgotRoute(new Browser().request("/api/auth/forgot", { who })));
 
 describe("Email me a link", () => {
-  it("sends another link to the chat when no account has the address yet: somebody who gave it and never pressed", async () => {
-    // They found the email after its three days, on their phone. The page of a dead link sends them to the sign-in card.
-    const who = await guestWithLink(t.db, mail, ADDRESS);
-    vi.useFakeTimers({ now: Date.now() + 4 * DAY, toFake: ["Date"] });
-    const phone = new Browser();
-    expect((await phone.look(who.secret)).body.error).toBe("invalid_link");
-    mail.length = 0;
-    expect(await phone.emailMeALink(ADDRESS)).toEqual({ status: 200, body: ON_ITS_WAY, set: [] });
-    expect(mail.map((m) => [m.to, m.subject])).toEqual([[ADDRESS, `Your chat with ${CAST_NAME}`]]);
-    expect(mail[0].text).toContain(`Somebody, we hope you, asked for this on Botchelor: a link back to the chat with ${CAST_NAME}.`);
-    expect(mail[0].text).toContain("If you didn't ask for this, ignore it: nothing more is sent.");
-    // Pressing it is what makes the account, as the first would have.
-    expect((await phone.press(secretIn(mail[0]))).body).toMatchObject({ outcome: "account_made", href: `/companion/${who.thread}` });
-    expect(phone.session).toMatchObject({ uid: who.id, authenticated: true });
-
-    // From then on the address is an account's, and the card sends it a link to sign in.
-    mail.length = 0;
-    vi.useFakeTimers({ now: Date.now() + 2 * MINUTE, toFake: ["Date"] });
-    await new Browser().emailMeALink(ADDRESS);
-    expect(mail.map((m) => m.subject)).toEqual(["Sign in to Botchelor"]);
-  });
-
-  it("holds that to the address's limits, and sends nothing for an address nobody gave", async () => {
+  it("sends nothing for an address no account has, though somebody gave it to a character and never pressed", async () => {
+    // A link from this card to that chat would go to an address its visitor may have corrected since ("Change the
+    // address"), and whoever read that mailbox would take the chat. The card signs accounts in, and that's all.
     await guestWithLink(t.db, mail, ADDRESS);
+    vi.useFakeTimers({ now: Date.now() + 4 * DAY, toFake: ["Date"] });
     mail.length = 0;
-    // Within the hour of the chat's own email: one address, one link an hour, whoever asks and wherever.
     expect(await new Browser().emailMeALink(ADDRESS)).toEqual({ status: 200, body: ON_ITS_WAY, set: [] });
-    expect(await new Browser().emailMeALink(at("nobody"))).toEqual({ status: 200, body: ON_ITS_WAY, set: [] });
     expect(mail).toEqual([]);
   });
 

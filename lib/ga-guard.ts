@@ -12,15 +12,21 @@
  *    Dark address as its page_referrer, so a tab that has shown After Dark sends GA nothing more.
  * The site's own events (app/conversion.ts) check the same switch, and nothing here sends a page title or address
  * explicitly. Our own engagement log (app/engagement.ts) still counts these pages, by path only, without button labels.
+ *
+ * Nor does it see the pages an emailed link opens with its token in the query (2026-12-29): /email/confirm,
+ * /email/confirm-recovery and /email/unsubscribe. Such a token names an account and its address, and still works for
+ * a while; GA was being sent it as the page's address, and on the next page as the referrer. The same switch covers
+ * both. The pages that keep their token after the # (/email/open, /email/reset-password) are counted like any other: what
+ * follows a # never leaves the browser.
  */
 
-/** After Dark's pages: /after-dark and /admin/after-dark, and everything under them. */
-export const GA_OFF_PATH = /^\/(?:admin\/)?after-dark(?:\/|$)/i;
+/** After Dark's pages (/after-dark and /admin/after-dark, and everything under them), and the emailed-token pages above. */
+export const GA_OFF_PATH = /^\/(?:(?:admin\/)?after-dark|email\/(?:confirm|confirm-recovery|unsubscribe))(?:\/|$)/i;
 
 /** Set on window with the measurement id's flag, so code that doesn't know the id can check the switch. */
 export const GA_OFF_FLAG = "__bzGaOff";
 
-/** Whether a page's path is After Dark's (the head script tests the same pattern). */
+/** Whether GA is off for a page's path (the head script tests the same pattern). */
 export function gaOffPath(pathname: string): boolean {
   return GA_OFF_PATH.test(pathname);
 }

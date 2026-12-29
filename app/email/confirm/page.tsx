@@ -27,7 +27,7 @@ export default async function ConfirmEmailPage({ searchParams }: { searchParams:
         </p>
       ) : p.invalid || !token ? (
         <p className="notice">
-          That link doesn&apos;t work any more: they last two days, and only the newest one works. Turn email on again on your{" "}
+          That link doesn&apos;t work any more: they last two days and work once. If email isn&apos;t on yet, turn it on again on your{" "}
           <Link href="/account">account page</Link>.
         </p>
       ) : (

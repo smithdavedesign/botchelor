@@ -62,11 +62,13 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const view = thread.ok ? thread.view : undefined;
 
   if ("send" in r) {
-    const evening = view?.text_me?.state === "set" && view.text_me.evening === "tomorrow";
+    // A text set for this chat: the email says so when it's tomorrow evening's, and that one more may come with it.
+    const coming = view?.text_me?.state === "set";
+    const evening = coming && view?.text_me?.evening === "tomorrow";
 
     // Whether it went is for the tests to know: the page was answered already.
     await afterAnswer("way back: the email", async () => {
-      await r.send(evening);
+      await r.send({ evening, coming });
     });
   }
 

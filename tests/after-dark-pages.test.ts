@@ -83,6 +83,24 @@ describe("Google Analytics never sees After Dark", () => {
     }
   });
 
+  it("nor a page whose address carries an emailed token: off there and on the page after, on elsewhere under /email/", () => {
+    // The token names an account and its address (lib/email.ts signEmailToken) and still works for a while.
+    for (const p of ["/email/confirm?t=abc.def", "/email/confirm-recovery?t=abc.def", "/email/unsubscribe?t=abc.def", "/email/confirm"]) {
+      expect(gaOffPath(new URL(p, "https://x.test").pathname), p).toBe(true);
+      expect(tab(p).off(), p).toBe(true);
+    }
+
+    expect(tab("/account", "https://botchelor.com/email/confirm?t=abc.def").off()).toBe(true);
+
+    // After the #, a token never leaves the browser: these are counted like any page, and so is the chat they open.
+    for (const p of ["/email/open", "/email/reset-password", "/email/confirmation-of-something-else"]) {
+      expect(gaOffPath(p), p).toBe(false);
+      expect(tab(p).off(), p).toBe(false);
+    }
+
+    expect(tab("/companion/abc", "https://botchelor.com/email/open").off()).toBe(false);
+  });
+
   it("and for a page load that came from an After Dark page, whose address would go to GA as the referrer", () => {
     expect(tab("/", "https://botchelor.com/after-dark/house-a/house-b").off()).toBe(true);
     expect(tab("/characters", "https://botchelor.com/admin/after-dark/settings").off()).toBe(true);

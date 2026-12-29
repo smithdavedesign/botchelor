@@ -33,7 +33,7 @@ import { shortName } from "./names";
 import { welcome } from "./notifications";
 import { freshSessionVersion, sessionVersionUpSql } from "./session-versions";
 import { soft } from "./soft";
-import { chatLinkAgain, linkPage } from "./way-back";
+import { linkPage } from "./way-back";
 
 type Env = Record<string, string | undefined>;
 
@@ -308,19 +308,14 @@ const SIGN_IN_EMAIL = "sign_in_link";
 /**
  * A link to sign in, to the address of the account that has it (Google's, a recovery email, or one a chat's link made),
  * within its limits. `thread`: the chat they were on their way to, opened after signing in if it's that account's own.
- * An address no account has, which somebody gave to a character without ever pressing the link, gets another link to
- * that chat (lib/way-back.ts chatLinkAgain): pressing it is what makes the account.
  * Whether it went, for the tests: the route gives one answer whatever this does, and before it does it.
  */
 export async function sendSignInLink(db: Db, ask: { email: string; thread: string | null; locale: Locale }, env: Env = process.env, now: Date = new Date()): Promise<boolean> {
   if (!emailConfig(env) || !looksLikeEmail(ask.email)) return false;
   const account = await accountWithEmail(db, ask.email);
 
-  // No account has it yet: somebody who gave it to a character and never pressed their link gets another to that chat.
-  if (!account) return chatLinkAgain(db, ask.email, ask.locale, env, now);
-
   // Never to an admin's account that has another way in: a link would make it as open as its mailbox for an hour.
-  if (!account.email || (await declaredMinor(db, account.user_id)) || (await shutToLinks(db, account))) return false;
+  if (!account?.email || (await declaredMinor(db, account.user_id)) || (await shutToLinks(db, account))) return false;
   const own = ask.thread ? await db.query(`select 1 from companion_threads where id = $1 and user_id = $2`, [ask.thread, account.user_id]) : null;
   const link = await makeLink(db, { kind: "sign_in", userId: account.user_id, email: account.email, threadId: own?.rows.length ? ask.thread : null }, now);
 

@@ -13,6 +13,8 @@
  *    account: it gets the same answer in the same time, since the email goes after it.
  *  - **Asking signs nobody in**, and once the link is opened somewhere else this browser is out of the chat, which says so
  *    (openedElsewhere).
+ *  - **One note when the text comes** (textIsThere, 2026-12-29): the text they asked for is written into the chat, and
+ *    an address whose link nobody pressed is told so, once, with a new link and not a word of the text.
  */
 import { AGENT_SQL } from "./account-claim";
 import { accountMessage } from "./account-recovery";
@@ -92,11 +94,13 @@ async function openChat(db: Db, who: { userId: string; threadId: string }, t: T)
 }
 
 /**
- * The email: who might have asked, what the button does, and what follows if they do nothing. With a text set for
- * tomorrow evening that is one email more, when the text comes (textIsThere), and the small print says so; after that
- * one, and after a bare link, nothing.
+ * The email: who might have asked, what the button does, and that doing nothing signs nobody in. `coming`: a text is
+ * set for this chat, this evening or tomorrow's, so one more email may follow when it's written (textIsThere), and the
+ * small print says so. It promises nothing about what else is sent: the address is written to again whenever a link to
+ * it is asked for, inside its limits (lib/email-links.ts), and a line that said "nothing more is sent" was false the day
+ * somebody pressed "Send it again".
  */
-function wayBackEmail(t: T, chat: Chat, href: string, says: WayBackSays) {
+function wayBackEmail(t: T, chat: Chat, href: string, says: WayBackSays, coming: boolean) {
   const name = chat.known ? shortName(chat.name) : null;
 
   const asked =
@@ -125,9 +129,9 @@ function wayBackEmail(t: T, chat: Chat, href: string, says: WayBackSays) {
     subject,
     [asked, t("Open your chat with the button. It works once, for {n} days, on any device.", { n: WAY_BACK_LINK_DAYS })],
     { label: t("Open the chat"), href, button: true },
-    says === "evening"
-      ? t("If you didn't ask for this, ignore it: one more email comes when the text does, and then nothing.")
-      : t("If you didn't ask for this, ignore it: nothing more is sent."),
+    coming && says !== "texted"
+      ? t("If you didn't ask for this, ignore it: one more email may come, when the text does.")
+      : t("If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed."),
   );
 }
 
@@ -144,9 +148,10 @@ export type WayBackAsk = {
 
 /**
  * Sends the email of an address that was asked for, and says whether it went. `evening`: the chat's character is set to
- * text them tomorrow evening, and the email says so.
+ * text them tomorrow evening, and the email says so. `coming`: a text is set for the chat at all (this evening's too),
+ * so its small print says one more email may come with it.
  */
-export type SendWayBack = (evening: boolean) => Promise<boolean>;
+export type SendWayBack = (text: { evening: boolean; coming: boolean }) => Promise<boolean>;
 
 /**
  * A guest's address: a link kept for it, and the email to send once they've been answered (`send`: app/api/companion's
@@ -155,7 +160,7 @@ export type SendWayBack = (evening: boolean) => Promise<boolean>;
 export async function askWayBack(db: Db, ask: WayBackAsk, env: Env = process.env, now: Date = new Date()): Promise<{ ok: true; sent_to: string; send: SendWayBack } | WayBackRefusal> {
   const made = await linkFor(db, ask, env, now);
 
-  return made.ok ? { ok: true, sent_to: made.sent_to, send: (evening) => made.send(evening ? "evening" : "link") } : made;
+  return made.ok ? { ok: true, sent_to: made.sent_to, send: (text) => made.send(text.evening ? "evening" : "link", text.coming) } : made;
 }
 
 /** The link for an address, and the email that carries it, sent when the caller says what it is. */
@@ -164,7 +169,7 @@ async function linkFor(
   ask: WayBackAsk,
   env: Env,
   now: Date,
-): Promise<{ ok: true; sent_to: string; send: (says: WayBackSays) => Promise<boolean> } | WayBackRefusal> {
+): Promise<{ ok: true; sent_to: string; send: (says: WayBackSays, coming: boolean) => Promise<boolean> } | WayBackRefusal> {
   const t = tFor(ask.locale);
 
   if (!wayBackOpen(env)) return notSetUp(t);
@@ -185,12 +190,13 @@ async function linkFor(
 
   if (!link) return enough(t);
 
-  const send = async (says: WayBackSays): Promise<boolean> => {
+  const send = async (says: WayBackSays, coming: boolean): Promise<boolean> => {
+    // An address that's off gets nothing, and its link is left as it is: the page that asked shows the same either way.
     const off = await db.query(`select 1 where ${addressOffSql("$1")}`, [email]);
 
     if (off.rows.length) return false;
     const kind = says === "texted" ? TEXT_IS_THERE_EMAIL : WAY_BACK_EMAIL;
-    const went = await sendAccountEmail(db, ask.userId, kind, email, wayBackEmail(t, chat, linkPage(link.secret, env), says), env);
+    const went = await sendAccountEmail(db, ask.userId, kind, email, wayBackEmail(t, chat, linkPage(link.secret, env), says, coming), env);
 
     // `when` is left out (undefined) of the first email's count: lib/analytics.ts track drops it.
     if (went === "sent") track("way_back_sent", { who: "guest", when: says === "texted" ? "text" : undefined });
@@ -209,8 +215,12 @@ async function linkFor(
  * talking, with the email unopened, would hear nothing.
  *
  *  - It says a text is there and never what the text says: the address is still nobody's for sure.
- *  - One per visitor, ever (`email_sends`, TEXT_IS_THERE_EMAIL). After it nothing goes to the address until its button
- *    is pressed, and then it's an account's, whose texts come by email like anybody's (lib/email.ts emailNow).
+ *  - It goes to the address the visitor gave last, in whichever of their chats: one they corrected away from ("Change
+ *    the address") is never written to again by this.
+ *  - One per visitor, ever (`email_sends`, TEXT_IS_THERE_EMAIL). After it this sends the address nothing; once its
+ *    button is pressed it's an account's, whose texts come by email like anybody's (lib/email.ts emailNow). The marker
+ *    is written after the send and under no lock: two servers texting two chats of one visitor in the same minute
+ *    could send two, which the address's own limit (one link an hour) then stops.
  *  - It's a link like any other: the address's and the visitor's limits hold it (lib/email-links.ts), an address whose
  *    owner turned our email off gets none, and neither does a chat that's closed or paused.
  *  - It goes where the first email couldn't be sent too (the day's cap, the provider down): they gave the address all
@@ -223,12 +233,12 @@ export async function textIsThere(db: Db, who: { userId: string; threadId: strin
 
   const { rows } = await db.query<{ email: string | null; unopened: boolean | null; noted: boolean; locale: string | null }>(
     `select newest.email, newest.used_at is null as unopened,
-            exists (select 1 from email_sends s where s.user_id = $1 and s.kind = $3) as noted,
+            exists (select 1 from email_sends s where s.user_id = $1 and s.kind = $2) as noted,
             (select p.locale from companion_prefs p where p.user_id = $1) as locale
        from (select 1) one
        left join lateral (select l.email, l.used_at from email_links l
-                           where l.user_id = $1 and l.thread_id = $2 and l.kind = 'way_back' order by l.created_at desc limit 1) newest on true`,
-    [who.userId, who.threadId, TEXT_IS_THERE_EMAIL],
+                           where l.user_id = $1 and l.kind = 'way_back' order by l.created_at desc limit 1) newest on true`,
+    [who.userId, TEXT_IS_THERE_EMAIL],
   );
 
   const found = rows[0];
@@ -237,35 +247,7 @@ export async function textIsThere(db: Db, who: { userId: string; threadId: strin
   const locale = isLocale(found.locale) ? found.locale : DEFAULT_LOCALE;
   const made = await linkFor(db, { ...who, email: found.email, visitor: null, locale }, env, now);
 
-  return made.ok ? made.send("texted") : false;
-}
-
-/**
- * "Email me a link", typed with an address that no account has, by somebody who gave it to a character and never
- * pressed the link (or found the email after its three days): another link to that chat. It's what the page of a dead
- * link tells them to do (app/email/open), and until 2026-12-29 the sign-in card then answered "a link is on its way"
- * and none came, because there was no account to sign in to yet. Held by the address's limits like any link, so typing
- * a stranger's address here sends them no more than the chat's own box would. Returns whether it went.
- */
-export async function chatLinkAgain(db: Db, address: string, locale: Locale, env: Env = process.env, now: Date = new Date()): Promise<boolean> {
-  if (!wayBackOpen(env)) return false;
-  const email = address.trim().toLowerCase();
-
-  // The newest chat this address was given in whose visitor is still a visitor: an account's chat is signed in to.
-  const { rows } = await db.query<{ user_id: string; thread_id: string }>(
-    `select l.user_id, l.thread_id from email_links l
-      where l.email = $1 and l.kind = 'way_back' and l.used_at is null and l.thread_id is not null
-        and not exists (select 1 from accounts a where a.user_id = l.user_id and coalesce(a.handle, a.email, a.google_sub, a.password_hash) is not null)
-      order by l.created_at desc limit 1`,
-    [email],
-  );
-
-  const pending = rows[0];
-
-  if (!pending) return false;
-  const made = await linkFor(db, { userId: pending.user_id, threadId: pending.thread_id, email, visitor: null, locale }, env, now);
-
-  return made.ok ? made.send("link") : false;
+  return made.ok ? made.send("texted", false) : false;
 }
 
 /** The address this visitor's newest link went to. */

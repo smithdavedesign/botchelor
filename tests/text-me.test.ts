@@ -304,7 +304,7 @@ describe("the text they asked for", () => {
       const asked = await askWayBack(t.db, { userId: user, threadId: id, email, visitor: null, locale: "en" }, process.env, WEDNESDAY);
 
       if (!asked.ok) throw new Error(`no link: ${asked.error}`);
-      await asked.send(true);
+      await asked.send({ evening: true, coming: true });
 
       return { user, id };
     }
@@ -316,14 +316,14 @@ describe("the text they asked for", () => {
       expect(mail).toHaveLength(1);
       // The first email said one more would come with the text.
       expect(mail[0].text).toContain(`${NAME} texts you tomorrow evening.`);
-      expect(mail[0].text).toContain("If you didn't ask for this, ignore it: one more email comes when the text does, and then nothing.");
+      expect(mail[0].text).toContain("If you didn't ask for this, ignore it: one more email may come, when the text does.");
       const first = secretIn(mail[0]);
 
       expect(await pass(la("2026-12-10 18:20"))).toMatchObject({ sent: 1, asked_for: 1 });
       expect(mail).toHaveLength(2);
       expect(mail[1]).toMatchObject({ to: ADDRESS, subject: `${NAME} texted you` });
       expect(mail[1].text).toContain(`Somebody, we hope you, asked ${NAME} on Botchelor to text them this evening, and the text is there.`);
-      expect(mail[1].text).toContain("If you didn't ask for this, ignore it: nothing more is sent.");
+      expect(mail[1].text).toContain("If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed.");
       // The address is nobody's for sure yet: what the character wrote stays in the chat.
       expect(`${mail[1].subject}\n${mail[1].text}\n${mail[1].html}`).not.toContain("rain");
       expect(await sends(user)).toEqual(["way_back", TEXT_IS_THERE_EMAIL]);
@@ -335,6 +335,28 @@ describe("the text they asked for", () => {
       const phone = new Browser();
       expect((await phone.press(secretIn(mail[1]))).body).toMatchObject({ outcome: "account_made", href: `/companion/${id}` });
       expect(phone.session).toMatchObject({ uid: user, authenticated: true });
+    });
+
+    it("goes to the address they gave last, never to one they corrected away from", async () => {
+      // A typo, put right at once with "Change the address": the first address is somebody else's, or nobody's.
+      const { user, id } = await gaveAnAddress("dnaa@example.com");
+      const put_right = await askWayBack(t.db, { userId: user, threadId: id, email: ADDRESS, visitor: null, locale: "en" }, process.env, new Date(WEDNESDAY.getTime() + MINUTE));
+
+      if (!put_right.ok) throw new Error(`no second link: ${put_right.error}`);
+      await put_right.send({ evening: true, coming: true });
+      mail.length = 0;
+      await pass(la("2026-12-10 18:20"));
+      expect(mail.map((m) => m.to)).toEqual([ADDRESS]);
+
+      // And in another chat of theirs: the address is the visitor's, whichever chat it was given in.
+      const other = await chat({ user, character: OTHER.id });
+      await t.db.query(`update email_sends set kind = 'way_back' where user_id = $1`, [user]);
+      await t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, 'user', 'Back again', $3)`, [randomUUID(), id, la("2026-12-10 19:00").toISOString()]);
+      await yes(user, other.id, la("2026-12-10 19:05"));
+      mail.length = 0;
+      await pass(la("2026-12-11 18:20"));
+      expect(mail.map((m) => m.to)).toEqual([ADDRESS]);
+      expect(mail[0].html).toContain("/email/open#t=");
     });
 
     it("goes where the first email couldn't be sent: they gave the address all the same", async () => {
