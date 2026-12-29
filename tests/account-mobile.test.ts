@@ -27,13 +27,13 @@ describe("/account's jump links", () => {
     expect(read("app/account/PasswordSettings.tsx")).toContain('id="password"');
     expect(read("app/ThemeSetting.tsx")).toContain('id="appearance"');
     expect(read("app/account/PersonaCard.tsx")).toContain('id="persona"');
-    expect(panel).toContain('<nav className="account-jumps scroll-row" aria-label={t("On this page")}>');
+    expect(panel).toContain('<nav className="jump-row scroll-row wide-wraps" aria-label={t("On this page")}>');
   });
 
   // UX audit 2026-11-22: on desktop the hidden scrollbar left the last chips cut off at the right; a character's name
   // lost the left of its first letter to overflow: hidden.
   it("wraps on a wide screen, and gives a name's first letter room", () => {
-    const wide = /@media \(min-width: 721px\) \{\s*\.account-jumps\.scroll-row \{([^}]*)\}/.exec(read("app/ux/catalog.css"))?.[1] ?? "";
+    const wide = /@media \(min-width: 721px\) \{\s*\.scroll-row\.wide-wraps \{([^}]*)\}/.exec(read("app/ux/catalog.css"))?.[1] ?? "";
     expect(wide).toMatch(/flex-wrap: wrap;/);
     expect(wide).toMatch(/overflow-x: visible;/);
     expect(wide).toMatch(/mask-image: none;/);

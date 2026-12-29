@@ -96,24 +96,17 @@ export default async function RandomShipGeneratorPage({ searchParams }: Props) {
 
   return (
     <>
-      <section className="card ship-tool rship-tool">
+      <section className="card ship-tool rship-tool tool-top">
         <p className="kicker">
           <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
         </p>
         <h1>{breakable(t("Random ship generator"))}</h1>
         <p className="lede">
-          {t("One click, two characters, one ship: their ship name and how well they'd get on. Some pairs come from the show's cast, the rest from the random OC generator.")}
+          {t("Two characters, their ship name and how well they'd get on.")}
         </p>
 
         <div className="rship" data-pair={n} data-mode={ship.mode}>
-          <div className="rship-pair">
-            <Side side={ship.a} words={words} />
-            <span className="rship-x" aria-hidden="true">
-              ×
-            </span>
-            <Side side={ship.b} words={words} />
-          </div>
-
+          {/* What the click made comes first: under two whole characters it was past the end of the screen. */}
           {ship.ships.length > 0 ? (
             <p className="rship-name">
               <span className="kicker">{t("Their ship name")}</span>
@@ -123,6 +116,14 @@ export default async function RandomShipGeneratorPage({ searchParams }: Props) {
           ) : (
             <p className="muted rship-name">{t("No blend of these two names reads like a ship name.")}</p>
           )}
+
+          <div className="rship-pair">
+            <Side side={ship.a} words={words} />
+            <span className="rship-x" aria-hidden="true">
+              ×
+            </span>
+            <Side side={ship.b} words={words} />
+          </div>
 
           <div className={`chem-score chem-${ending}`} data-score={score} data-ending={ending}>
             <p className="chem-score-num">
@@ -145,18 +146,20 @@ export default async function RandomShipGeneratorPage({ searchParams }: Props) {
               : t("For fun: read from their traits, wants and dealbreakers. On the show, the date engine decides every ending.")}
           </p>
 
-          <p className="cta-row rship-actions">
-            {/* nofollow: a crawler has no reason to walk a thousand pairs, or into the builder (robots.txt keeps it off
-                /create's addresses anyway). */}
+          {/* nofollow: a crawler has no reason to walk a thousand pairs, or into the builder (robots.txt keeps it off
+              /create's addresses anyway). */}
+          <p className="tool-again">
             <Link className="button" href={to(randomShipHref(nextShip(n)))} rel="nofollow" data-track="random-ship-more">
               {t("Another pair")}
             </Link>
+          </p>
+          <p className="rship-in">
             <Link className="button secondary" href={to(ship.wayIn.href)} rel="nofollow" data-track="random-ship-in" data-track-kind={ship.wayIn.kind}>
               {ship.wayIn.label}
             </Link>
           </p>
           {ship.fullHref && (
-            <p className="small">
+            <p className="small rship-in">
               <Link href={to(ship.fullHref)} rel="nofollow" data-track="random-ship-full">
                 {t("Why they'd click, or wouldn't: the full reading →")}
               </Link>

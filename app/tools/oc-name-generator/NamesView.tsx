@@ -15,6 +15,7 @@ import {
   type OcNameKind,
   type OcNameStyle,
 } from "@/lib/oc-names";
+import { TOOLS_PATH } from "@/lib/tool-paths";
 import MoreTools from "../MoreTools";
 
 /** How to name a character in each style: a few lines of help under the names, different on every style page. */
@@ -83,15 +84,15 @@ export default function NamesView({ style, kind, batch, words }: { style: OcName
 
   return (
     <>
-      <section className="card names-tool">
-        <p className="kicker">{style ? <Link href={to(ocNamesHref(null))}>{t("OC name generator")}</Link> : t("A free tool for original characters")}</p>
+      <section className="card names-tool tool-top">
+        <p className="kicker">{style ? <Link href={to(ocNamesHref(null))}>{t("OC name generator")}</Link> : <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>}</p>
         <h1>{breakable(info ? t(info.title) : t("OC name generator"))}</h1>
         <p className="lede">
           {info
             ? t(info.blurb)
-            : t("Names for your original character: fantasy, modern, sci-fi, gothic or cozy, feminine, masculine or neutral. Twelve at a time, as many times as you like.")}
+            : t("Names for your original character, twelve at a time, as often as you like.")}
         </p>
-        <nav className="names-pick" aria-label={t("Styles")}>
+        <nav className="names-pick scroll-row wide-wraps" aria-label={t("Styles")}>
           <span>{t("Styles")}</span>
           <Link href={to(ocNamesHref(null, kind))} aria-current={style === null ? "page" : undefined}>
             {t("Mixed")}
@@ -102,7 +103,7 @@ export default function NamesView({ style, kind, batch, words }: { style: OcName
             </Link>
           ))}
         </nav>
-        <nav className="names-pick" aria-label={t("Kind of name")}>
+        <nav className="names-pick scroll-row wide-wraps" aria-label={t("Kind of name")}>
           <span>{t("Names")}</span>
           {OC_NAME_KINDS.map((k) => (
             <Link key={k} href={to(ocNamesHref(style, k))} aria-current={kind === k ? "page" : undefined}>
@@ -123,9 +124,11 @@ export default function NamesView({ style, kind, batch, words }: { style: OcName
             </li>
           ))}
         </ul>
-        <Link className="button" href={to(ocNamesHref(style, kind, next))} rel="nofollow">
-          {t("Twelve more names")}
-        </Link>
+        <p className="tool-again">
+          <Link className="button" href={to(ocNamesHref(style, kind, next))} rel="nofollow">
+            {t("Twelve more names")}
+          </Link>
+        </p>
         <p className="muted small">
           {t("Free, no sign-up, no AI: the names come from hand-picked lists and syllables, and the same page always shows the same names, so you can send someone the link.")}
         </p>

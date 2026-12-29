@@ -14,7 +14,7 @@ import { tellSheet } from "@/lib/random-oc";
 import type { Ending } from "@/lib/rules";
 import { pageMetadata, toolJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
-import { RANDOM_SHIP_TOOL_PATH } from "@/lib/tools";
+import { RANDOM_SHIP_TOOL_PATH, TOOLS_PATH } from "@/lib/tools";
 
 /** The tool's own share card (app/api/og/chemistry). */
 const CARD = { url: "/api/og/chemistry", width: 1200, height: 630 };
@@ -97,11 +97,13 @@ export default async function ChemistryTestPage() {
 
   return (
     <>
-      <section className="card chem-tool">
-        <p className="kicker">{t("A love calculator for OCs and ships")}</p>
+      <section className="card chem-tool tool-top">
+        <p className="kicker">
+          <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
+        </p>
         <h1>{t("Ship compatibility test")}</h1>
         <p className="lede">
-          {t("Will these two make it? Type two names for a quick score, or tell the test who they are for their chemistry out of 100 and why. OCs, a fandom ship or any two names.")}
+          {t("Will these two make it? A love calculator for OCs and ships: two names in, a score out of 100 out.")}
         </p>
         <NamesForm words={words} />
         <p className="muted small">
