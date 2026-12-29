@@ -2262,6 +2262,7 @@ const catalog: Catalog = {
     "Every Sunday · the audience decides": "매주 일요일 · 시청자가 결정해요",
     "{icon} Sunday's reveal{x}": "{icon} 일요일의 폭로{x}",
     ": whose secret comes out?": ": 누구의 비밀이 드러날까요?",
+    ": {step}": ": {step}",
     "Most votes wins. On {airsWords}, their next secret comes out, and they go on a date with the cast member they've dated most, who has heard it. Watch it live: the characters still decide how it ends. {x}": "최다 득표가 이겨요. {airsWords}에 그 사람의 다음 비밀이 드러나고, 가장 많이 데이트한 출연자(이미 비밀을 들은 사람)와 데이트해요. 라이브로 보세요: 결말은 여전히 캐릭터들이 정해요. {x}",
     "Once a week the audience votes one cast member's secret out. The vote runs for 24 hours from {weeklyAt}, and the secret airs on {airsWords}.": "일주일에 한 번 시청자가 출연자 한 명의 비밀을 공개하는 투표를 해요. 투표는 {weeklyAt}부터 24시간 진행되고, 비밀은 {airsWords}에 방송돼요.",
     "Once you've texted {name}, they're waiting on {page}, one press to add.": "{name}에게 문자를 보내고 나면 “{page}” 페이지에서 한 번만 눌러 추가할 수 있어요.",

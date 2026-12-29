@@ -2262,6 +2262,7 @@ const catalog: Catalog = {
     "Every Sunday · the audience decides": "Setiap Minggu · penonton yang menentukan",
     "{icon} Sunday's reveal{x}": "{icon} Pengungkapan hari Minggu{x}",
     ": whose secret comes out?": ": rahasia siapa yang terbongkar?",
+    ": {step}": ": {step}",
     "Most votes wins. On {airsWords}, their next secret comes out, and they go on a date with the cast member they've dated most, who has heard it. Watch it live: the characters still decide how it ends. {x}": "Suara terbanyak menang. Pada {airsWords}, rahasia berikutnya terbongkar, dan dia berkencan dengan pemeran yang paling sering dikencaninya, yang sudah mendengarnya. Tonton langsung: karakternya tetap yang menentukan akhirnya. {x}",
     "Once a week the audience votes one cast member's secret out. The vote runs for 24 hours from {weeklyAt}, and the secret airs on {airsWords}.": "Seminggu sekali penonton memilih rahasia satu pemeran untuk dibongkar. Voting berlangsung 24 jam sejak {weeklyAt}, dan rahasianya tayang pada {airsWords}.",
     "Once you've texted {name}, they're waiting on {page}, one press to add.": "Begitu kamu mengirim pesan ke {name}, barisnya menunggu di {page}: tinggal sekali tekan untuk menambahkannya.",

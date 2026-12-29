@@ -2262,6 +2262,7 @@ const catalog: Catalog = {
     "Every Sunday · the audience decides": "毎週日曜 · 視聴者が決める",
     "{icon} Sunday's reveal{x}": "{icon} 日曜の暴露{x}",
     ": whose secret comes out?": "：誰の秘密が明かされる？",
+    ": {step}": "：{step}",
     "Most votes wins. On {airsWords}, their next secret comes out, and they go on a date with the cast member they've dated most, who has heard it. Watch it live: the characters still decide how it ends. {x}": "最多得票が勝ち。{airsWords}にその人の次の秘密が明かされ、いちばんデートした相手（秘密をもう知っている出演者）とデートします。ライブで見よう：結末を決めるのは今もキャラクターたちです。{x}",
     "Once a week the audience votes one cast member's secret out. The vote runs for 24 hours from {weeklyAt}, and the secret airs on {airsWords}.": "週に1回、視聴者が出演者1人の秘密を明かす投票をします。投票は{weeklyAt}から24時間で、秘密は{airsWords}に放送されます。",
     "Once you've texted {name}, they're waiting on {page}, one press to add.": "{name}にメッセージを送ったあと、「{page}」のページからワンタップで追加できます。",

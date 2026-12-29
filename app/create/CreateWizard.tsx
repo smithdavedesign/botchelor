@@ -1119,6 +1119,12 @@ export default function CreateWizard({
 
   // The step Next goes to: the next one on the track (the quick track skips Voice and the depth steps).
   const nextStep = nextOnTrack(track, step);
+  const nextLabel = (
+    <>
+      {tr("Next")}
+      <span className="wizard-next-label">{tr(": {step}", { step: tr(labels[nextStep] ?? "") })}</span>
+    </>
+  );
   function next(to = nextStep) {
     if (!canAdvance) {
       setTriedNext(true);
@@ -2112,7 +2118,7 @@ export default function CreateWizard({
             <span className="wizard-edit-actions">
               {step < last && (
                 <button type="submit" className="secondary" disabled={!canAdvance}>
-                  {tr("Next")}<span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+                  {nextLabel}
                 </button>
               )}
               <button type="button" onClick={() => void saveEdits()} disabled={busy !== null || !identityOk}>
@@ -2172,7 +2178,7 @@ export default function CreateWizard({
               </button>
             ) : appear ? (
               <button type="button" className="button-ghost" onClick={() => next()}>
-                {tr("Next")}<span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
+                {nextLabel}
               </button>
             ) : (
               <Link className="button-ghost" href="/">
@@ -2181,14 +2187,7 @@ export default function CreateWizard({
             )}
             {step < last ? (
               <button type="submit">
-                {appear && sheet.name.trim() ? (
-                  tr("Go back to {name}", { name: shortName(sheet.name) })
-                ) : (
-                  <>
-                    {tr("Next")}
-                    <span className="wizard-next-label">: {tr(labels[nextStep] ?? "")}</span>
-                  </>
-                )}
+                {appear && sheet.name.trim() ? tr("Go back to {name}", { name: shortName(sheet.name) }) : nextLabel}
               </button>
             ) : (
               <button type="submit" disabled={busy !== null || !attest || !identityOk || !profileOk}>

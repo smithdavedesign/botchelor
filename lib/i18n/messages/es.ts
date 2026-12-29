@@ -2262,6 +2262,7 @@ const catalog: Catalog = {
     "Every Sunday · the audience decides": "Cada domingo · decide el público",
     "{icon} Sunday's reveal{x}": "{icon} La revelación del domingo{x}",
     ": whose secret comes out?": ": ¿qué secreto sale a la luz?",
+    ": {step}": ": {step}",
     "Most votes wins. On {airsWords}, their next secret comes out, and they go on a date with the cast member they've dated most, who has heard it. Watch it live: the characters still decide how it ends. {x}": "Gana el más votado. El {airsWords}, sale a la luz su siguiente secreto, y tiene una cita con la persona del elenco con la que más ha salido, que ya lo sabe. Míralo en directo: los personajes siguen decidiendo cómo termina. {x}",
     "Once a week the audience votes one cast member's secret out. The vote runs for 24 hours from {weeklyAt}, and the secret airs on {airsWords}.": "Una vez a la semana el público vota para sacar a la luz el secreto de alguien del elenco. La votación dura 24 horas desde el {weeklyAt}, y el secreto se emite el {airsWords}.",
     "Once you've texted {name}, they're waiting on {page}, one press to add.": "Cuando le hayas escrito a {name}, las tendrás en {page}, a un toque de añadirlas.",
