@@ -81,6 +81,16 @@ const choose = (browser: Browser, handle = HANDLE, password = PASSWORD): Promise
 const forgot = (who: string) => new Browser().read(forgotRoute(new Browser().request("/api/auth/forgot", { who })));
 
 describe("Email me a link", () => {
+  it("sends nothing for an address no account has, though somebody gave it to a character and never pressed", async () => {
+    // A link from this card to that chat would go to an address its visitor may have corrected since ("Change the
+    // address"), and whoever read that mailbox would take the chat. The card signs accounts in, and that's all.
+    await guestWithLink(t.db, mail, ADDRESS);
+    vi.useFakeTimers({ now: Date.now() + 4 * DAY, toFake: ["Date"] });
+    mail.length = 0;
+    expect(await new Browser().emailMeALink(ADDRESS)).toEqual({ status: 200, body: ON_ITS_WAY, set: [] });
+    expect(mail).toEqual([]);
+  });
+
   it("answers alike for an address on an account, on none, and on one that's closed, and writes to the first alone", async () => {
     const { id } = await member(t.db, "reads_maps", ADDRESS);
     const young = await member(t.db, "said_seventeen", at("sam"));

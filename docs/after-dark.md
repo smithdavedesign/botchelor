@@ -1942,12 +1942,16 @@ player's two stacked videos are one tap. Enter or Space does the same from the k
 - **Wrong tries:** five (PIN, reset code or password alike), then a 15-minute wait that even the right PIN can't skip.
   Each try is counted in the database before it's checked, so ten guesses sent at once can't get past five.
 - **Changing or removing it** takes the current PIN, and a locked device can't change any setting.
-- **Forgot it:** only the signed-in owner, and then through the account, never round it. With a confirmed email (the
-  Google sign-in address, or a confirmed notification address) an 8-digit code goes there: good once, for 15 to 30
-  minutes, in neutral words (no After Dark), at most one a minute and five a day, inside the show's daily email cap
-  (lib/email.ts `sendAccountEmail`). With no email, the account's password. With neither, it can't be reset here, and
-  the prompt says to add and confirm an email on /account. A right answer takes the PIN off and the owner sets a new
-  one. There is no admin override.
+- **Forgot it:** only the signed-in owner, and then through the account, never round it. With an email of the
+  account's (the Google sign-in address, a recovery email, or a notification address confirmed before this PIN was set)
+  an 8-digit code goes there: good once, for 15 to 30 minutes, in neutral words (no After Dark), at most one a minute and
+  five a day, inside the show's daily email cap (lib/email.ts `sendAccountEmail`). With no such email, the account's
+  password. With neither, it can't be reset here. A right answer takes the PIN off and the owner sets a new one. There
+  is no admin override.
+- **A notification address added after the PIN doesn't count** (2026-12-29, `adult_privacy.pin_set_at`). Adding one
+  takes no password, so whoever held the unlocked browser could add their own address, confirm it from their own
+  inbox and have the code sent to them: the lock opened for anybody with two minutes and a mailbox. The prompt used to
+  tell an account with no email to do exactly that.
 
 **Not covered yet:**
 - /create's looks builder still opens its After Dark tab on a locked device; its tiles just don't load, because the tile

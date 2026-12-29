@@ -83,6 +83,36 @@ describe("Google Analytics never sees After Dark", () => {
     }
   });
 
+  it("nor a page whose address carries an emailed token: off there and on the page after, on elsewhere under /email/", () => {
+    // The token names an account and its address (lib/email.ts signEmailToken) and still works for a while.
+    for (const p of ["/email/confirm?t=abc.def", "/email/confirm-recovery?t=abc.def", "/email/unsubscribe?t=abc.def", "/email/confirm"]) {
+      expect(gaOffPath(new URL(p, "https://x.test").pathname), p).toBe(true);
+      expect(tab(p).off(), p).toBe(true);
+    }
+
+    expect(tab("/account", "https://botchelor.com/email/confirm?t=abc.def").off()).toBe(true);
+
+    // A secret after the #: gtag.js reads the whole address, so it's off on the page itself. The page after is counted
+    // like any other (a referrer carries nothing after a #), and with it the sign-up a pressed link makes.
+    for (const p of ["/email/open", "/email/reset-password", "/email/open#t=abc"]) {
+      expect(gaOffPath(new URL(p, "https://x.test").pathname), p).toBe(true);
+      expect(tab(p).off(), p).toBe(true);
+    }
+
+    expect(tab("/companion/abc", "https://botchelor.com/email/open").off()).toBe(false);
+    expect(tab("/account", "https://botchelor.com/email/reset-password").off()).toBe(false);
+    // Reached inside the app, it goes off before the address changes, and stays off for that tab.
+    const inApp = tab("/account");
+    expect(inApp.off()).toBe(false);
+    inApp.w.history.pushState(null, "", "/email/open");
+    expect(inApp.off()).toBe(true);
+
+    for (const p of ["/email/confirmation-of-something-else", "/emails", "/account"]) {
+      expect(gaOffPath(p), p).toBe(false);
+      expect(tab(p).off(), p).toBe(false);
+    }
+  });
+
   it("and for a page load that came from an After Dark page, whose address would go to GA as the referrer", () => {
     expect(tab("/", "https://botchelor.com/after-dark/house-a/house-b").off()).toBe(true);
     expect(tab("/characters", "https://botchelor.com/admin/after-dark/settings").off()).toBe(true);

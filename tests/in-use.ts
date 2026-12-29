@@ -50,6 +50,9 @@ export class El {
   focus() {
     if (CAN_FOCUS.has(this.tag) || this.props.tabIndex !== undefined) this.page.focused = this;
   }
+
+  /** A chat brings its newest line into view: there is nothing to scroll here, and nothing breaks for asking. */
+  scrollIntoView() {}
 }
 
 /** What a form would send: a box's words, a tick or a choice only when it's made. */

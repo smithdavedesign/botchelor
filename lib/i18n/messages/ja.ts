@@ -2670,8 +2670,6 @@ const catalog: Catalog = {
     "Deleting…": "削除中…",
     "Delete anyway": "それでも削除",
     "Delete my account for good": "アカウントを完全に削除",
-    "Email confirmed: it's on.": "メールを確認しました：オンです。",
-    "That confirmation link has expired. Send a new one.": "その確認リンクは期限切れです。新しいリンクを送ってください。",
     "Email is off.": "メールはオフです。",
     "Email notifications": "メール通知",
     "Ember": "残り火",
@@ -4791,6 +4789,7 @@ const catalog: Catalog = {
     "Their pet peeve": "苦手なこと",
     "Their place": "おうち",
     "Change the address": "アドレスを変更",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "まだアカウントがない場合は、チャットを始めた端末でチャットを開いてください。そこから新しいリンクを送れます。",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor：オリジナルキャラクターのためのAIブラインドデート番組",
@@ -9269,7 +9268,6 @@ const catalog: Catalog = {
     "Only you can see {name}. Press “{button}” on their page first.": "{name}を見られるのはあなただけです。先にキャラクターのページで「{button}」を押してください。",
     "Planning a surprise party and terrible at secrets": "サプライズパーティーを計画中。秘密は苦手",
     "If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed.": "心当たりがなければ無視してください。ボタンを押さないかぎり、誰もログインしません。",
-    "If you didn't ask for this, ignore it: nothing more is sent.": "心当たりがなければ無視してください。これ以上メールは届きません。",
     "When one texts you, AI writes their side, and only you see the chat. You need to be 18 or older.": "キャラクターからのメッセージはAIが書き、チャットはあなただけが見られます。18歳以上の方のみご利用いただけます。",
     "When something annoys them": "イライラすると",
     "Keep it under {n} characters.": "{n}文字以内にしてください。",
@@ -9314,6 +9312,10 @@ const catalog: Catalog = {
     "Got stuck in a lift for forty minutes": "エレベーターに40分閉じ込められた",
     "Give the last rose to one of your two finalists.": "最後のバラは、2人のファイナリストのどちらかに渡してください。",
     "Keep each line under {n} characters.": "各行は{n}文字以内にしてください。",
+    "Your character texted you": "キャラクターからメッセージ",
+    "Somebody, we hope you, asked their character on Botchelor to text them this evening, and the text is there.": "どなたか（ご本人だとよいのですが）がBotchelorで、今夜メッセージを送るようキャラクターに頼みました。メッセージが届いています。",
+    "Somebody, we hope you, asked {name} on Botchelor to text them this evening, and the text is there.": "どなたか（ご本人だとよいのですが）がBotchelorで、今夜メッセージを送るよう{name}に頼みました。メッセージが届いています。",
+    "If you didn't ask for this, ignore it: one more email may come, when the text does.": "心当たりがなければ無視してください。メッセージが届いたときに、もう1通メールが届くことがあります。",
   },
 };
 

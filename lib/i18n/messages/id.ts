@@ -2670,8 +2670,6 @@ const catalog: Catalog = {
     "Deleting…": "Menghapus…",
     "Delete anyway": "Tetap hapus",
     "Delete my account for good": "Hapus akunku selamanya",
-    "Email confirmed: it's on.": "Email terkonfirmasi: sudah aktif.",
-    "That confirmation link has expired. Send a new one.": "Tautan konfirmasi itu sudah kedaluwarsa. Kirim yang baru.",
     "Email is off.": "Email nonaktif.",
     "Email notifications": "Notifikasi email",
     "Ember": "Bara api",
@@ -4791,6 +4789,7 @@ const catalog: Catalog = {
     "Their pet peeve": "Hal yang bikin kesal",
     "Their place": "Di rumah",
     "Change the address": "Ganti alamat",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "Belum punya akun? Buka chat di perangkat tempat kamu memulainya: dari sana tautan baru bisa dikirim.",
   },
   "server": {
     "Botchelor: an AI blind-date show for original characters": "Botchelor: acara kencan buta AI untuk karakter orisinal",
@@ -9269,7 +9268,6 @@ const catalog: Catalog = {
     "Only you can see {name}. Press “{button}” on their page first.": "Hanya kamu yang bisa melihat {name}. Tekan dulu “{button}” di halamannya.",
     "Planning a surprise party and terrible at secrets": "Merencanakan pesta kejutan dan payah menyimpan rahasia",
     "If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed.": "Kalau kamu tidak memintanya, abaikan saja: tidak ada yang masuk kecuali tombolnya ditekan.",
-    "If you didn't ask for this, ignore it: nothing more is sent.": "Kalau kamu tidak memintanya, abaikan saja: tidak ada lagi yang dikirim.",
     "When one texts you, AI writes their side, and only you see the chat. You need to be 18 or older.": "Saat sebuah karakter mengirimimu pesan, bagiannya ditulis AI, dan hanya kamu yang bisa melihat obrolannya. Kamu harus berusia 18 tahun ke atas.",
     "When something annoys them": "Saat ada yang bikin kesal",
     "Keep it under {n} characters.": "Jangan lebih dari {n} karakter.",
@@ -9314,6 +9312,10 @@ const catalog: Catalog = {
     "Got stuck in a lift for forty minutes": "Terjebak di lift selama empat puluh menit",
     "Give the last rose to one of your two finalists.": "Berikan mawar terakhir kepada salah satu dari dua finalismu.",
     "Keep each line under {n} characters.": "Setiap baris jangan lebih dari {n} karakter.",
+    "Your character texted you": "Karaktermu mengirimimu pesan",
+    "Somebody, we hope you, asked their character on Botchelor to text them this evening, and the text is there.": "Seseorang, semoga kamu, meminta karakternya di Botchelor mengiriminya pesan malam ini, dan pesannya sudah ada.",
+    "Somebody, we hope you, asked {name} on Botchelor to text them this evening, and the text is there.": "Seseorang, semoga kamu, meminta {name} di Botchelor mengiriminya pesan malam ini, dan pesannya sudah ada.",
+    "If you didn't ask for this, ignore it: one more email may come, when the text does.": "Kalau kamu tidak memintanya, abaikan saja: satu email lagi mungkin datang, saat pesannya tiba.",
   },
 };
 
