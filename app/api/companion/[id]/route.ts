@@ -69,7 +69,7 @@ const Action = z.discriminatedUnion("action", [
     action: z.literal("regenerate"),
     direction: z.object({ preset: z.enum(REDRAW_PRESET_IDS).optional(), text: z.string().max(REDRAW_TEXT_MAX).optional() }).strict().optional(),
   }),
-  // The first text of a character they brought from another app (lib/brought-hello.ts), asked for by its chat page while
+  // The first text of a character they brought here to text with (lib/brought-hello.ts), asked for by its chat page while
   // the view says `hello`. `today`: the day where they are (YYYY-MM-DD). Free.
   z.object({ action: z.literal("hello"), today: z.string().max(10).optional() }),
   // The newest reply's other draws (lib/companion.ts swipeReply): the one before or after the one showing. Free.
@@ -247,7 +247,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   switch (input.action) {
     case "send":
       r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true });
-      // One they brought from another app gets its face with their first line to it (the hourly sweep draws one that failed).
+      // One they brought here gets its face with their first line to it (the hourly sweep draws one that failed).
       if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;
     case "regenerate":

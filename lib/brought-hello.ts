@@ -95,7 +95,7 @@ export async function sayHello(db: Db, userId: string, threadId: string, o: { t:
     const written = () => (strangers ? writtenMeeting(shortName(l.character.name), o.t) : (writtenLines(writtenHello(left, o.t)) ?? writtenHello([], o.t)));
     const lines = drawn?.lines ?? written();
 
-    if (await keep(db, threadId, { lines, said, model: drawn?.model ?? null, cost: drawn?.cost ?? null }, asked)) track("bring_first_text", { how: said.how, ms: said.ms, cost: drawn?.cost ?? undefined });
+    if (await keep(db, threadId, { lines, said, model: drawn?.model ?? null, cost: drawn?.cost ?? null }, asked)) track("bring_first_text", { from: l.t.brought?.from, how: said.how, ms: said.ms, cost: drawn?.cost ?? undefined });
   }
 
   return getThread(db, userId, threadId);

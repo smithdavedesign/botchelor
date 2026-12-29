@@ -1,12 +1,11 @@
 import { z } from "zod";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
 import { ageReaders, calledMinor, lineSaysMinor, maySayMinor, noAgeReaders, whoseAge, type Whose } from "@/lib/age-ask";
-import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
+import { BRING_TRY_LIMITS, bringOn, broughtBefore, type Brought } from "@/lib/bring";
 import { bringProblem, type AskWhose, type BringProblem, type BringWords } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
 import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
-import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
-import { companionAllowance } from "@/lib/companion-plan";
+import { companionAllowed, followUpWriter } from "@/lib/companion";
 import { companionThreadHref } from "@/lib/companion-shared";
 import { CRISIS_RESOURCES, crisisField, str, type CrisisResources } from "@/lib/crisis";
 import { crisisStated, maybeCrisis } from "@/lib/crisis-words";
@@ -18,11 +17,11 @@ import { cleanName, cutTo, withNames } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { detectLanguage } from "@/lib/language";
 import { recordLanguage } from "@/lib/language-seen";
-import { atLimit, countHit, overPersonLimit, visitorKey } from "@/lib/limits";
+import { overPersonLimit, visitorKey } from "@/lib/limits";
 import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
-import { inFlight } from "@/lib/shared-cache";
 import { countCrisis, lineInCrisis } from "@/lib/step-in";
 import { companionGuest } from "../../companion/access";
+import { keepBrought, ranOut } from "./keep";
 
 /** As typed, on one line. A NUL or half an emoji, which no database takes, is left out. */
 const line = (max: number) =>
@@ -94,14 +93,6 @@ function guessedPronouns(who: string, leftOff: string, locale: string): "she/her
 /** Whether this person may have a chat here at all: someone with an account, or anybody the server can sign a session for. */
 async function mayChat(db: Db, req: Request, sess: Session): Promise<boolean> {
   return sess.authenticated ? companionAllowed(db, sess) : companionGuest(req, sess);
-}
-
-/** What somebody without an account has run out of, so that they'd need one to bring anybody else. */
-async function ranOut(db: Db, sess: Session): Promise<"replies" | "characters" | null> {
-  if (sess.authenticated) return null;
-  const { left } = await companionAllowance(db, sess.userId, new Date(), process.env, { guest: true });
-
-  return (await guestOpening(db, sess.userId, "", left ?? 0)).out;
 }
 
 /**
@@ -255,20 +246,11 @@ export const POST = handle(async (req: Request) => {
 
   const calls = kept("call_you");
 
-  const keep = async (): Promise<Brought | BringStop> => {
-    // Another press of this form may have saved it by now, and used up what was left.
-    const already = await broughtBefore(db, sess.userId, input.key);
-
-    if (already) return already;
-    const out = await ranOut(db, sess);
-
-    if (out) return out;
-
-    // Everybody's is only looked at, so it comes first: a press that saves nothing uses up none of the person's own.
-    if ((await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS)) || (await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS))) return "limited";
-
-    const b = await saveBrought(db, {
-      userId: sess.userId,
+  const done = await keepBrought(
+    db,
+    req,
+    sess,
+    {
       key: input.key,
       name,
       age: input.age,
@@ -279,18 +261,9 @@ export const POST = handle(async (req: Request) => {
       left: help ? [] : leftOffFacts(left_off),
       about: calls ? [{ kind: "name", text: t("They go by {name}.", { name: calls }) }] : [],
       paused: help !== null,
-    });
-
-    if (b.fresh) {
-      await countHit(db, "bring_all", "all");
-      await recordLanguage(db, sess.userId, "web_create", [who, left_off]);
-    }
-
-    return b;
-  };
-
-  // Two presses at the same moment are one: the second gets what the first got.
-  const done = await inFlight(db, `bring:${sess.userId}:${input.key}`, keep);
+    },
+    () => recordLanguage(db, sess.userId, "web_create", [who, left_off]),
+  );
 
   if (typeof done === "string") return stopped(done === "limited" ? 429 : 401, done);
 

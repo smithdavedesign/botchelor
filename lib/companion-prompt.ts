@@ -207,8 +207,8 @@ export type PromptBrought = { left: readonly string[]; strangers: boolean; settl
 export const BROUGHT_NO_RECORD_RULE =
   "You and the person texting you go back further than what's written here. When they bring up something from before that isn't here, never say it didn't happen, never say the two of you haven't met, and never make up how it went: say in your own voice that this one didn't come with you, and get them to tell you.";
 
-/** What a prompt leaves out until a brought character's first date here: the show isn't its life yet, and "strangers" is wrong of the two. */
-const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [], bond: null } as const;
+/** What a prompt leaves out until a brought character's first date here: the show isn't its life yet. */
+const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [] } as const;
 
 const broughtIdentity = (c: Pick<Character, "name" | "age">, strangers: boolean, setting: string): string =>
   `You are ${c.name}, ${c.age}, and the person texting you ${
@@ -752,12 +752,13 @@ export function companionMessages(given: {
    * date's ending: the tabloid never prints one.
    */
   town?: readonly string[];
-  /** They brought this character here from another app (lib/brought.ts). Null, or left out, in every other thread. */
+  /** They brought this character here to text with (lib/brought.ts). Null, or left out, in every other thread. */
   brought?: PromptBrought | null;
 }): ChatMessage[] {
   const brought = given.brought ?? null;
   const justBrought = brought !== null && !brought.settled;
-  const args = justBrought ? { ...given, ...NOT_ITS_LIFE_YET } : given;
+  // Nor is how long they've talked here how long two from another app have known each other.
+  const args = justBrought ? { ...given, ...NOT_ITS_LIFE_YET, bond: brought.strangers ? given.bond : null } : given;
   const { character: c, length, now = new Date(), scene = null } = args;
   const persona = args.persona?.name ? args.persona : null;
   const told = args.storyMode === true && scene !== null;

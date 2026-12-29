@@ -165,6 +165,11 @@ export default async function ToolsPage() {
         <Link className="button" href={to("/create")}>
           {t("Make your character")}
         </Link>
+        <p className="muted small">
+          <Link href={to("/characters")} data-track="tools-text-cast">
+            {t("Or text someone from the show now →")}
+          </Link>
+        </p>
       </section>
 
       <JsonLd

@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { OpenChat } from "@/app/companion/TalkButton";
 import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
+import { bringOn } from "@/lib/bring";
 import { chemistryResultHref } from "@/lib/chemistry-test";
 import { pageWords, urlMetaT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { openSentence } from "@/lib/i18n/words";
+import { shortName } from "@/lib/names";
 import { OC_NAME_KIND_LABELS, OC_NAME_KINDS, readKind } from "@/lib/oc-names";
 import { OC_QUESTIONS_PATH } from "@/lib/oc-questions";
 import {
@@ -58,8 +61,9 @@ const TIPS = [
 
 /**
  * The random OC generator (lib/random-oc.ts): genre and kind as links (no form, so it works without JavaScript and every
- * page is an address), six whole characters, each with "Make this character" (the one-sentence box on /create) and their
- * chemistry with the next one on the page (the OC chemistry test), and "Six more" on the next batch.
+ * page is an address), six whole characters, and "Six more" on the next batch. Each can text you as it stands
+ * (app/api/characters/bring/random-oc), go into the builder (the one-sentence box on /create), or have its chemistry with
+ * the next one on the page read (the OC chemistry test).
  */
 export default async function RandomOcGeneratorPage({ searchParams }: Props) {
   const sp = await searchParams;
@@ -70,6 +74,7 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
   const next = (batch % RANDOM_OC_MAX_BATCH) + 1;
   const words = await pageWords();
   const { t, to } = words;
+  const texts = bringOn();
 
   // A wide page (docs/brand.md, Layout): six whole characters three across need the room; in the 46rem reading column
   // "Make this character" wrapped and the sheet's values ran one word a line (visual audit 2026-11-20).
@@ -130,18 +135,28 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
                   <dt>{t("Secret")}</dt>
                   <dd>{openSentence(told.secret)}</dd>
                 </dl>
-                <p className="random-oc-actions">
-                  {/* nofollow: the builder drafts from the sentence as it opens, so a crawler has no reason to go there.
-                      Outlined: six of them to a page, so the page's one filled button is Six more (2026-11-22). */}
-                  <Link className="button secondary" href={to(createFromOc(oc, words))} rel="nofollow" data-track="random-oc-make">
+                <div className="random-oc-actions">
+                  {/* Outlined: six of them to a page, so the page's one filled button is Six more (2026-11-22). */}
+                  {texts && (
+                    <OpenChat
+                      path="/api/characters/bring/random-oc"
+                      body={{ genre, kind, batch, n: i }}
+                      back={to(randomOcHref(genre, kind, batch))}
+                      name={shortName(oc.name)}
+                      label={t("Have them text me")}
+                      track="random-oc-text"
+                    />
+                  )}
+                  {/* nofollow: the builder drafts from the sentence as it opens, so a crawler has no reason to go there. */}
+                  <Link className={texts ? "small" : "button secondary"} href={to(createFromOc(oc, words))} rel="nofollow" data-track="random-oc-make">
                     {t("Make this character")}
                   </Link>
                   {partner && partner !== oc && (
                     <Link className="small" href={to(chemistryResultHref(told, tellOc(partner, words), words.locale))} rel="nofollow" data-track="random-oc-chemistry">
-                      {t("Their chemistry with {name} →", { name: partner.name.split(" ")[0] })}
+                      {t("Their chemistry with {name} →", { name: shortName(partner.name) })}
                     </Link>
                   )}
-                </p>
+                </div>
               </li>
             );
           })}
@@ -151,6 +166,7 @@ export default async function RandomOcGeneratorPage({ searchParams }: Props) {
         </Link>
         <p className="muted small">
           {t("Free, no sign-up, no AI: the characters come from hand-written lists, and the same page always shows the same ones, so you can send someone the link.")}
+          {texts && <> {t("When one texts you, AI writes their side, and only you see the chat. You need to be 18 or older.")}</>}
         </p>
       </section>
 
