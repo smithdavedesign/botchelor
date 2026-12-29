@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Avatar from "@/app/Avatar";
 import ShareButton from "@/app/ShareButton";
+import { castIn } from "@/lib/cast-words";
 import { getMetaT, getT } from "@/lib/i18n/server";
 import { shortName } from "@/lib/names";
 import { pageMetadata } from "@/lib/seo";
@@ -39,6 +40,7 @@ export default async function TypeQuizResultPage({ searchParams }: Props) {
   const { match, score, runnerUp, because } = typeResult(answers);
   const first = shortName(match.name) || match.name;
   const here = typeQuizResultHref(answers);
+  const profile = castIn(t, match);
   return (
     <>
       <section className="card ship-tool type-quiz-result" data-match={match.id}>
@@ -60,13 +62,13 @@ export default async function TypeQuizResultPage({ searchParams }: Props) {
           </p>
           <meter min={0} max={100} low={60} high={75} optimum={100} value={score} aria-label={t("How close a match")} />
         </div>
-        <p>{match.bio}</p>
+        <p>{profile.bio}</p>
         <ul className="random-oc-traits" aria-label={t("Traits")}>
-          {match.traits.map((x) => (
+          {profile.traits.map((x) => (
             <li key={x}>{x}</li>
           ))}
         </ul>
-        <p className="small">{t("Wants: {want}", { want: match.want })}</p>
+        <p className="small">{t("Wants: {want}", { want: profile.want })}</p>
 
         <p className="cta-row type-quiz-actions">
           <Link className="button" href={typeQuizTextHref(match.id)} rel="nofollow" data-track="type-quiz-text">

@@ -291,7 +291,7 @@ a run (`HARNESS_PASS_ENV=A,B` passes others on purpose).
 
 | If you are adding… | Touch |
 | --- | --- |
-| a house character | `lib/house.ts` (archetype, look, signals) — `ensureSchema` seeds it |
+| a house character | `lib/house.ts` (archetype, look, signals) — `ensureSchema` seeds it; their profile's words in the seven catalogs ([i18n.md](i18n.md)) |
 | a date location | `lib/venues.ts` — it is dealt from the seed automatically |
 | a curated look | `lib/presets.ts` — the palette mapping gives it traits and behaviour |
 | a new outcome input | `lib/engine.ts` + `lib/simulation.ts`, and extend the box score if it should be visible |

@@ -1,7 +1,7 @@
 // Who /companion lists (lib/companion-list.ts, lib/companion.ts listCompanions; docs/companions.md "The list"). Until
 // 2026-12-29 a limit of 500 hid 363 of the 863 characters anybody could text, everyone from "Melissa" on: they weren't on
 // the page, and its search, which only looked through what the browser had, said nobody matched.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const jar = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
 vi.mock("next/headers", () => ({
@@ -23,9 +23,12 @@ import { castToStartWith, companionFilters, COMPANIONS_PAGE, companionsHref, com
 import type { Db } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { CATALOGS } from "@/lib/i18n/catalogs";
+import type { Locale } from "@/lib/i18n/locales";
+import { tFor } from "@/lib/i18n/server";
 import { DELETED_OWNER } from "@/lib/rules";
 import { setSharedCacheForTests } from "@/lib/shared-cache";
 import { STATUSES, tagsIn } from "@/lib/tags";
+import { escapeHtml } from "@/lib/text";
 import { drawnTexts, inBrackets, outsideBrackets } from "./brackets";
 import { api, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
@@ -100,8 +103,9 @@ async function openCast(n: number) {
     [n],
   );
 }
-const page = async (address: Record<string, string> = {}, cookie: string | null = null) => {
+const page = async (address: Record<string, string> = {}, cookie: string | null = null, lang: Locale = "en") => {
   as(cookie);
+  jar.cookies.set("bz_lang", lang);
 
   return renderToStaticMarkup(await CompanionsPage({ searchParams: Promise.resolve(address) }));
 };
@@ -142,6 +146,15 @@ describe("who that leaves", () => {
 
     expect([found("🎸"), found("T.J."), found("just, tidy!")]).toEqual([["T.J. Moss"], ["T.J. Moss"], ["Ana"]]);
     expect(found("!!!")).toEqual([]);
+  });
+
+  it("shows people as the page reads them, and finds them by that and by what they wrote", () => {
+    const read = (c: CompanionListItem) => (c.id === "nell" ? { ...c, bio: "Vigila un museo.", traits: ["ingeniosa"] } : c);
+    const found = (q: string) => companionsList(trio, companionFilters({ q }), read).people;
+
+    expect(["museo", "ingeniosa", "witty", "nell vigila"].map((q) => names(found(q)))).toEqual(Array(4).fill(["Nell Hart"]));
+    expect(found("witty")[0]).toMatchObject({ bio: "Vigila un museo.", traits: ["ingeniosa"] });
+    expect(found("bakes")).toEqual([dex]);
   });
 
   it("offers only people with a face; yours always stay (2026-12-06)", () => {
@@ -264,6 +277,8 @@ describe("everybody somebody could talk with (lib/companion.ts listCompanions)",
     await t.db.query("update characters set companion_open = false where id = 'many-2'");
     await t.db.query("update characters set owner_id = $1 where id = 'many-3'", [DELETED_OWNER]);
     await t.db.query("update characters set owner_id = $1, companion_open = false, visibility = 'private' where id = 'many-4'", [me]);
+    // The cast outlives the reset between tests.
+    onTestFinished(async () => void (await t.db.query("update characters set premium_sku = null where id = 'house-nell'")));
     await t.db.query("update characters set premium_sku = 'pass' where id = 'house-nell'");
 
     const { yours, cast } = await listCompanions(t.db, me);
@@ -323,5 +338,32 @@ describe("everybody somebody could talk with (lib/companion.ts listCompanions)",
 
     expect((await api.editCharacter(open, { visibility: "private" }, mine)).status).toBe(200);
     expect([await listed(""), await listed("someone-else")]).toEqual([[], []]);
+  });
+});
+
+describe("the show's cast in the reader's language (lib/cast-words.ts)", () => {
+  const nellBio = HOUSE_CHARACTERS.find((c) => c.id === "house-nell")!.bio;
+  const shown = (text: string) => escapeHtml(text).replace(/'/g, "&#x27;");
+
+  it.each(["es", "ja"] as const)("reads them in %s on their tiles, found by those words and by the English ones", async (lang) => {
+    const t = tFor(lang);
+
+    for (const q of [t(nellBio), nellBio]) {
+      const found = await page({ q }, null, lang);
+      expect(tiles(found), q).toBe(1);
+      expect(found).toContain(`<p class="companion-tile-bio small">${shown(t(nellBio))}</p>`);
+    }
+  });
+
+  it("reads them so in your conversations too, and leaves a person's own character as they wrote it", async () => {
+    const me = crypto.randomUUID();
+    await openCast(1);
+
+    for (const id of ["house-nell", "many-1"]) expect((await openThread(t.db, me, id, new Date())).ok).toBe(true);
+    await t.db.query("delete from companion_messages");
+
+    const mine = await page({}, signedInCookie(me), "es");
+    expect(mine).toContain(`<p class="muted small companion-card-line">${shown(tFor("es")(nellBio))}</p>`);
+    expect(mine).toContain('<p class="muted small companion-card-line">Winds the town clock.</p>');
   });
 });

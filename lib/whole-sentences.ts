@@ -21,8 +21,14 @@ export const endsWhole = (text: string): boolean => ENDS.test(text.trim());
 /** The text with a quote it opened and didn't close, closed: "says 'Sorry, was that rude?" → "…rude?'". */
 export function closeQuotes(text: string): string {
   let out = text;
-  if ((out.match(/"/g) ?? []).length % 2 === 1) out += '"';
-  if ((out.match(/“/g) ?? []).length > (out.match(/”/g) ?? []).length) out += "”";
+  const count = (mark: string) => out.split(mark).length - 1;
+
+  if (count('"') % 2 === 1) out += '"';
+
+  // „German“ closes with the mark that opens an “English” quote, and „Polish” with the one that closes it.
+  if (count("„") > count("“") + count("”")) out += "“";
+  else if (count("“") - count("„") > count("”")) out += "”";
+
   // A single quote opens after a space or bracket and closes before one; an apostrophe sits inside a word ("it's").
   for (const [open, close] of [["'", "'"], ["‘", "’"]] as const) {
     const opener = [...out.matchAll(new RegExp(`(?:^|[\\s(])${open}(?=\\p{L})`, "gu"))].pop();

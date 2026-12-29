@@ -19,16 +19,20 @@ vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
 }));
+// Loaded later on the page, for the cast only, and in English by design.
+vi.mock("@/app/AfterDarkTeaser", () => ({ default: () => null }));
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import CharacterPage from "@/app/characters/[id]/page";
 import I18nProvider from "@/app/I18nProvider";
+import { CAST, castIn } from "@/lib/cast-words";
 import { profileNeeds, type CharacterExtras } from "@/lib/extras";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { tFor } from "@/lib/i18n/server";
 import { english } from "@/lib/i18n/translate";
 import { wordsFile } from "@/lib/i18n/words-file";
+import { MILESTONE_LABELS } from "@/lib/memory";
 import { escapeHtml } from "@/lib/text";
 import { api, newUserCookie, startTestDb, validCharacter } from "./helpers";
 
@@ -55,11 +59,11 @@ const EXTRAS: CharacterExtras = {
   tells: { nervous: "She hums the shopping list." },
 };
 
-const page = async (locale: Locale, session = newUserCookie()): Promise<string> => {
+const page = async (locale: Locale, session = newUserCookie(), id = character): Promise<string> => {
   visitor.locale = locale;
   visitor.session = session.slice(session.indexOf("=") + 1);
 
-  const children = await CharacterPage({ params: Promise.resolve({ id: character }) });
+  const children = await CharacterPage({ params: Promise.resolve({ id }) });
 
   return renderToStaticMarkup(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children }));
 };
@@ -110,5 +114,33 @@ describe("a character's page in another language", () => {
     expect(await page("es", OWNER)).toContain("1 pregunta respondida más y 1 interés más");
     expect(profileNeeds(english, {}).map(({ said }) => said)).toEqual(["2 more answered prompts", "2 more interests"]);
     expect(profileNeeds(english, { prompts: [{ id: "geek_out", answer: "Maps" }, { id: "irrational_fear", answer: " " }], hobbies: ["Baking", "Chess"] })).toEqual([{ kind: "prompts", said: "1 more answered prompt" }]);
+  });
+});
+
+describe("the page of one of the show's cast", () => {
+  const nell = CAST.find((c) => c.id === "house-nell")!;
+  const lines = [nell.bio, nell.appearance, nell.want, nell.voice];
+
+  it.each(LOCALES.filter((l) => l !== "en"))("says who they are in %s, line by line, and what they've been through", async (locale) => {
+    await t.db.query(
+      `insert into character_memory (character_id, dates, milestones, sources) values ('house-nell', 6, $1::jsonb, '{}'::jsonb)
+       on conflict (character_id) do nothing`,
+      [JSON.stringify([{ id: "five_dates", label: MILESTONE_LABELS.five_dates, season: "S1", episode_id: "e1" }])],
+    );
+    const html = await page(locale, newUserCookie(), nell.id);
+    const said = tFor(locale);
+
+    for (const line of [...lines, MILESTONE_LABELS.five_dates]) {
+      expect(html, line).toContain(shown(said(line)));
+      expect(html, line).not.toContain(`>${shown(line)}<`);
+    }
+
+    for (const trait of castIn(said, nell).traits) expect(html, trait).toContain(`<li class="chip">${shown(trait)}</li>`);
+  });
+
+  it("is as it was in English", async () => {
+    const html = await page("en", newUserCookie(), nell.id);
+
+    for (const line of [...lines, ...nell.traits]) expect(html, line).toContain(shown(line));
   });
 });

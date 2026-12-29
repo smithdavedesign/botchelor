@@ -50,6 +50,7 @@ import { CLIP_TOKEN_COST, episodeAllowance } from "@/lib/allowance";
 import { loadCharacter } from "@/lib/character";
 import { thisWeek } from "@/lib/life";
 import { castSecrets, ownSecretsCard } from "@/lib/cast-secrets";
+import { castIn } from "@/lib/cast-words";
 import { Secrets } from "./Secrets";
 import PageTabs from "./PageTabs";
 import { describeTemperament } from "@/lib/temperament";
@@ -565,6 +566,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   );
   // Their own pronouns, for the page's running text ("How he talks"; lib/pronoun-forms.ts).
   const own = pronounForms(c.pronouns);
+  const profile = castIn(t, c);
   // Text, the small second action in the header (lib/character-verb.ts): anyone they may text, their own included.
   const text = textVerb(companion === "talk" ? "open" : companion === "signin" ? "sign_in" : "closed", { id: c.id, name: c.name, textable: Boolean(companion) }, t);
   // Follow (lib/character-follows.ts): anyone but its owner, on a public character whose creator is still here. An
@@ -1141,7 +1143,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
 
       <section className="card" id="profile">
-        {c.bio && <p>{wholeSentences(c.bio, BIO_MAX)}</p>}
+        {profile.bio && <p>{wholeSentences(profile.bio, BIO_MAX)}</p>}
         {/* The basics at a glance (David, 2026-10-25): from the profile, only what's filled in. */}
         {(() => {
           const e = c.extras;
@@ -1173,23 +1175,23 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             🗓️ <strong>{t("This week:")}</strong> {t(week)}
           </p>
         )}
-        {c.appearance && (
+        {profile.appearance && (
           <p className="muted">
-            <strong>{t("Looks:")}</strong> {wholeSentences(c.appearance, APPEARANCE_MAX)}
+            <strong>{t("Looks:")}</strong> {wholeSentences(profile.appearance, APPEARANCE_MAX)}
           </p>
         )}
-        {c.traits.length > 0 && (
+        {profile.traits.length > 0 && (
           <ul className="chips">
-            {c.traits.map((trait) => (
+            {profile.traits.map((trait) => (
               <li className="chip" key={trait}>
                 {trait}
               </li>
             ))}
           </ul>
         )}
-        {c.want && (
+        {profile.want && (
           <p>
-            <strong>{t("Wants:")}</strong> {wholeSentences(c.want, WANT_MAX)}
+            <strong>{t("Wants:")}</strong> {wholeSentences(profile.want, WANT_MAX)}
           </p>
         )}
         {ratings.is_owner && c.unsaid.length > 0 && (
@@ -1197,9 +1199,9 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             <Link href={finishHref}>{t("Finish {name}'s profile to send them on dates", { name: shortName(c.name) })}</Link>
           </p>
         )}
-        {c.voice && (
+        {profile.voice && (
           <p className="muted">
-            <strong>{own.subj === "he" ? t("How he talks:") : own.subj === "she" ? t("How she talks:") : t("How they talk:")}</strong> {wholeSentences(c.voice, VOICE_MAX)}
+            <strong>{own.subj === "he" ? t("How he talks:") : own.subj === "she" ? t("How she talks:") : t("How they talk:")}</strong> {wholeSentences(profile.voice, VOICE_MAX)}
           </p>
         )}
       </section>
@@ -1334,12 +1336,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             <ul className="chips milestones">
               {memory.milestones!.map((m) => (
                 <li className="chip" key={m.id}>
-                  <Link href={`/episodes/${m.episode_id}`}>{m.label}</Link>
+                  <Link href={`/episodes/${m.episode_id}`}>{t(m.label)}</Link>
                   {/* The owner's share card of this moment (moment.png): the show's cheapest marketing is a creator posting it. */}
                   {isOwner && !c.private && (
                     <>
                       {" "}
-                      <a href={`/characters/${c.id}/moment.png?m=${m.id}`} target="_blank" rel="noopener" className="small" aria-label={t("Share card: {label}", { label: m.label })} title={t("A card of this moment to post")}>
+                      <a href={`/characters/${c.id}/moment.png?m=${m.id}`} target="_blank" rel="noopener" className="small" aria-label={t("Share card: {label}", { label: t(m.label) })} title={t("A card of this moment to post")}>
                         📤
                       </a>
                     </>

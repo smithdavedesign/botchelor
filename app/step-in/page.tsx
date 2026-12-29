@@ -6,6 +6,7 @@ import Avatar from "@/app/Avatar";
 import FaceLoop from "@/app/FaceLoop";
 import { ADULT_COOKIE } from "@/lib/age";
 import { portraitPathSql } from "@/lib/assets";
+import { castIn } from "@/lib/cast-words";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { declaredMinor } from "@/lib/minor-flags";
@@ -138,7 +139,7 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
         <Avatar seed={them.id} name={them.name} hue={them.hue} house portraitSrc={them.portrait} size={96} />
         <div>
           <h1>{fillNodes(t("A date with {first}"), { first })}</h1>
-          <p className="muted">{them.bio}</p>
+          <p className="muted">{castIn(t, them).bio}</p>
         </div>
       </div>
       <p className="stepin-disclosure" role="note">

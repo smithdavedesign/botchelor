@@ -226,7 +226,7 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
                 {FEEDBACK_CATEGORIES.map((c) => (
                   <label key={c} className="feedback-choice">
                     <input type="radio" name={`${id}-category`} value={c} checked={category === c} onChange={() => setCategory(c)} />
-                    {CATEGORY_LABELS[c]}
+                    {t(CATEGORY_LABELS[c])}
                   </label>
                 ))}
               </div>

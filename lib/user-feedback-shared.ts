@@ -8,15 +8,16 @@
  */
 
 import { safeFrom } from "./age";
+import { clientMsg } from "./i18n/translate";
 
 export const FEEDBACK_CATEGORIES = ["bug", "idea", "love", "confusing", "other"] as const;
 export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 export const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
-  bug: "Bug",
-  idea: "Idea",
-  love: "Love it",
-  confusing: "Confusing",
-  other: "Other",
+  bug: clientMsg("Bug"),
+  idea: clientMsg("Idea"),
+  love: clientMsg("Love it"),
+  confusing: clientMsg("Confusing"),
+  other: clientMsg("Other"),
 };
 
 /** The owner's triage on /admin/feedback?tab=people: every note arrives new. */
