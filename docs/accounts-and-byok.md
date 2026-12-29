@@ -179,7 +179,7 @@ A handle needs no email, so a forgotten password used to lose the account for go
   address is on one account at most. Adding or changing it takes the current password, so a minute with someone's
   signed-in browser isn't enough to plant an address and take the account later. A new address counts once the button
   on `/email/confirm-recovery` is pressed (two days), and only then (until 2026-12-29 an address the account had
-  confirmed for its notifications counted at once; that confirmation happens when its link is loaded, which a mail
+  confirmed for its notifications counted at once; that confirmation happened when its link was loaded, which a mail
   scanner does, and an address on an account is now a way to sign in to it). The request never says whether an address is on another account: only the person who clicks its link
   hears that. Removing it takes the password too.
 - **"Forgot your password?"** (under Sign in, and "Forgot it? Email me a link" on a signed-in account page) takes the
@@ -214,7 +214,9 @@ Two of our emails carry a link that signs in, and an account can have an address
 its one way in:
 
 - **The way back to a chat** (`way_back`; [companions.md](companions.md), "The way back"): a visitor without an account
-  gave the character they're talking with an address to text them at. Works for three days.
+  gave the character they're talking with an address to text them at. Works for three days. One more goes to the address
+  they gave last when the text they asked for comes and no link was pressed (`lib/way-back.ts textIsThere`): two
+  emails for one ask, and the address's own limits over everything.
 - **"Email me a link"** (`sign_in`) on the sign-in card (`app/account/EmailLink.tsx`, `POST /api/auth/email-link`; the
   card offers it when `GET /api/me` says `email_link_available`): for any account that has an address, Google's and a
   confirmed recovery email included. Works for an hour. "Forgot your password?" sends the same
@@ -223,6 +225,10 @@ its one way in:
 Both are rows of one table, `email_links`: who it's for, the address, the SHA-256 of the secret, and when it was made,
 runs out, was replaced or was used. The secret is 32 random bytes and only in the email, after the `#` of
 `/email/open#t=…`: a copy of the database opens nothing, and no server log, `Referer` header or analytics sees it.
+Google's tag is off on that page and on the password reset's (`lib/ga-guard.ts GA_OFF_HERE`, 2026-12-29): it reads the
+whole address, `#` and all, and until then it was a race between the tag and the page's own script, which takes the
+secret out of the address bar. The three pages whose token is in the query (`/email/confirm`, `/email/confirm-recovery`,
+`/email/unsubscribe`) are off as well, with the page after them.
 
 **Opening a link changes nothing.** The page (`app/email/open`, in the reader's language, outside the 18+ gate, never
 indexed) takes the secret out of the address bar, asks `POST /api/auth/link {t}` what it is, says so, and its button sends
@@ -265,7 +271,10 @@ it ends every session and the address hears of the new password.
   link used (`tests-pg/email-links.test.ts`).
 - **Once, for its time, and only the newest.** A new link replaces the one before it. A dead link gets one answer, 400
   `invalid_link`, whether it was used, ran out, was replaced or never existed. A program that says it's a bot can read
-  what a link is and never press it.
+  what a link is and never press it. Its page sends an account to the sign-in card ("Email me a link") and tells
+  somebody without one to open the chat on the device it began on, which can send another. Nothing sends a new link
+  to whoever merely holds an old one (tried and withdrawn on 2026-12-29, branch `claude/late-link`): three days is how
+  long a mistyped address can claim a chat, and that would have made it weeks.
 - **Shutting an account's doors ends its unopened links** (`retireLinks` in `lib/email-links.ts`, beside
   `bumpSessionVersion`): "Sign out everywhere", a changed or reset password and a first password end the account's own
   links and any sent to its address, so nothing left in an inbox still opens it. A sign-up ends the visitor's other
@@ -283,11 +292,11 @@ it ends every session and the address hears of the new password.
 - **An address whose owner turned our email off** (`email_prefs.status = 'off'` on any account that confirmed it;
   `addressOffSql`) is never written to because somebody typed it: the page that asked can't tell, and nothing turns it
   on again but its owner. Mail about signing in still goes to it. An unconfirmed "off" doesn't count: anybody can type
-  somebody else's address into their own settings, and that mustn't stop its owner getting a link they ask for. This
-  narrows it and doesn't close it: a notification address is confirmed when its link is loaded
-  (`app/api/email/confirm`), which a mail scanner does, so somebody set on it can still plant an "off" on an address
-  behind such a scanner. Closing it means confirming with a pressed button there too (not done). Somebody signed in who
-  types such an address is answered `pending` and keeps a waiting row, as after a send, and no email goes.
+  somebody else's address into their own settings, and that mustn't stop its owner getting a link they ask for. A
+  notification address is confirmed by the button on `/email/confirm` (2026-12-29; until then by loading the link,
+  which a mail scanner does, so an "off" could be planted on an address behind one, and a character's texts could
+  start going to an address nobody had agreed to). Somebody signed in who types an address that's off is answered
+  `pending` and keeps a waiting row, as after a send, and no email goes.
 - **The character is named only when it's the show's own** (`is_house`), in the email and on the link's page: any other
   name, a public character's too, is whatever somebody typed, and it would go out in our mail to an address that may be
   a stranger's.
