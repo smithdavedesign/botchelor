@@ -12,9 +12,9 @@ const ASK_EVERY_MS = 6000;
 /**
  * The owner's audition tapes of this character (lib/audition-tape.ts): film one (the first is free), watch it land,
  * then download it and post it. While a tape is being filmed the panel asks again every few seconds, and the reader
- * can leave: the tape lands by itself and a notification says so. What the server says in its own words (why a tape
- * can't be filmed, why a take failed, the caption to post with) is shown as it comes. `poster` is the character's
- * portrait (small copy) shown on the tape before it plays.
+ * can leave: the tape lands by itself and a notification says so. Why a tape can't be filmed or a take failed comes from
+ * the server in the reader's language; the caption to post with stays in English, as the tape is spoken. `poster` is the
+ * character's portrait (small copy) shown on the tape before it plays.
  */
 export default function TapePanel({ id, initial, poster }: { id: string; initial: TapeState; poster?: string }) {
   const t = useT();

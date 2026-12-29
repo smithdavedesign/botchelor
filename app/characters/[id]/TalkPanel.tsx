@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import type { CharacterTalk } from "@/lib/character-talk";
 import { fillNodes } from "@/app/fillNodes";
+import { DEFAULT_LOCALE, HTML_LANG, type Locale } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
 
 /** "2026-11-14" as "Nov 14": the day a line was said or a scene played. */
-const dayWords = (day: string) => new Date(`${day.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const dayWords = (day: string, locale: Locale) => new Date(`${day.slice(0, 10)}T12:00:00Z`).toLocaleDateString(HTML_LANG[locale], { month: "short", day: "numeric", timeZone: "UTC" });
 
 type Props = {
   /** The character's first name. */
@@ -18,6 +19,7 @@ type Props = {
   children?: ReactNode;
   /** The page's language (docs/i18n.md). */
   t?: T;
+  locale?: Locale;
 };
 
 /**
@@ -25,7 +27,7 @@ type Props = {
  * each row linking to the scene, the couple or the line behind it. Only what /house, the producer's daily line and the
  * public graph already show a stranger; it renders in one pass from what the page read (no reads of its own).
  */
-export default function TalkPanel({ name, talk, verb, children, t = english }: Props) {
+export default function TalkPanel({ name, talk, verb, children, t = english, locale = DEFAULT_LOCALE }: Props) {
   return (
     <>
       <section className="card character-talk" id="talk" aria-labelledby="talk-title" data-track-area="character-talk">
@@ -56,7 +58,7 @@ export default function TalkPanel({ name, talk, verb, children, t = english }: P
                         <span className="cast-chat-name">{l.speaker.name}</span>
                         <span>{l.text}</span>
                         <span className="muted small talk-where">
-                          {l.where.charAt(0).toUpperCase() + l.where.slice(1)} · {dayWords(l.day)} ·{" "}
+                          {l.where.charAt(0).toUpperCase() + l.where.slice(1)} · {dayWords(l.day, locale)} ·{" "}
                           <Link href={l.href} data-track="character-talk" data-track-where="scene">
                             {t("See the scene")}
                           </Link>
@@ -81,7 +83,7 @@ export default function TalkPanel({ name, talk, verb, children, t = english }: P
                         </span>
                       </span>
                       <span className="muted row-2line-meta">
-                        {f.day && <>{dayWords(f.day)} · </>}
+                        {f.day && <>{dayWords(f.day, locale)} · </>}
                         <Link href={f.href} data-track="character-talk" data-track-where={f.kind}>
                           {f.kind === "bad_blood" || f.kind === "breakup" ? t("See them together") : f.kind === "story" ? t("In the house") : t("See the scene")}
                         </Link>
@@ -114,7 +116,7 @@ export default function TalkPanel({ name, talk, verb, children, t = english }: P
                         )}
                       </span>
                       <span className="muted row-2line-meta">
-                        {a.text} {a.day && <>{dayWords(a.day)} · </>}
+                        {a.text} {a.day && <>{dayWords(a.day, locale)} · </>}
                         <Link href={a.href} data-track="character-talk" data-track-where={a.direction === "both" ? "couple" : "line"}>
                           {a.direction === "both" ? t("See them together") : t("In the house")}
                         </Link>

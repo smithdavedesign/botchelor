@@ -43,6 +43,7 @@ import {
   tapeLineFor,
   tapeNeedsFace,
   tapeSheetBlock,
+  TAPES_OFF,
   tapeSpent,
   tapesOpenTo,
   tapeView,
@@ -60,6 +61,7 @@ import { frameAt, overlayVideo, videoDuration } from "./media-tools/ffmpeg";
 import { notify } from "./notifications";
 import { keepBytes } from "./object-store";
 import { checkPgPictureText } from "./safety";
+import { msg, told, type Told, type Vars } from "./i18n/translate";
 import { soft } from "./soft";
 import { faceReference, pgSubject } from "./studio/pg";
 
@@ -184,9 +186,10 @@ export function tapeInput(o: { prompt: string; face: string; voice: string | nul
  * "used up for now" a 429.
  */
 type RefusalStatus = 402 | 404 | 409 | 422 | 429;
-export type TapeFail = { ok: false; status: RefusalStatus; error: string; message: string };
+export type TapeFail = { ok: false; status: RefusalStatus; error: string } & Told;
 export type TapeStart = { ok: true; tape: TapeView } | TapeFail;
-const fail = (status: RefusalStatus, error: string, message: string): TapeFail => ({ ok: false, status, error, message });
+const fail = (status: RefusalStatus, error: string, of: string, slots?: Vars): TapeFail => ({ ok: false, status, error, ...told({ of, with: slots }) });
+const stillFilming = (name: string): TapeFail => fail(409, "tape_in_progress", msg("{name}'s tape is still being filmed. It takes a few minutes."), { name });
 
 const holdOf = (r: Pick<TapeRow, "hold_day" | "pool" | "held_usd">): TapeHold | null => (r.hold_day && r.held_usd > 0 ? { day: r.hold_day, pool: r.pool, held: Number(r.held_usd) } : null);
 
@@ -247,28 +250,32 @@ export async function startTape(
 ): Promise<TapeStart> {
   const open = tapesOpenTo(env);
   const [admin, c] = await Promise.all([isAdmin(db, who.userId), loadCharacter(db, characterId, who.userId)]);
-  if (!c || (c.ownerId !== who.userId && !admin)) return fail(404, "character_not_found", "No character of yours with that id.");
-  if (open === "nobody" || (open === "admins" && !admin)) return fail(409, "tapes_off", "Audition tapes aren't being filmed right now.");
+  if (!c || (c.ownerId !== who.userId && !admin)) return fail(404, "character_not_found", msg("No character of yours with that id."));
+  if (open === "nobody" || (open === "admins" && !admin)) return fail(409, "tapes_off", TAPES_OFF.of);
   const blocked = tapeSheetBlock(c);
-  if (blocked) return fail(409, "sheet_not_pg", blocked);
+  if (blocked) return fail(409, "sheet_not_pg", blocked.of, blocked.with);
   const seconds = input.seconds;
   let line: string;
   const own = Boolean(input.words?.trim());
   if (own) {
     const w = tapeWords(input.words!, seconds);
-    if (!w.ok) return fail(422, "words_refused", w.message);
+    if (!w.ok) return { ...w, status: 422, error: "words_refused" };
     line = w.line;
   } else {
     line = tapeLineFor(c, seconds);
   }
   const face = await faceReference(db, c, baseUrl);
-  if (!face) return fail(409, "no_portrait", tapeNeedsFace(c.name));
+  if (!face) {
+    const why = tapeNeedsFace(c.name);
+
+    return fail(409, "no_portrait", why.of, why.with);
+  }
   const apiKey = (await adultKeys(db, env).catch(soft("audition tape: keys", { fal: null as string | null }))).fal;
-  if (!apiKey) return fail(409, "not_set_up", "Audition tapes aren't set up on this server yet.");
+  if (!apiKey) return fail(409, "not_set_up", msg("Audition tapes aren't set up on this server yet."));
   // One at a time a character. A take that has landed since is collected by the panel's own asking (collectTape) before
   // its owner can press the button again.
   const going = (await db.query<{ id: string }>(`select id from audition_tapes where character_id = $1 and status = 'making'`, [characterId])).rows[0];
-  if (going) return fail(409, "tape_in_progress", `${c.name}'s tape is still being filmed. It takes a few minutes.`);
+  if (going) return stillFilming(c.name);
   // Every take ends at the picture check (collectTape), and the model is paid before it. So the checker is asked first,
   // about the portrait the take is filmed from, before anything is held, charged or queued:
   // - it can't answer (its key out of credit or over its limit, the service down): a take would cost its price and keep
@@ -279,28 +286,28 @@ export async function startTape(
   if (!portrait.ok && !portrait.checked) {
     console.error(`[audition-tape] not filming ${characterId}: ${portrait.reason}`);
     track("tape_failed", { why: "check_down" });
-    return fail(409, "check_down", "Audition tapes are paused for the moment: the picture check every tape goes through isn't answering. Nothing was charged. Try again later.");
+    return fail(409, "check_down", msg("Audition tapes are paused for the moment: the picture check every tape goes through isn't answering. Nothing was charged. Try again later."));
   }
   if (!portrait.ok || portrait.rating !== "pg") {
     console.error(`[audition-tape] not filming ${characterId}: its portrait, ${portrait.ok ? `rated ${portrait.rating}` : portrait.reason}`);
-    return fail(409, "portrait_not_pg", `${c.name}'s portrait didn't pass the picture check every tape goes through, and a tape is filmed from that portrait. Give them a new portrait, then film it. Nothing was charged.`);
+    return fail(409, "portrait_not_pg", msg("{name}'s portrait didn't pass the picture check every tape goes through, and a tape is filmed from that portrait. Give them a new portrait, then film it. Nothing was charged."), { name: c.name });
   }
 
   const free = !admin && seconds === 10 && !(await freeTapeUsed(db, who.userId));
   const tokens = admin || free ? 0 : TAPE_TOKENS[seconds];
   const pool: TapePool = tokens > 0 ? "paid" : "free";
   if (free && who.overFreeLimit && (await who.overFreeLimit())) {
-    return fail(429, "free_limit", `That's the free tapes for this connection today. Film one now for ${TAPE_TOKENS[seconds]} tokens, or come back tomorrow.`);
+    return fail(429, "free_limit", msg("That's the free tapes for this connection today. Film one now for {n} tokens, or come back tomorrow."), { n: TAPE_TOKENS[seconds] });
   }
   const hold = await holdTapeBudget(db, pool, tapeCost(seconds), now, env);
   if (!hold) {
     return pool === "free" && !admin
-      ? fail(429, "free_gone", `Today's free tapes are all filmed. Come back tomorrow, or film one now for ${TAPE_TOKENS[seconds]} tokens.`)
-      : fail(429, "busy", "The studio is booked out for today. Try again tomorrow.");
+      ? fail(429, "free_gone", msg("Today's free tapes are all filmed. Come back tomorrow, or film one now for {n} tokens."), { n: TAPE_TOKENS[seconds] })
+      : fail(429, "busy", msg("The studio is booked out for today. Try again tomorrow."));
   }
   if (tokens > 0 && !(await spendBoughtTokens(db, who.userId, tokens))) {
     await settleTapeBudget(db, hold, 0);
-    return fail(402, "needs_tokens", `A ${seconds}-second tape is ${tokens} tokens. Get more on the shop page.`);
+    return fail(402, "needs_tokens", msg("A {seconds}-second tape is {n} tokens. Get more on the shop page."), { seconds, n: tokens });
   }
   const undo = async () => {
     if (tokens > 0) await refundBoughtTokens(db, who.userId, tokens).catch(soft("audition tape: refund"));
@@ -319,7 +326,7 @@ export async function startTape(
   } catch {
     // Two requests at once: the other one's row holds the place (audition_tapes_one_making).
     await undo();
-    return fail(409, "tape_in_progress", `${c.name}'s tape is still being filmed. It takes a few minutes.`);
+    return stillFilming(c.name);
   }
   try {
     const job = await falSubmit(apiKey, TAPE_MODEL, tapeInput({ prompt, face, voice: sample?.uri ?? null, seconds }));
@@ -330,7 +337,7 @@ export async function startTape(
     await db.query(`update audition_tapes set status = 'failed', error = $2, updated_at = now() where id = $1`, [id, why.slice(0, 300)]);
     await undo();
     track("tape_failed", { why: "failed" });
-    return fail(409, "not_queued", "The studio couldn't take that just now. Nothing was charged; try again in a minute.");
+    return fail(409, "not_queued", msg("The studio couldn't take that just now. Nothing was charged; try again in a minute."));
   }
   track("tape_started", { seconds, free, own_words: own });
   const row = (await db.query<TapeRow>(`select ${TAPE_COLS} from audition_tapes where id = $1`, [id])).rows[0];

@@ -7,9 +7,9 @@ export type PartnerStyle = (typeof PARTNER_STYLES)[number];
 export type DecidedStyle = "one" | "open";
 
 export const PARTNER_STYLE_LABELS: Record<PartnerStyle, string> = {
-  one: "One partner",
-  open: "More than one (open / poly)",
-  decide: "Let them decide",
+  one: clientMsg("One partner"),
+  open: clientMsg("More than one (open / poly)"),
+  decide: clientMsg("Let {shortName} decide"),
 };
 
 /**

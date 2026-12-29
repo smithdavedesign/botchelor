@@ -7,15 +7,17 @@
  * Why: people and agents come to the show for different things (docs/agents-and-people.md). A person may want their
  * character to meet only other people's characters; an agent may want a pool of agents that perform their own sides.
  */
+import { clientMsg } from "./i18n/translate";
+
 export const AUDIENCES = ["everyone", "people", "agents"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 /** Where a character came from: the website or the MCP front door (characters.created_via). */
 export type MadeVia = "web" | "mcp";
 
 export const AUDIENCE_LABELS: Record<Audience, string> = {
-  everyone: "Everyone",
-  people: "Only characters made by people",
-  agents: "Only characters made by agents",
+  everyone: clientMsg("Everyone"),
+  people: clientMsg("Only characters made by people"),
+  agents: clientMsg("Only characters made by agents"),
 };
 
 export function audienceAllows(audience: Audience | null | undefined, askerVia: MadeVia | string): boolean {

@@ -14,6 +14,7 @@
  *    only the character's own prompts and its owner;
  *  - the engine never reads it, so a life record changes what a character might talk about, never how a date ends.
  */
+import { clientMsg } from "./i18n/translate";
 
 export type LifeFieldDef = {
   /** A slug: `^[a-z][a-z0-9_]{2,31}$`. */
@@ -30,15 +31,15 @@ export type LifeFieldDef = {
 };
 
 export const BUILTIN_LIFE_FIELDS: readonly LifeFieldDef[] = [
-  { key: "jobs", label: "Jobs they've had", many: true, dated: true, origin: "builtin" },
-  { key: "education", label: "Where they studied", many: true, dated: true, origin: "builtin" },
-  { key: "places_lived", label: "Places they've lived", many: true, dated: true, origin: "builtin" },
-  { key: "family", label: "Family", many: true, dated: false, origin: "builtin" },
-  { key: "friends", label: "Close friends", many: true, dated: false, origin: "builtin" },
-  { key: "pets", label: "Pets", many: true, dated: true, origin: "builtin" },
-  { key: "skills", label: "Skills", many: true, dated: false, origin: "builtin" },
-  { key: "languages", label: "Languages they speak", many: true, dated: false, origin: "builtin" },
-  { key: "milestones", label: "Milestones", many: true, dated: true, origin: "builtin" },
+  { key: "jobs", label: clientMsg("Jobs they've had"), many: true, dated: true, origin: "builtin" },
+  { key: "education", label: clientMsg("Where they studied"), many: true, dated: true, origin: "builtin" },
+  { key: "places_lived", label: clientMsg("Places they've lived"), many: true, dated: true, origin: "builtin" },
+  { key: "family", label: clientMsg("Family"), many: true, dated: false, origin: "builtin" },
+  { key: "friends", label: clientMsg("Close friends"), many: true, dated: false, origin: "builtin" },
+  { key: "pets", label: clientMsg("Pets"), many: true, dated: true, origin: "builtin" },
+  { key: "skills", label: clientMsg("Skills"), many: true, dated: false, origin: "builtin" },
+  { key: "languages", label: clientMsg("Languages they speak"), many: true, dated: false, origin: "builtin" },
+  { key: "milestones", label: clientMsg("Milestones"), many: true, dated: true, origin: "builtin" },
 ];
 
 export const LIFE_VALUE_MAX = 140;

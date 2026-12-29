@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { turnAway } from "@/app/api/refusal";
 import { track } from "@/lib/analytics";
 import { audition, myAudition, setAuditionPost, withdrawAudition } from "@/lib/auditions";
 import { getDb } from "@/lib/db";
@@ -27,7 +28,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const db = await getDb();
   if (!(await ownsCharacter(db, id, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
   const r = await audition(db, sess, id);
-  if (!r.ok) return json({ error: r.error, message: r.message, blocks: r.blocks }, r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   track("audition", {});
   return json(await myAudition(db, sess, id), 201, sess);
 });
@@ -55,7 +56,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const db = await getDb();
   if (!(await ownsCharacter(db, id, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
   const r = await setAuditionPost(db, sess.userId, id, input.post_url);
-  if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   if (input.post_url) track("audition_posted", {});
   return json(await myAudition(db, sess, id), 200, sess);
 });
