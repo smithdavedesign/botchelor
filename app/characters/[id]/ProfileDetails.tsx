@@ -1,16 +1,21 @@
-import { promptLabel, SAMPLE_LINES, type CharacterExtras } from "@/lib/extras";
+import { promptLabel, SAMPLE_LINES, TEXT_DETAILS, type CharacterExtras } from "@/lib/extras";
 import { kindLabel, kindName } from "@/lib/kinds";
 import { tellRows } from "@/lib/tell-lines";
+import { wholeSentences } from "@/lib/whole-sentences";
 import type { ReactNode } from "react";
 import IncomingText from "@/app/companion/IncomingText";
 import { english, type T } from "@/lib/i18n/translate";
 
-function Facts({ rows }: { rows: [string, string | undefined][] }) {
-  const shown = rows.filter((r): r is [string, string] => Boolean(r[1]));
-  if (!shown.length) return null;
+type Row = [label: string, value: string];
+
+/** The rows somebody filled in. */
+const filled = (rows: [string, string | undefined][]): Row[] => rows.filter((r): r is Row => Boolean(r[1]));
+
+function Facts({ rows }: { rows: readonly Row[] }) {
+  if (!rows.length) return null;
   return (
     <dl className="profile-facts">
-      {shown.map(([label, value]) => (
+      {rows.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
           <dd>{value}</dd>
@@ -21,8 +26,9 @@ function Facts({ rows }: { rows: [string, string | undefined][] }) {
 }
 
 /**
- * A character's optional details, laid out like a dating profile (lib/extras.ts). Only what was filled in. `name` and
- * `pronouns` are the character's, for their tells ("When he's nervous", lib/tell-lines.ts).
+ * A character's optional details, laid out like a dating profile (lib/extras.ts), their past first. Only what was filled
+ * in, and no card at all when the one above it (page.tsx) has said everything there is. `name` and `pronouns` are the
+ * character's, for their tells ("When he's nervous", lib/tell-lines.ts).
  */
 export default function ProfileDetails({
   extras: e,
@@ -50,10 +56,39 @@ export default function ProfileDetails({
   const chips = [e.kind === "human" ? null : kindLabel(e), e.drawn_to?.length ? `💘 ${t("Into")} ${e.drawn_to.map((k) => kindName(k, "many").toLowerCase()).join(", ")}` : null].filter(
     (c): c is string => Boolean(c),
   );
+  const prompts = e.prompts ?? [];
+  const details = filled([
+    [t("Their world"), e.world],
+    [t("Who they'd bring home"), e.family],
+    [t("Style"), e.style],
+    [t("Signature item"), e.signature_item],
+    [t("Quirk"), e.quirk],
+    [t("Catchphrase"), e.catchphrase],
+    [t("Hidden talent"), e.hidden_talent],
+    [t("Pet peeve"), e.pet_peeve],
+    [t("Guilty pleasure"), e.guilty_pleasure],
+    [t("Go-to order"), e.go_to_order],
+    [t("Walk-on music"), e.walk_on_music],
+  ]);
+  const spoken = Object.keys(e.lines ?? {}).length > 0 || (e.never_says ?? []).length > 0;
+  const tells = e.tells ? tellRows(e.tells, pronouns, name) : [];
+  const onADate = filled([
+    [t("Ideal first date"), e.ideal_first_date],
+    [`💚 ${t("Green flag")}`, e.green_flag],
+    [`🚩 ${t("Red flag they ignore")}`, e.red_flag],
+  ]);
+
+  if (!e.backstory && !spoken && ![chips, prompts, details, tells, facts, onADate].some((part) => part.length)) return null;
 
   return (
     <section className="card profile-details">
       <h2>{t("The profile")}</h2>
+      {e.backstory && (
+        <div className="profile-story">
+          <h3>{t("Backstory")}</h3>
+          <p>{wholeSentences(e.backstory, TEXT_DETAILS.backstory.max)}</p>
+        </div>
+      )}
       {chips.length > 0 && (
         <ul className="chips">
           {chips.map((c) => (
@@ -64,9 +99,9 @@ export default function ProfileDetails({
         </ul>
       )}
 
-      {(e.prompts ?? []).length > 0 && (
+      {prompts.length > 0 && (
         <div className="profile-prompts">
-          {e.prompts!.map((p) => (
+          {prompts.map((p) => (
             <figure key={p.id} className="profile-prompt">
               <figcaption>{promptLabel(p.id)}</figcaption>
               <blockquote>{p.answer}</blockquote>
@@ -75,21 +110,9 @@ export default function ProfileDetails({
         </div>
       )}
 
-      <Facts
-        rows={[
-          [t("Style"), e.style],
-          [t("Signature item"), e.signature_item],
-          [t("Quirk"), e.quirk],
-          [t("Catchphrase"), e.catchphrase],
-          [t("Hidden talent"), e.hidden_talent],
-          [t("Pet peeve"), e.pet_peeve],
-          [t("Guilty pleasure"), e.guilty_pleasure],
-          [t("Go-to order"), e.go_to_order],
-          [t("Walk-on music"), e.walk_on_music],
-        ]}
-      />
+      <Facts rows={details} />
 
-      {(e.lines && Object.keys(e.lines).length > 0) || e.never_says?.length ? (
+      {spoken ? (
         <>
           <h3 className="section">{t("In their own words")}</h3>
           {hello && e.lines?.hello && (
@@ -113,10 +136,10 @@ export default function ProfileDetails({
         </>
       ) : null}
 
-      {e.tells && Object.keys(e.tells).length > 0 && (
+      {tells.length > 0 && (
         <>
           <h3 className="section">{t("Their tells")}</h3>
-          <Facts rows={tellRows(e.tells, pronouns, name)} />
+          <Facts rows={tells} />
         </>
       )}
 
@@ -143,16 +166,10 @@ export default function ProfileDetails({
         </>
       )}
 
-      {(e.ideal_first_date || e.green_flag || e.red_flag) && (
+      {onADate.length > 0 && (
         <>
           <h3 className="section">{t("On a date")}</h3>
-          <Facts
-            rows={[
-              [t("Ideal first date"), e.ideal_first_date],
-              [`💚 ${t("Green flag")}`, e.green_flag],
-              [`🚩 ${t("Red flag they ignore")}`, e.red_flag],
-            ]}
-          />
+          <Facts rows={onADate} />
         </>
       )}
     </section>
