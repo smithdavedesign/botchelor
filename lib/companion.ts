@@ -22,7 +22,7 @@ import { bibleFor, offCameraLines } from "./character-bible";
 import { settleFeelings, temperamentOf, type Feelings } from "./feelings";
 import { townTalkLines } from "./town-talk";
 import { dueTownOpener, recordTownMeeting, townMeetLines, townMeetingFor, type TownMeeting } from "./town-meet";
-import { broughtCue, helloOf, knownThreadSql, knownToSql, type ThreadBrought } from "./brought";
+import { broughtCue, helloOf, knownThreadSql, knownToSql, strangersIn, type ThreadBrought } from "./brought";
 import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
 import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, feelOf, jsonOf, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptBrought, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
@@ -421,7 +421,7 @@ const OPENER_CUE =
  * thread: where the two left off, and whether it has been on a date here since (`dated`).
  */
 const broughtFor = async (db: Db, t: Pick<ThreadRow, "id" | "brought">, dated: boolean): Promise<PromptBrought | null> =>
-  t.brought ? { left: await leftOff(db, t.id), settled: dated } : null;
+  t.brought ? { left: await leftOff(db, t.id), strangers: strangersIn(t.brought), settled: dated } : null;
 
 /** The person's side of a scene's roleplay (RoleplayTerms.first when they play the first role). */
 export const ROLEPLAY_YOU = "you";
@@ -1214,7 +1214,7 @@ async function speak(
   const brought = await broughtFor(db, t, lastDate !== null);
   const guardCtx = guardContextFor(character, yours, lastDate, lastUser, inRebound?.lead ?? null, brought);
   // Nothing said here yet: one brought from another app carries on, where anyone else says hello.
-  const cue = brought && opts.cue === OPENER_CUE ? broughtCue(brought.left) : opts.cue;
+  const cue = brought && opts.cue === OPENER_CUE ? broughtCue(brought) : opts.cue;
   const guardsFired: GuardHit[] = [];
   const guardOf = (x: string, attempt: number): string | null => {
     if (attempt > 0) return null;

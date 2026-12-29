@@ -1,21 +1,22 @@
 /**
- * A character its person brought here from another app texts first (lib/brought.ts). Its chat page asks once, when it
+ * A character its person brought here to text with texts first (lib/brought.ts). Its chat page asks once, when it
  * opens on a thread nobody has spoken in, and gets the text back. Free: it counts against nobody's replies.
  *
  * - **One page draws it.** The claim is one statement (companion_threads.hello_at), so a second tab, or a reload while
  *   the first still waits, is told "drawing" and asks again. A claim nobody finished opens again after HELLO_CLAIM_MS.
  * - **Never late for long.** One draw of DRAW_MS; a second only when the first came back unusable inside
- *   AGAIN_WITHIN_MS; then a written line that hands their own words back (writtenHello).
+ *   AGAIN_WITHIN_MS; then a written line: their own words handed back (writtenHello), or a plain hi between strangers.
  * - **What they say first wins.** It's kept by one statement that also looks whether anybody has spoken, so somebody who
  *   wrote before it came gets an answer to that, and this one is dropped.
  */
 import { randomUUID } from "node:crypto";
 import { track } from "./analytics";
-import { broughtCue, HELLO_CLAIM_MS, writtenHello, type ThreadBrought } from "./brought";
+import { broughtCue, HELLO_CLAIM_MS, strangersIn, writtenHello, writtenMeeting, type ThreadBrought } from "./brought";
 import { draftFirstText, getThread, loaded, putNotice, writtenLines, type CompanionSend } from "./companion";
 import { leftOff } from "./companion-memory";
 import type { Db } from "./db";
 import type { T } from "./i18n/translate";
+import { shortName } from "./names";
 import { soft } from "./soft";
 
 const DRAW_MS = 12_000;
@@ -82,15 +83,17 @@ export async function sayHello(db: Db, userId: string, threadId: string, o: { t:
     // The save put the notice in, and nothing has been said since: it's still what they see first, however long ago that was.
     if (!l.t.notice_at) await putNotice(db, l.t, l.character.name, asked);
     const left = await leftOff(db, threadId);
+    const strangers = l.t.brought ? strangersIn(l.t.brought) : false;
     const drawn = await draftFirstText(
       db,
-      { userId, threadId, cue: broughtCue(left), about: "", today: dayThere(o.today, asked), leash: { drawMs: DRAW_MS, againWithinMs: AGAIN_WITHIN_MS } },
+      { userId, threadId, cue: broughtCue({ left, strangers }), about: "", today: dayThere(o.today, asked), leash: { drawMs: DRAW_MS, againWithinMs: AGAIN_WITHIN_MS } },
       asked,
     ).catch(soft("companion: a brought character's first text", null));
     const now = clock();
     const said = { at: now.toISOString(), how: drawn ? ("model" as const) : ("written" as const), ms: now.getTime() - asked.getTime() };
     // Their words were checked at the door; handed back, they're checked as what the character says.
-    const lines = drawn?.lines ?? writtenLines(writtenHello(left, o.t)) ?? writtenHello([], o.t);
+    const written = () => (strangers ? writtenMeeting(shortName(l.character.name), o.t) : (writtenLines(writtenHello(left, o.t)) ?? writtenHello([], o.t)));
+    const lines = drawn?.lines ?? written();
 
     if (await keep(db, threadId, { lines, said, model: drawn?.model ?? null, cost: drawn?.cost ?? null }, asked)) track("bring_first_text", { how: said.how, ms: said.ms, cost: drawn?.cost ?? undefined });
   }

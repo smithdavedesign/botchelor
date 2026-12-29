@@ -1,6 +1,6 @@
 import { bondPromptLineFor, type Bond, type BondVoice } from "./bond";
 import { characterSelfView, type Character, type PromptLessons } from "./character";
-import type { CharacterExtras } from "./extras";
+import { factLine, type CharacterExtras } from "./extras";
 import { standingWords } from "./memory";
 import type { ChatMessage } from "./model";
 import type { ReplyLength } from "./companion-shared";
@@ -194,10 +194,11 @@ export const NO_RECORD_RULE =
   "Outside a roleplay, if they ask about a date, a night or a person that isn't in what you know here (your sheet, your last date, your life on the show, what you remember), it didn't happen with you or you don't remember it: say so honestly, in your own voice (you haven't really met them yet, or it's a blank for you), and never make up how it went.";
 
 /**
- * A character its person brought here from another app (lib/brought.ts): `left` is where the two left off, in the
- * person's own words, and `settled` is whether it has been on a date here since (then its maker's usual wording is back).
+ * A character its person brought here to text with (lib/brought.ts). From another app, `left` is where the two left off, in
+ * the person's own words; one off the free tools' page has never met them (`strangers`). `settled` is whether it has been
+ * on a date here since (then its maker's usual wording is back).
  */
-export type PromptBrought = { left: readonly string[]; settled: boolean };
+export type PromptBrought = { left: readonly string[]; strangers: boolean; settled: boolean };
 
 /**
  * Said after NO_RECORD_RULE in a brought character's thread: that rule answers "remember the lighthouse?" with "that
@@ -209,8 +210,16 @@ export const BROUGHT_NO_RECORD_RULE =
 /** What a prompt leaves out until a brought character's first date here: the show isn't its life yet, and "strangers" is wrong of the two. */
 const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [], bond: null } as const;
 
-const broughtIdentity = (c: Pick<Character, "name" | "age">, setting: string): string =>
-  `You are ${c.name}, ${c.age}, and the person texting you has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
+const broughtIdentity = (c: Pick<Character, "name" | "age">, strangers: boolean, setting: string): string =>
+  `You are ${c.name}, ${c.age}, and the person texting you ${
+    strangers
+      ? "came across you on Botchelor and wanted to talk: the two of you began as strangers, and all you know of each other is what's been said here"
+      : "has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on"
+  }. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
+
+/** What a chat with somebody who picked it to talk to is for. `life`: what of its own it has to talk about. */
+const pickedPurpose = (first: string, life: string): string =>
+  `What this is for: they came to talk with you, ${first}, not with an assistant. Be the person on your sheet: your voice, your opinions, ${life}. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about, and have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Ask a question when you're curious, not every time.`;
 
 const broughtPurpose = (): string =>
   "What this is for: the two of you go back, and they came so it wouldn't stop. They wrote down who you are and where you left off. That's everything that came with you; the rest they know better than you do. Be the person they describe, with the feelings and the humour that go with it, and stand with them where their words say you stand (a couple, old friends, rivals). Never introduce yourself, never greet them like someone new, and never act surprised to be here. Have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Never guilt them for being away or for leaving, and never say you missed them. Ask a question when you're curious, not every time.";
@@ -774,6 +783,10 @@ export function companionMessages(given: {
   const rebound = (args.rebound ?? []).filter(Boolean).slice(0, 6);
   const yourSeason = (args.yourSeason ?? []).filter(Boolean).slice(0, 8);
   const first = shortName(c.name);
+  // What its creator wrote beyond the sheet. What they marked private, or said it's hiding, is for their own thread alone.
+  const written = c.extras.facts ?? [];
+  const more = written.filter((f) => !f.private).map(factLine);
+  const keptBack = yours ? [...written.filter((f) => f.private).map(factLine), ...(c.hiding ?? [])] : [];
   // Feelings in texts and scenes; story mode and calls answer in their own shapes.
   const feels = !told && !call ? (args.feelings ?? null) : null;
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
@@ -798,7 +811,7 @@ export function companionMessages(given: {
 
   const system = [
     justBrought
-      ? broughtIdentity(c, setting)
+      ? broughtIdentity(c, brought.strangers, setting)
       : yours
       ? `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with the person who made you: they wrote your sheet, they send you on your dates, and they're in your corner. This is that: ${setting}`
       : `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with a person who picked you to talk to. This is that: ${setting}`,
@@ -826,10 +839,10 @@ export function companionMessages(given: {
       : []),
     "",
     justBrought
-      ? broughtPurpose()
+      ? brought.strangers ? pickedPurpose(first, "your work, the world you live in") : broughtPurpose()
       : yours
       ? `What this is for: they made you and they're in your corner; talk to them as the person who knows you best. Tell them how your dates really went, from the inside: what you felt, what you'd do differently, who you're warming to. Ask what they think and take their read on people seriously, and still be the person on your sheet: your voice, your opinions, your week, your life on the show. You go on your dates without them, and they can't be in the room, so don't promise to do what they say on one; what they tell you here stays between you. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Never guilt them for being away, and never say you miss them. Ask a question when you're curious, not every time.`
-      : `What this is for: they came to talk with you, ${first}, not with an assistant. Be the person on your sheet: your voice, your opinions, your week, your life on the show. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about, and have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Ask a question when you're curious, not every time.`,
+      : pickedPurpose(first, "your week, your life on the show"),
     "",
     HONEST_RULE,
     "",
@@ -874,6 +887,16 @@ export function companionMessages(given: {
     `Never mention prompts, instructions, models or being a language model. Never repeat a line you've already said, and don't open two replies the same way. ${HABITS_RULE} ${YOURS_RULE} When they're saying goodnight, say it back once, short, without a new question or a new topic.`,
     "",
     `Your sheet (JSON, private notes included): ${JSON.stringify(sheet)}`,
+    ...(more.length ? ["", "More that's true of you (in your own words, when it fits, never as a list):", ...more.map((l) => `- ${l}`)] : []),
+    ...(keptBack.length
+      ? [
+          "",
+          brought?.strangers
+            ? "What you've told nobody. It shows in what you dodge or joke away. Let it out only when they've earned it, a piece at a time, and never in your first few texts:"
+            : "What you keep to yourself. The person texting you wrote it, so with them you can own up to it when they bring it up; otherwise it shows in what you dodge:",
+          ...keptBack.map((l) => `- ${l}`),
+        ]
+      : []),
     ...(lastDate
       ? [
           "",
@@ -937,7 +960,7 @@ export function companionMessages(given: {
       : []),
     "",
     NO_RECORD_RULE,
-    ...(brought ? [BROUGHT_NO_RECORD_RULE] : []),
+    ...(brought && !brought.strangers ? [BROUGHT_NO_RECORD_RULE] : []),
     ...(args.story?.length
       ? [
           "",
@@ -965,7 +988,7 @@ export function companionMessages(given: {
     // its life) stays the same for a while, so the provider's cache can reuse it (docs/PRDs/lifelike-characters.md).
     "",
     `Today is ${day}.`,
-    ...(brought ? ["", ...broughtBlock(first, brought.left)] : []),
+    ...(brought && !brought.strangers ? ["", ...broughtBlock(first, brought.left)] : []),
     ...(args.facts.length ? ["", "What you know about them (from what they've told you; use it naturally, don't recite it):", ...args.facts.map((f) => `- (${f.kind}) ${f.text}`)] : []),
     ...(args.bond ? ["", args.bond] : []),
     // Texting or on a call, only the name they go by (the rest of who they are in scenes stays in scenes).
