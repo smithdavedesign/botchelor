@@ -11,7 +11,7 @@ export async function GET() {
   return Response.json(
     {
       on: engines.length > 0,
-      picks: VOICE_PICKS.filter((p) => engines.includes(p.engine)).map(({ id, label, sounds, engine }) => ({ id, label, sounds, engine })),
+      picks: VOICE_PICKS.filter((p) => engines.includes(p.engine)).map(({ id, label, whole, sounds, engine }) => ({ id, label, whole, sounds, engine })),
       ...(engines.includes("gemini") && geminiVoiceMode() === "own" ? { own_key: ["gemini"] } : {}),
     },
     { headers: { "cache-control": "public, max-age=300" } },

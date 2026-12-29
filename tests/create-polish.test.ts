@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { suggestLabel } from "@/app/create/DetailsStep";
+import { DICE_NAMES } from "@/app/create/DetailsStep";
 import { PROVIDER_INFO } from "@/lib/connections-shared";
 import { tidyNameCase } from "@/lib/express-create";
+import { SUGGESTIONS } from "@/lib/extras";
 
 // The editor is a client component that routes after saving; a static render only needs a stub router.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
@@ -51,11 +52,12 @@ describe("the edit rail ticks what's filled in, not every step", () => {
 
 describe("words on the create flow", () => {
   it("the dice say a or an, as the field's name needs", () => {
-    expect(suggestLabel("Occupation")).toBe("Suggest an occupation");
-    expect(suggestLabel("Ideal first date")).toBe("Suggest an ideal first date");
-    expect(suggestLabel("Quirk")).toBe("Suggest a quirk");
-    expect(suggestLabel("Walk-on music")).toBe("Suggest walk-on music");
-    expect(readFileSync("app/create/DetailsStep.tsx", "utf8")).not.toContain("Suggest a ${");
+    expect(DICE_NAMES.occupation).toBe("Suggest an occupation");
+    expect(DICE_NAMES.ideal_first_date).toBe("Suggest an ideal first date");
+    expect(DICE_NAMES.quirk).toBe("Suggest a quirk");
+    expect(DICE_NAMES.walk_on_music).toBe("Suggest walk-on music");
+    // Every detail with ideas has its own, and a dice shows for no other.
+    expect(Object.keys(DICE_NAMES).sort()).toEqual(Object.keys(SUGGESTIONS).filter((k) => k !== "hobbies").sort());
   });
 
   it("a model's name gets a name's own casing", () => {

@@ -10,11 +10,13 @@ import { AUDITION_MIN_DATES, auditionPicks, castingBoard, type AuditionPick } fr
 import { auditionWords } from "@/lib/audition-words";
 import { isInsider } from "@/lib/crowd-threshold";
 import { getDb, type Db } from "@/lib/db";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { HTML_LANG } from "@/lib/i18n/locales";
+import { getLocale, getMetaT, getT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/translate";
 import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { portraitPathSql } from "@/lib/portrait-sql";
 import { HOUSE_MIN, SURVIVORS, leadOverride, seasonCastCards, seasonCastSize, seasonMonth, suitorPicks, suitorQueue, type CastCard } from "@/lib/season-cast";
+import { seasonWords } from "@/lib/season-clock";
 import { seasonFormat, type SeasonFormatDef } from "@/lib/season-format";
 import { seasonFormatSlug } from "@/lib/season-format-store";
 import { seasonPageLiveOn } from "@/lib/season-page";
@@ -33,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({ title: t("Casting: who's on next month's Botchelor"), description: DESCRIPTION, path: "/casting" });
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+const day = (iso: string, lang: string) => new Date(iso).toLocaleDateString(lang, { month: "long", day: "numeric", timeZone: "UTC" });
 
 /** A face in a taken slot: this month's cast member, or a lead format's lead. */
 type SlotCard = Pick<CastCard, "id" | "name" | "hue" | "fan" | "portrait" | "archetype">;
@@ -141,8 +143,11 @@ export default async function CastingPage() {
   const viewer = userIdFromCookieStore(store);
   const auth = authFromCookieStore(store);
   const db = await getDb();
-  const t = await getT();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const [board, insider] = await Promise.all([castingBoard(db, viewer), isInsider(db, viewer)]);
+  const label = seasonWords(board.season_id, t, HTML_LANG[locale]);
+  const month = seasonMonth(board.season_id, locale);
+  const closes = day(board.closes_at, HTML_LANG[locale]);
   // Next season's format (lib/season-format.ts): on The Botchelor the open places are the lead's suitors (lib/ceremony.ts).
   const def = seasonFormat(await seasonFormatSlug(db, board.season_id).catch(() => null));
   const words = auditionWords(def.lead);
@@ -171,20 +176,20 @@ export default async function CastingPage() {
       {/* On the stage, where the cast is chosen (the visual pop audit, 2026-11-20). */}
       <SetHero
         set="stage"
-        kicker={t("Casting · {label}", { label: board.label })}
+        kicker={t("Casting · {label}", { label })}
         title={def.lead ? t("Who dates the lead on {title}?", { title: def.title }) : t("Who's on next month's show?")}
         // The question's answer, once the lead is picked: their face, big and moving (app/casting/LeadFace.tsx).
-        media={def.lead && lead ? <LeadFace t={t} lead={lead} month={seasonMonth(board.season_id)} /> : undefined}
+        media={def.lead && lead ? <LeadFace t={t} lead={lead} month={month} /> : undefined}
         // "Vote for the one you want to watch" only once there's someone to vote for, and the season's name as a name, not
         // a possessive (the 2026-11-22 audit: "December 2026's The Botchelor" over an empty board).
         lede={
           def.lead
             ? board.auditions.length
-              ? t("These are characters people made, applying to be the suitors on {title} in {label}: one lead from the house, and a rose ceremony every Sunday. Vote for the one you want to watch: one vote a viewer, and voting again moves it.", { title: def.title, label: board.label })
-              : t("Characters people made apply here to be the suitors on {title} in {label}: one lead from the house, and a rose ceremony every Sunday. Once they do, you vote for the one you want to watch.", { title: def.title, label: board.label })
+              ? t("These are characters people made, applying to be the suitors on {title} in {label}: one lead from the house, and a rose ceremony every Sunday. Vote for the one you want to watch: one vote a viewer, and voting again moves it.", { title: def.title, label })
+              : t("Characters people made apply here to be the suitors on {title} in {label}: one lead from the house, and a rose ceremony every Sunday. Once they do, you vote for the one you want to watch.", { title: def.title, label })
             : board.auditions.length
-              ? t("These are characters people made, auditioning for the {label} cast. Vote for the one you want to watch: one vote a viewer, and voting again moves it.", { label: board.label })
-              : t("Characters people made audition here for the {label} cast. Once they do, you vote for the one you want to watch.", { label: board.label })
+              ? t("These are characters people made, auditioning for the {label} cast. Vote for the one you want to watch: one vote a viewer, and voting again moves it.", { label })
+              : t("Characters people made audition here for the {label} cast. Once they do, you vote for the one you want to watch.", { label })
         }
       >
         {/* The lead season's own page (docs/season-page.md): one quiet line, for whoever came to vote not knowing the show. */}
@@ -198,7 +203,7 @@ export default async function CastingPage() {
       </SetHero>
       <div className="casting-layout">
         <div className="casting-main">
-          {board.auditions.length ? <CastingBoard board={board} viewer={viewer} insider={insider} /> : <CastingSlots label={board.label} month={seasonMonth(board.season_id)} cast={cast} lead={lead} size={size} open={open} picks={own} def={def} picked={picked} closes={day(board.closes_at)} t={t} />}
+          {board.auditions.length ? <CastingBoard board={board} viewer={viewer} insider={insider} /> : <CastingSlots label={label} month={month} cast={cast} lead={lead} size={size} open={open} picks={own} def={def} picked={picked} closes={closes} t={t} />}
         </div>
         <aside className="casting-rail" aria-label={t("How casting works")}>
           {/* Open casting's prize (lib/casting-prize.ts), when this season has one: what it is, and the three things it asks for. */}
@@ -207,8 +212,8 @@ export default async function CastingPage() {
               <h2 id="casting-prize-head">{t("🏆 ${usd} for the most-voted tape", { usd: board.prize.usd })}</h2>
               <ol>
                 <li>{t("Make a character and film its audition tape on its page. The first tape is free.")}</li>
-                <li>{t("Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.", { month: board.label })}</li>
-                <li>{t("The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.", { month: board.label, day: day(board.closes_at) })}</li>
+                <li>{t("Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.", { month: label })}</li>
+                <li>{t("The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.", { month: label, day: closes })}</li>
               </ol>
               <p className="small">
                 {t("Free to enter, 18 and over.")} <Link href="/casting/rules">{t("Read the rules")}</Link>
@@ -220,11 +225,11 @@ export default async function CastingPage() {
             {def.lead ? (
               <ol>
                 <li>
-                  {fillNodes(t("{label} runs as {b}: one lead from the house cast and {b2}, people's own characters first."), { label: board.label, b: <strong>{def.title}</strong>, b2: <strong>{fillNodes(t("{open} suitors"), { open })}</strong> })}
+                  {fillNodes(t("{label} runs as {b}: one lead from the house cast and {b2}, people's own characters first."), { label, b: <strong>{def.title}</strong>, b2: <strong>{fillNodes(t("{open} suitors"), { open })}</strong> })}
                 </li>
                 <li>{t("The lead is last season's most reviewed survivor. The suitors date the lead all week, in turn.")}</li>
                 <li>
-                  {fillNodes(t("When the month starts on {day}, the {b} applicants with the most votes take the suitors' places; the producers' picks from the house cast, then the house's own agent-made characters, fill whatever is left."), { day: day(board.closes_at), b: <strong>{t("shortlisted")}</strong> })}
+                  {fillNodes(t("When the month starts on {day}, the {b} applicants with the most votes take the suitors' places; the producers' picks from the house cast, then the house's own agent-made characters, fill whatever is left."), { day: closes, b: <strong>{t("shortlisted")}</strong> })}
                 </li>
                 <li>{t("Every Sunday a rose ceremony sends two home: one by the audience's vote, one by how the lead's dates went. The last Sunday is the final rose.")}</li>
                 <li>{t("Votes and reviews never change a date, the odds or anyone's points.")}</li>
@@ -238,7 +243,7 @@ export default async function CastingPage() {
                   {fillNodes(t("The last season's {b} stay on, by their reviews."), { b: <strong>{fillNodes(t("{n} most loved"), { n: SURVIVORS })}</strong> })}
                 </li>
                 <li>
-                  {fillNodes(t("When the month starts on {day}, the {b} auditions with the most votes take up to {open} of the open places."), { day: day(board.closes_at), b: <strong>{t("shortlisted")}</strong>, open })}
+                  {fillNodes(t("When the month starts on {day}, the {b} auditions with the most votes take up to {open} of the open places."), { day: closes, b: <strong>{t("shortlisted")}</strong>, open })}
                 </li>
                 <li>{t("House newcomers fill whatever is left.")}</li>
                 <li>{t("Votes and reviews never change a date, the odds or anyone's points.")}</li>
@@ -248,7 +253,7 @@ export default async function CastingPage() {
           <section className="card casting-yours">
             <h2>{t("Got a character?")}</h2>
             <p className="small">
-              {fillNodes(t("Open its page and press {em}. People's own characters only, with {n} public dates first, or an audition tape filmed on its page, so voters have something to judge. You can withdraw it at any time."), { em: <em>{def.lead ? words.verb : t("Audition for {label}", { label: board.label })}</em>, n: AUDITION_MIN_DATES })}
+              {fillNodes(t("Open its page and press {em}. People's own characters only, with {n} public dates first, or an audition tape filmed on its page, so voters have something to judge. You can withdraw it at any time."), { em: <em>{def.lead ? words.verb : t("Audition for {label}", { label })}</em>, n: AUDITION_MIN_DATES })}
             </p>
             <Link href="/account" className="button secondary small">
               {t("Your characters")}

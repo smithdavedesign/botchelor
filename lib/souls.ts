@@ -9,6 +9,7 @@ import type { ImageSignals } from "./avatar";
 import type { Db } from "./db";
 import type { SoulProfile } from "./engine";
 import { ApiError } from "./http";
+import { clientMsg, english, type T } from "./i18n/translate";
 import { checkFieldsAnyLanguage } from "./language-check";
 import { REJECTION_MESSAGES } from "./people";
 
@@ -66,16 +67,21 @@ export function normaliseSoul(input: SoulInputType): SoulProfile {
 /** True when nothing was written: no point storing an empty soul. */
 export const isEmptySoul = (s: SoulProfile): boolean => SOUL_FIELDS.every((f) => s[f] === "");
 
-/** Runs the soul through the character-sheet content filter; throws a 422 naming the field on a reject. */
-export async function assertSafeSoul(soul: SoulProfile): Promise<void> {
+/**
+ * Runs the soul through the character-sheet content filter; throws a 422 naming the field on a reject. The field's own
+ * name is English (app/request.ts describeError), so in another language the message says which step it's on.
+ */
+export async function assertSafeSoul(soul: SoulProfile, t: T = english): Promise<void> {
   // In any language (lib/language-check.ts): a soul in Spanish is read in English too.
   const verdict = await checkFieldsAnyLanguage(soul);
   if (!verdict.ok) {
+    const why = REJECTION_MESSAGES[verdict.reason];
+
     throw new ApiError(422, {
       error: "content_rejected",
       reason: verdict.reason,
       field: `soul.${verdict.field}`,
-      message: REJECTION_MESSAGES[verdict.reason],
+      message: t === english ? why : t("{place}: {message}", { place: t(clientMsg("Inner life")), message: t(why) }),
     });
   }
 }

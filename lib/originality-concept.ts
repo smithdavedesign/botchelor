@@ -30,6 +30,7 @@ import { notPersonaSql } from "./step-in-shared";
 import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
 import { franchiseHits, franchiseWarning, sheetFields } from "./franchises";
+import { english, type T } from "./i18n/translate";
 import { kindLabel } from "./kinds";
 import { ORIGINALITY_CHECK_LIMITS, overLimit } from "./limits";
 import { originality, type Lookalike, type OriginalityReport, type SheetDraft } from "./originality";
@@ -256,6 +257,7 @@ export async function conceptTwinsOf(
   excludeId: string | null,
   threshold = twinThreshold(),
   model = embedModel(),
+  t: T = english,
 ): Promise<ConceptTwin[]> {
   // Fresh characters without a cached embedding aren't considered here — the word-based pass still catches them.
   try {
@@ -276,7 +278,7 @@ export async function conceptTwinsOf(
     return scored
       .filter((x) => x.similarity >= threshold)
       .slice(0, 5)
-      .map((x) => ({ ...x, why: `${x.name} is the same idea in other words (${Math.round(x.similarity * 100)}% alike by meaning).` }));
+      .map((x) => ({ ...x, why: t("{name} is the same idea in other words ({n}% alike by meaning).", { name: x.name, n: Math.round(x.similarity * 100) }) }));
   } catch {
     return [];
   }
@@ -416,12 +418,14 @@ export async function conceptLookalikes(
   db: Db,
   sheet: { bio?: string; traits?: readonly string[]; want?: string; extras?: CharacterExtras | null },
   excludeId: string | null,
+  t: T = english,
 ): Promise<ConceptTwin[]> {
   if (!conceptEnabled() || !sheet.bio?.trim()) return [];
   if (excludeId && (await db.query(`select 1 from characters c where id = $1 and ${offShowSql("c")}`, [excludeId])).rows.length) return [];
   const timeoutMs = checkTimeoutMs();
   const got = await embed(db, conceptText({ bio: sheet.bio, traits: sheet.traits ?? [], want: sheet.want ?? "", extras: sheet.extras }), { timeoutMs });
-  if (got.ok) return conceptTwinsOf(db, got.vec, excludeId);
+
+  if (got.ok) return conceptTwinsOf(db, got.vec, excludeId, undefined, undefined, t);
   if (got.why === "timeout") console.log(`[embed] check slower than ${timeoutMs}ms: word-based twins only`);
   return [];
 }
@@ -443,11 +447,19 @@ export async function tooManyOriginalityChecks(db: Db, userId: string, visitor: 
 
 /**
  * The originality check (lib/originality.ts) with twins by meaning weighed in when concept checks are on: what every
- * server caller runs (the route, MCP create_character and check_originality). Server-only, like this whole module.
+ * server caller runs (the route, MCP create_character and check_originality), its tips in the words of `t`. Server-only,
+ * like this whole module.
  */
-export async function originalityWithConcepts(db: Db, sheet: SheetDraft, excludeId: string | null = null, by: string | null = null): Promise<OriginalityReport> {
-  const twins = conceptLookalikes(db, sheet, excludeId).then((list) => list.map((c): Lookalike => ({ id: c.id, name: c.name, kind: "concept", why: c.why })));
-  return withFranchise(await originality(db, sheet, excludeId, twins, by), sheet);
+export async function originalityWithConcepts(
+  db: Db,
+  sheet: SheetDraft,
+  excludeId: string | null = null,
+  by: string | null = null,
+  t: T = english,
+): Promise<OriginalityReport> {
+  const twins = conceptLookalikes(db, sheet, excludeId, t).then((list) => list.map((c): Lookalike => ({ id: c.id, name: c.name, kind: "concept", why: c.why })));
+
+  return withFranchise(await originality(db, sheet, excludeId, twins, by, t), sheet, t);
 }
 
 /**
@@ -455,14 +467,14 @@ export async function originalityWithConcepts(db: Db, sheet: SheetDraft, exclude
  * warning that leads the tips, costs what a look-alike on the show costs (20), and reads "consider changing". A
  * person's character is warned, never refused; the show's own are refused where they're made.
  */
-export function withFranchise(report: OriginalityReport, sheet: SheetDraft): OriginalityReport {
-  const warning = franchiseWarning(franchiseHits(sheetFields(sheet)));
+export function withFranchise(report: OriginalityReport, sheet: SheetDraft, t: T = english): OriginalityReport {
+  const warning = franchiseWarning(franchiseHits(sheetFields(sheet)), t);
   if (!warning) return report;
   return {
     ...report,
     franchise: warning,
     score: Math.max(0, report.score - 20),
-    tips: [warning, ...report.tips.filter((t) => t !== warning)].slice(0, 5),
+    tips: [warning, ...report.tips.filter((tip) => tip !== warning)].slice(0, 5),
     verdict: "consider changing",
     verdict_reason: "franchise",
     verdict_note: "It borrows from someone else's story: a name and a story of its own come first. You can still create it.",

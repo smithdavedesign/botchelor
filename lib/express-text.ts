@@ -34,11 +34,10 @@ export const EXPRESS_FAILURES = ["minor", "real_person", "unsafe", "limited", "m
 export type ExpressFailure = (typeof EXPRESS_FAILURES)[number];
 export const isExpressFailure = (r: unknown): r is ExpressFailure => typeof r === "string" && (EXPRESS_FAILURES as readonly string[]).includes(r);
 
-const HERE_IS_THE_FORM = "so here's the form with your words in the bio.";
-
 /**
  * The one sentence the form opens with after a failure. A refusal by the show's rules says the rule (the save would say
- * the same); everything else says what happened. What they typed is already in the bio either way.
+ * the same); everything else says what happened. What they typed is already in the bio either way. In English:
+ * the page translates it.
  */
 export function expressFailureLine(reason: ExpressFailure, serverMessage?: string | null): string {
   switch (reason) {
@@ -49,16 +48,16 @@ export function expressFailureLine(reason: ExpressFailure, serverMessage?: strin
     case "unsafe":
       return serverMessage?.trim() || CHARACTER_REJECTION_MESSAGES.innuendo;
     case "limited":
-      return `That's a lot of drafts from here for one day, ${HERE_IS_THE_FORM}`;
+      return clientMsg("That's a lot of drafts from here for one day, so here's the form with your words in the bio.");
     case "timeout":
-      return `The draft took too long, ${HERE_IS_THE_FORM}`;
+      return clientMsg("The draft took too long, so here's the form with your words in the bio.");
     case "network":
-      return `The connection dropped, ${HERE_IS_THE_FORM}`;
+      return clientMsg("The connection dropped, so here's the form with your words in the bio.");
     case "unreadable":
-      return `We couldn't find a character in that, ${HERE_IS_THE_FORM}`;
+      return clientMsg("We couldn't find a character in that, so here's the form with your words in the bio.");
     case "off":
     case "model":
-      return `The show's writer couldn't draft them just now, ${HERE_IS_THE_FORM}`;
+      return clientMsg("The show's writer couldn't draft them just now, so here's the form with your words in the bio.");
   }
 }
 

@@ -26,6 +26,8 @@ import { sendCharacterQuestions } from "@/lib/character-questions";
 import { getThread, openThread, setCompanionModelForTests } from "@/lib/companion";
 import { crisisIntent } from "@/lib/crisis";
 import { ExtrasInput, normaliseExtras, type CharacterExtras } from "@/lib/extras";
+import { tFor } from "@/lib/i18n/server";
+import { setTranslatorForTests } from "@/lib/language-check";
 import { fillProfile } from "@/lib/profile-fill";
 import { checkFamilyTalk } from "@/lib/safety";
 import { api, BASE_URL, setupEpisode, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
@@ -53,6 +55,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   setCompanionModelForTests(null);
+  setTranslatorForTests(null);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -400,6 +403,21 @@ describe("the answer (POST /api/companion/:id {action: offer, offer: answer})", 
     // The rest of the sheet is untouched.
     expect(after.occupation).toBe("Lighthouse keeper");
     expect(after.prompts).toEqual(guess.prompts);
+  });
+
+  it("knows the show's guess on a sheet made in another language", async () => {
+    const o = await owner();
+    const { rows: [sheet] } = await t.db.query<{ traits: string[]; want: string }>(`select traits, want from characters where id = $1`, [o.character.id]);
+    const guess = fillProfile({ occupation: "Leuchtturmwärterin" }, sheet, { t: tFor("de"), locale: "de" });
+    expect(guess).not.toEqual(fillProfile({ occupation: "Leuchtturmwärterin" }, sheet));
+    await t.db.query(`update characters set extras = $2::jsonb where id = $1`, [o.character.id, JSON.stringify(guess)]);
+    await sendCharacterQuestions(t.db, day(1));
+    const [q] = await questions(o.threadId);
+    expect(q.action).toBe("question:hobbies");
+    // The edit route has a sheet that isn't in English read in it first (lib/language-check.ts). These words pass in either.
+    setTranslatorForTests({ complete: async (messages) => messages[1].content });
+    expect((await answer(o.cookie, o.threadId, q.id, "Nachtschwimmen, altes Radio")).status).toBe(200);
+    expect((await extrasOf(o.character.id)).hobbies).toEqual(["Nachtschwimmen", "altes Radio"]);
   });
 
   it("is the owner's only, needs words, and never writes self-harm onto a sheet", async () => {

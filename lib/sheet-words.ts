@@ -7,6 +7,9 @@
  * Client-safe: the create flow counts as people type.
  */
 import { TEXT_DETAIL_KEYS, type CharacterExtras } from "./extras";
+import { HTML_LANG } from "./i18n/locales";
+import { clientMsg } from "./i18n/translate";
+import { IN_ENGLISH, type Words } from "./i18n/words";
 
 /** The sweet spot, in words across the whole sheet. */
 export const SHEET_WORDS_MIN = 400;
@@ -80,10 +83,15 @@ export function sheetBand(words: number): SheetBand {
 }
 
 /** The meter's line for a length, in words people would say. */
-export function sheetMeterNote(words: number): string {
+export function sheetMeterNote(words: number, { t, locale }: Words = IN_ENGLISH): string {
   const band = sheetBand(words);
-  const n = `${words.toLocaleString("en-US")} ${words === 1 ? "word" : "words"}`;
-  if (band === "sweet") return `${n}: in the sweet spot (400–999), enough for a date to draw on with every line counting.`;
-  if (band === "long") return `${n}: past the sweet spot (400–999). A date draws on the strongest details, so cutting the weakest helps.`;
-  return `${n}: the sweet spot is 400–999, enough for a date to draw on. Their voice, more about them and Go deeper add the most.`;
+  const n = words.toLocaleString(HTML_LANG[locale]);
+
+  if (band === "sweet") return t(clientMsg("{n} words: in the sweet spot (400–999), enough for a date to draw on with every line counting."), { n });
+
+  if (band === "long") return t(clientMsg("{n} words: past the sweet spot (400–999). A date draws on the strongest details, so cutting the weakest helps."), { n });
+
+  return words === 1
+    ? t(clientMsg("1 word: the sweet spot is 400–999, enough for a date to draw on. Their voice, more about them and Go deeper add the most."))
+    : t(clientMsg("{n} words: the sweet spot is 400–999, enough for a date to draw on. Their voice, more about them and Go deeper add the most."), { n });
 }

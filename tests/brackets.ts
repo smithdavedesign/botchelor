@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import I18nProvider from "@/app/I18nProvider";
+import type { Locale } from "@/lib/i18n/locales";
 import type { Messages } from "@/lib/i18n/translate";
 import { keepWords } from "@/lib/i18n/words-kept";
 
@@ -12,7 +13,7 @@ import { keepWords } from "@/lib/i18n/words-kept";
  * list in lib/, a library's sentence, a part that falls back to English when it isn't given a `t`. This reads the page.
  */
 const drawn = new Set<string>();
-const BRACKETS = new Proxy<Messages>(
+export const BRACKETS = new Proxy<Messages>(
   {},
   {
     get(_, key) {
@@ -30,14 +31,14 @@ export const drawnTexts = (): ReadonlySet<string> => drawn;
 const PATH = "/i18n/brackets.json";
 keepWords(PATH, BRACKETS);
 
-/** A client component as somebody would see it whose language is the bracketed one. */
-export const inBrackets = (ui: ReactNode): string => renderToStaticMarkup(createElement(I18nProvider, { locale: "es", words: PATH, children: ui }));
+/** A client component as somebody would see it whose language is the bracketed one. `locale`: whose lists and dates it has. */
+export const inBrackets = (ui: ReactNode, locale: Locale = "es"): string => renderToStaticMarkup(createElement(I18nProvider, { locale, words: PATH, children: ui }));
 
 const plain = (html: string) =>
   html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 /** What's left of a text once its brackets are gone, those inside brackets first. */
-function unbracketed(text: string): string {
+export function unbracketed(text: string): string {
   const less = text.replace(/⟦[^⟦⟧]*⟧/g, " ");
 
   return less === text ? text : unbracketed(less);

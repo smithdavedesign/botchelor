@@ -1,4 +1,5 @@
 /** One partner or more: the values and labels, safe for client components (the rules live in lib/partners.ts). */
+import { clientMsg, english, type T } from "./i18n/translate";
 import { shortName } from "./names";
 
 export const PARTNER_STYLES = ["one", "open", "decide"] as const;
@@ -6,9 +7,9 @@ export type PartnerStyle = (typeof PARTNER_STYLES)[number];
 export type DecidedStyle = "one" | "open";
 
 export const PARTNER_STYLE_LABELS: Record<PartnerStyle, string> = {
-  one: "One partner",
-  open: "More than one (open / poly)",
-  decide: "Let them decide",
+  one: clientMsg("One partner"),
+  open: clientMsg("More than one (open / poly)"),
+  decide: clientMsg("Let {shortName} decide"),
 };
 
 /**
@@ -26,9 +27,14 @@ export const REOPEN_HOW = `set them to more than one partner on their card (agen
  * The same rule for a person on the site, about one of their own (David, 2026-10-24: "show the visual hint that they're
  * in a relationship", wherever a date is offered): who they're with, and where to change it, without the agents' fields.
  */
-export function takenNote(first: string, partner: string | null): string {
-  const them = partner ? shortName(partner) : null;
-  return `${first} is ${partner ? `with ${partner}` : "with someone"} and wants one partner, so ${first} only dates ${them ?? "them"} for now. To date others too, set ${first} to “More than one” on their page.`;
+export function takenNote(first: string, partner: string | null, t: T = english): string {
+  return partner
+    ? t(clientMsg("{first} is with {partner} and wants one partner, so {first} only dates {them} for now. To date others too, set {first} to “More than one” on their page."), {
+        first,
+        partner,
+        them: shortName(partner),
+      })
+    : t(clientMsg("{first} is with someone and wants one partner, so {first} only dates them for now. To date others too, set {first} to “More than one” on their page."), { first });
 }
 
 export function takenMessage(first: string, opts: { mine: boolean; partner?: string | null }): string {

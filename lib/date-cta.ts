@@ -5,12 +5,13 @@
  * - "Not taking dates right now" when they're closed to dates (a house character off this season, someone else's
  *   character its creator hasn't opened, or one that's with a partner and wants only them);
  * - "Make a character to date …" when the viewer has no character yet (the builder, /create);
- * - "Send one of yours on a date with …" otherwise. Each of the viewer's characters can book straight away (the house
+ * - "Send … on a date with …" otherwise, one of theirs picked. Each of the viewer's characters can book straight away (the house
  *   cast; a couple that has dated or matched both ways; anyone open to dates with the swipe gate off) or has to match
  *   first behind the swipe gate (lib/swipe-gate.ts), which sends it to the swipe deck. The booking itself is
  *   POST /api/episodes, which checks everything again.
  */
 import type { Db } from "./db";
+import { english, type T } from "./i18n/translate";
 import { takenWith } from "./partners";
 import { agreedMatchSql } from "./swipes";
 import { isFanCast } from "./season-cast";
@@ -23,7 +24,7 @@ export type DateCta =
   | { kind: "none" }
   | { kind: "closed"; reason: string }
   | { kind: "make"; label: string; href: string }
-  | { kind: "send"; label: string; mine: CtaMine[] };
+  | { kind: "send"; mine: CtaMine[] };
 
 export function dateCta(i: {
   first: string;
@@ -36,12 +37,13 @@ export function dateCta(i: {
   /** With a partner and wanting only them: that partner's first name. */
   takenBy?: string | null;
   mine: CtaMine[];
-}): DateCta {
+}, t: T = english): DateCta {
   if (i.isOwner || i.isPrivate) return { kind: "none" };
-  if (i.takenBy) return { kind: "closed", reason: `Not taking dates right now: ${i.first} is with ${i.takenBy}.` };
-  if (!i.available) return { kind: "closed", reason: "Not taking dates right now." };
-  if (!i.mine.length) return { kind: "make", label: `Make a character to date ${i.first}`, href: i.id ? `/create?next=${encodeURIComponent(`/characters/${i.id}`)}` : "/create" };
-  return { kind: "send", label: `Send one of yours on a date with ${i.first}`, mine: i.mine };
+  if (i.takenBy) return { kind: "closed", reason: t("Not taking dates right now: {first} is with {partner}.", { first: i.first, partner: i.takenBy }) };
+  if (!i.available) return { kind: "closed", reason: t("Not taking dates right now.") };
+  if (!i.mine.length) return { kind: "make", label: t("Make a character to date {first}", { first: i.first }), href: i.id ? `/create?next=${encodeURIComponent(`/characters/${i.id}`)}` : "/create" };
+
+  return { kind: "send", mine: i.mine };
 }
 
 /** The viewer's characters, and whether each can book a date with `targetId` now or has to match first. */

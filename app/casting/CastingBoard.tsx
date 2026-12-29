@@ -7,7 +7,9 @@ import { useAction } from "@/app/useAction";
 import VoteCast from "@/app/motion/VoteCast";
 import type { CastingBoard as Board } from "@/lib/auditions";
 import { showCrowd } from "@/lib/crowd-threshold";
-import { useT } from "@/app/I18nProvider";
+import { useLocale, useT } from "@/app/I18nProvider";
+import { HTML_LANG } from "@/lib/i18n/locales";
+import { seasonWords } from "@/lib/season-clock";
 import { fillNodes } from "@/app/fillNodes";
 
 /**
@@ -18,17 +20,18 @@ import { fillNodes } from "@/app/fillNodes";
 export default function CastingBoard({ board, viewer, insider = false }: { board: Board; viewer: string | null; insider?: boolean }) {
   const { busy, error, run } = useAction();
   const t = useT();
+  const label = seasonWords(board.season_id, t, HTML_LANG[useLocale()]);
   const vote = (id: string) => run(() => requestJson("/api/casting", { character_id: id }));
   const counts = showCrowd(board.auditions.reduce((s, a) => s + a.votes, 0), { insider });
   if (!board.auditions.length) {
     return (
       <section className="card">
-        <p>{fillNodes(t("No auditions yet for {label}. Be the first: open one of your characters and press {em}."), { label: board.label, em: <em>{t("Audition")}</em> })}</p>
+        <p>{fillNodes(t("No auditions yet for {label}. Be the first: open one of your characters and press {em}."), { label, em: <em>{t("Audition")}</em> })}</p>
       </section>
     );
   }
   return (
-    <section aria-label={t("Auditions for {label}", { label: board.label })}>
+    <section aria-label={t("Auditions for {label}", { label })}>
       {error && <p className="error small" role="alert">{error}</p>}
       <ul className="casting-grid">
         {board.auditions.map((a) => {

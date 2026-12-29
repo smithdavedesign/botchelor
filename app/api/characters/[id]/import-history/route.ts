@@ -5,6 +5,7 @@ import { companionMemoryHref } from "@/lib/companion-shared";
 import { companionAllowance } from "@/lib/companion-plan";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { clientMsg } from "@/lib/i18n/translate";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
 import { drawImportOpener, rememberImported, screenUsLines } from "@/lib/import-history-server";
 import { overLimit, visitorKey } from "@/lib/limits";
@@ -16,14 +17,14 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const Body = z.object({ us: z.array(z.string().max(FACT_MAX * 2)).min(1).max(HISTORY_ITEMS_MAX) });
 
-/** Why the lines wait in the person's browser instead: said on the page, never an error (the character exists either way). */
+/** Why the lines wait in the person's browser instead: said on the page, which translates it, never an error (the character exists either way). */
 type Held = "sign_in" | "age_gate" | "closed" | "limit" | "guest";
 const HELD_LINES: Record<Held, string> = {
-  sign_in: "They're kept in this browser until you can text them: that needs a free account here.",
-  age_gate: "They're kept in this browser until you've confirmed you're 18 or over.",
-  closed: "They're kept in this browser until you can text them.",
-  limit: "They're kept in this browser for now: that's a lot of new conversations in a short time.",
-  guest: "They're kept in this browser until you can text them: without an account that's a few characters, and a free account opens everyone.",
+  sign_in: clientMsg("They're kept in this browser until you can text them: that needs a free account here."),
+  age_gate: clientMsg("They're kept in this browser until you've confirmed you're 18 or over."),
+  closed: clientMsg("They're kept in this browser until you can text them."),
+  limit: clientMsg("They're kept in this browser for now: that's a lot of new conversations in a short time."),
+  guest: clientMsg("They're kept in this browser until you can text them: without an account that's a few characters, and a free account opens everyone."),
 };
 
 /**

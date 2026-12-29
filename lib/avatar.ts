@@ -5,15 +5,17 @@
  * client-safe, so server components, client components and the OG image route all share it.
  */
 
+import { clientMsg, type T } from "./i18n/translate";
+
 /** The hues an owner can pick for a character's avatar; `null`/absent means "auto" (derived from the id). */
 export const AVATAR_HUES = [
-  { id: 0, label: "Auto" },
-  { id: 340, label: "Rose" },
-  { id: 275, label: "Violet" },
-  { id: 210, label: "Azure" },
-  { id: 160, label: "Teal" },
-  { id: 95, label: "Lime" },
-  { id: 30, label: "Amber" },
+  { id: 0, label: "Auto", whole: clientMsg("Automatic colour") },
+  { id: 340, label: "Rose", whole: clientMsg("Rose pink") },
+  { id: 275, label: clientMsg("Violet") },
+  { id: 210, label: "Azure", whole: clientMsg("Azure blue") },
+  { id: 160, label: clientMsg("Teal") },
+  { id: 95, label: "Lime", whole: clientMsg("Lime green") },
+  { id: 30, label: "Amber", whole: clientMsg("Amber yellow") },
 ] as const;
 
 function hash(seed: string): number {
@@ -167,6 +169,46 @@ export function traitsFromPalette(stats: PaletteStats): ImageTraits {
     humor: clamp01(variety >= 4 ? 0.65 : saturation > 0.5 ? 0.4 : 0.2),
   };
   return { hue, descriptor, traits: uniqueTraits, signals };
+}
+
+/** Every palette a descriptor can name, whole, so that another language's words agree with each other. */
+const PALETTES: readonly string[] = [
+  clientMsg("a warm red palette"),
+  clientMsg("a warm amber palette"),
+  clientMsg("a fresh lime palette"),
+  clientMsg("a fresh green palette"),
+  clientMsg("a fresh teal palette"),
+  clientMsg("a cool teal palette"),
+  clientMsg("a cool blue palette"),
+  clientMsg("a cool violet palette"),
+  clientMsg("a warm pink palette"),
+];
+
+/** What a descriptor says of it, and the whole of one that names no colour. */
+const FINISHES: readonly string[] = [
+  clientMsg("{palette}, bright and vivid"),
+  clientMsg("{palette}, bright and balanced"),
+  clientMsg("{palette}, bright and muted"),
+  clientMsg("{palette}, soft and vivid"),
+  clientMsg("{palette}, soft and balanced"),
+  clientMsg("{palette}, soft and muted"),
+  clientMsg("{palette}, dark and vivid"),
+  clientMsg("{palette}, dark and balanced"),
+  clientMsg("{palette}, dark and muted"),
+  clientMsg("a bright, neutral palette"),
+  clientMsg("a soft, neutral palette"),
+  clientMsg("a dark, neutral palette"),
+];
+
+/**
+ * A palette's descriptor in the reader's language, or null for a line somebody typed. For showing only: it's saved in
+ * English, by whose words a portrait and the town know to leave it out (lib/agent-portraits.ts, lib/town-look-words.ts).
+ */
+export function paletteIn(t: T, line: string): string | null {
+  const palette = PALETTES.find((words) => line.startsWith(`${words},`)) ?? "";
+  const finish = FINISHES.find((words) => words.replace("{palette}", palette) === line);
+
+  return finish === undefined ? null : t(finish, { palette: t(palette) });
 }
 
 /**

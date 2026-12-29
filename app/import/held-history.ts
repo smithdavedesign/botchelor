@@ -7,6 +7,7 @@
  */
 import { HISTORY_ITEMS_MAX, HISTORY_US_KEEP_MS, HISTORY_US_KEY } from "@/lib/import-history";
 import { requestJson } from "@/app/request";
+import { clientMsg } from "@/lib/i18n/translate";
 
 type Held = { name: string; items: string[]; at: number; characterId?: string };
 
@@ -49,6 +50,7 @@ export function heldUsFor(characterId: string): string[] {
   return h && h.characterId === characterId ? h.items : [];
 }
 
+/** `message` is one of a few set sentences, in English: the page that shows it translates it. */
 export type ImportMemoryNote =
   | { kind: "kept"; kept: number; dropped: number; href: string | null }
   | { kind: "held"; count: number; message: string };
@@ -79,11 +81,11 @@ async function flushHeldUs(characterId: string, h: Held): Promise<ImportMemoryNo
   };
   try {
     const { ok, data } = await requestJson(`/api/characters/${characterId}/import-history`, { us: h.items });
-    if (!ok) return waiting("They're kept in this browser for now: they couldn't be saved just yet.");
-    if (data.held === true) return waiting(typeof data.message === "string" ? data.message : "They're kept in this browser until you can text them.");
+    if (!ok) return waiting(clientMsg("They're kept in this browser for now: they couldn't be saved just yet."));
+    if (data.held === true) return waiting(typeof data.message === "string" ? data.message : clientMsg("They're kept in this browser until you can text them."));
     write(null);
     return { kind: "kept", kept: Number(data.kept) || 0, dropped: Number(data.dropped) || 0, href: typeof data.href === "string" ? data.href : null };
   } catch {
-    return waiting("They're kept in this browser for now: the connection dropped.");
+    return waiting(clientMsg("They're kept in this browser for now: the connection dropped."));
   }
 }

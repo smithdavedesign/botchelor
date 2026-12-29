@@ -10,13 +10,16 @@
  * Venue backdrops behind a scene are decorative and carry no tag (the scene's own AI line covers them); their files
  * are still marked.
  */
-export const AI_FICTION = "Characters and dates are AI-generated fiction.";
+import { clientMsg } from "@/lib/i18n/translate";
+
+/** Said in the reader's language where it's shown: `t(AI_FICTION)`. */
+export const AI_FICTION = clientMsg("Characters and dates are AI-generated fiction.");
 export const AI_FICTION_AFTER_DARK = "Characters, scenes, pictures, videos and voices here are AI-generated fiction.";
 
 export function AiTag({ over = false, label = "AI-generated" }: { over?: boolean; label?: string }) {
   return <span className={`ai-tag${over ? " ai-tag-over" : ""}`}>{label}</span>;
 }
 
-export function AiFiction({ text = AI_FICTION, className }: { text?: string; className?: string }) {
+export function AiFiction({ text, className }: { text: string; className?: string }) {
   return <p className={`ai-fiction${className ? ` ${className}` : ""}`}>{text}</p>;
 }

@@ -1,3 +1,5 @@
+"use client";
+
 import { useT } from "@/app/I18nProvider";
 
 /** A name somebody on the show has already (lib/name-check.ts), with free ones like it to tap. */

@@ -1,5 +1,5 @@
 import { avatarPalette, initials } from "@/lib/avatar";
-import { english, type T } from "@/lib/i18n/translate";
+import { clientMsg, english, type T } from "@/lib/i18n/translate";
 import { characterPortrait, sized, type PictureCut } from "@/lib/portraits";
 
 type Props = {
@@ -53,7 +53,7 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
       // eslint-disable-next-line @next/next/no-img-element -- a static public asset; no loader/optimizer needed
       <img
         src={portrait}
-        alt={decorative ? "" : t("{name} portrait", { name })}
+        alt={decorative ? "" : t(clientMsg("{name} portrait"), { name })}
         width={size}
         height={size}
         decoding="async"
@@ -73,7 +73,7 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
       height={size}
       viewBox="0 0 100 100"
       role={decorative ? undefined : "img"}
-      aria-label={decorative ? undefined : t("{name} avatar", { name })}
+      aria-label={decorative ? undefined : t(clientMsg("{name} avatar"), { name })}
       aria-hidden={decorative ? true : undefined}
       className={`avatar${house ? " avatar-house" : ""}${fill ? " avatar-fill" : ""}`}
       // The same gradient as a background: the fill's url(#id) resolves to the first element with that id, and when

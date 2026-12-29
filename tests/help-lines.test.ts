@@ -14,6 +14,7 @@ import { HURT_REFUSED } from "@/lib/hurt";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { tFor } from "@/lib/i18n/t-for";
+import { translator } from "@/lib/i18n/translate";
 import { wordsFile } from "@/lib/i18n/words-file";
 import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { aBrowser, inUse } from "./in-use";
@@ -64,12 +65,13 @@ async function partOf(id: string, locale: Locale): Promise<string> {
 describe("the numbers", () => {
   it.each(TRANSLATED)("are said in %s, all of it, from the browser's half", (locale) => {
     const { client } = CATALOGS[locale];
+    const t = translator(client, locale);
     const html = unlinked(cardIn(locale));
 
     for (const words of [HURT_RESOURCES.message, ...HURT_RESOURCES.lines.flatMap((l) => [l.region, l.how])]) {
       expect(client[words], words).toBeTruthy();
       expect(client[words], words).not.toBe(words);
-      expect(html).toContain(escaped(client[words]));
+      expect(html).toContain(escaped(t(words)));
     }
 
     expect(client[HURT_RESOURCES_BRIEF.message]).toBeTruthy();

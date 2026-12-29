@@ -4,6 +4,7 @@
  */
 import { extrasFields, type CharacterExtras } from "./extras";
 import { characterCopy } from "./franchises";
+import { english, type T } from "./i18n/translate";
 import { checkFieldsAnyLanguage } from "./language-check";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, sheetPgIssues, type RejectReason, type SheetIssue } from "./safety";
 
@@ -39,11 +40,14 @@ export function checkedFields(sheet: CheckedSheet) {
   };
 }
 
-/** What a save answers (422) for a sheet the show can't take, or null. `who`: whose words, for what reading them in another language may cost. */
-export async function sheetRejection(sheet: CheckedSheet, who: string): Promise<SheetRejection | null> {
+/**
+ * What a save answers (422) for a sheet the show can't take, or null. `who`: whose words, for what reading them in another
+ * language may cost. `t`: the asker's language, for the words a page can't translate itself.
+ */
+export async function sheetRejection(sheet: CheckedSheet, who: string, t: T = english): Promise<SheetRejection | null> {
   const fields = checkedFields(sheet);
   // Originals only (lib/franchises.ts, 2026-11-28): a character from someone else's book, film, show or game is refused.
-  const copy = characterCopy(fields);
+  const copy = characterCopy(fields, t);
 
   if (copy) {
     return { error: "content_rejected", reason: "real_person", field: copy.field, message: copy.message, issues: [{ reason: "real_person", phrase: copy.phrase, field: copy.field, index: 0 }] };

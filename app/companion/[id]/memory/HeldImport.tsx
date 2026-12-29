@@ -30,7 +30,7 @@ export default function HeldImport({ characterId, first }: { characterId: string
       return;
     }
     setBusy(false);
-    setMessage(note?.kind === "held" ? note.message : t("They couldn't be added just now. Try again in a moment."));
+    setMessage(note?.kind === "held" ? t(note.message) : t("They couldn't be added just now. Try again in a moment."));
   }
 
   return (

@@ -14,6 +14,8 @@
  * engine's own maths is untouched. Pure and client-safe (the builder previews it as you type).
  */
 import { LEXICON, NEUTRAL_SIGNALS, UNREMARKABLE_SIGNALS, type CharacterSheet, type DateSignals, type SoulSignals } from "./engine";
+import { clientMsg } from "./i18n/translate";
+import { IN_ENGLISH, labelIn, rowIn, type Label, type Words } from "./i18n/words";
 
 const AXES = ["warmth", "openness", "guardedness", "humor"] as const;
 
@@ -91,24 +93,35 @@ export function baseSignals(
   return { ...(sheet ?? NEUTRAL_SIGNALS), sheet: true };
 }
 
+/** The two ends of each slider, which are also what a temperament is described with. */
+const COOL: Label = { label: "cool", whole: clientMsg("cool with people") };
+const WARM: Label = { label: "warm", whole: clientMsg("warm with people") };
+const SET_IN_THEIR_WAYS: Label = { label: clientMsg("set in their ways") };
+const GAME_FOR_ANYTHING: Label = { label: clientMsg("game for anything") };
+const AN_OPEN_BOOK: Label = { label: clientMsg("an open book") };
+const SLOW_TO_LET_ANYONE_IN: Label = { label: clientMsg("slow to let anyone in") };
+const EARNEST: Label = { label: "earnest", whole: clientMsg("earnest about everything") };
+const QUICK_TO_JOKE: Label = { label: clientMsg("quick to joke") };
+
 /** A temperament in plain words, for the owner (third person): "warm, quick to joke". */
-export function describeTemperament(s: SoulSignals): string {
-  const parts: string[] = [];
-  if (s.warmth >= 0.6) parts.push("warm");
-  else if (s.warmth <= 0.25) parts.push("cool and hard to read");
-  if (s.humor >= 0.6) parts.push("quick to joke");
-  else if (s.humor <= 0.2) parts.push("earnest");
-  if (s.openness >= 0.6) parts.push("game for anything");
-  else if (s.openness <= 0.25) parts.push("set in their ways");
-  if (s.guardedness >= 0.6) parts.push("slow to let anyone in");
-  else if (s.guardedness <= 0.2) parts.push("an open book");
-  return parts.length ? parts.join(", ") : "even-keeled";
+export function describeTemperament(s: SoulSignals, { t, locale }: Words = IN_ENGLISH): string {
+  const parts: Label[] = [];
+  if (s.warmth >= 0.6) parts.push(WARM);
+  else if (s.warmth <= 0.25) parts.push({ label: clientMsg("cool and hard to read") });
+  if (s.humor >= 0.6) parts.push(QUICK_TO_JOKE);
+  else if (s.humor <= 0.2) parts.push(EARNEST);
+  if (s.openness >= 0.6) parts.push(GAME_FOR_ANYTHING);
+  else if (s.openness <= 0.25) parts.push(SET_IN_THEIR_WAYS);
+  if (s.guardedness >= 0.6) parts.push(SLOW_TO_LET_ANYONE_IN);
+  else if (s.guardedness <= 0.2) parts.push(AN_OPEN_BOOK);
+
+  return parts.length ? rowIn(locale, parts.map((part) => labelIn(t, part))) : t(clientMsg("even-keeled"));
 }
 
 /** The four sliders the builder shows, low end to high end. */
-export const TEMPERAMENT_AXES: { key: keyof SoulSignals; label: string; low: string; high: string }[] = [
-  { key: "warmth", label: "Warmth", low: "cool", high: "warm" },
-  { key: "openness", label: "Openness", low: "set in their ways", high: "game for anything" },
-  { key: "guardedness", label: "Guard", low: "an open book", high: "slow to let anyone in" },
-  { key: "humor", label: "Humour", low: "earnest", high: "quick to joke" },
+export const TEMPERAMENT_AXES: readonly (Label & { key: keyof SoulSignals; low: Label; high: Label })[] = [
+  { key: "warmth", label: "Warmth", whole: clientMsg("Warmth with people"), low: COOL, high: WARM },
+  { key: "openness", label: "Openness", whole: clientMsg("Openness to new things"), low: SET_IN_THEIR_WAYS, high: GAME_FOR_ANYTHING },
+  { key: "guardedness", label: "Guard", whole: clientMsg("How guarded they are"), low: AN_OPEN_BOOK, high: SLOW_TO_LET_ANYONE_IN },
+  { key: "humor", label: clientMsg("Humour"), low: EARNEST, high: QUICK_TO_JOKE },
 ];

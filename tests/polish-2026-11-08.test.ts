@@ -115,7 +115,7 @@ describe("numbers that may be minutes old answer at once (item 22)", () => {
 
 describe("plain words on the first screens (item 19)", () => {
   it("says who made a character without jargon", () => {
-    expect(ORIGIN_LABEL.agent).toBe("🤖 Made by an AI agent");
+    expect(ORIGIN_LABEL.agent.label).toBe("🤖 Made by an AI agent");
   });
 });
 

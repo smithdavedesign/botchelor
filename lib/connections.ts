@@ -47,6 +47,7 @@ import {
   type UsageSummary,
   type UserProvider,
 } from "./connections-shared";
+import { english, type T } from "./i18n/translate";
 import type { Usage } from "./model";
 import { notify } from "./notifications";
 import { needsReseal, openKey, reseal, sealKey, sealVersion, type Sealed, type SealVersion } from "./key-crypto";
@@ -732,6 +733,10 @@ export async function noteFailure(db: Db, userId: string, job: Job, provider: st
 
 /** The failures only a key's owner can fix: while one stands, "pause" holds their bookings. */
 const OWNER_FIXES: readonly ErrorKind[] = ["invalid_key", "no_credit", "unreadable"];
+
+/** Why their own key isn't used: jobUsability's words in English, and where to look in another language. */
+export const keyStoppedLine = (message: string, t: T): string =>
+  t === english ? message : t("Your own key can't be used right now: it has reached its cap for the month, or its provider turned it down. Its card on Connections says which.");
 
 /**
  * Whether a job can run on its key right now: it has one, it isn't at its cap, and (for a key whose owner chose to pause)

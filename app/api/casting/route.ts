@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { refuse, turnAway } from "@/app/api/refusal";
 import { track } from "@/lib/analytics";
 import { castingBoard, voteAudition } from "@/lib/auditions";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { msg } from "@/lib/i18n/translate";
 import { overLimit, visitorKey } from "@/lib/limits";
 
 const VoteInput = z.object({ character_id: z.string().min(1).max(80) });
@@ -23,12 +25,12 @@ export const POST = handle(async (req: Request) => {
   const db = await getDb();
   const visitor = visitorKey(req.headers);
   if (visitor && (await overLimit(db, "audition_vote", visitor, VOTE_LIMITS))) {
-    return json({ error: "too_many_votes", message: "That's a lot of votes from one connection. Try again within the hour." }, 429, sess);
+    return refuse(sess, 429, "too_many_votes", msg("That's a lot of votes from one connection. Try again within the hour."));
   }
   // A guest's vote counts toward the cast; only a signed-in account's counts toward the casting prize (lib/casting-prize.ts),
   // so only an account's vote keeps the address hash.
   const r = await voteAudition(db, sess.userId, input.character_id, new Date(), { account: sess.authenticated, visitorKey: sess.authenticated ? visitor : null });
-  if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   track("audition_vote", {});
   return json({ my_vote: r.character_id, prize_vote: sess.authenticated }, 201, sess);
 });

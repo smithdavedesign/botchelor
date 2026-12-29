@@ -16,6 +16,7 @@
  *   house, season-gen, recasts, the agent casts) and After Dark's. The originality panel still warns as someone types.
  */
 
+import { english, type T } from "./i18n/translate";
 import { escapeRegExp, normalized } from "./text";
 
 export type FranchiseKind = "anime" | "game" | "western" | "webtoon" | "vtuber" | "music";
@@ -337,18 +338,29 @@ export function sheetFields(sheet: {
   return { name: sheet.name, bio: sheet.bio, appearance: sheet.appearance, voice: sheet.voice, traits: sheet.traits, want: sheet.want, dealbreaker: sheet.dealbreaker, extras: sheet.extras };
 }
 
-/** The warning on a person's character: what it reads like, and that the show is originals. Null for an original. */
-export function franchiseWarning(hits: readonly FranchiseHit[]): string | null {
+/**
+ * The warning on a person's character: what it reads like, and that the show is originals. Null for an original. English
+ * names the field, as the refusal below does.
+ */
+export function franchiseWarning(hits: readonly FranchiseHit[], t: T = english): string | null {
   const h = hits[0];
   if (!h) return null;
+
+  if (t !== english) return t("“{words}” reads like {story}. Botchelor is a show of original characters: a name and a story of their own get further than a copy.", { words: h.matched, story: h.franchise });
   const more = hits.length > 1 ? ` (and ${hits.length - 1} more)` : "";
   return `Its ${fieldSays(h.field)} "${h.matched}", which reads like ${h.franchise}${more}. Botchelor is a show of original characters: a name and a story of their own get further than a copy.`;
 }
 
-/** The refusal for Botchelor's own characters and After Dark's. Null for an original. */
-export function franchiseRefusal(hits: readonly FranchiseHit[], where = "Botchelor"): string | null {
+/**
+ * The refusal for Botchelor's own characters and After Dark's. Null for an original. English names the field; another
+ * language leaves it to the form, which marks its box (app/create/sheet-issues.ts).
+ */
+export function franchiseRefusal(hits: readonly FranchiseHit[], where = "Botchelor", t: T = english): string | null {
   const h = hits[0];
   if (!h) return null;
+
+  if (t !== english) return t("{where} keeps to original characters, and “{words}” reads like {story}. Give them a name and a story of their own.", { where, words: h.matched, story: h.franchise });
+
   return `${where} keeps to original characters: the ${fieldSays(h.field)} "${h.matched}", which reads like ${h.franchise}. Give them a name and a story of their own.`;
 }
 
@@ -358,8 +370,8 @@ export function sheetRefusal(sheet: Parameters<typeof sheetFields>[0], where = "
 }
 
 /** The first franchise a saved sheet's words name, as the save's refusal (app/api/characters); null for an original. */
-export function characterCopy(fields: Record<string, unknown>): { message: string; field: string; phrase: string } | null {
+export function characterCopy(fields: Record<string, unknown>, t: T = english): { message: string; field: string; phrase: string } | null {
   const hits = franchiseHits(fields);
-  const message = franchiseRefusal(hits);
+  const message = franchiseRefusal(hits, "Botchelor", t);
   return message ? { message, field: hits[0].field, phrase: hits[0].matched } : null;
 }

@@ -30,7 +30,7 @@ import { checkShowText } from "./safety";
 import { resolveOpening } from "./scene-opening";
 import { haveDated, swipeGateOn } from "./swipe-gate";
 import { areUnmatched, unmatchedMessage } from "./unmatch";
-import { checkCustomRoleplay } from "./roleplay-check";
+import { checkCustomRoleplay, roleplayRefusal } from "./roleplay-check";
 import {
   dateRoleplayById,
   fillPremise,
@@ -233,8 +233,8 @@ export function resolveTerms(input: TermsInput, meId: string, themId: string): T
     const raw = Array.isArray(input.custom.roles) ? input.custom.roles : null;
     const roles = raw && clean(raw[0], ROLEPLAY_ROLE_MAX) && clean(raw[1], ROLEPLAY_ROLE_MAX) ? ([clean(raw[0], ROLEPLAY_ROLE_MAX), clean(raw[1], ROLEPLAY_ROLE_MAX)] as [string, string]) : null;
     if (!title || premise.length < 20) return no(422, "invalid_roleplay", msg("A roleplay of your own needs a title and a premise of at least 20 characters (who the two of them are to each other tonight; up to {n})."), { n: ROLEPLAY_PREMISE_MAX });
-    const wrong = checkCustomRoleplay({ title, premise, roles });
-    if (wrong) return no(422, "roleplay_not_allowed", wrong);
+    const wrong = roleplayRefusal({ title, premise, roles });
+    if (wrong) return no(422, "roleplay_not_allowed", wrong.of, wrong.with);
     const first = firstOf(roles);
     if (!first) return no(422, "invalid_role", `my_role names neither role: "${roles![0]}" or "${roles![1]}" (or 0/1).`);
     // One written for the date has no card, so its opening can only be one they wrote too.
@@ -476,7 +476,7 @@ export async function answerRoleplay(
 /** What a booking asks for: a roleplay to play (the show's, or written for it), "none" to skip an agreed one, or nothing. */
 export type BookingAsk = (TermsInput & { skip?: boolean }) | null;
 
-export type BookingRoleplay = { ok: true; roleplay: DateRoleplay | null } | { ok: false; status: number; error: string; message: string };
+export type BookingRoleplay = { ok: true; roleplay: DateRoleplay | null } | (Told & { ok: false; status: number; error: string });
 
 /**
  * A booking's `roleplay` and `my_role` as an ask: one of the show's ids, "none", or { title, premise, roles? }. And

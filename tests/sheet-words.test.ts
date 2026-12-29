@@ -81,9 +81,9 @@ describe("the create flow shows it", () => {
   it("on Go deeper, with the three suggestions, and on the review", () => {
     const deeper = readFileSync("app/create/DeeperStep.tsx", "utf8");
     expect(deeper).toContain("<DepthMeter words={words} />");
-    expect(deeper).toContain("An opening line: how ${who} says hello");
-    expect(deeper).toContain("A scenario: ${who}'s ideal first date");
-    expect(deeper).toContain("things ${who} is hiding");
+    expect(deeper).toContain("An opening line: how {name} says hello");
+    expect(deeper).toContain("A scenario: {name}'s ideal first date");
+    expect(deeper).toContain("things {name} is hiding");
     const wizard = readFileSync("app/create/CreateWizard.tsx", "utf8");
     expect(wizard.match(/<DepthMeter words=\{sheetLength\} \/>/g)).toHaveLength(1);
     expect(wizard).toContain("words={sheetLength}");

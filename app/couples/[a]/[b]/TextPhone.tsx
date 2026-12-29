@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Avatar from "@/app/Avatar";
-import { AiFiction } from "@/app/AiLabel";
+import { AI_FICTION, AiFiction } from "@/app/AiLabel";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import PhoneFrame from "@/app/PhoneFrame";
 import type { CrisisResources } from "@/lib/crisis";
@@ -407,7 +407,7 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
         )}
         {crisis && <CrisisNotice resources={crisis} onClose={() => setCrisis(null)} />}
         {/* Always there, quietly: who's texting (New York's and California's companion laws: tell people it's AI). */}
-        <AiFiction className="phone-ai-line" />
+        <AiFiction text={t(AI_FICTION)} className="phone-ai-line" />
         {ownKey ? (
           <form className="phone-compose phone-compose-form" onSubmit={send}>
             <input

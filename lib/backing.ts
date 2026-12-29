@@ -22,6 +22,7 @@ import { listedCharacterSql } from "./public-cast";
 import { POINTS_PER_BACKING, type Ending } from "./rules";
 import { showCastIds } from "./season-cast";
 import { seasonPath } from "./season-ref";
+import { msg } from "./i18n/translate";
 import { seasonIdOf, seasonLabel, seasonWindow } from "./season-window";
 
 /** When a season's picks lock: halfway through it ("changeable until mid-month", David 2026-11-01). */
@@ -35,19 +36,19 @@ export const backingLocked = (now: Date): boolean => now.getTime() >= backingLoc
 export type BackResult = { ok: true; character_id: string } | { ok: false; status: number; error: string; message: string };
 
 /** The producer's line for a latecomer once the book has closed. */
-export const PICKS_CLOSED_MESSAGE = "Picks closed at mid-month. Picks open again next month.";
+export const PICKS_CLOSED_MESSAGE = msg("Picks closed at mid-month. Picks open again next month.");
 
 /** One viewer's pick for the season. After mid-month nothing changes: no new picks, no take-backs. */
 export async function backCastMember(db: Db, userId: string, characterId: string, now: Date = new Date()): Promise<BackResult> {
   // The whole show cast, fan picks too (lib/season-cast.ts showCastIds).
   if (!showCastIds(now).includes(characterId)) {
-    return { ok: false, status: 400, error: "not_on_the_cast", message: "They're not on this season's cast." };
+    return { ok: false, status: 400, error: "not_on_the_cast", message: msg("They're not on this season's cast.") };
   }
   const season = seasonIdOf(now);
   const have = (await db.query<{ character_id: string }>(`select character_id from cast_backings where season_id = $1 and user_id = $2`, [season, userId])).rows[0];
   if (backingLocked(now)) {
     if (!have) return { ok: false, status: 409, error: "picks_closed", message: PICKS_CLOSED_MESSAGE };
-    if (have.character_id !== characterId) return { ok: false, status: 409, error: "pick_locked", message: "Your pick is locked for the month. No take-backs." };
+    if (have.character_id !== characterId) return { ok: false, status: 409, error: "pick_locked", message: msg("Your pick is locked for the month. No take-backs.") };
     return { ok: true, character_id: characterId };
   }
   await db.query(
@@ -61,8 +62,6 @@ export async function backCastMember(db: Db, userId: string, characterId: string
 export type BackingCast = { id: string; name: string; hue: number | null; portrait: string | null; backers: number };
 export type BackingBoard = {
   season: string;
-  /** "November 2026": the month the pick is for. */
-  label: string;
   locks_at: string;
   /** Picks can no longer change, and no new ones are taken (the book closed at mid-month). */
   locked: boolean;
@@ -98,7 +97,6 @@ export async function backingBoard(db: Db, viewerId: string | null, now: Date = 
   const most = [...cast].sort((a, b) => b.backers - a.backers)[0];
   return {
     season,
-    label: seasonLabel(season),
     locks_at: backingLockAt(now).toISOString(),
     locked: backingLocked(now),
     cast,

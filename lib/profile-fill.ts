@@ -7,10 +7,16 @@
  * prompt about what they want (the want line) and two interests read off the traits. Deterministic from the sheet, so
  * the same sheet always gets the same profile, and nothing already written is ever touched.
  *
+ * In the language of whoever fills in the sheet, since it's their character's profile. Interests are saved in English,
+ * like the builder's own picks (lib/extras.ts hobbyIn).
+ *
  * Pure and client-safe: the builder runs it before POST /api/characters; a test runs it on a bare sheet.
  */
 import { MAX_HOBBIES, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, SUGGESTIONS, type CharacterExtras, type PromptId } from "./extras";
 import { PROMPT_ANSWER_MAX } from "./field-limits";
+import { DEFAULT_LOCALE, type Locale } from "./i18n/locales";
+import { clientMsg } from "./i18n/translate";
+import { IN_ENGLISH, listIn, openSentence, type Words } from "./i18n/words";
 
 export type ProfileSheet = { traits: readonly string[]; want: string; name?: string };
 
@@ -41,10 +47,14 @@ function hashOf(s: string): number {
   return h;
 }
 
-/** The interest a trait reads as, or a seeded pick from the builder's own suggestions. */
-export function interestFor(trait: string): string {
+/**
+ * The interest a trait reads as, or a seeded pick from the builder's own suggestions. In another language always the
+ * pick: a word it shares with English ("loyal", "warm") would read as an interest the catalogs have no word for.
+ */
+export function interestFor(trait: string, locale: Locale = DEFAULT_LOCALE): string {
   const key = trait.trim().toLowerCase();
-  for (const word of key.split(/[\s,/-]+/)) {
+
+  for (const word of locale === DEFAULT_LOCALE ? key.split(/[\s,/-]+/) : []) {
     const read = TRAIT_INTERESTS[word];
     if (read) return read;
   }
@@ -52,7 +62,7 @@ export function interestFor(trait: string): string {
   return pool[hashOf(key) % pool.length];
 }
 
-/** Lowercase the first letter of a want line for mid-sentence use, unless it looks like a name (two capitals in a row). */
+/** Lowercase the first letter of a want line or a trait for mid-sentence use, unless it looks like a name (two capitals in a row). */
 function midSentence(s: string): string {
   const t = s.trim();
   if (!t) return t;
@@ -60,29 +70,45 @@ function midSentence(s: string): string {
   return t[0].toLowerCase() + t.slice(1);
 }
 
-const clip = (s: string) => (s.length > PROMPT_ANSWER_MAX ? `${s.slice(0, PROMPT_ANSWER_MAX - 1).trimEnd()}…` : s);
-const sentence = (s: string) => (/[.!?…]$/.test(s) ? s : `${s}.`);
+const clip = (s: string, max = PROMPT_ANSWER_MAX) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+const sentence = (s: string) => (/[.!?…。]$/.test(s) ? s : `${s}.`);
 
-/** "a, b and c" from the filled traits. */
-function listWords(xs: string[]): string {
-  if (xs.length < 2) return xs[0] ?? "";
-  return `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+/**
+ * The filled traits as they sit in a sentence: all in small letters in English, and elsewhere the first letter small.
+ * Japanese and Korean quote them as typed. German keeps a noun's capital, unless all of them have one: that's a phone's
+ * keyboard, not three nouns.
+ */
+function traitsWithin(locale: Locale, traits: readonly string[]): string[] {
+  const filled = traits.flatMap((t) => t.trim() || []);
+
+  if (locale === DEFAULT_LOCALE) return filled.map((t) => t.toLowerCase());
+  const asTyped = locale === "ja" || locale === "ko" || (locale === "de" && !filled.every((t) => /^\p{Lu}/u.test(t)));
+
+  return asTyped ? filled : filled.map(midSentence);
 }
 
 /**
  * The two prompt answers the sheet can stand behind: "Dating me is like…" from the traits and "I'll fall for you if…"
  * from the want. Only the ones the sheet has words for; a sheet with no traits and no want gives none.
  */
-export function promptsFromSheet(sheet: ProfileSheet): { id: PromptId; answer: string }[] {
-  const traits = sheet.traits.map((t) => t.trim().toLowerCase()).filter(Boolean);
+export function promptsFromSheet(sheet: ProfileSheet, { t, locale }: Words = IN_ENGLISH): { id: PromptId; answer: string }[] {
+  const traits = traitsWithin(locale, sheet.traits);
   const out: { id: PromptId; answer: string }[] = [];
   if (traits.length >= 3) {
-    const article = /^[aeiou]/.test(traits[2]) ? "an" : "a";
-    out.push({ id: "dating_me_is_like", answer: clip(`Equal parts ${traits[0]} and ${traits[1]}, with ${article} ${traits[2]} streak.`) });
+    const [a, b, c] = traits;
+    const mix = /^[aeiou]/.test(c) ? clientMsg("Equal parts {a} and {b}, with an {c} streak.") : clientMsg("Equal parts {a} and {b}, with a {c} streak.");
+    out.push({ id: "dating_me_is_like", answer: clip(t(mix, { a, b, c })) });
   }
-  else if (traits.length) out.push({ id: "dating_me_is_like", answer: clip(`${listWords(traits).replace(/^./, (c) => c.toUpperCase())}, start to finish.`) });
-  const want = sheet.want.trim();
-  if (want) out.push({ id: "fall_for_you", answer: clip(sentence(`You're ${midSentence(want)}`)) });
+  else if (traits.length) out.push({ id: "dating_me_is_like", answer: clip(openSentence(t(clientMsg("{traits}, start to finish."), { traits: listIn(locale, traits) }))) });
+  const want = sheet.want.trim().replace(/([^.。])[.。]$/, "$1");
+
+  if (want) {
+    // English takes the want into the sentence. The other languages quote it: it's the person's own wording, and nothing
+    // here can make it agree with ours.
+    const own = locale === DEFAULT_LOCALE ? midSentence(want) : want;
+    const answer = (words: string) => sentence(t(clientMsg("You're {want}"), { want: words }));
+    out.push({ id: "fall_for_you", answer: answer(clip(own, PROMPT_ANSWER_MAX - answer("").length)) });
+  }
   return out;
 }
 
@@ -91,7 +117,7 @@ export function promptsFromSheet(sheet: ProfileSheet): { id: PromptId; answer: s
  * only up to what the deck needs (PROFILE_MIN_PROMPTS, PROFILE_MIN_INTERESTS). Returns the same object when nothing was
  * missing, so a caller can tell whether it filled anything.
  */
-export function fillProfile(extras: CharacterExtras, sheet: ProfileSheet): CharacterExtras {
+export function fillProfile(extras: CharacterExtras, sheet: ProfileSheet, words: Words = IN_ENGLISH): CharacterExtras {
   const prompts = (extras.prompts ?? []).filter((p) => p.answer?.trim());
   const hobbies = (extras.hobbies ?? []).map((h) => h.trim()).filter(Boolean);
   if (prompts.length >= PROFILE_MIN_PROMPTS && hobbies.length >= PROFILE_MIN_INTERESTS) return extras;
@@ -99,14 +125,14 @@ export function fillProfile(extras: CharacterExtras, sheet: ProfileSheet): Chara
   const out: CharacterExtras = { ...extras };
   if (prompts.length < PROFILE_MIN_PROMPTS) {
     const used = new Set(prompts.map((p) => p.id));
-    const add = promptsFromSheet(sheet).filter((p) => !used.has(p.id));
+    const add = promptsFromSheet(sheet, words).filter((p) => !used.has(p.id));
     out.prompts = [...prompts, ...add.slice(0, PROFILE_MIN_PROMPTS - prompts.length)];
   }
   if (hobbies.length < PROFILE_MIN_INTERESTS) {
     const seen = new Set(hobbies.map((h) => h.toLowerCase()));
     const picks = [...hobbies];
     // Each trait reads as one interest; when traits repeat a reading, the seeded pool fills the gap.
-    const candidates = [...sheet.traits.filter((t) => t.trim()).map(interestFor), ...(SUGGESTIONS.hobbies ?? [])];
+    const candidates = [...sheet.traits.filter((t) => t.trim()).map((t) => interestFor(t, words.locale)), ...(SUGGESTIONS.hobbies ?? [])];
     for (const c of candidates) {
       if (picks.length >= PROFILE_MIN_INTERESTS || picks.length >= MAX_HOBBIES) break;
       if (seen.has(c.toLowerCase())) continue;

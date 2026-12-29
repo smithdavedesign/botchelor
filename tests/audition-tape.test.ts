@@ -16,6 +16,7 @@ import { setDeepgramFetchForTests } from "@/lib/companion-live";
 import { LIVE_AUDIO_RATE } from "@/lib/companion-live-shared";
 import { wavOf } from "@/lib/date-film-wav";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { english } from "@/lib/i18n/translate";
 import { FAL_QUEUE, falCheck, setRendererFetchForTests } from "@/lib/live-face/renderers";
 import { overlayVideo, runFfmpeg, videoInfo } from "@/lib/media-tools/ffmpeg";
 import { api, BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
@@ -455,7 +456,7 @@ describe("filming a tape", () => {
     expect((await start(a, { seconds: 10 }, env)).ok).toBe(true);
     const b = await creator();
     expect(await start(b, { seconds: 10 }, env)).toMatchObject({ ok: false, status: 429, error: "free_gone" });
-    expect((await tapeState(t.db, b.uid, b.id, env))?.free).toBe(false);
+    expect((await tapeState(t.db, b.uid, b.id, english, env))?.free).toBe(false);
     const c = await creator();
     expect(await startTape(t.db, { userId: c.uid, overFreeLimit: async () => true }, c.id, { seconds: 10 }, BASE_URL)).toMatchObject({ ok: false, status: 429, error: "free_limit" });
   });
@@ -465,7 +466,7 @@ describe("filming a tape", () => {
     fal();
     expect(await start(me, { seconds: 10 }, { ...process.env, AUDITION_TAPES: "0" })).toMatchObject({ ok: false, status: 409, error: "tapes_off" });
     expect(await start(me, { seconds: 10 }, { ...process.env, AUDITION_TAPES: "admins" })).toMatchObject({ ok: false, status: 409, error: "tapes_off" });
-    expect((await tapeState(t.db, me.uid, me.id, { ...process.env, AUDITION_TAPES: "admins" }))?.blocked).toContain("aren't being filmed");
+    expect((await tapeState(t.db, me.uid, me.id, english, { ...process.env, AUDITION_TAPES: "admins" }))?.blocked).toContain("aren't being filmed");
     const admin = crypto.randomUUID();
     await claimAdmin(t.db, admin);
     const house = await startTape(t.db, { userId: admin }, HOUSE_CHARACTERS[0].id, { seconds: 20 }, BASE_URL, { ...process.env, AUDITION_TAPES: "admins" });
