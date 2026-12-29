@@ -6111,6 +6111,8 @@ button.dice {
   border-radius: var(--radius-md);
   background: var(--card);
   border: 1.5px solid var(--field);
+  /* ▶ and ■ are letters, not pictures like 🎲: without this they're the button's own white, on white. */
+  color: var(--ink);
   box-shadow: none;
   font-size: var(--text-lg);
 }
@@ -6167,8 +6169,10 @@ button.dice:hover:not(:disabled) {
   background: var(--soft);
   box-shadow: none;
 }
-/* Drawn-to toggles (lib/kinds.ts): a chip that's a button. Off is the plain chip with an outline; on fills with the accent. */
-.drawn-to .chips button.chip {
+/* Drawn-to toggles (lib/kinds.ts) and the dials' (app/create/DialsField.tsx): a chip that's a button. Off is the plain chip
+   with an outline; on fills with the accent. */
+.drawn-to .chips button.chip,
+.dials .chips button.chip {
   margin: 0;
   padding: 0.3rem 0.75rem;
   border: 1.5px solid var(--line);
@@ -6176,12 +6180,14 @@ button.dice:hover:not(:disabled) {
   box-shadow: none;
   font-size: var(--text-xs);
 }
-.drawn-to .chips button.chip:hover:not(:disabled) {
+.drawn-to .chips button.chip:hover:not(:disabled),
+.dials .chips button.chip:hover:not(:disabled) {
   transform: none;
   box-shadow: none;
   border-color: var(--accent);
 }
-.drawn-to .chips button.chip-on {
+.drawn-to .chips button.chip-on,
+.dials .chips button.chip-on {
   border-color: var(--accent);
   background: var(--soft);
 }
@@ -9390,6 +9396,9 @@ body:has(.ad-discreet) {
   font-weight: 600;
   font-size: var(--text-sm);
   text-align: center;
+  /* Three tiles a row on a phone: a long German word breaks, at a syllable where the browser knows them. */
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 .looks-tile.no-img .looks-tile-label {
   top: 0;
@@ -12433,6 +12442,7 @@ a.phone-head-btn {
   .look-chip,
   .chip-removable button,
   .drawn-to .chips button.chip,
+  .dials .chips button.chip,
   .looks-detail button.chip {
     min-height: 2.75rem;
   }
@@ -17634,8 +17644,6 @@ a.badge-flair {
 /* Go deeper's dials (app/create/DialsField.tsx): a short label over each row of chips, then the two lines. */
 .dials .dials-row { margin: 0.5rem 0; }
 .dials .dials-row > p { margin: 0 0 0.25rem; }
-/* At least 24px tall to tap (WCAG 2.5.8): the plain chip is 23px (found by npm run e2e:visual, 2026-12-10). */
-.dials .chips button.chip { min-height: var(--space-5); }
 .dials .dials-text { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
 /* Heartsease-on-Sea (docs/PRDs/heartsease-world.md): the tabloid, Swoon and the one "Heartsease today" row. */
 .tabloid-stories, .swoon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }

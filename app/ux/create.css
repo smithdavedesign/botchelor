@@ -7,15 +7,36 @@
   margin: 0 0 var(--space-2);
 }
 
-/* One selected style for every pill in the builder (autonomy, voice ideas, curated looks, drawn-to): a tinted fill and
-   the accent edge, like the pronoun pills (globals.css). */
+/* One selected style for every pill in the builder (autonomy, voice ideas, curated looks, drawn-to, the dials): a tinted
+   fill and the accent edge, like the pronoun pills (globals.css). */
 .wizard .look-chip.chosen,
 .wizard .look-chip[aria-pressed="true"],
-.wizard .drawn-to .chips button.chip-on {
+.wizard .drawn-to .chips button.chip-on,
+.wizard .dials .chips button.chip-on {
   border-color: var(--accent);
   background: var(--soft);
   color: var(--accent-text);
   box-shadow: none;
+}
+
+/* An idea in a chip can run to two lines on a phone: corners that hold them, where a full pill turned into an egg. The
+   narrow left side is for a curated look's dot, so one without a dot is even. */
+.wizard .look-chip {
+  border-radius: var(--radius-lg);
+}
+.wizard .look-chip:where(:not(:has(> .look-dot))) {
+  padding-inline: 0.7rem;
+}
+
+/* A text box grows with what's in it, or with its example, where the browser can: "z. B. …" was cut off mid-line. */
+.wizard textarea {
+  field-sizing: content;
+}
+
+/* An example too long for a box of one line ends in "…", not in half a letter. */
+.wizard input:placeholder-shown,
+.send-settings input:placeholder-shown {
+  text-overflow: ellipsis;
 }
 
 /* "Drawn to": no box of its own (the group around it is already one), so no border cuts through the legend. */
@@ -48,21 +69,22 @@
   grid-column: 1 / -1;
 }
 
-/* 🎲 inside the field at its right edge, so the example text in the placeholder gets the full width. */
-.wizard .detail-row:has(> button.dice) {
+/* 🎲 inside the field at its right edge, so the example text in the placeholder gets the full width. Only where there's a
+   field: the ▶ beside a speaking voice is the same button in a row of its own (it sat on the voice's name). */
+.wizard .detail-row:has(> input):has(> button.dice) {
   position: relative;
 }
 .wizard .detail-row:has(> button.dice) > input {
   padding-right: calc(var(--control-h) + var(--space-1));
 }
-.wizard .detail-row > button.dice {
+.wizard .detail-row > input ~ button.dice {
   position: absolute;
   top: 0;
   right: 0;
   border-color: transparent;
   background: transparent;
 }
-.wizard .detail-row > button.dice:hover:not(:disabled) {
+.wizard .detail-row > input ~ button.dice:hover:not(:disabled) {
   border-color: transparent;
 }
 
@@ -185,16 +207,19 @@
 
 /* ---------------- edit mode's actions ---------------- */
 
-/* One row: Back / Cancel as a text action on the left, Next and Save on the right. */
+/* One row: Back / Cancel as a text action on the left, Next and Save on the right. In a language whose words don't fit one
+   row on a phone, Next and Save go under Back, still on the right, instead of off the side of the screen. */
 .wizard .wizard-actions-edit {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .wizard .wizard-actions-edit .wizard-edit-actions {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-2);
   margin-left: auto;
 }
+.wizard .wizard-actions-edit > .link-button,
 .wizard .wizard-actions-edit .wizard-edit-actions > button {
   white-space: nowrap;
 }
