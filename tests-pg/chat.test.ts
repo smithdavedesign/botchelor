@@ -12,6 +12,9 @@ import { ensureSchema, pgPoolDb, type Db } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 
 const URL = process.env.PG_RACE_URL;
+// On GitHub a missing address is a broken job, never a pass without a run.
+if (process.env.CI && !URL) throw new Error("PG_RACE_URL is unset: the race suite needs a Postgres (.github/workflows/pg-races.yml)");
+
 const NOW = new Date("2026-12-10T18:00:00Z");
 const after = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
 

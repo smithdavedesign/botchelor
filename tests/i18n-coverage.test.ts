@@ -54,4 +54,10 @@ setError(t("Fine"));
 const x = { className: "card card--big", title: "button-primary" };`;
     expect(untranslated("x.ts", src).map((u) => u.text)).toEqual(["Watch", "The show · Botchelor", "One thing", "Another thing", "Is it free?", "Yes,", "see pricing", "Something went wrong"]);
   });
+
+  it("reads a library's generic function as code, not as a tag with text in it", () => {
+    const src = `const makers = <T>(read: () => Promise<T>, none: T) => mine.then((own) => (own ? read() : none));
+const first = { title: "Watch the date" };`;
+    expect(untranslated("x.ts", src).map((u) => u.text)).toEqual(["Watch the date"]);
+  });
 });
