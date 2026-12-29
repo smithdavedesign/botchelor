@@ -23,6 +23,7 @@ import type { CompanionAllowance } from "@/lib/companion-plan";
 import { PRACTICE_LANGS } from "@/lib/companion-practice";
 import { sceneLine, type CompanionExtraState, type CompanionMessageView, type CompanionThreadView } from "@/lib/companion-shared";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { CATALOGS } from "@/lib/i18n/catalogs";
 import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { drawnTexts, inBrackets, outsideBrackets } from "./brackets";
 
@@ -171,5 +172,9 @@ describe("the chat page in another language", () => {
   it("the check itself: a word nobody translated is found, and the cases draw most of what the page can say", () => {
     expect(outsideBrackets(inBrackets(createElement("p", { title: "Yes, delete" }, "Zed ", createElement("b", null, "is typing"))), OWN_WORDS)).toEqual(["Yes, delete", "is typing"]);
     expect(drawnTexts().size).toBeGreaterThan(200);
+  });
+
+  it("everything drawn above is in the half of the catalog the browser is sent, so it isn't English once the page runs", () => {
+    expect([...drawnTexts()].filter((text) => !(text in CATALOGS.es.client))).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 // The imports a file runs, read the way the bundler and the test runner follow them: from a file into everything it
 // imports, skipping type-only imports, which load nothing. Shared by the tests that hold what a page sends to the
-// browser (tests/client-weight.test.ts) and what every test starts with (tests/setup-imports.test.ts). A helper, not a suite.
+// browser (tests/client-weight.test.ts) and what every test starts with (tests/setup-imports.test.ts), and by the list
+// of texts the browser needs (scripts/i18n-keys.ts).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -48,6 +49,11 @@ export function specs(file: string): string[] {
 
   return out;
 }
+
+/** What it asks for later, with `import("…")`. */
+export const specsLater = (file: string): string[] => [...source(file).matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
+
+export const isClient = (file: string): boolean => /^\s*["']use client["']/.test(source(file));
 
 export const files = (from: string, named: readonly string[]): string[] => named.flatMap((spec) => resolve(from, spec) ?? []);
 
