@@ -10,14 +10,17 @@
  *   predicts, plus an always-on template room joined from the lobby) → the host airs the finale → the
  *   spectator is scored (with the box score's why) → their texts on the couple page's phone and the
  *   relationship board → the swipe deck, a match, its chat and the agreed date → the cast gallery and
- *   matchmaker → a shop purchase end to end → agents' feedback, their votes, and the admin's feedback page.
+ *   matchmaker → a shop purchase end to end → agents' feedback, their votes, and the admin's feedback page → the
+ *   relationship chart maker, on a phone and a desktop.
  *
  * Exits non-zero if any step fails. No model key, no real payments, no network beyond localhost.
  */
+import { execFile } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, devices } from "playwright-core";
 import { randomBytes } from "node:crypto";
+import { promisify } from "node:util";
 import { speechCoverage } from "./speech-coverage.mjs";
 import {
   appEnv,
@@ -926,6 +929,13 @@ async function main() {
       } finally {
         await admin.close();
       }
+    });
+
+    await step("the relationship chart maker: names, a feeling, the saved picture and a chart from a link, and nothing typed leaves the browser", async () => {
+      // The script that checks the live page. SHOTS_DIR keeps its pictures: this suite's own folder goes when it ends.
+      const env = { ...process.env, LIVE_BASE: base, OUT_DIR: join(process.env.SHOTS_DIR ?? DATA_DIR, "chart") };
+      const failed = await promisify(execFile)(process.execPath, [join(ROOT, "scripts", "relationship-chart-live.mjs")], { env, timeout: 180_000 }).then(() => null, (err) => err);
+      assert(!failed, `${failed?.stdout ?? ""}${failed?.stderr ?? ""}` || String(failed));
     });
   } finally {
     await browser.close();
