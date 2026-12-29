@@ -25,6 +25,7 @@ any production measure of made-up facts, spoilers or leaks.
 | 2b | Dials in After Dark nights (scene writer v2 and Step in; prompt v1 stays frozen), hidden on every card (David, 2026-12-09) | `lib/character-bible.ts` dialSheetLine, `lib/adult/scenes.ts`, `lib/adult/step-in-prompt.ts` | built |
 | 3a | Bibles for the whole house cast (17): dials, soul, canon counts from each bio, two people off camera. Canon reads compound numbers ("forty-one") | `lib/character-bible.ts` HOUSE_BIBLES, `lib/character-guards.ts` | built (Teo's sim run 2026-12-09: recall 1, follow-up 1, leak/canon/invented date pass) |
 | 3b | Optional dials in /create (Go deeper): five picks and two lines, private, used once all five are set; all 8 languages | `app/create/DialsField.tsx`, `lib/extras.ts` dials, `lib/character-bible.ts` dialsOf | built |
+| 4 | Feelings that carry from reply to reply (14 tags, 1-10) and a five-scale temperament whose "mood swings" caps how far one message moves them; the picture of the moment draws the face (David, 2026-12-28) | `lib/feelings.ts`, `companion_messages.feelings`, `app/create/TemperamentField.tsx`, `lib/companion-picture.ts` | built |
 
 ## Rules that hold
 

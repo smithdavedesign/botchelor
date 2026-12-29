@@ -405,6 +405,21 @@ describe("a text the character starts", () => {
   });
 });
 
+describe("a text the site keeps off its own notification", () => {
+  it("says on Telegram only what that notification says, with the way to read it, and keeps the words on the site", async () => {
+    const me = await linked();
+    const lines = ["How did the scan go?", "I've been thinking about you."];
+    const cover = "They're asking about something you told them.";
+
+    expect(await postFromCharacter(t.db, { userId: me.id, characterId: CAST.id, lines, kind: "follow_up", dedupeKey: "follow_up:l1", notice: cover })).not.toBeNull();
+    expect(JSON.stringify(sent)).not.toContain("scan");
+    expect(JSON.stringify(sent)).not.toContain("thinking about you");
+    expect(said().at(-1)!.text).toBe(`💬 ${CAST.name.split(" ")[0]} texted you.\n${cover}`);
+    expect(said().at(-1)!.reply_markup.inline_keyboard[0][0]).toEqual({ text: "Read it on the site", url: `${BASE_URL}/companion/${me.threadId}?utm_source=telegram` });
+    expect((await messages(me.threadId)).map((m) => m.text)).toEqual(expect.arrayContaining(lines));
+  });
+});
+
 describe("the Mac's setup (scripts/telegram/setup.mjs)", () => {
   it("gives Telegram the same secret the site checks, and never needs it written down", () => {
     expect(webhookSecret(TOKEN)).toBe(telegramWebhookSecret(TOKEN));

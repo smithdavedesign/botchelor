@@ -5240,6 +5240,9 @@ alter table companion_messages add column if not exists form text check (form is
 alter table companion_messages add column if not exists draw text;
 -- A model-written reply's numbers (lib/companion.ts replyMeta): tokens, layer sizes, guards that fired. Never words.
 alter table companion_messages add column if not exists prompt_meta jsonb;
+-- How the character felt with a reply (lib/feelings.ts): up to three feelings, each 1-10, on the reply's first message.
+-- The next reply is written knowing them, and a picture of that moment draws the face that goes with them.
+alter table companion_messages add column if not exists feelings jsonb;
 -- Ideas for what to say (lib/companion-ideas.ts): up to three lines the person could send next, kept on the character's
 -- newest reply they answer (so a reload shows the same ones), and how many times they've been drawn for it (three at
 -- most). A delete that leaves a text's blank marker clears them with its words.

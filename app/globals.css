@@ -17662,6 +17662,11 @@ a.badge-flair {
 /* At least 24px tall to tap (WCAG 2.5.8): the plain chip is 23px (found by npm run e2e:visual, 2026-12-10). */
 .dials .chips button.chip { min-height: var(--space-5); }
 .dials .dials-text { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+/* Go deeper's temperament (app/create/TemperamentField.tsx): a label and value over each slider, its two ends beside it. */
+.temperament .temperament-row { display: grid; gap: 0.25rem; margin: 0.5rem 0; }
+.temperament .temperament-scale { display: grid; grid-template-columns: minmax(4.5rem, auto) 1fr minmax(4.5rem, auto); align-items: center; gap: var(--space-2); }
+.temperament .temperament-scale > span:last-child { text-align: end; }
+.temperament input[type="range"] { width: 100%; min-height: var(--space-5); }
 /* Heartsease-on-Sea (docs/PRDs/heartsease-world.md): the tabloid, Swoon and the one "Heartsease today" row. */
 .tabloid-stories, .swoon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
 .tabloid-story, .swoon-post { margin: 0; }
