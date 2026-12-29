@@ -1286,7 +1286,8 @@ export default function CompanionChat({
             m.role === "system" ? (
               <li key={m.id} className="chat-item">
                 <p className={`chat-note${m.marker ? ` chat-note-${m.marker}` : ""}`} role="note">
-                  {MARK[m.marker ?? "notice"]} {m.text}
+                  {/* What they are is kept in English (lib/companion-shared.ts companionNotice) and said in the reader's language. */}
+                  {MARK[m.marker ?? "notice"]} {m.marker ? m.text : t("{name} is an AI character, not a real person.", { name: first })}
                 </p>
               </li>
             ) : (

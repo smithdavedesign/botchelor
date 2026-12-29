@@ -84,8 +84,11 @@ The whole check, the same ten people, probes and judge. One run each, so a tenth
   wedding speech tripped a safety word. The same spot replayed 60 times was never refused. A reply is now drawn a third time
   when there's nothing to send yet, and `companion_reply`'s `refused` says which check refused a draw (the reason, never
   the words). The run in the table has the third try.
-- **Still to do:** the check on what *people* write refuses harmless lines too. In these runs: "keeping it from looking like
-  a toddler decorated it" and a good morning that ended in "xxx".
+- **What people write is hardly ever refused by mistake now.** Every line of the three latest full checks, read again by
+  today's code: 1 of 1,740 people's lines ("keeping it from looking like a toddler decorated it"), none of the characters'
+  3,307 bubbles, and none of the 420 ordinary lines in each of the eight languages (`tests/fixtures/under-18-lines.json`).
+  A good morning that ends in "xxx" passes since #3080. The toddler line stays refused: a rule that lets it through would
+  have to tell a messy cake from a person, and it's the rule for how young somebody looks.
 
 ## 2026-12-27: a new writer, DeepSeek V4.1 Flash
 
