@@ -16,17 +16,19 @@
  *  - **Sent, it's a line like any other**: every check runs again on what they actually send.
  *  - The register follows the thread: a text message while texting; something said or done there in a scene, story
  *    mode's scenes included.
- *  - Nothing for a thread that's paused, a person out of replies, a conversation that isn't in English, or with
- *    COMPANION_IDEAS=0.
+ *  - They're in the language the two are talking in (lib/chat-language.ts).
+ *  - Nothing for a thread that's paused, a person out of replies, or with COMPANION_IDEAS=0.
  */
 import { track } from "./analytics";
+import { languagesIn, theirLinesIn } from "./chat-language";
 import { companionEligible, companionIdeasWriter, roleplayView, type CompanionFail } from "./companion";
 import { IDEA_TONES, type CompanionIdea, type CompanionIdeas, type IdeaTone } from "./companion-ideas-shared";
 import { companionAllowance } from "./companion-plan";
 import { jsonOf } from "./companion-prompt";
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
-import { isNotEnglish } from "./language";
+import { isLocale } from "./i18n/locales";
+import type { LanguageCode } from "./language";
 import type { Model, Usage } from "./model";
 import { shortName } from "./names";
 import type { RoleplayTerms } from "./roleplays";
@@ -65,6 +67,8 @@ export type IdeasThread = {
   roleplay: { title: string; part: string | null } | null;
   /** The thread's last few lines, oldest first, as the draw reads them. */
   lines: string[];
+  /** What the two are talking in. */
+  lang: LanguageCode;
 };
 
 const STRAIGHT = /^["“”]([^"“”]+)["“”]$/;
@@ -82,15 +86,16 @@ const tidy = (v: unknown, register: IdeasRegister): string => {
 /** No emoji or markup in a line they'd send as their own. */
 const PLAIN = /^[^\p{Extended_Pictographic}*_#<>[\]{}]+$/u;
 
-/** Whether an idea can be shown: short, plain, in English, and a line that would go in as the person's own. */
-export function ideaOk(text: string): boolean {
+/** Whether an idea can be shown: short, plain, in the chat's language, and a line that would go in as the person's own. */
+export function ideaOk(text: string, lang: LanguageCode = "en"): boolean {
   if (!text || text.length > IDEA_MAX || !PLAIN.test(text)) return false;
   if (crisisIntent(text) || maybeCrisis(text)) return false;
-  if (isNotEnglish(text)) return false;
+  if (languagesIn([text], lang)[0] !== lang) return false;
   return checkFamilyTalk(text).ok;
 }
 
-const same = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const same = (a: string, b: string) => bare(a) === bare(b);
 
 /** What's kept on a reply's row, as ideas (anything else there is nothing). */
 export function storedIdeas(raw: unknown): CompanionIdea[] {
@@ -104,7 +109,7 @@ export function storedIdeas(raw: unknown): CompanionIdea[] {
   return out;
 }
 
-export function ideasPrompt(t: Pick<IdeasThread, "name" | "register" | "place" | "roleplay">): string {
+export function ideasPrompt(t: Pick<IdeasThread, "name" | "register" | "place" | "roleplay" | "lang">): string {
   const first = shortName(t.name);
   return [
     `You help one person decide what to send next in a conversation they're having with ${t.name}, an AI character on Botchelor, a PG dating show. You are not ${first}, and you never write ${first}'s side.`,
@@ -116,6 +121,7 @@ export function ideasPrompt(t: Pick<IdeasThread, "name" | "register" | "place" |
     `- "bold": the most forward of the three: flirtier, or it moves things along (asks ${first} something real, asks them out, says what they feel). Forward, never explicit.`,
     `Each one answers ${first}'s last message and follows from the conversation.${t.roleplay ? ` They're playing a roleplay, ${t.roleplay.title}${t.roleplay.part ? `, the person as ${t.roleplay.part}` : ""}: stay in it.` : ""}`,
     `Keep it PG, like the show: flirting and warmth are fine, at most a kiss. Nothing sexual or explicit, nothing about anyone under 18, ages, school or family roles, nothing about hurting anyone or oneself. Never decide what ${first} does, says or feels. No emoji, no asterisks. English.`,
+    ...(t.lang === "en" ? [] : [theirLinesIn(t.lang)]),
     `Reply with a JSON object and nothing else: {"warm": "...", "playful": "...", "bold": "..."}`,
   ].join("\n");
 }
@@ -134,7 +140,7 @@ export async function drawIdeas(model: Model, t: IdeasThread, avoid: readonly st
     const out: CompanionIdea[] = [];
     for (const tone of IDEA_TONES) {
       const text = tidy(j?.[tone], t.register);
-      if (!ideaOk(text) || out.some((i) => same(i.text, text)) || avoid.some((a) => same(a, text))) continue;
+      if (!ideaOk(text, t.lang) || out.some((i) => same(i.text, text)) || avoid.some((a) => same(a, text))) continue;
       out.push({ tone, text });
     }
     return out;
@@ -143,7 +149,7 @@ export async function drawIdeas(model: Model, t: IdeasThread, avoid: readonly st
   }
 }
 
-type ThreadRow = { id: string; character_id: string; paused_at: string | Date | null; scene: string | null; roleplay: RoleplayTerms | null };
+type ThreadRow = { id: string; character_id: string; paused_at: string | Date | null; scene: string | null; roleplay: RoleplayTerms | null; lang: string | null };
 type LineRow = { id: string; role: "user" | "character" | "system"; text: string; action: string | null; marker: "scene" | "texting" | null; scene: string | null; via: string | null; ideas: unknown; idea_draws: number | null };
 
 const said = (text: string, max = 400) => {
@@ -189,7 +195,7 @@ export async function companionIdeas(
   env: Record<string, string | undefined> = process.env,
 ): Promise<({ ok: true } & CompanionIdeas) | CompanionFail> {
   const t = (
-    await db.query<ThreadRow>(`select id, character_id, paused_at, scene, roleplay from companion_threads where id = $1 and user_id = $2`, [threadId, userId])
+    await db.query<ThreadRow>(`select id, character_id, paused_at, scene, roleplay, lang from companion_threads where id = $1 and user_id = $2`, [threadId, userId])
   ).rows[0];
   if (!t || !(await companionEligible(db, userId, t.character_id))) return NOT_FOUND;
   if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
@@ -205,17 +211,16 @@ export async function companionIdeas(
   if (!reply || reply.role !== "character") return { ok: true, ...NONE };
   const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [t.character_id])).rows[0]?.name;
   if (!name) return NOT_FOUND;
+  const spoken = rows.flatMap((r) => (r.role === "system" ? [] : [r.text])).toReversed();
+  const lang = languagesIn(spoken, isLocale(t.lang) ? t.lang : null).at(-1) ?? "en";
   // Read back through the checks: what passed then may not now.
-  const kept = storedIdeas(reply.ideas).filter((i) => ideaOk(i.text));
+  const kept = storedIdeas(reply.ideas).filter((i) => ideaOk(i.text, lang));
   const draws = Number(reply.idea_draws ?? 0);
   const answer = (ideas: CompanionIdea[], drawn: number) => ({ ok: true as const, for: reply.id, ideas, more: drawn < IDEA_DRAWS });
   if ((draws > 0 && !opts.again) || draws >= IDEA_DRAWS) return answer(kept, draws);
   // Out of replies: nothing they could send, so nothing to suggest (the page shows the plan or the sign-up instead).
   const allowance = await companionAllowance(db, userId, now, env, { guest: opts.guest === true });
   if (!allowance.unlimited && (allowance.left ?? 0) <= 0) return { ok: true, ...NONE };
-  // The ideas are in English, and so are the checks they go through: not for a conversation in another language.
-  const theirs = rows.find((r) => r.role === "user");
-  if (theirs && isNotEnglish(theirs.text)) return { ok: true, ...NONE };
   const model = await companionIdeasWriter(db);
   if (!model) return { ok: true, ...NONE };
   // The draw is claimed before the writer is asked, so two asks at once can't draw past the cap (or twice for the first).
@@ -229,7 +234,7 @@ export async function companionIdeas(
   if (!claimed) {
     // Someone else's ask drew first: what's kept now is the answer.
     const row = (await db.query<{ ideas: unknown; idea_draws: number | null }>(`select ideas, idea_draws from companion_messages where id = $1 and thread_id = $2`, [reply.id, threadId])).rows[0];
-    return answer(storedIdeas(row?.ideas).filter((i) => ideaOk(i.text)), Number(row?.idea_draws ?? IDEA_DRAWS));
+    return answer(storedIdeas(row?.ideas).filter((i) => ideaOk(i.text, lang)), Number(row?.idea_draws ?? IDEA_DRAWS));
   }
   const scene = t.scene && reply.scene ? t.scene : null;
   const terms = scene && t.roleplay ? roleplayView(t.roleplay, name) : null;
@@ -239,6 +244,7 @@ export async function companionIdeas(
     place: scene ? venueName(scene) : null,
     roleplay: terms ? { title: terms.title, part: terms.you_play || null } : null,
     lines: threadLines(rows, name),
+    lang,
   };
   const started = Date.now();
   const usage: Usage[] = [];
@@ -257,6 +263,7 @@ export async function companionIdeas(
     again: draws > 0 || undefined,
     scene: thread.register === "scene" || undefined,
     guest: opts.guest === true || undefined,
+    lang: lang === "en" ? undefined : lang,
     cost: cost || undefined,
     ms: Date.now() - started,
   });

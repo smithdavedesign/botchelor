@@ -15,7 +15,7 @@ import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { feelingsCue, feelingsSystemLines, parseFeelings, type Feelings, type Temperament } from "./feelings";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { calledNames, ownLabel, shortName } from "./names";
-import { didAndSaid, escapeRegExp, mentions, SIGN } from "./text";
+import { didAndSaid, escapeRegExp, mentions, wordsIn } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
 export const RECENT_TURNS = 20;
@@ -1140,12 +1140,6 @@ export function houseBlock(lines: readonly string[] | null | undefined): string[
   return out;
 }
 
-/** Japanese and Chinese put no space between their words, so where one ends is read from a dictionary. */
-const UNSPACED = new Intl.Segmenter("ja", { granularity: "word" });
-const wordsOf = (s: string): string[] =>
-  SIGN.test(s)
-    ? [...UNSPACED.segment(s.toLowerCase())].flatMap((w) => (w.isWordLike ? [w.segment] : []))
-    : s.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
 const nGrams = (w: readonly string[], n: number) => new Set(w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" ")));
 const fiveGrams = (w: readonly string[]) => nGrams(w, 5);
 
@@ -1155,12 +1149,12 @@ const fiveGrams = (w: readonly string[]) => nGrams(w, 5);
  * well under repeatsEarlier's bar): six words in a row in common, or two in five of its three-word runs.
  */
 export function tooCloseTo(line: string, passedOn: readonly string[]): boolean {
-  const mine = wordsOf(line);
+  const mine = wordsIn(line);
   const sixes = nGrams(mine, 6);
   const threes = nGrams(mine, 3);
   if (threes.size < 2) return false;
   return passedOn.some((p) => {
-    const theirs = wordsOf(p);
+    const theirs = wordsIn(p);
     const theirSixes = nGrams(theirs, 6);
     for (const g of sixes) if (theirSixes.has(g)) return true;
     const theirThrees = nGrams(theirs, 3);
@@ -1176,10 +1170,10 @@ export function tooCloseTo(line: string, passedOn: readonly string[]): boolean {
  * "don't repeat" list). Short lines ("Ha, fair.") never count.
  */
 export function repeatsEarlier(line: string, earlier: readonly string[]): boolean {
-  const grams = fiveGrams(wordsOf(line));
+  const grams = fiveGrams(wordsIn(line));
   if (grams.size < 3) return false;
   return earlier.some((e) => {
-    const theirs = fiveGrams(wordsOf(e));
+    const theirs = fiveGrams(wordsIn(e));
     let shared = 0;
     for (const g of grams) if (theirs.has(g)) shared++;
     return shared / grams.size >= 0.6;

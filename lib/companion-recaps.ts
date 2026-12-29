@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import type { Model } from "./model";
 import { crisisIntent } from "./crisis";
+import { notesLanguage } from "./chat-language";
 import { jsonOf, SESSION_GAP_HOURS, type PromptRecap } from "./companion-prompt";
-import { keepFromSitting, knownSelf, openLoops, overlap, words, type OpenLoop } from "./companion-ledger";
+import { keepFromSitting, knownSelf, openLoops, overlap, words, type OpenLoop, type SittingDrawn } from "./companion-ledger";
+import { LANGUAGE_NAMES, type LanguageCode } from "./language";
 import { cosine, embed, embedModel } from "./originality-concept";
 import { meaningBonus, memoryEmbedOn, RECALL_TIMEOUT_MS } from "./recall";
 
@@ -64,7 +66,7 @@ Lines marked [roleplay: …] are a game they played: the recap notes it as a gam
  * follow-up pass reads shorter ones, lib/follow-up-texts-pass.ts: "my interview is Friday, wish me luck" is two).
  */
 export async function updateRecaps(db: Db, threadId: string, name: string, model: Model, now: Date = new Date(), min: number = RECAP_MIN_MESSAGES): Promise<number> {
-  const t = (await db.query<{ recaps_upto: string | null }>(`select recaps_upto from companion_threads where id = $1`, [threadId])).rows[0];
+  const t = (await db.query<{ recaps_upto: string | null; lang: string | null; practice: unknown }>(`select recaps_upto, lang, practice from companion_threads where id = $1`, [threadId])).rows[0];
   if (!t) return 0;
   const { rows } = await db.query<RecapMessage>(
     `select role, text, created_at, roleplay from (
@@ -93,7 +95,8 @@ export async function updateRecaps(db: Db, threadId: string, name: string, model
       if (drawn >= RECAPS_PER_DRAW) break;
       drawn++;
       const open = await openLoops(db, threadId);
-      const drew = await drawRecap(sitting, name, model, open, await knownSelf(db, threadId));
+      const lang = notesLanguage(sitting.flatMap((m) => (m.role === "user" ? [m.text] : [])), t);
+      const drew = await drawRecap(sitting, name, model, open, await knownSelf(db, threadId), lang);
       if (drew === undefined) break; // the call failed: try this sitting again next time
       const text = drew.text;
       await keepFromSitting(db, threadId, { from: sitting[0].created_at, to: end }, drew, open, now);
@@ -122,10 +125,14 @@ export async function updateRecaps(db: Db, threadId: string, name: string, model
 
 const setUpto = (db: Db, threadId: string, at: string) => db.query(`update companion_threads set recaps_upto = $2 where id = $1`, [threadId, at]);
 
-type Drawn = { text: string; self?: unknown; loops?: unknown; done?: unknown };
+type Drawn = { text: string } & SittingDrawn;
+
+/** For a chat in another language: its notes in it, and once more in English for the checks (lib/companion-ledger.ts mayKeep). */
+const notesTwice = (lang: LanguageCode) =>
+  `\nThey talk in ${LANGUAGE_NAMES[lang]}: write "recap", "about_self" and the follow-ups' "text" in it, the way a native speaker would note them down. Then add a fifth part, "english": {"recap":"...","about_self":["..."],"follow_ups":["..."]}, all of it once more in English, in the same order, with nothing softened or left out.`;
 
 /** One sitting's draw: the recap ("" when nothing usable) and the rest, or undefined when the call failed. */
-async function drawRecap(sitting: readonly RecapMessage[], name: string, model: Model, open: readonly OpenLoop[], self: readonly string[]): Promise<Drawn | undefined> {
+async function drawRecap(sitting: readonly RecapMessage[], name: string, model: Model, open: readonly OpenLoop[], self: readonly string[], lang: LanguageCode): Promise<Drawn | undefined> {
   const lines = sitting
     .slice(-SITTING_LINES)
     .map((m) => `${m.roleplay ? `[roleplay: ${m.roleplay}] ` : ""}${m.role === "user" ? "Them" : name}: ${m.text.replace(/\s+/g, " ").slice(0, 600)}`);
@@ -139,18 +146,22 @@ async function drawRecap(sitting: readonly RecapMessage[], name: string, model: 
   try {
     raw = await model.complete(
       [
-        { role: "system", content: RECAP_PROMPT(name) },
+        { role: "system", content: `${RECAP_PROMPT(name)}${lang === "en" ? "" : notesTwice(lang)}` },
         { role: "user", content: context },
       ],
-      { temperature: 0.2, maxTokens: 600 },
+      { temperature: 0.2, maxTokens: lang === "en" ? 600 : 1200 },
     );
   } catch {
     return undefined;
   }
-  const got = (jsonOf(raw) ?? {}) as { recap?: unknown; about_self?: unknown; follow_ups?: unknown; done?: unknown };
+  type Parts = { recap?: unknown; about_self?: unknown; follow_ups?: unknown };
+  const got = (jsonOf(raw) ?? {}) as Parts & { done?: unknown; english?: Parts };
   const text = (typeof got.recap === "string" ? got.recap : "").replace(/\s+/g, " ").trim().slice(0, RECAP_MAX);
+  const english = typeof got.english?.recap === "string" ? got.english.recap : "";
   // Like the rolling summary, never a note on someone's mental health.
-  return { text: text.length < 10 || crisisIntent(text) ? "" : text, self: got.about_self, loops: got.follow_ups, done: got.done };
+  const kept = text.length >= 10 && !crisisIntent(text) && (lang === "en" || (english.length > 0 && !crisisIntent(english)));
+
+  return { text: kept ? text : "", self: got.about_self, loops: got.follow_ups, done: got.done, lang, english: { self: got.english?.about_self, loops: got.english?.follow_ups } };
 }
 
 /** Older recaps a message can bring back, and how well it has to match one (a full word overlap scores 6). */

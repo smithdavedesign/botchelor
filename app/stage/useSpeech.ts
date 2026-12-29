@@ -47,8 +47,11 @@ function hash(s: string): number {
 const NATURAL = /\b(natural|neural|enhanced|premium)\b/i;
 const GOOD = /\b(google|samantha|ava)\b/i;
 
+/** The device's voices for a language ("es": its es-ES and es-MX ones). */
+const speaking = (voices: readonly SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice[] => voices.filter((v) => v.lang.toLowerCase().split(/[-_]/)[0] === lang);
+
 /**
- * A character's voice among the device's English ones, always the same one. The kind is the shared rule's
+ * A character's voice among the device's ones for a language, always the same one. The kind is the shared rule's
  * (lib/voice-side.ts voiceSide): a woman's voice for a woman, a man's for a man. With no voice the names say is that
  * kind, one the names say nothing of, never one of the other kind while there's another; a fun or child's voice never.
  * Of those, the most natural there is.
@@ -120,7 +123,7 @@ export function useSpeech() {
       // Storage blocked: off, as by default.
     }
     const load = () => {
-      voices.current = synth.getVoices().filter((v) => /^en([-_]|$)/i.test(v.lang));
+      voices.current = synth.getVoices();
     };
     load();
     synth.addEventListener?.("voiceschanged", load);
@@ -131,13 +134,11 @@ export function useSpeech() {
   }, []);
 
   /** One utterance in this character's voice. */
-  const utter = useCallback((text: string, who: Speaker) => {
+  const utter = useCallback((text: string, who: Speaker, lang = "en") => {
     const u = new SpeechSynthesisUtterance(text);
-    const v = voiceFor(voices.current, who);
-    if (v) {
-      u.voice = v;
-      u.lang = v.lang;
-    }
+    const v = voiceFor(speaking(voices.current, lang), who);
+    if (v) u.voice = v;
+    u.lang = v?.lang ?? lang;
     // Two characters on the same device voice still sound apart.
     const h = hash(who.id);
     u.pitch = 0.9 + (h % 21) / 100;
@@ -146,13 +147,11 @@ export function useSpeech() {
   }, []);
 
   /** One utterance in the narrator's voice (never one of `cast`'s when the device has another). */
-  const utterNarrator = useCallback((text: string, cast: readonly Speaker[]) => {
+  const utterNarrator = useCallback((text: string, cast: readonly Speaker[], lang: string) => {
     const u = new SpeechSynthesisUtterance(text);
-    const v = narratorVoice(voices.current, cast);
-    if (v) {
-      u.voice = v;
-      u.lang = v.lang;
-    }
+    const v = narratorVoice(speaking(voices.current, lang), cast);
+    if (v) u.voice = v;
+    u.lang = v?.lang ?? lang;
     u.pitch = NARRATOR_PITCH;
     u.rate = NARRATOR_RATE;
     return u;
@@ -161,10 +160,11 @@ export function useSpeech() {
   /**
    * Reads parts in order now, each in its own voice (the narrator's, then a character's, and so on: lib/narrator.ts),
    * and resolves once the last is said, or it's stopped. Sentence by sentence, as speakAll, and with a timer in case
-   * the end never comes. `cast`: everyone in the scene, so the narrator never sounds like one of them.
+   * the end never comes. `cast`: everyone in the scene, so the narrator never sounds like one of them. `lang`: what
+   * it's written in.
    */
   const speakParts = useCallback(
-    (parts: readonly SpeechPart[], cast: readonly Speaker[]): Promise<void> => {
+    (parts: readonly SpeechPart[], cast: readonly Speaker[], lang = "en"): Promise<void> => {
       const said = parts.filter((p) => p.text.trim());
       if (typeof window === "undefined" || !("speechSynthesis" in window) || !said.length) return Promise.resolve();
       const synth = window.speechSynthesis;
@@ -184,7 +184,7 @@ export function useSpeech() {
         // In case the end never comes: about a word and a half a second (the narrator reads slower), and some slack. Too
         // short, and the theater went on while a line was still being read, cutting it off (2026-12-10).
         const timer = setTimeout(finish, (words / 1.5) * 1000 + 5000);
-        const all = said.flatMap((p) => (p.text.match(/[^.!?…]+[.!?…]*["'”’)]*\s*/g) ?? [p.text]).map((t) => t.trim()).filter(Boolean).map((t) => (p.who ? utter(t, p.who) : utterNarrator(t, cast))));
+        const all = said.flatMap((p) => (p.text.match(/[^.!?…]+[.!?…]*["'”’)]*\s*/g) ?? [p.text]).map((t) => t.trim()).filter(Boolean).map((t) => (p.who ? utter(t, p.who, lang) : utterNarrator(t, cast, lang))));
         // Kept until they're said: Safari lets go of an utterance nothing holds, and its end never comes.
         held.current = all;
         // Only the last one's end (or error) ends the line: one sentence that errors doesn't cut off the ones after it.

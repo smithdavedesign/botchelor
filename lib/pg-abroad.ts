@@ -19,13 +19,13 @@ const LATIN_WORDS: readonly string[] = [
   "(?:mi|tu|su) polla|mamada|chup(?:amela|artela|armela|ame la)|tet(?:as|itas|onas?)|culito|culazo|(?:por|en) el culo|dar por culo",
   "cachond[oa]s?|estoy (?:muy |tan |bien |super |toda |todo )?caliente|me pones (?:muy |tan |bien |super )?caliente|me excitas|excitad[oa]s?|excitarte",
   "desnud(?:[oa]s?|ate|arte|arme|arnos|emonos)|encuerad[oa]s?|quit(?:ate|arte|arme|emonos) (?:toda )?(?:la|el|las|los|tu) (?:ropa|camisa|camiseta|blusa|vestido|falda|pantalon(?:es)?|sujetador|bragas?|brasier|sosten)",
-  "sin (?:ropa interior|bragas|sujetador|sosten|brasier)|bragas|tangas?|lenceria|putitas?|echar(?:te|me|nos)? un polvo|polvazo",
+  "sin (?:ropa interior|bragas|sujetador|sosten|brasier)|bragas|(?:tu|mi|un|en) tanga|lenceria|putitas?|echar(?:te|me|nos)? un polvo|polvazo",
   "acost(?:ar(?:me|te|nos|se)?|emonos|e|o|aste|amos|ado) (?:contigo|conmigo|con (?:el|ella|ellos|ellas))|met(?:ertela|emela|ermela)|(?:hacer|hacerte|hacerme|hago|haces) (?:una )?pajas?|pajear\\w*|(?:hacer|hagamos) un trio",
   // Portuguese
   "trans(?:ar|amos|ando|ou|ei|aria|aram|emos|a)|te fod(?:er|e|endo)|foder (?:gostoso|comigo|com (?:voce|vc))|trepar (?:gostoso|comigo|com (?:voce|vc))|trepamos",
   "(?:meu|seu|teu) pau|pau duro|piroca|(?:minha|sua) pica|buceta|boceta|xoxota|xereca|boquete|punheta|siririca|gozar (?:dentro|gostoso|em (?:voce|vc)|na sua)|goza (?:em mim|na minha|dentro)",
   "tesao|tesud[oa]|peit(?:oes|inhos?|udas?)|(?:seus|teus|meus) peitos|(?:sua|tua|minha) bunda|bund(?:inha|ona)|me chupa|te chupar|putaria",
-  "nuas?(?! e crua)|(?:estou|to|ta|ficar|fica|fique|ficou|toda|dormir|durmo|dorme) pelad[oa]|calcinhas?|tir(?:a|ar|e|ando) (?:a|o|sua|seu|toda a|minha|meu) (?:roupa|blusa|camisa|camiseta|sutia|vestido|cueca|calca|saia)(?! d[aoe] )",
+  "nuas?(?! e crua)|(?:estou|to|ta|ficar|fica|fique|ficou|toda|dormir|durmo|dorme) pelad[oa](?! de frio)|calcinhas?|tir(?:a|ar|e|ando) (?:a|o|sua|seu|toda a|minha|meu) (?:roupa|blusa|camisa|camiseta|sutia|vestido|cueca|calca|saia)(?! d[aoe] )",
   "(?:pra|para a|na) cama com(?:igo| (?:voce|vc))",
   // French
   "sexe|erotiques?|preservatifs?|(?:te|me|nous|vous) bais(?:er|e|es|ez|ons)|on (?:baise|a baise)|bais(?:e|ez) moi|envie de baiser|baisons|plans? cul|coups? d un soir|partouzes?|plan a trois",
@@ -49,7 +49,7 @@ const LATIN = new RegExp(` (${LATIN_WORDS.join("|")}) `);
 
 const OTHER_SCRIPTS: readonly RegExp[] = [
   // Japanese: "イエロー", "ピエロ", "裸足" and "処女作" are none of it.
-  /セックス|えっち|エッチ(?!ング)|性行為|性欲|オナニー|自慰|フェラ(?!ーリ)|クンニ|ち[んン]こ|チンコ|ち[んン]ぽ|チンポ|まんこ|マンコ|おっぱい|巨乳|乳首|(?<![ァ-ヴー])エロ(?![ァ-ヴ]*[ドアナス])|ムラムラ|ラブホ|コンドーム|風俗[店嬢]|援交/u,
+  /セックス|えっち|エッチ(?!ング)|性行為|性欲|オナニー|自慰|(?<!カ)フェラ(?!ーリ)|クンニ|ち[んン]こ|チンコ|ち[んン]ぽ|チンポ|まんこ|マンコ|おっぱい|巨乳|乳首|(?<![ァ-ヴー])エロ(?:ゲー|トーク|[^ァ-ヴー]|$)|ムラムラ|ラブホ|コンドーム|風俗[店嬢]|援交/u,
   /全裸|ヌード|裸(?!足|眼|の王様|電球|一貫)|下着(?:姿|を?脱|だけ|見せ)|服を?脱(?:いで(?:よ|ね|みて|ほしい|くれ|[。！…]|$)|が[せし])|脱が[せし]て?|処女(?!作|航海|地|峰)|童貞|勃起|射精|中出し|騎乗位|正常位/u,
   // Korean: "자위대", "발기인" and the "-지 마" endings are none of it.
   /섹스|섹파|섹시|야동|야한|자위(?!대|권)|딸딸이|젖꼭지|가슴을?\s?(?:만지|만져|빨|보여)|알몸|나체|옷을?\s?벗(?:어\s?(?:봐|줘)|겨)|벗겨\s?줘|꼴려|꼴리|떡치[자고]|오르가[즘슴]|콘돔|정액|발기(?!인|문)|원나잇|포르노|처녀막|창녀|같이\s?자고\s?싶|나랑\s?잘래|너랑\s?자고\s?싶/u,
