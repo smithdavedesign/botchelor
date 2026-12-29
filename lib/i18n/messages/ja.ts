@@ -1156,7 +1156,7 @@ const catalog: Catalog = {
     "{name}, afterwards:": "{name}、デートのあと：",
     "{name} will text you about it.": "{name}からこのことでメッセージが届きます。",
     "Opening…": "開いています…",
-    "Openness to new things": "新しいことへの柔軟さ",
+    "Openness to new things": "柔軟さ",
     "Opinions they really hold. On a date they argue for them, and when one collides with the other person's, the night has a fight worth watching. On their card.": "本気でそう思っている意見です。デートでもゆずらないので、相手の持論とぶつかれば、見ごたえのある言い合いになります。カードに表示されます。",
     "Opinions {name} really holds. On a date they argue for them, and when one collides with the other person's, the night has a fight worth watching. On their card.": "{name}が本気でそう思っている意見です。デートでもゆずらないので、相手の持論とぶつかれば、見ごたえのある言い合いになります。カードに表示されます。",
     "Opposite sides: a knight and a dragon, rival houses, hero and villain.": "敵同士の立場。騎士とドラゴン、対立する名家、ヒーローと悪役。",

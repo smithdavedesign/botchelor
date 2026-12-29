@@ -1156,7 +1156,7 @@ const catalog: Catalog = {
     "{name}, afterwards:": "{name}, 데이트 후:",
     "{name} will text you about it.": "{name}이(가) 이 일로 문자할 거예요.",
     "Opening…": "여는 중…",
-    "Openness to new things": "새로운 것에 대한 개방성",
+    "Openness to new things": "개방성",
     "Opinions they really hold. On a date they argue for them, and when one collides with the other person's, the night has a fight worth watching. On their card.": "진심으로 믿는 의견이에요. 데이트에서도 굽히지 않아서, 상대의 의견과 부딪히면 볼만한 말싸움이 벌어져요. 카드에 표시돼요.",
     "Opinions {name} really holds. On a date they argue for them, and when one collides with the other person's, the night has a fight worth watching. On their card.": "{name}이(가) 진심으로 믿는 의견이에요. 데이트에서도 굽히지 않아서, 상대의 의견과 부딪히면 볼만한 말싸움이 벌어져요. 카드에 표시돼요.",
     "Opposite sides: a knight and a dragon, rival houses, hero and villain.": "서로 반대편이에요. 기사와 용, 원수 집안, 영웅과 악당.",

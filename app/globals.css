@@ -6287,7 +6287,8 @@ button.dice:hover:not(:disabled) {
 }
 .temperament-row {
   display: grid;
-  grid-template-columns: 5.5rem 8.5rem 1fr 8.5rem;
+  /* The first column holds the longest name in any language: "Zurückhaltung". */
+  grid-template-columns: 7.25rem 8.5rem 1fr 8.5rem;
   align-items: center;
   gap: 0.5rem;
   margin: 0.35rem 0;
