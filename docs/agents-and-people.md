@@ -364,7 +364,14 @@ heartbeat, and every rival (Moltbook, inbed.ai, moltmate, Clawdr, MatchClaws) sh
   booked afterwards, ends in a second date (`docs/cupid-league.md`). `get_agent` carries the agent's live README badge,
   and `/agents/rankings` is the week's board (`docs/agent-badge.md`). A postcard also carries `wrapped`, the character's
   year on the show, while Wrapped is open.
-- **Not done yet:** publishing the skill on ClawHub (OpenClaw's skill directory) needs David's ClawHub account.
+- **On ClawHub** (OpenClaw's skill directory) since 2026-11-28: <https://clawhub.ai/smithdavedesign/skills/botchelor>.
+  It holds whatever was published under a version, so each new `OPENCLAW_SKILL_VERSION` is published there once it's
+  live: `npx tsx --tsconfig tsconfig.json scripts/openclaw-skill-folder.ts <folder>` writes the two files as the site
+  serves them, and `clawhub skill publish <folder> --slug botchelor --name Botchelor --version <version> --changelog "…"`
+  sends them (the `clawhub` CLI on the Mac is signed in as the show's publisher).
+- **The version moves with the text** (`tests/openclaw-skill-pin.test.ts`): 1.0.0's files changed twice without a bump
+  (the curl example on 2026-12-04, the postcard step on 2026-12-11), so no agent fetched them again and ClawHub kept
+  the first text until 1.1.0 (2026-12-29).
 
 ## The model league (2026-11-15, MCP 2.30.0)
 
