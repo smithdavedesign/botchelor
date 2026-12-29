@@ -1,9 +1,12 @@
+import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { llmsText } from "@/lib/agents";
 import { LOCALES } from "@/lib/i18n/locales";
 import { english } from "@/lib/i18n/translate";
 import { CASTS, castWith, freeHue, freeName, STAND_INS } from "@/lib/relationship-chart/casts";
 import { ChartDesk, type Fresh } from "@/lib/relationship-chart/desk";
 import { bothWays, joinedBy, moved, named, withKind, without, withWords } from "@/lib/relationship-chart/edits";
+import { examplePicture, linkSample } from "@/lib/relationship-chart/example";
 import { KIND, KINDS } from "@/lib/relationship-chart/kinds";
 import { fromLink, toLink } from "@/lib/relationship-chart/link";
 import { fromList, toList } from "@/lib/relationship-chart/list";
@@ -12,7 +15,7 @@ import { arranged, clearSpot, emptySpot, kept, tidied, type Arranged } from "@/l
 import { faultsIn, sceneOf } from "@/lib/relationship-chart/scene";
 import { measured } from "@/lib/relationship-chart/sizes";
 import { soundsLike } from "@/lib/relationship-chart/sounds";
-import { cutShort, initialOf, letters } from "@/lib/relationship-chart/text";
+import { cutShort, initialOf, letters, linesOf } from "@/lib/relationship-chart/text";
 import { charted, handIn, IN_ENGLISH, readerIn, told } from "./chart-hand";
 
 const hand = handIn(IN_ENGLISH);
@@ -288,6 +291,24 @@ describe("a link", () => {
     expect(told(fromLink("#Mira -> Rafe: keeps it under_wraps", IN_ENGLISH)!.chart)).toEqual(["Mira -> Rafe [own] keeps it under_wraps"]);
   });
 
+  it.each(LOCALES)("can be written the way the page shows it, in %s", (locale) => {
+    const reader = readerIn(locale);
+    const read = fromLink(linkSample(reader.t), reader);
+
+    expect(read?.problems).toEqual([]);
+    expect(read?.chart.title).toBe(reader.t("My characters"));
+    expect(read?.chart.ties.map(({ kind, both }) => [kind, both])).toEqual([["crush", false], ["rivals", true]]);
+    expect(read?.chart.people).toHaveLength(3);
+  });
+
+  it("is written right where assistants read how to make one (/llms.txt)", () => {
+    const [, link] = llmsText("https://botchelor.com").match(/botchelor\.com\/tools\/relationship-chart(#[^`]+)`/) ?? [];
+    const read = fromLink(link, IN_ENGLISH);
+
+    expect(told(read!.chart)).toEqual(["Mira -> Rafe [crush]", "Rafe -> Mira [trust] only trusts", "Mira <-> Dex [rivals]"]);
+    expect(read).toMatchObject({ problems: [], chart: { title: "My cast" } });
+  });
+
   it("reads a kind's own words in the language of whoever opens it", () => {
     const plain = { ...charted("Mira -> Rafe: loves"), title: "" };
     const back = fromLink(toLink(plain, tidied(plain, hand).ways), readerIn("es"));
@@ -307,6 +328,12 @@ describe("a link", () => {
     expect(odd?.ways).toBeNull();
     expect(odd?.chart.hand).toBe(false);
     expect(odd?.chart.people.map((p) => p.hue)).toEqual([0, 1]);
+  });
+});
+
+describe("the finished chart to look at", () => {
+  it.each(LOCALES)("is there in %s", (locale) => {
+    expect(existsSync(new URL(`../public${examplePicture(locale)}`, import.meta.url))).toBe(true);
   });
 });
 
@@ -497,6 +524,22 @@ describe("words", () => {
 
       for (const words of [KIND[kind].words, KIND[kind].both]) expect(told(charted(`Mira -> Rafe: ${t(words)}`, readerIn(locale))), `${locale} ${words}`).toEqual([expect.stringContaining(`[${kind}]`)]);
     }
+  });
+
+  it("break where a phrase starts in Japanese, not in the middle of a word", () => {
+    const even = (text: string) => letters(text).length;
+    const inTwo = ["地図を任せている", "手紙を隠している", "兄妹みたいにけんか", "こっそりおやつをあげる", "一度だけ母さんと呼んだ", "全部知っている", "マレン・ヴェイル夫人", "うちの子相関図"].map((text) => linesOf(text, "", 2, even)?.lines);
+
+    expect(inTwo).toEqual([
+      ["地図を", "任せている"],
+      ["手紙を", "隠している"],
+      ["兄妹みたいに", "けんか"],
+      ["こっそり", "おやつをあげる"],
+      ["一度だけ", "母さんと呼んだ"],
+      ["全部", "知っている"],
+      ["マレン・", "ヴェイル夫人"],
+      ["うちの子", "相関図"],
+    ]);
   });
 
   it("are cut between letters as people see them, at a word's end where that costs little", () => {

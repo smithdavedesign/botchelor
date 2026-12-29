@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return pageMetadata({
     title: t("Free OC tools: names, ships and chemistry · Botchelor"),
-    description: t("Free tools for original characters: random OCs, names, places, questions, ship names, tropes, relationship charts and a compatibility test. No sign-up, no AI."),
+    description: t("Free tools for original characters: random OCs, names, places, questions, ship names, tropes, relationship charts, compatibility test. No sign-up, no AI."),
     path: TOOLS_PATH,
     // Its own card beside it (app/tools/opengraph-image.tsx).
     image: null,

@@ -1,4 +1,5 @@
 /** Letters, and how a name or an arrow's words break into lines, in any of the site's languages. */
+import { phraseStarts } from "./japanese";
 import type { Hand } from "./model";
 
 type Ruler = Hand["width"];
@@ -39,8 +40,11 @@ const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001-\u
 const NEVER_FIRST = /^[、。，．・：；！？!?,.:;)\]}」』）】〉》ー々ゝゞぁぃぅぇぉっゃゅょァィゥェォッャュョ…’”]$/;
 const NEVER_LAST = /^[「『（【〈《([{“‘]$/;
 
-/** A piece of a text no line breaks inside, and whether a space came before it. */
-type Piece = { text: string; gap: boolean };
+/** How much worse a break is in the middle of a word, as a share of the line's width. */
+const TORN = 0.55;
+
+/** A piece of a text no line breaks inside, whether a space came before it, and what breaking before it costs. */
+type Piece = { text: string; gap: boolean; torn: number };
 
 /** The pieces a text may break between: words, what follows a hyphen, single kanji and kana. */
 function pieces(text: string): Piece[] {
@@ -48,6 +52,7 @@ function pieces(text: string): Piece[] {
 
   for (const word of text.trim().split(/\s+/).filter(Boolean)) {
     const inWord: string[] = [];
+    const starts = UNSPACED.test(word) ? phraseStarts(word) : null;
 
     if (UNSPACED.test(word)) {
       let run = "";
@@ -68,7 +73,12 @@ function pieces(text: string): Piece[] {
       inWord.push(...(word.match(/[^-–—/]+[-–—/]*|[-–—/]+/g) ?? [word]));
     }
 
-    inWord.forEach((part, i) => out.push({ text: part, gap: i === 0 && out.length > 0 }));
+    let at = 0;
+
+    inWord.forEach((part, i) => {
+      out.push({ text: part, gap: i === 0 && out.length > 0, torn: starts && i > 0 && !starts.has(at) ? TORN : 0 });
+      at += part.length;
+    });
   }
 
   return out;
@@ -84,7 +94,10 @@ const joined = (list: readonly Piece[], from: number, to: number): string => {
 
 export type Lines = { lines: string[]; width: number };
 
-/** The text in exactly `count` lines (one to three), as even as its breaks allow. Null with too few places to break. */
+/**
+ * The text in exactly `count` lines (one to three), as even as its breaks allow, with no word torn unless that makes the
+ * lines much wider. Null with too few places to break.
+ */
 export function linesOf(text: string, font: string, count: number, ruler: Ruler): Lines | null {
   if (count === 1) return { lines: [text], width: ruler(text, font) };
 
@@ -94,17 +107,21 @@ export function linesOf(text: string, font: string, count: number, ruler: Ruler)
   if (total < count) return null;
 
   const wide = (from: number, to: number) => ruler(joined(list, from, to), font);
-  let best: { width: number; cuts: number[] } | null = null;
+  let best: { cost: number; width: number; cuts: number[] } | null = null;
+
+  const consider = (width: number, cuts: number[]) => {
+    const cost = cuts.reduce((sum, cut) => sum + list[cut].torn * width, width);
+
+    if (!best || cost <= best.cost) best = { cost, width, cuts };
+  };
 
   for (let i = 1; i <= total - count + 1; i++) {
     const first = wide(0, i);
 
-    if (best && first >= best.width) break;
+    if (best && first > best.cost) break;
 
     if (count === 2) {
-      const width = Math.max(first, wide(i, total));
-
-      if (!best || width < best.width) best = { width, cuts: [i] };
+      consider(Math.max(first, wide(i, total)), [i]);
 
       continue;
     }
@@ -112,11 +129,9 @@ export function linesOf(text: string, font: string, count: number, ruler: Ruler)
     for (let j = i + 1; j < total; j++) {
       const second = wide(i, j);
 
-      if (best && second >= best.width) break;
+      if (best && second > best.cost) break;
 
-      const width = Math.max(first, second, wide(j, total));
-
-      if (!best || width < best.width) best = { width, cuts: [i, j] };
+      consider(Math.max(first, second, wide(j, total)), [i, j]);
     }
   }
 

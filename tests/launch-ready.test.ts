@@ -93,6 +93,7 @@ const PAGES: Record<(typeof PUBLIC_PATHS)[number] | "/legal", () => Promise<Meta
   "/tools/random-ship-generator": meta(() => import("@/app/tools/random-ship-generator/page")),
   "/tools/oc-chemistry-test": meta(() => import("@/app/tools/oc-chemistry-test/page")),
   "/tools/relationship-trope-generator": meta(() => import("@/app/tools/relationship-trope-generator/page")),
+  "/tools/relationship-chart": meta(() => import("@/app/tools/relationship-chart/page")),
   "/tools/oc-name-generator": meta(() => import("@/app/tools/oc-name-generator/page")),
   "/tools/place-name-generator": meta(() => import("@/app/tools/place-name-generator/page")),
   "/tools/oc-questions": meta(() => import("@/app/tools/oc-questions/page")),

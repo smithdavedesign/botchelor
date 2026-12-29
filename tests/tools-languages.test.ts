@@ -54,6 +54,7 @@ import * as NameStyle from "@/app/tools/oc-name-generator/[style]/page";
 import * as Questions from "@/app/tools/oc-questions/page";
 import * as RandomOcs from "@/app/tools/random-oc-generator/page";
 import * as RandomShips from "@/app/tools/random-ship-generator/page";
+import * as Chart from "@/app/tools/relationship-chart/page";
 import * as Tropes from "@/app/tools/relationship-trope-generator/page";
 import * as TropeMoodPage from "@/app/tools/relationship-trope-generator/[mood]/page";
 import * as ShipNames from "@/app/tools/ship-name-generator/page";
@@ -72,7 +73,7 @@ import { createFromOc, GENDERED, ocSentence, RANDOM_OC_GENRES, randomOcs, tellOc
 import { randomShip, type ShipCastMember } from "@/lib/random-ship";
 import { TROPE_MOODS, TROPES, tropesHref } from "@/lib/relationship-tropes";
 import { ogLocale, staticSitemap } from "@/lib/seo";
-import { CHEMISTRY_TEST_PATH, LOCALIZED_TOOL_PATHS, OC_NAMES_PATH, OC_QUESTIONS_PATH, RANDOM_OC_PATH, RANDOM_SHIP_PATH, SHIP_TOOL_PATH, TOOLS_PATH, TROPES_PATH } from "@/lib/tool-paths";
+import { CHEMISTRY_TEST_PATH, LOCALIZED_TOOL_PATHS, OC_NAMES_PATH, OC_QUESTIONS_PATH, RANDOM_OC_PATH, RANDOM_SHIP_PATH, RELATIONSHIP_CHART_PATH, SHIP_TOOL_PATH, TOOLS_PATH, TROPES_PATH } from "@/lib/tool-paths";
 import { FREE_TOOLS } from "@/lib/tools";
 import { keySets } from "../scripts/i18n-keys";
 import { aBrowser, inUse } from "./in-use";
@@ -109,6 +110,7 @@ const PAGES = new Map<string, Page>([
   [RANDOM_SHIP_PATH, RandomShips],
   [TROPES_PATH, Tropes],
   ...TROPE_MOODS.map((mood): [string, Page] => [tropesHref(mood), TropeMoodPage]),
+  [RELATIONSHIP_CHART_PATH, Chart],
   [CHEMISTRY_TEST_PATH, Chemistry],
 ]);
 
@@ -139,17 +141,18 @@ async function read(address: string, from: { address?: Locale; browser?: Locale 
   return { html, meta: await page.generateMetadata(props()) };
 }
 
-const decoded = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+const decoded = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const structured = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => m[1]);
 
 /**
  * What a person reads or hears of a page: its text and the attributes that hold words, and what its structured data says
- * in words. Not the pieces a ship name is made of ("Junip" and "ex").
+ * in words. Not the pieces a ship name is made of ("Junip" and "ex"), nor an address of ours written out.
  */
 function said(html: string): string {
   const text = html
     .replace(/<script.*?<\/script>/gs, "")
     .replace(/<span class="ship-(?:how|keep-b)".*?<\/span>/g, "")
+    .replace(/botchelor\.com\/[\w/-]+/g, " ")
     .replace(/<[^>]+>/g, " ");
 
   const attributes = [...html.matchAll(/ (?:aria-label|placeholder|alt|title)="([^"]*)"/g)].map((m) => m[1]);

@@ -20,7 +20,9 @@ const ASIDE = "bz_chart_aside";
 const pictureKey = (id: string): string => `bz_chart_face_${id}`;
 
 /** One sign for each: "1" where it's so. */
-const marks = <Item>(list: readonly Item[], so: (item: Item) => boolean | undefined): string => list.map((item) => (so(item) ? "1" : "0")).join("");
+function marks<Item>(list: readonly Item[], so: (item: Item) => boolean | undefined): string {
+  return list.map((item) => (so(item) ? "1" : "0")).join("");
+}
 
 const idsIn = (text: string | null): string[] => new URLSearchParams(text ?? "").get("ids")?.split(",") ?? [];
 

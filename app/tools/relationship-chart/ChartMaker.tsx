@@ -25,7 +25,9 @@ type Ruler = Hand & { /** Another font is there now, so nothing measured before 
 function rulerFor(t: T): Ruler {
   const ctx = document.createElement("canvas").getContext("2d")!;
   const known = new Map<string, number>();
-  const family = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  // The site's own family and not what stands behind it: FONT says what comes next, so kana look the same on the page
+  // and in the saved picture, whose canvas knows no language.
+  const family = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).split(",")[0].trim();
 
   return {
     display: family("--font-display"),

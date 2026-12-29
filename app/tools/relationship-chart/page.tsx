@@ -5,7 +5,7 @@ import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import { pageWords, urlMetaT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
-import { EXAMPLE, EXAMPLE_SIZE, exampleInWords, examplePicture } from "@/lib/relationship-chart/example";
+import { EXAMPLE, EXAMPLE_SIZE, exampleInWords, examplePicture, linkSample, LIST_SAMPLE } from "@/lib/relationship-chart/example";
 import { pageMetadata, toolJsonLd } from "@/lib/seo";
 import { CHEMISTRY_RESULT_PATH, RELATIONSHIP_CHART_PATH } from "@/lib/tool-paths";
 import MoreTools from "../MoreTools";
@@ -95,7 +95,7 @@ export default async function RelationshipChartPage() {
         <section className="card">
           <h2>{t("From a list, or from an assistant")}</h2>
           <p>{t("Under the chart you can paste a list, one feeling to a line. An AI assistant can write it for you: ask for your story's relationships in this form, or for a Mermaid graph.")}</p>
-          <pre className={styles.sample}>{t("Mira -> Rafe: has a crush on\nRafe -> Mira: thinks they're friends\nMira <-> Dex: rivals\nJo")}</pre>
+          <pre className={styles.sample}>{t(LIST_SAMPLE)}</pre>
           <p>
             {fillNodes(t("The same lines make a link: after the {hash}, with {semicolon} between them and {underscore} for a space. {title} adds a title."), {
               // i18n-ok: signs in an address
@@ -108,7 +108,8 @@ export default async function RelationshipChartPage() {
               title: <code>&amp;t=</code>,
             })}
           </p>
-          <pre className={styles.sample}>{`botchelor.com${RELATIONSHIP_CHART_PATH}#Mira->Rafe:_loves;Mira<->Dex:_rivals&t=My_cast`}</pre>
+          {/* i18n-ok: an address, its words in their language (linkSample) */}
+          <pre className={styles.sample}>{`botchelor.com${to(RELATIONSHIP_CHART_PATH)}${linkSample(t)}`}</pre>
         </section>
 
         <section className="card ship-cta">
