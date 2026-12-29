@@ -127,7 +127,7 @@ describe("the language of a reply (replyLanguage)", () => {
     expect(of({ practice: { lang: "de", level: "new", from: "en" } })).toBe("de");
     expect(of({ call: true })).toBe("en");
     // A scene isn't practice, and it isn't a call.
-    expect(of({ practice: { lang: "de", level: "new", from: "en" }, scene: { place: "the pier", roleplay: null } })).toBe("es");
+    expect(of({ practice: { lang: "de", level: "new", from: "en" }, scene: { name: "the pier", prompt: "a wooden pier at dusk" } })).toBe("es");
   });
 
   it("goes by what they write, never by what the character said", () => {
@@ -138,7 +138,7 @@ describe("the language of a reply (replyLanguage)", () => {
     const texting = companionMessages({ ...base, turns: theySaid("holaa qué tal") });
     expect(texting[0]!.content).toContain(languageRule("es", false));
     expect(texting.at(-1)!.content.endsWith(languageCue("es"))).toBe(true);
-    const scene = companionMessages({ ...base, turns: theySaid("holaa qué tal"), scene: { place: "the pier", roleplay: null } });
+    const scene = companionMessages({ ...base, turns: theySaid("holaa qué tal"), scene: { name: "the pier", prompt: "a wooden pier at dusk" } });
     expect(scene[0]!.content).toContain(languageRule("es", true));
   });
 

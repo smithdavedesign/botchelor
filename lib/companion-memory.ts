@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { LEFT_OFF_FACTS, LEFT_OFF_KIND } from "./brought";
-import { notesLanguage } from "./chat-language";
+import { notesIn, notesLanguage } from "./chat-language";
 import { mayKeep, overlap, saysAgain, words } from "./companion-ledger";
 import type { Db } from "./db";
-import { LANGUAGE_NAMES } from "./language";
 import type { Model } from "./model";
 import { COMPANION_GUEST_REPLIES, type CompanionFactView } from "./companion-shared";
 import { checkFamilyTalk, factSaysUnder18 } from "./safety";
@@ -216,7 +215,7 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
   const translated =
     lang === "en"
       ? ""
-      : ` They talk in ${LANGUAGE_NAMES[lang]}: write every "text" in it, the way a native speaker would note it down, and give each fact an "english" too, the same thing in English with nothing softened or left out.`;
+      : ` ${notesIn(lang, `every "text"`)} Give each fact an "english" too, the same thing in English with nothing softened or left out.`;
   let raw: string;
   try {
     raw = await model.complete(

@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import type { Model } from "./model";
 import { noteSaysCrisis } from "./crisis-words";
-import { notesLanguage } from "./chat-language";
+import { notesIn, notesLanguage } from "./chat-language";
 import { jsonOf, SESSION_GAP_HOURS, type PromptRecap } from "./companion-prompt";
 import { keepFromSitting, knownSelf, openLoops, overlap, words, type OpenLoop, type SittingDrawn } from "./companion-ledger";
-import { LANGUAGE_NAMES, type LanguageCode } from "./language";
+import type { LanguageCode } from "./language";
 import { cosine, embed, embedModel } from "./originality-concept";
 import { meaningBonus, memoryEmbedOn, RECALL_TIMEOUT_MS } from "./recall";
 
@@ -129,7 +129,7 @@ type Drawn = { text: string } & SittingDrawn;
 
 /** For a chat in another language: its notes in it, and once more in English for the checks (lib/companion-ledger.ts mayKeep). */
 const notesTwice = (lang: LanguageCode) =>
-  `\nThey talk in ${LANGUAGE_NAMES[lang]}: write "recap", "about_self" and the follow-ups' "text" in it, the way a native speaker would note them down. Then add a fifth part, "english": {"recap":"...","about_self":["..."],"follow_ups":["..."]}, all of it once more in English, in the same order, with nothing softened or left out.`;
+  `\n${notesIn(lang, `"recap", "about_self" and the follow-ups' "text"`)} Then add a fifth part, "english": {"recap":"...","about_self":["..."],"follow_ups":["..."]}, all of it once more in English, in the same order, with nothing softened or left out.`;
 
 /** One sitting's draw: the recap ("" when nothing usable) and the rest, or undefined when the call failed. */
 async function drawRecap(sitting: readonly RecapMessage[], name: string, model: Model, open: readonly OpenLoop[], self: readonly string[], lang: LanguageCode): Promise<Drawn | undefined> {

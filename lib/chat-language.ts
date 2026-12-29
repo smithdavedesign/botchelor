@@ -268,6 +268,9 @@ const SPOKEN_TO: Partial<Record<LanguageCode, string>> = {
 /** Where a word for a person says whether they're a man or a woman, which nobody has told the writer. */
 const GENDERED: ReadonlySet<LanguageCode> = new Set(["es", "pt", "fr", "it", "pl", "ru", "uk", "ar", "he", "hi"]);
 
+/** Languages whose word for "he" and "she" is the same. */
+const NO_HE_OR_SHE: ReadonlySet<LanguageCode> = new Set(["id", "tr"]);
+
 /**
  * The language to keep notes of a chat in (lib/companion-memory.ts, lib/companion-recaps.ts): the one they talk in, or,
  * when that's one they're practising (lib/companion-practice.ts), the one they read the site in.
@@ -278,10 +281,18 @@ export const notesLanguage = (theirs: readonly string[], thread: { lang: string 
   return thread.practice ? (reads ?? "en") : chatLanguage(theirs, reads);
 };
 
+/** For those notes: `what` of the answer is in the chat's language, and how it speaks of the person. */
+export const notesIn = (lang: LanguageCode, what: string): string =>
+  `They talk in ${LANGUAGE_NAMES[lang]}: write ${what} in it, the way a native speaker would note it down. Every name stays spelled as it is here.${
+    NO_HE_OR_SHE.has(lang)
+      ? ""
+      : ` Never guess whether the person is a man or a woman: only their own messages can say it, and until they do write it so that it doesn't show, never "he" or "she". A fact goes without a subject, as in "Is called Toni." and "Works nights."; a longer note uses their name.`
+  }`;
+
 /** For lines the person could send (lib/companion-ideas.ts), in the chat's language. */
 export const theirLinesIn = (lang: LanguageCode): string =>
-  `They're talking in ${LANGUAGE_NAMES[lang]}: write all three in it, the way a native speaker types it to someone they like${SPOKEN_TO[lang] ? ` (${SPOKEN_TO[lang]})` : ""}, never like a translation.${
-    GENDERED.has(lang) ? ` Nobody has said whether the person is a man or a woman: pick words that fit both, and never write two endings ("(e)", "o/a").` : ""
+  `They're talking in ${LANGUAGE_NAMES[lang]}: write all three in it, the way a native speaker types it to someone they like${SPOKEN_TO[lang] ? ` (${SPOKEN_TO[lang]})` : ""}, as casual as the person's own messages and never like a translation.${
+    GENDERED.has(lang) ? ` Unless those messages show whether the person is a man or a woman, pick words that fit both, and never write two endings ("(e)", "o/a").` : ""
   } The JSON's keys stay as they are.`;
 
 /** What the prompt says of the language, with how it answers. `aloud`: face to face in a scene, not texting. */
