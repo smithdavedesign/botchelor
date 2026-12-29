@@ -1,0 +1,142 @@
+/** Letters, and how a name or an arrow's words break into lines, in any of the site's languages. */
+import type { Hand } from "./model";
+
+type Ruler = Hand["width"];
+
+const clusters = "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
+/** The letters as people see them: an emoji with its skin tone is one, and so is a letter with its accent. */
+export const letters = (text: string): string[] => (clusters ? Array.from(clusters.segment(text), (one) => one.segment) : Array.from(text));
+
+/** At most `max` letters of a text. */
+export function cutTo(text: string, max: number): string {
+  const all = letters(text);
+
+  return all.length > max ? all.slice(0, max).join("").trimEnd() : text;
+}
+
+/** Straight quotes as a printer sets them. Only for the drawing: what somebody typed stays as they typed it. */
+export const curled = (text: string): string =>
+  text
+    .replace(/(^|[\s([])"/g, "$1“")
+    .replace(/"/g, "”")
+    .replace(/(^|[\s([])'(?=\S)/g, "$1‘")
+    .replace(/'/g, "’");
+
+/** Kana, kanji and full-width signs: a line may break between any two of them. Korean breaks at its spaces. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001-\u303f\u30fb\u30fc\uff01-\uff60]/u;
+const NEVER_FIRST = /^[、。，．・：；！？!?,.:;)\]}」』）】〉》ー々ゝゞぁぃぅぇぉっゃゅょァィゥェォッャュョ…’”]$/;
+const NEVER_LAST = /^[「『（【〈《([{“‘]$/;
+
+/** A piece of a text no line breaks inside, and whether a space came before it. */
+type Piece = { text: string; gap: boolean };
+
+/** The pieces a text may break between: words, what follows a hyphen, single kanji and kana. */
+function pieces(text: string): Piece[] {
+  const out: Piece[] = [];
+
+  for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+    const inWord: string[] = [];
+
+    if (UNSPACED.test(word)) {
+      let run = "";
+      let last = "";
+
+      for (const letter of letters(word)) {
+        if (run && (UNSPACED.test(letter) || UNSPACED.test(last)) && !NEVER_FIRST.test(letter) && !NEVER_LAST.test(last)) {
+          inWord.push(run);
+          run = "";
+        }
+
+        run += letter;
+        last = letter;
+      }
+
+      if (run) inWord.push(run);
+    } else {
+      inWord.push(...(word.match(/[^-–—/]+[-–—/]*|[-–—/]+/g) ?? [word]));
+    }
+
+    inWord.forEach((part, i) => out.push({ text: part, gap: i === 0 && out.length > 0 }));
+  }
+
+  return out;
+}
+
+const joined = (list: readonly Piece[], from: number, to: number): string => {
+  let text = "";
+
+  for (let i = from; i < to; i++) text += (i > from && list[i].gap ? " " : "") + list[i].text;
+
+  return text;
+};
+
+export type Lines = { lines: string[]; width: number };
+
+/** The text in exactly `count` lines (one to three), as even as its breaks allow. Null with too few places to break. */
+export function linesOf(text: string, font: string, count: number, ruler: Ruler): Lines | null {
+  if (count === 1) return { lines: [text], width: ruler(text, font) };
+
+  const list = pieces(text);
+  const total = list.length;
+
+  if (total < count) return null;
+
+  const wide = (from: number, to: number) => ruler(joined(list, from, to), font);
+  let best: { width: number; cuts: number[] } | null = null;
+
+  for (let i = 1; i <= total - count + 1; i++) {
+    const first = wide(0, i);
+
+    if (best && first >= best.width) break;
+
+    if (count === 2) {
+      const width = Math.max(first, wide(i, total));
+
+      if (!best || width < best.width) best = { width, cuts: [i] };
+
+      continue;
+    }
+
+    for (let j = i + 1; j < total; j++) {
+      const second = wide(i, j);
+
+      if (best && second >= best.width) break;
+
+      const width = Math.max(first, second, wide(j, total));
+
+      if (!best || width < best.width) best = { width, cuts: [i, j] };
+    }
+  }
+
+  if (!best) return null;
+
+  const cuts = [0, ...best.cuts, total];
+
+  return { width: best.width, lines: cuts.slice(1).map((to, i) => joined(list, cuts[i], to)) };
+}
+
+/** One long word with nowhere to break, broken all the same: only for when nothing else fits. */
+export function broken(text: string, font: string, count: number, ruler: Ruler): Lines | null {
+  const all = letters(text);
+
+  if (all.length < count * 2) return null;
+
+  const size = Math.ceil(all.length / count);
+
+  const lines = Array.from({ length: count }, (_, i) =>
+    all
+      .slice(i * size, (i + 1) * size)
+      .join("")
+      .trim(),
+  ).filter(Boolean);
+
+  return { lines, width: Math.max(...lines.map((line) => ruler(line, font))) };
+}
+
+/** What a face without a picture shows: the first letter of the name, or its first sign when it has no letters. */
+export function initialOf(name: string): string {
+  const all = letters(name.trim());
+
+  return (all.find((one) => /[\p{L}\p{N}]/u.test(one)) ?? all[0] ?? "?").toLocaleUpperCase();
+}
