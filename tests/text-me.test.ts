@@ -337,6 +337,15 @@ describe("the text they asked for", () => {
       expect(phone.session).toMatchObject({ uid: user, authenticated: true });
     });
 
+    it("goes where the first email couldn't be sent: they gave the address all the same", async () => {
+      const { user } = await gaveAnAddress();
+      // The day's cap, or the provider down that evening (lib/email-links.ts linkNotSent).
+      await t.db.query(`update email_links set sent = false where user_id = $1`, [user]);
+      mail.length = 0;
+      await pass(la("2026-12-10 18:20"));
+      expect(mail.map((m) => [m.to, m.subject])).toEqual([[ADDRESS, `${NAME} texted you`]]);
+    });
+
     it("sends no second note, however many texts they go on to ask for in that browser", async () => {
       const { user, id } = await gaveAnAddress();
       await pass(la("2026-12-10 18:20"));

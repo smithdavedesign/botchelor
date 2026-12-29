@@ -213,6 +213,8 @@ async function linkFor(
  *    is pressed, and then it's an account's, whose texts come by email like anybody's (lib/email.ts emailNow).
  *  - It's a link like any other: the address's and the visitor's limits hold it (lib/email-links.ts), an address whose
  *    owner turned our email off gets none, and neither does a chat that's closed or paused.
+ *  - It goes where the first email couldn't be sent too (the day's cap, the provider down): they gave the address all
+ *    the same, and this is then the one email it gets.
  *
  * Returns whether it went.
  */
@@ -225,7 +227,7 @@ export async function textIsThere(db: Db, who: { userId: string; threadId: strin
             (select p.locale from companion_prefs p where p.user_id = $1) as locale
        from (select 1) one
        left join lateral (select l.email, l.used_at from email_links l
-                           where l.user_id = $1 and l.thread_id = $2 and l.kind = 'way_back' and l.sent order by l.created_at desc limit 1) newest on true`,
+                           where l.user_id = $1 and l.thread_id = $2 and l.kind = 'way_back' order by l.created_at desc limit 1) newest on true`,
     [who.userId, who.threadId, TEXT_IS_THERE_EMAIL],
   );
 
