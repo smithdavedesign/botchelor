@@ -113,6 +113,7 @@ export function ideasPrompt(t: Pick<IdeasThread, "name" | "register" | "place" |
   const first = shortName(t.name);
   return [
     `You help one person decide what to send next in a conversation they're having with ${t.name}, an AI character on Botchelor, a PG dating show. You are not ${first}, and you never write ${first}'s side.`,
+    `The person shows you the conversation, and their own lines are marked "Me". So the job, the pets, the family and the plans in those lines are the person's own, and they'd say "my dog", never ask ${first} about it. What ${first} has told them is ${first}'s.`,
     t.register === "text"
       ? `They're texting. Write three different text messages the person could send next, each the way they'd type it themselves: first person, casual, no quotation marks. One or two short sentences each, under 20 words.`
       : `They're in a scene together${t.place ? ` (${t.place})` : ""}, imagining it. Write three different things the person could say or do next there, each the way they'd write it themselves: first person, what they say out loud in double quotes and, when it helps, a few words of what they do. One or two short sentences each, under 20 words.`,
@@ -132,7 +133,7 @@ export async function drawIdeas(model: Model, t: IdeasThread, avoid: readonly st
     const raw = await model.complete(
       [
         { role: "system", content: ideasPrompt(t) },
-        { role: "user", content: `The conversation so far:\n${t.lines.join("\n")}${avoid.length ? `\n\nNot these again:\n${avoid.map((a) => `- ${a}`).join("\n")}` : ""}` },
+        { role: "user", content: `Our conversation so far:\n${t.lines.join("\n")}\n\nWhat do I send ${shortName(t.name)} next?${avoid.length ? ` Not these again:\n${avoid.map((a) => `- ${a}`).join("\n")}` : ""}` },
       ],
       { temperature: 0.9, maxTokens: 220, onUsage },
     );
@@ -173,7 +174,7 @@ export function threadLines(rows: readonly Pick<LineRow, "role" | "text" | "acti
       break;
     }
     if (!m.text.trim()) continue;
-    if (m.role === "user") out.push(`The person: ${said(m.text)}`);
+    if (m.role === "user") out.push(`Me: ${said(m.text)}`);
     else if (m.via === "photo") out.push(`${first} sends a photo: ${said(m.text, 200)}`);
     else out.push(`${first}: ${m.action && m.scene ? `(${said(m.action, 120)}) ` : ""}${said(m.text)}`);
   }

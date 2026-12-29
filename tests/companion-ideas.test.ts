@@ -162,6 +162,20 @@ describe("the prompt", () => {
     expect(p).toContain("no asterisks. English.\n");
   });
 
+  it("says whose things are whose: what the person told them is the person's own", () => {
+    expect(ideasPrompt({ ...base, register: "text" })).toContain(`their own lines are marked "Me"`);
+    expect(ideasPrompt({ ...base, register: "text" })).toContain("never ask Rosa about it");
+  });
+
+  it("gives nothing away about the person, and keeps to how they talk", () => {
+    const own = (lang: IdeasThread["lang"]) => ideasPrompt({ ...base, register: "text", lang });
+    expect(own("ja")).toContain('no word for "I"');
+    expect(own("ko")).toContain("whichever the person's own messages are in");
+    expect(own("es")).toContain("Unless those messages show whether the person is a man or a woman");
+    expect(own("es")).toContain("una cita, never una fecha");
+    expect(own("de")).not.toContain("A date with somebody is");
+  });
+
   it("asks for the chat's own language, and then says nothing of English", () => {
     const p = ideasPrompt({ ...base, register: "text", lang: "fr" });
     expect(p).toContain("They're talking in French: write all three in it");
@@ -194,7 +208,7 @@ describe("the thread as the draw reads it (threadLines)", () => {
       ],
       "Rosa Alvarez",
     );
-    expect(lines).toEqual([`(They start a scene: ${venueName(place)}.)`, "The person: Glad you made it", "Rosa: (shakes out an umbrella) This place smells like rain."]);
+    expect(lines).toEqual([`(They start a scene: ${venueName(place)}.)`, "Me: Glad you made it", "Rosa: (shakes out an umbrella) This place smells like rain."]);
   });
 
   it("never reads a text's tag as something done, names a photo, and keeps a story reply's end", () => {
@@ -248,7 +262,7 @@ describe("one draw (drawIdeas)", () => {
 
   it("keeps three in the chat's language, and drops one the writer slipped into English for", async () => {
     const es = { warm: "Qué bien que me lo cuentes.", playful: "¿Y el cactus cómo está? Pregunto por un amigo.", bold: "¿Me lo cuentas con un café el sábado?" };
-    const inSpanish: IdeasThread = { ...thread, lang: "es", lines: ["The person: holaa qué tal", "Rosa: Un día largo en la tienda."] };
+    const inSpanish: IdeasThread = { ...thread, lang: "es", lines: ["Me: holaa qué tal", "Rosa: Un día largo en la tienda."] };
     expect((await drawIdeas(answering(JSON.stringify(es)), inSpanish)).map((i) => i.text)).toEqual([es.warm, es.playful, es.bold]);
     expect((await drawIdeas(answering(JSON.stringify({ ...es, playful: THREE.playful })), inSpanish)).map((i) => i.tone)).toEqual(["warm", "bold"]);
   });

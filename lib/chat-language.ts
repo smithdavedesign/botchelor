@@ -276,6 +276,24 @@ const SPOKEN_TO: Partial<Record<LanguageCode, string>> = {
   zh: "你, never 您",
 };
 
+/** What two people go on, where the first word that comes to mind is the one for a day on the calendar. */
+const A_DATE: Partial<Record<LanguageCode, string>> = {
+  es: "una cita, never una fecha",
+  pt: "um encontro, never uma data",
+  fr: "un rendez-vous or un date, never une date",
+  it: "un appuntamento, never una data",
+  pl: "randka, never data",
+  tr: "buluşma, never tarih",
+  id: "kencan, never tanggal",
+};
+
+/** The same for a line of the person's own, which mustn't say more about them than they have. */
+const THEY_SPEAK: Partial<Record<LanguageCode, string>> = {
+  ...SPOKEN_TO,
+  ja: "casual, as friends text; no word for \"I\", as 俺, 僕 and あたし each say who they are",
+  ko: "반말 or 해요체, whichever the person's own messages are in, to the end of every sentence; never 당신",
+};
+
 /** Where a word for a person says whether they're a man or a woman, which nobody has told the writer. */
 const GENDERED: ReadonlySet<LanguageCode> = new Set(["es", "pt", "fr", "it", "pl", "ru", "uk", "ar", "he", "hi"]);
 
@@ -302,9 +320,12 @@ export const notesIn = (lang: LanguageCode, what: string): string =>
 
 /** For lines the person could send (lib/companion-ideas.ts), in the chat's language. */
 export const theirLinesIn = (lang: LanguageCode): string =>
-  `They're talking in ${LANGUAGE_NAMES[lang]}: write all three in it, the way a native speaker types it to someone they like${SPOKEN_TO[lang] ? ` (${SPOKEN_TO[lang]})` : ""}, as casual as the person's own messages and never like a translation.${
-    GENDERED.has(lang) ? ` Unless those messages show whether the person is a man or a woman, pick words that fit both, and never write two endings ("(e)", "o/a").` : ""
-  } The JSON's keys stay as they are.`;
+  [
+    `They're talking in ${LANGUAGE_NAMES[lang]}: write all three in it, the way a native speaker types it to someone they like${THEY_SPEAK[lang] ? ` (${THEY_SPEAK[lang]})` : ""}, as casual as the person's own messages and never like a translation.`,
+    ...(A_DATE[lang] ? [`A date with somebody is ${A_DATE[lang]}.`] : []),
+    ...(GENDERED.has(lang) ? [`Unless those messages show whether the person is a man or a woman, pick words that fit both, and never write two endings ("(e)", "o/a").`] : []),
+    "The JSON's keys stay as they are.",
+  ].join(" ");
 
 /** What the prompt says of the language, with how it answers. `aloud`: face to face in a scene, not texting. */
 export function languageRule(lang: LanguageCode, aloud: boolean): string {
@@ -313,6 +334,7 @@ export function languageRule(lang: LanguageCode, aloud: boolean): string {
 
   return [
     `You're as at home in ${name} as in English, and ${aloud ? `here you two speak ${name}: what you say and what you do` : `you text this person in ${name}: every message`}, all of it, the way a native speaker your age ${aloud ? "talks" : "texts"}${how ? ` (${how})` : ""}, never like a translation. The same humour, the same voice. Names stay as they are. Say nothing about the language itself.`,
+    ...(A_DATE[lang] ? [`A date with somebody is ${A_DATE[lang]}.`] : []),
     ...(GENDERED.has(lang) ? [`Until they've shown whether they're a man or a woman, pick words that fit both, and never write two endings ("(e)", "o/a").`] : []),
   ].join(" ");
 }
