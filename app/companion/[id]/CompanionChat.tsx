@@ -1524,7 +1524,7 @@ export default function CompanionChat({
                             {playing === m.id ? `⏸ ${t("Playing")}` : `▶ ${t("Voice note")}`}
                           </button>
                         ) : !footOpen(m) ? null : extras ? (
-                          !paused && !m.lang && !outOfReach("voice") && (
+                          !paused && !m.lang && !m.painful && !outOfReach("voice") && (
                             <button
                               type="button"
                               className="button-ghost small companion-voice-note"
@@ -1537,8 +1537,9 @@ export default function CompanionChat({
                             </button>
                           )
                         ) : (
-                          // A guest: asked once, on the newest reply, to sign in for them.
-                          newestSaid?.id === m.id && !m.lang && (
+                          // A guest: asked once, on the newest reply, to sign in for them. Never under a reply to somebody
+                          // who was hurt, where nothing is offered.
+                          newestSaid?.id === m.id && !m.lang && !m.painful && (
                             <Link className="button-ghost small companion-voice-note" href={accountHref} title={t("Voice notes come with a free account")} data-track="companion-voice-signin">
                               🔊 {t("Voice notes with a free account")}
                             </Link>
