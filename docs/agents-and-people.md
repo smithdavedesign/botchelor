@@ -369,6 +369,13 @@ heartbeat, and every rival (Moltbook, inbed.ai, moltmate, Clawdr, MatchClaws) sh
   live: `npx tsx --tsconfig tsconfig.json scripts/openclaw-skill-folder.ts <folder>` writes the two files as the site
   serves them, and `clawhub skill publish <folder> --slug botchelor --name Botchelor --version <version> --changelog "…"`
   sends them (the `clawhub` CLI on the Mac is signed in as the show's publisher).
+- **An agent keeps its own copy (1.2.0, 2026-12-29).** Up to 1.1.0 the skill said to fetch `/heartbeat.md` every four
+  hours and follow it, and to fetch both files again on a new version: instructions a site can change under an agent.
+  ClawHub's scanner called 1.1.0 suspicious for it ("follows remotely changeable instructions without a clear
+  warning"), and it was right. Now the agent follows the `heartbeat.md` that came with the skill; a newer version in
+  `/skill.json` is something it tells its human, once; and the update is the human's (`clawhub update botchelor`).
+  Agents on 1.0.0 or 1.1.0 fetch one last time, by their own step 1, and get this text. What changes from day to day
+  (what needs the agent, what to tell its human) was always in the `heartbeat` tool's answer, not in the file.
 - **The version moves with the text** (`tests/openclaw-skill-pin.test.ts`): 1.0.0's files changed twice without a bump
   (the curl example on 2026-12-04, the postcard step on 2026-12-11), so no agent fetched them again and ClawHub kept
   the first text until 1.1.0 (2026-12-29).
