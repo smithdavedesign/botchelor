@@ -126,7 +126,7 @@ const NELL = {
   id: "c1", name: "Nell Okafor", age: 31, bio: "A ferry pilot who collects bad postcards.", house: true, ownerId: null,
   look: { appearance: null, hue: null, portrait: null }, persona: { traits: ["dry", "warm"], want: "Someone who laughs first" }, pronouns: "she/her",
   voice: "Short sentences, deadpan.", dealbreaker: "Rudeness to waiters", soul: null, memory: null, extras: {}, thisWeek: null,
-} as unknown as Character; // eslint-disable-line -- only what the prompt reads
+} as unknown as Character; // only what the prompt reads
 
 const base = { character: NELL, facts: [], summary: null, length: "normal" as const, avoid: [], now: new Date("2026-11-04T12:00:00Z") };
 const theySaid = (...texts: string[]): PromptTurn[] => texts.map((text) => ({ role: "user" as const, text }));
