@@ -82,7 +82,10 @@ const grown = (cookie: string) => `${cookie}; ${ADULT_COOKIE}=1`;
 
 type Answer = { error?: string; message?: string; character_id: string; thread_id: string };
 
-const press = async (cookie: string, which: Record<string, unknown> = {}) => {
+/** Another character than WHICH, or an address no page has. */
+type Which = Partial<Record<keyof typeof WHICH, string | number>>;
+
+const press = async (cookie: string, which: Which = {}) => {
   const res = await POST(jsonRequest("/api/characters/bring/random-oc", { ...WHICH, ...which }, { cookie }));
 
   // SAFETY: the route's own two shapes: the ids, or why not.
@@ -90,7 +93,7 @@ const press = async (cookie: string, which: Record<string, unknown> = {}) => {
 };
 
 /** A new visitor past the 18+ question, with this one of the page's characters. */
-const taken = async (which: Record<string, unknown> = {}) => {
+const taken = async (which: Which = {}) => {
   const id = crypto.randomUUID();
   const { status, body } = await press(grown(guest(id)), which);
   expect(status, JSON.stringify(body)).toBe(201);
@@ -111,7 +114,7 @@ const count = async (what: string) => (await t.db.query<{ n: number }>(`select c
 describe("having one text you", () => {
   it("saves the character on the page as it stands, for its person alone", async () => {
     const { id, character_id, thread_id } = await taken();
-    const c = (await t.db.query(`select * from characters where id = $1`, [character_id])).rows[0]!;
+    const c = (await t.db.query<Parameters<typeof unsaidOf>[0] & Parameters<typeof offShow>[0]>(`select * from characters where id = $1`, [character_id])).rows[0]!;
 
     expect(c).toMatchObject({
       owner_id: id,
@@ -128,7 +131,7 @@ describe("having one text you", () => {
       extras: { world: "Cozy: bakers, cottage witches and small towns." },
     });
     // All a date needs is there, and it's still off the show until its person puts it on.
-    expect([unsaidOf(c as never), offShow(c as never)]).toEqual([[], true]);
+    expect([unsaidOf(c), offShow(c)]).toEqual([[], true]);
     expect((await ownSecrets(t.db, character_id)).map((s) => s.secret)).toEqual([openSentence(OC.secret)]);
     expect(await view(id, thread_id)).toMatchObject({ hello: "due", brought: "new", facts: 0 });
   });
