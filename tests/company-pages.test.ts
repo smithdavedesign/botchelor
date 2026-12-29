@@ -35,7 +35,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 
-const INVITE = "https://discord.gg/8VDdRF9YU";
+const INVITE = "https://discord.gg/dpqPgpmt9D";
 const SUPPORT = "support@botchelor.com";
 const BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const COMPANY_PAGES = ["/contact", "/faq", "/pricing", "/press", "/security", "/accessibility"] as const;
