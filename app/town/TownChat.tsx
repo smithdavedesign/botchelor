@@ -95,6 +95,9 @@ export default function TownChat({
   const [allowance, setAllowance] = useState<CompanionAllowance | null>(null);
   const [wall, setWall] = useState<Wall | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(null);
+  // A message that told the character somebody was hurt, and couldn't go in as written: what the refusal says, with who
+  // can help (lib/hurt.ts). The thread isn't paused by it: they can say it another way, or close this and go on.
+  const [hurt, setHurt] = useState<{ said: string; resources: CrisisResources } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [text, setText] = useState(() => drafts.get(figure.id) ?? "");
@@ -177,7 +180,7 @@ export default function TownChat({
   const count = view?.messages.length ?? 0;
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
-  }, [count, wall, crisis]);
+  }, [count, wall, crisis, hurt]);
 
   async function send(words: string) {
     const said = words.trim();
@@ -185,6 +188,7 @@ export default function TownChat({
     if (!said || !view || busy) return;
     setBusy(true);
     setNote(null);
+    setHurt(null);
 
     // The button just pressed is about to be switched off (Send) or taken away (a suggestion), and focus would go with
     // it: the next thing typed belongs in the box.
@@ -229,7 +233,14 @@ export default function TownChat({
         setWall(w);
 
         if (w.kind === "plan") queueEvent("town_plan_offer", { street: slug, character_id: figure.id, why: "replies" });
-      } else setNote(data?.message ?? t("That didn't work. Try again in a moment."));
+      } else {
+        const refused = data?.message ?? t("That didn't work. Try again in a moment.");
+        // The same card the chat's own page shows (app/companion/[id]/CompanionChat.tsx): the lines to call or text.
+        const helps = crisisFrom(data, "hurt_resources");
+
+        if (helps) setHurt({ said: refused, resources: helps });
+        else setNote(refused);
+      }
     } catch {
       setNote(t("Network error. Try again."));
     } finally {
@@ -306,6 +317,7 @@ export default function TownChat({
         <div ref={end} />
       </div>
       {shownHelp && <CrisisNotice resources={shownHelp} />}
+      {hurt && <CrisisNotice said={hurt.said} resources={hurt.resources} onClose={() => setHurt(null)} />}
       {wall?.kind === "sign_up" && (
         <p className="notice small town-chat-wall">
           {wall.message ?? t("Add your email to keep talking to {name}.", { name: figure.short })}{" "}
