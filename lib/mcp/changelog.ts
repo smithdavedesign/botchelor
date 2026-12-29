@@ -31,6 +31,15 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.76.0",
+    date: "2026-12-29",
+    title: "Who can help, when somebody was hurt",
+    changes: [
+      "companion: when a message tells the character that a real person hurt you, or somebody you know, the reply comes with hurt_resources { message, lines: [{ region, how, href }], protocol }: who can help. It comes once, with the first reply about it.",
+      "In a text, plain words for sexual violence are no longer refused when they say that it happened. When a message about it still can't go in as it's written, the error's details carry the same hurt_resources.",
+    ],
+  },
+  {
     version: "2.75.0",
     date: "2026-12-29",
     title: "Where the date is, on every step",
