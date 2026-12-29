@@ -5,6 +5,7 @@
  */
 import { DATE_ROLEPLAY_NEVER, suggestiveIn } from "./roleplays";
 import { checkShowText, excludedTheme } from "./safety";
+import { msg } from "./i18n/translate";
 
 /**
  * A roleplay written for a date (or saved safe in the Create library, lib/studio/library.ts): PG, adults, no real people,
@@ -15,16 +16,16 @@ export function checkCustomRoleplay(t: { title: string; premise: string; roles: 
   const r = checkShowText(fields);
   if (!r.ok) {
     return r.reason === "minor"
-      ? "That roleplay can't be used: everyone in it is an adult, with nothing suggesting otherwise."
+      ? msg("That roleplay can't be used: everyone in it is an adult, with nothing suggesting otherwise.")
       : r.reason === "real_person"
-        ? "That roleplay can't be used: no real or famous people (made-up ones are fine)."
-        : "That roleplay can't be used: the show is PG, so nothing sexual and no innuendo.";
+        ? msg("That roleplay can't be used: no real or famous people (made-up ones are fine).")
+        : msg("That roleplay can't be used: the show is PG, so nothing sexual and no innuendo.");
   }
   const all = Object.values(fields).join(" ");
   const suggestive = suggestiveIn(all);
   if (suggestive) return `That roleplay can't be used: the show is PG, so nothing sexual and no innuendo ("${suggestive}").`;
   if (excludedTheme(all) || DATE_ROLEPLAY_NEVER.test(all)) {
-    return "That roleplay can't be used: two adults who both want to be there, never family, school or a babysitter, nobody with a say over the other's job, and nobody drunk, trapped or kept from saying no.";
+    return msg("That roleplay can't be used: two adults who both want to be there, never family, school or a babysitter, nobody with a say over the other's job, and nobody drunk, trapped or kept from saying no.");
   }
   return null;
 }

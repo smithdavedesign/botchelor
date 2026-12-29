@@ -19,6 +19,7 @@
  *
  * Sacred rule: presentation only. Nothing here reads into or changes points, odds, pairings or endings.
  */
+import { clientMsg } from "./i18n/translate";
 import { STEADY_STAGES, type Stage } from "./relationship-stages";
 
 type Env = Record<string, string | undefined>;
@@ -107,19 +108,19 @@ export const steadyRoll = (episodeId: string): boolean => hash(`locked-picture-s
 /** Every word the tile and the line under it say. */
 export const LOCKED_PICTURE_COPY = {
   /** Printed over the blurred tile. */
-  label: "In After Dark · adults only",
+  label: clientMsg("In After Dark · adults only"),
   /** The tile's button for someone After Dark is open to. */
-  open: "Open in After Dark",
+  open: clientMsg("Open in After Dark"),
   /** ...and for everyone else: while it's invite only, once they have asked, and once a subscription can be bought. */
-  invite: "Ask for an invite",
-  asked: "See your invite request",
-  subscribe: "See After Dark",
+  invite: clientMsg("Ask for an invite"),
+  asked: clientMsg("See your invite request"),
+  subscribe: clientMsg("See After Dark"),
   /** The plain line under the tile. The tile is a lock: never "this is the picture". */
-  openLine: "The picture is in After Dark, with the rest of their night. This tile is only the lock.",
-  inviteLine: "After Dark is the show's adult side: 18+, optional and separate from the show. It's invite only for now. This tile is only the lock, not the picture.",
-  subscribeLine: "After Dark is the show's adult side: 18+, optional, with its own subscription, separate from the show. This tile is only the lock, not the picture.",
+  openLine: clientMsg("The picture is in After Dark, with the rest of their night. This tile is only the lock."),
+  inviteLine: clientMsg("After Dark is the show's adult side: 18+, optional and separate from the show. It's invite only for now. This tile is only the lock, not the picture."),
+  subscribeLine: clientMsg("After Dark is the show's adult side: 18+, optional, with its own subscription, separate from the show. This tile is only the lock, not the picture."),
   /** The tile image's alt text. */
-  alt: "A locked picture, blurred",
+  alt: clientMsg("A locked picture, blurred"),
 } as const;
 
 /** Where the tile's bytes come from: the sending character's blurred PG portrait (app/api/locked-picture/[id]). */

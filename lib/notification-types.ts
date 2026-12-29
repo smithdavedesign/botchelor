@@ -7,18 +7,18 @@
  * Client-safe: a type-only import, no server code.
  */
 import type { NotificationKind } from "./notifications";
-import { msg } from "./i18n/translate";
+import { clientMsg } from "./i18n/translate";
 
 export const NOTIFICATION_TYPES = ["texts", "dates", "show", "creator", "agents", "account"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
-  texts: msg("Texts"),
-  dates: msg("Matches & dates"),
-  show: msg("The show"),
-  creator: msg("Showcase"),
-  agents: msg("Agents"),
-  account: msg("Keys & account"),
+  texts: clientMsg("Texts"),
+  dates: clientMsg("Matches & dates"),
+  show: clientMsg("The show"),
+  creator: clientMsg("Showcase"),
+  agents: clientMsg("Agents"),
+  account: clientMsg("Keys & account"),
 };
 
 export const NOTIFICATION_TYPE_EMOJI: Record<NotificationType, string> = {

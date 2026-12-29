@@ -19,6 +19,9 @@ review.
 4. `/who` picks which companion Telegram talks with (their eight newest), `/stop` unlinks, `/help` explains and
    `/privacy` links the privacy notice. The site's Settings shows the link and has **Unlink Telegram**.
 
+What the bot itself says is in the language they were reading the site in when they made the link; the commands' names
+and descriptions are English. What the character says is in the language of the chat ([companions.md](companions.md)).
+
 ## The rules are the site's
 
 A line from Telegram goes through `lib/companion-relay.ts`, which Discord's lines go through too: the site's checks in the
@@ -71,6 +74,8 @@ Star. Worth building only if linked people keep meeting the wall (`telegram_wall
 
 - `telegram_links`: one row a person. The link code is kept hashed; `/start <code>` trades it for the chat's id. A
   chat belongs to one account at a time. `last_update_id` answers an update once when Telegram sends it twice.
+  `locale` is the site's language when they last pressed the button in Settings; a link from before 29 December 2026
+  has none, and the bot speaks English there until they press it again.
 - `POST /api/webhooks/telegram`: checks the `X-Telegram-Bot-Api-Secret-Token` header (derived from the token,
   `telegramWebhookSecret`, so there is one secret to keep), answers 200 at once and does the work after the response.
 - `GET`/`POST /api/companion/telegram`: where a person's link stands, `link` and `unlink`.

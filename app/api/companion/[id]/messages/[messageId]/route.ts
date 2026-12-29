@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { handle, json, session } from "@/lib/http";
 import { deleteMessage } from "@/lib/companion-message-delete";
+import { turnAway } from "../../../../refusal";
 import { companionRefusal } from "../../../access";
 
 type Ctx = { params: Promise<{ id: string; messageId: string }> };
@@ -18,9 +19,6 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
 
   if (refused) return refused;
   const r = await deleteMessage(db, sess.userId, id, messageId);
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return turnAway(sess, r);
   return json({ deleted: true, summary_reset: r.summary_reset }, 200, sess);
 });

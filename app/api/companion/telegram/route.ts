@@ -1,14 +1,17 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { getMetaLocale } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n/translate";
 import { endTelegramLink, startTelegramLink, telegramLinkState, telegramOn } from "@/lib/telegram";
+import { refuse } from "../../refusal";
 import { companionRefusal } from "../access";
 
 export const dynamic = "force-dynamic";
 
 const Input = z.discriminatedUnion("action", [z.object({ action: z.literal("link"), thread_id: z.string().min(1).max(80) }), z.object({ action: z.literal("unlink") })]);
 
-const NEEDS_ACCOUNT = { error: "sign_in", message: "Texts on Telegram come with a free account. Sign in first." } as const;
+const NEEDS_ACCOUNT = msg("Texts on Telegram come with a free account. Sign in first.");
 
 /**
  * GET /api/companion/telegram?thread=<id>: whether the person has linked Telegram and whether it talks to this thread
@@ -20,7 +23,7 @@ export const GET = handle(async (req: Request) => {
   const db = await getDb();
   const refused = await companionRefusal(db, req, sess);
   if (refused) return refused;
-  if (!sess.authenticated) return json(NEEDS_ACCOUNT, 401, sess);
+  if (!sess.authenticated) return refuse(sess, 401, "sign_in", NEEDS_ACCOUNT);
   const thread = new URL(req.url).searchParams.get("thread") ?? "";
   return json(await telegramLinkState(db, sess.userId, thread), 200, sess);
 });
@@ -35,13 +38,13 @@ export const POST = handle(async (req: Request) => {
   const db = await getDb();
   const refused = await companionRefusal(db, req, sess);
   if (refused) return refused;
-  if (!sess.authenticated) return json(NEEDS_ACCOUNT, 401, sess);
+  if (!sess.authenticated) return refuse(sess, 401, "sign_in", NEEDS_ACCOUNT);
   const input = parseBody(Input, await readJson(req), "invalid_request");
   if (input.action === "unlink") {
     await endTelegramLink(db, sess.userId, "site");
     return json({ ok: true, state: { on: true, linked: false, here: false } }, 200, sess);
   }
-  const r = await startTelegramLink(db, sess.userId, input.thread_id);
-  if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
+  const r = await startTelegramLink(db, sess.userId, input.thread_id, { locale: await getMetaLocale() });
+  if (!r.ok) return refuse(sess, r.status, r.error, r.message);
   return json(r.linked ? { ok: true, state: { on: true, linked: true, here: true } } : { ok: true, url: r.url, minutes: r.minutes, state: { on: true, linked: false, here: false } }, 200, sess);
 });

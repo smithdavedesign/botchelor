@@ -3,6 +3,7 @@ import { adultCookie } from "@/lib/age";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, STEP_IN_FORMATS, startStepIn } from "@/lib/step-in";
+import { turnAway } from "../refusal";
 import { AGE_REFUSAL, passedAgeGate, stepInWho } from "./access";
 
 const Input = z.object({
@@ -34,12 +35,9 @@ export const POST = handle(async (req: Request) => {
   if ("refused" in access) return access.refused;
   const input = parseBody(Input, await readJson(req), "invalid_request");
   const gated = passedAgeGate(req);
-  if (!gated && input.attest !== true) return json({ ...AGE_REFUSAL, field: "attest" }, 403, sess);
+  if (!gated && input.attest !== true) return turnAway(sess, { ...AGE_REFUSAL, field: "attest" });
   const r = await startStepIn(db, sess.userId, input, new Date(), access.who);
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return turnAway(sess, r);
   const res = json({ episode_id: r.episode_id, ...(r.resumed ? { resumed: true } : {}), path: `/step-in/${r.episode_id}` }, r.resumed ? 200 : 201, sess);
   // The box is their 18+ answer: remembered in the gate's own cookie, so the date's page (behind the gate) opens.
   if (!gated) res.headers.append("set-cookie", adultCookie(new URL(req.url).protocol === "https:"));

@@ -196,7 +196,7 @@ describe("a date photo", () => {
     expect(sent.filter((m) => m.via === "photo")).toMatchObject([{ media_url: `/api/og/date-photo/${me.ep}`, text: expect.stringMatching(/^A photo from the date: Pia and /) }]);
     // The thread shows the real photo there (lib/companion.ts getThread), and the owner is told.
     const view = await getThread(t.db, me.uid, threadId);
-    expect(view.ok && view.view.messages.find((m) => m.photo)?.photo).toEqual({ src: `/api/assets/${first.photos[0].asset_id}`, href: `/episodes/${me.ep}` });
+    expect(view.ok && view.view.messages.find((m) => m.photo)?.photo).toEqual({ src: `/api/assets/${first.photos[0].asset_id}`, href: `/episodes/${me.ep}`, partner: "Rafe Calloway" });
     // Never again for that date, however many more they make: the newest simply shows in its place.
     const second = await (await post(me.ep, { style: "dance" }, me.cookie)).json();
     expect(second.texted).toBe(false);

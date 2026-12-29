@@ -214,6 +214,7 @@ export async function askForText(
   if (!textMeOn(env)) return refusal(404, "not_found", t("Not found."));
   const row = (await db.query<TextMeRow>(textMeSql(), [a.threadId, a.userId, now.toISOString()])).rows[0];
 
+  // i18n-ok: only an agent reads it.
   if (!row || isAgent(row)) return refusal(403, "people_only", "This is for people, in a browser.");
   const quiet = quietHoursFrom({ ...row, time_zone: a.time_zone ?? row.time_zone });
   const coming = comingTo(a.threadId, row, quiet, now);

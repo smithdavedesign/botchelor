@@ -31,6 +31,18 @@ describe("the catalogs", () => {
     expect(clientKeys.has("Make your character")).toBe(true);
   });
 
+  it("counts what a client component shows from another file as the browser's", () => {
+    // app/episodes/[id]/EpisodeShare.tsx has no "use client" of its own, and lib/companion-shared.ts is a library.
+    for (const text of ["Share this date", "{name} is an AI character, not a real person.", "Matches & dates"]) expect(clientKeys.has(text), text).toBe(true);
+  });
+
+  it("knows who says each list a library marks with msg() while the browser runs it: a page or a route, never a component", () => {
+    // A component that shows one needs clientMsg("…"), or it says it in English. Add a file here only when none does.
+    const saidByThePage = ["lib/life.ts", "lib/origin.ts", "lib/redraw.ts", "lib/roleplay-check.ts", "lib/safety-reasons.ts"];
+
+    expect(used.filter((u) => u.browser && !u.client && u.keys.some((key) => !clientKeys.has(key))).map((u) => u.file).sort()).toEqual(saidByThePage);
+  });
+
   for (const [lang, catalog] of Object.entries(CATALOGS)) {
     describe(lang, () => {
       it("has every string the browser shows in its client half", () => {
@@ -99,6 +111,23 @@ it("has one word for a character card in Portuguese, where a cartão alone is a 
 
   expect(cards.length).toBeGreaterThan(8);
   expect(cards.filter(([, words]) => /cartão/.test(words))).toEqual([]);
+});
+
+describe("one word for each thing (docs/i18n.md)", () => {
+  it.each([
+    // Most who read the site in Spanish are in Latin America: ustedes, and the words both sides of the ocean share.
+    ["es", /(?<!\p{L})(vosotr[oa]s|vuestr[oa]s?|os|sois|\p{L}+[áé]is|\p{L}+steis|en directo|vídeos?|móvil|reparto|acompañantes?(?! para la boda))(?!\p{L})/iu],
+    // In Brazil an "acompanhante" is an escort.
+    ["pt", /acompanhante|notas? de voz/i],
+    ["fr", /notes? vocales?/i],
+    ["ja", /ボイスメモ/],
+    ["ko", /음성 메모/],
+    ["id", /voice notes?/i],
+  ] as const)("%s keeps to the words it chose", (lang, givenUp) => {
+    const { client, server } = CATALOGS[lang];
+
+    expect(Object.values({ ...client, ...server }).filter((words) => givenUp.test(words))).toEqual([]);
+  });
 });
 
 describe("picking the language", () => {

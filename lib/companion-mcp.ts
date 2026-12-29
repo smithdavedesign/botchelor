@@ -295,7 +295,7 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
             ? { op: "delete" as const, id: str(args.fact_id) ?? "" }
             : { op: "forget_all" as const };
       const problem = await editFacts(db, thread.id, edit);
-      if (problem) return { error: problem, code: "invalid_request" };
+      if (problem) return { error: problem.message, code: "invalid_request" };
       return { data: { thread_id: thread.id, facts: await listFacts(db, thread.id) } };
     }
     case "delete": {

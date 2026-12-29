@@ -55,6 +55,8 @@ import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines,
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
 import { takeAnswer } from "./answer";
+import { msg } from "@/lib/i18n/translate";
+import { refusalBody, refuse, turnAway } from "../../refusal";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -145,11 +147,9 @@ function typedIn(a: z.infer<typeof Action>): string {
 type Allowance = Awaited<ReturnType<typeof companionAllowance>>;
 type Extras = Awaited<ReturnType<typeof extrasState>> | null;
 
-const reply = (r: CompanionSend, sess: ReturnType<typeof session>, allowance: Allowance, extras: Extras) => {
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json({ ...body, allowance, extras }, status, sess);
-  }
+const reply = async (r: CompanionSend, sess: ReturnType<typeof session>, allowance: Allowance, extras: Extras) => {
+  if (!r.ok) return json({ ...(await refusalBody(r)), allowance, extras }, r.status, sess);
+
   return json({ view: r.view, allowance, extras }, 200, sess);
 };
 
@@ -186,18 +186,15 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const input = parseBody(Action, await readJson(req), "invalid_request");
   if (input.action === "voice") {
     // An extra, never a reply: not counted against the free replies, and for accounts only.
-    if (!sess.authenticated) return json({ error: "sign_in", message: "Voice notes come with a free account. Sign in to hear them." }, 401, sess);
+    if (!sess.authenticated) return refuse(sess, 401, "sign_in", msg("Voice notes come with a free account. Sign in to hear them."));
     const v = await voiceNote(db, sess.userId, id, input.message_id, { buy: input.buy === true });
     const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId), extrasFor(db, sess)]);
-    if (!v.ok) {
-      const { ok: _ok, status, ...body } = v;
-      return json({ ...body, allowance, extras, ...(view.ok ? { view: view.view } : {}) }, status, sess);
-    }
+    if (!v.ok) return json({ ...(await refusalBody(v)), allowance, extras, ...(view.ok ? { view: view.view } : {}) }, v.status, sess);
     return json({ voice: { message_id: v.message_id, url: v.url, cached: v.cached }, ...(view.ok ? { view: view.view } : {}), allowance, extras }, 200, sess);
   }
   if (input.action === "picture" || input.action === "picture_beside" || input.action === "picture_newest") {
     // An extra, never a reply: not counted against the free replies, and for accounts only.
-    if (!sess.authenticated) return json({ error: "sign_in", message: "Pictures come with a free account. Sign in to take one." }, 401, sess);
+    if (!sess.authenticated) return refuse(sess, 401, "sign_in", msg("Pictures come with a free account. Sign in to take one."));
     let picture: { id: string; message_id: string; url: string } | null = null;
     let r: { ok: true } | Awaited<ReturnType<typeof setPictureBeside>>;
     if (input.action === "picture") {
@@ -206,23 +203,17 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       r = drawn.ok ? { ok: true } : drawn;
     } else r = input.action === "picture_beside" ? await setPictureBeside(db, sess.userId, id, input.message_id) : await setPictureNewest(db, sess.userId, id, input.on);
     const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId), extrasFor(db, sess)]);
-    if (!r.ok) {
-      const { ok: _ok, status, ...body } = r;
-      return json({ ...body, allowance, extras, ...(view.ok ? { view: view.view } : {}) }, status, sess);
-    }
+    if (!r.ok) return json({ ...(await refusalBody(r)), allowance, extras, ...(view.ok ? { view: view.view } : {}) }, r.status, sess);
     return json({ ...(picture ? { picture } : {}), ...(view.ok ? { view: view.view } : {}), allowance, extras }, 200, sess);
   }
   if (input.action === "follow_ups") {
-    if (!followUpTextsOn()) return json({ error: "not_found", message: "Not found." }, 404, sess);
-    if (!sess.authenticated) return json({ error: "sign_in", message: "This comes with a free account. Sign in to turn it on." }, 401, sess);
+    if (!followUpTextsOn()) return refuse(sess, 404, "not_found", msg("Not found."));
+    if (!sess.authenticated) return refuse(sess, 401, "sign_in", msg("This comes with a free account. Sign in to turn it on."));
   }
   if (input.action === "call") {
     // Counted, never charged: a call's turns are replies like any other (send), each taken from the count as it's said.
     const t = await getThread(db, sess.userId, id);
-    if (!t.ok) {
-      const { ok: _ok, status, ...body } = t;
-      return json(body, status, sess);
-    }
+    if (!t.ok) return turnAway(sess, t);
     // `stage`, not `event`: that's the analytics event's own name.
     track("companion_call", { stage: input.event, seconds: input.seconds, turns: input.turns, voice: input.voice, guest: !sess.authenticated || undefined });
     // A call starting on the plan (or an admin's): their face for it (lib/face-kit.ts), drawn once if they have none.
@@ -243,9 +234,8 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const turnedAway = async (status: number, body: Record<string, unknown>) => {
     const urgent = await urgentIn(db, sess.userId, id, typedIn(input), input.action === "send" && input.town ? "town_companion" : "companion");
     if (!urgent) return json(body, status, sess);
-    const { ok: _ok, status: instead, ...said } = urgent;
 
-    return json({ ...body, ...said }, instead, sess);
+    return json({ ...body, ...(await refusalBody(urgent)) }, urgent.status, sess);
   };
   const over = talks ? await typedTooMuch(db, req, sess) : null;
 
@@ -253,7 +243,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;
   const ticket = talks ? await takeReply(db, sess.userId, new Date(), process.env, { guest }) : null;
-  if (ticket && !ticket.ok) return turnedAway(ticket.status, { error: ticket.error, message: ticket.message, allowance: ticket.allowance });
+  if (ticket && !ticket.ok) return turnedAway(ticket.status, await refusalBody(ticket));
   let r: CompanionSend;
   switch (input.action) {
     case "send":
@@ -356,7 +346,7 @@ async function takeOffer(req: Request, db: Awaited<ReturnType<typeof getDb>>, se
     const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, threadId), companionAllowance(db, sess.userId, new Date(), process.env, { guest: !sess.authenticated }), extrasFor(db, sess)]);
     return json({ ...body, ...(view.ok ? { view: view.view } : {}), allowance, extras }, status, sess);
   };
-  if (!loaded.ok) return settle({ error: loaded.error, message: loaded.message }, loaded.status);
+  if (!loaded.ok) return settle(await refusalBody(loaded), loaded.status);
   const { characterId, offers } = loaded;
   track("companion_offer", { offer, guest: !sess.authenticated || undefined });
   /** The character's line about what just happened, once per text and kind of outcome (`said`: it went in now). */
@@ -375,7 +365,7 @@ async function takeOffer(req: Request, db: Awaited<ReturnType<typeof getDb>>, se
     const pick = await pickSomeoneNew(db, characterId);
     if (!pick) {
       const said = await say(nobodyNewLines(), "offer_none");
-      return settle({ error: "nobody_new", message: "They've been on a date with everyone on this season's cast.", said }, 409);
+      return settle({ error: "nobody_new", message: (await getMetaT())("They've been on a date with everyone on this season's cast."), said }, 409);
     }
     newPartner = pick.name;
     res = await createEpisode(forward(req, "/api/episodes", { character_id: characterId, partner_id: pick.id, format: firstDateFormat(process.env) }));
@@ -427,9 +417,6 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
 
   if (refused) return refused;
   const r = await deleteThread(db, sess.userId, id);
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return turnAway(sess, r);
   return json({ deleted: true }, 200, sess);
 });

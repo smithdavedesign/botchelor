@@ -9,12 +9,12 @@ import { knownToSql } from "./brought";
 import { COMPANION_LIMITS, companionAllowed, givenBack, sendMessage, urgentIn, type CompanionFail } from "./companion";
 import { giveBackReply, takeReply, type ReplyTicket } from "./companion-plan";
 import { companionAfterReply } from "./companion-scene-reads";
-import type { CompanionThreadView } from "./companion-shared";
+import { companionNotice, sceneLineIn, type CompanionMessageView, type CompanionThreadView } from "./companion-shared";
 import type { Db } from "./db";
 import { helpDue, helpInFull, HURT_RESOURCES, UNDER_18_HELP } from "./help-lines";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
-import type { T } from "./i18n/translate";
+import { english, inTheirs, type T } from "./i18n/translate";
 import { overLimit } from "./limits";
 import { inBackground } from "./sets";
 import { siteUrl } from "./site";
@@ -68,7 +68,11 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
   if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway({ kind: "too_fast" });
   const ticket = await takeReply(db, userId, now, env, { offer: a.offer });
 
-  if (!ticket.ok) return turnedAway({ kind: "wall", why: ticket.error, message: ticket.message });
+  if (!ticket.ok) {
+    const [t] = await theirWords(db, threadId);
+
+    return turnedAway({ kind: "wall", why: ticket.error, message: inTheirs(ticket, t) });
+  }
   const giveBack = () => giveBackReply(db, userId, ticket).catch(soft("companion relay: give back a reply"));
 
   if (!ticket.free && a.cap && !(await a.cap())) {
@@ -84,8 +88,21 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
 
   if (!r.ok) return r.status === 404 ? { kind: "gone" } : refused(db, threadId, r);
   inBackground(() => companionAfterReply(db, threadId, { guest: false }));
+  const lines = newLines(r.view, now);
+  const due = helpDue(r.view.messages);
+  const [t, locale] = due || lines.some((l) => l.role === "system") ? await theirWords(db, threadId) : NOTHING_OF_OURS;
 
-  return { kind: "replied", lines: newLines(r.view, now), help: helpDue(r.view.messages) ? helpInFull(HURT_RESOURCES, ...(await theirWords(db, threadId))) : null };
+  return { kind: "replied", lines: lines.map((l) => ({ role: l.role, text: said(l, r.view, t), action: l.action })), help: due ? helpInFull(HURT_RESOURCES, t, locale) : null };
+}
+
+/** Only the character's own words: no language of theirs to look up. */
+const NOTHING_OF_OURS: [T, Locale] = [english, DEFAULT_LOCALE];
+
+/** A line as it's sent: the app's own (what they are, where a scene starts or stops) in the reader's language, as on the site. */
+function said(l: CompanionMessageView, view: CompanionThreadView, t: T): string {
+  if (l.role !== "system") return l.text;
+
+  return l.marker ? sceneLineIn(l, t) : companionNotice(view.character.name, t);
 }
 
 const refused = async (db: Db, threadId: string, r: CompanionFail): Promise<Relayed> => ({ kind: "refused", text: await refusalText(db, threadId, r), paused: r.error === "paused" });
@@ -96,9 +113,9 @@ async function refusalText(db: Db, threadId: string, r: CompanionFail): Promise<
 
   if (r.crisis_resources) return helpInFull(r.crisis_resources, t, locale);
   // To another app the site's own address is nothing without its name; to Telegram it's a command.
-  const said = t(r.message).replace(/\/safety ?/, `${siteUrl()}${UNDER_18_HELP} `);
+  const words = inTheirs(r, t).replace(/\/safety ?/, `${siteUrl()}${UNDER_18_HELP} `);
 
-  return r.hurt_resources ? `${said}\n\n${helpInFull(r.hurt_resources, t, locale)}` : said;
+  return r.hurt_resources ? `${words}\n\n${helpInFull(r.hurt_resources, t, locale)}` : words;
 }
 
 /** The language they read this conversation in on the site, for what isn't the character's to say. */
@@ -111,11 +128,8 @@ async function theirWords(db: Db, threadId: string): Promise<[T, Locale]> {
 }
 
 /** What was added to the thread since then, the person's own line aside. */
-function newLines(view: CompanionThreadView, since: Date): RelayLine[] {
-  return view.messages
-    .filter((m) => new Date(m.at).getTime() >= since.getTime() && m.text.trim().length > 0)
-    .flatMap((m) => (m.role === "user" ? [] : [{ role: m.role, text: m.text, action: m.action }]));
-}
+const newLines = (view: CompanionThreadView, since: Date) =>
+  view.messages.flatMap((m) => (m.role === "user" || new Date(m.at).getTime() < since.getTime() || !m.text.trim() ? [] : [{ ...m, role: m.role }]));
 
 export type ThreadPick = { id: string; name: string };
 

@@ -8,7 +8,7 @@
  * the pages' tests would read the real one.
  */
 import { catalogFor } from "./catalogs";
-import type { Locale } from "./locales";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "./locales";
 import { english, translator, type T } from "./translate";
 
 /** Each language's translator, made once: its catalog's two halves are some seven thousand sentences to put together. */
@@ -24,3 +24,6 @@ export function tFor(locale: Locale): T {
 
   return t;
 }
+
+/** The same for a language kept in a row: English for none, or one the site no longer speaks. */
+export const tKept = (kept: string | null | undefined): T => tFor(isLocale(kept) ? kept : DEFAULT_LOCALE);

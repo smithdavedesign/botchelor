@@ -28,6 +28,14 @@ const TEXT_FIELDS = new Set([
 /** Setters and calls that put a sentence on screen: `setError("…")`, `setNote("…")`, `toast("…")`. */
 const SHOWN_CALL = /^(set\w*(Error|Msg|Message|Note|Status|Hint|Notice|Toast|Label|Text|Tip)|toast|flash|notify|say)$/;
 
+/**
+ * Calls a library refuses with: `fail(404, "not_found", "No such chat.")`, `told({ of: "…" })`. The sentence reaches a
+ * page through the route (app/api/refusal.ts turnAway), which can only translate one the library marked with `msg()`.
+ */
+const REFUSES = /^(fail|no|refuse|refused|refusal|told)$/;
+/** A whole sentence, which an error's code ("not_found") never is. */
+const sentence = (s: string) => /^\W*[A-Z{].*\s.*\S$/s.test(s.trim());
+
 /** Prose: two words or more, or one capitalised word, and not a path, an address, a class list or code. */
 const prose = (s: string) =>
   /[A-Za-z]{2,}/.test(s) && !/^(\/|https?:|mailto:|#|\.)/.test(s) && !/^[a-z0-9_.:/-]+$/.test(s) && !(/^[a-z0-9_:/ -]+$/.test(s) && /[-_:]/.test(s)) && (/\s/.test(s.trim()) || /^[A-Z][a-z]{2,}/.test(s));
@@ -67,6 +75,12 @@ export function untranslated(file: string, src = readFileSync(file, "utf8")): Un
     // A text field of an object (`label: "Watch"`) and a setter that shows a sentence (`setError("…")`).
     if (ts.isPropertyAssignment(node) && TEXT_FIELDS.has(node.name.getText(sf).replace(/^["']|["']$/g, ""))) addProse(literals(node.initializer));
     else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && SHOWN_CALL.test(node.expression.text) && node.arguments[0]) addProse(literals(node.arguments[0]));
+    else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && REFUSES.test(node.expression.text)) {
+      for (const arg of node.arguments) {
+        const said = ts.isObjectLiteralExpression(arg) ? arg.properties.flatMap((p) => (ts.isPropertyAssignment(p) && p.name.getText(sf) === "of" ? literals(p.initializer) : [])) : literals(arg);
+        addProse(said.filter((f) => sentence(f.text)));
+      }
+    }
     if (ts.isJsxText(node)) add(node, node.getText(sf));
     // The text props a person reads, and a component's own text props (`<SetHero kicker="…" lede="…">`).
     else if (ts.isJsxAttribute(node) && (TEXT_PROPS.has(node.name.getText(sf)) || TEXT_FIELDS.has(node.name.getText(sf))) && node.initializer) {
@@ -121,11 +135,19 @@ export const ENGLISH_ONLY = [
 /**
  * Library files that hold a page's own words (2026-12-09): the FAQ's questions and answers, the alternatives pages, the
  * plan's and the shop's lines, the free tools' lists. Most of lib/ is prompts and data the AI reads, which stay English,
- * so a file joins this list when its words are a visitor's to read; it's then held to its count like a page.
+ * so a file joins this list when its words are a visitor's to read; it's then held to its count like a page. A sentence
+ * only an agent or a log reads is marked `i18n-ok`.
  */
 export const SHOWN_LIB = [
   "lib/faq.ts", "lib/alternatives.ts", "lib/alternative-apps.ts", "lib/companion-plan.ts", "lib/catalog.ts",
   "lib/tools.ts", "lib/oc-names.ts", "lib/oc-questions.ts", "lib/random-oc.ts", "lib/relationship-tropes.ts", "lib/chemistry-test.ts",
+  // The chat's libraries (2026-12-29): what they refuse with, and the labels and notices they hand the page.
+  "lib/bond.ts", "lib/character-question-fields.ts", "lib/character-questions.ts", "lib/companion.ts", "lib/companion-access.ts",
+  "lib/companion-call-voice.ts", "lib/companion-extras.ts", "lib/companion-ideas.ts", "lib/companion-live.ts", "lib/companion-memory.ts",
+  "lib/companion-message-delete.ts", "lib/companion-offers.ts", "lib/companion-picture.ts", "lib/companion-practice.ts",
+  "lib/companion-relay.ts", "lib/companion-reports.ts", "lib/companion-shared.ts", "lib/companion-story.ts", "lib/companion-voice.ts",
+  "lib/crisis.ts", "lib/discord-app.ts", "lib/help-lines.ts", "lib/hurt.ts", "lib/locked-picture.ts", "lib/redraw.ts", "lib/roleplay-check.ts",
+  "lib/scene-opening.ts", "lib/step-in.ts", "lib/telegram.ts", "lib/text-me.ts", "lib/your-season.ts",
 ];
 
 /** Every page and component a visitor can see (and SHOWN_LIB), as paths from the repo root. */

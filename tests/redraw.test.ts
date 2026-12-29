@@ -29,8 +29,8 @@ describe("↻ Again… in both products", () => {
     expect(redrawWords("  more   of\nthe bread ")).toBe("more of the bread");
     expect(redrawWords(undefined)).toBe("");
     expect(redrawWordsProblem("x".repeat(REDRAW_TEXT_MAX))).toBeNull();
-    expect(redrawWordsProblem("x".repeat(REDRAW_TEXT_MAX + 1))).toMatch(/under 120 characters/);
-    expect(redrawWordsProblem("{be louder}")).toMatch(/without braces/);
+    expect(redrawWordsProblem("x".repeat(REDRAW_TEXT_MAX + 1))?.message).toMatch(/under 120 characters/);
+    expect(redrawWordsProblem("{be louder}")?.message).toMatch(/without braces/);
   });
 
   it("tells the writer the choice's sentence (the spoken one for a reply said aloud), then their words as theirs", () => {

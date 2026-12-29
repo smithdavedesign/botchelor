@@ -3,7 +3,7 @@
  * components can use them without pulling database code into the browser bundle.
  */
 import { offShow } from "./brought";
-import { clientMsg, msg } from "./i18n/translate";
+import { clientMsg } from "./i18n/translate";
 
 export const ENDINGS = ["second_date", "friends", "disaster"] as const;
 export type Ending = (typeof ENDINGS)[number];
@@ -175,8 +175,8 @@ export const DELETED_OWNER = "deleted";
 export const HIDDEN_EPISODE_MESSAGE = "This episode was hidden after several viewers reported it.";
 
 export const CRISIS_LINKS = [
-  { label: msg("988 Suicide & Crisis Lifeline (call or text 988, US)"), href: "https://988lifeline.org" },
-  { label: msg("Find a free helpline in your country"), href: "https://findahelpline.com" },
+  { label: clientMsg("988 Suicide & Crisis Lifeline (call or text 988, US)"), href: "https://988lifeline.org" },
+  { label: clientMsg("Find a free helpline in your country"), href: "https://findahelpline.com" },
 ] as const;
 
 /* ------------------------------------------------------------------ *
@@ -266,7 +266,7 @@ export const agenda = (id: AgendaId): Agenda => AGENDAS.find((a) => a.id === id)
 export const agendaLabel = (id: AgendaId): string => agenda(id).label;
 
 /** How a character is referred to (M15). The DB CHECK on characters.pronouns mirrors this list. */
-export const PRONOUNS = ["she/her", "he/him", "they/them"] as const;
+export const PRONOUNS = [clientMsg("she/her"), clientMsg("he/him"), clientMsg("they/them")] as const;
 export type Pronouns = (typeof PRONOUNS)[number];
 /** A character's "how they talk" line: long enough for a real voice, short enough to stay a voice. */
 export const VOICE_MAX = 200;

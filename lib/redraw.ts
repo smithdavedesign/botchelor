@@ -14,7 +14,7 @@
  * tests/adult-imports.test.ts). The controls that offer it are app/stage/Again.tsx's. The labels are translated where
  * they're shown (clientMsg: docs/i18n.md).
  */
-import { clientMsg } from "./i18n/translate";
+import { clientMsg, msg, told, type Told } from "./i18n/translate";
 
 /** The changes on offer, in the order they're shown. */
 export const REDRAW_CHOICES = [
@@ -48,9 +48,9 @@ export const redrawChoicesFor = (o: { talk: boolean }): RedrawChoice[] => REDRAW
 export const redrawWords = (text: string | null | undefined): string => (text ?? "").replace(/\s+/g, " ").trim();
 
 /** Why a person's own words can't be a direction, said to them; null when they can. Both products' servers ask it. */
-export function redrawWordsProblem(words: string): string | null {
-  if (words.length > REDRAW_TEXT_MAX) return `Keep the direction under ${REDRAW_TEXT_MAX} characters.`;
-  if (/[{}]/.test(words)) return "Write the direction in plain words, without braces.";
+export function redrawWordsProblem(words: string): Told | null {
+  if (words.length > REDRAW_TEXT_MAX) return told({ of: msg("Keep the direction under {n} characters."), with: { n: REDRAW_TEXT_MAX } });
+  if (/[{}]/.test(words)) return told({ of: msg("Write the direction in plain words, without braces.") });
   return null;
 }
 

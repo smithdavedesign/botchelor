@@ -48,7 +48,10 @@ import {
   COMPANION_REPORT_REASONS,
   companionPictureUrl,
   extraPrice,
+  aboutDateLabel,
+  companionNotice,
   offerLabel,
+  sceneLineIn,
   onlyThePlanPays,
   REPLY_LENGTH_LABELS,
   REPLY_LENGTHS,
@@ -102,7 +105,7 @@ function untilReset(iso: string, now = Date.now(), t: T = english): string {
 }
 
 /** You, on the stage across from them. */
-const YOU: CharacterRef = { id: "you", name: "You", house: false, hue: 210, portrait: null };
+const YOU: Omit<CharacterRef, "name"> = { id: "you", house: false, hue: 210, portrait: null };
 
 /**
  * The story's goal and dots, the ending, and "Where things stand" (app/stage/Story.tsx, app/stage/SheetFold.tsx): the
@@ -880,7 +883,7 @@ export default function CompanionChat({
   }
 
   async function remove() {
-    if (!window.confirm(`Delete your conversation with ${first}? Everything ${first} remembers about you goes with it.`)) return;
+    if (!window.confirm(t("Delete your conversation with {name}? Everything {name} remembers about you goes with it.", { name: first }))) return;
     const res = await fetch(`/api/companion/${view.id}`, { method: "DELETE" });
     if (res.ok) router.push("/companion");
     else setNote(t("Couldn't delete it. Try again."));
@@ -899,16 +902,10 @@ export default function CompanionChat({
   /** In the app, an extra nothing here can pay for isn't offered: its button would only lead to a price. */
   const outOfReach = (kind: "picture" | "voice"): boolean => storeApp && onlyThePlanPays(extras?.[kind]);
   const withPlan = t("with the Companion Plan");
-  const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice);
+  const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice, t);
   // What a picture costs this person before it's taken ("" when the next one is already paid for), in the page's words.
   const pictureState = extras?.picture;
-  const picturePrice = planOffered("picture")
-    ? withPlan
-    : extraPrice("picture", pictureState) === ""
-      ? ""
-      : (pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens) === 1
-        ? t("{bundle} pictures for 1 bought date", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle })
-        : t("{bundle} pictures for {n} bought dates", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle, n: pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens });
+  const picturePrice = planOffered("picture") ? withPlan : extraPrice("picture", pictureState, t);
   // The picture standing in the character's place in the scene (Step in's "Use as the scene's picture").
   const scenePicture = view.scene ? besidePicture(view.pictures) : null;
   const outOfReplies = !allowance.unlimited && allowance.left === 0;
@@ -977,12 +974,12 @@ export default function CompanionChat({
           // eslint-disable-next-line @next/next/no-img-element -- their own portrait, already sized by the asset route
           <img className="companion-side-portrait" src={portrait} alt={t("{name} portrait", { name: c.name })} width={320} height={320} />
         ) : (
-          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={120} />
+          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={120} t={t} />
         )}
         <h2 className="companion-side-name">{c.name}</h2>
         <p className="companion-side-meta">
           <span className="chip companion-ai">🤖 {t("AI character")}</span>
-          {c.pronouns && <span className="muted small">{c.pronouns}</span>}
+          {c.pronouns && <span className="muted small">{t(c.pronouns)}</span>}
         </p>
         {about?.job && <p className="companion-side-job">{about.job}</p>}
         {about?.hook && <p className="companion-side-hook">{about.hook}</p>}
@@ -1003,10 +1000,10 @@ export default function CompanionChat({
         <Link href="/companion" className="button-ghost small" aria-label={t("All companions")}>
           ←
         </Link>
-        <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} />
+        <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} t={t} />
         <div className="companion-head-name">
           <strong>{c.name}</strong>
-          <span className="chip companion-ai" title={t("{name} is an AI character, not a real person.", { name: first })}>
+          <span className="chip companion-ai" title={companionNotice(c.name, t)}>
             🤖<span className="companion-ai-words"> {t("AI character")}</span>
           </span>
         </div>
@@ -1257,7 +1254,7 @@ export default function CompanionChat({
         <section className="place-picker companion-roleplay-step" aria-label={t("A roleplay, or just the two of you")}>
           <header className="place-picker-head">
             <h2>
-              {t("{place}: play a roleplay?", { place: venueName(placed) })}
+              {t("{place}: play a roleplay?", { place: t(venueName(placed)) })}
             </h2>
             <button type="button" className="button-ghost small place-picker-cancel" onClick={() => setPlaced(null)}>
               ← {t("Places")}
@@ -1284,7 +1281,8 @@ export default function CompanionChat({
       {view.scene && (
         <div className="companion-stage">
           <Scene
-            characters={[c, YOU]}
+            characters={[c, { ...YOU, name: t("You") }]}
+            t={t}
             venue={view.scene}
             lineA={
               onStage.them && !opening ? (
@@ -1300,7 +1298,7 @@ export default function CompanionChat({
               ) : null
             }
             lineB={pending ?? onStage.you?.text ?? null}
-            actLabel={view.roleplay ? `${view.roleplay.icon} ${view.roleplay.title} · ${venueName(view.scene)}` : `🎭 ${venueName(view.scene)}`}
+            actLabel={view.roleplay ? `${view.roleplay.icon} ${view.roleplay.title} · ${t(venueName(view.scene))}` : `🎭 ${t(venueName(view.scene))}`}
             placeholder={opening ? t("{name} is on the way…", { name: first }) : null}
             faceSize={96}
             faceA={
@@ -1371,8 +1369,9 @@ export default function CompanionChat({
             m.role === "system" ? (
               <li key={m.id} className="chat-item">
                 <p className={`chat-note${m.marker ? ` chat-note-${m.marker}` : ""}`} role="note">
-                  {/* What they are is kept in English (lib/companion-shared.ts companionNotice) and said in the reader's language. */}
-                  {MARK[m.marker ?? "notice"]} {m.marker ? m.text : t("{name} is an AI character, not a real person.", { name: first })}
+                  {/* These lines are kept in English and said in the reader's language: what they are (lib/companion-shared.ts
+                      companionNotice), and where a scene starts or stops (sceneLineIn). */}
+                  {MARK[m.marker ?? "notice"]} {m.marker ? sceneLineIn(m, t) : companionNotice(c.name, t)}
                 </p>
               </li>
             ) : (
@@ -1382,7 +1381,7 @@ export default function CompanionChat({
                     (shown[i + 1]?.role === "character" ? (
                       <span className="companion-avatar-gap" aria-hidden />
                     ) : (
-                      <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} />
+                      <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} t={t} />
                     ))}
                   <div className="chat-col">
                     {/* Who's talking, at the top of each run (as the show's own threads do, app/ChatThread.tsx): a thread
@@ -1406,8 +1405,8 @@ export default function CompanionChat({
                         ))}
                       </div>
                     ) : m.photo ? (
-                      // A photo from one of their dates (./DatePhoto.tsx): the message's text is its alt text.
-                      <DatePhoto src={m.photo.src} alt={m.text} href={m.photo.href} t={t} />
+                      // A photo from one of their dates (./DatePhoto.tsx): the message's text is its alt text, in English.
+                      <DatePhoto src={m.photo.src} alt={m.photo.partner ? t("A photo from the date: {name} and {partner}.", { name: first, partner: shortName(m.photo.partner) }) : m.text} href={m.photo.href} t={t} />
                     ) : m.role === "character" && isPracticeNote(m.text) ? (
                       // A practice note (lib/companion-practice.ts): the margin of the reply, not something said.
                       <p className="practice-note" data-practice-note>
@@ -1433,7 +1432,7 @@ export default function CompanionChat({
                       // The date this text is about (the cast's opener, the tease): one tap to watch it.
                       <p className="companion-offers">
                         <Link className="button-ghost small" href={m.link.href} data-track="companion-watch-date">
-                          ▶ {m.link.label}
+                          ▶ {t(m.link.label)}
                         </Link>
                       </p>
                     )}
@@ -1443,7 +1442,7 @@ export default function CompanionChat({
                       <p className="companion-offers muted small" data-chat-about>
                         {/* The click names its character and its date (app/engagement.ts trackKey): this page's address has neither. */}
                         <Link href={m.about.href} data-track="companion-about-date" data-track-character={c.id} data-track-episode={m.about.episode}>
-                          {m.about.label}
+                          {aboutDateLabel({ yours: c.yours, character: c.name, partner: m.about.partner }, t)}
                         </Link>
                       </p>
                     )}
@@ -1459,7 +1458,7 @@ export default function CompanionChat({
                             disabled={busy || offering !== null}
                             data-track={`companion-offer-${k}`}
                           >
-                            {offering === k ? (k === "advice" ? t("One sec…") : t("Booking…")) : offerLabel(k, { partner: m.offers!.partner, character: c.name })}
+                            {offering === k ? (k === "advice" ? t("One sec…") : t("Booking…")) : offerLabel(k, { partner: m.offers!.partner, character: c.name }, t)}
                           </button>
                         ))}
                       </div>
@@ -1587,7 +1586,7 @@ export default function CompanionChat({
           {typing && (
             <li className="chat-item" aria-label={t("{name} is typing", { name: first })}>
               <div className="chat-row chat-row-a">
-                <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} />
+                <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} t={t} />
                 <div className="chat-col">
                   {shown[shown.length - 1]?.role !== "character" && <span className="chat-name">{c.name}</span>}
                   <p className="chat-bubble chat-typing" aria-hidden>

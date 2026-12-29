@@ -3,10 +3,11 @@
  * `clientMsg("…")`, by file and whether a client component shows them. Shared by tests/i18n.test.ts (every catalog has
  * them all) and scripts/i18n-missing.ts (which lists and fills what a catalog lacks).
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { files, isClient, ROOT, source, specs, specsLater } from "./import-graph";
 
-export const ROOT = join(__dirname, "..");
+export { ROOT };
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -18,19 +19,42 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-/** Strings marked for translation, by file, and whether the file is a client component. */
-export function usedStrings(): { file: string; client: boolean; keys: string[] }[] {
-  const files = [...walk(join(ROOT, "app")), ...walk(join(ROOT, "lib"))];
-  const found: { file: string; client: boolean; keys: string[] }[] = [];
-  for (const f of files) {
-    const src = readFileSync(f, "utf8");
+/**
+ * Every file whose code the browser runs: each client component, and whatever one of them imports. A share button without
+ * its own "use client", or a sentence made by a function in a library, is the browser's as much as the page's.
+ */
+function inTheBrowser(all: readonly string[]): Set<string> {
+  const reached = new Set(all.filter(isClient));
+
+  // `reached` grows as this goes, so what an import brings in is followed too.
+  for (const file of reached) for (const next of files(file, [...specs(file), ...specsLater(file)])) reached.add(next);
+
+  return reached;
+}
+
+/** The texts written straight after one of these calls: `t("…")`. */
+const textsIn = (src: string, call: string): string[] => [...src.matchAll(new RegExp(`\\b(?:${call})\\(\\s*("(?:[^"\\\\]|\\\\.)*")`, "g"))].map((m) => String(JSON.parse(m[1])));
+
+/**
+ * Strings marked for translation, by file: whether the browser runs the file, and whether they go in the browser's half
+ * of a catalog (`client`). What a file says itself, `t("…")`, does when the browser runs it. What it only marks, `msg("…")`,
+ * is said by whoever reads the list: in a library that's taken to be the server, and `clientMsg("…")` says it isn't.
+ */
+export function usedStrings(): { file: string; browser: boolean; client: boolean; keys: string[] }[] {
+  const all = [...walk(join(ROOT, "app")), ...walk(join(ROOT, "lib"))];
+  const browser = inTheBrowser(all);
+  const found: ReturnType<typeof usedStrings> = [];
+
+  for (const f of all) {
+    const src = source(f);
     if (!/from "(@\/lib\/i18n\/[\w-]+|\.\/i18n\/[\w-]+|\.\.\/i18n\/[\w-]+|@\/app\/I18nProvider|\.\/I18nProvider)"/.test(src)) continue;
-    const keys = [...src.matchAll(/\b(?:t|tr|msg)\(\s*("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]) as string);
-    const shown = [...src.matchAll(/\bclientMsg\(\s*("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]) as string);
-    const client = /^\s*["']use client["']/.test(src);
-    found.push({ file: relative(ROOT, f), client, keys });
-    if (shown.length) found.push({ file: relative(ROOT, f), client: true, keys: shown });
+    const from = { file: relative(ROOT, f), browser: browser.has(f) };
+
+    found.push({ ...from, client: from.browser, keys: textsIn(src, "t|tr") });
+    found.push({ ...from, client: isClient(f), keys: textsIn(src, "msg") });
+    found.push({ ...from, client: true, keys: textsIn(src, "clientMsg") });
   }
+
   return found;
 }
 

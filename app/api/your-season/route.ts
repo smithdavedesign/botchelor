@@ -2,11 +2,13 @@ import { z } from "zod";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, parseBody, readJson, session, type Session } from "@/lib/http";
 import { getT } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n/translate";
 import { declaredMinor, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, type StepInWho } from "@/lib/step-in";
 import { holdSeasonCeremony, leaveYourSeason, SEASON_INTO, SEASON_SUITORS, seasonAllowance, startSeasonDate, startYourSeason, yourSeason } from "@/lib/your-season";
 import { yourSeasonOpen } from "@/lib/your-season-switch";
 import { AGE_REFUSAL, passedAgeGate, stepInWho } from "../step-in/access";
+import { refuse, turnAway } from "../refusal";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +24,12 @@ const Input = z.discriminatedUnion("action", [
 ]);
 
 const NEEDS_ACCOUNT = {
+  ok: false,
+  status: 401,
   error: "sign_in",
-  message: "Your season needs a free account, so it's still yours tomorrow.",
-  next: [{ href: "/account?next=%2Fyour-season", label: "Make a free account", track: "your-season-signup" }],
-};
+  message: msg("Your season needs a free account, so it's still yours tomorrow."),
+  next: [{ href: "/account?next=%2Fyour-season", label: msg("Make a free account"), track: "your-season-signup" }],
+} as const;
 
 /**
  * Who may play (lib/your-season.ts): an account that step-in is open to, past the 18+ gate, that hasn't said it's under
@@ -34,13 +38,13 @@ const NEEDS_ACCOUNT = {
 type Door = { refused: Response } | { sess: Session; db: Db; who: StepInWho };
 async function door(req: Request): Promise<Door> {
   const sess = session(req);
-  if (!yourSeasonOpen()) return { refused: json({ error: "not_found", message: "Not found." }, 404, sess) };
+  if (!yourSeasonOpen()) return { refused: await refuse(sess, 404, "not_found", msg("Not found.")) };
   const db = await getDb();
   const access = await stepInWho(db, req, sess);
   if ("refused" in access) return { refused: access.refused };
-  if (!sess.authenticated || access.who.guest) return { refused: json(NEEDS_ACCOUNT, 401, sess) };
-  if (!passedAgeGate(req)) return { refused: json(AGE_REFUSAL, 403, sess) };
-  if (await declaredMinor(db, sess.userId)) return { refused: json({ error: "adults_only", message: UNDER_18_MESSAGE }, 403, sess) };
+  if (!sess.authenticated || access.who.guest) return { refused: await turnAway(sess, NEEDS_ACCOUNT) };
+  if (!passedAgeGate(req)) return { refused: await turnAway(sess, AGE_REFUSAL) };
+  if (await declaredMinor(db, sess.userId)) return { refused: await refuse(sess, 403, "adults_only", UNDER_18_MESSAGE) };
   return { sess, db, who: access.who };
 }
 
@@ -62,22 +66,16 @@ export const POST = handle(async (req: Request) => {
   const { db, sess } = d;
   if (input.action === "date") {
     const r = await startSeasonDate(db, sess.userId, input.with, new Date(), d.who);
-    if (!r.ok) {
-      const { ok: _ok, status, ...body } = r;
-      return json(body, status, sess);
-    }
+    if (!r.ok) return turnAway(sess, r);
     return json({ episode_id: r.episode_id, path: `/step-in/${r.episode_id}` }, 200, sess);
   }
   if (input.action === "leave") {
     const r = await leaveYourSeason(db, sess.userId);
-    if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
+    if (!r.ok) return turnAway(sess, r);
     return json({ ok: true, season: null, allowance: await seasonAllowance(db, sess.userId) }, 200, sess);
   }
   const t = await getT();
   const r = input.action === "start" ? await startYourSeason(db, sess.userId, { into: input.into, persona: input.persona }, new Date(), t) : await holdSeasonCeremony(db, sess.userId, input.roses, new Date(), t);
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return turnAway(sess, r);
   return json({ season: r.view, allowance: await seasonAllowance(db, sess.userId) }, input.action === "start" ? 201 : 200, sess);
 });
