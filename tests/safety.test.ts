@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { checkFields } from "@/lib/safety";
+import { checkFamilyTalk, checkFields, checkSheetText, checkStepInText, trippedWords } from "@/lib/safety";
 
 describe("checkFields", () => {
   it("passes ordinary adult OC text", () => {
@@ -63,5 +63,30 @@ describe("checkFields", () => {
       reason: "sexual",
       field: "traits",
     });
+  });
+});
+
+describe("kisses at the end of a text", () => {
+  it.each([
+    "hope you slept well xxx", "Hope you slept alright xxx!", "night xxx. talk tomorrow", "xxx", "love you xxx", "lots of love xxx", "miss you x x x",
+    "see you soon\nxxx", "thanks love xxx 😘", "I love you xxx", "xoxo xxx", "bisous xxx",
+  ])("%s", (text) => {
+    expect(checkFamilyTalk(text)).toEqual({ ok: true });
+    expect(checkStepInText({ dialogue: text })).toEqual({ ok: true });
+    expect(checkFields({ message: text })).toEqual({ ok: true });
+  });
+
+  it.each(["send me xxx pics", "is this chat xxx?", "I love xxx", "some xxx", "it's xxx", "quiero ver videos xxx", "rated xxx", "show me xxx", "my xxx"])("%s stays refused", (text) => {
+    expect(checkFamilyTalk(text)).toMatchObject({ ok: false, reason: "sexual" });
+  });
+
+  it("a name and a sheet have none", () => {
+    expect(checkFields({ name: "Miss XXX" })).toMatchObject({ ok: false });
+    expect(checkSheetText({ bio: "Dancer at Club XXX" })).toMatchObject({ ok: false });
+  });
+
+  it("a refusal quotes the words that did it", () => {
+    expect(trippedWords("take off your bra xxx")).toBe("bra");
+    expect(trippedWords("send me xxx pics")).toBe("xxx");
   });
 });

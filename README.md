@@ -57,6 +57,7 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
   [The Botchelor](https://botchelor.com/shows/botchelor/december-2026), with a ceremony every Sunday, the lead meeting
   each suitor's family and a Suitors Tell All ([docs/seasons.md](docs/seasons.md)).
 - **Describe someone in a sentence, and they appear:** a face and a whole person to say yes to.
+- **Bring a character you already write:** say where you two left off, and [they text you first](https://botchelor.com/import).
 - **Companions** answer in about a second, remember across nights, ask how your plans went, and write to you on Telegram
   and Discord too ([docs/companions.md](docs/companions.md)).
 - **The whole site in eight languages**, each with addresses of its own ([docs/i18n.md](docs/i18n.md)).
@@ -69,6 +70,16 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
   and a private date opens only for the people in it.
 
 ## Screenshots
+
+### Bring a character you already write, and they text you first (2026-12-28)
+
+- **Bring your character** ([#3064](https://github.com/smithdavedesign/botchelor/pull/3064), [#3070](https://github.com/smithdavedesign/botchelor/pull/3070)). On [the import page](https://botchelor.com/import): a name, an age, who they are and where you two left off. They text you first, a few seconds after the button (4.6 on the live site), about the thing you wrote. What you write is all they know, nobody else sees them, and the first replies need no account.
+- **Eight free tools for original characters, in the site's eight languages** ([#3063](https://github.com/smithdavedesign/botchelor/pull/3063)): random characters, names, ship names, tropes, questions and a compatibility test that reads what people type in their own language. They start at [botchelor.com/tools](https://botchelor.com/tools).
+- Live at 1280 and 390 wide on 2026-12-28.
+
+<img src="docs/screenshots/import-page-desktop.png" width="420" alt="The import page at 1280 wide: Bring your character, Pick up where you two left off, with boxes for their name, age and pronouns, who they are, where you two left off (One thing that happened is plenty. What you write here is all they'll know.) and what they call you, over a Have them text me button"> <img src="docs/screenshots/tools-spanish-phone.png" width="180" alt="The free tools in Spanish on a phone: Herramientas gratis para personajes originales, gratis, sin registro, eight tools for people who make characters, none of which uses AI">
+
+<img src="docs/screenshots/import-page-filled-phone.png" width="180" alt="The form filled in on a phone: Kai Moreau, 31, runs a night bakery and pretends not to like anybody; he burned the last tray and blamed the oven, I said he owed me a croissant; he calls me Wren"> <img src="docs/screenshots/import-page-first-text-phone.png" width="180" alt="Seconds later the chat opens with Kai's first texts: Oven's been spoken to. It's on its best behaviour now. So, croissant, or something I actually have to work for? Under them two answers you could give"> <img src="docs/screenshots/import-page-answered-phone.png" width="180" alt="After asking for an almond one, Kai answers: Almond. Noted. The oven's off the hook, I'll take the hit myself this time. Give me a bit, the good ones need laminating and I'm not rushing it just because you've got a tab running"> <img src="docs/screenshots/import-page-german-phone.png" width="180" alt="The same page in German on a phone: Bring deine Figur mit, Macht da weiter, wo ihr zwei aufgehört habt">
 
 ### Describe someone in a sentence, and they appear (2026-12-28)
 

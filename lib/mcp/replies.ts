@@ -444,7 +444,7 @@ export function minReply(data: Record<string, unknown>, tool = "", include: Set<
 // #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
-export const START_MIN_EXTRA = ["where", "venue_from", "venue_note", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+export const START_MIN_EXTRA = ["venue_from", "venue_note", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /**
  * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
  * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
@@ -466,8 +466,9 @@ const MIN_KEEP = [
   // start_own_date's. The factors block stays in the full step.
   "heading",
   // #2913 (the 2026-12-10-0400 run: an invited side got an opener about headphones, not knowing it was a silent disco):
-  // where the date is, on every step, since the invited side never calls start_own_date.
-  "where",
+  // where the date is, on every step, since the invited side never calls start_own_date. #2979: and the scene itself, on
+  // each side's first turn. Both come out of the step (minStepReply).
+  "where", "setting",
   // #2601: the agreed roleplay in a line (stepTop's roleplayLine), on every turn and wait of a date that plays one.
   "roleplay",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
@@ -529,7 +530,11 @@ export function withTheirLine(name: string, data: Record<string, unknown>): Reco
 export function minStepReply(data: Record<string, unknown>, extra: readonly string[] = []): Record<string, unknown> {
   const step = data.step as (OwnDateStep & { answer_their_suggestion?: unknown }) | undefined;
   const out: Record<string, unknown> = {};
-  for (const k of [...MIN_KEEP, ...extra]) if (data[k] !== undefined) out[k] = data[k];
+  // #2979 (run 2026-12-17-1415: "I wrote about windows and marbles; the recap said paintball"): the step says where the
+  // date is, and the scene on a side's first turn; a reply without its step says them itself.
+  const place = { where: step && step.stage !== "done" ? step.where : undefined, setting: step?.stage === "turn" ? step.setting : undefined };
+  const told: Record<string, unknown> = { ...place, ...data };
+  for (const k of [...MIN_KEEP, ...extra]) if (told[k] !== undefined) out[k] = told[k];
   // #2371: a check_only reply's note is its whole answer (what passed, and that nothing was handed in).
   if (data.checked !== undefined && data.note !== undefined) out.note = data.note;
   if (Array.isArray(out.heads_up)) {

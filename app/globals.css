@@ -596,6 +596,25 @@ h2 {
   letter-spacing: -0.01em;
 }
 
+/* Japanese has no spaces, so a heading or a button broke wherever its line was full, inside a word ("オリキャラ向 / け"):
+   break it between phrases. Korean has them, but a browser breaks between any two syllables: keep its words whole. In
+   both, a phrase or a word wider than its line still breaks, and in Japanese ("anywhere") a long phrase can't push its
+   grid column wider either. Japanese letters fill their whole box, so on a phone narrower than 400px a page's title is
+   a little smaller: eleven of them fit on a line at 320px. */
+:where(html:lang(ja) :is(h1, h2, h3, h4, button, .button, summary, label, legend)) {
+  word-break: auto-phrase;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+/* Its weight is a plain h1's: a class that sets its own size still wins. */
+:where(html:lang(ja)) h1 {
+  font-size: min(var(--text-display), 8vw);
+}
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 /* ---------------- header / footer ---------------- */
 
 .site-header {
