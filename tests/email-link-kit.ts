@@ -57,8 +57,8 @@ export type Said = Partial<{
 
 export type Answer = { status: number; body: Said; set: string[] };
 
-/** What a browser puts in a request: a form's fields, or nothing. */
-type Fields = Record<string, string | boolean | undefined>;
+/** What a browser puts in a request: a form's fields (a push subscription's keys are a record of their own), or nothing. */
+type Fields = Record<string, string | boolean | undefined | Record<string, string>>;
 
 /** What was counted along with an event (lib/analytics.ts): verbs and numbers. */
 export type Counted = Record<string, string | number | boolean | null>;
