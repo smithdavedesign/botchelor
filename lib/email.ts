@@ -18,7 +18,6 @@ import { Resend } from "resend";
 import type { Db } from "./db";
 import { safeEqual } from "./http";
 import { DEFAULT_LOCALE, isLocale } from "./i18n/locales";
-import { tFor } from "./i18n/t-for";
 import type { Notification, NotificationKind } from "./notifications";
 import { withoutRawIds } from "./notification-types";
 import { siteUrl } from "./site";
@@ -394,9 +393,14 @@ export async function emailNow(
 
   if (!texted?.asked && sentToday >= IMMEDIATE_PER_USER_PER_DAY) return false;
 
+  // The translator is asked for here, when a text is about to be written, and not at the top of this file: nearly
+  // everything imports this module, the test setup included (tests/setup-no-live-checks.ts), and the catalogs behind a
+  // translator are seven languages of every sentence on the site (tests/setup-imports.test.ts holds this).
+  const t = texted ? (await import("./i18n/t-for")).tFor(isLocale(p.locale) ? p.locale : DEFAULT_LOCALE) : null;
+
   const write: Writer = (unsubscribe, base) =>
-    texted
-      ? textEmail(tFor(isLocale(p.locale) ? p.locale : DEFAULT_LOCALE), texted, { answer: emailLink(base, n.link ?? null), unsubscribe, settings: `${base}/account` })
+    texted && t
+      ? textEmail(t, texted, { answer: emailLink(base, n.link ?? null), unsubscribe, settings: `${base}/account` })
       : { subject: n.title.replace(/^\S+\s/, ""), ...render("Something on Botchelor is waiting on you:", [{ title: n.title, body: n.body ?? null, link: n.link ?? null }], unsubscribe, base) };
 
   const ok = await deliver(db, userId, n.kind, p.email, write, env);
