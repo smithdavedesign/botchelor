@@ -11,13 +11,11 @@ type Status = { status: "off" | "pending" | "on"; email: string | null; own_emai
  * Email notifications (lib/email.ts) for a signed-in player: on with the account's own address in one click, or with
  * another address after its confirmation link. Only what's waiting on them comes at once; the rest is one daily digest.
  */
-export default function EmailNotifications({ confirmed }: { confirmed?: "confirmed" | "invalid" | null }) {
+export default function EmailNotifications() {
   const t = useT();
   const [s, setS] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(
-    confirmed === "confirmed" ? { text: t("Email confirmed: it's on.") } : confirmed === "invalid" ? { text: t("That confirmation link has expired. Send a new one."), error: true } : null,
-  );
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   useEffect(() => {
     fetch("/api/me/email")

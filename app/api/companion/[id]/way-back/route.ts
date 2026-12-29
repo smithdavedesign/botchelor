@@ -61,7 +61,16 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const [thread, allowance] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId, new Date(), process.env, { guest })]);
   const view = thread.ok ? thread.view : undefined;
 
-  if ("send" in r) await afterAnswer("way back: the email", () => r.send(view?.text_me?.state === "set" && view.text_me.evening === "tomorrow"));
+  if ("send" in r) {
+    // A text set for this chat: the email says so when it's tomorrow evening's, and that one more may come with it.
+    const coming = view?.text_me?.state === "set";
+    const evening = coming && view?.text_me?.evening === "tomorrow";
+
+    // Whether it went is for the tests to know: the page was answered already.
+    await afterAnswer("way back: the email", async () => {
+      await r.send({ evening, coming });
+    });
+  }
 
   return json({ ok: true, status: "status" in r ? r.status : "sent", sent_to: r.sent_to, view, allowance }, 200, sess);
 });

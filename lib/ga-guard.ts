@@ -12,17 +12,31 @@
  *    Dark address as its page_referrer, so a tab that has shown After Dark sends GA nothing more.
  * The site's own events (app/conversion.ts) check the same switch, and nothing here sends a page title or address
  * explicitly. Our own engagement log (app/engagement.ts) still counts these pages, by path only, without button labels.
+ *
+ * Nor does it see the pages an emailed link opens with its token in the query (2026-12-29): /email/confirm,
+ * /email/confirm-recovery and /email/unsubscribe. Such a token names an account and its address, and still works for
+ * a while; GA was being sent it as the page's address, and on the next page as the referrer. The same switch covers
+ * both.
+ *
+ * The pages that keep their secret after the # (/email/open, /email/reset-password) are off too, on the page itself
+ * only (GA_OFF_HERE). What follows a # reaches no server, but gtag.js reads the whole address, # and all, and the page
+ * takes its secret out of the address only once its own script runs: whichever ran first decided whether Google was
+ * sent a link that still signed somebody in. The page after them is counted like any other, since a referrer never
+ * carries what follows a #: a sign-up made by pressing a chat's link is still counted there.
  */
 
-/** After Dark's pages: /after-dark and /admin/after-dark, and everything under them. */
-export const GA_OFF_PATH = /^\/(?:admin\/)?after-dark(?:\/|$)/i;
+/** After Dark's pages (/after-dark and /admin/after-dark, and everything under them), and the emailed-token pages above. */
+export const GA_OFF_PATH = /^\/(?:(?:admin\/)?after-dark|email\/(?:confirm|confirm-recovery|unsubscribe))(?:\/|$)/i;
 
 /** Set on window with the measurement id's flag, so code that doesn't know the id can check the switch. */
 export const GA_OFF_FLAG = "__bzGaOff";
 
-/** Whether a page's path is After Dark's (the head script tests the same pattern). */
+/** The pages whose secret sits after the #: off on the page itself, and not on the one after it. */
+export const GA_OFF_HERE = /^\/email\/(?:open|reset-password)(?:\/|$)/i;
+
+/** Whether GA is off for a page's path (the head script tests the same patterns). */
 export function gaOffPath(pathname: string): boolean {
-  return GA_OFF_PATH.test(pathname);
+  return GA_OFF_PATH.test(pathname) || GA_OFF_HERE.test(pathname);
 }
 
 /** Whether this tab has turned GA off (the head script's flag). */
@@ -38,13 +52,16 @@ export function gaOff(w: object = globalThis): boolean {
 export function gaGuardScript(gaId: string | null): string {
   const keys = JSON.stringify([GA_OFF_FLAG, ...(gaId ? [`ga-disable-${gaId}`] : [])]);
   const re = `new RegExp(${JSON.stringify(GA_OFF_PATH.source)},"i")`;
+  const here = `new RegExp(${JSON.stringify(GA_OFF_HERE.source)},"i")`;
   return (
-    `(function(w){try{var re=${re},k=${keys},h=w.history;` +
+    `(function(w){try{var re=${re},here=${here},k=${keys},h=w.history;` +
     `function off(){for(var i=0;i<k.length;i++)w[k[i]]=true}` +
-    `function hit(u){try{return re.test(new URL(String(u),w.location.href).pathname)}catch(e){return false}}` +
-    `if(re.test(w.location.pathname)||(w.document.referrer&&hit(w.document.referrer)))off();` +
+    `function path(u){try{return new URL(String(u),w.location.href).pathname}catch(e){return ""}}` +
+    `function hit(u){return re.test(path(u))}` +
+    `function at(p){return re.test(p)||here.test(p)}` +
+    `if(at(w.location.pathname)||(w.document.referrer&&hit(w.document.referrer)))off();` +
     `["pushState","replaceState"].forEach(function(m){var o=h[m];if(typeof o!=="function")return;` +
-    `h[m]=function(s,t,u){try{if(u!=null&&hit(u))off()}catch(e){}return o.apply(h,arguments)}});` +
-    `w.addEventListener("popstate",function(){if(re.test(w.location.pathname))off()})}catch(e){}})(window);`
+    `h[m]=function(s,t,u){try{if(u!=null&&at(path(u)))off()}catch(e){}return o.apply(h,arguments)}});` +
+    `w.addEventListener("popstate",function(){if(at(w.location.pathname))off()})}catch(e){}})(window);`
   );
 }

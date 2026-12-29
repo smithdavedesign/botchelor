@@ -16,7 +16,8 @@ import type { ChatMessage } from "@/lib/model";
 import { shortName } from "@/lib/names";
 import { textEmail } from "@/lib/text-email";
 import { comesOn, tomorrowEvening } from "@/lib/text-me";
-import { Browser, closeSite, guestWithLink, member, noAccounts, openSite, chatWith, type Site } from "./email-link-kit";
+import { askWayBack, TEXT_IS_THERE_EMAIL } from "@/lib/way-back";
+import { Browser, closeSite, guestWithLink, member, noAccounts, openSite, chatWith, secretIn, type Site } from "./email-link-kit";
 import { startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -289,6 +290,127 @@ describe("the text they asked for", () => {
     // Once: the hours after send nothing more.
     expect(await pass(la("2026-12-10 19:20"))).toMatchObject({ looked: 0, sent: 0 });
     expect(await pass(la("2026-12-11 18:20"))).toMatchObject({ looked: 0, sent: 0 });
+    // A guest who gave no address is written to nowhere.
+    expect(mail).toEqual([]);
+  });
+
+  describe("for a guest who gave an address and never pressed its link", () => {
+    const ADDRESS = "dana@example.com";
+
+    /** A guest's chat, a yes, and the address given that evening: the first email is in `mail`. */
+    async function gaveAnAddress(email = ADDRESS) {
+      const { user, id } = await chat();
+      await yes(user, id, WEDNESDAY);
+      const asked = await askWayBack(t.db, { userId: user, threadId: id, email, visitor: null, locale: "en" }, process.env, WEDNESDAY);
+
+      if (!asked.ok) throw new Error(`no link: ${asked.error}`);
+      await asked.send({ evening: true, coming: true });
+
+      return { user, id };
+    }
+
+    const sends = async (user: string) => (await t.db.query<{ kind: string }>(`select kind from email_sends where user_id = $1 order by created_at, kind`, [user])).rows.map((r) => r.kind);
+
+    it("says at the address that the text is there, once, with a new link and not a word of the text", async () => {
+      const { user, id } = await gaveAnAddress();
+      expect(mail).toHaveLength(1);
+      // The first email said one more would come with the text.
+      expect(mail[0].text).toContain(`${NAME} texts you tomorrow evening.`);
+      expect(mail[0].text).toContain("If you didn't ask for this, ignore it: one more email may come, when the text does.");
+      const first = secretIn(mail[0]);
+
+      expect(await pass(la("2026-12-10 18:20"))).toMatchObject({ sent: 1, asked_for: 1 });
+      expect(mail).toHaveLength(2);
+      expect(mail[1]).toMatchObject({ to: ADDRESS, subject: `${NAME} texted you` });
+      expect(mail[1].text).toContain(`Somebody, we hope you, asked ${NAME} on Botchelor to text them this evening, and the text is there.`);
+      expect(mail[1].text).toContain("If you didn't ask for this, ignore it: nobody is signed in unless the button is pressed.");
+      // The address is nobody's for sure yet: what the character wrote stays in the chat.
+      expect(`${mail[1].subject}\n${mail[1].text}\n${mail[1].html}`).not.toContain("rain");
+      expect(await sends(user)).toEqual(["way_back", TEXT_IS_THERE_EMAIL]);
+      expect(counted("way_back_sent")).toEqual([{ who: "guest" }, { who: "guest", when: "text" }]);
+
+      // Its link is the one that works now, and it opens the chat as the first would have.
+      at(la("2026-12-10 18:30"));
+      expect((await new Browser().press(first)).body.error).toBe("invalid_link");
+      const phone = new Browser();
+      expect((await phone.press(secretIn(mail[1]))).body).toMatchObject({ outcome: "account_made", href: `/companion/${id}` });
+      expect(phone.session).toMatchObject({ uid: user, authenticated: true });
+    });
+
+    it("goes to the address they gave last, never to one they corrected away from", async () => {
+      // A typo, put right at once with "Change the address": the first address is somebody else's, or nobody's.
+      const { user, id } = await gaveAnAddress("dnaa@example.com");
+      const put_right = await askWayBack(t.db, { userId: user, threadId: id, email: ADDRESS, visitor: null, locale: "en" }, process.env, new Date(WEDNESDAY.getTime() + MINUTE));
+
+      if (!put_right.ok) throw new Error(`no second link: ${put_right.error}`);
+      await put_right.send({ evening: true, coming: true });
+      mail.length = 0;
+      await pass(la("2026-12-10 18:20"));
+      expect(mail.map((m) => m.to)).toEqual([ADDRESS]);
+
+      // And in another chat of theirs: the address is the visitor's, whichever chat it was given in.
+      const other = await chat({ user, character: OTHER.id });
+      await t.db.query(`update email_sends set kind = 'way_back' where user_id = $1`, [user]);
+      await t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, 'user', 'Back again', $3)`, [randomUUID(), id, la("2026-12-10 19:00").toISOString()]);
+      await yes(user, other.id, la("2026-12-10 19:05"));
+      mail.length = 0;
+      await pass(la("2026-12-11 18:20"));
+      expect(mail.map((m) => m.to)).toEqual([ADDRESS]);
+      expect(mail[0].html).toContain("/email/open#t=");
+    });
+
+    it("goes where the first email couldn't be sent: they gave the address all the same", async () => {
+      const { user } = await gaveAnAddress();
+      // The day's cap, or the provider down that evening (lib/email-links.ts linkNotSent).
+      await t.db.query(`update email_links set sent = false where user_id = $1`, [user]);
+      mail.length = 0;
+      await pass(la("2026-12-10 18:20"));
+      expect(mail.map((m) => [m.to, m.subject])).toEqual([[ADDRESS, `${NAME} texted you`]]);
+    });
+
+    it("sends no second note, however many texts they go on to ask for in that browser", async () => {
+      const { user, id } = await gaveAnAddress();
+      await pass(la("2026-12-10 18:20"));
+      expect(mail).toHaveLength(2);
+      // They answer in the browser they never left, and say yes to tomorrow again.
+      await t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, 'user', 'It did, around nine', $3)`, [randomUUID(), id, la("2026-12-10 19:00").toISOString()]);
+      await t.db.query(`update companion_threads set last_at = $2 where id = $1`, [id, la("2026-12-10 19:00").toISOString()]);
+      await yes(user, id, la("2026-12-10 19:05"));
+      expect(await pass(la("2026-12-11 18:20"))).toMatchObject({ sent: 1, asked_for: 1 });
+      expect(await texted(id)).toHaveLength(2);
+      expect(mail).toHaveLength(2);
+      expect(await sends(user)).toEqual(["way_back", TEXT_IS_THERE_EMAIL]);
+    });
+
+    it("isn't for somebody who pressed it: theirs is an account by then, and the text itself comes by email", async () => {
+      const { user } = await gaveAnAddress();
+      at(la("2026-12-09 20:30"));
+      expect((await new Browser().press(secretIn(mail[0]))).body.outcome).toBe("account_made");
+      mail.length = 0;
+      expect(await pass(la("2026-12-10 18:20"))).toMatchObject({ sent: 1, asked_for: 1 });
+      expect(mail.map((m) => m.subject)).toEqual([`${NAME}: Did the rain ever stop over there?`]);
+      expect(await sends(user)).not.toContain(TEXT_IS_THERE_EMAIL);
+    });
+
+    it("isn't sent to an address its owner turned our email off for, nor with the way back switched off", async () => {
+      // Its owner unsubscribed, on some account of theirs, after the first email went.
+      const quiet = await gaveAnAddress("quiet@example.com");
+      await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, 'quiet@example.com', 'off', now())`, [randomUUID()]);
+      await gaveAnAddress("open@example.com");
+      mail.length = 0;
+      expect(await pass(la("2026-12-10 18:20"))).toMatchObject({ sent: 2, asked_for: 2 });
+      expect(await texted(quiet.id)).toHaveLength(1);
+      expect(mail.map((m) => m.to)).toEqual(["open@example.com"]);
+      expect(await sends(quiet.user)).toEqual(["way_back"]);
+
+      // Switched off before somebody's turn: the text still comes in the chat, and nothing goes out.
+      const later = await gaveAnAddress("later@example.com");
+      mail.length = 0;
+      vi.stubEnv("WAY_BACK", "0");
+      expect(await pass(la("2026-12-10 19:20"))).toMatchObject({ sent: 1, asked_for: 1 });
+      expect(await texted(later.id)).toHaveLength(1);
+      expect(mail).toEqual([]);
+    });
   });
 
   it("comes back as a question once they've answered it: again tomorrow evening?", async () => {

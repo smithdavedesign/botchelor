@@ -316,15 +316,16 @@ export async function startEmailOptIn(db: Db, userId: string, requested: string 
   const token = signEmailToken({ u: userId, e: email, p: "confirm", x: now + 2 * 86_400_000 }, env);
   const config = emailConfig(env)!;
   const base = siteUrl(env);
-  const link = `${base}/api/email/confirm?t=${encodeURIComponent(token ?? "")}`;
+  // The page with the button (app/email/confirm): opening the link confirms nothing, so a mail scanner can't.
+  const link = `${base}/email/confirm?t=${encodeURIComponent(token ?? "")}`;
   try {
     await sender(
       {
         from: config.from,
         to: email,
         subject: "Confirm your email for Botchelor",
-        html: `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#241022"><p style="font-size:20px;font-weight:700;color:#c82f60">Botchelor</p><p>Click to get emails when your characters text, plan a second date, or move up a stage.</p><p><a href="${esc(link)}" style="color:#b52c59;font-weight:600">Confirm this address</a></p><p style="font-size:13px;color:#6a5a6f">If you didn't ask for this, ignore it: nothing is sent until you confirm.</p></div>`,
-        text: `Confirm your email for Botchelor: ${link}\n\nIf you didn't ask for this, ignore it: nothing is sent until you confirm.`,
+        html: `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#241022"><p style="font-size:20px;font-weight:700;color:#c82f60">Botchelor</p><p>To get emails when your characters text, plan a second date, or move up a stage, open this and press the button on the page.</p><p><a href="${esc(link)}" style="color:#b52c59;font-weight:600">Confirm this address</a></p><p style="font-size:13px;color:#6a5a6f">If you didn't ask for this, ignore it: nothing is sent until you confirm.</p></div>`,
+        text: `Confirm your email for Botchelor: open this and press the button on the page.\n${link}\n\nIf you didn't ask for this, ignore it: nothing is sent until you confirm.`,
         headers: {},
       },
       config,
@@ -367,7 +368,7 @@ export async function turnOffEmail(db: Db, userId: string): Promise<void> {
  * What IMMEDIATE_PER_USER_PER_DAY doesn't count: mail the person asked for (a link, a confirmation, a changed password) and
  * the digest. Counting it, the links somebody had sent for a chat took the place of that character's own texts.
  */
-const ASKED_FOR_KINDS: readonly string[] = ["digest", "confirm", "way_back", ...ACCOUNT_EMAIL_KINDS];
+const ASKED_FOR_KINDS: readonly string[] = ["digest", "confirm", "way_back", "way_back_text", ...ACCOUNT_EMAIL_KINDS];
 
 /**
  * Called for every notification (lib/notifications.ts): emails at once only the kinds that are waiting on you. `texted`:
