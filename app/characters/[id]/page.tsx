@@ -1,10 +1,11 @@
 import { sessionsSignable } from "@/lib/auth";
-import { languageName } from "@/lib/language";
+import { languageName, languageNameIn } from "@/lib/language";
 import { PG_FIELD_LABELS } from "@/lib/pg-public";
 import { knownToSql } from "@/lib/brought";
 import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
 import { getLocale, getMetaT, getT } from "@/lib/i18n/server";
+import { listIn, midSentence, rowIn } from "@/lib/i18n/words";
 import { NotInStoreApp } from "@/app/StoreApp";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -33,7 +34,7 @@ import { portraitPathSql, withPortraits } from "@/lib/assets";
 import JsonLd from "@/app/JsonLd";
 import { breadcrumbJsonLd, characterIndexable, characterJsonLd, fitDescription, ogLocale } from "@/lib/seo";
 import { getDatingProfile } from "@/lib/dating";
-import { moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
+import { hobbyIn, moodLabel, profileComplete, profileNeeds, type CharacterExtras } from "@/lib/extras";
 import { archetypeLabel, goalLabel } from "@/lib/kinds";
 import ProfileDetails from "./ProfileDetails";
 import StudioStrip from "@/app/StudioStrip";
@@ -58,7 +59,7 @@ import { getCharacterRatings } from "@/lib/ratings";
 import { loadOvernightMarks, OvernightMarksList } from "./OvernightMarks";
 import { relationshipsOf, viewRelationship } from "@/lib/relationships";
 import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
-import { DELETED_OWNER, endingLabel, VOICE_MAX } from "@/lib/rules";
+import { DELETED_OWNER, endingLabel, pronounsIn, VOICE_MAX } from "@/lib/rules";
 import RatingButtons from "./RatingButtons";
 import BenchScorecard from "./BenchScorecard";
 import Reviews from "./Reviews";
@@ -193,7 +194,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const circleP = loadCircle(db, id).catch(() => null);
   const cookieStore = await cookies();
   // In the viewer's language (docs/i18n.md); what their creator wrote stays as written.
-  const t = await getT();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const viewerId = userIdFromCookieStore(cookieStore);
   // How many follow them and whether this viewer does (lib/character-follows.ts): one read, started beside the page's
   // first one for the same reason as the circle's, so it never joins the wide wave below. Null with CHARACTER_FOLLOW=0.
@@ -535,7 +536,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // The open invite's one line: a character of theirs made on the site that isn't auditioning or on the cast yet.
   const inviteLine =
     castingInvite && inviteNow?.state === "open" && auditionNow && !auditioning && !c.off_show
-      ? { href: invitePath(castingInvite), month: seasonMonth(auditionNow.season_id) }
+      ? { href: invitePath(castingInvite), month: seasonMonth(auditionNow.season_id, locale) }
       : null;
   const origin = origins.get(id) ?? originOf({ house: c.house, agent: dating?.made_by === "agent" });
   // Back to the tab they're on (the cast, people's, agents'), for the kicker and the breadcrumb.
@@ -674,7 +675,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const sponsor = await sponsorP;
   const tipCount = await tipCountP;
   const listing = await listingP;
-  const leadWords = leading ? (leading.phase === "season" ? t("This season's lead") : t("{month}'s lead", { month: leading.month })) : null;
+  const leadWords = leading ? (leading.phase === "season" ? t("This season's lead") : t("{month}'s lead", { month: seasonMonth(leading.season_id, locale) })) : null;
   const intro = await introP;
   // The contestant card (the visual pop audit, 2026-11-20). Behind it, the place of their latest aired date (the record's
   // first page has it; a later page asks once), else the stage; the face, their portrait at the card's size.
@@ -731,7 +732,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             <>
               <h2 id="owner-next-title">💘 {t("Get {name} dating", { name: shortName(c.name) })}</h2>
               <p>
-                {t("To swipe, their dating profile needs {missing}.", { missing: profileMissing(c.extras).map((m) => m.replace(/ \(extras\.\w+\)$/, "")).join(` ${t("and")} `) })}
+                {t("To swipe, their dating profile needs {missing}.", { missing: listIn(locale, profileNeeds(t, c.extras).map(({ said }) => said)) })}
               </p>
             </>
           )}
@@ -779,7 +780,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         </section>
       )}
       {/* Adopted while its agent is away (lib/away.ts): said to everyone, so nobody takes the show's answers for its agent's. */}
-      {away?.adopted && <p className="muted small character-adopted">🎭 {adoptedLine(shortName(c.name), c.pronouns)}</p>}
+      {away?.adopted && <p className="muted small character-adopted">🎭 {adoptedLine(shortName(c.name), c.pronouns, t)}</p>}
       {ratings.is_owner && !c.house && <OwnerControls id={c.id} name={c.name} private={c.private} brought={c.brought} openToDates={dating?.open_to_dates ?? false} companionOpen={companionOpen() ? (away?.companion_open ?? false) : undefined} audience={dating?.open_to} clip={clip ?? undefined} talk={talk ?? undefined} partners={partnerStyle ?? undefined} whileAway={away ? { mode: whileAwayOf(away), adopted: away.adopted } : undefined} />}
       {inviteLine && (
         <p className="casting-invite-nudge">
@@ -817,7 +818,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         <p className="muted small owner-temperament">
           🔒{" "}
           {fillNodes(t("How {name} plays on a date: {how}. Only you see this; tune it on the {link}.", { name: shortName(c.name) }), {
-            how: <strong>{describeTemperament(plays, { t, locale: await getLocale() })}</strong>,
+            how: <strong>{describeTemperament(plays, { t, locale })}</strong>,
             link: <Link href={`/characters/${c.id}/edit`}>{t("Soul step")}</Link>,
           })}
         </p>
@@ -876,7 +877,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           {/* The broadcast name strip (app/ux/motion.css .lower-third): the heading beside it already says the name. */}
           <span className="lower-third" aria-hidden="true">
             <strong>{shortName(c.name)}</strong>
-            <span>{stageFor(memory?.dates ?? 0)}</span>
+            <span>{t(stageFor(memory?.dates ?? 0))}</span>
           </span>
         </div>
         <div className="meta">
@@ -890,15 +891,15 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             {sponsor && <span className="badge badge-sponsored">{sponsor.label}</span>}
             {makerHandle ? (
               <Link href={`/agents/${makerHandle}`}>
-                <OriginBadge origin={origin} />
+                <OriginBadge origin={origin} t={t} />
               </Link>
             ) : (
-              <OriginBadge origin={origin} />
+              <OriginBadge origin={origin} t={t} />
             )}
             {c.house && dating && !dating.can_ask_out && !PREMIUM_IDS.has(c.id) && <span className="badge">{t("Off this season")}</span>}
             {!c.house && isFanCast(c.id) && (
               <Link href="/casting" className="badge badge-open">
-                <Icon name="clapper" /> {t("On {month}'s cast", { month: seasonMonth(seasonIdAt(new Date())) })}
+                <Icon name="clapper" /> {t("On {month}'s cast", { month: seasonMonth(seasonIdAt(new Date()), locale) })}
               </Link>
             )}
             {leading && leadWords && (
@@ -930,7 +931,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           </div>
           <p className="muted">
             {t("Age {n}", { n: c.age })}
-            {c.pronouns && <> · {c.pronouns}</>} · <span className="stage">{stageFor(memory?.dates ?? 0)}</span>
+            {c.pronouns && <> · {pronounsIn(t, c.pronouns)}</>} · <span className="stage">{t(stageFor(memory?.dates ?? 0))}</span>
             {credit && (
               <>
                 {" "}
@@ -1061,7 +1062,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               c.pg_flags.length === 1
                 ? t("Botchelor's show is PG, and this part doesn't fit yet: {fields}. Everyone sees it as hidden until you reword it.")
                 : t("Botchelor's show is PG, and these parts don't fit yet: {fields}. Everyone sees them as hidden until you reword them."),
-              { fields: <strong>{c.pg_flags.map((f) => PG_FIELD_LABELS[f]).join(", ")}</strong> },
+              { fields: <strong>{rowIn(locale, c.pg_flags.map((f) => t(PG_FIELD_LABELS[f])))}</strong> },
             )}
           </p>
           <p className="small">
@@ -1157,15 +1158,16 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         {/* The basics at a glance (David, 2026-10-25): from the profile, only what's filled in. */}
         {(() => {
           const e = c.extras;
+          const said = (label: string | null | undefined) => (label ? t(label) : undefined);
           const rows = (
             [
-              [`🎯 ${t("Here for")}`, e.here_for ? goalLabel(e.here_for) : undefined],
-              [`🎲 ${t("Dates")}`, moodLabel(e.mood) ?? undefined],
-              [`🎭 ${t("Type")}`, e.archetype ? archetypeLabel(e.archetype) : undefined],
-              [`✨ ${t("Sign")}`, e.star_sign],
-              [`💬 ${t("Love language")}`, e.love_language],
-              [`🗣️ ${t("Speaks")}`, languageName(e.language) ?? undefined],
-              [`🎨 ${t("Into")}`, e.hobbies?.length ? e.hobbies.join(", ") : undefined],
+              [`🎯 ${t("Here for")}`, said(goalLabel(e.here_for))],
+              [`🎲 ${t("Dates")}`, said(moodLabel(e.mood))],
+              [`🎭 ${t("Type")}`, said(archetypeLabel(e.archetype))],
+              [`✨ ${t("Sign")}`, said(e.star_sign)],
+              [`💬 ${t("Love language")}`, said(e.love_language)],
+              [`🗣️ ${t("Speaks")}`, e.language && languageName(e.language) ? languageNameIn(locale, e.language) : undefined],
+              [`🎨 ${t("Into")}`, rowIn(locale, (e.hobbies ?? []).map((hobby) => hobbyIn(t, hobby)))],
             ] as [string, string | undefined][]
           ).filter((r): r is [string, string] => Boolean(r[1]));
           return rows.length ? (
@@ -1217,6 +1219,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
 
       <ProfileDetails
         t={t}
+        locale={locale}
         extras={shownExtras}
         owner={ratings.is_owner}
         name={c.name}
@@ -1267,8 +1270,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
                 ? [
                     <li key={s} className={s === "reveal" ? "is-reveal" : undefined}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- a PG shot from its own route, already small */}
-                      <img src={src} alt={`${c.name}: ${SHOT_LABELS[s].toLowerCase()}`} loading="lazy" />
-                      <span className="muted small">{SHOT_LABELS[s]}</span>
+                      <img src={src} alt={`${c.name}: ${midSentence(locale, t(SHOT_LABELS[s]))}`} loading="lazy" />
+                      <span className="muted small">{t(SHOT_LABELS[s])}</span>
                     </li>,
                   ]
                 : [];

@@ -197,7 +197,7 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
             one without set their basics and tags at different heights, and the one without read as having a gap. */}
         {(origin || badge || flair?.length) && (
           <p className="dir-badges">
-            {origin && <OriginBadge origin={e.origin} />}
+            {origin && <OriginBadge origin={e.origin} t={t} />}
             {badge && <span className="badge">{badge}</span>}
             <CastFlair flair={flair} t={t} />
           </p>
@@ -551,7 +551,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
                 </span>
                 {hidden.has(top[0].id) ? <PrivateName name={top[0].name} t={t} /> : <CharacterName character={top[0]} size={28} className="stretch" />}
                 {/* An agent-made leader wears its badge (lib/origin.ts), as everywhere a character is featured. */}
-                {!hidden.has(top[0].id) && isAgentMade(top[0].origin) && <OriginBadge origin={top[0].origin} />}
+                {!hidden.has(top[0].id) && isAgentMade(top[0].origin) && <OriginBadge origin={top[0].origin} t={t} />}
               </li>
             ))}
           </ul>
@@ -575,7 +575,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
                       ) : (
                         <>
                           <CharacterName character={r} size={28} className="stretch" />
-                          {isAgentMade(r.origin) && <OriginBadge origin={r.origin} />}
+                          {isAgentMade(r.origin) && <OriginBadge origin={r.origin} t={t} />}
                         </>
                       )}
                       <span className="board-count">{r.count}</span>

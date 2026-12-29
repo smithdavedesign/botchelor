@@ -4,7 +4,9 @@ import { tellRows } from "@/lib/tell-lines";
 import { wholeSentences } from "@/lib/whole-sentences";
 import type { ReactNode } from "react";
 import IncomingText from "@/app/companion/IncomingText";
+import type { Locale } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
+import { midSentence, rowIn } from "@/lib/i18n/words";
 
 type Row = [label: string, value: string];
 
@@ -37,6 +39,7 @@ export default function ProfileDetails({
   pronouns = null,
   hello = null,
   t = english,
+  locale = "en",
 }: {
   extras: CharacterExtras;
   owner?: boolean;
@@ -49,13 +52,13 @@ export default function ProfileDetails({
   hello?: { id: string; hue: number | null; portrait: string | null; reply: ReactNode | null } | null;
   /** The page's language (docs/i18n.md). */
   t?: T;
+  locale?: Locale;
 }) {
   const facts = (e.facts ?? []).filter((f) => owner || !f.private);
   // What they're here for, their type, sign, love language and interests are the basics on the card above (page.tsx).
   // Not "🧑 Human", the default nearly everyone has (2026-11-28 design audit: it read odd on an AI cast member's page).
-  const chips = [e.kind === "human" ? null : kindLabel(e), e.drawn_to?.length ? `💘 ${t("Into")} ${e.drawn_to.map((k) => kindName(k, "many").toLowerCase()).join(", ")}` : null].filter(
-    (c): c is string => Boolean(c),
-  );
+  const drawnTo = rowIn(locale, (e.drawn_to ?? []).map((k) => midSentence(locale, t(kindName(k, "many")))));
+  const chips = [e.kind === "human" ? null : kindLabel(e, t), drawnTo ? `💘 ${t("Into {kinds}", { kinds: drawnTo })}` : null].filter((c): c is string => Boolean(c));
   const prompts = e.prompts ?? [];
   const details = filled([
     [t("Their world"), e.world],
@@ -71,7 +74,7 @@ export default function ProfileDetails({
     [t("Walk-on music"), e.walk_on_music],
   ]);
   const spoken = Object.keys(e.lines ?? {}).length > 0 || (e.never_says ?? []).length > 0;
-  const tells = e.tells ? tellRows(e.tells, pronouns, name, e.language) : [];
+  const tells = e.tells ? tellRows(e.tells, pronouns, name, e.language, t) : [];
   const onADate = filled([
     [t("Ideal first date"), e.ideal_first_date],
     [`💚 ${t("Green flag")}`, e.green_flag],
@@ -103,7 +106,7 @@ export default function ProfileDetails({
         <div className="profile-prompts">
           {prompts.map((p) => (
             <figure key={p.id} className="profile-prompt">
-              <figcaption>{promptLabel(p.id)}</figcaption>
+              <figcaption>{t(promptLabel(p.id))}</figcaption>
               <blockquote>{p.answer}</blockquote>
             </figure>
           ))}
@@ -123,14 +126,14 @@ export default function ProfileDetails({
           <div className="profile-prompts">
             {SAMPLE_LINES.filter((l) => e.lines?.[l.id] && !(hello && l.id === "hello")).map((l) => (
               <figure key={l.id} className="profile-prompt">
-                <figcaption>{l.label}</figcaption>
+                <figcaption>{t(l.label)}</figcaption>
                 <blockquote>{e.lines![l.id]}</blockquote>
               </figure>
             ))}
           </div>
           {e.never_says?.length ? (
             <p className="muted">
-              <strong>{t("Would never say:")}</strong> {e.never_says.map((x) => `“${x}”`).join(", ")}
+              <strong>{t("Would never say:")}</strong> {rowIn(locale, e.never_says.map((x) => t("“{word}”", { word: x })))}
             </p>
           ) : null}
         </>

@@ -12,6 +12,8 @@
  * reads as none of the six shows their portrait, as before.
  */
 
+import { msg } from "./i18n/translate";
+
 export const EXPRESSIONS = ["smitten", "laughing", "flustered", "smug", "unimpressed", "heartbroken"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
@@ -29,16 +31,16 @@ export const SHOT_ORDER: readonly Shot[] = [...MOMENTS, ...EXPRESSIONS];
 
 /** Each shot in a caption's words. */
 export const SHOT_LABELS: Readonly<Record<Shot, string>> = {
-  reveal: "The reveal",
-  rose: "The rose",
-  confessional: "The confessional",
-  glam: "Night out",
-  smitten: "Smitten",
-  laughing: "Laughing",
-  flustered: "Flustered",
-  smug: "Smug",
-  unimpressed: "Unimpressed",
-  heartbroken: "Heartbroken",
+  reveal: msg("The reveal"),
+  rose: msg("The rose"),
+  confessional: msg("The confessional"),
+  glam: msg("Night out"),
+  smitten: msg("Smitten"),
+  laughing: msg("Laughing"),
+  flustered: msg("Flustered"),
+  smug: msg("Smug"),
+  unimpressed: msg("Unimpressed"),
+  heartbroken: msg("Heartbroken"),
 };
 
 /**

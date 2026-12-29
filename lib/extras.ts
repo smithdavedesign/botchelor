@@ -505,18 +505,34 @@ export const PROFILE_MIN_INTERESTS = 2;
 
 /** What a character's dating profile still needs before it can join the deck, in words; empty when it's complete. */
 export function profileMissing(e: CharacterExtras | null | undefined): string[] {
+  const { prompts, interests } = profileGaps(e);
+  const out: string[] = [];
+
+  if (prompts > 0) out.push(`${prompts} more answered profile prompt${prompts === 1 ? "" : "s"} (extras.prompts)`);
+
+  if (interests > 0) out.push(`${interests} more interest${interests === 1 ? "" : "s"} (extras.hobbies)`);
+
+  return out;
+}
+
+/** How many answered prompts and interests a dating profile still needs. */
+export function profileGaps(e: CharacterExtras | null | undefined) {
   const prompts = (e?.prompts ?? []).filter((p) => p.answer?.trim()).length;
   const interests = (e?.hobbies ?? []).filter((h) => h.trim()).length;
-  const out: string[] = [];
-  if (prompts < PROFILE_MIN_PROMPTS) {
-    const n = PROFILE_MIN_PROMPTS - prompts;
-    out.push(`${n} more answered profile prompt${n === 1 ? "" : "s"} (extras.prompts)`);
-  }
-  if (interests < PROFILE_MIN_INTERESTS) {
-    const n = PROFILE_MIN_INTERESTS - interests;
-    out.push(`${n} more interest${n === 1 ? "" : "s"} (extras.hobbies)`);
-  }
-  return out;
+
+  return { prompts: Math.max(0, PROFILE_MIN_PROMPTS - prompts), interests: Math.max(0, PROFILE_MIN_INTERESTS - interests) };
+}
+
+/** The same in the reader's words: "2 more answered prompts", "1 more interest". */
+export function profileNeeds(t: T, e: CharacterExtras | null | undefined): { kind: "prompts" | "interests"; said: string }[] {
+  const { prompts, interests } = profileGaps(e);
+  const needs: ReturnType<typeof profileNeeds> = [];
+
+  if (prompts > 0) needs.push({ kind: "prompts", said: prompts === 1 ? t("1 more answered prompt") : t("{n} more answered prompts", { n: prompts }) });
+
+  if (interests > 0) needs.push({ kind: "interests", said: interests === 1 ? t("1 more interest") : t("{n} more interests", { n: interests }) });
+
+  return needs;
 }
 
 export const profileComplete = (e: CharacterExtras | null | undefined): boolean => profileMissing(e).length === 0;

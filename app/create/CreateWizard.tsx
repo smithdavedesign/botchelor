@@ -55,8 +55,7 @@ import {
   LOVE_LANGUAGES,
   moodLabel,
   normaliseExtras,
-  PROFILE_MIN_INTERESTS,
-  PROFILE_MIN_PROMPTS,
+  profileNeeds,
   promptLabel,
   sampleLineLabel,
   tellLabel,
@@ -1048,20 +1047,10 @@ export default function CreateWizard({
       ].filter((m): m is { what: string; field: string } => m !== null);
     }
     if (step === S.details && !profileOk) {
-      const prompts = extras.prompts ?? [];
-      const answered = prompts.filter((q) => q.answer.trim()).length;
-      const interests = (extras.hobbies ?? []).filter((h) => h.trim()).length;
-      const blank = prompts.findIndex((q) => !q.answer.trim());
-      const out: { what: string; field: string }[] = [];
-      if (answered < PROFILE_MIN_PROMPTS) {
-        const n = PROFILE_MIN_PROMPTS - answered;
-        out.push({ what: n === 1 ? tr("1 more answered prompt") : tr("{n} more answered prompts", { n }), field: blank >= 0 ? `[name="extra_prompt_${blank}"]` : ".prompt-edit" });
-      }
-      if (interests < PROFILE_MIN_INTERESTS) {
-        const n = PROFILE_MIN_INTERESTS - interests;
-        out.push({ what: n === 1 ? tr("1 more interest") : tr("{n} more interests", { n }), field: "#hobby-input" });
-      }
-      return out;
+      const blank = (extras.prompts ?? []).findIndex((q) => !q.answer.trim());
+      const nextPrompt = blank >= 0 ? `[name="extra_prompt_${blank}"]` : ".prompt-edit";
+
+      return profileNeeds(tr, extras).map(({ kind, said }) => ({ what: said, field: kind === "prompts" ? nextPrompt : "#hobby-input" }));
     }
     return [];
   })();

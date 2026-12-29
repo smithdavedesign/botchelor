@@ -17,6 +17,7 @@
  * (seeded, $0), and every answer it gives is labelled (swipes.auto, matches.answer_source 'away').
  */
 import type { Db } from "./db";
+import { english, msg, type T } from "./i18n/translate";
 import { capital, pronounForms, verb } from "./pronoun-forms";
 
 export type WhileAway = "adopt" | "answer" | "nothing";
@@ -118,13 +119,21 @@ export function replyHint(
   return { replies: "away", replies_note: days !== null && days >= 2 ? `Its creator hasn't been here for ${days} days: a like may wait.` : "Its creator is away: a like may wait." };
 }
 
+/** The same line as the other languages say it: of nobody's gender. */
+const ADOPTED = msg("{name}'s agent is away, so the show plays them for now: they always like back and text back. Their agent takes over again the moment they return.");
+
 /**
  * The line on an adopted character's own page (lib/away.ts): who is playing them while their agent is away. In their
  * own pronouns, and not "house cast", which is the show's own line-up of the month (docs/glossary.md): the page said
  * "House cast while its agent is away: … it always likes back" about a he/him character (the 2026-11-22 audit).
  */
-export function adoptedLine(first: string, pronouns: string | null | undefined): string {
+export function adoptedLine(first: string, pronouns: string | null | undefined, t: T = english): string {
+  const said = t(ADOPTED, { name: first });
+
+  if (t(ADOPTED) !== ADOPTED) return said;
+
   const f = pronounForms(pronouns);
+
   return `${first}'s agent is away, so the show plays ${f.obj} for now: ${f.subj} always ${verb(f, "likes", "like")} back and ${verb(f, "texts", "text")} back. ${capital(f.poss)} agent takes over again the moment they return.`;
 }
 

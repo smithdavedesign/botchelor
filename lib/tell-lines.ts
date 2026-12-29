@@ -19,6 +19,7 @@
  * (lib/whole-sentences.ts). Pure.
  */
 import { TELL_MAX, TELLS, type CharacterExtras, type TellId } from "./extras";
+import { english, msg, type T } from "./i18n/translate";
 import { isNotEnglish, type LanguageCode } from "./language";
 import { plainVerb } from "./personality";
 import { capital, pronounForms, verb, type PronounForms } from "./pronoun-forms";
@@ -31,8 +32,20 @@ const HEADING: Record<TellId, (f: PronounForms) => string> = {
   annoyed: (f) => `When something annoys ${f.obj}`,
 };
 
-/** "When he's nervous": a tell's heading in the character's own pronouns. */
-export const tellHeading = (id: TellId, pronouns: string | null | undefined): string => HEADING[id](pronounForms(pronouns));
+/** The same headings as the site's other languages say them: of nobody's gender. */
+const SAID: Record<TellId, string> = {
+  nervous: msg("When they're nervous"),
+  smitten: msg("When they like someone"),
+  bored: msg("When they're bored"),
+  annoyed: msg("When something annoys them"),
+};
+
+/** "When he's nervous": a tell's heading in the character's own pronouns, or in the reader's language. */
+export function tellHeading(id: TellId, pronouns: string | null | undefined, t: T = english): string {
+  const said = t(SAID[id]);
+
+  return said === SAID[id] ? HEADING[id](pronounForms(pronouns)) : said;
+}
 
 /** Words that start a sentence that already has its subject, or no need of one: "a faint smile…", "his eyes…". */
 const OPENS =
@@ -82,10 +95,11 @@ export function tellSentence(value: string, pronouns: string | null | undefined,
   return stop(`${subject}'ll ${v}`);
 }
 
-/** The page's rows: [heading, sentence] for each tell filled in, in the form's order. */
-export function tellRows(tells: CharacterExtras["tells"], pronouns: string | null | undefined, name: string, speaks?: LanguageCode): [string, string][] {
-  return TELLS.flatMap((t) => {
-    const value = tells?.[t.id]?.trim();
-    return value ? [[tellHeading(t.id, pronouns), tellSentence(value, pronouns, name, speaks)] as [string, string]] : [];
+/** The page's rows: [heading, sentence] for each tell filled in, in the form's order. `t`: the page's language, for the headings. */
+export function tellRows(tells: CharacterExtras["tells"], pronouns: string | null | undefined, name: string, speaks?: LanguageCode, t: T = english): [string, string][] {
+  return TELLS.flatMap(({ id }): [string, string][] => {
+    const value = tells?.[id]?.trim();
+
+    return value ? [[tellHeading(id, pronouns, t), tellSentence(value, pronouns, name, speaks)]] : [];
   });
 }

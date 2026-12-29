@@ -22,6 +22,7 @@
 import { shortName } from "./names";
 import type { Db } from "./db";
 import type { SideOutcome, SoulSignals } from "./engine";
+import { msg } from "./i18n/translate";
 import { endingLabel, type DramaAnswer, type DramaQuestion, type Ending } from "./rules";
 import type { Turn } from "./conversation";
 import { baseOf, MORE_STAGES, shownStageOf, STAGE_LABELS, stagesV2On, stageWords, STANDING_LINES } from "./relationship-stages";
@@ -232,11 +233,11 @@ export type Milestone = { id: MilestoneId; label: string; season: string; episod
 
 /** Where a character is in its run on the show, by aired dates. */
 export function stageFor(dates: number): string {
-  if (dates === 0) return "Fresh face";
-  if (dates <= 2) return "Newcomer";
-  if (dates <= 5) return "Regular";
-  if (dates <= 11) return "Veteran";
-  return "Legend";
+  if (dates === 0) return msg("Fresh face");
+  if (dates <= 2) return msg("Newcomer");
+  if (dates <= 5) return msg("Regular");
+  if (dates <= 11) return msg("Veteran");
+  return msg("Legend");
 }
 
 /** How many people a character remembers, most recent first; and how many chapters it keeps. */
