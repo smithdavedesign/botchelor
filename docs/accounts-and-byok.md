@@ -179,7 +179,7 @@ A handle needs no email, so a forgotten password used to lose the account for go
   address is on one account at most. Adding or changing it takes the current password, so a minute with someone's
   signed-in browser isn't enough to plant an address and take the account later. A new address counts once the button
   on `/email/confirm-recovery` is pressed (two days), and only then (until 2026-12-29 an address the account had
-  confirmed for its notifications counted at once; that confirmation happens when its link is loaded, which a mail
+  confirmed for its notifications counted at once; that confirmation happened when its link was loaded, which a mail
   scanner does, and an address on an account is now a way to sign in to it). The request never says whether an address is on another account: only the person who clicks its link
   hears that. Removing it takes the password too.
 - **"Forgot your password?"** (under Sign in, and "Forgot it? Email me a link" on a signed-in account page) takes the
@@ -288,11 +288,11 @@ it ends every session and the address hears of the new password.
 - **An address whose owner turned our email off** (`email_prefs.status = 'off'` on any account that confirmed it;
   `addressOffSql`) is never written to because somebody typed it: the page that asked can't tell, and nothing turns it
   on again but its owner. Mail about signing in still goes to it. An unconfirmed "off" doesn't count: anybody can type
-  somebody else's address into their own settings, and that mustn't stop its owner getting a link they ask for. This
-  narrows it and doesn't close it: a notification address is confirmed when its link is loaded
-  (`app/api/email/confirm`), which a mail scanner does, so somebody set on it can still plant an "off" on an address
-  behind such a scanner. Closing it means confirming with a pressed button there too (not done). Somebody signed in who
-  types such an address is answered `pending` and keeps a waiting row, as after a send, and no email goes.
+  somebody else's address into their own settings, and that mustn't stop its owner getting a link they ask for. A
+  notification address is confirmed by the button on `/email/confirm` (2026-12-29; until then by loading the link,
+  which a mail scanner does, so an "off" could be planted on an address behind one, and a character's texts could
+  start going to an address nobody had agreed to). Somebody signed in who types an address that's off is answered
+  `pending` and keeps a waiting row, as after a send, and no email goes.
 - **The character is named only when it's the show's own** (`is_house`), in the email and on the link's page: any other
   name, a public character's too, is whatever somebody typed, and it would go out in our mail to an address that may be
   a stranger's.
