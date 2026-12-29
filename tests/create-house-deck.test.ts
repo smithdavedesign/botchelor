@@ -10,8 +10,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import DeckPreview from "@/app/create/DeckPreview";
 import HouseDeck, { firstNames, HouseStrip } from "@/app/create/HouseDeck";
-import { HOUSE_CHARACTERS, type HouseCharacter } from "@/lib/house";
-import { HOUSE_DECK_IDS, houseDeckCards } from "@/lib/house-deck";
+import { HOUSE_CHARACTERS } from "@/lib/house";
+import { HOUSE_DECK_IDS, houseDeckCards, type DeckCard } from "@/lib/house-deck";
 import { tFor } from "@/lib/i18n/server";
 
 vi.mock("next/navigation", async (original) => ({
@@ -37,7 +37,7 @@ describe("houseDeckCards", () => {
   });
 
   it("says what lib/house.ts has each of them say, and all of it in the reader's language", () => {
-    const said = ({ bio, traits, want, dealbreaker }: Pick<HouseCharacter, "bio" | "traits" | "want" | "dealbreaker">) => [bio, ...traits, want, dealbreaker];
+    const said = ({ bio, traits, want, dealbreaker }: Pick<DeckCard, "bio" | "traits" | "want" | "dealbreaker">) => [bio, ...traits, want, dealbreaker];
     const words = HOUSE_DECK_IDS.flatMap((id) => HOUSE_CHARACTERS.filter((c) => c.id === id).flatMap(said));
 
     expect(cards.flatMap(said)).toEqual(words);
