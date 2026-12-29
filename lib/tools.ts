@@ -1,8 +1,9 @@
 /**
  * The free tools for original characters (app/tools/*), in the order someone making a character reaches for them: a
  * whole random character, a name, where they are from, getting to know them, a ship name, a ship picked for you, the
- * story their romance follows, then whether the ship holds. One list for the hub (/tools), the line of other tools at the end of each tool's page and the ship pages
- * (app/tools/MoreTools.tsx), and /everything.
+ * story their romance follows, how a whole cast feels about each other, then whether the ship holds. One list for the hub
+ * (/tools), the line of other tools at the end of each tool's page and the ship pages (app/tools/MoreTools.tsx), and
+ * /everything.
  *
  * The hub exists for search (2026-11-19): the tools are the pages that match what people type ("oc ship generator",
  * "shipping name", "oc chemistry test" in Search Console), and a page that gathers them, linked from every footer,
@@ -21,6 +22,7 @@ import {
   OC_QUESTIONS_PATH,
   RANDOM_OC_PATH as RANDOM_OC_TOOL_PATH,
   RANDOM_SHIP_PATH as RANDOM_SHIP_TOOL_PATH,
+  RELATIONSHIP_CHART_PATH,
   SHIP_TOOL_PATH,
   TOOLS_PATH,
   TROPES_PATH,
@@ -87,6 +89,12 @@ export const FREE_TOOLS: readonly FreeTool[] = [
     inline: msg("relationship trope generator"),
     blurb: msg("{count} romance tropes for your ship, six at a time: sweet, slow burn, angsty, funny or flirty, each with a first scene your two characters can star in."),
     vars: { count: TROPES.length },
+  },
+  {
+    path: RELATIONSHIP_CHART_PATH,
+    name: msg("Relationship chart maker"),
+    inline: msg("relationship chart maker"),
+    blurb: msg("A chart of how your characters feel about each other, both ways round: names, faces and arrows to change, and a picture to save."),
   },
   {
     path: CHEMISTRY_TOOL_PATH,

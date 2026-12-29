@@ -34,6 +34,14 @@ export type Naming = { id: string; text: string; about?: string };
 
 export const TITLE = "title";
 
+/** Which way each arrow key goes. */
+export const KEYS = new Map<string, readonly [number, number]>([
+  ["ArrowLeft", [-1, 0]],
+  ["ArrowRight", [1, 0]],
+  ["ArrowUp", [0, -1]],
+  ["ArrowDown", [0, 1]],
+]);
+
 export type Toast = { text: string; undo: boolean };
 
 /** What a finger landed on. */

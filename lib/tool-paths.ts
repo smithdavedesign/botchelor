@@ -12,6 +12,7 @@ export const OC_QUESTIONS_PATH = "/tools/oc-questions";
 export const SHIP_TOOL_PATH = "/tools/ship-name-generator";
 export const RANDOM_SHIP_PATH = "/tools/random-ship-generator";
 export const TROPES_PATH = "/tools/relationship-trope-generator";
+export const RELATIONSHIP_CHART_PATH = "/tools/relationship-chart";
 export const CHEMISTRY_TEST_PATH = "/tools/oc-chemistry-test";
 export const CHEMISTRY_RESULT_PATH = `${CHEMISTRY_TEST_PATH}/result`;
 
@@ -40,5 +41,6 @@ export const LOCALIZED_TOOL_PATHS: readonly string[] = [
   RANDOM_SHIP_PATH,
   TROPES_PATH,
   ...TROPE_MOODS.map((mood) => `${TROPES_PATH}/${mood}`),
+  RELATIONSHIP_CHART_PATH,
   CHEMISTRY_TEST_PATH,
 ];

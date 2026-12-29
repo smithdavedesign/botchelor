@@ -15,6 +15,7 @@ import { wayOf, type Maker } from "./maker";
 /** The line between the two, as it is on the chart, in CSS pixels. */
 const LONG = 74;
 const HIGH = 26;
+
 /** The chart's units to a pixel here. */
 const SMALL = 0.3;
 

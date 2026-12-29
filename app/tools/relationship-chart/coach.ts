@@ -1,12 +1,19 @@
 /** The bubble that points at the next thing to try, once each: a name, then an arrow, then a face without a picture. */
 import type { Faces } from "@/lib/relationship-chart/draw";
-import type { Box } from "@/lib/relationship-chart/geometry";
-import { shared } from "@/lib/relationship-chart/geometry";
+import { shared, type Box } from "@/lib/relationship-chart/geometry";
 import { TALL, WIDE } from "@/lib/relationship-chart/model";
 import type { Scene } from "@/lib/relationship-chart/scene";
+import { clientMsg } from "@/lib/i18n/translate";
 import type { Room } from "./maker";
 
 export type Coach = "name" | "arrow" | "face";
+
+/** What the bubble says. */
+export const COACH: Readonly<Record<Coach, string>> = {
+  name: clientMsg("Type over any name"),
+  arrow: clientMsg("Change any arrow"),
+  face: clientMsg("Give a face a picture"),
+};
 
 export function coachFor({ guest, open, naming, carried, seen }: Room): Coach | null {
   if (guest || open || naming || carried) return null;

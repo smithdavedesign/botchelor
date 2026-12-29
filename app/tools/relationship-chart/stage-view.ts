@@ -11,7 +11,8 @@ import { clearSpot, heldIn } from "@/lib/relationship-chart/places";
 import { sceneOf, type Moment, type Scene, type SceneNode } from "@/lib/relationship-chart/scene";
 import { FONT, type Measures } from "@/lib/relationship-chart/sizes";
 import { seatFor, type Coach } from "./coach";
-import { TITLE, type Naming, type Touched } from "./maker";
+import { KEYS, TITLE, type Naming, type Touched } from "./maker";
+import type { Span } from "./reveal";
 
 export type Showing = {
   desk: Desk;
@@ -41,6 +42,7 @@ export type Told = {
 const FINGER = 20;
 const TOUCH = 7;
 const ARRIVES_MS = 440;
+
 /** A frame this late, and the drawing gets coarser for as long as things move. */
 const LATE_MS = 45;
 const COARSE = 0.55;
@@ -48,6 +50,7 @@ const COARSE = 0.55;
 const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const eased = (t: number): number => 1 - (1 - t) ** 3;
+
 /** A little past its size and back: how a new face arrives. */
 const sprung = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2);
 const within = (n: number): number => Math.min(1, Math.max(0, n));
@@ -80,8 +83,6 @@ type Carried = {
 };
 
 type Press = { pointer: number; x: number; y: number; at: Point; what: Touched | null; moved: boolean };
-
-const KEYS: Readonly<Partial<Record<string, readonly [number, number]>>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 /** An arriving chart: the faces one by one, then each arrow drawn on from one to the other. */
 function arrivals({ people, ties }: Chart): Record<string, number> {
@@ -135,7 +136,7 @@ export class StageView {
   }
 
   /** Where some characters, or the whole chart, are in the window right now. */
-  placeOf(ids: readonly string[]): { top: number; bottom: number } {
+  placeOf(ids: readonly string[]): Span {
     const { top, bottom } = this.#parts.stage.getBoundingClientRect();
     const nodes = this.#drawn?.scene.nodes.filter((n) => ids.includes(n.id)) ?? [];
 
@@ -586,7 +587,7 @@ export class StageView {
 
   /** The arrow keys move a face a step, a small one with Shift, and past somebody in the way rather than onto them. */
   readonly #key = (e: KeyboardEvent) => {
-    const step = KEYS[e.key];
+    const step = KEYS.get(e.key);
     const id = e.target instanceof HTMLElement ? e.target.dataset.id : undefined;
     const person = this.#now?.desk.chart.people.find((p) => p.id === id);
 
