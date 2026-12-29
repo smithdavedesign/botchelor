@@ -635,6 +635,8 @@ all 5 replies and met the wall, which sent them to a form with four boxes: none 
 three small things in the chat itself: a question, an address, and a text the next evening.
 
 **The one number it's judged by:** people who write to a companion again 12 hours or more after their first message.
+It stands on `/admin/analytics`, Product, Real use, under "Companions", with the steps beside it: said yes to a text,
+gave an address, pressed the email's button (`lib/companion-return.ts`; [analytics.md](analytics.md)).
 
 #### The question under a chat (`lib/text-me.ts`, `app/companion/[id]/TextMe.tsx`)
 
