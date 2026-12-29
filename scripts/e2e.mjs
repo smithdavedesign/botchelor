@@ -21,6 +21,7 @@ import { join } from "node:path";
 import { chromium, devices } from "playwright-core";
 import { randomBytes } from "node:crypto";
 import { promisify } from "node:util";
+import { BIG_PHONE, firstScreen, LAPTOP, PHONE, siteLanguages, SMALL_PHONE } from "./first-screen.mjs";
 import { speechCoverage } from "./speech-coverage.mjs";
 import {
   appEnv,
@@ -232,40 +233,26 @@ async function main() {
       await ctx.close();
     });
 
+    // At a phone's full 844px nothing looked wrong, and the button was under the fold in all eight languages (2026-12-29).
     await step("a stranger's first screen holds the sentence box and its button on a phone and a small laptop, in every language", async () => {
-      // What the browser leaves of the screen, not the screen: Safari's bars take 180 of an iPhone's 844px (2026-12-29: the
-      // button was below the fold in all eight languages, and at 844px nothing looked wrong).
-      const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: HUMAN_UA });
-      const laptop = await browser.newContext({ viewport: { width: 1366, height: 625 }, userAgent: HUMAN_UA });
-      const screens = [
-        { on: "an iPhone", tab: await phone.newPage(), sizes: [{ width: 390, height: 664 }, { width: 360, height: 660 }, { width: 430, height: 745 }] },
-        { on: "a 1366×768 laptop", tab: await laptop.newPage(), sizes: [{ width: 1366, height: 625 }] },
-      ];
-      await screens[0].tab.goto(base);
-      const homes = await screens[0].tab.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => [...new Set(links.map((link) => new URL(link.href).pathname))]);
-      assert(homes.length >= 8, `expected home in every language, got ${homes.join(", ")}`);
-      for (const { on, tab, sizes } of screens) {
-        for (const path of homes) {
-          await tab.goto(`${base}${path}`);
-          await tab.evaluate(() => document.fonts.ready);
+      for (const { on, options, sizes } of [
+        { on: "a phone", options: { viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, sizes: [PHONE, SMALL_PHONE, BIG_PHONE] },
+        { on: "a laptop", options: { viewport: LAPTOP }, sizes: [LAPTOP] },
+      ]) {
+        const ctx = await browser.newContext({ ...options, userAgent: HUMAN_UA });
+        const p = await ctx.newPage();
+        const languages = await siteLanguages(p, base);
+        assert(languages.length === 8, `expected home in eight languages, got ${languages.join(", ")}`);
+        for (const language of languages) {
+          await p.goto(`${base}/${language === "en" ? "" : language}`);
           for (const size of sizes) {
-            await tab.setViewportSize(size);
-            const { button, foot, sideways } = await tab.evaluate(() => {
-              const bar = [...document.querySelectorAll(".tabbar-nav")].find((nav) => nav.getBoundingClientRect().height > 0);
-
-              return {
-                button: document.querySelector('.home-express [type="submit"]')?.getBoundingClientRect().bottom ?? Infinity,
-                foot: bar?.getBoundingClientRect().top ?? innerHeight,
-                sideways: document.documentElement.scrollWidth > innerWidth,
-              };
-            });
-            assert(button <= foot, `${path} on ${on} (${size.width}×${size.height}): the button ends at ${Math.round(button)}px and the first screen at ${Math.round(foot)}px`);
-            assert(!sideways, `${path} on ${on} (${size.width}×${size.height}): the page scrolls sideways`);
+            await p.setViewportSize(size);
+            const { ends, foot, sideways, fits } = await firstScreen(p, ['.home-express [type="submit"]']);
+            assert(fits, `home in ${language} on ${on} (${size.width}×${size.height}): the button ends at ${ends}px and the first screen at ${foot}px${sideways ? ", and it scrolls sideways" : ""}`);
           }
         }
+        await ctx.close();
       }
-      await phone.close();
-      await laptop.close();
     });
 
     await step("builds a custom character in the /create wizard: identity, voice, look, details, a private soul", async () => {

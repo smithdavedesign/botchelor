@@ -14,6 +14,8 @@ type Props = {
   media?: ReactNode;
   /** The page's own links and controls that belong with its heading, under the lede. */
   children?: ReactNode;
+  /** What's read after the media, and stands under the words on a wide screen (the page's own styles place it). */
+  after?: ReactNode;
   /** False when something comes first on the page (a row of tabs): the band then keeps its distance from it. */
   flush?: boolean;
   /** Extra classes on the band, for a page's own layout of it. */
@@ -32,7 +34,7 @@ type Props = {
  * the only one the band loads; the push-in only adds, and reduced motion keeps the still frame. Pure (no hooks), so it
  * renders on the server. Legal pages stay plain on purpose.
  */
-export default function SetHero({ set, kicker, title, lede, media, children, flush = true, className, area }: Props) {
+export default function SetHero({ set, kicker, title, lede, media, children, after, flush = true, className, area }: Props) {
   const cls = ["set-hero", `set-hero--${set}`, media ? "has-media" : "", flush ? "is-flush" : "", className ?? ""].filter(Boolean).join(" ");
   return (
     <header className={cls} data-set={set} data-track-area={area}>
@@ -48,6 +50,7 @@ export default function SetHero({ set, kicker, title, lede, media, children, flu
           {children}
         </div>
         {media && <div className="set-hero-media">{media}</div>}
+        {after && <div className="set-hero-after">{after}</div>}
       </div>
     </header>
   );

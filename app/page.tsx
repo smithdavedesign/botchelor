@@ -5,7 +5,6 @@ import { cookies } from "next/headers";
 import IntentLink from "@/app/IntentLink";
 import WeeklyTime from "./WeeklyTime";
 import Icon, { type IconName } from "@/app/Icon";
-import PhoneActionBar from "@/app/PhoneActionBar";
 import { redirect } from "next/navigation";
 import Avatar from "@/app/Avatar";
 import { pageMetadata, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
@@ -485,18 +484,6 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
         <section className="home-date" aria-label={t("A date from the show")} data-track-area="home-date">
           <DateExcerpt date={featured} call={!creator} wide t={t} />
         </section>
-      )}
-      {/* Two doors in thumb reach, so both labels are short: measured one line each at 360px and up (2026-11-14). Only on
-          the old page: the one screen keeps its field in the first screen, and nothing floats over it. */}
-      {myCharacters.length === 0 && !open && (
-        <PhoneActionBar watch="hero-cta">
-          <IntentLink className="button" href="/create" aria-label={t("Make your character")}>
-            {t("Make yours")}
-          </IntentLink>
-          <IntentLink className="button-ghost" href={IMPORT_CAI_PATH} data-track="hero-import" aria-label={t("Leaving Character.AI? Bring your character")}>
-            {t("Bring yours")}
-          </IntentLink>
-        </PhoneActionBar>
       )}
       {/* The old page showed a visitor the band too; the one screen leaves tonight's workings to /watch. */}
       {!creator && !open && tonight}

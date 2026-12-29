@@ -100,6 +100,18 @@ describe("the phone at rest", () => {
     expect(portraitAt("/cast/house-juniper-v5.webp", PHONE_FACE)).toMatch(/^\/cast\/house-juniper-v5-(128|256|384)\.webp$/);
     expect(html).toContain("Juniper&#x27;s real first message.");
   });
+
+  it("holds the way to answer under the face, before the lines, however long they are (2026-12-29)", () => {
+    const answered = renderToStaticMarkup(
+      createElement(
+        CompanionPhone,
+        { preview: { id: "house-juniper", name: "Juniper Vale", hue: 300, portrait: "/cast/house-juniper-v5.webp", lines, watch: "/watch/ep-1" } },
+        createElement("button", { type: "button" }, "Talk to Juniper"),
+      ),
+    );
+    expect(answered).toContain('</div><div class="companion-phone-reply"><button type="button">Talk to Juniper</button></div><ol class="companion-phone-thread"');
+    expect(html).not.toContain("companion-phone-reply");
+  });
 });
 
 describe("the wiring", () => {
@@ -112,19 +124,13 @@ describe("the wiring", () => {
     expect(read("app", "companion", "CompanionPhone.tsx")).not.toMatch(/import \{[^}]*\} from "@\/lib\/companion-preview"/);
   });
 
-  it("shows the phone to anyone without a conversation yet, beside every version of the header", () => {
-    expect(page.match(/<Hero\s+t=\{t\}\s+preview=\{threads\.length === 0 \? preview : null\}/g)).toHaveLength(2);
-    expect(page).toContain("<Hero t={t} preview={preview}");
-    expect(page.match(/<\/Hero>/g)).toHaveLength(3);
-  });
-
   it("gives the list's faces room (past 64 px) and their loop", () => {
     expect(TILE_FACE).toBeGreaterThan(64);
     const browser = read("app", "companion", "CompanionBrowser.tsx");
     expect(browser).toMatch(/<FaceLoop id=\{c\.id\} radius=\{TILE_FACE \* 0\.28\}>\s*<Avatar [^>]*size=\{TILE_FACE\}/);
   });
 
-  it("only lands bubbles where motion is welcome, and sits beside the header on a wide screen", () => {
+  it("only lands bubbles where motion is welcome", () => {
     // The phone mock shows on the front page too, so its rules load everywhere (companion-shared.css); the rest of the
     // companion look loads with the companion pages (companion.css).
     const css = read("app", "ux", "companion-shared.css") + read("app", "ux", "companion.css");
@@ -132,6 +138,5 @@ describe("the wiring", () => {
     const atRest = parts[0] + parts.slice(1).map((b) => b.slice(b.indexOf("\n}") + 2)).join("");
     expect(atRest).not.toMatch(/\.companion-phone[^{]*\{[^}]*animation/);
     expect(css).toMatch(/\.companion-phone-msg\.is-said \.phone-bubble \{\s*animation: chat-in/);
-    expect(css).toMatch(/@media \(min-width: 60rem\) \{\s*\.companion-hero \{\s*grid-template-columns: minmax\(0, 1fr\) 20rem;/);
   });
 });

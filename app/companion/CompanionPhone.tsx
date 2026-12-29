@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
 import FaceLoop from "@/app/FaceLoop";
@@ -39,16 +39,20 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [shown, setShown] = useState(lines.length);
   const [typing, setTyping] = useState(false);
+  // The words, not the array: the page's next answer (a pick in the list under the phone) brings the same lines in a new
+  // one, and they've been typed already.
+  const said = JSON.stringify(lines);
   useEffect(() => {
     if (!root || typeof IntersectionObserver === "undefined") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timers: number[] = [];
+    const typed: string[] = JSON.parse(said);
     // The first line is there from the start, and only the rest type in (2026-12-06 designer's-eye audit: a thread that
     // opened on dots alone sat as an empty box for seconds, on the Companion page and on home's first screen).
     const play = () => {
-      setShown(Math.min(1, lines.length));
+      setShown(Math.min(1, typed.length));
       let at = BEAT_MS;
-      lines.forEach((line, n) => {
+      typed.forEach((line, n) => {
         if (n === 0) return;
         timers.push(window.setTimeout(() => setTyping(true), at));
         at += typingMs(line);
@@ -69,8 +73,8 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
           io.disconnect();
           play();
         } else {
-          setShown(Math.min(1, lines.length));
-          setTyping(lines.length > 1);
+          setShown(Math.min(1, typed.length));
+          setTyping(typed.length > 1);
         }
       },
       { threshold: [0, START_AT] },
@@ -80,7 +84,7 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
       io.disconnect();
       timers.forEach((t) => window.clearTimeout(t));
     };
-  }, [root, lines]);
+  }, [root, said]);
   return { setRoot, states: rowStates(lines.length, shown, typing), done: shown >= lines.length };
 }
 
@@ -90,9 +94,10 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
  * corners. Complete at rest: the server sends every bubble, and someone who asked for less motion, or whose browser
  * can't tell when it's on screen, keeps them. Otherwise it waits off screen with the dots and types each bubble in
  * once, as it comes into view. Every row keeps its bubble's height while it waits, so nothing under the
- * phone moves as the lines land.
+ * phone moves as the lines land. `children`: the way to answer, under the face, so it's in sight however long the
+ * lines are.
  */
-export default function CompanionPhone({ preview }: { preview: CompanionPreview }) {
+export default function CompanionPhone({ preview, children }: { preview: CompanionPreview; children?: ReactNode }) {
   const { id, name, hue, portrait, lines, watch } = preview;
   const t = useT();
   const first = shortName(name);
@@ -108,6 +113,7 @@ export default function CompanionPhone({ preview }: { preview: CompanionPreview 
           <strong>{first}</strong>
           <span className="muted small">{t("AI character · on the show")}</span>
         </div>
+        {children && <div className="companion-phone-reply">{children}</div>}
         <ol className="companion-phone-thread" aria-label={t("{name}'s first message", { name: first })}>
           {lines.map((line, n) => (
             <li key={n} className={`phone-msg phone-msg-them companion-phone-msg is-${states[n]}${n === 0 ? " starts" : ""}${n === lines.length - 1 ? " ends" : ""}`}>

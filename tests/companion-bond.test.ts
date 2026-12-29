@@ -8,7 +8,7 @@ import { prerender } from "react-dom/static";
 import { createElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BondChip, BondMarkTag, BondReached } from "@/app/stage/Bond";
-import CompanionBrowser from "@/app/companion/CompanionBrowser";
+import { CompanionThreads } from "@/app/companion/CompanionBrowser";
 import { BondMarkTag as StepInBondMarkTag } from "@/app/after-dark/step-in/[id]/StepInBond";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import { bondMarks, bondOf } from "@/lib/adult/step-in-bond-data";
@@ -202,12 +202,13 @@ describe("on the companions list, as Step in's lists have it", () => {
     const th2 = await thread(me, OTHER.id);
     for (let d = 2; d <= 7; d++) await put(th2, lines(2, day(d)));
     await thread(me, HOUSE_CHARACTERS[2].id);
-    // Every statement the list sends, counted: the marks are one, never one a row.
+    // Every statement the list sends, counted, never one a row: the threads, whom anybody may text (kept for everyone on
+    // the live site), their own, whom they've talked with, and the marks.
     const sent: string[] = [];
     const counting = { ...t.db, query: (sql: string, params?: unknown[]) => (sent.push(sql), t.db.query(sql, params as never)) } as unknown as Db;
     const { threads, cast } = await listCompanions(counting, me, new Date(), { bonds: true });
     expect(sent.filter((q) => q === COMPANION_BONDS_SQL)).toHaveLength(1);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(5);
     const markOf = (id: string) => threads.find((c) => c.id === id)?.bond;
     expect(markOf(CAST.id)).toEqual({ level: 2, name: "Acquainted" });
     expect(markOf(OTHER.id)).toEqual({ level: 3, name: "Familiar" });
@@ -220,7 +221,7 @@ describe("on the companions list, as Step in's lists have it", () => {
     expect((await listCompanions(counting, "", new Date(), { bonds: true })).threads).toEqual([]);
     expect(sent.includes(COMPANION_BONDS_SQL)).toBe(false);
     // On the page: the level's name beside theirs in the thread's row, the show's class; Step in's mark is the same one.
-    const page = await html(createElement(CompanionBrowser, { threads, others: [], initial: {} }));
+    const page = await html(createElement(CompanionThreads, { threads }));
     expect(page).toContain('<span class="stage-bond-mark" data-bond-level="2" title="How well you two know each other, from the time you&#x27;ve spent together">Acquainted</span>');
     expect(page).toContain('data-bond-level="3"');
     expect((page.match(/stage-bond-mark/g) ?? []).length).toBe(2);

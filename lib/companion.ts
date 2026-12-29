@@ -89,6 +89,7 @@ import { checkFamilyTalk } from "./safety";
 import { GENERIC_OPENINGS, openedTerms } from "./scene-cards";
 import { openingHasSides, resolveOpening } from "./scene-opening";
 import { showCastIds } from "./season-cast";
+import { shared } from "./shared-cache";
 import { companionStoryOf } from "./companion-story";
 import { closeForMinor, declaredMinor, saidUnder18Sql, UNDER_18_MESSAGE } from "./minor-flags";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
@@ -998,16 +999,10 @@ export type CompanionListItem = CompanionCharacterRef & {
 export type CompanionStyle = ArtStyle;
 
 /**
- * How many people the companions page may list besides your own threads: every one of them, with room (the page shows
- * COMPANIONS_PAGE at a time). It was 200 with 173 listed; the anime cast (2026-11-08) took it to ~197, and past the limit
- * the alphabetical order quietly dropped whoever came last.
- */
-export const COMPANIONS_LISTED = 500;
-
-/**
- * The companions page: your threads (most recent first), then who else you could talk with: yours, then the house
- * cast, then the rest. (Until 2026-11-07 the order was `(owner_id = $1) desc nulls last`, which sorts a house
- * character's NULL owner LAST, so behind 177 agent-made characters the 120 limit cut the house cast out entirely.)
+ * Your threads (most recent first), then everybody else you could talk with: yours, then the house cast, then the rest by
+ * name. All of them, whoever shows them cuts it to what fits and says how many there are (lib/companion-list.ts for the
+ * companions page). A limit here has hidden people three times: 120 left out the whole house cast (2026-11-07), 200 was
+ * three short of the anime cast (2026-11-08), and 500 hid 363 of 863, everyone from "Melissa" on (2026-12-29).
  */
 export async function listCompanions(
   db: Db,
@@ -1065,6 +1060,34 @@ export async function listCompanions(
   });
   const cols = `c.id, c.name, c.bio, ${portraitPathSql("c")} as portrait, c.avatar_hue, c.is_house, c.owner_id, c.age, c.pronouns, c.traits, c.created_via, c.created_at, c.extras->'looks'->>'style' as style,
                 (select array_agg(t.tag order by t.tag) from character_tags t where t.character_id = c.id) as tags, ${statusSql("c.id")} as status`;
+  const unmet = async (where: string, params: string[]): Promise<Row[]> => {
+    const { rows } = await db.query<Row>(
+      `select ${cols}, null as thread_id, null as last, null as last_at from characters c where ${where} order by c.is_house desc, c.name asc`,
+      params,
+    );
+
+    return rows;
+  };
+  /**
+   * Who they haven't talked with yet. Whom anybody may text is the same for everyone and by far the most of it, so all
+   * viewers share one read of that (nobody's own in it), and only what's theirs is read for them. 30 s at most, never an
+   * older one while it's read again: somebody can go private on After Dark's server, which can't clear this one's copy.
+   */
+  const toMeet = async (): Promise<Row[]> => {
+    const anybodys = shared("companions", () => unmet(companionEligibleSql("c", "$1", "$2"), ["", DELETED_OWNER]));
+
+    if (!userId) return anybodys;
+    const [open, theirs, talked] = await Promise.all([
+      anybodys,
+      unmet("c.owner_id = $1", [userId]),
+      db.query<{ character_id: string }>("select character_id from companion_threads where user_id = $1", [userId]),
+    ]);
+    const met = new Set(talked.rows.map((thread) => thread.character_id));
+    // By who's theirs now: the shared copy can still have a character they've just brought in under its old owner.
+    const own = new Set(theirs.map((c) => c.id));
+
+    return [...theirs, ...open.filter((c) => c.owner_id !== userId && !own.has(c.id))].filter((c) => !met.has(c.id));
+  };
   const [threads, others, marks] = await Promise.all([
     db.query<Row>(
       `select ${cols}, t.id as thread_id, t.last_at,
@@ -1073,18 +1096,7 @@ export async function listCompanions(
         where t.user_id = $1 and ${knownToSql("c", "$1")} order by t.last_at desc limit 50`,
       [userId],
     ),
-    opts.others === false
-      ? { rows: [] as Row[] }
-      : db.query<Row>(
-      `select ${cols}, null as thread_id, null as last, null as last_at
-         from characters c
-        where c.owner_id is distinct from $2
-          and ((c.is_house and c.premium_sku is null and c.visibility <> 'private') or (c.companion_open and c.visibility <> 'private') or c.owner_id = $1)
-          and not exists (select 1 from companion_threads t where t.user_id = $1 and t.character_id = c.id)
-        order by (c.owner_id is not distinct from $1) desc, c.is_house desc, c.name asc
-        limit ${COMPANIONS_LISTED}`,
-      [userId, DELETED_OWNER],
-    ),
+    opts.others === false ? [] : toMeet(),
     // A failed read costs the marks, never the page.
     opts.bonds && userId ? companionBondMarks(db, userId).catch(() => null) : null,
   ]);
@@ -1092,7 +1104,8 @@ export async function listCompanions(
     const bond = marks?.get(c.id);
     return bond ? { ...c, bond } : c;
   };
-  const rest = others.rows.map(item).map(marked);
+  const rest = others.map(item).map(marked);
+
   return { threads: threads.rows.map(item).map(marked), yours: rest.filter((r) => r.yours), cast: rest.filter((r) => !r.yours) };
 }
 

@@ -54,6 +54,8 @@ export { COMPANION_ACTIONS, COMPANION_AGENT_LIMITS, COMPANION_AGENTS_DAILY, COMP
 /** How many of the newest messages a reply carries (read takes up to READ_MAX). */
 const RECENT = 8;
 const READ_MAX = 50;
+/** How many of the cast `list` carries; its note says how many there are. */
+const CAST_LISTED = 40;
 
 type ToolError = { error: string; code?: string; details?: Record<string, unknown> };
 export type CompanionToolResult = { data: Record<string, unknown> } | ToolError;
@@ -185,7 +187,9 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
     const { threads, yours, cast } = await listCompanions(db, agentId);
     // 2.36.0: what kind of person each is, and their love life on the show (lib/character-tags.ts, public layer only).
     const card = (c: (typeof cast)[number]) => ({ character_id: c.id, name: c.name, bio: c.bio.slice(0, 140), house: c.house, ...(c.tags.length ? { tags: c.tags } : {}), love_life: c.status, ...(c.thread_id ? { thread_id: c.thread_id, last: c.last, last_at: c.last_at } : {}) });
-    return { data: { threads: threads.map(card), yours: yours.map(card), cast: cast.slice(0, 40).map(card), note: "open or send with a character_id to talk with one." } };
+    const rest = cast.length > CAST_LISTED ? `cast is the first ${CAST_LISTED} of ${cast.length}; search_characters finds more of them. ` : "";
+
+    return { data: { threads: threads.map(card), yours: yours.map(card), cast: cast.slice(0, CAST_LISTED).map(card), note: `${rest}open or send with a character_id to talk with one.` } };
   }
 
   // The walkable town (lib/town-now.ts), for an agent: the same read the streets' pages draw. Nothing is opened or spent.

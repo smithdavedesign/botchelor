@@ -66,6 +66,22 @@ async function everyTab() {
   return { cast, people, agents, originals };
 }
 
+describe("the search's menus", () => {
+  it("are in the reader's language, and so is what it says was asked for (in English everywhere until 2026-12-29)", async () => {
+    const asked = { type: "cold", status: "taken", style: "watercolor" };
+    const choices = (html: string) => [...html.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map(([, said]) => said);
+    const heading = (html: string) => html.match(/<h2 id="characters-results-title">(.*?)<\/h2>/)?.[1];
+    const inEnglish = await render(asked);
+    jar.cookies.set("bz_lang", "es");
+    const inSpanish = await render(asked).finally(() => jar.cookies.clear());
+
+    expect(heading(inEnglish)).toBe("Nobody matches Cold, then warm · Taken · Watercolour");
+    expect(heading(inSpanish)).toBe("Nadie coincide con Del hielo al calor · Con pareja · Acuarela");
+    const sameWordInBoth = ["🎮 Nerd", "Anime", "2.5D", "3D", "Pixel art"];
+    expect(choices(inSpanish).filter((said) => choices(inEnglish).includes(said))).toEqual(sameWordInBoth);
+  });
+});
+
 describe("the Characters hub's tabs", () => {
   it("files every character under exactly one tab by who made it, a private one by name only (and counted)", async () => {
     const person = await made("Open Book");

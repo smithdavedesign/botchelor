@@ -850,6 +850,14 @@ body:has(.companion-fullscreen) .site-footer {
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   gap: var(--space-3);
 }
+/* While the server works out who a pick leaves, the people on screen step back: only if it takes long enough to see, and
+   not for whoever asked for less motion (their transitions are off, so every pick would blink the lot). */
+@media (prefers-reduced-motion: no-preference) {
+  .companion-cast[aria-busy="true"] .companion-grid {
+    opacity: 0.55;
+    transition: opacity 0.2s ease 0.15s;
+  }
+}
 .companion-tile {
   display: flex;
   flex-direction: column;
@@ -906,20 +914,6 @@ body:has(.companion-fullscreen) .site-footer {
 .companion-tile-action :is(a, button) {
   width: 100%;
   justify-content: center;
-}
-
-/* The phone (app/companion/CompanionPhone.tsx; the visual pop audit's leftovers): one of the house cast typing the
-   first message a conversation opens with, beside the header on a wide screen and under it on a phone. */
-.companion-hero {
-  display: grid;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-@media (min-width: 60rem) {
-  .companion-hero {
-    grid-template-columns: minmax(0, 1fr) 20rem;
-    align-items: center;
-  }
 }
 
 /* A scene's roleplay (app/RoleplayPicker.tsx as the step after the place), and the line under the stage while it plays. */

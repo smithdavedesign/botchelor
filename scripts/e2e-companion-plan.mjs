@@ -3,9 +3,11 @@
  * npm run e2e:companion-plan: companions open to everyone with the Companion Plan (lib/companion-plan.ts,
  * lib/paid-plans.ts; docs/companions.md) in a real browser, against the production build with a local stub for the model:
  *
- *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account → a
- *   first visitor's tap on Text asks their age right there and opens the conversation → somebody from another app says
- *   who their character is and where the two left off, and the character texts first → a guest says yes to a text
+ *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account, with the
+ *   button for it in the first screen of a phone and of a laptop, there and on a character's page, in every language, and
+ *   finds somebody by typing their name → a first visitor's tap on Text asks their age right there and opens the
+ *   conversation → somebody from another app says who their character is and where the two left off, and the character
+ *   texts first → a guest says yes to a text
  *   tomorrow evening, gives an address at the wall and talks on, and the link in the email opens the chat on another
  *   device, signed in, while the first one is told where it went and gets back in with "Email me a link" → a
  *   signed-in person opens a companion and talks; the free replies left show under the box → when they're gone the box gives way to the plan →
@@ -23,7 +25,9 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
-import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { faintWords } from "./contrast.mjs";
+import { BIG_PHONE, firstScreen, LAPTOP, PHONE, siteLanguages, SMALL_PHONE } from "./first-screen.mjs";
+import { appEnv, build, CAST, client, freePort, persona, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 
 const DATA_DIR = join(ROOT, ".data", "e2e-companion-plan");
 const SHOTS_DIR = process.env.SHOTS ? join(ROOT, "docs", "screenshots") : DATA_DIR;
@@ -85,12 +89,20 @@ async function emailTo(address) {
   throw new Error(`no email to ${address} (sent: ${JSON.stringify(emails.map((m) => [m.to, m.subject]))})`);
 }
 
+/** The show's own stand-in for the model (scripts/harness.mjs), which writes dates: it answers while one is filmed. */
+let filming = null;
+
 /** The model's stand-in: the crisis check says no, a reply is one JSON message. It's the email sender's stand-in too. */
 function startStub() {
   const srv = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
-    req.on("end", () => {
+    req.on("end", async () => {
+      if (filming) {
+        const written = await fetch(`${filming}${req.url}`, { method: "POST", body });
+        res.writeHead(written.status, { "content-type": "application/json" });
+        return res.end(await written.text());
+      }
       if (req.url?.startsWith("/emails")) {
         emails.push(JSON.parse(body));
         res.writeHead(200, { "content-type": "application/json" });
@@ -166,6 +178,8 @@ async function main() {
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
     return ctx;
   };
+  /** Something on the page answers: React has it. A tap or a key before that is lost. */
+  const answers = (page, selector) => page.waitForFunction((s) => Object.keys(document.querySelector(s) ?? {}).some((key) => key.startsWith("__reactProps")), selector, { timeout: 15_000 });
   const shot = async (page, name) => {
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(SHOTS_DIR, `${name}.png`) });
@@ -184,6 +198,15 @@ async function main() {
   const replies = () => page.locator(".companion-thread .chat-row-a .chat-bubble", { hasText: "Tell me more" });
 
   try {
+    // One of the cast has a date to tell about, so somebody is texting at the top of /companion, as on the live site
+    // (lib/companion-preview.ts). Before anybody asks for the page: it keeps who's there for ten minutes.
+    filming = `http://127.0.0.1:${showrunner.address().port}`;
+    const [call, maker] = [client(base), persona()];
+    const { id: theirs } = await call("/api/characters", { ...CAST[0], attest: true, keep_name: true }, maker);
+    const date = await call("/api/episodes", { character_id: theirs, partner_id: "house-nell" }, maker);
+    await call(`/api/episodes/${date.id}/reveal`, {}, maker);
+    filming = null;
+
     // A visitor tries it before making an account (app/companion/(list)/page.tsx, lib/companion-shared.ts: a few free
     // replies on a signed identity), so the page offers Talk at once and says what an account and the plan add.
     await step("a signed-out visitor sees the cast, the free counts and the price, and may try it without an account", async () => {
@@ -192,10 +215,11 @@ async function main() {
         const p = await ctx.newPage();
         const res = await p.goto(`${base}/companion`);
         assert(res.status() === 200, `/companion should open for a visitor (HTTP ${res.status()})`);
-        const line = p.locator(".companion-plan-line", { hasText: "Try it now, no account needed" });
-        await line.waitFor({ timeout: 10_000 });
+        const note = p.locator("#companion-cta .companion-cta-note", { hasText: "Try it now, no account needed" });
+        await note.waitFor({ timeout: 10_000 });
+        assert(/\d+ free replies?\b/.test(await note.innerText()), `the guest's free replies are counted (${await note.innerText()})`);
+        const line = p.locator(".companion-plan-line");
         const said = (await line.innerText()).replace(/\s+/g, " ");
-        assert(/\d+ free replies?\b/.test(said), `the guest's free replies are counted (${said})`);
         assert(said.includes(`${FREE} replies a day across every companion`), `a free account's ${FREE} a day is said (${said})`);
         assert(said.includes("The Companion Plan has no daily limit: a 1-day free trial, then $9.99 a month."), `the plan's trial and price are said (${said})`);
         assert((await line.getByRole("link", { name: "A free account" }).count()) === 1, "a link to make a free account");
@@ -205,6 +229,142 @@ async function main() {
         // Companions is the header's door (app/Nav.tsx, the 2026-12-08 site frame), current on its own page.
         assert((await p.locator('nav a[href="/companion"][aria-current="page"]').count()) > 0, "the Companions door is current on the companions' page");
         await shot(p, "companion-signed-out-desktop");
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    // The button either page is for, before anybody scrolls (2026-12-29: "Talk to Nell" sat two phone screens down here and
+    // "Text" one and a half on a character's page, both below a laptop's first screen too).
+    await step("the button that starts a conversation is in the first screen of /companion and of a character's page, in every language", async () => {
+      for (const { on, options, sizes } of [
+        { on: "a phone", options: { viewport: PHONE, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }, sizes: [PHONE, SMALL_PHONE, BIG_PHONE] },
+        { on: "a laptop", options: { viewport: LAPTOP, userAgent: LAPTOP_AGENT }, sizes: [LAPTOP] },
+      ]) {
+        const ctx = await adultContext(options);
+        try {
+          const p = await ctx.newPage();
+          const languages = await siteLanguages(p, base);
+          assert(languages.length === 8, `expected home in eight languages, got ${languages.join(", ")}`);
+          const pages = [
+            { path: "/companion", button: ".companion-phone #companion-cta .button", around: ".companion-phone-screen" },
+            { path: "/characters/house-nell", button: "#character-actions > .button", around: "#character-actions" },
+          ];
+          for (const language of languages) {
+            await ctx.addCookies([{ name: "bz_lang", value: language, url: base }]);
+            for (const { path, button } of pages) {
+              await p.goto(`${base}${path}`);
+              for (const size of sizes) {
+                await p.setViewportSize(size);
+                const { ends, foot, sideways, fits } = await firstScreen(p, [button]);
+                assert(fits, `${path} in ${language} on ${on} (${size.width}×${size.height}): the button ends at ${ends}px and the first screen at ${foot}px${sideways ? ", and it scrolls sideways" : ""}`);
+              }
+              if (language === "en" || language === "fr") await shot(p, `first-screen${path.replaceAll("/", "-")}-${language}-${on.split(" ")[1]}`);
+            }
+          }
+
+          // Somebody who hasn't said they're 18 is asked right under the button they pressed. That has to be on the screen (on
+          // a character's page it opened behind the phone's tab bar) and readable (in the phone, a light card on a dark
+          // set, words took the set's white twice). In German, the longest, on the smallest screen.
+          await ctx.addCookies([{ name: "bz_lang", value: "de", url: base }]);
+          await p.setViewportSize(sizes[1] ?? sizes[0]);
+
+          for (const { path, button, around } of pages) {
+            await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
+            await p.goto(`${base}${path}`);
+            await answers(p, button);
+            await ctx.clearCookies({ name: "bz_adult" });
+            await p.locator(button).click();
+            const { ends, foot, fits } = await firstScreen(p, [`${around} .talk-note button`]);
+            assert(fits, `${path} on ${on}: the answer to "are you 18?" ends at ${ends}px and the screen at ${foot}px`);
+
+            for (const colorScheme of ["light", "dark"]) {
+              await p.emulateMedia({ colorScheme });
+              await shot(p, `asks-18${path.replaceAll("/", "-")}-${colorScheme}-${on.split(" ")[1]}`);
+              const faint = await faintWords(p, around);
+              assert(!faint.length, `hard to read on ${path} on ${on}, ${colorScheme}: ${faint.join(", ")}`);
+            }
+          }
+        } finally {
+          await ctx.close();
+        }
+      }
+    });
+
+    // What narrows the list lives in the address and the server answers it (app/companion/CompanionBrowser.tsx), so the
+    // page has everybody to look through and the browser only who it shows.
+    await step("the list answers a search as it's typed, keeps every pick in the address, and gives everybody back", async () => {
+      const ctx = await adultContext({ viewport: LAPTOP, userAgent: LAPTOP_AGENT });
+
+      try {
+        const p = await ctx.newPage();
+        const box = p.getByRole("searchbox", { name: "Search companions" });
+        const tiles = p.locator(".companion-tile");
+        const shows = (n) => p.waitForFunction((count) => document.querySelectorAll(".companion-tile").length === count, n, { timeout: 10_000 });
+        await p.goto(`${base}/companion`);
+        await tiles.nth(1).waitFor({ timeout: 10_000 });
+        // Whoever is texting at the top has started to, so the page answers: a key before that is lost.
+        await p.locator(".companion-phone .chat-typing").first().waitFor({ timeout: 15_000 });
+        const everybody = await tiles.count();
+
+        // The loading screen is for arriving, never for a pick: watched for from here on.
+        await p.evaluate(() => {
+          const look = () => {
+            if (document.querySelector(".page-skeleton")) document.documentElement.dataset.blinked = "1";
+          };
+
+          new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+        });
+
+        await box.pressSequentially("juniper", { delay: 50 });
+        await p.waitForURL(`${base}/companion?q=juniper`, { timeout: 10_000 });
+        await shows(1);
+        await shot(p, "companion-search");
+        assert((await tiles.innerText()).includes("Juniper"), "the one found is the one named");
+        assert(await box.evaluate((el) => el === document.activeElement && el.value === "juniper"), "the box keeps its words and the keyboard while the list answers");
+
+        await box.pressSequentially(" on the moon", { delay: 50 });
+        await p.getByText("Nobody matches that").waitFor({ timeout: 10_000 });
+        await p.locator(".empty-state").getByRole("button", { name: "Clear filters" }).click();
+        await p.waitForURL(`${base}/companion`, { timeout: 10_000 });
+        await shows(everybody);
+        assert((await box.inputValue()) === "", "Clear empties the box too");
+
+        // Two picks, one on top of the other. (No "who" pills here: a new database has only the cast, all on the show.)
+        const pronouns = p.getByRole("combobox", { name: "Pronouns" });
+        const twoPicks = `${base}/companion?pronouns=she%2Fher&sort=az`;
+        await pronouns.scrollIntoViewIfNeeded();
+        const top = await p.evaluate(() => scrollY);
+        await pronouns.selectOption({ label: "She/her" });
+        await p.waitForFunction((n) => document.querySelectorAll(".companion-tile").length < n, everybody, { timeout: 10_000 });
+        const women = await tiles.count();
+        assert(top > 0 && (await p.evaluate((was) => scrollY === Math.min(was, document.documentElement.scrollHeight - innerHeight), top)), "a pick doesn't move the page");
+        await p.getByRole("combobox", { name: "Sort" }).selectOption({ label: "Sort: A to Z" });
+        await p.waitForURL(twoPicks, { timeout: 10_000 });
+        await p.waitForFunction(() => {
+          const names = [...document.querySelectorAll(".companion-tile-who strong")].map((el) => el.textContent);
+
+          return names.every((name, i) => i === 0 || names[i - 1].localeCompare(name) <= 0);
+        }, null, { timeout: 10_000 });
+        assert((await tiles.count()) === women && (await pronouns.inputValue()) === "she/her", "the second pick keeps the first");
+        assert(!(await p.evaluate(() => document.documentElement.dataset.blinked)), "no pick puts the loading screen up");
+        // Whoever is texting at the top types it once: what a pick brings back doesn't start them over.
+        await p.waitForFunction(() => document.querySelector(".companion-phone-msg") && !document.querySelector(".companion-phone-msg:not(.is-said)"), null, { timeout: 10_000 });
+
+        // A reload and Back come back to the same people; the page's own link starts over, words just typed included.
+        await p.reload();
+        await shows(women);
+        await p.locator('a[href="/companion/plan"]').first().click();
+        await p.waitForURL(`${base}/companion/plan`, { timeout: 15_000 });
+        await p.goBack();
+        await p.waitForURL(twoPicks, { timeout: 10_000 });
+        await shows(women);
+        await box.fill("juniper");
+        await p.locator('.segmented-tab[href="/companion"]').click();
+        await p.waitForURL(`${base}/companion`, { timeout: 10_000 });
+        await shows(everybody);
+        await p.waitForFunction(() => document.querySelector('input[name="q"]').value === "", null, { timeout: 5_000 });
+        assert((await pronouns.inputValue()) === "any", "the menus start over too");
       } finally {
         await ctx.close();
       }
@@ -545,8 +705,8 @@ async function main() {
       await composer().waitFor({ timeout: 10_000 });
     });
 
-    await step("on a phone: the visitor page and the plan page, with no sideways scroll", async () => {
-      const phone = await adultContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await step("on a phone: the visitor page, somebody's own conversations first on theirs, and the plan page, with no sideways scroll", async () => {
+      const phone = await adultContext({ viewport: PHONE, isMobile: true, hasTouch: true });
       try {
         const p = await phone.newPage();
         await p.goto(`${base}/companion`);
@@ -557,9 +717,14 @@ async function main() {
       } finally {
         await phone.close();
       }
-      const mine = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await me.storageState() }));
+      const mine = watched(await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, storageState: await me.storageState() }));
       try {
         const p = await mine.newPage();
+        await p.goto(`${base}/companion`);
+        await p.getByRole("heading", { level: 1, name: "Your conversations" }).waitFor({ timeout: 10_000 });
+        const first = await firstScreen(p, [".companion-thread-row"]);
+        assert(first.fits, `somebody's first conversation ends at ${first.ends}px and the first screen at ${first.foot}px`);
+        await shot(p, "companion-back-phone");
         await p.goto(`${base}/companion/plan`);
         await p.getByText(/^Cancelled: it runs until/).waitFor({ timeout: 10_000 });
         const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

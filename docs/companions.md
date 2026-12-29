@@ -226,6 +226,21 @@ Never someone else's character or an outside agent's: their makers never agreed 
   character's card and page (`lib/character-verb.ts` `textVerb`), and Characters' tab to `/companion` reads "Text
   someone" ([flows.md](flows.md), "Navigation"; `NAV_CHAT=0` restores the Companions links). A signed-out visitor sees
   the cast and the price and signs in first (or tries a few replies as a guest).
+- **What `/companion` opens on** (2026-12-29, `CompanionsHome` in `app/companion/(list)/page.tsx`). Somebody new: one of
+  the cast, texting, with **Talk to {name}** right under their face, then what this is, the cast's first six faces, the
+  plan. Somebody with conversations: those, before anything else. On a phone the button used to sit 535 px under the
+  first screen, and your own conversations two screens down. **Text {name}** on a character's page stands right under
+  the name for the same reason. `scripts/e2e-companion-plan.mjs` measures both in every language, at the sizes a browser
+  leaves of a screen (`scripts/first-screen.mjs`).
+- **The list** (2026-12-29, `lib/companion-list.ts`): everybody who can be texted, 24 at a time, with a search (every
+  word of it in the name, the bio or the traits, accents or not), who they are, pronouns, style, type, love life and a
+  sort. What's picked lives in the address (`?q=&who=&pronouns=&style=&type=&love=&sort=&page=`), and the server answers
+  it: `listCompanions` reads them all with the rule that opens a chat (`companionEligibleSql`), so whoever is listed can
+  be texted and whoever can be texted is listed, and only who's shown goes to the browser. It used to get everybody and
+  filter there, half a megabyte a visit, and a limit of 500 hid 363 of 863 from the page and from its search. There is
+  no limit now: 863 take the database 12 ms. When it's thousands, move the filters into SQL as `lib/directory.ts` does,
+  never a limit. Everybody shares one read of them (`shared`, 30 seconds), dropped the moment somebody goes private or
+  closes their chat; only a person's own characters and whom they've talked with are read for them.
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
   else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits), and a note
   on the memory page or a line of a scene's sheet counts as one, before a model reads it (`typedTooMuch`). A thread's
@@ -248,7 +263,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
   one talking: its threads are keyed to its agent id, and the characters it made are its own companions (never another
   agent's or a person's). Everything above holds (the notice comes back as `notice`, the crisis resources as
   `details.crisis_resources` with the thread paused, counted as `mcp_companion`). On the show's model, so capped: 60
-  messages an hour and 300 a day per agent, 2,000 a day across every agent (about $2). Unlisted, and only for the
+  messages an hour and 300 a day per agent, 2,000 a day across every agent (about $2). `list` carries the first 40 of
+  the cast and says how many there are; `search_characters` finds more of them. Unlisted, and only for the
   admin's own agents (the admin key, or an agent linked to an admin account), until `COMPANION_OPEN=1` lists it in
   `?tools=all` and opens it to every agent.
 

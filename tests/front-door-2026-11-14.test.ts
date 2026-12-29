@@ -73,7 +73,6 @@ describe("the hero", () => {
     const screen = html.slice(0, html.indexOf("<h2>How it works</h2>"));
     expect(screen).not.toContain("Bring your character");
     expect(html).not.toContain('data-track="open-watch"');
-    expect(html).not.toContain("phone-action-bar");
     // Tonight's workings, the cast, the map and the tools wait until they have a character (or are a click away in the
     // header and the footer): no band, no vote, no cast grid, no other show's teaser.
     expect(html).not.toContain("tonight-band");

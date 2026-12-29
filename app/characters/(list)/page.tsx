@@ -52,6 +52,7 @@ import { byDemand, isStatus, STATUSES, tagById, tagsIn, type Status, type TagId 
 import FilterSeen from "@/app/characters/FilterSeen";
 import { getLocale, getT, urlMetaT } from "@/lib/i18n/server";
 import { english, type T, msg } from "@/lib/i18n/translate";
+import { labelIn } from "@/lib/i18n/words";
 import CastFlair from "@/app/CastFlair";
 import { soft } from "@/lib/soft";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
@@ -278,9 +279,9 @@ function SearchForm({ q, find: { type, status, style }, demand, t = english }: {
       </label>
       <select id="characters-type" name="type" defaultValue={type ?? ""}>
         <option value="">{t("Any type")}</option>
-        {typeMenu.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.icon} {t.label}
+        {typeMenu.map((tag) => (
+          <option key={tag.id} value={tag.id}>
+            {tag.icon} {labelIn(t, tag)}
           </option>
         ))}
       </select>
@@ -291,7 +292,7 @@ function SearchForm({ q, find: { type, status, style }, demand, t = english }: {
         <option value="">{t("Any love life")}</option>
         {STATUSES.map((st) => (
           <option key={st.id} value={st.id}>
-            {st.icon} {st.label}
+            {st.icon} {labelIn(t, st)}
           </option>
         ))}
       </select>
@@ -302,7 +303,7 @@ function SearchForm({ q, find: { type, status, style }, demand, t = english }: {
         <option value="">{t("Any style")}</option>
         {ART_STYLES.map((id) => (
           <option key={id} value={id}>
-            {ART_STYLE_LABEL[id]}
+            {t(ART_STYLE_LABEL[id])}
           </option>
         ))}
       </select>
@@ -780,9 +781,8 @@ async function searchResults(q: string, find: Find, viewer: Viewer) {
   const [verbs, flair] = await Promise.all([cardVerbs(viewer, entries.map((e) => e.id), t), cardFlair(entries.filter((e) => !e.private).map((e) => e.id))]);
   const n = entries.length;
   // What was asked, in words: “dry” · Grump · Single.
-  const asked = [q && `“${q}”`, find.type && tagById(find.type)?.label, find.status && STATUSES.find((s) => s.id === find.status)?.label, find.style && ART_STYLE_LABEL[find.style]]
-    .filter(Boolean)
-    .join(" · ");
+  const picked = [tagById(find.type ?? ""), STATUSES.find((s) => s.id === find.status)].flatMap((tag) => (tag ? [labelIn(t, tag)] : []));
+  const asked = [q && `“${q}”`, ...picked, find.style && t(ART_STYLE_LABEL[find.style])].filter(Boolean).join(" · ");
   return (
     <section className="characters-results" aria-labelledby="characters-results-title">
       <h2 id="characters-results-title">
