@@ -515,6 +515,31 @@ export const SHOW_BOND_FEELS: Readonly<Record<number, string>> = {
   6: "you know each other very well by now: you trust them, and they have trusted you",
 };
 
+/**
+ * The form each kind of reply is asked for in. Said twice: in the system prompt, and again beside the turn it answers.
+ * Between the two stand the character's earlier replies as bare text, and with only the first the writer often said how it
+ * felt and closed its answer there, not a word in it: 45 of 378 replies drawn again from long chats, and none of 684 when
+ * asked at the end too (2026-12-29, docs/companion-quality.md).
+ */
+const ANSWERS = {
+  text: 'Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.',
+  feltText: 'Answer only JSON: {"feel":{"<feeling>":<1-10>},"messages":["your first message","maybe a second"]}, one to three strings.',
+  scene: 'Answer only JSON: {"say":"what you say out loud","do":"what you do, in a few words"}.',
+  feltScene: 'Answer only JSON: {"feel":{"<feeling>":<1-10>},"say":"what you say out loud","do":"what you do, in a few words"}.',
+  call: 'Answer only JSON: {"messages":["what you say"]}, one string.',
+} as const;
+/** A cue that asks for a form of its own (lib/brought.ts broughtCue, lib/follow-up-texts.ts): it's the last word on it. */
+const OWN_FORM = "Answer only JSON";
+
+/**
+ * What stands before a text of the character's that nothing of the person's comes before: the chat's first, or the first
+ * one still shown. The writer's format marks a character's turn only by the person's turn before it. Without one, the
+ * text read as more of its instructions, and one first reply in five took it for the person's ("since you mentioned it",
+ * of the character's own news): 29 of 144, and none of 144 with this (2026-12-29, docs/companion-quality.md).
+ */
+export const TEXTED_FIRST = "(They've opened the chat and haven't written anything yet. You text first.)";
+export const NOT_ALL_SHOWN = "(You two were already talking. What came before isn't shown.)";
+
 /** Said in every level line on the show: time together is never a reason to be more forward. */
 export const SHOW_BOND_NEVER_FASTER =
   "This is how well you know each other, and never a reason to be more forward than they are: let them set the pace, and keep it PG and kind, exactly as above.";
@@ -767,7 +792,8 @@ export function companionMessages(given: {
   const followUps = (args.followUps ?? []).filter((f) => f.text).slice(0, 4);
   const longDay = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
   // A turn after time apart opens with a mark (only the person's: a mark on its own lines would be copied into replies).
-  const shown = args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS));
+  const most = args.deep ? DEEP_TURNS : RECENT_TURNS;
+  const shown = args.turns.slice(-most);
   const marks = shown.map((t, i) => (i > 0 && t.role === "user" ? sittingMark(shown[i - 1].at, t.at) : null));
   const aired = (args.aired ?? []).filter((d) => d.partner && !Number.isNaN(Date.parse(d.at))).slice(0, 4);
   const house = houseBlock(args.house);
@@ -776,12 +802,14 @@ export function companionMessages(given: {
   const first = shortName(c.name);
   // Feelings in texts and scenes; story mode and calls answer in their own shapes.
   const feels = !told && !call ? (args.feelings ?? null) : null;
+  const inScene = feels ? ANSWERS.feltScene : ANSWERS.scene;
+  const texting = feels ? ANSWERS.feltText : ANSWERS.text;
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
   const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
   const life = showLife(c, { yours });
   // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time.
-  const lately = repliesOf(args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS)));
+  const lately = repliesOf(shown);
   const leaned = leanedOn(lately.replies, lately.theirs);
   // Its last reply reached for its own world (its work, its hobby, its sayings): this one rests it, and its sample
   // lines (all in that world, often) stay out of this call's sheet. With the words a model listed for its world, the
@@ -845,23 +873,19 @@ export function companionMessages(given: {
       ? [
           `How you talk: out loud, face to face, as you would there. ${SCENE_LENGTH[length]} Say what you do as you say it, in a few words, like a stage direction ("leans on the counter", "laughs into the cup"): only what you do, never what they do, think or feel. Play off the place and what's around you. Your own voice, not polished prose. ${SCENE_DRIVE_RULE}`,
           ...(feels ? feelingsSystemLines(feels.temperament) : []),
-          feels
-            ? `Answer only JSON: {"feel":{"<feeling>":<1-10>},"say":"what you say out loud","do":"what you do, in a few words"}.`
-            : `Answer only JSON: {"say":"what you say out loud","do":"what you do, in a few words"}.`,
+          inScene,
         ]
       : call
         ? [
             `How you talk: out loud, on a call. ${CALL_LENGTH} Only the words you'd say: no emoji, no asterisks or stage directions, no lists or links, nothing that only works written. Contractions and your natural rhythm; a laugh or an "hm" in words now and then is fine. What they said came through speech to text, so if a word looks wrong, go with what they most likely meant.`,
             args.live
               ? `Answer with only the words you say, as plain text: no JSON, no quotes around it, no name in front. Start with a short first sentence, since it's spoken while you're still thinking of the rest.`
-              : `Answer only JSON: {"messages":["what you say"]}, one string.`,
+              : ANSWERS.call,
           ]
         : [
             `How you talk: like texting. ${LENGTH[length]} One to three messages. Only what you'd type: no stage directions, no asterisks, no narration, no name in front. Your own voice and slang, not polished prose.`,
             ...(feels ? feelingsSystemLines(feels.temperament) : []),
-            feels
-              ? `Answer only JSON: {"feel":{"<feeling>":<1-10>},"messages":["your first message","maybe a second"]}, one to three strings.`
-              : `Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.`,
+            texting,
             ...(args.practice ? practiceLines(args.practice) : []),
           ]),
     "",
@@ -1034,6 +1058,7 @@ export function companionMessages(given: {
     if (last && last.role === role && messages.length > 1) last.content += `\n\n${content}`;
     else messages.push({ role, content });
   }
+  if (messages[1]?.role === "assistant") messages.splice(1, 0, { role: "user", content: shown.length < most ? TEXTED_FIRST : NOT_ALL_SHOWN });
   // The model answers a user turn: the opener, or a thread whose last word was the character's, gets one.
   if (messages[messages.length - 1]?.role !== "user") messages.push({ role: "user", content: args.cue ?? "(They're waiting for your reply.)" });
   if (reached.length && listed.length) messages[messages.length - 1].content += `\n\n${WORLD_REST_NOTE}`;
@@ -1044,6 +1069,9 @@ export function companionMessages(given: {
   const felt = feels ? feelingsCue(feels.prev) : null;
   if (felt) messages[messages.length - 1].content += `\n\n${felt}`;
   if (args.redraw) messages[messages.length - 1].content += `\n\n${companionRedrawCue(args.redraw.direction, args.redraw.reply)}`;
+  // Last of all the form again (ANSWERS). A live call is spoken as it's written: it has none.
+  const form = told ? STORY_MODE_ANSWER : scene ? inScene : call ? ANSWERS.call : texting;
+  if (!args.live && !args.cue?.includes(OWN_FORM)) messages[messages.length - 1].content += `\n\n(${form})`;
   return messages;
 }
 

@@ -280,6 +280,9 @@ describe("the mood in the picture (David, 2026-12-28: not tailored to the mood, 
     expect(msgs[1].content).toContain("playful 6/10");
     expect(msgs[1].content).toContain("Who Barnaby is: Runs a clock shop.");
     expect(msgs[1].content).not.toContain("last picture");
+    // Whose place it is: "Stuck on a train, though. Where are you headed?" put them on the other person's train (live, 2026-12-29).
+    expect(msgs[0].content.indexOf('"other": where the person they\'re texting is')).toBeLessThan(msgs[0].content.indexOf('"where": where Barnaby is'));
+    expect(parsePictureRead('{"other":"on a train","where":"his kitchen counter","pose":"","face":""}')).toEqual({ where: "his kitchen counter", pose: null, face: null });
     // Where their last picture was taken: they're still there (live, 2026-12-29: in her car, then at her desk half a minute later).
     expect(textMomentMessages({ name: "Barnaby Thorne", pronouns: null, text: "ha", place: "his kitchen" })[1].content).toContain("Barnaby's last picture, a little earlier, was taken here: his kitchen");
     // A strong feeling is asked for in plain words, in both reads: "a soft, sad smile" for sad 8/10 drew no expression at all.

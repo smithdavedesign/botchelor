@@ -397,12 +397,13 @@ export function textMomentMessages(input: { name: string; pronouns: string | nul
       role: "system",
       content: [
         `You read the text messages ${name} just sent and describe, for an illustrator, the selfie ${name} would take right now to send with the last one, so the picture shows the mood and the moment, not a portrait.`,
-        `"where": where ${name} is as they send it, as their messages say or plainly imply (in bed, at the gym, on a train, at their desk, cooking), with every detail of it the messages give (a colour, the weather, a thing that went wrong), since that's what the picture is about; when they don't say, somewhere everyday that fits who they are and what they're talking about, with one or two concrete details of the place. If their last picture's place is given, they're still there unless a message says or implies they've moved: name the same place, with another detail of it.`,
+        `"other": where the person they're texting is, if ${name}'s messages touch on it, else null. ${name} is answering what that person just said, so a place ${name} asks about, jokes about or gives advice on is that person's, even when it isn't said whose it is ("Stuck on a train, though. Where are you headed?", "Night shifts, the enemy of soup. Did you eat?"). ${name} isn't there.`,
+        `"where": where ${name} is as they send it, as ${name} says of themselves or plainly implies ("I'm still in bed", "my kitchen's a mess"), in this message or one before it, and never the place in "other", with every detail of it the messages give (a colour, the weather, a thing that went wrong), since that's what the picture is about; when they don't say, somewhere everyday that fits who they are and what they're talking about, with one or two concrete details of the place. If their last picture's place is given, they're still there unless a message says or implies they've moved: name the same place, with another detail of it.`,
         `"pose": what their body is doing and what their free hand is doing (holding a mug, pushing back their hair, pointing at something behind them). The other arm is stretched out toward the camera to take the picture. Never mention the phone: it's the camera.`,
         `"face": the look on their face: the feeling of the message (teasing, sulking, giddy, embarrassed, tired), ${FACE_RULE}`,
         'Only what the messages say or plainly imply, everyday and safe for work: no other person, nothing explicit. Never "likely" or "maybe".',
         `The person they're texting is never in the picture: never describe them or anything of theirs, never name them and never write "you". Never write ${name}'s name: say ${they}.`,
-        'Reply with JSON only: {"where": "...", "pose": "...", "face": "..."}',
+        'Reply with JSON only: {"other": "..." or null, "where": "...", "pose": "...", "face": "..."}',
       ].join("\n"),
     },
     {
