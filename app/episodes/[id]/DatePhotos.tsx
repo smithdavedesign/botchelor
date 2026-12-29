@@ -82,7 +82,7 @@ export default function DatePhotos({ episodeId, state, styles }: { episodeId: st
         </p>
       )}
       {photos.length > 0 && <PhotoGrid photos={photos.map((p) => ({ src: p.url, alt: t("A photo of the two of them from the date") }))} />}
-      {photos.length > 0 && <AiTag />}
+      {photos.length > 0 && <AiTag label={t("AI-generated")} />}
     </section>
   );
 }

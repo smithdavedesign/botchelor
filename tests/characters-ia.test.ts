@@ -75,7 +75,7 @@ describe("“date this character” at the top of a character page (lib/date-cta
     expect(dateCta({ ...base, mine: [] })).toEqual({ kind: "make", label: "Make a character to date Nell", href: "/create" });
     // With the character's id, the builder brings them back to its page once theirs exists (UX pass, 2026-10-22).
     expect(dateCta({ ...base, id: "house-nell", mine: [] })).toMatchObject({ href: "/create?next=%2Fcharacters%2Fhouse-nell" });
-    expect(dateCta(base)).toEqual({ kind: "send", label: "Send one of yours on a date with Nell", mine });
+    expect(dateCta(base)).toEqual({ kind: "send", mine });
   });
 
   it("a house character on this season: send one of yours if you have one, make one if you don't, right under the header", async () => {

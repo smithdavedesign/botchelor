@@ -188,7 +188,6 @@ describe("the votes on the way in (GPT review 2026-11-16: \"Last vote: 1 of 1\",
   it("the most backed is named, its count only for a crowd or to an insider", () => {
     const board = (total: number): BackingBoard => ({
       season: "2026-11",
-      label: "November 2026",
       locks_at: new Date(Date.now() + 86_400_000).toISOString(),
       locked: false,
       cast: [{ ...face("n", "Nell Abiodun"), backers: Math.min(total, 2) }],

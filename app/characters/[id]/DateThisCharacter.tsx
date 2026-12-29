@@ -124,7 +124,7 @@ export default function DateThisCharacter({
       {chosen.taken && (
         // With someone else and wanting only them: the tag, why, and where to change it, instead of a booking that fails.
         <p className="taken-note small" role="note">
-          <span className="badge taken-tag">💍 {t("With {name}", { name: shortName(chosen.taken) })}</span> {takenNote(shortName(chosen.name), chosen.taken)}{" "}
+          <span className="badge taken-tag">💍 {t("With {name}", { name: shortName(chosen.taken) })}</span> {takenNote(shortName(chosen.name), chosen.taken, t)}{" "}
           <Link href={`/characters/${chosen.id}#partners-${chosen.id}`}>{t("Change it on {name}'s page", { name: shortName(chosen.name) })}</Link>
         </p>
       )}

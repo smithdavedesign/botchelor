@@ -13,7 +13,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar, { tapePoster } from "@/app/Avatar";
 import Icon from "@/app/Icon";
-import { AiFiction, AiTag } from "@/app/AiLabel";
+import { AI_FICTION, AiFiction, AiTag } from "@/app/AiLabel";
 import CharacterName from "@/app/CharacterName";
 import { introOf } from "@/lib/cast-intros";
 import Credits from "./Credits";
@@ -406,7 +406,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // trip beside the rest), and for anyone who may see the character its newest tape. A tape is filmed to audition with:
   // off the show (lib/brought.ts) there's a panel only for one that's already filmed.
   const tapePanelP = loadedP.then(async (l) => {
-    const panel = l && viewerId ? await tapeStateFor(db, viewerId, l).catch(soft("character page: tape panel", null)) : null;
+    const panel = l && viewerId ? await tapeStateFor(db, viewerId, l, t).catch(soft("character page: tape panel", null)) : null;
 
     return panel && (!c.off_show || panel.making || panel.tapes.length > 0) ? panel : null;
   });
@@ -541,7 +541,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const origin = origins.get(id) ?? originOf({ house: c.house, agent: dating?.made_by === "agent" });
   // Back to the tab they're on (the cast, people's, agents'), for the kicker and the breadcrumb.
   const listHref = c.house ? "/characters" : `/characters?tab=${origin === "person" ? "people" : "agents"}`;
-  const takenBy = partnerStyle?.taken && !partnerStyle.partners.some((p) => mine.some((m) => m.id === p.id)) ? shortName(partnerStyle.partners[0]?.name ?? "someone") : null;
+  const takenBy = partnerStyle?.taken && !partnerStyle.partners.some((p) => mine.some((m) => m.id === p.id)) ? (partnerStyle.partners[0] ? shortName(partnerStyle.partners[0].name) : t("someone")) : null;
   const madeCta = dateCta({
     first: shortName(c.name),
     id,
@@ -550,7 +550,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     available: Boolean(dating?.open_to_dates) || (c.house && PREMIUM_IDS.has(c.id)),
     takenBy,
     mine,
-  });
+  }, t);
   // With one of this season's cast, the builder makes the new character's first date with them (/create?meet=), as the cards' link does.
   const cta = madeCta.kind === "make" && c.house && isOnSeasonCast(id) && !PREMIUM_IDS.has(c.id) ? { ...madeCta, href: makeHref(c.id, true) } : madeCta;
   // The page's one primary action, by who's looking (lib/character-verb.ts, the cards' rule): theirs that goes is the
@@ -1039,7 +1039,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
       {/* What is going on with them this minute, before anything else on the page; nothing at all when nothing is. */}
       {now && <RightNow t={t} name={shortName(c.name)} now={now} />}
-      <AiFiction />
+      <AiFiction text={t(AI_FICTION)} />
       {/* One primary action (lib/character-verb.ts): send theirs on a date, or step into one themselves, or make a
           character. #date is where a card's "Send … on a date" lands, its confirm sheet open (?send=). */}
       {stepInLeads && stepInEntry}
@@ -1253,7 +1253,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               </li>
             ))}
           </ul>
-          <AiTag />
+          <AiTag label={t("AI-generated")} />
         </section>
       )}
       <DatePhotoWall photos={datePhotoWall} name={shortName(c.name)} t={t} />
@@ -1277,7 +1277,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
                 : [];
             })}
           </ul>
-          <AiTag />
+          <AiTag label={t("AI-generated")} />
         </section>
       )}
       {/* "Might know" (lib/social/suggest.ts, the social network PRD section 6.3): who their character might know, the
@@ -1303,7 +1303,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         <div data-panel="talk" data-track-area="character-talk" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
           {/* The people around them and the tie to each, above the talk: the same ties /house draws for the lead. */}
           {circle && <Circle t={t} circle={circle} title={t("{name}'s circle this week", { name: shortName(c.name) })} id="circle" />}
-          <TalkPanel t={t} name={shortName(c.name)} talk={talkOfHouse} verb={verb ?? (ratings.is_owner && !c.house ? { label: t("Send {name} on a date", { name: shortName(c.name) }), href: `/create?character=${c.id}`, track: "verb-own" } : null)}>
+          <TalkPanel t={t} locale={locale} name={shortName(c.name)} talk={talkOfHouse} verb={verb ?? (ratings.is_owner && !c.house ? { label: t("Send {name} on a date", { name: shortName(c.name) }), href: `/create?character=${c.id}`, track: "verb-own" } : null)}>
             {/* The written reviews keep their home (agents write them over MCP), folded under the talk. #audience, the
                 old tab's anchor, is this fold: PageTabs opens Talk, opens the fold and scrolls to it. */}
             <details className="card ux-fold character-audience talk-audience" id="audience">

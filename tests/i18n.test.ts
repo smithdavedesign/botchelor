@@ -12,6 +12,7 @@ import { translator } from "@/lib/i18n/translate";
 import { GENDERS } from "@/lib/i18n/words";
 import { GENDERED } from "@/lib/random-oc";
 import { usedStrings } from "../scripts/i18n-keys";
+import FRENCH_TU from "./french-tu.json";
 
 const ROOT = join(__dirname, "..");
 
@@ -127,6 +128,16 @@ describe("one word for each thing (docs/i18n.md)", () => {
     const { client, server } = CATALOGS[lang];
 
     expect(Object.values({ ...client, ...server }).filter((words) => givenUp.test(words))).toEqual([]);
+  });
+
+  it("fr says vous, and tu only where somebody in the show is talking", () => {
+    // "Le ton" is a tone. A new line of a character's that says tu goes on the list; the site's own words say vous.
+    const saysTu = /(?<![\p{L}-])(tu|toi|(?<!(?:le|un|du|son|même) )ton|ta|tes|te)(?!\p{L})|(?<!\p{L})t['’](?=\p{L})|-toi(?!\p{L})/iu;
+    const { client, server } = CATALOGS.fr;
+
+    const said = Object.entries({ ...client, ...server }).flatMap(([english, words]) => (saysTu.test(words) ? [english] : []));
+
+    expect(said.sort()).toEqual(FRENCH_TU);
   });
 });
 

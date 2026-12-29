@@ -1,4 +1,4 @@
-import { promptLabel, SAMPLE_LINES, TEXT_DETAILS, type CharacterExtras } from "@/lib/extras";
+import { FACT_IDEAS, promptLabel, SAMPLE_LINES, TEXT_DETAILS, type CharacterExtras } from "@/lib/extras";
 import { kindLabel, kindName } from "@/lib/kinds";
 import { tellRows } from "@/lib/tell-lines";
 import { wholeSentences } from "@/lib/whole-sentences";
@@ -6,12 +6,15 @@ import type { ReactNode } from "react";
 import IncomingText from "@/app/companion/IncomingText";
 import type { Locale } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
-import { midSentence, rowIn } from "@/lib/i18n/words";
+import { labelIn, midSentence, rowIn } from "@/lib/i18n/words";
 
 type Row = [label: string, value: string];
 
 /** The rows somebody filled in. */
 const filled = (rows: [string, string | undefined][]): Row[] => rows.filter((r): r is Row => Boolean(r[1]));
+
+/** A fact's label: one of the builder's ideas in the reader's language, words of its maker's own as they wrote them. */
+const factLabel = (label: string, t: T): string => (FACT_IDEAS.some((idea) => idea === label) ? t(label) : label);
 
 function Facts({ rows }: { rows: readonly Row[] }) {
   if (!rows.length) return null;
@@ -63,7 +66,7 @@ export default function ProfileDetails({
   const details = filled([
     [t("Their world"), e.world],
     [t("Who they'd bring home"), e.family],
-    [t("Style"), e.style],
+    [labelIn(t, TEXT_DETAILS.style), e.style],
     [t("Signature item"), e.signature_item],
     [t("Quirk"), e.quirk],
     [t("Catchphrase"), e.catchphrase],
@@ -153,7 +156,7 @@ export default function ProfileDetails({
             {facts.map((f, i) => (
               <div key={`${f.label}-${i}`}>
                 <dt>
-                  {f.label}
+                  {factLabel(f.label, t)}
                   {f.private && (
                     <span className="muted" title={t("Private: only you see this. It shapes them on dates and is never shown or said outright.")}>
                       {" "}

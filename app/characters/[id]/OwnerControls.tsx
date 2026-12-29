@@ -320,7 +320,7 @@ export default function OwnerControls(props: Props) {
           <select id={`audience-${props.id}`} value={audience} disabled={busy} onChange={(e) => void changeAudience(e.target.value as Audience)}>
             {AUDIENCES.map((a) => (
               <option key={a} value={a}>
-                {AUDIENCE_LABELS[a]}
+                {t(AUDIENCE_LABELS[a])}
               </option>
             ))}
           </select>
@@ -352,7 +352,7 @@ export default function OwnerControls(props: Props) {
           <select id={`partners-${props.id}`} value={partnerStyle} disabled={busy} onChange={(e) => void changePartnerStyle(e.target.value as PartnerStyle)}>
             {PARTNER_STYLES.map((s) => (
               <option key={s} value={s}>
-                {s === "decide" ? t("Let {shortName} decide", { shortName: shortName(props.name) }) : PARTNER_STYLE_LABELS[s]}
+                {t(PARTNER_STYLE_LABELS[s], { shortName: shortName(props.name) })}
               </option>
             ))}
           </select>
@@ -374,7 +374,7 @@ export default function OwnerControls(props: Props) {
           <select id={`talk-${props.id}`} value={talk} disabled={busy} onChange={(e) => void changeTalk(e.target.value as TalkLevel)}>
             {TALK_LEVELS.map((l) => (
               <option key={l} value={l} disabled={l === "marathon" && !props.talk!.hasTextKey}>
-                {TALK[l].label}: {TALK[l].hint}
+                {t(TALK[l].says, { date: TALK[l].date, texts: TALK[l].texts })}
                 {l === "marathon" && !props.talk!.hasTextKey ? t(" (add a key first)") : ""}
               </option>
             ))}
