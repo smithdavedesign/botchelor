@@ -253,21 +253,29 @@ describe("the samples in the reader's language", () => {
   const draftOf = (sample: Sample) => ({ ...sample, week: "", hiding: [] });
 
   it("are in it whole, with what the show compares saved in English and shown translated", () => {
-    const shown: Partial<Record<string, (text: string) => string | null>> = {
-      name: () => "",
-      hobbies: (text) => hobbyIn(marked, text),
-      appearance: (text) => paletteIn(marked, text),
-    };
+    const shown = new Map<string, (text: string) => string | null>([
+      ["name", () => ""],
+      ["hobbies", (text) => hobbyIn(marked, text)],
+      ["appearance", (text) => paletteIn(marked, text)],
+    ]);
 
     for (const sample of samplesIn(marked)) {
-      const texts = placedTexts(draftOf(sample)).map(({ field, text }) => shown[field]?.(text) ?? text);
+      const texts = placedTexts(draftOf(sample)).map(({ field, text }) => shown.get(field)?.(text) ?? text);
 
       expect(texts.flatMap(englishIn), sample.name).toEqual([]);
     }
   });
 
   it("fit their boxes, say a trait in one form and pass the sheet's own check, in every language", () => {
-    const max: Partial<Record<string, number>> = { name: NAME_MAX, bio: BIO_MAX, traits: TRAIT_MAX, want: WANT_MAX, dealbreaker: DEALBREAKER_MAX, voice: VOICE_MAX, appearance: APPEARANCE_MAX };
+    const max = new Map([
+      ["name", NAME_MAX],
+      ["bio", BIO_MAX],
+      ["traits", TRAIT_MAX],
+      ["want", WANT_MAX],
+      ["dealbreaker", DEALBREAKER_MAX],
+      ["voice", VOICE_MAX],
+      ["appearance", APPEARANCE_MAX],
+    ]);
 
     for (const locale of LOCALES) {
       const t = tFor(locale);
@@ -280,7 +288,7 @@ describe("the samples in the reader's language", () => {
 
         for (const { field, text } of placedTexts(draft)) {
           expect(text, locale).not.toContain(" | ");
-          expect(text.length, `${locale}, ${field}: ${text}`).toBeLessThanOrEqual(max[field] ?? Infinity);
+          expect(text.length, `${locale}, ${field}: ${text}`).toBeLessThanOrEqual(max.get(field) ?? Infinity);
         }
       }
     }

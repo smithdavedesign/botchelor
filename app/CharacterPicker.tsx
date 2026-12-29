@@ -77,6 +77,7 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
   const first = shortName(me.name);
   const elsewhere = characters.filter((c) => c.id !== me.id && c.news > 0);
   const several = characters.length > 1;
+
   const spoken =
     elsewhere.length > 1
       ? t("Your character: {first}. {n} others have news. Switch", { first, n: elsewhere.length })
