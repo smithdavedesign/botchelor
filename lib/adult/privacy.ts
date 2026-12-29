@@ -257,9 +257,9 @@ export async function tryPin(db: Db, userId: string, pin: string, now = Date.now
 export async function setPin(db: Db, userId: string, pin: string, now = Date.now(), env: Env = process.env): Promise<{ version: number }> {
   const hash = await hashPin(pin, env);
   const r = await db.query<{ pin_version: number }>(
-    `insert into adult_privacy (user_id, pin_hash, pin_version, updated_at) values ($1, $2, 1, $3)
+    `insert into adult_privacy (user_id, pin_hash, pin_version, updated_at, pin_set_at) values ($1, $2, 1, $3, $3)
      on conflict (user_id) do update set pin_hash = excluded.pin_hash, pin_version = adult_privacy.pin_version + 1,
-       pin_failures = 0, pin_locked_until = null, updated_at = excluded.updated_at
+       pin_failures = 0, pin_locked_until = null, updated_at = excluded.updated_at, pin_set_at = excluded.pin_set_at
      returning pin_version`,
     [userId, hash, iso(now)],
   );
@@ -269,7 +269,7 @@ export async function setPin(db: Db, userId: string, pin: string, now = Date.now
 /** No PIN any more (removed, or reset through the account). Every device's unlock cookie stops counting. */
 export async function clearPin(db: Db, userId: string, now = Date.now()): Promise<void> {
   await db.query(
-    `update adult_privacy set pin_hash = null, pin_version = pin_version + 1, pin_failures = 0, pin_locked_until = null, updated_at = $2 where user_id = $1`,
+    `update adult_privacy set pin_hash = null, pin_version = pin_version + 1, pin_failures = 0, pin_locked_until = null, pin_set_at = null, updated_at = $2 where user_id = $1`,
     [userId, iso(now)],
   );
 }
@@ -280,13 +280,25 @@ export async function clearPin(db: Db, userId: string, now = Date.now()): Promis
 export type ResetWays = { email: string | null; password: boolean };
 
 /**
- * The account's confirmed address: the email on the account (Google's, or a recovery email the owner confirmed,
- * lib/account-recovery.ts), else the notification address it confirmed.
+ * The address a reset code may go to: the email on the account (Google's, or a recovery email, which takes the password
+ * to put there: lib/account-recovery.ts), else the notification address, but only one the account confirmed before
+ * this PIN was set. A notification address takes no password to add (POST /api/me/email), so one that arrived after
+ * the PIN may be the address of whoever is holding the unlocked browser, and until 2026-12-29 the code went to them:
+ * add an address, confirm it from your own inbox, ask for the code. An account left with no such address proves itself
+ * with its password (resetWithPassword).
  */
 async function accountEmail(db: Db, userId: string): Promise<string | null> {
   const a = (await db.query<{ email: string | null }>(`select email from accounts where user_id = $1`, [userId])).rows[0];
   if (a?.email) return a.email;
-  const p = (await db.query<{ email: string }>(`select email from email_prefs where user_id = $1 and confirmed_at is not null`, [userId])).rows[0];
+
+  const p = (
+    await db.query<{ email: string }>(
+      `select p.email from email_prefs p join adult_privacy v on v.user_id = p.user_id
+        where p.user_id = $1 and p.confirmed_at is not null and p.confirmed_at < v.pin_set_at`,
+      [userId],
+    )
+  ).rows[0];
+
   return p?.email ?? null;
 }
 
