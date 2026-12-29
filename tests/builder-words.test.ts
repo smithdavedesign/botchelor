@@ -15,9 +15,10 @@ import LooksBuilder from "@/app/create/LooksBuilder";
 import ShowReadyPanel from "@/app/create/ShowReadyPanel";
 import TemperamentSliders from "@/app/create/TemperamentSliders";
 import TypeTagChips from "@/app/create/TypeTagChips";
-import VoiceStep from "@/app/create/VoiceStep";
+import VoiceStep, { VOICE_IDEAS, voiceIn } from "@/app/create/VoiceStep";
 import { sheetIssues } from "@/app/create/sheet-issues";
 import I18nProvider from "@/app/I18nProvider";
+import RoleplayPicker from "@/app/RoleplayPicker";
 import { paletteIn, traitsFromPalette } from "@/lib/avatar";
 import {
   BAGGAGE_IDEAS,
@@ -53,6 +54,7 @@ import { english, translator, type Messages } from "@/lib/i18n/translate";
 import { AFTER_DARK_OUTFITS, AFTER_DARK_OUTFITS_MAN, detailsFor, GENDERS, hasWorkOutfit, looksAppearance, looksInWords, optionIn, optionLabel, optionsFor, stepsFor } from "@/lib/looks";
 import { findCliches, originalityForAgents, scoreSheet } from "@/lib/originality";
 import { LOOK_GALLERY } from "@/lib/presets";
+import { VOICE_MAX } from "@/lib/rules";
 import { assertSafeSoul, normaliseSoul } from "@/lib/souls";
 
 /** A language that has every string, each between ⟦ and ⟧. Japanese for its lists and names of languages, which have no Latin letters. */
@@ -132,6 +134,16 @@ describe("the builder in another language", () => {
     }
   });
 
+  it("names the shelves and tags of the date's roleplays, which are the show's own and in English", () => {
+    const html = inMarked(createElement(RoleplayPicker, { me: "Μυρτώ", them: null, value: null, onChange: noop, signedIn: false }));
+    const shelves = html.match(/<button[^>]*class="rp-tag".*?<\/button>/g) ?? [];
+    const tags = html.match(/<span class="rp-tile-tags">.*?<\/span>/g) ?? [];
+
+    expect(shelves.length).toBeGreaterThan(5);
+    expect(tags.length).toBeGreaterThan(5);
+    expect([...shelves, ...tags].flatMap(englishIn)).toEqual([]);
+  });
+
   it("says a word with a gender in one form, never all three", () => {
     for (const locale of LOCALES) {
       const messages = catalogFor(locale)?.client ?? {};
@@ -201,6 +213,7 @@ describe("ideas for a sheet in the reader's language", () => {
       ["a line", Object.values(LINE_SUGGESTIONS).flat(), SAMPLE_LINE_MAX],
       ["a tell", Object.values(TELL_SUGGESTIONS).flat(), TELL_MAX],
       ["never says", NEVER_SAY_SUGGESTIONS, NEVER_SAY_MAX],
+      ["how they talk", VOICE_IDEAS.map((idea) => idea.voice), VOICE_MAX],
       ["a prompt's answer", Object.values(PROMPT_IDEAS).flat(), 200],
       ...TEXT_DETAIL_KEYS.map((key): [string, readonly string[], number] => [key, SUGGESTIONS[key] ?? [], TEXT_DETAILS[key].max]),
     ];
@@ -223,9 +236,13 @@ describe("ideas for a sheet in the reader's language", () => {
     for (const locale of LOCALES.filter((l) => l !== DEFAULT_LOCALE)) for (const job of read) expect(tFor(locale)(job), `${locale}: ${job}`).toBe(job);
   });
 
-  it("show an interest translated and leave one somebody typed alone", () => {
+  it("show an interest or a voice translated and leave one somebody typed alone", () => {
     expect(hobbyIn(marked, "Baking")).toBe("⟦Baking⟧");
     expect(hobbyIn(marked, "Σκάκι")).toBe("Σκάκι");
+
+    for (const { voice } of VOICE_IDEAS) expect(voiceIn(marked, voice)).toBe(`⟦${voice}⟧`);
+
+    expect(voiceIn(marked, "Μιλάει σιγά")).toBe("Μιλάει σιγά");
   });
 });
 

@@ -15,6 +15,12 @@ import { okJson } from "@/lib/ok-json";
 import { choiceReady, type RoleplayChoice } from "@/app/roleplay-choice";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { msg } from "@/lib/i18n/translate";
+import { labelIn, type Label } from "@/lib/i18n/words";
+
+/** "Yours" on the shelf of them and on one of them: a plural and a singular in most languages. */
+const YOURS: Label = { label: "Yours", whole: msg("Your own roleplays") }; // i18n-ok: its `whole` is translated
+const THIS_ONE_YOURS: Label = { label: "Yours", whole: msg("This one is yours") }; // i18n-ok: its `whole` is translated
 
 /** The roleplays that fit where a pair stands (lib/tags.ts SETUPS_FOR_STAGE): the "For these two" shelf. */
 export function forStage(stage: Stage | null | undefined): typeof DATE_ROLEPLAYS {
@@ -138,7 +144,9 @@ export default function RoleplayPicker({
     };
   }, [signedIn]);
   const mine = shortName(me);
+  // A roleplay and its openings are English (lib/roleplays.ts), so a date nobody is picked for yet is "your date" there.
   const theirs = them ? shortName(them) : "your date";
+  const theirsSaid = them ? theirs : t("your date");
   const custom = value && "custom" in value ? value.custom : null;
   const def = value && "roleplay_id" in value ? dateRoleplayById(value.roleplay_id) : null;
   const saved = custom ? ((yours ?? []).find((x) => x.title === custom.title && x.premise === custom.premise) ?? null) : null;
@@ -174,14 +182,14 @@ export default function RoleplayPicker({
   }
 
   const setups = [
-    { id: "all" as const, label: t("All"), icon: "✨", about: "Every roleplay" },
-    ...(yours?.length ? [{ id: "yours" as const, label: t("Yours"), icon: "✨", about: "The ones in your Create library" }] : []),
-    ...(pairShown.length ? [{ id: "pair" as const, label: t("For these two"), icon: "💞", about: "The ones that fit where the two of them stand" }] : []),
+    { id: "all" as const, label: msg("All"), icon: "✨", about: msg("Every roleplay") },
+    ...(yours?.length ? [{ id: "yours" as const, ...YOURS, icon: "✨", about: msg("The ones in your Create library") }] : []),
+    ...(pairShown.length ? [{ id: "pair" as const, label: msg("For these two"), icon: "💞", about: msg("The ones that fit where the two of them stand") }] : []),
     ...shelfTags("setup", order),
   ];
-  const chip = (t: { id: TagId | "all" | "yours" | "pair"; label: string; icon: string; about: string }) => (
-    <button key={t.id} type="button" className="rp-tag" aria-pressed={tag === t.id} title={t.about} onClick={() => setTag(t.id)}>
-      <span aria-hidden="true">{t.icon}</span> {t.label}
+  const chip = (shelf: Label & { id: TagId | "all" | "yours" | "pair"; icon: string; about: string }) => (
+    <button key={shelf.id} type="button" className="rp-tag" aria-pressed={tag === shelf.id} title={t(shelf.about)} onClick={() => setTag(shelf.id)}>
+      <span aria-hidden="true">{shelf.icon}</span> {labelIn(t, shelf)}
     </button>
   );
   return (
@@ -199,7 +207,7 @@ export default function RoleplayPicker({
             <li key={x.id}>
               <button type="button" className="rp-tile rp-tile-yours" aria-pressed={on} onClick={() => pickSaved(x)}>
                 <span className="rp-tile-title">
-                  <span aria-hidden="true">✨</span> {x.title} <span className="badge">{t("Yours")}</span>
+                  <span aria-hidden="true">✨</span> {x.title} <span className="badge">{labelIn(t, THIS_ONE_YOURS)}</span>
                 </span>
                 <span className="rp-tile-premise">{shownPremise(x.premise, on)}</span>
               </button>
@@ -215,7 +223,7 @@ export default function RoleplayPicker({
                   <span aria-hidden="true">{r.icon}</span> {r.title}
                 </span>
                 <span className="rp-tile-premise">{shownPremise(r.premise, on)}</span>
-                <span className="rp-tile-tags">{r.tags.map((t) => tagById(t)?.label).join(" · ")}</span>
+                <span className="rp-tile-tags">{r.tags.flatMap((id) => tagById(id) ?? []).map((of) => labelIn(t, of)).join(" · ")}</span>
               </button>
             </li>
           );
@@ -225,7 +233,7 @@ export default function RoleplayPicker({
             <span className="rp-tile-title">
               {fillNodes(t("{span} One of your own"), { span: <span aria-hidden="true">✍️</span> })}
             </span>
-            <span className="rp-tile-premise">{asYou ? t("Write who you and {theirs} are to each other in the scene. PG, and both adults.", { theirs }) : t("Write who the two of them are to each other tonight. PG, and both adults.")}</span>
+            <span className="rp-tile-premise">{asYou ? t("Write who you and {theirs} are to each other in the scene. PG, and both adults.", { theirs: theirsSaid }) : t("Write who the two of them are to each other tonight. PG, and both adults.")}</span>
           </button>
         </li>
       </ul>
@@ -279,7 +287,7 @@ export default function RoleplayPicker({
           {([0, 1] as const).map((i) => (
             <label key={i} className="rp-role">
               <input type="radio" name={`${id}-role`} checked={myRole === i} onChange={() => onChange({ ...value, my_role: i })} />
-              {asYou ? t("You're {x}, {theirs} is {x2}", { x: roles[i], theirs, x2: roles[1 - i] }) : t("{mine} is {x}, {theirs} {x2}", { mine, x: roles[i], theirs, x2: roles[1 - i] })}
+              {asYou ? t("You're {x}, {theirs} is {x2}", { x: roles[i], theirs: theirsSaid, x2: roles[1 - i] }) : t("{mine} is {x}, {theirs} {x2}", { mine, x: roles[i], theirs: theirsSaid, x2: roles[1 - i] })}
             </label>
           ))}
         </fieldset>
@@ -328,7 +336,7 @@ export default function RoleplayPicker({
                 type="text"
                 maxLength={CARD_OPENING_MAX}
                 value={written}
-                placeholder={asYou ? t("I'm halfway through a crossword when {theirs} sits down across from me.", { theirs }) : t("{mine} is early and nervous; {theirs} is late and pretending not to be.", { mine, theirs })}
+                placeholder={asYou ? t("I'm halfway through a crossword when {theirs} sits down across from me.", { theirs: theirsSaid }) : t("{mine} is early and nervous; {theirs} is late and pretending not to be.", { mine, theirs: theirsSaid })}
                 onChange={(e) => onOpening({ written: e.target.value })}
               />
               <span className="muted small">

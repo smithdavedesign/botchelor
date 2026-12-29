@@ -76,6 +76,7 @@ describe("the phone's strip", () => {
   it("joins first names as a sentence does", () => {
     expect(firstNames([{ name: "Juniper Vale" }])).toBe("Juniper");
     expect(firstNames([{ name: "Juniper Vale" }, { name: "Dex Okafor" }])).toBe("Juniper and Dex");
+    expect(firstNames([{ name: "Juniper Vale" }, { name: "Dex Okafor" }], "de")).toBe("Juniper und Dex");
   });
 });
 

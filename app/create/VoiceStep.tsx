@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useT } from "@/app/I18nProvider";
-import { msg } from "@/lib/i18n/translate";
+import { msg, type T } from "@/lib/i18n/translate";
 import { labelIn, midSentence, type Label } from "@/lib/i18n/words";
 import { shortName } from "@/lib/names";
 import {
@@ -24,16 +24,24 @@ import type { SetExtras } from "./DetailsStep";
 import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 import SpokenVoicePicker from "./SpokenVoicePicker";
 
-/** Voices to start from. Each fills the box in English in every language: the sheet's reader knows those words (lib/temperament.ts sheetSignals). */
-const VOICE_PICKS = [
-  { label: msg("Dry & deadpan"), voice: "Dry and deadpan: short sentences, long pauses, never laughs at their own jokes." },
-  { label: msg("Bubbly & fast"), voice: "Bubbly and fast: exclamation marks, happy tangents, says yes before hearing the plan." },
-  { label: msg("Smooth flirt"), voice: "Smooth and teasing: easy compliments, a raised eyebrow in every line, recovers fast when caught out." },
-  { label: msg("Nerdy & precise"), voice: "Precise and a little nerdy: starts small, then explains something perfectly if you ask a follow-up." },
-  { label: msg("Shy, warms up"), voice: "Shy at first: short careful answers that get longer and warmer once they trust you." },
-  { label: msg("Big & theatrical"), voice: "Big and theatrical: dramatic pauses, grand gestures, turns small moments into scenes." },
-  { label: msg("Blunt & practical"), voice: "Blunt and practical: says exactly what they mean, asks how things work, no small talk." },
+/**
+ * Voices to start from. Each is saved in English in every language, since the sheet's reader knows those words
+ * (lib/temperament.ts sheetSignals), and read in the reader's own (voiceIn).
+ */
+export const VOICE_IDEAS = [
+  { label: msg("Dry & deadpan"), voice: msg("Dry and deadpan: short sentences, long pauses, never laughs at their own jokes.") },
+  { label: msg("Bubbly & fast"), voice: msg("Bubbly and fast: exclamation marks, happy tangents, says yes before hearing the plan.") },
+  { label: msg("Smooth flirt"), voice: msg("Smooth and teasing: easy compliments, a raised eyebrow in every line, recovers fast when caught out.") },
+  { label: msg("Nerdy & precise"), voice: msg("Precise and a little nerdy: starts small, then explains something perfectly if you ask a follow-up.") },
+  { label: msg("Shy, warms up"), voice: msg("Shy at first: short careful answers that get longer and warmer once they trust you.") },
+  { label: msg("Big & theatrical"), voice: msg("Big and theatrical: dramatic pauses, grand gestures, turns small moments into scenes.") },
+  { label: msg("Blunt & practical"), voice: msg("Blunt and practical: says exactly what they mean, asks how things work, no small talk.") },
 ] as const;
+
+const VOICE_LINES: ReadonlySet<string> = new Set(VOICE_IDEAS.map((v) => v.voice));
+
+/** How they talk, as the reader reads it: an idea's line in their language while it's untouched, anything typed as it is. */
+export const voiceIn = (t: T, voice: string): string => (VOICE_LINES.has(voice) ? t(voice) : voice);
 
 /** The box for how they talk: "Their voice" elsewhere is how they sound out loud. */
 const THEIR_VOICE: Label = { label: "Their voice", whole: msg("How they talk") }; // i18n-ok: its `whole` is translated
@@ -88,7 +96,7 @@ export default function VoiceStep({
         {t("Optional, but it's the single biggest lever for a date that sounds like a particular person instead of a witty narrator. Pick a starting point or write your own.")}
       </p>
       <div className="voice-picks" role="group" aria-label={t("Voice ideas")}>
-        {VOICE_PICKS.map((v) => (
+        {VOICE_IDEAS.map((v) => (
           <button key={v.label} type="button" className={`look-chip${voice === v.voice ? " chosen" : ""}`} onClick={() => setVoice(v.voice)}>
             {t(v.label)}
           </button>
@@ -101,7 +109,7 @@ export default function VoiceStep({
           rows={3}
           placeholder={t("e.g. {example}", { example: t("Dry and deadpan: short sentences, long pauses, never laughs at their own jokes.") })}
           name="voice"
-          value={voice}
+          value={voiceIn(t, voice)}
           onChange={(e) => setVoice(e.target.value)}
           {...invalidProps(issue("voice"), "voice")}
         />

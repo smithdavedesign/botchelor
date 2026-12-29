@@ -1,7 +1,7 @@
 "use client";
 
 import { fillNodes } from "@/app/fillNodes";
-import { useT } from "@/app/I18nProvider";
+import { useWords } from "@/app/I18nProvider";
 import type { SoulSignals } from "@/lib/engine";
 import { msg } from "@/lib/i18n/translate";
 import { labelIn } from "@/lib/i18n/words";
@@ -30,14 +30,15 @@ export default function TemperamentSliders({
   onChange: (next: SoulSignals) => void;
   onReset: (() => void) | null;
 }) {
-  const t = useT();
+  const said = useWords();
+  const { t } = said;
 
   return (
     <fieldset className="temperament">
       <legend className="wizard-legend">{t("Temperament")}</legend>
       <p className="muted small">
         {fillNodes(t("How the engine reads them on a date — it changes how dates tend to go, never one particular ending. Private: nobody else sees it. Right now: {temperament}."), {
-          temperament: <strong>{describeTemperament(value, t)}</strong>,
+          temperament: <strong>{describeTemperament(value, said)}</strong>,
         })}
       </p>
       {TEMPERAMENT_AXES.map((a) => (

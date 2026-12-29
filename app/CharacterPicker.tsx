@@ -77,6 +77,14 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
   const first = shortName(me.name);
   const elsewhere = characters.filter((c) => c.id !== me.id && c.news > 0);
   const several = characters.length > 1;
+  const spoken =
+    elsewhere.length > 1
+      ? t("Your character: {first}. {n} others have news. Switch", { first, n: elsewhere.length })
+      : elsewhere.length === 1
+        ? t("Your character: {first}. {other} has news. Switch", { first, other: shortName(elsewhere[0].name) })
+        : several
+          ? t("Your character: {first}. Switch", { first })
+          : t("Your character: {first}. Open", { first });
 
   const choose = (id: string) => {
     setOpen(false);
@@ -96,7 +104,7 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
         className="char-picker-button"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={t("Your character: {first}.{x} {x2}", { first, x: elsewhere.length ? ` ${elsewhere.length === 1 ? `${shortName(elsewhere[0].name)} has` : `${elsewhere.length} others have`} news.` : "", x2: several ? "Switch" : "Open" })}
+        aria-label={spoken}
         title={several ? t("{first}: switch character", { first }) : first}
         onClick={() => setOpen((v) => !v)}
       >

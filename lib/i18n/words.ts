@@ -23,6 +23,9 @@ const lists = (locale: Locale) => new Intl.ListFormat(locale === "en" ? "en-GB" 
 /** "a, b and c", the way `locale` writes it ("a, b y c"; "a、b、c"). */
 export const listIn = (locale: Locale, items: readonly string[]): string => lists(locale).format(items);
 
+/** "a, b, c": the same with no "and", the way a row of traits or titles is written ("a、b、c"). */
+export const rowIn = (locale: Locale, items: readonly string[]): string => items.join(locale === "ja" ? "、" : ", ");
+
 /** `listIn` cut into its parts, for a list of links: each item by its place in `items`, and the words between them. */
 export function listParts(locale: Locale, items: readonly string[]): { text: string; item: number | null }[] {
   let next = 0;

@@ -4,7 +4,7 @@ import { PG_FIELD_LABELS } from "@/lib/pg-public";
 import { knownToSql } from "@/lib/brought";
 import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getMetaT, getT } from "@/lib/i18n/server";
 import { NotInStoreApp } from "@/app/StoreApp";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -817,7 +817,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         <p className="muted small owner-temperament">
           🔒{" "}
           {fillNodes(t("How {name} plays on a date: {how}. Only you see this; tune it on the {link}.", { name: shortName(c.name) }), {
-            how: <strong>{describeTemperament(plays)}</strong>,
+            how: <strong>{describeTemperament(plays, { t, locale: await getLocale() })}</strong>,
             link: <Link href={`/characters/${c.id}/edit`}>{t("Soul step")}</Link>,
           })}
         </p>

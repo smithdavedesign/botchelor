@@ -1,8 +1,9 @@
 "use client";
 
 import { fillNodes } from "@/app/fillNodes";
-import { useT } from "@/app/I18nProvider";
+import { useWords } from "@/app/I18nProvider";
 import type { CharacterExtras } from "@/lib/extras";
+import { rowIn } from "@/lib/i18n/words";
 import { moveTitle, SHOW_FIELDS, showReadiness, type ShowField, type ShowMoveId } from "@/lib/show-ready";
 import type { SetExtras } from "./DetailsStep";
 
@@ -22,11 +23,11 @@ export default function ShowReadyPanel({
   name: string;
   jump: (to: "voice" | "details") => void;
 }) {
-  const t = useT();
+  const { t, locale } = useWords();
   const r = showReadiness(extras);
   const who = name.trim();
   const asks = r.asks.filter((f): f is Exclude<ShowField, "villain_ok"> => f !== "villain_ok").slice(0, 3);
-  const titles = (moves: readonly ShowMoveId[]) => moves.map((id) => t(moveTitle(id))).join(", ");
+  const titles = (moves: readonly ShowMoveId[]) => rowIn(locale, moves.map((id) => t(moveTitle(id))));
   const unlockedBy = (f: ShowField) => titles(r.unlock.filter((u) => u.missing.includes(f)).map((u) => u.move));
   return (
     <section className="card show-ready" aria-labelledby="show-ready-title">

@@ -14,8 +14,8 @@
  * engine's own maths is untouched. Pure and client-safe (the builder previews it as you type).
  */
 import { LEXICON, NEUTRAL_SIGNALS, UNREMARKABLE_SIGNALS, type CharacterSheet, type DateSignals, type SoulSignals } from "./engine";
-import { clientMsg, english, type T } from "./i18n/translate";
-import { labelIn, type Label } from "./i18n/words";
+import { clientMsg } from "./i18n/translate";
+import { IN_ENGLISH, labelIn, rowIn, type Label, type Words } from "./i18n/words";
 
 const AXES = ["warmth", "openness", "guardedness", "humor"] as const;
 
@@ -104,7 +104,7 @@ const EARNEST: Label = { label: "earnest", whole: clientMsg("earnest about every
 const QUICK_TO_JOKE: Label = { label: clientMsg("quick to joke") };
 
 /** A temperament in plain words, for the owner (third person): "warm, quick to joke". */
-export function describeTemperament(s: SoulSignals, t: T = english): string {
+export function describeTemperament(s: SoulSignals, { t, locale }: Words = IN_ENGLISH): string {
   const parts: Label[] = [];
   if (s.warmth >= 0.6) parts.push(WARM);
   else if (s.warmth <= 0.25) parts.push({ label: clientMsg("cool and hard to read") });
@@ -115,7 +115,7 @@ export function describeTemperament(s: SoulSignals, t: T = english): string {
   if (s.guardedness >= 0.6) parts.push(SLOW_TO_LET_ANYONE_IN);
   else if (s.guardedness <= 0.2) parts.push(AN_OPEN_BOOK);
 
-  return parts.length ? parts.map((part) => labelIn(t, part)).join(", ") : t(clientMsg("even-keeled"));
+  return parts.length ? rowIn(locale, parts.map((part) => labelIn(t, part))) : t(clientMsg("even-keeled"));
 }
 
 /** The four sliders the builder shows, low end to high end. */

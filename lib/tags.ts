@@ -55,44 +55,46 @@ export type TagDef = {
 
 const c = (sfw: number | null, nsfw: number | null): CensusDemand => ({ sfw, nsfw });
 
-/** The shared tags. Labels are plain words a person would pick, never the fandom's jargon ("Hard to get", not "tsundere"). */
+/**
+ * The shared tags. Labels are plain words a person would pick, never the fandom's jargon ("Hard to get", not "tsundere").
+ * The builder and the roleplay picker show them in the reader's language (lib/i18n/words.ts labelIn).
+ */
 export const TAGS = [
   // Between them: the census's strongest axis (the rarer setups do better than the default couple).
-  { id: "rivals", label: "Rivals", icon: "⚔️", facet: "setup", about: "Rivals or enemies, and it turns into something else.", census: c(1.12, 1.15) },
-  { id: "second_chance", label: "Second chance", icon: "🔁", facet: "setup", about: "Exes, or two people who missed their moment once.", census: c(1.0, 1.21) },
-  { id: "friends_to_more", label: "Friends to more", icon: "🤝", facet: "setup", about: "Old friends, and one of them finally says it.", census: c(1.01, 1.21) },
-  { id: "fake_dating", label: "Fake dating", icon: "💍", facet: "setup", about: "Pretending to be together, or an arranged match.", census: c(1.2, 1.17) },
-  { id: "forced_proximity", label: "Stuck together", icon: "🏚️", facet: "setup", about: "Snowed in, washed up, one room: no way out but each other.", census: c(null, null) },
-  { id: "roommates", label: "Roommates", icon: "🏠", facet: "setup", about: "Roommates or neighbours: close every day, and pretending not to notice.", census: c(1.08, 1.14) },
-  { id: "workplace", label: "Work", icon: "💼", facet: "setup", about: "Colleagues, a crew or a team: on the show always as equals.", census: c(1.05, 1.17) },
-  { id: "bodyguard", label: "Bodyguard", icon: "🛡️", facet: "setup", about: "One of them keeps the other safe for a night.", census: c(1.01, 1.02) },
-  { id: "forbidden", label: "Forbidden", icon: "🚫", facet: "setup", about: "Opposite sides: a knight and a dragon, rival houses, hero and villain.", census: c(null, null) },
-  { id: "opposites", label: "Opposites", icon: "🌗", facet: "setup", about: "A believer and a sceptic, a grump and a sunshine.", census: c(null, null) },
-  { id: "slow_burn", label: "Slow burn", icon: "🕯️", facet: "setup", about: "Every look counts and nobody rushes.", census: c(null, null) },
-  { id: "couples", label: "Already together", icon: "💑", facet: "setup", about: "A couple playing something new.", census: c(1.08, 1.15) },
-  { id: "dating_show", label: "On a dating show", icon: "📺", facet: "setup", about: "Contestants, off camera: almost nobody else makes this one.", census: c(0.98, 1.22) },
-  { id: "strangers", label: "Strangers", icon: "🎭", facet: "setup", about: "They've never met before tonight.", census: c(0.83, 1.01) },
+  { id: "rivals", label: clientMsg("Rivals"), icon: "⚔️", facet: "setup", about: clientMsg("Rivals or enemies, and it turns into something else."), census: c(1.12, 1.15) },
+  { id: "second_chance", label: clientMsg("Second chance"), icon: "🔁", facet: "setup", about: clientMsg("Exes, or two people who missed their moment once."), census: c(1.0, 1.21) },
+  { id: "friends_to_more", label: clientMsg("Friends to more"), icon: "🤝", facet: "setup", about: clientMsg("Old friends, and one of them finally says it."), census: c(1.01, 1.21) },
+  { id: "fake_dating", label: clientMsg("Fake dating"), icon: "💍", facet: "setup", about: clientMsg("Pretending to be together, or an arranged match."), census: c(1.2, 1.17) },
+  { id: "forced_proximity", label: clientMsg("Stuck together"), icon: "🏚️", facet: "setup", about: clientMsg("Snowed in, washed up, one room: no way out but each other."), census: c(null, null) },
+  { id: "roommates", label: clientMsg("Roommates"), icon: "🏠", facet: "setup", about: clientMsg("Roommates or neighbours: close every day, and pretending not to notice."), census: c(1.08, 1.14) },
+  { id: "workplace", label: "Work", whole: clientMsg("At work together"), icon: "💼", facet: "setup", about: clientMsg("Colleagues, a crew or a team: on the show always as equals."), census: c(1.05, 1.17) },
+  { id: "bodyguard", label: clientMsg("Bodyguard"), icon: "🛡️", facet: "setup", about: clientMsg("One of them keeps the other safe for a night."), census: c(1.01, 1.02) },
+  { id: "forbidden", label: "Forbidden", whole: clientMsg("A forbidden match"), icon: "🚫", facet: "setup", about: clientMsg("Opposite sides: a knight and a dragon, rival houses, hero and villain."), census: c(null, null) },
+  { id: "opposites", label: "Opposites", whole: clientMsg("Two opposites"), icon: "🌗", facet: "setup", about: clientMsg("A believer and a sceptic, a grump and a sunshine."), census: c(null, null) },
+  { id: "slow_burn", label: clientMsg("Slow burn"), icon: "🕯️", facet: "setup", about: clientMsg("Every look counts and nobody rushes."), census: c(null, null) },
+  { id: "couples", label: clientMsg("Already together"), icon: "💑", facet: "setup", about: clientMsg("A couple playing something new."), census: c(1.08, 1.15) },
+  { id: "dating_show", label: clientMsg("On a dating show"), icon: "📺", facet: "setup", about: clientMsg("Contestants, off camera: almost nobody else makes this one."), census: c(0.98, 1.22) },
+  { id: "strangers", label: clientMsg("Strangers"), icon: "🎭", facet: "setup", about: clientMsg("They've never met before tonight."), census: c(0.83, 1.01) },
 
   // Kind of story.
-  { id: "drama", label: "Drama", icon: "🎬", facet: "theme", about: "Feelings with stakes, said out loud.", census: c(1.02, 1.1) },
-  { id: "slice_of_life", label: "Everyday", icon: "🏙️", facet: "theme", about: "Ordinary life, close up.", census: c(1.03, 1.13) },
-  { id: "crime", label: "Heists & spies", icon: "🗝️", facet: "theme", about: "Spies, heists and rival outfits, never anyone hurt.", census: c(1.12, 1.17) },
-  { id: "spooky", label: "Spooky", icon: "👻", facet: "theme", about: "Ghosts and creaks in the dark, never gory.", census: c(1.07, 1.14) },
-  { id: "fantasy", label: "Fantasy", icon: "🐉", facet: "theme", about: "Wizards, dragons and storybook kingdoms.", census: c(1.04, 1.01) },
-  { id: "supernatural", label: "Supernatural", icon: "🌙", facet: "theme", about: "Vampires, witches, ghosts and things that aren't quite human.", census: c(0.97, 1.04) },
-  { id: "scifi", label: "Sci-fi", icon: "🚀", facet: "theme", about: "Starships, time travel and first contact.", census: c(1.05, 1.02) },
-  { id: "adventure", label: "Adventure", icon: "🧭", facet: "theme", about: "Treasure, lost temples and desert islands.", census: c(1.0, 1.07) },
-  { id: "action", label: "Action", icon: "💥", facet: "theme", about: "Heroes, villains and close calls.", census: c(1.02, 1.05) },
-  { id: "royalty", label: "Royalty", icon: "👑", facet: "theme", about: "Crowns, courts and heirs.", census: c(1.02, 1.05) },
-  { id: "romance", label: "Romance", icon: "💞", facet: "theme", about: "The romance is the story.", census: c(0.99, 1.02) },
-  { id: "cozy", label: "Cozy", icon: "☕", facet: "theme", about: "Warm, low stakes and kind.", census: c(0.98, 1.01) },
-  { id: "sports", label: "Sports", icon: "🏆", facet: "theme", about: "Athletes, matches and the night before the final.", census: c(0.93, 1.05) },
-  { id: "period", label: "Period", icon: "🎩", facet: "theme", about: "Another century's manners.", census: c(0.92, 0.97) },
-  { id: "mystery", label: "Mystery", icon: "🕵️", facet: "theme", about: "A case, a clue and a secret.", census: c(0.83, 0.95) },
-  { id: "comedy", label: "Funny", icon: "😄", facet: "theme", about: "Played for laughs.", census: c(0.81, 0.98) },
+  { id: "drama", label: "Drama", whole: clientMsg("A story with drama"), icon: "🎬", facet: "theme", about: clientMsg("Feelings with stakes, said out loud."), census: c(1.02, 1.1) },
+  { id: "slice_of_life", label: "Everyday", whole: clientMsg("Everyday life"), icon: "🏙️", facet: "theme", about: clientMsg("Ordinary life, close up."), census: c(1.03, 1.13) },
+  { id: "crime", label: clientMsg("Heists & spies"), icon: "🗝️", facet: "theme", about: clientMsg("Spies, heists and rival outfits, never anyone hurt."), census: c(1.12, 1.17) },
+  { id: "spooky", label: clientMsg("Spooky"), icon: "👻", facet: "theme", about: clientMsg("Ghosts and creaks in the dark, never gory."), census: c(1.07, 1.14) },
+  { id: "fantasy", label: clientMsg("Fantasy"), icon: "🐉", facet: "theme", about: clientMsg("Wizards, dragons and storybook kingdoms."), census: c(1.04, 1.01) },
+  { id: "supernatural", label: clientMsg("Supernatural"), icon: "🌙", facet: "theme", about: clientMsg("Vampires, witches, ghosts and things that aren't quite human."), census: c(0.97, 1.04) },
+  { id: "scifi", label: clientMsg("Sci-fi"), icon: "🚀", facet: "theme", about: clientMsg("Starships, time travel and first contact."), census: c(1.05, 1.02) },
+  { id: "adventure", label: clientMsg("Adventure"), icon: "🧭", facet: "theme", about: clientMsg("Treasure, lost temples and desert islands."), census: c(1.0, 1.07) },
+  { id: "action", label: "Action", whole: clientMsg("An action story"), icon: "💥", facet: "theme", about: clientMsg("Heroes, villains and close calls."), census: c(1.02, 1.05) },
+  { id: "royalty", label: "Royalty", whole: clientMsg("Kings and queens"), icon: "👑", facet: "theme", about: clientMsg("Crowns, courts and heirs."), census: c(1.02, 1.05) },
+  { id: "romance", label: clientMsg("Romance"), icon: "💞", facet: "theme", about: clientMsg("The romance is the story."), census: c(0.99, 1.02) },
+  { id: "cozy", label: clientMsg("Cozy"), icon: "☕", facet: "theme", about: clientMsg("Warm, low stakes and kind."), census: c(0.98, 1.01) },
+  { id: "sports", label: clientMsg("Sports"), icon: "🏆", facet: "theme", about: clientMsg("Athletes, matches and the night before the final."), census: c(0.93, 1.05) },
+  { id: "period", label: "Period", whole: clientMsg("Set in another century"), icon: "🎩", facet: "theme", about: clientMsg("Another century's manners."), census: c(0.92, 0.97) },
+  { id: "mystery", label: clientMsg("Mystery"), icon: "🕵️", facet: "theme", about: clientMsg("A case, a clue and a secret."), census: c(0.83, 0.95) },
+  { id: "comedy", label: "Funny", whole: clientMsg("A story played for laughs"), icon: "😄", facet: "theme", about: clientMsg("Played for laughs."), census: c(0.81, 0.98) },
 
-  // Type: what kind of person. The census's widest spread: push and pull beats easy agreement. The builder shows these in
-  // the reader's language (app/create/TypeTagChips.tsx).
+  // Type: what kind of person. The census's widest spread: push and pull beats easy agreement.
   { id: "cold", label: clientMsg("Cold, then warm"), icon: "🧊", facet: "type", about: clientMsg("Hard to read, and worth the wait."), census: c(1.1, 1.2) },
   { id: "hard_to_get", label: clientMsg("Hard to get"), icon: "🌵", facet: "type", about: clientMsg("Prickly on the outside, soft on the inside."), census: c(1.11, 1.25) },
   { id: "takes_charge", label: clientMsg("Takes charge"), icon: "🔥", facet: "type", about: clientMsg("Confident and decisive: they lead."), census: c(1.13, 1.1) },

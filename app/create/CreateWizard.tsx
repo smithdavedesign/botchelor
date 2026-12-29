@@ -27,7 +27,7 @@ import TemperamentSliders, { type TemperamentSource } from "./TemperamentSliders
 import { deriveSoulSignals, type SoulSignals } from "@/lib/engine";
 import { sheetSignals } from "@/lib/temperament";
 import SpokenVoicePicker from "./SpokenVoicePicker";
-import VoiceStep from "./VoiceStep";
+import VoiceStep, { voiceIn } from "./VoiceStep";
 import LooksBuilder from "./LooksBuilder";
 import { isLooksLine, looksAppearance, looksInWords } from "@/lib/looks";
 import FactsStep from "./FactsStep";
@@ -47,7 +47,7 @@ import { fillNodes } from "@/app/fillNodes";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { msg, type T } from "@/lib/i18n/translate";
 import { DEFAULT_LOCALE, newCharacterLanguage } from "@/lib/i18n/locales";
-import { formFor, labelIn, listIn, midSentence, type Label, type Words } from "@/lib/i18n/words";
+import { formFor, labelIn, listIn, midSentence, rowIn, type Label, type Words } from "@/lib/i18n/words";
 import {
   hasExtras,
   hobbyIn,
@@ -2039,7 +2039,7 @@ export default function CreateWizard({
                     ...(has(sheet.dealbreaker) ? [[tr("Dealbreaker"), sheet.dealbreaker] as [string, ReactNode]] : []),
                   ],
                 ],
-                [S.voice, "Voice", [...(voice.trim() ? [[tr("Voice"), voice] as [string, ReactNode]] : []), ...more.voice]],
+                [S.voice, "Voice", [...(voice.trim() ? [[tr("Voice"), voiceIn(tr, voice)] as [string, ReactNode]] : []), ...more.voice]],
                 [S.look, "Look", [...(appearance.trim() ? [[labelIn(tr, LOOKS), ownLine ?? appearance] as [string, ReactNode]] : []), ...more.look]],
                 [S.details, "Dating profile", [...more.profile, ...(week.trim() ? [[tr("This week"), week] as [string, ReactNode]] : [])]],
                 [S.facts, "More about them", more.facts],
@@ -2058,8 +2058,8 @@ export default function CreateWizard({
                         {value}
                       </ReviewRow>
                     ))}
-                    <button type="button" className="link-button" onClick={() => jump(at)} aria-label={tr("Edit {name}", { name: tr(title) })}>
-                      {tr("Edit {name}", { name: siteLocale === "en" ? title.toLowerCase() : tr(title) })}
+                    <button type="button" className="link-button" onClick={() => jump(at)} aria-label={tr("Edit {section}", { section: tr(title) })}>
+                      {tr("Edit {section}", { section: siteLocale === "en" ? title.toLowerCase() : tr(title) })}
                     </button>
                   </details>
                 ));
@@ -2341,7 +2341,7 @@ function ImportPrefill({ note }: { note: ImportNote }) {
 }
 
 function PairPrefill({ pair }: { pair: StartPair }) {
-  const tr = useT();
+  const { t: tr, locale } = useWords();
   const first = shortName(pair.a.name);
   const second = shortName(pair.b.name);
 
@@ -2353,7 +2353,7 @@ function PairPrefill({ pair }: { pair: StartPair }) {
       </p>
       <dl className="pair-prefill-sheet">
         <dt>{second}</dt>
-        <dd>{pair.b.traits.join(", ")}</dd>
+        <dd>{rowIn(locale, pair.b.traits)}</dd>
         <dt>{tr("Wants")}</dt>
         <dd>{pair.b.want}</dd>
         <dt>{tr("Dealbreaker")}</dt>
@@ -2479,7 +2479,7 @@ function reviewExtras(extras: CharacterExtras, { t, locale }: Words): ReviewRows
   const goal = goalLabel(e.here_for);
   if (goal) out.profile.push([t("Here for"), t(goal)]);
 
-  if (e.drawn_to?.length) out.profile.push([t("Drawn to"), e.drawn_to.map((k) => t(kindName(k, "many"))).join(", ")]);
+  if (e.drawn_to?.length) out.profile.push([t("Drawn to"), rowIn(locale, e.drawn_to.map((k) => t(kindName(k, "many"))))]);
 
   for (const k of TEXT_DETAIL_KEYS) {
     const said = e[k];
@@ -2492,13 +2492,13 @@ function reviewExtras(extras: CharacterExtras, { t, locale }: Words): ReviewRows
 
   if (e.language && languageName(e.language)) out.profile.push([t("Speaks"), languageNameIn(locale, e.language)]);
 
-  if (e.hobbies?.length) out.profile.push([t("Hobbies"), e.hobbies.map((h) => hobbyIn(t, h)).join(", ")]);
+  if (e.hobbies?.length) out.profile.push([t("Hobbies"), rowIn(locale, e.hobbies.map((h) => hobbyIn(t, h)))]);
 
   for (const p of e.prompts ?? []) out.profile.push([t(promptLabel(p.id)), p.answer]);
 
   for (const [id, line] of Object.entries(e.lines ?? {})) out.voice.push([t(sampleLineLabel(id)), quoted(line)]);
 
-  if (e.never_says?.length) out.voice.push([t("Would never say"), e.never_says.map(quoted).join(", ")]);
+  if (e.never_says?.length) out.voice.push([t("Would never say"), rowIn(locale, e.never_says.map(quoted))]);
 
   for (const [id, does] of Object.entries(e.tells ?? {})) out.voice.push([t(tellLabel(id)).replace(/…$/, ""), does]);
 
@@ -2677,7 +2677,7 @@ export function SendPhase({ character, partners, openCharacters, swipeGate, toke
         <CharacterName character={{ id: p.id, name: p.name, hue: p.hue ?? null, house: true, portrait: p.portrait ?? null }} avatar={false} strong />
         <span className="send-row-sub">
           {p.age}
-          {p.archetype && ` · ${p.archetype}`}
+          {p.archetype && ` · ${tr(p.archetype)}`}
           {p.premium && ` · ${tr("Premium · yours")}`}
         </span>
         {partnerTag(p.id)}
