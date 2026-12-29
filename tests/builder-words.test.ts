@@ -21,6 +21,7 @@ import I18nProvider from "@/app/I18nProvider";
 import RoleplayPicker from "@/app/RoleplayPicker";
 import { paletteIn, traitsFromPalette } from "@/lib/avatar";
 import { fieldState } from "@/lib/character-question-fields";
+import { findCliches } from "@/lib/cliches";
 import {
   BAGGAGE_IDEAS,
   BAGGAGE_MAX,
@@ -50,34 +51,27 @@ import {
 } from "@/lib/extras";
 import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, PROMPT_ANSWER_MAX, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 import { GIFTS } from "@/lib/gift-catalog";
-import { catalogFor } from "@/lib/i18n/catalogs";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/locales";
 import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { askedT, everyLanguage, tFor } from "@/lib/i18n/server";
-import { english, translator, type Messages } from "@/lib/i18n/translate";
+import { english, translator } from "@/lib/i18n/translate";
+import { wordsFile } from "@/lib/i18n/words-file";
 import { AFTER_DARK_OUTFITS, AFTER_DARK_OUTFITS_MAN, detailsFor, GENDERS, hasWorkOutfit, looksAppearance, looksInWords, optionIn, optionLabel, optionsFor, stepsFor } from "@/lib/looks";
-import { findCliches } from "@/lib/cliches";
 import { originalityForAgents, scoreSheet } from "@/lib/originality";
 import { LOOK_GALLERY } from "@/lib/presets";
 import { fillProfile } from "@/lib/profile-fill";
 import { VOICE_MAX } from "@/lib/rules";
 import { samplesIn, type Sample } from "@/lib/samples";
 import { assertSafeSoul, normaliseSoul } from "@/lib/souls";
+import { BRACKETS, inBrackets, unbracketed } from "./brackets";
 
-/** A language that has every string, each between ⟦ and ⟧. Japanese for its lists and names of languages, which have no Latin letters. */
-const MARKED: Messages = new Proxy({}, { get: (_, key) => `⟦${String(key)}⟧` });
+/** The bracketed language (tests/brackets.ts), with Japanese lists and names of languages: they have no Latin letters. */
 const LOCALE = "ja";
-const marked = translator(MARKED, LOCALE);
+const marked = translator(BRACKETS, LOCALE);
 
 const inEnglish = (el: ReactElement): string => renderToStaticMarkup(el);
-const inMarked = (el: ReactElement): string => renderToStaticMarkup(createElement(I18nProvider, { locale: LOCALE, messages: MARKED, children: el }));
-
-/** `text` without what was translated, a sentence inside another included. */
-function untranslated(text: string): string {
-  const less = text.replace(/⟦[^⟦⟧]*⟧/g, "");
-
-  return less === text ? text : untranslated(less);
-}
+const inMarked = (el: ReactElement): string => inBrackets(el, LOCALE);
+const inTheir = (locale: Locale, el: ReactElement): string => renderToStaticMarkup(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children: el }));
 
 const READ_ALOUD = /\s(?:aria-label|aria-valuetext|title|alt|placeholder)="([^"]*)"/g;
 
@@ -86,7 +80,7 @@ function englishIn(html: string): string[] {
   const said = [...html.matchAll(READ_ALOUD)].map((m) => m[1]);
   const seen = html.replace(/<[^>]*>/g, "");
 
-  return [...said, seen].flatMap((text) => untranslated(text).match(/[A-Za-z][A-Za-z']+/g) ?? []);
+  return [...said, seen].flatMap((text) => unbracketed(text).match(/[A-Za-z][A-Za-z']+/g) ?? []);
 }
 
 /** What the form holds: the value of every option, box, tick and radio. */
@@ -152,15 +146,7 @@ describe("the builder in another language", () => {
   });
 
   it("says a word with a gender in one form, never all three", () => {
-    for (const locale of LOCALES) {
-      const messages = catalogFor(locale)?.client ?? {};
-
-      for (const [part, el] of parts(SHEET, "Μυρτώ")) {
-        const html = renderToStaticMarkup(createElement(I18nProvider, { locale, messages, children: el }));
-
-        expect(html, `${locale}, ${part}`).not.toContain(" | ");
-      }
-    }
+    for (const locale of LOCALES) for (const [part, el] of parts(SHEET, "Μυρτώ")) expect(inTheir(locale, el), `${locale}, ${part}`).not.toContain(" | ");
   });
 
   it("keeps a menu's choices as short as a closed menu on a phone can show", () => {
@@ -168,8 +154,7 @@ describe("the builder in another language", () => {
     const room: Partial<Record<Locale, number>> = { ja: 14, ko: 18 };
 
     for (const locale of LOCALES.filter((l) => l !== DEFAULT_LOCALE)) {
-      const messages = catalogFor(locale)?.client ?? {};
-      const page = parts(SHEET, "Μυρτώ").map(([, el]) => renderToStaticMarkup(createElement(I18nProvider, { locale, messages, children: el }))).join("");
+      const page = parts(SHEET, "Μυρτώ").map(([, el]) => inTheir(locale, el)).join("");
       const choices = [...page.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map((m) => m[1].replace(/&[^;]+;/g, "'"));
 
       expect(choices.length).toBeGreaterThan(80);

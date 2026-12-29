@@ -1139,9 +1139,10 @@ to the character similar to temperatures for LLMs so it can feel more real." Bot
     read is given only the character's side, so it now names where the other person is first (`"other"`), then where the
     character is. On lines written to be hard to tell, the wrong place came up 31 of 56 times before and 16 of 132 after;
     a place the character does say it's in is still the one drawn.
-  - *The sliders had no bar on a computer.* They shared class names with the inner life's "Fine-tune temperament", whose
-    four columns left them a dot between two words. They have names of their own now, their two ends under the bar, and
-    the page audit reports a slider with hardly any bar (`slider-squeezed`, `scripts/layout-audit.mjs`).
+  - *The sliders had no bar on a computer.* They shared class names with the inner life's "Fine-tune how they are on a
+    date" (then "Fine-tune temperament"), whose four columns left them a dot between two words. They have names of their
+    own now, their two ends under the bar, and the page audit reports a slider with hardly any bar (`slider-squeezed`,
+    `scripts/layout-audit.mjs`).
   - *The first slider dragged let go after one step.* Its first change brings "Back to the picks above", and Chrome ends a
     drag when anything is added right under the slider's fieldset. The button now has a place that's always there.
 - After Dark's Step in is unchanged.

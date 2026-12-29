@@ -1953,7 +1953,7 @@ export default function CreateWizard({
 
             {/* Worked out from the sheet, so folded (B6): open it to fine-tune. */}
             <details className="ux-fold wizard-temperament" open={Boolean(explicitTemperament) || undefined}>
-              <summary>{tr("Fine-tune temperament")}</summary>
+              <summary>{tr("Fine-tune how they are on a date")}</summary>
             <TemperamentSliders
               value={shownTemperament}
               source={temperamentSource}

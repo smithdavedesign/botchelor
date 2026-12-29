@@ -35,7 +35,7 @@ export default function TemperamentSliders({
 
   return (
     <fieldset className="temperament">
-      <legend className="wizard-legend">{t("Temperament")}</legend>
+      <legend className="wizard-legend">{t("How they are on a date")}</legend>
       <p className="muted small">
         {fillNodes(t("How the engine reads them on a date — it changes how dates tend to go, never one particular ending. Private: nobody else sees it. Right now: {temperament}."), {
           temperament: <strong>{describeTemperament(value, said)}</strong>,
