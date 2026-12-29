@@ -105,7 +105,7 @@ describe("a scene", () => {
     // Set there, out loud, in JSON with what they do; honest that it's make-believe; opened by the scene's cue.
     const prompt = calls.at(-1)!;
     expect(system(prompt)).toContain(`imagining you're both at ${venue(PLACE).prompt}`);
-    expect(system(prompt)).toContain(`{"say":"what you say out loud","do":"what you do, in a few words"}`);
+    expect(system(prompt)).toContain(`"say":"what you say out loud","do":"what you do, in a few words"}`);
     expect(system(prompt)).toContain("never suggest meeting for real");
     expect(system(prompt)).not.toContain("you're texting with them");
     expect(prompt.at(-1)!.content).toMatch(/^\(You've both just got to a rooftop bar/);

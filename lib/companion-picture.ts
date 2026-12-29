@@ -48,6 +48,7 @@ import { drawCheckedPg, faceReference, pgSetUp, pgSubject } from "./studio/pg";
 import { pgTail } from "./studio/pg-catalog";
 import { resizedWebp } from "./thumbs";
 import { escapeRegExp } from "./text";
+import { faceFor, feelingsText, TEMPERAMENT_MID, temperamentOf, type Feelings, type Temperament } from "./feelings";
 import { venuePhrase, type VenueId } from "./venues";
 
 /** One person's pictures an hour and a day (abuse only: each is paid for, or one of the plan's). */
@@ -158,6 +159,8 @@ export type PictureMoment = {
   /** The reply's words (a story reply's prose, whose narration says what happens). */
   text: string;
   form: "story" | null;
+  /** How they felt with that reply (companion_messages.feelings, lib/feelings.ts): the face the picture puts on. */
+  feelings?: Feelings | null;
 };
 
 const noStop = (s: string) => s.trim().replace(/[.\s]+$/, "");
@@ -208,16 +211,42 @@ function withSubject(doing: string, noun: string): string {
  *    follows (a picture drawn from the place and those words alone kept the portrait's stance: hand on a stool, facing
  *    the camera; with the pose said, he pulled out the chair and swept his other arm toward the skyline).
  */
-export function companionPicturePrompt(c: Character, m: PictureMoment, o: { hasFace: boolean; hasPlace: boolean; viewerNames?: readonly string[]; pose?: string | null }): string {
+export function companionPicturePrompt(
+  c: Character,
+  m: PictureMoment,
+  o: { hasFace: boolean; hasPlace: boolean; viewerNames?: readonly string[]; pose?: string | null; face?: string | null; where?: string | null; temperament?: Temperament },
+): string {
   const s = pgSubject(c);
   const style = s.style ?? "realistic";
   const who = `a ${s.age}-year-old ${s.noun}${s.look ? `, ${s.look}` : ""}`;
   const medium = aMedium(STYLE_WORDS[style].noun);
   const names = o.viewerNames ?? [];
+  // Their face at that moment (David, 2026-12-28: the pictures gave back the portrait, "not tailored to the mood, emotions
+  // or action"): the moment read's, else the one their feelings put on (lib/feelings.ts faceFor), held to the same rules.
+  const face = usable(o.face, c, names, s.noun, POSE_MAX) || faceFor(m.feelings ?? null, o.temperament ?? TEMPERAMENT_MID);
+  const faceLine = face ? `Their face: ${face}. The expression is the point: it shows how they feel right now, never the portrait's own expression.` : "";
   if (!m.scene) {
-    // Texted: a selfie as they text, somewhere everyday of theirs, from their portrait.
-    const lead = o.hasFace ? `${medium} of the person in the first reference picture (${who}): keep their face, hair and clothes exactly, but not that picture's pose, angle or framing.` : `${medium} of ${who}.`;
-    return [lead, "A casual phone selfie at arm's length, as if they have just sent a text: relaxed, a natural smile, looking into the phone's camera, somewhere everyday of their own.", "Only them in the picture.", pgTail(style)].join(" ");
+    // Texted: a selfie they'd send with this text, where they are as they send it, with the face of how they feel.
+    const where = usable(o.where, c, names, s.noun, POSE_MAX);
+    const pose = usable(o.pose, c, names, s.noun, POSE_MAX);
+    if (!where && !pose && !face) {
+      const lead = o.hasFace ? `${medium} of the person in the first reference picture (${who}): keep their face, hair and clothes exactly, but not that picture's pose, angle or framing.` : `${medium} of ${who}.`;
+      return [lead, "A casual phone selfie at arm's length, as if they have just sent a text: relaxed, a natural smile, looking into the phone's camera, somewhere everyday of their own.", "Only them in the picture.", pgTail(style)].join(" ");
+    }
+    const lead = o.hasFace
+      ? `${medium} of the person in the first reference picture (${who}): keep their face and hair exactly, and their clothes unless where they are calls for other everyday clothes (always fully dressed), but never that picture's pose, angle, expression or framing.`
+      : `${medium} of ${who}.`;
+    return [
+      lead,
+      "A casual phone selfie they just took to send with a text, at arm's length (or in a mirror if that fits where they are), caught in the moment, not posed for a portrait.",
+      where ? `Where they are: ${where}, shown around them.` : "Somewhere everyday of their own.",
+      pose ? `How they are posed: ${pose}.` : "",
+      faceLine,
+      "Only them in the picture.",
+      pgTail(style),
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
   const place = venuePhrase(m.scene);
   const placed = o.hasPlace && o.hasFace;
@@ -230,11 +259,13 @@ export function companionPicturePrompt(c: Character, m: PictureMoment, o: { hasF
   const found = m.form === "story" ? storyMoment(m.text, c, names, s.noun) : usable(m.action, c, names, s.noun);
   const pose = usable(o.pose, c, names, s.noun, POSE_MAX);
   const view = "Seen from where the person they are with is, at eye level, close and natural. Only them in the picture: nobody else, not even a hand.";
-  if (!found && !pose) return [lead, where, "The moment: turned toward the camera, at ease, looking straight into it.", view, pgTail(style)].filter(Boolean).join(" ");
+  if (!found && !pose) return [lead, where, face ? "The moment: turned toward the camera, looking straight into it." : "The moment: turned toward the camera, at ease, looking straight into it.", faceLine, view, pgTail(style)].filter(Boolean).join(" ");
   return [
     lead,
     found ? `The moment, and the point of the picture: ${withSubject(found, s.noun)}.` : "",
     pose ? `How they are posed: ${pose}. Both hands exactly as described, each doing its own thing.` : "",
+    // The pose read says their face already (and was told how they feel); otherwise the face their feelings put on.
+    pose && !o.face ? "" : faceLine,
     "Caught in the middle of doing it: their body, hands and gaze are posed for that action, not standing still for a portrait, framed wide enough (waist up or more) to see what they are doing.",
     where,
     view,
@@ -258,9 +289,18 @@ const POSE_REPLY_TOKENS = 220;
  * (lib/adult/step-in-picture.ts) asks the same of a scene's moment ("happening": how they're posed, where their hands
  * are, the look on their face and where they're looking); this is the show's own, PG, of one reply.
  */
-export function companionPoseMessages(input: { name: string; pronouns: string | null; place: string; action: string | null; text: string }): { role: "system" | "user"; content: string }[] {
+export function companionPoseMessages(input: {
+  name: string;
+  pronouns: string | null;
+  place: string;
+  action: string | null;
+  text: string;
+  /** How they felt with that reply (lib/feelings.ts), so the face reads it. */
+  feelings?: Feelings | null;
+}): { role: "system" | "user"; content: string }[] {
   const name = shortName(input.name);
   const words = input.text.replace(/\s+/g, " ").trim().slice(0, 1200);
+  const feeling = input.feelings && Object.keys(input.feelings).length ? `How ${name} feels at this moment (each 1-10): ${feelingsText(input.feelings)}.` : null;
   return [
     {
       role: "system",
@@ -275,9 +315,65 @@ export function companionPoseMessages(input: { name: string; pronouns: string | 
     },
     {
       role: "user",
-      content: [`Where: ${input.place}.`, `${name}'s line, the moment:`, ...(input.action?.trim() ? [`What ${name} does: ${input.action.trim()}`] : []), `${input.action?.trim() ? "What they say" : "The line"}: ${words || "(nothing said)"}`].join("\n"),
+      content: [
+        `Where: ${input.place}.`,
+        `${name}'s line, the moment:`,
+        ...(input.action?.trim() ? [`What ${name} does: ${input.action.trim()}`] : []),
+        `${input.action?.trim() ? "What they say" : "The line"}: ${words || "(nothing said)"}`,
+        ...(feeling ? [`${feeling} Let the face and the body show it as strongly as the numbers say.`] : []),
+      ].join("\n"),
     },
   ];
+}
+
+/** How a selfie for a text looks, as the moment read gives it: where, the pose and the face. */
+export type TextMoment = { where: string | null; pose: string | null; face: string | null };
+
+/**
+ * The moment read for a texted reply (pure): the selfie they'd send with it. Only their own messages: the one pictured
+ * and the two before it (what they're up to often came earlier), how they feel (lib/feelings.ts), and a line of who they
+ * are, so "somewhere everyday" is theirs. Nothing the person wrote is read.
+ */
+export function companionTextMomentMessages(input: { name: string; pronouns: string | null; text: string; earlier?: readonly string[]; feelings?: Feelings | null; about?: string | null }): { role: "system" | "user"; content: string }[] {
+  const name = shortName(input.name);
+  const clip = (x: string, n: number) => x.replace(/\s+/g, " ").trim().slice(0, n);
+  const they = input.pronouns?.startsWith("she") ? '"she"' : input.pronouns?.startsWith("he") ? '"he"' : '"they"';
+  const feeling = input.feelings && Object.keys(input.feelings).length ? `How ${name} feels right now (each 1-10): ${feelingsText(input.feelings)}.` : null;
+  return [
+    {
+      role: "system",
+      content: [
+        `You read the text messages ${name} just sent and describe, for an illustrator, the selfie ${name} would take right now to send with the last one, so the picture shows the mood and the moment, not a portrait.`,
+        `"where": where ${name} is as they send it, as their messages say or plainly imply (in bed, at the gym, on a train, at their desk, cooking); when they don't say, somewhere everyday that fits who they are and what they're talking about, with one or two concrete details of the place.`,
+        `"pose": what their body is doing, one hand holding the phone; what the other hand is doing (holding a mug, pushing back their hair, pointing at something behind them).`,
+        `"face": the look on their face, and how strongly it shows: the feeling of the message (teasing, sulking, giddy, embarrassed, tired), concrete (a raised eyebrow, a pout, eyes crinkled, cheeks flushed). Match the feelings given, as strongly as their numbers say.`,
+        'Only what the messages say or plainly imply, everyday and safe for work: no other person, nothing explicit. Never "likely" or "maybe".',
+        `The person they're texting is never in the picture: never describe them or anything of theirs, never name them and never write "you". Never write ${name}'s name: say ${they}.`,
+        'Reply with JSON only: {"where": "...", "pose": "...", "face": "..."}',
+      ].join("\n"),
+    },
+    {
+      role: "user",
+      content: [
+        ...(input.about?.trim() ? [`Who ${name} is: ${clip(input.about, 240)}`] : []),
+        ...((input.earlier ?? []).filter(Boolean).length ? [`${name}'s messages just before:`, ...(input.earlier ?? []).filter(Boolean).map((e) => `- ${clip(e, 300)}`)] : []),
+        `${name}'s message, the moment: ${clip(input.text, 1000) || "(nothing said)"}`,
+        ...(feeling ? [feeling] : []),
+      ].join("\n"),
+    },
+  ];
+}
+
+/** The text moment read's answer, or null when it isn't the JSON asked for. Pure. */
+export function parseTextMoment(raw: string): TextMoment | null {
+  try {
+    const o = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as Record<string, unknown>;
+    const field = (k: string) => (typeof o[k] === "string" ? (o[k] as string).replace(/\s+/g, " ").trim() : "");
+    const m = { where: field("where") || null, pose: field("pose") || null, face: field("face") || null };
+    return m.where || m.pose || m.face ? m : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The pose read's answer, or null when it isn't the JSON asked for. Pure. */
@@ -298,6 +394,17 @@ export function parseCompanionPose(raw: string): string | null {
  * is drawn from the reply's own words, as before. Its words still pass through the prompt's rules (usable). Never throws.
  */
 export async function readCompanionPose(db: Db, input: Parameters<typeof companionPoseMessages>[0]): Promise<{ pose: string | null; usd: number }> {
+  const r = await readMoment(db, companionPoseMessages(input), parseCompanionPose);
+  return { pose: r.value, usd: r.usd };
+}
+
+/** The selfie a texted reply would come with (companionTextMomentMessages), the same way; null fields when it can't be read. */
+export async function readTextMoment(db: Db, input: Parameters<typeof companionTextMomentMessages>[0]): Promise<{ moment: TextMoment | null; usd: number }> {
+  const r = await readMoment(db, companionTextMomentMessages(input), parseTextMoment);
+  return { moment: r.value, usd: r.usd };
+}
+
+async function readMoment<T>(db: Db, messages: { role: "system" | "user"; content: string }[], parse: (raw: string) => T | null): Promise<{ value: T | null; usd: number }> {
   let usd = 0;
   try {
     const scripted = companionReaderForTests();
@@ -309,12 +416,12 @@ export async function readCompanionPose(db: Db, input: Parameters<typeof compani
       const writer = await companionWriter(db, process.env, { timeoutMs: POSE_TIMEOUT_MS, retryDelaysMs: [] }).catch(() => null);
       model = writer ?? getModel(undefined, false, POSE_TIMEOUT_MS);
     }
-    if (!model) return { pose: null, usd };
-    const raw = await model.complete(companionPoseMessages(input), { temperature: 0.2, maxTokens: POSE_REPLY_TOKENS, onUsage: (u) => void (usd += typeof u.cost === "number" ? u.cost : 0) });
-    return { pose: parseCompanionPose(raw), usd };
+    if (!model) return { value: null, usd };
+    const raw = await model.complete(messages, { temperature: 0.2, maxTokens: POSE_REPLY_TOKENS, onUsage: (u) => void (usd += typeof u.cost === "number" ? u.cost : 0) });
+    return { value: parse(raw), usd };
   } catch (err) {
-    console.warn(`[companion] a picture's pose couldn't be read: ${err instanceof Error ? err.message.slice(0, 160) : "error"}`);
-    return { pose: null, usd };
+    console.warn(`[companion] a picture's moment couldn't be read: ${err instanceof Error ? err.message.slice(0, 160) : "error"}`);
+    return { value: null, usd };
   }
 }
 
@@ -331,6 +438,8 @@ type ReplyRow = {
   form: string | null;
   character_id: string;
   paused_at: string | Date | null;
+  feelings: Feelings | null;
+  created_at: string | Date;
 };
 
 /**
@@ -341,7 +450,8 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
   const now = opts.now ?? new Date();
   const m = (
     await db.query<ReplyRow>(
-      `select m.id, m.role, m.text, m.replaced_by, m.via, m.scene, m.action, m.form, t.character_id, t.paused_at
+      `select m.id, m.role, m.text, m.replaced_by, m.via, m.scene, m.action, m.form, t.character_id, t.paused_at,
+              coalesce(m.feelings, (select d.feelings from companion_messages d where d.id = m.draw)) as feelings, m.created_at
          from companion_messages m join companion_threads t on t.id = m.thread_id
         where m.id = $1 and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}`,
       [messageId, threadId, userId],
@@ -362,8 +472,8 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
   // The place only with a face to keep (without one it's a new picture from words), and then FIRST: the picture the
   // edit draws on, with them put into it, posed anew (companionPicturePrompt has why).
   const backdrop = face && backdropPath ? new URL(backdropPath, baseUrl).toString() : null;
-  const moment: PictureMoment = { scene, action: m.action, text: m.text, form: m.form === "story" ? "story" : null };
-  const shape = { hasFace: Boolean(face), hasPlace: Boolean(backdrop), viewerNames };
+  const moment: PictureMoment = { scene, action: m.action, text: m.text, form: m.form === "story" ? "story" : null, feelings: m.feelings };
+  const shape = { hasFace: Boolean(face), hasPlace: Boolean(backdrop), viewerNames, temperament: temperamentOf(character) };
   let prompt = companionPicturePrompt(character, moment, shape);
   // The show's PG word check before anything is claimed, counted or spent.
   if (!checkPgPictureText({ prompt }).ok) return fail(422, "refused", "That moment can't be pictured here: the show keeps its pictures for everyone.");
@@ -384,9 +494,25 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
     // won't have leaves the prompt as it was.
     let readUsd = 0;
     if (scene) {
-      const read = await readCompanionPose(db, { name: character.name, pronouns: character.pronouns ?? null, place: venuePhrase(scene), action: m.action, text: m.text });
+      const read = await readCompanionPose(db, { name: character.name, pronouns: character.pronouns ?? null, place: venuePhrase(scene), action: m.action, text: m.text, feelings: m.feelings });
       readUsd = read.usd;
       const posed = read.pose ? companionPicturePrompt(character, moment, { ...shape, pose: read.pose }) : prompt;
+      if (checkPgPictureText({ prompt: posed }).ok) prompt = posed;
+    } else {
+      // Texted: where they are, how they hold themselves and the look on their face, read from their own last messages.
+      const earlier = (
+        await db
+          .query<{ text: string }>(
+            `select text from companion_messages where thread_id = $1 and role = 'character' and replaced_by is null and via <> 'photo' and id <> $2 and created_at <= $3 order by created_at desc, id desc limit 2`,
+            [threadId, messageId, m.created_at],
+          )
+          .catch(() => ({ rows: [] as { text: string }[] }))
+      ).rows
+        .map((r) => r.text)
+        .reverse();
+      const read = await readTextMoment(db, { name: character.name, pronouns: character.pronouns ?? null, text: m.text, earlier, feelings: m.feelings, about: character.bio ?? null });
+      readUsd = read.usd;
+      const posed = read.moment ? companionPicturePrompt(character, moment, { ...shape, ...read.moment }) : prompt;
       if (checkPgPictureText({ prompt: posed }).ok) prompt = posed;
     }
     const drawn = await drawCheckedPg(db, { prompt, images: [backdrop, face].filter((x): x is string => Boolean(x)), ratio: "3:4" });

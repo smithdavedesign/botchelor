@@ -10,6 +10,7 @@ import { personaForScene, type ScenePersona } from "./persona";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
 import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { showTrackerCue, type ShowSheet } from "./companion-sheet";
+import { feelingsCue, feelingsSystemLines, parseFeelings, type Feelings, type Temperament } from "./feelings";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { calledNames, ownLabel, shortName } from "./names";
 import { didAndSaid, escapeRegExp, mentions } from "./text";
@@ -627,6 +628,11 @@ export function companionMessages(given: {
    * scene's prompt stays as it is: PG, honest about being AI, never meeting for real, the crisis rules.
    */
   storyMode?: boolean;
+  /**
+   * Its feelings (lib/feelings.ts): its temperament, said in the system prompt with how to answer "feel", and how it felt
+   * after its last reply, said beside the turn it answers. Texts and scenes only (not story mode or a call).
+   */
+  feelings?: { temperament: Temperament; prev: Feelings | null } | null;
   /** On a voice call in the app (never in a scene): they talk, and the reply is spoken aloud. */
   call?: boolean;
   /**
@@ -768,6 +774,8 @@ export function companionMessages(given: {
   const rebound = (args.rebound ?? []).filter(Boolean).slice(0, 6);
   const yourSeason = (args.yourSeason ?? []).filter(Boolean).slice(0, 8);
   const first = shortName(c.name);
+  // Feelings in texts and scenes; story mode and calls answer in their own shapes.
+  const feels = !told && !call ? (args.feelings ?? null) : null;
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
   const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
@@ -836,7 +844,10 @@ export function companionMessages(given: {
       : scene
       ? [
           `How you talk: out loud, face to face, as you would there. ${SCENE_LENGTH[length]} Say what you do as you say it, in a few words, like a stage direction ("leans on the counter", "laughs into the cup"): only what you do, never what they do, think or feel. Play off the place and what's around you. Your own voice, not polished prose. ${SCENE_DRIVE_RULE}`,
-          `Answer only JSON: {"say":"what you say out loud","do":"what you do, in a few words"}.`,
+          ...(feels ? feelingsSystemLines(feels.temperament) : []),
+          feels
+            ? `Answer only JSON: {"feel":{"<feeling>":<1-10>},"say":"what you say out loud","do":"what you do, in a few words"}.`
+            : `Answer only JSON: {"say":"what you say out loud","do":"what you do, in a few words"}.`,
         ]
       : call
         ? [
@@ -847,7 +858,10 @@ export function companionMessages(given: {
           ]
         : [
             `How you talk: like texting. ${LENGTH[length]} One to three messages. Only what you'd type: no stage directions, no asterisks, no narration, no name in front. Your own voice and slang, not polished prose.`,
-            `Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.`,
+            ...(feels ? feelingsSystemLines(feels.temperament) : []),
+            feels
+              ? `Answer only JSON: {"feel":{"<feeling>":<1-10>},"messages":["your first message","maybe a second"]}, one to three strings.`
+              : `Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.`,
             ...(args.practice ? practiceLines(args.practice) : []),
           ]),
     "",
@@ -1026,6 +1040,9 @@ export function companionMessages(given: {
   // How things stood before this reply, beside it (the system prompt above never changes with the sheet).
   const stands = scene ? showTrackerCue(args.tracker) : null;
   if (stands) messages[messages.length - 1].content += `\n\n${stands}`;
+  // How it felt after its last reply, beside the turn it answers (the system prompt never changes with it).
+  const felt = feels ? feelingsCue(feels.prev) : null;
+  if (felt) messages[messages.length - 1].content += `\n\n${felt}`;
   if (args.redraw) messages[messages.length - 1].content += `\n\n${companionRedrawCue(args.redraw.direction, args.redraw.reply)}`;
   return messages;
 }
@@ -1087,6 +1104,22 @@ export function repeatsEarlier(line: string, earlier: readonly string[]): boolea
     for (const g of grams) if (theirs.has(g)) shared++;
     return shared / grams.size >= 0.6;
   });
+}
+
+/**
+ * How the character says it feels in a reply (lib/feelings.ts): its "feel", from whole JSON or from one cut off after it.
+ * Null when there's none it can use.
+ */
+export function feelOf(raw: string): Feelings | null {
+  const json = jsonOf(raw);
+  if (json && typeof json === "object" && "feel" in json) return parseFeelings((json as { feel?: unknown }).feel);
+  const m = raw.match(/"feel"\s*:\s*(\{[^{}]*\}|"[^"]*")/);
+  if (!m) return null;
+  try {
+    return parseFeelings(JSON.parse(m[1]));
+  } catch {
+    return null;
+  }
 }
 
 /** The most bubbles a reply comes in, and the longest one. */

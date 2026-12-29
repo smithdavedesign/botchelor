@@ -947,6 +947,34 @@ in finds the same six levels, the same chip in the same place and the same once-
   (what counts, never dropping, said once, the prompt, Step in adding show time), `tests/after-dark-step-in-bond.test.ts`
   (unchanged behaviour).
 
+## Feelings, temperament and the mood in the picture (built 2026-12-28)
+
+David, 2026-12-28: "Take a picture of this moment in the chat with a character just gives you their portrait back. It's
+not tailored to the mood, emotions or action happening. Also it might be a good idea to add emotional tags and scales
+to the character similar to temperatures for LLMs so it can feel more real." Both are `lib/feelings.ts`.
+- **Feelings, kept with each reply.** In texts and scenes the writer answers `{"feel": {"fond": 6, "nervous": 3},
+  "messages": [...]}` (or `"say"`/`"do"`): one to three of 14 PG tags (`FEELINGS`), each 1-10, for how it feels after
+  the person's message. `feelOf` reads it (whole JSON, or one cut off at the token limit; a cut-off list never takes the
+  feel's words for bubbles). `settleFeelings` moves the last feelings toward what it said by at most a step, and the
+  result is kept on the reply's first message (`companion_messages.feelings`). The next reply is told how it felt,
+  beside the turn it answers (`feelingsCue`; never in the system prompt, so the provider's cache holds). Story mode and
+  calls answer in their own shapes and say none: the last feelings fade a point. Never shown to the person.
+- **Temperament, the "temperature".** Five 0-10 scales: warmth, temper, mood swings, playfulness and how much shows on
+  its face (`TEMPERAMENT_KEYS`). Mood swings is the temperature-like one: the most one message moves a feeling
+  (`stepFor`: 2 for 0, 8 for 10), so a steady character warms up or sulks over several messages and a changeable one
+  flips. A quick temper lets annoyed, jealous, hurt, sad and nervous rise faster. A creator sets them with sliders on
+  /create's Go deeper (`app/create/TemperamentField.tsx`, `extras.temperament`, only the moved ones kept); unset ones
+  come from the dials (`temperamentFromDials`), else 5. Hidden like the dials (`publicExtras` drops them). The writer
+  gets them as one line in the system prompt (`feelingsSystemLines`).
+- **The picture.** A text's picture was always the same "relaxed, natural smile" selfie, whatever was said, so it came
+  out as the portrait again. Now one short read of the character's own last messages (`readTextMoment`: the reply, the
+  two before it, its feelings and its bio; nothing the person wrote) says where they are, how they hold themselves and
+  the look on their face, and the selfie is drawn from that ("never that picture's pose, angle, expression or
+  framing"). In a scene the pose read is told the feelings too. When no read comes, the face their feelings put on
+  (`faceFor`, made stronger or fainter by how much it shows) still goes in. Every word passes the same rules as before
+  (PG check, nobody else, no names). The read costs about 0.01¢ and is added to the try's `cost_usd`.
+- After Dark's Step in is unchanged.
+
 ## A picture of the moment, the same as Step in (built 2026-11-28)
 
 David, 2026-11-24: "the products should feel the same so it isn't a jarring change from sfw to the after dark". After
@@ -985,7 +1013,7 @@ P3's "PG selfies with the face reference" (Still to build, below).
   for a try that's paid for; when it fails, the picture is drawn from the reply's words alone. In the tests before it
   shipped (Barnaby, rooftop bar): drawn on the portrait, standing still; on the backdrop without a pose, wider but still
   facing the camera, a hand on a stool; on the backdrop with the pose, pulling the chair out with his arm toward the
-  skyline. Same model, same price; the read is about 0.01¢, added to the try's `cost_usd`. A text's selfie is unchanged.
+  skyline. Same model, same price; the read is about 0.01¢, added to the try's `cost_usd`. A text's selfie: see "Feelings, temperament and the mood in the picture" (2026-12-28).
 - **PG, like every show picture:** the whole prompt goes through the PG Studio's word check (`checkPgPictureText`: no
   sex, no minors, no real or famous people, no lookalikes) before anything is claimed or spent; the picture is drawn in
   Venice's safe mode from the character's portrait as the face reference (`faceReference`: the house cast's reviewed

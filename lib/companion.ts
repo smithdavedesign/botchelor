@@ -19,11 +19,12 @@ import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
 import { bibleFor, offCameraLines } from "./character-bible";
+import { settleFeelings, temperamentOf, type Feelings } from "./feelings";
 import { townTalkLines } from "./town-talk";
 import { dueTownOpener, recordTownMeeting, townMeetLines, townMeetingFor, type TownMeeting } from "./town-meet";
 import { broughtCue, helloOf, knownThreadSql, knownToSql, type ThreadBrought } from "./brought";
 import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
-import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, jsonOf, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptBrought, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
+import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, feelOf, jsonOf, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptBrought, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, leftOff, updateFacts, updateSummary } from "./companion-memory";
@@ -318,6 +319,17 @@ export function replyMeta(usage: readonly Usage[], layers: PromptLayers | null, 
   };
 }
 
+/** How the character felt with its latest reply in a thread (companion_messages.feelings), leaving out `skip` (a redraw's own). */
+async function lastFeelings(db: Db, threadId: string, skip: readonly string[]): Promise<Feelings | null> {
+  const r = await db
+    .query<{ feelings: Feelings | null }>(
+      `select feelings from companion_messages where thread_id = $1 and role = 'character' and replaced_by is null and feelings is not null and not (id = any($2::text[])) order by created_at desc, id desc limit 1`,
+      [threadId, [...skip]],
+    )
+    .catch(soft("companion: feelings", { rows: [] as { feelings: Feelings | null }[] }));
+  return r.rows[0]?.feelings ?? null;
+}
+
 async function addMessage(
   db: Db,
   threadId: string,
@@ -343,14 +355,16 @@ async function addMessage(
     id?: string;
     /** The draw it belongs to (companion_messages.draw): the id of the reply's first message. Only a model-written reply has one. */
     draw?: string | null;
+    /** How the character felt with this reply (companion_messages.feelings, lib/feelings.ts): a reply's first message only. */
+    feelings?: Feelings | null;
     /** A model-written reply's numbers (companion_messages.prompt_meta, replyMeta): tokens, layer sizes, guards. Never words. */
     promptMeta?: ReplyMeta | null;
   } = {},
 ): Promise<string> {
   const id = extra.id ?? randomUUID();
   await db.query(
-    `insert into companion_messages (id, thread_id, role, text, model, cost, created_at, scene, action, marker, roleplay, on_call, offers, via, media_url, episode_id, form, draw, prompt_meta) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19::jsonb)`,
-    [id, threadId, role, text, extra.model ?? null, extra.cost ?? null, at.toISOString(), extra.scene ?? null, extra.action ?? null, extra.marker ?? null, extra.roleplay ?? null, extra.onCall === true, extra.offers ? JSON.stringify(extra.offers) : null, extra.photoUrl ? "photo" : "text", extra.photoUrl ?? null, extra.episodeId ?? null, extra.form ?? null, extra.draw ?? null, extra.promptMeta ? JSON.stringify(extra.promptMeta) : null],
+    `insert into companion_messages (id, thread_id, role, text, model, cost, created_at, scene, action, marker, roleplay, on_call, offers, via, media_url, episode_id, form, draw, prompt_meta, feelings) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19::jsonb, $20::jsonb)`,
+    [id, threadId, role, text, extra.model ?? null, extra.cost ?? null, at.toISOString(), extra.scene ?? null, extra.action ?? null, extra.marker ?? null, extra.roleplay ?? null, extra.onCall === true, extra.offers ? JSON.stringify(extra.offers) : null, extra.photoUrl ? "photo" : "text", extra.photoUrl ?? null, extra.episodeId ?? null, extra.form ?? null, extra.draw ?? null, extra.promptMeta ? JSON.stringify(extra.promptMeta) : null, extra.feelings ? JSON.stringify(extra.feelings) : null],
   );
   return id;
 }
@@ -1146,6 +1160,7 @@ async function speak(
   let insteadOf = opts.insteadOf ?? null;
   let bubbles: string[] | null = null;
   let action: string | null = null;
+  let feltSaid: Feelings | null = null;
   const scene = promptScene(t, character.name);
   const call = opts.call === true && !scene;
   const said = await earlierLines(db, t.id, opts.redraw ? (opts.replacing ?? []) : []);
@@ -1223,6 +1238,9 @@ async function speak(
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
   const bible = bibleFor(character.id);
+  // Its feelings (lib/feelings.ts): its temperament, and how it felt after its last reply here (a redraw's own left out).
+  const temperament = temperamentOf(character);
+  const feltBefore = await lastFeelings(db, t.id, opts.replacing ?? []);
   // The town today (lib/town-talk.ts): where it lives between shows, what the tabloid printed, its Swoon unfollows. Public.
   const town = [
     // Standing with them in the walkable town, or where the two last met (lib/town-meet.ts).
@@ -1230,7 +1248,7 @@ async function speak(
     ...(character.house ? await townTalkLines(db, character.id, now, { insider: deep }).catch(soft("companion: town", [] as string[])) : []),
   ];
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
-    offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue, scene, call, yours, brought, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue, scene, call, yours, brought, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, feelings: { temperament, prev: feltBefore }, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
   let layers: PromptLayers | null = null;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) => {
@@ -1309,6 +1327,8 @@ async function speak(
       if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
       break;
     }
+    // How it says it feels with this draw (lib/feelings.ts): the last draw's, kept with the reply.
+    feltSaid = feelOf(raw) ?? feltSaid;
     if (scene) {
       // A scene: one line, with what they do as they say it; both under the PG line and the crisis list.
       const line = sceneReply(raw, character.name);
@@ -1378,13 +1398,16 @@ async function speak(
     : (bubbles ?? [scene ? SCENE_DEFLECTIONS[Math.floor(Math.random() * SCENE_DEFLECTIONS.length)] : DEFLECTIONS[Math.floor(Math.random() * DEFLECTIONS.length)]]);
   const cost = usage.reduce((s, u) => s + (u.cost ?? 0), 0);
   const modelId = served ?? usage[0]?.model ?? null;
+  // Where its feelings land (lib/feelings.ts settleFeelings): moved toward what it said, by no more than its temperament
+  // allows; a deflection or a story reply (which says none) lets the last ones fade a little.
+  const felt = settleFeelings(feltBefore, bubbles && !told ? feltSaid : null, temperament);
   // The reply is one draw (companion_messages.draw): its first message's id, on every message of it.
   const draw = randomUUID();
   const ids: string[] = [];
   for (const [i, text] of texts.entries()) {
     ids.push(
       await addMessage(db, t.id, "character", text, tick(now, i), {
-        ...(i === 0 ? { id: draw, model: modelId, cost: cost || null, promptMeta: replyMeta(usage, layers, guardsFired) } : {}),
+        ...(i === 0 ? { id: draw, model: modelId, cost: cost || null, promptMeta: replyMeta(usage, layers, guardsFired), feelings: felt } : {}),
         draw,
         scene: t.scene,
         action: bubbles && !told ? action : null,
