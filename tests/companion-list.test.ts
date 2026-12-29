@@ -296,6 +296,21 @@ describe("everybody somebody could talk with (lib/companion.ts listCompanions)",
     expect(await page({ q: "Person 0004" })).toContain("Nobody matches that");
   });
 
+  it("keeps every conversation on the page: past fifty, the oldest were neither in it nor in the list under it", async () => {
+    const me = crypto.randomUUID();
+    await openCast(55);
+    await t.db.query(
+      `insert into companion_threads (id, user_id, character_id, last_at)
+       select 'thread-' || g, $1, 'many-' || g, now() - g * interval '1 hour' from generate_series(1, 55) g`,
+      [me],
+    );
+    const mine = await page({}, signedInCookie(me));
+
+    expect(mine.match(/companion-thread-row/g)).toHaveLength(55);
+    expect(mine).toContain("<strong>Zoë Zimmer</strong>");
+    expect(mine).toContain(`${HOUSE_CHARACTERS.length} to choose from`);
+  });
+
   it("lists somebody once, as theirs, right after they brought them into their account", async () => {
     setSharedCacheForTests(true);
     await openCast(2);

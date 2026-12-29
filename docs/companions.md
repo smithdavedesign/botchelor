@@ -239,7 +239,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
   be texted and whoever can be texted is listed, and only who's shown goes to the browser. It used to get everybody and
   filter there, half a megabyte a visit, and a limit of 500 hid 363 of 863 from the page and from its search. There is
   no limit now: 863 take the database 12 ms. When it's thousands, move the filters into SQL as `lib/directory.ts` does,
-  never a limit. Everybody shares one read of them (`shared`, 30 seconds), dropped the moment somebody goes private or
+  never a limit. Nor is there one on your own conversations (it was 50): whom you've talked with isn't in the list, so a
+  conversation left out would be nowhere on the page. Everybody shares one read of them (`shared`, 30 seconds), dropped the moment somebody goes private or
   closes their chat; only a person's own characters and whom they've talked with are read for them. The show's cast is
   listed in the reader's language and found by those words and the English ones ([i18n.md](i18n.md), "The show's own
   cast").
