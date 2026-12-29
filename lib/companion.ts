@@ -1015,13 +1015,13 @@ export async function listCompanions(
 /* ------------------------------------------------ the replies ------------------------------------------------ */
 
 /** What the character says when it can't say what it drew (twice over the PG line): in-world, never a scolding. */
-const DEFLECTIONS = [
+export const DEFLECTIONS = [
   "Okay, I'm going to steer us somewhere else before I say something I can't take back. Tell me one good thing about today.",
   "Ha, no, we're keeping this one PG. What's actually on your mind?",
   "I just typed and deleted three things. Let's change the subject: what are you up to later?",
 ];
 /** The same, out loud in a scene. */
-const SCENE_DEFLECTIONS = [
+export const SCENE_DEFLECTIONS = [
   "Okay, I'm steering us somewhere else before I say something I can't take back. Tell me one good thing about today.",
   "Ha, no. We're keeping this one PG. So what's actually on your mind?",
   "I just started three sentences in my head and dropped all of them. New subject: what are you up to later?",

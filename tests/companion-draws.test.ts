@@ -13,7 +13,7 @@ import type { CompanionThreadView } from "@/lib/companion-shared";
 import { deleteMessage } from "@/lib/companion-message-delete";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import type { ChatMessage } from "@/lib/model";
-import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, unasked } from "./helpers";
 
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
 vi.mock("next/navigation", async (original) => ({ ...((await original()) as object), useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/companion/t1" }));
@@ -81,7 +81,7 @@ async function act(cookie: string, id: string, body: Record<string, unknown>) {
 const all = async (id: string) => (await t.db.query<Any>(`select id, role, text, draw, replaced_by from companion_messages where thread_id = $1 and role = 'character' order by created_at, id`, [id])).rows;
 const usage = async (userId: string) => (await t.db.query<{ replies: number }>(`select coalesce(sum(replies), 0)::int as replies from companion_usage where user_id = $1`, [userId])).rows[0].replies;
 const last = (view: Any) => view.messages.at(-1);
-const cue = () => calls.at(-1)!.at(-1)!.content;
+const cue = () => unasked(calls.at(-1)!.at(-1)!.content);
 
 describe("alternates: flipping through regenerated replies", () => {
   it("keeps every draw of the newest reply, says how many and which is showing, and flips between them in the order drawn", async () => {
@@ -275,7 +275,7 @@ describe("Continue: they carry on without you", () => {
     down = false;
     const answered = await act(me.cookie, id, { action: "continue" });
     expect(answered.status).toBe(200);
-    expect(calls.at(-1)!.at(-1)).toMatchObject({ role: "user", content: "Are you there?" });
+    expect([calls.at(-1)!.at(-1)!.role, cue()]).toEqual(["user", "Are you there?"]);
     expect(last(answered.body.view).role).toBe("character");
   });
 });

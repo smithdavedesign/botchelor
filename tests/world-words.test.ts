@@ -8,7 +8,7 @@ import type { Character } from "@/lib/character";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import type { ChatMessage, Model } from "@/lib/model";
 import { fillWorldWords, parseWorldWords, storedWorldWords, WORLD_WORDS_MAX, worldSheet, worldWordsMessages } from "@/lib/world-words";
-import { startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { startTestDb, TEST_SESSION_SECRET, unasked } from "./helpers";
 
 const CLOCKMAKER = {
   name: "Barnaby Thorne",
@@ -107,13 +107,14 @@ describe("the rest, with the listed words", () => {
     ];
     const base = { character: nell, turns, facts: [], summary: null, length: "normal" as const, avoid: [], now: new Date("2026-11-22T12:00:00Z") };
     const rested = companionMessages({ ...base, worldWords: WORDS });
-    expect(rested.at(-1)).toEqual({ role: "user", content: `Ha. Okay, where would you take someone?\n\n${WORLD_REST_NOTE}` });
+    const lastTurn = (m: typeof rested) => ({ role: m.at(-1)!.role, content: unasked(m.at(-1)!.content) });
+    expect(lastTurn(rested)).toEqual({ role: "user", content: `Ha. Okay, where would you take someone?\n\n${WORLD_REST_NOTE}` });
     // The turns it came from are as they were (the note is this call's alone).
     expect(turns[2].text).toBe("Ha. Okay, where would you take someone?");
-    expect(companionMessages(base).at(-1)).toEqual({ role: "user", content: "Ha. Okay, where would you take someone?" });
+    expect(lastTurn(companionMessages(base))).toEqual({ role: "user", content: "Ha. Okay, where would you take someone?" });
     // A thread whose last word was the character's: the note goes on the cue.
     const cued = companionMessages({ ...base, turns: turns.slice(0, 2), worldWords: WORDS, cue: "(Say hi.)" });
-    expect(cued.at(-1)).toEqual({ role: "user", content: `(Say hi.)\n\n${WORLD_REST_NOTE}` });
+    expect(lastTurn(cued)).toEqual({ role: "user", content: `(Say hi.)\n\n${WORLD_REST_NOTE}` });
   });
 
   it("doesn't rest when they ask about its work, its week or its plans: that's the answer", () => {
@@ -287,7 +288,7 @@ describe("the companion's one redraw", () => {
     expect(prompts).toHaveLength(2);
     expect(prompts[0][0].content).toContain('Your last reply reached for your own world ("mainspring").');
     expect(prompts[0][0].content).toContain("That world, for you, is words like clockwork, pendulum");
-    expect(prompts[0].at(-1)!.content).toBe(`Where would you take someone in winter?\n\n${WORLD_REST_NOTE}`);
+    expect(unasked(prompts[0].at(-1)!.content)).toBe(`Where would you take someone in winter?\n\n${WORLD_REST_NOTE}`);
     expect(prompts[1][0].content).toContain('(that leaned on your own world again: "tick", "clockwork". Say it without your work, your hobbies or your sayings');
     expect(await said(thread)).toBe("Ask her about her week, and actually listen.");
     // It's counted, so how often it fires shows in the logs.
@@ -330,7 +331,7 @@ describe("the companion's one redraw", () => {
     expect((await sendMessage(t.db, me, thread, "What are you doing this weekend?")).ok).toBe(true);
     expect(prompts).toHaveLength(1);
     expect(prompts[0][0].content).not.toContain("reached for your own world");
-    expect(prompts[0].at(-1)!.content).toBe("What are you doing this weekend?");
+    expect(unasked(prompts[0].at(-1)!.content)).toBe("What are you doing this weekend?");
     expect(await said(thread)).toBe("Restoring a music box with a stubborn mainspring, and a pendulum that won't settle.");
   });
 });
