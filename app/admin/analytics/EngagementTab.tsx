@@ -114,7 +114,7 @@ export default function EngagementTab({ from, to, includeOurs, interval, adminFe
         never send, and our own accounts are left out unless you include them. It started on 2026-10-31: there&apos;s nothing before that.
       </p>
       <div className="kpi-grid">
-        <div className="kpi" title="Distinct browsers with any event in the range. Left out: loads nobody saw, and glances (under 2 s, no scroll, no click: link-preview fetchers, mostly)">
+        <div className="kpi" title="Distinct browsers with any event in the range. Left out: loads nobody saw, and glances (under 2 s, no scroll, nothing done by hand: link-preview fetchers, mostly). Did something: a click, a form, a tap; never a clip that started by itself or a page that opened">
           <span className="kpi-label">Visitors</span>
           <span className="kpi-value">{num(t.visitors)}</span>
           <span className="kpi-delta is-quiet">{vs(t.visitors, data.previous.visitors)}</span>
