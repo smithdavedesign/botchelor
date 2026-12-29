@@ -212,6 +212,14 @@ body:has(.companion-fullscreen) .site-footer {
   font-size: var(--text-2xs);
   white-space: nowrap;
 }
+/* ← is a link and ⚙️ a summary, so the small button's size (app/globals.css button.small) isn't theirs: said here, or
+   the two stand taller than 📞 and 🎭 beside them. */
+.companion-head :is(a, summary).button-ghost {
+  --control-h: var(--control-h-sm);
+  padding-block: calc((var(--control-h) - 1.3em - 2 * var(--btn-border, 0px)) / 2);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
 .companion-menu {
   position: relative;
 }
@@ -716,6 +724,10 @@ body:has(.companion-fullscreen) .site-footer {
   }
   .companion-head .button-ghost {
     padding-inline: var(--space-2);
+  }
+  /* The picture's ring is drawn outside it, into the gap: without this the name touches it. */
+  .companion-head-name {
+    margin-inline-start: var(--space-1);
   }
   .companion-head > .button-ghost:first-child {
     padding-inline: var(--space-1);
