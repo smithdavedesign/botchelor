@@ -300,11 +300,11 @@ export default function CompanionChat({
   const speech = useSpeech();
   // The narrator (lib/narrator.ts): on by default, as on every read-aloud (app/stage/useNarrator.ts).
   const narrator = useNarrator("show");
-  // A character they brought from another app (lib/brought.ts): it texts first, and its portrait is drawn once they write.
+  // A character they brought here to text with (lib/brought.ts): it texts first, and its portrait is drawn once they write.
   const textingFirst = useFirstText(view, (theirs) => {
     if (pending === null) setView(theirs);
   });
-  const face = useNewFace(view.character.id, view.character.portrait, view.brought === true && view.messages.some((m) => m.role === "user"));
+  const face = useNewFace(view.character.id, view.character.portrait, view.brought !== undefined && view.messages.some((m) => m.role === "user"));
   const c = { ...view.character, portrait: face };
   const first = shortName(c.name);
   const who = { id: c.id, pronouns: c.pronouns ?? null, sounds: c.sounds ?? null };
@@ -1217,8 +1217,8 @@ export default function CompanionChat({
       </header>
 
       {/* How well the two know each other (app/stage/Bond.tsx, lib/companion-bond.ts): the same quiet fold as After Dark's
-          Step in has in its header. It only ever goes up. Not for one they brought here: those two have a past it can't count. */}
-      {view.bond && !view.brought && <BondChip bond={view.bond} name={first} attr="companion-bond" days="days" keptNote={t("Messages you've since deleted still count.")} className="companion-bond" />}
+          Step in has in its header. It only ever goes up. Not for one from another app: those two have a past it can't count. */}
+      {view.bond && view.brought !== "back" && <BondChip bond={view.bond} name={first} attr="companion-bond" days="days" keptNote={t("Messages you've since deleted still count.")} className="companion-bond" />}
 
       {about?.week && !view.scene && (
         <p className="companion-week" title={about.week}>
@@ -1348,7 +1348,8 @@ export default function CompanionChat({
             m.role === "system" ? (
               <li key={m.id} className="chat-item">
                 <p className={`chat-note${m.marker ? ` chat-note-${m.marker}` : ""}`} role="note">
-                  {MARK[m.marker ?? "notice"]} {m.text}
+                  {/* What they are is kept in English (lib/companion-shared.ts companionNotice) and said in the reader's language. */}
+                  {MARK[m.marker ?? "notice"]} {m.marker ? m.text : t("{name} is an AI character, not a real person.", { name: first })}
                 </p>
               </li>
             ) : (
@@ -1573,7 +1574,7 @@ export default function CompanionChat({
           )}
         </ol>
         {/* A level reached by the reply just above: said once, in one line, as in Step in (app/stage/Bond.tsx). */}
-        {!typing && !view.brought && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
+        {!typing && view.brought !== "back" && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
         {/* Under the newest reply, as in After Dark's Step in: its row (‹ 2 of 3 › · Continue · ↻ Again…, app/stage/Again.tsx),
             the choices "↻ Again…" opens, then ideas for what to say (lib/companion-ideas.ts: up to three lines, each with
             its tone, on your side of the thread; a tap puts one in the box and nothing is sent until they send it). The

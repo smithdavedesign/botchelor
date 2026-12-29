@@ -1,7 +1,8 @@
 /**
- * Characters people bring here from another app (/import, "Pick up where you two left off"): what's kept about that, and
- * what the character is asked for so it texts first. Pure: the save is app/api/characters/bring/route.ts, the first
- * text lib/brought-hello.ts, and the wording of every later reply lib/companion-prompt.ts (PromptBrought).
+ * Characters people bring here to text with: from another app (/import, "Pick up where you two left off"), or off the free
+ * tools' page of random ones ("Have them text you"), where the two have never met. What's kept about that, and what the
+ * character is asked for so it texts first. Pure: the save is app/api/characters/bring, the first text
+ * lib/brought-hello.ts, and the wording of every later reply lib/companion-prompt.ts (PromptBrought).
  */
 import type { T } from "./i18n/translate";
 import { betweenLetters } from "./text";
@@ -70,10 +71,14 @@ export const knownThreadSql = (t: string): string => `exists (select 1 from char
 /** companion_threads.brought: where it came from, and how the first text got written. Never any of their words. */
 export type ThreadBrought = {
   v: 1;
-  from: "cai" | "other" | "file";
+  /** `tool`: the free tools' random characters (app/tools/random-oc-generator). The rest are from another app. */
+  from: "cai" | "other" | "file" | "tool";
   at: string;
   said?: { at: string; how: "model" | "written"; ms: number };
 };
+
+/** Whether the two have never met: there's no past to carry on from. */
+export const strangersIn = (b: Pick<ThreadBrought, "from">): boolean => b.from === "tool";
 
 /** The kind of a companion fact that says where the two left off: the person's own words, never drawn by the model. */
 export const LEFT_OFF_KIND = "left_off";
@@ -123,11 +128,22 @@ export function leftOffFacts(text: string): string[] {
   return out;
 }
 
+/** What one they've never met is asked for: something of its own day, and an easy way in. */
+const STRANGERS_CUE = [
+  "(Somebody has just opened a chat with you. The two of you have never met, and they haven't written anything. Text them first.",
+  "Start in the middle of your own day: one small, particular thing that's going on where you are right now, the kind only your life has. Then one easy question to them about it, that takes no knowing you to answer.",
+  "Don't introduce yourself like a profile, don't say what you're like, and don't mention how you came to be here, this app, or why they picked you. Keep what you've told nobody to yourself.",
+  "One or two short bubbles, one question at most, easy to answer in a few words.",
+  'Answer only JSON: {"side":"one line to yourself: where you are and what just happened","messages":["your text"]}.)',
+].join(" ");
+
 /**
  * What the character is asked for in place of a message of theirs, the first time (and again on "Again", while they
  * haven't written): one thing from their words, answered the way it would the next time the two texted.
  */
-export function broughtCue(left: readonly string[]): string {
+export function broughtCue({ left, strangers }: { left: readonly string[]; strangers: boolean }): string {
+  if (strangers) return STRANGERS_CUE;
+
   return [
     "(They've just opened the chat and haven't written anything. Text them first.",
     ...(left.length
@@ -166,3 +182,6 @@ export function writtenHello(left: readonly string[], t: T): string[] {
 
   return words && !/["“”„«»「」『』]/.test(words) ? [t("So this is where we were: “{words}”", { words }), t("What happened next?")] : [t("So. Where were we?")];
 }
+
+/** The same for one they've never met. */
+export const writtenMeeting = (name: string, t: T): string[] => [t("Hi. I'm {name}. Who's this?", { name })];

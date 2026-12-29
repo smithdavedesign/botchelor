@@ -122,7 +122,7 @@ describe("the companion's prompt", () => {
 
     // A live call is said as it's written, and a cue that asks for a form of its own has the last word.
     expect(end({ call: true, live: true }).form).toBe("how's the boat?");
-    const brought = companionMessages({ ...base, character: character(), cue: broughtCue([]) }).at(-1)!.content;
+    const brought = companionMessages({ ...base, character: character(), cue: broughtCue({ left: [], strangers: false }) }).at(-1)!.content;
     expect(brought.match(/Answer only JSON/g)).toHaveLength(1);
   });
 

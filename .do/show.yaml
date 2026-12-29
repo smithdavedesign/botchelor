@@ -312,7 +312,8 @@ services:
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
       # The short form /import opens on, "Pick up where you two left off" (lib/bring.ts; docs/flows.md): on by default.
-      # Uncomment with "0" to make the page the paste box it was without a deploy of code.
+      # Uncomment with "0" to make the page the paste box it was without a deploy of code. It takes "Have them text me" off
+      # the random OC generator too.
       # - key: IMPORT_DOOR
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME

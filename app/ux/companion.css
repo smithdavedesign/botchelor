@@ -426,8 +426,11 @@ body:has(.companion-fullscreen) .site-footer {
   justify-content: space-between;
   gap: var(--space-3);
 }
+/* Never narrower than its word: beside a long count, 送信 broke into two lines. */
 .companion-send .button {
+  flex: none;
   min-height: 44px;
+  white-space: nowrap;
 }
 /* Past the limit the count says by how much, and Send waits (CompanionChat lineMax): nothing is cut off silently. */
 .companion-over {

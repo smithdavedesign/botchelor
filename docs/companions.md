@@ -179,6 +179,15 @@ Never someone else's character or an outside agent's: their makers never agreed 
   texts first**, once: the chat page asks for it, one page draws it (`companion_threads.hello_at` is the claim), it's
   free, and if no model answers in 12 seconds a written line hands their own words back. "Again" draws another. A chat
   opened paused, because their words might have been somebody's in a crisis, sends it once they carry on.
+- **Off the free tools' page** (2026-12-29, `app/api/characters/bring/random-oc`; [flows.md](flows.md), "Have them text
+  me"): one of the random characters on `/tools/random-oc-generator`, saved the same way (private, off the show, texts
+  first) with its whole sheet. Those two have never met (`strangersIn`): the first text starts in the middle of the
+  character's own day and asks one easy question. If they're asked how they came to talk, it's that the person found
+  them here; nothing matched them. How well the two know each other is counted from this chat, as with the cast.
+- **What a character knows of itself in a chat** (2026-12-29): the facts its creator wrote that aren't private, in every
+  chat with it. The private ones, and what it's hiding (`cast_secrets` of its own that haven't come out on a date), only
+  in its creator's own chat: there it can own up to them when its creator brings them up. A stranger off the tools' page
+  gets there slowly: asked for a secret early on, it gives something small and lets on that there's more.
 - **Memories brought from another app** (2026-11-15, `lib/import-history.ts`; [flows.md](flows.md), "Bringing a
   character from another app"): when someone imports a character with its history, the lines about the two of them
   that they kept on `/import`'s checklist are written here once the character exists (`POST
@@ -2036,7 +2045,8 @@ the fix for a slip they made, or one word the character just used. The explainer
 
 Somebody leaving another app writes who their character is and where the two of them left off, and it texts them. People
 spent months with these characters in private, so one arrives **off the show**: `characters.brought_at` is set and it's
-private. To anyone but its owner it doesn't exist: no name, id, age, picture or count, in any list, page, tool or job.
+private. A random character somebody took off the free tools' page to text with is the same, with a whole sheet, so it can
+go on a date with nothing to fill in. To anyone but its owner it doesn't exist: no name, id, age, picture or count, in any list, page, tool or job.
 Every other private character keeps the rule of 2026-10-19 and is listed by name ([seasons.md](seasons.md)).
 
 - **The rule** is in `lib/brought.ts`: `offShow` / `offShowSql`, and for a given reader `knownTo` / `knownToSql`. A public

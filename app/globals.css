@@ -6402,7 +6402,16 @@ button.dice:hover:not(:disabled) {
   background: var(--paper-2);
   border: 1px solid var(--line);
 }
+/* Their past, above the prompts: the prompts' label over plain text, as it runs to a few sentences. */
+.profile-story p {
+  margin: 0.3rem 0 0;
+}
+.profile-story h3 {
+  margin: 0;
+}
+.profile-story h3,
 .profile-prompt figcaption {
+  font-family: var(--font-body), sans-serif;
   font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
