@@ -835,7 +835,7 @@ export function withoutEnding(e: Record<string, unknown>): Record<string, unknow
  * shows it, with the id beside it as venue_id.
  */
 export function bookedEpisode(e: Record<string, unknown>): Record<string, unknown> {
-  return venueNamed(withoutEnding(e));
+  return dramaQuestionNamed(venueNamed(withoutEnding(e)));
 }
 
 /** An episode's `venue` id as its name, the id kept beside it as venue_id (#2641); anything else as it was. */
@@ -844,6 +844,13 @@ export function venueNamed(out: Record<string, unknown>): Record<string, unknown
   const shown = venueShown(out.venue);
   if (!shown || shown === out.venue) return out;
   return Object.fromEntries(Object.entries(out).flatMap(([k, v]) => (k === "venue" ? [["venue", shown], ["venue_id", v]] : [[k, v]])));
+}
+
+/** #3095: a drama question's code (leaves_first) in the words every reply uses ("Who leaves the date first?"). */
+const dramaQuestionSaid = (code: string): string => DRAMA_QUESTION_LABELS[code as keyof typeof DRAMA_QUESTION_LABELS] ?? code;
+/** An episode with its `drama_question` in words, as browse_episodes lists it (#3095); one without a question as it was. */
+export function dramaQuestionNamed(out: Record<string, unknown>): Record<string, unknown> {
+  return typeof out.drama_question === "string" ? { ...out, drama_question: dramaQuestionSaid(out.drama_question) } : out;
 }
 
 /** A couple page link only once it opens for anyone (lib/texting.ts couplePageFor), and why not until then. */
@@ -971,7 +978,7 @@ export async function predictionContext(db: Db, ids: string[]): Promise<Map<stri
             },
           }
         : {}),
-      ...(r.drama_question ? { drama_question: DRAMA_QUESTION_LABELS[r.drama_question as keyof typeof DRAMA_QUESTION_LABELS] ?? r.drama_question } : {}),
+      ...(r.drama_question ? { drama_question: dramaQuestionSaid(r.drama_question) } : {}),
     });
   }
   return out;
