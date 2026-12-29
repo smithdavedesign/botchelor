@@ -102,7 +102,8 @@ export const AGENT_SQL = (id: string) =>
     or exists (select 1 from agent_links where agent_id = ${id}) or exists (select 1 from agent_link_codes where agent_id = ${id})
     or exists (select 1 from characters where owner_id = ${id} and created_via = 'mcp'))`;
 
-const CREDENTIAL_SQL = (id: string) =>
+/** True when an id is an account's: one with a way to sign in (lib/auth.ts hasAccount, for a query that already runs). */
+export const CREDENTIAL_SQL = (id: string) =>
   `exists (select 1 from accounts where user_id = ${id} and (handle is not null or email is not null or google_sub is not null or password_hash is not null))`;
 
 /**
@@ -228,6 +229,7 @@ export function claimStatements(fromId: string, toId: string): string[] {
   const persona = (id: string) => `'${PERSONA_OWNER_PREFIX}${id.slice(1, -1)}'`;
   const ownedNow = (alias: string, column: string) => `exists (select 1 from characters c where c.id = ${alias}.${column} and c.owner_id = ${to})`;
   const either = `(${from}, ${to})`;
+  const comingText = (l: string) => `${l}.asked_for and ${l}.status = 'open' and ${l}.asked_at is null`;
   return [
     // Two claims into one account wait for each other.
     `select pg_advisory_xact_lock(hashtext('account-claim:' || ${to}))`,
@@ -248,6 +250,18 @@ export function claimStatements(fromId: string, toId: string): string[] {
     // When each character came in: the account's consents cover it from now on, never its past (lib/ml-consent.ts).
     `update characters set claimed_at = now() where owner_id = ${from} or owner_id = ${persona(from)}`,
     ...PERSON_COLUMNS.flatMap((e) => moveColumn(e, from, to)),
+    // Their clock and language, where the account's own settings leave them out: a companion's texts keep to them.
+    `update companion_prefs mine set quiet_from = coalesce(mine.quiet_from, theirs.quiet_from), quiet_to = coalesce(mine.quiet_to, theirs.quiet_to),
+        time_zone = coalesce(mine.time_zone, theirs.time_zone), locale = coalesce(mine.locale, theirs.locale)
+       from companion_prefs theirs where mine.user_id = ${to} and theirs.user_id = ${from}`,
+    // A text they asked for (lib/text-me.ts) in a chat that stayed behind, because the account talks with that character
+    // already: it comes in the account's own chat, the one that opens.
+    `update companion_loops l set thread_id = mine.id, id = mine.id || ':' || to_char(l.due_on, 'YYYY-MM-DD')
+       from companion_threads left_behind join companion_threads mine on mine.user_id = ${to} and mine.character_id = left_behind.character_id
+      where left_behind.id = l.thread_id and left_behind.user_id = ${from} and ${comingText("l")}
+        and not exists (select 1 from companion_loops x where x.id = mine.id || ':' || to_char(l.due_on, 'YYYY-MM-DD'))`,
+    `update companion_threads t set muted_proactive = false, follow_up_texts = true, text_ask_declined_at = null
+      where t.user_id = ${to} and not (t.follow_up_texts and not t.muted_proactive) and exists (select 1 from companion_loops l where l.thread_id = t.id and ${comingText("l")})`,
     // A "you" from stepping into a date is a character owned by "you:<id>" (lib/step-in-shared.ts): it follows.
     `update characters set owner_id = ${persona(to)} where owner_id = ${persona(from)}`,
     // Nobody rates, reviews, follows or calls their own character (lib/ratings.ts, lib/reviews.ts, lib/character-follows.ts,

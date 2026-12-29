@@ -22,6 +22,7 @@ import { wayBackOn } from "./companion-shared";
 import type { Db } from "./db";
 import { addressOffSql, emailConfig, emailRoom, emailStatus, looksLikeEmail, sendAccountEmail, sendsToday, startEmailOptIn } from "./email";
 import { LINK_BUCKET, LINK_CONNECTION_LIMITS, LINK_PEOPLE_ONLY, linkNotSent, makeLink, WAY_BACK_LINK_DAYS } from "./email-links";
+import { followUpTextsOn } from "./follow-up-texts";
 import type { Locale } from "./i18n/locales";
 import { tFor } from "./i18n/server";
 import type { T } from "./i18n/translate";
@@ -29,6 +30,7 @@ import { overLimit } from "./limits";
 import { maskEmail } from "./mask-email";
 import { declaredMinor, saidUnder18Sql, UNDER_18_MESSAGE } from "./minor-flags";
 import { shortName } from "./names";
+import { setMuted } from "./notification-mutes";
 import { siteUrl } from "./site";
 
 type Env = Record<string, string | undefined>;
@@ -39,24 +41,25 @@ const WAY_BACK_EMAIL = "way_back";
 /** The page an email's link opens: the secret goes after the #, which never leaves the browser that opens it. */
 export const linkPage = (secret: string, env: Env = process.env): string => `${siteUrl(env)}/email/open#t=${secret}`;
 
-/** Whether a way back can be asked for here: the switch is on, and this server can send the email and sign in who opens it. */
-export const wayBackOpen = (env: Env = process.env): boolean => wayBackOn(env) && emailConfig(env) !== null && sessionsSignable(env);
+/**
+ * Whether a way back can be asked for here: the switch is on, texts are too (they're what the address is for), and this
+ * server can send the email and sign in who opens it.
+ */
+export const wayBackOpen = (env: Env = process.env): boolean => wayBackOn(env) && followUpTextsOn(env) && emailConfig(env) !== null && sessionsSignable(env);
 
 /** What an ask is refused with, ready to show. */
 export type WayBackRefusal = { ok: false; status: number; error: string; message: string };
 
-type Chat = { name: string; known: boolean; paused: boolean; closed: boolean; agent: boolean; evening: boolean };
+type Chat = { name: string; known: boolean; paused: boolean; closed: boolean; agent: boolean };
 
-/** Their own chat, for an ask from it. `evening`: its character is set to text them within a day or two. `agent`: theirs is an agent's id. */
-async function chatOf(db: Db, userId: string, threadId: string, now: Date): Promise<Chat | null> {
+/** Their own chat, for an ask from it. `agent`: theirs is an agent's id. */
+async function chatOf(db: Db, userId: string, threadId: string): Promise<Chat | null> {
   const { rows } = await db.query<Chat>(
     `select c.name, (c.is_house or c.visibility = 'public') as known, t.paused_at is not null as paused, ${saidUnder18Sql("t.user_id")} as closed,
-            ${AGENT_SQL("t.user_id")} as agent,
-            (t.follow_up_texts and not t.muted_proactive and exists (
-              select 1 from companion_loops l where l.thread_id = t.id and l.status = 'open' and l.asked_at is null and l.due_on between $3::date and $3::date + 2)) as evening
+            ${AGENT_SQL("t.user_id")} as agent
        from companion_threads t join characters c on c.id = t.character_id
       where t.id = $1 and t.user_id = $2 and ${knownThreadSql("t")}`,
-    [threadId, userId, now.toISOString().slice(0, 10)],
+    [threadId, userId],
   );
 
   return rows[0] ?? null;
@@ -68,8 +71,8 @@ const notAnAddress = (t: T) => refusal(422, "invalid_email", t("That doesn't loo
 const notSetUp = (t: T) => refusal(503, "email_unavailable", t("Email isn't set up here yet."));
 
 /** The chat an ask comes from, or why it can't: not theirs, closed to somebody who said they're under 18, or paused on the help lines. */
-async function openChat(db: Db, who: { userId: string; threadId: string }, t: T, now: Date): Promise<Chat | WayBackRefusal> {
-  const chat = await chatOf(db, who.userId, who.threadId, now);
+async function openChat(db: Db, who: { userId: string; threadId: string }, t: T): Promise<Chat | WayBackRefusal> {
+  const chat = await chatOf(db, who.userId, who.threadId);
 
   if (chat ? chat.closed : await declaredMinor(db, who.userId)) return refusal(403, "adults_only", t(UNDER_18_MESSAGE));
 
@@ -78,11 +81,11 @@ async function openChat(db: Db, who: { userId: string; threadId: string }, t: T,
   return chat.paused ? refusal(409, "paused", t("This conversation is paused. Carry on when you're ready.")) : chat;
 }
 
-/** The email: who might have asked, what the button does, and that nothing follows if they do nothing. */
-function wayBackEmail(t: T, chat: Chat, href: string) {
+/** The email: who might have asked, what the button does, and that nothing follows if they do nothing. `evening`: a text is set for tomorrow's. */
+function wayBackEmail(t: T, chat: Chat, href: string, evening: boolean) {
   const name = chat.known ? shortName(chat.name) : null;
 
-  const asked = chat.evening
+  const asked = evening
     ? name
       ? t("Somebody, we hope you, asked for this on Botchelor: {name} texts you tomorrow evening.", { name })
       : t("Somebody, we hope you, asked for this on Botchelor: your character texts you tomorrow evening.")
@@ -109,15 +112,18 @@ export type WayBackAsk = {
   locale: Locale;
 };
 
+/** Sends the email of an address that was asked for. `evening`: the chat's character is set to text them tomorrow evening, and the email says so. */
+export type SendWayBack = (evening: boolean) => Promise<void>;
+
 /**
  * A guest's address: a link kept for it, and the email to send once they've been answered (`send`: app/api/companion's
  * way-back route). `sent_to` is the address masked, which is all a page is ever given of it.
  */
-export async function askWayBack(db: Db, ask: WayBackAsk, env: Env = process.env, now: Date = new Date()): Promise<{ ok: true; sent_to: string; send: () => Promise<void> } | WayBackRefusal> {
+export async function askWayBack(db: Db, ask: WayBackAsk, env: Env = process.env, now: Date = new Date()): Promise<{ ok: true; sent_to: string; send: SendWayBack } | WayBackRefusal> {
   const t = tFor(ask.locale);
 
   if (!wayBackOpen(env)) return notSetUp(t);
-  const chat = await openChat(db, ask, t, now);
+  const chat = await openChat(db, ask, t);
 
   if ("ok" in chat) return chat;
 
@@ -134,11 +140,11 @@ export async function askWayBack(db: Db, ask: WayBackAsk, env: Env = process.env
 
   if (!link) return enough(t);
 
-  const send = async () => {
+  const send: SendWayBack = async (evening) => {
     const off = await db.query(`select 1 where ${addressOffSql("$1")}`, [email]);
 
     if (off.rows.length) return;
-    const went = await sendAccountEmail(db, ask.userId, WAY_BACK_EMAIL, email, wayBackEmail(t, chat, linkPage(link.secret, env)), env);
+    const went = await sendAccountEmail(db, ask.userId, WAY_BACK_EMAIL, email, wayBackEmail(t, chat, linkPage(link.secret, env), evening), env);
 
     if (went === "sent") track("way_back_sent", { who: "guest" });
     else await linkNotSent(db, link.id);
@@ -182,9 +188,11 @@ export async function askAccountEmail(
   now: Date = new Date(),
 ): Promise<{ ok: true; status: "on" | "pending"; sent_to: string } | WayBackRefusal> {
   const t = tFor(ask.locale);
-  const chat = await openChat(db, ask, t, now);
+  const chat = await openChat(db, ask, t);
 
   if ("ok" in chat) return chat;
+  // Asking for their texts by email undoes having turned that kind of notice off: with it off, none would come.
+  await setMuted(db, ask.userId, "texts", false);
   const { status, email: kept, own_email: own } = await emailStatus(db, ask.userId);
   const asked = (ask.email ?? (ask.again ? kept : null) ?? own ?? "").trim().toLowerCase();
 

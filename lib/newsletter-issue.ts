@@ -11,7 +11,6 @@ import {
   catchUpConfirmations,
   checkDeliveries,
   EMAIL_COLOURS,
-  escapeHtml,
   letterEmail,
   logNewsletterSend,
   newsletterBudget,

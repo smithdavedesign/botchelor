@@ -6150,4 +6150,13 @@ create table if not exists email_links (
 create unique index if not exists email_links_live on email_links (user_id, kind) where used_at is null and replaced_at is null;
 create index if not exists email_links_user on email_links (user_id, kind, created_at);
 create index if not exists email_links_email on email_links (email, created_at);
+-- 2026-12-28: a text somebody asked for (lib/text-me.ts): they said yes to "Want {name} to text you tomorrow evening?". A row
+-- of companion_loops named after the thread and the day (<thread>:<YYYY-MM-DD>), so pressing twice asks once; it's a promise, not
+-- something the character remembers, so the ledger leaves it alone (lib/companion-ledger.ts).
+alter table companion_loops add column if not exists asked_for boolean not null default false;
+-- They said "Not now" to it in this chat, or turned its texts off in Settings: it isn't asked there again.
+alter table companion_threads add column if not exists text_ask_declined_at timestamptz;
+-- The language they read the site in when they said yes, or where to text them: the emails their characters' texts send
+-- are in it (lib/text-email.ts). Null: English, as before.
+alter table companion_prefs add column if not exists locale text;
 `;

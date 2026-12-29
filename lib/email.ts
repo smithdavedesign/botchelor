@@ -17,9 +17,13 @@ import { createHmac } from "node:crypto";
 import { Resend } from "resend";
 import type { Db } from "./db";
 import { safeEqual } from "./http";
+import { DEFAULT_LOCALE, isLocale } from "./i18n/locales";
+import { tFor } from "./i18n/server";
 import type { Notification, NotificationKind } from "./notifications";
 import { withoutRawIds } from "./notification-types";
 import { siteUrl } from "./site";
+import { escapeHtml as esc } from "./text";
+import { textEmail, type EmailedText, type WrittenEmail } from "./text-email";
 
 type Env = Record<string, string | undefined>;
 
@@ -199,9 +203,10 @@ export const emailLink = (base: string, link: string | null): string => {
   return `${base}${path}${path.includes("?") ? "&" : "?"}utm_source=email&utm_medium=digest`;
 };
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Writes an email once it has its links: the page that turns email off, and the site's address. */
+type Writer = (unsubUrl: string, base: string) => WrittenEmail;
 
-/** The frame every email shares: the message, then why you got it and the one-click way out. */
+/** The frame every notice shares: the message, then why you got it and the one-click way out. A character's text has its own (lib/text-email.ts). */
 function render(intro: string, all: { title: string; body: string | null; link: string | null }[], unsubUrl: string, base: string) {
   // A person reads these: a body's raw ids (kept for agents) stay out.
   const items = all.map((i) => ({ ...i, body: i.body ? withoutRawIds(i.body) || null : null }));
@@ -223,7 +228,7 @@ function render(intro: string, all: { title: string; body: string | null; link: 
 }
 
 /** Sends one email if the show's daily cap allows, and logs it. Returns whether it went. */
-async function deliver(db: Db, userId: string, kind: string, to: string, subject: string, items: Parameters<typeof render>[1], intro: string, env: Env = process.env): Promise<boolean> {
+async function deliver(db: Db, userId: string, kind: string, to: string, write: Writer, env: Env = process.env): Promise<boolean> {
   const config = emailConfig(env);
   if (!config) return false;
   if ((await everydaySendsToday(db, env)) >= emailDailyCap(env)) return false;
@@ -232,7 +237,7 @@ async function deliver(db: Db, userId: string, kind: string, to: string, subject
   if (!token) return false;
   const unsubPage = `${base}/email/unsubscribe?t=${encodeURIComponent(token)}`;
   const oneClick = `${base}/api/email/optout?t=${encodeURIComponent(token)}`;
-  const { html, text } = render(intro, items, unsubPage, base);
+  const { subject, html, text } = write(unsubPage, base);
   await sender(
     { from: config.from, to, subject, html, text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } },
     config,
@@ -361,23 +366,43 @@ export async function turnOffEmail(db: Db, userId: string): Promise<void> {
  */
 const ASKED_FOR_KINDS: readonly string[] = ["digest", "confirm", "way_back", ...ACCOUNT_EMAIL_KINDS];
 
-/** Called for every notification (lib/notifications.ts): emails at once only the kinds that are waiting on you. */
+/**
+ * Called for every notification (lib/notifications.ts): emails at once only the kinds that are waiting on you. `texted`:
+ * a character's text, whole; its email reads like the text, and one they asked for always has room in their day.
+ */
 export async function emailNow(
   db: Db,
   userId: string,
-  n: { id?: string; kind: NotificationKind; title: string; body?: string | null; link?: string | null },
+  n: { id?: string; kind: NotificationKind; title: string; body?: string | null; link?: string | null; texted?: EmailedText },
   env: Env = process.env,
 ): Promise<boolean> {
   if (!IMMEDIATE_KINDS.has(n.kind) || !emailConfig(env)) return false;
-  const p = (await db.query<{ email: string }>(`select email from email_prefs where user_id = $1 and status = 'on'`, [userId])).rows[0];
+
+  const p = (await db.query<{ email: string; locale: string | null }>(
+    `select e.email, c.locale from email_prefs e left join companion_prefs c on c.user_id = e.user_id where e.user_id = $1 and e.status = 'on'`,
+    [userId],
+  )).rows[0];
+
   if (!p) return false;
+
   const sentToday = (await db.query<{ n: number }>(
     `select count(*)::int as n from email_sends where user_id = $1 and kind <> all($2::text[]) and created_at > now() - interval '1 day'`,
     [userId, ASKED_FOR_KINDS],
   )).rows[0]?.n ?? 0;
-  if (sentToday >= IMMEDIATE_PER_USER_PER_DAY) return false;
-  const ok = await deliver(db, userId, n.kind, p.email, n.title.replace(/^\S+\s/, ""), [{ title: n.title, body: n.body ?? null, link: n.link ?? null }], "Something on Botchelor is waiting on you:", env);
+
+  const { texted } = n;
+
+  if (!texted?.asked && sentToday >= IMMEDIATE_PER_USER_PER_DAY) return false;
+
+  const write: Writer = (unsubscribe, base) =>
+    texted
+      ? textEmail(tFor(isLocale(p.locale) ? p.locale : DEFAULT_LOCALE), texted, { answer: emailLink(base, n.link ?? null), unsubscribe, settings: `${base}/account` })
+      : { subject: n.title.replace(/^\S+\s/, ""), ...render("Something on Botchelor is waiting on you:", [{ title: n.title, body: n.body ?? null, link: n.link ?? null }], unsubscribe, base) };
+
+  const ok = await deliver(db, userId, n.kind, p.email, write, env);
+
   if (ok && n.id) await db.query(`update notifications set emailed_at = now() where id = $1`, [n.id]);
+
   return ok;
 }
 
@@ -402,16 +427,14 @@ export async function sendDigests(db: Db, now = new Date(), env: Env = process.e
       [r.user_id, DIGEST_ITEMS],
     )).rows;
     if (!items.length) continue;
-    const ok = await deliver(
-      db,
-      r.user_id,
-      "digest",
-      r.email,
-      items.length === 1 ? items[0].title.replace(/^\S+\s/, "") : `${items.length} things happened on Botchelor`,
-      items.map((i) => ({ title: i.title, body: i.body, link: i.link })),
-      "Here's what happened between dates:",
-      env,
-    ).catch(() => false);
+
+    const write: Writer = (unsubscribe, base) => ({
+      subject: items.length === 1 ? items[0].title.replace(/^\S+\s/, "") : `${items.length} things happened on Botchelor`,
+      ...render("Here's what happened between dates:", items.map((i) => ({ title: i.title, body: i.body, link: i.link })), unsubscribe, base),
+    });
+
+    const ok = await deliver(db, r.user_id, "digest", r.email, write, env).catch(() => false);
+
     if (!ok) break; // the show's cap is reached (or the provider is down): the rest go tomorrow
     await db.query(`update notifications set emailed_at = now() where id = any($1)`, [items.map((i) => i.id)]);
     await db.query(`update email_prefs set last_digest_at = $2, updated_at = now() where user_id = $1`, [r.user_id, now.toISOString()]);

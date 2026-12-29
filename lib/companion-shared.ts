@@ -440,6 +440,42 @@ export type CompanionCharacterRef = {
   sounds?: "she" | "he";
 };
 
+/**
+ * The one line under a chat's newest reply about a text tomorrow (lib/text-me.ts), and where that text would reach them.
+ * The page leaves it out while a reply is on its way, on a call, and wherever textMeShown says so.
+ */
+export type TextMeView = {
+  /**
+   * `ask`: "Want {name} to text you tomorrow evening?". `again`: the same once they've answered one they asked for ("Again
+   * tomorrow evening?"). `set`: a text is coming, and the line says so. A Yes is {action: "text_me", answer: "yes"}.
+   */
+  state: "ask" | "again" | "set";
+  /** With `set`, when: later on the day it is for them, or the evening after. "tomorrow" otherwise. */
+  evening: "this" | "tomorrow";
+  /** Where a text reaches them besides this page, in the order to say it. */
+  reaches: TextMeWay[];
+  /** An address can be given here (POST …/way-back): this server sends email, and none of theirs gets the texts yet. */
+  can_email: boolean;
+  /** The address on their account, masked, while texts don't go there: one press turns it on (POST …/way-back, {}). */
+  own_email: string | null;
+  /** Where a guest's link, or an account's confirmation, went that nobody has opened yet, masked. */
+  sent_to: string | null;
+  /** They've had the extra replies an address brings a guest (COMPANION_WAY_BACK_REPLIES). */
+  extra_given: boolean;
+};
+
+export type TextMeWay = "email" | "telegram" | "discord" | "push";
+
+/**
+ * What the page shows of it, given where they stand (lib/companion-plan.ts CompanionAllowance). Out of replies, nobody is
+ * asked anything beside the wall; a guest's wall also says where the text goes, so it stands in for the line.
+ */
+export function textMeShown(line: TextMeView | null | undefined, allowance: { left: number | null; guest?: boolean }): TextMeView | null {
+  if (!line || (allowance.left === 0 && (allowance.guest || line.state !== "set"))) return null;
+
+  return line;
+}
+
 export type CompanionThreadView = {
   id: string;
   character: CompanionCharacterRef;
@@ -451,6 +487,8 @@ export type CompanionThreadView = {
   texts: boolean;
   /** Under `texts`: whether it may ask how a plan they mentioned went, and the hours it keeps out of (lib/follow-up-texts.ts). */
   follow_ups?: FollowUpsView;
+  /** "Want {name} to text you tomorrow evening?" and what came of it; null or absent when there's nothing to say about one. */
+  text_me?: TextMeView | null;
   /** Whether they let this character quote their texts on the show, unsigned (lib/viewer-quotes.ts). */
   quote_ok?: boolean;
   /** The scene they're playing now (null: texting). */

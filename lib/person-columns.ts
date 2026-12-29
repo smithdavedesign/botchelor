@@ -198,7 +198,9 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
     delete: ROWS,
     move: merge([]),
   },
-  { table: "companion_prefs", column: "user_id", export: at("companion_settings"), delete: ROWS, move: SETTING },
+  // The clock and the hours their characters' texts keep to: an account with none of its own gets the visitor's, or a text
+  // they asked for would come at another country's evening (lib/account-claim.ts fills in what the account's row leaves out).
+  { table: "companion_prefs", column: "user_id", export: at("companion_settings"), delete: ROWS, move: merge([]) },
 
   // The Studio and the Gallery: what they made there.
   { table: "studio_pg_shoots", column: "owner_id", export: at("studio.shoots"), delete: ROWS, move: REASSIGN },

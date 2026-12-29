@@ -24,6 +24,7 @@ import {
   setQuoteOk,
   setTexts,
   setFollowUps,
+  textMe,
   setScene,
   swipeReply,
   urgentIn,
@@ -47,7 +48,7 @@ import { POST as bookOvernight } from "@/app/api/overnight/route";
 import { COMPANION_OFFER_KINDS, type CompanionOfferKind } from "@/lib/companion-shared";
 import { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { PRACTICE_LANG_CODES, PRACTICE_LEVELS } from "@/lib/companion-practice";
-import { getLocale, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines, pickSomeoneNew } from "@/lib/companion-offers";
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
@@ -103,6 +104,9 @@ const Action = z.discriminatedUnion("action", [
     quiet_to: z.number().int().min(0).max(23).optional(),
     time_zone: z.string().max(64).optional(),
   }),
+  // "Want {name} to text you tomorrow evening?" under the newest reply (lib/text-me.ts), a guest's or an account's. The
+  // time zone is this device's: the evening is judged in it.
+  z.object({ action: z.literal("text_me"), answer: z.enum(["yes", "not_now"]), time_zone: z.string().max(64).optional() }),
   z.object({ action: z.literal("quote"), on: z.boolean() }),
   z.object({ action: z.literal("report"), message_id: z.string().min(1).max(64), reason: z.enum(COMPANION_REPORT_REASONS) }),
   // A reply as a voice note (lib/companion-voice.ts); `buy`: the button showed the price, so a token may buy a bundle.
@@ -164,7 +168,8 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
  * One move in a thread: say something (send), have a character they brought here text first (hello), draw the last reply
  * again (regenerate), flip to another of its draws (swipe), have them carry on (continue), rewrite your last message (edit),
  * set how much the character says (length), play a scene somewhere or go back to texting (scene), carry on after the
- * crisis resources (carry_on), report a reply (report), or record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
+ * crisis resources (carry_on), say whether it may text them tomorrow evening (text_me), report a reply (report), or
+ * record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
  * before it's drawn (lib/companion-plan.ts), and given back when none came (a scene's opener included).
  */
 export const POST = handle(async (req: Request, ctx: Ctx) => {
@@ -296,6 +301,9 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       break;
     case "follow_ups":
       r = await setFollowUps(db, sess.userId, id, input);
+      break;
+    case "text_me":
+      r = await textMe(db, sess.userId, id, { answer: input.answer, guest, time_zone: input.time_zone, locale: await getMetaLocale() });
       break;
     case "quote":
       r = await setQuoteOk(db, sess.userId, id, input.on);

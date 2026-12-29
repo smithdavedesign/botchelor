@@ -94,7 +94,11 @@ export async function companionAllowance(
 ): Promise<CompanionAllowance> {
   if (opts.guest) {
     const { used, asked, sent_to } = await guestSoFar(db, userId, now);
-    const cap = companionGuestReplies(env) + (asked ? COMPANION_WAY_BACK_REPLIES : 0);
+    const without = companionGuestReplies(env);
+    const cap = without + (asked ? COMPANION_WAY_BACK_REPLIES : 0);
+    const left = Math.max(0, cap - used);
+    // What an address would bring now. Their link's row goes after a month and the count stays, so it's worked out, never promised twice.
+    const more = asked ? 0 : Math.max(0, without + COMPANION_WAY_BACK_REPLIES - used) - left;
     const open = wayBackOpen(env);
 
     const allowance: CompanionAllowance = {
@@ -103,7 +107,7 @@ export async function companionAllowance(
       plan: "none",
       plan_ends: null,
       per_day: cap,
-      left: Math.max(0, cap - used),
+      left,
       resets_at: nextDay(now),
       price: planPrice("companion", env),
       on_sale: planLink("companion", env) !== null,
@@ -111,7 +115,7 @@ export async function companionAllowance(
       guest: true,
     };
 
-    if (open || sent_to) allowance.way_back = { open, more: asked ? 0 : COMPANION_WAY_BACK_REPLIES, sent_to: sent_to && maskEmail(sent_to) };
+    if (open || sent_to) allowance.way_back = { open, more, sent_to: sent_to && maskEmail(sent_to) };
 
     return allowance;
   }
