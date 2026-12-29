@@ -2,8 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { discordAppOn, discordLinkState, endDiscordLink, startDiscordLink } from "@/lib/discord-app";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
-import { getLocale } from "@/lib/i18n/server";
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { getMetaLocale } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { refuse } from "../../refusal";
 import { companionRefusal } from "../access";
@@ -48,18 +47,9 @@ export const POST = handle(async (req: Request) => {
   const thread = input.action === "link" ? input.thread_id : "";
 
   if (input.action === "unlink") await endDiscordLink(db, sess.userId, "site");
-  const started = input.action === "link" ? await startDiscordLink(db, sess.userId, thread, { locale: await readersLocale() }) : null;
+  const started = input.action === "link" ? await startDiscordLink(db, sess.userId, thread, { locale: await getMetaLocale() }) : null;
 
   if (started && !started.ok) return refuse(sess, started.status, started.error, started.message);
 
   return json({ ok: true, url: started && !started.linked ? started.url : null, state: await discordLinkState(db, sess.userId, thread) }, 200, sess);
 });
-
-/** The language they read the site in, which the app then writes in. */
-async function readersLocale(): Promise<Locale> {
-  try {
-    return await getLocale();
-  } catch {
-    return DEFAULT_LOCALE;
-  }
-}

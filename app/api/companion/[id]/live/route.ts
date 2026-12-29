@@ -32,7 +32,7 @@ import { inTheirs, msg } from "@/lib/i18n/translate";
 import { overLimit } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
 import { requestBase } from "@/lib/site";
-import { refusalBody, refuse } from "../../../refusal";
+import { refusalBody, refuse, turnAway } from "../../../refusal";
 import { companionRefusal, typedTooMuch } from "../../access";
 
 // Streams (a turn's reply), so never cached and always on Node.
@@ -97,7 +97,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
 
   if (input.action === "start") {
     const view = await getThread(db, sess.userId, id);
-    if (!view.ok) return json(await refusalBody(view), view.status, sess);
+    if (!view.ok) return turnAway(sess, view);
     if (view.view.paused || view.view.scene) return refuse(sess, 409, "not_now", msg("A call can't start here right now."));
     if (await overLimit(db, "companion_live", sess.userId, LIVE_START_LIMITS)) {
       return refuse(sess, 429, "rate_limited", msg("That's a lot of calls for now. Take a breather and come back in a bit."));
@@ -177,13 +177,13 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   // A turn: the same limits, count and checks as a message said on a call (send with `call`), then the reply streamed.
   const over = await typedTooMuch(db, req, sess);
 
-  if (over) return json(await refusalBody(over), over.status, sess);
+  if (over) return turnAway(sess, over);
   const ticket = await takeReply(db, sess.userId, new Date(), process.env);
-  if (!ticket.ok) return json(await refusalBody(ticket), ticket.status, sess);
+  if (!ticket.ok) return turnAway(sess, ticket);
   const took = await liveTurnIn(db, sess.userId, id, input.text);
   if (!took.ok) {
     await giveBackReply(db, sess.userId, ticket);
-    return json(await refusalBody(took), took.status, sess);
+    return turnAway(sess, took);
   }
   const voice = auraVoiceFor(took.turn.character);
   // A live face that comes as clips (lib/live-face: MuseTalk from the bundle, Ditto from the portrait), when it's on

@@ -48,7 +48,10 @@ import {
   COMPANION_REPORT_REASONS,
   companionPictureUrl,
   extraPrice,
+  aboutDateLabel,
+  companionNotice,
   offerLabel,
+  sceneLineIn,
   onlyThePlanPays,
   REPLY_LENGTH_LABELS,
   REPLY_LENGTHS,
@@ -880,7 +883,7 @@ export default function CompanionChat({
   }
 
   async function remove() {
-    if (!window.confirm(`Delete your conversation with ${first}? Everything ${first} remembers about you goes with it.`)) return;
+    if (!window.confirm(t("Delete your conversation with {name}? Everything {name} remembers about you goes with it.", { name: first }))) return;
     const res = await fetch(`/api/companion/${view.id}`, { method: "DELETE" });
     if (res.ok) router.push("/companion");
     else setNote(t("Couldn't delete it. Try again."));
@@ -1006,7 +1009,7 @@ export default function CompanionChat({
         <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} />
         <div className="companion-head-name">
           <strong>{c.name}</strong>
-          <span className="chip companion-ai" title={t("{name} is an AI character, not a real person.", { name: first })}>
+          <span className="chip companion-ai" title={companionNotice(c.name, t)}>
             🤖<span className="companion-ai-words"> {t("AI character")}</span>
           </span>
         </div>
@@ -1257,7 +1260,7 @@ export default function CompanionChat({
         <section className="place-picker companion-roleplay-step" aria-label={t("A roleplay, or just the two of you")}>
           <header className="place-picker-head">
             <h2>
-              {t("{place}: play a roleplay?", { place: venueName(placed) })}
+              {t("{place}: play a roleplay?", { place: t(venueName(placed)) })}
             </h2>
             <button type="button" className="button-ghost small place-picker-cancel" onClick={() => setPlaced(null)}>
               ← {t("Places")}
@@ -1300,7 +1303,7 @@ export default function CompanionChat({
               ) : null
             }
             lineB={pending ?? onStage.you?.text ?? null}
-            actLabel={view.roleplay ? `${view.roleplay.icon} ${view.roleplay.title} · ${venueName(view.scene)}` : `🎭 ${venueName(view.scene)}`}
+            actLabel={view.roleplay ? `${view.roleplay.icon} ${view.roleplay.title} · ${t(venueName(view.scene))}` : `🎭 ${t(venueName(view.scene))}`}
             placeholder={opening ? t("{name} is on the way…", { name: first }) : null}
             faceSize={96}
             faceA={
@@ -1371,8 +1374,9 @@ export default function CompanionChat({
             m.role === "system" ? (
               <li key={m.id} className="chat-item">
                 <p className={`chat-note${m.marker ? ` chat-note-${m.marker}` : ""}`} role="note">
-                  {/* What they are is kept in English (lib/companion-shared.ts companionNotice) and said in the reader's language. */}
-                  {MARK[m.marker ?? "notice"]} {m.marker ? m.text : t("{name} is an AI character, not a real person.", { name: first })}
+                  {/* These lines are kept in English and said in the reader's language: what they are (lib/companion-shared.ts
+                      companionNotice), and where a scene starts or stops (sceneLineIn). */}
+                  {MARK[m.marker ?? "notice"]} {m.marker ? sceneLineIn(m, t) : companionNotice(c.name, t)}
                 </p>
               </li>
             ) : (
@@ -1406,8 +1410,8 @@ export default function CompanionChat({
                         ))}
                       </div>
                     ) : m.photo ? (
-                      // A photo from one of their dates (./DatePhoto.tsx): the message's text is its alt text.
-                      <DatePhoto src={m.photo.src} alt={m.text} href={m.photo.href} t={t} />
+                      // A photo from one of their dates (./DatePhoto.tsx): the message's text is its alt text, in English.
+                      <DatePhoto src={m.photo.src} alt={m.photo.partner ? t("A photo from the date: {name} and {partner}.", { name: first, partner: shortName(m.photo.partner) }) : m.text} href={m.photo.href} t={t} />
                     ) : m.role === "character" && isPracticeNote(m.text) ? (
                       // A practice note (lib/companion-practice.ts): the margin of the reply, not something said.
                       <p className="practice-note" data-practice-note>
@@ -1433,7 +1437,7 @@ export default function CompanionChat({
                       // The date this text is about (the cast's opener, the tease): one tap to watch it.
                       <p className="companion-offers">
                         <Link className="button-ghost small" href={m.link.href} data-track="companion-watch-date">
-                          ▶ {m.link.label}
+                          ▶ {t(m.link.label)}
                         </Link>
                       </p>
                     )}
@@ -1443,7 +1447,7 @@ export default function CompanionChat({
                       <p className="companion-offers muted small" data-chat-about>
                         {/* The click names its character and its date (app/engagement.ts trackKey): this page's address has neither. */}
                         <Link href={m.about.href} data-track="companion-about-date" data-track-character={c.id} data-track-episode={m.about.episode}>
-                          {m.about.label}
+                          {aboutDateLabel({ yours: c.yours, character: c.name, partner: m.about.partner }, t)}
                         </Link>
                       </p>
                     )}
@@ -1459,7 +1463,7 @@ export default function CompanionChat({
                             disabled={busy || offering !== null}
                             data-track={`companion-offer-${k}`}
                           >
-                            {offering === k ? (k === "advice" ? t("One sec…") : t("Booking…")) : offerLabel(k, { partner: m.offers!.partner, character: c.name })}
+                            {offering === k ? (k === "advice" ? t("One sec…") : t("Booking…")) : offerLabel(k, { partner: m.offers!.partner, character: c.name }, t)}
                           </button>
                         ))}
                       </div>

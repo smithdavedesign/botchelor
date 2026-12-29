@@ -4,7 +4,7 @@ import { SHOW_SHEET_FIELDS } from "@/lib/companion-sheet";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { SHEET_FIELD_MAX } from "@/lib/scene-sheet";
-import { refusalBody } from "../../../refusal";
+import { turnAway } from "../../../refusal";
 import { companionRefusal, typedTooMuch } from "../../access";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 
   if (refused) return refused;
   const r = await getCompanionTracker(db, sess.userId, id);
-  if (!r.ok) return json(await refusalBody(r), r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   return json({ tracker: r.tracker }, 200, sess);
 });
 
@@ -43,6 +43,6 @@ export const PUT = handle(async (req: Request, ctx: Ctx) => {
   if (refused) return refused;
   const input = parseBody(Input, await readJson(req), "invalid_request");
   const r = await saveCompanionTracker(db, sess.userId, id, input, () => typedTooMuch(db, req, sess));
-  if (!r.ok) return json(await refusalBody(r), r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   return json({ tracker: r.tracker }, 200, sess);
 });

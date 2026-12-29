@@ -56,7 +56,7 @@ import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
 import { takeAnswer } from "./answer";
 import { msg } from "@/lib/i18n/translate";
-import { refusalBody, refuse } from "../../refusal";
+import { refusalBody, refuse, turnAway } from "../../refusal";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -213,7 +213,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   if (input.action === "call") {
     // Counted, never charged: a call's turns are replies like any other (send), each taken from the count as it's said.
     const t = await getThread(db, sess.userId, id);
-    if (!t.ok) return json(await refusalBody(t), t.status, sess);
+    if (!t.ok) return turnAway(sess, t);
     // `stage`, not `event`: that's the analytics event's own name.
     track("companion_call", { stage: input.event, seconds: input.seconds, turns: input.turns, voice: input.voice, guest: !sess.authenticated || undefined });
     // A call starting on the plan (or an admin's): their face for it (lib/face-kit.ts), drawn once if they have none.
@@ -417,6 +417,6 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
 
   if (refused) return refused;
   const r = await deleteThread(db, sess.userId, id);
-  if (!r.ok) return json(await refusalBody(r), r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   return json({ deleted: true }, 200, sess);
 });

@@ -6,7 +6,7 @@ import { timedDb, timeRequest } from "@/lib/request-timing";
 import { advanceStepIn, airStepIn, coachStepIn, continueStepIn, getStepIn, leaveStepIn, sayStepIn, type StepInResult } from "@/lib/step-in";
 import { getMetaT } from "@/lib/i18n/server";
 import { TURN_DIALOGUE_MAX } from "@/lib/rules";
-import { refusalBody } from "../../refusal";
+import { turnAway } from "../../refusal";
 import { AGE_REFUSAL, passedAgeGate, stepInWho } from "../access";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,7 +21,7 @@ const Action = z.discriminatedUnion("action", [
 ]);
 
 const reply = async (r: StepInResult, sess: ReturnType<typeof session>) => {
-  if (!r.ok) return json(await refusalBody(r), r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
 
   return json({ view: r.view, ...(r.refused ? { refused: (await getMetaT())(r.refused) } : {}), ...(r.crisis_resources ? { crisis_resources: r.crisis_resources } : {}) }, 200, sess);
 };
@@ -43,7 +43,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   const db = await getDb();
   const access = await stepInWho(db, req, sess);
   if ("refused" in access) return access.refused;
-  if (!passedAgeGate(req)) return json(AGE_REFUSAL, 403, sess);
+  if (!passedAgeGate(req)) return turnAway(sess, AGE_REFUSAL);
   return reply(await getStepIn(db, sess.userId, id), sess);
 });
 
@@ -58,7 +58,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const db = await getDb();
   const access = await stepInWho(db, req, sess);
   if ("refused" in access) return access.refused;
-  if (!passedAgeGate(req)) return json(AGE_REFUSAL, 403, sess);
+  if (!passedAgeGate(req)) return turnAway(sess, AGE_REFUSAL);
   const input = parseBody(Action, await readJson(req), "invalid_request");
   switch (input.action) {
     case "line": {
@@ -79,7 +79,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       return reply(await coachStepIn(db, sess.userId, id), sess);
     case "leave": {
       const r = await leaveStepIn(db, sess.userId, id);
-      if (!r.ok) return json(await refusalBody(r), r.status, sess);
+      if (!r.ok) return turnAway(sess, r);
       return json({ left: true, refunded: r.refunded }, 200, sess);
     }
   }

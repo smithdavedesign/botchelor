@@ -1181,7 +1181,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         })()}
         {week && (
           <p className="this-week">
-            🗓️ <strong>{t("This week:")}</strong> {week}
+            🗓️ <strong>{t("This week:")}</strong> {t(week)}
           </p>
         )}
         {c.appearance && (

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { getMetaLocale } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { endTelegramLink, startTelegramLink, telegramLinkState, telegramOn } from "@/lib/telegram";
 import { refuse } from "../../refusal";
@@ -43,7 +44,7 @@ export const POST = handle(async (req: Request) => {
     await endTelegramLink(db, sess.userId, "site");
     return json({ ok: true, state: { on: true, linked: false, here: false } }, 200, sess);
   }
-  const r = await startTelegramLink(db, sess.userId, input.thread_id);
+  const r = await startTelegramLink(db, sess.userId, input.thread_id, { locale: await getMetaLocale() });
   if (!r.ok) return refuse(sess, r.status, r.error, r.message);
   return json(r.linked ? { ok: true, state: { on: true, linked: true, here: true } } : { ok: true, url: r.url, minutes: r.minutes, state: { on: true, linked: false, here: false } }, 200, sess);
 });

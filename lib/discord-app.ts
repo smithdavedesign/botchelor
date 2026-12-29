@@ -32,8 +32,8 @@ import { getDb, type Db } from "./db";
 import { DISCORD_SOURCE, escapeDiscord } from "./discord";
 import { discordCall, NOTHING, type DiscordAnswer, type Json } from "./discord-api";
 import { connectGateway, type GatewayLine, type GatewayOptions } from "./discord-gateway";
-import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
-import { tFor } from "./i18n/server";
+import { DEFAULT_LOCALE, type Locale } from "./i18n/locales";
+import { tFor, tKept } from "./i18n/t-for";
 import type { T } from "./i18n/translate";
 import { FACE_LINK_MS, handedOut } from "./kept-files";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
@@ -183,7 +183,7 @@ const linkOf = async (db: Db, userId: string): Promise<LinkRow | null> => (await
 const linkOfDiscord = async (db: Db, discordId: string): Promise<LinkRow | null> =>
   (await db.query<LinkRow>(`select ${COLUMNS} from discord_links where discord_id = $1`, [discordId])).rows[0] ?? null;
 
-const wordsFor = (row: Pick<LinkRow, "locale"> | null): T => tFor(isLocale(row?.locale) ? row.locale : DEFAULT_LOCALE);
+const wordsFor = (row: Pick<LinkRow, "locale"> | null): T => tKept(row?.locale);
 const hashOf = (code: string) => createHash("sha256").update(code).digest("hex");
 
 /** Where Discord sends a person back: registered in the app's OAuth2 settings, letter for letter. */
@@ -635,7 +635,7 @@ export async function discordTextFromCharacter(
   const here = row.thread_id === a.threadId;
 
   const text = [
-    ...(a.notice ? [`ℹ️ ${escapeDiscord(companionNotice(a.name))}`, ""] : []),
+    ...(a.notice ? [`ℹ️ ${escapeDiscord(companionNotice(a.name, t))}`, ""] : []),
     `💬 ${t("{name} texted you", { name: escapeDiscord(first) })}`,
     ...(a.photo ? [`📷 ${t("There's a photo with this one, on the site.")}`] : []),
   ].join("\n");

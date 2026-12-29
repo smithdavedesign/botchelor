@@ -5,7 +5,7 @@ import { getThread, screenFact } from "@/lib/companion";
 import { editFacts, FACT_MAX, listFacts } from "@/lib/companion-memory";
 import { editLedger, listLedger } from "@/lib/companion-ledger";
 import { inTheirs } from "@/lib/i18n/translate";
-import { refusalBody } from "../../../refusal";
+import { turnAway } from "../../../refusal";
 import { companionRefusal, typedTooMuch } from "../../access";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -29,7 +29,7 @@ async function ownThreadOr404(req: Request, ctx: Ctx) {
 
   if (refused) return { refused };
   const t = await getThread(db, sess.userId, id);
-  if (!t.ok) return { refused: json(await refusalBody(t), t.status, sess) };
+  if (!t.ok) return { refused: turnAway(sess, t) };
   return { db, sess, id, view: t.view };
 }
 
@@ -49,7 +49,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     // It's read as a message is, so it counts as one.
     const refused = await screenFact(o.db, o.sess.userId, o.id, input.text, { over: await typedTooMuch(o.db, req, o.sess) });
 
-    if (refused) return json(await refusalBody(refused), refused.status, o.sess);
+    if (refused) return turnAway(o.sess, refused);
   }
   const problem =
     input.op === "forget_sitting" || input.op === "forget_self" || input.op === "close_loop"

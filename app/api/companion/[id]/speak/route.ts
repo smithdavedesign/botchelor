@@ -2,9 +2,9 @@ import { z } from "zod";
 import { AI_HEADERS, markAiAudio } from "@/lib/ai-mark";
 import { CALL_VOICE_MAX_MESSAGES, callVoice } from "@/lib/companion-call-voice";
 import { getDb } from "@/lib/db";
-import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { handle, parseBody, readJson, session } from "@/lib/http";
 import { visitorKey } from "@/lib/limits";
-import { refusalBody } from "../../../refusal";
+import { turnAway } from "../../../refusal";
 import { companionRefusal } from "../../access";
 
 // The audio is made per request, never cached.
@@ -30,7 +30,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const input = parseBody(Input, await readJson(req), "invalid_request");
   const guest = !sess.authenticated;
   const r = await callVoice(db, sess.userId, id, input.message_ids, { guest, guestKey: guest ? visitorKey(req.headers) : null, signal: req.signal });
-  if (!r.ok) return json(await refusalBody(r), r.status, sess);
+  if (!r.ok) return turnAway(sess, r);
   // Marked AI-generated in the file itself (lib/ai-mark.ts), and in the headers, like every file the site makes.
   const audio = markAiAudio(Buffer.from(r.audio));
   return new Response(new Uint8Array(audio), {

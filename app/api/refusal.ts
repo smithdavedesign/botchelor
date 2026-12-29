@@ -19,5 +19,8 @@ export async function refusalBody<R extends Refusal>(r: R) {
   return { ...body, message: inTheirs(r, t), ...(ways && { next: ways }) };
 }
 
+/** A library's refusal, as a route answers it. */
+export const turnAway = async <R extends Refusal>(sess: Session | undefined, r: R): Promise<Response> => json(await refusalBody(r), r.status, sess);
+
 /** A refusal of a route's own, in the reader's language. `words` are marked where they're written (`msg`). */
-export const refuse = async (sess: Session | undefined, status: number, error: string, words: string): Promise<Response> => json({ error, message: (await getMetaT())(words) }, status, sess);
+export const refuse = (sess: Session | undefined, status: number, error: string, words: string): Promise<Response> => turnAway(sess, { ok: false, status, error, message: words });

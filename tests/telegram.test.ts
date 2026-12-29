@@ -169,7 +169,7 @@ describe("linking", () => {
   it("lets a code run out, and tells a stranger how to link", async () => {
     const me = person();
     const threadId = await openThread(me.cookie);
-    const start = (await startTelegramLink(t.db, me.id, threadId, process.env, new Date(Date.now() - (TELEGRAM_CODE_MINUTES + 1) * 60_000))) as Any;
+    const start = (await startTelegramLink(t.db, me.id, threadId, { now: new Date(Date.now() - (TELEGRAM_CODE_MINUTES + 1) * 60_000) })) as Any;
     const chatId = newChat();
     await hear(text(chatId, `/start ${codeOf(start.url)}`));
     expect(said()[0].text).toContain("That link has run out");

@@ -6171,4 +6171,7 @@ alter table companion_prefs add column if not exists locale text;
 -- the help stands under the reply, and nothing is remembered, quoted or drawn from either. Only that it is one: never who
 -- was hurt, or how.
 alter table companion_messages add column if not exists painful boolean not null default false;
+-- 2026-12-29: the language somebody read the site in when they linked Telegram, for the bot's own notices, as discord_links
+-- has it. Null: English.
+alter table telegram_links add column if not exists locale text;
 `;

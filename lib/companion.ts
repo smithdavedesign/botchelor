@@ -47,7 +47,6 @@ import {
   companionNotice,
   companionOpen,
   companionStoryMode,
-  aboutDateLabel,
   chatDateLinks,
   datePhotoEpisode,
   isScenePlace,
@@ -840,10 +839,10 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
         ...(m.painful ? { painful: true as const } : {}),
         ...(open && open.messageId === m.id ? { offers: open.view } : {}),
         ...(asked && asked.messageId === m.id ? { question: asked.view } : {}),
-        ...photoOf(m, realPhotos),
+        ...photoOf(m, realPhotos, dates),
         ...(m.action && lastOfTag.get(m.action) === m.id ? { link: textLink(m.action)! } : {}),
         ...(m.action && m.episode_id && lastAbout.get(m.action) === m.id
-          ? { about: { href: `/episodes/${m.episode_id}`, label: aboutDateLabel({ yours: ref.yours, character: ref.name, partner: dates.get(m.episode_id)!.partner }), episode: m.episode_id } }
+          ? { about: { href: `/episodes/${m.episode_id}`, partner: dates.get(m.episode_id)!.partner, episode: m.episode_id } }
           : {}),
         ...(m.action && lastLocked.get(m.action) === m.id ? { locked: { episode: lockedPictureEpisode(m.action)! } } : {}),
       })),
@@ -931,11 +930,13 @@ function drawsShown(newest: { rows: readonly ReplyRow[] }, earlier: readonly Alt
  * A photo message as the page shows it: the composed snapshot (only ever the snapshot route's own path: anything else
  * stored there is not rendered), or the real date photo when its owner made one; a tap opens the date.
  */
-function photoOf(m: { via: string; media_url: string | null }, real: ReadonlyMap<string, string>): Pick<CompanionMessageView, "photo"> {
+function photoOf(m: { via: string; media_url: string | null }, real: ReadonlyMap<string, string>, dates: ReadonlyMap<string, { partner: string }>): Pick<CompanionMessageView, "photo"> {
   const episode = m.via === "photo" ? datePhotoEpisode(m.media_url) : null;
   if (!episode) return {};
   const asset = real.get(episode);
-  return { photo: { src: asset ? `/api/assets/${asset}` : m.media_url!, href: `/episodes/${episode}` } };
+  const partner = dates.get(episode)?.partner;
+
+  return { photo: { src: asset ? `/api/assets/${asset}` : m.media_url!, href: `/episodes/${episode}`, ...(partner ? { partner } : {}) } };
 }
 
 /** The newest approved real photo, that `viewer` can open, of each date this thread has a photo message about: episode id -> asset id. */
@@ -2273,11 +2274,9 @@ export async function setScene(
   t.roleplay = terms;
   t.opening = opens;
   const shown = terms ? roleplayView(terms, character.name) : null;
-  const line = !place
-    ? "Back to texting."
-    : shown
-      ? `${venueName(place)}: a scene you're both imagining. ${shown.icon} ${shown.title}: ${shown.premise}${shown.you_play ? ` You play ${shown.you_play}, ${shortName(character.name)} ${shown.they_play}.` : ""}`
-      : `${venueName(place)}: a scene you're both imagining.`;
+  const line = shown
+    ? `${sceneLine(place)} ${shown.icon} ${shown.title}: ${shown.premise}${shown.you_play ? ` You play ${shown.you_play}, ${shortName(character.name)} ${shown.they_play}.` : ""}`
+    : sceneLine(place);
   await addMessage(db, t.id, "system", line, tick(now, 1), { marker: place ? "scene" : "texting", scene: place, roleplay: terms?.title ?? null });
   track("companion_scene", { place: place ?? "texting", ...(terms ? { roleplay: terms.id } : {}) });
   if (!place) {
