@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import OverlayClose from "@/app/OverlayClose";
+import { shareSheet } from "@/app/shareSheet";
 import { SHARE_NEXT_BUTTON, SHARE_NEXT_LINE, SHARE_NEXT_TITLE, SHARE_NEXT_WHERE, shareNextDismissKey, shareNextText, type ShareNextCard } from "@/lib/share-next";
 
 const DISMISSED_EVENT = "bz-share-next-dismissed";
@@ -38,13 +39,7 @@ export default function ShareNext({ card, place }: { card: ShareNextCard; place:
   const url = () => new URL(card.path, window.location.origin).toString();
   async function send() {
     setCopied(null);
-    if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
-      const shared = await navigator.share({ title: t(SHARE_NEXT_TITLE), text: shareNextText(card.names), url: url() }).then(
-        () => true,
-        (e: unknown) => (e instanceof DOMException && e.name === "AbortError" ? null : false),
-      );
-      if (shared !== false) return; // shared, or they closed the sheet
-    }
+    if ((await shareSheet({ title: t(SHARE_NEXT_TITLE), text: shareNextText(card.names), url: url() })) !== "no") return;
     const ok = await (navigator.clipboard?.writeText(url()).then(() => true, () => false) ?? Promise.resolve(false));
     setCopied(ok ? "copied" : "failed");
   }

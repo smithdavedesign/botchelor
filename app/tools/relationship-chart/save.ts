@@ -1,4 +1,5 @@
 /** The chart as a picture, and as a link: made on this device, and handed to whoever is holding it. */
+import { shareSheet } from "@/app/shareSheet";
 import type { Desk } from "@/lib/relationship-chart/desk";
 import { drawChart, type Faces, type Look } from "@/lib/relationship-chart/draw";
 import { TALL, WIDE, type Hand } from "@/lib/relationship-chart/model";
@@ -45,16 +46,9 @@ export async function savePicture(desk: Desk, hand: Hand, look: Look, faces: Fac
   const url = URL.createObjectURL(file);
   const { name } = file;
 
-  if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
+  const how = await shareSheet({ files: [file] });
 
-      return { url, name, how: "shared" };
-    } catch (error) {
-      // Closed without choosing: they've seen the sheet, so nothing is saved behind their back.
-      if (error instanceof DOMException && error.name === "AbortError") return { url, name, how: "closed" };
-    }
-  }
+  if (how !== "no") return { url, name, how };
 
   download(url, name);
 

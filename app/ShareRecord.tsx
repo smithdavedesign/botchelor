@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { recordSharePath, recordShareText, type RecordShare } from "@/lib/share-record";
 import { useT } from "@/app/I18nProvider";
+import { shareSheet } from "@/app/shareSheet";
 import { fillNodes } from "@/app/fillNodes";
 
 /**
@@ -16,15 +17,11 @@ export default function ShareRecord({ share, where }: { share: RecordShare; wher
     const url = new URL(recordSharePath(share), window.location.origin).toString();
     const text = recordShareText(share, url);
     try {
-      if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
-        await navigator.share({ text });
-        return;
-      }
+      if ((await shareSheet({ text })) !== "no") return;
       await navigator.clipboard.writeText(text);
       setDone("Copied. Paste it anywhere: no spoilers in it.");
-    } catch (err) {
-      // A dismissed share sheet is not a failure; a blocked clipboard says where to find the link instead.
-      if (err instanceof DOMException && err.name === "AbortError") return;
+    } catch {
+      // A blocked clipboard says where to find the link instead.
       setDone("Couldn't copy here. Long-press the link on the card page instead.");
       window.open(url, "_blank", "noopener");
     }

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useT } from "@/app/I18nProvider";
+import { useOverlay } from "@/app/useOverlay";
 import type { Desk } from "@/lib/relationship-chart/desk";
 import { PAINT, type Faces, type Look } from "@/lib/relationship-chart/draw";
 import { LIMIT, type Hand } from "@/lib/relationship-chart/model";
@@ -50,6 +51,8 @@ function NameHere({ maker, naming, more }: { maker: Maker; naming: Naming; more:
     field.current?.focus({ preventScroll: true });
     field.current?.setSelectionRange(0, field.current.value.length);
   }, [naming.id]);
+  // Escape leaves the name as it was.
+  useOverlay(true, { root: field, onClose: () => maker.cancelName(), outside: false, modal: false });
 
   return (
     <input
@@ -78,11 +81,6 @@ function NameHere({ maker, naming, more }: { maker: Maker; naming: Naming; more:
         if (e.key === "Enter") {
           e.preventDefault();
           flushSync(() => maker.nextName());
-        }
-
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          maker.cancelName();
         }
       }}
     />
