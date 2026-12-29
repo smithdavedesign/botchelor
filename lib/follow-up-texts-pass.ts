@@ -4,8 +4,9 @@
  * job (app/api/jobs/lobby), in three parts:
  *
  *  1. **What was asked for goes first**, a guest's as an account's, before anything is read: it was promised. It isn't
- *     held up by something unread, by a kind of notice they turned off (it comes in the chat all the same) or by texts
- *     they didn't answer; only by a conversation going on. A plan of the same chat whose day has come is asked in it.
+ *     held up by something unread, by a kind of notice they turned off (it comes in the chat all the same), by texts
+ *     they didn't answer or by having no replies left; only by a conversation going on. A plan of the same chat whose
+ *     day has come is asked in it.
  *  2. **It catches up on what was said.** A sitting is only read for follow-ups when the person's next message comes
  *     (lib/companion.ts companionFollowUp), so someone who said "my interview is Friday" and closed the app left nothing
  *     behind to ask about. For the threads that may be asked, a sitting that's over is read here: the same draw, at the
@@ -207,8 +208,11 @@ async function textOne(db: Db, f: Due, now: Date): Promise<Outcome> {
 
   if (await declaredMinor(db, f.user_id)) return "adults_only";
 
-  // Someone out of replies couldn't answer: a text then would only be a door to the paywall. A guest's never come back.
-  if ((await companionAllowance(db, f.user_id, now, process.env, { guest: !(await hasAccount(db, f.user_id)) })).left === 0) return "out_of_replies";
+  // Someone out of replies couldn't answer a plan's follow-up: a text then would only be a door to the paywall, and a
+  // guest's replies never come back. A text they asked for comes all the same: it was promised (the page said "{name}
+  // will text you tomorrow evening"), it costs them no reply, and what stands under it says how to answer: the address
+  // a guest hasn't given yet, the email whose link they haven't opened, or tomorrow's replies.
+  if (!f.asked_for && (await companionAllowance(db, f.user_id, now, process.env, { guest: !(await hasAccount(db, f.user_id)) })).left === 0) return "out_of_replies";
 
   if (!(await claim(db, f, now))) return "claimed";
   const plan = f.asked_for ? await planDue(db, f.thread_id, today) : null;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import type { CompanionAllowance } from "@/lib/companion-plan";
+import { mayResend, type TypedAddress } from "@/lib/companion-shared";
 import { WayBackBox, type SendWayBack } from "./TextMe";
 
 /**
@@ -29,7 +30,7 @@ export default function GuestWall({
   /** The account page, coming back to this chat. */
   account: string;
   google: string | null;
-  typed: string | null;
+  typed: TypedAddress | null;
   busy: boolean;
   onSend: SendWayBack;
 }) {
@@ -80,10 +81,10 @@ export default function GuestWall({
     return (
       <div className="companion-out" data-guest-wall="sent">
         <p role="status">
-          {spent} {t("Open the email we sent to {address} to keep talking with {name}.", { address: typed ?? way.sent_to, name })}
+          {spent} {t("Open the email we sent to {address} to keep talking with {name}.", { address: typed?.email ?? way.sent_to, name })}
         </p>
         <p className="text-me-ways">
-          {typed === null && (
+          {mayResend(typed) && (
             <button type="button" className="linklike small" onClick={() => void sendAgain()} disabled={busy || sending} data-track="companion-way-back-again">
               {sending ? "…" : t("Send it again")}
             </button>

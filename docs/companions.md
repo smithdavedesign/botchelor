@@ -687,8 +687,9 @@ three small things in the chat itself: a question, an address, and a text the ne
 
 - **What was asked for goes first** in the hourly pass, a guest's as an account's, from six in the evening where they
   are. It isn't held up by something unread, by texts muted as a kind of notice (it comes in the chat all the same) or by
-  texts they left unanswered; only by a chat that's going on (half an hour of quiet first). A guest with no replies left
-  isn't texted: they couldn't answer.
+  texts they left unanswered; only by a chat that's going on (half an hour of quiet first). It comes to somebody with no
+  replies left too (a plan's follow-up doesn't): it was promised and costs them no reply, and what stands under it says
+  how to answer, which for a guest is the address they haven't given or the email they haven't opened.
 - **It's the day's one text.** A plan another of their characters would ask about waits a day; a plan of the same chat
   whose day has come is asked in the same text. An evening that was missed (the job down, an evening spent talking) is
   made up the next evening, never the next morning, and after that it's dropped and the chat may ask again.

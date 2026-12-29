@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { usePush } from "@/app/notifications/usePush";
-import type { TextMeView, TextMeWay } from "@/lib/companion-shared";
+import { mayResend, type TextMeView, type TextMeWay, type TypedAddress } from "@/lib/companion-shared";
 import { msg } from "@/lib/i18n/translate";
 
 /** What the chat does with an address: the address typed, the same link once more, or (signed in) the account's own. */
@@ -39,7 +39,8 @@ export function WayBackBox({ button, loud = false, busy, onSend, track }: { butt
         {t("Your email")}
       </label>
       <input id={id} type="email" name="email" required maxLength={254} autoComplete="email" inputMode="email" placeholder={t("Your email")} aria-describedby={error ? `${id}-error` : undefined} />
-      <button type="submit" className={loud ? "primary" : "secondary"} disabled={busy || sending}>
+      {/* Quiet under a chat's line; the one loud button at the guest's wall. */}
+      <button type="submit" className={loud ? "primary" : "button-ghost small"} disabled={busy || sending}>
         {sending ? "…" : button}
       </button>
       {error && (
@@ -59,8 +60,8 @@ function placesSaid(locale: string, places: string[]): string {
   return new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(places);
 }
 
-/** A sent link is shown its "Send it again" only on a page that didn't send it: one more to the same address is refused for an hour (lib/email-links.ts). */
-function SentTo({ address, name, pending, fresh, busy, onSend, onChange }: { address: string; name: string; pending: boolean; fresh: boolean; busy: boolean; onSend: SendWayBack; onChange: () => void }) {
+/** Where the link went, and what can be done about it. `again`: "Send it again" is offered (lib/companion-shared.ts mayResend). */
+function SentTo({ address, name, pending, again: canResend, busy, onSend, onChange }: { address: string; name: string; pending: boolean; again: boolean; busy: boolean; onSend: SendWayBack; onChange: () => void }) {
   const t = useT();
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const [sending, setSending] = useState(false);
@@ -80,7 +81,7 @@ function SentTo({ address, name, pending, fresh, busy, onSend, onChange }: { add
           : t("Check {address}: the link opens this chat on any device, and that's where {name} texts you.", { address, name })}
       </p>
       <p className="text-me-ways">
-        {!fresh && (
+        {canResend && (
           <button type="button" className="linklike small" onClick={() => void again()} disabled={busy || sending} data-track="companion-way-back-again">
             {sending ? "…" : t("Send it again")}
           </button>
@@ -131,7 +132,7 @@ function useHereOnly(threadId: string): [boolean, () => void] {
  * buttons: no card, no picture, nothing loud. With nowhere but this page to reach them, it asks where else: one box for
  * an address, and under it the other two ways (Google for a guest, this device's notifications).
  *
- * `typed`: the address they gave here, whole, in this tab only; the server only ever gives it back masked. `google`: where
+ * `typed`: the address they gave here, whole, and when, in this tab only; the server only ever gives it back masked. `google`: where
  * "Continue with Google" goes, or null. It never takes the keyboard: after a Yes the focus goes to the sentence that
  * says what's true, which the next Tab leaves for the box.
  */
@@ -152,7 +153,7 @@ export default function TextMe({
   name: string;
   guest: boolean;
   busy: boolean;
-  typed: string | null;
+  typed: TypedAddress | null;
   google: string | null;
   pushKey: string | null;
   onAnswer: (answer: "yes" | "not_now") => void;
@@ -167,6 +168,7 @@ export default function TextMe({
   const [ownError, setOwnError] = useState<string | null>(null);
   const said = useRef<HTMLParagraphElement>(null);
   const was = useRef(line.state);
+  const asks = useId();
 
   // They pressed Yes: the buttons are gone, so the keyboard's place is the sentence that took theirs.
   useEffect(() => {
@@ -179,9 +181,10 @@ export default function TextMe({
 
   if (line.state !== "set") {
     return (
-      <div className="text-me" data-text-me={line.state}>
+      // One group to a screen reader: "Yes" and "Not now" are read as answers to the question beside them.
+      <div className="text-me" role="group" aria-labelledby={asks} data-text-me={line.state}>
         <p className="text-me-ask">
-          <span>{line.state === "ask" ? t("Want {name} to text you tomorrow evening?", { name }) : t("Again tomorrow evening?")}</span>
+          <span id={asks}>{line.state === "ask" ? t("Want {name} to text you tomorrow evening?", { name }) : t("Again tomorrow evening?")}</span>
           <span className="text-me-buttons">
             <button type="button" className="button-ghost small" onClick={() => onAnswer("yes")} disabled={busy} data-track="companion-text-me-yes">
               {t("Yes")}
@@ -200,7 +203,7 @@ export default function TextMe({
   const places = placesSaid(locale, [t("this chat"), ...reaches.map((way) => t(WAY_NAMES[way]))]);
   const nowhereElse = reaches.length === 0;
   // A link or a confirmation is on its way and unopened: said with the address as they typed it, when this tab did.
-  const sent = !changing && line.sent_to ? (typed ?? line.sent_to) : null;
+  const sent = !changing && line.sent_to ? (typed?.email ?? line.sent_to) : null;
   const boxOpen = line.can_email && !sent && (changing || adding || (nowhereElse && !hereOnly));
 
   async function own() {
@@ -215,7 +218,7 @@ export default function TextMe({
         {nowhereElse ? t("It comes here, in this chat.") : t("You'll get it in {places}.", { places })}
       </p>
       {sent && (
-        <SentTo address={sent} name={name} pending={!guest} fresh={typed !== null} busy={busy} onSend={onSend} onChange={() => setChanging(true)} />
+        <SentTo address={sent} name={name} pending={!guest} again={mayResend(typed)} busy={busy} onSend={onSend} onChange={() => setChanging(true)} />
       )}
       {boxOpen && (
         <div className="text-me-where" data-text-me-where>

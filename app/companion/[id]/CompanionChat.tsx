@@ -52,6 +52,7 @@ import {
   REPLY_LENGTHS,
   SCENE_PLACES,
   textMeShown,
+  type TypedAddress,
   type CompanionExtraKind,
   type CompanionExtraState,
   type CompanionMessageView,
@@ -244,7 +245,7 @@ export default function CompanionChat({
   const [noteLink, setNoteLink] = useState<{ under: string; href: string; label: string } | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(initialCrisis);
   // The address they gave for this character's texts, whole, in this tab only: the server only ever gives it back masked.
-  const [typedAddress, setTypedAddress] = useState<string | null>(null);
+  const [typedAddress, setTypedAddress] = useState<TypedAddress | null>(null);
   // The chat went on in another browser, where its email's button was pressed: said in place of the box.
   const [elsewhere, setElsewhere] = useState<Elsewhere | null>(null);
   const [editing, setEditing] = useState(false);
@@ -478,7 +479,8 @@ export default function CompanionChat({
     if (data.view) setView(data.view);
 
     if (data.allowance) setAllowance(data.allowance);
-    setTypedAddress("email" in ask ? ask.email : typedAddress);
+
+    if ("email" in ask) setTypedAddress({ email: ask.email, at: Date.now() });
 
     return null;
   }

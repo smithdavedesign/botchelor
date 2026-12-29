@@ -1653,6 +1653,10 @@ body:has(.companion-fullscreen) .site-footer {
 .text-me-where-label {
   font-weight: 600;
 }
+/* The sentence takes the keyboard's place after a Yes, for a screen reader to start from: it isn't something to press. */
+.text-me-set:focus {
+  outline: none;
+}
 /* The other ways under a box (Google, this device, the account with a handle), here and at the guest's wall. */
 .text-me-ways {
   display: flex;
@@ -1669,6 +1673,16 @@ body:has(.companion-fullscreen) .site-footer {
 .text-me-ways button.linklike.muted {
   color: var(--muted);
 }
+/* On a touch screen the two answers and the small ways under a box are a thumb high. */
+@media (pointer: coarse) {
+  .text-me-buttons button,
+  .text-me-ways a,
+  .text-me-ways button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
 /* "Your email" and its button (TextMe.tsx WayBackBox): one row, the box taking what's left; the button drops under it
    on a narrow phone rather than squeezing the address. */
 .way-back-box {
@@ -1680,7 +1694,7 @@ body:has(.companion-fullscreen) .site-footer {
   margin: 0;
 }
 form.way-back-box input {
-  flex: 1 1 12rem;
+  flex: 1 1 9rem;
   width: auto;
   min-width: 0;
   margin: 0;

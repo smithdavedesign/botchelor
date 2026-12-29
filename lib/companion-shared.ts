@@ -49,6 +49,18 @@ export const COMPANION_GUEST_THREADS = 3;
 export const COMPANION_WAY_BACK_REPLIES = 5;
 
 /**
+ * How long after an address was typed in a tab that tab offers "Send it again": one more link to the same address is
+ * refused for an hour (lib/email-links.ts PER_ADDRESS), so until then the button could only answer "that's enough emails".
+ */
+export const WAY_BACK_AGAIN_AFTER_MS = 60 * 60_000;
+
+/** The address somebody typed for their character's texts, whole, and when: kept by the tab that typed it, nowhere else. */
+export type TypedAddress = { email: string; at: number };
+
+/** Whether a tab may offer to send its link again: it didn't send it itself, or did an hour ago. */
+export const mayResend = (typed: TypedAddress | null, now: number = Date.now()): boolean => typed === null || now - typed.at >= WAY_BACK_AGAIN_AFTER_MS;
+
+/**
  * WAY_BACK, on unless "0" (docs/companions.md, "The way back"): the question whether the character should text tomorrow
  * evening, the box for an address and the email to a guest's. Off, all of that goes and the end of a guest's replies is
  * what it was; links already sent still work, and so does "Email me a link" on the sign-in card.

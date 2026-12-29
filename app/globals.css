@@ -5644,6 +5644,11 @@ details.recap-toggle[open] > summary {
 .button-google:hover {
   background: var(--soft);
 }
+/* The page an email's link opens (app/email/open): its heading takes the keyboard once the link is read, so a screen
+   reader starts there. It isn't something to press, so it draws no ring. */
+.email-open h1:focus {
+  outline: none;
+}
 /* "Email me a link" beside it on the sign-in card (app/account/AccountPanel.tsx): the same quiet row, as a button. */
 button.auth-by-email {
   margin-top: var(--space-2);

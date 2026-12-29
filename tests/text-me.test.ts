@@ -352,12 +352,21 @@ describe("the text they asked for", () => {
     expect(await texted(id)).toHaveLength(1);
   });
 
-  it("isn't sent to a guest with no replies left to answer it with", async () => {
+  it("comes to somebody with no replies left too: it was promised, and what's under it says how to answer", async () => {
+    // A guest who said yes, then used every reply they had and gave no address.
     const { user, id } = await chat();
     await yes(user, id, WEDNESDAY);
     await t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, $2, $3)`, [user, "2026-12-09", COMPANION_GUEST_REPLIES]);
-    expect(await pass(la("2026-12-10 18:20"))).toMatchObject({ looked: 1, sent: 0, skipped: { out_of_replies: 1 } });
-    expect(await texted(id)).toEqual([]);
+    expect(await pass(la("2026-12-10 18:20"))).toMatchObject({ looked: 1, sent: 1, asked_for: 1, skipped: {} });
+    expect(await texted(id)).toHaveLength(1);
+
+    // A plan somebody mentioned isn't asked about while they have none: that one nobody promised.
+    const other = await chat();
+    await t.db.query(`update companion_threads set muted_proactive = false, follow_up_texts = true where id = $1`, [other.id]);
+    await t.db.query(`insert into companion_prefs (user_id, quiet_from, quiet_to, time_zone) values ($1, $2, $3, $4)`, [other.user, QUIET.quiet_from, QUIET.quiet_to, LA]);
+    await t.db.query(`insert into companion_loops (id, thread_id, text, due_on, from_at, to_at, created_at) values ($1, $2, 'Ask how their interview at the bank went', $3, $4, $4, $4)`, [randomUUID(), other.id, THURSDAY, WEDNESDAY.toISOString()]);
+    await t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, $2, $3)`, [other.user, "2026-12-09", COMPANION_GUEST_REPLIES]);
+    expect(await pass(la("2026-12-10 19:20"))).toMatchObject({ sent: 0, skipped: { out_of_replies: 1 } });
   });
 
   it("comes the next evening when its own was missed, never the next morning, and not after that", async () => {

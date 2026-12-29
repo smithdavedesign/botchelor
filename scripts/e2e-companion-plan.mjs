@@ -36,6 +36,8 @@ const GUEST_FREE = 2;
 const PASSWORD = "a-long-e2e-password-1";
 /** An ordinary phone's: known bots (a headless browser among them) skip the 18+ question on purpose (lib/bots.ts). */
 const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+/** An ordinary laptop's, for the same reason: a link by email is never pressed for a bot (lib/email-links.ts LINK_PEOPLE_ONLY). */
+const LAPTOP_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const results = [];
 
 /** Where a page was and what it said, for a failed step's report (the run is on GitHub, where nobody sees the browser). */
@@ -250,7 +252,8 @@ async function main() {
         await p.getByLabel("Who are they?").fill("Runs a night bakery. Pretends not to like anybody.");
         await p.getByLabel("Where did you two leave off?").fill("She burned the last tray and blamed the oven. I said she owed me a croissant.");
         await p.getByLabel("What they call you (optional)").fill("Wren");
-        await p.getByLabel(/^I'm 18 or older\./).check();
+        // The form's own box: with email set up, as on the live site, the footer's Sunday letter has one too.
+        await p.locator(".bring-form").getByLabel(/^I'm 18 or older\./).check();
         await shot(p, "import-short-form-phone");
         await p.getByRole("button", { name: "Have them text me" }).click();
         await p.waitForURL((u) => /^\/companion\/[^/]+$/.test(u.pathname), { timeout: 30_000 });
@@ -279,7 +282,7 @@ async function main() {
     // guest's wall, the link in its email on another device, and what the first one is told.
     await step("a guest says yes to a text tomorrow evening, gives an address at the wall, and the email's link opens the chat on another device", async () => {
       const phone = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }));
-      const laptop = watched(await browser.newContext({ viewport: { width: 1280, height: 900 } }));
+      const laptop = watched(await browser.newContext({ viewport: { width: 1280, height: 900 }, userAgent: LAPTOP_AGENT }));
       const ADDRESS = "wren@example.com";
       const MASKED = "w•••@example.com";
       try {
@@ -486,7 +489,7 @@ async function main() {
       await page.getByText("A 1-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then $9.99 a month, charged every month until you cancel", { exact: false }).waitFor();
       const subscribe = page.getByRole("button", { name: /^Subscribe/ });
       assert(await subscribe.isDisabled(), "Subscribe waits for the boxes");
-      await page.getByLabel("I'm 18 or older.").check();
+      await page.locator(".plan-checkout").getByLabel("I'm 18 or older.").check();
       assert(await subscribe.isDisabled(), "and for the renewal box");
       await page.getByLabel(/renews automatically at \$9\.99 a month until I cancel/).check();
       await shot(page, "companion-plan-desktop");

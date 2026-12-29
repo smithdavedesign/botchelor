@@ -12,7 +12,7 @@ import TextMe, { type SendWayBack } from "@/app/companion/[id]/TextMe";
 import OpenLink from "@/app/email/open/OpenLink";
 import I18nProvider from "@/app/I18nProvider";
 import type { CompanionAllowance } from "@/lib/companion-plan";
-import { COMPANION_GUEST_REPLIES, COMPANION_WAY_BACK_REPLIES, textMeShown, type CompanionThreadView } from "@/lib/companion-shared";
+import { COMPANION_GUEST_REPLIES, COMPANION_WAY_BACK_REPLIES, mayResend, textMeShown, WAY_BACK_AGAIN_AFTER_MS, type CompanionThreadView, type TypedAddress } from "@/lib/companion-shared";
 import { Browser, CAST_NAME, closeSite, guest, guestWithLink, member, noAccounts, openSite, secretIn, type Guest, type Site } from "./email-link-kit";
 import { startTestDb } from "./helpers";
 import { aBrowser, inUse, type El } from "./in-use";
@@ -71,7 +71,7 @@ function hands<P extends ReturnType<typeof inUse>>(page: P) {
 function Pieces({ who, first }: { who: Guest; first: { view: CompanionThreadView; allowance: CompanionAllowance } }) {
   const [view, setView] = useState(first.view);
   const [allowance, setAllowance] = useState(first.allowance);
-  const [typed, setTyped] = useState<string | null>(null);
+  const [typed, setTyped] = useState<TypedAddress | null>(null);
 
   const settle = (body: { view?: CompanionThreadView; allowance?: CompanionAllowance }) => {
     if (body.view) setView(body.view);
@@ -85,7 +85,7 @@ function Pieces({ who, first }: { who: Guest; first: { view: CompanionThreadView
     if (answer.status !== 200) return answer.body.message ?? "refused";
     settle(answer.body);
 
-    if ("email" in ask) setTyped(ask.email);
+    if ("email" in ask) setTyped({ email: ask.email, at: Date.now() });
 
     return null;
   };
@@ -146,6 +146,10 @@ describe("the line under a chat, in use", () => {
     // One more to the same address is refused for an hour, so the page that just sent it doesn't offer it.
     expect(page.button("Send it again")).toBeNull();
     expect(page.button("Change the address")).not.toBeNull();
+
+    // An hour on, that tab may: by then one more to the same address goes out.
+    expect(mayResend({ email: ADDRESS, at: Date.now() })).toBe(false);
+    expect(mayResend({ email: ADDRESS, at: Date.now() - WAY_BACK_AGAIN_AFTER_MS })).toBe(true);
 
     // After a reload the page has it masked, and may ask for it again.
     const again = await chatPage(who);
