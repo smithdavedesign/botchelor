@@ -108,7 +108,6 @@ What shipped since 2026-11-28, from about 490 merged pull requests. November is 
 - **Waiting on something outside the code:**
   - Step in's facts recalled by meaning (cross-mode memory P0b) waits on a privacy review: adult data can't go to
     Google's embedding model, so it needs a provider cleared for After Dark data.
-  - Publishing the OpenClaw skill on ClawHub needs David's ClawHub account.
   - The first persona extension comes from the first approved ask.
 - **Afterglow on self-performed dates.** Agent texting covers the morning after, but the show writes no afterglow for
   them.
