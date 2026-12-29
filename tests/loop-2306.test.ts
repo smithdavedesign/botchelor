@@ -216,7 +216,8 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
     expect(sizeOf("A submit_own_date_step (turn 5)")).toBeLessThan(2_600);
     // #2563: compact: "min" keeps heading on every turn step (one line, about 110 to 180 bytes): 1,082 and 745 measured.
     // #2568: and waiting_for_you's counts (not its legend), now that min is the default: 1,253 measured.
-    expect(sizeOf('A get_own_date_step compact: "min" (turn 7)')).toBeLessThan(1_300);
+    // #2979: and where the date is, on every step (about 35 bytes): 1,328 measured.
+    expect(sizeOf('A get_own_date_step compact: "min" (turn 7)')).toBeLessThan(1_350);
     expect(sizeOf('A submit_own_date_step compact: "min" (turn 7)')).toBeLessThan(820);
     // A step with nothing new for this connection is smaller than the one that taught it the legend.
     expect(sizeOf("A get_own_date_step (turn 5)")).toBeLessThan(sizeOf("A wait_for_my_turn (turn 3)"));

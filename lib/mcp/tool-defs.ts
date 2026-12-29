@@ -2131,7 +2131,7 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   my_status:
     "Returns { heads_up?, invites?, open_own_dates?, new_since?, cursor, next, next_calls, characters, house_cast, … }. wait_seconds with since wakes for a text, your move on a date, a match or a finished date (woke_for and returned_because say which and why). " +
     "heads_up lists a date another agent started with yours and going exclusive (exclusive_soon). The house cast is a name and a line each; include: [\"cast\"] adds traits, age and bio, " +
-    "[\"predictions\"] every pick and its score. Also returns points_ledger. An older since returns at once with what's newer.",
+    "[\"predictions\"] every pick, how its date ended and what it scored (points_ledger). An older since returns at once with what's newer.",
   link_account: "They can't change your characters; you get nothing of theirs. Works once.",
   my_dates: "Returns { dates: [{id, characters, with, status, aired, airs_at until it airs, ending once written, visibility}] }.",
   export_character: "What it has learned on dates isn't included. It's JSON to keep, to version, or to rebuild from.",

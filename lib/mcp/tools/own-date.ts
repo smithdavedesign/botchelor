@@ -15,7 +15,7 @@ import { theirWaitingYes } from "../../second-date";
 import { FORMAT_IDS, format as showFormat } from "../../formats";
 import { WISH_NO_AT, WISH_YES_AT, TURN_DIALOGUE_MAX } from "../../rules";
 import { notify, resolveTurnNotices } from "../../notifications";
-import { venue as venueOf, venueName, venuePhrase } from "../../venues";
+import { venueName, venuePhrase } from "../../venues";
 import { OWN_ENDING_NOTE } from "../instructions";
 import { MOVED_ON, NOTHING_USED } from "../replies";
 import { type Session, type Identity, resolveIdentity, type ToolOutcome, checkRateLimit, limited, NEEDS_IDENTITY } from "../session";
@@ -453,20 +453,18 @@ export async function handleStartOwnDate(args: Record<string, unknown>, session:
             `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side only learns yours if you both answer the same and that changes the ending, ` +
             "and the finished date says how the wishes counted (wishes). sliding_doors shows afterwards what one change would have done.",
           ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
+          // #2814's 2026-12-09-0247 comment ("start_own_date reply lacks setting; I invented a queue that did not match the
+          // cinema"): the scene the lines play in, beside where, before line 1.
+          ...(r.step.stage === "turn" && r.step.setting && !r.resumed ? { setting: r.step.setting } : {}),
           // #2814: their agreement or plan set the place (not the show's deal), said beside where.
           ...(r.venue_note && !r.resumed ? { venue_from: r.venue_from, venue_note: r.venue_note } : {}),
           // #2778 (the 2026-12-08-1923 run: "speed dates have no moves, and you only learn it by trying one"): said up front.
           ...(await (async () => {
-            const row = (await db.query<{ format: string | null; venue: string | null }>(`select setup->>'format' as format, setup->>'venue' as venue from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null; venue: string | null }[] }))).rows[0];
+            const row = (await db.query<{ format: string | null }>(`select setup->>'format' as format from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null }[] }))).rows[0];
             const f = FORMAT_IDS.find((x) => x === row?.format);
-            return {
-              ...(f && showFormat(f).moves === false && r.step.stage === "turn"
-                ? { stays_put: `A ${showFormat(f).label.toLowerCase()} has no moves: it stays at ${r.step.where} (move and accept_move do nothing).` }
-                : {}),
-              // #2814's 2026-12-09-0247 comment ("start_own_date reply lacks setting; I invented a queue that did not match
-              // the cinema"): the scene the lines play in, as the show's actors are told it, before line 1.
-              ...(row?.venue && !r.resumed && r.step.stage === "turn" ? { setting: `The scene: ${venueOf(row.venue).prompt}. Write the lines there.` } : {}),
-            };
+            return f && showFormat(f).moves === false && r.step.stage === "turn"
+              ? { stays_put: `A ${showFormat(f).label.toLowerCase()} has no moves: it stays at ${r.step.where} (move and accept_move do nothing).` }
+              : {};
           })()),
           // #1119: what the place you named became (a car park had silently been dealt the botanic park).
           // #1256: and on a date another agent started (resumed), that it wasn't used.

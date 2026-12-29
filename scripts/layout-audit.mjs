@@ -9,6 +9,7 @@
  *   overlap          two controls on top of each other
  *   ellipsis-cut     a heading, a title or a button's label cut with "…" (an error; elsewhere, a list's names, a warning)
  *   icon-only        a button that's only a symbol with no word (a warning: 📖 said nothing to him)
+ *   slider-squeezed  a slider with hardly any bar to drag (2026-12-29: another field's columns left the feelings sliders a dot)
  * `root`: audit only the controls and text inside it (the page's overflow is still the page's).
  */
 /** Runs inside the page: returns every finding as { rule, level, el, detail }. */
@@ -130,6 +131,12 @@ export function auditPage({ phone, dark, width, root }) {
     const words = (el.innerText || el.value || "").replace(/[^\p{L}\p{N}]/gu, "");
     const glyph = (el.innerText || "").trim();
     if (el.tagName === "BUTTON" && !words && glyph && !UNIVERSAL.test(glyph)) add("icon-only", "warn", el, `"${glyph}" with no word${el.getAttribute("aria-label") ? ` (labelled "${el.getAttribute("aria-label")}" for screen readers only)` : ""}`);
+  }
+
+  // Its label says whether it's on show: a bar squeezed to 0px counts as invisible above, while its dot is still drawn.
+  for (const el of document.querySelectorAll('input[type="range"]')) {
+    const long = Math.round(el.getBoundingClientRect().width);
+    if (long < 120 && inScope(el) && visible(el.closest("label") ?? el.parentElement)) add("slider-squeezed", "error", el, `${long}px long`);
   }
 
   const layerOf = (el) => {

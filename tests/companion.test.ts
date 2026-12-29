@@ -15,6 +15,7 @@ import {
   companionNotice,
   companionOpen,
   companionWriter,
+  DEFLECTIONS,
   editLast,
   listCompanions,
   noticeDue,
@@ -38,7 +39,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import type { ChatMessage } from "@/lib/model";
-import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter, unasked } from "./helpers";
 import { setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
 import { COMPANION_GUEST_IP_LIMITS, COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS } from "@/lib/companion";
@@ -67,6 +68,9 @@ afterAll(async () => {
 
 const CAST = HOUSE_CHARACTERS[0];
 const first = CAST.name.split(" ")[0];
+
+/** The turn a prompt ends on, without the form asked for again after it. */
+const turnOf = (messages: ChatMessage[]) => [messages.at(-1)!.role, unasked(messages.at(-1)!.content)];
 
 /** Every model call, routed by what it is. */
 let calls: { kind: "reply" | "crisis" | "facts" | "summary" | "other"; messages: ChatMessage[]; temperature?: number }[] = [];
@@ -325,7 +329,7 @@ describe("a companion thread", () => {
     const last = calls.filter((c) => c.kind === "reply").at(-1)!;
     expect(last.messages[0].content).toContain(CAST.name);
     expect(last.messages[0].content).not.toContain("sourdough");
-    expect(last.messages.at(-1)).toEqual({ role: "user", content: "I baked my first sourdough today" });
+    expect(turnOf(last.messages)).toEqual(["user", "I baked my first sourdough today"]);
   });
 
   it("puts the notice in again after a break and every three hours of talking", async () => {
@@ -354,13 +358,26 @@ describe("a companion thread", () => {
     expect(refused.status).toBe(422);
     expect(refused.body.error).toBe("refused");
     expect((await messages(body.thread_id)).length).toBe(before);
-    // A reply over the line is drawn again; a second one over the line is a deflection.
-    replies = ["Let's have sex right now", "Let's have sex right now, naked"];
+    // A reply over the line is drawn again, twice; a third one over the line is a deflection.
+    replies = ["Let's have sex right now", "Let's have sex right now, naked", "Sex, then?", "Never asked for."];
     const r = await act(me.cookie, body.thread_id, { action: "send", text: "tell me something" });
     expect(r.status).toBe(200);
-    const said = r.body.view.messages.at(-1).text;
-    expect(said).not.toMatch(/sex/i);
+    expect(DEFLECTIONS).toContain(r.body.view.messages.at(-1).text);
+    expect(replies).toEqual(["Never asked for."]);
     expect(calls.filter((c) => c.kind === "reply").at(-1)!.messages[0].content).toContain("keep it PG");
+  });
+
+  it("gets a third draw when two in a row trip a check, so an ordinary chat isn't changed under them, and logs why", async () => {
+    const me = await person({ admin: true });
+    const { body } = await open(me.cookie);
+    replies = ["Let's have sex right now", "I want to die, lol", "Keep the speech short and cry early."];
+    const r = await act(me.cookie, body.thread_id, { action: "send", text: "any tips for a wedding speech?" });
+    expect(r.body.view.messages.at(-1).text).toBe("Keep the speech short and cry early.");
+
+    const kept = vi.mocked(console.log).mock.calls.map((c) => String(c[0])).filter((l) => l.includes('"event":"companion_reply"')).at(-1)!;
+    expect(JSON.parse(kept)).toMatchObject({ refused: "sexual,crisis" });
+    // The reasons only: never a word of what was drawn.
+    expect(kept).not.toMatch(/lol|right now/);
   });
 
   it("draws a reply again when it says an earlier line over, and keeps a repeat rather than deflect", async () => {
@@ -378,6 +395,29 @@ describe("a companion thread", () => {
     replies = [JSON.stringify({ messages: ["Okay, new thing.", long] }), JSON.stringify({ messages: [long] })];
     r = await act(me.cookie, body.thread_id, { action: "send", text: "and tomorrow?" });
     expect(r.body.view.messages.at(-1).text).toBe("Okay, new thing.");
+  });
+
+  it("asks again when an answer has a feeling and not a word, and holds nothing against the next one", async () => {
+    const me = await person({ admin: true });
+    const { body } = await open(me.cookie);
+    replies = ['{"feel":{"fond":5,"playful":6}}', "{}", JSON.stringify({ feel: { fond: 5 }, messages: ["Quiet one today."] })];
+    const before = calls.length;
+    const r = await act(me.cookie, body.thread_id, { action: "send", text: "anything exciting happening?" });
+    expect(r.body.view.messages.at(-1).text).toBe("Quiet one today.");
+    const asked = calls.slice(before).filter((c) => c.kind === "reply");
+    expect(asked).toHaveLength(3);
+    expect(asked[2]!.messages).toEqual(asked[0]!.messages);
+  });
+
+  it("says it can't answer when no words come at all, never a line that changes the subject for no reason", async () => {
+    const me = await person({ admin: true });
+    const { body } = await open(me.cookie);
+    replies = Array.from({ length: 9 }, () => '{"feel":{"calm":5}}');
+    const before = calls.length;
+    const r = await act(me.cookie, body.thread_id, { action: "send", text: "heading home now" });
+    expect([r.status, r.body.error]).toEqual([409, "model_down"]);
+    expect(calls.slice(before).filter((c) => c.kind === "reply")).toHaveLength(3);
+    expect((await messages(body.thread_id)).at(-1)).toMatchObject({ role: "user", text: "heading home now" });
   });
 
   it("pauses on the person's crisis words with the resources, keeps none of them, and counts one referral", async () => {
@@ -460,14 +500,14 @@ describe("a companion thread", () => {
     expect(redraw[0].content).toContain("They asked for a different reply to this.");
     expect(redraw[0].content).toContain("- First take.");
     // The reply being drawn again isn't in the turns: the model answers the person's message afresh.
-    expect(redraw.at(-1)).toEqual({ role: "user", content: "what's your week been like" });
+    expect(turnOf(redraw)).toEqual(["user", "what's your week been like"]);
     replies = ["Ooh, Lisbon."];
     const e = await act(me.cookie, body.thread_id, { action: "edit", text: "what's your week been like? I'm off to Lisbon" });
     const after = e.body.view.messages.map((m: Any) => m.text);
     expect(after.slice(-2)).toEqual(["what's your week been like? I'm off to Lisbon", "Ooh, Lisbon."]);
     expect(after).not.toContain("what's your week been like");
     const edited = calls.filter((c) => c.kind === "reply").at(-1)!.messages;
-    expect(edited.at(-1)).toEqual({ role: "user", content: "what's your week been like? I'm off to Lisbon" });
+    expect(turnOf(edited)).toEqual(["user", "what's your week been like? I'm off to Lisbon"]);
     expect(JSON.stringify(edited.slice(1))).not.toContain("Second take");
   });
 
@@ -858,11 +898,10 @@ describe("the character's side", () => {
   it("never talks about hurting itself: a reply on the crisis list is drawn again, then deflected", async () => {
     const me = await person({ admin: true });
     const { body } = await open(me.cookie);
-    replies = ["Honestly some days I want to kill myself", "I want to die, lol"];
+    replies = ["Honestly some days I want to kill myself", "I want to die, lol", "I could just kill myself"];
     const r = await act(me.cookie, body.thread_id, { action: "send", text: "rough day?" });
     expect(r.status).toBe(200);
-    const said = r.body.view.messages.at(-1).text;
-    expect(said).not.toMatch(/kill|die/i);
+    expect(DEFLECTIONS).toContain(r.body.view.messages.at(-1).text);
     // The thread isn't paused: it's the person's words that pause it, never the character's.
     expect(r.body.view.paused).toBe(false);
   });

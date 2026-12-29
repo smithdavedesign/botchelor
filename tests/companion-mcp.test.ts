@@ -6,7 +6,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { CORE_MCP_TOOLS, handleMcpMessage, MCP_TOOLS, PUBLIC_MCP_TOOLS, type McpContext } from "@/lib/mcp";
 import type { ChatMessage, Model } from "@/lib/model";
 import { clearSharedCache } from "@/lib/shared-cache";
-import { startTestDb, validCharacter } from "./helpers";
+import { startTestDb, validCharacter, unasked } from "./helpers";
 
 // The memory follow-up runs in after() on a server; here nothing runs behind a test's back.
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
@@ -96,7 +96,8 @@ describe("the companion tool", () => {
     expect(read.messages).toHaveLength(3);
     expect(read.thread_id).toBe(opened.thread_id);
     // The agent's words reach the model only as the person's turn.
-    expect(calls.filter((c) => c.kind === "reply").at(-1)!.messages.at(-1)).toEqual({ role: "user", content: "I baked bread today" });
+    const heard = calls.filter((c) => c.kind === "reply").at(-1)!.messages.at(-1)!;
+    expect([heard.role, unasked(heard.content)]).toEqual(["user", "I baked bread today"]);
   });
 
   it("asks once that the person behind the agent is 18+, and closes the chat on someone who says they're under 18 (2026-11-28)", async () => {

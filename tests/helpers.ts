@@ -989,3 +989,6 @@ export async function switchInPassed(db: Db, ownerId: string, characterId: strin
 export const calledTool = (c: any): string => (c?.tool === "more_tools" && typeof c.args?.name === "string" ? c.args.name : c?.tool);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const unwrapCall = (c: any): any => (c?.tool === "more_tools" && typeof c.args?.name === "string" ? { ...c, tool: c.args.name, args: c.args.arguments ?? {} } : c);
+
+/** The last turn of a companion's prompt without the form asked for again at its end (lib/companion-prompt.ts ANSWERS). */
+export const unasked = (content: string): string => content.replace(/\n\n\(Answer only JSON: .+\)$/, "");
