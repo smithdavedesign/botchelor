@@ -52,7 +52,7 @@ export default async function RelationshipChartPage() {
       <ChartMaker leads={{ ship: "/ship", test: to(CHEMISTRY_RESULT_PATH), create: to("/create") }}>
         <header>
           <h1>{breakable(t("Relationship chart maker"))}</h1>
-          <p className="lede">{t("How your characters feel about each other, both ways round. Every name, face and arrow is yours to change.")}</p>
+          <p className="lede">{t("Who feels what about whom. Every name, face and arrow is yours to change.")}</p>
           <noscript>
             <p>{t("The chart is drawn in your browser, so it needs JavaScript.")}</p>
           </noscript>

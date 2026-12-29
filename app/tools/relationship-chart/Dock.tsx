@@ -19,7 +19,8 @@ export default function Dock({ label, still, typing = false, onClose, children }
   const id = useId();
   const box = useRef<HTMLElement>(null);
   const pull = useRef<number | null>(null);
-  useOverlay(true, { root: box, onClose, outside: false, modal: false });
+  // The panel itself has focus first, which reads out what it's about: its first control is the handle.
+  useOverlay(true, { root: box, onClose, outside: false, focus: box, modal: false });
 
   const pulled = ({ clientY }: PointerEvent): number => (pull.current === null ? 0 : Math.max(0, clientY - pull.current));
 
@@ -35,7 +36,7 @@ export default function Dock({ label, still, typing = false, onClose, children }
   };
 
   return (
-    <section ref={box} className={classes(styles.dock, still && styles.still, typing && styles.typing)} role="dialog" aria-labelledby={id} data-chart-dock="">
+    <section ref={box} className={classes(styles.dock, still && styles.still, typing && styles.typing)} role="dialog" aria-labelledby={id} tabIndex={-1} data-chart-dock="">
       <button
         type="button"
         className={classes(styles.plain, styles.grab)}

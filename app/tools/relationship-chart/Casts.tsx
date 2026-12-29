@@ -3,9 +3,9 @@
 import { useMemo } from "react";
 import { useLocale, useT } from "@/app/I18nProvider";
 import { CASTS, type Cast } from "@/lib/relationship-chart/casts";
+import { HUES } from "@/lib/relationship-chart/kinds";
 import { fromList } from "@/lib/relationship-chart/list";
 import { classes, tintOf, vars } from "./Bits";
-import { HUES } from "@/lib/relationship-chart/kinds";
 import styles from "./chart.module.css";
 
 /** A cast at a glance: its faces in a ring, tied together. */

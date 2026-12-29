@@ -20,6 +20,9 @@ export const LIMIT = { people: 12, ties: 40, name: 40, words: 28, title: 48 } as
 
 export type Point = { x: number; y: number };
 
+/** Where somebody is until the chart is laid out (./places.ts): in the middle, on top of everybody else who has no place yet. */
+export const NOWHERE: Point = { x: WIDE / 2, y: TALL / 2 };
+
 /** `hue` picks the colour their initial sits on. `own`: somebody named them, so they aren't the example's stand-in. */
 export type Person = { id: string; name: string; hue: number; own: boolean; x: number; y: number };
 

@@ -10,7 +10,7 @@ import { TALL, WIDE, type Chart, type Hand, type Point, type Ways } from "@/lib/
 import { clearSpot, heldIn } from "@/lib/relationship-chart/places";
 import { sceneOf, type Moment, type Scene, type SceneNode } from "@/lib/relationship-chart/scene";
 import { FONT, type Measures } from "@/lib/relationship-chart/sizes";
-import { seatFor, type Coach } from "./coach";
+import { seatsFor, type Coach } from "./coach";
 import { KEYS, TITLE, type Naming, type Touched } from "./maker";
 import type { Span } from "./reveal";
 
@@ -397,7 +397,8 @@ export class StageView {
   #seatBubble(bubble: HTMLElement, coach: Coach, scene: Scene) {
     const k = this.#scale;
     const [w, h] = [bubble.offsetWidth / k, bubble.offsetHeight / k];
-    const seat = seatFor(coach, scene, this.#now?.faces ?? {}, w, h);
+    const seats = seatsFor(coach, scene, this.#now?.faces ?? {}, w, h);
+    const seat = seats.find(({ x, y }) => this.#inSight({ x, y: y - h / 2 }) && this.#inSight({ x, y: y + h / 2 })) ?? seats[0];
     bubble.style.visibility = seat ? "visible" : "hidden";
 
     if (!seat) return;
@@ -405,6 +406,14 @@ export class StageView {
     bubble.dataset.side = seat.side;
     bubble.style.setProperty("--at", `${seat.tail}%`);
     bubble.style.transform = `translate(${(seat.x - w / 2) * k}px, ${(seat.y - h / 2) * k}px)`;
+  }
+
+  /** Whether this point of the chart is in the window with nothing of the page over it: not its header, not the tools. */
+  #inSight({ x, y }: Point): boolean {
+    const { stage } = this.#parts;
+    const { left, top } = stage.getBoundingClientRect();
+
+    return stage.contains(document.elementFromPoint(left + x * this.#scale, top + y * this.#scale));
   }
 
   /* ---------------------------------------------------------------- what a finger lands on */

@@ -10,7 +10,7 @@ import { bothWays, joinedBy, moved, named, without, withKind, withoutTie, withWo
 import type { Kind } from "@/lib/relationship-chart/kinds";
 import { fromLink, toLink } from "@/lib/relationship-chart/link";
 import { fromList, nameFrom, newId, toList, wordsFrom, wordsOf, type Problem, type Reader } from "@/lib/relationship-chart/list";
-import { feelingOf, LIMIT, TALL, WIDE, type Chart, type Hand, type Person, type Point, type Tie } from "@/lib/relationship-chart/model";
+import { feelingOf, LIMIT, NOWHERE, type Chart, type Hand, type Person, type Point, type Tie } from "@/lib/relationship-chart/model";
 import { emptySpot } from "@/lib/relationship-chart/places";
 import { measured } from "@/lib/relationship-chart/sizes";
 import { cutTo } from "@/lib/relationship-chart/text";
@@ -427,7 +427,7 @@ export class Maker {
 
     if (people.length >= LIMIT.people) return this.#tell(t("A chart holds {count} characters.", { count: LIMIT.people }));
 
-    const newcomer: Person = { id: newId(), name: freeName(t(STAND_INS), people.map((p) => p.name)), hue: freeHue(people.map((p) => p.hue)), own: false, x: WIDE / 2, y: TALL / 2 };
+    const newcomer: Person = { id: newId(), name: freeName(t(STAND_INS), people.map((p) => p.name)), hue: freeHue(people.map((p) => p.hue)), own: false, ...NOWHERE };
 
     this.desk.change(
       ({ chart }) => {

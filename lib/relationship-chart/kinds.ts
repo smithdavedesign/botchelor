@@ -60,7 +60,7 @@ export const KIND: Readonly<Record<Kind, KindOf>> = {
     night: "#9ea8ff",
   },
   // An arrow with nothing said on it yet: an ellipsis, in every language.
-  own: { name: clientMsg("Own words"), words: "…", both: "…", line: { width: 7 }, light: "#5f4d64", night: "#d5c3dd" },
+  own: { name: clientMsg("Other"), words: "…", both: "…", line: { width: 7 }, light: "#5f4d64", night: "#d5c3dd" },
 };
 
 const HEART = "M12 20.9 10.6 19.6C5.7 15.2 2.8 12.6 2.8 9.2 2.8 6.4 5 4.2 7.8 4.2c1.6 0 3.2.8 4.2 2 1-1.2 2.6-2 4.2-2 2.8 0 5 2.2 5 5 0 3.4-2.9 6-7.8 10.4L12 20.9Z";

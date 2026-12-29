@@ -33,16 +33,16 @@ const spotsFor = (coach: Coach, { nodes, ties }: Scene, faces: Faces): Spot[] =>
 
   if (coach === "name") return nodes.flatMap((n) => (n.person.own ? [] : [{ id: n.id, box: { ...n.at, y1: n.at.y1 + 12 } }]));
 
-  return nodes.flatMap((n) => (faces[n.id] ? [] : [{ id: n.id, box: { x0: n.x - n.r, y0: n.y - n.r, x1: n.x + n.r, y1: n.y + n.r } }]));
+  return nodes.flatMap((n) => (faces[n.id] ? [] : [{ id: n.id, box: { x0: n.x - n.r, y0: n.y - n.r, x1: n.x + n.r, y1: n.at.y1 } }]));
 };
 
-/** How much of the chart a bubble here would cover. What it points at counts for less. */
+/** How much of the chart a bubble here would cover. The name of what it points at counts for less. */
 function costOf(bubble: Box, spot: Spot, { M, nodes, ties }: Scene): number {
   const over = ({ x0, y0, x1, y1 }: Box) => shared(bubble, x0, y0, x1, y1);
   const off = bubble.x0 < 20 || bubble.x1 > WIDE - 20 || bubble.y0 < M.title.bottom - 10 || bubble.y1 > TALL - 20;
   let cost = off ? 4e5 : 0;
 
-  for (const n of nodes) cost += (over({ x0: n.x - n.r, y0: n.y - n.r, x1: n.x + n.r, y1: n.y + n.r }) + over(n.at) * 2) * (n.id === spot.id ? 0.4 : 1);
+  for (const n of nodes) cost += over({ x0: n.x - n.r, y0: n.y - n.r, x1: n.x + n.r, y1: n.y + n.r }) + over(n.at) * (n.id === spot.id ? 0.8 : 2);
 
   for (const { id, label, path } of ties) {
     if (id !== spot.id) cost += over(label) * 2;
@@ -53,11 +53,12 @@ function costOf(bubble: Box, spot: Spot, { M, nodes, ties }: Scene): number {
   return cost;
 }
 
-/** What it could point at, and the side of it that covers least. `w`, `h`: the bubble's size in the picture's units. */
-export function seatFor(coach: Coach, scene: Scene, faces: Faces, w: number, h: number): Seat | null {
-  let best: { cost: number; seat: Seat } | null = null;
-
-  for (const spot of spotsFor(coach, scene, faces)) {
+/**
+ * Everything it could point at, from each side of it, those that cover least first. `w`, `h`: the bubble's size in the
+ * picture's units.
+ */
+export function seatsFor(coach: Coach, scene: Scene, faces: Faces, w: number, h: number): Seat[] {
+  const seats = spotsFor(coach, scene, faces).flatMap((spot) => {
     const { x0, y0, x1, y1 } = spot.box;
     const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
 
@@ -68,13 +69,13 @@ export function seatFor(coach: Coach, scene: Scene, faces: Faces, w: number, h: 
       ["left", x0 - 40 - w / 2, cy],
     ];
 
-    for (const [side, x, y] of sides) {
+    return sides.map(([side, x, y]) => {
       const at = side === "below" || side === "above" ? Math.max(w / 2 + 26, Math.min(WIDE - w / 2 - 26, x)) : x;
       const cost = costOf({ x0: at - w / 2, x1: at + w / 2, y0: y - h / 2, y1: y + h / 2 }, spot, scene);
 
-      if (!best || cost < best.cost - 1) best = { cost, seat: { side, x: at, y, tail: Math.max(12, Math.min(88, 50 + ((cx - at) / w) * 100)) } };
-    }
-  }
+      return { cost: Math.round(cost), seat: { side, x: at, y, tail: Math.max(12, Math.min(88, 50 + ((cx - at) / w) * 100)) } };
+    });
+  });
 
-  return best?.seat ?? null;
+  return seats.sort((a, b) => a.cost - b.cost).map(({ seat }) => seat);
 }

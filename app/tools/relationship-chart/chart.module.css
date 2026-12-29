@@ -114,6 +114,15 @@
 .maker h1 {
   margin: 0;
 }
+/* The chart is what somebody came for: a phone's first screen has all of it. */
+@media (max-width: 720px) {
+  .maker h1 {
+    font-size: var(--text-2xl);
+  }
+}
+.maker input[hidden] {
+  display: none;
+}
 .maker :global(.lede) {
   margin: 0.3rem 0 0;
   max-width: none;
@@ -127,6 +136,7 @@
   min-height: calc(var(--control-h) + 6px);
   margin: 0.7rem calc(-1 * var(--gutter)) 0.65rem;
   padding: 3px var(--gutter);
+  scroll-padding-inline: var(--gutter);
 }
 .casts .cast {
   display: inline-flex;
@@ -451,6 +461,9 @@
   background: var(--card);
   box-shadow: 0 -10px 40px -12px color-mix(in srgb, var(--ink) 34%, transparent), 0 0 0 1px var(--line);
   animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.dock:focus-visible {
+  outline: none;
 }
 .still {
   animation: none;
@@ -799,10 +812,8 @@
   width: 1.75rem;
   height: 1.75rem;
 }
-.do {
+.feelings button {
   flex: none;
-  display: flex;
-  gap: 0.85rem;
 }
 .next {
   margin: 0.4rem 0 0;
@@ -853,7 +864,7 @@
   position: fixed;
   z-index: 40;
   right: 12px;
-  bottom: calc(var(--foot) + var(--tools-h) + 14px);
+  bottom: calc(max(var(--foot), var(--over, 0px)) + 12px);
   left: 12px;
   display: flex;
   justify-content: center;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
@@ -125,6 +125,14 @@ export default function Editor({ maker, hand, leads, count, children }: { maker:
   useEffect(() => {
     wasOpen.current = open !== null;
   }, [open]);
+
+  // A phone's toast stands right over the tools, wherever they are; at the foot when they're out of sight.
+  useLayoutEffect(() => {
+    if (!toast || !bar.current) return;
+
+    const { top } = bar.current.getBoundingClientRect();
+    root.current?.style.setProperty("--over", `${top > 0 ? Math.max(0, window.innerHeight - top) : 0}px`);
+  }, [toast]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

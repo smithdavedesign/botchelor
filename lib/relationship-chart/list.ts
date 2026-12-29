@@ -8,7 +8,7 @@ import { clientMsg, type Sentence, type T } from "../i18n/translate";
 import type { Locale } from "../i18n/locales";
 import { HUES, KIND, KINDS, type Kind } from "./kinds";
 import { asList } from "./mermaid";
-import { LIMIT, TALL, WIDE, type Chart, type Person, type Tie } from "./model";
+import { LIMIT, NOWHERE, type Chart, type Person, type Tie } from "./model";
 import { soundsLike } from "./sounds";
 import { cutShort, letters } from "./text";
 
@@ -97,7 +97,7 @@ export function fromList(text: string, { t, locale }: Reader): Listed {
         return null;
       }
 
-      const person: Person = { id: newId(), name, hue: people.length % HUES.length, own: true, x: WIDE / 2, y: TALL / 2 };
+      const person: Person = { id: newId(), name, hue: people.length % HUES.length, own: true, ...NOWHERE };
       people.push(person);
 
       return person;

@@ -4,7 +4,7 @@
  * the arrows new ways.
  */
 import { intoFace, nodeAt, toSegment, type Box, type Node } from "./geometry";
-import { dice, type Chart, type Hand, type Person, type Point, type Ways } from "./model";
+import { dice, NOWHERE, type Chart, type Hand, type Person, type Point, type Ways } from "./model";
 import { routed, seedOf } from "./routes";
 import { faultsIn, sceneOf } from "./scene";
 import { CORNER, measured, type Measures, type WordsBlock } from "./sizes";
@@ -180,6 +180,21 @@ function cross(a: Slot, b: Slot, c: Slot, d: Slot): boolean {
   return turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
 }
 
+/** Which place of a formation each of its places becomes in a mirror: left to right, upside down, and both. None where the mirror shows another formation. */
+function mirrored(formation: Formation): number[][] {
+  const turns = [
+    [true, false],
+    [false, true],
+    [true, true],
+  ] as const;
+
+  return turns.flatMap(([across, down]) => {
+    const to = formation.map(([u, v]) => formation.findIndex(([x, y]) => Math.abs(x - (across ? 1 - u : u)) < 0.01 && Math.abs(y - (down ? 1 - v : v)) < 0.01));
+
+    return to.includes(-1) ? [] : [to];
+  });
+}
+
 const stand = (work: Chart, at: readonly Point[]) => work.people.forEach((p, i) => Object.assign(p, { x: at[i].x, y: at[i].y }));
 
 /** One arrangement that has been drawn. `home`: where everybody stood in its formation, before they stepped aside. */
@@ -343,20 +358,41 @@ function climb(who: number[], costOf: (who: readonly number[]) => number): numbe
   return cost;
 }
 
-type Pace = {
+type Search = {
   quick: boolean;
   /** When to stop, in `Date.now()`. */
   until: number;
+  /** Where everybody stands now, those who stand somewhere. */
+  was: readonly (Point | null)[];
+  /** What it costs to send one of them away from there, for each unit of the way. */
+  walk: number;
 };
+
+/** What everybody's walk to their new place costs, so that a chart somebody knows stays the one they know. */
+const walkCost = ({ was, walk }: Search, at: readonly Point[]): number => was.reduce((sum, from, i) => (from ? sum + Math.hypot(at[i].x - from.x, at[i].y - from.y) * walk : sum), 0);
 
 /** A step of a long search: a page draws a frame between two of them. */
 type Breath = undefined;
+
+/** Everybody at the place nearest to where they stood, as far as nobody nearer has it; the others wherever is left. */
+function nearest(walks: readonly (readonly number[])[], was: Search["was"]): number[] {
+  const who: number[] = walks.map(() => -1);
+
+  const pairs = walks
+    .flatMap((row, i) => row.map((walk, place) => ({ i, place, walk: was[i] ? walk : Infinity })))
+    .sort((a, b) => (a.walk === b.walk ? 0 : a.walk - b.walk));
+
+  for (const { i, place } of pairs) if (who[i] < 0 && !who.includes(place)) who[i] = place;
+
+  return who;
+}
 
 /**
  * First places. For each formation, finds who should stand where by the count above, then draws the likeliest quickly,
  * the cheapest first: the count says which are worth drawing, the drawing says which is best.
  */
-function* firstPlaces(work: Chart, M: Measures, chance: () => number, { quick, until }: Pace): Generator<Breath, Try[]> {
+function* firstPlaces(work: Chart, M: Measures, chance: () => number, search: Search): Generator<Breath, Try[]> {
+  const { quick, until, was, walk } = search;
   const count = work.people.length;
   const links = linksOf(work, M);
   const found: { who: number[]; cost: number; at: Slot[]; which: number }[] = [];
@@ -364,12 +400,15 @@ function* firstPlaces(work: Chart, M: Measures, chance: () => number, { quick, u
   for (const [which, formation] of FORMATIONS[count - 1].entries()) {
     yield;
     const at = placesOf(formation, work, M);
-    const costOf = counter(work, M, links, at);
+    const drawing = counter(work, M, links, at);
+    const walks = was.map((from) => at.map(([x, y]) => (from ? Math.hypot(x - from.x, y - from.y) * walk : 0)));
+    const costOf = (who: readonly number[], full: boolean) => who.reduce((sum, place, i) => sum + walks[i][place], drawing(who, full));
+    const mirrors = was.some(Boolean) ? mirrored(formation) : [];
     const here: typeof found = [];
     const tries = quick ? 4 : count < 4 ? 3 : count < 8 ? 9 : 14;
 
     for (let start = 0; start < tries && (!start || Date.now() < until); start++) {
-      const who = work.people.map((_, i) => i);
+      const who = start ? work.people.map((_, i) => i) : nearest(walks, was);
 
       if (start) {
         for (let i = count - 1; i > 0; i--) {
@@ -379,9 +418,17 @@ function* firstPlaces(work: Chart, M: Measures, chance: () => number, { quick, u
       }
 
       climb(who, (w) => costOf(w, false));
-      const cost = climb(who, (w) => costOf(w, true));
+      let best = { who, cost: climb(who, (w) => costOf(w, true)) };
 
-      if (!here.some((f) => f.who.every((v, i) => v === who[i]))) here.push({ who, cost, at, which });
+      // The same arrangement in a mirror is as good a picture, and may leave people nearer to where they were.
+      for (const to of mirrors) {
+        const other = who.map((place) => to[place]);
+        const cost = costOf(other, true);
+
+        if (cost < best.cost) best = { who: other, cost };
+      }
+
+      if (!here.some((f) => f.who.every((v, i) => v === best.who[i]))) here.push({ ...best, at, which });
 
       if (count > 9 && start % 4 === 3) yield;
     }
@@ -409,7 +456,7 @@ function* firstPlaces(work: Chart, M: Measures, chance: () => number, { quick, u
     });
 
     const { ways, each, cost } = routed(work, M, { effort: 0, chance, rough: true });
-    drawn.push({ at, home: at, ways, each, cost: cost + one.which * 5 });
+    drawn.push({ at, home: at, ways, each, cost: cost + one.which * 5 + walkCost(search, at) });
   }
 
   return drawn.sort((a, b) => a.cost - b.cost);
@@ -422,13 +469,13 @@ const tiesOf = (chart: Chart, ids: readonly string[]): Set<string> => new Set(ch
  * the way, their own arrows find new ways, and it's kept when the whole picture is better for it. A step away from home
  * costs a little, so the chart keeps the shape it was given.
  */
-function improved(work: Chart, M: Measures, from: Try, chance: () => number, steps: number, until: number): Try {
+function improved(work: Chart, M: Measures, from: Try, chance: () => number, steps: number, search: Search): Try {
   const { people, ties } = work;
   const count = people.length;
-  const strain = (at: readonly Point[], home: readonly Point[]) => at.reduce((sum, p, i) => sum + Math.hypot(p.x - home[i].x, p.y - home[i].y) * 0.09, 0);
+  const strain = (at: readonly Point[], home: readonly Point[]) => at.reduce((sum, p, i) => sum + Math.hypot(p.x - home[i].x, p.y - home[i].y) * 0.09, walkCost(search, home));
   let best = from;
 
-  for (let i = 0; i < steps && Date.now() < until; i++) {
+  for (let i = 0; i < steps && Date.now() < search.until; i++) {
     const trouble = people.map((p) => 6 + ties.reduce((sum, t, e) => sum + (t.a === p.id || t.b === p.id ? best.each[e] : 0), 0));
     let pick = chance() * trouble.reduce((a, b) => a + b, 0);
     let who = 0;
@@ -510,27 +557,27 @@ function* fitting(chart: Chart, hand: Hand, { from, effort, steady = false, unti
  * One go at it. Several beginnings are each made a little better, the worse ones are let go, and the rest get longer: so
  * the time goes to the ones that are worth it.
  */
-function* oneGo(work: Chart, hand: Hand, chance: () => number, effort: number, pace: Pace): Generator<Breath, Arranged & { score: number }> {
+function* oneGo(work: Chart, hand: Hand, chance: () => number, effort: number, search: Search): Generator<Breath, Arranged & { score: number }> {
   const M = measured(work, hand);
   const count = work.people.length;
   const arrows = work.ties.length;
-  let round = yield* firstPlaces(work, M, chance, pace);
+  let round = yield* firstPlaces(work, M, chance, search);
 
   if (arrows > 1) {
     // How many beginnings, and how many steps each: for a chart of eight, 12 for 24, the best 5 for 48 more, the best 2 for 120.
-    const plan = pace.quick ? [[4, 14]] : count < 4 ? [[4, 16], [2, 30]] : count < 6 ? [[8, 22], [3, 40], [1, 60]] : count < 10 ? [[12, 24], [5, 48], [2, 120]] : [[7, 30], [3, 60], [1, 120]];
+    const plan = search.quick ? [[4, 14]] : count < 4 ? [[4, 16], [2, 30]] : count < 6 ? [[8, 22], [3, 40], [1, 60]] : count < 10 ? [[12, 24], [5, 48], [2, 120]] : [[7, 30], [3, 60], [1, 120]];
 
     for (const [most, steps] of plan) {
       const next: Try[] = [];
 
       for (const start of round.slice(0, most)) {
         yield;
-        next.push(improved(work, M, start, chance, Math.ceil(steps * effort), pace.until));
+        next.push(improved(work, M, start, chance, Math.ceil(steps * effort), search));
       }
 
       round = next.sort((a, b) => a.cost - b.cost);
 
-      if (round[0].cost < 5 * arrows || Date.now() > pace.until) break;
+      if (round[0].cost - walkCost(search, round[0].home) < 5 * arrows || Date.now() > search.until) break;
     }
 
     yield;
@@ -539,20 +586,27 @@ function* oneGo(work: Chart, hand: Hand, chance: () => number, effort: number, p
   // The best two drawn with care: the last of the words' troubles are settled here.
   let best: (Arranged & { score: number }) | null = null;
 
-  for (const one of round.slice(0, pace.quick ? 1 : 2)) {
+  for (const one of round.slice(0, search.quick ? 1 : 2)) {
     stand(work, one.at);
-    const { cost, bad, ...laid } = yield* fitting(work, hand, { from: one.ways, effort, until: pace.until + 600 });
+    const { cost, bad, ...laid } = yield* fitting(work, hand, { from: one.ways, effort, until: search.until + 600 });
     const score = cost + bad * 4000 + (1 - laid.shrink) * 2400;
 
     if (!best || score < best.score) best = { ...laid, people: copyOf(work).people, score };
 
-    if (Date.now() > pace.until + 600) break;
+    if (Date.now() > search.until + 600) break;
 
     yield;
   }
 
   return best!;
 }
+
+/**
+ * What a walk costs when "Tidy up" was asked for: right across the picture and back, about what two crossing arrows do.
+ * And when it's only that somebody came or went: then hardly anybody moves who doesn't have to.
+ */
+const TIDIED = 0.02;
+const CHANGED = 0.08;
 
 export type Tidying = {
   effort?: number;
@@ -569,11 +623,12 @@ export type Tidying = {
 export function* arranging(chart: Chart, hand: Hand, { effort = 1, budget = chart.people.length < 6 ? 700 : chart.people.length < 10 ? 3000 : 3600, quick = false }: Tidying = {}): Generator<Breath, Arranged> {
   const work = copyOf(chart);
   const until = Date.now() + budget;
+  const was = chart.people.map(({ x, y }) => (x === NOWHERE.x && y === NOWHERE.y ? null : { x, y }));
   let best: (Arranged & { score: number }) | null = null;
 
   for (let go = 0; go < 6; go++) {
     const began = Date.now();
-    const laid = yield* oneGo(work, hand, dice(`${seedOf(chart)}#${go}`), effort, { quick, until });
+    const laid = yield* oneGo(work, hand, dice(`${seedOf(chart)}#${go}`), effort, { quick, until, was, walk: quick ? CHANGED : TIDIED });
 
     if (!best || laid.score < best.score) best = laid;
 
