@@ -2,7 +2,7 @@ import IntentLink from "@/app/IntentLink";
 import type { ReactNode } from "react";
 import Avatar from "./Avatar";
 import { showSetPath } from "@/lib/show-sets";
-import { stageSides, type OpenFace } from "@/lib/home-open";
+import type { OpenFace } from "@/lib/home-open";
 import { english, type T } from "@/lib/i18n/translate";
 
 /**
@@ -16,12 +16,13 @@ import { english, type T } from "@/lib/i18n/translate";
  * field with its button (`box`) and the day's clip playing beside it (`clip`), whose own button is the way to watch
  * first. Nothing else asks for a click.
  *
- * Phone first. The stage is 16:9 and a phone is not, so on a phone the art is a band at its own ratio. The clip in its
- * phone stands in the middle of it, where the neon heart hangs, with the cast either side on the stage's floor (`onStage`,
- * HOME_PHONE_CLIP, 2026-11-23: under the box, on a phone the clip played below the fold, where few saw it); then
- * the promise and the field, and under the field the clip's caption with its way to watch. With the switch off, the
- * cast stands on the band's lower edge and the clip comes under the field, as before. From 861px the stage fills the
- * screen behind two columns: the words and the field on the left, the clip in its phone on the right.
+ * Phone first, and a phone's first screen is what its browser leaves of it: about 664px of an iPhone's 844, less the tab
+ * bar. The clip in its phone stands beside the headline, in front of the neon heart (`onStage`, HOME_PHONE_CLIP), so the
+ * promise, the field and its button come before that line; under the field, the clip's caption with its way to watch.
+ * Until 2026-12-29 it stood over the headline with the cast either side, and the field was below the fold in every
+ * language: a stranger saw nothing to do but watch. With the switch off, the cast stands on the band's lower edge and
+ * the clip comes under the field. From 861px the stage fills the screen behind two columns: the words and the field on
+ * the left, the clip in its phone on the right.
  * The one motion besides the clip is dust drifting in the two spotlight beams (the visual pop audit's pass 3), only
  * where motion is welcome. Under the stage its night runs on behind the next section before the page turns to paper.
  * Server-rendered; the field and the clip are the page's own client pieces, handed in.
@@ -55,20 +56,12 @@ export default function HomeOpen({
    * button under the main one. Null while companions are closed to guests.
    */
   textCta?: ReactNode | null;
-  /** On a phone, the clip stands on the stage with the cast either side (lib/home-open.ts homePhoneClipOn). */
+  /** On a phone, the clip stands on the stage beside the headline (lib/home-open.ts homePhoneClipOn). */
   onStage?: boolean;
 }) {
-  // The cast line in two halves, one either side of the phone; read one after the other, they are the line itself.
-  const sides = onStage && clip ? stageSides(line) : null;
-  const faces = (slots: readonly { face: OpenFace; lead: boolean; far?: boolean }[]) =>
-    slots.map(({ face, lead, far }) => (
-      <li key={face.id} className={`${lead ? "home-open-lead" : "home-open-back"}${far ? " is-far" : ""}`}>
-        <Avatar seed={face.id} name={face.name} hue={face.hue} portraitSrc={face.portrait} size={lead ? 96 : 56} fill decorative eager />
-      </li>
-    ));
   return (
     <>
-      <section className={`home-open home-open--one${arc ? " home-open--arc" : ""}${sides ? " home-open--on-stage" : ""}`} aria-labelledby="home-open-title" data-track-area="home-hero">
+      <section className={`home-open home-open--one${arc ? " home-open--arc" : ""}${onStage && clip ? " home-open--on-stage" : ""}`} aria-labelledby="home-open-title" data-track-area="home-hero">
         {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset, the one picture on the screen */}
         <img className="home-open-art" src={showSetPath("stage")} alt="" width={1024} height={576} decoding="async" fetchPriority="high" />
         <div className="home-open-scrim" aria-hidden="true" />
@@ -83,17 +76,16 @@ export default function HomeOpen({
         </div>
         <div className="home-open-body">
           <div className="home-open-pitch">
-            {line.length > 0 &&
-              (sides ? (
-                <div className="home-open-cast" aria-hidden="true">
-                  <ul className="home-open-side is-left">{faces(sides.left)}</ul>
-                  <ul className="home-open-side is-right">{faces(sides.right)}</ul>
-                </div>
-              ) : (
-                <ul className="home-open-cast" aria-hidden="true">
-                  {faces(line)}
-                </ul>
-              ))}
+            {/* Not `eager`: a phone hides them beside the clip, and a hidden picture isn't fetched. */}
+            {line.length > 0 && (
+              <ul className="home-open-cast" aria-hidden="true">
+                {line.map(({ face, lead }) => (
+                  <li key={face.id} className={lead ? "home-open-lead" : "home-open-back"}>
+                    <Avatar seed={face.id} name={face.name} hue={face.hue} portraitSrc={face.portrait} size={lead ? 96 : 56} fill decorative />
+                  </li>
+                ))}
+              </ul>
+            )}
             {/* Plain words where the season's number and night stood: a stranger has no season yet. */}
             <p className="kicker home-open-kicker">{t("A new blind date every night")}</p>
             <h1 id="home-open-title" className="home-open-title">
@@ -124,10 +116,14 @@ export default function HomeOpen({
   );
 }
 
+/** The longest hyphenated word a phone's column of the headline holds on one line. */
+const HELD_MAX = 14;
+
 /**
  * A headline's hyphenated words kept whole: on a phone "An AI blind-date show" broke as "blind- / date" (2026-12-06
- * designer's-eye audit, item 10). Each word with a hyphen inside goes in a no-wrap span, in any language.
+ * designer's-eye audit, item 10). Each word with a hyphen inside goes in a no-wrap span, in any language, except one too
+ * long for the column beside the clip ("KI-Blind-Date-Show"), which breaks at a hyphen instead of running under it.
  */
 export function holdHyphens(text: string): ReactNode[] {
-  return text.split(/(\s+)/).map((word, n) => (/\p{L}-\p{L}/u.test(word) ? <span key={n} className="nowrap">{word}</span> : word));
+  return text.split(/(\s+)/).map((word, n) => (word.length <= HELD_MAX && /\p{L}-\p{L}/u.test(word) ? <span key={n} className="nowrap">{word}</span> : word));
 }
