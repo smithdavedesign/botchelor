@@ -92,13 +92,25 @@ describe("Google Analytics never sees After Dark", () => {
 
     expect(tab("/account", "https://botchelor.com/email/confirm?t=abc.def").off()).toBe(true);
 
-    // After the #, a token never leaves the browser: these are counted like any page, and so is the chat they open.
-    for (const p of ["/email/open", "/email/reset-password", "/email/confirmation-of-something-else"]) {
-      expect(gaOffPath(p), p).toBe(false);
-      expect(tab(p).off(), p).toBe(false);
+    // A secret after the #: gtag.js reads the whole address, so it's off on the page itself. The page after is counted
+    // like any other (a referrer carries nothing after a #), and with it the sign-up a pressed link makes.
+    for (const p of ["/email/open", "/email/reset-password", "/email/open#t=abc"]) {
+      expect(gaOffPath(new URL(p, "https://x.test").pathname), p).toBe(true);
+      expect(tab(p).off(), p).toBe(true);
     }
 
     expect(tab("/companion/abc", "https://botchelor.com/email/open").off()).toBe(false);
+    expect(tab("/account", "https://botchelor.com/email/reset-password").off()).toBe(false);
+    // Reached inside the app, it goes off before the address changes, and stays off for that tab.
+    const inApp = tab("/account");
+    expect(inApp.off()).toBe(false);
+    inApp.w.history.pushState(null, "", "/email/open");
+    expect(inApp.off()).toBe(true);
+
+    for (const p of ["/email/confirmation-of-something-else", "/emails", "/account"]) {
+      expect(gaOffPath(p), p).toBe(false);
+      expect(tab(p).off(), p).toBe(false);
+    }
   });
 
   it("and for a page load that came from an After Dark page, whose address would go to GA as the referrer", () => {

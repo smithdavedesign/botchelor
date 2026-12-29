@@ -190,6 +190,8 @@ export default function OpenLink() {
                 {t("Sign in")}
               </Link>
             </p>
+            {/* The sign-in card has nothing for an address without an account: a guest's way back is the chat itself. */}
+            <p className="muted small">{t("No account yet? Open the chat on the device you started it on: it can send you a new link.")}</p>
           </>
         )}
       </>

@@ -689,6 +689,7 @@ const catalog: Catalog = {
     "{them}'s owner says {them} is {name}'s {relation}.": "{them}の持ち主によると、{them}は{name}の{relation}です。",
     "Yes": "はい",
     "No": "いいえ",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "まだアカウントがない場合は、チャットを始めた端末でチャットを開いてください。そこから新しいリンクを送れます。",
     "Someone in {name}'s life": "{name}の人生にいる人",
     "Who they are to {name}": "{name}にとってどんな人か",
     "she/her": "she/her",

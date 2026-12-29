@@ -225,6 +225,10 @@ its one way in:
 Both are rows of one table, `email_links`: who it's for, the address, the SHA-256 of the secret, and when it was made,
 runs out, was replaced or was used. The secret is 32 random bytes and only in the email, after the `#` of
 `/email/open#t=…`: a copy of the database opens nothing, and no server log, `Referer` header or analytics sees it.
+Google's tag is off on that page and on the password reset's (`lib/ga-guard.ts GA_OFF_HERE`, 2026-12-29): it reads the
+whole address, `#` and all, and until then it was a race between the tag and the page's own script, which takes the
+secret out of the address bar. The three pages whose token is in the query (`/email/confirm`, `/email/confirm-recovery`,
+`/email/unsubscribe`) are off as well, with the page after them.
 
 **Opening a link changes nothing.** The page (`app/email/open`, in the reader's language, outside the 18+ gate, never
 indexed) takes the secret out of the address bar, asks `POST /api/auth/link {t}` what it is, says so, and its button sends
@@ -267,7 +271,10 @@ it ends every session and the address hears of the new password.
   link used (`tests-pg/email-links.test.ts`).
 - **Once, for its time, and only the newest.** A new link replaces the one before it. A dead link gets one answer, 400
   `invalid_link`, whether it was used, ran out, was replaced or never existed. A program that says it's a bot can read
-  what a link is and never press it.
+  what a link is and never press it. Its page sends an account to the sign-in card ("Email me a link") and tells
+  somebody without one to open the chat on the device it began on, which can send another. Nothing sends a new link
+  to whoever merely holds an old one (tried and withdrawn on 2026-12-29, branch `claude/late-link`): three days is how
+  long a mistyped address can claim a chat, and that would have made it weeks.
 - **Shutting an account's doors ends its unopened links** (`retireLinks` in `lib/email-links.ts`, beside
   `bumpSessionVersion`): "Sign out everywhere", a changed or reset password and a first password end the account's own
   links and any sent to its address, so nothing left in an inbox still opens it. A sign-up ends the visitor's other

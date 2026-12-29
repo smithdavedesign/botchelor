@@ -689,6 +689,7 @@ const catalog: Catalog = {
     "{them}'s owner says {them} is {name}'s {relation}.": "Pemilik {them} bilang {them} adalah {relation} {name}.",
     "Yes": "Ya",
     "No": "Tidak",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "Belum punya akun? Buka chat di perangkat tempat kamu memulainya: dari sana tautan baru bisa dikirim.",
     "Someone in {name}'s life": "Seseorang dalam hidup {name}",
     "Who they are to {name}": "Siapa dia bagi {name}",
     "she/her": "she/her",

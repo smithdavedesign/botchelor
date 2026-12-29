@@ -689,6 +689,7 @@ const catalog: Catalog = {
     "{them}'s owner says {them} is {name}'s {relation}.": "{them}의 주인은 {them}가 {name}의 {relation}라고 해요.",
     "Yes": "네",
     "No": "아니요",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "아직 계정이 없나요? 채팅을 시작한 기기에서 채팅을 열면 새 링크를 보낼 수 있어요.",
     "Someone in {name}'s life": "{name}의 삶에 있는 사람",
     "Who they are to {name}": "{name}에게 어떤 사람인지",
     "she/her": "그녀",

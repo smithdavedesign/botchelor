@@ -689,6 +689,7 @@ const catalog: Catalog = {
     "{them}'s owner says {them} is {name}'s {relation}.": "Der Besitzer von {them} sagt, {them} ist {name}s {relation}.",
     "Yes": "Ja",
     "No": "Nein",
+    "No account yet? Open the chat on the device you started it on: it can send you a new link.": "Noch kein Konto? Öffne den Chat auf dem Gerät, auf dem du ihn begonnen hast: Von dort kann er dir einen neuen Link schicken.",
     "Someone in {name}'s life": "Jemand in {name}s Leben",
     "Who they are to {name}": "Wer die Person für {name} ist",
     "she/her": "sie/ihr",
