@@ -347,11 +347,13 @@ async function relay(db: Db, row: LinkRow, chatId: number, text: string, env: En
  * A text a character started (lib/companion.ts postFromCharacter), on Telegram too when its person is linked: their
  * name first (it may not be who Telegram is talking with), the AI notice when the thread just got one, the lines, and
  * the way to the thread. A text about a picture in After Dark stays on the site, where its lock and its 18+ line are.
+ * `cover`: what the site's own notification says when the words are private (a plan about their health, say). Telegram
+ * gets that in place of the words, since a silent message still shows its text on a locked phone.
  * Best effort: the text is on the site either way.
  */
 export async function telegramTextFromCharacter(
   db: Db,
-  args: { userId: string; threadId: string; name: string; kind: string; lines: readonly string[]; notice: boolean; photo: boolean },
+  args: { userId: string; threadId: string; name: string; kind: string; lines: readonly string[]; notice: boolean; photo: boolean; cover?: string },
   env: Env = process.env,
 ): Promise<boolean> {
   if (!telegramOn(env) || args.kind === LOCKED_PICTURE_KIND) return false;
@@ -361,8 +363,10 @@ export async function telegramTextFromCharacter(
   const first = shortName(args.name);
   const here = row.thread_id === args.threadId;
   if (args.notice) await say(chatId, `ℹ️ ${companionNotice(args.name)}`, [], env);
-  const body = [`💬 ${first}:`, ...args.lines, ...(args.photo ? ["📷 There's a photo with this one, on the site."] : [])].join("\n");
-  const sent = await say(chatId, body, siteButton(here ? "Open the conversation" : `Answer ${first} on the site`, `/companion/${args.threadId}?utm_source=telegram`), env);
+  const words = args.cover ? [`💬 ${first} texted you.`, args.cover] : [`💬 ${first}:`, ...args.lines];
+  const body = [...words, ...(args.photo ? ["📷 There's a photo with this one, on the site."] : [])].join("\n");
+  const button = args.cover ? "Read it on the site" : here ? "Open the conversation" : `Answer ${first} on the site`;
+  const sent = await say(chatId, body, siteButton(button, `/companion/${args.threadId}?utm_source=telegram`), env);
   if (sent) track("telegram_text_out", { here });
   return sent;
 }
