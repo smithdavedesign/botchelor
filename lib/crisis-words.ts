@@ -13,33 +13,13 @@
  * before anything is read.
  */
 import type { Locale } from "./i18n/locales";
-import { normalized } from "./text";
+import { APOSTROPHES, hits, plainWords, whole, within } from "./word-lists";
 
 /** The languages with lists of their own, by whether they put spaces between their words. A new page language needs its lists here. */
 const SPACED = ["es", "pt", "fr", "de", "id", "ru"] as const;
 const UNSPACED = ["ja", "ko"] as const;
 
 type InEach = Record<Exclude<Locale, "en"> | "ru", readonly string[]>;
-
-/** Any mark typed for an apostrophe: "don´t" and "donʼt" are "don't". */
-const APOSTROPHES = /['’‘‛`´ʼʻ′‵＇]/g;
-
-/** Accents off (NFKD, marks dropped, then composed again so Korean syllables stay whole). */
-const unaccented = (s: string): string => normalized(s, "NFKD").replace(/\p{M}/gu, "").normalize("NFC");
-
-/** Small letters, no accents, no apostrophes ("j'ai" → "jai", "don't" → "dont"), and anything but a letter, a digit or a hyphen as a space. */
-const normal = (s: string): string =>
-  unaccented(s.replace(APOSTROPHES, ""))
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** Whole words, in any script that puts spaces between them. Accents may be written: the text has none, so they go. */
-const whole = (words: string, flags = "u"): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])(?:${unaccented(words)})(?![\\p{L}\\p{N}])`, flags);
-
-/** For Japanese and Korean, which run their words together. */
-const within = (words: string): RegExp => new RegExp(unaccented(words), "u");
 
 /* ------------------------------------------------ what isn't one ------------------------------------------------ */
 
@@ -68,7 +48,7 @@ const NOT_CRISIS = [
 const FIGURES = whole(NOT_CRISIS.join("|"), "gu");
 
 /** A text as the lists read it. */
-const read = (text: string): string => normal(text).replace(FIGURES, " ");
+const read = (text: string): string => plainWords(text).replace(FIGURES, " ");
 
 /* ------------------------------------------- said, or a word for it ------------------------------------------- */
 
@@ -366,8 +346,6 @@ const MAYBE: RegExp[] = [
 ];
 
 /* ------------------------------------------------ the three questions ------------------------------------------------ */
-
-const hits = (list: readonly RegExp[], said: string): boolean => list.some((re) => re.test(said));
 
 /** Whether a person's own words clearly say they want to hurt or kill themselves, or name it. */
 export function crisisIntent(text: string | null | undefined): boolean {
