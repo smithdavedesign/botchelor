@@ -109,7 +109,7 @@ describe.skipIf(!URL)("links by email on a real Postgres", () => {
       const who = await visitor();
       const { secret } = (await link(who))!;
       const pressed = await together(PARALLEL, () => press(secret));
-      expect(pressed.filter((p) => p.does !== "dead")).toEqual([{ does: "account_made", kind: "way_back", account: who.id, thread: who.thread }]);
+      expect(pressed.filter((p) => p.does !== "dead")).toEqual([{ does: "account_made", kind: "way_back", account: who.id, email: who.email, thread: who.thread }]);
       expect(pressed).toHaveLength(PARALLEL);
       expect(await n("accounts where user_id = $1 and email = $2", [who.id, who.email])).toBe(1);
       expect(await n("notifications where user_id = $1", [who.id])).toBe(1);
@@ -234,16 +234,18 @@ describe.skipIf(!URL)("links by email on a real Postgres", () => {
       await db.query(`update accounts set email = $2 where user_id = $1`, [owner, who.email]);
     });
 
-    expect(pressed).toEqual({ does: "signed_in", kind: "way_back", account: owner, thread: who.thread });
+    expect(pressed).toEqual({ does: "signed_in", kind: "way_back", account: owner, email: who.email, thread: who.thread });
     expect(await n("accounts where lower(email) = $1", [who.email])).toBe(1);
   });
 
-  it("asks at the same moment are counted one after the other: one link for a visitor, one to an address", async () => {
+  it("asks at the same moment are counted one after the other: a visitor's two a minute, one to an address", async () => {
     for (let r = 0; r < ROUNDS; r++) {
+      // A visitor may ask twice in a minute, so an address typed wrong can be put right at once (lib/email-links.ts
+      // PER_PERSON); of many asks at once, two get a link and never a third.
       const who = await visitor();
       const mine = await together(PARALLEL, () => link({ ...who, email: address() }));
-      expect(mine.filter(Boolean)).toHaveLength(1);
-      expect(await n("email_links where user_id = $1", [who.id])).toBe(1);
+      expect(mine.filter(Boolean)).toHaveLength(2);
+      expect(await n("email_links where user_id = $1", [who.id])).toBe(2);
 
       const email = address();
       const theirs = await together(PARALLEL, () => link({ id: randomUUID(), thread: randomUUID(), email }));
