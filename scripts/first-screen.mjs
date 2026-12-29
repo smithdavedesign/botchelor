@@ -18,9 +18,16 @@ export async function siteLanguages(page, base) {
 /**
  * Whether what a page is for is in its first screen. `ends`: where the first thing found by one of the selectors ends
  * (`last`: the last thing, for a list), 0 when there's none. `foot`: where the screen does, at the phone's tab bar or at
- * the strip a tool keeps at its own foot.
+ * the strip a tool keeps at its own foot. It waits for the thing first: a page with a loading.tsx is "loaded" while it
+ * still says so.
  */
 export async function firstScreen(page, selectors, { last = false } = {}) {
+  await page
+    .locator(selectors.join(", "))
+    .filter({ visible: true })
+    .first()
+    .waitFor({ timeout: 10_000 })
+    .catch(() => {}); // never there: measured as 0 below, and the caller says what was missing
   await page.evaluate(() => document.fonts.ready);
 
   return page.evaluate(

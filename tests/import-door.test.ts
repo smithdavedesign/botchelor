@@ -63,7 +63,7 @@ const sp = (q: Record<string, string> = {}) => ({ searchParams: Promise.resolve(
 const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 describe("the home hero's rescue line", () => {
-  it("offers the import door on the page as it was (HOME_OPEN=0), on the hero and in the phone bar; a first visit's one screen keeps to one field", async () => {
+  it("offers the import door on the page as it was (HOME_OPEN=0), once; a first visit's one screen keeps to one field", async () => {
     as(null);
     const Home = (await import("@/app/page")).default;
     // The one screen (2026-11-21): seven first steps were too many, and this door had one click from home in a month.
@@ -76,9 +76,8 @@ describe("the home hero's rescue line", () => {
     vi.unstubAllEnvs();
     expect(IMPORT_CAI_PATH).toBe("/import?from=cai");
     expect(html).toContain("Leaving Character.AI?");
-    // Both links carry the same name, so the funnel reads them as one door.
-    expect(html.split('data-track="hero-import"').length - 1).toBe(2);
-    expect(html.split(`href="${IMPORT_CAI_PATH}"`).length - 1).toBe(2);
+    expect(html.split('data-track="hero-import"').length - 1).toBe(1);
+    expect(html.split(`href="${IMPORT_CAI_PATH}"`).length - 1).toBe(1);
     // The sample line stays, above it.
     expect(html.indexOf("Start from a sample character")).toBeLessThan(html.indexOf("Leaving Character.AI?"));
   });
