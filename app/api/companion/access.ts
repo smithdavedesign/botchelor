@@ -4,10 +4,12 @@ import { endedVisitorFromRequest, json, signedIdentity, type Session } from "@/l
 import { COMPANION_GUEST_IP_LIMITS, COMPANION_LIMITS, companionAllowed, type CompanionFail } from "@/lib/companion";
 import { companionGuestsOpen, companionThreadHref, OPENED_ELSEWHERE_MESSAGE } from "@/lib/companion-shared";
 import { getMetaT } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n/translate";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { signInHref } from "@/lib/sign-in-href";
 import { openedElsewhere } from "@/lib/way-back";
 import { passedAgeGate } from "../step-in/access";
+import { refuse } from "../refusal";
 
 /**
  * A guest (no account) may try companions once they're open to everyone (lib/companion-shared.ts companionGuestsOpen),
@@ -18,6 +20,8 @@ export function companionGuest(req: Request, sess: Session): boolean {
   if (sess.authenticated || !companionGuestsOpen()) return false;
   return sess.isNew ? sessionsSignable() : signedIdentity(req);
 }
+
+const SIGN_IN = msg("Sign in to talk with a companion.");
 
 /**
  * Who may talk with a companion (docs/companions.md): signed in (an admin until COMPANION_OPEN=1), or a guest trying it
@@ -39,11 +43,11 @@ export async function companionRefusal(db: Db, req: Request, sess: Session, thre
     return json({ error: "opened_elsewhere", message: t(OPENED_ELSEWHERE_MESSAGE), href: signInHref(companionThreadHref(threadId)) }, 409);
   }
 
-  if (stale) return json({ error: "sign_in", message: "Sign in to talk with a companion." }, 401);
+  if (stale) return refuse(undefined, 401, "sign_in", SIGN_IN);
 
-  if (!sess.authenticated && !companionGuest(req, sess)) return json({ error: "sign_in", message: "Sign in to talk with a companion." }, 401, sess);
-  if (!passedAgeGate(req)) return json({ error: "age_gate", message: "Botchelor is 18+. Confirm your age first." }, 403, sess);
-  if (sess.authenticated && !(await companionAllowed(db, sess))) return json({ error: "not_found", message: "Not found." }, 404, sess);
+  if (!sess.authenticated && !companionGuest(req, sess)) return refuse(sess, 401, "sign_in", SIGN_IN);
+  if (!passedAgeGate(req)) return refuse(sess, 403, "age_gate", msg("Botchelor is 18+. Confirm your age first."));
+  if (sess.authenticated && !(await companionAllowed(db, sess))) return refuse(sess, 404, "not_found", msg("Not found."));
   return null;
 }
 

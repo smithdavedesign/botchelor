@@ -695,8 +695,8 @@ function OpenRoom({ state, left, onStart, onOpen }: { state: RoomState; left: nu
           {state.show_watching ? ` · ${t("{n} watching", { n: state.watching })}` : ""}
         </span>
         {place && (
-          <span className="venue-chip" title={place}>
-            <Icon name="pin" /> <span className="watch-open-place">{place}</span>
+          <span className="venue-chip" title={t(place)}>
+            <Icon name="pin" /> <span className="watch-open-place">{t(place)}</span>
           </span>
         )}
         <Link href="/watch" className="watch-open-exit">
@@ -762,13 +762,16 @@ function OpenRoom({ state, left, onStart, onOpen }: { state: RoomState; left: nu
 
 function Stage({ state }: { state: RoomState }) {
   const t = useT();
+  const place = state.place_name ?? state.venue_name;
   const leadingChemistry = state.chemistry.options.find((o) => o.id === state.chemistry.leading);
   return (
     <>
       <section className="card watch-set">
-        {(state.place_name ?? state.venue_name) && <p className="venue-chip">
-            <Icon name="pin" /> {state.place_name ?? state.venue_name}
-          </p>}
+        {place && (
+          <p className="venue-chip">
+            <Icon name="pin" /> {t(place)}
+          </p>
+        )}
         <p>{state.setting}</p>
         <ul className="watch-goals">
           {state.goals.map((g) => {

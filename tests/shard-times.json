@@ -898,6 +898,8 @@
  "tests/reengage.test.ts": 5538,
  "tests/reflection.test.ts": 103,
  "tests/refunds-and-errors.test.ts": 4599,
+ "tests/relationship-chart-maker.test.ts": 5200,
+ "tests/relationship-chart.test.ts": 14500,
  "tests/relationship-stages.test.ts": 7991,
  "tests/relationship-tropes.test.ts": 126,
  "tests/relationships-board.test.ts": 4492,

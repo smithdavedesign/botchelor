@@ -7,6 +7,7 @@
  * dealbreaker, as answer or decoy (lib/mechanics.ts). Pure, no server imports.
  */
 import { TEXT_DETAIL_KEYS, type CharacterExtras } from "./extras";
+import { msg } from "./i18n/translate";
 import { sheetPgIssue } from "./safety";
 
 /** What a flagged text field reads as in public. */
@@ -14,13 +15,13 @@ export const PG_HIDDEN_TEXT = "(Hidden for now: this part doesn't fit the show's
 
 /** The public text fields this looks at, with how the owner's notice names each one. */
 export const PG_FIELD_LABELS = {
-  bio: "bio",
-  want: "what they want",
-  dealbreaker: "dealbreaker",
-  appearance: "look",
-  voice: "voice",
-  traits: "traits",
-  details: "profile details",
+  bio: msg("bio"),
+  want: msg("what they want"),
+  dealbreaker: msg("dealbreaker"),
+  appearance: msg("look"),
+  voice: msg("voice"),
+  traits: msg("traits"),
+  details: msg("profile details"),
 } as const;
 export type PgField = keyof typeof PG_FIELD_LABELS;
 

@@ -10,6 +10,7 @@
  * owner-only, and it never touches the engine.
  */
 import { publicExtras, type CharacterExtras } from "./extras";
+import { clientMsg } from "./i18n/translate";
 import { neverSaid, tokens } from "./quality";
 
 export type ShowMoveId = "cliffhanger" | "interruption" | "unequal_dates" | "first_impression" | "hometowns" | "reunion" | "spinoff" | "villain";
@@ -19,28 +20,31 @@ type Need =
   | { kind: "card"; field: ShowField }
   | { kind: "record"; what: "rival" | "two_rivals" | "exit" };
 
-/** The card details the show asks for, each with where it is in the builder and why the show wants it. */
+/**
+ * The card details the show asks for, each with where it is in the builder and, for the ones the review asks for, why the
+ * show wants it: `{add}` is the button that goes there, `{moves}` what it unlocks.
+ */
 export const SHOW_FIELDS = {
-  hello: { label: "How they say hello", step: "voice", why: "their entrance on night one" },
-  dodge: { label: "How they dodge a question", step: "voice", why: "the cliffhanger at the end of a night" },
-  upset: { label: "When something goes wrong", step: "voice", why: "their exit and the reunion" },
-  annoyed: { label: "When something annoys them, they…", step: "voice", why: "the moment a rival interrupts their date" },
-  hometown: { label: "Hometown", step: "details", why: "Hometowns week" },
-  family: { label: "Who they'd bring home", step: "details", why: "Hometowns week: the family the lead meets" },
-  villain_ok: { label: "Happy to play the villain", step: "review", why: "the villain edit, only ever from their real record" },
+  hello: { label: clientMsg("How they say hello"), step: "voice", ask: clientMsg("{add} for their entrance on night one (unlocks {moves}).") },
+  dodge: { label: clientMsg("How they dodge a question"), step: "voice", ask: clientMsg("{add} for the cliffhanger at the end of a night (unlocks {moves}).") },
+  upset: { label: clientMsg("When something goes wrong"), step: "voice", ask: clientMsg("{add} for their exit and the reunion (unlocks {moves}).") },
+  annoyed: { label: clientMsg("When something annoys them, they…"), step: "voice", ask: clientMsg("{add} for the moment a rival interrupts their date (unlocks {moves}).") },
+  hometown: { label: clientMsg("Hometown"), step: "details", ask: clientMsg("{add} for Hometowns week (unlocks {moves}).") },
+  family: { label: clientMsg("Who they'd bring home"), step: "details", ask: clientMsg("{add} for Hometowns week: the family the lead meets (unlocks {moves}).") },
+  villain_ok: { label: "Happy to play the villain", step: "review" },
 } as const;
 export type ShowField = keyof typeof SHOW_FIELDS;
 export const SHOW_FIELD_IDS = Object.keys(SHOW_FIELDS) as ShowField[];
 
 export const SHOW_MOVES: readonly { id: ShowMoveId; title: string; needs: readonly Need[] }[] = [
-  { id: "cliffhanger", title: "The cliffhanger", needs: [{ kind: "card", field: "dodge" }, { kind: "record", what: "rival" }] },
-  { id: "interruption", title: "The interruption", needs: [{ kind: "card", field: "annoyed" }, { kind: "record", what: "rival" }] },
-  { id: "unequal_dates", title: "Unequal dates", needs: [] },
-  { id: "first_impression", title: "The first impression rose", needs: [{ kind: "card", field: "hello" }] },
-  { id: "hometowns", title: "Hometowns", needs: [{ kind: "card", field: "hometown" }, { kind: "card", field: "family" }] },
-  { id: "reunion", title: "The reunion", needs: [{ kind: "card", field: "upset" }, { kind: "record", what: "exit" }] },
-  { id: "spinoff", title: "The spinoff", needs: [{ kind: "record", what: "exit" }] },
-  { id: "villain", title: "The villain edit", needs: [{ kind: "card", field: "villain_ok" }, { kind: "record", what: "two_rivals" }] },
+  { id: "cliffhanger", title: clientMsg("The cliffhanger"), needs: [{ kind: "card", field: "dodge" }, { kind: "record", what: "rival" }] },
+  { id: "interruption", title: clientMsg("The interruption"), needs: [{ kind: "card", field: "annoyed" }, { kind: "record", what: "rival" }] },
+  { id: "unequal_dates", title: clientMsg("Unequal dates"), needs: [] },
+  { id: "first_impression", title: clientMsg("The first impression rose"), needs: [{ kind: "card", field: "hello" }] },
+  { id: "hometowns", title: clientMsg("Hometowns"), needs: [{ kind: "card", field: "hometown" }, { kind: "card", field: "family" }] },
+  { id: "reunion", title: clientMsg("The reunion"), needs: [{ kind: "card", field: "upset" }, { kind: "record", what: "exit" }] },
+  { id: "spinoff", title: clientMsg("The spinoff"), needs: [{ kind: "record", what: "exit" }] },
+  { id: "villain", title: clientMsg("The villain edit"), needs: [{ kind: "card", field: "villain_ok" }, { kind: "record", what: "two_rivals" }] },
 ];
 
 /** The public record the show has on a character so far (counts from lib/story-state.ts and the ceremonies). */

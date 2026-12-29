@@ -21,10 +21,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      # `gh workflow run ci.yml --ref <branch> -f shots=true`: keep the Companion Plan suite's screenshots for a week, to
-      # look at a branch's pages without building it on the Mac. Off for every pull request and push.
+      # `gh workflow run ci.yml --ref <branch> -f shots=true`: keep the screenshots of the main suite (the relationship
+      # chart maker) and of the Companion Plan's for a week, to look at a branch's pages without building it on the Mac.
+      # Off for every pull request and push.
       shots:
-        description: Keep the Companion Plan suite's screenshots as an artifact
+        description: Keep the browser suites' screenshots as artifacts
         type: boolean
         default: false
 
@@ -212,6 +213,16 @@ jobs:
           key: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run e2e
+        env:
+          SHOTS_DIR: .data/e2e-shots
+      # Asked for by hand (the `shots` input above), pass or fail.
+      - if: ${{ always() && inputs.shots }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-shots
+          path: .data/e2e-shots
+          if-no-files-found: ignore
+          retention-days: 7
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

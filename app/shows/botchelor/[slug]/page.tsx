@@ -150,7 +150,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
           <div className="season-hero-inner">
             <p className="season-hero-kicker">
               <span>{fillNodes(t("Season {number} · the finale"), { number: d.season.number })}</span>
-              {venueId && <span>{venueName(venueId)}</span>}
+              {venueId && <span>{t(venueName(venueId))}</span>}
             </p>
             <h1>{d.season.label}</h1>
             {golden ? (

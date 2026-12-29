@@ -603,9 +603,9 @@ describe("connecting (the call screen)", () => {
 
   it("stops trying after LIVE_CONNECT_MS with a reason and Try again, and an answer that comes later lets go", () => {
     expect(LIVE_CONNECT_MS).toBe(30_000);
-    expect(begin).toContain("if (!stale()) pause(CONNECT_TIMED_OUT, false, true);");
+    expect(begin).toContain("if (!stale()) pause(t(CONNECT_TIMED_OUT), false, true);");
     expect(begin).toContain("}, LIVE_CONNECT_MS);");
-    expect(call).toMatch(/const CONNECT_TIMED_OUT =\s*"The call didn't connect\. If your browser is asking to use the microphone, allow it, then try again\.";/);
+    expect(call).toContain(`const CONNECT_TIMED_OUT = clientMsg("The call didn't connect. If your browser is asking to use the microphone, allow it, then try again.");`);
     expect(call).toContain("`↻ ${t(\"Try again\")}");
     // A microphone allowed after the deadline goes straight off (live-audio.ts), and a socket that opens late is closed.
     expect(readFileSync("app/companion/[id]/live-audio.ts", "utf8")).toMatch(/if \(this\.stopped\) \{\s*stream\.getTracks\(\)\.forEach\(\(t\) => t\.stop\(\)\);/);

@@ -73,7 +73,7 @@ export default async function MixerNightPage({ params }: { params: Promise<{ id:
         <div className="episode-hero-inner">
           <p className="episode-hero-kicker">
             <span>{t("Botchelor")}</span>
-            <span>{venueName(view.venue)}</span>
+            <span>{t(venueName(view.venue))}</span>
           </p>
           <ul className="mixer-roster" aria-label={t("Who's in the room")}>
             {view.seats.map((s) => (

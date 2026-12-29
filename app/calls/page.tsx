@@ -105,7 +105,7 @@ function OpenCall({ episode, now, t }: { episode: AiringSoon; now: number; t: T 
             <span className="nowrap">{a.name} ×</span> <span className="nowrap">{b.name}</span>
           </strong>
         </Link>
-        <span className="muted small open-call-venue">{venueName(episode.venue)}</span>
+        <span className="muted small open-call-venue">{t(venueName(episode.venue))}</span>
         <span className="open-call-call">{episode.my_pick ? t("You picked {endingLabel}", { endingLabel: endingLabel(episode.my_pick, dateNumberOf(episode)) }) : t("Call it →")}</span>
       </div>
     </li>

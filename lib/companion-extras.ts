@@ -12,54 +12,72 @@
  */
 import { isAdmin } from "./admins";
 import { episodeAllowance, refundBoughtTokens, spendBoughtTokens } from "./allowance";
-import { COMPANION_EXTRAS, extraTerms, type CompanionExtraKind, type CompanionExtraState } from "./companion-shared";
+import { extraTerms, type CompanionExtraKind, type CompanionExtraState } from "./companion-shared";
 
 export { extraTerms };
 import type { Db } from "./db";
+import { msg, told, type Sentence, type Told } from "./i18n/translate";
 import { planState } from "./paid-plans";
 
 const monthOf = (now: Date) => `${now.toISOString().slice(0, 7)}-01`;
 
 type Env = Record<string, string | undefined>;
 
-/** Where a person stands on one extra (lib/companion-shared.ts CompanionExtraState). */
-export async function extraState(db: Db, userId: string, kind: CompanionExtraKind, now: Date = new Date(), env: Env = process.env): Promise<CompanionExtraState> {
-  const x = extraTerms(kind, env);
-  const [admin, plan, credits, tokens] = await Promise.all([
+/** Works out where a person stands on any extra, from what's read of them once: every message's answer brings all three. */
+async function standings(db: Db, userId: string, now: Date, env: Env): Promise<(kind: CompanionExtraKind) => CompanionExtraState> {
+  const [admin, plan, tokens, credits, used] = await Promise.all([
     isAdmin(db, userId),
     planState(db, userId, "companion", now),
-    db.query<{ credits: number }>(`select credits from companion_credits where user_id = $1 and kind = $2`, [userId, kind]),
     episodeAllowance(db, userId, now),
+    db.query<{ kind: string; credits: number }>(`select kind, credits from companion_credits where user_id = $1`, [userId]),
+    db.query<{ kind: string; used: number }>(`select kind, used from companion_extras_usage where user_id = $1 and month = $2`, [userId, monthOf(now)]),
   ]);
-  const used = plan.active
-    ? ((await db.query<{ used: number }>(`select used from companion_extras_usage where user_id = $1 and month = $2 and kind = $3`, [userId, monthOf(now), kind])).rows[0]?.used ?? 0)
-    : 0;
-  return {
-    free: admin,
-    included_left: plan.active ? Math.max(0, x.included - used) : null,
-    credits: credits.rows[0]?.credits ?? 0,
-    tokens: x.tokens,
-    bundle: x.bundle,
-    included: x.included,
-    tokens_left: tokens.pack_left,
+
+  return (kind) => {
+    const x = extraTerms(kind, env);
+
+    return {
+      free: admin,
+      included_left: plan.active ? Math.max(0, x.included - (used.rows.find((r) => r.kind === kind)?.used ?? 0)) : null,
+      credits: credits.rows.find((r) => r.kind === kind)?.credits ?? 0,
+      tokens: x.tokens,
+      bundle: x.bundle,
+      included: x.included,
+      tokens_left: tokens.pack_left,
+    };
   };
+}
+
+/** Where a person stands on one extra (lib/companion-shared.ts CompanionExtraState). */
+export async function extraState(db: Db, userId: string, kind: CompanionExtraKind, now: Date = new Date(), env: Env = process.env): Promise<CompanionExtraState> {
+  return (await standings(db, userId, now, env))(kind);
 }
 
 /** Every extra's state, for a thread's page. */
 export async function extrasState(db: Db, userId: string, now: Date = new Date()): Promise<Record<CompanionExtraKind, CompanionExtraState>> {
-  const kinds = Object.keys(COMPANION_EXTRAS) as CompanionExtraKind[];
-  const states = await Promise.all(kinds.map((k) => extraState(db, userId, k, now)));
-  return Object.fromEntries(kinds.map((k, i) => [k, states[i]])) as Record<CompanionExtraKind, CompanionExtraState>;
+  const stateOf = await standings(db, userId, now, process.env);
+
+  return { voice: stateOf("voice"), picture: stateOf("picture"), minute: stateOf("minute") };
 }
 
 export type ExtraTicket = { ok: true; kind: CompanionExtraKind; source: "admin" | "included" | "credit"; month: string; bought: boolean };
-export type ExtraRefusal = { ok: false; status: number; error: "needs_tokens" | "price"; message: string; price: { tokens: number; bundle: number } };
+export type ExtraRefusal = Told & { ok: false; status: number; error: "needs_tokens" | "price"; price: { tokens: number; bundle: number } };
 
 /** "1 bought date buys 100 voice notes" (a date from a pack: the shop's one unit; 2026-11-28 simulation, "token" was never explained) */
-export const bundleWords = (kind: CompanionExtraKind, env: Env = process.env): string => {
-  const x = extraTerms(kind, env);
-  return `${x.tokens} bought date${x.tokens === 1 ? "" : "s"} buys ${x.bundle} ${x.many}`;
+const BUNDLES: Record<CompanionExtraKind, { one: string; more: string }> = {
+  voice: { one: msg("1 bought date buys {n} voice notes."), more: msg("{dates} bought dates buy {n} voice notes.") },
+  picture: { one: msg("1 bought date buys {n} pictures."), more: msg("{dates} bought dates buy {n} pictures.") },
+  minute: { one: msg("1 bought date buys {n} call minutes."), more: msg("{dates} bought dates buy {n} call minutes.") },
 };
+
+export function bundleOf(kind: CompanionExtraKind, env: Env = process.env): Sentence {
+  const { tokens, bundle } = extraTerms(kind, env);
+
+  return tokens === 1 ? { of: BUNDLES[kind].one, with: { n: bundle } } : { of: BUNDLES[kind].more, with: { dates: tokens, n: bundle } };
+}
+
+/** What a refusal adds for somebody with none left. */
+export const NO_BOUGHT_DATES: Sentence = { of: msg("You have no bought dates left: a pack of dates on the shop page buys more.") };
 
 /**
  * Takes one before it's made: free for an admin, else the plan's included ones this month, else a credit, else (only
@@ -82,9 +100,9 @@ export async function takeExtra(db: Db, userId: string, kind: CompanionExtraKind
   const credit = await db.query(`update companion_credits set credits = credits - 1 where user_id = $1 and kind = $2 and credits > 0 returning credits`, [userId, kind]);
   if (credit.rows.length) return ticket("credit");
   const price = { tokens: x.tokens, bundle: x.bundle };
-  if (!opts.buy) return { ok: false, status: 402, error: "price", price, message: `${cap(x.many)}: ${bundleWords(kind, opts.env)}.` };
+  if (!opts.buy) return { ok: false, status: 402, error: "price", price, ...told(bundleOf(kind, opts.env)) };
   if (!(await spendBoughtTokens(db, userId, x.tokens))) {
-    return { ok: false, status: 402, error: "needs_tokens", price, message: `${cap(bundleWords(kind, opts.env))}, and you have no bought dates left. A pack of dates on the shop page buys more.` };
+    return { ok: false, status: 402, error: "needs_tokens", price, ...told(bundleOf(kind, opts.env), NO_BOUGHT_DATES) };
   }
   // The bundle, less the one this is.
   await db.query(
@@ -115,5 +133,3 @@ export async function giveBackExtra(db: Db, userId: string, t: ExtraTicket, env:
 export async function pruneExtrasUsage(db: Db, now: Date = new Date()): Promise<void> {
   await db.query(`delete from companion_extras_usage where month < $1::date`, [monthOf(now)]);
 }
-
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

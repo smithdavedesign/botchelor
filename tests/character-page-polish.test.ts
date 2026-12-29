@@ -45,7 +45,7 @@ describe("the character page's head", () => {
     expect(page).toContain('<div className="contestant-name">\n            <h1>{c.name}</h1>');
     const head = page.slice(page.indexOf('<div className="contestant-name">'), page.indexOf('<p className="muted">\n            Age {c.age}'));
     expect(head).not.toMatch(/<h1>[^<]*\{c\.name\}\s*\{/);
-    expect(head).toContain("<OriginBadge origin={origin} />");
+    expect(head).toContain("<OriginBadge origin={origin} t={t} />");
     // The row's layout moved from the heading to its wrapper.
     expect(read("app/ux/show.css")).toMatch(/\.contestant \.meta \.contestant-name \{\s*display: flex;/);
     expect(read("app/ux/show.css")).not.toMatch(/\.contestant \.meta h1 \{\s*display: flex;/);

@@ -12,6 +12,7 @@
  */
 import { knownToSql } from "./brought";
 import type { Db } from "./db";
+import { english, type T } from "./i18n/translate";
 import { pairNames } from "./names";
 import { pairKey } from "./relationships";
 import { haveDated } from "./swipe-gate";
@@ -30,7 +31,7 @@ export async function areUnmatched(db: Db, x: string, y: string): Promise<boolea
 }
 
 /** What a gate says when the pair has unmatched (the booking route, texting, roleplays, proposals, own dates). */
-export const unmatchedMessage = (x: string, y: string) => `${x} and ${y} unmatched, so they don't text or go on dates any more.`;
+export const unmatchedMessage = (a: string, b: string, t: T = english) => t("{a} and {b} unmatched, so they don't text or go on dates any more.", { a, b });
 
 /** Ends the match between one of the user's characters and another, for good. */
 export async function unmatch(db: Db, userId: string, characterId: string, withId: string): Promise<UnmatchResult> {

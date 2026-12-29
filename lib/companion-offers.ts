@@ -15,9 +15,10 @@ import { pickFirstPartner } from "./first-date";
 import { takenSql } from "./partners";
 import { lastDateOf } from "./last-date";
 import { shortName } from "./names";
-import { activeNudge } from "./between-dates";
+import { activeNudges } from "./between-dates";
 import { leadAndSuitors, seasonCastIds } from "./season-cast";
 import { COMPANION_OFFER_KINDS, type CompanionNextTime, type CompanionOfferKind, type CompanionOffersView } from "./companion-shared";
+import { msg, told, type Told, type Vars } from "./i18n/translate";
 import { overnightChipLines } from "./overnight-shared";
 import type { Ending } from "./rules";
 
@@ -106,13 +107,13 @@ export async function hasNewerDate(db: Db, characterId: string, episodeId: strin
 
 /** The thread's "For next time": the last finished date's partner and the standing note (null without a date). */
 export async function nextTimeFor(db: Db, characterId: string): Promise<CompanionNextTime | null> {
-  const last = await lastDateOf(db, characterId);
+  const [last, notes] = await Promise.all([lastDateOf(db, characterId), activeNudges(db, characterId).catch(() => null)]);
   if (!last) return null;
-  const note = await activeNudge(db, characterId, last.partnerId).catch(() => null);
-  return { episode_id: last.episodeId, partner_id: last.partnerId, partner: last.partner, note };
+
+  return { episode_id: last.episodeId, partner_id: last.partnerId, partner: last.partner, note: notes?.get(last.partnerId) ?? null };
 }
 
-export type OfferFail = { ok: false; status: number; error: string; message: string };
+export type OfferFail = Told & { ok: false; status: number; error: string };
 export type LoadedOffer = {
   ok: true;
   threadId: string;
@@ -122,7 +123,7 @@ export type LoadedOffer = {
   offers: StoredOffers;
 };
 
-const no = (status: number, error: string, message: string): OfferFail => ({ ok: false, status, error, message });
+const no = (status: number, error: string, of: string, slots?: Vars): OfferFail => ({ ok: false, status, error, ...told({ of, with: slots }) });
 
 /**
  * The chip's text and its menu, for this person: the thread is theirs, the character is their own (the owner, never a
@@ -139,12 +140,12 @@ export async function loadOffer(db: Db, args: { userId: string; threadId: string
     [args.threadId, args.userId, args.messageId],
   );
   const r = rows[0];
-  if (!r) return no(404, "not_found", "Not found.");
-  if (r.owner_id !== args.userId) return no(403, "not_your_character", `Only ${shortName(r.name)}'s creator can send them on a date.`);
-  if (!r.offers || !r.offers.episode_id || r.role !== "character") return no(404, "no_offer", "That text has nothing to tap.");
-  if (r.offers.taken) return no(409, "offer_taken", "You already answered that one.");
-  if (!r.offers.kinds.includes(args.kind)) return no(404, "no_offer", "That wasn't on offer.");
-  if (await hasNewerDate(db, r.character_id, r.offers.episode_id)) return no(409, "offer_stale", `${shortName(r.name)} has been on a date since. Hear about that one instead.`);
+  if (!r) return no(404, "not_found", msg("Not found."));
+  if (r.owner_id !== args.userId) return no(403, "not_your_character", msg("Only {name}'s creator can send them on a date."), { name: shortName(r.name) });
+  if (!r.offers || !r.offers.episode_id || r.role !== "character") return no(404, "no_offer", msg("That text has nothing to tap."));
+  if (r.offers.taken) return no(409, "offer_taken", msg("You already answered that one."));
+  if (!r.offers.kinds.includes(args.kind)) return no(404, "no_offer", msg("That wasn't on offer."));
+  if (await hasNewerDate(db, r.character_id, r.offers.episode_id)) return no(409, "offer_stale", msg("{name} has been on a date since. Hear about that one instead."), { name: shortName(r.name) });
   return { ok: true, threadId: r.thread_id, characterId: r.character_id, characterName: r.name, messageId: args.messageId, offers: r.offers };
 }
 

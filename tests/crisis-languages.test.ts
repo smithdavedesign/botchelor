@@ -10,6 +10,7 @@ import { crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import { wordsFile } from "@/lib/i18n/words-file";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
+import { translator } from "@/lib/i18n/translate";
 
 // Crisis lines in every language the site speaks (lib/i18n/locales.ts), and Russian: word lists, no model call.
 
@@ -249,12 +250,13 @@ describe("the help itself", () => {
 
   it.each(TRANSLATED)("is said in %s, with its numbers and addresses as they are", (locale) => {
     const { client } = CATALOGS[locale];
+    const t = translator(client, locale);
     const { message, lines } = CRISIS_RESOURCES;
     const html = unlinked(noticeIn(locale));
 
     for (const words of [message, ...lines.flatMap((l) => [l.region, l.how])]) {
       expect(client[words], words).toBeTruthy();
-      expect(html).toContain(client[words].replace(/&/g, "&amp;").replace(/'/g, "&#x27;"));
+      expect(html).toContain(t(words).replace(/&/g, "&amp;").replace(/'/g, "&#x27;"));
       expect(client[words], words).not.toBe(words);
     }
 

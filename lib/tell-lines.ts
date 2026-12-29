@@ -14,9 +14,13 @@
  *    the -s form takes their first name ("Sam goes quiet"), as "they goes" isn't English;
  *  - an -ing form first ("humming…"): "He's humming…";
  *  - a bare verb first ("wind his pocket watch"): "He'll wind his pocket watch."
- * A tell cut off at TELL_MAX ends at a sentence (lib/whole-sentences.ts). Pure.
+ * A tell in another language is as written too, whatever its first word: the builder offers its ideas in the page's
+ * language, and "He'll dobla la servilleta" is a sentence in none. A tell cut off at TELL_MAX ends at a sentence
+ * (lib/whole-sentences.ts). Pure.
  */
 import { TELL_MAX, TELLS, type CharacterExtras, type TellId } from "./extras";
+import { english, msg, type T } from "./i18n/translate";
+import { isNotEnglish, type LanguageCode } from "./language";
 import { plainVerb } from "./personality";
 import { capital, pronounForms, verb, type PronounForms } from "./pronoun-forms";
 import { endsWhole, wholeSentences } from "./whole-sentences";
@@ -28,8 +32,20 @@ const HEADING: Record<TellId, (f: PronounForms) => string> = {
   annoyed: (f) => `When something annoys ${f.obj}`,
 };
 
-/** "When he's nervous": a tell's heading in the character's own pronouns. */
-export const tellHeading = (id: TellId, pronouns: string | null | undefined): string => HEADING[id](pronounForms(pronouns));
+/** The same headings as the site's other languages say them: of nobody's gender. */
+const SAID: Record<TellId, string> = {
+  nervous: msg("When they're nervous"),
+  smitten: msg("When they like someone"),
+  bored: msg("When they're bored"),
+  annoyed: msg("When something annoys them"),
+};
+
+/** "When he's nervous": a tell's heading in the character's own pronouns, or in the reader's language. */
+export function tellHeading(id: TellId, pronouns: string | null | undefined, t: T = english): string {
+  const said = t(SAID[id]);
+
+  return said === SAID[id] ? HEADING[id](pronounForms(pronouns)) : said;
+}
 
 /** Words that start a sentence that already has its subject, or no need of one: "a faint smile…", "his eyes…". */
 const OPENS =
@@ -44,14 +60,29 @@ const BARE_ING = new Set(["bring", "sing", "ring", "fling", "cling", "sting", "s
 /** Verbs that end in -ly: "reply" is a verb, "quietly" is not. */
 const VERB_LY = new Set(["reply", "apply", "rely", "supply", "fly", "ally", "tally", "rally", "bully"]);
 
-/** A tell as a sentence of its own (see the module note). `name`: the character's name, for "Sam goes quiet". */
-export function tellSentence(value: string, pronouns: string | null | undefined, name: string): string {
+/** Little words an English tell hardly ever does without, none of them a word in the site's other languages. */
+const ENGLISH = /\b(?:the|their|his|her|your|you|with|without|and|of|at|it|into|every|up|out|one|too|very)\b/i;
+
+/** A tell in another language: its words say so, or they're too few to say and the character speaks one. */
+const inTheirLanguage = (tell: string, speaks: LanguageCode | undefined): boolean =>
+  isNotEnglish(tell) || (speaks !== undefined && speaks !== "en" && !ENGLISH.test(tell));
+
+const stop = (s: string): string => {
+  if (endsWhole(s)) return s;
+
+  return /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]$/u.test(s) ? `${s}。` : `${s}.`;
+};
+
+/**
+ * A tell as a sentence of its own (see the module note). `name`: the character's name, for "Sam goes quiet". `speaks`:
+ * the language they speak (extras.language).
+ */
+export function tellSentence(value: string, pronouns: string | null | undefined, name: string, speaks?: LanguageCode): string {
   const v = wholeSentences(value.trim().replace(/\s+/g, " "), TELL_MAX);
   const f = pronounForms(pronouns);
-  const stop = (s: string) => (endsWhole(s) ? s : `${s}.`);
   const words = v.split(" ");
   // One word ("ughhh…") or a sentence of its own: as written.
-  if (!v || words.length < 2 || !/^\p{Ll}/u.test(v) || OPENS.test(v)) return stop(capital(v));
+  if (!v || words.length < 2 || !/^\p{Ll}/u.test(v) || OPENS.test(v) || inTheirLanguage(v, speaks)) return stop(capital(v));
   if (PARTS.test(v) && !OBJECT.test(words[1].replace(/[^\p{L}]/gu, ""))) return stop(`${capital(f.poss)} ${v}`);
   // The verb: the first word after any -ly adverbs ("quietly rearranges the plan"); of a hyphenated one, its last part
   // ("re-aligns", "over-explain").
@@ -64,10 +95,11 @@ export function tellSentence(value: string, pronouns: string | null | undefined,
   return stop(`${subject}'ll ${v}`);
 }
 
-/** The page's rows: [heading, sentence] for each tell filled in, in the form's order. */
-export function tellRows(tells: CharacterExtras["tells"], pronouns: string | null | undefined, name: string): [string, string][] {
-  return TELLS.flatMap((t) => {
-    const value = tells?.[t.id]?.trim();
-    return value ? [[tellHeading(t.id, pronouns), tellSentence(value, pronouns, name)] as [string, string]] : [];
+/** The page's rows: [heading, sentence] for each tell filled in, in the form's order. `t`: the page's language, for the headings. */
+export function tellRows(tells: CharacterExtras["tells"], pronouns: string | null | undefined, name: string, speaks?: LanguageCode, t: T = english): [string, string][] {
+  return TELLS.flatMap(({ id }): [string, string][] => {
+    const value = tells?.[id]?.trim();
+
+    return value ? [[tellHeading(id, pronouns, t), tellSentence(value, pronouns, name, speaks)]] : [];
   });
 }

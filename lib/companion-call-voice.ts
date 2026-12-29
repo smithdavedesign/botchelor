@@ -20,6 +20,7 @@ import { spokenClause } from "./companion-live-shared";
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
 import { withoutHurtWords } from "./hurt-words";
+import { msg } from "./i18n/translate";
 import { overLimit } from "./limits";
 import { checkFamilyTalk } from "./safety";
 
@@ -61,9 +62,9 @@ export async function callVoice(
 ): Promise<CallVoice | CallVoiceFail> {
   const env = opts.env ?? process.env;
   const now = opts.now ?? new Date();
-  if (!callVoiceOn(env)) return fail(404, "voice_off", "Their voice isn't on right now.");
+  if (!callVoiceOn(env)) return fail(404, "voice_off", msg("Their voice isn't on right now."));
   const ids = [...new Set(messageIds)];
-  if (!ids.length || ids.length > CALL_VOICE_MAX_MESSAGES) return fail(400, "invalid_request", "Pick one of their replies.");
+  if (!ids.length || ids.length > CALL_VOICE_MAX_MESSAGES) return fail(400, "invalid_request", msg("Pick one of their replies."));
   const { rows } = await db.query<{ id: string; text: string; role: string; on_call: boolean; replaced_by: string | null; character_id: string; paused_at: string | null; created_at: string; painful: boolean }>(
     `select m.id, m.text, m.role, m.on_call, m.replaced_by, t.character_id, t.paused_at, m.created_at, m.painful
        from companion_messages m join companion_threads t on t.id = m.thread_id
@@ -71,28 +72,28 @@ export async function callVoice(
       order by m.created_at asc, m.id asc`,
     [ids, threadId, userId],
   );
-  if (rows.length !== ids.length || rows.some((m) => m.role !== "character" || m.replaced_by)) return fail(404, "not_found", "Pick one of their replies.");
-  if (rows.some((m) => !m.on_call)) return fail(409, "not_on_call", "Only a reply said on a call is voiced here.");
-  if (rows[0].paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (rows.length !== ids.length || rows.some((m) => m.role !== "character" || m.replaced_by)) return fail(404, "not_found", msg("Pick one of their replies."));
+  if (rows.some((m) => !m.on_call)) return fail(409, "not_on_call", msg("Only a reply said on a call is voiced here."));
+  if (rows[0].paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   const character = await loadCharacter(db, rows[0].character_id);
-  if (!character) return fail(404, "not_found", "Pick one of their replies.");
+  if (!character) return fail(404, "not_found", msg("Pick one of their replies."));
   const words = rows
     .map((m, i) => spokenClause(m.text, character.name, i === 0))
     .filter(Boolean)
     .join(" ")
     .slice(0, CALL_VOICE_MAX_CHARS)
     .trim();
-  if (!words) return fail(422, "silent", "There's nothing to say out loud in that one.");
+  if (!words) return fail(422, "silent", msg("There's nothing to say out loud in that one."));
   // Checked when it was drawn; checked again before it's voiced, as voice notes are.
-  if (!checkFamilyTalk(rows.some((m) => m.painful) ? withoutHurtWords(words, { answer: true }) : words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
+  if (!checkFamilyTalk(rows.some((m) => m.painful) ? withoutHurtWords(words, { answer: true }) : words).ok || crisisIntent(words)) return fail(422, "refused", msg("That one can't be voiced."));
   for (const m of rows) {
-    if (await overLimit(db, "companion_call_voice_reply", m.id, CALL_VOICE_PER_REPLY, now)) return fail(429, "said", "That one's been said already.");
+    if (await overLimit(db, "companion_call_voice_reply", m.id, CALL_VOICE_PER_REPLY, now)) return fail(429, "said", msg("That one's been said already."));
   }
-  if (await overLimit(db, "companion_call_voice", userId, CALL_VOICE_LIMITS, now)) return fail(429, "rate_limited", "That's a lot of talking for now.");
+  if (await overLimit(db, "companion_call_voice", userId, CALL_VOICE_LIMITS, now)) return fail(429, "rate_limited", msg("That's a lot of talking for now."));
   if (opts.guestKey && (await overLimit(db, "companion_call_voice_guest", opts.guestKey, COMPANION_GUEST_IP_LIMITS, now))) {
-    return fail(429, "rate_limited", "That's a lot of talking from here for now.");
+    return fail(429, "rate_limited", msg("That's a lot of talking from here for now."));
   }
-  if (await overLimit(db, "companion_call_voice_all", "all", CALL_VOICE_ALL, now)) return fail(503, "busy", "Their voice is busy right now.");
+  if (await overLimit(db, "companion_call_voice_all", "all", CALL_VOICE_ALL, now)) return fail(503, "busy", msg("Their voice is busy right now."));
   const voice = auraVoiceFor(character);
   const started = Date.now();
   try {
@@ -105,6 +106,6 @@ export async function callVoice(
     // Never the words or the audio: what failed, and that the device's voice took over.
     console.error(`[companion-call-voice] Aura failed: ${err instanceof Error ? err.message.slice(0, 120) : "unknown"}`);
     track("companion_call", { stage: "voice", failed: true, guest: opts.guest || undefined });
-    return fail(503, "voice_down", "Their voice isn't working right now.");
+    return fail(503, "voice_down", msg("Their voice isn't working right now."));
   }
 }

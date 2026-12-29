@@ -11,6 +11,7 @@ import { readBytes } from "./object-store";
 import { shortName } from "./names";
 import { pgFlags } from "./pg-public";
 import { characterPortrait } from "./portraits";
+import { english, msg, told, type Sentence, type T, type Told } from "./i18n/translate";
 import { checkPgPictureText } from "./safety";
 import { siteUrl } from "./site";
 
@@ -110,12 +111,12 @@ export function tapeLineFor(c: Pick<Character, "name" | "persona">, seconds: Tap
 }
 
 /** An owner's own words for a take, tidied; or why they can't be filmed. */
-export function tapeWords(raw: string, seconds: TapeSeconds): { ok: true; line: string } | { ok: false; message: string } {
+export function tapeWords(raw: string, seconds: TapeSeconds): { ok: true; line: string } | ({ ok: false } & Told) {
   // Straight quotes inside the line would end the line in the prompt: the model reads what's between them as the words.
   const line = oneLine(raw).replace(/["“”]/g, "'");
-  if (line.length < TAPE_MIN_CHARS) return { ok: false, message: `Give them a little more to say: at least ${TAPE_MIN_CHARS} characters.` };
-  if (line.length > TAPE_MAX_CHARS[seconds]) return { ok: false, message: `That's too long to say in ${seconds} seconds: ${TAPE_MAX_CHARS[seconds]} characters at most.` };
-  if (!checkPgPictureText({ line }).ok) return { ok: false, message: "Those words don't fit the show: it's PG, with no real people's names." };
+  if (line.length < TAPE_MIN_CHARS) return { ok: false, ...told({ of: msg("Give them a little more to say: at least {n} characters."), with: { n: TAPE_MIN_CHARS } }) };
+  if (line.length > TAPE_MAX_CHARS[seconds]) return { ok: false, ...told({ of: msg("That's too long to say in {seconds} seconds: {n} characters at most."), with: { seconds, n: TAPE_MAX_CHARS[seconds] } }) };
+  if (!checkPgPictureText({ line }).ok) return { ok: false, message: msg("Those words don't fit the show: it's PG, with no real people's names.") };
   return { ok: true, line };
 }
 
@@ -149,16 +150,23 @@ export type TapeRow = {
 
 export const TAPE_COLS = `id, character_id, owner_id, status, seconds, line, own_words, request_id, status_url, response_url, tokens, free, pool, hold_day, held_usd, error, created_at`;
 
-const problemOf = (r: Pick<TapeRow, "status" | "tokens">): string | null =>
-  r.status === "failed"
-    ? `That take didn't come through.${r.tokens > 0 ? " Your tokens are back." : ""} Try again.`
-    : r.status === "refused"
-      ? `The show's picture check turned that take down.${r.tokens > 0 ? " Your tokens are back." : ""} Try other words.`
-      : r.status === "removed"
-        ? "The show took this tape down."
-        : null;
+/** What became of a take that never was a clip, or is one no longer. */
+function problemOf(r: Pick<TapeRow, "status" | "tokens">, t: T): string | null {
+  const paid = r.tokens > 0;
 
-export const tapeView = (r: TapeRow): TapeView => ({
+  switch (r.status) {
+    case "failed":
+      return paid ? t("That take didn't come through. Your tokens are back. Try again.") : t("That take didn't come through. Try again.");
+    case "refused":
+      return paid ? t("The show's picture check turned that take down. Your tokens are back. Try other words.") : t("The show's picture check turned that take down. Try other words.");
+    case "removed":
+      return t("The show took this tape down.");
+    default:
+      return null;
+  }
+}
+
+export const tapeView = (r: TapeRow, t: T = english): TapeView => ({
   id: r.id,
   status: r.status,
   seconds: r.seconds,
@@ -167,7 +175,7 @@ export const tapeView = (r: TapeRow): TapeView => ({
   free: r.free,
   tokens: r.tokens,
   url: r.status === "ready" ? tapeUrl(r.id) : null,
-  problem: problemOf(r),
+  problem: problemOf(r, t),
   created_at: new Date(r.created_at).toISOString(),
 });
 
@@ -176,15 +184,18 @@ export async function freeTapeUsed(db: Db, userId: string): Promise<boolean> {
   return (await db.query(`select 1 from audition_tapes where owner_id = $1 and free and status in ('making', 'ready', 'refused', 'removed') limit 1`, [userId])).rows.length > 0;
 }
 
-/** Why this character's sheet keeps it off camera, in words for its owner; null when it doesn't. */
-export function tapeSheetBlock(c: Character): string | null {
+/** Why this character's sheet keeps it off camera, for its owner; null when it doesn't. */
+export function tapeSheetBlock(c: Character): Sentence | null {
   if (c.house) return null;
   const flags = pgFlags({ bio: c.bio, want: c.persona.want, dealbreaker: c.dealbreaker, appearance: c.look.appearance, voice: c.voice, traits: c.persona.traits, extras: c.extras });
-  return flags.length ? `${c.name}'s public sheet has to fit the PG show before a tape can be filmed. Edit the sheet first.` : null;
+  return flags.length ? { of: msg("{name}'s public sheet has to fit the PG show before a tape can be filmed. Edit the sheet first."), with: { name: c.name } } : null;
 }
 
 /** What a character with no portrait to film from is told. */
-export const tapeNeedsFace = (name: string): string => `A tape is filmed from ${name}'s portrait: it needs an approved one first.`;
+export const tapeNeedsFace = (name: string): Sentence => ({ of: msg("A tape is filmed from {name}'s portrait: it needs an approved one first."), with: { name } });
+
+/** What anybody is told while no tapes are being filmed. */
+export const TAPES_OFF: Sentence = { of: msg("Audition tapes aren't being filmed right now.") };
 
 /** Whether they have a face to film from: the house cast's reviewed portrait, or an approved PG portrait of their own. */
 async function hasFace(db: Db, c: Pick<Character, "id">): Promise<boolean> {
@@ -196,9 +207,10 @@ async function hasFace(db: Db, c: Pick<Character, "id">): Promise<boolean> {
 
 /**
  * The owner's panel for a character already loaded and known to be theirs (the character's page has both): their tapes
- * of it and what the next one costs. One round trip, whatever it reads. An admin sees every take of the character.
+ * of it and what the next one costs. One round trip, whatever it reads. An admin sees every take of the character. `t` is
+ * the owner's language: the panel shows these sentences as they come.
  */
-export async function tapeStateFor(db: Db, userId: string, c: Character, env: Env = process.env): Promise<TapeState> {
+export async function tapeStateFor(db: Db, userId: string, c: Character, t: T = english, env: Env = process.env): Promise<TapeState> {
   const [admin, { rows }, used, face, spent] = await Promise.all([
     isAdmin(db, userId),
     db.query<TapeRow>(`select ${TAPE_COLS} from audition_tapes where character_id = $1 order by created_at desc limit 24`, [c.id]),
@@ -209,9 +221,11 @@ export async function tapeStateFor(db: Db, userId: string, c: Character, env: En
   const budget = tapeBudgets("free", env);
   const freeLeft = spent.free.today + tapeCost(10) <= budget.day + 1e-9 && spent.free.month + tapeCost(10) <= budget.month + 1e-9;
   const off = tapesOff(admin, env);
-  const views = rows.filter((r) => admin || r.owner_id === userId).slice(0, 12).map(tapeView);
+  const views = rows.filter((r) => admin || r.owner_id === userId).slice(0, 12).map((r) => tapeView(r, t));
+  const block = off ? TAPES_OFF : (tapeSheetBlock(c) ?? (face ? null : tapeNeedsFace(c.name)));
+
   return {
-    blocked: off ? "Audition tapes aren't being filmed right now." : (tapeSheetBlock(c) ?? (face ? null : tapeNeedsFace(c.name))),
+    blocked: block && t(block.of, block.with),
     name: c.name,
     making: views.find((v) => v.status === "making") ?? null,
     // The takes that came through, and a failed one only while it's the newest (so its reason is read once).
@@ -226,10 +240,10 @@ export async function tapeStateFor(db: Db, userId: string, c: Character, env: En
 }
 
 /** The owner's panel by the character's id: null when it isn't theirs to film (an admin may film any character). */
-export async function tapeState(db: Db, userId: string, characterId: string, env: Env = process.env): Promise<TapeState | null> {
+export async function tapeState(db: Db, userId: string, characterId: string, t: T = english, env: Env = process.env): Promise<TapeState | null> {
   const [admin, c] = await Promise.all([isAdmin(db, userId), loadCharacter(db, characterId, userId)]);
   if (!c || (c.ownerId !== userId && !admin)) return null;
-  return tapeStateFor(db, userId, c, env);
+  return tapeStateFor(db, userId, c, t, env);
 }
 
 /** A character's newest tape that came through, for anyone who may see the character (the page decides that). */

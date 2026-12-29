@@ -14,14 +14,14 @@ export default function PlacePicker({
   onPick,
   onClose,
   busy,
-  title = "Where are you two?",
+  title,
 }: {
   places: readonly VenueId[];
   current: VenueId | null;
   onPick: (place: VenueId) => void;
   onClose: () => void;
   busy: boolean;
-  title?: string;
+  title: string;
 }) {
   const t = useT();
   return (
@@ -48,7 +48,7 @@ export default function PlacePicker({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- the show's own reviewed backdrops */}
                 {photo && <img src={photo} alt="" loading="lazy" decoding="async" />}
-                <span>{venue(id).name}</span>
+                <span>{t(venue(id).name)}</span>
               </button>
             </li>
           );

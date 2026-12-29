@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadedBy, ROOT, specs, wayTo } from "./import-graph";
+import { loadedBy, ROOT, specs, wayTo } from "../scripts/import-graph";
 
 /** The files vitest runs before each test file, as its config names them. */
 const SETUP = [...readFileSync(join(ROOT, "vitest.config.mts"), "utf8").matchAll(/"(tests\/setup-[\w-]+\.ts)"/g)].map((m) => m[1]);

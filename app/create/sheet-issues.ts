@@ -8,7 +8,11 @@
  * (lib/extras.ts extrasFields plus the core sheet) has a place here; the test fails when a new one doesn't.
  */
 import { promptLabel, sampleLineLabel, tellLabel, TEXT_DETAILS, TEXT_DETAIL_KEYS, type CharacterExtras, type TextDetail } from "@/lib/extras";
+import { clientMsg, english, type T } from "@/lib/i18n/translate";
+import { labelIn, type Label } from "@/lib/i18n/words";
+import { KIND_FIELD } from "@/lib/kinds";
 import { sheetPgMatch, type RejectReason } from "@/lib/safety";
+import { CHARACTER_REJECTION_MESSAGES } from "@/lib/safety-reasons";
 
 /** The builder's steps a sheet text can be on (CreateWizard's S, by name). */
 export type IssueStep = "identity" | "voice" | "look" | "details" | "facts" | "deeper";
@@ -20,6 +24,7 @@ export type FieldPlace = {
   /** The server's field name (lib/safety.ts SafetyResult.field), so a refusal from the server finds its place too. */
   field: string;
   step: IssueStep;
+  /** What its box is called on the form, in the reader's language. */
   label: string;
 };
 
@@ -45,74 +50,79 @@ const ON_LOOK: readonly TextDetail[] = ["style", "signature_item"];
 /** The selector that finds a place's input (a chip has no input: it carries data-issue instead). */
 export const selectorOf = (key: string) => `[name="${key}"], [data-issue="${key}"]`;
 
+/** Boxes whose name is another thing elsewhere on the site: what a pair wants, a voice out loud, light or dark mode. */
+const WANT: Label = { label: "What they want", whole: clientMsg("What they want from a date") }; // i18n-ok: its `whole` is translated
+const THEIR_VOICE: Label = { label: "Their voice", whole: clientMsg("How they talk") }; // i18n-ok: its `whole` is translated
+export const APPEARANCE: Label = { label: "Appearance", whole: clientMsg("Their appearance") }; // i18n-ok: its `whole` is translated
+
 /** Every text on the draft with its place, in the order the form shows them. Blank texts are left out. */
-export function placedTexts(d: SheetDraft): (FieldPlace & { text: string })[] {
+export function placedTexts(d: SheetDraft, t: T = english): (FieldPlace & { text: string })[] {
   const out: (FieldPlace & { text: string })[] = [];
   const put = (key: string, field: string, step: IssueStep, label: string, text: string | undefined) => {
     if (text?.trim()) out.push({ key, field, step, label, text });
   };
   const e = d.extras;
-  put("name", "name", "identity", "Name", d.name);
-  put("bio", "bio", "identity", "Bio", d.bio);
-  d.traits.forEach((t, i) => put(`trait${i + 1}`, "traits", "identity", `Trait ${i + 1}`, t));
-  put("want", "want", "identity", "What they want", d.want);
-  put("dealbreaker", "dealbreaker", "identity", "Dealbreaker", d.dealbreaker);
-  put("voice", "voice", "voice", "Their voice", d.voice);
-  for (const [id, text] of Object.entries(e.lines ?? {})) put(`line_${id}`, "lines", "voice", sampleLineLabel(id), text);
-  for (const [id, text] of Object.entries(e.tells ?? {})) put(`tell_${id}`, "tells", "voice", tellLabel(id), text);
-  (e.never_says ?? []).forEach((t, i) => put(`never_${i}`, "never_says", "voice", "Never says", t));
-  put("appearance", "appearance", "look", "Appearance", d.appearance);
-  for (const k of ON_LOOK) put(`extra_${k}`, k, "look", TEXT_DETAILS[k].label, e[k]);
-  (e.prompts ?? []).forEach((p, i) => put(`extra_prompt_${i}`, "prompts", "details", promptLabel(p.id).replace(/…$/, ""), p.answer));
-  (e.hobbies ?? []).forEach((h, i) => put(`hobby_${i}`, "hobbies", "details", "Interest", h));
-  put("extra_kind_label", "kind_label", "details", "What they are", e.kind_label);
-  for (const k of TEXT_DETAIL_KEYS) if (!ON_LOOK.includes(k)) put(`extra_${k}`, k, "details", TEXT_DETAILS[k].label, e[k]);
-  put("this_week", "this_week", "details", "What's new this week", d.week);
+  put("name", "name", "identity", t(clientMsg("Name")), d.name);
+  put("bio", "bio", "identity", t(clientMsg("Bio")), d.bio);
+  d.traits.forEach((trait, i) => put(`trait${i + 1}`, "traits", "identity", t(clientMsg("Trait {n}"), { n: i + 1 }), trait));
+  put("want", "want", "identity", labelIn(t, WANT), d.want);
+  put("dealbreaker", "dealbreaker", "identity", t(clientMsg("Dealbreaker")), d.dealbreaker);
+  put("voice", "voice", "voice", labelIn(t, THEIR_VOICE), d.voice);
+
+  for (const [id, text] of Object.entries(e.lines ?? {})) put(`line_${id}`, "lines", "voice", t(sampleLineLabel(id)), text);
+
+  for (const [id, text] of Object.entries(e.tells ?? {})) put(`tell_${id}`, "tells", "voice", t(tellLabel(id)), text);
+  (e.never_says ?? []).forEach((said, i) => put(`never_${i}`, "never_says", "voice", t(clientMsg("Never says")), said));
+  put("appearance", "appearance", "look", labelIn(t, APPEARANCE), d.appearance);
+
+  for (const k of ON_LOOK) put(`extra_${k}`, k, "look", labelIn(t, TEXT_DETAILS[k]), e[k]);
+  (e.prompts ?? []).forEach((p, i) => put(`extra_prompt_${i}`, "prompts", "details", t(promptLabel(p.id)).replace(/…$/, ""), p.answer));
+  (e.hobbies ?? []).forEach((h, i) => put(`hobby_${i}`, "hobbies", "details", t(clientMsg("Interest")), h));
+  put("extra_kind_label", "kind_label", "details", labelIn(t, KIND_FIELD), e.kind_label);
+
+  for (const k of TEXT_DETAIL_KEYS) if (!ON_LOOK.includes(k)) put(`extra_${k}`, k, "details", labelIn(t, TEXT_DETAILS[k]), e[k]);
+  put("this_week", "this_week", "details", t(clientMsg("What's new this week")), d.week);
   (e.facts ?? []).forEach((f, i) => {
-    put(`fact_label_${i}`, "facts", "facts", `Fact ${i + 1}`, f.label);
-    put(`fact_value_${i}`, "facts", "facts", f.label.trim() ? f.label.trim() : `Fact ${i + 1}`, f.value);
+    const fact = t(clientMsg("Fact {n}"), { n: i + 1 });
+    put(`fact_label_${i}`, "facts", "facts", fact, f.label);
+    put(`fact_value_${i}`, "facts", "facts", f.label.trim() ? f.label.trim() : fact, f.value);
   });
-  (e.hot_takes ?? []).forEach((t, i) => put(`hot_take_${i}`, "hot_takes", "deeper", "Hot take", t));
-  d.hiding.forEach((t, i) => put(`hiding_${i}`, "hiding", "deeper", "What they're hiding", t));
-  put("baggage", "baggage", "deeper", "Their last relationship", e.baggage);
-  put("wins_them_over", "wins_them_over", "deeper", "What wins them over", e.wins_them_over);
+  (e.hot_takes ?? []).forEach((take, i) => put(`hot_take_${i}`, "hot_takes", "deeper", t(clientMsg("Hot take")), take));
+  d.hiding.forEach((secret, i) => put(`hiding_${i}`, "hiding", "deeper", t(clientMsg("What they're hiding")), secret));
+  put("baggage", "baggage", "deeper", t(clientMsg("Their last relationship")), e.baggage);
+  put("wins_them_over", "wins_them_over", "deeper", t(clientMsg("What wins them over")), e.wins_them_over);
+
   return out;
 }
 
-/** What the person reads under the field: the rule it crossed, with the words that did it. */
-export function issueMessage(reason: RejectReason, phrase: string | null): string {
-  const said = phrase ? ` “${phrase}”` : "";
-  switch (reason) {
-    case "innuendo":
-      return `Reads as bedroom talk for the PG show:${said}. Hint at it instead; After Dark has its own settings.`;
-    case "sexual":
-      return `Too sexual for the PG show:${said}.`;
-    case "minor":
-      return `Suggests someone under 18:${said}. Characters are adults, with nothing hinting otherwise.`;
-    case "real_person":
-      return `Names or copies a real person or an existing character:${said}. Characters must be original.`;
-    case "language":
-      return "After Dark is English-only for now.";
-    case "unread":
-      return "We couldn't check this language just now. Try again in a minute.";
-    case "hate":
-      return `Reads as hate speech:${said}. Trash talk is fine; attacking people for who they are isn't.`;
-    case "threat":
-      return `Reads as a threat or telling someone to hurt themselves:${said}.`;
-    case "personal_info":
-      return `Looks like personal info:${said}. Leave out phone numbers, emails and addresses.`;
-    case "injection":
-      return `Reads as instructions to an AI:${said}. Write it in the character's own words.`;
-  }
-}
+/** The rule a text crossed, with the words that did it. */
+const CROSSED: Record<RejectReason, string> = {
+  innuendo: clientMsg("Reads as bedroom talk for the PG show: “{phrase}”. Hint at it instead; After Dark has its own settings."),
+  sexual: clientMsg("Too sexual for the PG show: “{phrase}”."),
+  minor: clientMsg("Suggests someone under 18: “{phrase}”. Characters are adults, with nothing hinting otherwise."),
+  real_person: clientMsg("Names or copies a real person or an existing character: “{phrase}”. Characters must be original."),
+  hate: clientMsg("Reads as hate speech: “{phrase}”. Trash talk is fine; attacking people for who they are isn't."),
+  threat: clientMsg("Reads as a threat or telling someone to hurt themselves: “{phrase}”."),
+  personal_info: clientMsg("Looks like personal info: “{phrase}”. Leave out phone numbers, emails and addresses."),
+  injection: clientMsg("Reads as instructions to an AI: “{phrase}”. Write it in the character's own words."),
+  unread: clientMsg("We couldn't check this language just now. Try again in a minute."),
+  language: CHARACTER_REJECTION_MESSAGES.language,
+};
+
+/** What the person reads under the field: the rule it crossed, with the words that did it when they're known. */
+export const issueMessage = (reason: RejectReason, phrase: string | null, t: T = english): string =>
+  phrase ? t(CROSSED[reason], { phrase }) : t(CHARACTER_REJECTION_MESSAGES[reason]);
 
 /** Every text on the draft the PG show's sheet check refuses, in the order the form shows them. */
-export function sheetIssues(d: SheetDraft): FormIssue[] {
+export function sheetIssues(d: SheetDraft, t: T = english): FormIssue[] {
   const out: FormIssue[] = [];
-  for (const p of placedTexts(d)) {
+
+  for (const p of placedTexts(d, t)) {
     const hit = sheetPgMatch(p.text, p.field);
-    if (hit) out.push({ key: p.key, field: p.field, step: p.step, label: p.label, reason: hit.reason, phrase: hit.phrase, message: issueMessage(hit.reason, hit.phrase) });
+
+    if (hit) out.push({ key: p.key, field: p.field, step: p.step, label: p.label, reason: hit.reason, phrase: hit.phrase, message: issueMessage(hit.reason, hit.phrase, t) });
   }
+
   return out;
 }
 
@@ -120,24 +130,30 @@ export function sheetIssues(d: SheetDraft): FormIssue[] {
 export function placeServerIssues(
   d: SheetDraft,
   body: { reason?: unknown; field?: unknown; message?: unknown; issues?: unknown },
+  t: T = english,
 ): FormIssue[] {
-  const placed = placedTexts(d);
-  const fallbackMessage = typeof body.message === "string" ? body.message : "This doesn't pass the show's check.";
+  const placed = placedTexts(d, t);
+  const fallbackMessage = t(typeof body.message === "string" ? body.message : clientMsg("This doesn't pass the show's check."));
   const find = (field: string, index: number) => placed.filter((p) => p.field === field)[index] ?? placed.find((p) => p.field === field);
   const list = Array.isArray(body.issues) ? (body.issues as { field?: unknown; index?: unknown; reason?: unknown; phrase?: unknown }[]) : [];
   const out: FormIssue[] = [];
+
   for (const it of list) {
     if (typeof it.field !== "string") continue;
     const place = find(it.field, typeof it.index === "number" ? it.index : 0);
+
     if (!place || out.some((o) => o.key === place.key)) continue;
     const reason = (typeof it.reason === "string" ? it.reason : "innuendo") as RejectReason;
     const phrase = typeof it.phrase === "string" ? it.phrase : null;
-    out.push({ key: place.key, field: place.field, step: place.step, label: place.label, reason, phrase, message: issueMessage(reason, phrase) });
+    out.push({ key: place.key, field: place.field, step: place.step, label: place.label, reason, phrase, message: issueMessage(reason, phrase, t) });
   }
+
   if (out.length === 0 && typeof body.field === "string") {
     // Only the first field (a translation the server read, or an older server): the field's first text carries it.
     const place = find(body.field, 0);
+
     if (place) out.push({ key: place.key, field: place.field, step: place.step, label: place.label, reason: (body.reason as RejectReason) ?? "innuendo", phrase: null, message: fallbackMessage });
   }
+
   return out;
 }

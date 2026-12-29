@@ -2,6 +2,7 @@ import { z } from "zod";
 import { companionIdeas } from "@/lib/companion-ideas";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { turnAway } from "../../../refusal";
 import { companionRefusal } from "../../access";
 
 // Drawn per request (one small call to the companion's writer when none are kept yet), never cached.
@@ -30,9 +31,6 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   if (refused) return refused;
   const input = parseBody(Input, await readJson(req).catch(() => ({})), "invalid_request");
   const r = await companionIdeas(db, sess.userId, id, { again: input.again === true, guest: !sess.authenticated });
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return turnAway(sess, r);
   return json({ for: r.for, ideas: r.ideas, more: r.more }, 200, sess);
 });

@@ -5,6 +5,7 @@ import { useState } from "react";
 import Avatar from "@/app/Avatar";
 import CharacterName from "@/app/CharacterName";
 import Pager from "@/app/Pager";
+import { labelIn } from "@/lib/i18n/words";
 import { ORIGIN_LABEL } from "@/lib/origin";
 import { pageOf } from "@/lib/paging";
 import { clusterLine, type ClusterName } from "@/lib/social/cluster-names";
@@ -164,7 +165,7 @@ export default function LensPanel({ lens, selection, nodes, edges, onClose, onFo
               <p className="muted small">{t("Private: their creator keeps them to themselves.")}</p>
             ) : (
               <p className="muted small">
-                {fillNodes((ties === 1 ? t("{x} {x2}{ties} tie in {view}") : t("{x} {x2}{ties} ties in {view}")), { x: node.kind_label && <span className="badge">{node.kind_label}</span>, x2: node.origin ? `${ORIGIN_LABEL[node.origin]} · ` : "", ties, view })}
+                {fillNodes((ties === 1 ? t("{x} {x2}{ties} tie in {view}") : t("{x} {x2}{ties} ties in {view}")), { x: node.kind_label && <span className="badge">{node.kind_label}</span>, x2: node.origin ? `${labelIn(t, ORIGIN_LABEL[node.origin])} · ` : "", ties, view })}
               </p>
             )}
             {colorBy === "community" && node.community !== null && (

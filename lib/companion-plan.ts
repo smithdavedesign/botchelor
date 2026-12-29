@@ -15,6 +15,7 @@ import { wayBackOpen } from "./way-back";
 type Env = Record<string, string | undefined>;
 
 import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, COMPANION_WAY_BACK_REPLIES, companionGuestReplies } from "./companion-shared";
+import { msg, told, type Sentence, type Told } from "./i18n/translate";
 
 export { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY };
 /** Every free reply in a UTC day, across everyone: about $3 on DeepSeek at the most. */
@@ -119,7 +120,7 @@ export async function companionAllowance(
 
     return allowance;
   }
-  const [plan, admin] = await Promise.all([planState(db, userId, "companion", now), isAdmin(db, userId)]);
+  const [plan, admin, usedToday] = await Promise.all([planState(db, userId, "companion", now), isAdmin(db, userId), used(db, userId, dayOf(now))]);
   const perDay = companionFreePerDay(env);
   const unlimited = plan.active || admin;
   return {
@@ -128,7 +129,7 @@ export async function companionAllowance(
     plan: plan.status,
     plan_ends: plan.active ? plan.period_end : null,
     per_day: perDay,
-    left: unlimited ? null : Math.max(0, perDay - (await used(db, userId, dayOf(now)))),
+    left: unlimited ? null : Math.max(0, perDay - usedToday),
     resets_at: nextDay(now),
     price: planPrice("companion", env),
     on_sale: planLink("companion", env) !== null,
@@ -136,68 +137,102 @@ export async function companionAllowance(
   };
 }
 
+/** `allowance`: where they stand now that it's counted, or as they stood when it was refused. */
 export type ReplyTicket =
-  | { ok: true; free: boolean; day: string; counted: boolean }
-  | { ok: false; status: number; error: "free_used_up" | "free_busy" | "fair_use" | "guest_used_up"; message: string; allowance: CompanionAllowance };
+  | { ok: true; free: boolean; day: string; counted: boolean; allowance: CompanionAllowance }
+  | ({ ok: false; status: number; error: "free_used_up" | "free_busy" | "fair_use" | "guest_used_up"; allowance: CompanionAllowance } & Told);
 
-const bump = (db: Db, userId: string, day: string, cap: number | null) =>
-  db.query(
-    cap === null
-      ? `insert into companion_usage as u (user_id, day, replies) values ($1, $2, 1)
-         on conflict (user_id, day) do update set replies = u.replies + 1 returning replies`
-      : `insert into companion_usage as u (user_id, day, replies) values ($1, $2, 1)
-         on conflict (user_id, day) do update set replies = u.replies + 1 where u.replies < $3 returning replies`,
-    cap === null ? [userId, day] : [userId, day, cap],
+/**
+ * Counts a free reply, theirs under `cap` (null: none) and then everybody's under `all`, in one round, since a reply
+ * waits for it. What each stands at now, null for one that was full; everybody's is only counted when theirs was.
+ */
+async function countFree(db: Db, userId: string, day: string, cap: number | null, all: number): Promise<{ theirs: number | null; everyones: number | null }> {
+  const { rows } = await db.query<{ theirs: number | null; everyones: number | null }>(
+    `with theirs as (
+       insert into companion_usage as u (user_id, day, replies) values ($1, $2, 1)
+       on conflict (user_id, day) do update set replies = u.replies + 1 where $3::int is null or u.replies < $3 returning replies
+     ), everyones as (
+       insert into companion_usage as u (user_id, day, replies) select $4::text, $2::date, 1 from theirs
+       on conflict (user_id, day) do update set replies = u.replies + 1 where u.replies < $5 returning replies
+     )
+     select (select replies from theirs) as theirs, (select replies from everyones) as everyones`,
+    [userId, day, cap, EVERYONE, all],
   );
-const unbump = (db: Db, userId: string, day: string) =>
+
+  return rows[0] ?? { theirs: null, everyones: null };
+}
+
+/** Counts a plan member's reply, unless this month's have reached the plan's fair use: false when they have. */
+async function countOnPlan(db: Db, userId: string, day: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `insert into companion_usage as u (user_id, day, replies)
+     select $1::text, $2::date, 1
+      where (select coalesce(sum(replies), 0) from companion_usage where user_id = $1 and day >= date_trunc('month', $2::date)) < $3
+     on conflict (user_id, day) do update set replies = u.replies + 1 returning replies`,
+    [userId, day, COMPANION_FAIR_USE_PER_MONTH],
+  );
+
+  return rows.length > 0;
+}
+
+const uncount = (db: Db, userId: string, day: string) =>
   db.query(`update companion_usage set replies = replies - 1 where user_id = $1 and day = $2 and replies > 0`, [userId, day]);
+
+const ALL_USED_UP: Sentence = { of: msg("Free replies are used up across Botchelor for today. They come back at midnight UTC.") };
 
 /**
  * Takes one reply before it's drawn: counted for the plan's fair use, or out of today's free ones (and the free tier's
  * ceiling). `offer: false` leaves the plan and its price out of a refusal, for an app whose rules bar selling it there
- * (lib/telegram.ts). Refused before anything is sent, never in the middle of a reply. Refusals are 4xx (402 used up, 429 busy or
- * fair use): a 503 reached people as Cloudflare's bare 504, offer and all (docs/hosting.md, 2026-12-09 site audit).
+ * (lib/telegram.ts). `allowance`: where they stand, when it's been read already. Refused before anything is sent, never
+ * in the middle of a reply. Refusals are 4xx (402 used up, 429 busy or fair use): a 503 reached people as Cloudflare's
+ * bare 504, offer and all (docs/hosting.md, 2026-12-09 site audit).
  */
-export async function takeReply(db: Db, userId: string, now: Date = new Date(), env: Env = process.env, opts: { guest?: boolean; offer?: boolean } = {}): Promise<ReplyTicket> {
+export async function takeReply(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+  env: Env = process.env,
+  opts: { guest?: boolean; offer?: boolean; allowance?: CompanionAllowance } = {},
+): Promise<ReplyTicket> {
   const day = dayOf(now);
-  const allowance = await companionAllowance(db, userId, now, env, opts);
-  if (opts.guest) {
-    if (!allowance.left) {
-      return {
-        ok: false,
-        status: 402,
-        error: "guest_used_up",
-        allowance,
-        message: `That's the ${allowance.per_day} free replies without an account. A free account keeps the conversation going, and everything you said is kept.`,
-      };
-    }
-    await bump(db, userId, day, null);
-    if (!(await bump(db, EVERYONE, day, companionFreeAllPerDay(env))).rows.length) {
-      await unbump(db, userId, day);
-      return { ok: false, status: 429, error: "free_busy", allowance, message: "Free replies are used up across Botchelor for today. They come back at midnight UTC." };
-    }
-    return { ok: true, free: true, day, counted: true };
-  }
-  if (allowance.admin) return { ok: true, free: false, day, counted: false };
+  const allowance = opts.allowance ?? (await companionAllowance(db, userId, now, env, opts));
+
+  if (allowance.admin) return { ok: true, free: false, day, counted: false, allowance };
+
   if (allowance.unlimited) {
-    const month = (await db.query<{ n: number }>(`select coalesce(sum(replies), 0)::int as n from companion_usage where user_id = $1 and day >= date_trunc('month', $2::date)`, [userId, day])).rows[0]?.n ?? 0;
-    if (month >= COMPANION_FAIR_USE_PER_MONTH) {
-      return { ok: false, status: 429, error: "fair_use", allowance, message: `That's ${COMPANION_FAIR_USE_PER_MONTH.toLocaleString("en-US")} messages this month, the plan's fair use. It starts again on the 1st.` };
-    }
-    await bump(db, userId, day, null);
-    return { ok: true, free: false, day, counted: true };
+    if (await countOnPlan(db, userId, day)) return { ok: true, free: false, day, counted: true, allowance };
+
+    return { ok: false, status: 429, error: "fair_use", allowance, ...told({ of: msg("That's {n} messages this month, the plan's fair use. It starts again on the 1st."), with: { n: COMPANION_FAIR_USE_PER_MONTH } }) };
   }
-  const perDay = companionFreePerDay(env);
-  const usedUp = { ok: false as const, status: 402, error: "free_used_up" as const, allowance: { ...allowance, left: 0 } };
-  const offer = allowance.on_sale && opts.offer !== false ? ` Or the Companion Plan (${allowance.price}) has no daily limit.` : "";
-  if (perDay === 0 || !(await bump(db, userId, day, perDay)).rows.length) {
-    return { ...usedUp, message: `That's today's ${perDay} free replies. They come back at midnight UTC.${offer}` };
+
+  // A guest's are a handful in all, so the allowance is what stops them; an account's day has a cap the count itself holds.
+  const perDay = allowance.per_day;
+  const offer: Sentence[] = !opts.guest && allowance.on_sale && opts.offer !== false ? [{ of: msg("The Companion Plan ({price}) has no daily limit."), with: { price: allowance.price } }] : [];
+  const usedUp = (): ReplyTicket =>
+    opts.guest
+      ? {
+          ok: false,
+          status: 402,
+          error: "guest_used_up",
+          allowance,
+          ...told({ of: msg("That's the {n} free replies without an account. A free account keeps the conversation going, and everything you said is kept."), with: { n: perDay } }),
+        }
+      : { ok: false, status: 402, error: "free_used_up", allowance: { ...allowance, left: 0 }, ...told({ of: msg("That's today's {n} free replies. They come back at midnight UTC."), with: { n: perDay } }, ...offer) };
+
+  if (opts.guest ? !allowance.left : perDay === 0) return usedUp();
+  const { theirs, everyones } = await countFree(db, userId, day, opts.guest ? null : perDay, companionFreeAllPerDay(env));
+
+  if (theirs === null) return usedUp();
+
+  if (everyones === null) {
+    await uncount(db, userId, day);
+
+    return { ok: false, status: 429, error: "free_busy", allowance, ...told(ALL_USED_UP, ...offer) };
   }
-  if (!(await bump(db, EVERYONE, day, companionFreeAllPerDay(env))).rows.length) {
-    await unbump(db, userId, day);
-    return { ok: false, status: 429, error: "free_busy", allowance, message: `Free replies are used up across Botchelor for today. They come back at midnight UTC.${offer}` };
-  }
-  return { ok: true, free: true, day, counted: true };
+
+  const left = opts.guest ? (allowance.left ?? 0) - 1 : perDay - theirs;
+
+  return { ok: true, free: true, day, counted: true, allowance: { ...allowance, left: Math.max(0, left) } };
 }
 
 /** Reply counts matter for today and this month's fair use: kept through last month, then they go (the daily job). */
@@ -208,6 +243,6 @@ export async function pruneCompanionUsage(db: Db, now: Date = new Date()): Promi
 /** Gives a reply back when none came. */
 export async function giveBackReply(db: Db, userId: string, ticket: Extract<ReplyTicket, { ok: true }>): Promise<void> {
   if (!ticket.counted) return;
-  await unbump(db, userId, ticket.day);
-  if (ticket.free) await unbump(db, EVERYONE, ticket.day);
+  await uncount(db, userId, ticket.day);
+  if (ticket.free) await uncount(db, EVERYONE, ticket.day);
 }

@@ -15,6 +15,8 @@ import { takeOffShow } from "@/lib/off-show";
 import { schedulePortrait } from "@/lib/default-portraits";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { handle, isMcpCall, json, parseBody, readJson, session } from "@/lib/http";
+import { askedT } from "@/lib/i18n/server";
+import { clientMsg } from "@/lib/i18n/translate";
 import { PRONOUNS, VOICE_MAX } from "@/lib/rules";
 import { sheetRejection, type CheckedSheet } from "@/lib/sheet-check";
 import { scheduleWelcome } from "@/lib/welcome";
@@ -47,7 +49,7 @@ const text = (max: number, min = 1) => z.string().trim().min(min, "Required.").m
 const Patch = z
   .object({
     name: text(NAME_MAX).refine((s) => nameWords(s) <= NAME_MAX_WORDS, `At most ${NAME_MAX_WORDS} words.`).optional(),
-    age: z.number().int().min(MIN_AGE, "Characters must be adults (18+).").max(MAX_AGE, `At most ${MAX_AGE}.`).optional(),
+    age: z.number().int(clientMsg("Age must be a whole number.")).min(MIN_AGE, "Characters must be adults (18+).").max(MAX_AGE, clientMsg("At most 1000.")).optional(),
     bio: text(BIO_MAX).optional(),
     traits: z.array(text(TRAIT_MAX)).length(3, "Give exactly three traits.").optional(),
     want: text(WANT_MAX).optional(),
@@ -160,6 +162,7 @@ const SWITCH_READS = new Set(["name", "age", "bio", "traits", "want", "dealbreak
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
+  const t = askedT(req);
   const db = await getDb();
   const was = (await loadDaters(db, [id])).get(id);
   if (!was || was.is_house || was.owner_id !== sess.userId) return json({ error: "character_not_found" }, 404, sess);
@@ -182,7 +185,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     const locked = SHEET_LOCKED.filter((k) => k in input);
     if (locked.length) {
       return json(
-        { error: "on_the_cast", field: locked[0], message: "It's on this month's cast, so its sheet is locked until the month ends. Take it off the show from its page to edit it." },
+        { error: "on_the_cast", field: locked[0], message: t("It's on this month's cast, so its sheet is locked until the month ends. Take it off the show from its page to edit it.") },
         409,
         sess,
       );
@@ -201,7 +204,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     ).rows[0];
     sheet = { ...saved, hiding: (await ownSecrets(db, id)).map((s) => s.secret), ...sheet };
   }
-  const rejected = await sheetRejection(sheet, sess.userId);
+  const rejected = await sheetRejection(sheet, sess.userId, t);
   if (rejected) return json(rejected, 422, sess);
   // #2897 (the 2026-12-10-0054 run: a rename mid-date left the episode with both names): a rename waits while one of its
   // dates is being made or performed, since that date's words are written with the name of the time.
@@ -215,7 +218,12 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     ).rows[0];
     if (making)
       return json(
-        { error: "date_in_progress", field: "name", episode_id: making.id, message: `${making.name} is on a date that's still being made or performed (${making.id}): rename it once that date is done. Nothing was changed.` },
+        {
+          error: "date_in_progress",
+          field: "name",
+          episode_id: making.id,
+          message: t("{name} is on a date that's still being made or performed ({id}): rename it once that date is done. Nothing was changed.", { name: making.name, id: making.id }),
+        },
         409,
         sess,
       );
@@ -240,7 +248,10 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     ).rows[0]?.taken;
     if (taken && after !== "open") {
       return json(
-        { error: "taken", message: 'They\'re with someone and want one partner. Set them to more than one first (agents: partner_style: "open" in the same update_character call).' },
+        {
+          error: "taken",
+          message: t("They're with someone and want one partner. Set them to more than one first (agents: partner_style: \"open\" in the same update_character call)."),
+        },
         409,
         sess,
       );
@@ -303,7 +314,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       if (hasSignals) await saveSoul(db, id, soul, false);
       else await db.query("delete from souls where character_id = $1", [id]);
     } else {
-      await assertSafeSoul(soul);
+      await assertSafeSoul(soul, t);
       await saveSoul(db, id, soul, (input.soul as { local_only?: boolean }).local_only ?? false);
     }
   }

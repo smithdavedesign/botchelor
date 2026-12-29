@@ -1,0 +1,1040 @@
+/* The relationship chart maker (ChartMaker.tsx). On a phone: the chart, its tools stuck to the foot of the screen, a panel
+   that rises over them for whatever was touched, and the rest below. From 900px on the chart stands on the left and stays
+   in sight, and everything else is beside it (reveal.ts SIDE_BY_SIDE). What lies over the chart wears the chart's own
+   colours, day or night (--c-…, Stage.tsx), whichever the page's are. */
+
+/* ---------------- parts the page's own buttons and circles are made of ---------------- */
+.plain {
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-weight: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.plain:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+.plain:disabled {
+  cursor: default;
+}
+
+/* A kind of feeling's colour, on the light page and on the dark one. */
+.tinted {
+  --k: var(--day);
+}
+:root[data-theme="dark"] .tinted {
+  --k: var(--night);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tinted {
+    --k: var(--night);
+  }
+}
+
+.sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--k);
+  color: var(--card);
+}
+.sign svg {
+  width: 68%;
+  height: 68%;
+}
+
+.disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--light), var(--deep));
+  color: var(--on-photo);
+  font-family: var(--font-display), Georgia, serif;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+.disc img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.row + .row {
+  margin-top: 0.65rem;
+}
+.wrap {
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+.wrap > button {
+  margin-top: 0;
+}
+.grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.last {
+  margin-left: auto;
+}
+
+/* ---------------- the page ---------------- */
+.maker {
+  /* What a phone's keyboard covers of the screen (reveal.ts), and how much of its foot the tab bar has. */
+  --kb: 0px;
+  --foot: 0px;
+  --tools-h: 4.1rem;
+  display: flex;
+  flex-direction: column;
+  max-width: 36rem;
+  margin: 0 auto;
+}
+@media (max-width: 720px) {
+  .maker {
+    --foot: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+  }
+}
+.maker h1 {
+  margin: 0;
+}
+/* The chart is what somebody came for: a phone's first screen has all of it. */
+@media (max-width: 720px) {
+  .maker h1 {
+    font-size: var(--text-2xl);
+  }
+}
+.maker input[hidden] {
+  display: none;
+}
+.maker :global(.lede) {
+  margin: 0.3rem 0 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: var(--text-base);
+}
+
+.casts {
+  display: flex;
+  gap: 0.5rem;
+  min-height: calc(var(--control-h) + 6px);
+  margin: 0.7rem calc(-1 * var(--gutter)) 0.65rem;
+  padding: 3px var(--gutter);
+  scroll-padding-inline: var(--gutter);
+}
+.casts .cast {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control-h);
+  padding: 0.25rem 0.95rem 0.25rem 0.55rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cast svg {
+  width: 30px;
+  height: 30px;
+}
+.cast path {
+  stroke: var(--k);
+  stroke-width: 1.6;
+}
+.cast circle {
+  fill: var(--deep);
+}
+.casts .cast[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent-text);
+}
+
+.guest {
+  margin: 0.8rem 0;
+  padding: 0.8rem 1rem 0.95rem;
+  border-radius: var(--radius);
+  background: var(--soft);
+}
+.guest p {
+  margin: 0;
+}
+
+/* ---------------- the chart ---------------- */
+.stageArea {
+  margin-inline: calc(8px - var(--gutter));
+}
+.stage {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, var(--c-from, var(--paper)), var(--c-to, var(--paper-2)));
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y pinch-zoom;
+}
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stage[data-under="face"] {
+  cursor: grab;
+}
+.stage:is([data-under="name"], [data-under="title"]) {
+  cursor: text;
+}
+.stage[data-under="tie"] {
+  cursor: pointer;
+}
+.stage[data-carrying],
+.stage[data-carrying] .face {
+  cursor: grabbing;
+}
+.faces,
+.over {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stage .title {
+  position: absolute;
+  border-radius: var(--radius-sm);
+  cursor: inherit;
+}
+.stage .title:disabled {
+  opacity: 1;
+}
+.faces .face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.faces .face:focus-visible,
+.stage .title:focus-visible {
+  outline: 3px solid var(--c-accent);
+  outline-offset: 3px;
+}
+/* The rim turns pink, no wider than it was: a name starts right under it. */
+.on::after,
+.asks::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 4px solid var(--c-accent);
+  border-radius: 50%;
+}
+.asks::after {
+  inset: 0;
+  border-width: 3px;
+  border-style: dashed;
+  animation: turn 14s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* A name being typed, on the chart where it stands. 16px at least, or a phone zooms in on it (stage-view.ts). */
+.over input.here {
+  position: absolute;
+  z-index: 4;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0.12em 0.4em 0.16em;
+  border: 2px solid var(--c-accent);
+  border-radius: var(--radius-md);
+  background: var(--c-pill);
+  color: var(--c-pill-ink);
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+/* Where to go next, said once each: a name, an arrow, a face. */
+.coach {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  padding: 0.36rem 0.85rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-ink);
+  color: var(--c-from);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  width: max-content;
+  max-width: 10.5rem;
+  visibility: hidden;
+  box-shadow: var(--shadow);
+  animation: come 0.3s ease both;
+}
+.coach[data-line] {
+  max-width: none;
+  white-space: nowrap;
+}
+.coach::after {
+  content: "";
+  position: absolute;
+  top: var(--at, 50%);
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.coach[data-side="below"]::after {
+  top: 2px;
+  left: var(--at, 50%);
+}
+.coach[data-side="above"]::after {
+  top: calc(100% - 2px);
+  left: var(--at, 50%);
+}
+.coach[data-side="left"]::after {
+  left: calc(100% - 3px);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+
+/* What letting go would do, or what's taking a moment: at the top, where no finger is. */
+.letGo {
+  position: absolute;
+  z-index: 5;
+  top: 0.6rem;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 1.2rem);
+  margin: 0;
+  padding: 0.45rem 1rem;
+  border-radius: var(--radius);
+  background: var(--c-ink);
+  color: var(--c-from);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  transform: translateX(-50%);
+  box-shadow: var(--shadow);
+}
+.hint {
+  min-height: 1.45em;
+  margin: 0.55rem 8px 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+/* ---------------- the tools: stuck to a phone's foot while the chart is above, beside the chart on a computer ---------------- */
+.side {
+  display: contents;
+}
+.bar {
+  position: sticky;
+  z-index: 18;
+  bottom: var(--foot);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tools-h);
+  margin: 0.5rem calc(-1 * var(--gutter)) 0;
+  padding: 0.35rem 10px 0.35rem 6px;
+  border-block: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.bar .tool {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 6.2rem;
+  min-height: 3.1rem;
+  padding: 0.2rem 2px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-size: var(--tabbar-label);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tool svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: var(--accent-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tool:disabled svg {
+  stroke: currentColor;
+}
+.bar .save {
+  flex: none;
+  margin: 0 0 0 6px;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}
+.long {
+  display: none;
+}
+.under {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.75rem;
+}
+.under > button,
+.feelings button {
+  min-height: var(--control-h);
+}
+.looks {
+  display: inline-flex;
+  padding: 3px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+}
+.looks > button {
+  min-height: var(--control-h-sm);
+  padding: 0 0.95rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.looks > button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--accent-text);
+}
+
+/* ---------------- the panel: what was touched, and what can be done with it ---------------- */
+.dock {
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: var(--kb);
+  left: 0;
+  max-width: 36rem;
+  max-height: calc(100dvh - var(--kb) - 3rem);
+  margin: 0 auto;
+  padding: 0 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--card);
+  box-shadow: 0 -10px 40px -12px color-mix(in srgb, var(--ink) 34%, transparent), 0 0 0 1px var(--line);
+  animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.dock:focus-visible {
+  outline: none;
+}
+.still {
+  animation: none;
+}
+@keyframes rise {
+  from {
+    transform: translateY(40%);
+    opacity: 0.4;
+  }
+}
+.dock .grab {
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin-bottom: 2px;
+  touch-action: none;
+}
+.grab::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: var(--radius-xs);
+  background: var(--field);
+  opacity: 0.55;
+}
+.dock input:not([type="range"]) {
+  margin-top: 0;
+}
+.dock .face50 {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 3.1rem;
+  height: 3.1rem;
+  border-radius: 50%;
+}
+.dock .note {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.dock .ask {
+  margin: 0.8rem 0 0.35rem;
+  font-weight: 600;
+}
+.others {
+  display: flex;
+  gap: 4px;
+  margin: 0 -14px;
+  padding: 3px 14px 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.others::-webkit-scrollbar {
+  display: none;
+}
+.others .other {
+  flex: none;
+  width: 4.6rem;
+  padding: 4px 2px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  text-align: center;
+}
+.other .face50 {
+  margin: 0 auto 3px;
+}
+.label {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.none {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  font-weight: 700;
+  line-height: 1;
+}
+.face50 .badge {
+  position: absolute;
+  right: -7px;
+  bottom: -3px;
+  width: 1.5rem;
+  height: 1.5rem;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.face50 .none {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.dock .newcomer {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--field);
+  color: var(--accent-text);
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+/* Both directions of a pair, side by side: which of the two is being changed. */
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.single {
+  grid-template-columns: 1fr;
+}
+.ways .way {
+  min-width: 0;
+  padding: 7px 6px 6px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  text-align: center;
+}
+.ways .way[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.between .disc {
+  flex: none;
+  width: 1.9rem;
+  font-size: var(--text-xs);
+}
+/* As long and as high as PairDock.tsx draws it. */
+.shaft {
+  position: relative;
+  flex: 0 1 74px;
+  display: grid;
+  place-items: center;
+  height: 26px;
+}
+.shaft canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.shaft .sign {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.way .label {
+  margin-top: 3px;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  margin: 0.55rem -6px 0.5rem;
+}
+.kinds .kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px 0 4px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: normal;
+}
+.kinds .kind[aria-pressed="true"] {
+  border-color: var(--k);
+  background: color-mix(in srgb, var(--k) 15%, var(--card));
+}
+@media (hover: hover) {
+  .kinds .kind:hover:not([aria-pressed="true"]),
+  .ways .way:hover:not([aria-pressed="true"]),
+  .others .other:hover,
+  .bar .tool:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--soft) 60%, transparent);
+  }
+}
+.words {
+  position: relative;
+}
+.words input:not([type="range"]) {
+  padding-right: 3.8rem;
+}
+.count {
+  position: absolute;
+  top: 50%;
+  right: 0.85rem;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.5rem;
+}
+.foot .switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--control-h);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+.switch i {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  transition: background-color 0.15s ease;
+}
+.switch i::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--card);
+  transition: transform 0.15s ease;
+}
+.switch[aria-checked="true"] i {
+  background: var(--accent-btn);
+}
+.switch[aria-checked="true"] i::after {
+  transform: translateX(16px);
+}
+
+/* A phone's keyboard is up: only the two and the field, so the chart still shows above them. */
+.typing :is(.grab, .kinds, .foot) {
+  display: none;
+}
+.typing {
+  padding-block: 10px;
+}
+.typing .ways {
+  margin-bottom: 0.5rem;
+}
+
+.crop {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.crop p {
+  margin: 0;
+}
+.crop label {
+  margin-top: 0.5rem;
+  font-size: var(--text-sm);
+}
+.crop input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 2.4rem;
+  accent-color: var(--accent-btn);
+}
+.window {
+  position: relative;
+  flex: none;
+  width: min(42vw, 10.5rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--accent);
+  cursor: grab;
+  touch-action: none;
+}
+.window:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 6px;
+}
+.window img {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+.shot {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 46vh;
+  margin: 0 auto 0.65rem;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+}
+
+/* ---------------- under the chart ---------------- */
+.feelings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feelings li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.35;
+}
+.feelings li:first-child {
+  border-top: 0;
+}
+.feelings .sign {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.feelings button {
+  flex: none;
+}
+.next {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.next a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  font-weight: 600;
+}
+.problems {
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1.5px solid var(--bad-text);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  font-size: var(--text-sm);
+}
+.problems strong {
+  color: var(--bad-text);
+}
+.problems ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+
+/* ---------------- what the page says about it (page.tsx) ---------------- */
+.read {
+  max-width: var(--page-read);
+  margin: 1.5rem auto 0;
+}
+/* A finished chart beside the words, above them on a phone. */
+.goodFor {
+  display: flow-root;
+}
+.goodFor > h2 {
+  margin-top: 0;
+}
+.example {
+  float: right;
+  width: 15rem;
+  margin: 0 0 0.6rem 1.4rem;
+}
+.example img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+.example figcaption {
+  margin-top: 0.4rem;
+  text-align: center;
+}
+@media (max-width: 599px) {
+  .example {
+    float: none;
+    width: min(100%, 20rem);
+    margin: 0 auto 1rem;
+  }
+}
+.sample {
+  margin: 0.6rem 0;
+  padding: 0.7rem 0.9rem;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- what a press just did ---------------- */
+.toast {
+  position: fixed;
+  z-index: 40;
+  right: 12px;
+  bottom: calc(max(var(--foot), var(--over, 0px)) + 12px);
+  left: 12px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.toast > div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 34rem;
+  padding: 0.35rem 1.1rem;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  animation: come 0.2s ease;
+}
+.toast p {
+  margin: 0;
+  padding: 0.35rem 0;
+}
+.toast button {
+  flex: none;
+  min-height: var(--control-h);
+  padding: 0 0.7rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 899px) {
+  .high {
+    top: 12px;
+    bottom: auto;
+    align-items: flex-start;
+  }
+}
+
+/* A short phone, or one with its browser's own bars showing. */
+@media (max-width: 899px) and (max-height: 740px) {
+  .kind .sign {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+  .kinds {
+    margin-block: 0.4rem;
+  }
+  .kinds .kind {
+    gap: 3px;
+    padding-block: 3px;
+  }
+}
+
+/* ---------------- a computer: the chart on the left and stays, the rest beside it ---------------- */
+@media (min-width: 900px) {
+  .maker {
+    display: grid;
+    grid-template-columns: minmax(0, min(calc((100dvh - 9rem) * 0.8), 40rem)) minmax(21rem, 26rem);
+    grid-template-rows: auto auto 1fr;
+    justify-content: center;
+    column-gap: 2.25rem;
+    max-width: none;
+  }
+  .maker > * {
+    grid-column: 2;
+  }
+  .maker > .stageArea {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    position: sticky;
+    top: 5rem;
+    align-self: start;
+    margin-inline: 0;
+  }
+  .casts {
+    flex-wrap: wrap;
+    min-height: 0;
+    margin: 0.9rem 0 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .casts .cast {
+    min-height: var(--control-h-sm);
+    padding: 0.15rem 0.8rem 0.15rem 0.45rem;
+  }
+  .cast svg {
+    width: 26px;
+    height: 26px;
+  }
+  .side {
+    display: block;
+  }
+  .bar {
+    position: static;
+    justify-content: flex-start;
+    margin: 1rem 0 0;
+    padding: 0.3rem 0.6rem 0.3rem 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .bar .tool {
+    font-size: var(--text-xs);
+  }
+  .bar .save {
+    margin-left: auto;
+  }
+  .short {
+    display: none;
+  }
+  .long {
+    display: inline;
+  }
+  .dock {
+    position: static;
+    max-width: none;
+    max-height: none;
+    margin: 1rem 0 0;
+    padding: 1rem 1.1rem 1.1rem;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow), 0 0 0 1.5px var(--accent);
+    animation: none;
+  }
+  .dock .grab {
+    display: none;
+  }
+  .others {
+    flex-wrap: wrap;
+  }
+  .toast {
+    bottom: 24px;
+  }
+}

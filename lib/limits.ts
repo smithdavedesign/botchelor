@@ -15,6 +15,7 @@
 import { createHmac } from "node:crypto";
 import { BlockList, isIP } from "node:net";
 import type { Db } from "./db";
+import { msg } from "./i18n/translate";
 
 export const DATE_START_LIMITS = { perHour: 10, perDay: 30 };
 /** Draft originality checks: a person polishing a character runs a few dozen; a script running hundreds stops here. */
@@ -80,7 +81,7 @@ export const DEFAULT_PAID_DATES_PER_DAY = 100;
 export const DEFAULT_DATE_START_SPILL_PER_DAY = 300;
 export const SHOW_FULL_TODAY = {
   error: "show_full_today",
-  message: "The show is fully booked for now. Try again later, or watch the dates already on air.",
+  message: msg("The show is fully booked for now. Try again later, or watch the dates already on air."),
 } as const;
 /** How long a rate-limit row is kept (the longest window plus a margin). */
 const RATE_HIT_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;

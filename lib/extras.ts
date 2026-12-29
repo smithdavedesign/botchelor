@@ -15,6 +15,7 @@ import { ATTACHMENT, CONFLICT, DIAL_TEXT_MAX, DIRECTNESS, HONESTY, normaliseDial
 import { VOICE_PICK_IDS } from "./voice-picks";
 import { normaliseTemperament, type CreatorTemperament } from "./feelings";
 import { z } from "zod";
+import { clientMsg, type T } from "./i18n/translate";
 import { LANGUAGE_CODES, type LanguageCode } from "./language";
 import {
   ARCHETYPE_IDS,
@@ -35,26 +36,26 @@ import { LOOK_STEPS, LooksInput, normaliseLooks, publicLooks, type Looks } from 
 import { HOBBY_MAX, PROMPT_ANSWER_MAX } from "./field-limits";
 
 export const STAR_SIGNS = [
-  "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
-  "Doesn't believe in it",
+  clientMsg("Aries"), clientMsg("Taurus"), clientMsg("Gemini"), clientMsg("Cancer"), clientMsg("Leo"), clientMsg("Virgo"), clientMsg("Libra"), clientMsg("Scorpio"), clientMsg("Sagittarius"), clientMsg("Capricorn"), clientMsg("Aquarius"), clientMsg("Pisces"),
+  clientMsg("Doesn't believe in it"),
 ] as const;
 
-export const LOVE_LANGUAGES = ["Words of affirmation", "Quality time", "Gifts", "Acts of service", "Physical touch"] as const;
+export const LOVE_LANGUAGES = [clientMsg("Words of affirmation"), clientMsg("Quality time"), clientMsg("Gifts"), clientMsg("Acts of service"), clientMsg("Physical touch")] as const;
 
 /** Hinge-style profile prompts: a creator picks up to three and answers them. */
 export const PROFILE_PROMPTS = [
-  { id: "win_me_over", label: "The way to win me over is…" },
-  { id: "irrational_fear", label: "My most irrational fear…" },
-  { id: "weirdly_attracted", label: "I'm weirdly attracted to…" },
-  { id: "two_truths", label: "Two truths and a lie…" },
-  { id: "simple_pleasures", label: "My simple pleasures…" },
-  { id: "fall_for_you", label: "I'll fall for you if…" },
-  { id: "dating_me_is_like", label: "Dating me is like…" },
-  { id: "geek_out", label: "I geek out on…" },
-  { id: "worst_first_date", label: "My worst first-date story…" },
-  { id: "shower_thought", label: "A shower thought I recently had…" },
-  { id: "together_we_could", label: "Together, we could…" },
-  { id: "unpopular_opinion", label: "My most unpopular opinion…" },
+  { id: "win_me_over", label: clientMsg("The way to win me over is…") },
+  { id: "irrational_fear", label: clientMsg("My most irrational fear…") },
+  { id: "weirdly_attracted", label: clientMsg("I'm weirdly attracted to…") },
+  { id: "two_truths", label: clientMsg("Two truths and a lie…") },
+  { id: "simple_pleasures", label: clientMsg("My simple pleasures…") },
+  { id: "fall_for_you", label: clientMsg("I'll fall for you if…") },
+  { id: "dating_me_is_like", label: clientMsg("Dating me is like…") },
+  { id: "geek_out", label: clientMsg("I geek out on…") },
+  { id: "worst_first_date", label: clientMsg("My worst first-date story…") },
+  { id: "shower_thought", label: clientMsg("A shower thought I recently had…") },
+  { id: "together_we_could", label: clientMsg("Together, we could…") },
+  { id: "unpopular_opinion", label: clientMsg("My most unpopular opinion…") },
 ] as const;
 export type PromptId = (typeof PROFILE_PROMPTS)[number]["id"];
 const PROMPT_IDS = PROFILE_PROMPTS.map((p) => p.id) as [PromptId, ...PromptId[]];
@@ -63,26 +64,26 @@ export const MAX_HOBBIES = 5;
 
 /** The free-text details, with their limits and labels (also the order they're shown in). */
 export const TEXT_DETAILS = {
-  occupation: { label: "Occupation", max: 60 },
-  hometown: { label: "Hometown", max: 60 },
+  occupation: { label: clientMsg("Occupation"), max: 60 },
+  hometown: { label: clientMsg("Hometown"), max: 60 },
   /** Who they'd bring home to meet a date (2026-11-27): the show's Hometowns week casts them (lib/show-ready.ts). Invented, never a real person. */
-  family: { label: "Who they'd bring home", max: 120 },
+  family: { label: clientMsg("Who they'd bring home"), max: 120 },
   /** Where they come from when it isn't our world (a fantasy kingdom, a starship, an underwater city). */
-  world: { label: "Their world", max: 80 },
+  world: { label: clientMsg("Their world"), max: 80 },
   /** A few sentences of past (David, 2026-11-18): where they're from, what shaped them, why they're dating now. */
-  backstory: { label: "Backstory", max: 600 },
-  style: { label: "Style", max: 80 },
-  signature_item: { label: "Signature item", max: 60 },
-  go_to_order: { label: "Go-to order", max: 60 },
-  walk_on_music: { label: "Walk-on music", max: 80 },
-  quirk: { label: "Quirk", max: 120 },
-  catchphrase: { label: "Catchphrase", max: 80 },
-  hidden_talent: { label: "Hidden talent", max: 80 },
-  pet_peeve: { label: "Pet peeve", max: 80 },
-  guilty_pleasure: { label: "Guilty pleasure", max: 80 },
-  ideal_first_date: { label: "Ideal first date", max: 120 },
-  green_flag: { label: "Green flag", max: 80 },
-  red_flag: { label: "Red flag they ignore", max: 80 },
+  backstory: { label: clientMsg("Backstory"), max: 600 },
+  style: { label: "Style", whole: clientMsg("How they dress"), max: 80 },
+  signature_item: { label: clientMsg("Signature item"), max: 60 },
+  go_to_order: { label: clientMsg("Go-to order"), max: 60 },
+  walk_on_music: { label: clientMsg("Walk-on music"), max: 80 },
+  quirk: { label: clientMsg("Quirk"), max: 120 },
+  catchphrase: { label: clientMsg("Catchphrase"), max: 80 },
+  hidden_talent: { label: clientMsg("Hidden talent"), max: 80 },
+  pet_peeve: { label: clientMsg("Pet peeve"), max: 80 },
+  guilty_pleasure: { label: clientMsg("Guilty pleasure"), max: 80 },
+  ideal_first_date: { label: clientMsg("Ideal first date"), max: 120 },
+  green_flag: { label: clientMsg("Green flag"), max: 80 },
+  red_flag: { label: clientMsg("Red flag they ignore"), max: 80 },
 } as const;
 export type TextDetail = keyof typeof TEXT_DETAILS;
 export const TEXT_DETAIL_KEYS = Object.keys(TEXT_DETAILS) as TextDetail[];
@@ -93,10 +94,10 @@ export const TEXT_DETAIL_KEYS = Object.keys(TEXT_DETAILS) as TextDetail[];
  * length and word choice, and the critic (lib/quality.ts) sends back a line that just repeats one.
  */
 export const SAMPLE_LINES = [
-  { id: "hello", label: "How they say hello" },
-  { id: "dodge", label: "How they dodge a question" },
-  { id: "flirt", label: "How they flirt (or try to)" },
-  { id: "upset", label: "When something goes wrong" },
+  { id: "hello", label: clientMsg("How they say hello") },
+  { id: "dodge", label: clientMsg("How they dodge a question") },
+  { id: "flirt", label: clientMsg("How they flirt (or try to)") },
+  { id: "upset", label: clientMsg("When something goes wrong") },
 ] as const;
 export type SampleLineId = (typeof SAMPLE_LINES)[number]["id"];
 export const SAMPLE_LINE_MAX = 140;
@@ -107,10 +108,10 @@ export const SAMPLE_LINE_MAX = 140;
  * personality reacts to the date instead of reciting itself.
  */
 export const TELLS = [
-  { id: "nervous", label: "When they're nervous, they…" },
-  { id: "smitten", label: "When they like someone, they…" },
-  { id: "bored", label: "When they're bored, they…" },
-  { id: "annoyed", label: "When something annoys them, they…" },
+  { id: "nervous", label: clientMsg("When they're nervous, they…") },
+  { id: "smitten", label: clientMsg("When they like someone, they…") },
+  { id: "bored", label: clientMsg("When they're bored, they…") },
+  { id: "annoyed", label: clientMsg("When something annoys them, they…") },
 ] as const;
 export type TellId = (typeof TELLS)[number]["id"];
 export const TELL_MAX = 100;
@@ -130,8 +131,8 @@ export const FACTS_PER_ACT = 3;
 export type CharacterFact = { label: string; value: string; private?: true };
 /** One-tap starting points for a fact's label in the builder. */
 export const FACT_IDEAS = [
-  "A fear", "A guilty pleasure", "Their worst habit", "A secret", "Collects", "Can't cook", "Always carries", "Allergic to",
-  "Best memory", "Biggest regret", "Would never", "Lucky number", "Childhood nickname", "Hates the sound of", "Dream job",
+  clientMsg("A fear"), clientMsg("A guilty pleasure"), clientMsg("Their worst habit"), clientMsg("A secret"), clientMsg("Collects"), clientMsg("Can't cook"), clientMsg("Always carries"), clientMsg("Allergic to"),
+  clientMsg("Best memory"), clientMsg("Biggest regret"), clientMsg("Would never"), clientMsg("Lucky number"), clientMsg("Childhood nickname"), clientMsg("Hates the sound of"), clientMsg("Dream job"),
 ] as const;
 
 /** Hot takes: opinions they really hold (lib/hot-takes.ts). Up to MAX_HOT_TAKES, each up to HOT_TAKE_CHARS. */
@@ -147,9 +148,9 @@ export const HOT_TAKE_CHARS = 120;
 export const BAGGAGE_MAX = 160;
 export const WINS_THEM_OVER_MAX = 160;
 export const MOODS = [
-  { id: "playful", label: "Here for fun", prompt: "You're here to have fun: tease, play, keep it light, and you'd rather laugh than have a deep talk tonight." },
-  { id: "balanced", label: "A bit of both", prompt: "You like a laugh and you like a real conversation; you go where the date goes." },
-  { id: "earnest", label: "Takes it seriously", prompt: "You take dating seriously: you ask real questions, you want to know who they are, and too much joking wears on you." },
+  { id: "playful", label: clientMsg("Here for fun"), prompt: "You're here to have fun: tease, play, keep it light, and you'd rather laugh than have a deep talk tonight." },
+  { id: "balanced", label: clientMsg("A bit of both"), prompt: "You like a laugh and you like a real conversation; you go where the date goes." },
+  { id: "earnest", label: clientMsg("Takes it seriously"), prompt: "You take dating seriously: you ask real questions, you want to know who they are, and too much joking wears on you." },
 ] as const;
 export type MoodId = (typeof MOODS)[number]["id"];
 export const MOOD_IDS = MOODS.map((m) => m.id) as unknown as readonly [MoodId, ...MoodId[]];
@@ -159,34 +160,34 @@ export const MAX_HIDING = 3;
 export const HIDING_CHARS = 120;
 /** Ideas for the Go deeper step's chips (only ever into blank fields). */
 export const HOT_TAKE_IDEAS = [
-  "Brunch is just a late breakfast with a markup.",
-  "A first date should never be at a bar.",
-  "Texting back fast isn't keen, it's polite.",
-  "Board games are a test of character.",
-  "The book is always better.",
-  "Pineapple belongs on pizza.",
-  "Being early is the only way to be on time.",
-  "Dogs are better judges of character than people.",
+  clientMsg("Brunch is just a late breakfast with a markup."),
+  clientMsg("A first date should never be at a bar."),
+  clientMsg("Texting back fast isn't keen, it's polite."),
+  clientMsg("Board games are a test of character."),
+  clientMsg("The book is always better."),
+  clientMsg("Pineapple belongs on pizza."),
+  clientMsg("Being early is the only way to be on time."),
+  clientMsg("Dogs are better judges of character than people."),
 ] as const;
 export const HIDING_IDEAS = [
-  "Still sleeps with a night light on",
-  "Has a spreadsheet rating every date they've been on",
-  "Cried at a supermarket advert last week",
-  "Can't actually swim, and has lied about it for years",
-  "Writes poems they've never shown anyone",
-  "Practised this date's small talk in the mirror",
+  clientMsg("Still sleeps with a night light on"),
+  clientMsg("Has a spreadsheet rating every date they've been on"),
+  clientMsg("Cried at a supermarket advert last week"),
+  clientMsg("Can't actually swim, and has lied about it for years"),
+  clientMsg("Writes poems they've never shown anyone"),
+  clientMsg("Practised this date's small talk in the mirror"),
 ] as const;
 export const BAGGAGE_IDEAS = [
-  "Their ex left a note on the fridge and moved to Lisbon. They still don't own a fridge magnet.",
-  "Engaged once, for eleven days. They still have the ring box, empty, in a drawer.",
-  "A long, kind relationship that just faded. They worry that's what love always does.",
-  "Never really had one: they've been busy, they say, and they half believe it.",
+  clientMsg("Their ex left a note on the fridge and moved to Lisbon. They still don't own a fridge magnet."),
+  clientMsg("Engaged once, for eleven days. They still have the ring box, empty, in a drawer."),
+  clientMsg("A long, kind relationship that just faded. They worry that's what love always does."),
+  clientMsg("Never really had one: they've been busy, they say, and they half believe it."),
 ] as const;
 export const WINS_THEM_OVER_IDEAS = [
-  "Someone who remembers a small thing they said and brings it up later.",
-  "Being out-argued, fairly, about something that matters to them.",
-  "A person who's kind to the waiter when they think nobody's watching.",
-  "Someone who laughs first at their own bad joke.",
+  clientMsg("Someone who remembers a small thing they said and brings it up later."),
+  clientMsg("Being out-argued, fairly, about something that matters to them."),
+  clientMsg("A person who's kind to the waiter when they think nobody's watching."),
+  clientMsg("Someone who laughs first at their own bad joke."),
 ] as const;
 
 /** Words or phrases the character would never say: the critic sends a line that uses one back. */
@@ -489,13 +490,13 @@ export function voiceExamples(e: CharacterExtras): string[] {
 
 /** Ideas for "🎲 Surprise me" in the builder: answers that suit almost anyone, to start a dating profile from. */
 export const PROMPT_IDEAS: Partial<Record<PromptId, readonly string[]>> = {
-  simple_pleasures: ["The first sip of something hot on a cold morning.", "A window seat and nowhere to be.", "Finding a good song on the wrong radio station."],
-  win_me_over: ["Remember one small thing I said, and bring it up later.", "Laugh at my worst joke. Then make a worse one.", "Bring snacks. Share the good ones."],
-  geek_out: ["Old maps, and the places on them that don't exist any more.", "The perfect sandwich, structurally.", "Bad films with very good soundtracks."],
-  together_we_could: ["Find the city's best late-night snack and argue about it.", "Get lost on purpose and call it the plan.", "Start a very small, very serious book club for two."],
-  dating_me_is_like: ["A long walk that turns into a whole day.", "A playlist that keeps surprising you.", "A good mystery: slow start, great ending."],
-  fall_for_you: ["You're kind to waiters and honest with me.", "You ask a second question.", "You keep my terrible secret about pineapple on pizza."],
-  unpopular_opinion: ["Breakfast for dinner beats dinner.", "The middle seat is fine, actually.", "Rain is the best weather."],
+  simple_pleasures: [clientMsg("The first sip of something hot on a cold morning."), clientMsg("A window seat and nowhere to be."), clientMsg("Finding a good song on the wrong radio station.")],
+  win_me_over: [clientMsg("Remember one small thing I said, and bring it up later."), clientMsg("Laugh at my worst joke. Then make a worse one."), clientMsg("Bring snacks. Share the good ones.")],
+  geek_out: [clientMsg("Old maps, and the places on them that don't exist any more."), clientMsg("The perfect sandwich, structurally."), clientMsg("Bad films with very good soundtracks.")],
+  together_we_could: [clientMsg("Find the city's best late-night snack and argue about it."), clientMsg("Get lost on purpose and call it the plan."), clientMsg("Start a very small, very serious book club for two.")],
+  dating_me_is_like: [clientMsg("A long walk that turns into a whole day."), clientMsg("A playlist that keeps surprising you."), clientMsg("A good mystery: slow start, great ending.")],
+  fall_for_you: [clientMsg("You're kind to waiters and honest with me."), clientMsg("You ask a second question."), clientMsg("You keep my terrible secret about pineapple on pizza.")],
+  unpopular_opinion: [clientMsg("Breakfast for dinner beats dinner."), clientMsg("The middle seat is fine, actually."), clientMsg("Rain is the best weather.")],
 };
 
 /** A character joins the swipe deck (lib/swipes.ts) with a dating profile: this many answered prompts and interests. */
@@ -504,18 +505,34 @@ export const PROFILE_MIN_INTERESTS = 2;
 
 /** What a character's dating profile still needs before it can join the deck, in words; empty when it's complete. */
 export function profileMissing(e: CharacterExtras | null | undefined): string[] {
+  const { prompts, interests } = profileGaps(e);
+  const out: string[] = [];
+
+  if (prompts > 0) out.push(`${prompts} more answered profile prompt${prompts === 1 ? "" : "s"} (extras.prompts)`);
+
+  if (interests > 0) out.push(`${interests} more interest${interests === 1 ? "" : "s"} (extras.hobbies)`);
+
+  return out;
+}
+
+/** How many answered prompts and interests a dating profile still needs. */
+export function profileGaps(e: CharacterExtras | null | undefined) {
   const prompts = (e?.prompts ?? []).filter((p) => p.answer?.trim()).length;
   const interests = (e?.hobbies ?? []).filter((h) => h.trim()).length;
-  const out: string[] = [];
-  if (prompts < PROFILE_MIN_PROMPTS) {
-    const n = PROFILE_MIN_PROMPTS - prompts;
-    out.push(`${n} more answered profile prompt${n === 1 ? "" : "s"} (extras.prompts)`);
-  }
-  if (interests < PROFILE_MIN_INTERESTS) {
-    const n = PROFILE_MIN_INTERESTS - interests;
-    out.push(`${n} more interest${n === 1 ? "" : "s"} (extras.hobbies)`);
-  }
-  return out;
+
+  return { prompts: Math.max(0, PROFILE_MIN_PROMPTS - prompts), interests: Math.max(0, PROFILE_MIN_INTERESTS - interests) };
+}
+
+/** The same in the reader's words: "2 more answered prompts", "1 more interest". */
+export function profileNeeds(t: T, e: CharacterExtras | null | undefined): { kind: "prompts" | "interests"; said: string }[] {
+  const { prompts, interests } = profileGaps(e);
+  const needs: ReturnType<typeof profileNeeds> = [];
+
+  if (prompts > 0) needs.push({ kind: "prompts", said: prompts === 1 ? t("1 more answered prompt") : t("{n} more answered prompts", { n: prompts }) });
+
+  if (interests > 0) needs.push({ kind: "interests", said: interests === 1 ? t("1 more interest") : t("{n} more interests", { n: interests }) });
+
+  return needs;
 }
 
 export const profileComplete = (e: CharacterExtras | null | undefined): boolean => profileMissing(e).length === 0;
@@ -664,91 +681,105 @@ export function extrasJsonSchema(): Record<string, unknown> {
 
 /* ------------------------------------- 🎲 suggestions for the builder ------------------------------------- */
 
-/** Fun, original, rule-safe ideas the builder's dice draw from (only ever into blank fields). */
+/**
+ * Fun, original, rule-safe ideas the builder's dice draw from (only ever into blank fields), in the reader's language like
+ * the rest of the sheet. A job something reads by its English words (what a portrait wears, lib/looks.ts workOutfit; a
+ * gift that suits them, lib/gift-catalog.ts) isn't marked for translation, so `ideasIn` leaves it out in the others.
+ */
 export const SUGGESTIONS: Partial<Record<TextDetail | "hobbies", readonly string[]>> = {
   occupation: [
-    "Lighthouse keeper", "Competitive cheese judge", "Night-shift museum guard", "Ferris wheel mechanic", "Professional apologizer for a theme park",
-    "Cloud-shape consultant", "Fortune-cookie writer", "Ghost-tour guide who's scared of the dark", "Escape-room designer", "Zamboni driver",
-    "Retired mime, now a podcaster", "Bespoke umbrella maker", "Hot-air balloon pilot", "Crossword constructor", "Train-station piano tuner",
+    clientMsg("Lighthouse keeper"), clientMsg("Competitive cheese judge"), clientMsg("Night-shift museum guard"), "Ferris wheel mechanic", clientMsg("Professional apologizer for a theme park"),
+    "Cloud-shape consultant", "Fortune-cookie writer", clientMsg("Ghost-tour guide who's scared of the dark"), "Escape-room designer", clientMsg("Zamboni driver"),
+    clientMsg("Retired mime, now a podcaster"), clientMsg("Bespoke umbrella maker"), "Hot-air balloon pilot", "Crossword constructor", "Train-station piano tuner",
   ],
   // Lower-case starts: the card reads "from <hometown>".
   hometown: [
-    "a fishing village with one traffic light", "a desert town with a famous diner", "a city where it always seems to be raining", "a mountain hamlet famous for goats",
-    "an island you can walk around in an hour", "a suburb that peaked in 1987", "a canal town full of bicycles", "somewhere with excellent bakeries",
+    clientMsg("a fishing village with one traffic light"), clientMsg("a desert town with a famous diner"), clientMsg("a city where it always seems to be raining"), clientMsg("a mountain hamlet famous for goats"),
+    clientMsg("an island you can walk around in an hour"), clientMsg("a suburb that peaked in 1987"), clientMsg("a canal town full of bicycles"), clientMsg("somewhere with excellent bakeries"),
   ],
   family: [
-    "A grandmother who has opinions about everyone's shoes", "Two older brothers who run the family diner", "A best friend of twenty years who vets every date",
-    "A mum who will ask about their intentions within five minutes", "A dad who only talks about the weather, warmly", "Three cousins and a very loud dog",
+    clientMsg("A grandmother who has opinions about everyone's shoes"), clientMsg("Two older brothers who run the family diner"), clientMsg("A best friend of twenty years who vets every date"),
+    clientMsg("A mum who will ask about their intentions within five minutes"), clientMsg("A dad who only talks about the weather, warmly"), clientMsg("Three cousins and a very loud dog"),
   ],
   style: [
-    "Thrifted cardigans and mismatched socks", "All black, one loud pair of shoes", "Linen everything, permanently creased", "Vintage suits two sizes too big",
-    "Outdoor gear for a hike that never happens", "Pastels and a tote bag full of snacks", "Sharp blazer, sneakers, zero regrets",
+    clientMsg("Thrifted cardigans and mismatched socks"), clientMsg("All black, one loud pair of shoes"), clientMsg("Linen everything, permanently creased"), clientMsg("Vintage suits two sizes too big"),
+    clientMsg("Outdoor gear for a hike that never happens"), clientMsg("Pastels and a tote bag full of snacks"), clientMsg("Sharp blazer, sneakers, zero regrets"),
   ],
   signature_item: [
-    "a yellow raincoat", "a pocket watch that runs four minutes fast", "one enormous ring", "a bucket hat in every weather", "a fountain pen", "a thermos of soup",
-    "a vintage camera", "a scarf longer than they are",
+    clientMsg("a yellow raincoat"), clientMsg("a pocket watch that runs four minutes fast"), clientMsg("one enormous ring"), clientMsg("a bucket hat in every weather"), clientMsg("a fountain pen"), clientMsg("a thermos of soup"),
+    clientMsg("a vintage camera"), clientMsg("a scarf longer than they are"),
   ],
   go_to_order: [
-    "Whatever the bartender is proudest of", "Two desserts, no main", "The spiciest thing on the menu", "Tea, extremely specific instructions", "Fries for the table",
+    clientMsg("Whatever the bartender is proudest of"), clientMsg("Two desserts, no main"), clientMsg("The spiciest thing on the menu"), clientMsg("Tea, extremely specific instructions"), clientMsg("Fries for the table"),
   ],
   walk_on_music: [
-    "A kazoo cover of a sea shanty", "Dramatic organ chords", "Lo-fi beats and rain sounds", "A marching band at half speed", "A one-person theremin solo",
+    clientMsg("A kazoo cover of a sea shanty"), clientMsg("Dramatic organ chords"), clientMsg("Lo-fi beats and rain sounds"), clientMsg("A marching band at half speed"), clientMsg("A one-person theremin solo"),
   ],
   quirk: [
-    "Narrates their own life in the third person when nervous", "Names every houseplant after a retired detective", "Keeps a ranked list of the city's best benches",
-    "Can't walk past a dog without saying hello", "Collects free hotel pens, cross-referenced by city", "Answers questions with a different question",
+    clientMsg("Narrates their own life in the third person when nervous"), clientMsg("Names every houseplant after a retired detective"), clientMsg("Keeps a ranked list of the city's best benches"),
+    clientMsg("Can't walk past a dog without saying hello"), clientMsg("Collects free hotel pens, cross-referenced by city"), clientMsg("Answers questions with a different question"),
   ],
-  catchphrase: ["“That's a problem for future me.”", "“Let's make it weird.”", "“Bold of you to assume I have a plan.”", "“Say less.”", "“Hold that thought — snack break.”"],
+  catchphrase: [clientMsg("“That's a problem for future me.”"), clientMsg("“Let's make it weird.”"), clientMsg("“Bold of you to assume I have a plan.”"), clientMsg("“Say less.”"), clientMsg("“Hold that thought — snack break.”")],
   hidden_talent: [
-    "Can identify any bird by its call", "Juggles, but only fruit", "Perfect handstand, terrible landing", "Can fold a fitted sheet", "Remembers every phone number they've ever seen",
+    clientMsg("Can identify any bird by its call"), clientMsg("Juggles, but only fruit"), clientMsg("Perfect handstand, terrible landing"), clientMsg("Can fold a fitted sheet"), clientMsg("Remembers every phone number they've ever seen"),
   ],
-  pet_peeve: ["People who clap when the plane lands", "Lukewarm tea", "Reply-all", "Chewing with confidence", "Stopping at the top of escalators"],
-  guilty_pleasure: ["Reality TV with the volume all the way up", "Breakfast for dinner, every night", "Reading the last page first", "Karaoke alone in the car", "Online quizzes about which bread they are"],
+  pet_peeve: [clientMsg("People who clap when the plane lands"), clientMsg("Lukewarm tea"), clientMsg("Reply-all"), clientMsg("Chewing with confidence"), clientMsg("Stopping at the top of escalators")],
+  guilty_pleasure: [clientMsg("Reality TV with the volume all the way up"), clientMsg("Breakfast for dinner, every night"), clientMsg("Reading the last page first"), clientMsg("Karaoke alone in the car"), clientMsg("Online quizzes about which bread they are")],
   ideal_first_date: [
-    "A night market with too many snacks", "Mini golf, competitively", "A long walk that accidentally becomes a short hike", "Stargazing with a thermos", "A cooking class where both are bad at it",
+    clientMsg("A night market with too many snacks"), clientMsg("Mini golf, competitively"), clientMsg("A long walk that accidentally becomes a short hike"), clientMsg("Stargazing with a thermos"), clientMsg("A cooking class where both are bad at it"),
   ],
-  green_flag: ["Tips well", "Remembers small details", "Laughs at their own jokes", "Asks follow-up questions", "Kind to waiters"],
-  red_flag: ["Has opinions about fonts", "Owns a gong", "Rehearses arguments in the shower", "Says “literally” figuratively", "Brings a laminated itinerary"],
-  hobbies: ["Birdwatching", "Pottery", "Bouldering", "Karaoke", "Baking", "Chess", "Night swimming", "Board games", "Thrifting", "Tarot", "Gardening", "Stargazing", "Roller skating"],
+  green_flag: [clientMsg("Tips well"), clientMsg("Remembers small details"), clientMsg("Laughs at their own jokes"), clientMsg("Asks follow-up questions"), clientMsg("Kind to waiters")],
+  red_flag: [clientMsg("Has opinions about fonts"), clientMsg("Owns a gong"), clientMsg("Rehearses arguments in the shower"), clientMsg("Says “literally” figuratively"), clientMsg("Brings a laminated itinerary")],
+  hobbies: [clientMsg("Birdwatching"), clientMsg("Pottery"), clientMsg("Bouldering"), clientMsg("Karaoke"), clientMsg("Baking"), clientMsg("Chess"), clientMsg("Night swimming"), clientMsg("Board games"), clientMsg("Thrifting"), clientMsg("Tarot"), clientMsg("Gardening"), clientMsg("Stargazing"), clientMsg("Roller skating")],
 };
 
 /** Starting points for the sample lines: meant to be rewritten in the character's own voice. */
 export const LINE_SUGGESTIONS: Record<SampleLineId, readonly string[]> = {
   hello: [
-    "Oh good, you're real. I had a small bet with myself.", "Hi. I've already decided I like your shoes, so the pressure's on me.",
-    "You found it! Most people walk past this place twice.", "Hello. I'm told I'm better after the first ten minutes.",
+    clientMsg("Oh good, you're real. I had a small bet with myself."), clientMsg("Hi. I've already decided I like your shoes, so the pressure's on me."),
+    clientMsg("You found it! Most people walk past this place twice."), clientMsg("Hello. I'm told I'm better after the first ten minutes."),
   ],
   dodge: [
-    "Great question. Next question.", "Ask me that again after dessert.", "That's classified, but I'll trade you for a secret.",
-    "Mm. Tell me yours first.",
+    clientMsg("Great question. Next question."), clientMsg("Ask me that again after dessert."), clientMsg("That's classified, but I'll trade you for a secret."),
+    clientMsg("Mm. Tell me yours first."),
   ],
   flirt: [
-    "You have very trustworthy eyebrows.", "I'd split a dessert with you, and I never split dessert.", "Careful, I'm starting to have a nice time.",
-    "Is it hot in here, or is that just the soup?",
+    clientMsg("You have very trustworthy eyebrows."), clientMsg("I'd split a dessert with you, and I never split dessert."), clientMsg("Careful, I'm starting to have a nice time."),
+    clientMsg("Is it hot in here, or is that just the soup?"),
   ],
   upset: [
-    "Cool. Cool cool cool. This is fine.", "Right. Well. That's going in the diary.", "I'm going to need a minute and possibly a snack.",
-    "Okay, new plan: we pretend that didn't happen.",
+    clientMsg("Cool. Cool cool cool. This is fine."), clientMsg("Right. Well. That's going in the diary."), clientMsg("I'm going to need a minute and possibly a snack."),
+    clientMsg("Okay, new plan: we pretend that didn't happen."),
   ],
 };
 
 /** Starting points for the tells. */
 export const TELL_SUGGESTIONS: Record<TellId, readonly string[]> = {
-  nervous: ["over-explain the menu", "fold their napkin into tiny squares", "narrate what they're doing", "laugh a beat too early", "check the time without reading it"],
-  smitten: ["start finishing your sentences, badly", "go quiet and grin at the table", "suddenly remember every fact you've said", "offer you the last bite"],
-  bored: ["rearrange the sugar packets by colour", "start counting ceiling tiles out loud", "ask the waiter questions instead", "answer with one word"],
-  annoyed: ["get extremely, terrifyingly polite", "repeat your last word back as a question", "smile with only their mouth", "start tidying the table"],
+  nervous: [clientMsg("over-explain the menu"), clientMsg("fold their napkin into tiny squares"), clientMsg("narrate what they're doing"), clientMsg("laugh a beat too early"), clientMsg("check the time without reading it")],
+  smitten: [clientMsg("start finishing your sentences, badly"), clientMsg("go quiet and grin at the table"), clientMsg("suddenly remember every fact you've said"), clientMsg("offer you the last bite")],
+  bored: [clientMsg("rearrange the sugar packets by colour"), clientMsg("start counting ceiling tiles out loud"), clientMsg("ask the waiter questions instead"), clientMsg("answer with one word")],
+  annoyed: [clientMsg("get extremely, terrifyingly polite"), clientMsg("repeat your last word back as a question"), clientMsg("smile with only their mouth"), clientMsg("start tidying the table")],
 };
 
 /** Ideas for things a character would never say. */
 export const NEVER_SAY_SUGGESTIONS: readonly string[] = [
-  "no worries", "it is what it is", "per my last email", "I'm not like other people", "let's circle back", "calm down", "vibes", "literally",
+  clientMsg("no worries"), clientMsg("it is what it is"), clientMsg("per my last email"), clientMsg("I'm not like other people"), clientMsg("let's circle back"), clientMsg("calm down"), clientMsg("vibes"), clientMsg("literally"),
 ];
 
-/** A deterministic pick when a seed is given (tests), else random. */
-export function suggest(key: keyof typeof SUGGESTIONS, seed?: number): string {
-  return pickFrom(SUGGESTIONS[key] ?? [], seed);
+/** The ideas for a detail in the reader's language: the ones that are translated, or all of them as written in English. */
+export function ideasIn(t: T, key: keyof typeof SUGGESTIONS): readonly string[] {
+  const ideas = SUGGESTIONS[key] ?? [];
+  const translated = ideas.map((idea) => t(idea)).filter((said, i) => said !== ideas[i]);
+
+  return translated.length ? translated : ideas;
 }
+
+/**
+ * An interest as the reader reads it: one of our own ideas translated, anything somebody typed as they typed it. It's saved
+ * in English either way it's shown, because two characters' interests are compared word for word (lib/dating.ts
+ * sharedInterests).
+ */
+export const hobbyIn = (t: T, hobby: string): string => (SUGGESTIONS.hobbies?.includes(hobby) ? t(hobby) : hobby);
 
 /** A pick from any suggestion list: deterministic with a seed, else random. */
 export function pickFrom(list: readonly string[], seed?: number): string {

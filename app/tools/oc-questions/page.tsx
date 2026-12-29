@@ -7,6 +7,7 @@ import JsonLd from "@/app/JsonLd";
 import { pageWords, urlMetaT } from "@/lib/i18n/server";
 import { pageMetadata, toolJsonLd } from "@/lib/seo";
 import { nextQuestion, OC_QUESTION_THEMES, OC_QUESTIONS, OC_QUESTIONS_PATH, ocQuestionHref, readQuestion } from "@/lib/oc-questions";
+import { TOOLS_PATH } from "@/lib/tool-paths";
 
 const count = OC_QUESTIONS.length;
 
@@ -57,11 +58,13 @@ export default async function OcQuestionsPage({ searchParams }: Props) {
 
   return (
     <>
-      <section className="card questions-tool">
-        <p className="kicker">{t("A free tool for original characters")}</p>
+      <section className="card questions-tool tool-top">
+        <p className="kicker">
+          <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
+        </p>
         <h1>{t("{count} questions to ask your OC", { count })}</h1>
         <p className="lede">
-          {t("Questions to get to know your original character, from what they drink in the morning to what they think love is. Answer them in your notes, use them for an ask-the-OC post, or take one as a writing prompt.")}
+          {t("From what they drink in the morning to what they think love is.")}
         </p>
         <div id="ask" className="questions-ask" aria-live="polite">
           {asked ? (
@@ -84,6 +87,7 @@ export default async function OcQuestionsPage({ searchParams }: Props) {
             </a>
           ))}
         </nav>
+        <p className="muted small">{t("Answer them in your notes, use them for an ask-the-OC post, or take one as a writing prompt.")}</p>
       </section>
 
       {OC_QUESTION_THEMES.map((theme) => (

@@ -169,6 +169,15 @@ It's in the sitemap, `LANDING_CHANGES` and llms.txt, and linked quietly from the
 - **`CAI_GUIDE`**: on by default. `0` makes the page a 404 and takes it out of the sitemap and llms.txt, along with
   the links to it, without a deploy of code.
 
+### A relationship chart of somebody's own characters (2026-12-29)
+
+`/tools/relationship-chart` answers "relationship chart maker", "OC relationship chart", 相関図 and 관계도: a chart to
+change on the page itself, with a cast on it from the first look. The page has an example picture in the reader's
+language (`public/charts/`), since a canvas can't be found by an image search. It says in plain text how to write a
+chart as a list or a link, which an AI assistant can read and use, and `/llms.txt` says it too. `/graph` links it under
+the sky. [relationship-chart.md](relationship-chart.md) has the rest. What to watch: the page's impressions in Search
+Console, and `chart_started` against its views ([analytics.md](analytics.md)).
+
 ### Opening a Character.AI export (2026-12-27)
 
 `/tools/character-ai-export` (`lib/cai-export.ts`, `lib/zip-open.ts`, `app/tools/character-ai-export/`) answers "how do

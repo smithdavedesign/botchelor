@@ -26,46 +26,47 @@
  * (lib/voice.ts voicePickerOn).
  */
 
+import { clientMsg } from "./i18n/translate";
+import type { Label } from "./i18n/words";
+
 /** Where a picked voice is said (see above). */
 const VOICE_ENGINES = ["inworld", "caramel", "gemini"] as const;
 export type VoiceEngine = (typeof VOICE_ENGINES)[number];
 
-export type VoicePick = {
+export type VoicePick = Label & {
   id: string;
   engine: VoiceEngine;
   /** The engine's own name for it: Inworld's (Venice's `voice`), Caramel's, or Gemini's `voiceName`. */
   name: string;
-  /** How it sounds, in the builder's words. */
-  label: string;
   /** Who it suits by default: the builder lists these first for a character with those pronouns. Anyone may pick any. */
   sounds: "she" | "he";
 };
 
 export const VOICE_PICKS: readonly VoicePick[] = [
-  { id: "ashley", engine: "inworld", name: "Ashley", label: "Warm and natural", sounds: "she" },
-  { id: "olivia", engine: "inworld", name: "Olivia", label: "Bright and friendly, British", sounds: "she" },
-  { id: "sarah", engine: "inworld", name: "Sarah", label: "Quick and curious", sounds: "she" },
-  { id: "priya", engine: "inworld", name: "Priya", label: "Calm and even, Indian accent", sounds: "she" },
-  { id: "alex", engine: "inworld", name: "Alex", label: "Upbeat and easygoing", sounds: "he" },
-  { id: "edward", engine: "inworld", name: "Edward", label: "Confident and direct", sounds: "he" },
-  { id: "mark", engine: "inworld", name: "Mark", label: "Lively, talks fast", sounds: "he" },
-  { id: "theodore", engine: "inworld", name: "Theodore", label: "Gravelly and unhurried", sounds: "he" },
-  { id: "ronald", engine: "inworld", name: "Ronald", label: "Deep and assured, British", sounds: "he" },
-  { id: "craig", engine: "inworld", name: "Craig", label: "Polished and older, British", sounds: "he" },
+  { id: "ashley", engine: "inworld", name: "Ashley", label: clientMsg("Warm and natural"), sounds: "she" },
+  { id: "olivia", engine: "inworld", name: "Olivia", label: clientMsg("Bright and friendly, British"), sounds: "she" },
+  { id: "sarah", engine: "inworld", name: "Sarah", label: clientMsg("Quick and curious"), sounds: "she" },
+  { id: "priya", engine: "inworld", name: "Priya", label: clientMsg("Calm and even, Indian accent"), sounds: "she" },
+  { id: "alex", engine: "inworld", name: "Alex", label: clientMsg("Upbeat and easygoing"), sounds: "he" },
+  { id: "edward", engine: "inworld", name: "Edward", label: clientMsg("Confident and direct"), sounds: "he" },
+  { id: "mark", engine: "inworld", name: "Mark", label: clientMsg("Lively, talks fast"), sounds: "he" },
+  { id: "theodore", engine: "inworld", name: "Theodore", label: clientMsg("Gravelly and unhurried"), sounds: "he" },
+  { id: "ronald", engine: "inworld", name: "Ronald", label: clientMsg("Deep and assured, British"), sounds: "he" },
+  { id: "craig", engine: "inworld", name: "Craig", label: clientMsg("Polished and older, British"), sounds: "he" },
   // Caramel-2's only two voices (its model card, 2026-12-21). It laughs and breathes where a line calls for it.
-  { id: "caramel_female", engine: "caramel", name: "caramel-2-female", label: "Expressive, laughs and breathes", sounds: "she" },
-  { id: "caramel_male", engine: "caramel", name: "caramel-2-male", label: "Expressive, laughs and breathes", sounds: "he" },
+  { id: "caramel_female", engine: "caramel", name: "caramel-2-female", label: clientMsg("Expressive, laughs and breathes"), sounds: "she" },
+  { id: "caramel_male", engine: "caramel", name: "caramel-2-male", label: clientMsg("Expressive, laughs and breathes"), sounds: "he" },
   // Gemini Live's voices, Google's own word for each (its Live API voice list, 2026-12-21).
-  { id: "gemini_kore", engine: "gemini", name: "Kore", label: "Firm", sounds: "she" },
-  { id: "gemini_aoede", engine: "gemini", name: "Aoede", label: "Breezy", sounds: "she" },
-  { id: "gemini_achernar", engine: "gemini", name: "Achernar", label: "Soft", sounds: "she" },
-  { id: "gemini_sulafat", engine: "gemini", name: "Sulafat", label: "Warm", sounds: "she" },
-  { id: "gemini_despina", engine: "gemini", name: "Despina", label: "Smooth", sounds: "she" },
-  { id: "gemini_puck", engine: "gemini", name: "Puck", label: "Upbeat", sounds: "he" },
-  { id: "gemini_charon", engine: "gemini", name: "Charon", label: "Informative", sounds: "he" },
-  { id: "gemini_fenrir", engine: "gemini", name: "Fenrir", label: "Excitable", sounds: "he" },
-  { id: "gemini_algenib", engine: "gemini", name: "Algenib", label: "Gravelly", sounds: "he" },
-  { id: "gemini_orus", engine: "gemini", name: "Orus", label: "Firm", sounds: "he" },
+  { id: "gemini_kore", engine: "gemini", name: "Kore", label: "Firm", whole: clientMsg("A firm voice"), sounds: "she" },
+  { id: "gemini_aoede", engine: "gemini", name: "Aoede", label: "Breezy", whole: clientMsg("A breezy voice"), sounds: "she" },
+  { id: "gemini_achernar", engine: "gemini", name: "Achernar", label: "Soft", whole: clientMsg("A soft voice"), sounds: "she" },
+  { id: "gemini_sulafat", engine: "gemini", name: "Sulafat", label: "Warm", whole: clientMsg("A warm voice"), sounds: "she" },
+  { id: "gemini_despina", engine: "gemini", name: "Despina", label: "Smooth", whole: clientMsg("A smooth voice"), sounds: "she" },
+  { id: "gemini_puck", engine: "gemini", name: "Puck", label: "Upbeat", whole: clientMsg("An upbeat voice"), sounds: "he" },
+  { id: "gemini_charon", engine: "gemini", name: "Charon", label: "Informative", whole: clientMsg("An informative voice"), sounds: "he" },
+  { id: "gemini_fenrir", engine: "gemini", name: "Fenrir", label: "Excitable", whole: clientMsg("An excitable voice"), sounds: "he" },
+  { id: "gemini_algenib", engine: "gemini", name: "Algenib", label: "Gravelly", whole: clientMsg("A gravelly voice"), sounds: "he" },
+  { id: "gemini_orus", engine: "gemini", name: "Orus", label: "Firm", whole: clientMsg("A firm voice"), sounds: "he" },
 ];
 
 export const VOICE_PICK_IDS = VOICE_PICKS.map((p) => p.id) as [string, ...string[]];

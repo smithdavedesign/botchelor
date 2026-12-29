@@ -26,7 +26,7 @@ marketing loop on the owner's Mac. Note: `lib/social/` is the characters' relati
 | `proxy.ts`, `app/api/auth/carry` | One canonical host (www → botchelor.com with identity carried), landing logging, gate exemptions for `/tools`, `/ship`, `/alternatives`, `/guides` |
 | `app/llms.txt`, `app/llms-full.txt`, `app/.well-known/mcp.json`, `lib/agents.ts`, `lib/agents-live.ts` | Agent front door |
 | `app/feed.xml/route.ts`, `lib/rss.ts` | RSS of the newest aired dates (teasers, never endings) |
-| `app/tools/*`, `lib/tools.ts`, `app/alternatives/*`, `lib/alternative-apps.ts`, `app/guides/save-character-ai`, `lib/cai-guide.ts`, `app/ship/*`, `app/ai-dating-show`, `app/quiz` | Search landings and free tools |
+| `app/tools/*`, `lib/tools.ts`, `lib/relationship-chart/*` ([relationship-chart.md](../relationship-chart.md)), `app/alternatives/*`, `lib/alternative-apps.ts`, `app/guides/save-character-ai`, `lib/cai-guide.ts`, `app/ship/*`, `app/ai-dating-show`, `app/quiz` | Search landings and free tools |
 | `app/meet/*`, `lib/meet-door.ts`, `app/text/[who]` | Short addresses printed on clips, tagged redirects |
 | `lib/consent.ts`, `app/ConsentBanner.tsx`, `app/GoogleTagsOnConsent.tsx`, `lib/tracking.ts`, `lib/ga-guard.ts` | Consent Mode v2 and which tags render (`NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_GTM_ID`, verification tokens) |
 | `app/engagement.ts`, `app/EngagementBeacon.tsx`, `app/api/e/route.ts`, `lib/engagement.ts`, `lib/event-name.ts` | Engagement beacon → `web_events`; sources list `SOURCES` |

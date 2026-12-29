@@ -10,7 +10,7 @@ import { clientMsg, english, type T } from "./i18n/translate";
 import type { LanguageCode } from "./language";
 import type { MomentPictures } from "./moment-picture";
 import { shortName } from "./names";
-import { VENUE_IDS, type VenueId } from "./venues";
+import { VENUE_IDS, venueName, type VenueId } from "./venues";
 
 /** COMPANION_OPEN=1 opens companions to every signed-in adult; unset (the default) keeps them to admins. */
 export function companionOpen(env: Record<string, string | undefined> = process.env): boolean {
@@ -115,8 +115,10 @@ export function chatDateLinks(env: Record<string, string | undefined> = process.
   return env.CHAT_DATE_LINKS?.trim() !== "0";
 }
 /** The link's words: the person's own character's date is "your date"; a cast member's is that character's own. */
-export function aboutDateLabel(o: { yours: boolean; character: string; partner: string }): string {
-  return o.yours ? `About your date with ${shortName(o.partner)}` : `About ${shortName(o.character)}'s date with ${shortName(o.partner)}`;
+export function aboutDateLabel(o: { yours: boolean; character: string; partner: string }, t: T = english): string {
+  const partner = shortName(o.partner);
+
+  return o.yours ? t("About your date with {partner}", { partner }) : t("About {name}'s date with {partner}", { name: shortName(o.character), partner });
 }
 
 /**
@@ -148,14 +150,29 @@ export const watchLinkEpisode = (tag: string | null | undefined): string | null 
 const HOUSE_SCENE_TAG = /^house_scene:([A-Za-z0-9_.-]{1,64})$/;
 /** A text about the producer's line for a day (lib/house-texts.ts, tagged `house_tonight:<day>`): the link goes to the show, where the line is. */
 const HOUSE_TONIGHT_TAG = /^house_tonight:\d{4}-\d{2}-\d{2}$/;
-/** The link a text's tag puts under its last bubble: the date to watch, the house scene to read, or tonight's show. Null: none. */
+/** The link a text's tag puts under its last bubble: the date to watch, the house scene to read, or tonight's show. Null: none. The label is shown through `t`. */
 export function textLink(tag: string | null | undefined): { href: string; label: string } | null {
   const episode = watchLinkEpisode(tag);
-  if (episode) return { href: `/episodes/${episode}`, label: "Watch the date" };
-  if (tag && HOUSE_TONIGHT_TAG.test(tag)) return { href: "/watch", label: "See tonight's show" };
+  if (episode) return { href: `/episodes/${episode}`, label: clientMsg("Watch the date") };
+  if (tag && HOUSE_TONIGHT_TAG.test(tag)) return { href: "/watch", label: clientMsg("See tonight's show") };
   const scene = tag ? HOUSE_SCENE_TAG.exec(tag)?.[1] : null;
-  return scene ? { href: `/house?scene=${encodeURIComponent(scene)}#scene-${scene}`, label: "Hear what they said" } : null;
+  return scene ? { href: `/house?scene=${encodeURIComponent(scene)}#scene-${scene}`, label: clientMsg("Hear what they said") } : null;
 }
+const TEXTING_AGAIN = clientMsg("Back to texting.");
+const IMAGINED = clientMsg("{place}: a scene you're both imagining.");
+
+/** What the thread says where a scene starts, or (no place) where it goes back to texting: kept in English. */
+export const sceneLine = (place: VenueId | null): string => (place ? english(IMAGINED, { place: venueName(place) }) : TEXTING_AGAIN);
+
+/** That line in the reader's language. A roleplay's own words after it stay as they were written. */
+export function sceneLineIn(m: { text: string; scene: VenueId | null }, t: T): string {
+  const kept = sceneLine(m.scene);
+
+  if (!m.text.startsWith(kept)) return m.text;
+
+  return `${m.scene ? t(IMAGINED, { place: t(venueName(m.scene)) }) : t(TEXTING_AGAIN)}${m.text.slice(kept.length)}`;
+}
+
 /** COMPANION_DATE_OPENER=0: the cast opens the way it did (a model-written hello), and its prompt has no last-date block. */
 export function companionDateOpener(env: Record<string, string | undefined> = process.env): boolean {
   return env.COMPANION_DATE_OPENER?.trim() !== "0";
@@ -252,14 +269,23 @@ export type CompanionExtraState = {
   tokens_left: number;
 };
 
+/**
+ * What a bundle of each costs, in words. One unit everywhere, a bought date: "1 token" was never explained (2026-11-28
+ * simulation). The bundle comes first, named: "Voice note · 1 bought date for 100" read as a price of 100 (its fourth run).
+ */
+const EXTRA_PRICES: Record<CompanionExtraKind, { one: string; more: string }> = {
+  voice: { one: clientMsg("{bundle} voice notes for 1 bought date"), more: clientMsg("{bundle} voice notes for {n} bought dates") },
+  picture: { one: clientMsg("{bundle} pictures for 1 bought date"), more: clientMsg("{bundle} pictures for {n} bought dates") },
+  minute: { one: clientMsg("{bundle} call minutes for 1 bought date"), more: clientMsg("{bundle} call minutes for {n} bought dates") },
+};
+
 /** The price a button shows before anything is made: "" when the next one is already paid for. */
-export function extraPrice(kind: CompanionExtraKind, s: CompanionExtraState | null | undefined): string {
+export function extraPrice(kind: CompanionExtraKind, s: CompanionExtraState | null | undefined, t: T = english): string {
   if (!s || s.free || (s.included_left ?? 0) > 0 || s.credits > 0) return "";
   const x = COMPANION_EXTRAS[kind];
   const tokens = s.tokens || x.tokens;
-  // The 2026-11-28 simulation: "1 token" was never explained (the shop sells dates). One unit everywhere: a bought date.
-  // The 2026-11-28 fourth run: "Voice note · 1 bought date for 100" read as a price of 100. The bundle comes first, named.
-  return `${s.bundle || x.bundle} ${x.many} for ${tokens} bought date${tokens === 1 ? "" : "s"}`;
+
+  return t(tokens === 1 ? EXTRA_PRICES[kind].one : EXTRA_PRICES[kind].more, { bundle: s.bundle || x.bundle, n: tokens });
 }
 
 /**
@@ -293,7 +319,7 @@ export const COMPANION_REPORT_LABELS: Record<CompanionReportReason, string> = {
  * The AI notice (California SB 243, New York GBL Art. 47): put in the thread when a conversation starts or picks up
  * again, and every three hours of talking. A line in the thread, not a pop-up.
  */
-export const companionNotice = (name: string): string => `${shortName(name)} is an AI character, not a real person.`;
+export const companionNotice = (name: string, t: T = english): string => t("{name} is an AI character, not a real person.", { name: shortName(name) });
 
 /**
  * Scenes: instead of texting, the two play a scene at one of the show's places, face to face (lib/companion.ts setScene).
@@ -413,18 +439,19 @@ export type CompanionMessageView = {
   painful?: true;
   /**
    * A photo the character sent, from one of its dates (lib/date-photo.ts): where it loads from, and the date it opens
-   * on a tap. The message's `text` is its alt text. Absent: an ordinary text.
+   * on a tap. The message's `text` is its alt text, in English; `partner` is who else is in it, for the page to say it in
+   * its own language. Absent: an ordinary text.
    */
-  photo?: { src: string; href: string } | null;
+  photo?: { src: string; href: string; partner?: string } | null;
   /** A link under the bubble: the date this text is about, to watch, or the house scene it is about (textLink). Absent: none. */
   link?: { href: string; label: string } | null;
   /**
    * The last bubble of a text about a date this viewer may open (companion_messages.episode_id; lib/chat-date-links.ts):
    * one small link to it, "About your date with Nell". Absent: any other text, a date they may not open, a text that
-   * already carries `link` to the same date, and with CHAT_DATE_LINKS=0. `episode`: the date's id, for the click's
-   * own record (data-track-episode).
+   * already carries `link` to the same date, and with CHAT_DATE_LINKS=0. `partner`: who it was with, for the link's
+   * words (aboutDateLabel). `episode`: the date's id, for the click's own record (data-track-episode).
    */
-  about?: { href: string; label: string; episode: string } | null;
+  about?: { href: string; partner: string; episode: string } | null;
   /**
    * The last bubble of a locked-picture text (lib/locked-picture.ts): the date it is about. The page draws the locked
    * tile under it when this viewer may see one (lib/adult/locked-picture.ts lockedDoors), else it stays a plain text.

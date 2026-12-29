@@ -7,6 +7,7 @@ import { chemistryWord } from "@/lib/theater-beats";
 import { characterPortrait, stagePicture, venueBackdrop } from "@/lib/portraits";
 import { isPlaceholder, placeLabel, setPath, venueBackdropCss, venueName, type PlaceId } from "@/lib/venues";
 import type { CharacterRef } from "@/lib/game";
+import { english, type T } from "@/lib/i18n/translate";
 
 /** The full-bleed backdrop for the scene: a dark scrim over the venue photo, with the gradient as fallback. */
 export function sceneBackground(venue: PlaceId | null, setUrl?: string | null): string {
@@ -67,6 +68,8 @@ type SceneProps = {
     /** Who walks off at a disaster (lib/theater-beats.ts leaverOf). */
     leaver?: "a" | "b";
   } | null;
+  /** What the place's name and a face's label for screen readers are written with; English unless the page passes its own. */
+  t?: T;
 };
 
 /**
@@ -74,7 +77,7 @@ type SceneProps = {
  * persistent speech bubble. Desktop-first; on a phone the venue becomes a mood banner over
  * the <ChatThread> (David's "chat window with character icons"). Presentational and shared by the watch theater and the episode replay.
  */
-export default function Scene({ characters, venue, lineA, lineB, actLabel, placeholder, setUrl, faceA, faceB, faceSize = 132, moodA = null, moodB = null, staged = null }: SceneProps) {
+export default function Scene({ characters, venue, lineA, lineB, actLabel, placeholder, setUrl, faceA, faceB, faceSize = 132, moodA = null, moodB = null, staged = null, t = english }: SceneProps) {
   const [a, b] = characters;
   // A house character's portrait is its reviewed file (lib/portraits.ts), which the row doesn't carry.
   const portraitOf = (c: CharacterRef) => c.portrait ?? characterPortrait(c.id);
@@ -125,21 +128,21 @@ export default function Scene({ characters, venue, lineA, lineB, actLabel, place
       {actLabel && <p className="scene-act">{actLabel}</p>}
       {/* A venue still waiting for its reviewed backdrop paints only its gradient, and a place of their own (one of their
           homes, somewhere the library has no set for yet) shares a generic one: name the place, so the stage reads as somewhere. */}
-      {venue && (!venueBackdrop(venue) || placeLabel(venue)) && <p className="scene-venue">📍 {venueName(venue)}</p>}
+      {venue && (!venueBackdrop(venue) || placeLabel(venue)) && <p className="scene-venue">📍 {t(venueName(venue))}</p>}
       {placeholder && !lineA && !lineB && <p className="scene-placeholder">{placeholder}</p>}
       <div className="scene-cast">
         <figure className="scene-char scene-char-a" data-standing={standing || undefined}>
           {lineA && <p className="scene-bubble">{lineA}</p>}
           {cardOf(a, staged?.cards?.[0])}
           {staged?.ending === "friends" && <span className="scene-wave" aria-hidden="true">👋</span>}
-          {faceA ?? (standing ? figureOf(a, moodA) : null) ?? <Avatar seed={a.id} name={a.name} hue={a.hue} house={a.house} portraitSrc={a.portrait} photoSrc={moodA ?? a.photo} size={faceSize} />}
+          {faceA ?? (standing ? figureOf(a, moodA) : null) ?? <Avatar seed={a.id} name={a.name} hue={a.hue} house={a.house} portraitSrc={a.portrait} photoSrc={moodA ?? a.photo} size={faceSize} t={t} />}
           <figcaption className="scene-name">{a.name}</figcaption>
         </figure>
         <figure className="scene-char scene-char-b" data-standing={standing || undefined}>
           {lineB && <p className="scene-bubble">{lineB}</p>}
           {cardOf(b, staged?.cards?.[1])}
           {staged?.ending === "friends" && <span className="scene-wave" aria-hidden="true">👋</span>}
-          {faceB ?? (standing ? figureOf(b, moodB) : null) ?? <Avatar seed={b.id} name={b.name} hue={b.hue} house={b.house} portraitSrc={b.portrait} photoSrc={moodB ?? b.photo} size={faceSize} />}
+          {faceB ?? (standing ? figureOf(b, moodB) : null) ?? <Avatar seed={b.id} name={b.name} hue={b.hue} house={b.house} portraitSrc={b.portrait} photoSrc={moodB ?? b.photo} size={faceSize} t={t} />}
           <figcaption className="scene-name">{b.name}</figcaption>
         </figure>
       </div>

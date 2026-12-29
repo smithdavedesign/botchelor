@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { ExtrasInput, normaliseExtras } from "@/lib/extras";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { askedT } from "@/lib/i18n/server";
 import { visitorKey } from "@/lib/limits";
 import { originalityWithConcepts, TOO_MANY_CHECKS, tooManyOriginalityChecks } from "@/lib/originality-concept";
 import { VOICE_MAX } from "@/lib/rules";
@@ -23,7 +24,8 @@ const Draft = z.object({
 /**
  * The originality check for a draft character (lib/originality.ts): the stock phrases it leans on, characters on
  * the show it reads almost the same as, and what would make it stand out. A nudge only — nothing is stored and
- * nothing is blocked. Reads only public sheet fields of other characters, and returns just their names.
+ * nothing is blocked. Reads only public sheet fields of other characters, and returns just their names, with tips in the
+ * asker's language.
  *
  * Each distinct bio can cost one embedding call (lib/originality-concept.ts), so it's limited per connection and per
  * session (lib/limits.ts ORIGINALITY_CHECK_LIMITS); the embedding calls also have a daily cap of their own. In-process
@@ -37,6 +39,7 @@ export const POST = handle(async (req: Request) => {
     return json({ error: "too_many_checks", message: TOO_MANY_CHECKS }, 429, sess);
   }
   const exclude = draft.character_id && (await ownsCharacter(db, draft.character_id, sess.userId)) ? draft.character_id : null;
-  const report = await originalityWithConcepts(db, { ...draft, extras: draft.extras ? normaliseExtras(draft.extras) : null }, exclude, sess.userId);
+  const report = await originalityWithConcepts(db, { ...draft, extras: draft.extras ? normaliseExtras(draft.extras) : null }, exclude, sess.userId, askedT(req));
+
   return json(report, 200, sess);
 });

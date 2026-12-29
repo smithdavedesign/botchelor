@@ -16,7 +16,7 @@ import { withLabel, type PageWords } from "@/lib/i18n/words";
 import { CAI_EXPORT_TOOL_PATH } from "@/lib/import-paths";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { RANDOM_OC_GENRE_INFO, RANDOM_OC_GENRES, randomOcHref } from "@/lib/random-oc";
-import { FREE_TOOLS, RANDOM_OC_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH, toolsFor } from "@/lib/tools";
+import { RANDOM_OC_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH, toolsFor } from "@/lib/tools";
 
 const LIST_NAME = msg("Free tools for original characters");
 
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return pageMetadata({
     title: t("Free OC tools: names, ships and chemistry · Botchelor"),
-    description: t("Free tools for original characters: random OCs, names, places, questions, ship names, random ships, tropes and a compatibility test. No sign-up, no AI."),
+    description: t("Free tools for original characters: random OCs, names, places, questions, ship names, tropes, relationship charts, compatibility test. No sign-up, no AI."),
     path: TOOLS_PATH,
     // Its own card beside it (app/tools/opengraph-image.tsx).
     image: null,
@@ -125,16 +125,17 @@ export default async function ToolsPage() {
 
   return (
     <>
-      <section className="card tools-hub">
-        <p className="kicker">{t("Free, no sign-up")}</p>
+      <section className="card tools-hub tool-top">
+        <p className="kicker">{t("Free, no sign-up, no AI")}</p>
         <h1>{t(LIST_NAME)}</h1>
-        <p className="lede">
-          {t(
-            "Roll a character, name them and their world, get to know them, ship them (or let a random pair ship themselves), pick their trope, and see if the ship holds. {count} tools for people who make characters, free and with no sign-up.",
-            { count: FREE_TOOLS.length },
-          )}
-        </p>
-        <p className="muted">{t("None of them uses AI: the same names and answers go in, the same results come out, every time, on a link you can share.")}</p>
+        {/* All of them inside a phone's first screen: under two paragraphs of introduction not one tool was in sight (2026-12-29). */}
+        <nav className="jump-row" aria-label={t("All the free OC tools")}>
+          {tools.map((tool) => (
+            <Link key={tool.path} className="chip" href={to(tool.path)}>
+              {t(tool.short)}
+            </Link>
+          ))}
+        </nav>
       </section>
 
       {tools.map((tool) => (
@@ -148,8 +149,9 @@ export default async function ToolsPage() {
           <Extras path={tool.path} words={words} />
         </section>
       ))}
+      <p className="muted small">{t("None of them uses AI: the same names and answers go in, the same results come out, every time, on a link you can share.")}</p>
 
-      {/* Not one of the eight: it reads a person's own file, so there's no result to share and no link for one. */}
+      {/* Not one of the tools above: it reads a person's own file, so there's no result to share and no link for one. */}
       <section className="card tools-item" aria-labelledby="tool-character-ai-export">
         <h2 id="tool-character-ai-export">
           <Link href={to(CAI_EXPORT_TOOL_PATH)}>{t("Open your Character.AI export")}</Link>

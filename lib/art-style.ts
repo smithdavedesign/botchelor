@@ -11,6 +11,7 @@
  */
 
 import { HOUSE_PORTRAIT_IDS, houseLookInAfterDarkOn } from "./house-portrait-ids";
+import { clientMsg } from "./i18n/translate";
 
 /**
  * The first three are the builder's style tiles (lib/looks.ts). The rest (David, 2026-11-18: "feel free to expand art
@@ -35,19 +36,19 @@ export type DrawnStyle = Exclude<ArtStyle, "realistic">;
 // in both.
 export const DRAWN_STYLES: readonly DrawnStyle[] = ["anime_detailed", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel", "watercolor", "flat"];
 
-/** Each style's name on a page. */
+/** Each style's name on a page, translated where it's shown (2.5D and 3D are the same everywhere). */
 export const ART_STYLE_LABEL: Record<ArtStyle, string> = {
-  realistic: "Realistic",
-  anime: "Anime",
+  realistic: clientMsg("Realistic"),
+  anime: clientMsg("Anime"),
   semi_real: "2.5D",
-  oil_painting: "Oil painting",
+  oil_painting: clientMsg("Oil painting"),
   render_3d: "3D",
-  comic: "Comic",
-  ink: "Ink",
-  pixel: "Pixel art",
-  anime_detailed: "Detailed anime",
-  watercolor: "Watercolour",
-  flat: "Flat illustration",
+  comic: clientMsg("Comic"),
+  ink: clientMsg("Ink"),
+  pixel: clientMsg("Pixel art"),
+  anime_detailed: clientMsg("Detailed anime"),
+  watercolor: clientMsg("Watercolour"),
+  flat: clientMsg("Flat illustration"),
 };
 
 export const isArtStyle = (v: unknown): v is ArtStyle => typeof v === "string" && (ART_STYLES as readonly string[]).includes(v);

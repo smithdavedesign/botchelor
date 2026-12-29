@@ -282,7 +282,7 @@ function EpisodeHero({
           <span>{/* i18n-ok: the show's name */}Botchelor</span>
           {code && <span>{code}</span>}
           {/* The venue names the card only until there's a title: with one, the title and the setting carry the place. */}
-          {venue && !title && <span>{venueName(venue)}</span>}
+          {venue && !title && <span>{t(venueName(venue))}</span>}
         </p>
         <div className="episode-hero-cast" aria-hidden="true">
           <Avatar seed={a.id} name={a.name} hue={a.hue} house={a.house} portraitSrc={a.portrait} size={84} />

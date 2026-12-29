@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import type { CharacterExtras } from "@/lib/extras";
 import { msg } from "@/lib/i18n/translate";
+import { labelIn, type Label } from "@/lib/i18n/words";
 import { okJson } from "@/lib/ok-json";
 import type { VoiceEngine } from "@/lib/voice-picks";
 import type { SetExtras } from "./DetailsStep";
 
-type Pick = { id: string; label: string; sounds: "she" | "he"; engine: VoiceEngine };
+type Pick = Label & { id: string; sounds: "she" | "he"; engine: VoiceEngine };
 
 type Listing = { on?: boolean; picks?: Pick[]; own_key?: VoiceEngine[] };
 
@@ -106,14 +107,14 @@ export default function SpokenVoicePicker({ extras, setExtras, compact = false }
                     <button
                       type="button"
                       className="dice"
-                      aria-label={playing === p.id ? t("Stop {voice}", { voice: p.label }) : t("Hear {voice}", { voice: p.label })}
+                      aria-label={playing === p.id ? t("Stop {voice}", { voice: labelIn(t, p) }) : t("Hear {voice}", { voice: labelIn(t, p) })}
                       title={playing === p.id ? t("Stop") : t("Hear it")}
                       onClick={() => play(p.id)}
                     >
                       {playing === p.id ? "■" : "▶"}
                     </button>
                     <button type="button" role="radio" aria-checked={chosen === p.id} className={`look-chip${chosen === p.id ? " chosen" : ""}`} onClick={() => choose(p.id)}>
-                      {p.label}
+                      {labelIn(t, p)}
                     </button>
                   </span>
                 ))}

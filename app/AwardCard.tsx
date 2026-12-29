@@ -3,13 +3,14 @@ import Avatar from "@/app/Avatar";
 import CountUp from "@/app/motion/CountUp";
 import Tilt from "@/app/motion/Tilt";
 import OriginBadge from "@/app/OriginBadge";
+import { english, type T } from "@/lib/i18n/translate";
 import { isAgentMade } from "@/lib/origin";
 import type { ReunionAward, ReunionChar } from "@/lib/reunion";
 
 /** The agent badge (app/OriginBadge.tsx) when any of these characters was made over MCP; nothing for people's or the cast. */
-export function AgentMark({ chars }: { chars: ReunionChar[] }) {
+export function AgentMark({ chars, t = english }: { chars: ReunionChar[]; t?: T }) {
   const agent = chars.find((c) => isAgentMade(c.origin));
-  return agent?.origin ? <OriginBadge origin={agent.origin} /> : null;
+  return agent?.origin ? <OriginBadge origin={agent.origin} t={t} /> : null;
 }
 
 /** A line that opens on its figure ("9 second dates out of 9.", "10 viewers called them…"): the figure and the rest. */

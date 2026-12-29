@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import ProfileDetails from "@/app/characters/[id]/ProfileDetails";
 import { adoptedLine, replyHint } from "@/lib/activity";
-import { pronounForms } from "@/lib/pronoun-forms";
+import { TELL_SUGGESTIONS } from "@/lib/extras";
+import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/locales";
+import { tFor } from "@/lib/i18n/server";
+import { capital, pronounForms } from "@/lib/pronoun-forms";
 import { tellHeading, tellRows, tellSentence } from "@/lib/tell-lines";
 import { closeQuotes, endsWhole, wholeSentences } from "@/lib/whole-sentences";
 
@@ -57,6 +60,20 @@ describe("a tell as a sentence of its own", () => {
     expect(tellSentence("hands you a smooth white stone", "he/him", "Rafe")).toBe("He hands you a smooth white stone.");
     expect(tellSentence("re-aligns the same stack of pages", "she/her", "Nell")).toBe("She re-aligns the same stack of pages.");
     expect(tellSentence("ughhhhh…", "she/her", "Nell")).toBe("Ughhhhh…");
+  });
+
+  it("keeps a tell in another language as it was written, the builder's own ideas among them", () => {
+    for (const locale of LOCALES.filter((l) => l !== DEFAULT_LOCALE)) {
+      for (const idea of Object.values(TELL_SUGGESTIONS).flat()) {
+        const tell = tFor(locale)(idea);
+
+        expect(tellSentence(tell, "he/him", "Teo", locale)).toMatch(new RegExp(`^${capital(tell)}[.。]$`, "u"));
+      }
+    }
+
+    expect(tellSentence("dobla la servilleta en cuadraditos", "he/him", "Teo")).toBe("Dobla la servilleta en cuadraditos.");
+    // English all the same, on somebody who speaks Spanish.
+    expect(tellSentence("fold their napkin into tiny squares", "he/him", "Teo", "es")).toBe("He'll fold their napkin into tiny squares.");
   });
 
   it("ends a tell cut off at its limit where a sentence does", () => {

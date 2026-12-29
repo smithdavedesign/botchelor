@@ -23,6 +23,7 @@ import { soft } from "./soft";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { HOUSE_CHARACTERS, type HouseCharacter } from "./house";
+import { DEFAULT_LOCALE, HTML_LANG, type Locale } from "./i18n/locales";
 import { popularity } from "./reviews";
 import { seasonMonthWords } from "./season-clock";
 import { MONTHLY_FROM, previousSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
@@ -529,4 +530,4 @@ export async function lastSeasonOn(db: Db, ids: readonly string[], now: Date = n
 }
 
 /** A season's month by name ("October"), from its id. A weekly season's is the month its Monday fell in. */
-export const seasonMonth = (id: string): string => seasonMonthWords(id, "en-US");
+export const seasonMonth = (id: string, locale: Locale = DEFAULT_LOCALE): string => seasonMonthWords(id, HTML_LANG[locale]);

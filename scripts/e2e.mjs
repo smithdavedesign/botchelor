@@ -10,14 +10,17 @@
  *   predicts, plus an always-on template room joined from the lobby) → the host airs the finale → the
  *   spectator is scored (with the box score's why) → their texts on the couple page's phone and the
  *   relationship board → the swipe deck, a match, its chat and the agreed date → the cast gallery and
- *   matchmaker → a shop purchase end to end → agents' feedback, their votes, and the admin's feedback page.
+ *   matchmaker → a shop purchase end to end → agents' feedback, their votes, and the admin's feedback page → the
+ *   relationship chart maker, on a phone and a desktop.
  *
  * Exits non-zero if any step fails. No model key, no real payments, no network beyond localhost.
  */
+import { execFile } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, devices } from "playwright-core";
 import { randomBytes } from "node:crypto";
+import { promisify } from "node:util";
 import { speechCoverage } from "./speech-coverage.mjs";
 import {
   appEnv,
@@ -227,6 +230,42 @@ async function main() {
         assert(tools > 0 && header < tools * 2, `${path}: "${words}" puts the header on two rows (${header}px)`);
       }
       await ctx.close();
+    });
+
+    await step("a stranger's first screen holds the sentence box and its button on a phone and a small laptop, in every language", async () => {
+      // What the browser leaves of the screen, not the screen: Safari's bars take 180 of an iPhone's 844px (2026-12-29: the
+      // button was below the fold in all eight languages, and at 844px nothing looked wrong).
+      const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: HUMAN_UA });
+      const laptop = await browser.newContext({ viewport: { width: 1366, height: 625 }, userAgent: HUMAN_UA });
+      const screens = [
+        { on: "an iPhone", tab: await phone.newPage(), sizes: [{ width: 390, height: 664 }, { width: 360, height: 660 }, { width: 430, height: 745 }] },
+        { on: "a 1366×768 laptop", tab: await laptop.newPage(), sizes: [{ width: 1366, height: 625 }] },
+      ];
+      await screens[0].tab.goto(base);
+      const homes = await screens[0].tab.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => [...new Set(links.map((link) => new URL(link.href).pathname))]);
+      assert(homes.length >= 8, `expected home in every language, got ${homes.join(", ")}`);
+      for (const { on, tab, sizes } of screens) {
+        for (const path of homes) {
+          await tab.goto(`${base}${path}`);
+          await tab.evaluate(() => document.fonts.ready);
+          for (const size of sizes) {
+            await tab.setViewportSize(size);
+            const { button, foot, sideways } = await tab.evaluate(() => {
+              const bar = [...document.querySelectorAll(".tabbar-nav")].find((nav) => nav.getBoundingClientRect().height > 0);
+
+              return {
+                button: document.querySelector('.home-express [type="submit"]')?.getBoundingClientRect().bottom ?? Infinity,
+                foot: bar?.getBoundingClientRect().top ?? innerHeight,
+                sideways: document.documentElement.scrollWidth > innerWidth,
+              };
+            });
+            assert(button <= foot, `${path} on ${on} (${size.width}×${size.height}): the button ends at ${Math.round(button)}px and the first screen at ${Math.round(foot)}px`);
+            assert(!sideways, `${path} on ${on} (${size.width}×${size.height}): the page scrolls sideways`);
+          }
+        }
+      }
+      await phone.close();
+      await laptop.close();
     });
 
     await step("builds a custom character in the /create wizard: identity, voice, look, details, a private soul", async () => {
@@ -926,6 +965,19 @@ async function main() {
       } finally {
         await admin.close();
       }
+    });
+
+    await step("the relationship chart maker: names, a feeling, the saved picture and a chart from a link, and nothing typed leaves the browser", async () => {
+      // The script that checks the live page. SHOTS_DIR keeps its pictures: this suite's own folder goes when it ends.
+      const env = { ...process.env, LIVE_BASE: base, OUT_DIR: join(process.env.SHOTS_DIR ?? DATA_DIR, "chart") };
+      const failed = await promisify(execFile)(process.execPath, [join(ROOT, "scripts", "relationship-chart-live.mjs")], { env, timeout: 180_000 }).then(() => null, (err) => err);
+      assert(!failed, `${failed?.stdout ?? ""}${failed?.stderr ?? ""}` || String(failed));
+    });
+
+    await step("the free tools: every one by name on /tools, and what each makes, or its form, in a phone's first screen", async () => {
+      const env = { ...process.env, LIVE_BASE: base, OUT_DIR: join(process.env.SHOTS_DIR ?? DATA_DIR, "tools") };
+      const failed = await promisify(execFile)(process.execPath, [join(ROOT, "scripts", "tools-hub-live.mjs")], { env, timeout: 180_000 }).then(() => null, (err) => err);
+      assert(!failed, `${failed?.stdout ?? ""}${failed?.stderr ?? ""}` || String(failed));
     });
   } finally {
     await browser.close();

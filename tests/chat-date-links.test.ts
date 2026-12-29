@@ -250,6 +250,10 @@ describe("the hourly backfill (backfillMessageEpisodes)", () => {
   });
 });
 
+/** What the chat's page writes on each of a thread's links to a date (CompanionChat.tsx). */
+const linkWords = ({ character, messages }: Awaited<ReturnType<typeof view>>) =>
+  messages.flatMap(({ about }) => (about ? [aboutDateLabel({ yours: character.yours, character: character.name, partner: about.partner })] : []));
+
 describe("in the thread: About your date with …", () => {
   it("under the last bubble of the owner's text about their own character's date, aired or not", async () => {
     const d = await ownDate();
@@ -259,7 +263,8 @@ describe("in the thread: About your date with …", () => {
     const about = v.messages.filter((m) => m.about);
     expect(about).toHaveLength(1);
     expect(about[0].text).toBe("Want me to see them again?");
-    expect(about[0].about).toEqual({ href: `/episodes/${d.episode}`, label: `About your date with ${castFirst}`, episode: d.episode });
+    expect(about[0].about).toEqual({ href: `/episodes/${d.episode}`, partner: CAST.name, episode: d.episode });
+    expect(linkWords(v)).toEqual([`About your date with ${castFirst}`]);
     // The component draws it as one small link (the client file is read, not rendered: it needs a browser).
     const chat = readFileSync(join(process.cwd(), "app/companion/[id]/CompanionChat.tsx"), "utf8");
     expect(chat).toContain("{m.about && (");
@@ -298,8 +303,9 @@ describe("in the thread: About your date with …", () => {
     expect((await view(stranger, sent!.threadId)).messages.some((m) => m.about)).toBe(false);
     // Aired publicly between two public characters: anyone may open it, and it is the character's date, not theirs.
     await t.db.query(`update characters set visibility = 'public' where id = $1`, [d.mine]);
-    const open = (await view(stranger, sent!.threadId)).messages.filter((m) => m.about);
-    expect(open.map((m) => m.about)).toEqual([{ href: `/episodes/${d.episode}`, label: `About ${castFirst}'s date with Lexi`, episode: d.episode }]);
+    const open = await view(stranger, sent!.threadId);
+    expect(open.messages.flatMap((m) => m.about ?? [])).toEqual([{ href: `/episodes/${d.episode}`, partner: "Lexi Marlowe", episode: d.episode }]);
+    expect(linkWords(open)).toEqual([`About ${castFirst}'s date with Lexi`]);
     // Hidden by reports: gone again for a stranger, still there for the owner of a side in their own thread.
     for (let i = 0; i < REPORT_HIDE_THRESHOLD; i++) await t.db.query(`insert into reports (episode_id, reporter_id, reason) values ($1, $2, 'other')`, [d.episode, crypto.randomUUID()]);
     expect((await view(stranger, sent!.threadId)).messages.some((m) => m.about)).toBe(false);

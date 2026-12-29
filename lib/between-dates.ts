@@ -58,15 +58,19 @@ export async function alsoSeeing(db: Db, characterId: string, exceptId: string |
 
 export const NUDGE_MAX = 140;
 
-/** The owner's active (unused) nudge to `characterId` about `otherId`, or null. */
-export async function activeNudge(db: Db, characterId: string, otherId: string): Promise<string | null> {
-  const { rows } = await db.query<{ note: string }>(
-    `select n.note from nudges n join characters c on c.id = n.character_id
-      where n.character_id = $1 and n.other_id = $2 and n.used_at is null and n.user_id = c.owner_id`,
-    [characterId, otherId],
+/** The owner's active (unused) nudges to `characterId`: each note by who it's about. */
+export async function activeNudges(db: Db, characterId: string): Promise<ReadonlyMap<string, string>> {
+  const { rows } = await db.query<{ other_id: string; note: string }>(
+    `select n.other_id, n.note from nudges n join characters c on c.id = n.character_id
+      where n.character_id = $1 and n.used_at is null and n.user_id = c.owner_id`,
+    [characterId],
   );
-  return rows[0]?.note ?? null;
+
+  return new Map(rows.map((r) => [r.other_id, r.note]));
 }
+
+/** The one about `otherId`, or null. */
+export const activeNudge = async (db: Db, characterId: string, otherId: string): Promise<string | null> => (await activeNudges(db, characterId)).get(otherId) ?? null;
 
 export type NudgeResult = { ok: true; note: string } | { ok: false; status: number; error: string; message: string };
 

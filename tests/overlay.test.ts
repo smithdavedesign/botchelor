@@ -77,6 +77,10 @@ describe("the overlays on it", () => {
     expect(src).not.toMatch(/addEventListener\("keydown"/);
   });
 
+  it("leaves an Escape that ends a Japanese or Korean composition to the keyboard", () => {
+    expect(read("app/useOverlay.ts")).toContain('if (e.key !== "Escape" || e.isComposing ||');
+  });
+
   it("menus and popovers carry the ✕", () => {
     for (const p of ["app/CharacterPicker.tsx", "app/couples/[a]/[b]/ThreadMenu.tsx", "app/ShareButton.tsx", "app/companion/[id]/CompanionChat.tsx", "app/after-dark/WriterPicker.tsx"]) {
       expect(read(p), p).toMatch(/<OverlayClose /);

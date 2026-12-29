@@ -8,6 +8,7 @@ import { crisisFrom } from "@/app/CrisisNotice";
 import Scene from "@/app/Scene";
 import CrisisPause from "@/app/stage/CrisisPause";
 import { queueEvent } from "@/app/engagement";
+import { shareSheet } from "@/app/shareSheet";
 import type { Turn } from "@/lib/conversation";
 import type { CrisisResources } from "@/lib/crisis";
 import { TURN_DIALOGUE_MAX } from "@/lib/rules";
@@ -166,15 +167,11 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
     const url = new URL(view.ending.share_path, window.location.origin).toString();
     const text = stepInShareText(first, view.ending.family, url);
     try {
-      if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
-        await navigator.share({ text });
-        return;
-      }
+      if ((await shareSheet({ text })) !== "no") return;
       await navigator.clipboard.writeText(text);
       setShared("Copied. Paste it anywhere.");
-    } catch (err) {
-      // A dismissed share sheet is not a failure; a blocked clipboard opens the link to copy from the address bar.
-      if (err instanceof DOMException && err.name === "AbortError") return;
+    } catch {
+      // A blocked clipboard opens the link to copy from the address bar.
       setShared("Couldn't copy here: the link opened in a new tab.");
       window.open(url, "_blank", "noopener");
     }

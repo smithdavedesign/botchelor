@@ -1,0 +1,114 @@
+/**
+ * A character's page in the reader's language (docs/i18n.md): what the show says about them (who made them, their type,
+ * what they're here for, the questions they answered) as well as the page around it. Their creator's words stay as written.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const visitor = vi.hoisted(() => ({ locale: "en", session: "" }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => {
+      const value = name === "bz_lang" ? visitor.locale : name === "bz_uid" ? visitor.session : "";
+
+      return value ? { name, value } : undefined;
+    },
+  }),
+  headers: async () => new Headers(),
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
+}));
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import CharacterPage from "@/app/characters/[id]/page";
+import I18nProvider from "@/app/I18nProvider";
+import { profileNeeds, type CharacterExtras } from "@/lib/extras";
+import { LOCALES, type Locale } from "@/lib/i18n/locales";
+import { tFor } from "@/lib/i18n/server";
+import { english } from "@/lib/i18n/translate";
+import { wordsFile } from "@/lib/i18n/words-file";
+import { escapeHtml } from "@/lib/text";
+import { api, newUserCookie, startTestDb, validCharacter } from "./helpers";
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+let character = "";
+
+const OWNER = newUserCookie();
+
+/** A text as the page's HTML holds it. */
+const shown = (text: string): string => escapeHtml(text).replace(/'/g, "&#x27;");
+
+// Every one of the show's own words a sheet can hold, and one answer of its creator's.
+const EXTRAS: CharacterExtras = {
+  kind: "witch",
+  archetype: "thrill_seeker",
+  here_for: "long_term",
+  drawn_to: ["ghost", "witch"],
+  star_sign: "Leo",
+  love_language: "Quality time",
+  mood: "playful",
+  hobbies: ["Baking"],
+  prompts: [{ id: "irrational_fear", answer: "Garden gnomes" }],
+  lines: { dodge: "Is that the time?" },
+  tells: { nervous: "She hums the shopping list." },
+};
+
+const page = async (locale: Locale, session = newUserCookie()): Promise<string> => {
+  visitor.locale = locale;
+  visitor.session = session.slice(session.indexOf("=") + 1);
+
+  const children = await CharacterPage({ params: Promise.resolve({ id: character }) });
+
+  return renderToStaticMarkup(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children }));
+};
+
+beforeAll(async () => {
+  t = await startTestDb();
+  const made = await api.createCharacter(validCharacter({ name: "Isolde Vane", pronouns: "she/her", extras: EXTRAS }), OWNER);
+  character = (await made.json()).id;
+});
+
+afterAll(() => t.close());
+
+describe("a character's page in another language", () => {
+  const LABELS = [
+    "Made by a person",
+    "Fresh face",
+    "The thrill-seeker",
+    "Something real",
+    "Quality time",
+    "Baking",
+    "How they dodge a question",
+    "When they're nervous",
+  ];
+
+  for (const locale of LOCALES.filter((l) => l !== "en"))
+    it(`says in ${locale} what the show says about them, and keeps their creator's words`, async () => {
+      const html = await page(locale);
+      const said = tFor(locale);
+
+      for (const label of LABELS) {
+        expect(said(label), label).not.toBe(label);
+        expect(html, label).toContain(shown(said(label)));
+        expect(html, label).not.toContain(`>${shown(label)}<`);
+      }
+
+      expect(html).not.toMatch(/Witch|she\/her|My most irrational fear|ghosts|witches/);
+
+      for (const theirs of ["Garden gnomes", "Is that the time?", "She hums the shopping list."]) expect(html).toContain(theirs);
+    });
+
+  it("reads as before in English, in her own pronouns", async () => {
+    const html = await page("en");
+
+    for (const words of ["Made by a person", "🧙 Witch", "💘 Into ghosts, witches", "she/her", "When she&#x27;s nervous", "How they dodge a question"]) expect(html, words).toContain(words);
+  });
+
+  it("tells their creator what the profile still needs", async () => {
+    expect(await page("es", OWNER)).toContain("1 pregunta respondida más y 1 interés más");
+    expect(profileNeeds(english, {}).map(({ said }) => said)).toEqual(["2 more answered prompts", "2 more interests"]);
+    expect(profileNeeds(english, { prompts: [{ id: "geek_out", answer: "Maps" }, { id: "irrational_fear", answer: " " }], hobbies: ["Baking", "Chess"] })).toEqual([{ kind: "prompts", said: "1 more answered prompt" }]);
+  });
+});

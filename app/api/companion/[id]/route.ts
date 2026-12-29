@@ -15,6 +15,7 @@ import {
   editLast,
   getThread,
   givenBack,
+  openChat,
   regenerate,
   reportMessage,
   REPLY_LENGTHS,
@@ -55,6 +56,8 @@ import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines,
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
 import { takeAnswer } from "./answer";
+import { msg } from "@/lib/i18n/translate";
+import { refusalBody, refuse, turnAway } from "../../refusal";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -145,11 +148,9 @@ function typedIn(a: z.infer<typeof Action>): string {
 type Allowance = Awaited<ReturnType<typeof companionAllowance>>;
 type Extras = Awaited<ReturnType<typeof extrasState>> | null;
 
-const reply = (r: CompanionSend, sess: ReturnType<typeof session>, allowance: Allowance, extras: Extras) => {
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json({ ...body, allowance, extras }, status, sess);
-  }
+const reply = async (r: CompanionSend, sess: ReturnType<typeof session>, allowance: Allowance, extras: Extras) => {
+  if (!r.ok) return json({ ...(await refusalBody(r)), allowance, extras }, r.status, sess);
+
   return json({ view: r.view, allowance, extras }, 200, sess);
 };
 
@@ -165,7 +166,9 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   const refused = await companionRefusal(db, req, sess, id);
 
   if (refused) return refused;
-  return reply(await getThread(db, sess.userId, id), sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest: !sess.authenticated }), await extrasFor(db, sess));
+  const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId, new Date(), process.env, { guest: !sess.authenticated }), extrasFor(db, sess)]);
+
+  return reply(view, sess, allowance, extras);
 });
 
 /**
@@ -186,18 +189,15 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const input = parseBody(Action, await readJson(req), "invalid_request");
   if (input.action === "voice") {
     // An extra, never a reply: not counted against the free replies, and for accounts only.
-    if (!sess.authenticated) return json({ error: "sign_in", message: "Voice notes come with a free account. Sign in to hear them." }, 401, sess);
+    if (!sess.authenticated) return refuse(sess, 401, "sign_in", msg("Voice notes come with a free account. Sign in to hear them."));
     const v = await voiceNote(db, sess.userId, id, input.message_id, { buy: input.buy === true });
     const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId), extrasFor(db, sess)]);
-    if (!v.ok) {
-      const { ok: _ok, status, ...body } = v;
-      return json({ ...body, allowance, extras, ...(view.ok ? { view: view.view } : {}) }, status, sess);
-    }
+    if (!v.ok) return json({ ...(await refusalBody(v)), allowance, extras, ...(view.ok ? { view: view.view } : {}) }, v.status, sess);
     return json({ voice: { message_id: v.message_id, url: v.url, cached: v.cached }, ...(view.ok ? { view: view.view } : {}), allowance, extras }, 200, sess);
   }
   if (input.action === "picture" || input.action === "picture_beside" || input.action === "picture_newest") {
     // An extra, never a reply: not counted against the free replies, and for accounts only.
-    if (!sess.authenticated) return json({ error: "sign_in", message: "Pictures come with a free account. Sign in to take one." }, 401, sess);
+    if (!sess.authenticated) return refuse(sess, 401, "sign_in", msg("Pictures come with a free account. Sign in to take one."));
     let picture: { id: string; message_id: string; url: string } | null = null;
     let r: { ok: true } | Awaited<ReturnType<typeof setPictureBeside>>;
     if (input.action === "picture") {
@@ -206,23 +206,17 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       r = drawn.ok ? { ok: true } : drawn;
     } else r = input.action === "picture_beside" ? await setPictureBeside(db, sess.userId, id, input.message_id) : await setPictureNewest(db, sess.userId, id, input.on);
     const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId), extrasFor(db, sess)]);
-    if (!r.ok) {
-      const { ok: _ok, status, ...body } = r;
-      return json({ ...body, allowance, extras, ...(view.ok ? { view: view.view } : {}) }, status, sess);
-    }
+    if (!r.ok) return json({ ...(await refusalBody(r)), allowance, extras, ...(view.ok ? { view: view.view } : {}) }, r.status, sess);
     return json({ ...(picture ? { picture } : {}), ...(view.ok ? { view: view.view } : {}), allowance, extras }, 200, sess);
   }
   if (input.action === "follow_ups") {
-    if (!followUpTextsOn()) return json({ error: "not_found", message: "Not found." }, 404, sess);
-    if (!sess.authenticated) return json({ error: "sign_in", message: "This comes with a free account. Sign in to turn it on." }, 401, sess);
+    if (!followUpTextsOn()) return refuse(sess, 404, "not_found", msg("Not found."));
+    if (!sess.authenticated) return refuse(sess, 401, "sign_in", msg("This comes with a free account. Sign in to turn it on."));
   }
   if (input.action === "call") {
     // Counted, never charged: a call's turns are replies like any other (send), each taken from the count as it's said.
     const t = await getThread(db, sess.userId, id);
-    if (!t.ok) {
-      const { ok: _ok, status, ...body } = t;
-      return json(body, status, sess);
-    }
+    if (!t.ok) return turnAway(sess, t);
     // `stage`, not `event`: that's the analytics event's own name.
     track("companion_call", { stage: input.event, seconds: input.seconds, turns: input.turns, voice: input.voice, guest: !sess.authenticated || undefined });
     // A call starting on the plan (or an admin's): their face for it (lib/face-kit.ts), drawn once if they have none.
@@ -243,26 +237,33 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const turnedAway = async (status: number, body: Record<string, unknown>) => {
     const urgent = await urgentIn(db, sess.userId, id, typedIn(input), input.action === "send" && input.town ? "town_companion" : "companion");
     if (!urgent) return json(body, status, sess);
-    const { ok: _ok, status: instead, ...said } = urgent;
 
-    return json({ ...body, ...said }, instead, sess);
+    return json({ ...body, ...(await refusalBody(urgent)) }, urgent.status, sess);
   };
-  const over = talks ? await typedTooMuch(db, req, sess) : null;
-
-  if (over) return turnedAway(over.status, { error: over.error, message: over.message });
   // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;
-  const ticket = talks ? await takeReply(db, sess.userId, new Date(), process.env, { guest }) : null;
-  if (ticket && !ticket.ok) return turnedAway(ticket.status, { error: ticket.error, message: ticket.message, allowance: ticket.allowance });
+  // Somebody is waiting for their answer: what doesn't depend on another of these is asked for beside it. A scene is
+  // begun anew, so setScene opens the chat itself.
+  const [over, before, opened] = await Promise.all([
+    talks ? typedTooMuch(db, req, sess) : null,
+    companionAllowance(db, sess.userId, new Date(), process.env, { guest }),
+    talks && input.action !== "scene" ? openChat(db, sess.userId, id) : undefined,
+  ]);
+
+  if (over) return turnedAway(over.status, { error: over.error, message: over.message });
+  // No move below spends an extra, so what they have left of those is read while the reply is counted.
+  const [ticket, extras] = await Promise.all([talks ? takeReply(db, sess.userId, new Date(), process.env, { guest, allowance: before }) : null, extrasFor(db, sess)]);
+
+  if (ticket && !ticket.ok) return turnedAway(ticket.status, await refusalBody(ticket));
   let r: CompanionSend;
   switch (input.action) {
     case "send":
-      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true, lang: await getMetaLocale() });
+      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true, lang: await getMetaLocale(), opened });
       // One they brought here gets its face with their first line to it (the hourly sweep draws one that failed).
       if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;
     case "regenerate":
-      r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });
+      r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction, opened });
       break;
     case "hello":
       r = await sayHello(db, sess.userId, id, { today: input.today, t: await getMetaT() });
@@ -271,13 +272,13 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       r = await swipeReply(db, sess.userId, id, input.to);
       break;
     case "continue":
-      r = await continueReply(db, sess.userId, id);
+      r = await continueReply(db, sess.userId, id, new Date(), { opened });
       break;
     case "close":
-      r = await closeScene(db, sess.userId, id);
+      r = await closeScene(db, sess.userId, id, new Date(), { opened });
       break;
     case "edit":
-      r = await editLast(db, sess.userId, id, input.text);
+      r = await editLast(db, sess.userId, id, input.text, new Date(), "companion", { opened });
       break;
     case "length":
       r = await setReplyLength(db, sess.userId, id, input.length);
@@ -288,7 +289,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
         sess.userId,
         id,
         input.lang ? { lang: input.lang, level: input.level ?? "some", from: await getLocale() } : null,
-        sess.authenticated && (await companionAllowance(db, sess.userId)).unlimited,
+        sess.authenticated && before.unlimited,
       );
       break;
     case "scene":
@@ -322,10 +323,13 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       r = await reportMessage(db, sess.userId, id, input.message_id, input.reason);
       break;
   }
-  if (ticket?.ok && givenBack(r)) await giveBackReply(db, sess.userId, ticket);
+  const taken = ticket?.ok && !givenBack(r) ? ticket : null;
+
+  if (ticket?.ok && !taken) await giveBackReply(db, sess.userId, ticket);
   // Past the response: the scene's sheet is read for the new reply first (lib/companion-scene-reads.ts), then memory.
   if (talks && r.ok) inBackground(() => companionAfterReply(db, id, { guest }));
-  return reply(r, sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest }), await extrasFor(db, sess));
+
+  return reply(r, sess, taken?.allowance ?? before, extras);
 });
 
 /** The same request, aimed at another of our routes in-process: the person's cookies and address go with it. */
@@ -356,7 +360,7 @@ async function takeOffer(req: Request, db: Awaited<ReturnType<typeof getDb>>, se
     const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, threadId), companionAllowance(db, sess.userId, new Date(), process.env, { guest: !sess.authenticated }), extrasFor(db, sess)]);
     return json({ ...body, ...(view.ok ? { view: view.view } : {}), allowance, extras }, status, sess);
   };
-  if (!loaded.ok) return settle({ error: loaded.error, message: loaded.message }, loaded.status);
+  if (!loaded.ok) return settle(await refusalBody(loaded), loaded.status);
   const { characterId, offers } = loaded;
   track("companion_offer", { offer, guest: !sess.authenticated || undefined });
   /** The character's line about what just happened, once per text and kind of outcome (`said`: it went in now). */
@@ -375,7 +379,7 @@ async function takeOffer(req: Request, db: Awaited<ReturnType<typeof getDb>>, se
     const pick = await pickSomeoneNew(db, characterId);
     if (!pick) {
       const said = await say(nobodyNewLines(), "offer_none");
-      return settle({ error: "nobody_new", message: "They've been on a date with everyone on this season's cast.", said }, 409);
+      return settle({ error: "nobody_new", message: (await getMetaT())("They've been on a date with everyone on this season's cast."), said }, 409);
     }
     newPartner = pick.name;
     res = await createEpisode(forward(req, "/api/episodes", { character_id: characterId, partner_id: pick.id, format: firstDateFormat(process.env) }));
@@ -427,9 +431,6 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
 
   if (refused) return refused;
   const r = await deleteThread(db, sess.userId, id);
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return turnAway(sess, r);
   return json({ deleted: true }, 200, sess);
 });

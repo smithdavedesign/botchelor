@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { breakable } from "@/app/breakable";
 import { fillNodes } from "@/app/fillNodes";
-import { RANDOM_SHIP_TOOL_PATH, SHIP_TOOL_PATH } from "@/lib/tools";
+import { RANDOM_SHIP_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH } from "@/lib/tools";
 import ShipForm from "../../ship/ShipForm";
 import MoreTools from "../MoreTools";
 import JsonLd from "@/app/JsonLd";
@@ -46,10 +46,12 @@ export default async function ShipNameGeneratorPage() {
 
   return (
     <>
-      <section className="card ship-tool">
-        <p className="kicker">{t("A free tool for original characters")}</p>
+      <section className="card ship-tool tool-top">
+        <p className="kicker">
+          <Link href={to(TOOLS_PATH)}>{t("Free OC tools")}</Link>
+        </p>
         <h1>{breakable(t("OC ship name generator"))}</h1>
-        <p className="lede">{t("Type two names and get their ship names: the start of one blended into the end of the other, both ways round, best first.")}</p>
+        <p className="lede">{t("Two names in, their ship names out, best first.")}</p>
         <ShipForm t={t} />
         <p className="muted small">
           {fillNodes(

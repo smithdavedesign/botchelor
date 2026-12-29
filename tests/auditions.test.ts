@@ -108,7 +108,7 @@ describe("who can audition", () => {
     expect((await call(auditionPost, a.id, a.cookie, "POST", {})).status).toBe(422); // no consent, no audition
     const res = await call(auditionPost, a.id, a.cookie, "POST", { consent: true });
     expect(res.status).toBe(201);
-    expect(await res.json()).toMatchObject({ season_id: auditionSeasonId(OCT), label: "November 2026", status: "open", votes: 0, on_cast: null });
+    expect(await res.json()).toMatchObject({ season_id: auditionSeasonId(OCT), status: "open", votes: 0, on_cast: null });
 
     // A second character of the same person can't audition the same month.
     await t.db.query(
@@ -245,7 +245,7 @@ describe("fan picks on the cast", () => {
     expect(await locked.json()).toMatchObject({ error: "on_the_cast", field: "bio" });
 
     const status = await (await call(auditionGet, mara.id, mara.cookie, "GET")).json();
-    expect(status.on_cast).toMatchObject({ label: "November 2026" });
+    expect(status.on_cast).toMatchObject({ season_id: "2026-11-01" });
     await call(auditionDelete, mara.id, mara.cookie, "DELETE");
     expect(seasonFanCastIds(NOV)).toEqual([]); // this instance forgot the loaded cast
     await refreshSeasonCast(t.db, NOV);

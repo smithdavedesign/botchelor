@@ -14,9 +14,10 @@
  */
 import { randomUUID } from "node:crypto";
 import { LIVE_CONNECT_MS, minutesDue } from "./companion-live-shared";
-import { extraState, giveBackExtra, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
+import { bundleOf, extraState, giveBackExtra, NO_BOUGHT_DATES, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
 import type { Db } from "./db";
 import { LIVE_AUDIO_RATE } from "./companion-live-shared";
+import { msg, told, type Told } from "./i18n/translate";
 import { voiceHash, voiceSide, type VoiceSideOf } from "./voice-side";
 
 type Env = Record<string, string | undefined>;
@@ -171,7 +172,7 @@ export type LiveCallRow = {
   first_ticket: ExtraTicket | null;
 };
 
-export type LiveRefusal = ExtraRefusal | { ok: false; status: number; error: "too_long" | "ended" | "not_found"; message: string };
+export type LiveRefusal = ExtraRefusal | (Told & { ok: false; status: number; error: "too_long" | "ended" | "not_found" });
 
 export async function liveCall(db: Db, userId: string, callId: string, threadId: string): Promise<LiveCallRow | null> {
   const { rows } = await db.query<LiveCallRow>(
@@ -205,12 +206,12 @@ export async function startLiveCall(db: Db, userId: string, threadId: string, op
 export async function chargeLiveCall(db: Db, call: LiveCallRow, opts: { buy?: boolean; now?: Date; env?: Env } = {}): Promise<{ ok: true; minutes: number } | LiveRefusal> {
   const now = opts.now ?? new Date();
   const env = opts.env ?? process.env;
-  if (call.ended_at) return { ok: false, status: 409, error: "ended", message: "This call has ended." };
+  if (call.ended_at) return { ok: false, status: 409, error: "ended", message: msg("This call has ended.") };
   const due = minutesDue(new Date(call.started_at).getTime(), now.getTime());
   const max = liveMaxMinutes(env);
   if (due > max) {
     await endLiveCall(db, call, now);
-    return { ok: false, status: 409, error: "too_long", message: `That's ${max} minutes on the call, the longest one goes. Call again any time.` };
+    return { ok: false, status: 409, error: "too_long", ...told({ of: msg("That's {n} minutes on the call, the longest one goes. Call again any time."), with: { n: max } }) };
   }
   let minutes = call.minutes;
   while (minutes < due) {
@@ -232,10 +233,7 @@ export async function chargeLiveCall(db: Db, call: LiveCallRow, opts: { buy?: bo
       status: 402,
       error: s.tokens_left >= s.tokens ? "price" : "needs_tokens",
       price,
-      message:
-        s.tokens_left >= s.tokens
-          ? `Your call minutes are used up. ${s.tokens} token${s.tokens === 1 ? "" : "s"} buys ${s.bundle} more.`
-          : `Your call minutes are used up, and you're out of tokens. Get more on the shop page, or call the free way, taking turns.`,
+      ...told({ of: msg("Your call minutes are used up.") }, bundleOf("minute", env), ...(s.tokens_left >= s.tokens ? [] : [NO_BOUGHT_DATES, { of: msg("Or call the free way, taking turns.") }])),
     };
   }
   return { ok: true, minutes };

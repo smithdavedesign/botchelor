@@ -53,7 +53,9 @@ const page = vi.hoisted(() => ({ locale: "en" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers({ "x-bz-locale": page.locale }) }));
 
 // The memory follow-up after a reply runs in after() on a server; here each test calls it itself, so none races.
-vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
+/** What was left for after the answer: none of it runs here unless a test runs it. */
+const later: (() => Promise<unknown>)[] = [];
+vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: (work: () => Promise<unknown>) => void later.push(work) }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -992,14 +994,18 @@ describe("the memory follow-up", () => {
     for (let i = 0; i < FACTS_IN_PROMPT + 4; i++) await add(`Filler joke ${i} about weather`, false, "jokes");
     await add("They play the cello badly.", true);
     await add("Their dog Biscuit hates thunderstorms.");
+    later.length = 0;
     const facts = await factsForPrompt(t.db, id, "biscuit was scared again last night");
     expect(facts).toHaveLength(FACTS_IN_PROMPT);
     expect(facts[0].text).toBe("They play the cello badly.");
     expect(facts[1].text).toBe("Their dog Biscuit hates thunderstorms.");
     // Who they are outranks a newer passing joke, even with nothing in common with the message.
     expect(facts[2].text).toBe("Their mum lives in Leicester.");
-    const used = (await t.db.query<Any>(`select uses from companion_facts where text = 'They play the cello badly.'`)).rows[0];
-    expect(used.uses).toBe(1);
+    // That they were used is noted once the reply is on its way.
+    const uses = async () => (await t.db.query<{ uses: number }>(`select uses from companion_facts where text = 'They play the cello badly.'`)).rows[0]?.uses;
+    expect(await uses()).toBe(0);
+    for (const work of later) await work();
+    expect(await uses()).toBe(1);
   });
 
   it("finds a fact asked about by meaning, not by word, once there are more facts than fit (2026-11-08 sim's miss)", async () => {

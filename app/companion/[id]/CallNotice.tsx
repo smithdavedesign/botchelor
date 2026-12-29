@@ -1,3 +1,6 @@
+import { useT } from "@/app/I18nProvider";
+import { clientMsg } from "@/lib/i18n/translate";
+
 /**
  * What happens to a caller's audio and words, in one line above the button that starts a call (an outside review,
  * 2026-11-15: nothing told a caller before the microphone came on; "How calls work" is folded after the first call).
@@ -13,19 +16,21 @@
  *    with COMPANION_MESSAGE_DELETE=0 (the conversation's delete is always there).
  */
 export const CALL_NOTICE = {
-  live: "Your audio isn't kept: Deepgram turns it into words, and the words are saved as messages in this chat.",
-  classic: "Your browser's speech service (Google in Chrome, Apple in Safari) hears you; we get only the words, as messages.",
-  remove: "You can delete them later, in this chat's ⚙️ Settings.",
-  link: "What a call keeps",
+  live: clientMsg("Your audio isn't kept: Deepgram turns it into words, and the words are saved as messages in this chat."),
+  classic: clientMsg("Your browser's speech service (Google in Chrome, Apple in Safari) hears you; we get only the words, as messages."),
+  remove: clientMsg("You can delete them later, in this chat's ⚙️ Settings."),
+  link: clientMsg("What a call keeps"),
   href: "/privacy#calls",
 } as const;
 
 export default function CallNotice({ mode }: { mode: "live" | "classic" }) {
+  const t = useT();
+
   return (
     <p className="muted small companion-call-notice" data-testid="call-notice">
-      {CALL_NOTICE[mode]} {CALL_NOTICE.remove}{" "}
+      {t(CALL_NOTICE[mode])} {t(CALL_NOTICE.remove)}{" "}
       <a href={CALL_NOTICE.href} target="_blank" rel="noopener" data-track="companion-call-privacy">
-        {CALL_NOTICE.link}
+        {t(CALL_NOTICE.link)}
       </a>
     </p>
   );

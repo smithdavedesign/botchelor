@@ -38,6 +38,17 @@
     animation-timeline: scroll(self inline);
   }
 }
+/* From a tablet's width a row of chips wraps instead (no sideways scroll on desktop, David 2026-10-22): with the
+   scrollbar hidden, a mouse saw the last ones cut off at the right (UX audit 2026-11-22). */
+@media (min-width: 721px) {
+  .scroll-row.wide-wraps {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+    animation: none;
+  }
+}
 
 /* ---------------- page widths (docs/brand.md, Layout) ---------------- */
 /* Two widths: the reading column (main's own, --page-read) and the wide one for the pages you browse, which opt in
@@ -525,29 +536,19 @@ select.sr-only {
   margin-bottom: var(--space-3);
 }
 
-/* ---------------- /account's jump links (the 2026-11-20 mobile audit, C15) ---------------- */
-/* One sideways row of 44px chips under the heading (.scroll-row), to each card that's always there. */
-.account-jumps {
+/* ---------------- a row of links to the page's parts, or to a set of pages ---------------- */
+/* 44px chips under the heading: /account's jump links, to each card that's always there (the 2026-11-20 mobile audit,
+   C15), and every free tool on /tools. */
+.jump-row {
   display: flex;
   gap: var(--space-2);
   margin: var(--space-2) 0 var(--space-4);
 }
-.account-jumps .chip {
+.jump-row .chip {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-h);
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
   text-decoration: none;
-}
-/* From a tablet's width they wrap instead (no sideways scroll on desktop, David 2026-10-22): with the scrollbar hidden,
-   a mouse saw the last chips cut off at the right (UX audit 2026-11-22). */
-@media (min-width: 721px) {
-  .account-jumps.scroll-row {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    -webkit-mask-image: none;
-    mask-image: none;
-    animation: none;
-  }
 }

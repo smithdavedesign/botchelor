@@ -144,8 +144,10 @@
     "moderation",
     "settings"
   ],
+  "lib/companion-context.ts": [
+    "memory"
+  ],
   "lib/companion.ts": [
-    "memory",
     "mode",
     "settings"
   ],

@@ -5948,7 +5948,8 @@ button.auth-by-email {
 }
 .wizard-review-row {
   display: grid;
-  grid-template-columns: 8rem 1fr;
+  /* The first column holds nine Japanese letters ("ギルティプレジャー"), a word with nowhere to break. */
+  grid-template-columns: 8.5rem 1fr;
   gap: 0.5rem 1rem;
   margin: 0.4rem 0;
   padding-bottom: 0.4rem;
@@ -5962,11 +5963,11 @@ button.auth-by-email {
 .wizard-attest {
   margin-top: 1rem;
 }
-/* A first character's review opens on Create and its promise (David, 2026-11-20), above the read-back. */
+/* A first character's review opens on Create and its promise (David, 2026-11-20), above the read-back. The tick, the terms
+   and the button each have a row, however short a language makes them. */
 .wizard-create-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  justify-items: start;
   gap: var(--space-3);
   margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -5976,7 +5977,7 @@ button.auth-by-email {
 }
 .wizard-create-top .wizard-attest {
   margin-top: 0;
-  flex: 1 1 16rem;
+  justify-self: stretch;
 }
 
 /* The Pro (BYOK image) affordance: a tag, and the portrait hint on the looks step. */
@@ -6147,6 +6148,8 @@ button.dice {
   border-radius: var(--radius-md);
   background: var(--card);
   border: 1.5px solid var(--field);
+  /* ▶ and ■ are letters, not pictures like 🎲: without this they're the button's own white, on white. */
+  color: var(--ink);
   box-shadow: none;
   font-size: var(--text-lg);
 }
@@ -6170,13 +6173,14 @@ button.dice:hover:not(:disabled) {
 .detail-group[open] > summary {
   margin-bottom: 0.2rem;
 }
+/* A menu is as wide as its longest option, another width in every language: here it's as wide as the boxes around it. */
+.detail-group select {
+  width: 100%;
+}
 .detail-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
-}
-.detail-pair select {
-  width: 100%;
 }
 .chip-removable {
   display: inline-flex;
@@ -6203,8 +6207,10 @@ button.dice:hover:not(:disabled) {
   background: var(--soft);
   box-shadow: none;
 }
-/* Drawn-to toggles (lib/kinds.ts): a chip that's a button. Off is the plain chip with an outline; on fills with the accent. */
-.drawn-to .chips button.chip {
+/* Drawn-to toggles (lib/kinds.ts) and the dials' (app/create/DialsField.tsx): a chip that's a button. Off is the plain chip
+   with an outline; on fills with the accent. */
+.drawn-to .chips button.chip,
+.dials .chips button.chip {
   margin: 0;
   padding: 0.3rem 0.75rem;
   border: 1.5px solid var(--line);
@@ -6212,12 +6218,14 @@ button.dice:hover:not(:disabled) {
   box-shadow: none;
   font-size: var(--text-xs);
 }
-.drawn-to .chips button.chip:hover:not(:disabled) {
+.drawn-to .chips button.chip:hover:not(:disabled),
+.dials .chips button.chip:hover:not(:disabled) {
   transform: none;
   box-shadow: none;
   border-color: var(--accent);
 }
-.drawn-to .chips button.chip-on {
+.drawn-to .chips button.chip-on,
+.dials .chips button.chip-on {
   border-color: var(--accent);
   background: var(--soft);
 }
@@ -6230,9 +6238,6 @@ button.dice:hover:not(:disabled) {
   border-radius: var(--radius-md);
   background: var(--card);
   border: 1px solid var(--line);
-}
-.prompt-edit select {
-  width: 100%;
 }
 .wizard-edit-actions {
   display: inline-flex;
@@ -6317,7 +6322,9 @@ button.dice:hover:not(:disabled) {
 }
 .temperament-row {
   display: grid;
-  grid-template-columns: 5.5rem 8.5rem 1fr 8.5rem;
+  /* The first column holds the longest name in any language ("Zurückhaltung"), the ends' the longest end ("prend tout au
+     sérieux"); with less room the ends give way, not the slider. */
+  grid-template-columns: 7.25rem minmax(0, 10rem) minmax(8rem, 1fr) minmax(0, 10rem);
   align-items: center;
   gap: 0.5rem;
   margin: 0.35rem 0;
@@ -9435,6 +9442,11 @@ body:has(.ad-discreet) {
   font-weight: 600;
   font-size: var(--text-sm);
   text-align: center;
+  /* Three tiles a row on a phone: a long German word breaks, at a syllable where the browser knows them. A short one
+     goes to the next line whole. */
+  hyphens: auto;
+  hyphenate-limit-chars: 10;
+  overflow-wrap: break-word;
 }
 .looks-tile.no-img .looks-tile-label {
   top: 0;
@@ -10959,7 +10971,7 @@ html.ad-studio-locked {
   margin-bottom: var(--space-3);
 }
 
-/* Two names side by side with a × between them; stacked on a phone. */
+/* Two names side by side with a × between them; without it on a phone. */
 .ship-form {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -10977,9 +10989,18 @@ html.ad-studio-locked {
   grid-column: 1 / -1;
   justify-self: start;
 }
+/* The button beside the names where there's room for it. */
+@media (min-width: 721px) {
+  .ship-form {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  }
+  .ship-form button {
+    grid-column: auto;
+  }
+}
 @media (max-width: 520px) {
   .ship-form {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ship-form .ship-x {
     display: none;
@@ -11618,12 +11639,12 @@ html.ad-studio-locked {
 .wrapped-card .cta-row {
   justify-content: center;
 }
-/* Their ship name, big, under the pair. */
+/* Their ship name, big, over the pair. */
 .rship-name {
   display: grid;
   justify-items: center;
   gap: var(--space-1);
-  margin: var(--space-4) 0 0;
+  margin: 0 0 var(--space-4);
   text-align: center;
 }
 .rship-name .kicker {
@@ -11638,10 +11659,21 @@ html.ad-studio-locked {
 .rship-why {
   margin: 0 0 var(--space-2);
 }
+/* Where the pair leads, under the button that rolls another. */
+.rship-in {
+  margin: var(--space-2) 0 0;
+  text-align: center;
+}
+.rship-in > .button {
+  margin: 0;
+}
 .rship-why li + li {
   margin-top: var(--space-1);
 }
 @media (max-width: 520px) {
+  .rship {
+    margin-top: var(--space-3);
+  }
   .rship-pair {
     gap: var(--space-2);
   }
@@ -11655,10 +11687,8 @@ html.ad-studio-locked {
     font-size: var(--text-xl);
   }
   /* Both buttons across the width, under the thumb. */
-  .rship-actions > a {
-    flex: 1 1 100%;
-    justify-content: center;
-    text-align: center;
+  .rship a.button {
+    display: block;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -11695,6 +11725,17 @@ html.ad-studio-locked {
   border-radius: 999px;
   text-decoration: none;
   color: var(--ink);
+}
+/* One sideways row on a phone, with room for a focus ring. Where the browser can, it opens on the chosen one, if that
+   is past the ones a phone shows anyway (scrolled to the first, the row would lose its label). */
+@media (max-width: 720px) {
+  .names-pick.scroll-row {
+    margin-top: var(--space-1);
+    padding-block: var(--space-1);
+  }
+  .names-pick a:nth-of-type(n + 4)[aria-current="page"] {
+    scroll-initial-target: nearest;
+  }
 }
 .names-pick a[aria-current="page"] {
   background: var(--soft);
@@ -11882,6 +11923,49 @@ html.ad-studio-locked {
   gap: var(--space-2) var(--space-4);
   margin-top: var(--space-3);
 }
+/* The hub's row of every tool: all of them at once, on as many lines as it takes. */
+.tools-hub .jump-row {
+  flex-wrap: wrap;
+  margin: var(--space-3) 0 0;
+}
+/* A phone's first screen belongs to the tool, not to its introduction (2026-12-29). A browser leaves a phone about 540px
+   between the site's header and its tab bar, and a two-line label, a two-line title, a five-line lede and four rows of
+   choices took all of it: no character, name or trope in sight, and the ship form's button cut by the bar. */
+@media (max-width: 560px) {
+  .tool-top {
+    margin-top: 0;
+  }
+  .tool-top > h1 {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-2xl);
+  }
+  .tool-top > .lede {
+    margin: 0;
+    font-size: var(--text-base);
+    text-wrap: pretty;
+  }
+}
+/* The button that rolls again stays in reach while its results scroll (on a phone it stood under six characters, five
+   screens down), on a strip of the card that the text fades into, as long as the tool itself is on the screen. */
+.tool-again {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 0;
+  padding: var(--space-5) 0 var(--space-3);
+  background: linear-gradient(to top, var(--card) 65%, transparent);
+  text-align: center;
+}
+.tool-again > .button {
+  margin: 0;
+}
+/* Over the tab bar on a phone. */
+@media (max-width: 720px) {
+  .tool-again {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--space-2);
+  }
+}
 /* What each tool makes, beside its card's words (app/tools/ToolPreview.tsx, pass 2 of the visual pop audit): floated
    right so the words keep their flow, smaller on a phone. */
 .tools-item {
@@ -11953,6 +12037,15 @@ html.ad-studio-locked {
   font-family: var(--font-display), Georgia, serif;
   font-size: var(--text-sm);
   line-height: 1.35;
+}
+/* A finished relationship chart, whole: a small poster. */
+.tool-chart img {
+  display: block;
+  width: 8.5rem;
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
 }
 /* Ship names turning over in a window under the pair. */
 .tool-ship,
@@ -12478,6 +12571,7 @@ a.phone-head-btn {
   .look-chip,
   .chip-removable button,
   .drawn-to .chips button.chip,
+  .dials .chips button.chip,
   .looks-detail button.chip {
     min-height: 2.75rem;
   }
@@ -15869,9 +15963,11 @@ button.thread-menu-item:hover:not(:disabled) {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
+/* From the foot: "First role (optional)" takes two lines in some languages, and the two boxes still stand in one row. */
 .rp-own-roles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
   gap: var(--space-2);
 }
 .rp-own-roles label {
@@ -17685,8 +17781,6 @@ a.badge-flair {
 /* Go deeper's dials (app/create/DialsField.tsx): a short label over each row of chips, then the two lines. */
 .dials .dials-row { margin: 0.5rem 0; }
 .dials .dials-row > p { margin: 0 0 0.25rem; }
-/* At least 24px tall to tap (WCAG 2.5.8): the plain chip is 23px (found by npm run e2e:visual, 2026-12-10). */
-.dials .chips button.chip { min-height: var(--space-5); }
 .dials .dials-text { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
 /* Go deeper's temperament (app/create/TemperamentField.tsx): a label and value over each slider, its two ends under it,
    so the bar keeps its whole width in every language. Names of its own: .temperament-row is the inner life's (above). */

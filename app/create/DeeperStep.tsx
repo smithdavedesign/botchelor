@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/app/I18nProvider";
+import { msg, type Vars } from "@/lib/i18n/translate";
 import {
   BAGGAGE_IDEAS,
   BAGGAGE_MAX,
@@ -19,6 +21,42 @@ import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 import DepthMeter from "./DepthMeter";
 import DialsField from "./DialsField";
 import TemperamentField from "./TemperamentField";
+
+/** What the step says about them: with their name in it, and for a character who has none yet. */
+const SAYS = {
+  intro: [msg("What makes a date with {name} more than small talk. Every answer is used on their dates; skip any of it."), msg("What makes a date with them more than small talk. Every answer is used on their dates; skip any of it.")],
+  further: [msg("Where a date with {name} goes further"), msg("Where a date with them goes further")],
+  opening: [msg("An opening line: how {name} says hello, the first thing a date hears."), msg("An opening line: how they say hello, the first thing a date hears.")],
+  scenario: [msg("A scenario: {name}'s ideal first date, a scene their dates can start from."), msg("A scenario: their ideal first date, a scene their dates can start from.")],
+  secrets: [
+    msg("{n} things {name} is hiding, below: each one a date draws out comes out on air, so their story unfolds over dates."),
+    msg("{n} things they're hiding, below: each one a date draws out comes out on air, so their story unfolds over dates."),
+  ],
+  takes: [
+    msg("Opinions {name} really holds. On a date they argue for them, and when one collides with the other person's, the night has a fight worth watching. On their card."),
+    msg("Opinions they really hold. On a date they argue for them, and when one collides with the other person's, the night has a fight worth watching. On their card."),
+  ],
+  hiding: [
+    msg("🔒 Only {name} knows. They guard these on every date, hint and dodge; when a date really draws one out, it slips, and shows on their page once that date airs."),
+    msg("🔒 Only they know. They guard these on every date, hint and dodge; when a date really draws one out, it slips, and shows on their page once that date airs."),
+  ],
+  slipped: [
+    msg("A secret that's already slipped out on one of {name}'s dates can't be taken back: it stays out, even if you change or remove it here."),
+    msg("A secret that's already slipped out on one of their dates can't be taken back: it stays out, even if you change or remove it here."),
+  ],
+  baggage: [
+    msg("🔒 Only {name} knows. It shapes how fast they open up and what makes them flinch, and comes out only if a date earns it."),
+    msg("🔒 Only they know. It shapes how fast they open up and what makes them flinch, and comes out only if a date earns it."),
+  ],
+  wins: [
+    msg("🔒 Only {name} knows. They never ask for it; when the other person does it, it lands, and it counts when {name} decides about a second date."),
+    msg("🔒 Only they know. They never ask for it; when the other person does it, it lands, and it counts when they decide about a second date."),
+  ],
+  mood: [
+    msg("How {name} plays a date. When the other person plays it the other way, the date makes something of it. On their card."),
+    msg("How they play a date. When the other person plays it the other way, the date makes something of it. On their card."),
+  ],
+} as const;
 
 /**
  * "Go deeper" (optional, David 2026-11-01): what makes a date with them more than small talk. Each one is used on their
@@ -57,34 +95,30 @@ export default function DeeperStep({
   /** Opens the step that holds a suggestion (the wizard's own step change). */
   jump?: (to: "voice" | "details") => void;
 }) {
-  const who = name.trim().split(/\s+/)[0] || "them";
+  const t = useT();
+  const who = name.trim().split(/\s+/)[0];
+  const say = ([named, unnamed]: readonly [string, string], vars?: Vars) => t(who ? named : unnamed, { name: who, ...vars });
   const takes = extras.hot_takes ?? [];
   const setTakes = (next: string[]) => setExtras((p) => ({ ...p, hot_takes: next.length ? next : undefined }));
   const setText = (k: "baggage" | "wins_them_over", v: string) => setExtras((p) => ({ ...p, [k]: v || undefined }));
   const secrets = hiding.filter((h) => h.trim()).length;
   const further: { done: boolean; what: string; to?: { step: "voice" | "details"; label: string } }[] = [
-    { done: Boolean(extras.lines?.hello?.trim()), what: `An opening line: how ${who} says hello, the first thing a date hears.`, to: { step: "voice", label: "Write it in Voice" } },
-    {
-      done: Boolean(extras.ideal_first_date?.trim()),
-      what: `A scenario: ${who}'s ideal first date, a scene their dates can start from.`,
-      to: { step: "details", label: "Write it in Dating profile" },
-    },
-    { done: secrets >= MAX_HIDING, what: `${MAX_HIDING} things ${who} is hiding, below: each one a date draws out comes out on air, so their story unfolds over dates.` },
+    { done: Boolean(extras.lines?.hello?.trim()), what: say(SAYS.opening), to: { step: "voice", label: t("Write it in Voice") } },
+    { done: Boolean(extras.ideal_first_date?.trim()), what: say(SAYS.scenario), to: { step: "details", label: t("Write it in Dating profile") } },
+    { done: secrets >= MAX_HIDING, what: say(SAYS.secrets, { n: MAX_HIDING }) },
   ];
 
   return (
     <fieldset className="wizard-fields deeper">
-      <legend className="wizard-legend">Go deeper (optional)</legend>
-      <p className="muted">
-        What makes a date with {who} more than small talk. Every answer is used on their dates; skip any of it.
-      </p>
+      <legend className="wizard-legend">{t("Go deeper (optional)")}</legend>
+      <p className="muted">{say(SAYS.intro)}</p>
 
       <div className="deeper-further">
-        <p className="deeper-further-title">Where a date with {who} goes further</p>
+        <p className="deeper-further-title">{say(SAYS.further)}</p>
         <ul className="deeper-further-list">
           {further.map((f) => (
             <li key={f.what} data-done={f.done ? "yes" : "no"}>
-              <span aria-hidden>{f.done ? "✓" : "○"}</span> <span className="sr-only">{f.done ? "Done: " : "To do: "}</span>
+              <span aria-hidden>{f.done ? "✓" : "○"}</span> <span className="sr-only">{f.done ? t("Done:") : t("To do:")} </span>
               {f.what}{" "}
               {!f.done && f.to && jump && (
                 <button type="button" className="link-button" onClick={() => jump(f.to!.step)}>
@@ -98,53 +132,59 @@ export default function DeeperStep({
       </div>
 
       <ListField
-        title="🔥 Hot takes"
-        hint={`Opinions ${who} really holds. On a date they argue for them, and when one collides with the other person's, the night has a fight worth watching. On their card.`}
+        icon="🔥"
+        title={t("Hot takes")}
+        hint={say(SAYS.takes)}
         items={takes}
         set={setTakes}
         max={MAX_HOT_TAKES}
         maxLength={HOT_TAKE_CHARS}
         ideas={HOT_TAKE_IDEAS}
-        placeholder="e.g. Brunch is just a late breakfast with a markup."
+        placeholder={t("e.g. {example}", { example: t(HOT_TAKE_IDEAS[0]) })}
         field="hot_take"
-        noun="hot take"
+        words={{ ideas: t("Hot takes ideas"), row: (n) => t("hot take {n}", { n }), remove: (n) => t("Remove hot take {n}", { n }), add: t("+ Add a hot take") }}
       />
 
       <ListField
-        title="🤫 What they're hiding"
-        hint={`🔒 Only ${who} knows. They guard these on every date, hint and dodge; when a date really draws one out, it slips, and shows on their page once that date airs.`}
+        icon="🤫"
+        title={t("What they're hiding")}
+        hint={say(SAYS.hiding)}
         items={hiding}
         set={setHiding}
         max={MAX_HIDING}
         maxLength={HIDING_CHARS}
         ideas={HIDING_IDEAS}
-        placeholder="e.g. Still sleeps with a night light on"
+        placeholder={t("e.g. {example}", { example: t(HIDING_IDEAS[0]) })}
         field="hiding"
-        noun="secret"
+        words={{ ideas: t("What they're hiding ideas"), row: (n) => t("secret {n}", { n }), remove: (n) => t("Remove secret {n}", { n }), add: t("+ Add a secret") }}
         locked={hidingOut}
-        lockedNote={`A secret that's already slipped out on one of ${who}'s dates can't be taken back: it stays out, even if you change or remove it here.`}
+        lockedNote={say(SAYS.slipped)}
       />
 
       <TextField
-        title="💔 Their last relationship"
-        hint={`🔒 Only ${who} knows. It shapes how fast they open up and what makes them flinch, and comes out only if a date earns it.`}
+        icon="💔"
+        title={t("Their last relationship")}
+        hint={say(SAYS.baggage)}
         value={extras.baggage ?? ""}
         set={(v) => setText("baggage", v)}
         maxLength={BAGGAGE_MAX}
         ideas={BAGGAGE_IDEAS}
+        ideasLabel={t("Their last relationship ideas")}
         field="baggage"
-        placeholder="e.g. Engaged once, for eleven days."
+        placeholder={t("e.g. {example}", { example: t("Engaged once, for eleven days.") })}
       />
 
       <TextField
-        title="💘 What really wins them over"
-        hint={`🔒 Only ${who} knows. They never ask for it; when the other person does it, it lands, and it counts when ${who} decides about a second date.`}
+        icon="💘"
+        title={t("What really wins them over")}
+        hint={say(SAYS.wins)}
         value={extras.wins_them_over ?? ""}
         set={(v) => setText("wins_them_over", v)}
         maxLength={WINS_THEM_OVER_MAX}
         ideas={WINS_THEM_OVER_IDEAS}
+        ideasLabel={t("What really wins them over ideas")}
         field="wins_them_over"
-        placeholder="e.g. Someone who's kind to the waiter."
+        placeholder={t("e.g. {example}", { example: t("Someone who's kind to the waiter.") })}
       />
 
       <DialsField extras={extras} setExtras={setExtras} who={who} />
@@ -152,11 +192,12 @@ export default function DeeperStep({
       <TemperamentField extras={extras} setExtras={setExtras} who={who} />
 
       <fieldset className="deeper-group drawn-to">
-        <legend>🎲 Here for fun, or taking it seriously?</legend>
-        <p className="muted small">How {who} plays a date. When the other person plays it the other way, the date makes something of it. On their card.</p>
+        <legend>🎲 {t("Here for fun, or taking it seriously?")}</legend>
+        <p className="muted small">{say(SAYS.mood)}</p>
         <ul className="chips">
           {MOODS.map((m) => {
             const on = extras.mood === m.id;
+
             return (
               <li key={m.id}>
                 <button
@@ -166,7 +207,7 @@ export default function DeeperStep({
                   aria-pressed={on}
                   onClick={() => setExtras((p) => ({ ...p, mood: on ? undefined : m.id }))}
                 >
-                  {m.label}
+                  {t(m.label)}
                 </button>
               </li>
             );
@@ -177,8 +218,12 @@ export default function DeeperStep({
   );
 }
 
+/** What a list's parts are called: the idea chips together, a row by its number, its Remove, and the button that adds one. */
+type ListWords = { ideas: string; row: (n: number) => string; remove: (n: number) => string; add: string };
+
 /** A short list (hot takes, secrets): a row each, idea chips that fill the first blank (or add one), up to `max`. */
 function ListField({
+  icon,
   title,
   hint,
   items,
@@ -188,10 +233,11 @@ function ListField({
   ideas,
   placeholder,
   field,
-  noun,
+  words,
   locked = [],
   lockedNote,
 }: {
+  icon: string;
   title: string;
   hint: string;
   items: string[];
@@ -201,31 +247,37 @@ function ListField({
   ideas: readonly string[];
   placeholder: string;
   field: string;
-  noun: string;
+  words: ListWords;
   /** Rows that can't change (a secret already out): shown read-only, with no Remove. */
   locked?: readonly string[];
   lockedNote?: string;
 }) {
+  const t = useT();
   const issue = useIssues();
-  const isLocked = (t: string) => locked.some((l) => l.trim().toLowerCase() === t.trim().toLowerCase());
-  const used = new Set(items.map((t) => t.trim().toLowerCase()));
-  const blank = items.findIndex((t) => !t.trim());
+  const isLocked = (item: string) => locked.some((l) => l.trim().toLowerCase() === item.trim().toLowerCase());
+  const used = new Set(items.map((item) => item.trim().toLowerCase()));
+  const blank = items.findIndex((item) => !item.trim());
   const full = blank < 0 && items.length >= max;
+
   const addIdea = (idea: string) => {
-    if (blank >= 0) set(items.map((t, i) => (i === blank ? idea : t)));
+    if (blank >= 0) set(items.map((item, i) => (i === blank ? idea : item)));
     else if (items.length < max) set([...items, idea]);
   };
+
   return (
     <fieldset className="deeper-group">
-      <legend>{title}</legend>
+      <legend>
+        {icon} {title}
+      </legend>
       <p className="muted small">{hint}</p>
       {locked.length > 0 && lockedNote && (
         <p className="muted small deeper-locked" role="note">
           {lockedNote}
         </p>
       )}
-      <div className="chips" role="group" aria-label={`${title.replace(/^\S+\s/, "")} ideas`}>
+      <div className="chips" role="group" aria-label={words.ideas}>
         {ideas
+          .map((idea) => t(idea))
           .filter((idea) => !used.has(idea.toLowerCase()))
           .slice(0, 4)
           .map((idea) => (
@@ -235,29 +287,27 @@ function ListField({
           ))}
       </div>
       <ul className="fact-list">
-        {items.map((t, i) => (
+        {items.map((item, i) => (
           <li key={i} className="fact-row deeper-row">
             <label className="detail-field">
-              <span className="sr-only">
-                {noun} {i + 1}
-              </span>
+              <span className="sr-only">{words.row(i + 1)}</span>
               <input
                 type="text"
                 name={`${field}_${i}`}
                 maxLength={maxLength}
                 placeholder={placeholder}
-                value={t}
-                readOnly={isLocked(t)}
+                value={item}
+                readOnly={isLocked(item)}
                 onChange={(e) => set(items.map((x, j) => (j === i ? e.target.value : x)))}
                 {...invalidProps(issue(`${field}_${i}`), `${field}_${i}`)}
               />
               <FieldIssue k={`${field}_${i}`} />
             </label>
-            {isLocked(t) ? (
-              <span className="muted small">🔓 Out on a date</span>
+            {isLocked(item) ? (
+              <span className="muted small">{t("🔓 Out on a date")}</span>
             ) : (
-              <button type="button" className="link-button danger" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => set(items.filter((_, j) => j !== i))}>
-                Remove
+              <button type="button" className="link-button danger" aria-label={words.remove(i + 1)} onClick={() => set(items.filter((_, j) => j !== i))}>
+                {t("Remove")}
               </button>
             )}
           </li>
@@ -265,10 +315,10 @@ function ListField({
       </ul>
       <p>
         <button type="button" className="secondary small" disabled={items.length >= max} onClick={() => set([...items, ""])}>
-          + Add a {noun}
+          {words.add}
         </button>{" "}
         <span className="muted small" role="status">
-          {items.filter((t) => t.trim()).length} of {max}
+          {t("{n} of {max}", { n: items.filter((item) => item.trim()).length, max })}
         </span>
       </p>
     </fieldset>
@@ -277,40 +327,48 @@ function ListField({
 
 /** One private line with its idea chips (shown only while it's blank). */
 function TextField({
+  icon,
   title,
   hint,
   value,
   set,
   maxLength,
   ideas,
+  ideasLabel,
   field,
   placeholder,
 }: {
+  icon: string;
   title: string;
   hint: string;
   value: string;
   set: (v: string) => void;
   maxLength: number;
   ideas: readonly string[];
+  ideasLabel: string;
   field: string;
   placeholder: string;
 }) {
+  const t = useT();
   const issue = useIssues();
+
   return (
     <fieldset className="deeper-group">
-      <legend>{title}</legend>
+      <legend>
+        {icon} {title}
+      </legend>
       <p className="muted small">{hint}</p>
       {!value.trim() && (
-        <div className="chips" role="group" aria-label={`${title.replace(/^\S+\s/, "")} ideas`}>
+        <div className="chips" role="group" aria-label={ideasLabel}>
           {ideas.slice(0, 3).map((idea) => (
-            <button key={idea} type="button" className="look-chip" onClick={() => set(idea)}>
-              + {idea}
+            <button key={idea} type="button" className="look-chip" onClick={() => set(t(idea))}>
+              + {t(idea)}
             </button>
           ))}
         </div>
       )}
       <label className="detail-field">
-        <span className="sr-only">{title.replace(/^\S+\s/, "")}</span>
+        <span className="sr-only">{title}</span>
         <textarea name={field} rows={2} maxLength={maxLength} placeholder={placeholder} value={value} onChange={(e) => set(e.target.value)} {...invalidProps(issue(field), field)} />
         <FieldIssue k={field} />
       </label>

@@ -4,10 +4,13 @@ import { AFTER_DARK_SPARKS, SPARKS } from "@/lib/sparks";
 import { ExtrasInput } from "@/lib/extras";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
 import { BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX, APPEARANCE_MAX } from "@/lib/field-limits";
-import { pickSample, SAMPLE_TRIES, SAMPLES } from "@/app/create/CreateWizard";
+import { pickSample, SAMPLE_TRIES } from "@/app/create/CreateWizard";
+import { english } from "@/lib/i18n/translate";
 import { personLikeName } from "@/lib/names";
+import { samplesIn } from "@/lib/samples";
 
 const all = [...SPARKS, ...AFTER_DARK_SPARKS];
+const SAMPLES = samplesIn(english);
 
 describe("the sparks (2026-11-20)", () => {
   it("are thirteen for the builder and one kept for After Dark", () => {
@@ -42,18 +45,15 @@ describe("the sparks (2026-11-20)", () => {
   });
 
   it("share no name with each other, the house cast or the builder's samples", () => {
-    const wizard = readFileSync("app/create/CreateWizard.tsx", "utf8");
-    const samples = [...wizard.matchAll(/\{ name: "([^"]+)", age: "/g)].map((m) => m[1]);
-    expect(samples.length).toBeGreaterThanOrEqual(4);
-    const taken = [...ALL_HOUSE_CHARACTERS.map((c) => c.name), ...samples].map((n) => n.split(" ")[0].toLowerCase());
+    const taken = [...ALL_HOUSE_CHARACTERS, ...SAMPLES].map((c) => c.name).map((n) => n.split(" ")[0].toLowerCase());
     const firsts = all.map((s) => s.name.split(" ")[0].toLowerCase());
     expect(new Set(firsts).size).toBe(firsts.length);
     for (const f of firsts) expect(taken, f).not.toContain(f);
   });
 
-  it("are dealt by the builder's sample button, and the After Dark one isn't", () => {
+  it("are dealt by the builder's sample button in English, the only language they're in, and the After Dark one isn't", () => {
     const wizard = readFileSync("app/create/CreateWizard.tsx", "utf8");
-    expect(wizard).toContain("pickSample([...SAMPLES, ...SPARKS], checkName)");
+    expect(wizard).toContain("pickSample(siteLocale === DEFAULT_LOCALE ? [...samples, ...SPARKS] : samples, checkName)");
     expect(wizard).not.toContain("AFTER_DARK_SPARKS");
   });
 });

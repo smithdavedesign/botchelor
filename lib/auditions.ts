@@ -26,6 +26,7 @@ import { AUDITION_BLOCKS, AUDITION_MIN_DATES, type AuditionBlock } from "./audit
 import { castingPrize, postUrlOf } from "./casting-prize";
 import { DELETED_OWNER } from "./rules";
 import { forgetLoadedSeasonCast } from "./season-cast";
+import { msg, type Told } from "./i18n/translate";
 import { nextSeasonStart, seasonIdOf, seasonLabel } from "./season-window";
 
 /** The season auditions are open for: the next one. */
@@ -276,6 +277,8 @@ export async function reviewAudition(db: Db, characterId: string, verdict: "appr
   return true;
 }
 
+const NOT_AUDITIONING = msg("That character isn't auditioning this month.");
+
 export type VoteResult = { ok: true; character_id: string } | { ok: false; status: number; error: string; message: string };
 
 /**
@@ -294,8 +297,8 @@ export async function voteAudition(
 ): Promise<VoteResult> {
   const season = auditionSeasonId(now);
   const a = (await db.query<{ owner_id: string }>(`select owner_id from cast_auditions where season_id = $1 and character_id = $2 and status in ('open', 'approved')`, [season, characterId])).rows[0];
-  if (!a) return { ok: false, status: 404, error: "not_auditioning", message: "That character isn't auditioning this month." };
-  if (a.owner_id === voterId) return { ok: false, status: 409, error: "own_character", message: "You can't vote for your own character: share the page instead." };
+  if (!a) return { ok: false, status: 404, error: "not_auditioning", message: NOT_AUDITIONING };
+  if (a.owner_id === voterId) return { ok: false, status: 409, error: "own_character", message: msg("You can't vote for your own character: share the page instead.") };
   await db.query(
     `insert into audition_votes (season_id, voter_id, character_id, account, visitor_key) values ($1, $2, $3, $4, $5)
      on conflict (season_id, voter_id) do update
@@ -374,12 +377,11 @@ export async function shortlist(db: Db, season: string): Promise<string[]> {
 
 export type MyAudition = {
   season_id: string;
-  label: string;
   status: AuditionStatus | null;
   votes: number;
   blocks: AuditionBlock[];
-  /** On this month's show as a fan pick: the month it's on, and when its sheet unlocks. */
-  on_cast: { label: string; until: string } | null;
+  /** On this month's show as a fan pick: the season it's on, and when its sheet unlocks. */
+  on_cast: { season_id: string; until: string } | null;
   /** Where its owner posted its audition tape, if they said. */
   post_url: string | null;
   /** An audition tape of theirs came through. */
@@ -400,10 +402,9 @@ export async function myAudition(db: Db, auth: { userId: string; authenticated: 
     )
   ).rows[0];
   const live = row && (row.status === "open" || row.status === "approved");
-  const onCast = (await onFanCast(db, characterId, now)) ? { label: seasonLabel(seasonIdOf(now)), until: nextSeasonStart(now).toISOString() } : null;
+  const onCast = (await onFanCast(db, characterId, now)) ? { season_id: seasonIdOf(now), until: nextSeasonStart(now).toISOString() } : null;
   return {
     season_id: season,
-    label: seasonLabel(season),
     status: row?.status ?? null,
     votes: row?.votes ?? 0,
     blocks: live ? [] : await auditionBlocks(db, auth, characterId, now),
@@ -414,7 +415,7 @@ export async function myAudition(db: Db, auth: { userId: string; authenticated: 
   };
 }
 
-export type PostResult = { ok: true } | { ok: false; status: number; error: string; message: string };
+export type PostResult = { ok: true } | ({ ok: false; status: number; error: string } & Told);
 
 /**
  * Says where the owner posted this audition's tape (or, with null, takes that back). Only on an audition still in play,
@@ -426,7 +427,7 @@ export async function setAuditionPost(db: Db, userId: string, characterId: strin
   let url: string | null = null;
   if (raw !== null && raw.trim()) {
     const p = postUrlOf(raw);
-    if (!p.ok) return { ok: false, status: 422, error: "post_refused", message: p.message };
+    if (!p.ok) return { ok: false, status: 422, error: "post_refused", message: p.message, made: p.made };
     url = p.url;
   }
   const { rows } = await db.query(
@@ -434,7 +435,7 @@ export async function setAuditionPost(db: Db, userId: string, characterId: strin
       where season_id = $1 and character_id = $2 and owner_id = $3 and status in ('open', 'approved') returning character_id`,
     [season, characterId, userId, url],
   );
-  return rows.length ? { ok: true } : { ok: false, status: 404, error: "not_auditioning", message: "That character isn't auditioning this month." };
+  return rows.length ? { ok: true } : { ok: false, status: 404, error: "not_auditioning", message: NOT_AUDITIONING };
 }
 
 /** The admin's queue for a season: every audition still in play, with its votes. */

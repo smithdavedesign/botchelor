@@ -7,9 +7,11 @@ import { OC_QUESTIONS, OC_QUESTIONS_PATH } from "@/lib/oc-questions";
 import { PLACE_NAMES_PATH, placeNames } from "@/lib/place-names";
 import { TROPES_PATH, tropes } from "@/lib/relationship-tropes";
 import { characterPortrait, portraitAt } from "@/lib/portraits";
+import { EXAMPLE_SIZE, examplePicture } from "@/lib/relationship-chart/example";
 import { firstName, randomShip } from "@/lib/random-ship";
 import { ENDING_LABELS } from "@/lib/rules";
 import { shipNames } from "@/lib/ship-names";
+import { RELATIONSHIP_CHART_PATH } from "@/lib/tool-paths";
 import { CHEMISTRY_TOOL_PATH, RANDOM_OC_TOOL_PATH, RANDOM_SHIP_TOOL_PATH, SHIP_TOOL_PATH } from "@/lib/tools";
 
 /** The three house faces the random generator's preview fans out (reviewed PG portraits). */
@@ -20,12 +22,12 @@ const SHIP_TURNS = 4;
 
 /**
  * What each free tool makes, shown on its own card on /tools (pass 2 of the 2026-11-20 visual pop audit): a fanned hand
- * of characters, a few names, a few places, a question, ship names turning over, a random pair's ship, a few tropes, the example
- * chemistry score filling. Every one is the tool's real output for a fixed input (the tools are deterministic: lib/tools.ts), never
+ * of characters, a few names, a few places, a question, ship names turning over, a random pair's ship, a few tropes, a finished
+ * chart, the example chemistry score filling. Every one is the tool's real output for a fixed input (the tools are deterministic: lib/tools.ts), never
  * made up for the picture. Decorative beside the card's words, so hidden from screen readers; complete at rest, and
  * still under reduced motion. Names are names in every language; a question, a trope and the ending are in `words`.
  */
-export default function ToolPreview({ path, words: { t } = IN_ENGLISH }: { path: string; words?: Words }) {
+export default function ToolPreview({ path, words: { t, locale } = IN_ENGLISH }: { path: string; words?: Words }) {
   if (path === RANDOM_OC_TOOL_PATH) {
     return (
       <div className="tool-preview tool-fan" aria-hidden="true">
@@ -113,6 +115,15 @@ export default function ToolPreview({ path, words: { t } = IN_ENGLISH }: { path:
         <span className="tool-chem-track">
           <span className="fill-in" style={{ width: `${ship.chemistry.score}%` }} />
         </span>
+      </div>
+    );
+  }
+
+  if (path === RELATIONSHIP_CHART_PATH) {
+    return (
+      <div className="tool-preview tool-chart" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset, drawn by the maker and committed */}
+        <img src={examplePicture(locale)} alt="" {...EXAMPLE_SIZE} loading="lazy" decoding="async" />
       </div>
     );
   }

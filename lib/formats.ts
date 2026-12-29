@@ -10,6 +10,7 @@
  * Client-safe: pure constants and helpers, no server imports, so the builder form and the server share one
  * source of truth and nothing here needs a model call.
  */
+import { clientMsg } from "./i18n/translate";
 import { roleplayNote, type RoleplayTerms } from "./roleplays";
 
 export type FormatId = "classic" | "speed_date" | "meet_the_parents" | "ex_returns";
@@ -41,17 +42,17 @@ export type ShowFormat = {
 export const FORMATS: readonly ShowFormat[] = [
   {
     id: "classic",
-    label: "Classic blind date",
+    label: clientMsg("Classic blind date"),
     tagline: "Two strangers, one table, no rules.",
-    blurb: "The original Botchelor format: a blind date in three acts.",
+    blurb: clientMsg("The original Botchelor format: a blind date in three acts."),
     note: "This is a classic blind date: two strangers meeting for the first time.",
     premiumSku: null,
   },
   {
     id: "speed_date",
-    label: "Speed date",
+    label: clientMsg("Speed date"),
     tagline: "Five minutes. One spark, or none.",
-    blurb: "A fast, high-pressure date against the clock. Short, clipped, everything on the line.",
+    blurb: clientMsg("A fast, high-pressure date against the clock. Short, clipped, everything on the line."),
     note:
       "This is a SPEED DATE: a countdown is running and there is very little time. Keep every scene fast, " +
       "clipped and high-pressure; the characters talk quickly and cut straight to what matters.",
@@ -61,9 +62,9 @@ export const FORMATS: readonly ShowFormat[] = [
   },
   {
     id: "meet_the_parents",
-    label: "Meet the parents",
+    label: clientMsg("Meet the parents"),
     tagline: "A chaperone nobody invited.",
-    blurb: "A protective house regular crashes the date and sizes up the match.",
+    blurb: clientMsg("A protective house regular crashes the date and sizes up the match."),
     // {chaperone} is filled with a real house regular's name at date-build time (lib/simulation.ts); it
     // falls back to a generic phrase via formatNote() when none is available.
     note:
@@ -74,9 +75,9 @@ export const FORMATS: readonly ShowFormat[] = [
   },
   {
     id: "ex_returns",
-    label: "The ex returns",
+    label: clientMsg("The ex returns"),
     tagline: "Someone from before walks in.",
-    blurb: "An old flame makes a surprise appearance and tests the chemistry.",
+    blurb: clientMsg("An old flame makes a surprise appearance and tests the chemistry."),
     // {ex} is filled from the relationship graph (a real past partner) when there is one; otherwise generic.
     note:
       "Partway through, {ex} makes a surprise appearance and lingers nearby, raising the stakes. Keep the ex " +

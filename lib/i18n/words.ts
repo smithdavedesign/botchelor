@@ -23,6 +23,9 @@ const lists = (locale: Locale) => new Intl.ListFormat(locale === "en" ? "en-GB" 
 /** "a, b and c", the way `locale` writes it ("a, b y c"; "a、b、c"). */
 export const listIn = (locale: Locale, items: readonly string[]): string => lists(locale).format(items);
 
+/** "a, b, c": the same with no "and", the way a row of traits or titles is written ("a、b、c"). */
+export const rowIn = (locale: Locale, items: readonly string[]): string => items.join(locale === "ja" ? "、" : ", ");
+
 /** `listIn` cut into its parts, for a list of links: each item by its place in `items`, and the words between them. */
 export function listParts(locale: Locale, items: readonly string[]): { text: string; item: number | null }[] {
   let next = 0;
@@ -44,6 +47,20 @@ export const midSentence = (locale: Locale, text: string): string => (locale ===
  */
 export const withLabel = (locale: Locale, text: string, label: string): string =>
   text.replace("{label}", () => (text.startsWith("{label}") ? label : midSentence(locale, label)));
+
+/**
+ * A label in a list, with the whole phrase the catalogs translate where one word of English could be two things: "Blue"
+ * is the eyes in one step and the hair in the next, so its `whole` is "Blue eyes" and a German reads "Blaue Augen".
+ */
+export type Label = { label: string; whole?: string };
+
+/** A label as the reader reads it: its own words translated, or its whole phrase's, and `label` itself in English. */
+export function labelIn(t: T, { label, whole }: Label): string {
+  if (!whole) return t(label);
+  const said = t(whole);
+
+  return said === whole ? label : said;
+}
 
 /** Whom a word is about, in the order a translation gives its forms. */
 export const GENDERS = ["feminine", "masculine", "neutral"] as const;

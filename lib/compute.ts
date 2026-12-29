@@ -11,9 +11,9 @@
  * (`~/ai-stack/bin/secrets add <scope> FRONTIER_LLM_API_KEY --cap "<limit>"`; see docs/frontier.md), so
  * even an authorized frontier run can't exceed the owner's limit. This switch is the on/off on top of that.
  */
+import { clientMsg } from "./i18n/translate";
 
-export const PAUSED_MESSAGE =
-  "Generation is paused right now. Nothing was saved; try again in a little while.";
+export const PAUSED_MESSAGE = clientMsg("Generation is paused right now. Nothing was saved; try again in a little while.");
 
 /** True when generation is paused by the environment (BOTCHELOR_PAUSE=1/true/on). */
 export function generationPaused(env: Record<string, string | undefined> = process.env): boolean {

@@ -16,11 +16,9 @@ import { existsSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { files, imports, ROOT, source, specs } from "./import-graph";
+import { files, imports, isClient, ROOT, specs, specsLater } from "../scripts/import-graph";
 
 const LISTS = join(ROOT, "lib/safety.ts");
-
-const isClient = (file: string) => /^\s*["']use client["']/.test(source(file));
 
 /** How the browser's code for `entry` reaches `target` (each file on the way), or null when it doesn't. */
 function clientPath(entry: string, target: string): string[] | null {
@@ -89,7 +87,7 @@ function nodeInTheBrowser(entries: readonly string[]): string[] {
   const found: string[] = [];
   // Breadth first, so each is said by its shortest way in; `from` grows as this goes.
   for (const file of from.keys()) {
-    const named = [...specs(file), ...[...source(file).matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1])];
+    const named = [...specs(file), ...specsLater(file)];
     const node = named.filter((spec) => spec.startsWith("node:") || builtinModules.includes(spec));
     if (node.length) {
       const path: string[] = [];
