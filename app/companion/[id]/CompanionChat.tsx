@@ -1627,7 +1627,6 @@ export default function CompanionChat({
               line={textMe}
               threadId={view.id}
               name={first}
-              locale={locale}
               guest={allowance.guest === true}
               busy={busy}
               typed={typedAddress}

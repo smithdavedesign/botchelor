@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useT } from "@/app/I18nProvider";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { usePush } from "@/app/notifications/usePush";
 import type { TextMeView, TextMeWay } from "@/lib/companion-shared";
 import { msg } from "@/lib/i18n/translate";
@@ -139,7 +139,6 @@ export default function TextMe({
   line,
   threadId,
   name,
-  locale,
   guest,
   busy,
   typed,
@@ -151,7 +150,6 @@ export default function TextMe({
   line: TextMeView;
   threadId: string;
   name: string;
-  locale: string;
   guest: boolean;
   busy: boolean;
   typed: string | null;
@@ -161,6 +159,7 @@ export default function TextMe({
   onSend: SendWayBack;
 }) {
   const t = useT();
+  const locale = useLocale();
   const push = usePush(pushKey, "companion-text-me");
   const [changing, setChanging] = useState(false);
   const [adding, setAdding] = useState(false);

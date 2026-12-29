@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { vi } from "vitest";
 import { POST as emailLinkRoute } from "@/app/api/auth/email-link/route";
 import { POST as linkRoute } from "@/app/api/auth/link/route";
-import { GET as chatRoute } from "@/app/api/companion/[id]/route";
+import { GET as chatRoute, POST as moveRoute } from "@/app/api/companion/[id]/route";
 import { POST as wayBackRoute } from "@/app/api/companion/[id]/way-back/route";
 import { registerAccount, signSession, verifySession, type SessionClaims } from "@/lib/auth";
 import type { CompanionAllowance } from "@/lib/companion-plan";
@@ -135,6 +135,11 @@ export class Browser {
     return this.read(chatRoute(this.request(`/api/companion/${thread}`), { params: Promise.resolve({ id: thread }) }));
   }
 
+  /** One move in a chat: an answer to the line under it, a message. */
+  move(thread: string, body: Fields): Promise<Answer> {
+    return this.read(moveRoute(this.request(`/api/companion/${thread}`, body), { params: Promise.resolve({ id: thread }) }));
+  }
+
   /** What the page of an email's link asks, before its button. */
   look(secret: string): Promise<Answer> {
     return this.read(linkRoute(this.request("/api/auth/link", { t: secret })));
@@ -210,11 +215,11 @@ export async function privateCharacter(db: Db, owner: string, name: string): Pro
   return id;
 }
 
-/** A chat of `user`'s with a character: two messages in it, and the replies they've had. */
+/** A chat of `user`'s with a character: a line of theirs and its answer a minute later, and the replies they've had. */
 export async function chatWith(db: Db, user: string, character: string = CAST.id, replies = 1): Promise<string> {
   const thread = randomUUID();
   await db.query(`insert into companion_threads (id, user_id, character_id) values ($1, $2, $3)`, [thread, user, character]);
-  await db.query(`insert into companion_messages (id, thread_id, role, text) values ($1, $3, 'user', $4), ($2, $3, 'character', $5)`, [randomUUID(), randomUUID(), thread, THEIR_LINE, ITS_LINE]);
+  await db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $3, 'user', $4, now() - interval '1 minute'), ($2, $3, 'character', $5, now())`, [randomUUID(), randomUUID(), thread, THEIR_LINE, ITS_LINE]);
   await db.query(`insert into companion_usage (user_id, day, replies) values ($1, $2, $3) on conflict (user_id, day) do update set replies = excluded.replies`, [
     user,
     new Date().toISOString().slice(0, 10),

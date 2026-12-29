@@ -90,6 +90,7 @@ export function inUse(ui: React.ReactNode) {
   let were = parts;
   let due: (() => void)[] = [];
   let stale = true;
+  let ids = 0;
 
   /** What's at this place on the page: the same one as last time, or a new one. */
   function at<P extends Hook[] | El>(place: string, make: () => P): P {
@@ -114,6 +115,8 @@ export function inUse(ui: React.ReactNode) {
     running.H = {
       useContext: (c: { _currentValue: unknown }) => (given.has(c) ? given.get(c) : c._currentValue),
       useRef: (first: unknown) => hook(() => ({ current: first })).value,
+      // One for each place it's asked from, the same on every draw.
+      useId: () => hook(() => `:in-use-${++ids}:`).value,
       useState: (first: unknown) => {
         const h = hook(() => (typeof first === "function" ? first() : first));
 
