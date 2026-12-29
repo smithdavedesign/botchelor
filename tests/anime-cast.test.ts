@@ -278,21 +278,21 @@ const tiles = (markup: string) => markup.match(/<li class="companion-tile tilt"/
 
 describe("the companions browser's Style filter (app/companion/CompanionBrowser.tsx)", () => {
   it("shows only once someone listed is drawn in anime", () => {
-    const realOnly = html({ threads: [], others: [companion(1), companion(2)] });
+    const realOnly = html({ others: [companion(1), companion(2)] });
     expect(realOnly).not.toContain('<span class="sr-only">Style</span>');
-    const mixed = html({ threads: [], others: [companion(1), companion(2, "anime")] });
+    const mixed = html({ others: [companion(1), companion(2, "anime")] });
     expect(mixed).toContain('<span class="sr-only">Style</span>');
     expect(mixed).toContain('<option value="any" selected="">Any style</option><option value="realistic">Realistic</option><option value="anime">Anime</option>');
   });
 
   it("filters by ?style=, and keeps the filter showing when nobody matches", () => {
     const others = [companion(1), companion(2, "anime"), companion(3, "anime")];
-    expect(tiles(html({ threads: [], others }))).toBe(3);
-    expect(tiles(html({ threads: [], others, initial: { style: "anime" } }))).toBe(2);
-    expect(tiles(html({ threads: [], others, initial: { style: "realistic" } }))).toBe(1);
+    expect(tiles(html({ others }))).toBe(3);
+    expect(tiles(html({ others, initial: { style: "anime" } }))).toBe(2);
+    expect(tiles(html({ others, initial: { style: "realistic" } }))).toBe(1);
     // An unknown style is no filter at all.
-    expect(tiles(html({ threads: [], others, initial: { style: "watercolour" } }))).toBe(3);
-    const none = html({ threads: [], others: [companion(1)], initial: { style: "anime" } });
+    expect(tiles(html({ others, initial: { style: "watercolour" } }))).toBe(3);
+    const none = html({ others: [companion(1)], initial: { style: "anime" } });
     expect(tiles(none)).toBe(0);
     expect(none).toContain('<span class="sr-only">Style</span>');
     expect(matchesStyle(companion(1), "any")).toBe(true);

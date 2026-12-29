@@ -15,7 +15,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import CompanionBrowser, { matchesQuery, matchesWho, sorted, pictured } from "@/app/companion/CompanionBrowser";
+import CompanionBrowser, { CompanionThreads, matchesQuery, matchesWho, sorted, pictured } from "@/app/companion/CompanionBrowser";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import type { CompanionListItem } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -128,9 +128,8 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
     expect(sorted([nell, dex, sam], "suggested").map((c) => c.id)).toEqual(["nell", "dex", "sam"]);
   });
 
-  it("renders from the URL's filters, with counts on the pills, tiles with badges, and threads on top", () => {
-    const thread = item({ id: "t1", name: "Ira Vale", thread_id: "th1", last: "See you Tuesday?", last_at: "2026-11-07T00:00:00.000Z" });
-    const html = renderToStaticMarkup(createElement(CompanionBrowser, { threads: [thread], others: [nell, dex, sam], initial: { who: "house", sort: "az" } }));
+  it("renders from the URL's filters, with counts on the pills and tiles with badges", () => {
+    const html = renderToStaticMarkup(createElement(CompanionBrowser, { others: [nell, dex, sam], initial: { who: "house", sort: "az" } }));
     expect(html).toMatch(/<button type="button" aria-pressed="true">House cast <span class="filter-n">1<\/span><\/button>/);
     expect(html).not.toContain(">Creators&#x27;");
     expect(html).toContain("1 of 3");
@@ -138,8 +137,14 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
     expect(html).not.toContain("Dex Arlo");
     expect(html).toMatch(/<span class="chip"><svg class="icon"[^>]*aria-hidden="true">.*?<\/svg> On the show<\/span>/); // an icon, not 📺 (2026-11-08 UI audit)
     expect(html).toContain("27 · she/her");
-    expect(html).toContain("See you Tuesday?");
     expect(html).toContain("Clear filters");
+  });
+
+  it("lists your conversations with the last line of each", () => {
+    const thread = item({ id: "t1", name: "Ira Vale", thread_id: "th1", last: "See you Tuesday?", last_at: "2026-11-07T00:00:00.000Z" });
+    const html = renderToStaticMarkup(createElement(CompanionThreads, { threads: [thread] }));
+    expect(html).toContain('href="/companion/th1"');
+    expect(html).toContain("See you Tuesday?");
     // A conversation is a padded card. The chat page's message list (.companion-thread, padding 0) once shared its
     // class and wiped the padding: the face and the day sat on the card's edge (2026-11-08).
     expect(html).toContain('<li class="companion-card companion-thread-row tap-card">');
@@ -153,20 +158,19 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
   });
 
   it("signed out, every tile asks to sign in; a filter nobody matches offers to clear it", () => {
-    const out = renderToStaticMarkup(createElement(CompanionBrowser, { threads: [], others: [dex], signIn: true }));
+    const out = renderToStaticMarkup(createElement(CompanionBrowser, { others: [dex], signIn: true }));
     expect(out).toContain("Sign in to talk");
-    const none = renderToStaticMarkup(createElement(CompanionBrowser, { threads: [], others: [dex], initial: { q: "zzz" } }));
+    const none = renderToStaticMarkup(createElement(CompanionBrowser, { others: [dex], initial: { q: "zzz" } }));
     expect(none).toContain("Nobody matches that");
   });
 
-  it("/companion signed out (guests off) lists the cast with the phone action bar", async () => {
+  it("/companion signed out (guests off) lists the cast, with the way in at the top", async () => {
     vi.stubEnv("COMPANION_OPEN", "1");
     vi.stubEnv("COMPANION_GUEST_REPLIES", "0");
     as(null);
     const CompanionsPage = (await import("@/app/companion/(list)/page")).default;
     const html = renderToStaticMarkup(await CompanionsPage({ searchParams: Promise.resolve({ who: "house" }) }));
-    expect(html).toContain('id="companion-cta"');
-    expect(html).toContain('class="phone-action-bar"');
+    expect(html).toContain('<div id="companion-cta"><a class="button" href="/account?next=%2Fcompanion">Sign in to start</a></div>');
     expect(html).toContain(HOUSE_CHARACTERS[0].name);
     expect(html).toMatch(/aria-pressed="true">House cast/);
   });
@@ -181,11 +185,9 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
     expect(html).toContain('href="/account?next=%2Fcompanion"');
     expect(html).toContain(HOUSE_CHARACTERS[0].name);
     expect(html).not.toContain("Sign in to talk");
-    // 2026-11-22: "Try it now" sits with the button that does it, and the same one in thumb reach on a phone.
-    // 2026-12-06: the button comes first and the free-reply line is its fine print under it.
-    expect(html).toMatch(/<div id="companion-cta"><button type="button" class="button" data-track="companion-hero">Talk to [^<]+<\/button><\/div><p class="companion-plan-line small">Try it now/);
+    // "Try it now" sits with the button that does it (2026-11-22), as its fine print under it (2026-12-06).
+    expect(html).toMatch(/<div id="companion-cta"><button type="button" class="button" data-track="companion-hero">Talk to [^<]+<\/button><p class="companion-cta-note small">Try it now/);
     expect(html.indexOf("companion-tile")).toBeGreaterThan(html.indexOf('id="companion-cta"'));
-    expect(html).toMatch(/class="phone-action-bar"[^>]*><button type="button" class="button" data-track="companion-hero">Talk to /);
     // A bare bz_uid (anyone could type one) never reads as a guest: that's the sign-in page.
     as(`bz_uid=${crypto.randomUUID()}`);
     const bare = renderToStaticMarkup(await CompanionsPage({ searchParams: Promise.resolve({}) }));

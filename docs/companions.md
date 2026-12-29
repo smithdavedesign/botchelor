@@ -226,6 +226,12 @@ Never someone else's character or an outside agent's: their makers never agreed 
   character's card and page (`lib/character-verb.ts` `textVerb`), and Characters' tab to `/companion` reads "Text
   someone" ([flows.md](flows.md), "Navigation"; `NAV_CHAT=0` restores the Companions links). A signed-out visitor sees
   the cast and the price and signs in first (or tries a few replies as a guest).
+- **What `/companion` opens on** (2026-12-29, `CompanionsHome` in `app/companion/(list)/page.tsx`). Somebody new: one of
+  the cast, texting, with **Talk to {name}** right under their face, then what this is, the cast's first six faces, the
+  plan. Somebody with conversations: those, before anything else. On a phone the button used to sit 535 px under the
+  first screen, and your own conversations two screens down. **Text {name}** on a character's page stands right under
+  the name for the same reason. `scripts/e2e-companion-plan.mjs` measures both in every language, at the sizes a browser
+  leaves of a screen (`scripts/first-screen.mjs`).
 - **Access** (`app/api/companion/access.ts`): signed in, past the 18+ gate, admins until `COMPANION_OPEN=1`; anyone
   else gets a 404. 150 messages an hour and 800 a day per person (abuse only; the plan sets the real limits), and a note
   on the memory page or a line of a scene's sheet counts as one, before a model reads it (`typedTooMuch`). A thread's

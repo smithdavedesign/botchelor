@@ -96,7 +96,7 @@ export default function IntroClip({ src, poster, name }: { src: string; poster: 
           <button type="button" onClick={toggle} aria-label={state === "playing" ? t("Pause") : t("Play")} data-track="intro-pause">
             <Icon name={state === "playing" ? "pause" : "play"} />
           </button>
-          <button type="button" onClick={listen} aria-pressed={sound} aria-label={sound ? "Sound off" : `Hear ${name}`} data-track="intro-listen">
+          <button type="button" onClick={listen} aria-pressed={sound} aria-label={t("Hear {name}", { name })} data-track="intro-listen">
             <Icon name="volume" />
           </button>
         </span>

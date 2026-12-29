@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Icon from "@/app/Icon";
+import { useT } from "@/app/I18nProvider";
 import { SOUND_EVENT, setSound, soundOn } from "./cues";
 
 /**
@@ -9,6 +10,7 @@ import { SOUND_EVENT, setSound, soundOn } from "./cues";
  * whole site, so every copy of it (the ceremony, the footer) shows the same state.
  */
 export default function SoundToggle({ className }: { className?: string }) {
+  const t = useT();
   const [on, setOn] = useState(false);
   useEffect(() => {
     setOn(soundOn());
@@ -22,7 +24,7 @@ export default function SoundToggle({ className }: { className?: string }) {
   }, []);
   return (
     <button type="button" className={`sound-toggle${on ? " is-on" : ""}${className ? ` ${className}` : ""}`} aria-pressed={on} onClick={() => setSound(!on)} data-track="sound-toggle">
-      <Icon name="volume" /> <span className="sound-toggle-word">{on ? "Sound on" : "Sound off"}</span>
+      <Icon name="volume" /> <span className="sound-toggle-word">{on ? t("Sound on") : t("Sound off")}</span>
     </button>
   );
 }

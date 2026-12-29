@@ -8,7 +8,7 @@ import { prerender } from "react-dom/static";
 import { createElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BondChip, BondMarkTag, BondReached } from "@/app/stage/Bond";
-import CompanionBrowser from "@/app/companion/CompanionBrowser";
+import { CompanionThreads } from "@/app/companion/CompanionBrowser";
 import { BondMarkTag as StepInBondMarkTag } from "@/app/after-dark/step-in/[id]/StepInBond";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import { bondMarks, bondOf } from "@/lib/adult/step-in-bond-data";
@@ -220,7 +220,7 @@ describe("on the companions list, as Step in's lists have it", () => {
     expect((await listCompanions(counting, "", new Date(), { bonds: true })).threads).toEqual([]);
     expect(sent.includes(COMPANION_BONDS_SQL)).toBe(false);
     // On the page: the level's name beside theirs in the thread's row, the show's class; Step in's mark is the same one.
-    const page = await html(createElement(CompanionBrowser, { threads, others: [], initial: {} }));
+    const page = await html(createElement(CompanionThreads, { threads }));
     expect(page).toContain('<span class="stage-bond-mark" data-bond-level="2" title="How well you two know each other, from the time you&#x27;ve spent together">Acquainted</span>');
     expect(page).toContain('data-bond-level="3"');
     expect((page.match(/stage-bond-mark/g) ?? []).length).toBe(2);

@@ -3,7 +3,8 @@
  * npm run e2e:companion-plan: companions open to everyone with the Companion Plan (lib/companion-plan.ts,
  * lib/paid-plans.ts; docs/companions.md) in a real browser, against the production build with a local stub for the model:
  *
- *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account → a
+ *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account, with the
+ *   button for it in the first screen of a phone and of a laptop, there and on a character's page, in every language → a
  *   first visitor's tap on Text asks their age right there and opens the conversation → somebody from another app says
  *   who their character is and where the two left off, and the character texts first → a guest says yes to a text
  *   tomorrow evening, gives an address at the wall and talks on, and the link in the email opens the chat on another
@@ -23,7 +24,8 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
-import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { firstScreen, LAPTOP, PHONE, siteLanguages, SMALL_PHONE } from "./first-screen.mjs";
+import { appEnv, build, CAST, client, freePort, persona, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 
 const DATA_DIR = join(ROOT, ".data", "e2e-companion-plan");
 const SHOTS_DIR = process.env.SHOTS ? join(ROOT, "docs", "screenshots") : DATA_DIR;
@@ -85,12 +87,20 @@ async function emailTo(address) {
   throw new Error(`no email to ${address} (sent: ${JSON.stringify(emails.map((m) => [m.to, m.subject]))})`);
 }
 
+/** The show's own stand-in for the model (scripts/harness.mjs), which writes dates: it answers while one is filmed. */
+let filming = null;
+
 /** The model's stand-in: the crisis check says no, a reply is one JSON message. It's the email sender's stand-in too. */
 function startStub() {
   const srv = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
-    req.on("end", () => {
+    req.on("end", async () => {
+      if (filming) {
+        const written = await fetch(`${filming}${req.url}`, { method: "POST", body });
+        res.writeHead(written.status, { "content-type": "application/json" });
+        return res.end(await written.text());
+      }
       if (req.url?.startsWith("/emails")) {
         emails.push(JSON.parse(body));
         res.writeHead(200, { "content-type": "application/json" });
@@ -184,6 +194,15 @@ async function main() {
   const replies = () => page.locator(".companion-thread .chat-row-a .chat-bubble", { hasText: "Tell me more" });
 
   try {
+    // One of the cast has a date to tell about, so somebody is texting at the top of /companion, as on the live site
+    // (lib/companion-preview.ts). Before anybody asks for the page: it keeps who's there for ten minutes.
+    filming = `http://127.0.0.1:${showrunner.address().port}`;
+    const [call, maker] = [client(base), persona()];
+    const { id: theirs } = await call("/api/characters", { ...CAST[0], attest: true, keep_name: true }, maker);
+    const date = await call("/api/episodes", { character_id: theirs, partner_id: "house-nell" }, maker);
+    await call(`/api/episodes/${date.id}/reveal`, {}, maker);
+    filming = null;
+
     // A visitor tries it before making an account (app/companion/(list)/page.tsx, lib/companion-shared.ts: a few free
     // replies on a signed identity), so the page offers Talk at once and says what an account and the plan add.
     await step("a signed-out visitor sees the cast, the free counts and the price, and may try it without an account", async () => {
@@ -192,10 +211,11 @@ async function main() {
         const p = await ctx.newPage();
         const res = await p.goto(`${base}/companion`);
         assert(res.status() === 200, `/companion should open for a visitor (HTTP ${res.status()})`);
-        const line = p.locator(".companion-plan-line", { hasText: "Try it now, no account needed" });
-        await line.waitFor({ timeout: 10_000 });
+        const note = p.locator("#companion-cta .companion-cta-note", { hasText: "Try it now, no account needed" });
+        await note.waitFor({ timeout: 10_000 });
+        assert(/\d+ free replies?\b/.test(await note.innerText()), `the guest's free replies are counted (${await note.innerText()})`);
+        const line = p.locator(".companion-plan-line");
         const said = (await line.innerText()).replace(/\s+/g, " ");
-        assert(/\d+ free replies?\b/.test(said), `the guest's free replies are counted (${said})`);
         assert(said.includes(`${FREE} replies a day across every companion`), `a free account's ${FREE} a day is said (${said})`);
         assert(said.includes("The Companion Plan has no daily limit: a 1-day free trial, then $9.99 a month."), `the plan's trial and price are said (${said})`);
         assert((await line.getByRole("link", { name: "A free account" }).count()) === 1, "a link to make a free account");
@@ -207,6 +227,39 @@ async function main() {
         await shot(p, "companion-signed-out-desktop");
       } finally {
         await ctx.close();
+      }
+    });
+
+    // The button either page is for, before anybody scrolls (2026-12-29: "Talk to Nell" sat two phone screens down here and
+    // "Text" one and a half on a character's page, both below a laptop's first screen too).
+    await step("the button that starts a conversation is in the first screen of /companion and of a character's page, in every language", async () => {
+      for (const { on, options, sizes } of [
+        { on: "a phone", options: { viewport: PHONE, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }, sizes: [PHONE, SMALL_PHONE] },
+        { on: "a laptop", options: { viewport: LAPTOP, userAgent: LAPTOP_AGENT }, sizes: [LAPTOP] },
+      ]) {
+        const ctx = await adultContext(options);
+        try {
+          const p = await ctx.newPage();
+          const languages = await siteLanguages(p, base);
+          assert(languages.length === 8, `expected home in eight languages, got ${languages.join(", ")}`);
+          for (const language of languages) {
+            await ctx.addCookies([{ name: "bz_lang", value: language, url: base }]);
+            for (const [path, button] of [
+              ["/companion", ".companion-phone #companion-cta .button"],
+              ["/characters/house-nell", "#character-actions > .button"],
+            ]) {
+              await p.goto(`${base}${path}`);
+              for (const size of sizes) {
+                await p.setViewportSize(size);
+                const { ends, foot, sideways, fits } = await firstScreen(p, [button]);
+                assert(fits, `${path} in ${language} on ${on} (${size.width}×${size.height}): the button ends at ${ends}px and the first screen at ${foot}px${sideways ? ", and it scrolls sideways" : ""}`);
+              }
+              if (language === "en" || language === "fr") await shot(p, `first-screen${path.replaceAll("/", "-")}-${language}-${on.split(" ")[1]}`);
+            }
+          }
+        } finally {
+          await ctx.close();
+        }
       }
     });
 
@@ -545,8 +598,8 @@ async function main() {
       await composer().waitFor({ timeout: 10_000 });
     });
 
-    await step("on a phone: the visitor page and the plan page, with no sideways scroll", async () => {
-      const phone = await adultContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await step("on a phone: the visitor page, somebody's own conversations first on theirs, and the plan page, with no sideways scroll", async () => {
+      const phone = await adultContext({ viewport: PHONE, isMobile: true, hasTouch: true });
       try {
         const p = await phone.newPage();
         await p.goto(`${base}/companion`);
@@ -557,9 +610,14 @@ async function main() {
       } finally {
         await phone.close();
       }
-      const mine = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await me.storageState() }));
+      const mine = watched(await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, storageState: await me.storageState() }));
       try {
         const p = await mine.newPage();
+        await p.goto(`${base}/companion`);
+        await p.getByRole("heading", { level: 1, name: "Your conversations" }).waitFor({ timeout: 10_000 });
+        const first = await firstScreen(p, [".companion-thread-row"]);
+        assert(first.fits, `somebody's first conversation ends at ${first.ends}px and the first screen at ${first.foot}px`);
+        await shot(p, "companion-back-phone");
         await p.goto(`${base}/companion/plan`);
         await p.getByText(/^Cancelled: it runs until/).waitFor({ timeout: 10_000 });
         const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

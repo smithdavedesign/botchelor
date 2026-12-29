@@ -313,10 +313,12 @@
     clip-path: inset(0 0 0 0);
   }
 }
-/* Over a hello clip the strip sits at the top: the clip's own buttons are at its foot. */
+/* Over a hello clip the strip is as wide as its words: the clip's own two buttons share the foot with it (at the top it
+   lay across their forehead, 2026-12-29). */
 .contestant-card.has-intro .lower-third {
-  top: var(--space-2);
-  bottom: auto;
+  right: auto;
+  max-width: calc(100% - 5.5rem);
+  margin-right: 0;
 }
 /* On a phone the face is a thumbnail beside the name: the strip would only cover it. */
 @media (max-width: 560px) {

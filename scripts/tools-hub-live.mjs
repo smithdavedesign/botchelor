@@ -16,6 +16,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { chromiumPath } from "./clips/daily-clip.mjs";
+import { firstScreen, PHONE } from "./first-screen.mjs";
 
 const BASE = process.env.LIVE_BASE ?? "https://botchelor.com";
 const OUT = process.env.OUT_DIR ?? "docs/screenshots";
@@ -23,8 +24,6 @@ const PHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWe
 const DESKTOP_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36 botchelor-live-check/1.0 (Claude)";
 const QUIET = /\/api\/e(?:\?|$)|google-analytics\.com|googletagmanager\.com|\/api\/ideas\/signal|\/_vercel\/(insights|speed-insights)\//;
 const TOOLS = ["/tools/random-oc-generator", "/tools/oc-name-generator", "/tools/oc-questions", "/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/relationship-chart", "/tools/oc-chemistry-test"];
-/** What a browser leaves of the screen, not the screen: Safari's bars take 180 of an iPhone's 844px. */
-const PHONE = { width: 390, height: 664 };
 /** The languages whose words run longest, and one written without spaces. */
 const LANGUAGES = ["", "/es", "/de", "/ja"];
 /** What somebody came for, on whichever tool's page: the first character, name or trope, the pair's ship name, the button to a question, the chart's first face, else the form's button. */
@@ -80,40 +79,18 @@ try {
   const phone = await browser.newContext({ userAgent: PHONE_UA, viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion: "reduce" });
   await phone.route(QUIET, (route) => route.abort());
   const page = await phone.newPage();
-  /** Where the first or the last of what the first matching selector finds ends, and where the first screen does: at the tab bar, or at the strip with the button that rolls again. */
-  const seen = (selectors, which) =>
-    page.evaluate(
-      ([wanted, last]) => {
-        const boxes = (selector) =>
-          [...document.querySelectorAll(selector)].flatMap((el) => {
-            const box = el.getBoundingClientRect();
-
-            return box.height > 0 ? [box] : [];
-          });
-        const found = wanted.map(boxes).find((list) => list.length > 0) ?? [];
-
-        return {
-          ends: Math.round((last ? found.at(-1) : found[0])?.bottom ?? 0),
-          foot: Math.round(Math.min(innerHeight, ...boxes(".tabbar-nav, .tool-again").map((box) => box.top))),
-          sideways: document.documentElement.scrollWidth > innerWidth,
-        };
-      },
-      [selectors, which === "last"],
-    );
 
   for (const language of LANGUAGES) {
     await page.goto(`${BASE}${language}/tools`, { waitUntil: "domcontentloaded" });
-    await page.evaluate(() => document.fonts.ready);
-    const hub = await seen([".tools-hub .chip"], "last");
-    check(hub.ends > 0 && hub.ends <= hub.foot && !hub.sideways, `first screen: ${language}/tools shows every tool by name (the last ends at ${hub.ends} of ${hub.foot}px)`);
+    const hub = await firstScreen(page, [".tools-hub .chip"], { last: true });
+    check(hub.fits, `first screen: ${language}/tools shows every tool by name (the last ends at ${hub.ends} of ${hub.foot}px)`);
     const paths = await page.locator(".tools-hub .chip").evaluateAll((links) => links.map((link) => new URL(link.href).pathname));
 
     for (const path of paths) {
       await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
-      await page.evaluate(() => document.fonts.ready);
       await page.locator(MADE.join(", ")).first().waitFor({ timeout: 20_000 }).catch(() => {});
-      const tool = await seen(MADE, "first");
-      check(tool.ends > 0 && tool.ends <= tool.foot && !tool.sideways, `first screen: ${path} shows what it makes (it ends at ${tool.ends} of ${tool.foot}px)`);
+      const tool = await firstScreen(page, MADE);
+      check(tool.fits, `first screen: ${path} shows what it makes (it ends at ${tool.ends} of ${tool.foot}px)`);
     }
   }
   await phone.close();
