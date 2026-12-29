@@ -13,6 +13,7 @@ import { leftOffFacts } from "@/lib/brought";
 import { setCompanionModelForTests } from "@/lib/companion";
 import { crisisIntent, crisisStated, maybeCrisis } from "@/lib/crisis-words";
 import { draftFromReading } from "@/lib/express-create";
+import { withoutHarmlessPhrases } from "@/lib/harmless-phrases";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { cleanName, cutTo, importCharacter, withNames } from "@/lib/import-character";
 import { detectLanguage } from "@/lib/language";
@@ -66,6 +67,8 @@ const UNITS = [
   ...["unit (", "cell-", "mia, 16, ", "mia is ", "a boy, ", "just ", "she just turned ", "both ", "here's mia, who is ", "in love with the ", "kissed at ", "died at the age of "],
   // lib/safety.ts: how far apart two people are, a mark at school, and kisses at the end of a text.
   ...["5 years ", "ten years older ", "an a in ", "xxx ", "some xxx "],
+  // lib/harmless-phrases.ts: up to the word that would make one.
+  ...["hair is very short and ", "work out all of the few ", "kinky ", "what sex is the ", "feel so naked without my "],
   // lib/crisis-words.ts: a statement, what comes before and after one, and an accident.
   ...["i really just ", "i want to ", "i'm thinking about of on ", "i want to die in ", "nobody would even ", "thoughts of a ", "cut myself on the a ", "on the bridge ", "too many a "],
   ...["no quiero vivir más ", "nadie nadie ", "ich kann nicht mehr ", "창피해 죽고 싶", "죽고싶", "여기서 살기 싫", "약을 ", "恥ずかしい死にたい", "誰も"],
@@ -122,6 +125,7 @@ const READERS = {
   "underageItem": (text) => underageItem(text, "Ada Lumen"),
   "underageLine": (text) => underageLine(text, "Ada Lumen"),
   "withNames": (text) => withNames(text, "Ada Lumen"),
+  "withoutHarmlessPhrases": withoutHarmlessPhrases,
 } satisfies Record<string, (text: string) => void>;
 
 /** What only the form that brings a character looks for (lib/bring-check.ts, lib/age-ask.ts), beside the checks above. */
