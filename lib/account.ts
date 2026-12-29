@@ -307,6 +307,8 @@ export type CompanionConversationExport = {
   character: string | null;
   started_at: string;
   last_at: string;
+  /** The language they read the site in when they last opened it, which the character texts in until they've written; null when no page has said. */
+  language: string | null;
   /** The thread's settings: how much the character says, whether it may text first, and whether the crisis pause is up. */
   reply_length: string;
   texts_on: boolean;
@@ -855,8 +857,8 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
   const [threads, messages, facts, recaps, selfSaid, loops] = await Promise.all([
-    db.query<{ id: string; character_id: string; character: string | null; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; text_ask_declined_at: Date | string | null; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
-      `select t.id, t.character_id, case when ${knownToSql("c", "$1")} then c.name end as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.text_ask_declined_at, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
+    db.query<{ id: string; character_id: string; character: string | null; created_at: Date | string; last_at: Date | string; lang: string | null; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; text_ask_declined_at: Date | string | null; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
+      `select t.id, t.character_id, case when ${knownToSql("c", "$1")} then c.name end as character, t.created_at, t.last_at, t.lang, t.reply_length, t.muted_proactive, t.follow_up_texts, t.text_ask_declined_at, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
          from companion_threads t join characters c on c.id = t.character_id
         where t.user_id = $1 order by t.created_at, t.id`,
       [userId],
@@ -899,6 +901,7 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       character: t.character,
       started_at: iso(t.created_at),
       last_at: iso(t.last_at),
+      language: t.lang,
       reply_length: t.reply_length,
       texts_on: !t.muted_proactive,
       asks_about_plans: t.follow_up_texts,

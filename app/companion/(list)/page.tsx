@@ -17,7 +17,6 @@ import { COMPANION_GUEST_THREADS, COMPANION_TRIAL_DAYS, companionGuestReplies, c
 import { shortName } from "@/lib/names";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import { companionPreview, type CompanionPreview } from "@/lib/companion-preview";
-import { sharedStale } from "@/lib/shared-cache";
 import type { Db } from "@/lib/db";
 import CompanionBrowser, { type CompanionFilters } from "@/app/companion/CompanionBrowser";
 import CompanionPhone from "@/app/companion/CompanionPhone";
@@ -87,7 +86,7 @@ function PlanLine({ a, t = english, lang = "en-US" }: { a: CompanionAllowance; t
  * The phone's opener (lib/companion-preview.ts): the same for everyone and slow to change, so one copy kept for ten
  * minutes. A failure never costs the page; it shows without the phone.
  */
-const phonePreview = (db: Db): Promise<CompanionPreview | null> => sharedStale("companion:phone", () => companionPreview(db), 10 * 60_000).catch(() => null);
+const phonePreview = (db: Db, t: T): Promise<CompanionPreview | null> => companionPreview(db, t).catch(() => null);
 
 /**
  * The page's header on the show's confessional set, with one of the cast's phone beside it (anyone without a
@@ -129,7 +128,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     const [{ threads, yours, cast }, allowance, preview] = await Promise.all([
       listCompanions(db, auth?.userId ?? "", new Date(), { bonds: true }),
       auth ? companionAllowance(db, auth.userId, new Date(), process.env, { guest: true }) : null,
-      phonePreview(db),
+      phonePreview(db, t),
     ]);
     const cap = companionGuestReplies();
     const left = allowance?.left ?? cap;
@@ -191,7 +190,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
   }
   // Open to everyone but guests are off (or an unsigned identity): who they could talk with and what it costs, sign in first.
   if (!auth?.authenticated && companionOpen()) {
-    const [{ cast }, preview] = await Promise.all([listCompanions(db, ""), phonePreview(db)]);
+    const [{ cast }, preview] = await Promise.all([listCompanions(db, ""), phonePreview(db, t)]);
     return (
       <article className="companion-page page-wide">
         <CharactersTabs current="companions" companions />
@@ -253,7 +252,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
       </NotOpenYet>
     );
   }
-  const [{ threads, yours, cast }, allowance, preview] = await Promise.all([listCompanions(db, auth!.userId, new Date(), { bonds: true }), companionAllowance(db, auth!.userId), phonePreview(db)]);
+  const [{ threads, yours, cast }, allowance, preview] = await Promise.all([listCompanions(db, auth!.userId, new Date(), { bonds: true }), companionAllowance(db, auth!.userId), phonePreview(db, t)]);
   return (
     <article className="companion-page page-wide">
       <CharactersTabs current="companions" companions />

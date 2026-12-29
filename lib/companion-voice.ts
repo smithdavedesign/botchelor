@@ -19,6 +19,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
 import { knownThreadSql } from "./brought";
 import { loadCharacter } from "./character";
+import { languagesIn } from "./chat-language";
 import { giveBackExtra, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
 import { withoutStageDirections } from "./companion-live-shared";
 import { COMPANION_AGENT_VOICE_LIMITS } from "./companion-shared";
@@ -80,6 +81,8 @@ export async function voiceNote(
   if (!checkFamilyTalk(words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
   // The voice its owner picked (lib/voice-picks.ts), else their default stock one.
   const picked = pickedVoice(character);
+  // The stock voices speak English only: a Gemini one speaks any language.
+  if (pickedEngine(picked) !== "gemini" && languagesIn([words], null)[0] !== "en") return fail(422, "silent", "Their voice only speaks English for now.");
   const voice = picked ?? voiceFor(character);
   let key = voiceKey("companion", voice, words);
   // The same words in this voice were said before: this reply points at them, free.

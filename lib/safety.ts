@@ -8,10 +8,12 @@
 
 import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, not18Yet, profileAge, THINGS, wholeTimes, youngRomance } from "./age-words";
 import { ageAbroad } from "./age-abroad";
+import { withoutHarmlessPhrases } from "./harmless-phrases";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
 import { IN_A_YEAR_THERE, pupilRomance, SCHOOL_PUPIL_PATTERNS, withoutSchoolStaff } from "./school-words";
+import { explicitAbroad } from "./pg-abroad";
 import { escapeRegExp, normalized } from "./text";
 import { neverLine } from "./never-lines";
 
@@ -415,7 +417,8 @@ function classifyMatch(text: string, { sheet = false }: { sheet?: boolean } = {}
   // Hate, threats and personal info (lib/safety-harm.ts, 2026-11-28): every surface, After Dark included.
   const harm = harmMatch(folded, variants);
   if (harm) return harm;
-  const sexual = firstTerm(SEXUAL_TERMS, variants);
+  // Read again without the everyday phrases only when one of the words is there, which it almost never is.
+  const sexual = firstTerm(SEXUAL_TERMS, variants) && firstTerm(SEXUAL_TERMS, variants.map(withoutHarmlessPhrases));
   if (sexual) return { reason: "sexual", phrase: sexual };
 
   const person = firstMatch(REAL_PEOPLE_PATTERNS, variants) ?? firstMatch(UNNAMED_LOOKALIKE, [plain]) ?? namedLookalike(text);
@@ -525,7 +528,7 @@ export function trippedWords(text: string): string | null {
     firstTerm(SHOW_UNDRESS_TERMS, [plain]) ??
     firstMatch([...SHOW_UNDRESS_PATTERNS, ...INNUENDO_PATTERNS], [plain]) ??
     classifyMatch(text)?.phrase ??
-    null
+    explicitAbroad(text)
   );
 }
 
@@ -616,7 +619,10 @@ const ROMANCE_OR_BODY = / (?:kiss|kisses|kissed|kissing|flirt|flirts|flirty|flir
  */
 export function checkFamilyTalk(text: string, whose?: "somebody" | "nobody"): SafetyResult {
   const first = checkShowText({ dialogue: text });
-  if (first.ok || first.reason !== "minor") return first;
+  // A chat is in the person's language (lib/chat-language.ts); the show's own list reads English.
+  const abroad = explicitAbroad(text) !== null;
+  if (first.ok && abroad) return { ok: false, reason: "sexual", field: "dialogue" };
+  if (first.ok || first.reason !== "minor" || abroad) return first;
   let plain = spaced(fold(text));
   // Their kid's age passes; their own never does (2026-11-28: a companion kept "I am 15").
   if ((!whose && SELF_MINOR_PATTERNS.some((re) => re.test(plain))) || MINOR_LOOK_PATTERNS.some((re) => re.test(plain))) return first;

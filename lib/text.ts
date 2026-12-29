@@ -16,6 +16,21 @@ export const mentions = (text: string, word: string, flags: "iu" | "u" = "iu"): 
 /** Writing that puts no space between its words: Japanese and Chinese, and Korean, whose particles join the word before. */
 export const SIGN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
 
+/** Made on first use: an older browser that loads this file for something else has none. */
+let unspaced: Intl.Segmenter | null = null;
+
+/**
+ * A text's words in small letters, in any alphabet ("don't" is one). Japanese and Chinese put no space between theirs, so
+ * where one ends is read from a dictionary.
+ */
+export function wordsIn(text: string): string[] {
+  const small = text.toLowerCase();
+  if (!SIGN.test(small)) return small.replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+  unspaced ??= new Intl.Segmenter("ja", { granularity: "word" });
+
+  return [...unspaced.segment(small)].flatMap((w) => (w.isWordLike ? [w.segment] : []));
+}
+
 /** How often a text says these words, whole ("Al", not "also"), in any case. */
 export function timesSaid(text: string, words: string): number {
   if (!words) return 0;

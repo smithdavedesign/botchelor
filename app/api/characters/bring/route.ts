@@ -261,6 +261,7 @@ export const POST = handle(async (req: Request) => {
       left: help ? [] : leftOffFacts(left_off),
       about: calls ? [{ kind: "name", text: t("They go by {name}.", { name: calls }) }] : [],
       paused: help !== null,
+      lang: locale,
     },
     () => recordLanguage(db, sess.userId, "web_create", [who, left_off]),
   );

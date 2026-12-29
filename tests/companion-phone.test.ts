@@ -106,7 +106,8 @@ describe("the wiring", () => {
   const page = read("app", "companion", "(list)", "page.tsx");
 
   it("reads the opener on the server, kept for minutes, and never fails the page over it", () => {
-    expect(page).toContain('sharedStale("companion:phone", () => companionPreview(db), 10 * 60_000).catch(() => null)');
+    expect(page).toContain("companionPreview(db, t).catch(() => null)");
+    expect(read("lib", "companion-preview.ts")).toContain('sharedStale("companion:phone", () => readCandidates(db), 10 * 60_000)');
     expect(read("app", "companion", "CompanionPhone.tsx")).toContain('import type { CompanionPreview } from "@/lib/companion-preview";');
     expect(read("app", "companion", "CompanionPhone.tsx")).not.toMatch(/import \{[^}]*\} from "@\/lib\/companion-preview"/);
   });

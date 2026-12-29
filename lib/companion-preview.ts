@@ -10,8 +10,10 @@ import type { Db } from "./db";
 import { castOpenerLines } from "./cast-opener";
 import { writtenLines } from "./companion";
 import { FACE_LOOP_IDS } from "./face-loops";
+import { english, type T } from "./i18n/translate";
 import { lastAiredDateOf, type LastDate } from "./last-date";
 import { characterPortrait } from "./portraits";
+import { sharedStale } from "./shared-cache";
 
 export type CompanionPreview = {
   id: string;
@@ -26,30 +28,33 @@ export type CompanionPreview = {
 
 export type PreviewCandidate = { id: string; name: string; hue: number | null; portrait: string | null; last: LastDate | null };
 
-/** Whoever was on the show last and has an opener that passes the checks, or null (pure). */
-export function previewFrom(candidates: readonly PreviewCandidate[]): CompanionPreview | null {
+/** Whoever was on the show last and has an opener that passes the checks, or null (pure), in the page's language. */
+export function previewFrom(candidates: readonly PreviewCandidate[], t: T = english): CompanionPreview | null {
   const dated = candidates.filter((c): c is PreviewCandidate & { last: LastDate } => c.last !== null).sort((a, b) => b.last.at.localeCompare(a.last.at));
   for (const c of dated) {
-    const lines = writtenLines(castOpenerLines(c.name, c.last));
+    const lines = writtenLines(castOpenerLines(c.name, c.last, t));
     if (lines) return { id: c.id, name: c.name, hue: c.hue, portrait: c.portrait, lines, watch: `/watch/${c.last.episodeId}` };
   }
   return null;
 }
 
-/** The phone's character and lines, read live (cache it: the page keeps a copy for minutes). */
-export async function companionPreview(db: Db): Promise<CompanionPreview | null> {
+/** Who the phone could show, read live and kept for minutes: the same copy for every language, so it holds no words. */
+const candidates = (db: Db): Promise<PreviewCandidate[]> => sharedStale("companion:phone", () => readCandidates(db), 10 * 60_000);
+
+/** The phone's character and lines, in the page's language. */
+export const companionPreview = async (db: Db, t: T): Promise<CompanionPreview | null> => previewFrom(await candidates(db), t);
+
+async function readCandidates(db: Db): Promise<PreviewCandidate[]> {
   const ids = [...FACE_LOOP_IDS];
   const [{ rows }, lasts] = await Promise.all([
     db.query<{ id: string; name: string; avatar_hue: number | null }>(`select id, name, avatar_hue from characters where id = any($1::text[])`, [ids]),
     Promise.all(ids.map((id) => lastAiredDateOf(db, id))),
   ]);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  return previewFrom(
-    ids.flatMap((id, n) => {
-      const r = byId.get(id);
-      return r ? [{ id, name: r.name, hue: r.avatar_hue, portrait: characterPortrait(id), last: lasts[n] }] : [];
-    }),
-  );
+  return ids.flatMap((id, n) => {
+    const r = byId.get(id);
+    return r ? [{ id, name: r.name, hue: r.avatar_hue, portrait: characterPortrait(id), last: lasts[n] }] : [];
+  });
 }
 
 /**
@@ -59,12 +64,12 @@ export async function companionPreview(db: Db): Promise<CompanionPreview | null>
  * (lib/companion.ts castOpener), so the first screen is a conversation already under way. Null when there's nothing
  * aired to tell, the opener is switched off, or a line fails the checks: the page then shows nothing extra.
  */
-export function firstTextLines(name: string, last: LastDate | null, dateOpener: boolean): string[] | null {
-  return dateOpener && last ? writtenLines(castOpenerLines(name, last)) : null;
+export function firstTextLines(name: string, last: LastDate | null, dateOpener: boolean, t: T = english): string[] | null {
+  return dateOpener && last ? writtenLines(castOpenerLines(name, last, t)) : null;
 }
 
 /** firstTextLines read live for one character. */
-export async function firstTextFor(db: Db, c: { id: string; name: string }, dateOpener: boolean): Promise<string[] | null> {
+export async function firstTextFor(db: Db, c: { id: string; name: string }, dateOpener: boolean, t: T): Promise<string[] | null> {
   if (!dateOpener) return null;
-  return firstTextLines(c.name, await lastAiredDateOf(db, c.id), dateOpener);
+  return firstTextLines(c.name, await lastAiredDateOf(db, c.id), dateOpener, t);
 }

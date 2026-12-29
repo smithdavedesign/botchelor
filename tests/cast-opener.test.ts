@@ -9,6 +9,8 @@ import { getThread, openThread, sendMessage, setCompanionModelForTests } from "@
 import { runCompanionTool } from "@/lib/companion-mcp";
 import { companionDateOpener, watchLinkEpisode } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { LOCALES } from "@/lib/i18n/locales";
+import { tFor } from "@/lib/i18n/server";
 import { airedDatesOf, lastAiredDateOf, lastDateOf, type LastDate } from "@/lib/last-date";
 import { updateCharacterMemory } from "@/lib/memory";
 import type { ChatMessage } from "@/lib/model";
@@ -77,6 +79,22 @@ const date = (over: Partial<LastDate> = {}): LastDate => ({
 });
 
 describe("castOpenerLines (pure)", () => {
+  it("is said in the page's language, without the parts that are only in English: the place and its own reflection", () => {
+    const d = date({ reflection: "I laughed more than I meant to." });
+    const es = castOpenerLines("Nell Okafor", d, tFor("es"));
+    expect(es[0]).toBe("Hola, soy Nell. Mi última cita fue con Otto. Buena compañía, y lo dejamos en amistad.");
+    expect(es.join(" ")).not.toMatch(/laughed|night market/);
+    for (const lang of LOCALES.filter((l) => l !== "en"))
+      for (const ending of ["second_date", "friends", "disaster"] as const)
+        for (const dateNumber of [1, 2]) {
+          const lines = castOpenerLines("Nell Okafor", date({ ending, dateNumber }), tFor(lang));
+          expect(lines, lang).toHaveLength(3);
+          // One question at most, and nothing left unfilled or in English.
+          expect(lines.join(" ").match(/[?？]/g)?.length ?? 0, lang).toBeLessThanOrEqual(1);
+          expect(lines.join(" "), lang).not.toMatch(/[{}]| date with|aired/);
+        }
+  });
+
   it("says who, where and how it ended, in the character's own words when it has them, and invites a watch on at most one question", () => {
     const friends = castOpenerLines("Nell Okafor", date({ reflection: "I talked over him twice. Next time I listen." }));
     expect(friends).toEqual([
@@ -85,10 +103,10 @@ describe("castOpenerLines (pure)", () => {
       "It aired, so you can watch it. Did I miss something?",
     ]);
     const well = castOpenerLines("Nell Okafor", date({ ending: "second_date" }));
-    expect(well[0]).toBe("Hey, I'm Nell. My last date was with Otto at the night market, and it went well: we both said yes to seeing each other again.");
+    expect(well[0]).toBe("Hey, I'm Nell. My last date was with Otto at the night market. It went well: we both said yes to seeing each other again.");
     expect(well[1]).toBe("There was a moment in there I keep replaying.");
     const bad = castOpenerLines("Nell Okafor", date({ ending: "disaster", venue: null, dateNumber: 3 }));
-    expect(bad[0]).toBe("Hey, I'm Nell. My last date was another one with Otto, and it went about as badly as a date can.");
+    expect(bad[0]).toBe("Hey, I'm Nell. My last date was another one with Otto. It went about as badly as a date can.");
     expect(bad[2]).toBe("It aired, so you can watch the whole thing. What would you have done?");
     for (const lines of [friends, well, bad]) {
       expect(lines).toHaveLength(3);

@@ -66,6 +66,7 @@ export const POST = handle(async (req: Request) => {
     sheet: { traits: told.traits, want: told.want, dealbreaker: told.dealbreaker, extras, secret: openSentence(told.secret) },
     left: [],
     about: [],
+    lang: locale,
   });
 
   if (kept === "limited") return json({ error: "rate_limited", message: t("That's a lot of new conversations for now. Come back in a bit.") }, 429, sess);

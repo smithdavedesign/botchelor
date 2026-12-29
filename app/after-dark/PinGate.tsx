@@ -113,8 +113,8 @@ function ForgotPin({ reset, onReset }: { reset: Ways; onReset: () => void }) {
     return (
       <div className="card ad-pin-forgot">
         <p className="muted">
-          This account has no confirmed email or password to prove it&apos;s you, so its PIN can&apos;t be reset here. Add and confirm an email on
-          your <Link href="/account">account page</Link>, then come back: the code goes there.
+          This account has no password and no email from before its PIN was set to prove it&apos;s you, so the PIN can&apos;t be reset here. An
+          email added now doesn&apos;t count: adding one takes no password, so it could be anybody&apos;s.
         </p>
       </div>
     );

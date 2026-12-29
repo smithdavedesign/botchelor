@@ -11,28 +11,9 @@ import { ageInNote } from "./age-ask";
 import { loadCharacter } from "./character";
 import { openThread, regenerate } from "./companion";
 import { editFacts, listFacts } from "./companion-memory";
-import { crisisIntent } from "./crisis";
+import { noteNearCrisis } from "./crisis-words";
 import type { Db } from "./db";
 import { HISTORY_ITEMS_MAX, screenHistoryItem } from "./import-history";
-import { maybeCrisis } from "./step-in";
-
-/**
- * A reader's line back in the person's own words ("They want to disappear for good" → "i want to disappear for good").
- * The crisis lists (lib/crisis.ts, lib/step-in.ts) read first-person statements, which is what people type; a reader
- * reports the same thing in the third person, and it must not slip past them for that.
- */
-function asTheirOwnWords(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[‘’'`]/g, "")
-    .replace(/\b(themselves|themself|himself|herself)\b/g, "myself")
-    .replace(/\b(their|his|her)( own)? life\b/g, "my$2 life")
-    .replace(/\b(they|he|she)\b/g, "i")
-    .replace(/\b(doesnt|does not|do not)\b/g, "dont")
-    .replace(/\bwants\b/g, "want")
-    .replace(/\bwishes\b/g, "wish")
-    .replace(/\bneeds\b/g, "need");
-}
 
 /**
  * The lines that may go into a companion's memory: the memory editor's own rules (PG, lengths: screenHistoryItem), and
@@ -45,7 +26,7 @@ export function screenUsLines(lines: readonly string[]): { ok: string[]; dropped
   let dropped = 0;
   for (const raw of lines.slice(0, HISTORY_ITEMS_MAX)) {
     const text = raw.replace(/\s+/g, " ").trim();
-    if (screenHistoryItem("us", text) || [text, asTheirOwnWords(text)].some((v) => crisisIntent(v) || maybeCrisis(v))) dropped++;
+    if (screenHistoryItem("us", text) || noteNearCrisis(text)) dropped++;
     else if (!ok.includes(text)) ok.push(text);
   }
   return { ok, dropped: dropped + Math.max(0, lines.length - HISTORY_ITEMS_MAX) };

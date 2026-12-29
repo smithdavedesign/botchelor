@@ -60,7 +60,7 @@ import { dareBoard } from "@/lib/dares";
 import { situationBoard } from "@/lib/situations";
 import { revealBoard } from "@/lib/weekly-reveal";
 import { getProfileName } from "@/lib/people";
-import { forViewer, shared, sharedStale } from "@/lib/shared-cache";
+import { forViewer, shared } from "@/lib/shared-cache";
 import { clipCaption, homeExpressBoxOn, homeHeroClipOn, latestHomeClip } from "@/lib/home-clip";
 import HomeClip from "./HomeClip";
 import { PROMO } from "@/lib/promo-videos";
@@ -170,7 +170,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // lines /companion's phone types (the same cached copy), while anyone may try a few replies without an account.
   // The best Studio pictures (lib/studio-strip.ts) for a stranger's three ways in and the strip under them.
   const picturesP = myCharactersP.then((mine) => (mine.length ? [] : shared("home:studio", () => studioStrip(conn, { limit: 10 })).catch(() => [])));
-  const textP = myCharactersP.then((mine) => (mine.length || !companionGuestsOpen() ? null : sharedStale("companion:phone", () => companionPreview(conn), 10 * 60_000).catch(() => null)));
+  const textP = myCharactersP.then((mine) => (mine.length || !companionGuestsOpen() ? null : companionPreview(conn, t).catch(() => null)));
   const profileNameP = db && viewerId ? getProfileName(db, viewerId).catch(() => null) : Promise.resolve(null);
   // A returning visitor sees what happened first (J4); a first visit is unchanged.
   const sinceP: Promise<[Awaited<ReturnType<typeof sinceYouWereHere>>, number]> = myCharactersP.then((mine) =>

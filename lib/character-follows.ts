@@ -30,6 +30,7 @@
  */
 import { knownToSql } from "./brought";
 import type { Db } from "./db";
+import type { Locale } from "./i18n/locales";
 import { notifyAll } from "./notifications";
 import { DELETED_OWNER } from "./rules";
 
@@ -70,7 +71,7 @@ const OFF = fail(404, "off", "Not found.");
  * Follows a character. Idempotent: following twice changes nothing, and a second follow never claims texts a first one
  * did not switch on.
  */
-export async function followCharacter(db: Db, who: FollowWho, characterId: string, opts: { now?: Date; env?: Env } = {}): Promise<FollowDone | FollowFail> {
+export async function followCharacter(db: Db, who: FollowWho, characterId: string, opts: { now?: Date; env?: Env; /** The page's language. */ lang?: Locale } = {}): Promise<FollowDone | FollowFail> {
   const env = opts.env ?? process.env;
   if (!characterFollowOn(env)) return OFF;
   const c = (await db.query<{ owner_id: string | null; visibility: string }>(`select owner_id, visibility from characters c where id = $1 and ${knownToSql("c", "$2::text")}`, [characterId, who.userId])).rows[0];
@@ -78,7 +79,7 @@ export async function followCharacter(db: Db, who: FollowWho, characterId: strin
   if (c.owner_id === who.userId) return fail(409, "own", "They're yours: you already hear everything that happens to them.");
   if (c.visibility !== "public") return fail(404, "private", "Their creator keeps this character private.");
   await db.query(`insert into character_follows (user_id, character_id) values ($1, $2) on conflict do nothing`, [who.userId, characterId]);
-  const texts = await turnTextsOn(db, who, characterId, opts.now ?? new Date(), env).catch(() => ({ on: false, thread_id: null as string | null }));
+  const texts = await turnTextsOn(db, who, characterId, opts.now ?? new Date(), env, opts.lang).catch((): Awaited<ReturnType<typeof turnTextsOn>> => ({ on: false, thread_id: null }));
   return { ok: true, state: await characterFollowState(db, characterId, who.userId), texts: texts.on, thread_id: texts.thread_id };
 }
 
@@ -86,13 +87,13 @@ export async function followCharacter(db: Db, who: FollowWho, characterId: strin
  * The texts half of a follow: the thread found or quietly opened (an account only), its texts switched on, and the
  * follow marked as the one that did it. Nothing when they may not text this character.
  */
-async function turnTextsOn(db: Db, who: FollowWho, characterId: string, now: Date, env: Env): Promise<{ on: boolean; thread_id: string | null }> {
+async function turnTextsOn(db: Db, who: FollowWho, characterId: string, now: Date, env: Env, lang?: Locale): Promise<{ on: boolean; thread_id: string | null }> {
   const { companionAllowed, companionEligible, openThread, threadIdFor } = await import("./companion");
   let threadId: string | null;
   if (who.authenticated) {
     if (!(await companionAllowed(db, who, env)) || !(await companionEligible(db, who.userId, characterId))) return { on: false, thread_id: null };
     // The way "Hear from" opens one: the AI notice, no opener, no model call. An existing thread is left as it is.
-    const opened = await openThread(db, who.userId, characterId, now, { opener: false });
+    const opened = await openThread(db, who.userId, characterId, now, { opener: false, lang });
     threadId = opened.ok ? opened.thread_id : null;
   } else {
     threadId = await threadIdFor(db, who.userId, characterId);

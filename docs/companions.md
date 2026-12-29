@@ -135,6 +135,11 @@ Never someone else's character or an outside agent's: their makers never agreed 
 - **Memory** (`lib/companion-memory.ts`): after every 6 new messages from the person, one call draws up to 8 short
   facts about them (name, likes, people, events, plans, work, boundaries, inside jokes), skipping known ones and any
   that trip the crisis list, its maybes or the PG line; 60 a thread, the least-used unpinned unedited ones go first.
+  A note says a crisis in the third person ("They want to disappear"), so it's also read the way they'd have said it
+  (`noteNearCrisis`, `lib/crisis-words.ts`); somebody else's death stays, as a loss worth remembering. A note is known
+  already when four in five of its words are in one that's kept, short words too (`saysAgain`,
+  `lib/companion-ledger.ts`): until 2026-12-29 only longer words counted, and one "They have a dog." shut out every
+  "They have a …" after it.
   The rolling summary is redrawn once 12 messages have fallen out of the recent turns (40 until 2026-12-03, which left
   messages 21 to 60 back in no prompt at all); it keeps what the character said about itself and folds older notes in
   rather than dropping them. Both run after the response
@@ -545,7 +550,8 @@ model-written hello. It is now written from that character's **last aired date**
   date** under the last bubble (`CompanionMessageView.link`, from the tag `opener:<episode id>`,
   `lib/companion-shared.ts watchLinkEpisode`); the tease ("Come see how it went") gets the same link.
 - **Templates only: no model call** (the hello it replaces was the thread's one model call, so opening a cast thread
-  now costs nothing). Each line still passes the PG check and the crisis list; a line that fails falls back to the
+  now costs nothing), translated by hand for the site's eight languages; the place and the reflection, both kept in English, are left
+  out there. Each line still passes the PG check and the crisis list; a line that fails falls back to the
   model's hello.
 - **Which date** (`lib/last-date.ts lastAiredDateOf`): the newest finished date that aired, is public, is on the show
   (never After Dark's) and isn't hidden by reports. The ending is told on purpose: the date is public, and it is the
@@ -1299,7 +1305,7 @@ under the character's newest message there are three short lines the person coul
   nothing else: no memory, no profile, no earlier scenes. A text's tag is never read as something done.
 - **The checks, each idea:** the ones the person's own message gets (`ideaOk`): the crisis list, and anything the
   model would be asked about (`maybeCrisis`: there's no second look for an idea, it's just dropped), and the show's PG
-  line (`checkFamilyTalk`). Also plain text only (no emoji, no markup) and English (the checks read English). One that
+  line (`checkFamilyTalk`). Also plain text only (no emoji, no markup) and in the language of the chat. One that
   fails goes, a repeat of another goes, and three that fail show nothing. Sent, it's a line like any other: every
   check runs again on what they actually send.
 - **Kept on the reply's row** (`companion_messages.ideas` jsonb and `idea_draws`, `lib/db.ts`), so a reload shows the
@@ -1310,8 +1316,8 @@ under the character's newest message there are three short lines the person coul
   message they're under, null when the newest word isn't the character's. Open to the same people as sending (signed
   in, or a guest trying it, past the 18+ gate); not found for someone else's thread; **409 `paused`** for a paused
   thread, as a message is. **No reply is counted**: the draw cap bounds it. Nothing to suggest is an empty list, never
-  an error: the newest word is theirs or a scene's line, they're out of replies (they couldn't send one), the
-  conversation isn't in English, there's no writer, or the switch is off.
+  an error: the newest word is theirs or a scene's line, they're out of replies (they couldn't send one), there's no
+  writer, or the switch is off.
 - **In the chat** (`app/companion/[id]/CompanionChat.tsx`): asked for half a second after the newest reply lands
   (reading it comes first; `IDEAS_AFTER_MS`), once per reply, while a quiet "💡 Ideas for what to say…" holds their
   place. Then "💡 You could say" and up to three chips on the person's side of the thread, each its tone in small
@@ -2053,8 +2059,49 @@ the fix for a slip they made, or one word the character just used. The explainer
   guards, memory, Telegram and the export need nothing new; the chat shows it as a margin note, not a bubble.
 - **Who:** turning it on is the Companion Plan's (402 `needs_plan`; an admin counts). Turning it off is anyone's, and a
   thread that had it on keeps it if the plan ends, under the free replies' daily limit.
-- **What it isn't:** a course. The PG and crisis checks that read words are written for English, as they were before for
-  anyone texting in another language; the prompt's own PG rule is what holds there.
+- **What it isn't:** a course. The PG check's words cover the site's eight languages and Italian, the crisis list the
+  eight and Russian; in the other languages here the prompt's own PG rule is what holds.
+
+## In your language (2026-12-29)
+
+A character texts you in the language you text in. Before that the rule was "the language your sheet is in", and the cast
+answered somebody writing Spanish, Japanese or Korean in English 33 times in 42. A third of the visitors live where
+English isn't the first language, and they opened a chat at a quarter of the rate of the others.
+
+- **Which language** (`lib/chat-language.ts`): the newest message of theirs that surely shows one, as people text it
+  ("holaa cómo estás?", "lagi ngapain"); until they've written, the language they read the site in
+  (`companion_threads.lang`, set by the page that opens the chat, or that a text after a date was asked for on; a text
+  sent by a job takes the language of the chat they were last in). "ok", a name or "jajaja" changes nothing, and one
+  borrowed word ("ciao!") isn't enough to switch. All 21 of `LANGUAGE_NAMES` can be read, by their letters or their
+  everyday words.
+- **When nothing changes:** they write English, the character's own sheet is already in that language, they're practising
+  one (above), or it's a call (its voices are English). Then the prompt is, to the letter, what it was.
+- **The prompt** gets one rule (`languageRule`: how a native speaker of the character's age texts it, `tú` and not
+  `usted`, 반말 once they use it, names as they are, no "(e)" and no guess at whether the person is a man or a woman) and
+  the language once more as its last words (`languageCue`). On the live writer 9 of 42 replies were in the person's
+  language before and 123 of 126 with it, then 108 of 108 in the three it had missed in; Italian, Dutch, Polish, Turkish,
+  Russian, Arabic, Chinese and Vietnamese 48 of 48.
+- **What the app writes itself:** the cast's first message and the lines that change the subject are translated by hand.
+  Every other text a character sends first (back from a date, a gift, a question, the week after going home:
+  `postFromCharacter`) is written in English and said once more by the companions' writer (`lib/said-abroad.ts`), which
+  is told what a date and being sent home mean on the show and how the two have been talking. About half a second and
+  0.005¢; after 8 seconds, or when what comes back is short a line or past PG, the English goes out.
+- **What it remembers** is kept in the chat's language, so the memory page reads like the chat. The checks read English,
+  so the writer gives each fact, recap and follow-up in English too, the checks read both, and one without its English
+  isn't kept (`mayKeep`). The running summary, which only the character reads, stays in English.
+- **The checks:** `checkFamilyTalk` also knows what's past PG in Spanish, Portuguese, French, German, Japanese, Korean,
+  Indonesian and Italian (`lib/pg-abroad.ts`), whole words and set phrases, tried against every sentence of the site's
+  own translations. Swearing passes, as it does in English, and so does what learners say by mistake ("estoy excitado").
+  A crisis and somebody under 18 were heard in all eight already. A reply that says what an earlier one said is caught in
+  any alphabet.
+- **Voice notes** are offered on lines in English, and in any language when the character has a Gemini voice: the others
+  read Spanish as if it were English (`CompanionMessageView.lang`). Bubbles carry `lang`, so a screen reader and the
+  browser's own voice say them right.
+- **Not yet:** the chat's own small print (what a refusal says, a scene's markers, the chips' labels) is in English, the
+  notifications too, and so is After Dark ([languages.md](languages.md)). Only an English line may be quoted on the show.
+- **Counted:** `lang` on `companion_reply` and `companion_text`, left out when it's English.
+- Tests: `tests/chat-language.test.ts`, `tests/companion-language.test.ts`, `tests/pg-abroad.test.ts`,
+  `tests/crisis-notes.test.ts`.
 
 ## Brought from another app: off the show until its person puts it there (2026-12-27)
 

@@ -156,8 +156,11 @@ describe("in a thread", () => {
 
 describe("texting them that week", () => {
   let prompts: ChatMessage[][] = [];
+  /** What the writer says when it's to open in Spanish. */
+  let inSpanish: string[] = [];
   beforeEach(() => {
     prompts = [];
+    inSpanish = [];
     vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
     vi.stubEnv("COMPANION_OPEN", "1");
     vi.spyOn(console, "log").mockImplementation(() => {});
@@ -166,6 +169,7 @@ describe("texting them that week", () => {
         const system = messages[0]?.content ?? "";
         if (system.startsWith("You check one message")) return `{"risk": false}`;
         if (system.startsWith("You are ")) prompts.push(messages);
+        if (system.includes("You've written")) return JSON.stringify({ texts: inSpanish });
         return JSON.stringify({ messages: ["It's been a week.", "Ask me tomorrow."] });
       },
     });
@@ -194,6 +198,19 @@ describe("texting them that week", () => {
     expect(system).toContain("The week you're having");
     expect(system).toMatch(/day 2 of 7 since Teo sent you home/);
     expect(system).toContain("I thought the lighthouse story landed.");
+  });
+
+  it("opens there in the language of the page too, or the usual way when that can't be said", async () => {
+    await hold({ lead: "house-juniper", exits: [{ id: "house-juniper", by: "lead", lines: [] }] });
+    const opened = async () => {
+      const o = await openThread(t.db, crypto.randomUUID(), "house-juniper", after(1), { lang: "es" });
+      if (!o.ok) throw new Error(o.error);
+
+      return texts(o.thread_id);
+    };
+    expect((await opened()).some((m) => m.action?.startsWith("rebound:"))).toBe(false);
+    inSpanish = reboundOpenerLines("Juniper Vale", { ...R, day: 2 }).map((_, i) => `Teo me mandó a casa el domingo (${i + 1}).`);
+    expect((await opened()).map((m) => m.text)).toEqual(inSpanish);
   });
 
   it("after the week, and for anyone not sent home, a thread opens the usual way", async () => {

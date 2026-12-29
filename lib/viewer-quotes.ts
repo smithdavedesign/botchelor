@@ -1,6 +1,8 @@
+import { languagesIn } from "./chat-language";
 import type { Db } from "./db";
 import { crisisIntent } from "./crisis";
 import { saysMinor } from "./age-said";
+import { explicitAbroad } from "./pg-abroad";
 import { checkShowText } from "./safety";
 
 /*
@@ -24,6 +26,8 @@ export function quotable(raw: string | null | undefined): string | null {
   if (text.length < VIEWER_QUOTE_MIN || text.length > VIEWER_QUOTE_MAX) return null;
   // Links, handles, emails and anything number-like (a phone, an address) never go on the show.
   if (/https?:|www\.|\.(com|net|org|io|me)\b|@|#|\d{3,}/i.test(text)) return null;
+  // The show is in English, and so is the check it goes through.
+  if (languagesIn([text], null)[0] !== "en" || explicitAbroad(text)) return null;
   if (crisisIntent(text) || saysMinor(text)) return null;
   return checkShowText({ dialogue: text }).ok ? text : null;
 }
