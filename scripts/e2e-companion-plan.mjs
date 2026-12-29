@@ -401,6 +401,19 @@ async function main() {
         await p.getByRole("button", { name: "Sign in" }).click();
         await p.waitForURL((u) => u.pathname === thread, { timeout: 20_000 });
         await p.getByText("It rained the whole way home").waitFor({ timeout: 10_000 });
+
+        // The page a link opens is in the reader's language (it's one of the few under /email/ that is): German here.
+        const german = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT, locale: "de-DE" }));
+        try {
+          await german.addCookies([{ name: "bz_lang", value: "de", url: base }]);
+          const g = await german.newPage();
+          await g.goto(`${base}/email/open`);
+          await g.getByRole("heading", { level: 1, name: "Öffne das aus unserer E-Mail" }).waitFor({ timeout: 15_000 });
+          await g.getByText("Diese Seite öffnet sich über den Button in einer E-Mail, die wir dir geschickt haben.").waitFor();
+          await shot(g, "way-back-open-german-phone");
+        } finally {
+          await german.close();
+        }
       } finally {
         await phone.close();
         await laptop.close();

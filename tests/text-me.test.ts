@@ -469,8 +469,7 @@ describe("what's kept of it", () => {
     expect((await listLedger(t.db, id)).loops).toEqual([]);
     const out = await exportAccount(t.db, account.id);
     const kept = out.companion_conversations.find((c) => c.thread_id === id)!;
-    expect(kept.follow_ups).toMatchObject([{ due: THURSDAY, status: "open", you_asked_for_it: true }]);
-    expect(kept.turned_a_text_down_at).toBeNull();
+    expect(kept).toMatchObject({ follow_ups: [{ due: THURSDAY, status: "open", you_asked_for_it: true }], turned_a_text_down_at: null });
     expect(out.companion_settings).toMatchObject([{ time_zone: LA, locale: "en" }]);
   });
 
