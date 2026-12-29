@@ -9397,8 +9397,10 @@ body:has(.ad-discreet) {
   font-weight: 600;
   font-size: var(--text-sm);
   text-align: center;
-  /* Three tiles a row on a phone: a long German word breaks, at a syllable where the browser knows them. */
+  /* Three tiles a row on a phone: a long German word breaks, at a syllable where the browser knows them. A short one
+     goes to the next line whole. */
   hyphens: auto;
+  hyphenate-limit-chars: 10;
   overflow-wrap: break-word;
 }
 .looks-tile.no-img .looks-tile-label {
