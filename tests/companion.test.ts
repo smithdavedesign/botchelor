@@ -380,6 +380,29 @@ describe("a companion thread", () => {
     expect(r.body.view.messages.at(-1).text).toBe("Okay, new thing.");
   });
 
+  it("asks again when an answer has a feeling and not a word, and holds nothing against the next one", async () => {
+    const me = await person({ admin: true });
+    const { body } = await open(me.cookie);
+    replies = ['{"feel":{"fond":5,"playful":6}}', "{}", JSON.stringify({ feel: { fond: 5 }, messages: ["Quiet one today."] })];
+    const before = calls.length;
+    const r = await act(me.cookie, body.thread_id, { action: "send", text: "anything exciting happening?" });
+    expect(r.body.view.messages.at(-1).text).toBe("Quiet one today.");
+    const asked = calls.slice(before).filter((c) => c.kind === "reply");
+    expect(asked).toHaveLength(3);
+    expect(asked[2]!.messages).toEqual(asked[0]!.messages);
+  });
+
+  it("says it can't answer when no words come at all, never a line that changes the subject for no reason", async () => {
+    const me = await person({ admin: true });
+    const { body } = await open(me.cookie);
+    replies = Array.from({ length: 9 }, () => '{"feel":{"calm":5}}');
+    const before = calls.length;
+    const r = await act(me.cookie, body.thread_id, { action: "send", text: "heading home now" });
+    expect([r.status, r.body.error]).toEqual([409, "model_down"]);
+    expect(calls.slice(before).filter((c) => c.kind === "reply")).toHaveLength(3);
+    expect((await messages(body.thread_id)).at(-1)).toMatchObject({ role: "user", text: "heading home now" });
+  });
+
   it("pauses on the person's crisis words with the resources, keeps none of them, and counts one referral", async () => {
     const me = await person({ admin: true });
     const { body } = await open(me.cookie);

@@ -1031,6 +1031,8 @@ type SpeakResult = { ok: true; ids: string[]; texts: string[] } | CompanionFail;
 
 /** A reply is drawn again (after a PG or crisis miss) only this soon: past it, the deflection, so the request ends in time. */
 export const REDRAW_WITHIN_MS = 40_000;
+/** How often one draw of a reply is asked for, all told, while it comes back with no words in it (worded). */
+const WORDLESS_DRAWS = 3;
 /** A regenerate ("Another reply") is drawn a little looser than a reply (0.9), so it doesn't land on the same words. */
 export const REGENERATE_TEMPERATURE = 1;
 /** How many replies they passed on a regenerate's prompt names (the one showing, then the newest earlier draws). */
@@ -1111,10 +1113,23 @@ async function sceneSheetBefore(db: Db, t: Pick<ThreadRow, "id" | "tracker">, re
 }
 
 /**
+ * One draw of a reply. The writer can close its answer before it has said anything ({"feel":{"fond":5}} and no more): it's
+ * asked for again as it was, with nothing held against it. How many came back like that is counted (companion_reply).
+ */
+async function worded(draw: () => Promise<string>, hasWords: (raw: string) => boolean, started: number): Promise<{ raw: string; wordless: number }> {
+  let wordless = 0;
+  let raw = await draw();
+  while (!hasWords(raw) && ++wordless < WORDLESS_DRAWS && Date.now() - started <= REDRAW_WITHIN_MS) raw = await draw();
+
+  return { raw, wordless };
+}
+
+/**
  * The character's reply to the thread as it stands: one model call, split into 1-3 messages, each checked against the
  * show's PG line and the crisis list. A reply that fails is drawn once more; a second failure is a deflection. Fails
- * (503) only when the model can't be reached, with nothing written. In a scene, for someone on the narrated style, the
- * reply is a story reply instead (story mode, below): prose in one call, kept as one message with form 'story'.
+ * (503) only when the model can't be reached or never says a word, with nothing written. In a scene, for someone on the
+ * narrated style, the reply is a story reply instead (story mode, below): prose in one call, kept as one message with
+ * form 'story'.
  */
 async function speak(
   db: Db,
@@ -1232,6 +1247,7 @@ async function speak(
   // Only with the listed words (none: no redraw), only on the first draw, and never on a call or in a scene.
   const rest = worldRest({ character, turns, deep, scene, worldWords: worldList });
   let worldRedrawn = false;
+  let wordless = 0;
   const leansAgain = (x: string, attempt: number): string[] =>
     attempt === 0 && !call && worldList.length > 0 && rest.reached.length > 0 ? reachedFor(x, rest.world, rest.topic) : [];
   const leanedAgain = (x: string, words: readonly string[]) =>
@@ -1272,13 +1288,21 @@ async function speak(
       if (attempt > 0 && Date.now() - started > REDRAW_WITHIN_MS) break;
       let raw: string;
       try {
-        raw = await model.complete(prompt({ insteadOf: instead, told: true }), {
-          temperature,
-          frequencyPenalty: 0.3,
-          maxTokens: storyModeTokens(t.reply_length),
-          onUsage: (u) => usage.push(u),
-          onModel: (id) => (served = id),
-        });
+        const messages = prompt({ insteadOf: instead, told: true });
+        const drew = await worded(
+          () =>
+            model.complete(messages, {
+              temperature,
+              frequencyPenalty: 0.3,
+              maxTokens: storyModeTokens(t.reply_length),
+              onUsage: (u) => usage.push(u),
+              onModel: (id) => (served = id),
+            }),
+          (x) => parseStoryReply(x).length > 0,
+          started,
+        );
+        raw = drew.raw;
+        wordless += drew.wordless;
       } catch {
         if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
         break;
@@ -1311,19 +1335,29 @@ async function speak(
 
   for (let attempt = 0; attempt < 2 && !bubbles && !told; attempt++) {
     if (attempt > 0 && Date.now() - started > REDRAW_WITHIN_MS) break;
-    let raw: string;
+    const hasWords = (x: string) => (scene ? sceneReply(x, character.name) !== null : replyBubbles(x, character.name).length > 0);
+    let raw: string | null = null;
     try {
-      raw = await model.complete(
-        prompt({ insteadOf }),
-        {
-          temperature,
-          frequencyPenalty: 0.3,
-          maxTokens: call ? 250 : t.reply_length === "long" ? 700 : 400,
-          onUsage: (u) => usage.push(u),
-          onModel: (id) => (served = id),
-        },
+      const messages = prompt({ insteadOf });
+      const drew = await worded(
+        () =>
+          model.complete(messages, {
+            temperature,
+            frequencyPenalty: 0.3,
+            maxTokens: call ? 250 : t.reply_length === "long" ? 700 : 400,
+            onUsage: (u) => usage.push(u),
+            onModel: (id) => (served = id),
+          }),
+        hasWords,
+        started,
       );
+      raw = drew.raw;
+      wordless += drew.wordless;
     } catch {
+      // Down: below.
+    }
+    // Never a canned line for a reply that didn't come: they can ask again.
+    if (raw === null || !hasWords(raw)) {
       if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
       break;
     }
@@ -1418,7 +1452,7 @@ async function speak(
     );
   }
   await db.query(`update companion_threads set last_at = $2 where id = $1`, [t.id, tick(now, texts.length).toISOString()]);
-  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, bubbles: texts.length, deflected: bubbles || told ? undefined : true, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
+  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, bubbles: texts.length, deflected: bubbles || told ? undefined : true, wordless: wordless || undefined, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
   return { ok: true, ids, texts };
 }
 
@@ -2149,6 +2183,7 @@ export async function draftFirstText(
       return null;
     }
     const drawn = replyBubbles(raw, character.name).slice(0, FIRST_TEXT_BUBBLES);
+    if (!drawn.length) continue;
     const whole = drawn.join(" ");
     const lines = writtenLines(drawn);
     const slip = lines ? replyGuard(whole, guard) : null;
