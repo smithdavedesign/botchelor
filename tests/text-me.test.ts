@@ -283,7 +283,7 @@ describe("the text they asked for", () => {
     expect((await t.db.query(`select title, body, link from notifications where user_id = $1`, [user])).rows).toEqual([{ title: `💬 ${NAME} texted you`, body: "Did the rain ever stop over there?", link: `/companion/${id}` }]);
     // The writer was told what this is, in their evening, with what they'd said in front of it.
     const cue = asked[0].at(-1)!.content;
-    expect(cue).toContain("They said yes to you texting them this evening, and this is that text: it's evening where they are");
+    expect(cue).toContain("They said yes to you texting them this evening, and this is that text. It's Thursday evening where they are. What you see above was said yesterday, on Wednesday");
     expect(asked[0][0].content).toContain("Today is Thursday, December 10.");
     expect(asked[0].map((m) => m.content).join("\n")).toContain("It rained the whole way home");
     // Once: the hours after send nothing more.
@@ -385,17 +385,22 @@ describe("the text they asked for", () => {
 });
 
 describe("what the writer is asked for", () => {
-  it("is to carry on from their last words, in their evening, with no pressure, as JSON", () => {
-    const cue = askedForCue(la("2026-12-10 18:20"), LA);
-    expect(cue).toContain("They said yes to you texting them this evening, and this is that text: it's evening where they are, and they haven't written since what you see above.");
-    expect(cue).toContain("Carry on from the last thing you two said.");
+  it("is to carry on from their last words, with the days said, no plan made up, no pressure, as JSON", () => {
+    const cue = askedForCue(la("2026-12-10 18:20"), LA, "2026-12-09");
+    expect(cue).toContain("(They said yes to you texting them this evening, and this is that text. It's Thursday evening where they are.");
+    expect(cue).toContain('What you see above was said yesterday, on Wednesday, and they haven\'t written since: what they called "tomorrow" then is today.');
+    expect(cue).toContain("Carry on from the last thing you two said. Never make up a plan or an event of theirs. If they did name one, mind which day it was for");
     expect(cue).toContain("Send one short text, two at most");
+    expect(cue).toContain("Don't open by naming the time of day.");
     expect(cue).toContain("Don't say they asked you to text.");
     expect(cue).toContain("Never say you missed them or were waiting, never ask where they've been");
     // The words a later pass over the prompt looks for, so the answer's form isn't asked for a second time.
     expect(cue).toContain('Answer only JSON: {"messages":["your text"],"private":true}');
     expect(cue).not.toContain("meant to come back to");
-    expect(askedForCue(la("2026-12-10 18:20"), LA, { text: "Ask how the move went", days: 1 })).toContain('One thing you meant to come back to, yesterday: "Ask how the move went".');
+    // Said yes after midnight and texted the same day; a missed evening's text comes two days after the talk.
+    expect(askedForCue(la("2026-12-10 18:20"), LA, "2026-12-10")).toContain("What you see above was said earlier today, and they haven't written since. Carry on");
+    expect(askedForCue(la("2026-12-11 18:20"), LA, "2026-12-09")).toContain("It's Friday evening where they are. What you see above was said two days ago, on Wednesday, and they haven't written since. Carry on");
+    expect(askedForCue(la("2026-12-10 18:20"), LA, "2026-12-09", { text: "Ask how the move went", days: 1 })).toContain('One thing you meant to come back to, yesterday: "Ask how the move went".');
   });
 });
 

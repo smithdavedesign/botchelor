@@ -212,7 +212,7 @@ async function textOne(db: Db, f: Due, now: Date): Promise<Outcome> {
 
   if (!(await claim(db, f, now))) return "claimed";
   const plan = f.asked_for ? await planDue(db, f.thread_id, today) : null;
-  const cue = f.asked_for ? askedForCue(now, quiet.time_zone, plan) : followUpCue(f, decision.days, now, quiet.time_zone);
+  const cue = f.asked_for ? askedForCue(now, quiet.time_zone, localDay(new Date(f.last_at), quiet.time_zone), plan) : followUpCue(f, decision.days, now, quiet.time_zone);
 
   const draft = await draftFirstText(db, { userId: f.user_id, threadId: f.thread_id, cue, about: f.asked_for ? plan?.text : f.text, today }, now).catch(soft("follow-up texts: draft", null));
 

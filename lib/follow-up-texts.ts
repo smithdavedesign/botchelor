@@ -183,6 +183,9 @@ const AGO = ["today", "yesterday", "two days ago"];
 const partOfDay = (hour: number): string => (hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : hour < 22 ? "evening" : "night");
 const dayWas = (days: number): string => AGO[days] ?? "a few days ago";
 
+/** The weekday of a day (YYYY-MM-DD), in English: a prompt's own language. */
+const weekdayOf = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+
 /** What every text a character starts is held to, and how the answer comes. */
 const NO_PRESSURE = "Never say you missed them or were waiting, never ask where they've been, and never make them feel they owe you an answer.";
 
@@ -203,13 +206,28 @@ export function followUpCue(f: Pick<FollowUp, "text">, days: number, now: Date, 
 
 /**
  * The same for a text they said yes to the day before (lib/text-me.ts). Nothing has to have been planned for it: it
- * carries on from their last words. `also`: a follow-up of this chat whose day has come too, asked in the same text.
+ * carries on from their last words. `saidOn`: the day those were said, where they are (YYYY-MM-DD). `also`: a follow-up
+ * of this chat whose day has come too, asked in the same text.
+ *
+ * It says which day it is and which day the talk above was. Read by the real writer on 2026-12-29 (five rounds of 30
+ * texts over ten made-up chats, docs/companions.md "The way back"). Without the days, two texts took it for the same
+ * evening ("One more thing before you properly nod off"). Told only "a day later", it asked how a weekend's plan had gone
+ * on the Thursday before it. Told that a plan for today may be over, it asked "Big day today, wasn't it?" of somebody who
+ * had only said hi. And half of the first round opened with "Evening.", which somebody who says yes every day would meet
+ * every day. The last round had none of these.
  */
-export function askedForCue(now: Date, timeZone: string, also: { text: string; days: number } | null = null): string {
+export function askedForCue(now: Date, timeZone: string, saidOn: string, also: { text: string; days: number } | null = null): string {
+  const today = localDay(now, timeZone);
+  const ago = Math.max(0, dayDiff(saidOn, today));
+
   return [
-    `(They said yes to you texting them this evening, and this is that text: it's ${partOfDay(localHour(now, timeZone))} where they are, and they haven't written since what you see above. Carry on from the last thing you two said.`,
+    `(They said yes to you texting them this evening, and this is that text. It's ${weekdayOf(today)} ${partOfDay(localHour(now, timeZone))} where they are.`,
+    ago === 0
+      ? "What you see above was said earlier today, and they haven't written since."
+      : `What you see above was said ${dayWas(ago)}, on ${weekdayOf(saidOn)}, and they haven't written since${ago === 1 ? ': what they called "tomorrow" then is today' : ""}.`,
+    "Carry on from the last thing you two said. Never make up a plan or an event of theirs. If they did name one, mind which day it was for: one for today may be over by now, and one for a later day hasn't happened yet.",
     ...(also ? [`One thing you meant to come back to, ${dayWas(also.days)}: ${JSON.stringify(also.text)}. Ask about that, unless they've told you since.`] : []),
-    "Send one short text, two at most, in your own voice and in the language the two of you text in, easy to answer in a few words.",
+    "Send one short text, two at most, in your own voice and in the language the two of you text in, easy to answer in a few words. Don't open by naming the time of day.",
     `Don't say they asked you to text. ${NO_PRESSURE}`,
     AS_JSON,
   ].join(" ");
