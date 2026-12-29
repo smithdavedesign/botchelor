@@ -6133,4 +6133,35 @@ create table if not exists discord_links (
   linked_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- 2026-12-28: a link sent to an address somebody typed (lib/email-links.ts). way_back: a visitor's own companion chat, opened
+-- on any device by whoever reads that address, which becomes their account. sign_in: an account's way in without its
+-- password. The secret is only ever in the email; this keeps its SHA-256. A link works once (used_at), until expires_at,
+-- and only the newest does (replaced_at: a newer one took its place; the index holds it to one a person and kind). Used
+-- and replaced rows stay for the limits (sent false: the email never went, so it counts toward none) and go 30 days after
+-- they were used, or made, with the daily job.
+create table if not exists email_links (
+  id text primary key,
+  user_id text not null,
+  kind text not null check (kind in ('way_back', 'sign_in')),
+  email text not null,
+  token_hash text not null unique,
+  thread_id text,
+  sent boolean not null default true,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  replaced_at timestamptz,
+  used_at timestamptz
+);
+create unique index if not exists email_links_live on email_links (user_id, kind) where used_at is null and replaced_at is null;
+create index if not exists email_links_user on email_links (user_id, kind, created_at);
+create index if not exists email_links_email on email_links (email, created_at);
+-- 2026-12-28: a text somebody asked for (lib/text-me.ts): they said yes to "Want {name} to text you tomorrow evening?". A row
+-- of companion_loops named after the thread and the day (<thread>:<YYYY-MM-DD>), so pressing twice asks once; it's a promise, not
+-- something the character remembers, so the ledger leaves it alone (lib/companion-ledger.ts).
+alter table companion_loops add column if not exists asked_for boolean not null default false;
+-- They said "Not now" to it in this chat, or turned its texts off in Settings: it isn't asked there again.
+alter table companion_threads add column if not exists text_ask_declined_at timestamptz;
+-- The language they read the site in when they said yes, or where to text them: the emails their characters' texts send
+-- are in it (lib/text-email.ts). Null: English, as before.
+alter table companion_prefs add column if not exists locale text;
 `;

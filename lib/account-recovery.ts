@@ -4,15 +4,20 @@
  *
  *  - **A recovery email**, which the owner adds on the account page. Adding it takes the current password, so someone
  *    with a signed-in browser for a minute can't put their own address on the account and take it later. It counts once
- *    its link is clicked, or at once when it's an address this account already confirmed for its notifications. It lives
- *    in `accounts.email`, the column a Google sign-in fills with Google's verified address, so an address is on one
- *    account at most.
+ *    the button on its link's page is pressed, and only then: since 2026-12-29 a link pressed from an address signs in
+ *    to the account that has it (lib/link-sign-in.ts), so an address is on an account only when whoever reads its
+ *    mailbox pressed something to put it there. (An address confirmed for notifications used to count at once. That
+ *    confirmation happens when its link is merely loaded, which a mail scanner does.) It lives in `accounts.email`, the
+ *    column a Google sign-in fills with Google's verified address, so an address is on one account at most.
  *  - **"Forgot your password?"** takes the handle or that address and always gives the same answer, so nobody can use it
  *    to learn whether a handle or an address has an account. The link goes only to the recovery email. It lasts an hour
  *    and works once, because it's signed together with the password's hash: a new password, from the link or from the
  *    account page, ends it.
  *  - **Changing the password** takes the current one. Wrong tries here count as failed sign-ins (lib/login-guard.ts), so
  *    neither form gets round the sign-in limits.
+ *  - **A first password**, with a handle, for an account an email's link made (lib/link-sign-in.ts): its only way in is
+ *    that address, so it can't be changed or taken off until there's a password too. With no current one to ask for, it
+ *    takes a link opened from that mailbox in the last half hour.
  *  - **A note to the owner** whenever the password or the recovery email changes, at the address the account had before,
  *    so a change they didn't make doesn't go unseen.
  *
@@ -21,13 +26,15 @@
  * scanner that opens links changes nothing.
  */
 import { createHmac } from "node:crypto";
-import { maskEmail } from "./adult/discreet";
-import { accountForUser, hashPassword, normaliseHandle, PASSWORD_MAX, PASSWORD_MIN, verifyPassword, type Account } from "./auth";
-import type { Db } from "./db";
+import { accountForUser, hashPassword, LINK_PROOF_TTL_SECONDS, normaliseHandle, PASSWORD_MAX, PASSWORD_MIN, verifyLinkProof, verifyPassword, type Account } from "./auth";
+import { isUniqueViolation, type Db } from "./db";
 import { emailConfig, sendAccountEmail } from "./email";
+import { retireLinks } from "./email-links";
 import { ApiError, safeEqual } from "./http";
 import { contactEmail } from "./legal-entity";
 import { LOGIN_WINDOW_MINUTES, loginHeld, recordLoginFailure } from "./login-guard";
+import { maskEmail } from "./mask-email";
+import type { T } from "./i18n/translate";
 import { bumpSessionVersion } from "./session-versions";
 import { siteUrl } from "./site";
 import { soft } from "./soft";
@@ -45,6 +52,13 @@ export const ADDRESS_LINK_DAYS = 2;
 export const RESETS_PER_DAY = 3;
 /** Confirmation links one account can send a day: each goes to an address nobody has confirmed yet. */
 export const ADDRESS_CONFIRMS_PER_DAY = 3;
+
+/**
+ * How lately this browser must have pressed the button of a link sent to the account's address for the account to be
+ * given its first password (lib/auth.ts signLinkProof). Without it, whoever had its signed-in browser for a minute could
+ * add a password of their own, take the address off with it and keep the account.
+ */
+export const LINK_PROOF_MINUTES = LINK_PROOF_TTL_SECONDS / 60;
 /** "Forgot your password?" from one connection. */
 export const FORGOT_LIMITS = { perHour: 5, perDay: 20 };
 /** The one answer "Forgot your password?" gives, whatever was asked about. */
@@ -125,14 +139,20 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 type Message = { subject: string; text: string; html: string };
 
-/** An account email: a few short paragraphs, maybe one link, and a last line in small print. */
-function message(subject: string, paragraphs: string[], link: { label: string; href: string } | null, smallPrint: string): Message {
+const LINK_STYLE = "color:#b52c59;font-weight:600";
+const BUTTON_STYLE = "display:inline-block;padding:12px 22px;border-radius:999px;background:#c82f60;color:#ffffff;font-weight:700;text-decoration:none";
+
+/**
+ * An account email: a few short paragraphs, maybe one link (`button`: drawn as one, for an email whose link is the whole
+ * point of it), and a last line in small print. lib/way-back.ts and lib/link-sign-in.ts write theirs with it too.
+ */
+export function accountMessage(subject: string, paragraphs: string[], link: { label: string; href: string; button?: boolean } | null, smallPrint: string): Message {
   const text = [...paragraphs, ...(link ? [`${link.label}: ${link.href}`] : []), smallPrint].join("\n\n");
   const html =
     `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;color:#241022">` +
     `<p style="font-size:20px;font-weight:700;color:#c82f60;margin:0 0 16px">Botchelor</p>` +
     paragraphs.map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join("") +
-    (link ? `<p style="margin:0 0 18px"><a href="${esc(link.href)}" style="color:#b52c59;font-weight:600">${esc(link.label)}</a></p>` : "") +
+    (link ? `<p style="margin:0 0 18px"><a href="${esc(link.href)}" style="${link.button ? BUTTON_STYLE : LINK_STYLE}">${esc(link.label)}</a></p>` : "") +
     `<p style="margin:18px 0 0;font-size:13px;color:#6a5a6f">${esc(smallPrint)}</p></div>`;
   return { subject, text, html };
 }
@@ -145,12 +165,15 @@ function helpLine(env: Env): string {
   return support ? `write to ${support}` : "tell us with the feedback button at the foot of any page";
 }
 
+/** An account whose one way in is a link to its address (lib/link-sign-in.ts): no password, and no Google either. */
+const byLinkOnly = (a: Account): a is Account & { email: string } => a.email !== null && a.password_hash === null && a.google_sub === null;
+
 /** A note to the owner after the password or the recovery email changed. Never fails the change itself. */
 async function tellOwner(db: Db, a: Account, to: string, change: { password: true } | { address: string | null }, env: Env): Promise<void> {
   const base = siteUrl(env);
   const msg =
     "password" in change
-      ? message(
+      ? accountMessage(
           "Your Botchelor password was changed",
           [
             `The password for ${nameOf(a)} on Botchelor was just changed. If that was you, there's nothing to do.`,
@@ -159,7 +182,7 @@ async function tellOwner(db: Db, a: Account, to: string, change: { password: tru
           { label: "Go to your account", href: `${base}/account` },
           "We send this whenever the password changes, so a change you didn't make doesn't go unseen.",
         )
-      : message(
+      : accountMessage(
           change.address ? "Your Botchelor recovery email was changed" : "Your Botchelor recovery email was removed",
           [
             change.address
@@ -189,7 +212,8 @@ async function sentSince(db: Db, userId: string, kind: string, since: number): P
 /** The current password, under the sign-in limits: a wrong one counts as a failed sign-in for the handle. */
 async function checkPassword(db: Db, a: Account, password: string, visitor: string | null): Promise<void> {
   if (!a.password_hash || !a.handle) {
-    throw new ApiError(409, { error: "no_password", message: "This account signs in with Google, so it has no password here." });
+    const message = byLinkOnly(a) ? "This account has no password yet. Choose a handle and a password on your account page first." : "This account signs in with Google, so it has no password here.";
+    throw new ApiError(409, { error: "no_password", message });
   }
   if (await loginHeld(db, a.handle, visitor)) {
     throw new ApiError(429, { error: "too_many_attempts", message: `Too many wrong passwords. Try again in ${LOGIN_WINDOW_MINUTES} minutes.` });
@@ -217,7 +241,9 @@ async function setPassword(db: Db, a: Account, password: string, env: Env): Prom
   assertNewPassword(password);
   await db.query(`update accounts set password_hash = $2, updated_at = now() where user_id = $1`, [a.user_id, await hashPassword(password)]);
   // Every session signed with the old password ends (lib/session-versions.ts); the route signs this browser in again.
+  // So does every link by email nobody has opened yet: a new password leaves nothing in an inbox that still gets in.
   await bumpSessionVersion(db, a.user_id);
+  await retireLinks(db, a.user_id);
   if (a.email) await tellOwner(db, a, a.email, { password: true }, env);
 }
 
@@ -228,15 +254,93 @@ export async function changePassword(db: Db, userId: string, current: string, ne
   await setPassword(db, a, next, env);
 }
 
+/**
+ * The account page's "Choose a handle and a password", for an account that signs in with a link only: from then on it's a
+ * handle-and-password account, its address the recovery email, and a link still signs it in too.
+ */
+export async function chooseFirstPassword(
+  db: Db,
+  userId: string,
+  pick: { handle: string; password: string },
+  t: T,
+  /** This browser's proof that it pressed a link to the account's address a moment ago (lib/auth.ts signLinkProof), or null. */
+  proof: string | null,
+  env: Env = process.env,
+  now = Date.now(),
+): Promise<{ handle: string }> {
+  const a = await signedInAccount(db, userId);
+  const settled = () => new ApiError(409, { error: "has_sign_in", message: t("This account has another way to sign in already.") });
+
+  if (!byLinkOnly(a)) throw settled();
+
+  // Being signed in isn't enough: a browser left signed in would then make the account its own.
+  if (!verifyLinkProof(proof, { account: a.user_id, email: a.email }, env, now)) {
+    throw new ApiError(403, { error: "open_link_first", message: t("Open a link from your email first, so we know it's you. Then choose them here.") });
+  }
+
+  const handle = normaliseHandle(pick.handle);
+  const display = pick.handle.trim();
+
+  if (!handle) throw new ApiError(422, { error: "bad_handle", message: t("A handle is 3 to 20 letters, numbers or underscores.") });
+  assertNewPassword(pick.password);
+
+  try {
+    const { rows } = await db.query(
+      `update accounts set handle = $2, handle_display = $3, password_hash = $4, updated_at = now() where user_id = $1 and password_hash is null and google_sub is null returning user_id`,
+      [userId, handle, display, await hashPassword(pick.password)],
+    );
+
+    if (!rows.length) throw settled(); // pressed in two tabs
+  } catch (err) {
+    if (err instanceof Error && isUniqueViolation(err)) throw new ApiError(409, { error: "handle_taken", message: t("That handle is taken.") });
+    throw err;
+  }
+
+  // Leagues and reveals show a display name: the handle, unless they've picked one, as at any sign-up (app/api/auth/register).
+  await db.query(`insert into profiles (user_id, name) values ($1, $2) on conflict (user_id) do nothing`, [userId, display]);
+  await bumpSessionVersion(db, userId);
+  await retireLinks(db, userId);
+
+  const note = accountMessage(
+    t("Your Botchelor account has a password now"),
+    [
+      t("A handle (@{handle}) and a password were just added to your account on Botchelor. If that was you, there's nothing to do.", { handle: display }),
+      t("If it wasn't, choose a new password now: Forgot your password?, under Sign in on the account page, sends a link to this address. Then tell us with the feedback button at the foot of any page."),
+    ],
+    { label: t("Go to your account"), href: `${siteUrl(env)}/account` },
+    t("We send this whenever the password changes, so a change you didn't make doesn't go unseen."),
+  );
+
+  await sendAccountEmail(db, userId, RECOVERY_KINDS.passwordChanged, a.email, note, env).catch(soft("account recovery: email", "failed"));
+
+  return { handle: display };
+}
+
 /* --------------------------------------------------- recovery email --------------------------------------------------- */
 
-export type RecoveryStatus = { available: boolean; has_password: boolean; email: string | null };
+export type RecoveryStatus = {
+  available: boolean;
+  has_password: boolean;
+  /** The recovery email, or the one address an account signs in with. Null for Google's: that address isn't used for this. */
+  email: string | null;
+  /** An account that signs in with a link only (chooseFirstPassword): whether it may choose a password now, or opens a link first. */
+  first_password?: "now" | "link_first";
+};
 
-/** What the account page shows: whether email works here, and the account's recovery email (a password account's only). */
-export async function recoveryStatus(db: Db, userId: string, env: Env = process.env): Promise<RecoveryStatus> {
+/** What the account page shows: whether email works here, the account's recovery email, and whether it has a password to choose. */
+export async function recoveryStatus(db: Db, userId: string, proof: string | null = null, env: Env = process.env, now = Date.now()): Promise<RecoveryStatus> {
   const a = await accountForUser(db, userId);
+  const available = emailConfig(env) !== null;
+
+  if (a && byLinkOnly(a)) {
+    const proved = verifyLinkProof(proof, { account: a.user_id, email: a.email }, env, now);
+
+    return { available, has_password: false, email: a.email, first_password: proved ? "now" : "link_first" };
+  }
+
   const hasPassword = Boolean(a?.password_hash);
-  return { available: emailConfig(env) !== null, has_password: hasPassword, email: hasPassword ? (a?.email ?? null) : null };
+
+  return { available, has_password: hasPassword, email: hasPassword ? (a?.email ?? null) : null };
 }
 
 /** Puts a confirmed address on the account unless another account has it, and tells the address it replaces. */
@@ -255,9 +359,9 @@ async function saveAddress(db: Db, a: Account, email: string, env: Env): Promise
 export type AddressResult = { status: "set"; email: string } | { status: "sent"; email: string };
 
 /**
- * Adds or changes the recovery email. Takes the current password. An address this account already confirmed for its
- * notifications is set at once; any other gets a link first, and only the link sets it. Whether an address is on another
- * account is said only to whoever clicks its link, so this form can't be used to find out.
+ * Adds or changes the recovery email. Takes the current password. Every address gets a link first, and only the button
+ * on that link's page sets it (the header says why one confirmed for notifications no longer counts at once). Whether an
+ * address is on another account is said only to whoever clicks its link, so this form can't be used to find out.
  */
 export async function setRecoveryEmail(
   db: Db,
@@ -274,13 +378,6 @@ export async function setRecoveryEmail(
   const email = requested.trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw new ApiError(422, { error: "invalid_email", message: "That doesn't look like an email address." });
   if (a.email?.toLowerCase() === email) return { status: "set", email };
-  const confirmed = await db.query(`select 1 from email_prefs where user_id = $1 and lower(email) = $2 and confirmed_at is not null`, [userId, email]);
-  if (confirmed.rows.length) {
-    if (!(await saveAddress(db, a, email, env))) {
-      throw new ApiError(409, { error: "address_taken", message: "That address is on another Botchelor account. Use a different one." });
-    }
-    return { status: "set", email };
-  }
   if ((await sentSince(db, userId, RECOVERY_KINDS.confirm, now - DAY)) >= ADDRESS_CONFIRMS_PER_DAY) {
     throw new ApiError(429, { error: "too_many_confirmations", message: "That's enough confirmation emails for today. Try again tomorrow." });
   }
@@ -292,7 +389,7 @@ export async function setRecoveryEmail(
     userId,
     RECOVERY_KINDS.confirm,
     email,
-    message(
+    accountMessage(
       "Confirm your Botchelor recovery email",
       [
         `Use this address to reset the password for ${nameOf(a)} on Botchelor, if it's ever forgotten?`,
@@ -344,7 +441,7 @@ async function sendResetLink(db: Db, a: Account & { email: string; password_hash
     a.user_id,
     RECOVERY_KINDS.reset,
     a.email,
-    message(
+    accountMessage(
       "Reset your Botchelor password",
       [
         `Someone, we hope you, asked to reset the password for ${nameOf(a)} on Botchelor.`,

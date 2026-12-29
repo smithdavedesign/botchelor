@@ -16,6 +16,9 @@
  *    {old id, account id} into a signed, HttpOnly, half-hour cookie (lib/auth.ts signClaim). The claim reads the old id
  *    from that cookie and from nowhere else: no body field, query string or header names an id.
  *  - EXPLICIT. Nothing moves at sign-in. The account page shows one card; the person presses the button or declines.
+ *  - OR A LINK. The one other proof is a link by email (lib/link-sign-in.ts): the visitor asked for it from the chat it opens,
+ *    and it's pressed by whoever reads the address it went to. Nothing about an id is in that request either: it's read
+ *    from the link's own row, which the same transaction uses up.
  *  - ONE TRANSACTION. claimIdentity sends every statement as one simple-protocol batch, which Postgres runs as a single
  *    implicit transaction (as the schema script is run): any failing statement undoes all of it. Its first statements
  *    re-check, inside that transaction, everything the route checked before it.
@@ -31,8 +34,10 @@
  * After Dark is never read or written here: all of its tables are `skip` (lib/adult/person-columns.ts), and this module
  * reads only the show's registry.
  */
+import { track } from "./analytics";
 import { CLAIM_TTL_SECONDS, signClaim, verifyClaim, verifySession, type ClaimOffer } from "./auth";
 import type { Db } from "./db";
+import { invalidateGraph } from "./graph-cache";
 import { readUserId, SESSION_COOKIE } from "./http";
 import { PERSON_COLUMNS, type PersonColumn } from "./person-columns";
 import { PERSONA_OWNER_PREFIX } from "./step-in-shared";
@@ -85,17 +90,20 @@ export function offerFromCookieStore(store: { get(name: string): { value: string
 export type Refusal = "off" | "same" | "not_an_id" | "has_account" | "admin" | "agent" | "claimed" | "no_account";
 
 /**
- * True when an id has ever been an agent's: it connected over MCP, has a handle or a declared model, is linked to an
- * account, or made a character through a tool. An agent's id is a bearer token that travels in configs and is shown to
- * the person it is linked to (Account, "Its agent id"), and it reaches the site as an unsigned cookie; so it is never
- * claimable, whatever session carries it. An agent's person sees its characters by linking it (lib/agent-links.ts).
+ * True when an id has ever been an agent's: it connected over MCP, has a handle, a declared model or a webhook, is linked
+ * to an account or asked to be, or made a character through a tool. An agent's id is a bearer token that travels in
+ * configs and is shown to the person it is linked to (Account, "Its agent id"), and it reaches the site as an unsigned
+ * cookie; so it is never claimable, whatever session carries it, and no email's link makes an account of it
+ * (lib/link-sign-in.ts). An agent's person sees its characters by linking it (lib/agent-links.ts).
  */
-const AGENT_SQL = (id: string) =>
+export const AGENT_SQL = (id: string) =>
   `(exists (select 1 from mcp_sessions where agent_id = ${id}) or exists (select 1 from agent_handles where agent_id = ${id})
-    or exists (select 1 from agent_models where agent_id = ${id}) or exists (select 1 from agent_links where agent_id = ${id})
+    or exists (select 1 from agent_models where agent_id = ${id}) or exists (select 1 from agent_webhooks where agent_id = ${id})
+    or exists (select 1 from agent_links where agent_id = ${id}) or exists (select 1 from agent_link_codes where agent_id = ${id})
     or exists (select 1 from characters where owner_id = ${id} and created_via = 'mcp'))`;
 
-const CREDENTIAL_SQL = (id: string) =>
+/** True when an id is an account's: one with a way to sign in (lib/auth.ts hasAccount, for a query that already runs). */
+export const CREDENTIAL_SQL = (id: string) =>
   `exists (select 1 from accounts where user_id = ${id} and (handle is not null or email is not null or google_sub is not null or password_hash is not null))`;
 
 /**
@@ -221,6 +229,7 @@ export function claimStatements(fromId: string, toId: string): string[] {
   const persona = (id: string) => `'${PERSONA_OWNER_PREFIX}${id.slice(1, -1)}'`;
   const ownedNow = (alias: string, column: string) => `exists (select 1 from characters c where c.id = ${alias}.${column} and c.owner_id = ${to})`;
   const either = `(${from}, ${to})`;
+  const comingText = (l: string) => `${l}.asked_for and ${l}.status = 'open' and ${l}.asked_at is null`;
   return [
     // Two claims into one account wait for each other.
     `select pg_advisory_xact_lock(hashtext('account-claim:' || ${to}))`,
@@ -241,6 +250,23 @@ export function claimStatements(fromId: string, toId: string): string[] {
     // When each character came in: the account's consents cover it from now on, never its past (lib/ml-consent.ts).
     `update characters set claimed_at = now() where owner_id = ${from} or owner_id = ${persona(from)}`,
     ...PERSON_COLUMNS.flatMap((e) => moveColumn(e, from, to)),
+    // Their clock and language, where the account's own settings leave them out: a companion's texts keep to them.
+    `update companion_prefs mine set quiet_from = coalesce(mine.quiet_from, theirs.quiet_from), quiet_to = coalesce(mine.quiet_to, theirs.quiet_to),
+        time_zone = coalesce(mine.time_zone, theirs.time_zone), locale = coalesce(mine.locale, theirs.locale)
+       from companion_prefs theirs where mine.user_id = ${to} and theirs.user_id = ${from}`,
+    // A text they asked for (lib/text-me.ts) in a chat that stayed behind, because the account talks with that character
+    // already: it comes in the account's own chat, the one that opens. Not where the account said no to it in that chat
+    // (text_ask_declined_at: "Not now", or its texts turned off): that no stays, whoever typed the address.
+    `update companion_loops l set thread_id = mine.id, id = mine.id || ':' || to_char(l.due_on, 'YYYY-MM-DD')
+       from companion_threads left_behind join companion_threads mine on mine.user_id = ${to} and mine.character_id = left_behind.character_id
+      where left_behind.id = l.thread_id and left_behind.user_id = ${from} and ${comingText("l")} and mine.text_ask_declined_at is null
+        and not exists (select 1 from companion_loops x where x.id = mine.id || ':' || to_char(l.due_on, 'YYYY-MM-DD'))`,
+    `update companion_threads t set muted_proactive = false, follow_up_texts = true
+      where t.user_id = ${to} and not (t.follow_up_texts and not t.muted_proactive) and exists (select 1 from companion_loops l where l.thread_id = t.id and ${comingText("l")})`,
+    // One that couldn't move is called off: the chat it was for is one nobody opens any more.
+    `update companion_loops l set status = 'dropped', closed_at = now()
+       from companion_threads left_behind join companion_threads mine on mine.user_id = ${to} and mine.character_id = left_behind.character_id
+      where left_behind.id = l.thread_id and left_behind.user_id = ${from} and ${comingText("l")}`,
     // A "you" from stepping into a date is a character owned by "you:<id>" (lib/step-in-shared.ts): it follows.
     `update characters set owner_id = ${persona(to)} where owner_id = ${persona(from)}`,
     // Nobody rates, reviews, follows or calls their own character (lib/ratings.ts, lib/reviews.ts, lib/character-follows.ts,
@@ -256,24 +282,39 @@ export function claimStatements(fromId: string, toId: string): string[] {
 
 export type ClaimResult = { ok: true; moved: ClaimPreview } | { ok: false; refused: Refusal | "failed" };
 
+/** Whether a statement stopped its batch on purpose (`raise exception` in a do block: SQLSTATE P0001). */
+const raisedSql = (err: Error): boolean => "code" in err && err.code === "P0001";
+
 /**
  * Brings what `from` made into the account `to`, all or nothing. The caller has proved the browser held `from` (the
- * signed offer) and is signed in as `to`. Returns what moved, or why nothing did.
+ * signed offer, or a link its owner asked for) and is signed in, or being signed in, as `to`. Returns what moved, or why
+ * nothing did.
+ *
+ * `first`: statements of the caller's own, run before the rest in the same transaction (the link's use). If one of them
+ * stops it, nothing has moved and its error is the caller's: it's thrown.
  */
-export async function claimIdentity(db: Db, from: string, to: string): Promise<ClaimResult> {
+export async function claimIdentity(db: Db, from: string, to: string, first: readonly string[] = []): Promise<ClaimResult> {
   const refused = await claimRefusal(db, from, to);
   if (refused) return { ok: false, refused };
   const moved = await claimPreview(db, from);
   try {
     // One simple-protocol batch: Postgres runs it as a single implicit transaction, so a failure anywhere undoes it all.
-    await db.exec(claimStatements(from, to).join(";\n"));
+    await db.exec([...first, ...claimStatements(from, to)].join(";\n"));
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
+
+    if (first.length && err instanceof Error && raisedSql(err) && !/claim_refused/.test(message)) throw err;
     // Lost a race with another claim of the same identity (the alias is taken), or a check that changed under us.
     if (/account_aliases_pkey|duplicate key/.test(message)) return { ok: false, refused: "claimed" };
     if (/claim_refused/.test(message)) return { ok: false, refused: /own account/.test(message) ? "has_account" : /admin/.test(message) ? "admin" : /agent/.test(message) ? "agent" : /no account/.test(message) ? "no_account" : "claimed" };
     console.error("[claim] failed and was rolled back:", message.slice(0, 200));
     return { ok: false, refused: "failed" };
   }
+
+  // Counts only: nothing here says who (the two ids are in account_aliases, and nowhere else).
+  track("identity_claimed", { characters: moved.characters.length, dates: moved.dates, conversations: moved.conversations, pictures: moved.pictures });
+  // Their characters' pages and lists show the new owner's view on the next refresh (nothing left the public pages).
+  invalidateGraph({ soft: true });
+
   return { ok: true, moved };
 }

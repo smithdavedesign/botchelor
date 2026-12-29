@@ -22,10 +22,10 @@ import { verifyPassword } from "../auth";
 import type { Db } from "../db";
 import { sendAccountEmail } from "../email";
 import { json, safeEqual } from "../http";
+import { maskEmail } from "../mask-email";
 import { siteUrl } from "../site";
 import {
   DEFAULT_PRIVACY,
-  maskEmail,
   PIN_LOCKOUT_MINUTES,
   PIN_MAX_TRIES,
   PIN_RE,

@@ -114,13 +114,13 @@ describe("accounts over the database", () => {
 
   it("links Google to the current anonymous id, and returns the same account next time", async () => {
     const anon = "44444444-4444-4444-8444-444444444444";
-    const first = await loginWithGoogle(t.db, anon, "google-sub-1", "a@example.com");
+    const first = await loginWithGoogle(t.db, anon, { sub: "google-sub-1", email: "a@example.com", hosted: false });
     expect(first).toBe(anon); // adopted the anonymous id
-    const again = await loginWithGoogle(t.db, "55555555-5555-4555-8555-555555555555", "google-sub-1", "a@example.com");
+    const again = await loginWithGoogle(t.db, "55555555-5555-4555-8555-555555555555", { sub: "google-sub-1", email: "a@example.com", hosted: false });
     expect(again).toBe(anon); // same account, regardless of the new browser's id
     // A different browser already carrying an account gets a fresh id rather than clobbering it.
     await registerAccount(t.db, "66666666-6666-4666-8666-666666666666", "hashandle", PW);
-    const linked = await loginWithGoogle(t.db, "66666666-6666-4666-8666-666666666666", "google-sub-2", null);
+    const linked = await loginWithGoogle(t.db, "66666666-6666-4666-8666-666666666666", { sub: "google-sub-2", email: null, hosted: false });
     expect(linked).not.toBe("66666666-6666-4666-8666-666666666666");
   });
 
@@ -129,7 +129,7 @@ describe("accounts over the database", () => {
     const idToken = `h.${payload}.s`;
     const fetchImpl = (async () => new Response(JSON.stringify({ id_token: idToken }), { status: 200 })) as typeof fetch;
     const identity = await exchangeGoogleCode("code", "https://app/cb", { GOOGLE_OAUTH_CLIENT_ID: "id", GOOGLE_OAUTH_CLIENT_SECRET: ["c","sec"].join("-") }, fetchImpl);
-    expect(identity).toEqual({ sub: "sub-xyz", email: "x@example.com" });
+    expect(identity).toEqual({ sub: "sub-xyz", email: "x@example.com", hosted: false });
   });
 
   it("builds the redirect URI from one source so /start and /callback always match Google's registration", () => {

@@ -15,7 +15,7 @@ export const GET = handle(async (req: Request) => {
 const Input = z.object({ email: z.string().trim().max(254).optional() });
 
 /**
- * Turns email notifications on: with no address, your Google sign-in address (on at once, Google verified it);
+ * Turns email notifications on: with no address, your account's own (on at once, it's proved already);
  * with another address, a confirmation link goes to it first. Signed-in players only.
  */
 export const POST = handle(async (req: Request) => {

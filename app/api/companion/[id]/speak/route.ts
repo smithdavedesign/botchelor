@@ -23,7 +23,8 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
-  const refused = await companionRefusal(db, req, sess);
+  const refused = await companionRefusal(db, req, sess, id);
+
   if (refused) return refused;
   const input = parseBody(Input, await readJson(req), "invalid_request");
   const guest = !sess.authenticated;

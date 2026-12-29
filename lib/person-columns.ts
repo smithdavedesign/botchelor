@@ -137,13 +137,13 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
     delete: ROWS,
     move: skip("an identity that has been claimed is never claimed again: this row's primary key is what refuses it"),
   },
-  // How many times an account's sessions were ended (lib/session-versions.ts): the id and a count.
+  // How many times an id's sessions were ended (lib/session-versions.ts): the id and a count.
   {
     table: "session_versions",
     column: "user_id",
     export: out("a count of sign-outs everywhere and password changes, kept only to refuse old sessions"),
     delete: kept("it is what keeps a deleted account's old sessions refused, and holds only the id and a count"),
-    move: NEEDS_ACCOUNT,
+    move: skip("it is what keeps the claimed identity's own old sessions refused, where a link brought its chat into an account (lib/link-sign-in.ts)"),
   },
 
   // What they made: characters, the dates they booked, and what hangs off those.
@@ -198,7 +198,9 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
     delete: ROWS,
     move: merge([]),
   },
-  { table: "companion_prefs", column: "user_id", export: at("companion_settings"), delete: ROWS, move: SETTING },
+  // The clock and the hours their characters' texts keep to: an account with none of its own gets the visitor's, or a text
+  // they asked for would come at another country's evening (lib/account-claim.ts fills in what the account's row leaves out).
+  { table: "companion_prefs", column: "user_id", export: at("companion_settings"), delete: ROWS, move: merge([]) },
 
   // The Studio and the Gallery: what they made there.
   { table: "studio_pg_shoots", column: "owner_id", export: at("studio.shoots"), delete: ROWS, move: REASSIGN },
@@ -341,6 +343,7 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "discord_links", column: "user_id", export: at("discord"), delete: ROWS, move: skip("this Discord account's link: pressing the button in a companion's settings links it again") },
   { table: "email_prefs", column: "user_id", export: at("email"), delete: ROWS, move: SETTING },
   { table: "email_sends", column: "user_id", export: at("email"), delete: ROWS, move: LOG },
+  { table: "email_links", column: "user_id", export: at("email_links"), delete: ROWS, move: skip("a link stays with the id that asked for it: opening it is what brings that id's chat into an account (lib/link-sign-in.ts)") },
   { table: "user_live_face", column: "user_id", export: at("call_renderer"), delete: ROWS, move: SETTING },
   { table: "live_face_compares", column: "user_id", export: at("renderer_compares"), delete: ROWS, move: skip("an admin's renderer test, and an admin's id is never claimed") },
 

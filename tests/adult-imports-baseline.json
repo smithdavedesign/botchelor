@@ -116,9 +116,6 @@
   "app/studio/page.tsx": [
     "studio-door"
   ],
-  "lib/account-recovery.ts": [
-    "discreet"
-  ],
   "lib/account.ts": [
     "profile-data"
   ],

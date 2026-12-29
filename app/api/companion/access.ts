@@ -1,10 +1,12 @@
-import { sessionsSignable } from "@/lib/auth";
+import { needsSignIn, sessionsSignable } from "@/lib/auth";
 import type { Db } from "@/lib/db";
-import { json, signedIdentity, type Session } from "@/lib/http";
+import { endedVisitorFromRequest, json, signedIdentity, type Session } from "@/lib/http";
 import { COMPANION_GUEST_IP_LIMITS, COMPANION_LIMITS, companionAllowed, type CompanionFail } from "@/lib/companion";
-import { companionGuestsOpen } from "@/lib/companion-shared";
+import { companionGuestsOpen, companionThreadHref, OPENED_ELSEWHERE_MESSAGE } from "@/lib/companion-shared";
 import { getMetaT } from "@/lib/i18n/server";
 import { overLimit, visitorKey } from "@/lib/limits";
+import { signInHref } from "@/lib/sign-in-href";
+import { openedElsewhere } from "@/lib/way-back";
 import { passedAgeGate } from "../step-in/access";
 
 /**
@@ -21,8 +23,24 @@ export function companionGuest(req: Request, sess: Session): boolean {
  * Who may talk with a companion (docs/companions.md): signed in (an admin until COMPANION_OPEN=1), or a guest trying it
  * (companionGuest); past the 18+ gate either way. A refusal reads as "not found" to anyone it isn't open to, so it
  * doesn't announce itself.
+ *
+ * `threadId`: the conversation the request is about. The browser it began in, once its email's button was pressed in
+ * another, is told where it went instead of "not found" (lib/way-back.ts). No new identity goes with that answer: the
+ * ended one is what says which chat was theirs, and the next request needs it too.
  */
-export async function companionRefusal(db: Db, req: Request, sess: Session): Promise<Response | null> {
+export async function companionRefusal(db: Db, req: Request, sess: Session, threadId?: string): Promise<Response | null> {
+  // A visitor's session of an id that has an account by now: the account was made of it where a link was pressed, and
+  // this process (or After Dark's) hasn't heard that the session ended. It is nobody's way in any more.
+  const stale = !sess.authenticated && !sess.isNew && (await needsSignIn(db, sess));
+
+  if (threadId && (sess.isNew || stale) && (await openedElsewhere(db, stale ? sess.userId : endedVisitorFromRequest(req), threadId))) {
+    const t = await getMetaT();
+
+    return json({ error: "opened_elsewhere", message: t(OPENED_ELSEWHERE_MESSAGE), href: signInHref(companionThreadHref(threadId)) }, 409);
+  }
+
+  if (stale) return json({ error: "sign_in", message: "Sign in to talk with a companion." }, 401);
+
   if (!sess.authenticated && !companionGuest(req, sess)) return json({ error: "sign_in", message: "Sign in to talk with a companion." }, 401, sess);
   if (!passedAgeGate(req)) return json({ error: "age_gate", message: "Botchelor is 18+. Confirm your age first." }, 403, sess);
   if (sess.authenticated && !(await companionAllowed(db, sess))) return json({ error: "not_found", message: "Not found." }, 404, sess);

@@ -23,6 +23,7 @@ import type { Db } from "./db";
 import { emailConfig, emailDailyCap, emailLastEvent, everydaySendsToday, sendEmail, type EmailConfig, type EmailMessage } from "./email";
 import { safeEqual } from "./http";
 import { siteUrl } from "./site";
+import { escapeHtml } from "./text";
 
 type Env = Record<string, string | undefined>;
 
@@ -297,8 +298,6 @@ export async function checkDeliveries(db: Db, now: Date = new Date(), env: Env =
 export const pause = (ms: number): Promise<void> => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 
 /* ------------------------------------------------------- emails ------------------------------------------------------- */
-
-export const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The colours lib/email.ts draws the show's emails in. */
 export const EMAIL_COLOURS = { ink: "#241022", brand: "#c82f60", link: "#b52c59", muted: "#6a5a6f" } as const;

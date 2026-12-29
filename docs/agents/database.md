@@ -99,7 +99,7 @@ the link when the row is written; don't derive it on every read.
 ```
 npx vitest run --maxWorkers=1 tests/db.test.ts tests/person-columns.test.ts tests/account-delete.test.ts \
   tests/account-claim.test.ts tests/db-pool-limits.test.ts tests/db-watch.test.ts tests/retention-money.test.ts
-npm run test:pg        # tests-pg/races.test.ts; needs PG_RACE_URL (a real Postgres). CI: .github/workflows/pg-races.yml
+npm run test:pg        # tests-pg/; needs PG_RACE_URL (a real Postgres). CI: .github/workflows/pg-races.yml
 ```
 
 - `tests/db.test.ts`: idempotence, house cast seeding, CHECK lists, cold-start skip, apply limits, `prepareDb`
@@ -107,6 +107,8 @@ npm run test:pg        # tests-pg/races.test.ts; needs PG_RACE_URL (a real Postg
 - `tests-pg/races.test.ts`: caps that a count-then-insert would let slip (allowance tokens, plan replies, payouts,
   tips, season cast) under 16 parallel connections. PGlite has one connection, so it cannot show a race: any new
   cap goes here too.
+- `tests-pg/email-links.test.ts`: a link by email pressed twice, replaced or overtaken while it's pressed. Its `queuedAt`
+  holds a row until both sides wait on it, so the bad moment comes every time and not by luck.
 - `tests/media-deletions.test.ts` also reads the schema text.
 - `GET /api/admin/model-health` (`app/api/admin/model-health`) reports how whole the spine keys are after a deploy.
 

@@ -107,7 +107,9 @@ export const ENGLISH_ONLY = [
   /^app\/(legal|terms|privacy|2257|content-policy|security|accessibility|cancel)\//,
   // The casting prize's rules (app/casting/rules): a policy page like the ones above.
   /^app\/casting\/rules\//,
-  /^app\/email\//,
+  // The pages an email's link opens stay English, except the one a chat's link opens (app/email/open): whoever opens it
+  // may never have read the site in English.
+  /^app\/email\/(?!open\/)/,
   /opengraph-image\.tsx$/,
   /^app\/site-card\.tsx$/,
   /twitter-image\.tsx$/,
