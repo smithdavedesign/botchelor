@@ -105,7 +105,7 @@ function untilReset(iso: string, now = Date.now(), t: T = english): string {
 }
 
 /** You, on the stage across from them. */
-const YOU: CharacterRef = { id: "you", name: "You", house: false, hue: 210, portrait: null };
+const YOU: Omit<CharacterRef, "name"> = { id: "you", house: false, hue: 210, portrait: null };
 
 /**
  * The story's goal and dots, the ending, and "Where things stand" (app/stage/Story.tsx, app/stage/SheetFold.tsx): the
@@ -902,16 +902,10 @@ export default function CompanionChat({
   /** In the app, an extra nothing here can pay for isn't offered: its button would only lead to a price. */
   const outOfReach = (kind: "picture" | "voice"): boolean => storeApp && onlyThePlanPays(extras?.[kind]);
   const withPlan = t("with the Companion Plan");
-  const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice);
+  const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice, t);
   // What a picture costs this person before it's taken ("" when the next one is already paid for), in the page's words.
   const pictureState = extras?.picture;
-  const picturePrice = planOffered("picture")
-    ? withPlan
-    : extraPrice("picture", pictureState) === ""
-      ? ""
-      : (pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens) === 1
-        ? t("{bundle} pictures for 1 bought date", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle })
-        : t("{bundle} pictures for {n} bought dates", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle, n: pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens });
+  const picturePrice = planOffered("picture") ? withPlan : extraPrice("picture", pictureState, t);
   // The picture standing in the character's place in the scene (Step in's "Use as the scene's picture").
   const scenePicture = view.scene ? besidePicture(view.pictures) : null;
   const outOfReplies = !allowance.unlimited && allowance.left === 0;
@@ -980,12 +974,12 @@ export default function CompanionChat({
           // eslint-disable-next-line @next/next/no-img-element -- their own portrait, already sized by the asset route
           <img className="companion-side-portrait" src={portrait} alt={t("{name} portrait", { name: c.name })} width={320} height={320} />
         ) : (
-          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={120} />
+          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={120} t={t} />
         )}
         <h2 className="companion-side-name">{c.name}</h2>
         <p className="companion-side-meta">
           <span className="chip companion-ai">🤖 {t("AI character")}</span>
-          {c.pronouns && <span className="muted small">{c.pronouns}</span>}
+          {c.pronouns && <span className="muted small">{t(c.pronouns)}</span>}
         </p>
         {about?.job && <p className="companion-side-job">{about.job}</p>}
         {about?.hook && <p className="companion-side-hook">{about.hook}</p>}
@@ -1006,7 +1000,7 @@ export default function CompanionChat({
         <Link href="/companion" className="button-ghost small" aria-label={t("All companions")}>
           ←
         </Link>
-        <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} />
+        <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} t={t} />
         <div className="companion-head-name">
           <strong>{c.name}</strong>
           <span className="chip companion-ai" title={companionNotice(c.name, t)}>
@@ -1287,7 +1281,8 @@ export default function CompanionChat({
       {view.scene && (
         <div className="companion-stage">
           <Scene
-            characters={[c, YOU]}
+            characters={[c, { ...YOU, name: t("You") }]}
+            t={t}
             venue={view.scene}
             lineA={
               onStage.them && !opening ? (
@@ -1386,7 +1381,7 @@ export default function CompanionChat({
                     (shown[i + 1]?.role === "character" ? (
                       <span className="companion-avatar-gap" aria-hidden />
                     ) : (
-                      <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} />
+                      <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} t={t} />
                     ))}
                   <div className="chat-col">
                     {/* Who's talking, at the top of each run (as the show's own threads do, app/ChatThread.tsx): a thread
@@ -1590,7 +1585,7 @@ export default function CompanionChat({
           {typing && (
             <li className="chat-item" aria-label={t("{name} is typing", { name: first })}>
               <div className="chat-row chat-row-a">
-                <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} />
+                <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} t={t} />
                 <div className="chat-col">
                   {shown[shown.length - 1]?.role !== "character" && <span className="chat-name">{c.name}</span>}
                   <p className="chat-bubble chat-typing" aria-hidden>

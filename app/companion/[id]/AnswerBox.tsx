@@ -71,7 +71,7 @@ export default function AnswerBox({
       }}
     >
       <label htmlFor={id} className="companion-answer-label">
-        {question.label} <span className="muted">({t("saved to {name}'s sheet", { name: first })})</span>
+        {t(question.label)} <span className="muted">({t("saved to {name}'s sheet", { name: first })})</span>
       </label>
       <div className="companion-answer-row">
         <input
@@ -80,7 +80,7 @@ export default function AnswerBox({
           name="answer"
           value={text}
           maxLength={question.max}
-          placeholder={question.placeholder}
+          placeholder={t(question.placeholder)}
           autoComplete="off"
           onChange={(e) => setText(e.target.value)}
           disabled={busy || disabled}

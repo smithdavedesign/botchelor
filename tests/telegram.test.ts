@@ -176,7 +176,7 @@ describe("linking", () => {
     expect((await telegramLinkState(t.db, me.id, threadId)).linked).toBe(false);
     sent = [];
     await hear(text(chatId, "hello?"));
-    expect(said()[0].text).toContain("To link this chat");
+    expect(said()[0].text).toBe("To talk with a companion here, open one on Botchelor, go to its settings and link Telegram.");
     expect(said()[0].reply_markup.inline_keyboard[0][0].url).toBe(`${BASE_URL}/companion`);
     expect(await messages(threadId)).not.toContainEqual(expect.objectContaining({ text: "hello?" }));
   });
@@ -380,7 +380,7 @@ describe("/who and /stop", () => {
     sent = [];
     await hear({ update_id: ++updates, callback_query: { id: "cb1", data: `t:${second}`, message: { chat: { id: me.chatId, type: "private" } } } });
     expect(sent[0]).toMatchObject({ method: "answerCallbackQuery", body: { callback_query_id: "cb1" } });
-    expect(said()[0].text).toBe(`You're talking with ${OTHER.name} now.`);
+    expect(said()[0].text).toBe(`You're talking with ${OTHER.name} here now.`);
     expect(await telegramLinkState(t.db, me.id, second)).toEqual({ on: true, linked: true, here: true });
     // Someone else's thread is never an option.
     const stranger = person();
@@ -450,7 +450,7 @@ describe("a text the site keeps off its own notification", () => {
     expect(await postFromCharacter(t.db, { userId: me.id, characterId: CAST.id, lines, kind: "follow_up", dedupeKey: "follow_up:l1", notice: cover })).not.toBeNull();
     expect(JSON.stringify(sent)).not.toContain("scan");
     expect(JSON.stringify(sent)).not.toContain("thinking about you");
-    expect(said().at(-1)!.text).toBe(`💬 ${CAST.name.split(" ")[0]} texted you.\n${cover}`);
+    expect(said().at(-1)!.text).toBe(`💬 ${CAST.name.split(" ")[0]} texted you\n${cover}`);
     expect(said().at(-1)!.reply_markup.inline_keyboard[0][0]).toEqual({ text: "Read it on the site", url: `${BASE_URL}/companion/${me.threadId}?utm_source=telegram` });
     expect((await messages(me.threadId)).map((m) => m.text)).toEqual(expect.arrayContaining(lines));
   });

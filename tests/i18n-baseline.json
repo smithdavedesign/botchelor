@@ -19,7 +19,6 @@
   "app/agents/tools/page.tsx": 40,
   "app/casting/invite/[code]/page.tsx": 14,
   "app/characters/[id]/loading.tsx": 1,
-  "app/chat/loading.tsx": 1,
   "app/costs/page.tsx": 18,
   "app/couples/[a]/[b]/Thread.tsx": 6,
   "app/couples/[a]/[b]/loading.tsx": 1,

@@ -269,14 +269,23 @@ export type CompanionExtraState = {
   tokens_left: number;
 };
 
+/**
+ * What a bundle of each costs, in words. One unit everywhere, a bought date: "1 token" was never explained (2026-11-28
+ * simulation). The bundle comes first, named: "Voice note · 1 bought date for 100" read as a price of 100 (its fourth run).
+ */
+const EXTRA_PRICES: Record<CompanionExtraKind, { one: string; more: string }> = {
+  voice: { one: clientMsg("{bundle} voice notes for 1 bought date"), more: clientMsg("{bundle} voice notes for {n} bought dates") },
+  picture: { one: clientMsg("{bundle} pictures for 1 bought date"), more: clientMsg("{bundle} pictures for {n} bought dates") },
+  minute: { one: clientMsg("{bundle} call minutes for 1 bought date"), more: clientMsg("{bundle} call minutes for {n} bought dates") },
+};
+
 /** The price a button shows before anything is made: "" when the next one is already paid for. */
-export function extraPrice(kind: CompanionExtraKind, s: CompanionExtraState | null | undefined): string {
+export function extraPrice(kind: CompanionExtraKind, s: CompanionExtraState | null | undefined, t: T = english): string {
   if (!s || s.free || (s.included_left ?? 0) > 0 || s.credits > 0) return "";
   const x = COMPANION_EXTRAS[kind];
   const tokens = s.tokens || x.tokens;
-  // The 2026-11-28 simulation: "1 token" was never explained (the shop sells dates). One unit everywhere: a bought date.
-  // The 2026-11-28 fourth run: "Voice note · 1 bought date for 100" read as a price of 100. The bundle comes first, named.
-  return `${s.bundle || x.bundle} ${x.many} for ${tokens} bought date${tokens === 1 ? "" : "s"}`;
+
+  return t(tokens === 1 ? EXTRA_PRICES[kind].one : EXTRA_PRICES[kind].more, { bundle: s.bundle || x.bundle, n: tokens });
 }
 
 /**

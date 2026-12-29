@@ -266,7 +266,7 @@ export const agenda = (id: AgendaId): Agenda => AGENDAS.find((a) => a.id === id)
 export const agendaLabel = (id: AgendaId): string => agenda(id).label;
 
 /** How a character is referred to (M15). The DB CHECK on characters.pronouns mirrors this list. */
-export const PRONOUNS = ["she/her", "he/him", "they/them"] as const;
+export const PRONOUNS = [clientMsg("she/her"), clientMsg("he/him"), clientMsg("they/them")] as const;
 export type Pronouns = (typeof PRONOUNS)[number];
 /** A character's "how they talk" line: long enough for a real voice, short enough to stay a voice. */
 export const VOICE_MAX = 200;

@@ -60,7 +60,7 @@ export function minutesWords(s: CompanionExtraState | null | undefined, t: T = e
   if ((s.included_left ?? 0) > 0)
     return s.included_left === 1 ? t("1 minute left this month with the plan") : t("{n} minutes left this month with the plan", { n: s.included_left ?? 0 });
   if (s.credits > 0) return s.credits === 1 ? t("1 minute left") : t("{n} minutes left", { n: s.credits });
-  return extraPrice("minute", s);
+  return extraPrice("minute", s, t);
 }
 
 /** The browser's speech recognition, as much of it as a call uses (not in TypeScript's DOM types). */
@@ -1214,7 +1214,7 @@ export default function CompanionCall({
                 // eslint-disable-next-line @next/next/no-img-element -- their portrait at the tile's size (Avatar draws a fixed one)
                 <img src={portrait} alt="" className="companion-call-portrait" draggable={false} />
               ) : (
-                <Avatar seed={character.id} name={character.name} hue={character.hue} house={character.house} portraitSrc={character.portrait} size={big ? 200 : 136} round />
+                <Avatar seed={character.id} name={character.name} hue={character.hue} house={character.house} portraitSrc={character.portrait} size={big ? 200 : 136} round t={t} />
               )
             }
           />
@@ -1350,9 +1350,9 @@ export default function CompanionCall({
               {phase === "paused" ? (
                 <button type="button" className="button" onClick={resume} ref={mainButton} data-track="companion-call-resume">
                   {retryOffer
-                    ? `↻ ${t("Try again")}${modeNow.current === "live" && extraPrice("minute", minutes) !== "" ? ` · ${extraPrice("minute", minutes)}` : ""}`
+                    ? `↻ ${t("Try again")}${modeNow.current === "live" && extraPrice("minute", minutes) !== "" ? ` · ${extraPrice("minute", minutes, t)}` : ""}`
                     : modeNow.current === "live" && extraPrice("minute", minutes) !== ""
-                      ? `🎙 ${buyOffer ? t("Keep talking") : t("Tap to talk")} · ${extraPrice("minute", minutes)}`
+                      ? `🎙 ${buyOffer ? t("Keep talking") : t("Tap to talk")} · ${extraPrice("minute", minutes, t)}`
                       : `🎙 ${t("Tap to talk")}`}
                 </button>
               ) : (

@@ -175,7 +175,7 @@ describe("opening a thread with a cast character that isn't yours", () => {
     // The tag is bookkeeping: never shown as what the character did.
     expect(shown.every((m) => m.action === null)).toBe(true);
     expect(shown.filter((m) => m.photo)).toHaveLength(1);
-    expect(shown.find((m) => m.photo)?.photo).toEqual({ src: `/api/og/date-photo/${episode.id}`, href: `/episodes/${episode.id}` });
+    expect(shown.find((m) => m.photo)?.photo).toEqual({ src: `/api/og/date-photo/${episode.id}`, href: `/episodes/${episode.id}`, partner: "Mira Quell" });
     // One link, under the last bubble.
     expect(shown.filter((m) => m.link).map((m) => m.id)).toEqual([shown[shown.length - 1].id]);
     expect(shown[shown.length - 1].link).toEqual({ href: `/episodes/${episode.id}`, label: "Watch the date" });

@@ -739,6 +739,7 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   const name = shortName(character.name);
   await notify(db, args.userId, {
     kind: "character_texted_you",
+    // i18n-ok: a kept notification is in English, like all of them (docs/i18n.md).
     title: `💬 ${name} texted you`,
     body: args.notice ?? lines[0],
     link: `/companion/${t.id}`,

@@ -34,7 +34,7 @@ import { discordCall, NOTHING, type DiscordAnswer, type Json } from "./discord-a
 import { connectGateway, type GatewayLine, type GatewayOptions } from "./discord-gateway";
 import { DEFAULT_LOCALE, type Locale } from "./i18n/locales";
 import { tFor, tKept } from "./i18n/t-for";
-import type { T } from "./i18n/translate";
+import { msg, type T } from "./i18n/translate";
 import { FACE_LINK_MS, handedOut } from "./kept-files";
 import { LOCKED_PICTURE_KIND } from "./locked-picture";
 import { portraitPathSql } from "./portrait-sql";
@@ -214,7 +214,7 @@ export async function discordLinkState(db: Db, userId: string, threadId: string,
 
 type Refusal = { ok: false; status: number; error: string; message: string };
 
-const NOT_FOUND: Refusal = { ok: false, status: 404, error: "not_found", message: "Not found." };
+const NOT_FOUND: Refusal = { ok: false, status: 404, error: "not_found", message: msg("Not found.") };
 
 /**
  * Starts a person's link from one of their own threads: the address of Discord's page, carrying a one-time code (kept
@@ -243,7 +243,7 @@ export async function startDiscordLink(
 
   const id = await appId(k);
 
-  if (!id) return { ok: false, status: 409, error: "discord_down", message: "Discord isn't answering right now. Try again in a minute." };
+  if (!id) return { ok: false, status: 409, error: "discord_down", message: msg("Discord isn't answering right now. Try again in a minute.") };
   const code = randomBytes(24).toString("base64url");
   await db.query(
     `insert into discord_links (user_id, thread_id, locale, code_hash, code_expires_at) values ($1, $2, $3, $4, $5)

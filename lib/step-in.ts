@@ -430,6 +430,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     // "I'm 15" isn't a line the sheet takes, and it's no slip to be reworded: it's heard below.
     if (problem && !saysMinor(input.persona.about)) return { ok: false, status: 422, error: "persona_invalid", ...problem };
   } else {
+    // i18n-ok: the page always sends one of the two, so only an agent reads it.
     return fail(422, "who_needed", "Come as one of your characters (character_id) or as yourself (persona).");
   }
 
