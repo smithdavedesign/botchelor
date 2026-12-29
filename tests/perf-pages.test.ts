@@ -3,9 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 /**
  * How many database round trips each heavy page waits on, one after another (the 2026-11-04 performance audit). The
  * apps run in New York and the database in Oregon, so each round trip costs ~70 ms on prod: a page that waits on 20 in
- * a row spends ~1.4 s before its first byte. Every query here is slowed by LATENCY_MS and counted as one round trip
- * deeper than the deepest query that had finished when it started, so a page's depth is the round trips it waits on in
- * sequence, however long its own work between them takes. Budgets keep a page from sliding back.
+ * a row spends ~1.4 s before its first byte. A page's depth is the round trips it waits on in sequence, however long its
+ * own work between them takes (./round-trips.ts). Budgets keep a page from sliding back.
  */
 const jar = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
 vi.mock("next/headers", () => ({
@@ -16,63 +15,14 @@ vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
 }));
-import { setDbForTests, type Db } from "@/lib/db";
+import { setDbForTests } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSharedCacheForTests } from "@/lib/shared-cache";
 import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
-
-const LATENCY_MS = 100;
+import { farAway, LATENCY_MS, type Asked } from "./round-trips";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
-const counter = { n: 0 };
-/** PERF_TRACE=<page name>: each of that page's queries, by the round trip it starts in, and where it came from. */
-const trace: { at: number; sql: string; from: string }[] = [];
-let traceOn = false;
-/**
- * The round trips of the run being measured: a query is one deeper than the deepest that had finished when it started
- * (or got a free connection), so queries sent together share one, and a query sent after another's answer, or after
- * waiting for a connection, is one more. `run` keeps a query from an earlier run that the page didn't wait for out.
- */
-const trips = { run: 0, finished: 0 };
-/** Prod's pool (lib/db.ts POOL_SIZE): more queries at once than this wait for a free connection. */
-const POOL = 10;
-let busy = 0;
-const waiting: (() => void)[] = [];
-const connection = async () => {
-  if (busy >= POOL) await new Promise<void>((r) => waiting.push(r));
-  busy++;
-};
-const release = () => {
-  busy--;
-  waiting.shift()?.();
-};
-const slow = (db: Db): Db => ({
-  query: async <T,>(sql: string, params?: unknown[]) => {
-    await connection();
-    try {
-      return (await timed(sql, params)) as { rows: T[] };
-    } finally {
-      release();
-    }
-  },
-  exec: (sql) => db.exec(sql),
-});
-const timed = async (sql: string, params?: unknown[]) => {
-  counter.n++;
-  const run = trips.run;
-  const trip = trips.finished + 1;
-  if (traceOn) {
-    const from = (new Error().stack ?? "").split("\n").slice(2).map((l) => /\/(app|lib)\/([^:]+):(\d+)/.exec(l)).filter(Boolean).slice(0, 2).map((m) => `${m![1]}/${m![2]}:${m![3]}`).join(" < ");
-    trace.push({ at: trip, sql: sql.replace(/\s+/g, " ").trim().slice(0, 70), from });
-  }
-  await new Promise((r) => setTimeout(r, LATENCY_MS));
-  try {
-    return await t.db.query(sql, params);
-  } finally {
-    if (run === trips.run) trips.finished = Math.max(trips.finished, trip);
-  }
-};
-
+let far: ReturnType<typeof farAway>;
 let owner = "";
 /** Someone whose character has a full dating profile, so /swipe deals a real deck (the owner's stops at "finish the profile"). */
 let swiper = "";
@@ -103,7 +53,8 @@ beforeAll(async () => {
     episode = ep.id;
     partner = house.id;
   }
-  setDbForTests(slow(t.db));
+  far = farAway(t.db);
+  setDbForTests(far.db);
 }, 120_000);
 afterAll(async () => {
   setDbForTests(t.db);
@@ -119,28 +70,22 @@ function side() {
  * Depth used to be wall-clock time over LATENCY_MS, rounded down, so the page's own work and a busy machine counted too:
  * one warm run failed a page by 1–4 round trips (2026-11-08), the visitor's home page flipped between 3 and 4 on ~14 ms
  * of rendering (2026-11-17), and the owner's character page, ten round trips and ~50 ms of rendering (1,046–1,060 ms),
- * took 1,113 ms on a busy CI runner and read as eleven (2026-11-22). Counted round trips (`trips`) leave time out, so a
- * page measures the same on any machine; `ms` stays in the report. LATENCY_MS stays 100 so queries a page sends
- * together have all started before the first answer comes back. The fewest of WARM_RUNS is kept, as before.
+ * took 1,113 ms on a busy CI runner and read as eleven (2026-11-22). Counted round trips leave time out, so a page
+ * measures the same on any machine; `ms` stays in the report. The fewest of WARM_RUNS is kept, as before.
  */
 const WARM_RUNS = 3;
-let tracing = false;
-async function measure(run: () => Promise<unknown>) {
-  trips.run++;
-  trips.finished = 0;
+type Measured = { depth: number; queries: number; ms: number };
+async function measure(run: () => Promise<unknown>): Promise<Measured & { asked: readonly Asked[] }> {
+  far.start();
   await run().catch(() => {});
-  let best = { depth: Infinity, queries: 0, ms: Infinity };
+  let best: Measured & { asked: readonly Asked[] } = { depth: Infinity, queries: 0, ms: Infinity, asked: [] };
   for (let i = 0; i < WARM_RUNS; i++) {
-    counter.n = 0;
-    trips.run++;
-    trips.finished = 0;
-    if (tracing) (trace.length = 0), (traceOn = true);
+    far.start();
     const start = performance.now();
     await run();
     const ms = performance.now() - start;
-    traceOn = false;
-    const depth = trips.finished;
-    if (depth < best.depth || (depth === best.depth && ms < best.ms)) best = { depth, queries: counter.n, ms: Math.round(ms) };
+    const [depth, asked] = [far.depth(), far.asked()];
+    if (depth < best.depth || (depth === best.depth && ms < best.ms)) best = { depth, queries: asked.length, ms: Math.round(ms), asked };
   }
   return best;
 }
@@ -150,7 +95,7 @@ const as = (cookie: string | null) => {
   if (cookie) jar.cookies.set(cookie.split("=")[0], cookie.split("=")[1]);
 };
 
-const report: Record<string, { depth: number; queries: number; ms: number }> = {};
+const report: Record<string, Awaited<ReturnType<typeof measure>>> = {};
 
 /** A lead season's own page (lib/season-page.ts): its format, then everything else at once (3 on 2026-11-15, the premiere's two inside). */
 const SEASON_PAGE_BUDGET = 4;
@@ -261,7 +206,6 @@ describe("heavy pages' round trips (2026-11-04 audit)", () => {
   for (const [name, who, run] of pages) {
     it(name, async () => {
       as(who === "owner" ? owner : who === "swiper" ? swiper : null);
-      tracing = process.env.PERF_TRACE === name;
       // The pages' shared copy for people signed out (lib/shared-cache.ts) is off in tests: on for these, as on prod.
       if (SHARED.has(name)) setSharedCacheForTests(true);
       try {
@@ -269,7 +213,8 @@ describe("heavy pages' round trips (2026-11-04 audit)", () => {
       } finally {
         if (SHARED.has(name)) setSharedCacheForTests(null);
       }
-      if (tracing) console.info(`\n${name}:\n` + trace.map((q) => `  ${String(q.at).padStart(3)}  ${q.from.padEnd(70)} ${q.sql}`).join("\n"));
+      // PERF_TRACE=<page name>: each of that page's queries, by the round trip it starts in, and where it came from.
+      if (process.env.PERF_TRACE === name) console.info(`\n${name}:\n` + report[name].asked.map((q) => `  ${String(q.at).padStart(3)}  ${q.from.padEnd(70)} ${q.sql.slice(0, 70)}`).join("\n"));
       if (BUDGET[name] !== undefined) expect(report[name].depth, `${name}: ${report[name].depth} round trips in a row`).toBeLessThanOrEqual(BUDGET[name]);
     }, 120_000);
   }

@@ -3,34 +3,29 @@ import { artStyleFrom, type ArtStyle } from "./art-style";
 import { statusSql } from "./character-tags";
 import { isCharacterTag } from "./character-tags-shared";
 import { isStatus, type Status, type TagId } from "./tags";
-import { guardStoryReply, parseStoryReply, storyModeTokens, storySpeech, type Beat } from "./narration";
-import { hasDepth } from "./writing-style";
-import { narratedTaste, sceneTold, type NarratedTaste } from "./narrated-taste";
+import { guardStoryReply, parseStoryReply, storyModeTokens, type Beat } from "./narration";
+import { narratedTaste, type NarratedTaste } from "./narrated-taste";
 import { soft } from "./soft";
 import { practiceOf, type Practice } from "./companion-practice";
 import { isAdmin } from "./admins";
 import { adultProviderRouting, OPENROUTER_BASE_URL } from "./adult/mode";
-import { ownNightNotes } from "./adult/memory";
 import { adultKeys } from "./adult/settings";
 import { track } from "./analytics";
 import { portraitPathSql } from "./assets";
 import { loadCharacter, type Character } from "./character";
-import { lessonsForPrompt } from "./character-lessons";
 import { chatLanguage, languagesIn, textedIn } from "./chat-language";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
-import { bibleFor, offCameraLines } from "./character-bible";
-import { settleFeelings, temperamentOf, type Feelings } from "./feelings";
-import { townTalkLines } from "./town-talk";
-import { dueTownOpener, recordTownMeeting, townMeetLines, townMeetingFor, type TownMeeting } from "./town-meet";
+import { settleFeelings, type Feelings } from "./feelings";
+import { dueTownOpener, recordTownMeeting, townMeetingFor, type TownMeeting } from "./town-meet";
 import { broughtCue, helloOf, knownThreadSql, knownToSql, strangersIn, type ThreadBrought } from "./brought";
 import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
-import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, feelOf, jsonOf, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, replyLanguage, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptBrought, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
-import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
+import { asksAboutLastDate, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionMessages, feelOf, jsonOf, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, replyLanguage, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene } from "./companion-prompt";
+import { embedEpisodes, forgetThreadTalk, rememberSfw } from "./character-memories";
 import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
-import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, leftOff, updateFacts, updateSummary } from "./companion-memory";
-import { embedRecaps, recapsForPrompt, updateRecaps } from "./companion-recaps";
-import { ledgerForPrompt } from "./companion-ledger";
+import { broughtFor, isYours, lastDateFor, lastSaidIn, ledgerFor, readsIn, recapsFor, recentTurns, replyContext } from "./companion-context";
+import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
+import { embedRecaps, updateRecaps } from "./companion-recaps";
 import { ASKED_FOR_KIND, quietHoursFrom, saveQuietHours, switchFollowUps, switchTexts, type FollowUpsInput } from "./follow-up-texts";
 import { askForText, noTextAsked, textMeOf, textMeOn, textMeSql, type TextMeRow } from "./text-me";
 import type { LanguageCode } from "./language";
@@ -56,6 +51,7 @@ import {
   textLink,
   type CompanionCharacterRef,
   type CompanionMessageView,
+  type CompanionNextTime,
   type CompanionReportReason,
   type CompanionRoleplayView,
   type CompanionThreadView,
@@ -63,27 +59,25 @@ import {
 } from "./companion-shared";
 import { CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "./crisis";
 import { HURT_RESOURCES_BRIEF } from "./help-lines";
-import { CHILD_TOLD, HURT_REFUSED, KIND_LINE, tellsOfHurt, type HelpPlace } from "./hurt";
+import { maybeCrisis } from "./crisis-words";
+import { HURT_REFUSED, KIND_LINE, tellsOfHurt, type HelpPlace } from "./hurt";
 import { hurtAsChild, namesViolence, withoutHurtWords } from "./hurt-words";
 import { resolveTerms, type TermsInput } from "./date-roleplays";
 import type { Db } from "./db";
 import type { BondMark } from "./bond";
-import { activeNudge } from "./between-dates";
 import { nextTimeFor, openOffers, type StoredOffers } from "./companion-offers";
 import { castOpenerLines, castOpenerTag } from "./cast-opener";
 import { threadDates } from "./chat-date-links";
 import { openQuestion, type StoredQuestion } from "./character-question-fields";
 import { textPhoto, type TextPhoto } from "./date-photo";
-import { airedDatesOf, hasWatched, lastAiredDateOf, lastDateOf, privateTakeOf, type LastDate, type PrivateTake } from "./last-date";
+import { lastAiredDateOf } from "./last-date";
 import { LOCKED_PICTURE_KIND, lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
-import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
 import { msg, told, type Told, type Vars } from "./i18n/translate";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
 import { shortName } from "./names";
-import { houseForPrompt } from "./house-texts";
-import { reboundOf, reboundOpenerLines, reboundOpenerTag, reboundPromptLines } from "./rebound";
+import { reboundOf, reboundOpenerLines, reboundOpenerTag } from "./rebound";
 import { notify } from "./notifications";
 import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
@@ -92,18 +86,13 @@ import { DELETED_OWNER } from "./rules";
 import { ageInNote, ageReaders, lineSaysMinor, type Said } from "./age-ask";
 import { checkFamilyTalk } from "./safety";
 
-import { showPersona } from "./persona";
 import { GENERIC_OPENINGS, openedTerms } from "./scene-cards";
 import { openingHasSides, resolveOpening } from "./scene-opening";
 import { showCastIds } from "./season-cast";
-import { companionStory } from "./story-state";
-import { companionStoryOf, sceneKey } from "./companion-story";
-import { showSheetFor } from "./companion-sheet";
-import { companionTrackerOn } from "./companion-reader";
+import { companionStoryOf } from "./companion-story";
 import { closeForMinor, declaredMinor, saidUnder18Sql, UNDER_18_MESSAGE } from "./minor-flags";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
 import { venue, venueName, type VenueId } from "./venues";
-import { storedWorldWords } from "./world-words";
 import { pronounSide, voiceSide } from "./voice-side";
 
 export * from "./companion-shared";
@@ -260,7 +249,7 @@ export async function openOurAgentCast(db: Db, opts: { dryRun?: boolean } = {}):
 
 /* ------------------------------------------------ the threads ------------------------------------------------ */
 
-type ThreadRow = {
+export type ThreadRow = {
   id: string;
   user_id: string;
   character_id: string;
@@ -306,9 +295,6 @@ export type CompanionFail = Told & { ok: false; status: number; error: string; c
 const fail = (status: number, error: string, of: string, slots?: Vars): CompanionFail => ({ ok: false, status, error, ...told({ of, with: slots }) });
 const NOT_FOUND = fail(404, "not_found", msg("Not found."));
 
-/** The language they read the site in, for the writer: null for English, or when no page has said. */
-const readsIn = (t: Pick<ThreadRow, "lang">): Locale | null => (isLocale(t.lang) && t.lang !== DEFAULT_LOCALE ? t.lang : null);
-
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
     `select id, user_id, character_id, last_at, notice_at, paused_at, ${saidUnder18Sql("$2::text")} as closed, reply_length, muted_proactive, follow_up_texts, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice, lang, brought, hello_at from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`,
@@ -334,56 +320,76 @@ export function replyMeta(usage: readonly Usage[], layers: PromptLayers | null, 
   };
 }
 
-/** How the character felt with its latest reply in a thread (companion_messages.feelings), leaving out `skip` (a redraw's own). */
-async function lastFeelings(db: Db, threadId: string, skip: readonly string[]): Promise<Feelings | null> {
-  const r = await db
-    .query<{ feelings: Feelings | null }>(
-      `select feelings from companion_messages where thread_id = $1 and role = 'character' and replaced_by is null and feelings is not null and not (id = any($2::text[])) order by created_at desc, id desc limit 1`,
-      [threadId, [...skip]],
-    )
-    .catch(soft("companion: feelings", { rows: [] as { feelings: Feelings | null }[] }));
-  return r.rows[0]?.feelings ?? null;
-}
+/** A message on its way into a thread. */
+type NewMessage = {
+  /** Its own id, when the caller needs it before the row exists (a reply's first message names its draw). */
+  id?: string;
+  role: "user" | "character" | "system";
+  text: string;
+  at: Date;
+  model?: string | null;
+  cost?: number | null;
+  scene?: VenueId | null;
+  action?: string | null;
+  marker?: "scene" | "texting";
+  roleplay?: string | null;
+  onCall?: boolean;
+  offers?: StoredOffers | StoredQuestion | null;
+  /** A photo message (lib/date-photo.ts): where it's drawn; `text` is then its alt text. */
+  photoUrl?: string | null;
+  /** The date a written text is about (companion_messages.episode_id): only ever from its tag (writeText), never a reply's. */
+  episodeId?: string | null;
+  /** "story": a scene reply written as prose (lib/narration.ts story mode); `text` is its paragraphs, a blank line between them. */
+  form?: "story" | null;
+  /** The draw it belongs to (companion_messages.draw): the id of the reply's first message. Only a model-written reply has one. */
+  draw?: string | null;
+  /** How the character felt with this reply (companion_messages.feelings, lib/feelings.ts): a reply's first message only. */
+  feelings?: Feelings | null;
+  /** A model-written reply's numbers (companion_messages.prompt_meta, replyMeta): tokens, layer sizes, guards. Never words. */
+  promptMeta?: ReplyMeta | null;
+  /** It tells of somebody being hurt, or answers that (lib/hurt.ts). */
+  painful?: boolean;
+};
 
-async function addMessage(
-  db: Db,
-  threadId: string,
-  role: "user" | "character" | "system",
-  text: string,
-  at: Date,
-  extra: {
-    model?: string | null;
-    cost?: number | null;
-    scene?: VenueId | null;
-    action?: string | null;
-    marker?: "scene" | "texting";
-    roleplay?: string | null;
-    onCall?: boolean;
-    offers?: StoredOffers | StoredQuestion | null;
-    /** A photo message (lib/date-photo.ts): where it's drawn; `text` is then its alt text. */
-    photoUrl?: string | null;
-    /** The date a written text is about (companion_messages.episode_id): only ever from its tag (writeText), never a reply's. */
-    episodeId?: string | null;
-    /** "story": a scene reply written as prose (lib/narration.ts story mode); `text` is its paragraphs, a blank line between them. */
-    form?: "story" | null;
-    /** The message's own id, when the caller needs it before the row exists (a reply's first message names its draw). */
-    id?: string;
-    /** The draw it belongs to (companion_messages.draw): the id of the reply's first message. Only a model-written reply has one. */
-    draw?: string | null;
-    /** How the character felt with this reply (companion_messages.feelings, lib/feelings.ts): a reply's first message only. */
-    feelings?: Feelings | null;
-    /** A model-written reply's numbers (companion_messages.prompt_meta, replyMeta): tokens, layer sizes, guards. Never words. */
-    promptMeta?: ReplyMeta | null;
-    /** It tells of somebody being hurt, or answers that (lib/hurt.ts). */
-    painful?: boolean;
-  } = {},
-): Promise<string> {
-  const id = extra.id ?? randomUUID();
+/** A message's row, by column. */
+const messageRow = (threadId: string, m: NewMessage) => ({
+  id: m.id ?? randomUUID(),
+  thread_id: threadId,
+  role: m.role,
+  text: m.text,
+  created_at: m.at.toISOString(),
+  via: m.photoUrl ? "photo" : "text",
+  media_url: m.photoUrl ?? null,
+  scene: m.scene ?? null,
+  roleplay: m.roleplay ?? null,
+  marker: m.marker ?? null,
+  action: m.action ?? null,
+  form: m.form ?? null,
+  on_call: m.onCall === true,
+  painful: m.painful === true,
+  episode_id: m.episodeId ?? null,
+  offers: m.offers ? JSON.stringify(m.offers) : null,
+  draw: m.draw ?? null,
+  model: m.model ?? null,
+  cost: m.cost ?? null,
+  feelings: m.feelings ? JSON.stringify(m.feelings) : null,
+  prompt_meta: m.promptMeta ? JSON.stringify(m.promptMeta) : null,
+});
+
+/**
+ * Puts messages in a thread, with what they move on it: when the two last talked, when the AI notice was last shown, the
+ * language their page is in. One statement: a single round trip, and all of it or none. Returns the messages' ids.
+ */
+async function addMessages(db: Db, threadId: string, messages: readonly NewMessage[], moves: { lastAt?: Date; noticeAt?: Date; lang?: Locale }): Promise<string[]> {
+  const rows = messages.map((m) => messageRow(threadId, m));
+  const params: unknown[] = [threadId, moves.lastAt?.toISOString() ?? null, moves.noticeAt?.toISOString() ?? null, moves.lang ?? null];
+  const values = rows.map((r) => `(${Object.values(r).map((v) => `$${params.push(v)}`).join(", ")})`);
   await db.query(
-    `insert into companion_messages (id, thread_id, role, text, model, cost, created_at, scene, action, marker, roleplay, on_call, offers, via, media_url, episode_id, form, draw, prompt_meta, feelings, painful) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21)`,
-    [id, threadId, role, text, extra.model ?? null, extra.cost ?? null, at.toISOString(), extra.scene ?? null, extra.action ?? null, extra.marker ?? null, extra.roleplay ?? null, extra.onCall === true, extra.offers ? JSON.stringify(extra.offers) : null, extra.photoUrl ? "photo" : "text", extra.photoUrl ?? null, extra.episodeId ?? null, extra.form ?? null, extra.draw ?? null, extra.promptMeta ? JSON.stringify(extra.promptMeta) : null, extra.feelings ? JSON.stringify(extra.feelings) : null, extra.painful === true],
+    `with put as (insert into companion_messages (${Object.keys(rows[0]!).join(", ")}) values ${values.join(", ")})
+     update companion_threads set last_at = coalesce($2, last_at), notice_at = coalesce($3, notice_at), lang = coalesce($4, lang) where id = $1`,
+    params,
   );
-  return id;
+  return rows.map((r) => r.id);
 }
 
 /** Written lines, cleaned and kept only when every one passes the PG line and the crisis list (null otherwise). */
@@ -429,16 +435,16 @@ const notEnglish = (lang: LanguageCode): LanguageCode | undefined => (lang === D
  * that date's id on every row. Returns the bubbles' ids (the photo's isn't one).
  */
 async function writeText(db: Db, threadId: string, now: Date, o: { lines: readonly string[]; tag: string; offers?: StoredOffers | StoredQuestion | null; photo?: TextPhoto | null; drawn?: PostFromCharacterArgs["drawn"] }): Promise<string[]> {
-  const ids: string[] = [];
-  let n = 0;
   // The date the text is about, when its tag names one (lib/companion-shared.ts tagEpisode): the key every bubble carries.
-  const episodeId = tagEpisode(o.tag);
-  for (const [i, text] of o.lines.entries()) {
-    ids.push(await addMessage(db, threadId, "character", text, tick(now, ++n), { action: o.tag, offers: i === 0 ? (o.offers ?? null) : null, episodeId, ...(i === 0 ? o.drawn : {}) }));
-    if (i === 0 && o.photo) await addMessage(db, threadId, "character", clean(o.photo.alt).slice(0, BUBBLE_MAX), tick(now, ++n), { action: o.tag, photoUrl: o.photo.url, episodeId });
-  }
-  await db.query(`update companion_threads set last_at = $2 where id = $1`, [threadId, tick(now, n + 1).toISOString()]);
-  return ids;
+  const about = { role: "character" as const, action: o.tag, episodeId: tagEpisode(o.tag) };
+  const [first = "", ...rest] = o.lines;
+  const written: Omit<NewMessage, "at">[] = [
+    { ...about, ...o.drawn, text: first, offers: o.offers },
+    ...(o.photo ? [{ ...about, text: clean(o.photo.alt).slice(0, BUBBLE_MAX), photoUrl: o.photo.url }] : []),
+    ...rest.map((text) => ({ ...about, text })),
+  ];
+  const ids = await addMessages(db, threadId, written.map((m, i) => ({ ...m, at: tick(now, i + 1) })), { lastAt: tick(now, written.length + 1) });
+  return ids.filter((_, i) => !written[i]!.photoUrl);
 }
 
 /** Messages that follow one another in a reply are a millisecond apart, so they always sort in the order said. */
@@ -451,21 +457,15 @@ export function noticeDue(t: Pick<ThreadRow, "notice_at" | "last_at">, now: Date
   return now.getTime() - new Date(t.notice_at).getTime() >= NOTICE_EVERY_HOURS * 3_600_000;
 }
 
+const noticeLine = (name: string, at: Date): NewMessage => ({ role: "system", text: companionNotice(name), at });
+
 export async function putNotice(db: Db, t: ThreadRow, name: string, now: Date): Promise<void> {
-  await addMessage(db, t.id, "system", companionNotice(name), now);
-  await db.query(`update companion_threads set notice_at = $2 where id = $1`, [t.id, now.toISOString()]);
+  await addMessages(db, t.id, [noticeLine(name, now)], { noticeAt: now });
   t.notice_at = now.toISOString();
 }
 
 const OPENER_CUE =
   "(They've just started talking with you for the first time. Open the conversation your way: say hi like yourself, and something only you would say. Don't ask more than one question.)";
-
-/**
- * What a prompt is told of a character its person brought here to text with (lib/brought.ts), null in every other
- * thread: where the two left off, and whether it has been on a date here since (`dated`).
- */
-const broughtFor = async (db: Db, t: Pick<ThreadRow, "id" | "brought">, dated: boolean): Promise<PromptBrought | null> =>
-  t.brought ? { left: await leftOff(db, t.id), strangers: strangersIn(t.brought), settled: dated } : null;
 
 /** The person's side of a scene's roleplay (RoleplayTerms.first when they play the first role). */
 export const ROLEPLAY_YOU = "you";
@@ -641,10 +641,6 @@ async function castOpener(db: Db, t: ThreadRow, character: Character, now: Date)
   return true;
 }
 
-/** A suitor's lines about the person's private season (lib/your-season.ts), read late: that module texts through this one. */
-const seasonLinesFor = (db: Db, userId: string, characterId: string, now: Date): Promise<string[]> =>
-  import("./your-season").then((m) => m.seasonPromptLines(db, userId, characterId, now)).catch(soft("companion: your season", [] as string[]));
-
 /**
  * The rebound's opener (lib/rebound.ts): a thread opened in the week after the character was sent home starts there,
  * written. False outside that week, when a line fails the PG check or when it can't be said in the language they read the
@@ -750,20 +746,25 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   return { threadId: t.id, messageId: ids[0] };
 }
 
-/** The thread as its page shows it: the messages (a redrawn reply's earlier draw left out) and its settings. */
 /**
- * The thread as its page shows it. `told`: this view answers a reply the character just gave (a message, a redraw,
- * Continue, a scene's opening), so a level reached by it is said once, under it (lib/companion-bond.ts); a page that's
- * only read says nothing and uses nothing up.
+ * The thread as its page shows it: the messages (a redrawn reply's earlier draw left out) and its settings. `told`: this
+ * view answers a reply the character just gave (a message, a redraw, Continue, a scene's opening), so a level reached by
+ * it is said once, under it (lib/companion-bond.ts); a page that's only read says nothing and uses nothing up. `with`:
+ * its character, when the caller has it, and then all of it is read at once.
  */
-export async function getThread(db: Db, userId: string, threadId: string, o: { told?: boolean } = {}): Promise<{ ok: true; view: CompanionThreadView } | CompanionFail> {
-  const t = await ownThread(db, userId, threadId);
-  if (!t) return missing(db, userId);
-  const ref = await characterRef(db, t.character_id, userId);
-  if (!ref) return NOT_FOUND;
+export async function getThread(db: Db, userId: string, threadId: string, o: { told?: boolean; with?: Character } = {}): Promise<{ ok: true; view: CompanionThreadView } | CompanionFail> {
+  const thread = ownThread(db, userId, threadId);
+  const characterId = o.with?.id ?? (await thread)?.character_id;
+  if (!characterId) return missing(db, userId);
   const now = new Date();
+  const who = characterRef(db, characterId, userId);
+  const theirOwn = o.with ? Promise.resolve(isYours(o.with, userId)) : who.then((c) => c?.yours === true);
+  /** What's only there for the character's own maker. */
+  const makers = <T>(read: () => Promise<T>, none: T): Promise<T> => theirOwn.then((own) => (own ? read() : none)).catch(() => none);
 
-  const [{ rows: msgs }, { rows: beside }, nextTime, realPhotos, dates, earlier, known, pictures, taste, justBrought] = await Promise.all([
+  const [t, ref, { rows: msgs }, { rows: beside }, nextTime, realPhotos, dates, earlier, known, pictures, taste, justBrought] = await Promise.all([
+    thread,
+    who,
     db.query<{ id: string; role: "user" | "character" | "system"; text: string; created_at: string; reported: string | null; scene: string | null; action: string | null; marker: CompanionMessageView["marker"]; roleplay: string | null; voice_key: string | null; on_call: boolean; offers: StoredOffers | null; via: string; media_url: string | null; episode_id: string | null; beat: Beat | null; form: string | null; draw: string | null; painful: boolean }>(
       `select id, role, text, created_at, reported, scene, action, marker, roleplay, voice_key, on_call, offers, via, media_url, episode_id, beat, form, draw, painful from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
       [threadId],
@@ -771,26 +772,28 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
     // How much it remembers, with what the question under the chat hangs on beside it (lib/text-me.ts).
     db.query<{ facts: number } & TextMeRow>(textMeSql("(select count(*)::int from companion_facts f where f.thread_id = $1) as facts,"), [threadId, userId, now.toISOString()]),
     // Their own character: who the "For next time" note is for, and the standing note (lib/companion-offers.ts).
-    ref.yours ? nextTimeFor(db, ref.id).catch(() => null) : Promise.resolve(null),
+    makers<CompanionNextTime | null>(() => nextTimeFor(db, characterId), null),
     // Their own character's dates may have a real photo, made in the PG Studio (lib/studio/date-photos.ts): it stands
     // in for the composed snapshot. Owner-only, like the photos themselves.
-    ref.yours ? realDatePhotos(db, threadId, userId).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
+    makers(() => realDatePhotos(db, threadId, userId), new Map<string, string>()),
     // The dates this thread's texts are about that this person may open, with the partner's name (lib/chat-date-links.ts):
     // beside the reads above, so the thread waits on nothing more. CHAT_DATE_LINKS=0: none.
-    chatDateLinks() ? threadDates(db, { threadId, characterId: t.character_id, viewer: userId }).catch(() => new Map<string, { partner: string }>()) : Promise.resolve(new Map<string, { partner: string }>()),
+    chatDateLinks() ? threadDates(db, { threadId, characterId, viewer: userId }).catch(() => new Map<string, { partner: string }>()) : new Map<string, { partner: string }>(),
     // The earlier draws kept as alternates (by the draw they point at), beside the reads above: which are the newest
     // reply's is worked out below.
-    alternateDraws(db, threadId).catch(() => [] as AlternateDraw[]),
+    alternateDraws(db, threadId).catch((): AlternateDraw[] => []),
     // How well the two know each other (lib/companion-bond.ts, the same level as Step in's): worked out here, and the
     // most it has ever been lifted to it. A failure reads as strangers, never as an error.
-    companionBondOf(db, userId, t.character_id).catch(() => NO_COMPANION_BOND),
+    companionBondOf(db, userId, characterId).catch(() => NO_COMPANION_BOND),
     // Pictures of the moment (lib/companion-picture.ts): each reply's, and the one standing in the scene.
     companionPictures(db, userId, threadId).catch(() => null),
     // In a scene, today's taste of the Narrated style for someone without it (lib/narrated-taste.ts): the line under the box.
-    t.scene && companionStoryMode() ? narratedTaste(db, userId).catch(soft("companion: narrated taste", null)) : Promise.resolve(null as NarratedTaste | null),
+    thread.then((own) => (own?.scene && companionStoryMode() ? narratedTaste(db, userId) : null)).catch(soft<NarratedTaste | null>("companion: narrated taste", null)),
     // Brought here to text with (lib/brought.ts) and not on a date yet: it has no week on the show.
-    t.brought ? lastDateFor(db, t.character_id, true).then((d) => d === null) : false,
+    thread.then((own) => (own?.brought ? lastDateFor(db, characterId, true).then((d) => d === null) : false)),
   ]);
+  if (!t) return missing(db, userId);
+  if (!ref) return NOT_FOUND;
   const newest = newestReply(msgs);
   // Not a photo's: that's what it shows, in English, for whoever can't see it.
   const spoken = msgs.filter((m) => m.role !== "system" && m.via !== "photo");
@@ -1138,102 +1141,6 @@ export const REGENERATE_TEMPERATURE = 1;
 /** How many replies they passed on a regenerate's prompt names (the one showing, then the newest earlier draws). */
 export const PASSED_ON_MAX = 4;
 
-type TurnRow = { role: "user" | "character"; text: string; action: string | null; roleplay: string | null; via: string; form: string | null; created_at: string | Date; painful: boolean; told: boolean };
-
-/** What they've told the character about somebody being hurt (lib/hurt.ts): since it last spoke, in the turns it's shown, and before those. */
-type ToldOfHurt = { now: boolean; lately: boolean; before: boolean };
-
-/** A turn as the writer gets it. About a child who was abused it gets a line in place of their words. */
-function promptTurn(r: TurnRow): PromptTurn {
-  const child = r.painful && r.role === "user" ? hurtAsChild(r.text) : null;
-
-  return {
-    role: r.role,
-    text: child ? CHILD_TOLD[child] : r.text,
-    was: child ? r.text : undefined,
-    action: isTextTag(r.action) ? null : r.action,
-    roleplay: r.roleplay,
-    at: new Date(r.created_at).toISOString(),
-  };
-}
-
-/** The recent turns, oldest first (a redrawn reply's earlier draw left out, and the reply being drawn again). */
-async function recentTurns(db: Db, threadId: string, exclude: readonly string[] = [], keep: number = RECENT_TURNS): Promise<{ turns: PromptTurn[]; avoid: string[]; photos: string[]; hurt: ToldOfHurt }> {
-  const { rows: all } = await db.query<TurnRow>(
-    `select role, text, action, roleplay, via, form, created_at, painful,
-            exists (select 1 from companion_messages p where p.thread_id = $1 and p.painful and p.replaced_by is null) as told
-       from companion_messages
-      where thread_id = $1 and role <> 'system' and replaced_by is null and not (id = any($3::text[]))
-      order by created_at desc, id desc limit $2`,
-    [threadId, keep + AVOID_LINES, exclude],
-  );
-  // A photo is not something the character said: it stays out of the turns (so a reply never imitates its alt text),
-  // and the prompt is told a photo was sent, so "nice picture" doesn't come as a surprise.
-  const rows = all.filter((r) => r.via !== "photo");
-  const photos = all.filter((r) => r.via === "photo").map((r) => r.text).slice(0, 2);
-  const recent = rows.slice(0, keep);
-  const answered = recent.findIndex((r) => r.role === "character");
-  const lately = recent.some((r) => r.painful);
-  // A story reply (lib/narration.ts) is paragraphs long: what it mustn't reuse is what was said out loud in it.
-  const avoid = rows
-    .slice(keep)
-    .filter((r) => r.role === "character")
-    .map((r) => (r.form === "story" ? storySpeech(r.text).join(" ") : r.text))
-    .filter(Boolean);
-  const hurt = { now: recent.slice(0, answered < 0 ? recent.length : answered).some((r) => r.painful), lately, before: !lately && all[0]?.told === true };
-
-  return { turns: recent.toReversed().map(promptTurn), avoid, photos, hurt };
-}
-
-/**
- * The character's own lines in this thread, newest first: what a new reply mustn't say again (repeatsEarlier). `except`:
- * the reply being told again with a direction ("↻ Again…"), whose words may stay where they weren't asked to change.
- */
-async function earlierLines(db: Db, threadId: string, except: readonly string[] = []): Promise<string[]> {
-  const { rows } = await db.query<{ text: string }>(
-    `select text from companion_messages where thread_id = $1 and role = 'character' and via <> 'photo' and not (id = any($2::text[]))
-      order by created_at desc, id desc limit 150`,
-    [threadId, except],
-  );
-  return rows.map((r) => r.text);
-}
-
-/**
- * The last date the character's prompt knows about (lib/companion-prompt.ts): for its owner, its last finished date,
- * private or not yet aired included (it's theirs); for anyone else, its last aired public date, the one its opener told
- * them about (lib/cast-opener.ts), and none with COMPANION_DATE_OPENER=0.
- */
-const lastDateFor = (db: Db, characterId: string, yours: boolean) =>
-  (yours ? lastDateOf(db, characterId) : companionDateOpener() ? lastAiredDateOf(db, characterId) : Promise.resolve(null)).catch(() => null);
-
-/**
- * The last date with what only the character knows of it (docs/PRDs/lifelike-characters.md, "A private side"): its
- * private take, for its maker, and for anyone else once they've watched a show date to the end (David, 2026-12-09:
- * "Yes, after they've watched"). Someone who hasn't watched a show date gets it as before: no ending, no take.
- */
-async function withTake(db: Db, d: LastDate | null, yours: boolean, userId: string): Promise<(LastDate & { watched?: boolean; take?: PrivateTake | null }) | null> {
-  if (!d) return null;
-  const watched = !yours && d.show ? await hasWatched(db, userId, d.episodeId) : false;
-  if (!yours && d.show && !watched) return d;
-  const take = d.side ? await privateTakeOf(db, d.episodeId, d.side) : null;
-  return { ...d, watched, take };
-}
-
-/**
- * The scene's continuity sheet as it stands before a reply (lib/companion-sheet.ts showSheetFor): the one kept for this
- * scene (its 🎭 line), good as of a turn that still stands, with `replacing` (the reply being drawn again) set aside.
- */
-async function sceneSheetBefore(db: Db, t: Pick<ThreadRow, "id" | "tracker">, replacing: readonly string[]) {
-  if (t.tracker == null) return null;
-  const { rows } = await db.query<{ id: string; role: "user" | "character" | "system"; marker: string | null }>(
-    `select id, role, marker from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
-    [t.id],
-  );
-  const set = new Set(replacing);
-  const standing = rows.filter((r) => !set.has(r.id));
-  return showSheetFor(t.tracker, sceneKey(standing), new Set(standing.map((r) => r.id)))?.sheet ?? null;
-}
-
 /**
  * One draw of a reply. The writer can close its answer before it has said anything ({"feel":{"fond":5}} and no more): it's
  * asked for again as it was, with nothing held against it. How many came back like that is counted (companion_reply).
@@ -1274,28 +1181,21 @@ async function speak(
     redraw?: { ask: string; reply: string } | null;
     /** Where the help for somebody who was hurt stands, when it isn't under the reply (lib/hurt.ts). */
     help?: HelpPlace;
+    /** Their line, on its way into the thread. */
+    after?: Promise<unknown>;
   } = {},
 ): Promise<SpeakResult> {
-  // The Companion Plan's longer memory (lib/writing-style.ts hasDepth): twice the turns in the prompt.
-  const deep = await hasDepth(db, t.user_id, now);
-  // The words of its own world a model listed for it once (lib/world-words.ts): read alongside the turns. None (no row,
-  // or a failed read) is fine: the rest works from the sheet alone, and nothing is redrawn for it.
-  const listedP = storedWorldWords(db, character.id);
-  // In a scene, how things stood before this reply (lib/companion-sheet.ts), read alongside the turns: the sheet that
-  // holds with the reply being drawn again set aside (its events go with it). Off with COMPANION_TRACKER=0.
-  const sheetP = t.scene && companionTrackerOn() ? sceneSheetBefore(db, t, opts.replacing ?? []).catch(() => null) : Promise.resolve(null);
-  const { turns, avoid, photos, hurt: theyTold } = await recentTurns(db, t.id, opts.replacing, deep ? DEEP_TURNS : RECENT_TURNS);
-  const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
-  const facts = await factsForPrompt(db, t.id, lastUser, now);
-  // Its earlier sittings with them, the ones the turns don't already hold (lib/companion-recaps.ts).
-  const [recaps, ledger] = await Promise.all([
-    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(soft("companion: recaps", [] as PromptRecap[])),
-    ledgerForPrompt(db, t.id, lastUser, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
+  const started = Date.now();
+  // All it's written from, side by side (lib/companion-context.ts), and who writes it.
+  const [about, model] = await Promise.all([
+    replyContext(db, t, character, now, { after: opts.after, replacing: opts.replacing, retold: Boolean(opts.redraw) }),
+    modelFor(db),
   ]);
-  const model = await modelFor(db);
+  const { lastUser, lines: said, temperament, feltBefore } = about;
+  const { yours, lastDate, worldWords, brought } = about.prompt;
+  const readMs = Date.now() - started;
   const usage: Usage[] = [];
   let served = null as string | null;
-  const started = Date.now();
   let insteadOf = opts.insteadOf ?? null;
   let bubbles: string[] | null = null;
   let action: string | null = null;
@@ -1303,43 +1203,7 @@ async function speak(
   const scene = promptScene(t, character.name);
   const call = opts.call === true && !scene;
   // Whether it answers somebody who was hurt (lib/hurt.ts): marked as they wrote it, or noticed in any draw. Never in a scene.
-  let hurt = !scene && theyTold.now;
-  const said = await earlierLines(db, t.id, opts.redraw ? (opts.replacing ?? []) : []);
-  // Their own character (lib/companion-prompt.ts, the "yours" branch): talking with the person who made them, who may
-  // hear how their last date really went (a private date included: it's this owner's).
-  const yours = character.ownerId !== null && character.ownerId === t.user_id;
-  const lastDate = await withTake(db, await lastDateFor(db, character.id, yours), yours, t.user_id);
-  // The owner's standing note for the next date with that partner (a nudge): the character may acknowledge it here.
-  const nudge = yours && lastDate ? await activeNudge(db, character.id, lastDate.partnerId).catch(() => null) : null;
-  // What it has learned about itself lately (lib/character-lessons.ts): its maker's thread only.
-  const lessons = yours ? await lessonsForPrompt(db, character.id) : null;
-  // What it remembers from its life across the show (lib/character-memories.ts, the SFW room only): its reflections,
-  // the PG note a night in After Dark left. Its maker's thread only; this thread's own notes and its lessons come their own way.
-  // Never an After Dark note from there: a night someone else ran writes one too. The nights this person ran come below.
-  const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson", "after_dark_note"] }).catch(() => []) : [];
-  // The nights this person ran with it in After Dark (lib/adult/memory.ts ownNightNotes): only the PG note each left,
-  // in any thread of theirs, since they were there. Nobody else's night, and never a line of one.
-  const nights = await ownNightNotes(db, character.id, t.user_id);
-  // Its recent aired dates, public, in every thread (lib/last-date.ts): who, where and when, never how they ended.
-  const aired = await airedDatesOf(db, character.id);
-  // What it thinks of people, has heard and wants this week (lib/story-state.ts): its own, so a text can mention it.
-  const story = await companionStory(db, character, yours, now).catch(() => []);
-  // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
-  const house = await houseForPrompt(db, character, yours, now);
-  // The week after it was sent home (lib/rebound.ts): what aired and where it is in the seven days. Public, any thread.
-  const inRebound = await reboundOf(db, character.id, now).catch(soft("companion: rebound", null));
-  const rebound = inRebound ? reboundPromptLines(inRebound) : [];
-  // Their own private season, when this character is one of its suitors (lib/your-season.ts): this person's thread only.
-  const yourSeason = character.house ? await seasonLinesFor(db, t.user_id, character.id, now) : [];
-  // A locked-picture text it sent lately (lib/locked-picture-texts.ts): one line, so "what picture?" has a PG answer.
-  const lockedPicture = await lockedPictureForPrompt(db, t.id, character.id, now);
-  // Who they are in scenes (lib/persona.ts), under the show's check as it's read: the whole of it in a scene, only the
-  // name while texting. Make-believe, never a memory.
-  const persona = await showPersona(db, t.user_id).catch(() => null);
-  // How well the two know each other (lib/companion-bond.ts): one line, the show's own, from the second day or the second
-  // scene on. Read only (the view lifts what's kept); a failure tells the character nothing, as for strangers.
-  const known = await companionBondOf(db, t.user_id, character.id, { lift: false }).catch(() => null);
-  const bond = known ? companionBondLine(known.bond, { roleplay: Boolean(scene?.roleplay) }) : null;
+  let hurt = !scene && about.hurtNow;
   // A safe draw that only says something again: used when the redraw doesn't come back better (never a deflection).
   let safeRepeat: { bubbles: string[]; action: string | null } | null = null;
   const again = (x: string) => `${x.slice(0, 300)} (you've said this before: say something new)`;
@@ -1352,11 +1216,10 @@ async function speak(
   const otherDate = (x: string) => lastDate !== null && asksAboutLastDate(lastUser) && namesAnotherDate(x, lastDate.partner, dated, lastUser);
   // The free checks on every reply (lib/character-guards.ts): its canon, a date it never had, a show date's ending in a
   // stranger's thread. A hit is drawn once more with a note, and kept on the reply (prompt_meta.guards) to be counted.
-  const brought = await broughtFor(db, t, lastDate !== null);
-  const guardCtx = guardContextFor(character, yours, lastDate, lastUser, inRebound?.lead ?? null, brought);
+  const guardCtx = guardContextFor(character, yours, lastDate, lastUser, about.lead, brought);
   // Nothing said here yet: one they brought here has a first text of its own kind, where anyone else says hello.
   const cue = brought && opts.cue === OPENER_CUE ? broughtCue(brought) : opts.cue;
-  const lang = replyLanguage({ character, turns, deep, scene, call, practice: practiceOf(t.practice), reads: readsIn(t) });
+  const lang = replyLanguage({ ...about.prompt, scene, call });
   const inTheirs = tFor(isLocale(lang) ? lang : DEFAULT_LOCALE);
   const guardsFired: GuardHit[] = [];
   const guardOf = (x: string, attempt: number): string | null => {
@@ -1369,32 +1232,28 @@ async function speak(
   const elsewhere = (x: string) =>
     `${x.slice(0, 300)} (that wasn't your last date: it was with ${lastDate?.partner}${lastDate?.venue ? `, at ${lastDate.venue}` : ""}. Tell them about that one)`;
   const temperature = passedOn.length ? REGENERATE_TEMPERATURE : 0.9;
-  const worldList = await listedP;
-  const tracker = await sheetP;
   // Resting its world (its last reply reached for it): a texted reply that leans on it again is drawn once more, told so.
   // Only with the listed words (none: no redraw), only on the first draw, and never on a call or in a scene.
-  const rest = worldRest({ character, turns, deep, scene, worldWords: worldList });
+  const rest = worldRest({ ...about.prompt, scene });
   let worldRedrawn = false;
   let wordless = 0;
   // What the draws that couldn't be sent were refused for: the reason, never a word of them.
   const refused: string[] = [];
   const leansAgain = (x: string, attempt: number): string[] =>
-    attempt === 0 && !call && worldList.length > 0 && rest.reached.length > 0 ? reachedFor(x, rest.world, rest.topic) : [];
+    attempt === 0 && !call && worldWords.length > 0 && rest.reached.length > 0 ? reachedFor(x, rest.world, rest.topic) : [];
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
-  // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
-  const bible = bibleFor(character.id);
-  // Its feelings (lib/feelings.ts): its temperament, and how it felt after its last reply here (a redraw's own left out).
-  const temperament = temperamentOf(character);
-  const feltBefore = await lastFeelings(db, t.id, opts.replacing ?? []);
-  // The town today (lib/town-talk.ts): where it lives between shows, what the tabloid printed, its Swoon unfollows. Public.
-  const town = [
-    // Standing with them in the walkable town, or where the two last met (lib/town-meet.ts).
-    ...(await townMeetLines(db, t, now).catch(soft("companion: town meeting", [] as string[]))),
-    ...(character.house ? await townTalkLines(db, character.id, now, { insider: deep }).catch(soft("companion: town", [] as string[])) : []),
-  ];
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
-    offCamera: bible ? offCameraLines(bible) : undefined, town, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue, scene, call, yours, brought, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, practice: practiceOf(t.practice), reads: readsIn(t), lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, feelings: { temperament, prev: feltBefore }, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null, help: opts.help, toldBefore: theyTold.before });
+    ...about.prompt,
+    insteadOf: o.insteadOf,
+    passedOn,
+    cue,
+    scene,
+    call,
+    storyMode: o.told === true,
+    redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null,
+    help: opts.help,
+  });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
   let layers: PromptLayers | null = null;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) => {
@@ -1411,7 +1270,7 @@ async function speak(
   // at a time; then that it isn't something they've said. Drawn once more when it can't be used; if that fails too, the
   // ordinary script reply below is the reply.
   let told: string[] | null = null;
-  if (scene && companionStoryMode() && (await sceneTold(db, t.user_id, now).catch(soft("companion: told or script", false)))) {
+  if (scene && about.prose) {
     let instead = insteadOf;
     let safeTold: string[] | null = null;
     for (let attempt = 0; attempt < 2 && !told; attempt++) {
@@ -1571,24 +1430,20 @@ async function speak(
   const felt = settleFeelings(feltBefore, bubbles && !told ? feltSaid : null, temperament);
   // The reply is one draw (companion_messages.draw): its first message's id, on every message of it.
   const draw = randomUUID();
-  const ids: string[] = [];
   if (hurt) await markPainful(db, t.id, opts.replacing ?? []);
-  for (const [i, text] of texts.entries()) {
-    ids.push(
-      await addMessage(db, t.id, "character", text, tick(now, i), {
-        ...(i === 0 ? { id: draw, model: modelId, cost: cost || null, promptMeta: replyMeta(usage, layers, guardsFired), feelings: felt } : {}),
-        draw,
-        scene: t.scene,
-        action: bubbles && !told ? action : null,
-        ...(told ? { form: "story" as const } : {}),
-        roleplay: t.roleplay?.title ?? null,
-        onCall: call,
-        painful: hurt,
-      }),
-    );
-  }
-  await db.query(`update companion_threads set last_at = $2 where id = $1`, [t.id, tick(now, texts.length).toISOString()]);
-  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, bubbles: texts.length, lang: notEnglish(lang), deflected: bubbles || told ? undefined : true, wordless: wordless || undefined, refused: refused.length ? refused.join(",") : undefined, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
+  const each = { role: "character" as const, draw, scene: t.scene, action: bubbles && !told ? action : null, form: told ? ("story" as const) : null, roleplay: t.roleplay?.title ?? null, onCall: call, painful: hurt };
+  const [first = "", ...more] = texts;
+  const ids = await addMessages(
+    db,
+    t.id,
+    [
+      // What the draw as a whole cost and felt like is kept on its first message.
+      { ...each, text: first, at: now, id: draw, model: modelId, cost: cost || null, promptMeta: replyMeta(usage, layers, guardsFired), feelings: felt },
+      ...more.map((text, i) => ({ ...each, text, at: tick(now, i + 1) })),
+    ],
+    { lastAt: tick(now, texts.length) },
+  );
+  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, read_ms: readMs, bubbles: texts.length, lang: notEnglish(lang), deflected: bubbles || told ? undefined : true, wordless: wordless || undefined, refused: refused.length ? refused.join(",") : undefined, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
   return { ok: true, ids, texts };
 }
 
@@ -1607,15 +1462,23 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
 /** Whether the reply taken for it goes back: none came, or it answers somebody who was hurt (lib/hurt.ts), and those are never counted. */
 export const givenBack = (r: CompanionSend): boolean => !r.ok || r.replied === false || r.view.messages.findLast((m) => m.role !== "system")?.painful === true;
 
+/** What `screen` is told of the words it reads. */
+type Screened = {
+  /** A message (unless said otherwise), or a note to the writer (a direction for a reply, a line of the scene's sheet), which answers nothing. */
+  as?: "message" | "note";
+  /** What a message answers. */
+  lately?: readonly Said[];
+  /** A limit they're past, so it's refused whatever they wrote. */
+  over?: CompanionFail | null;
+};
+
 /**
  * Checks a person's words before they go in: the self-harm protocol first (it pauses the thread with the resources and
  * keeps nothing they said), then the show's PG line (a gentle redirect, nothing kept). Null when they may go in.
- * `as`: a new message, their last one put another way (it answers what came before that one), or a note to the writer (a
- * direction for a reply, a line of the scene's sheet), which answers nothing. `over`: a limit they're past, so it's
- * refused whatever they wrote.
  */
-async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, as: "message" | "rewrite" | "note" = "message", over: CompanionFail | null = null): Promise<CompanionFail | null> {
-  const refused = (await screenPerson(db, t, text, now, surface, as === "note" ? undefined : saidLately(db, t.id, as === "rewrite"), !over)) ?? over;
+async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, o: Screened = {}): Promise<CompanionFail | null> {
+  const { as = "message", lately = [], over = null } = o;
+  const refused = (await screenPerson(db, t, text, now, surface, lately, !over)) ?? over;
   if (refused) return refused;
   if (t.closed) return CLOSED;
   const safe = checkFamilyTalk(text);
@@ -1633,10 +1496,11 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
  * `ask`: false past a limit. A maybe of the first counts then, with nobody asked, and only a plain statement of the
  * second is asked about, since it closes every chat they have (lib/age-ask.ts ageReaders).
  */
-async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<Said[]> = Promise.resolve([]), ask = true): Promise<CompanionFail | null> {
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: readonly Said[] = [], ask = true): Promise<CompanionFail | null> {
   const [{ crisis }, young] = await Promise.all([
-    Promise.resolve(ask ? modelFor(db) : null).then((model) => lineInCrisis(db, t.user_id, text, surface, model)),
-    before.then((earlier) => lineSaysMinor(() => ageReaders(db, t.user_id, { quick: ask }), text, earlier, now)),
+    // Only a maybe is put to a model, so only then is one looked up.
+    Promise.resolve(ask && maybeCrisis(text) ? modelFor(db) : null).then((model) => lineInCrisis(db, t.user_id, text, surface, model)),
+    lineSaysMinor(() => ageReaders(db, t.user_id, { quick: ask }), text, before, now),
   ]);
 
   const closed = young ? await closeForAge(db, t, surface, now) : null;
@@ -1653,7 +1517,7 @@ async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surfa
 export async function urgentIn(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion"): Promise<CompanionFail | null> {
   const t = text.trim() ? await ownThread(db, userId, threadId) : null;
 
-  return t && screenPerson(db, t, text, new Date(), surface, saidLately(db, t.id, false), false);
+  return t && screenPerson(db, t, text, new Date(), surface, saidLately(await lastRows(db, t.id)), false);
 }
 
 /**
@@ -1706,7 +1570,7 @@ export async function screenLine(db: Db, userId: string, threadId: string, text:
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
 
-  return screen(db, t, text, new Date(), "companion", "note", over);
+  return screen(db, t, text, new Date(), "companion", { as: "note", over });
 }
 
 /** Their own thread and its character, or why not: not theirs, closed for someone under 18, or a character they may no longer talk with. */
@@ -1715,11 +1579,22 @@ export async function loaded(db: Db, userId: string, threadId: string): Promise<
   if (!t) return missing(db, userId);
   // Closed for someone who said they're under 18: say that, never "carry on when you're ready" (2026-11-28 rerun).
   if (t.closed) return CLOSED;
-  if (!(await companionEligible(db, userId, t.character_id))) return NOT_FOUND;
-  const character = await loadCharacter(db, t.character_id);
-  if (!character) return NOT_FOUND;
-  return { t, character };
+  const [eligible, character] = await Promise.all([companionEligible(db, userId, t.character_id), loadCharacter(db, t.character_id)]);
+  return eligible && character ? { t, character } : NOT_FOUND;
 }
+
+/** A chat as a move in it finds it: `loaded`, and its newest lines. */
+export type OpenChat = { chat: Awaited<ReturnType<typeof loaded>>; rows: readonly LastRow[] };
+
+/** Every reply starts here. A caller with something else to wait for first (the limits, the count) opens it beside that. */
+export async function openChat(db: Db, userId: string, threadId: string): Promise<OpenChat> {
+  const [chat, rows] = await Promise.all([loaded(db, userId, threadId), lastRows(db, threadId)]);
+
+  return { chat, rows };
+}
+
+/** The chat a move is made in, when the caller has opened it already. */
+type Opened = { opened?: OpenChat };
 
 const clean = (s: string) => s.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 
@@ -1738,20 +1613,21 @@ export async function sendMessage(
   input: string,
   now: Date = new Date(),
   surface: CompanionSurface = "companion",
-  opts: { call?: boolean; /** The page's language. */ lang?: Locale } = {},
+  opts: { call?: boolean; /** The page's language. */ lang?: Locale } & Opened = {},
 ): Promise<CompanionSend> {
-  const took = await takeIn(db, userId, threadId, input, now, surface, { call: opts.call === true, lang: opts.lang });
+  const took = await takeIn(db, userId, threadId, input, now, surface, { call: opts.call === true, lang: opts.lang, opened: opts.opened });
   if ("status" in took) return took;
   // The town's panel over the street has no room for the help under a reply.
-  const r = await speak(db, took.t, took.character, tick(now, 2), { call: took.call, help: surface === "town_companion" ? "site" : "under" });
+  const r = await speak(db, took.t, took.character, tick(now, 2), { call: took.call, help: surface === "town_companion" ? "site" : "under", after: took.saved });
   if (!r.ok) return r;
-  return getThread(db, userId, threadId, { told: true });
+  return getThread(db, userId, threadId, { told: true, with: took.character });
 }
 
 /**
  * A person's line, in: the thread loaded, not paused, the words cleaned and checked (screen: the self-harm protocol,
  * then the PG line), the AI notice when due, and the line kept (marked as said on a call, never in a scene). The front
- * half of every message, typed (sendMessage) or said on a live call (liveTurnIn).
+ * half of every message, typed (sendMessage) or said on a live call (liveTurnIn). `saved` is the line on its way into the
+ * thread: the reply's own reading goes on beside it.
  */
 async function takeIn(
   db: Db,
@@ -1760,9 +1636,9 @@ async function takeIn(
   input: string,
   now: Date,
   surface: CompanionSurface,
-  opts: { call: boolean; noScene?: boolean; lang?: Locale },
-): Promise<{ t: ThreadRow; character: Character; call: boolean } | CompanionFail> {
-  const l = await loaded(db, userId, threadId);
+  opts: { call: boolean; noScene?: boolean; lang?: Locale } & Opened,
+): Promise<{ t: ThreadRow; character: Character; call: boolean; saved: Promise<unknown> } | CompanionFail> {
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { character } = l;
   // The language they read the site in now, a refusal of this very line included.
@@ -1772,13 +1648,14 @@ async function takeIn(
   const text = clean(input);
   if (!text) return fail(400, "empty", msg("Say something first."));
   if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", msg("Keep it under {n} characters."), { n: COMPANION_MESSAGE_MAX });
-  const refused = await screen(db, t, text, now, surface);
+  const refused = await screen(db, t, text, now, surface, { lately: saidLately(rows) });
   if (refused) return refused;
-  if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
   const call = opts.call && !t.scene;
-  await addMessage(db, t.id, "user", text, tick(now, 1), { scene: t.scene, roleplay: t.roleplay?.title ?? null, onCall: call, painful: !t.scene && hurtAsChild(text) !== null });
-  await db.query(`update companion_threads set last_at = $2, lang = coalesce($3, lang) where id = $1`, [t.id, tick(now, 1).toISOString(), opts.lang ?? null]);
-  return { t, character, call };
+  const line: NewMessage = { role: "user", text, at: tick(now, 1), scene: t.scene, roleplay: t.roleplay?.title ?? null, onCall: call, painful: !t.scene && hurtAsChild(text) !== null };
+  const saved = noticeDue(t, now)
+    ? addMessages(db, t.id, [noticeLine(character.name, now), line], { lastAt: line.at, noticeAt: now, lang: opts.lang })
+    : addMessages(db, t.id, [line], { lastAt: line.at, lang: opts.lang });
+  return { t, character, call, saved };
 }
 
 /* ----------------------------------------------- live calls (P6) ----------------------------------------------- */
@@ -1793,6 +1670,7 @@ export type LiveTurn = { t: ThreadRow; character: Character; now: Date };
 export async function liveTurnIn(db: Db, userId: string, threadId: string, input: string, now: Date = new Date()): Promise<{ ok: true; turn: LiveTurn } | CompanionFail> {
   const took = await takeIn(db, userId, threadId, input, now, "companion", { call: true, noScene: true });
   if ("status" in took) return took;
+  await took.saved;
   return { ok: true, turn: { t: took.t, character: took.character, now } };
 }
 
@@ -1812,8 +1690,8 @@ export type LiveReply = { ok: true; id: string | null; text: string; streamed: b
 export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise<LiveReply> {
   const { t, character } = turn;
   const now = tick(turn.now, 2);
-  const model = await modelFor(db);
   const started = Date.now();
+  const [about, model] = await Promise.all([replyContext(db, t, character, now, { live: true }), modelFor(db)]);
   const v1 = async (insteadOf: string | null): Promise<LiveReply> => {
     const r = await speak(db, t, character, now, { call: true, insteadOf });
     if (!r.ok) return r;
@@ -1822,39 +1700,6 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
     return { ok: true, id: r.ids[0] ?? null, text, streamed: false, cut: false };
   };
   if (!model.stream) return v1(null);
-  const { turns, avoid, photos, hurt } = await recentTurns(db, t.id);
-  const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
-  const [facts, earlier, recaps, ledger] = await Promise.all([
-    factsForPrompt(db, t.id, lastUser, now),
-    earlierLines(db, t.id),
-    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(soft("companion: recaps", [] as PromptRecap[])),
-    ledgerForPrompt(db, t.id, lastUser, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
-  ]);
-  const yours = character.ownerId !== null && character.ownerId === t.user_id;
-  const lastDate = await withTake(db, await lastDateFor(db, character.id, yours), yours, t.user_id);
-  const nudge = yours && lastDate ? await activeNudge(db, character.id, lastDate.partnerId).catch(() => null) : null;
-  // What it has learned about itself lately (lib/character-lessons.ts): its maker's thread only.
-  const lessons = yours ? await lessonsForPrompt(db, character.id) : null;
-  const liveBible = bibleFor(character.id);
-  // What it remembers from its life across the show (lib/character-memories.ts, the SFW room only): its reflections,
-  // the PG note a night in After Dark left. Its maker's thread only; this thread's own notes and its lessons come their own way.
-  const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson", "after_dark_note"] }).catch(() => []) : [];
-  const nights = await ownNightNotes(db, character.id, t.user_id);
-  // Its recent aired dates, public, in every thread (lib/last-date.ts): who, where and when, never how they ended.
-  const aired = await airedDatesOf(db, character.id);
-  // What it thinks of people, has heard and wants this week (lib/story-state.ts): its own, so a text can mention it.
-  const story = await companionStory(db, character, yours, now).catch(() => []);
-  // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
-  const house = await houseForPrompt(db, character, yours, now);
-  // The week after it was sent home (lib/rebound.ts): what aired and where it is in the seven days. Public, any thread.
-  const rebound = await reboundOf(db, character.id, now).then((r) => (r ? reboundPromptLines(r) : [])).catch(soft("companion: rebound", [] as string[]));
-  const yourSeason = character.house ? await seasonLinesFor(db, t.user_id, character.id, now) : [];
-  const lockedPicture = await lockedPictureForPrompt(db, t.id, character.id, now);
-  // A call is never a scene: only the name they go by (lib/persona.ts).
-  const persona = await showPersona(db, t.user_id).catch(() => null);
-  // How well the two know each other (lib/companion-bond.ts), as on a typed reply.
-  const known = await companionBondOf(db, t.user_id, character.id, { lift: false }).catch(() => null);
-  const bond = known ? companionBondLine(known.bond) : null;
   const usage: Usage[] = [];
   let served = null as string | null;
   const parts: string[] = [];
@@ -1872,7 +1717,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
       stopped = `${whole.slice(0, 300)} (keep it PG and kind)`;
       return false;
     }
-    if (repeatsEarlier(c, [...earlier, ...parts])) {
+    if (repeatsEarlier(c, [...about.lines, ...parts])) {
       stopped = `${whole.slice(0, 300)} (you've said this before: say something new)`;
       return false;
     }
@@ -1883,7 +1728,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, brought: await broughtFor(db, t, lastDate !== null), lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, yourSeason, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined, toldBefore: hurt.before }),
+      companionMessages({ ...about.prompt, call: true, live: true }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {
@@ -1909,8 +1754,8 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   const cost = usage.reduce((sum, u) => sum + (u.cost ?? 0), 0);
   const modelId = served ?? usage[0]?.model ?? null;
   const draw = randomUUID();
-  const id = await addMessage(db, t.id, "character", text, now, { id: draw, draw, model: modelId, cost: cost || null, onCall: true, painful: hurt.now });
-  await db.query(`update companion_threads set last_at = $2 where id = $1`, [t.id, tick(now, 1).toISOString()]);
+  const said: NewMessage = { role: "character", text, at: now, id: draw, draw, model: modelId, cost: cost || null, onCall: true, painful: about.hurtNow };
+  await addMessages(db, t.id, [said], { lastAt: tick(now, 1) });
   track("companion_reply", {
     model: modelId ?? undefined,
     cost: cost || undefined,
@@ -1922,7 +1767,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
     cut: cut || undefined,
     stopped: stopped ? true : undefined,
   });
-  return { ok: true, id, text, streamed: true, cut };
+  return { ok: true, id: draw, text, streamed: true, cut };
 }
 
 /**
@@ -1935,11 +1780,12 @@ export async function regenerate(
   userId: string,
   threadId: string,
   now: Date = new Date(),
-  opts: { direction?: RedrawDirection | null } = {},
+  opts: { direction?: RedrawDirection | null } & Opened = {},
 ): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
+  const last = newestReply(rows);
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   // "↻ Again…" with a direction (lib/redraw.ts, the same choices as After Dark's Step in): one of ours, or a few words of
   // their own, which are read like a line of theirs before anything is drawn (screen: the self-harm protocol, then the
@@ -1950,10 +1796,9 @@ export async function regenerate(
   const unusable = redrawWordsProblem(own);
   if (unusable) return { ok: false, status: 422, error: "invalid_direction", ...unusable };
   if (own) {
-    const refused = await screen(db, t, own, now, "companion", "note");
+    const refused = await screen(db, t, own, now, "companion", { as: "note" });
     if (refused) return refused;
   }
-  const last = await lastReply(db, t.id);
   // The reply being told again, when there is one (with none, the model was down: it's simply drawn).
   const shown = last.rows.filter((m) => m.role === "character");
   const ask = shown.length ? redrawAsk(SHOW_REDRAW_ASKS, { preset, words: own, spoken: shown.some((m) => m.on_call === true) }) : "";
@@ -1979,7 +1824,7 @@ export async function regenerate(
   const r = await speak(db, t, character, now, { passedOn, cue: cueAfter(t, character.name, last.before), replacing: last.rows.map((m) => m.id), redraw });
   if (!r.ok) return r;
   if (last.rows.length) await setAside(db, t.id, last.rows, r.ids[0]);
-  return getThread(db, userId, threadId, { told: true });
+  return getThread(db, userId, threadId, { told: true, with: character });
 }
 
 /**
@@ -2003,7 +1848,7 @@ const continueCue = (inScene: boolean): string =>
 
 type LastRow = ReplyRow & { text: string; action: string | null; via: string; on_call: boolean | null };
 
-/** The newest shown messages of a thread, oldest first (the AI notice left out): enough to find the newest reply. */
+/** The newest shown messages of a thread, oldest first (the AI notice left out): enough to find the newest reply, and what it answers. */
 async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
   const { rows } = await db.query<LastRow>(
     `select id, role, text, marker, draw, created_at, action, via, on_call from companion_messages
@@ -2013,25 +1858,21 @@ async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
   return rows.reverse();
 }
 
-/** What was said before the person's next message, or before the one they're rewriting, since a scene last began or ended. */
-async function saidLately(db: Db, threadId: string, rewriting: boolean): Promise<Said[]> {
-  const rows = await lastRows(db, threadId);
-  const until = rewriting ? rows.slice(0, rows.findLastIndex((m) => m.role === "user")) : rows;
+/** What's been said since a scene last began or ended. */
+const saidLately = (rows: readonly LastRow[]): Said[] =>
+  rows.slice(rows.findLastIndex((m) => m.role === "system") + 1).map((m) => ({ who: m.role === "user" ? "person" : "character", text: m.text }));
 
-  return until.slice(until.findLastIndex((m) => m.role === "system") + 1).map((m) => ({ who: m.role === "user" ? "person" : "character", text: m.text }));
-}
-
-/** The thread's newest reply (newestReply: one draw), and what comes before it. The reply a regenerate replaces. */
-const lastReply = async (db: Db, threadId: string) => newestReply(await lastRows(db, threadId));
+/** What came before the person's last message: what it answers, however they put it now. */
+const beforeTheySpoke = (rows: readonly LastRow[]): readonly LastRow[] => rows.slice(0, rows.findLastIndex((m) => m.role === "user"));
 
 /**
  * Every message of the character's since the person last spoke (what an edit of their message replaces: the reply and
  * anything it carried on with), and whether a scene started or ended in between (then that message belongs to the
  * conversation before).
  */
-async function sinceTheySpoke(db: Db, threadId: string): Promise<{ ids: string[]; marker: boolean }> {
+function sinceTheySpoke(rows: readonly LastRow[]): { ids: string[]; marker: boolean } {
   const ids: string[] = [];
-  for (const m of (await lastRows(db, threadId)).reverse()) {
+  for (const m of rows.toReversed()) {
     if (m.role === "user") return { ids, marker: false };
     if (m.role === "system") return { ids, marker: true };
     ids.push(m.id);
@@ -2052,8 +1893,11 @@ async function setAside(db: Db, threadId: string, rows: readonly LastRow[], curr
     return;
   }
   const old = rows[0].draw ?? rows[0].id;
-  await db.query(`update companion_messages set replaced_by = $3 where thread_id = $1 and replaced_by = $2 and draw is not null and id <> replaced_by`, [threadId, old, current]);
-  await db.query(`update companion_messages set replaced_by = $3, draw = coalesce(draw, $4) where thread_id = $1 and id = any($2::text[])`, [threadId, ids, current, old]);
+  await db.query(
+    `update companion_messages set replaced_by = $3, draw = coalesce(draw, $4)
+      where thread_id = $1 and (id = any($2::text[]) or (replaced_by = $4 and draw is not null and id <> replaced_by))`,
+    [threadId, ids, current, old],
+  );
 }
 
 /**
@@ -2062,18 +1906,18 @@ async function setAside(db: Db, threadId: string, rows: readonly LastRow[], curr
  * (the thread view's `draws` says when). That draw becomes the current one and every other points at it.
  */
 export async function swipeReply(db: Db, userId: string, threadId: string, to: "prev" | "next"): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+  const { chat: l, rows } = await openChat(db, userId, threadId);
   if ("status" in l) return l;
-  const { t } = l;
+  const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
-  const last = await lastReply(db, t.id);
+  const last = newestReply(rows);
   const current = last.rows[0]?.draw ?? null;
   const order = current ? drawsInOrder(last, await alternateDraws(db, t.id, current)) : [];
   if (order.length < 2) return fail(409, "one_draw", msg("There's only this one so far. Ask for another first."));
   const target = order[order.indexOf(current!) + (to === "next" ? 1 : -1)];
   if (!target) return fail(409, "no_more", to === "next" ? msg("That's the newest one.") : msg("That's the first one."));
   await db.query(`update companion_messages set replaced_by = case when draw = $3::text then null else $3::text end where thread_id = $1 and draw = any($2::text[])`, [t.id, order, target]);
-  return getThread(db, userId, threadId);
+  return getThread(db, userId, threadId, { with: character });
 }
 
 /**
@@ -2082,22 +1926,22 @@ export async function swipeReply(db: Db, userId: string, threadId: string, to: "
  * scene the cue has it move the scene on; while texting, add one more short thought. With nothing of the character's
  * to carry on from (the person spoke last, or a scene just started), it's simply the reply that's due.
  */
-export async function continueReply(db: Db, userId: string, threadId: string, now: Date = new Date()): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+export async function continueReply(db: Db, userId: string, threadId: string, now: Date = new Date(), opts: Opened = {}): Promise<CompanionSend> {
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
+  const last = newestReply(rows);
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
-  const last = await lastReply(db, t.id);
   // The person is here and asking for more: the notice is due on their time, as on a message.
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
   const r = await speak(db, t, character, tick(now, 1), { cue: last.rows.length ? continueCue(t.scene !== null) : cueAfter(t, character.name, last.before) });
   if (!r.ok) return r;
-  return getThread(db, userId, threadId, { told: true });
+  return getThread(db, userId, threadId, { told: true, with: character });
 }
 
 /** Rewrites the person's last message (only the last one) and has the character answer it again. */
-export async function editLast(db: Db, userId: string, threadId: string, input: string, now: Date = new Date(), surface: CompanionSurface = "companion"): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+export async function editLast(db: Db, userId: string, threadId: string, input: string, now: Date = new Date(), surface: CompanionSurface = "companion", opts: Opened = {}): Promise<CompanionSend> {
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
@@ -2106,16 +1950,16 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
   if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", msg("Keep it under {n} characters."), { n: COMPANION_MESSAGE_MAX });
   const mine = (await db.query<{ id: string }>(`select id from companion_messages where thread_id = $1 and role = 'user' and replaced_by is null order by created_at desc, id desc limit 1`, [t.id])).rows[0];
   if (!mine) return fail(409, "nothing_to_edit", msg("You haven't said anything yet."));
-  const after = await sinceTheySpoke(db, t.id);
+  const after = sinceTheySpoke(rows);
   if (after.marker) return fail(409, "nothing_to_edit", t.scene ? msg("Your last message was before this scene: say something new instead.") : msg("Your last message was in the scene: say something new instead."));
-  const refused = await screen(db, t, text, now, surface, "rewrite");
+  const refused = await screen(db, t, text, now, surface, { lately: saidLately(beforeTheySpoke(rows)) });
   if (refused) return refused;
   await db.query(`update companion_messages set text = $2, painful = $3 where id = $1`, [mine.id, text, !t.scene && hurtAsChild(text) !== null]);
   const r = await speak(db, t, character, now, { replacing: after.ids });
   if (!r.ok) return r;
   // What answered the old words is set aside for good: its draw is cleared, so it's never an alternate of the new reply.
   if (after.ids.length) await db.query(`update companion_messages set replaced_by = $2, draw = null where id = any($1::text[])`, [after.ids, r.ids[0]]);
-  return getThread(db, userId, threadId, { told: true });
+  return getThread(db, userId, threadId, { told: true, with: character });
 }
 
 /** Carry on after the crisis resources: the thread opens again. */
@@ -2279,14 +2123,14 @@ export async function setScene(
   const line = shown
     ? `${sceneLine(place)} ${shown.icon} ${shown.title}: ${shown.premise}${shown.you_play ? ` You play ${shown.you_play}, ${shortName(character.name)} ${shown.they_play}.` : ""}`
     : sceneLine(place);
-  await addMessage(db, t.id, "system", line, tick(now, 1), { marker: place ? "scene" : "texting", scene: place, roleplay: terms?.title ?? null });
+  await addMessages(db, t.id, [{ role: "system", text: line, at: tick(now, 1), marker: place ? "scene" : "texting", scene: place, roleplay: terms?.title ?? null }], { lastAt: tick(now, 1) });
   track("companion_scene", { place: place ?? "texting", ...(terms ? { roleplay: terms.id } : {}) });
   if (!place) {
     const view = await getThread(db, userId, threadId);
     return view.ok ? { ...view, replied: false } : view;
   }
   const r = await speak(db, t, character, tick(now, 2), { cue: openerCue(t, character.name) });
-  const view = await getThread(db, userId, threadId, { told: r.ok });
+  const view = await getThread(db, userId, threadId, { told: r.ok, with: character });
   return view.ok && !r.ok ? { ...view, replied: false } : view;
 }
 
@@ -2296,8 +2140,8 @@ export async function setScene(
  * has played its last beat; asked for by the person. One reply, checked and counted like any other (Continue is
  * counted the same way). If no model answers, nothing is written and the scene stays open.
  */
-export async function closeScene(db: Db, userId: string, threadId: string, now: Date = new Date()): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+export async function closeScene(db: Db, userId: string, threadId: string, now: Date = new Date(), opts: Opened = {}): Promise<CompanionSend> {
+  const { chat: l } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
@@ -2310,7 +2154,7 @@ export async function closeScene(db: Db, userId: string, threadId: string, now: 
   if (!back.ok) return back;
   // A reply was written: it's counted (setScene's own "nothing was said" is about going back to texting), and a level
   // it reached is said under it, as under Continue (lib/companion-bond.ts).
-  const told = await getThread(db, userId, threadId, { told: true });
+  const told = await getThread(db, userId, threadId, { told: true, with: character });
   return told.ok ? told : { ok: true, view: back.view };
 }
 
@@ -2347,14 +2191,14 @@ export async function draftFirstText(
   const writer = await followUpWriter(db, a.leash?.drawMs);
   if (!t || !character || !writer) return null;
   const { turns, avoid, hurt } = await recentTurns(db, t.id);
-  const about = a.about ?? turns.findLast((x) => x.role === "user")?.text ?? "";
-  const [facts, recaps, ledger] = await Promise.all([
+  const about = a.about ?? lastSaidIn(turns);
+  const yours = isYours(character, t.user_id);
+  const [facts, recaps, ledger, brought] = await Promise.all([
     factsForPrompt(db, t.id, about, now),
-    recapsForPrompt(db, t.id, turns[0]?.at ?? null, about).catch(soft<PromptRecap[]>("companion: recaps", [])),
-    ledgerForPrompt(db, t.id, about, now).catch(soft<{ self: string[]; loops: PromptFollowUp[] }>("companion: ledger", { self: [], loops: [] })),
+    recapsFor(db, t.id, turns, about),
+    ledgerFor(db, t.id, about, now),
+    t.brought ? broughtFor(db, t, lastDateFor(db, character.id, yours)) : null,
   ]);
-  const yours = character.ownerId !== null && character.ownerId === t.user_id;
-  const brought = t.brought ? await broughtFor(db, t, (await lastDateFor(db, character.id, yours)) !== null) : null;
   const guard = guardContextFor(character, yours, null, "", null, brought);
   const usage: Usage[] = [];
   let served = null as string | null;

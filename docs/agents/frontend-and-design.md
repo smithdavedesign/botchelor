@@ -108,6 +108,7 @@ npx vitest run --maxWorkers=1 tests/css-tokens.test.ts tests/css-balance.test.ts
   tests/theme-contrast.test.ts tests/client-weight.test.ts tests/page-path.test.ts tests/share-pictures.test.ts \
   tests/og.test.ts tests/motion-kit.test.ts tests/pwa.test.ts tests/store-app.test.ts tests/layout-bugs-mobile.test.ts
 npx vitest run --maxWorkers=1 tests/perf-pages.test.ts     # PERF_TRACE="<page name>" lists that page's queries by round trip
+npx vitest run --maxWorkers=1 tests/companion-speed.test.ts # PERF_TRACE=1 lists a chat reply's queries the same way
 npm run e2e:visual                                         # needs CHROMIUM_PATH; output in .data/visual/index.html
 ```
 

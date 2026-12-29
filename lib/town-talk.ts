@@ -22,7 +22,7 @@ export const TOWN_TALK_MAX = 3;
  * the character tells them its own side of today's story. Everyone else gets a tease. Either way a date's ending stays
  * under the show's own rule (only for someone who watched it), which the prompt already carries.
  */
-export async function townTalkLines(db: Db, characterId: string, now: Date = new Date(), opts: { insider?: boolean } = {}): Promise<string[]> {
+export async function townTalkLines(db: Db, characterId: string, now: Date = new Date(), opts: { insider?: boolean | Promise<boolean> } = {}): Promise<string[]> {
   const lines: string[] = [];
   const [issue, follows, season, canon] = await Promise.all([
     latestTabloidIssue(db, now).catch(soft("town talk: tabloid", null)),
@@ -34,7 +34,7 @@ export async function townTalkLines(db: Db, characterId: string, now: Date = new
   if (story) {
     lines.push(
       `Pier Pressure, the town tabloid, printed about you: "${story.headline}". ` +
-        (opts.insider
+        ((await opts.insider)
           ? "With this person you give the version they didn't print: your own side, what the paper got wrong and what it left out, the way you'd tell a close friend."
           : "You've seen it and you have opinions. If they ask for your side, hint that the paper left the best part out, and keep that part for the people you're closest to."),
     );

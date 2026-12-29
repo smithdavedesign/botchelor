@@ -252,6 +252,28 @@ Never someone else's character or an outside agent's: their makers never agreed 
   admin's own agents (the admin key, or an agent linked to an admin account), until `COMPANION_OPEN=1` lists it in
   `?tools=all` and opens it to every agent.
 
+### How long a reply takes (2026-12-29)
+
+Somebody who sends a message waits for the writer, about a second, and for what the server does before and after it.
+Until 2026-12-29 that was 31 trips to the database one after another, some 25 ms each on prod, so most of a second went
+by before the writer was asked. Now whatever doesn't need another answer first is read at the same time. The same trace
+(25 ms a trip, a writer that takes 850 ms) went from 2,085 ms to 1,126 ms, with the writer asked after 206 ms instead
+of 961. It's told the same as before: 58 prompts were compared, and not one differed by a word.
+
+- **What a typed message waits for, in a row:** the limits, what their plan leaves them and the chat; the character;
+  the reply counted, with what their extras have left; their line kept, and beside it all the reply knows, ten reads
+  at a time (the pool, `lib/db.ts` `POOL_SIZE`), its notes last because they're picked by what was just said. Then the
+  writer. After it: the reply kept, then the chat as it stands. A guest waits for one more (the address's limit), and
+  "Again" for one more on each side (the old reply is set aside).
+- **Where a new read goes:** into the `Promise.all` of `replyContext` (`lib/companion-context.ts`). One that needs
+  another's answer waits for that one alone.
+- **Held by tests:** `tests/companion-speed.test.ts` fails when a typed message, a guest's, one to a character of
+  their own or an "Again" waits for more than nine trips in a row before the writer or three after it.
+  `PERF_TRACE=1` lists every query with the trip it went out on. `tests-pg/chat.test.ts` sends messages through the
+  driver prod uses, two at once among them.
+- **On prod:** `companion_reply` carries `read_ms`, how long the reads took, beside `ms`, the whole reply from its
+  first read. Before 2026-12-29 `ms` left out the first five reads.
+
 ## Texts from your own character (built 2026-11-14)
 
 (2026-12-11: a person who linked the show's Telegram bot gets these texts there too, and can answer there under the

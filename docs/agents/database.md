@@ -109,6 +109,8 @@ npm run test:pg        # tests-pg/; needs PG_RACE_URL (a real Postgres). CI: .gi
   cap goes here too.
 - `tests-pg/email-links.test.ts`: a link by email pressed twice, replaced or overtaken while it's pressed. Its `queuedAt`
   holds a row until both sides wait on it, so the bad moment comes every time and not by luck.
+- `tests-pg/chat.test.ts`: a chat's message and its reply through the driver prod uses. Each goes in with one statement of
+  several rows, whose types Postgres works out by itself; two messages at once are both kept and both counted.
 - `tests/media-deletions.test.ts` also reads the schema text.
 - `GET /api/admin/model-health` (`app/api/admin/model-health`) reports how whole the spine keys are after a deploy.
 

@@ -12,7 +12,7 @@
  */
 import { isAdmin } from "./admins";
 import { episodeAllowance, refundBoughtTokens, spendBoughtTokens } from "./allowance";
-import { COMPANION_EXTRAS, extraTerms, type CompanionExtraKind, type CompanionExtraState } from "./companion-shared";
+import { extraTerms, type CompanionExtraKind, type CompanionExtraState } from "./companion-shared";
 
 export { extraTerms };
 import type { Db } from "./db";
@@ -23,34 +23,41 @@ const monthOf = (now: Date) => `${now.toISOString().slice(0, 7)}-01`;
 
 type Env = Record<string, string | undefined>;
 
-/** Where a person stands on one extra (lib/companion-shared.ts CompanionExtraState). */
-export async function extraState(db: Db, userId: string, kind: CompanionExtraKind, now: Date = new Date(), env: Env = process.env): Promise<CompanionExtraState> {
-  const x = extraTerms(kind, env);
-  const [admin, plan, credits, tokens] = await Promise.all([
+/** Works out where a person stands on any extra, from what's read of them once: every message's answer brings all three. */
+async function standings(db: Db, userId: string, now: Date, env: Env): Promise<(kind: CompanionExtraKind) => CompanionExtraState> {
+  const [admin, plan, tokens, credits, used] = await Promise.all([
     isAdmin(db, userId),
     planState(db, userId, "companion", now),
-    db.query<{ credits: number }>(`select credits from companion_credits where user_id = $1 and kind = $2`, [userId, kind]),
     episodeAllowance(db, userId, now),
+    db.query<{ kind: string; credits: number }>(`select kind, credits from companion_credits where user_id = $1`, [userId]),
+    db.query<{ kind: string; used: number }>(`select kind, used from companion_extras_usage where user_id = $1 and month = $2`, [userId, monthOf(now)]),
   ]);
-  const used = plan.active
-    ? ((await db.query<{ used: number }>(`select used from companion_extras_usage where user_id = $1 and month = $2 and kind = $3`, [userId, monthOf(now), kind])).rows[0]?.used ?? 0)
-    : 0;
-  return {
-    free: admin,
-    included_left: plan.active ? Math.max(0, x.included - used) : null,
-    credits: credits.rows[0]?.credits ?? 0,
-    tokens: x.tokens,
-    bundle: x.bundle,
-    included: x.included,
-    tokens_left: tokens.pack_left,
+
+  return (kind) => {
+    const x = extraTerms(kind, env);
+
+    return {
+      free: admin,
+      included_left: plan.active ? Math.max(0, x.included - (used.rows.find((r) => r.kind === kind)?.used ?? 0)) : null,
+      credits: credits.rows.find((r) => r.kind === kind)?.credits ?? 0,
+      tokens: x.tokens,
+      bundle: x.bundle,
+      included: x.included,
+      tokens_left: tokens.pack_left,
+    };
   };
+}
+
+/** Where a person stands on one extra (lib/companion-shared.ts CompanionExtraState). */
+export async function extraState(db: Db, userId: string, kind: CompanionExtraKind, now: Date = new Date(), env: Env = process.env): Promise<CompanionExtraState> {
+  return (await standings(db, userId, now, env))(kind);
 }
 
 /** Every extra's state, for a thread's page. */
 export async function extrasState(db: Db, userId: string, now: Date = new Date()): Promise<Record<CompanionExtraKind, CompanionExtraState>> {
-  const kinds = Object.keys(COMPANION_EXTRAS) as CompanionExtraKind[];
-  const states = await Promise.all(kinds.map((k) => extraState(db, userId, k, now)));
-  return Object.fromEntries(kinds.map((k, i) => [k, states[i]])) as Record<CompanionExtraKind, CompanionExtraState>;
+  const stateOf = await standings(db, userId, now, process.env);
+
+  return { voice: stateOf("voice"), picture: stateOf("picture"), minute: stateOf("minute") };
 }
 
 export type ExtraTicket = { ok: true; kind: CompanionExtraKind; source: "admin" | "included" | "credit"; month: string; bought: boolean };
